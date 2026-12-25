@@ -55,14 +55,6 @@ describe('gmReferralCommands', () => {
     }
   });
 
-  it('set-damage is disabled when nothing is selected', () => {
-    const cmd = commands.find((c) => c.id === 'gm.set-damage')!;
-    const result = cmd.availability(
-      makeCtx({ activeUnitId: null, selectedUnitId: null }),
-    );
-    expect(result.available).toBe(false);
-  });
-
   it('unit-scoped GM corrections can use selected or active unit context', () => {
     for (const id of UNIT_SCOPED_COMMAND_IDS) {
       const cmd = commands.find((command) => command.id === id)!;

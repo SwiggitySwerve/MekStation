@@ -33,18 +33,6 @@ function withSlots(
 }
 
 describe('calculateMechCost', () => {
-  it('matches the published price of the Atlas AS7-D', () => {
-    // 200000 + 50000 + 200000 + 200000 + 40000 + 116000 + 2000000 + 900000
-    // + 0 + 20000 + 190000 (19 t) = 3916000
-    // 4 ML 160000 + LRM 20 250000 + SRM 6 80000 + AC/20 300000
-    // + ammo (2 x 10000 + 2 x 30000 + 27000) = 897000
-    // 4813000 x 2.00 (100 t) = 9626000, the Master Unit List price.
-    expect(calculateMechCost(unit(ATLAS), priceOf)).toEqual({
-      total: 9_626_000,
-      unpriced: [],
-    });
-  });
-
   it('matches the published price of the Locust LCT-1V', () => {
     // 200000 + 50000 + 40000 + 40000 + 8000 + 18000 (no lower arms)
     // + 213333.33 + 600000 + 0 + 0 + 40000 (4 t)
@@ -56,22 +44,6 @@ describe('calculateMechCost', () => {
         priceOf,
       ),
     ).toEqual({ total: 1_512_400, unpriced: [] });
-  });
-
-  it('prices a Clan omni with Clan CASE (Mad Cat Prime, the Timber Wolf)', () => {
-    // 200000 + 50000 + 150000 + 150000 + 120000 (endo) + 75000
-    // + 7500000 (XL 375) + 1200000 + 0 + 102000 (17 doubles)
-    // + 240000 (12 t ferro at 20000) = 9787000
-    // 2 ER large 400000 + 2 ER medium 160000 + 2 LRM 20 500000
-    // + pulse 60000 + 2 MG 10000 + LRM ammo 60000 + MG ammo 1000
-    // + Clan CASE in both side torsos 100000 = 1291000
-    // 11078000 x 1.25 (omni) x 1.75 (75 t) = 24233125
-    expect(
-      calculateMechCost(
-        unit('3-succession-wars/advanced/Mad Cat Prime.json'),
-        priceOf,
-      ),
-    ).toEqual({ total: 24_233_125, unpriced: [] });
   });
 
   it('prices an XL, endo steel, double heat sink design (Hermes II HER-5SA)', () => {

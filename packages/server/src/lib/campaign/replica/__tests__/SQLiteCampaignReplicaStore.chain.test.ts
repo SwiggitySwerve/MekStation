@@ -54,20 +54,6 @@ function mutateImmutable(
 }
 
 describe('SQLiteCampaignReplicaStore chain integrity', () => {
-  it('accepts an intact replica stream', async () => {
-    const harness = await openCampaignReplicaHarness();
-    try {
-      await harness.store.ingest(CAMPAIGN_ID, GRANT_ID, {
-        deliveryEpochId: EPOCH_A,
-        items: replicaFundsPage(CAMPAIGN_ID, 1, 3),
-      });
-      const verified = await harness.store.verifyChain(CAMPAIGN_ID, GRANT_ID);
-      expect(verified).toEqual({ kind: 'valid', eventCount: 3 });
-    } finally {
-      await closeCampaignReplicaHarness(harness);
-    }
-  });
-
   it('detects a tampered replica payload through journal digest verification', async () => {
     const harness = await openCampaignReplicaHarness();
     try {

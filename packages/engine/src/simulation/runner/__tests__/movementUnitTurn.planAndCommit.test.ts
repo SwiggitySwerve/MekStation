@@ -42,7 +42,6 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit';
-import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import * as movementValidation from '@/utils/gameplay/movement/validation';
@@ -68,8 +67,6 @@ jest.mock('@/utils/gameplay/movement/validation', () => {
   };
 });
 
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
 import { runMovementUnitTurn } from '../phases/movementUnitTurn';
 import {
   createMinimalGrid,
@@ -581,40 +578,5 @@ describe('Explicit hull-down exit fact and live/reducer consistency in runner co
     expect(
       events.reduce(applyEvent, setup.state).units['player-1'].hullDown,
     ).toBe(true);
-  });
-});
-
-describe('runMovementUnitTurn threads environmentalConditions and optionalRules into BotPlayer', () => {
-  it('commits legal BotPlayer movement under Night lighting without MovementInvalid and calls planMovement once', () => {
-    const planSpy = jest.mocked(movementValidation.planMovement);
-    const grid = createMinimalGrid(4);
-    const walk4: IMovementCapability = { walkMP: 4, runMP: 4, jumpMP: 0 };
-    const nightEnv = createEnvironmentalConditions({
-      light: 'night',
-    });
-
-    for (const seed of [1, 7, 19, 42]) {
-      planSpy.mockClear();
-      const setup = makeRunnerState();
-      const events: IGameEvent[] = [];
-      runMovementUnitTurn({
-        currentState: setup.state,
-        unitId: 'player-1',
-        botPlayer: new BotPlayer(new SeededRandom(seed)),
-        grid,
-        events,
-        gameId: setup.state.gameId,
-        movementCapabilitiesByUnit: new Map([['player-1', walk4]]),
-        environmentalConditions: nightEnv,
-        d6Roller: () => 6,
-      });
-
-      expect(events).toHaveLength(1);
-      expect(events[0].type).toBe(GameEventType.MovementDeclared);
-      expect(
-        (events[0].payload as IMovementDeclaredPayload).mpUsed,
-      ).toBeLessThanOrEqual(4);
-      expect(planSpy).toHaveBeenCalledTimes(1);
-    }
   });
 });

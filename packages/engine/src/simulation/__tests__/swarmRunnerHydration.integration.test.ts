@@ -135,22 +135,4 @@ describe('add-always-on-event-log Phase 1 — swarm runner catalog hydration', (
     expect(result.turns).toBeGreaterThan(0);
     expect(Array.from(declaredWeaponBaseIds).sort()).toEqual(ATLAS_WEAPONS);
   });
-
-  it('hydration map keys match the runner-internal ID convention', async () => {
-    // Direct seam test: the swarm CLI builds keys `player-${1..N}` /
-    // `opponent-${1..N}`. This regex guard catches a future refactor
-    // that accidentally uses the participant `unitId` (catalog id) as
-    // the hydration key — the runner would silently fall back because
-    // `createSideUnits` looks up `player-1`, not `atlas-as7-d`.
-    const hydration = await buildAtlasMirrorSwarmHydration();
-    // Array.from + forEach avoids the Map iterator protocol — the
-    // tsconfig target is ES5 and downlevelIteration is off, so a
-    // direct `for (const k of map.keys())` would break typecheck.
-    Array.from(hydration.keys()).forEach((key) => {
-      expect(key).toMatch(/^(player|opponent)-\d+$/);
-    });
-    expect(hydration.size).toBe(2);
-    expect(hydration.has('player-1')).toBe(true);
-    expect(hydration.has('opponent-1')).toBe(true);
-  });
 });

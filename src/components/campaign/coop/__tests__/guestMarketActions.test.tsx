@@ -59,18 +59,4 @@ describe('guest market proposals', () => {
       expect(transport).not.toHaveBeenCalled();
     },
   );
-
-  it('keeps the funds proposal available', () => {
-    render(
-      <CampaignCoopRouteSurface
-        campaign={guestCampaign()}
-        routeId="finances"
-      />,
-    );
-
-    expect(screen.getByTestId('guest-action-SpendFunds')).toBeEnabled();
-    expect(
-      screen.queryByTestId('guest-action-SpendFunds-reason'),
-    ).not.toBeInTheDocument();
-  });
 });

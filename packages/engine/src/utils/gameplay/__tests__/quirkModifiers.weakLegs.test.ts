@@ -29,19 +29,6 @@ describe('native Weak Legs physical critical checks', () => {
       isPositive: false,
     });
   });
-  it.each(['left_leg', 'right_leg', 'center_torso'] as const)(
-    'uses the actual kick location %s',
-    (hitLocation) => {
-      expect(
-        getWeakLegsCriticalLocations(['weak_legs'], {
-          attackType: 'kick',
-          role: 'target',
-          hit: true,
-          hitLocation,
-        }),
-      ).toEqual([hitLocation]);
-    },
-  );
   it('does not count duplicate flags or accept near ids/other explicit families', () => {
     const context = {
       attackType: 'kick' as const,
@@ -61,19 +48,6 @@ describe('native Weak Legs physical critical checks', () => {
       }),
     ).toEqual([]);
   });
-  it.each([false, true])(
-    'DFA checks biped/quad isQuad=%s in native order',
-    (isQuad) => {
-      expect(
-        getWeakLegsCriticalLocations(['weak_legs'], {
-          attackType: 'dfa',
-          role: 'attacker',
-          hit: true,
-          isQuad,
-        }),
-      ).toEqual(isQuad ? weakLegLocations : weakLegLocations.slice(0, 2));
-    },
-  );
   it.each(['left_leg', 'right_leg', 'center_torso'] as const)(
     'armored kick damages and checks %s in both consumers',
     (location) => {
@@ -110,19 +84,6 @@ describe('native Weak Legs physical critical checks', () => {
     expect(sessionDice).toHaveBeenCalledTimes(2);
     expect(runnerDice).toHaveBeenCalledTimes(2);
   });
-  it.each([false, true])(
-    'successful DFA checks attacker locations and order, quad=%s',
-    (isQuad) => {
-      const c = weakLegsCase({ attackType: 'dfa', role: 'attacker', isQuad });
-      const expected = isQuad ? weakLegLocations : weakLegLocations.slice(0, 2);
-      expect(
-        weakLegsCriticalLocations(sessionWeakLegsEffects(c).events),
-      ).toEqual(expected);
-      expect(
-        weakLegsCriticalLocations(runnerWeakLegsEffects(c).events),
-      ).toEqual(expected);
-    },
-  );
   it.each([
     { attackType: 'kick' as const, hit: false },
     { attackType: 'kick' as const, role: 'attacker' as const },

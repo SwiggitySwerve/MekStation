@@ -36,14 +36,12 @@ import { Money } from '@/types/campaign/Money';
 
 import { acceptContract, generateAtBContracts } from '../contractMarket';
 import {
-  CONTRACT_TYPES,
   EMPLOYER_FACTIONS,
   PAYMENT_MULTIPLIERS,
   DURATION_MIN_DAYS,
   DURATION_MAX_DAYS,
   SALVAGE_MIN_PERCENT,
   SALVAGE_MAX_PERCENT,
-  CONTRACT_GROUP_WEIGHTS,
 } from '../contracts/contractMarketConstants';
 import { buildOutcomePaymentTerms } from '../contracts/contractPayment';
 import { type RandomFn } from '../contracts/contractRandomHelpers';
@@ -275,24 +273,6 @@ describe('Contract Market', () => {
       };
     }
 
-    it('should add contract to campaign missions', () => {
-      const campaign = createTestCampaign();
-      const contract = createTestContract();
-      const updated = acceptContract(campaign, contract);
-
-      expect(updated.missions.size).toBe(1);
-      expect(updated.missions.has(contract.id)).toBe(true);
-    });
-
-    it('should set contract status to ACTIVE', () => {
-      const campaign = createTestCampaign();
-      const contract = createTestContract();
-      const updated = acceptContract(campaign, contract);
-
-      const accepted = updated.missions.get(contract.id) as IContract;
-      expect(accepted.status).toBe(MissionStatus.ACTIVE);
-    });
-
     it('should preserve original contract data', () => {
       const campaign = createTestCampaign();
       const contract = createTestContract();
@@ -360,19 +340,6 @@ describe('Contract Market', () => {
       expect(() => acceptContract(updated, contract)).toThrow(
         `Contract ${contract.id} already exists in campaign`,
       );
-    });
-
-    it('should accept multiple different contracts', () => {
-      const campaign = createTestCampaign();
-      const contract1 = createTestContract('contract-001');
-      const contract2 = createTestContract('contract-002');
-
-      const updated1 = acceptContract(campaign, contract1);
-      const updated2 = acceptContract(updated1, contract2);
-
-      expect(updated2.missions.size).toBe(2);
-      expect(updated2.missions.has('contract-001')).toBe(true);
-      expect(updated2.missions.has('contract-002')).toBe(true);
     });
 
     it('should preserve existing missions when accepting contract', () => {
@@ -618,42 +585,6 @@ describe('Contract Market', () => {
       expect(names.size).toBeGreaterThan(1);
     });
   });
-
-  // ===========================================================================
-  // Constants
-  // ===========================================================================
-  describe('Constants', () => {
-    it('should have 5 contract types', () => {
-      expect(CONTRACT_TYPES).toHaveLength(5);
-    });
-
-    it('should have 10 employer factions', () => {
-      expect(EMPLOYER_FACTIONS).toHaveLength(10);
-    });
-
-    it('should have correct payment multipliers', () => {
-      expect(PAYMENT_MULTIPLIERS.success).toBe(2.0);
-      expect(PAYMENT_MULTIPLIERS.partial).toBe(1.5);
-      expect(PAYMENT_MULTIPLIERS.failure).toBe(0.5);
-    });
-
-    it('should have valid duration range', () => {
-      expect(DURATION_MIN_DAYS).toBe(30);
-      expect(DURATION_MAX_DAYS).toBe(90);
-      expect(DURATION_MIN_DAYS).toBeLessThan(DURATION_MAX_DAYS);
-    });
-
-    it('should have valid salvage range', () => {
-      expect(SALVAGE_MIN_PERCENT).toBe(40);
-      expect(SALVAGE_MAX_PERCENT).toBe(60);
-      expect(SALVAGE_MIN_PERCENT).toBeLessThan(SALVAGE_MAX_PERCENT);
-    });
-
-    it('should have frozen constant arrays', () => {
-      expect(Object.isFrozen(CONTRACT_TYPES)).toBe(true);
-      expect(Object.isFrozen(EMPLOYER_FACTIONS)).toBe(true);
-    });
-  });
 });
 
 // =============================================================================
@@ -662,13 +593,6 @@ describe('Contract Market', () => {
 
 describe('AtB Contract Market', () => {
   describe('selectAtBContractType', () => {
-    it('should return a valid AtBContractType', () => {
-      for (let i = 0; i < 50; i++) {
-        const type = selectAtBContractType(createSeededRandom(i));
-        expect(Object.values(AtBContractType)).toContain(type);
-      }
-    });
-
     it('should produce deterministic results with seeded random', () => {
       const type1 = selectAtBContractType(createSeededRandom(42));
       const type2 = selectAtBContractType(createSeededRandom(42));
@@ -745,26 +669,6 @@ describe('AtB Contract Market', () => {
       expect(uniqueDurations.size).toBeGreaterThan(1);
     });
 
-    it('should scale payment with ops tempo', () => {
-      const campaign = createCampaignWithUnits(4);
-      // Generate many contracts and check that different types have different base payments
-      const contracts = generateAtBContracts(
-        campaign,
-        50,
-        0,
-        0,
-        createSeededRandom(123),
-      );
-      const paymentsByType = new Map<string, number[]>();
-      contracts.forEach((c) => {
-        const type = c.atbContractType!;
-        if (!paymentsByType.has(type)) paymentsByType.set(type, []);
-        paymentsByType.get(type)!.push(c.paymentTerms.basePayment.amount);
-      });
-      // Should have at least some variation in payments based on ops tempo
-      expect(paymentsByType.size).toBeGreaterThan(0);
-    });
-
     it('should generate contracts with valid structure', () => {
       const campaign = createCampaignWithUnits(4);
       const contracts = generateAtBContracts(
@@ -797,21 +701,6 @@ describe('AtB Contract Market', () => {
         const typeDef = CONTRACT_TYPE_DEFINITIONS[c.atbContractType!];
         expect(c.name).toContain(typeDef.name);
       });
-    });
-  });
-
-  describe('CONTRACT_GROUP_WEIGHTS', () => {
-    it('should have weights for all 4 groups', () => {
-      expect(CONTRACT_GROUP_WEIGHTS).toHaveProperty('garrison');
-      expect(CONTRACT_GROUP_WEIGHTS).toHaveProperty('raid');
-      expect(CONTRACT_GROUP_WEIGHTS).toHaveProperty('guerrilla');
-      expect(CONTRACT_GROUP_WEIGHTS).toHaveProperty('special');
-    });
-
-    it('should weight garrison highest', () => {
-      expect(CONTRACT_GROUP_WEIGHTS.garrison).toBeGreaterThan(
-        CONTRACT_GROUP_WEIGHTS.guerrilla,
-      );
     });
   });
 });

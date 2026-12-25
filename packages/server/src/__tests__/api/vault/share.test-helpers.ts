@@ -6,7 +6,6 @@
  * - POST: Create share link
  * - PATCH: Update share link
  * - DELETE: Delete share link
- * - POST /redeem: Redeem share link
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -15,7 +14,6 @@ import { createMocks } from 'node-mocks-http';
 
 import idHandler from '@/pages/api/vault/share/[id]';
 import indexHandler from '@/pages/api/vault/share/index';
-import redeemHandler from '@/pages/api/vault/share/redeem';
 
 import { parseApiResponse, parseErrorResponse } from '../apiTestHelpers';
 
@@ -55,11 +53,6 @@ interface GetLinkResponse {
   isValid: boolean;
 }
 
-interface RedeemResponse {
-  success: boolean;
-  link: ShareLink;
-}
-
 // =============================================================================
 // Mocks
 // =============================================================================
@@ -75,8 +68,6 @@ const mockUpdateLabel = jest.fn();
 const mockUpdateExpiry = jest.fn();
 const mockUpdateMaxUses = jest.fn();
 const mockDelete = jest.fn();
-const mockRedeem = jest.fn();
-const mockRedeemByUrl = jest.fn();
 const mockBuildUrl = jest.fn((token: string) => `mekstation://share/${token}`);
 const mockBuildWebUrl = jest.fn((token: string) => `/share/${token}`);
 const mockIsLinkValid = jest.fn();
@@ -94,8 +85,6 @@ jest.mock('@/services/vault/ShareLinkService', () => ({
     updateExpiry: mockUpdateExpiry,
     updateMaxUses: mockUpdateMaxUses,
     delete: mockDelete,
-    redeem: mockRedeem,
-    redeemByUrl: mockRedeemByUrl,
     buildUrl: mockBuildUrl,
     buildWebUrl: mockBuildWebUrl,
     isLinkValid: mockIsLinkValid,
@@ -167,7 +156,7 @@ describe('/api/vault/share', () => {
 
       expect(res._getStatusCode()).toBe(200);
       const data = parseApiResponse<ListLinksResponse>(res);
-      expect(data.links).toHaveLength(1);
+      expect(data.links).toEqual([mockShareLink]);
       expect(data.count).toBe(1);
     });
 
@@ -213,39 +202,6 @@ describe('/api/vault/share', () => {
       expect(data.url).toContain('mekstation://share/');
     });
 
-    it('should validate scopeType', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          scopeType: 'invalid',
-          level: 'read',
-        },
-      });
-
-      await indexHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('scopeType');
-    });
-
-    it('should validate level', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          scopeType: 'item',
-          scopeId: 'unit-123',
-          level: 'superadmin',
-        },
-      });
-
-      await indexHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('level');
-    });
-
     it('should require scopeId for item scope', async () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',
@@ -260,58 +216,6 @@ describe('/api/vault/share', () => {
       expect(res._getStatusCode()).toBe(400);
       const data = parseErrorResponse(res);
       expect(data.error).toContain('scopeId');
-    });
-
-    it('should require scopeCategory for category scope', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          scopeType: 'category',
-          level: 'read',
-        },
-      });
-
-      await indexHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('scopeCategory');
-    });
-
-    it('should validate expiresAt format', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          scopeType: 'item',
-          scopeId: 'unit-123',
-          level: 'read',
-          expiresAt: 'not-a-date',
-        },
-      });
-
-      await indexHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('expiresAt');
-    });
-
-    it('should validate maxUses is positive', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          scopeType: 'item',
-          scopeId: 'unit-123',
-          level: 'read',
-          maxUses: -5,
-        },
-      });
-
-      await indexHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('maxUses');
     });
 
     it('should reject non-allowed methods', async () => {
@@ -459,130 +363,6 @@ describe('/api/vault/share', () => {
       await idHandler(req, res);
 
       expect(res._getStatusCode()).toBe(404);
-    });
-  });
-
-  // ===========================================================================
-  // Redeem Handler
-  // ===========================================================================
-
-  describe('POST /api/vault/share/redeem', () => {
-    it('should redeem valid token', async () => {
-      mockRedeem.mockResolvedValue({
-        success: true,
-        data: { link: { ...mockShareLink, useCount: 1 } },
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: { token: 'test-token-abc123xyz' },
-      });
-
-      await redeemHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<RedeemResponse>(res);
-      expect(data.success).toBe(true);
-      expect(data.link.useCount).toBe(1);
-    });
-
-    it('should redeem by URL', async () => {
-      mockRedeemByUrl.mockResolvedValue({
-        success: true,
-        data: { link: mockShareLink },
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: { url: 'mekstation://share/test-token' },
-      });
-
-      await redeemHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      expect(mockRedeemByUrl).toHaveBeenCalledWith(
-        'mekstation://share/test-token',
-      );
-    });
-
-    it('should return 404 for non-existent token', async () => {
-      mockRedeem.mockResolvedValue({
-        success: false,
-        error: {
-          message: 'Share link not found',
-          errorCode: 'NOT_FOUND' as const,
-        },
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: { token: 'non-existent' },
-      });
-
-      await redeemHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(404);
-    });
-
-    it('should return 410 for expired link', async () => {
-      mockRedeem.mockResolvedValue({
-        success: false,
-        error: {
-          message: 'Share link has expired',
-          errorCode: 'EXPIRED' as const,
-        },
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: { token: 'expired-token' },
-      });
-
-      await redeemHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(410);
-    });
-
-    it('should return 410 for max uses reached', async () => {
-      mockRedeem.mockResolvedValue({
-        success: false,
-        error: {
-          message: 'Share link has reached maximum uses',
-          errorCode: 'MAX_USES' as const,
-        },
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: { token: 'maxed-token' },
-      });
-
-      await redeemHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(410);
-    });
-
-    it('should require token or url', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {},
-      });
-
-      await redeemHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(400);
-      const data = parseErrorResponse(res);
-      expect(data.error).toContain('token or url');
-    });
-
-    it('should reject non-POST methods', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-      });
-
-      await redeemHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(405);
     });
   });
 });

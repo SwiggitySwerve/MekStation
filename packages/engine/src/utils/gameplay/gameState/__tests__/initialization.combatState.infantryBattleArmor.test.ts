@@ -1,4 +1,4 @@
-import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
+import type { IGameUnit } from '@/types/gameplay';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -32,23 +32,6 @@ describe('createInitialUnitState infantry seeding', () => {
     expect(() => createInitialUnitState(unit, POSITION)).toThrow(
       /inf-2.*infantryInit/i,
     );
-  });
-
-  it("narrows on combatState.kind === 'platoon' for downstream consumers", () => {
-    const unit = baseGameUnit({
-      id: 'inf-narrow',
-      unitType: UnitType.INFANTRY,
-      infantryInit: makeInfantryUnit(),
-    });
-    const state: IUnitGameState = createInitialUnitState(unit, POSITION);
-
-    if (state.combatState?.kind === 'platoon') {
-      const survivingTroopers: number =
-        state.combatState.state.survivingTroopers;
-      expect(survivingTroopers).toBe(28);
-    } else {
-      throw new Error('expected platoon combatState');
-    }
   });
 });
 

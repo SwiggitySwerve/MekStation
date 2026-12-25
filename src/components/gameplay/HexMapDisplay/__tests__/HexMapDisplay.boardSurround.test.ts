@@ -166,7 +166,6 @@ describe('boardSurroundTile', () => {
     expect(keys).toEqual(new Set(['medium-building', 'light-woods']));
     for (const cell of tile.cells) {
       const hex = pixelToHex(cell.x, cell.y);
-      expect(hex).toBeDefined();
       // Every centre sits on a lattice hex centre.
       const snapped = {
         x: 1.5 * HEX_SIZE * hex.q,

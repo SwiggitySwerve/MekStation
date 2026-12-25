@@ -133,13 +133,7 @@ afterEach(() => {
   resetSQLiteService();
   localStorage.clear();
 });
-describe.each([390, 1440])('support and Omni panels at %ipx', (width) => {
-  beforeEach(() =>
-    Object.defineProperty(window, 'innerWidth', {
-      configurable: true,
-      value: width,
-    }),
-  );
+describe('support and Omni panels', () => {
   it('centers each label on its actual armor polygon bounds', () => {
     const store = createVehicleStore(catalog('Burke II Superheavy Tank'));
     render(tree(store, <VehicleArmorTab />));

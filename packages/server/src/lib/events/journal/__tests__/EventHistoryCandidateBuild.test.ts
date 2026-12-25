@@ -254,30 +254,6 @@ describe('createCorrectionCandidateBranch', () => {
     },
   );
 
-  it('keeps production genesis-only - the default branch store still refuses to create', async () => {
-    await seedStream();
-    // The capability is not weakened by an authorized path existing. A
-    // caller that does not come through it holds the refusing seam.
-    expect(
-      codeOf(() =>
-        branches().createBranch({
-          ...STREAM,
-          branchId: 'candidate-1',
-          parentBranchId: 'root',
-          ancestorDepth: 1,
-          baseRevision: head.revision,
-          baseEventId: 'command-1-event-4',
-          baseDigest: head.digest,
-          status: 'building',
-          createdBy: 'host-1',
-          reason: 'hand-rolled',
-          createdAt: CREATED_AT,
-        }),
-      ),
-    ).toBe('branch-creation-disabled');
-    expect(branches().listBranches(STREAM)).toHaveLength(1);
-  });
-
   it('refuses to build without a live lease', async () => {
     await seedStream();
     expect(

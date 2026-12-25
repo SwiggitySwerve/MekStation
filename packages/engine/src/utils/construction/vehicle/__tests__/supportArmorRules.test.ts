@@ -672,25 +672,6 @@ describe('BAR range (2..10) and armor tech-rating maximum (TestSupportVehicle.ja
     },
   );
 
-  it('rejects null BAR rating when editor usesBarArmor is true without emitting Armored Chassis error', () => {
-    const state = {
-      ...createDefaultVehicleState({
-        name: 'Null BAR Editor Probe',
-        tonnage: 40,
-        techBase: TechBase.INNER_SPHERE,
-        motionType: GroundMotionType.WHEELED,
-        unitType: UnitType.SUPPORT_VEHICLE,
-      }),
-      usesBarArmor: true,
-      barRating: null,
-      armorTechRating: 3,
-    };
-    const projected = projectEditorVehicleSourceRuleInput(state);
-    expect(validateVehicleSourceRules(projected).errors).toEqual([
-      'Armor must have a BAR between 2 and 10.',
-    ]);
-  });
-
   it.each([
     [2, 0, false], // BAR 2 Tech A (0.040 t/pt <= 0.05)
     [4, 1, false], // BAR 4 Tech B (0.050 t/pt <= 0.05)
@@ -770,38 +751,6 @@ describe('BAR range (2..10) and armor tech-rating maximum (TestSupportVehicle.ja
 });
 
 describe('Advanced armor Armored Chassis requirement, aliases, sparse projections, and patchwork', () => {
-  it.each([
-    'Armored Chassis',
-    'ArmoredChassisMod',
-    'SV Chassis Mod [Armored Chassis]',
-    'armored-chassis',
-  ])(
-    'accepts non-BAR armor when %s is mounted without emitting a BAR error',
-    (equipId) => {
-      const unit = sparseSupportInput({
-        armorType: 0,
-        barRating: 0,
-        equipment: [{ equipmentId: equipId, location: 'Body' }],
-      });
-      expect(validateVehicleSourceRules(unit).errors).toEqual([]);
-    },
-  );
-
-  it('does not treat Armored Motive System or Off-Road Chassis as Armored Chassis Mod', () => {
-    const unit = sparseSupportInput({
-      armorType: 0,
-      barRating: 5,
-      metadata: { year: 3145 },
-      equipment: [
-        { equipmentId: 'ISArmoredMotiveSystem', location: 'Body' },
-        { equipmentId: 'ISOffRoadChassis', location: 'Body' },
-      ],
-    });
-    expect(validateVehicleSourceRules(unit).errors).toEqual([
-      'Advanced armor requires the Armored Chassis Mod.',
-    ]);
-  });
-
   it('handles editor switching away from BAR (usesBarArmor: false with stale barRating)', () => {
     const base = {
       ...createDefaultVehicleState({

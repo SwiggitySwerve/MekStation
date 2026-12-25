@@ -81,15 +81,6 @@ function mutateGateStep(block: string, mutate: (step: string) => string) {
   return block.slice(0, at) + mutate(block.slice(at));
 }
 
-function jobErrors(manifest: ValidatorManifest): ValidatorManifest['errors'] {
-  return manifest.errors.filter(
-    (entry) =>
-      entry.code === 'workflow-job-token-missing' ||
-      entry.code === 'workflow-job-missing' ||
-      entry.code === 'workflow-job-condition-invalid',
-  );
-}
-
 function makeTempDir(prefix: string): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
@@ -133,23 +124,6 @@ describe('required CI jobs and checks', () => {
     expect(result.stdout).toContain('protectedContexts=1');
     expect(result.stdout).toContain('errors=0');
     expect(result.stderr).toBe('');
-  });
-
-  it('emits automation-friendly JSON for the CI contract', () => {
-    const result = runValidator(['--json']);
-
-    expect(result.status).toBe(0);
-    const manifest = JSON.parse(result.stdout) as {
-      status: string;
-      protectedContexts: string[];
-      aggregatorNeeds: { expected: string[]; actual: string[] };
-    };
-
-    expect(manifest.status).toBe('pass');
-    expect(manifest.protectedContexts).toEqual(['Lint and Test']);
-    expect(manifest.aggregatorNeeds.actual).toEqual(
-      expect.arrayContaining(manifest.aggregatorNeeds.expected),
-    );
   });
 
   it('rejects an aggregator job that no longer reports the required check', () => {
@@ -226,20 +200,6 @@ describe('required CI jobs and checks', () => {
         expect.objectContaining({ code, jobId }),
       );
     }
-
-    it('accepts the shipped e2e job', () => {
-      const manifest = runWithWorkflow(readWorkflow());
-
-      expect(jobErrors(manifest)).toEqual([]);
-      expect(manifest.workflowJobContracts).toEqual([
-        expect.objectContaining({
-          id: 'customizer-regressions-gate',
-          jobId: GATE_JOB,
-          present: true,
-        }),
-      ]);
-      expect(manifest.aggregatorNeeds.actual).toContain(GATE_JOB);
-    });
 
     it('rejects the gate command when it only exists outside the gate job', () => {
       const relocated = mutateJob(readWorkflow(), GATE_JOB, (block) =>

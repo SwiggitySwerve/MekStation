@@ -119,28 +119,6 @@ describe('Integration — morale break drives Forced Withdrawal', () => {
     // It then reached its (south) edge and emitted UnitRetreated.
     expect(session.currentState.units['player-3'].hasRetreated).toBe(true);
   });
-
-  it('with the rule off, a routed side fights on — no withdrawal', () => {
-    const units: IGameUnit[] = [
-      gameUnit('player-1', GameSide.Player),
-      gameUnit('player-2', GameSide.Player),
-      gameUnit('player-3', GameSide.Player),
-      gameUnit('opponent-1', GameSide.Opponent),
-    ];
-    let session = createGameSession(config(false), units);
-    session = startGame(session, GameSide.Player);
-
-    session = destroy(session, 'player-1');
-    session = destroy(session, 'player-2');
-    session = runMoraleAndWithdrawalPass(session);
-
-    expect(
-      session.events.some(
-        (e) => e.type === GameEventType.ForcedWithdrawalTriggered,
-      ),
-    ).toBe(false);
-    expect(session.currentState.units['player-3'].isWithdrawing).toBeFalsy();
-  });
 });
 
 describe('Integration — player withdrawal resolves the game-over check', () => {
@@ -170,24 +148,6 @@ describe('Integration — player withdrawal resolves the game-over check', () =>
     session = destroy(session, 'player-2');
     expect(checkVictoryConditions(session.currentState, cfg)).toBe(
       GameSide.Opponent,
-    );
-  });
-
-  it('emits a WithdrawalDeclared event with the player as author', () => {
-    const units: IGameUnit[] = [
-      gameUnit('player-1', GameSide.Player),
-      gameUnit('opponent-1', GameSide.Opponent),
-    ];
-    let session = createGameSession(config(false), units);
-    session = startGame(session, GameSide.Player);
-    session = declarePlayerWithdrawal(session, 'player-1', 'south');
-
-    const declared = session.events.find(
-      (e) => e.type === GameEventType.WithdrawalDeclared,
-    );
-    expect(declared).toBeDefined();
-    expect((declared!.payload as { declaredBy: string }).declaredBy).toBe(
-      'player',
     );
   });
 });

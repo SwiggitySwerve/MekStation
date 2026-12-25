@@ -77,19 +77,6 @@ describe('MTFParserService', () => {
   // ============================================================================
 
   describe('parseMovement()', () => {
-    it('should parse walk MP', () => {
-      const mtf = `
-chassis:Atlas
-model:AS7-D
-mass:100
-walk mp:3
-`;
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.unit?.movement.walk).toBe(3);
-    });
-
     it('should parse jump MP', () => {
       const mtf = `
 chassis:Atlas

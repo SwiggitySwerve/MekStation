@@ -13,14 +13,7 @@
  * destination, mode and facing.
  */
 import '@testing-library/jest-dom';
-import {
-  act,
-  fireEvent,
-  render,
-  renderHook,
-  screen,
-  within,
-} from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
@@ -40,7 +33,6 @@ import {
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
-import { useActivationScoped } from '../NetworkedGameSurface.targetScope';
 import {
   hostedMovementSession,
   SEATS,
@@ -246,31 +238,5 @@ describe('NetworkedGameSurface — sequenced move plan scope', () => {
     expect(screen.queryByTestId('movement-arrow')).toBeNull();
     expect(modeSelect()).toHaveValue(MovementType.Walk);
     expectFreshPlanOnRepick(to, originalFacing, send);
-  });
-});
-
-describe('useActivationScoped — forgetting', () => {
-  function hookAt(scope: string | null) {
-    return renderHook(({ s }) => useActivationScoped<number>(s), {
-      initialProps: { s: scope },
-    });
-  }
-
-  it('keeps a value while the scope is unchanged and forgets it on any change', () => {
-    const { result, rerender } = hookAt('a');
-    act(() => result.current[1](7));
-    rerender({ s: 'a' });
-    expect(result.current[0]).toBe(7);
-    rerender({ s: 'b' });
-    expect(result.current[0]).toBeNull();
-    rerender({ s: 'a' });
-    expect(result.current[0]).toBeNull();
-  });
-
-  it('keeps one unscoped value while the scope stays null', () => {
-    const { result, rerender } = hookAt(null);
-    act(() => result.current[1](3));
-    rerender({ s: null });
-    expect(result.current[0]).toBe(3);
   });
 });

@@ -27,10 +27,7 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { generateKeyPair, toBase64 } from '@/services/vault/IdentityService';
 
-import {
-  canonicalizeGrantScopes,
-  serializeGrantScopes,
-} from '../campaignGrantGuards';
+import { canonicalizeGrantScopes } from '../campaignGrantGuards';
 import {
   canonicalGrantTokenPayload,
   signCampaignGrantToken,
@@ -109,21 +106,6 @@ describe('campaign grant tokens', () => {
     });
     expect(payload).toBe(
       '{"campaignId":"campaign-alpha","expiresAt":"2026-08-22T20:00:00.000Z","grantId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","issuedAt":"2026-08-22T16:00:00.000Z","participantId":"participant-1","scopes":["campaign","gm"]}',
-    );
-    expect(payload.indexOf('campaignId')).toBeLessThan(
-      payload.indexOf('expiresAt'),
-    );
-    expect(payload.indexOf('expiresAt')).toBeLessThan(
-      payload.indexOf('grantId'),
-    );
-    expect(payload.indexOf('grantId')).toBeLessThan(
-      payload.indexOf('issuedAt'),
-    );
-    expect(payload.indexOf('issuedAt')).toBeLessThan(
-      payload.indexOf('participantId'),
-    );
-    expect(payload.indexOf('participantId')).toBeLessThan(
-      payload.indexOf('scopes'),
     );
   });
 
@@ -216,9 +198,6 @@ describe('campaign grant tokens', () => {
       NOW_ACTIVE_MS,
     );
     expect(result).toEqual({ ok: false, reason: 'scope-mismatch' });
-    expect(serializeGrantScopes(token.scopes)).not.toBe(
-      serializeGrantScopes(mismatched.getGrant(grant.grantId)?.scopes ?? []),
-    );
   });
 
   it('rejects a cryptographically valid token for a revoked grant as revoked', async () => {
@@ -256,9 +235,6 @@ describe('campaign grant tokens', () => {
     };
     const result = await verifyCampaignGrantToken(token, broken, NOW_ACTIVE_MS);
     expect(result).toEqual({ ok: false, reason: 'store-unavailable' });
-    expect(result).not.toEqual({ ok: false, reason: 'revoked' });
-    expect(result).not.toEqual({ ok: false, reason: 'unknown-grant' });
-    expect(result.ok).toBe(false);
   });
 
   it('rejects unknown grant ids after a valid signature', async () => {

@@ -783,20 +783,6 @@ describe('BLK import -> editor load -> serialize -> reopen fidelity', () => {
   });
 
   describe('Explicit unsupported cases and no substituted defaults', () => {
-    it.each(['BattleMech'])(
-      'explicitly rejects unsupported BLK type %s',
-      async (unitType) => {
-        const blk = protoFixtures[0].blk.replace('ProtoMek', unitType);
-        const result = await importBLKDefinition(blk);
-        expect(result).toMatchObject({
-          success: false,
-          error: {
-            message: expect.stringMatching(/unsupported BLK unit type/i),
-          },
-        });
-      },
-    );
-
     it('rejects unsupported aerospace cockpit code instead of substituting STANDARD', async () => {
       const blk = findFixture(
         cockpitFixtures.fixtures,

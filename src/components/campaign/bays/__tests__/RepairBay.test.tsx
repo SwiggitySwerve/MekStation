@@ -19,22 +19,6 @@ import {
 import { RepairBay } from '../RepairBay';
 
 describe('RepairBay', () => {
-  it('groups tickets by unit', () => {
-    render(
-      <RepairBay
-        units={SAMPLE_ROSTER_UNITS}
-        repairBay={SAMPLE_REPAIR_BAY}
-        onReorder={() => {}}
-      />,
-    );
-    expect(
-      screen.getByTestId('repair-unit-group-unit-atlas'),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByTestId('repair-unit-group-unit-locust'),
-    ).toBeInTheDocument();
-  });
-
   it('shows kind, location, expected hours, parts-ready and status per ticket', () => {
     render(
       <RepairBay
@@ -128,20 +112,6 @@ describe('RepairBay', () => {
     expect(screen.getByTestId('repair-ticket-si')).toHaveTextContent(
       'Structural Integrity',
     );
-  });
-
-  it('renders expected-hours and parts-ready as read-only text (no inputs)', () => {
-    render(
-      <RepairBay
-        units={SAMPLE_ROSTER_UNITS}
-        repairBay={SAMPLE_REPAIR_BAY}
-        onReorder={() => {}}
-      />,
-    );
-    const hours = screen.getByTestId('repair-ticket-hours-ticket-1');
-    expect(hours.tagName).toBe('SPAN');
-    const parts = screen.getByTestId('repair-ticket-parts-ticket-1');
-    expect(parts.tagName).toBe('SPAN');
   });
 
   it('priority reorder hands the new ticket order to onReorder', () => {

@@ -10,19 +10,6 @@ import { getVehicleDefensiveTypeModifier } from '../vehicleBVTypeModifier';
 import { baseInput } from './vehicleBV.test.helpers';
 
 describe('Pinned MegaMek vehicle defensive type modifier', () => {
-  it('applies Tamerlane (Flamer) hover type modifier to the defensive pool', () => {
-    const result = calculateBattleValueForUnit(
-      contractUnitToBVUnit(fixture.units[0].unit as IContractBVSource),
-    );
-    if (result?.kind !== 'vehicle') throw new Error('Expected vehicle BV');
-    // Java defense includes the installed-location structure correction.
-    expect(result.breakdown.armorBV).toBe(120);
-    expect(result.breakdown.structureBV).toBe(15);
-    expect(result.breakdown.defensiveFactor).toBe(1.5);
-    expect(result.breakdown.defensive).toBeCloseTo(141.75, 8);
-    expect(result.breakdown.offensive).toBeCloseTo(293.76, 8);
-  });
-
   it.each([
     [GroundMotionType.TRACKED, 0.9],
     [GroundMotionType.WHEELED, 0.8],

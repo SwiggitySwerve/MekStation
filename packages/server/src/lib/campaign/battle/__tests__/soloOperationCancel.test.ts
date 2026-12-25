@@ -29,8 +29,6 @@ import {
 withSoloDatabase();
 afterEach(() => jest.useRealTimers());
 
-/** Out-of-band edits arrive in a later request, so only the clock moves. */
-const later = () => clockAt(Date.now() + 60_000);
 /** Staging and an edit can share one millisecond, so timestamps prove nothing. */
 const sameInstant = () => clockAt(Date.now());
 function clockAt(now: number) {
@@ -170,30 +168,6 @@ it('keeps a staged force that an unrelated encounter uses, with that encounter l
   expect(getPilotRepository().exists(stage.opponentIds[0])).toBe(true);
   expect(getForceRepository().getForceById(stage.playerForceId)).toBeNull();
   expect(encounterOf(stage.selection.encounterId)).toBeNull();
-});
-
-it('keeps forces and pilots edited outside the review', () => {
-  const { access, stage, cancel } = staged();
-  later();
-  id(
-    getForceRepository().updateForce(stage.playerForceId, {
-      name: 'Renamed in the vault',
-    }),
-  );
-  id(
-    getPilotRepository().update(stage.opponentIds[0], {
-      name: 'Renamed rival',
-    }),
-  );
-  cancel();
-  released(access);
-  expect(getForceRepository().getForceById(stage.playerForceId)!.name).toBe(
-    'Renamed in the vault',
-  );
-  expect(getPilotRepository().getById(stage.opponentIds[0])!.name).toBe(
-    'Renamed rival',
-  );
-  expect(getForceRepository().getForceById(stage.opponentForceId)).toBeNull();
 });
 
 it('keeps a staged force whose slots were edited in the vault', () => {

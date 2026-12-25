@@ -1,8 +1,6 @@
 /** Battle armor swarms a 'Mech in its own hex. */
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
-import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
-import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
 import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import {
   Facing,
@@ -20,9 +18,7 @@ import { dislodgeByFall } from '@/utils/gameplay/battlearmor/swarmDislodge';
 import { resolveJumpShakeOff } from '@/utils/gameplay/battlearmor/swarmSession';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { appendEvent } from '@/utils/gameplay/gameSession';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { movementStackingDecision } from '@/utils/gameplay/movement/stacking';
 import {
   calculatePhysicalToHit,
@@ -33,6 +29,7 @@ import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import { createMinimalGrid, toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { expectReloads } from './expectReloads';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 
@@ -114,26 +111,6 @@ function attached(): ICatalogBattle {
   return battle;
 }
 
-/** The battle's events read back as a saved log and folded again. */
-function expectReloads(battle: ICatalogBattle): void {
-  const { id, events, currentState } = session(battle);
-  const stored = events.map(
-    (event) =>
-      JSON.parse(
-        JSON.stringify(prepareEventForSerialization(event)),
-      ) as IGameEvent,
-  );
-  expect(deriveState(id, stored)).toEqual(currentState);
-  for (const event of stored) {
-    expect(() =>
-      acceptAttributedReplayEvent(
-        bindLegacyJsonImage('match-log-idb', 2, event),
-        'match-log-idb',
-      ),
-    ).not.toThrow();
-  }
-}
-
 it('attaches, cannot be shot, and damages its host every turn', () => {
   const battle = attached();
   expect(units(battle).attacker.combatState).toMatchObject({
@@ -163,7 +140,7 @@ it('attaches, cannot be shot, and damages its host every turn', () => {
     false,
   );
   expect(units(battle).target.armor.center_torso).toBe(before - damage);
-  expectReloads(battle);
+  expectReloads(session(battle));
 });
 
 it('rides its host and has a turn in the weapon phase only, to let go', () => {
@@ -245,7 +222,7 @@ it('lets go when ordered, and does no damage that turn', () => {
   expect(units(battle).attacker.combatState).not.toHaveProperty(
     'state.swarmingUnitId',
   );
-  expectReloads(battle);
+  expectReloads(session(battle));
 });
 
 it('is brushed off by an arm', () => {

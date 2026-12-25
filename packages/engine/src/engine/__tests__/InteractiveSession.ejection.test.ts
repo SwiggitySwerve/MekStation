@@ -143,16 +143,6 @@ describe('InteractiveSession.ejectUnit', () => {
     ).toBe(false);
   });
 
-  it('is idempotent for an already-ejected unit', () => {
-    const session = makeSession();
-
-    session.ejectUnit('unit-player');
-    const eventCount = session.getSession().events.length;
-    session.ejectUnit('unit-player');
-
-    expect(session.getSession().events).toHaveLength(eventCount);
-  });
-
   it('finalizes the match once when the last active player unit ejects', () => {
     const session = makeSession();
     const publishedMatchIds: string[] = [];

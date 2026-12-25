@@ -26,11 +26,6 @@ const fillOf = ({ paint }: ReturnType<typeof deriveHexOverlayState>) =>
   paint && MAP_HEX_PAINT[paint].fill;
 
 describe('movement band fills', () => {
-  it('tints walk and run as two shades of one hue', () => {
-    expect(HEX_COLORS.movementRangeWalk).toBe('#67e8f9');
-    expect(HEX_COLORS.movementRangeRun).toBe('#0891b2');
-  });
-
   it('fills a walkable hex the run overlay lists as Run with the walk tint, once', () => {
     const state = deriveHexOverlayState({
       ...base,

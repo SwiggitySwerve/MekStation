@@ -1,4 +1,4 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest } from 'next';
 /**
  * Replay Library encounter-game persist API route — handler tests.
  *
@@ -46,6 +46,11 @@ import {
 } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { enableTestMode } from '@/utils/logger';
+
+import {
+  createMockRequest as createGetRequest,
+  createMockResponse,
+} from '../nextApiMocks';
 
 // =============================================================================
 // Module mock — must precede the handler import.
@@ -105,31 +110,10 @@ const mockedPersistEncounterGame = persistEncounterGame as jest.MockedFunction<
 // Test Helpers
 // =============================================================================
 
-interface MockNextApiResponse extends NextApiResponse {
-  status: jest.Mock;
-  json: jest.Mock;
-  setHeader: jest.Mock;
-}
-
 function createMockRequest(
   overrides: Partial<NextApiRequest> = {},
 ): NextApiRequest {
-  return {
-    method: 'POST',
-    query: {},
-    body: {},
-    headers: {},
-    ...overrides,
-  } as NextApiRequest;
-}
-
-function createMockResponse(): MockNextApiResponse {
-  const res: Partial<MockNextApiResponse> = {
-    status: jest.fn().mockReturnThis(),
-    json: jest.fn().mockReturnThis(),
-    setHeader: jest.fn().mockReturnThis(),
-  };
-  return res as MockNextApiResponse;
+  return createGetRequest({ method: 'POST', ...overrides });
 }
 
 async function makeTmpReports(): Promise<string> {

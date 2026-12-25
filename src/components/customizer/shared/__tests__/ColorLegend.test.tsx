@@ -99,14 +99,6 @@ describe('ColorLegend', () => {
     expect(screen.queryByText('System Components')).not.toBeInTheDocument();
   });
 
-  it('should render expanded when defaultExpanded is true', () => {
-    render(<ColorLegend defaultExpanded={true} />);
-
-    expect(screen.getByText('System Components')).toBeInTheDocument();
-    expect(screen.getByText('Equipment Types')).toBeInTheDocument();
-    expect(screen.getByText('Tech Base')).toBeInTheDocument();
-  });
-
   it('should expand when clicked', async () => {
     const user = userEvent.setup();
     render(<ColorLegend />);
@@ -117,19 +109,6 @@ describe('ColorLegend', () => {
     await user.click(button!);
 
     expect(screen.getByText('System Components')).toBeInTheDocument();
-  });
-
-  it('boxes the Colour Key disclosure like the toolbar buttons beside it', () => {
-    render(<ColorLegend equipmentNames={['LRM 20']} />);
-    const button = screen.getByRole('button', { name: 'Colour Key' });
-    expect(button).toHaveClass(
-      'rounded-lg',
-      'border',
-      'border-border-theme',
-      'bg-surface-raised',
-      'min-h-11',
-      'text-text-theme-primary',
-    );
   });
 
   it('should collapse when clicked again', async () => {

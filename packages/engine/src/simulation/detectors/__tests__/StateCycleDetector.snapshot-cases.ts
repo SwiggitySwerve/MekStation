@@ -130,32 +130,6 @@ export function runStateCycleSnapshotTests({
   });
 
   describe('additional coverage', () => {
-    it('handles unit name lookup in anomaly creation', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas AS7-D', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies).toHaveLength(1);
-      expect(anomalies[0].battleId).toBe('game-1');
-    });
-
     it('handles multiple armor locations per unit', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },

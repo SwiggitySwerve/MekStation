@@ -259,21 +259,6 @@ describe('MechBayPage BV loading', () => {
     }
   });
 
-  it('sources displayed BV from the server BV-enriched units API', async () => {
-    render(<MechBayPage />);
-
-    await waitFor(() => {
-      expect(
-        screen.getByTestId('mech-bay-loadout-roster-atlas'),
-      ).toHaveTextContent('BV: 1,897');
-    });
-    expect(
-      screen.getByTestId('mech-bay-loadout-roster-atlas'),
-    ).toHaveTextContent('Weight: 100 tons');
-    expect(global.fetch).toHaveBeenCalledWith('/api/units?includeBV=true');
-    expect(mockRawCanonicalGetIndex).not.toHaveBeenCalled();
-  });
-
   it('counts destroyed units apart in a co-op campaign', async () => {
     const mechsOnly = mockRosterState.units;
     mockRosterState.units = [

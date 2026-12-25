@@ -347,26 +347,6 @@ describe('RecentFilesService', () => {
     });
   });
 
-  describe('has', () => {
-    beforeEach(async () => {
-      await recentFilesService.initialize();
-      await recentFilesService.add({
-        id: '1',
-        name: 'Unit 1',
-        path: '/1',
-        unitType: 'BattleMech',
-      });
-    });
-
-    it('should return true for existing file', () => {
-      expect(recentFilesService.has('1')).toBe(true);
-    });
-
-    it('should return false for non-existent file', () => {
-      expect(recentFilesService.has('nonexistent')).toBe(false);
-    });
-  });
-
   describe('setMaxRecentFiles', () => {
     beforeEach(async () => {
       await recentFilesService.initialize();

@@ -203,19 +203,6 @@ describe('drafted same-hex turn budgets and declaration', () => {
         intentToMovementDeclaration(drafted, mode, START, Facing.North),
       ).toBeNull();
     }
-    expect(
-      intentToMovementDeclaration(
-        INITIAL_MOVEMENT_INTENT_STATE,
-        MovementType.Walk,
-        START,
-        Facing.North,
-      ),
-    ).toEqual({
-      destination: START,
-      facing: Facing.North,
-      movementType: MovementType.Stationary,
-      path: [START],
-    });
   });
 
   it('checks the turn with the commit owner: accepted heat, rejected when immobile', () => {

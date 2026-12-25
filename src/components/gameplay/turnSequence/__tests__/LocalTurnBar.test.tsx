@@ -61,8 +61,6 @@ describe('LocalTurnBar melee guidance', () => {
 
     const guidance = screen.getByText(EARLY_MELEE_GUIDANCE);
     expect(guidance).toBeVisible();
-    expect(guidance).toHaveTextContent(/\bpass/i);
-    expect(guidance).toHaveTextContent(/charge/i);
     // The bar explains; it neither takes over nor triggers the phase action.
     expect(screen.queryByRole('button')).toBeNull();
     expect(

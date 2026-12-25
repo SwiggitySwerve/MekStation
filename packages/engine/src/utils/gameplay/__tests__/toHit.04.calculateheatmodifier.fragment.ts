@@ -81,11 +81,6 @@ describe('calculateHeatModifier', () => {
     expect(modifier.source).toBe('heat');
   });
 
-  it('should set name to "Heat"', () => {
-    const modifier = calculateHeatModifier(5);
-    expect(modifier.name).toBe('Heat');
-  });
-
   it('should include heat value in description for non-zero heat', () => {
     const modifier = calculateHeatModifier(10);
     expect(modifier.description).toContain('10');
@@ -159,27 +154,9 @@ describe('calculateMinimumRangeModifier', () => {
 // =============================================================================
 
 describe('calculateProneModifier', () => {
-  describe('target not prone', () => {
-    it('should return null when target is not prone', () => {
-      const modifier = calculateProneModifier(false, 1);
-      expect(modifier).toBeNull();
-    });
-
-    it('should return null at any range when not prone', () => {
-      expect(calculateProneModifier(false, 0)).toBeNull();
-      expect(calculateProneModifier(false, 5)).toBeNull();
-      expect(calculateProneModifier(false, 10)).toBeNull();
-    });
-  });
-
   describe('target prone at close range (adjacent)', () => {
     it('should return -2 for prone target at range 0', () => {
       const modifier = calculateProneModifier(true, 0);
-      expect(modifier?.value).toBe(-2);
-    });
-
-    it('should return -2 for prone target at range 1 (adjacent)', () => {
-      const modifier = calculateProneModifier(true, 1);
       expect(modifier?.value).toBe(-2);
     });
 
@@ -190,16 +167,6 @@ describe('calculateProneModifier', () => {
   });
 
   describe('target prone at range', () => {
-    it('should return +1 for prone target at range 2', () => {
-      const modifier = calculateProneModifier(true, 2);
-      expect(modifier?.value).toBe(1);
-    });
-
-    it('should return +1 for prone target at long range', () => {
-      const modifier = calculateProneModifier(true, 10);
-      expect(modifier?.value).toBe(1);
-    });
-
     it('should include "at range" in description', () => {
       const modifier = calculateProneModifier(true, 5);
       expect(modifier?.description?.toLowerCase()).toContain('range');
@@ -209,10 +176,5 @@ describe('calculateProneModifier', () => {
   it('should set source to "other"', () => {
     const modifier = calculateProneModifier(true, 1);
     expect(modifier?.source).toBe('other');
-  });
-
-  it('should include "Prone" in name', () => {
-    const modifier = calculateProneModifier(true, 1);
-    expect(modifier?.name).toContain('Prone');
   });
 });

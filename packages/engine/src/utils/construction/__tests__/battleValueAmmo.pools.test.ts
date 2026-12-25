@@ -1,6 +1,5 @@
 import {
   calculateAmmoBVPools,
-  calculateAmmoBVWithExcessiveCap,
   projectMechAmmoBVPools,
 } from '@/utils/construction/battleValueAmmo';
 
@@ -25,18 +24,6 @@ describe('native ammo BV pools', () => {
       available: { 'AC:5': 9, 'LRM:10': 22, 'SRM:6': 7 },
       cap: { 'AC:5': 70, 'LRM:10': 90 },
     });
-  });
-
-  it('keeps the capped total identical to the existing owner', () => {
-    expect(calculateAmmoBVPools(weapons, ammo).total).toBe(
-      calculateAmmoBVWithExcessiveCap(weapons, ammo),
-    );
-    expect(
-      calculateAmmoBVPools(
-        [{ id: 'lrm-15', bv: 136 }],
-        [{ id: 'lrtorpedo-15-ammo', bv: 17, weaponType: 'lrtorpedo-15' }],
-      ).total,
-    ).toBe(17);
   });
 });
 

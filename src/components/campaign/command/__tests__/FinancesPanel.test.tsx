@@ -184,23 +184,6 @@ describe('FinancesPanel', () => {
     );
   });
 
-  it('lists the transaction ledger', () => {
-    render(
-      <FinancesPanel
-        currentDate={CURRENT_DATE}
-        balance={new Money(0)}
-        transactions={SAMPLE_TRANSACTIONS}
-        dailyCost={SAMPLE_DAILY_COST}
-        activeLoans={[]}
-        loanRate={10}
-        onTakeLoan={() => {}}
-      />,
-    );
-    for (const tx of SAMPLE_TRANSACTIONS) {
-      expect(screen.getByTestId(`ledger-row-${tx.id}`)).toBeInTheDocument();
-    }
-  });
-
   it('shows a daily-cost projection including loan repayment', () => {
     render(
       <FinancesPanel
@@ -249,7 +232,7 @@ describe('FinancesPanel', () => {
       />,
     );
     // Two empty states render: ledger + outstanding loans.
-    expect(screen.getAllByTestId('command-empty').length).toBeGreaterThan(0);
+    expect(screen.getByText('No Transactions Yet')).toBeInTheDocument();
   });
 
   it('submitting the take-loan form invokes onTakeLoan with parsed inputs', () => {

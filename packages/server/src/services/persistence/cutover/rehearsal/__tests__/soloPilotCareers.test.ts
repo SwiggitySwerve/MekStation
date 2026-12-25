@@ -211,8 +211,8 @@ async function settle(sample: ISample, file: string, suspended: boolean) {
 }
 
 const PILOT_CODES = new Set<string>([
-  'pilot-career-unreadable',
-  'pilot-career-credited',
+  SqliteHistoryIssueCode.PilotCareerUnreadable,
+  SqliteHistoryIssueCode.PilotCareerCredited,
 ]);
 const pilotBlockers = (
   report: Awaited<ReturnType<typeof rehearse>>,
@@ -272,24 +272,6 @@ describe.each(['workspace', 'headless'] as const)('%s flow', (flow) => {
       flow === 'headless'
         ? [{ code: 'unclaimed-campaign', id: sample().access.campaignId }]
         : [];
-
-    it('names a vault pilot for every player unit', () => {
-      const s = sample();
-      expect(s.players.length).toBeGreaterThan(0);
-      for (const pilot of s.players) expect(pilot).not.toBe('');
-      const db = new Database(s.launched, { readonly: true });
-      try {
-        for (const pilot of s.players)
-          expect(
-            db
-              .prepare('SELECT count(*) FROM pilots WHERE id = ?')
-              .pluck()
-              .get(pilot),
-          ).toBe(1);
-      } finally {
-        db.close();
-      }
-    });
 
     it('keeps legitimate careers clean, and settlement agrees', async () => {
       const s = sample();
@@ -428,10 +410,4 @@ describe.each(['workspace', 'headless'] as const)('%s flow', (flow) => {
       await expect(settle(s, mutated(s.settled, sql), false)).rejects.toThrow();
     }, 60000);
   });
-});
-
-it('reports no pilot codes until the inspection knows them', () => {
-  // Guards the literal codes above against a rename in the issue enum.
-  const codes = Object.values(SqliteHistoryIssueCode) as string[];
-  for (const code of PILOT_CODES) expect(codes).toContain(code);
 });

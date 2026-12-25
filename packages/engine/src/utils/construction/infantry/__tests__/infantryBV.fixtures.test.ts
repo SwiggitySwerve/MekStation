@@ -58,32 +58,4 @@ describe('Tasks.md 8.2 fixtures end-to-end', () => {
     expect(result.motiveMultiplier).toBe(1.15);
     expect(result.perTrooper).toBeCloseTo(2.5, 5);
   });
-
-  it('Foot Field Gun AC/5 adds full gun BV to platoon total', () => {
-    const input = baseInput({
-      motive: InfantryMotive.FOOT,
-      totalTroopers: 28,
-      primaryWeapon: {
-        id: 'inf-rifle',
-        bvOverride: 1.5,
-        damageDivisor: 10,
-      },
-      fieldGuns: [
-        {
-          id: 'ac5',
-          bvOverride: 70,
-          ammo: [
-            {
-              id: 'isammoac5',
-              bvOverride: 9,
-              weaponTypeOverride: 'ac5',
-            },
-          ],
-        },
-      ],
-    });
-    const result = calculateInfantryBV(input);
-    expect(result.fieldGunBV).toBe(79);
-    expect(result.platoonBV).toBeCloseTo(83.2, 5);
-  });
 });

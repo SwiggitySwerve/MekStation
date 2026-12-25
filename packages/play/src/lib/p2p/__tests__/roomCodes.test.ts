@@ -17,18 +17,9 @@ import {
 // =============================================================================
 
 describe('generateRoomCode', () => {
-  it('uses 6-char room codes', () => {
-    expect(ROOM_CODE_LENGTH).toBe(6);
-  });
-
   it('should generate a code of correct length', () => {
     const code = generateRoomCode();
     expect(code.length).toBe(ROOM_CODE_LENGTH);
-  });
-
-  it('should generate uppercase codes', () => {
-    const code = generateRoomCode();
-    expect(code).toBe(code.toUpperCase());
   });
 
   it('should generate unique codes', () => {

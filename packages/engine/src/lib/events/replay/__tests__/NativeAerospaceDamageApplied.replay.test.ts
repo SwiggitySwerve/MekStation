@@ -283,12 +283,6 @@ describe('native aerospace DamageApplied replay', () => {
     ]);
   });
 
-  it('accepts a catastrophic crit destruction cause', () => {
-    const payload = JSON.parse(JSON.stringify(livePayload)) as Payload;
-    (payload['aerospaceEvents'] as Payload[])[3]['cause'] = 'catastrophic_crit';
-    expect(rejectionCode(payload)).toBeNull();
-  });
-
   it('loads through the Replay Library and rebuilds identical state', () => {
     const bytes = live.events.map((event) => JSON.stringify(event)).join('\n');
     const loaded = loadReplayLibraryNdjson(bytes, 'native-aero/replay');

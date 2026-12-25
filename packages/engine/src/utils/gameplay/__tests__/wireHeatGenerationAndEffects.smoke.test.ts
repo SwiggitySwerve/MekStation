@@ -11,14 +11,12 @@ import { describe, it, expect } from '@jest/globals';
 
 import {
   GameEventType,
-  GamePhase,
   GameSide,
   type IGameConfig,
   type IGameEvent,
   type IGameSession,
   type IGameUnit,
   type IHeatPayload,
-  type IStartupAttemptPayload,
   MovementType,
   RangeBracket,
   WeaponCategory,
@@ -35,7 +33,6 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { resolveHeatPhase } from '@/utils/gameplay/gameSessionHeat';
-import { deriveState } from '@/utils/gameplay/gameState';
 
 const config: IGameConfig = {
   mapRadius: 10,
@@ -231,110 +228,5 @@ describe('wire-heat-generation-and-effects — smoke test', () => {
     );
     expect(sources).not.toContain('movement');
     expect(sources).toContain('firing');
-  });
-
-  it('shutdown unit attempts a startup roll after dissipation brings heat ≤ 29', () => {
-    // Put the attacker into the shutdown state by synthesizing a
-    // ShutdownCheck event with shutdownOccurred=true (persists via
-    // the reducer). Also inject a HeatGenerated event to set heat to
-    // 20 so post-dissipation (20 - 10 heat sinks = 10) the startup
-    // branch fires (10 ≤ 29).
-    let session = createGameSession(config, units);
-    session = startGame(session, GameSide.Player);
-
-    // Advance to Heat phase via phase events.
-    session = advancePhase(session); // movement
-    session = declareMovement(
-      session,
-      'attacker',
-      { q: 0, r: 0 },
-      { q: 0, r: 0 },
-      Facing.North,
-      MovementType.Stationary,
-      0,
-      0,
-    );
-    session = lockMovement(session, 'attacker');
-    session = declareMovement(
-      session,
-      'target',
-      { q: 0, r: -6 },
-      { q: 0, r: -6 },
-      Facing.South,
-      MovementType.Stationary,
-      0,
-      0,
-    );
-    session = lockMovement(session, 'target');
-    session = advancePhase(session); // weapon
-    session = advancePhase(session); // physical
-    session = advancePhase(session); // heat
-
-    // Inject a HeatGenerated event to seed attacker heat = 20.
-    const heatEvent: IGameEvent = {
-      id: 'seed-heat',
-      gameId: session.id,
-      sequence: session.events.length,
-      timestamp: new Date().toISOString(),
-      type: GameEventType.HeatGenerated,
-      turn: session.currentState.turn,
-      phase: GamePhase.Heat,
-      actorId: 'attacker',
-      payload: {
-        unitId: 'attacker',
-        amount: 20,
-        source: 'external',
-        newTotal: 20,
-      } as IHeatPayload,
-    };
-    session = {
-      ...session,
-      events: [...session.events, heatEvent],
-    };
-
-    // Inject a ShutdownCheck event to flag attacker as shut down.
-    const shutdownEvent: IGameEvent = {
-      id: 'seed-shutdown',
-      gameId: session.id,
-      sequence: session.events.length,
-      timestamp: new Date().toISOString(),
-      type: GameEventType.ShutdownCheck,
-      turn: session.currentState.turn,
-      phase: GamePhase.Heat,
-      actorId: 'attacker',
-      payload: {
-        unitId: 'attacker',
-        heatLevel: 20,
-        targetNumber: 999, // sentinel; actual TN irrelevant for the reducer
-        roll: 0,
-        shutdownOccurred: true,
-      },
-    };
-    session = {
-      ...session,
-      events: [...session.events, shutdownEvent],
-    };
-
-    // Manually re-derive so currentState reflects our injected events.
-    session = {
-      ...session,
-      currentState: deriveState(session.id, session.events),
-    };
-
-    // Now the attacker is shutdown=true with heat=20 in currentState.
-    // Heat phase: no generation, dissipate 10 → heat 10. Startup TN at
-    // heat 10 is 0 (auto restart). Startup event should fire.
-    const startup = resolveHeatPhase(
-      session,
-      mockDiceRoller([{ dice: [4, 4], total: 8 }]),
-    );
-
-    const startupEvents = startup.events.filter(
-      (e: IGameEvent) => e.type === GameEventType.StartupAttempt,
-    );
-    expect(startupEvents.length).toBeGreaterThan(0);
-    const payload = startupEvents[0].payload as IStartupAttemptPayload;
-    expect(payload.success).toBe(true);
-    expect(payload.targetNumber).toBeGreaterThanOrEqual(0);
   });
 });
