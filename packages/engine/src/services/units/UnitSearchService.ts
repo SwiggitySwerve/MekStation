@@ -6,6 +6,7 @@
 
 import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
 
+import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot';
 import {
   formatUnitReference,
   isUnitFamily,
@@ -156,6 +157,7 @@ const listSavedDesigns = sharePending(() => customUnitApiService.list());
 /** One stock unit from its own file, or undefined when the catalog has none. */
 const readStockLabel = sharePending(
   async (ref: string): Promise<UnitLabel | undefined> => {
+    if (isCustomCombatReference(ref)) return undefined;
     const { id, family = 'battlemechs' } = parseUnitReference(ref);
     const response = await fetch(
       `/api/units?id=${encodeURIComponent(id)}&family=${family}`,

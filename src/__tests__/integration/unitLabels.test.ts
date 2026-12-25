@@ -177,6 +177,8 @@ it('names saved, edited and restored designs as the list does', async () => {
     'Atlas AS7-D',
   ]);
   expect(lists(asked)).toEqual([]);
+  // The catalog has no saved design; asking it logs an error in the browser.
+  expect(asked.filter((url) => url.includes('id=custom-'))).toEqual([]);
 
   // Deleted, and put back by a restored backup.
   const db = getSQLiteService().getDatabase();
