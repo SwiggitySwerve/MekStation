@@ -1,7 +1,7 @@
 /**
  * Fresh Construction No-Instant-Defeat Trust Anchor — seam (c)
  *
- * `add-seam-trust-anchor-journeys` W2 group 4. Materializes ONE fresh NvN
+ * `add-seam-trust-anchor-journeys` W2 group 4. Materializes ONE fresh
  * encounter (design D3) whose player force fields >=2 units sharing one
  * canonical `unitRef`, then launches it from the pre-battle route with an
  * explicit `?seed=1337` query param TWICE — two independent page loads of
@@ -25,9 +25,10 @@
  * `createCampaignViaWizard`'s generic round-robin roster step, whose
  * wraparound duplicate (once `rosterSize` exceeds the wizard's 4
  * templates) would not be among the 4 units the launch page ticks
- * (`PRESELECTED_UNITS`, `missionReadinessProjection.ts`). The seeded OpFor mirrors the
- * player roster's SIZE only, never its composition
- * (`selectOpponentUnits`, `materializeCampaignMissionEncounter.ts:339-342`).
+ * (`PRESELECTED_UNITS`, `missionReadinessProjection.ts`). The enemy is drawn
+ * by Battle Value with the campaign's id in the seed
+ * (`selectBattleOpponents`), so its size differs between runs; the expected
+ * number comes from the launched forces.
  *
  * Assertion doctrine (design D5): hard blocking assertions only, counted
  * by distinct unit ids (never DOM node totals), run-to-run equality
@@ -52,6 +53,7 @@ import {
   createSeamMaterializedRowTracker,
   createUniqueSeamCampaignWithMirroredRoster,
   deleteSeamMaterializedRows,
+  launchedForces,
   launchSelectedRosterToPreBattle,
   openSeamMissionLaunchBriefing,
   selectAllRosterUnits,
@@ -87,17 +89,6 @@ const TOTAL_PHASE_ADVANCES = PHASES_PER_ROUND * ROUNDS_TO_DRIVE;
 // e2e convention of never importing product `@/types` into spec files
 // (see `e2e/active-session-recovery.spec.ts`, `e2e/campaign-flow.spec.ts`);
 // only the fields actually read/asserted are declared.
-interface ForceReferenceShape {
-  readonly forceId: string;
-}
-
-interface EncounterGetResponse {
-  readonly encounter: {
-    readonly playerForce?: ForceReferenceShape | null;
-    readonly opponentForce?: ForceReferenceShape | null;
-  };
-}
-
 interface ExposedUnitGameState {
   readonly side?: string;
   readonly destroyed?: boolean;
@@ -173,7 +164,7 @@ test.afterAll(async ({}, testInfo) => {
  * prefix, counted by the DISTINCT id suffix rather than DOM node totals
  * (spec scenario "Seeded launch constructs a full battle with distinct
  * unit identities" explicitly forbids the latter — the #1019 collapse
- * signature is N-not-2N, not a raw node count).
+ * signature is one id for two units, not a raw node count).
  */
 async function distinctUnitIds(
   page: Page,
@@ -231,7 +222,7 @@ async function launchSeededInteractiveBattle(
     .toBe(expectedIdentities);
   expect(
     await distinctUnitIds(page, 'rail-unit-'),
-    'the turn rail and the map must expose the same 2N unit identities',
+    'the turn rail and the map must expose the same unit identities',
   ).toEqual(await distinctUnitIds(page, 'unit-token-'));
   await closeBattleRoster(page);
 }
@@ -337,26 +328,17 @@ async function materializeFreshEncounter(
   const launch = await launchSelectedRosterToPreBattle(page);
   tracker.encounterIds.add(launch.encounterId);
 
-  // Resolve the materialized force ids for cleanup as early as possible,
-  // mirroring `e2e/seam-roster-materialization-handoff.spec.ts` — a
-  // failure below still leaves both forces tracked.
-  const encounterResponse = await page.request.get(
-    `/api/encounters/${encodeURIComponent(launch.encounterId)}`,
+  // Track the forces for cleanup before the battle can fail.
+  const { forceIds, units } = await launchedForces(
+    page,
+    launch.encounterId,
+    selectedUnitCount,
   );
-  expect(
-    encounterResponse.ok(),
-    `GET encounter returned ${encounterResponse.status()}`,
-  ).toBeTruthy();
-  const encounterBody =
-    (await encounterResponse.json()) as EncounterGetResponse;
-  const playerForceId = encounterBody.encounter.playerForce?.forceId;
-  const opponentForceId = encounterBody.encounter.opponentForce?.forceId;
-  if (playerForceId) tracker.forceIds.add(playerForceId);
-  if (opponentForceId) tracker.forceIds.add(opponentForceId);
+  for (const id of forceIds) tracker.forceIds.add(id);
 
   return {
     encounterId: launch.encounterId,
-    expectedUnitIdentities: selectedUnitCount * 2,
+    expectedUnitIdentities: units,
   };
 }
 
