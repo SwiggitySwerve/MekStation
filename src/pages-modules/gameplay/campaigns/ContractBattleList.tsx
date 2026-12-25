@@ -18,7 +18,7 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import { useUnfinishedBattles } from '../games/useUnfinishedBattles';
 import { battleFacts } from './missionContractDisplay';
-import { SettleBattleButton } from './SettleBattleButton';
+import { GIVES_UP_RUNNING, SettleBattleButton } from './SettleBattleButton';
 
 export function ContractBattleList({
   campaignId,
@@ -38,7 +38,7 @@ export function ContractBattleList({
   const [error, setError] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
   const battles = openBattles(contract);
-  const running = useUnfinishedBattles({
+  const { battles: running } = useUnfinishedBattles({
     encounterIds: battles.flatMap(({ encounterId }) => encounterId ?? []),
   });
   if (battles.length === 0) return null;
@@ -84,7 +84,11 @@ export function ContractBattleList({
                     Decline
                   </Button>
                 )}
-                <SettleBattleButton contract={contract} battle={battle} />
+                <SettleBattleButton
+                  contract={contract}
+                  battle={battle}
+                  running={started !== undefined}
+                />
                 {!fought && (
                   <Link
                     prefetch={false}
@@ -123,6 +127,14 @@ export function ContractBattleList({
           setDeclining(null);
         }}
       >
+        {running?.some(
+          ({ encounterId }) =>
+            encounterId &&
+            battles.some(
+              (battle) =>
+                battle.id === declining && battle.encounterId === encounterId,
+            ),
+        ) && `${GIVES_UP_RUNNING} `}
         {battles.some(
           (battle) => battle.id === declining && !refusalCounts(battle),
         )

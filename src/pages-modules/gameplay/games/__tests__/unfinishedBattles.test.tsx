@@ -7,6 +7,7 @@ import React from 'react';
 import type { IEncounter } from '@/types/encounter';
 
 import { MatchLogStorage, matchLogStorage } from '@/lib/p2p/matchLogStorage';
+import GamesListPage from '@/pages/gameplay/games';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { EncounterStatus } from '@/types/encounter';
 import {
@@ -24,8 +25,12 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
-import { UnfinishedBattleList } from '../UnfinishedBattleList';
 import { findUnfinishedBattles } from '../unfinishedBattles';
+
+jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
+const mainButton = () =>
+  screen.getByRole('button', { name: 'New Game (Demo)' });
 
 globalThis.structuredClone ??= <T,>(value: T): T =>
   JSON.parse(JSON.stringify(value)) as T;
@@ -118,18 +123,22 @@ async function store(
 }
 
 let server: Record<string, unknown> = {};
+let broken: Record<string, true> = {};
 const encounter = (id: string, change: Partial<IEncounter>): void => {
   server[`/api/encounters/${id}`] = {
     encounter: { id, status: EncounterStatus.Launched, ...change },
   };
 };
 const names = async (): Promise<string[]> =>
-  (await findUnfinishedBattles()).map(({ id }) => id);
+  (await findUnfinishedBattles()).battles.map(({ id }) => id);
 
 beforeEach(() => {
   server = {};
+  broken = {};
   global.fetch = jest.fn(async (url: string) => ({
-    ok: url in server,
+    ok: url in server && !(url in broken),
+    status: url in broken ? 500 : url in server ? 200 : 404,
+    text: async () => '',
     json: async () => server[url] ?? { error: 'not found' },
   })) as never;
   matchLogStorage.close();
@@ -139,7 +148,7 @@ beforeEach(() => {
 it('names a battle by its sides, with its turn, phase and last order', async () => {
   await store('older', { playedOn: 1 });
   await store('newer', { playedOn: 2 });
-  expect(await findUnfinishedBattles()).toEqual([
+  expect((await findUnfinishedBattles()).battles).toEqual([
     {
       id: 'newer',
       name: 'Atlas AS7-D +1 more vs Locust LCT-1V',
@@ -150,7 +159,7 @@ it('names a battle by its sides, with its turn, phase and last order', async () 
     },
     expect.objectContaining({ id: 'older' }),
   ]);
-  expect(await findUnfinishedBattles({ limit: 1 })).toHaveLength(1);
+  expect((await findUnfinishedBattles({ limit: 1 })).battles).toHaveLength(1);
   expect(global.fetch).not.toHaveBeenCalled();
 });
 
@@ -170,9 +179,10 @@ it('keeps only the battle its encounter is running', async () => {
     status: EncounterStatus.Completed,
   });
   expect(await names()).toEqual(['running']);
-  expect(await findUnfinishedBattles({ encounterIds: ['enc-other'] })).toEqual(
-    [],
-  );
+  expect(await findUnfinishedBattles({ encounterIds: ['enc-other'] })).toEqual({
+    battles: [],
+    incomplete: false,
+  });
 });
 
 it("keeps a campaign's battle while the contract still waits for it", async () => {
@@ -214,7 +224,7 @@ it("keeps a campaign's battle while the contract still waits for it", async () =
       ],
     },
   };
-  expect(await findUnfinishedBattles()).toEqual([
+  expect((await findUnfinishedBattles()).battles).toEqual([
     expect.objectContaining({
       name: 'Border Raid: open',
       encounterId: 'enc-open',
@@ -225,14 +235,32 @@ it("keeps a campaign's battle while the contract still waits for it", async () =
 
 it('lists the newest five and the rest behind Show All', async () => {
   for (let n = 1; n <= 7; n++) await store(`battle-${n}`, { playedOn: n });
-  render(<UnfinishedBattleList />);
+  render(<GamesListPage />);
   expect(await screen.findAllByRole('listitem')).toHaveLength(5);
   expect(
     screen.getAllByRole('link', {
       name: 'Continue Atlas AS7-D +1 more vs Locust LCT-1V',
     })[0],
   ).toHaveAttribute('href', '/gameplay/games/battle-7');
+  // Continue is the page's one yellow button.
+  expect(mainButton()).not.toHaveClass('bg-accent');
   fireEvent.click(screen.getByRole('button', { name: 'Show All' }));
   await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(7));
   expect(screen.queryByRole('button', { name: 'Show All' })).toBeNull();
+});
+
+it('says when a battle could not be checked, and reads it again', async () => {
+  await store('running', { config: { encounterId: 'enc-running' } });
+  encounter('enc-running', { gameSessionId: 'running' });
+  broken = { '/api/encounters/enc-running': true };
+  render(<GamesListPage />);
+  expect(
+    await screen.findByText('Some unfinished battles could not be loaded.'),
+  ).toBeVisible();
+  expect(screen.queryByRole('listitem')).toBeNull();
+  expect(mainButton()).toHaveClass('bg-accent');
+  broken = {};
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(await screen.findByRole('listitem')).toBeVisible();
+  expect(screen.queryByText(/could not be loaded/)).toBeNull();
 });
