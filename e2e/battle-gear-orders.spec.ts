@@ -624,7 +624,7 @@ test('a Stuka takes bombs aboard and drops them out of a dive @game', async ({
     await openOrders(page);
     await fly.scrollIntoViewIfNeeded();
     await expect(fly).toBeInViewport({ ratio: 1 });
-    await expect(flight.getByText(/5 of \d+ bombs aboard/)).toBeVisible();
+    await expect(flight.getByText(/5 of \d+ bomb points used/)).toBeVisible();
   });
   await fly.click();
   await expect

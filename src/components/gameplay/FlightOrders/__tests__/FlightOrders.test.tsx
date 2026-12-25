@@ -80,7 +80,7 @@ describe('FlightOrders', () => {
     expect(screen.getByTestId('flight-summary')).toHaveTextContent('of 6 safe');
     press('Increase HE Bombs');
     press('Increase Cluster Bombs');
-    expect(screen.getByText(/2 of 2 bombs aboard/)).toHaveTextContent(
+    expect(screen.getByText(/2 of 2 bomb points used/)).toHaveTextContent(
       'They add 25 to its Battle Value.',
     );
     expect(
@@ -104,9 +104,9 @@ describe('FlightOrders', () => {
     ).toBeNull();
     press('Increase Bay: HE Bombs');
     press('Increase Bay: HE Bombs');
-    expect(screen.getByText(/2 of 2 in the bomb bay/)).toHaveTextContent(
-      'They add 24 to its Battle Value.',
-    );
+    expect(
+      screen.getByText(/2 of 2 points used in the bomb bay/),
+    ).toHaveTextContent('They add 24 to its Battle Value.');
     expect(
       screen.getByRole('button', { name: 'Increase Bay: Cluster Bombs' }),
     ).toBeDisabled();

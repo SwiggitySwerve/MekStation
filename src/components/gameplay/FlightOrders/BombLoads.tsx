@@ -10,9 +10,11 @@ import {
   BOMB_TYPES,
   bombBattleValue,
   bombCount,
+  bombPoints,
   bombsInStores,
   bombsOf,
   bombsToLoad,
+  pointsOf,
 } from '@/utils/gameplay/aerospace/bombs';
 
 import { BOMB_LABELS } from '../bombTexts';
@@ -49,14 +51,22 @@ export function BombLoads({
     change: (next: typeof bombs) => void,
   ) =>
     types.map((type) => (
-      <Field key={prefix + type} caption={prefix + BOMB_LABELS[type]}>
+      <Field
+        key={prefix + type}
+        caption={
+          prefix +
+          BOMB_LABELS[type] +
+          (pointsOf(type) > 1 ? ` (${pointsOf(type)} Points)` : '')
+        }
+      >
         <Stepper
           label={prefix + BOMB_LABELS[type]}
           className="w-36"
           value={bombsOf(load, type)}
           min={0}
           max={Math.min(
-            places - bombCount(load) + bombsOf(load, type),
+            bombsOf(load, type) +
+              Math.floor((places - bombPoints(load)) / pointsOf(type)),
             stores
               ? bombsOf(stores, type) - bombsOf(all, type) + bombsOf(load, type)
               : places,
@@ -77,9 +87,9 @@ export function BombLoads({
         )}
       <p className="text-tactical-text-secondary text-xs">
         {outside > 0 &&
-          `${bombCount(bombs)} of ${outside} bombs aboard, loaded before this first flight only. Each 5 of them, or part of 5, cost 1 safe thrust.`}
+          `${bombPoints(bombs)} of ${outside} bomb points used, loaded before this first flight only. Each 5 of them, or part of 5, cost 1 safe thrust.`}
         {inBay > 0 &&
-          ` ${bombCount(bayBombs)} of ${inBay} in the bomb bay${outside > 0 ? '' : ', loaded before this first flight only'}: they cost no thrust, ${BAY_BOMBS_PER_TURN} can drop in a turn, and fire from the ground may set off the rest that turn.`}
+          ` ${bombPoints(bayBombs)} of ${inBay} points used in the bomb bay${outside > 0 ? '' : ', loaded before this first flight only'}: they cost no thrust, ${BAY_BOMBS_PER_TURN} can drop in a turn, and fire from the ground may set off the rest that turn.`}
         {bombCount(all) > 0 &&
           ` They add ${calculateAdjustedBV(bombBattleValue(all), unit.gunnery ?? 4, unit.piloting ?? 5)} to its Battle Value.`}
         {stores &&

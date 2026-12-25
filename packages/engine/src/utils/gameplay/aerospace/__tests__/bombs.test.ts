@@ -90,7 +90,7 @@ it('is loaded before its first flight and pays one thrust for five bombs', () =>
   expect(bombsToLoad(unit)).toBe(20);
   expect(fly(21, 1)).toEqual({
     ok: false,
-    reason: 'It carries 20 bombs at most',
+    reason: 'It carries 20 bomb points at most',
   });
   const most = plane.aerospaceInit?.maxThrust ?? 0;
   expect(fly(0, most).ok).toBe(true);

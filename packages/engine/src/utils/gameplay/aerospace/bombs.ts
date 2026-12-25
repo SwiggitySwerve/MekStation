@@ -1,7 +1,7 @@
 /**
  * Bombs of an aircraft: what it may carry, and where it may drop them. MegaMek
  * 48fcb2f64. `bombBlast.ts` owns what they do, `bombAttack.ts` the order. No
- * fuel-air, torpedo or Arrow IV bombs.
+ * torpedo or Arrow IV bombs.
  */
 import type {
   BombingKind,
@@ -22,6 +22,8 @@ export const BOMB_TYPES: readonly BombType[] = [
   'laserGuided',
   'inferno',
   'thunder',
+  'fuelAirSmall',
+  'fuelAirLarge',
 ];
 
 /** A bomb as its shots are recorded (BombType.java:486-651). */
@@ -37,6 +39,16 @@ export const BOMBS = {
   inferno: { weaponId: 'bomb-inferno', weaponName: 'Inferno Bomb', damage: 0 },
   // It lays mines (`thunderMines.ts`).
   thunder: { weaponId: 'bomb-thunder', weaponName: 'Thunder Bomb', damage: 0 },
+  fuelAirSmall: {
+    weaponId: 'bomb-fuel-air-small',
+    weaponName: 'Small Fuel-Air Bomb',
+    damage: 20,
+  },
+  fuelAirLarge: {
+    weaponId: 'bomb-fuel-air-large',
+    weaponName: 'Large Fuel-Air Bomb',
+    damage: 30,
+  },
 } as const satisfies Record<BombType, unknown>;
 
 const BOMB_BATTLE_VALUES: Record<BombType, number> = {
@@ -45,29 +57,53 @@ const BOMB_BATTLE_VALUES: Record<BombType, number> = {
   laserGuided: 20,
   inferno: 16,
   thunder: 112,
+  fuelAirSmall: 37,
+  fuelAirLarge: 63,
 };
 
-/** What a bomb does that goes off in the bay (BombType.java:486-804). */
+/** Bomb points one of them fills (BombType.java:60-79). */
+const BOMB_POINTS: Record<BombType, number> = {
+  he: 1,
+  cluster: 1,
+  laserGuided: 1,
+  inferno: 1,
+  thunder: 1,
+  fuelAirSmall: 1,
+  fuelAirLarge: 2,
+};
+
+export const isFuelAir = (type: BombType): boolean =>
+  type === 'fuelAirSmall' || type === 'fuelAirLarge';
+
+export const pointsOf = (type: BombType): number => BOMB_POINTS[type];
+
+const sumOver = (load: IBombLoad, each: Record<BombType, number>): number =>
+  BOMB_TYPES.reduce((sum, type) => sum + bombsOf(load, type) * each[type], 0);
+
+/** The bomb points a load fills; `bombCount` counts its bombs. */
+export const bombPoints = (load: IBombLoad): number =>
+  sumOver(load, BOMB_POINTS);
+
+/**
+ * What a bomb does that goes off in the bay: its damage times its rack size
+ * (BombType.java:486-804, AmmoMounted.java:89-91).
+ */
 const DAMAGE_IN_BAY: Record<BombType, number> = {
   he: 10,
   cluster: 5,
   laserGuided: 10,
   inferno: 5,
   thunder: 20,
+  fuelAirSmall: 20,
+  fuelAirLarge: 60,
 };
 
 export const bombDamageInBay = (load: IBombLoad): number =>
-  BOMB_TYPES.reduce(
-    (sum, type) => sum + bombsOf(load, type) * DAMAGE_IN_BAY[type],
-    0,
-  );
+  sumOver(load, DAMAGE_IN_BAY);
 
 /** What a load adds to its aircraft's Battle Value (BVCalculator.java:1459-1480). */
 export const bombBattleValue = (load: IBombLoad): number =>
-  BOMB_TYPES.reduce(
-    (sum, type) => sum + bombsOf(load, type) * BOMB_BATTLE_VALUES[type],
-    0,
-  );
+  sumOver(load, BOMB_BATTLE_VALUES);
 
 /** A dive starts between these altitudes (MMConstants.java:121-122). */
 export const DIVE_BOMB_ALTITUDES = { min: 3, max: 5 } as const;
@@ -123,7 +159,7 @@ export function bombLoad(count: (type: BombType) => number): IBombLoad {
   return { he, cluster, ...later };
 }
 
-/** Bombs of a load; each fills one bomb point. */
+/** Bombs of a load. */
 export function bombCount(load: IBombLoad): number {
   return BOMB_TYPES.reduce((sum, type) => sum + bombsOf(load, type), 0);
 }
@@ -164,7 +200,7 @@ export function bombsForOneTurn(
 }
 
 /**
- * Bombs the aircraft may still take aboard, of one `type` or of all: it is
+ * Bomb points the aircraft may still fill, with one `type` or with all: it is
  * loaded before the battle, so only its first flight takes a load, and in a
  * campaign no more than the stores hold. 0 for one that carries none.
  */
@@ -178,12 +214,12 @@ export function bombsToLoad(
   if (!bombStock) return bombCapacity;
   return Math.min(
     bombCapacity,
-    type ? bombsOf(bombStock, type) : bombCount(bombStock),
+    type ? bombsOf(bombStock, type) * pointsOf(type) : bombPoints(bombStock),
   );
 }
 
 /**
- * Bombs its bomb bay may still take, before its first flight only. The bay is
+ * Bomb points of its bomb bay that may still be filled, before its first flight only. The bay is
  * there with the Internal Bomb Bay quirk (Aero.java:633-635).
  */
 export function bayBombsToLoad(unit: Carrier | undefined): number {
@@ -222,10 +258,10 @@ export function loadBlockedReason(
     )
   )
     return 'Invalid number of bombs';
-  if (bombs && bombCount(bombs) > places)
-    return `It carries ${places} bombs at most`;
-  if (bayBombs && bombCount(bayBombs) > inBay)
-    return `Its bomb bay holds ${inBay} bombs at most`;
+  if (bombs && bombPoints(bombs) > places)
+    return `It carries ${places} bomb points at most`;
+  if (bayBombs && bombPoints(bayBombs) > inBay)
+    return `Its bomb bay holds ${inBay} bomb points at most`;
   const stock = bombsInStores(unit);
   const short =
     stock &&
