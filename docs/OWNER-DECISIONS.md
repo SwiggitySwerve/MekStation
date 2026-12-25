@@ -152,9 +152,9 @@ Answers of 24 December 2026.
 Answers of 25 December 2026.
 
 - **Faster campaign saves keep the check for damaged data** (#3972), even if they gain less speed.
-- **The match server is loaded only when somebody plays online.**
+- **The match server is loaded only when somebody plays online.** Built.
 - **A sign-in token issued later than it expires is refused.** Built.
-- **Copied sign-in and permission code is joined** without a change in behavior, in a pull request of its own with a separate review.
+- **Copied sign-in and permission code is joined** without a change in behavior, in a pull request of its own with a separate review. Built.
 - **Unused sign-in, permission and migration helpers are removed, and so are the unused vault versions and public routes.** Their table and data stay. Built.
 - **Finished migrations may be tidied** if every old database still ends the same. Built once, for the database clean-up (#4035); the yes covered that change only.
 - **The clean-up job may delete GitHub's build caches of finished branches.** Built.

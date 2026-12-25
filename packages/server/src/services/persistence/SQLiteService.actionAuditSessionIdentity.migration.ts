@@ -1,11 +1,10 @@
 /**
  * Session-scoped action-audit identity (task 2.3 residuals 7 and 8).
  *
- * PK stays command_id. readByCommandId, linkPublishedReceipt, PUBLISH_SQL
- * (`SQLiteActionAuditRepository`), and CommandRejectionAudit all treat
- * command_id as the global key. Rebuilding the PK would break those
- * callers and would not be additive. The same command_id still cannot
- * exist in two sessions.
+ * PK stays command_id. readByCommandId (`SQLiteActionAuditRepository`)
+ * and CommandRejectionAudit both treat command_id as the global key.
+ * Rebuilding the PK would break those callers and would not be additive.
+ * The same command_id still cannot exist in two sessions.
  *
  * The unique index names the (campaign_session_id, command_id) pair the
  * 2.1 box asked for. PK plus NOT NULL already implies that uniqueness;

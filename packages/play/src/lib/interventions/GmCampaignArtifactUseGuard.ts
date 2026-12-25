@@ -53,14 +53,6 @@ export type CampaignArtifactUseConsult = (
   artifact: ICampaignArtifactIdentity,
 ) => InvalidatedCampaignArtifactRefusal | null;
 
-export function isInvalidatedCampaignArtifactRefusal(
-  value: unknown,
-): value is InvalidatedCampaignArtifactRefusal {
-  if (typeof value !== 'object' || value === null) return false;
-  const row = value as { readonly kind?: unknown };
-  return row.kind === 'invalidated-artifact';
-}
-
 /**
  * Usable (null) unless the stream's effective branch sealed this kind+id.
  *

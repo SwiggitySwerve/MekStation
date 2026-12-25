@@ -114,6 +114,8 @@ export interface IAttackOnBuilding {
   readonly weaponName: string;
   /** The board before the attack, which may bring the building down. */
   readonly board: IHexGrid;
+  /** A unit forcing its way in, which always counts as an attack from outside. */
+  readonly breaksIn?: true;
 }
 
 /**
@@ -141,7 +143,12 @@ function groupsReaching(
     phase: log.currentState.phase,
     board,
   };
-  if (attacker && firedThroughOneBuilding(scene, attacker, hex)) return [];
+  if (
+    attacker &&
+    !attack.breaksIn &&
+    firedThroughOneBuilding(scene, attacker, hex)
+  )
+    return [];
   const fraction =
     SHARE_REACHING_INSIDE[
       builtClass(log.events, hex, building.constructionFactor) - 1
@@ -305,6 +312,34 @@ function crush<Log extends ICombatLog>(
 }
 
 /**
+ * A building down on everyone in its hex, the highest unit first. `passing` is
+ * a unit on its way through, whose state already stands where its order ends.
+ */
+export function fallOnUnitsIn<Log extends ICombatLog>(
+  log: Log,
+  collapse: ICollapse,
+  options: {
+    readonly d6Roller: D6Roller;
+    readonly grid: IHexGrid | undefined;
+    readonly passing?: string;
+  },
+): Log {
+  const { d6Roller, grid, passing } = options;
+  const mover = passing ? log.currentState.units[passing] : undefined;
+  const inHex = [
+    ...unitsIn(log, collapse.hex).filter(({ id }) => id !== passing),
+    ...(mover ? [mover] : []),
+  ].sort((a, b) => floorOf(b) - floorOf(a));
+  let next = log;
+  for (const { id } of inHex) {
+    const unit = next.currentState.units[id];
+    if (unit && !unit.destroyed)
+      next = crush(next, unit, collapse, d6Roller, grid);
+  }
+  return next;
+}
+
+/**
  * Bring down every building lost since the event at index `since`: each unit in
  * the hex, in it or on its roof, takes a tenth of the factor the building had,
  * times the floors above the unit, rounded up, doubled for battle armor and
@@ -323,14 +358,7 @@ export function collapseBuildings<Log extends ICombatLog>(
 ): Log {
   let next = log;
   for (const collapse of collapsedSince(log.events, since)) {
-    const inHex = [...unitsIn(next, collapse.hex)].sort(
-      (a, b) => floorOf(b) - floorOf(a),
-    );
-    for (const { id } of inHex) {
-      const unit = next.currentState.units[id];
-      if (unit && !unit.destroyed)
-        next = crush(next, unit, collapse, d6Roller, grid);
-    }
+    next = fallOnUnitsIn(next, collapse, { d6Roller, grid });
   }
   return next;
 }

@@ -9,6 +9,7 @@ import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import { TerrainPreset } from '@/types/encounter';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 
 const STORAGE_KEY = 'mekstation.multiplayer.matchDraft';
@@ -28,6 +29,8 @@ const draftSchema = z.object({
   /** Null until the player types one; then the signed-in name does not count. */
   displayName: z.string().nullable(),
   mapRadius: z.number(),
+  /** Absent is open ground. */
+  terrain: z.enum(TerrainPreset).optional(),
   turnLimit: z.number(),
   optionalRules: z.array(z.string()).readonly(),
   /** A Minefields select value; empty or absent is None. */
@@ -50,6 +53,7 @@ export interface IMatchDraft {
   readonly layout: TeamLayout;
   readonly displayName: string | null;
   readonly mapRadius: number;
+  readonly terrain?: TerrainPreset;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
   readonly minefields?: string;

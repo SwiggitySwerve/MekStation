@@ -86,7 +86,7 @@ function expectRefused(): void {
     'cannot be rebuilt from the recorded events',
   );
   expect(
-    within(replayPanel()).queryByRole('button', { name: 'Next event' }),
+    within(replayPanel()).queryByRole('button', { name: 'Next Event' }),
   ).not.toBeInTheDocument();
 }
 
@@ -160,21 +160,21 @@ describe('solo replay from the verified opening state', () => {
     const cursor = screen.getByTestId('solo-review-event-cursor');
     expect(within(replayPanel()).queryByRole('alert')).not.toBeInTheDocument();
     expect(cursor).toHaveTextContent(`Event 1 of ${total}`);
-    expect(screen.getByRole('button', { name: 'First event' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'First Event' })).toBeDisabled();
     expect(
-      screen.getByRole('button', { name: 'Previous event' }),
+      screen.getByRole('button', { name: 'Previous Event' }),
     ).toBeDisabled();
     expectPlayerRow(openingState);
 
     for (let index = 1; index < total; index += 1) {
-      fireEvent.click(screen.getByRole('button', { name: 'Next event' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Next Event' }));
       expect(cursor).toHaveTextContent(`Event ${index + 1} of ${total}`);
       expectPlayerRow(seededAt(index));
     }
-    expect(screen.getByRole('button', { name: 'Next event' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Last event' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Next Event' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Last Event' })).toBeDisabled();
     expectPlayerRow(finished.currentState);
-    const slider = screen.getByLabelText('Event position');
+    const slider = screen.getByLabelText('Event Position');
     expect(slider).toHaveAttribute('max', String(total - 1));
     expect(slider).toHaveAttribute(
       'aria-valuetext',
@@ -185,19 +185,19 @@ describe('solo replay from the verified opening state', () => {
   it('jumps by slider and by turn through the same projected states', () => {
     renderReview(finished, openingState);
     const middle = Math.floor(total / 2);
-    fireEvent.change(screen.getByLabelText('Event position'), {
+    fireEvent.change(screen.getByLabelText('Event Position'), {
       target: { value: String(middle) },
     });
     expectPlayerRow(seededAt(middle));
     const turnTwo = finished.events.findIndex((event) => event.turn === 2);
-    fireEvent.change(screen.getByLabelText('Jump to turn'), {
+    fireEvent.change(screen.getByLabelText('Jump to Turn'), {
       target: { value: '2' },
     });
     expect(screen.getByTestId('solo-review-event-cursor')).toHaveTextContent(
       `Event ${turnTwo + 1} of ${total}`,
     );
     expectPlayerRow(seededAt(turnTwo));
-    fireEvent.click(screen.getByRole('button', { name: 'First event' }));
+    fireEvent.click(screen.getByRole('button', { name: 'First Event' }));
     expectPlayerRow(openingState);
   });
 
@@ -383,7 +383,7 @@ describe('solo replay from the verified opening state', () => {
       kind: 'recorded',
     });
     renderReview(seeded, { ...openingState, gameId: 'x' });
-    fireEvent.click(screen.getByRole('button', { name: 'Last event' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Last Event' }));
     expectPlayerRow(finished.currentState);
   });
 });

@@ -35,6 +35,7 @@ import {
 } from '@playwright/test';
 
 import { BREAKPOINTS } from '../packages/engine/src/constants/layout';
+import { readDemoTurn } from './fixtures/game';
 import { FLOW_MANIFEST, type IFlowDefinition } from './flows/manifest';
 import {
   acceptFirstContractAction,
@@ -45,6 +46,11 @@ import {
   openMissionListAction,
 } from './helpers/campaignFlow';
 import { seedHiringHall } from './helpers/campaignSeeders';
+import {
+  beginPlayerMovement,
+  plotGroundRoute,
+} from './helpers/interactiveQuickSkirmish';
+import { closeBattlePanel, openOrders } from './helpers/sharedBattle';
 import {
   createWalkthroughRecorder,
   type WalkthroughRecorder,
@@ -500,14 +506,7 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
       const step = await env.fr.checkpoint(
         'initiative-rolled',
         async (page) => {
-          const advance = page.getByTestId('sp-advance-phase-button');
-          if (await isVisible(advance)) {
-            await advance.click();
-            await page.waitForTimeout(1_000);
-          }
-          await expect(page.getByTestId('game-session')).toBeVisible({
-            timeout: 15_000,
-          });
+          await beginPlayerMovement(page);
         },
         { tolerant: true },
       );
@@ -515,54 +514,36 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
       env.fr.finding({
         id: 'FLOW-BATTLE-INITIATIVE',
         severity: 'minor',
-        summary: `Initiative/advance probe captured; phase=${phase ?? 'unavailable'} (known-fragile SP surface).`,
+        summary: `Initiative rolled; phase=${phase ?? 'unavailable'}.`,
         steps: [step],
       });
     },
     'first-movement-locked': async (env) => {
-      let clicked = false;
+      let moves = 0;
       const step = await env.fr.checkpoint(
         'first-movement-locked',
         async (page) => {
-          const railUnit = page.locator('[data-testid^="rail-unit-"]').first();
-          if (await isVisible(railUnit)) {
-            await railUnit.click();
-            await page.waitForTimeout(300);
-          }
-          const hex = page
-            .locator('[data-testid^="hex-overlay-"], [data-testid^="hex-"]')
-            .first();
-          if (await isVisible(hex)) {
-            await hex.click({ force: true });
-            await page.waitForTimeout(300);
-          }
-          const budget = page
-            .locator('[data-testid^="budget-option-"]')
-            .first();
-          if (await isVisible(budget)) {
-            await budget.click();
-            await page.waitForTimeout(300);
-          }
-          const lockIn = page.getByTestId('movement-lock-in-btn');
-          if ((await isVisible(lockIn)) && (await lockIn.isEnabled())) {
-            await lockIn.click();
-            clicked = true;
-            await page.waitForTimeout(1_000);
-          }
-          await expect(page.getByTestId('game-session')).toBeVisible({
-            timeout: 15_000,
-          });
+          await plotGroundRoute(
+            page,
+            RESOLVED_VIEWPORT.hasTouch ? 'touch' : 'mouse',
+          );
+          await (
+            await openOrders(page)
+          )
+            .getByTestId('budget-option-walk')
+            .click();
+          await closeBattlePanel(page);
+          await page.getByTestId('movement-lock-in-btn').click();
+          await expect
+            .poll(async () => (moves = (await readDemoTurn(page)).moves.length))
+            .toBeGreaterThan(0);
         },
         { tolerant: true },
       );
-      // A button that was never there to click has not been cleared.
-      const locked =
-        clicked &&
-        !(await isVisible(env.page.getByTestId('movement-lock-in-btn')));
       env.fr.finding({
         id: 'FLOW-BATTLE-MOVEMENT',
-        severity: 'minor',
-        summary: `First-movement lock attempted; lock-in control cleared=${locked} (known-fragile SP surface).`,
+        severity: moves > 0 ? 'minor' : 'major',
+        summary: `First movement locked in; recorded moves=${moves}.`,
         steps: [step],
       });
     },

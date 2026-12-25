@@ -130,7 +130,6 @@ export function buildPhysicalAttackInput(options: {
       leftArmCarryingCargo: unit.leftArmCarryingCargo,
       rightArmCarryingCargo: unit.rightArmCarryingCargo,
       optionalRules,
-      tacOpsGrapplingEnabled: optionalRules?.includes('tacops_grappling'),
       attackerGrappledTargetId: unit.grappledUnitId,
       targetGrappledTargetId: target.grappledUnitId,
       attackerIsGrappleAttacker: unit.isGrappleAttacker,
@@ -144,9 +143,6 @@ export function buildPhysicalAttackInput(options: {
       ),
       thrashBlockingTerrains: thrashBlockingTerrainsForHexTerrain(
         terrainAtPosition(grid, unit.position),
-      ),
-      tacOpsJumpJetAttackEnabled: optionalRules?.includes(
-        'tacops_jump_jet_attack',
       ),
       jumpJetAttackSelectedLeg: 'right',
       rightReadyJumpJetCount: selection.movement.attackerJumpJetMP,

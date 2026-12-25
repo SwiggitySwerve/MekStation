@@ -123,7 +123,7 @@ export function JsonlFileLoader({
   uploadedFilename,
   loadedLabel = 'Loaded',
   clearLabel = 'Clear Upload',
-  clearAriaLabel = 'Clear uploaded file',
+  clearAriaLabel = 'Clear Uploaded File',
   eventCount,
   minTurn,
   maxTurn,

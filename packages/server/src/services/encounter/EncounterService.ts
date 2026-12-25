@@ -81,8 +81,6 @@ export interface ILaunchEncounterOptions {
   readonly readCustom?: ReadCustomCombatDefinition;
 }
 
-const deriveSeededGameUnits = deriveCombatSeededGameUnits;
-
 async function resolveEncounterCustomCombatReader(
   explicit?: ReadCustomCombatDefinition,
 ): Promise<ReadCustomCombatDefinition | undefined> {
@@ -232,11 +230,6 @@ export class EncounterService {
     return validateEncounter(encounter);
   };
 
-  canLaunch = (id: string): boolean => {
-    const validation = this.validateEncounter(id);
-    return validation.valid;
-  };
-
   launchEncounter = async (
     id: string,
     options: ILaunchEncounterOptions = {},
@@ -341,7 +334,7 @@ export class EncounterService {
       const readCustom = await resolveEncounterCustomCombatReader(
         options.readCustom,
       );
-      const seededUnits = await deriveSeededGameUnits(units, readCustom);
+      const seededUnits = await deriveCombatSeededGameUnits(units, readCustom);
       recordedUnits = await attachRecordedCustomCombatSnapshots(
         seededUnits,
         readCustom,
@@ -403,11 +396,6 @@ export class EncounterService {
     events: readonly IGameEvent[],
   ): boolean =>
     this.repository.canPublishEncounter(encounterId, matchId, events);
-
-  /** The published replay library cannot accept a development match,
-   * even if a client replaces its opening with a published one. */
-  isSoloBattle = (encounterId: string, matchId: string): boolean =>
-    this.repository.hasSoloBattle(encounterId, matchId);
 
   completeEncounter = (
     id: string,

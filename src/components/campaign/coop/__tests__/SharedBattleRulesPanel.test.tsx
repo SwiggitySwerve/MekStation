@@ -380,7 +380,7 @@ describe('SharedBattleRulesPanelConnected', () => {
     expect(
       within(
         screen.getByRole('region', { name: 'Saved Rules for Future Battles' }),
-      ).getByRole('list', { name: 'Changed rules' }),
+      ).getByRole('list', { name: 'Changed Rules' }),
     ).toHaveTextContent(/\+1.*0/);
   });
 

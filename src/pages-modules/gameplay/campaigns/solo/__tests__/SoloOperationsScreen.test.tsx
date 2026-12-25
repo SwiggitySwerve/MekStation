@@ -338,7 +338,7 @@ it('cancels an unpublished choice, then keeps a stale proposal separate while th
   expect(
     within(
       screen.getByRole('region', { name: 'Saved Rules for Future Battles' }),
-    ).getByRole('list', { name: 'Changed rules' }),
+    ).getByRole('list', { name: 'Changed Rules' }),
   ).toHaveTextContent('Ranged penalty');
 });
 it('seats a reserve from the desk using only roster ids and the saved head', async () => {

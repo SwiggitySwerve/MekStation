@@ -1,4 +1,5 @@
 import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type {
   IGameSession,
   IHexCoordinate,
@@ -13,7 +14,7 @@ import type {
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { movementRangeOptionFor } from '@/lib/battle-session/planning/movementRangeOptions';
 import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
 import {
   getMaxMP,
   movementDeclarationLockInvalidState,
@@ -324,5 +325,32 @@ export function buildMovementPlan({
     turningCost: projectedMovement.turningCost,
     elevationDelta: projectedMovement.elevationDelta,
     elevationCost: projectedMovement.elevationCost,
+  };
+}
+
+interface MovementPlanMetrics {
+  readonly movementType: MovementType;
+  readonly mpCost: number;
+  readonly jumpHexes?: number;
+}
+
+export function isMovementPlanReady(
+  plannedMovement: IPlannedMovement | null,
+  selected: ISelectedUnitProjection | null,
+): boolean {
+  if (!plannedMovement || !selected) return false;
+  return !hexEquals(plannedMovement.destination, selected.state.position);
+}
+
+export function movementPlanMetrics(
+  plannedMovement: IPlannedMovement | null,
+): MovementPlanMetrics {
+  const movementType = plannedMovement?.movementType ?? MovementType.Walk;
+  const mpCost = plannedMovement?.mpCost ?? plannedMovement?.path.length ?? 0;
+
+  return {
+    movementType,
+    mpCost,
+    jumpHexes: movementType === MovementType.Jump ? mpCost : undefined,
   };
 }

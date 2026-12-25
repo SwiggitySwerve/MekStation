@@ -21,7 +21,7 @@ interface ReplayHeaderProps {
   readonly detailsOpen?: boolean;
 }
 
-const BATTLE_RULES_TITLE = 'Rules used in this battle';
+const BATTLE_RULES_TITLE = 'Rules Used in This Battle';
 
 export function ReplayBattleRules({
   battleRules,
@@ -68,7 +68,7 @@ export function ReplayHeader({
         <Link
           href={gameId ? `/gameplay/games/${gameId}` : '/gameplay/games'}
           className="text-text-theme-secondary hover:text-text-theme-primary touch-target flex flex-shrink-0 items-center justify-center rounded-lg transition-colors"
-          aria-label="Back to game details"
+          aria-label="Back to Game Details"
         >
           <AppIcon name="arrow-left" />
         </Link>
@@ -111,8 +111,8 @@ export function ReplayHeader({
               ? 'bg-accent/20 text-accent'
               : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised'
           }`}
-          title="Keyboard shortcuts (?)"
-          aria-label="Show keyboard shortcuts"
+          title="Keyboard Shortcuts (?)"
+          aria-label="Show Keyboard Shortcuts"
           aria-expanded={showKeyboardHelp}
         >
           <AppIcon name="help" />
@@ -126,8 +126,8 @@ export function ReplayHeader({
                 ? 'bg-accent/20 text-accent'
                 : 'text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised'
             }`}
-            title="Replay details"
-            aria-label="Replay details"
+            title="Replay Details"
+            aria-label="Replay Details"
             aria-haspopup="dialog"
             aria-expanded={detailsOpen}
             data-testid="replay-details-toggle"

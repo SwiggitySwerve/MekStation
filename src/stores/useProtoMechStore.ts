@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import { IEquipmentItem } from '@/types/equipment';
 import { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';
@@ -453,7 +454,7 @@ export function createProtoMechStore(
         };
       },
       createUnitStorePersistOptions(
-        `megamek-protomech-${initialState.id}`,
+        `${DRAFT_PREFIX.protoMech}-${initialState.id}`,
         withUnitLibraryReceipt((state: ProtoMechStore) =>
           pickPersistedProtoMechState(state),
         ),

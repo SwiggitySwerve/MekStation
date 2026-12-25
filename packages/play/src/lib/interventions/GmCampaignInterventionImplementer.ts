@@ -19,6 +19,11 @@ import {
   applyGmCampaignProjectedEffects,
   projectCampaignEffectsForRecord,
 } from './GmCampaignInterventionProjection';
+import {
+  blockedInterventionPreview,
+  isNonEmptyString,
+  isRecord,
+} from './gmInterventionHelpers';
 
 type CampaignPreview = IInterventionLedgerPreview<
   IGmPrivateMetadata,
@@ -55,7 +60,7 @@ export function createGmCampaignInterventionImplementer(
     domain,
     preview(command, state): CampaignPreview {
       if (!isCampaignCommandPayload(command.payload)) {
-        return blockedCampaignPreview(
+        return blockedInterventionPreview(
           domain,
           command,
           'campaign-payload-invalid',
@@ -69,7 +74,7 @@ export function createGmCampaignInterventionImplementer(
         state,
       );
       if (!projected.effect) {
-        return blockedCampaignPreview(
+        return blockedInterventionPreview(
           domain,
           command,
           projected.code,
@@ -139,32 +144,6 @@ export function registerGmCampaignInterventionImplementers(
   return ledger;
 }
 
-function blockedCampaignPreview(
-  domain: GmCampaignInterventionDomain,
-  command: IInterventionLedgerCommand,
-  code: string,
-  reason: string,
-  affectedRefs: readonly string[] = command.targetRefs,
-): CampaignPreview {
-  const conflict: IInterventionConflict = {
-    code,
-    message: reason,
-    affectedRefs,
-  };
-
-  return {
-    domain,
-    kind: command.kind,
-    status: 'blocked',
-    actorId: command.actorId,
-    targetRefs: command.targetRefs,
-    causedBy: command.causedBy,
-    supersedes: command.supersedes,
-    conflicts: [conflict],
-    reason,
-  };
-}
-
 function normalizeConflicts(
   conflicts: IGmCampaignInterventionCommandPayload['conflicts'] | undefined,
 ): readonly IInterventionConflict[] {
@@ -196,12 +175,4 @@ function isCampaignCommandPayload(
     payload.correction.family === 'inventory-lot' ||
     payload.correction.family === 'base-unit-state'
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
 }

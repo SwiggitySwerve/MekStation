@@ -255,7 +255,7 @@ export function UnitCardListView({
 }
 
 interface TableViewProps extends ViewProps {
-  /** Full-document navigation to a unit detail route (test seam). */
+  /** Opens a unit detail route; the app router unless a test passes its own. */
   readonly navigate?: (href: string) => void;
 }
 
@@ -273,15 +273,13 @@ function isPlainPrimaryClick(event: React.MouseEvent): boolean {
   );
 }
 
-function assignLocation(href: string): void {
-  window.location.assign(href);
-}
-
 export function UnitTableView({
   units,
   selection,
-  navigate = assignLocation,
+  navigate: given,
 }: TableViewProps): React.ReactElement {
+  const router = useRouter();
+  const navigate = given ?? ((href: string) => void router.push(href));
   return (
     <div className="bg-surface-base/30 border-border-theme-subtle/50 overflow-hidden rounded-lg border">
       <div className="overflow-x-auto">

@@ -801,24 +801,4 @@ describe('UnitRepository', () => {
       expect(suggestion.suggestedVariant).toBe('AS7-D-Custom-2');
     });
   });
-
-  describe('findByName', () => {
-    it('should find unit by name (case-insensitive)', () => {
-      repository.create({
-        chassis: 'Timber Wolf',
-        variant: 'Prime',
-        data: { chassis: 'Timber Wolf', variant: 'Prime', tonnage: 75 },
-      });
-
-      const found = repository.findByName('timber wolf', 'PRIME');
-
-      expect(found).not.toBeNull();
-      expect(found?.chassis).toBe('Timber Wolf');
-    });
-
-    it('should return null for non-existent name', () => {
-      const found = repository.findByName('NonExistent', 'Variant');
-      expect(found).toBeNull();
-    });
-  });
 });

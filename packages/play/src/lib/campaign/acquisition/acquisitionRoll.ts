@@ -5,6 +5,8 @@ import {
   type IAcquisitionResult,
 } from '@/types/campaign/acquisition/acquisitionTypes';
 
+import { roll2d6 } from '../utils/campaignDice';
+
 export type RandomFn = () => number;
 
 export interface IAcquisitionModifier {
@@ -54,12 +56,6 @@ export function acquisitionTarget(
         (sum, m) => sum + m.value,
         skillTarget + AVAILABILITY_MODIFIER[availability],
       );
-}
-
-export function roll2d6(random: RandomFn = Math.random): number {
-  const die1 = Math.floor(random() * 6) + 1;
-  const die2 = Math.floor(random() * 6) + 1;
-  return die1 + die2;
 }
 
 export function performAcquisitionRoll(
