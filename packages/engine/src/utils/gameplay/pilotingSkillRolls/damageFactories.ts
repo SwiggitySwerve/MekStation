@@ -15,7 +15,8 @@ export function createDamagePSR(entityId: string): IPendingPSR {
     entityId,
     reason: '20+ damage this phase',
     reasonCode: PSRTrigger.PhaseDamage20Plus,
-    additionalModifier: 0,
+    // Whatever the damage: MegaMek 48fcb2f64 TWGameManager.java:17885.
+    additionalModifier: 1,
     triggerSource: PSRTrigger.PhaseDamage20Plus,
   };
 }
