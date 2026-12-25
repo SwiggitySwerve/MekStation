@@ -28,7 +28,10 @@ import opponentForceHandler from '@/pages/api/encounters/[id]/opponent-force';
 import playerForceHandler from '@/pages/api/encounters/[id]/player-force';
 import { EncounterRepository } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
-import { getForceRepository } from '@/services/forces/ForceRepository';
+import {
+  getForceRepository,
+  resetForceRepository,
+} from '@/services/forces/ForceRepository';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -123,6 +126,7 @@ describe('EncounterRepository.clearForceReference (cascade)', () => {
     if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
 
     resetSQLiteService();
+    resetForceRepository();
     const sqlite = getSQLiteService({ path: TEST_DB_PATH });
     sqlite.initialize();
 
