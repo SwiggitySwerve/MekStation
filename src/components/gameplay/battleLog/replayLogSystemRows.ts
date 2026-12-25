@@ -111,6 +111,10 @@ const ORDER_ROWS: Readonly<
   },
 };
 
+/** "1 trooper", "7 troopers". */
+const trooperCount = (troopers: number): string =>
+  `${troopers} ${troopers === 1 ? 'trooper' : 'troopers'}`;
+
 const EMP_RESULT: Readonly<
   Record<IEmpMinefieldEffectAppliedPayload['effect'], string>
 > = {
@@ -336,9 +340,16 @@ function buildRow(
       };
     }
     case GameEventType.UnitOrderGiven: {
-      const { order } = event.payload as IUnitOrderGivenPayload;
+      const { order, troopers } = event.payload as IUnitOrderGivenPayload;
       const row = ORDER_ROWS[order];
-      return row && { icon: 'status', actor, ...row };
+      return (
+        row && {
+          icon: 'status',
+          actor,
+          ...row,
+          ...(troopers && { result: trooperCount(troopers) }),
+        }
+      );
     }
     case GameEventType.C3NetworkChosen: {
       const { peerId } = event.payload as IC3NetworkChosenPayload;

@@ -8,6 +8,7 @@ import {
   type IGameState,
   type IHexGrid,
   type IUnitGameState,
+  type OfferedUnitOrder,
   type UnitOrder,
 } from '@/types/gameplay';
 
@@ -55,7 +56,7 @@ import {
   infantryKind,
   isDetonationOrder,
 } from './infantry/identity';
-import { livingTroopers } from './infantry/smallUnitLocations';
+import { livingTroopers, mostDetonating } from './infantry/smallUnitLocations';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
@@ -63,6 +64,7 @@ import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
 import { type VariableRangeMode } from './quirkModifiers/types';
 import { shieldStatusLines } from './shields';
 import { shutdownLandingEvents } from './shutdownLanding';
+import { isDropShipUnit } from './unitFootprint';
 
 const ECM_ORDER_MODES = {
   ecm: 'ecm',
@@ -152,18 +154,24 @@ function mayOrderECMMode(
  * still (`jamClearingMove.ts`), prone or not, vehicle or 'Mech.
  *
  * Suicide implants are an attack of the weapon phase
- * (FiringDisplay.java:2485-2520). They go off when the phase is resolved
- * (`suicideImplants.ts`).
+ * (FiringDisplay.java:2485-2520), of `troopers` of a platoon or squad or of a
+ * crew. They go off when the phase is resolved (`suicideImplants.ts`).
  */
 export function mayGiveUnitOrder(
   session: IGameSession,
   unitId: string | null | undefined,
   order: UnitOrder,
+  troopers?: number,
 ): boolean {
   return (
     !!unitId &&
     getActivePhaseUnitId(session) === unitId &&
-    mayOrderInActivation(session, unitId, order)
+    mayOrderInActivation(session, unitId, order) &&
+    (troopers === undefined ||
+      (order === 'detonate' &&
+        Number.isInteger(troopers) &&
+        troopers > 0 &&
+        troopers <= mostDetonating(session.currentState.units[unitId])))
   );
 }
 
@@ -233,6 +241,10 @@ function mayOrderInActivation(
         phase === GamePhase.WeaponAttack &&
         !unit.destroyed &&
         !unit.shutdown &&
+        // SuicideImplantsAttackAction.java:179-199.
+        unit.pilotConscious &&
+        !unit.hasEjected &&
+        !isDropShipUnit(unit) &&
         carriesSuicideImplants(unit)
       );
     case 'detonate-half':
@@ -247,9 +259,10 @@ function mayOrderInActivation(
 export function availableUnitOrders(
   session: IGameSession,
   unitId: string | null | undefined,
-): readonly UnitOrder[] {
-  return UNIT_ORDERS.filter((order) =>
-    mayGiveUnitOrder(session, unitId, order),
+): readonly OfferedUnitOrder[] {
+  return UNIT_ORDERS.filter(
+    (order): order is OfferedUnitOrder =>
+      order !== 'detonate-half' && mayGiveUnitOrder(session, unitId, order),
   );
 }
 
@@ -261,6 +274,7 @@ function orderEvent(
   sequence: number,
   unitId: string,
   order: UnitOrder,
+  troopers?: number,
 ): IGameEvent {
   const { turn, phase } = currentState;
   return {
@@ -272,7 +286,7 @@ function orderEvent(
       phase,
       unitId,
     ),
-    payload: { unitId, order },
+    payload: { unitId, order, ...(troopers !== undefined && { troopers }) },
   };
 }
 
@@ -301,8 +315,9 @@ export function giveUnitOrder(
   unitId: string,
   order: UnitOrder,
   dice?: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
+  troopers?: number,
 ): IGameSession {
-  if (!mayGiveUnitOrder(session, unitId, order)) return session;
+  if (!mayGiveUnitOrder(session, unitId, order, troopers)) return session;
   const unit = session.currentState.units[unitId];
   // A shut-down aircraft drifts out of control (gameSessionControlRolls.ts).
   const flying =
@@ -317,7 +332,7 @@ export function giveUnitOrder(
     return passPhaseActivation(
       appendEvent(
         session,
-        orderEvent(session, session.events.length, unitId, order),
+        orderEvent(session, session.events.length, unitId, order, troopers),
       ),
       unitId,
     );
