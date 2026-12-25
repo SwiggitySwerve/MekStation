@@ -57,7 +57,6 @@ export interface LoadCampaignRefitDesignParams {
     campaignId: string,
     unit: AssignedDesignUnit,
   ) => Promise<AssignedDesignResult>;
-  readonly prepareEquipment?: () => Promise<void>;
 }
 
 interface EditorDesign {
@@ -139,7 +138,7 @@ async function mapDesign(
     bound.unitSource === 'custom' && isSavedDesignVersion(unit.sourceVersion)
       ? { ...loaded.reference, version: unit.sourceVersion }
       : loaded.reference;
-  await (params.prepareEquipment ?? prepareEditorEquipment)();
+  await prepareEditorEquipment();
   const mapped = unitLoaderService.mapToUnitState(
     loaded.definition as IRawSerializedUnit,
     bound.unitSource === 'canonical',

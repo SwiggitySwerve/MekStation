@@ -56,12 +56,12 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Bombs of a company's aircraft come out of its stores** (24 December 2026), at 5,000 C-bills for each high-explosive bomb and 8,000 for each cluster bomb, MegaMek's prices.
 - **The campaign wizard asks a House Command campaign which House it serves** (24 December 2026). Built; a campaign made without an answer names its House on the Options page.
 - **Maintenance Time starts at 1** (24 December 2026), where MekHQ starts at 4. Kept as built.
-- **More about hidden information** (24 December 2026). In a match with hidden information each player picks their own 'Mechs (not built). Because sides take turns, both can count the units they cannot see; that is accepted. There is no fourth level of knowledge, "nothing".
+- **More about hidden information** (24 December 2026). In a match with hidden information each player picks their own 'Mechs (built). Because sides take turns, both can count the units they cannot see; that is accepted. There is no fourth level of knowledge, "nothing".
 - **What co-op guests learn of a private game master act** (24 December 2026): a short notice without its content. Which units a force holds and who commands it are public. Built; no screen makes a private act yet.
-- **The host's screen shows a picture code (QR) for joining a home game** (24 December 2026). One small package may be added for it.
+- **The host's screen shows a picture code (QR) for joining a home game** (24 December 2026). One small package may be added for it. Built.
 - **Signed orders wait** until a game can move between devices (24 December 2026).
 - **"Find a friend's club or group" and "Share chosen items with a peer" wait** (24 December 2026). Both are under [Later](OPEN-WORK.md#later).
-- **A new campaign saves a recovery file** (24 December 2026). Opening the file signs the owner in again on another device or after the browser's data is lost. Not built.
+- **A new campaign saves a recovery file** (24 December 2026). Opening the file signs the owner in again on another device or after the browser's data is lost. Built for solo campaigns, the only ones with an owner's sign-in. On another computer the file works only if that computer has the same campaign data.
 - **A new Solo company's first unit offers are there on its start date** (24 December 2026). Kept as built.
 - **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again.
 
@@ -105,9 +105,9 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 ## Battle rules follow MegaMek
 
 - 22 December 2026: "fix whatever you have to, we don't need to keep existing recordings, just recreate them afterwards". Ultra and rotary autocannons make one attack roll, initiative ties are rolled again and moving spotters follow MegaMek. Finished replays must still show what happened.
-- **Skidding follows MegaMek.** 24 December 2026: a turn in the last hex rolls only if the unit then leaves the hex (`Entity.java:9512`). This replaces the instruction of 18 December 2026 to roll there too. Not built.
+- **Skidding follows MegaMek.** 24 December 2026: a turn in the last hex rolls only if the unit then leaves the hex (`Entity.java:9512`). This replaces the instruction of 18 December 2026 to roll there too.
 - **Impossible start hexes.** 24 December 2026: a unit whose start hex on a loaded board is impossible, such as deep water or the inside of a building, starts in the nearest allowed hex. For new battles only, behind a new release rule. Not built.
-- **Ghost Targets.** 24 December 2026: build MegaMek's advanced ECM option (`GhostTargetHelper.java`, `GhostTargetAction.java`, `ComputeTargetToHitMods.java:170-203`) as a battle option, off by default. Not built.
+- **Ghost Targets.** 24 December 2026: build MegaMek's advanced ECM option (`GhostTargetHelper.java`, `GhostTargetAction.java`, `ComputeTargetToHitMods.java:170-203`) as a battle option, off by default. Built.
 - **No Sensor Ghosts or Intel Advantage.** 24 December 2026: remove these two unused battle modifiers. The 'Mech quirk `sensor_ghosts` stays.
 - **Kept as built, though MegaMek differs.** 24 December 2026: a vehicle that fails to back over a level stays in its hex; indirect artillery is ordered in the weapon phase; Artillery Support is one Thumper with six shells, one a turn.
 - **The computer keeps playing simply.** 24 December 2026: it gives no charges, implants, clubs or strikes on buildings. Players can.

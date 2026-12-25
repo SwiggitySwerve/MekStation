@@ -5,10 +5,7 @@
  */
 import type { IMatchRosterSeatRow } from '@/lib/multiplayer/matchRoster';
 
-import { Button } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
-
-import { pilotSkills } from './SeatPilotDialog';
+import { PilotButton, UnitButton } from './SeatUnitButtons';
 import { SidePanel } from './SidePanel';
 import { type ISeatUnit } from './useMechCatalog';
 
@@ -30,39 +27,6 @@ function sideTotals(
   const value = sum(units.map((unit) => unit?.bv));
   if (tons === undefined) return undefined;
   return `${tons} Tons${value === undefined ? '' : ` · ${value.toLocaleString()} BV`}`;
-}
-
-/** Names the chosen unit and opens the picker. */
-function UnitButton({
-  label,
-  name,
-  invalid = false,
-  onClick,
-}: {
-  readonly label: string;
-  readonly name: string;
-  readonly invalid?: boolean;
-  readonly onClick: () => void;
-}): React.ReactElement {
-  return (
-    <Button
-      variant="secondary"
-      aria-haspopup="dialog"
-      aria-label={`${label}: ${name}`}
-      className={`w-full !justify-between !px-2 ${invalid ? '!border-red-500' : ''}`}
-      onClick={onClick}
-    >
-      <span className="line-clamp-2 min-w-0 text-left leading-tight">
-        {name}
-      </span>
-      <AppIcon
-        name="chevron-down"
-        size="inline"
-        aria-hidden="true"
-        className="shrink-0"
-      />
-    </Button>
-  );
 }
 
 export function SideRoster({
@@ -130,28 +94,13 @@ export function SideRoster({
               onClick={() => onPickUnit([row.slotId], `${seatName(row)} Unit`)}
             />
           </div>
-          <Button
-            variant="ghost"
-            className="min-w-0 flex-[5] basis-0 !justify-start !px-2 max-sm:!py-0 max-sm:!pr-0 max-sm:!pl-1"
-            aria-label={`${seatName(row)} Pilot: ${row.pilotName}, Gunnery ${row.gunnery}, Piloting ${row.piloting}`}
+          <PilotButton
+            seat={seatName(row)}
+            pilotName={row.pilotName}
+            gunnery={row.gunnery}
+            piloting={row.piloting}
             onClick={() => onEditPilot(row.slotId)}
-          >
-            <span className="flex min-w-0 flex-col items-start text-left leading-[18px] sm:block">
-              <span className="max-w-full [overflow-wrap:anywhere]">
-                {row.pilotName}
-              </span>{' '}
-              <span className="whitespace-nowrap tabular-nums">
-                <span className="max-sm:hidden">· </span>
-                {pilotSkills(row.gunnery, row.piloting)}
-              </span>
-            </span>
-            <AppIcon
-              name="edit"
-              size="inline"
-              aria-hidden="true"
-              className="ml-auto shrink-0"
-            />
-          </Button>
+          />
           {refusals[row.slotId] && (
             <p role="alert" className="w-full text-sm text-red-400">
               {refusals[row.slotId]}

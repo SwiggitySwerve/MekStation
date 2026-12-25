@@ -39,6 +39,7 @@ import {
 } from '@/lib/replay-library/forceSummary';
 import { ReplaySource } from '@/types/gameplay';
 
+import { replayLibraryRoot } from './libraryRoot';
 import {
   readRecordedBv,
   readRecordedOpening,
@@ -56,11 +57,11 @@ export interface IAppendManifestEntryOptions {
 
 /**
  * Resolves the absolute path to `simulation-reports/replay-index.json` rooted
- * at the supplied `cwd` (or `process.cwd()` when omitted).
+ * at the supplied `cwd` (or `replayLibraryRoot()` when omitted).
  */
 function resolveIndexPath(cwd?: string): string {
   return path.resolve(
-    cwd ?? process.cwd(),
+    replayLibraryRoot(cwd),
     'simulation-reports',
     'replay-index.json',
   );

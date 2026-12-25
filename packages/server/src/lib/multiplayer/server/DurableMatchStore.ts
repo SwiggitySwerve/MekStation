@@ -99,7 +99,6 @@ import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBasel
 import {
   getCombatJournalAuthorityMode,
   recordProcessShadowComparison,
-  verifyAppliedDigest,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
@@ -183,6 +182,8 @@ import {
   CommittedMatchMirrorError,
   firstNonContiguousSequence,
   matchCommandFingerprint,
+  rejectMalformedBatch,
+  buildCommandReceipt,
   matchesCommandFingerprint,
   commandRequestFields,
   matchesCommandRequest,
@@ -856,22 +857,9 @@ export class DurableMatchStore
   ): Promise<MatchBatchAppendResult> => {
     const match = this.getMatchRow(matchId);
     if (!match) throw new MatchNotFoundError(matchId);
-    if (batch.events.length === 0) {
-      // An empty batch would commit a receipt for a command that did
-      // nothing, and a later retry would then "succeed" having still
-      // done nothing.
-      return { kind: 'empty-batch' };
-    }
-    const offending = firstNonContiguousSequence(batch);
-    if (offending !== null) {
-      return {
-        kind: 'non-contiguous',
-        expectedRevision: batch.expectedRevision,
-        offendingSequence: offending,
-      };
-    }
+    const malformed = rejectMalformedBatch(batch);
+    if (malformed !== null) return malformed;
 
-    const fingerprint = matchCommandFingerprint(batch);
     const committedAt = new Date().toISOString();
     let duplicateEvents: readonly IGameEvent[] | null = null;
 
@@ -1020,8 +1008,7 @@ export class DurableMatchStore
         );
       }
       this.record.seal(matchId);
-      const first = itemAt(batch.events, 0).sequence;
-      const last = itemAt(batch.events, batch.events.length - 1).sequence;
+      const committed = buildCommandReceipt(matchId, batch, committedAt);
       this.db
         .prepare(
           `INSERT INTO mp_command_receipts
@@ -1034,10 +1021,10 @@ export class DurableMatchStore
           matchId,
           batch.commandId,
           batch.actorId,
-          first,
-          last,
-          batch.events.length,
-          fingerprint,
+          committed.firstRevision,
+          committed.lastRevision,
+          committed.eventCount,
+          committed.fingerprint,
           batch.expectedPostStateDigest ?? null,
           committedAt,
           batch.intentFingerprint ?? null,
@@ -1113,21 +1100,7 @@ export class DurableMatchStore
             committedAt,
           );
       }
-      return {
-        kind: 'committed',
-        receipt: {
-          commandId: batch.commandId,
-          actorId: batch.actorId,
-          matchId,
-          firstRevision: first,
-          lastRevision: last,
-          eventCount: batch.events.length,
-          fingerprint,
-          expectedPostStateDigest: batch.expectedPostStateDigest ?? null,
-          committedAt,
-          ...commandRequestFields(batch),
-        },
-      };
+      return { kind: 'committed', receipt: committed };
     });
 
     const result = tx();
@@ -1530,7 +1503,7 @@ export class DurableMatchStore
       }
       const postState = foldMatchSession(matchId, batchEvents, reconstructed);
       const postDigest = digestCommandPostState(postState);
-      if (!verifyAppliedDigest(postDigest, receipt.expectedPostStateDigest)) {
+      if (postDigest !== receipt.expectedPostStateDigest) {
         return cannotCatchUp(
           `stored receipt '${receipt.commandId}' has a corrupt post-state digest`,
         );
@@ -1661,7 +1634,7 @@ export class DurableMatchStore
         // Backstop: a concurrent writer won the race between the
         // SELECT above and this INSERT — the unique constraint catches
         // it. Map it to the same collision error.
-        if (isUniqueConstraintError(e)) {
+        if (isSqliteUniqueConstraintError(e)) {
           throw new MatchStoreSequenceCollisionError(mId, evt.sequence);
         }
         throw e;
@@ -1837,6 +1810,12 @@ export class DurableMatchStore
   checkMatchRecord = (matchId: string): MatchRecordCheck =>
     this.record.check(matchId);
 
+  /** Damage to the record, or null; for a list, where most were checked before. */
+  recheckMatchRecord = (
+    matchId: string,
+  ): Extract<MatchRecordCheck, { kind: 'broken' }> | null =>
+    this.record.recheck(matchId);
+
   /** This device's record from entry `from` on, for another device. */
   copyMatchRecord = (matchId: string, from = 0): MatchRecordCopy =>
     this.exchange.copy(matchId, from);
@@ -1848,11 +1827,12 @@ export class DurableMatchStore
   receiveMatchRecord = (
     matchId: string,
     stretch: IMatchRecordStretch,
+    finished?: boolean,
   ): MatchRecordCatchUp =>
     // Immediate: nobody else may add an entry between the check and the write.
     this.db
       .transaction(() => {
-        const result = this.exchange.receive(matchId, stretch);
+        const result = this.exchange.receive(matchId, stretch, finished);
         const match = this.getMatchRow(matchId);
         if (match && result.kind === 'accepted' && result.added > 0) {
           this.touchMatch(matchId, match.meta_json);
@@ -2110,23 +2090,6 @@ export class DurableMatchStore
       .prepare('SELECT * FROM mp_matches WHERE match_id = ?')
       .get(matchId) as IMatchRow | undefined;
   }
-}
-
-/**
- * True iff the error is a SQLite UNIQUE/PRIMARY-KEY constraint
- * violation. better-sqlite3 throws a `SqliteError` carrying a `.code`
- * (e.g. `SQLITE_CONSTRAINT_PRIMARYKEY`, `SQLITE_CONSTRAINT_UNIQUE`, or
- * the broader `SQLITE_CONSTRAINT`); the human message is
- * "UNIQUE constraint failed: ...". We match on EITHER so the detection
- * is robust across better-sqlite3 versions and platform builds — a CI
- * runner's prebuilt binary can phrase the message differently from a
- * locally-compiled one.
- */
-function isUniqueConstraintError(e: unknown): boolean {
-  // Delegates to the shared predicate, which duck-types rather than
-  // gating on `instanceof Error` - a cross-realm error object carries a
-  // usable message and code but fails the identity check.
-  return isSqliteUniqueConstraintError(e);
 }
 
 /** Translate only this index; sequence, match-id and other failures retain their meaning. */

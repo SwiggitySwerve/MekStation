@@ -77,15 +77,12 @@ export async function resumeCommittedCommand(
     await preflightMatchPublications(ctx.matchId, ctx.store, stored, events);
     if (
       prior.expectedPostStateDigest != null &&
-      !matchJournalAuthority.verifyAppliedDigest(
-        digestCommandPostState(
-          foldMatchSession(
-            ctx.matchId,
-            stored.filter((event) => event.sequence <= prior.lastRevision),
-          ),
+      digestCommandPostState(
+        foldMatchSession(
+          ctx.matchId,
+          stored.filter((event) => event.sequence <= prior.lastRevision),
         ),
-        prior.expectedPostStateDigest,
-      )
+      ) !== prior.expectedPostStateDigest
     )
       return journalPersistenceFailure(
         ctx,

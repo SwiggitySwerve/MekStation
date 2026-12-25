@@ -158,15 +158,6 @@ export interface ICampaignRosterEntry {
    */
   readonly medicineSkill?: number;
 
-  /**
-   * Current doctor assignment load. Used to apply shorthanded modifiers
-   * when one doctor carries more active patients than their capacity.
-   */
-  readonly assignedPatientIds?: readonly string[];
-
-  /** Maximum active patients this doctor can cover before overload. */
-  readonly patientCapacity?: number;
-
   // ===========================================================================
   // Personnel role + rank (PR1.5 — Tier 1 live bug fixes, Council #4)
   // ===========================================================================

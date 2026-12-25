@@ -139,12 +139,8 @@ export class ViewerAudienceProjector {
    * a decision after registration.
    */
   public constructor(definition: IViewerAudienceProjectorDefinition) {
-    if (definition.streamType.trim().length === 0)
-      throw new ViewerProjectionError(
-        'invalid-projector-registration',
-        VIEWER_PROJECTION_MESSAGES.invalidRegistration,
-      );
     if (
+      definition.streamType.trim().length === 0 ||
       !Number.isSafeInteger(definition.projectorVersion) ||
       definition.projectorVersion < 1
     )
@@ -154,12 +150,7 @@ export class ViewerAudienceProjector {
       );
     const indexed = new Map<string, ViewerAudienceDecision>();
     for (const entry of definition.decisions) {
-      if (entry.eventType.trim().length === 0)
-        throw new ViewerProjectionError(
-          'invalid-projector-registration',
-          VIEWER_PROJECTION_MESSAGES.invalidRegistration,
-        );
-      if (indexed.has(entry.eventType))
+      if (entry.eventType.trim().length === 0 || indexed.has(entry.eventType))
         throw new ViewerProjectionError(
           'invalid-projector-registration',
           VIEWER_PROJECTION_MESSAGES.invalidRegistration,

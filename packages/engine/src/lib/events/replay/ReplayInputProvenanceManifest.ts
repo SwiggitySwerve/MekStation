@@ -116,6 +116,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.EquipmentSwitched]: NONE,
   [GameEventType.BlueShieldChecked]: NONE,
   [GameEventType.SearchlightChecked]: NONE,
+  [GameEventType.GhostTargetRolled]: NONE,
   [GameEventType.RadicalHeatSinksChecked]: NONE,
   [GameEventType.CoolingFlawChecked]: NONE,
   [GameEventType.AircraftCrashed]: NONE,

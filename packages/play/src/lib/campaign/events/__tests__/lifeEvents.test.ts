@@ -1,7 +1,6 @@
 import {
   processLifeEvents,
   CALENDAR_CELEBRATIONS,
-  _resetLifeEventCounter,
 } from '@/lib/campaign/events/lifeEvents';
 import {
   RandomEventCategory,
@@ -10,10 +9,6 @@ import {
 } from '@/types/campaign/events/randomEventTypes';
 
 describe('lifeEvents', () => {
-  beforeEach(() => {
-    _resetLifeEventCounter();
-  });
-
   describe('CALENDAR_CELEBRATIONS', () => {
     it('should have exactly 4 calendar celebrations', () => {
       expect(CALENDAR_CELEBRATIONS.length).toBe(4);

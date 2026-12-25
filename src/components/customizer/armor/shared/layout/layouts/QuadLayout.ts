@@ -11,218 +11,144 @@
 
 import { MechLocation } from '@/types/construction';
 
-import {
+import type {
+  AnchorPoint,
   LayoutConstraint,
   MechLayoutConfig,
   PartDefinition,
 } from '../LayoutTypes';
-import { RECTANGULAR_PART_PATH } from './LayoutPathTemplates';
+
+import {
+  connectAnchors,
+  edgeAnchor,
+  layoutConfig,
+  offsetAnchor,
+  rectangularPart,
+} from './HumanoidLayoutHelpers';
 
 // ============================================================================
 // Part Definitions
 // ============================================================================
 
-const HEAD: PartDefinition = {
-  id: MechLocation.HEAD,
-  baseWidth: 60,
-  baseHeight: 45,
-  shape: 'path',
-  anchors: [{ id: 'neck', position: 'bottom', offset: { x: 0, y: 0 } }],
-  pathTemplate: RECTANGULAR_PART_PATH,
-};
+type PartSize = readonly [width: number, height: number];
 
-const CENTER_TORSO: PartDefinition = {
-  id: MechLocation.CENTER_TORSO,
-  baseWidth: 100,
-  baseHeight: 120,
-  shape: 'path',
-  isRoot: true,
-  anchors: [
-    { id: 'neck', position: 'top', offset: { x: 0, y: 0 } },
-    // Side anchors for side torsos - aligned at top
-    {
-      id: 'left_side',
-      position: 'left',
-      edgePosition: { edge: 'left', at: 0 },
-    },
-    {
-      id: 'right_side',
-      position: 'right',
-      edgePosition: { edge: 'right', at: 0 },
-    },
-    // Front leg hip anchors - at top portion of center torso (like biped legs but higher)
-    {
-      id: 'front_left_hip',
-      position: 'bottom',
-      edgePosition: { edge: 'bottom', at: 0.2 },
-    },
-    {
-      id: 'front_right_hip',
-      position: 'bottom',
-      edgePosition: { edge: 'bottom', at: 0.8 },
-    },
-  ],
-  pathTemplate: RECTANGULAR_PART_PATH,
-};
+/** The parts of a four-legged 'Mech; left and right are always one size. */
+export function quadParts(size: {
+  centerTorso: PartSize;
+  head: PartSize;
+  sideTorso: PartSize;
+  frontLeg: PartSize;
+  rearLeg: PartSize;
+}): PartDefinition[] {
+  const part = (
+    id: MechLocation,
+    [baseWidth, baseHeight]: PartSize,
+    anchors: AnchorPoint[],
+    isRoot?: boolean,
+  ) => rectangularPart({ id, baseWidth, baseHeight, anchors, isRoot });
+  // Hips sit on the inner edge, so the legs extend outward.
+  const leftHip = [offsetAnchor('hip', 'top-right')];
+  const rightHip = [offsetAnchor('hip', 'top-left')];
 
-const LEFT_TORSO: PartDefinition = {
-  id: MechLocation.LEFT_TORSO,
-  baseWidth: 50,
-  baseHeight: 110,
-  shape: 'path',
-  anchors: [
-    { id: 'inner', position: 'right', edgePosition: { edge: 'right', at: 0 } },
-    // Rear leg mount at 75% down (25% up from bottom) - like arm mount but lower
-    {
-      id: 'rear_leg_mount',
-      position: 'left',
-      edgePosition: { edge: 'left', at: 0.75 },
-    },
-  ],
-  pathTemplate: RECTANGULAR_PART_PATH,
-};
-
-const RIGHT_TORSO: PartDefinition = {
-  id: MechLocation.RIGHT_TORSO,
-  baseWidth: 50,
-  baseHeight: 110,
-  shape: 'path',
-  anchors: [
-    { id: 'inner', position: 'left', edgePosition: { edge: 'left', at: 0 } },
-    // Rear leg mount at 75% down (25% up from bottom) - like arm mount but lower
-    {
-      id: 'rear_leg_mount',
-      position: 'right',
-      edgePosition: { edge: 'right', at: 0.75 },
-    },
-  ],
-  pathTemplate: RECTANGULAR_PART_PATH,
-};
-
-// Front legs - positioned like normal biped legs at the center torso bottom
-const FRONT_LEFT_LEG: PartDefinition = {
-  id: MechLocation.FRONT_LEFT_LEG,
-  baseWidth: 50,
-  baseHeight: 90,
-  shape: 'path',
-  anchors: [
-    // Hip on inner edge (top-right) so leg extends outward to the left
-    { id: 'hip', position: 'top-right', offset: { x: 0, y: 0 } },
-  ],
-  pathTemplate: RECTANGULAR_PART_PATH,
-};
-
-const FRONT_RIGHT_LEG: PartDefinition = {
-  id: MechLocation.FRONT_RIGHT_LEG,
-  baseWidth: 50,
-  baseHeight: 90,
-  shape: 'path',
-  anchors: [
-    // Hip on inner edge (top-left) so leg extends outward to the right
-    { id: 'hip', position: 'top-left', offset: { x: 0, y: 0 } },
-  ],
-  pathTemplate: RECTANGULAR_PART_PATH,
-};
-
-// Rear legs - positioned on outer edge of side torsos at lower portion
-const REAR_LEFT_LEG: PartDefinition = {
-  id: MechLocation.REAR_LEFT_LEG,
-  baseWidth: 50,
-  baseHeight: 90,
-  shape: 'path',
-  anchors: [
-    // Hip on inner edge (top-right) so leg extends outward to the left
-    { id: 'hip', position: 'top-right', offset: { x: 0, y: 0 } },
-  ],
-  pathTemplate: RECTANGULAR_PART_PATH,
-};
-
-const REAR_RIGHT_LEG: PartDefinition = {
-  id: MechLocation.REAR_RIGHT_LEG,
-  baseWidth: 50,
-  baseHeight: 90,
-  shape: 'path',
-  anchors: [
-    // Hip on inner edge (top-left) so leg extends outward to the right
-    { id: 'hip', position: 'top-left', offset: { x: 0, y: 0 } },
-  ],
-  pathTemplate: RECTANGULAR_PART_PATH,
-};
+  return [
+    part(
+      MechLocation.CENTER_TORSO,
+      size.centerTorso,
+      [
+        offsetAnchor('neck', 'top'),
+        // Side anchors for side torsos - aligned at top
+        edgeAnchor('left_side', 'left', 'left', 0),
+        edgeAnchor('right_side', 'right', 'right', 0),
+        // Front leg hip anchors - at bottom of center torso (like biped legs)
+        edgeAnchor('front_left_hip', 'bottom', 'bottom', 0.2),
+        edgeAnchor('front_right_hip', 'bottom', 'bottom', 0.8),
+      ],
+      true,
+    ),
+    part(MechLocation.HEAD, size.head, [offsetAnchor('neck', 'bottom')]),
+    // Rear leg mount at 75% down - like the arm mount but lower
+    part(MechLocation.LEFT_TORSO, size.sideTorso, [
+      edgeAnchor('inner', 'right', 'right', 0),
+      edgeAnchor('rear_leg_mount', 'left', 'left', 0.75),
+    ]),
+    part(MechLocation.RIGHT_TORSO, size.sideTorso, [
+      edgeAnchor('inner', 'left', 'left', 0),
+      edgeAnchor('rear_leg_mount', 'right', 'right', 0.75),
+    ]),
+    part(MechLocation.FRONT_LEFT_LEG, size.frontLeg, leftHip),
+    part(MechLocation.FRONT_RIGHT_LEG, size.frontLeg, rightHip),
+    part(MechLocation.REAR_LEFT_LEG, size.rearLeg, leftHip),
+    part(MechLocation.REAR_RIGHT_LEG, size.rearLeg, rightHip),
+  ];
+}
 
 // ============================================================================
 // Layout Constraints
 // ============================================================================
 
-const QUAD_CONSTRAINTS: LayoutConstraint[] = [
+export const QUAD_CONSTRAINTS: LayoutConstraint[] = [
   // Head connects to center torso neck
-  {
-    id: 'head-to-neck',
-    type: 'anchor-to-anchor',
-    source: { part: MechLocation.HEAD, anchor: 'bottom' },
-    target: { part: MechLocation.CENTER_TORSO, anchor: 'neck' },
-    gap: 5,
-    priority: 100,
-  },
+  connectAnchors(
+    'head-to-neck',
+    { part: MechLocation.HEAD, anchor: 'bottom' },
+    { part: MechLocation.CENTER_TORSO, anchor: 'neck' },
+    5,
+    100,
+  ),
 
   // Left torso flanks center torso on the left
-  {
-    id: 'left-torso-to-center',
-    type: 'anchor-to-anchor',
-    source: { part: MechLocation.LEFT_TORSO, anchor: 'inner' },
-    target: { part: MechLocation.CENTER_TORSO, anchor: 'left_side' },
-    gap: 0,
-    priority: 90,
-  },
+  connectAnchors(
+    'left-torso-to-center',
+    { part: MechLocation.LEFT_TORSO, anchor: 'inner' },
+    { part: MechLocation.CENTER_TORSO, anchor: 'left_side' },
+    0,
+    90,
+  ),
 
   // Right torso flanks center torso on the right
-  {
-    id: 'right-torso-to-center',
-    type: 'anchor-to-anchor',
-    source: { part: MechLocation.RIGHT_TORSO, anchor: 'inner' },
-    target: { part: MechLocation.CENTER_TORSO, anchor: 'right_side' },
-    gap: 0,
-    priority: 90,
-  },
+  connectAnchors(
+    'right-torso-to-center',
+    { part: MechLocation.RIGHT_TORSO, anchor: 'inner' },
+    { part: MechLocation.CENTER_TORSO, anchor: 'right_side' },
+    0,
+    90,
+  ),
 
   // Front left leg connects to center torso hip (like biped leg)
-  {
-    id: 'front-left-leg-to-hip',
-    type: 'anchor-to-anchor',
-    source: { part: MechLocation.FRONT_LEFT_LEG, anchor: 'hip' },
-    target: { part: MechLocation.CENTER_TORSO, anchor: 'front_left_hip' },
-    gap: 5,
-    priority: 80,
-  },
+  connectAnchors(
+    'front-left-leg-to-hip',
+    { part: MechLocation.FRONT_LEFT_LEG, anchor: 'hip' },
+    { part: MechLocation.CENTER_TORSO, anchor: 'front_left_hip' },
+    5,
+    80,
+  ),
 
   // Front right leg connects to center torso hip (like biped leg)
-  {
-    id: 'front-right-leg-to-hip',
-    type: 'anchor-to-anchor',
-    source: { part: MechLocation.FRONT_RIGHT_LEG, anchor: 'hip' },
-    target: { part: MechLocation.CENTER_TORSO, anchor: 'front_right_hip' },
-    gap: 5,
-    priority: 80,
-  },
+  connectAnchors(
+    'front-right-leg-to-hip',
+    { part: MechLocation.FRONT_RIGHT_LEG, anchor: 'hip' },
+    { part: MechLocation.CENTER_TORSO, anchor: 'front_right_hip' },
+    5,
+    80,
+  ),
 
   // Rear left leg connects to left torso outer edge at lower portion
-  {
-    id: 'rear-left-leg-to-torso',
-    type: 'anchor-to-anchor',
-    source: { part: MechLocation.REAR_LEFT_LEG, anchor: 'hip' },
-    target: { part: MechLocation.LEFT_TORSO, anchor: 'rear_leg_mount' },
-    gap: 0,
-    priority: 70,
-  },
+  connectAnchors(
+    'rear-left-leg-to-torso',
+    { part: MechLocation.REAR_LEFT_LEG, anchor: 'hip' },
+    { part: MechLocation.LEFT_TORSO, anchor: 'rear_leg_mount' },
+    0,
+    70,
+  ),
 
   // Rear right leg connects to right torso outer edge at lower portion
-  {
-    id: 'rear-right-leg-to-torso',
-    type: 'anchor-to-anchor',
-    source: { part: MechLocation.REAR_RIGHT_LEG, anchor: 'hip' },
-    target: { part: MechLocation.RIGHT_TORSO, anchor: 'rear_leg_mount' },
-    gap: 0,
-    priority: 70,
-  },
+  connectAnchors(
+    'rear-right-leg-to-torso',
+    { part: MechLocation.REAR_RIGHT_LEG, anchor: 'hip' },
+    { part: MechLocation.RIGHT_TORSO, anchor: 'rear_leg_mount' },
+    0,
+    70,
+  ),
 ];
 
 // ============================================================================
@@ -232,50 +158,38 @@ const QUAD_CONSTRAINTS: LayoutConstraint[] = [
 /**
  * Geometric quad layout for HUD-style diagrams
  */
-export const GEOMETRIC_QUAD_LAYOUT: MechLayoutConfig = {
+export const GEOMETRIC_QUAD_LAYOUT: MechLayoutConfig = layoutConfig({
   id: 'geometric-quad',
   name: 'Geometric Quad',
   style: 'geometric',
-  parts: [
-    CENTER_TORSO,
-    HEAD,
-    LEFT_TORSO,
-    RIGHT_TORSO,
-    FRONT_LEFT_LEG,
-    FRONT_RIGHT_LEG,
-    REAR_LEFT_LEG,
-    REAR_RIGHT_LEG,
-  ],
+  parts: quadParts({
+    centerTorso: [100, 120],
+    head: [60, 45],
+    sideTorso: [50, 110],
+    frontLeg: [50, 90],
+    rearLeg: [50, 90],
+  }),
   constraints: QUAD_CONSTRAINTS,
-  padding: 10,
   minGap: 5,
-  visualConnectors: false,
-  scale: 1,
-};
+});
 
 /**
  * BattleMech-style quad layout
  */
-export const BATTLEMECH_QUAD_LAYOUT: MechLayoutConfig = {
+export const BATTLEMECH_QUAD_LAYOUT: MechLayoutConfig = layoutConfig({
   id: 'battlemech-quad',
   name: 'BattleMech Quad',
   style: 'realistic',
-  parts: [
-    { ...CENTER_TORSO, baseWidth: 80, baseHeight: 100 },
-    { ...HEAD, baseWidth: 50, baseHeight: 35 },
-    { ...LEFT_TORSO, baseWidth: 40, baseHeight: 80 },
-    { ...RIGHT_TORSO, baseWidth: 40, baseHeight: 80 },
-    { ...FRONT_LEFT_LEG, baseWidth: 40, baseHeight: 90 },
-    { ...FRONT_RIGHT_LEG, baseWidth: 40, baseHeight: 90 },
-    { ...REAR_LEFT_LEG, baseWidth: 40, baseHeight: 90 },
-    { ...REAR_RIGHT_LEG, baseWidth: 40, baseHeight: 90 },
-  ],
+  parts: quadParts({
+    centerTorso: [80, 100],
+    head: [50, 35],
+    sideTorso: [40, 80],
+    frontLeg: [40, 90],
+    rearLeg: [40, 90],
+  }),
   constraints: QUAD_CONSTRAINTS,
-  padding: 10,
   minGap: 4,
-  visualConnectors: false,
-  scale: 1,
-};
+});
 
 // ============================================================================
 // All Quad Layouts

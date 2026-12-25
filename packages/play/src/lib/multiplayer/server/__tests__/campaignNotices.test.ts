@@ -3,11 +3,13 @@
  * branches the socket rows cannot time deterministically.
  */
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 
 import {
+  announceForceDetails,
   campaignNoticeHub,
   watchCampaignNotices,
   type ICampaignNoticeSource,
@@ -142,7 +144,7 @@ describe('watchCampaignNotices', () => {
     const log = fakeSource();
     const changed = jest.fn();
     const failed = jest.fn();
-    const stop = watchCampaignNotices(log.source, changed, failed);
+    const { stop } = watchCampaignNotices(log.source, changed, failed);
     log.publish(snapshot(1, RULES_B));
     await log.fail();
     expect(failed).toHaveBeenCalledTimes(1);
@@ -181,7 +183,7 @@ describe('watchCampaignNotices', () => {
 
   it('stops on request', () => {
     const log = fakeSource();
-    const stop = watchCampaignNotices(log.source, jest.fn(), jest.fn());
+    const { stop } = watchCampaignNotices(log.source, jest.fn(), jest.fn());
     expect(log.listeners()).toBe(1);
     stop();
     stop();
@@ -252,5 +254,72 @@ describe('campaignNoticeHub', () => {
     await log.seed([snapshot(0, RULES_A)]);
     log.publish(snapshot(1, RULES_B));
     expect(recipient.notify).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('announceForceDetails', () => {
+  const record = (names: Record<string, string>, role?: string) =>
+    ({
+      forces: Object.entries(names).map(([id, name]) => [id, { id, name }]),
+      combatTeams: role ? [{ forceId: 'lance', role }] : undefined,
+    }) as unknown as SerializedCampaignBody;
+  const plain = record({ lance: 'Lance', hidden: 'Hidden' });
+
+  function watched() {
+    const log = fakeSource();
+    const owner = {};
+    const notify = jest.fn();
+    campaignNoticeHub(owner, log.source).admit(
+      {},
+      { admitted: () => true, notify },
+    );
+    return { log, owner, notify };
+  }
+
+  it('tells of a public force that is renamed or gets a role', async () => {
+    const { log, owner, notify } = watched();
+    await log.seed([forces(0, 'ari')]);
+    const renamed = record({ lance: 'Night Lance', hidden: 'Hidden' });
+    announceForceDetails(owner, plain, renamed);
+    expect(notify.mock.calls).toEqual([['CampaignForcesChanged']]);
+    announceForceDetails(
+      owner,
+      renamed,
+      record({ lance: 'Night Lance', hidden: 'Hidden' }, 'patrol'),
+    );
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it('is silent for a force the log has not made public', async () => {
+    const { log, owner, notify } = watched();
+    await log.seed([forces(0, 'ari')]);
+    announceForceDetails(
+      owner,
+      plain,
+      record({ lance: 'Lance', hidden: 'Secret' }),
+    );
+    announceForceDetails(
+      owner,
+      plain,
+      record({ lance: 'Lance', hidden: 'Hidden', added: 'Added' }),
+    );
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('judges a save that came before the history was read once it is', async () => {
+    const { log, owner, notify } = watched();
+    announceForceDetails(
+      owner,
+      plain,
+      record({ lance: 'Lance', hidden: 'Secret' }),
+    );
+    announceForceDetails(
+      owner,
+      plain,
+      record({ lance: 'Night Lance', hidden: 'Hidden' }),
+    );
+    expect(notify).not.toHaveBeenCalled();
+    await log.seed([forces(0, 'ari')]);
+    expect(notify.mock.calls).toEqual([['CampaignForcesChanged']]);
   });
 });

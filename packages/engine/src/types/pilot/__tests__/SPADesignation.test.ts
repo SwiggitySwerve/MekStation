@@ -4,7 +4,6 @@
  */
 
 import {
-  catalogDesignationToKind,
   isRangeBracketDesignation,
   isTargetDesignation,
   isTerrainDesignation,
@@ -27,14 +26,6 @@ describe('SPA_DESIGNATION_KINDS', () => {
       'skill',
       'unit_type',
     ]);
-  });
-});
-
-describe('catalogDesignationToKind', () => {
-  it('passes through identity for every catalog slug', () => {
-    for (const k of SPA_DESIGNATION_KINDS) {
-      expect(catalogDesignationToKind(k)).toBe(k);
-    }
   });
 });
 

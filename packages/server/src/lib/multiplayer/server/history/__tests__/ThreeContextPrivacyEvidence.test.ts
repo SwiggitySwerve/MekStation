@@ -42,9 +42,8 @@ import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal'
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
-  type HumanActionAuthorizationError,
+  HumanActionAuthorizationError,
   authorizeHumanAction,
-  isHumanActionAuthorizationError,
 } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 import { ViewerHistoryService } from '@/lib/multiplayer/server/history/ViewerHistoryService';
@@ -749,7 +748,7 @@ describe('three-context privacy evidence (service boundary)', function () {
           },
         );
       } catch (error) {
-        if (isHumanActionAuthorizationError(error)) {
+        if (error instanceof HumanActionAuthorizationError) {
           refusal = error;
         } else {
           throw error;

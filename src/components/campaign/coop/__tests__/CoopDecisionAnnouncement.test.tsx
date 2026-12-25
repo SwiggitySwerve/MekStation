@@ -24,12 +24,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
-
 import { deriveGmLifecyclePosture } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 
 import { GuestProposalSurface } from '../GuestProposalSurface';
 import { HostGmReviewSurface } from '../HostGmReviewSurface';
+import { pendingProposal } from './pendingProposal.test-helpers';
 
 // =============================================================================
 // Fixtures
@@ -59,26 +58,6 @@ function guestApi(proposals: readonly Record<string, unknown>[]) {
     isPending: () => false,
     submit: jest.fn(async () => undefined),
   } as never;
-}
-
-function pendingProposal(id: string): IPendingProposal {
-  return {
-    proposal: {
-      proposalId: id,
-      campaignId: 'campaign-1',
-      proposingPlayerId: 'guest-player',
-      ts: '2026-09-02T10:00:00.000Z',
-      intent: {
-        kind: 'SpendFunds',
-        campaignId: 'campaign-1',
-        intentId: `intent-${id}`,
-        payload: { amount: 1, reason: 'x' },
-      },
-    },
-    balanceAtSubmit: 600_000,
-    relevantStanding: null,
-    effectSummary: `Proposal ${id}`,
-  } as unknown as IPendingProposal;
 }
 
 // =============================================================================

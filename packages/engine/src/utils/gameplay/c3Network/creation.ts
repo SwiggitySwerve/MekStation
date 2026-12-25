@@ -4,6 +4,7 @@ import {
   C3_MASTER_SLAVE_MAX_UNITS,
   C3I_MAX_UNITS,
   C3_NOVA_MAX_UNITS,
+  type C3UnitRole,
   type IC3Network,
   type IC3NetworkUnit,
 } from './types';
@@ -55,75 +56,58 @@ export function createC3MasterSlaveNetwork(
 }
 
 /**
- * Create a C3i (Improved) peer-to-peer network.
- *
- * Validates:
- * - All units have C3i role
- * - Maximum 6 units
- * - All units on the same team
- *
+ * A peer network: 1 to `maxUnits` units, all of `role` and on the same team.
  * Returns null if validation fails.
  */
+function createPeerNetwork(
+  networkId: string,
+  members: readonly IC3NetworkUnit[],
+  role: C3UnitRole,
+  maxUnits: number,
+  type: IC3Network['type'],
+): IC3Network | null {
+  if (members.length === 0 || members.length > maxUnits) {
+    return null;
+  }
+
+  if (!members.every((m) => m.role === role)) {
+    return null;
+  }
+
+  const teamId = itemAt(members, 0).teamId;
+  if (!members.every((m) => m.teamId === teamId)) {
+    return null;
+  }
+
+  return { networkId, type, teamId, members };
+}
+
+/** Create a C3i (Improved) peer-to-peer network, or null if it is not legal. */
 export function createC3iNetwork(
   networkId: string,
   members: readonly IC3NetworkUnit[],
 ): IC3Network | null {
-  if (members.length === 0 || members.length > C3I_MAX_UNITS) {
-    return null;
-  }
-
-  // All must be c3i role
-  if (!members.every((m) => m.role === 'c3i')) {
-    return null;
-  }
-
-  // All units must be on the same team
-  const teamId = itemAt(members, 0).teamId;
-  if (!members.every((m) => m.teamId === teamId)) {
-    return null;
-  }
-
-  return {
+  return createPeerNetwork(
     networkId,
-    type: 'improved',
-    teamId,
     members,
-  };
+    'c3i',
+    C3I_MAX_UNITS,
+    'improved',
+  );
 }
 
-/**
- * Create a Nova CEWS peer network.
- *
- * Validates:
- * - All units have Nova CEWS role
- * - Maximum 3 units
- * - All units on the same team
- *
- * Returns null if validation fails.
- */
+/** Create a Nova CEWS peer network, or null if it is not legal. */
 export function createC3NovaNetwork(
   networkId: string,
   members: readonly IC3NetworkUnit[],
 ): IC3Network | null {
-  if (members.length === 0 || members.length > C3_NOVA_MAX_UNITS) {
-    return null;
-  }
-
-  if (!members.every((m) => m.role === 'nova')) {
-    return null;
-  }
-
-  const teamId = itemAt(members, 0).teamId;
-  if (!members.every((m) => m.teamId === teamId)) {
-    return null;
-  }
-
-  return {
+  return createPeerNetwork(
     networkId,
-    type: 'nova',
-    teamId,
     members,
-  };
+    'nova',
+    C3_NOVA_MAX_UNITS,
+    'nova',
+  );
 }
 
 /**

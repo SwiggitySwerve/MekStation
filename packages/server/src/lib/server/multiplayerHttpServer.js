@@ -8,7 +8,7 @@
  * load the server runtime and what answers the remaining HTTP requests.
  *
  * Plain CommonJS so server.js can require it from the standalone image,
- * which copies the package sources verbatim.
+ * which ships this file as it is.
  *
  *   - Upgrade routing: we parse the request URL once, dispatch
  *     /api/multiplayer/socket through the WS server, and call

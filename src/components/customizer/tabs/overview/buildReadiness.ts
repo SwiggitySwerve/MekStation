@@ -263,7 +263,7 @@ function armorSentence(input: ReadinessInput, status: StatStatus): string {
   const { armorPoints: points, maxArmorPoints: max } = input;
   const percent = calculateArmorPercentage(points, max);
   if (status === 'error') {
-    return `${points} points allocated, ${points - max} over the ${max} maximum.`;
+    return `${plural(points, 'point')} allocated, ${points - max} over the ${max} maximum.`;
   }
   return `${points} of ${max} armor points allocated (${percent}%).`;
 }

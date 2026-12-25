@@ -312,6 +312,25 @@ describe('engine critical effects', () => {
   });
 });
 
+describe('leg actuator critical effects', () => {
+  it('asks for a PSR at hip +2, upper leg, lower leg and foot +1', () => {
+    // RulesPSR.java:118-130, TWRulesPSR.java:145-156.
+    const leg = buildDefaultCriticalSlotManifest().left_leg;
+    const modifiers = leg.slice(0, 4).map((slot) => {
+      const { events } = applyCriticalHitEffect(
+        slot,
+        'unit-1',
+        'left_leg',
+        DEFAULT_COMPONENT_DAMAGE,
+      );
+      return events.find((e) => e.type === 'psr_triggered')?.payload
+        .additionalModifier;
+    });
+
+    expect(modifiers).toEqual([2, 1, 1, 1]);
+  });
+});
+
 describe('gyro critical effects', () => {
   it('first gyro hit triggers immediate PSR with +3 modifier', () => {
     const manifest = buildDefaultCriticalSlotManifest();

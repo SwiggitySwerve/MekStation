@@ -32,7 +32,6 @@ import {
   type IDayProcessorResult,
   DayPhase,
   type IDayEvent,
-  getDayPipeline,
 } from '../dayPipeline';
 
 type RandomFn = () => number;
@@ -237,13 +236,4 @@ export function createVocationalTrainingProcessor(
       return { events, campaign: updatedCampaign };
     },
   };
-}
-
-/**
- * Registers the vocational training processor in the day pipeline.
- */
-export function registerVocationalTrainingProcessor(
-  stores: ICampaignDayStores,
-): void {
-  getDayPipeline().register(createVocationalTrainingProcessor(stores));
 }

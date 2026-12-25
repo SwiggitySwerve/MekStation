@@ -29,6 +29,7 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { plural } from '@/utils/formatting/plural';
 
 export default function CampaignActivityLogPage(): React.ReactElement {
   const shell = useCampaignPageShell('Activity Log');
@@ -63,7 +64,7 @@ export default function CampaignActivityLogPage(): React.ReactElement {
   return (
     <PageLayout
       title="Activity Log"
-      subtitle={`${campaign.name} — ${rows.length} entries`}
+      subtitle={`${campaign.name} — ${plural(rows.length, 'entry', 'entries')}`}
       maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
     >

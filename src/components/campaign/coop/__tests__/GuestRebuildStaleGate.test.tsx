@@ -32,7 +32,6 @@ import type {
   CampaignLifecycleRefusalCode,
   ICampaignCommandRefusal,
 } from '@/lib/campaign/lifecycle/campaignLifecycleState';
-import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
 
 import { CAMPAIGN_CONFLICT_REBASE_ACTION } from '@/lib/campaign/authority/campaignConflictDecision';
 import {
@@ -60,6 +59,7 @@ import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignCoopRouteSurfaceConnected } from '../CampaignCoopRouteSurfaceConnected';
 import { GuestProposalSurface } from '../GuestProposalSurface';
 import { HostGmReviewSurface } from '../HostGmReviewSurface';
+import { pendingProposal } from './pendingProposal.test-helpers';
 
 // =============================================================================
 // Fixtures
@@ -116,27 +116,6 @@ const GUEST_ACTIONS = [
       }) as never,
   },
 ];
-
-function pendingProposal(id: string, kind: string): IPendingProposal {
-  return {
-    proposal: {
-      proposalId: id,
-      campaignId: 'campaign-1',
-      proposingPlayerId: 'guest-player',
-      ts: '2026-09-01T10:00:00.000Z',
-      intent: {
-        kind,
-        campaignId: 'campaign-1',
-        intentId: `intent-${id}`,
-        payload:
-          kind === 'AdvanceDay' ? { days: 1 } : { amount: 1, reason: 'x' },
-      },
-    },
-    balanceAtSubmit: 600_000,
-    relevantStanding: null,
-    effectSummary: `Proposal ${id}`,
-  } as unknown as IPendingProposal;
-}
 
 /**
  * Asserts the anti-dead-button contract on one control: disabled, and

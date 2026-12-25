@@ -59,12 +59,6 @@ function buildSelfRisk(
         },
         onMiss: 'AttackerFalls',
       };
-    case 'push':
-      return {
-        damageToAttacker: 0,
-        pilotingSkillRoll: null,
-        onMiss: null,
-      };
     case 'thrash':
       return {
         damageToAttacker: 0,

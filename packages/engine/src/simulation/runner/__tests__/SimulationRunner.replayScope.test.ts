@@ -20,7 +20,7 @@ import {
   ReplaySource,
 } from '@/types/gameplay';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
-import { deriveState, deriveStateAtSequence } from '@/utils/gameplay/gameState';
+import { deriveState } from '@/utils/gameplay/gameState';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
@@ -153,7 +153,7 @@ describe.each([
         expect(event.replaySource).toBe(ReplaySource.Swarm);
         if (event.type === GameEventType.TurnStarted) {
           expect(
-            deriveStateAtSequence(gameId, result.events, sequence).turn,
+            deriveState(gameId, result.events.slice(0, sequence + 1)).turn,
           ).toBe(event.turn);
         }
       }

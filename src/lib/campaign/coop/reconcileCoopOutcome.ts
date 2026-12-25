@@ -11,6 +11,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { toast } from '@/components/shared/Toast';
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import { deriveCoopBattleConsequences } from '@/lib/campaign/coop/reconcileCoopBattle';
+import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 /**
@@ -28,8 +29,7 @@ export async function reconcileCoopOutcomeForCampaign(
     return null;
   }
 
-  const matchId =
-    campaign.coopSession.matchId ?? campaign.coopSession.hostMatchId;
+  const matchId = getCoopMatchId(campaign.coopSession);
 
   try {
     const consequences = deriveCoopBattleConsequences({

@@ -17,7 +17,6 @@ import {
 import { ActionLedger } from '../ActionLedger';
 import {
   approveGmCascadePreview,
-  cancelGmCascadePreview,
   createGmCascadePreview,
   prepareGmCascadeApproval,
   recordGmCascadeApproval,
@@ -145,12 +144,6 @@ function makeLedger(): InterventionLedger<TestState> {
           },
         ],
       };
-    },
-    projectPublic(record): IGmPublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
     },
   };
 
@@ -516,27 +509,6 @@ describe('GM cascade preview pipeline', () => {
     expect(duplicate).toMatchObject({ status: 'blocked', appended: false });
     expect(ledger.getRecords()).toHaveLength(1);
     expect(actionLedger.getRecords()).toHaveLength(1);
-  });
-
-  it('cancels a preview without appending or changing derived state', () => {
-    const ledger = makeLedger();
-    const state = makeState();
-    const preview = createGmCascadePreview({
-      ledger,
-      command: makeCommand(),
-      state,
-      authority: gmAuthority,
-      interventionId: 'gm-int-cancelled',
-    });
-
-    const result = cancelGmCascadePreview(preview, state);
-
-    expect(result).toEqual({
-      status: 'cancelled',
-      state,
-      appended: false,
-    });
-    expect(ledger.getRecords()).toEqual([]);
   });
 
   it('requires manual takeover for unresolved conflicts and blocks approval', () => {

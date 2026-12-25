@@ -1,12 +1,10 @@
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   MovementType,
   type IEnvironmentalConditions,
   type IMovementCapability,
 } from '@/types/gameplay';
-import {
-  getHeatMovementPenalty,
-  isTSMActive,
-} from '@/types/validation/HeatManagement';
+import { isTSMActive } from '@/types/validation/HeatManagement';
 import { calculateMechRunMP } from '@/utils/construction/mechMovement';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 

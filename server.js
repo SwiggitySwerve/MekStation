@@ -109,8 +109,8 @@ function requirePrebuiltServerRuntime(name) {
     );
     process.exit(1);
   }
-  // The bundles carry inline source maps into this image's src/, so stack
-  // traces name its source files.
+  // The bundles have source maps into this image's src/, so stack traces name
+  // its source files.
   process.setSourceMapsEnabled(true);
   return require(file);
 }

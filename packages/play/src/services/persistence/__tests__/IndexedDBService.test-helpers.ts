@@ -93,22 +93,6 @@ class MockObjectStore {
     }, 0);
     return request;
   };
-
-  clear = (): MockRequest => {
-    const request = new MockRequest();
-    setTimeout(() => {
-      const store = this.db.getStore(this.storeName);
-      if (store) {
-        store.clear();
-        request.result = undefined;
-        request.onsuccess?.(new Event('success'));
-      } else {
-        request.error = new Error('Store not found');
-        request.onerror?.(new Event('error'));
-      }
-    }, 0);
-    return request;
-  };
 }
 
 class MockRequest {
@@ -377,25 +361,6 @@ describe('IndexedDBService', () => {
     });
   });
 
-  describe('clear', () => {
-    it('should clear all values from store', async () => {
-      await service.initialize();
-      await service.put(STORES.CUSTOM_UNITS, 'unit-1', { id: '1' });
-      await service.put(STORES.CUSTOM_UNITS, 'unit-2', { id: '2' });
-
-      await service.clear(STORES.CUSTOM_UNITS);
-
-      const all = await service.getAll(STORES.CUSTOM_UNITS);
-      expect(all).toEqual([]);
-    });
-
-    it('should throw if database not initialized', async () => {
-      await expect(service.clear(STORES.CUSTOM_UNITS)).rejects.toThrow(
-        StorageError,
-      );
-    });
-  });
-
   describe('close', () => {
     it('should reset initialization promise', async () => {
       await service.initialize();
@@ -517,22 +482,6 @@ describe('IndexedDBService', () => {
       }
 
       await expect(service.getAll(STORES.CUSTOM_UNITS)).rejects.toThrow(
-        StorageError,
-      );
-    });
-
-    it('should handle transaction errors in clear', async () => {
-      await service.initialize();
-
-      const db = mockDatabases.get('mekstation');
-      if (db) {
-        // @ts-expect-error - Mocking transaction for error testing
-        db.transaction = jest.fn(() => ({
-          objectStore: () => createFailingStore(),
-        }));
-      }
-
-      await expect(service.clear(STORES.CUSTOM_UNITS)).rejects.toThrow(
         StorageError,
       );
     });

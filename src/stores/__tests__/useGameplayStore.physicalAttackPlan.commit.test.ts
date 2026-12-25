@@ -145,7 +145,6 @@ describe('physical panel commit refusal feedback', () => {
       interactiveSession: host,
       attackerTonnage: 50,
       commitPhysicalAttack: store.commitPhysicalAttack,
-      meleeTargets: [target],
       selectedMeleeTarget: target,
     });
 
@@ -225,7 +224,6 @@ describe('physical commit that only locks the attacker', () => {
       interactiveSession: fake,
       attackerTonnage: 50,
       commitPhysicalAttack: store.commitPhysicalAttack,
-      meleeTargets: [target],
       selectedMeleeTarget: target,
     });
 
