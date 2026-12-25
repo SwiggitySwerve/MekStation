@@ -13,7 +13,6 @@ import {
   describeBattleConditions,
 } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
-import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
@@ -104,7 +103,7 @@ function useCanonicalUnitNameById(
 
 /** The slot holds an aircraft, by the family its reference names. */
 const isAircraft = (unitId: string | null): boolean =>
-  unitId !== null && parseUnitReference(unitId).family === 'aerospace';
+  normalizeUnitReferenceSafe(unitId ?? '')?.startsWith('aerospace:') === true;
 
 interface ForceCardProps extends SlotArrivals, SlotsOnGround, SlotRides {
   title: string;
