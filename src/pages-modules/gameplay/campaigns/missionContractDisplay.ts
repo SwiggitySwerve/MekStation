@@ -1,3 +1,4 @@
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
@@ -14,6 +15,7 @@ import {
   battleSetup,
   formatScenarioType,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
@@ -31,12 +33,16 @@ export function formatContractSalvageShare(salvagePercent: number): string {
   return `${Math.round(salvagePercent)}%`;
 }
 
-/** The salvage share the salvage engine will use for this contract. */
-export function contractSalvageShare(contract: IContract): string {
+/** The salvage share the salvage engine will use for this contract today. */
+export function contractSalvageShare(
+  contract: IContract,
+  campaign?: Pick<ICampaign, 'options' | 'currentDate'>,
+): string {
   const share = formatContractSalvageShare(resolveSalvagePercent(contract));
-  return contract.salvageRights === 'Exchange' && share !== 'None'
-    ? `${share} in Cash`
-    : share;
+  const inCash =
+    contract.salvageRights === 'Exchange' ||
+    (campaign && employerKeepsClanSalvage(campaign, contract));
+  return inCash && share !== 'None' ? `${share} in Cash` : share;
 }
 
 /** The negotiated terms the pay and salvage lines do not show. */

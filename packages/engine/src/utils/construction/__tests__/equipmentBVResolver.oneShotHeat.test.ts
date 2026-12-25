@@ -138,3 +138,23 @@ it('Avar E recovers its native total', () => {
   };
   expect(calculateAerospaceBV(input).final).toBe(1406);
 });
+
+// A design from the catalog names the launcher `srm-6-i-os`, which resolves to
+// the plain SRM 6. Saved again it names the one-shot record, whose price is
+// already the reduced one (CLSRM6IOS.java, CLStreakSRM4OS.java at 48fcb2f64).
+it.each([
+  ['srm-6-i-os', 12],
+  ['srm6-ios', 12],
+  ['streak-srm-4-os', 16],
+  ['streaksrm4-os', 16],
+  ['narc-i-os', 6],
+  ['narcbeacon-i-os', 6],
+] as const)('a Clan %s is worth %s, reduced once', (id, bv) => {
+  const unit = {
+    techBase: 'CLAN',
+    tonnage: 50,
+    equipment: [{ id, location: 'LEFT_TORSO' }],
+  } as UnitData;
+  const { weapons } = buildMechBVWeapons(unit, createEmptyCritScan(), []);
+  expect(weapons.map((weapon) => weapon.bv)).toEqual([bv]);
+});

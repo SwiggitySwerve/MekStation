@@ -197,8 +197,12 @@ test('stock comparison opens and refreshes cleanly @customizer', async ({
       const font = getComputedStyle(field, '::placeholder');
       const ctx = document.createElement('canvas').getContext('2d')!;
       ctx.font = [font.fontWeight, font.fontSize, font.fontFamily].join(' ');
+      // Chromium 161 leaves an input's padding out of clientWidth, older ones
+      // do not; the outer width is the same in all.
       const available =
-        field.clientWidth -
+        field.offsetWidth -
+        parseFloat(style.borderLeftWidth) -
+        parseFloat(style.borderRightWidth) -
         parseFloat(style.paddingLeft) -
         parseFloat(style.paddingRight);
       return ctx.measureText(field.placeholder).width <= available;
