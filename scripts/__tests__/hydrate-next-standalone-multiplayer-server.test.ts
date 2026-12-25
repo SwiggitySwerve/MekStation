@@ -114,6 +114,7 @@ function prepareStandaloneFixture(root: string): void {
     'socketCredential',
   ])
     writeFile(path.join(root, `packages/server/src/lib/server/${name}.js`));
+  writeFile(path.join(root, 'packages/server/src/lib/server/server.env'));
   writeFile(path.join(root, 'tsconfig.json'), '{}');
   writeFile(path.join(root, 'public/data/units/battlemechs/index.json'), '[]');
   writeFile(path.join(root, 'src/index.ts'), 'export {};');
@@ -645,6 +646,7 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
       'packages/server/src/lib/server/devClientMiddlewareManifest.js',
       'packages/server/src/lib/server/multiplayerHttpServer.js',
       'packages/server/src/lib/server/reservedPorts.js',
+      'packages/server/src/lib/server/server.env',
       'packages/server/src/lib/server/serverRuntimeBundles.js',
       'packages/server/src/lib/server/socketCredential.js',
       'src/data/read-at-run-time.json',
