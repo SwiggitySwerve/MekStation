@@ -1,5 +1,5 @@
 /**
- * Role-scoped authoritative campaign activity (umbrella task 8.3).
+ * Role-scoped authoritative campaign activity.
  *
  * `Campaign Activity Is a Role-Scoped Projection` asks that activity
  * feeds "derive from authoritative journal and audit facts and SHALL be

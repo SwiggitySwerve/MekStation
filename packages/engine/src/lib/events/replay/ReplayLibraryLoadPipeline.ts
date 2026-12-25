@@ -1,5 +1,5 @@
 /**
- * Replay Library load pipeline (replay-safety PR 18).
+ * Replay Library load pipeline.
  *
  * Routes Replay Library NDJSON loading - the file drop zone AND the
  * `/api/replay-library/<source>/<gameId>` read - through the registered
@@ -76,7 +76,7 @@ export type ReplayLibraryLoadResult =
       /** sha256 over the complete raw source bytes. */
       readonly sourceDigest: string;
       readonly census: IReplayLibraryCensusState;
-      /** The shared surface identity report (replay-safety PR 19A). */
+      /** The shared surface identity report. */
       readonly report: IReplaySurfaceReport;
     }
   | {

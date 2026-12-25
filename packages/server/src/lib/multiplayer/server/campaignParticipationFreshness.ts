@@ -1,6 +1,5 @@
 /**
- * A mission choice goes stale when the units behind it do
- * (umbrella task 9.2, the readiness half).
+ * A mission choice goes stale when the units behind it do.
  *
  * A participation record is a player saying "this force, this mission,
  * deploying or not". The campaign then keeps moving underneath it —

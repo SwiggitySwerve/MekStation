@@ -1,5 +1,5 @@
 /**
- * Campaign-grant insert/row guards (design D5, task 2.1).
+ * Campaign-grant insert/row guards.
  *
  * Canonicalization is load-bearing: sort + dedupe on the way in so the
  * signed bytes and the stored row agree. Membership is exact-string;

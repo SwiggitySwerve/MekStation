@@ -150,7 +150,7 @@ export interface IRefitAdvanceResult {
  * Attempt to advance a `proposed` refit order to `in-progress`.
  *
  * The advance is gated on the order's `targetConfiguration` passing the
- * existing `construction-rules-core` validation (design D4):
+ * existing `construction-rules-core` validation:
  *
  *   - a valid target → status becomes `in-progress`, `validationErrors`
  *     cleared

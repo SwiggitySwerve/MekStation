@@ -14,9 +14,7 @@ import { ceilComponentTons } from '@/utils/physical/weightUtils';
 import { compactId } from './compactId';
 import { partialWingJumpBonus } from './partialWing';
 
-// =============================================================================
 // Effective MP computation
-// =============================================================================
 
 /**
  * Undamaged running MP from base Walk and an explicitly enabled booster.
@@ -74,9 +72,7 @@ export function hasProtoPartialWing(
   );
 }
 
-// =============================================================================
 // Engine formulas
-// =============================================================================
 
 /** Normal ProtoMech engine mass below rating 40 (tons per rating point). */
 const PROTO_ENGINE_WEIGHT_FACTOR = 0.025;

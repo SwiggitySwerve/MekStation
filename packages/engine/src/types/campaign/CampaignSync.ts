@@ -25,9 +25,7 @@ import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 import type { BattleResult } from '@/types/gameplay/BattleResult';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
-// =============================================================================
 // Authoritative campaign state — the ledger projection
-// =============================================================================
 
 /**
  * One owned roster unit in the shared-campaign ledger projection. The
@@ -143,9 +141,7 @@ export function createEmptyCampaignState(
   };
 }
 
-// =============================================================================
 // Campaign event payloads
-// =============================================================================
 
 /**
  * The set of ledger-mutating campaign event types. Each carries a
@@ -356,9 +352,7 @@ export interface ICampaignEventPayloadMap {
   readonly CampaignSnapshotPublished: ICampaignSnapshotPublishedPayload;
 }
 
-// =============================================================================
 // Campaign event
-// =============================================================================
 
 /**
  * The fields every campaign event carries regardless of type. Merged
@@ -487,9 +481,7 @@ export function isCampaignEventType(value: string): value is CampaignEventType {
   return CAMPAIGN_EVENT_TYPE_SET.has(value);
 }
 
-// =============================================================================
 // Campaign intents
-// =============================================================================
 
 /**
  * The kinds of campaign intent a guest may send. The host validates
@@ -647,9 +639,7 @@ export type CampaignHostCommand =
   | ICampaignIntent
   | ICampaignApplyGmInterventionIntent;
 
-// =============================================================================
 // Campaign intent result
-// =============================================================================
 
 /**
  * The error code returned for a rejected campaign intent. A single

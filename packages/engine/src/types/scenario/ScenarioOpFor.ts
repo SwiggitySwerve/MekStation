@@ -1,8 +1,6 @@
 import type { UnitTypeCategory, OpForSkillLevel } from './ScenarioEnums';
 
-// =============================================================================
 // OpFor Configuration Interface
-// =============================================================================
 
 /**
  * Unit type mix configuration.

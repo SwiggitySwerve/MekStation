@@ -1,6 +1,5 @@
 /**
- * Combat terrain, mission, morale, and withdrawal baseline schema pack
- * (replay-safety PR 9B).
+ * Combat terrain, mission, morale, and withdrawal baseline schema pack.
  *
  * Strict concrete v1 payload schemas for the thirteen discriminants the
  * frozen schema-pack-inventory row assigns to this pack:
@@ -22,8 +21,6 @@
  * objects; the tightest honest bound for an arbitrary-JSON field.
  * `domain` mirrors the interface's OPEN string union
  * (`CommandScreenDomain` ends in `(string & {})`), so it is a string.
- *
- * Not wired to production replay until the task-11 composition proof.
  */
 
 import { z } from 'zod';

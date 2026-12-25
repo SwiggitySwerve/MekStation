@@ -60,6 +60,15 @@ const SYNC_INPUTS: Readonly<
     appliedSequence: 3,
     joinCompleted: true,
   },
+  paused: {
+    connection: 'connected',
+    gmAway: true,
+    refusedReason: null,
+    awaitingRebaseline: false,
+    deliveredSequence: 3,
+    appliedSequence: 3,
+    joinCompleted: false,
+  },
   'catching-up': {
     connection: 'connecting',
     refusedReason: null,
@@ -175,6 +184,7 @@ describe('guest lifecycle derivation', () => {
       'blocked',
       'syncing',
       'reconnecting',
+      'paused',
       'syncing',
       'behind',
       'live',

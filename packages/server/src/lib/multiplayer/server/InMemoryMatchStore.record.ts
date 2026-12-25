@@ -30,7 +30,7 @@ export interface IMatchRecord {
    */
   supersededReceipts: IMatchCommandReceipt[];
   /**
-   * Publication outbox rows by authority sequence (umbrella task 7.1);
+   * Publication outbox rows by authority sequence;
    * `publishedAt` null means "still owed to recipients". Written inside
    * `appendCommandBatch` beside the events, so a refused batch leaves
    * nothing here.

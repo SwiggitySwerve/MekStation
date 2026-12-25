@@ -5,7 +5,7 @@
  * fabricating them would make hasHistoryBranchStore lie. Participant
  * and cursor tables already live in SQLiteService, so those ports are
  * always attached and forward to the shipped helpers. The saved-record
- * rewrite (U35e) is attached here too, because the store module is
+ * rewrite is attached here too, because the store module is
  * browser-reachable and the rewrite writes the campaigns table.
  */
 
@@ -220,7 +220,7 @@ export function bindSqliteSessionPorts(
 /**
  * The server capabilities of a journal store: branch ports when `branches`
  * is given, the participant and cursor ports, and the saved-record rewrite
- * its command batches run inside their append transaction (U35e).
+ * its command batches run inside their append transaction.
  */
 export function bindJournalCapabilityPorts(
   store: CapabilityTarget,

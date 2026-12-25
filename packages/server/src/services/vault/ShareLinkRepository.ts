@@ -23,16 +23,8 @@ import {
   VALID_VAULT_EXPIRY_SQL,
 } from '@/services/vault/vaultExpiry';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Token length in bytes (will be base64url encoded to ~32 chars) */
 const TOKEN_LENGTH = 24;
-
-// =============================================================================
-// Repository
-// =============================================================================
 
 /**
  * Repository for share link persistence
@@ -49,7 +41,6 @@ export class ShareLinkRepository {
     const database = getSQLiteService();
     await database.initialize();
 
-    // Create share_links table if not exists
     database.getDatabase().exec(`
       CREATE TABLE IF NOT EXISTS vault_share_links (
         id TEXT PRIMARY KEY,
@@ -274,7 +265,6 @@ export class ShareLinkRepository {
       };
     }
 
-    // Return updated link
     const updatedLink = await this.getByToken(token);
     return { success: true, data: { link: updatedLink! } };
   };
@@ -398,10 +388,6 @@ export class ShareLinkRepository {
     };
   }
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const shareLinkRepositoryFactory: SingletonFactory<ShareLinkRepository> =
   createSingleton((): ShareLinkRepository => new ShareLinkRepository());

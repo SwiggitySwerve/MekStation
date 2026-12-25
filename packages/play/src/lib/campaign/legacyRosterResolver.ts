@@ -1,9 +1,9 @@
 /**
- * The one owner of the LEGACY roster-unit match (T1): which roster unit a
+ * The one owner of the LEGACY roster-unit match: which roster unit a
  * player session unit is, when the session builder recorded no roster link
  * for it. Used ONLY at launch, to fill gaps in the manifest being recorded
  * (`completeLaunchManifest`). Damage already recorded without a manifest
- * entry is never attributed (owner ruling PARITY-PLAN §186.4): neither the
+ * entry is never attributed (owner ruling): neither the
  * post-battle apply nor the load migration calls this.
  *
  * ONE closed rule. A unit maps to a roster unit only on positive evidence

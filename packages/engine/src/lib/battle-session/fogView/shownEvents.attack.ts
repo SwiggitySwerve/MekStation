@@ -87,6 +87,8 @@ export function weaponRows(number: Gate, working: Gate): Field {
       weaponName: WEAPON,
       landsTurn: WEAPON,
       homing: WEAPON,
+      // The mark it waits for is the shooter's plan.
+      homingTargetId: { attacker: 'owner' },
       damage: WEAPON,
       heat: SHEET,
       shortRange: WEAPON,

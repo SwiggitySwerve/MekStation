@@ -24,11 +24,9 @@ import {
   TerrainType,
 } from '@/types/gameplay';
 
-import {
-  bombBlast,
-  scatteredHex,
-  type IBlastPlace,
-} from './aerospace/bombBlast';
+import type { IBlastCell } from './blastShape';
+
+import { bombBlast, scatteredHex } from './aerospace/bombBlast';
 import {
   BOMB_TYPES,
   BOMBS,
@@ -227,7 +225,7 @@ function levelsOf(
 /** Everyone in a hex the blast reaches, friends too, each of them once. */
 function reachedUnits(
   session: ICombatLog,
-  { hex, level }: IBlastPlace,
+  { hex, level }: IBlastCell,
   grid: IHexGrid,
   struck: ReadonlySet<string>,
 ): readonly IUnitGameState[] {

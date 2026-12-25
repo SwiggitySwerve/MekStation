@@ -21,9 +21,7 @@ import type { ProtoChassis } from './ProtoMechInterfaces';
 
 import { UnitType } from './BattleMechInterfaces';
 
-// ============================================================================
 // Battle Armor Types
-// ============================================================================
 
 /**
  * Battle Armor chassis type
@@ -61,9 +59,7 @@ export enum ManipulatorType {
   SALVAGE_ARM = 'Salvage Arm',
 }
 
-// ============================================================================
 // Battle Armor Equipment
-// ============================================================================
 
 /**
  * Battle Armor-mounted equipment item
@@ -83,9 +79,7 @@ export interface IBattleArmorMountedEquipment extends IUnitMountedEquipmentIdent
   readonly isModular: boolean;
 }
 
-// ============================================================================
 // Battle Armor Interface
-// ============================================================================
 
 /** Derived from the chassis, movement and installed equipment. */
 export interface IBattleArmorCapabilities {
@@ -196,9 +190,7 @@ export interface IBattleArmor extends ISquadUnit {
   readonly canAntiMech: boolean;
 }
 
-// ============================================================================
 // Infantry Types
-// ============================================================================
 
 /**
  * Infantry armor kit type
@@ -232,9 +224,7 @@ export enum InfantrySpecialization {
   ENGINEER = 'Engineer',
 }
 
-// ============================================================================
 // Infantry Equipment
-// ============================================================================
 
 /**
  * Infantry field gun configuration
@@ -248,9 +238,7 @@ export interface IInfantryFieldGun {
   readonly crew: number;
 }
 
-// ============================================================================
 // Infantry Interface
-// ============================================================================
 
 /**
  * Interface for conventional Infantry units
@@ -364,9 +352,7 @@ export interface IInfantry extends ISquadUnit {
   readonly bvBreakdown?: IInfantryBVBreakdown;
 }
 
-// ============================================================================
 // ProtoMech Interface
-// ============================================================================
 
 /**
  * ProtoMech-mounted equipment item
@@ -448,10 +434,6 @@ export interface IProtoMech extends ISquadUnit {
    */
   readonly bvBreakdown?: IProtoMechBVBreakdown;
 }
-
-// ============================================================================
-// Type Guards
-// ============================================================================
 
 /**
  * Check if unit is Infantry

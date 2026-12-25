@@ -1,10 +1,8 @@
 /**
- * Designation option registry — Wave 2b replacement for the picker stub.
+ * Designation option registry.
  *
- * The Wave 1 picker shipped a hardcoded `STUB_DESIGNATION_OPTIONS` map
- * with frozen literal lists ("Medium Laser", "PPC", ...). This module
- * replaces that stub with a typed registry that returns the right option
- * shape per designation kind:
+ * A typed registry that returns the right option shape per designation
+ * kind:
  *   - weapon_type     → curated weapon list (cross-tech canonical names)
  *   - weapon_category → energy / ballistic / missile
  *   - range_bracket   → medium / long / extreme
@@ -16,19 +14,15 @@
  * `target`, it shows a "to be assigned later" notice instead of a select
  * (handled in `SPAItem.tsx`).
  *
- * The weapon list is intentionally short — the Phase 5 MVP uses the
- * MegaMek canonical names that already appear in the equipment catalog
- * (`public/data/equipment/official/weapons/*.json`). A later wave can
- * swap in a full catalog read once the equipment loader is wired into
- * the picker bundle.
+ * The weapon list is intentionally short — it uses the MegaMek
+ * canonical names that already appear in the equipment catalog
+ * (`public/data/equipment/official/weapons/*.json`).
  */
 
 import type { SPADesignationKind } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
-// =============================================================================
 // Option shape
-// =============================================================================
 
 /**
  * Single picker row. `value` is the canonical id stored on the pilot
@@ -57,9 +51,7 @@ export interface IDesignationOptionSet {
   readonly deferred: boolean;
 }
 
-// =============================================================================
 // Curated option lists
-// =============================================================================
 
 /**
  * Weapon types relevant to designation-dependent SPAs. Mirrors the
@@ -147,9 +139,7 @@ const UNIT_TYPES: readonly IDesignationOption[] = [
   { value: 'vehicle', label: 'Vehicle' },
 ];
 
-// =============================================================================
 // Registry
-// =============================================================================
 
 /**
  * Resolve the option set for a single designation kind. Pure — same

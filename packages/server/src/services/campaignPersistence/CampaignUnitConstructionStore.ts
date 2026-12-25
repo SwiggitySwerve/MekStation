@@ -1,6 +1,5 @@
 /**
- * Immutable construction assigned to a campaign roster unit
- * (preserve-design-and-campaign-unit-identity task 1.2.2).
+ * Immutable construction assigned to a campaign roster unit.
  *
  * The owner of `campaign_unit_construction` (migration 36). Each roster
  * unit keeps the exact JSON bytes of the design it received, with the

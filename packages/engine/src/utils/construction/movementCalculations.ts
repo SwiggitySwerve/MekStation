@@ -36,9 +36,7 @@ export function calculateRunMP(walkMP: number, mechArmorType?: string): number {
   });
 }
 
-// =============================================================================
 // Movement Enhancement System
-// =============================================================================
 
 export const MOVEMENT_ENHANCEMENT_MODIFIERS: Record<
   'masc' | 'supercharger' | 'tsm',

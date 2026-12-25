@@ -2,8 +2,8 @@
  * Contract Processor — daily contract lifecycle management.
  *
  * Three responsibilities:
- *   1. Expire contracts whose `endDate` has passed (legacy behaviour
- *      from Phase 2; preserved via `processContracts`).
+ *   1. Expire contracts whose `endDate` has passed (legacy behaviour;
+ *      preserved via `processContracts`).
  *   2. Pay readable, unposted entries in the legacy fulfillment queue.
  *      Current battle outcomes already post their payments at apply time.
  *   3. Pay the installments of staged contracts and settle them at their end
@@ -49,9 +49,7 @@ import { salvageRepayment } from '../salvage/salvageRepayment';
 import { asEventDataRecord } from '../utils/processorHelpers';
 import { applyContractClosure } from './contractClosure';
 
-// =============================================================================
 // Day Processor
-// =============================================================================
 
 export const contractProcessor: IDayProcessor = {
   id: 'contracts',
@@ -61,9 +59,7 @@ export const contractProcessor: IDayProcessor = {
   process(campaign: ICampaign): IDayProcessorResult {
     const extended = campaign as ICampaignWithBattleState;
 
-    // -----------------------------------------------------------------
     // Step 1 — legacy expiration (endDate → SUCCESS).
-    // -----------------------------------------------------------------
     const expirationResult = processContracts(extended);
     const workingMissions: Map<string, IMission> = expirationResult.missions;
 
@@ -74,9 +70,7 @@ export const contractProcessor: IDayProcessor = {
       data: asEventDataRecord(evt),
     }));
 
-    // -----------------------------------------------------------------
-    // Step 2 — Wave 5 §9 fulfillment closure.
-    // -----------------------------------------------------------------
+    // Step 2 — fulfillment closure.
     const pending = extended.pendingFulfilledContractIds ?? [];
     const alreadyClosed = new Set(extended.processedFulfilledContractIds ?? []);
 
@@ -112,9 +106,7 @@ export const contractProcessor: IDayProcessor = {
       closedThisRun.push(contractId);
     }
 
-    // -----------------------------------------------------------------
     // Step 3 — staged contracts: installments, then settlement.
-    // -----------------------------------------------------------------
     const queued = extended.pendingBattleOutcomes ?? [];
     for (const [id, mission] of Array.from(workingMissions)) {
       if (!isContract(mission) || isContractInert(mission)) continue;
@@ -150,9 +142,7 @@ export const contractProcessor: IDayProcessor = {
       }
     }
 
-    // -----------------------------------------------------------------
     // Build the updated campaign object.
-    // -----------------------------------------------------------------
     const remainingPending = pending.filter((id) => !alreadyClosed.has(id));
     const nextProcessedFulfilled = [
       ...(extended.processedFulfilledContractIds ?? []),

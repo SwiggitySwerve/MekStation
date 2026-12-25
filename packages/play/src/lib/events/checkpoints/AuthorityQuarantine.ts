@@ -1,5 +1,5 @@
 /**
- * Per-session corruption detection and quarantine (umbrella task 15.4).
+ * Per-session corruption detection and quarantine.
  *
  * Recovery has to validate authority-sequence continuity, branch lineage,
  * receipt uniqueness and required digests BEFORE admitting commands or

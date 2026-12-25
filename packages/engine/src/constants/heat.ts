@@ -80,9 +80,7 @@ export function getEngineCriticalHeat(
 /** Stealth armor heat: 10 a turn while on (ArmorType.java:68, 48fcb2f64a1b). */
 export const STEALTH_ARMOR_HEAT = 10;
 
-// =============================================================================
 // To-Hit Penalty Table
-// =============================================================================
 
 /**
  * Canonical to-hit penalty brackets from heat level.
@@ -102,9 +100,7 @@ export const HEAT_TO_HIT_TABLE: readonly {
   { minHeat: 24, maxHeat: Infinity, modifier: 4 },
 ];
 
-// =============================================================================
 // Shutdown/Startup Formulas
-// =============================================================================
 
 /**
  * Calculate shutdown avoidance target number.
@@ -151,9 +147,7 @@ export function getStartupTN(
   );
 }
 
-// =============================================================================
 // Ammo Explosion TN Table
-// =============================================================================
 
 /**
  * Ammo explosion avoidance target numbers by heat level.
@@ -203,9 +197,7 @@ export function getAmmoExplosionTN(
   return entry.tn + maxTechSteps * 2 + targetNumberModifier;
 }
 
-// =============================================================================
 // Movement Penalty
-// =============================================================================
 
 /**
  * Calculate heat-induced movement penalty.
@@ -219,9 +211,7 @@ export function getHeatMovementPenalty(heat: number): number {
   return Math.floor(heat / 5);
 }
 
-// =============================================================================
 // To-Hit Penalty
-// =============================================================================
 
 /**
  * Get heat-induced to-hit modifier.
@@ -236,9 +226,7 @@ export function getHeatToHitModifier(heat: number): number {
   return entry?.modifier ?? 0;
 }
 
-// =============================================================================
 // Pilot Heat Damage
-// =============================================================================
 
 /**
  * Get pilot heat damage for the current heat level.
@@ -302,9 +290,7 @@ export function getMaxTechHeatCriticalDamageAvoidTN(
   return 0;
 }
 
-// =============================================================================
 // Heat Display Thresholds (UI)
-// =============================================================================
 
 /**
  * Thresholds for heat bar color display in UI components.
@@ -325,9 +311,7 @@ export const HEAT_DISPLAY_THRESHOLDS = {
   SHUTDOWN: 30,
 } as const;
 
-// =============================================================================
 // Heat Effect Descriptions (UI)
-// =============================================================================
 
 /**
  * Human-readable descriptions of heat effects at various thresholds.
@@ -345,10 +329,6 @@ export const HEAT_EFFECTS: Record<number, string> = {
   [HEAT_THRESHOLDS.AMMO_EXPLOSION_3]: 'Ammo explosion risk (TN 8)',
   [HEAT_THRESHOLDS.AUTO_SHUTDOWN]: 'Automatic shutdown',
 };
-
-// =============================================================================
-// Utility Functions
-// =============================================================================
 
 /**
  * Get the appropriate Tailwind background color class for a heat level.
