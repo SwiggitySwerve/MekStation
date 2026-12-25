@@ -201,6 +201,8 @@ const ALLOWED: Record<string, string> = {
   'lib/campaign/encounter/missionArrivals.ts':
     'when the units of a battle its caller launches arrive; never writes',
   'lib/campaign/fastForward/fastForwardFixture.ts': 'test fixture builder',
+  'stores/campaign/contractBattleActions.ts':
+    'asks interdictionForces, which offers only for selectActiveContracts',
   'stores/campaign/rentFacilitiesAction.ts':
     'asks rentFacilities, which rents only for selectActiveContracts',
   'components/gameplay/post-battle/ContractPanel.tsx':

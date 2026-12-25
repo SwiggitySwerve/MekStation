@@ -31,9 +31,10 @@ const SENT: Readonly<Record<CommandRights, number>> = {
 
 /**
  * Empty for a company that is no mercenary one (AtBScenario
- * setStandardScenarioForces), in co-op, for a contract without agreed terms, for a faction that builds nothing
- * of the weight in that year, and on an airless world: some tables hold
- * IndustrialMechs, which would die there. Needs the star map (loadStarMap).
+ * setStandardScenarioForces), in co-op, for a contract without agreed terms,
+ * for a faction that builds nothing of the weight in that year, and on an
+ * airless world: some tables hold IndustrialMechs, which would die there.
+ * Needs the star map (loadStarMap).
  */
 export function drawEmployerAllies(
   campaign: Pick<ICampaign, 'campaignType' | 'coopSession'>,
