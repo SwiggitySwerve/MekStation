@@ -10,7 +10,7 @@ import type {
 
 import { Facing, GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
 
-import { isSlotCriticalEffectCandidate } from './criticalHitResolution/resolverState';
+import { isSlotIntact } from './criticalHitResolution/resolverState';
 import { phaseLockedActors } from './gameSessionActivation';
 import { gmAttackRefusal } from './gmAttackCorrection';
 import { damageRefusal, UNCHANGED, type Correction } from './gmDamageRules';
@@ -125,7 +125,7 @@ function lostBinRefusal(
     .some(
       (slot) =>
         (slot.ammoBinId === binId || slot.pairedAmmoBinId === binId) &&
-        !isSlotCriticalEffectCandidate(slot),
+        !isSlotIntact(slot),
     );
   if (destroyed) return lost('is destroyed');
   // A vehicle names its bin's location in lower case.

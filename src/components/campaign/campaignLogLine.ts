@@ -325,7 +325,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
       'quality',
     ],
     [
-      /(?<=^Maintenance (?:check of .*; quality (?:rose|fell)|(?:raised|lowered) the quality of .+) from [A-F]) to (?=[A-F]\.)/,
+      /(?<=^Maintenance (?:check of .*; quality (?:rose|fell)|(?:raised|lowered) the quality of .+) from [A-F]|^No technician had time to maintain .+\. Maintenance (?:raised|lowered) the quality of .+ from [A-F]) to (?=[A-F]\.)/,
       undefined,
       ' →',
     ],
@@ -336,9 +336,25 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     ],
     [/^No technician had time to maintain /, 'maintenance'],
     [
-      /(?<=^No technician had time to maintain .+)\.$/,
+      // What came of it can follow in the same line; a name can hold a period.
+      /(?<=^No technician had time to maintain (?:(?!\. (?:Maintenance (?:raised|lowered)|A bad maintenance check) ).)+)\.(?=$| (?:Maintenance (?:raised|lowered)|A bad maintenance check) )/,
       'failed',
       'no technician time',
+    ],
+    [
+      /(?<=^No technician had time to maintain .+\.) Maintenance raised the quality of .+ from (?=[A-F] to [A-F]\.)/,
+      'better',
+      'quality',
+    ],
+    [
+      /(?<=^No technician had time to maintain .+\.) Maintenance lowered the quality of .+ from (?=[A-F] to [A-F]\.)/,
+      'worse',
+      'quality',
+    ],
+    [
+      /(?<=^No technician had time to maintain .+\.) A bad maintenance check damaged .+: /,
+      'damaged',
+      'bad maintenance ·',
     ],
     [/^A bad maintenance check damaged /, 'damaged', 'bad maintenance ·'],
     [/^Refit to /, 'refit'],

@@ -127,7 +127,7 @@ function* loggedEvents(
     const nth = seen.get(key) ?? 0;
     seen.set(key, nth + 1);
     // One line a unit, however many of its repairs wait.
-    if (nth > 0 && STANDING.has(type)) continue;
+    if (nth > 0 && type === 'repair_blocked') continue;
     const when = STANDING.has(type) ? 'standing' : dayId;
     yield [event, `act-day-${campaignId}-${when}-${key}-${nth}`];
   }

@@ -78,6 +78,18 @@ it('keeps one line for the repairs of a unit that wait, whatever their number', 
   expect(log(wait(3, 'u2'))[0].id).not.toBe(log(wait(3))[0].id);
 });
 
+it('logs a unit whose repairs wait once, but every missed loan payment', () => {
+  const blocked = event('repair_blocked', 'Repair blocked for u1');
+  const missed = event('loan_missed', 'Missed a loan payment of 5,000 C-bills');
+  const entries = log([blocked, blocked, missed, missed]);
+  expect(entries.map(({ message }) => message)).toEqual([
+    blocked.description,
+    missed.description,
+    missed.description,
+  ]);
+  expect(new Set(entries.map(({ id }) => id)).size).toBe(3);
+});
+
 it('calls a unit by its name', () => {
   const messages: string[] = [];
   appendDayEventActivityEntries(
