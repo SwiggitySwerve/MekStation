@@ -37,6 +37,8 @@ import { type IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 
+import { INTENT_REFUSAL_REASONS } from '../intentRefusal';
+
 const AT = '2026-09-02T00:00:00.000Z';
 describe('ServerMatchHost live branch admission', () => {
   let dir: string;
@@ -176,6 +178,58 @@ describe('ServerMatchHost live branch admission', () => {
       }
     ).n;
   }
+
+  it('a persisted head naming a superseded branch is MATCH_QUARANTINED, appends nothing, and the host survives', async () => {
+    const matchId = 'head-names-superseded';
+    seedStream(matchId);
+    // Raw rows on purpose: activation supersedes the prior branch and
+    // installs the replacement head in ONE transaction (event-store
+    // delta, "Branch Activation Is Verified, Compare-and-Swap, and
+    // Atomic"), so a head left naming a superseded branch is corruption.
+    db.prepare(
+      `UPDATE event_history_branches SET status = 'superseded'
+        WHERE stream_type = 'match' AND stream_id = ? AND branch_id = 'root'`,
+    ).run(matchId);
+    const stranded = db
+      .prepare(
+        `SELECT branch_id AS branchId FROM event_history_effective_heads
+          WHERE stream_type = 'match' AND stream_id = ?`,
+      )
+      .get(matchId) as { branchId: string };
+    expect(stranded.branchId).toBe('root');
+
+    const host = await makeHost(matchId);
+    const before = (await store.getEvents(matchId)).length;
+    const journalBefore = journalCount();
+    const frames = await host.handleIntent(
+      envelope(matchId, 'pid_opp', { kind: 'AdvancePhase' }, 'corrupt-1'),
+    );
+    const refusal = errorOf(frames, 'MATCH_QUARANTINED');
+    expect(refusal).toMatchObject({
+      code: 'MATCH_QUARANTINED',
+      reason: INTENT_REFUSAL_REASONS.MATCH_QUARANTINED,
+    });
+    // No head can be trusted, so none is named: a conflictHead here
+    // would invite a resync onto the corrupt row.
+    expect(refusal).not.toHaveProperty('conflictHead');
+    expect(refusal).not.toHaveProperty('recoveryAction');
+    expect(errorOf(frames, 'STALE_BRANCH')).toBeUndefined();
+    expect((await store.getEvents(matchId)).length).toBe(before);
+    expect(journalCount()).toBe(journalBefore);
+
+    // The refusal is a frame, not a crash: the host is still alive and
+    // answers the next intent the same way instead of throwing out of
+    // handleIntent and killing the match.
+    const again = await host.handleIntent(
+      envelope(matchId, 'pid_opp', { kind: 'AdvancePhase' }, 'corrupt-2'),
+    );
+    expect(errorOf(again, 'MATCH_QUARANTINED')).toMatchObject({
+      code: 'MATCH_QUARANTINED',
+      reason: INTENT_REFUSAL_REASONS.MATCH_QUARANTINED,
+    });
+    expect((await store.getEvents(matchId)).length).toBe(before);
+    expect(journalCount()).toBe(journalBefore);
+  });
 
   it('with an in-memory store that lacks the branch port every refusal is inert (pin the no-op)', async () => {
     const matchId = 'noop-memory';

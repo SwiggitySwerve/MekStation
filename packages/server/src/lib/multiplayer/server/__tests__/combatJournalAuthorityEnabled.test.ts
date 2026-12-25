@@ -4,13 +4,22 @@
  * and a host created without an explicit request follows the runtime mode.
  */
 
-import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  COMBAT_JOURNAL_AUTHORITY_MODE,
+  _setCombatJournalAuthorityModeForTests,
+  getCombatJournalAuthorityMode,
+} from '@/lib/multiplayer/server/matchJournalAuthority';
 import { resolveBootstrapJournalAuthority } from '@/lib/multiplayer/server/ServerMatchHost';
 
 describe('combat journal-authority mode', () => {
   afterEach(() => {
     // The override is process-wide, so no later test may inherit it.
     _setCombatJournalAuthorityModeForTests(null);
+  });
+
+  it('runs production with journal authority enabled', () => {
+    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
+    expect(getCombatJournalAuthorityMode()).toBe('enabled');
   });
 
   it('derives the host bootstrap default from the runtime mode', () => {

@@ -378,6 +378,10 @@ describe('combat journal-authority path', () => {
     },
   );
 
+  it('FLAG: the process-wide switch is on', () => {
+    expect(matchJournalAuthority.COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
+  });
+
   it('FLAG ON happy path: lock signature, digest, and receipt expected digest', async () => {
     const { host, store } = await makeHost({ journalAuthority: true });
     const opening = host.getSessionForTests().events.length;
