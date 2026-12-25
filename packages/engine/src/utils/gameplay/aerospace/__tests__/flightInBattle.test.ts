@@ -3,6 +3,7 @@
  * loss of control and the crash (MegaMek 48fcb2f64).
  */
 import type {
+  Facing,
   IGameSession,
   IGameState,
   IUnitGameState,
@@ -18,13 +19,16 @@ import { phaseAlternation } from '../../gameSessionActivation';
 import { rollSessionControlRolls } from '../../gameSessionControlRolls';
 import { stampFoldRevision } from '../../gameState/foldRevision';
 import { createHexGrid } from '../../hexGrid';
+import { hexDistance, hexesInRange, hexNeighbor } from '../../hexMath';
 import { flyAircraft, flyStraightOn } from '../flightAction';
 import { appendAircraftCrash } from '../flightCrash';
+import { chooseFlight } from '../flightPilot';
 import {
   aircraftNewRound,
   aircraftSitsOut,
   entryHexes,
   isOffMap,
+  planFlight,
   type IAircraftOrders,
 } from '../flightState';
 
@@ -215,6 +219,42 @@ describe('off the map and back', () => {
     );
     expect(isOffMap(back)).toBe(false);
     expect(back.position).toEqual({ q: 0, r: 8 });
+  });
+
+  const due = (facing: Facing) =>
+    fighterOf(battle({ offMap: true, returning: true }, { facing }));
+
+  it.each([0, 1, 2, 5, 8])(
+    'may enter only where its heading leads off a map of radius %i',
+    (radius) => {
+      const center = { q: 0, r: 0 };
+      const map = createHexGrid({ radius });
+      const over = (hex: { q: number; r: number }) =>
+        hexDistance(center, hex) <= radius;
+      for (const facing of [0, 1, 2, 3, 4, 5] as const) {
+        const unit = due(facing);
+        const inwards = ((facing + 3) % 6) as Facing;
+        const accepted = hexesInRange(center, radius + 3).filter((position) => {
+          const entry = { position, facing: inwards };
+          const order = { velocity: 1, altitude: 5, turns: [], entry };
+          return planFlight(unit, order, map).ok;
+        });
+        const atEdge = hexesInRange(center, radius).filter(
+          (hex) => !over(hexNeighbor(hex, facing)),
+        );
+        expect(accepted).toEqual(atEdge);
+        expect(accepted).toHaveLength(2 * radius + 1);
+        expect(new Set(entryHexes(unit, map))).toEqual(new Set(atEdge));
+      }
+    },
+  );
+
+  it('is brought back by the computer with one look over the map', () => {
+    const map = createHexGrid({ radius: 8 });
+    const looks = jest.spyOn(map.hexes, 'values');
+    const orders = chooseFlight(due(0), [], map);
+    expect(orders?.entry?.facing).toBe(3);
+    expect(looks).toHaveBeenCalledTimes(1);
   });
 
   it('is out of the battle at the end of the turn when it leaves for good', () => {

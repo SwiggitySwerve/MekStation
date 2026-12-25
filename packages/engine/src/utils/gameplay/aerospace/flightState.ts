@@ -19,7 +19,7 @@ import type { FlightExit, IAerospaceCombatState } from './state';
 
 import { isRepresentedAerospaceAirborne } from '../combatAirborne';
 import { isInBounds } from '../hexGrid';
-import { hexEquals, hexNeighbor } from '../hexMath';
+import { hexNeighbor } from '../hexMath';
 import { bombCount, loadBlockedReason, withBombs } from './bombs';
 import {
   flyPath,
@@ -101,15 +101,27 @@ function flightKind(unit: IUnitGameState): FlightKind {
 }
 
 /**
- * Hexes at which an aircraft may come back: those of the side it left by, from
- * which its last heading leads off the map (TWGameManager.processLeaveMap).
+ * An aircraft may come back at `hex`: it is on the map and of the side it left
+ * by, from which its last heading leads off the map
+ * (TWGameManager.processLeaveMap).
  */
+function isEntryHex(
+  unit: Pick<IUnitGameState, 'facing'>,
+  grid: IHexGrid,
+  hex: IHexCoordinate,
+): boolean {
+  return (
+    isInBounds(grid, hex) && !isInBounds(grid, hexNeighbor(hex, unit.facing))
+  );
+}
+
+/** Every hex at which an aircraft may come back. */
 export function entryHexes(
   unit: Pick<IUnitGameState, 'facing'>,
   grid: IHexGrid,
 ): readonly IHexCoordinate[] {
-  return Array.from(grid.hexes.values(), ({ coord }) => coord).filter(
-    (coord) => !isInBounds(grid, hexNeighbor(coord, unit.facing)),
+  return Array.from(grid.hexes.values(), ({ coord }) => coord).filter((coord) =>
+    isEntryHex(unit, grid, coord),
   );
 }
 
@@ -153,10 +165,7 @@ export function planFlight(
   if (state.offMap) {
     if (!state.returning)
       return refused(`It is back in turn ${state.offMapReturnTurn}`);
-    if (
-      !entry ||
-      !entryHexes(unit, grid).some((hex) => hexEquals(hex, entry.position))
-    )
+    if (!entry || !isEntryHex(unit, grid, entry.position))
       return refused('It comes back at the side it left by');
   } else if (entry) {
     return refused('It is over the map already');
