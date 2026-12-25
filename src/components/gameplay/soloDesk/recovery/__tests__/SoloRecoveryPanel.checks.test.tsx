@@ -4,6 +4,9 @@
  */
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+
 import '@testing-library/jest-dom';
 import { SoloRecoveryPanel } from '../SoloRecoveryPanel';
 import { SERVICE_ID, recoveryDesk, serviceQuote } from './soloRecoveryFixture';
@@ -37,7 +40,9 @@ it('names the checks and says their results come after accepting', async () => {
   expect(
     within(checks).getByRole('heading', { name: 'Checks During These Days' }),
   ).toBeInTheDocument();
-  expect(checks).toHaveTextContent('Turnover checks on 3025-02-01.');
+  expect(checks).toHaveTextContent(
+    `Turnover checks on ${formatCampaignDate('3025-02-01')}.`,
+  );
   expect(checks).toHaveTextContent('Results are known only after you accept.');
   expect(checks).toHaveTextContent('the balance can differ');
 });
@@ -67,7 +72,7 @@ it('shows what happened in the last order, even with no order left', () => {
   expect(within(results).getByText('Rest')).toBeInTheDocument();
   expect(within(results).getByText('14 days')).toBeInTheDocument();
   expect(within(results).getByRole('listitem')).toHaveTextContent(
-    '3025-02-01 Ana has deserted.',
+    `${formatCampaignDate('3025-02-01')} Ana has deserted.`,
   );
 });
 

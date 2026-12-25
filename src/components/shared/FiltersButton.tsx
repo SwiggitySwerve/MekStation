@@ -6,11 +6,14 @@ import { AppIcon, Button } from '@/components/ui';
 export function FiltersButton({
   open,
   count,
+  phoneCount = count,
   onToggle,
   className = '',
 }: {
   readonly open: boolean;
   readonly count: number;
+  /** Where a phone has more filters behind the button. */
+  readonly phoneCount?: number;
   readonly onToggle: () => void;
   readonly className?: string;
 }): React.ReactElement {
@@ -25,7 +28,16 @@ export function FiltersButton({
       }
     >
       Filters
-      {count > 0 && <span className="tabular-nums">({count})</span>}
+      {count > 0 && (
+        <span
+          className={`tabular-nums ${phoneCount === count ? '' : 'max-md:hidden'}`}
+        >
+          ({count})
+        </span>
+      )}
+      {phoneCount !== count && (
+        <span className="tabular-nums md:hidden">({phoneCount})</span>
+      )}
     </Button>
   );
 }

@@ -143,13 +143,6 @@ function targetLifecycleRestriction(
 function targetPhysicalStateRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
-  if (input.targetIsPassenger) {
-    return blocked(
-      'Physical attacks cannot target transported passengers',
-      'TargetPassenger',
-    );
-  }
-
   if (input.targetIsSwarming && input.attackType !== 'brush-off') {
     return blocked(
       'Physical attacks cannot target units conducting a swarm attack',

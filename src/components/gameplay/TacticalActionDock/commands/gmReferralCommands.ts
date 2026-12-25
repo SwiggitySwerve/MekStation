@@ -111,7 +111,7 @@ const GmCorrectAttackCommand: ITacticalCommand = {
 const GmRestoreEquipmentCommand: ITacticalCommand = {
   id: 'gm.restore-equipment',
   category: 'gm',
-  label: 'Restore Equipment (GM)',
+  label: 'Take Back Critical Hit (GM)',
   phaseConstraints: ALL_GAME_PHASES,
   requiresConfirmation: true,
   undoable: true,

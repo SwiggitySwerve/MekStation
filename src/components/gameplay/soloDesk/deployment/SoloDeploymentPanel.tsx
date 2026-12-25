@@ -1,5 +1,5 @@
 /**
- * Phase 4 deployment surface of the solo operation desk. It proposes an
+ * Deployment surface of the solo operation desk. It proposes an
  * operation, shows the server's review and hands launch, cancel and open
  * requests to the caller. Presentational only: no fetches or credentials, and
  * every guard is the server's.

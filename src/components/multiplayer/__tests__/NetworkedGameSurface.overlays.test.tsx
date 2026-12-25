@@ -36,7 +36,7 @@ describe('IntentErrorToast notice kinds', () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it('renders a host change as a status, not a rejection', () => {
+  it('renders a host change as news, not a rejection or a warning', () => {
     render(
       <IntentErrorToast
         kind={IntentNoticeKind.HostChanged}
@@ -46,9 +46,9 @@ describe('IntentErrorToast notice kinds', () => {
     );
 
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Theo is now the host.',
-    );
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('Theo is now the host.');
+    expect(notice.className).toMatch(/sky/);
   });
 
   it.each([undefined, IntentNoticeKind.Rejection])(

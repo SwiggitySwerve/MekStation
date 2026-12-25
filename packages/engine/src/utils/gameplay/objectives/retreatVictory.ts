@@ -10,7 +10,10 @@ import type { IObjectiveOutcome } from '@/types/scenario/ScenarioInterfaces';
 import { getUnitOperability } from '../unitOperability';
 import { lastSideHolding } from './crippleVictory';
 
-/** Null while undecided, and once elimination decides instead. */
+/**
+ * Null while undecided, and once elimination decides instead. Whoever rides goes
+ * where its carrier goes, so the units on the board answer for it.
+ */
 export function evaluateRetreatVictory(
   state: IGameState,
 ): IObjectiveOutcome | null {

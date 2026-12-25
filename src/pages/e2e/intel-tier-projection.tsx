@@ -8,14 +8,11 @@
  * assert both the friendly full-state view AND the redacted/quantized
  * opponent view.
  *
- * This route exists to close the orphan-rot gap raised by OMO Heavy Council
- * audit Phase 2 / Oracle seat: `packages/engine/src/lib/battle-session/intelGuardrails.ts` is
- * reachable only through `useUnitInspectorProjection → TacticalUnitInspector
- * → GameplayLayout`, with no CI-enforced consumer route exercising the 4
- * opponent tiers end-to-end. Without this harness, a future refactor could
- * silently break the redaction policy and the only signal would be a unit-
- * test gap surfacing months later (mirroring the 6-month indirect-fire
- * helper orphan precedent).
+ * This route lets an e2e spec exercise the 4 opponent tiers end to end. The
+ * redaction policy
+ * (`packages/engine/src/lib/battle-session/intelGuardrails.ts`) is otherwise
+ * reached only through `useUnitInspectorProjection` inside the gameplay screen,
+ * where a refactor could break it without an end-to-end signal.
  *
  * Only available in development/test environments. Guarded by the same
  * `isTestEnv` check the sibling E2E harnesses use; production builds render

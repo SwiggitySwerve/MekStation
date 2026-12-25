@@ -19,20 +19,25 @@ const PIRATES = 'PIR';
 /** For a campaign on a date before anything was built. */
 const USUAL_YEAR = 3025;
 
-const tableOf = (code: string, year: number): IUnitTable => ({
-  entries: factionForceEntries(code, year),
+const tableOf = (code: string, year: number, rating?: number): IUnitTable => ({
+  entries: factionForceEntries(code, year, rating),
 });
 
 /**
  * The table a faction fields in battle in a year; pirates' when no faction is
- * named, or when nothing of its own is built by then.
+ * named, or when nothing of its own is built by then. `rating` is how well the
+ * force is equipped (`contractEnemyEquipment`), an ordinary one without it.
  */
-export function fieldedUnitTable(faction: string, year: number): IUnitTable {
+export function fieldedUnitTable(
+  faction: string,
+  year: number,
+  rating?: number,
+): IUnitTable {
   const code = faction ? (factionCodesOf(faction)[0] ?? MERCENARY) : PIRATES;
   return (
-    [tableOf(code, year), tableOf(PIRATES, year)].find(
+    [tableOf(code, year, rating), tableOf(PIRATES, year, rating)].find(
       ({ entries }) => entries.length > 0,
-    ) ?? tableOf(PIRATES, USUAL_YEAR)
+    ) ?? tableOf(PIRATES, USUAL_YEAR, rating)
   );
 }
 

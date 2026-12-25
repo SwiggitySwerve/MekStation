@@ -37,23 +37,28 @@ export function holdReinforcements(
   };
 }
 
-/** A unit of the battle, on the board or still on its way. */
+type Roster = Pick<IGameState, 'units' | 'reinforcements' | 'passengers'>;
+
+/** A unit of the battle: on the board, aboard another or still on its way. */
 export const battleUnit = (
-  { units, reinforcements }: Pick<IGameState, 'units' | 'reinforcements'>,
+  { units, reinforcements, passengers }: Roster,
   unitId: string,
 ): IUnitGameState | undefined =>
-  units[unitId] ?? reinforcements?.[unitId]?.unit;
+  units[unitId] ?? passengers?.[unitId]?.unit ?? reinforcements?.[unitId]?.unit;
 
-/** Every unit of the battle, on the board or still on its way. */
-export function unitsAndReinforcements({
+/** Every unit of the battle, also those aboard another and on their way. */
+export function battleUnits({
   units,
   reinforcements,
-}: Pick<IGameState, 'units' | 'reinforcements'>): IGameState['units'] {
-  if (!reinforcements) return units;
+  passengers,
+}: Roster): IGameState['units'] {
+  if (!reinforcements && !passengers) return units;
   return {
     ...units,
     ...Object.fromEntries(
-      Object.entries(reinforcements).map(([id, { unit }]) => [id, unit]),
+      Object.entries({ ...passengers, ...reinforcements }).map(
+        ([id, { unit }]) => [id, unit],
+      ),
     ),
   };
 }
@@ -88,7 +93,11 @@ export function applyArrivalHexChosen(
   };
 }
 
-/** Puts an arriving unit on the board as it was held. */
+/**
+ * Puts an arriving unit on the board as it was held. With `fromArrival` its
+ * crew's fatigue counts from the next round: MegaMek counts at the start of a
+ * round, and only units on the map (Entity.java:8224).
+ */
 export function applyUnitArrived(
   state: IGameState,
   { unitId, position, facing }: IUnitArrivedPayload,
@@ -97,9 +106,18 @@ export function applyUnitArrived(
   if (!held) return state;
   const { [unitId]: _arrived, ...waiting } = state.reinforcements ?? {};
   const { reinforcements: _held, ...rest } = state;
+  const { crewFatigue } = held.unit;
+  const unit: IUnitGameState = {
+    ...held.unit,
+    ...(crewFatigue?.fromArrival && {
+      crewFatigue: { ...crewFatigue, round: 0 },
+    }),
+    position,
+    facing,
+  };
   return {
     ...rest,
-    units: { ...state.units, [unitId]: { ...held.unit, position, facing } },
+    units: { ...state.units, [unitId]: unit },
     ...(Object.keys(waiting).length > 0 ? { reinforcements: waiting } : {}),
   };
 }

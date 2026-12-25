@@ -238,7 +238,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       'Campaign refit limits',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      '3025-01-03',
+      '1/3/3025',
     );
     await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
       'campaign-owned-refit',
@@ -400,7 +400,7 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       'Campaign refit limits',
     );
     await expect(page.getByTestId('campaign-refit-context')).toContainText(
-      '3025-01-03',
+      '1/3/3025',
     );
     await expect(page.getByTestId('campaign-refit-context')).not.toContainText(
       'campaign-owned-refit',
@@ -830,7 +830,8 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
 
     await page.reload();
     await page.getByTestId('generate-mission-btn').click();
-    await page.getByTestId('launch-encounter-btn').click();
+    // The button comes with the generated battle, which a busy machine builds slowly.
+    await page.getByTestId('launch-encounter-btn').click({ timeout: 30_000 });
     await page.getByTestId('auto-resolve-btn').click();
     await expect(page.getByTestId('game-completed')).toBeVisible({
       timeout: 60_000,

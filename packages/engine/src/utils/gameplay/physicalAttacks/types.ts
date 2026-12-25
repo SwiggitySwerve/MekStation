@@ -234,7 +234,6 @@ export type PhysicalAttackInvalidReason =
   | 'TargetRetreated'
   | 'TargetEjected'
   | 'DifferentBoard'
-  | 'TargetPassenger'
   | 'TargetSwarming'
   | 'TargetMakingDFA'
   | 'TargetMakingDisplacementAttack'
