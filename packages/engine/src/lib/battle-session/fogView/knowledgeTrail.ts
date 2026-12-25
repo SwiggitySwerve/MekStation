@@ -7,6 +7,7 @@ import type {
   IGameCreatedPayload,
   IGameEvent,
   IGameState,
+  IHexGrid,
   IUnitGameState,
 } from '@/types/gameplay';
 
@@ -75,6 +76,7 @@ function teachesNothing(
 export class KnowledgeTrail {
   private steps: readonly IStep[] = [];
   private readonly grid = new FoldedGrid();
+  private opening: IGameCreatedPayload | null = null;
 
   /** What each side knows after `events`, the record from its opening on. */
   public after(events: readonly IGameEvent[]): FogKnowledge {
@@ -82,6 +84,7 @@ export class KnowledgeTrail {
     if (first?.type !== GameEventType.GameCreated) return NO_KNOWLEDGE;
     const opening = first.payload as IGameCreatedPayload;
     const { config, units } = opening;
+    this.opening = opening;
     const changed = this.steps.findIndex(
       ({ eventId }, index) => events[index]?.id !== eventId,
     );
@@ -103,6 +106,12 @@ export class KnowledgeTrail {
     }
     this.steps = steps;
     return knowledge;
+  }
+
+  /** The board as it was in one of `turns()`. */
+  public boardIn(state: IGameState): IHexGrid {
+    if (!this.opening) throw new Error('No battle was followed yet');
+    return this.grid.at(this.opening, state);
   }
 
   /** The battle at its opening and at the end of each turn, the last one so far. */

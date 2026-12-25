@@ -1,8 +1,8 @@
 /**
  * Where a unit of the computer looks for the enemy while its side sees none:
  * first where the side last saw one, else along the straight line from its own
- * start hex to the opposite edge, else the ground the side has not looked at
- * for the longest.
+ * start hex to the opposite edge, else the ground the side has never looked at,
+ * and at last the ground it has not looked at for the longest.
  *
  * The first two are MegaMek's (48fcb2f64, PathEnumerator.java case
  * MoveToContact, UnitBehavior.java:148): it heads for the places where it
@@ -44,8 +44,6 @@ import {
 
 /** How many turns a place where an enemy was seen is worth going to. */
 const TRAIL_GOES_COLD = 6;
-/** How many turns the side remembers which ground it looked at. */
-const GROUND_REMEMBERED = 10;
 /**
  * Ground this near counts as looked at even with something in the way, so that
  * nobody waits for a view into a hex that cannot be had.
@@ -55,9 +53,11 @@ const CLOSE_ENOUGH = 3;
 interface ISearch {
   readonly trail: KnowledgeTrail;
   known: FogKnowledge;
-  /** What is in sight from a hex, as long as the ground stays the same. */
-  readonly views: Map<string, readonly string[]>;
-  terrain: IGameState['terrainOverrides'];
+  /** What was in sight from a hex, for each state the ground was in. */
+  readonly views: Map<
+    IGameState['terrainOverrides'],
+    Map<string, readonly string[]>
+  >;
 }
 
 /**
@@ -67,49 +67,46 @@ interface ISearch {
 const searches = new WeakMap<IGameEvent, ISearch>();
 
 /**
- * What a unit sees from where it stands, by today's woods and walls: they
- * rarely change. Worked out once for each place.
+ * What a unit saw from where it stood in `state`, by the woods and walls of
+ * that time. Worked out once for each place.
  */
 function viewFrom(
-  search: ISearch,
-  { config, currentState }: IGameSession,
-  grid: IHexGrid,
+  { trail, views }: ISearch,
+  { config }: IGameSession,
+  state: IGameState,
   unit: IUnitGameState,
 ): readonly string[] {
-  const { terrainOverrides: terrain } = currentState;
-  if (search.terrain !== terrain) search.views.clear();
-  search.terrain = terrain;
+  const { terrainOverrides: terrain } = state;
+  const places = views.get(terrain) ?? new Map<string, readonly string[]>();
+  views.set(terrain, places);
   const stood = `${unit.id} ${coordToKey(unit.position)}`;
-  const known = search.views.get(stood);
+  const known = places.get(stood);
   if (known) return known;
-  const board = buildVisibilityState(currentState, {
-    grid,
+  const board = buildVisibilityState(state, {
+    grid: trail.boardIn(state),
     optionalRules: config.optionalRules,
   });
   const view = [
     ...hexesInRange(unit.position, CLOSE_ENOUGH),
     ...hexesInSight(unit, board),
   ].map(coordToKey);
-  search.views.set(stood, view);
+  places.set(stood, view);
   return view;
 }
 
-/** The last turn in which the side looked at each hex; absent, not lately. */
+/** The last turn in which the side looked at each hex; absent, never. */
 function groundLookedAt(
   search: ISearch,
   session: IGameSession,
-  grid: IHexGrid,
   side: GameSide,
 ): ReadonlyMap<string, number> {
   const looked = new Map<string, number>();
-  const { turn: now } = session.currentState;
   const views = new Set<readonly string[]>();
   for (const state of [...search.trail.turns()].reverse()) {
-    if (state.turn <= now - GROUND_REMEMBERED) break;
     for (const unit of Object.values(state.units)) {
       if (unit.side !== side || unit.destroyed) continue;
       if (unit.hasRetreated || isOffMap(unit)) continue;
-      const view = viewFrom(search, session, grid, unit);
+      const view = viewFrom(search, session, state, unit);
       if (views.has(view)) continue;
       views.add(view);
       for (const key of view) if (!looked.has(key)) looked.set(key, state.turn);
@@ -126,7 +123,6 @@ function groundLookedAt(
  */
 export function followBattle(
   session: IGameSession,
-  grid: IHexGrid,
   unit: IUnitGameState,
 ): ISearch | undefined {
   const { config, events } = session;
@@ -137,11 +133,11 @@ export function followBattle(
     trail: new KnowledgeTrail(),
     known: NO_KNOWLEDGE,
     views: new Map(),
-    terrain: undefined,
   };
   searches.set(opening, search);
   search.known = search.trail.after(events);
-  viewFrom(search, session, grid, unit);
+  const state = search.trail.turns().at(-1);
+  if (state) viewFrom(search, session, state, unit);
   return search;
 }
 
@@ -168,7 +164,7 @@ export function hexToSearch(
     .sort((a, b) => b.turn - a.turn || away(a.at) - away(b.at));
   if (mark) return mark.at;
 
-  const looked = groundLookedAt(search, session, grid, side);
+  const looked = groundLookedAt(search, session, side);
   const start = search.trail.turns().find(({ units }) => units[unit.id])?.units[
     unit.id
   ]?.position;
@@ -182,7 +178,7 @@ export function hexToSearch(
   if (ahead) return ahead;
   let best: { hex: IHexCoordinate; turn: number; away: number } | undefined;
   for (const [key, { coord: hex }] of grid.hexes) {
-    const next = { hex, turn: looked.get(key) ?? 0, away: away(hex) };
+    const next = { hex, turn: looked.get(key) ?? -1, away: away(hex) };
     if (
       !best ||
       next.turn < best.turn ||

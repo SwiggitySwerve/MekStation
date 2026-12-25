@@ -9,6 +9,7 @@ import {
   lockMovement,
   rollInitiative,
 } from '@/utils/gameplay/gameSession';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
@@ -24,11 +25,7 @@ import {
 } from './computerTurnFixtures';
 
 const search = (session: IGameSession, spared: readonly string[] = []) => {
-  const battleSoFar = followBattle(
-    session,
-    grid,
-    session.currentState.units[MOVER],
-  );
+  const battleSoFar = followBattle(session, session.currentState.units[MOVER]);
   return (
     battleSoFar &&
     hexToSearch(
@@ -42,8 +39,8 @@ const search = (session: IGameSession, spared: readonly string[] = []) => {
   );
 };
 
-const sees = (session: IGameSession): boolean =>
-  TARGET in viewerKnownSessionUnits(session, grid, GameSide.Opponent);
+const sees = (session: IGameSession, board = grid): boolean =>
+  TARGET in viewerKnownSessionUnits(session, board, GameSide.Opponent);
 
 const nextTurn = (session: IGameSession): IGameSession =>
   advancePhase(
@@ -79,6 +76,24 @@ describe('hexToSearch', () => {
       sees(battle(corner, { fogOfWar: true, mover: { q: 0, r: -9 } })),
     ).toBe(false);
     expect(sees(searchedFor(corner, 25).session)).toBe(true);
+  });
+
+  it('looks over a large map once, not at the same ground again', () => {
+    const board = createHexGrid({ radius: 25 });
+    const by = {
+      ...profiles(1),
+      movementByUnit: new Map([[MOVER, { walkMP: 4, runMP: 6, jumpMP: 0 }]]),
+    };
+    let session = battle(
+      { q: 0, r: 25 },
+      { fogOfWar: true, mover: { q: 0, r: -24 }, mapRadius: 25 },
+    );
+    let turns = 0;
+    while (!sees(session, board) && turns++ < 45)
+      session = nextTurn(
+        lockMovement(playLiveTurn(session, by, board), TARGET),
+      );
+    expect(turns).toBeLessThan(45);
   });
 
   it('goes along the straight line from its start hex to the other side', () => {
@@ -134,6 +149,25 @@ describe('hexToSearch', () => {
     it('does not go there for an enemy it spares', () => {
       const session = lostSight({ q: 14, r: -14 });
       expect(search(session, [TARGET])).not.toEqual(seenAt);
+    });
+
+    it('does not go back once its side has seen that nobody is there', () => {
+      let session = lostSight({ q: 14, r: -14 });
+      session = advanceTo(nextTurn(session), GamePhase.Movement);
+      const { position } = session.currentState.units[MOVER];
+      session = declareMovement(
+        session,
+        MOVER,
+        position,
+        { q: 0, r: 4 },
+        0,
+        MovementType.Walk,
+        1,
+        1,
+      );
+      expect(sees(session)).toBe(false);
+      expect(search(session)).toBeDefined();
+      expect(search(session)).not.toEqual(seenAt);
     });
 
     it('gives that up after some turns, and still does not know the place', () => {

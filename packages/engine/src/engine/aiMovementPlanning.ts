@@ -156,7 +156,7 @@ export function chooseAIMovement(
     gunneryByUnit,
     known,
   ).filter((enemy) => !spared.has(enemy.unitId));
-  const search = followBattle(session, input.grid, unit);
+  const search = followBattle(session, unit);
   const searchHex =
     search && enemies.length === 0
       ? hexToSearch(search, session, input.grid, side, unit, spared)
