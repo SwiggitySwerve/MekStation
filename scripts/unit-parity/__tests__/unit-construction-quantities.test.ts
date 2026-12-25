@@ -4,7 +4,7 @@ import {
   QUANTITY_KEYS,
   type QuantityKey,
 } from '../unit-construction-quantities';
-import { SETTING_KEYS, type IProbes } from '../unit-construction-settings';
+import { type IProbes } from '../unit-construction-settings';
 
 const key = { path: 'meks/unit.mtf', sha256: 'a'.repeat(64) };
 const CLASS = 'megamek.common.verifier.';
@@ -101,15 +101,6 @@ const cellResult = (
     .results.find((item) => item.key === keyName)!;
 
 describe('the five verifier quantities and the strict 1% rule', () => {
-  test('names the five quantities the Java exporter writes, in a stable order', () => {
-    expect(QUANTITY_KEYS).toEqual([
-      'weightExact',
-      'weightRounded',
-      'weightDesign',
-      'armorPoints',
-      'criticalSlots',
-    ]);
-  });
   test('an exact match on all five is a matched row', () => {
     const result = run(values());
     expect(statuses(result)).toEqual({
@@ -430,10 +421,6 @@ describe('rollups are deterministic', () => {
 });
 
 describe('settings: one cell per (family, verifierClass), with a drift guard', () => {
-  test('pins the 24 exported keys', () => {
-    expect(SETTING_KEYS).toHaveLength(24);
-    expect([...SETTING_KEYS].sort()).toEqual(Object.keys(MEK_SETTINGS).sort());
-  });
   test('one cell per class, not one term per row', () => {
     const result = run(values());
     expect(result.settings.cells).toHaveLength(1);

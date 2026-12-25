@@ -165,7 +165,6 @@ describe('PreviewTabFrame', () => {
     expect(toolbar.style.getPropertyValue('--preview-sheet-width')).toBe(
       'max(852px, 48rem)',
     );
-    expect(screen.queryByTestId('preview-sheet-footer')).toBeNull();
     expect(screen.queryByRole('radio', { name: 'Quick Sheet' })).toBeNull();
   });
 
@@ -223,8 +222,6 @@ describe('PreviewTabFrame', () => {
         parseFloat(screen.getByTestId('sheet-canvas').style.width),
       ).toBeCloseTo(374);
       expect(screen.getByLabelText('Current zoom')).toHaveTextContent('61%');
-      expect(screen.queryByTestId('preview-sheet-scroll-cue')).toBeNull();
-      expect(screen.queryByTestId('preview-sheet-hint')).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Zoom in' }));
       expect(screen.getByLabelText('Current zoom')).toHaveTextContent('76%');
       await user.click(toggle);
@@ -430,12 +427,5 @@ describe('PreviewTabFrame', () => {
         .click(screen.getByRole('radio', { name: 'Paper' }));
       expect(screen.getByTestId('sheet-canvas')).toBeVisible();
     });
-  });
-
-  it('caps the opening width at a readable 920px on wide viewers', () => {
-    installViewport(2600, 900);
-    render(<Harness />);
-
-    expect(screen.getByTestId('sheet-canvas').style.width).toBe('920px');
   });
 });

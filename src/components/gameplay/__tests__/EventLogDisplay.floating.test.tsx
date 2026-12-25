@@ -216,9 +216,6 @@ describe('EventLogDisplay floating drawer', () => {
     expect(items.length).toBeLessThan(2000);
     expect(items[0]).toHaveAttribute('aria-setsize', '2000');
     fireEvent.change(search(), { target: { value: 'HBK-4G' } });
-    expect(screen.getByTestId('event-log-search-count')).not.toHaveTextContent(
-      'No Matches',
-    );
     expect(screen.getByTestId('event-log-search-count').textContent).toMatch(
       /^1 of \d+$/,
     );

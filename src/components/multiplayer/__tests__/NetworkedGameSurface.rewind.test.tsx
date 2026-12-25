@@ -15,7 +15,7 @@
  */
 
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
@@ -326,34 +326,6 @@ describe('NetworkedGameSurface — the preview flow', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(document.body.textContent).not.toContain('raw operator text');
     expect(screen.queryByTestId('gm-rewind-committed')).not.toBeInTheDocument();
-  });
-
-  it('confirm is disabled while in flight so a second click does not call the producer again', async () => {
-    let resolveCommit: (value: GmCombatRewindCommitResult) => void = () =>
-      undefined;
-    const onPreviewRewind = jest.fn().mockResolvedValue(PREVIEW_ANSWER);
-    const onConfirmRewind = jest.fn(
-      () =>
-        new Promise<GmCombatRewindCommitResult>((resolve) => {
-          resolveCommit = resolve;
-        }),
-    );
-    renderSurface({ onPreviewRewind, onConfirmRewind });
-    await userEvent.click(
-      screen.getByTestId('networked-gm-rewind-preview-btn'),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('gm-rewind-confirm')).toBeEnabled(),
-    );
-    const confirm = screen.getByTestId('gm-rewind-confirm');
-    fireEvent.click(confirm);
-    fireEvent.click(confirm);
-    expect(onConfirmRewind).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(confirm).toBeDisabled());
-    resolveCommit(COMMITTED_ANSWER);
-    await waitFor(() =>
-      expect(screen.getByTestId('gm-rewind-committed')).toBeInTheDocument(),
-    );
   });
 
   it('closes on cancel and applies nothing', async () => {

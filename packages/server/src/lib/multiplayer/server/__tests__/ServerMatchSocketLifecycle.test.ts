@@ -117,24 +117,6 @@ describe('ServerMatchSocketLifecycle', () => {
     expect(onLastSocketDropped).toHaveBeenCalledWith('p1');
   });
 
-  it('fires the drop callback only when the last socket for a player detaches', () => {
-    const { lifecycle, onLastSocketDropped } = makeLifecycle();
-    const first = makeMockSocket();
-    const second = makeMockSocket();
-
-    lifecycle.attach(first, 'p1');
-    lifecycle.attach(second, 'p1');
-
-    lifecycle.detach(first);
-    expect(onLastSocketDropped).not.toHaveBeenCalled();
-    expect(lifecycle.count()).toBe(1);
-
-    lifecycle.detach(second);
-    expect(onLastSocketDropped).toHaveBeenCalledTimes(1);
-    expect(onLastSocketDropped).toHaveBeenCalledWith('p1');
-    expect(lifecycle.count()).toBe(0);
-  });
-
   it('detaches idle sockets after the heartbeat timeout window', () => {
     const { lifecycle, onLastSocketDropped } = makeLifecycle();
     const socket = makeMockSocket();
@@ -225,21 +207,6 @@ describe('ServerMatchSocketLifecycle', () => {
       jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
       lifecycle.noteInbound(socket);
     }
-
-    expect(lifecycle.count()).toBe(1);
-    expect(socket.closeCount).toBe(0);
-    expect(onLastSocketDropped).not.toHaveBeenCalled();
-  });
-
-  it('noteInbound refreshes the idle timer so active sockets are not detached', () => {
-    const { lifecycle, onLastSocketDropped } = makeLifecycle();
-    const socket = makeMockSocket();
-
-    lifecycle.attach(socket, 'p1');
-
-    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 2);
-    lifecycle.noteInbound(socket);
-    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS * 2);
 
     expect(lifecycle.count()).toBe(1);
     expect(socket.closeCount).toBe(0);

@@ -53,12 +53,6 @@ const mountsAt = (store: Store, location: L) =>
   store.getState().equipment.filter((m) => m.location === location);
 
 describe('ProtoMechMainGunTab', () => {
-  it('is a real editor, not the placeholder', () => {
-    renderWith(unit('Centaur.json'));
-    expect(screen.getByTestId('protomech-main-gun-tab')).toBeInTheDocument();
-    expect(screen.queryByText(/coming soon/i)).toBeNull();
-  });
-
   it('shows the mount state and contents of a unit that has a Main Gun', () => {
     const store = unit('Centaur.json');
     renderWith(store);

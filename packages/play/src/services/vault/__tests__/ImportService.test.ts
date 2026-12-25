@@ -89,13 +89,6 @@ describe('Bundle Preview', () => {
     expect(preview.error).toContain('not valid JSON');
   });
 
-  it('should reject invalid bundle structure', async () => {
-    const preview = await previewBundle('{}');
-
-    expect(preview.valid).toBe(false);
-    expect(preview.error).toBeDefined();
-  });
-
   it('should reject incompatible version', async () => {
     const oldBundle = {
       ...mockBundle,

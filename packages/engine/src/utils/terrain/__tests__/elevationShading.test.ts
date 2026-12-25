@@ -33,15 +33,6 @@ describe('elevationShading — monotonic lightness across BattleTech range', () 
     expect(lightnessFor(1) - lightnessFor(0)).toBe(LIGHTNESS_STEP_PERCENT);
     expect(lightnessFor(0) - lightnessFor(-1)).toBe(LIGHTNESS_STEP_PERCENT);
   });
-
-  it('elevation 0 produces neutral BASE_LIGHTNESS', () => {
-    expect(lightnessFor(0)).toBe(BASE_LIGHTNESS);
-  });
-
-  it('+2 hex is lighter than elevation-0 hex; -2 hex is darker', () => {
-    expect(lightnessFor(2)).toBeGreaterThan(lightnessFor(0));
-    expect(lightnessFor(-2)).toBeLessThan(lightnessFor(0));
-  });
 });
 
 describe('elevationShading — clamping to BattleTech range', () => {

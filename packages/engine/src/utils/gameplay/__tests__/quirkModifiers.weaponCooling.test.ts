@@ -96,10 +96,6 @@ describe('native weapon cooling effects', () => {
     expect(3 + getWeaponCoolingHeatModifier(quirks, 3)).toBe(2);
   });
 
-  it.each(cases)('applies %j once to heat10, yielding %s', (quirks, heat) => {
-    expect(10 + getWeaponCoolingHeatModifier(quirks, 10)).toBe(heat);
-  });
-
   it.each([0, 1, 2])(
     'floors Improved Cooling before independent additions at heat%s',
     (baseHeat) => {

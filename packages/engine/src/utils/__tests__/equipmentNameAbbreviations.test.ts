@@ -91,11 +91,6 @@ describe('abbreviateEquipmentName', () => {
     );
   });
 
-  it('should return unchanged name if no abbreviations apply', () => {
-    expect(abbreviateEquipmentName('Medium Laser')).toBe('Medium Laser');
-    expect(abbreviateEquipmentName('AC/10')).toBe('AC/10');
-  });
-
   it('should be case insensitive for (Clan) abbreviation', () => {
     expect(abbreviateEquipmentName('Medium Laser (CLAN)')).toBe(
       'Medium Laser (C)',

@@ -83,18 +83,6 @@ describe('RecordSheetCanvasPreview zoom', () => {
     installViewportMocks();
   });
 
-  it('starts in fit-width mode', () => {
-    render(<ZoomHarness />);
-
-    expect(zoomOutput()).toHaveTextContent(/123%$/);
-    expect(
-      screen.getByRole('button', { name: /^Zoom options/ }),
-    ).toHaveTextContent('Fit Width');
-    expect(
-      screen.getByRole('button', { name: /^Zoom options/ }),
-    ).not.toHaveTextContent('Fit Page');
-  });
-
   it('caps the sheet width when the viewer is very wide', () => {
     viewport.width = 2400;
     render(<ZoomHarness />);

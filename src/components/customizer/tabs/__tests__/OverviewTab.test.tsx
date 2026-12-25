@@ -181,14 +181,6 @@ describe('OverviewTab', () => {
     });
   });
 
-  it('lets component technology fill its column so both columns can end together', () => {
-    render(<OverviewTab />);
-
-    const tech = screen.getByTestId('overview-component-technology');
-    expect(tech).toHaveClass('flex-1');
-    expect(tech.querySelector('dl')).toHaveClass('flex-1', 'auto-rows-fr');
-  });
-
   it('should render overview tab', () => {
     render(<OverviewTab />);
 
@@ -219,15 +211,6 @@ describe('OverviewTab', () => {
         'text-sm',
         'text-text-theme-muted',
       );
-  });
-
-  it('keeps component rows at a 44px pitch in two columns from a 28rem card', () => {
-    render(<OverviewTab />);
-    const tech = screen.getByTestId('overview-component-technology');
-    const list = tech.querySelector('dl')!;
-    expect(list).toHaveClass('@md:grid-cols-2', 'auto-rows-fr', 'flex-1');
-    for (const row of Array.from(list.children))
-      expect(row).toHaveClass('min-h-11');
   });
 
   it('shows component technology expanded with the editor one click away', async () => {

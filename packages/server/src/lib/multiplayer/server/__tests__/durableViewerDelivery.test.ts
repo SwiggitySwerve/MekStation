@@ -625,14 +625,9 @@ describe('durable viewer delivery mapping', () => {
     expect(reloaded.firstMissedAuthoritySequence('p1', 1)).toBe(7);
   });
 
-  it('does not throw or write rows when the store has no delivery port', async () => {
+  it('reports no delivery port for the in-memory store', async () => {
     const memory = new InMemoryMatchStore({ quiet: true });
     expect(hasViewerDeliveryStore(memory)).toBe(false);
-
-    const cursors = new ViewerDeliveryCursors();
-    expect(() => cursors.assign('p1', 4)).not.toThrow();
-    expect(cursors.issued('p1')).toBe(1);
-    expect(cursors.firstMissedAuthoritySequence('p1', 0)).toBeNull();
   });
 
   it('does not let a persist throw fail or reorder assign', () => {

@@ -7,10 +7,11 @@ import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/sele
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import * as ammoOwner from '@/utils/gameplay/ammoTracking/weapons';
 
-import * as sections from '../CombatPlanningPanel.sections';
+import {
+  MovementPlanningSection,
+  PhysicalAttackPlanningSection,
+} from '../CombatPlanningPanel.sections';
 import { lrm10 } from './lrm10.fixtures';
-
-const { MovementPlanningSection, PhysicalAttackPlanningSection } = sections;
 
 // Count calls while running the real owner; SWC exports cannot be spied on in place.
 jest.mock('@/utils/gameplay/ammoTracking/weapons', () => {
@@ -50,15 +51,6 @@ const selected: ISelectedUnitProjection = {
     lockState: LockState.Pending,
   },
 };
-
-describe('planning sections', () => {
-  it('offers movement and physical planning only; weapon attacks belong to the composer', () => {
-    expect(Object.keys(sections).sort()).toEqual([
-      'MovementPlanningSection',
-      'PhysicalAttackPlanningSection',
-    ]);
-  });
-});
 
 describe('MovementPlanningSection command surface', () => {
   it('uses a readout instead of duplicating the movement mode buttons', () => {

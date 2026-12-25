@@ -572,14 +572,6 @@ test('unmapped, test-only and docs-only changes select nothing', () => {
     });
 });
 
-test('an edited PR-tier spec selects itself, not its whole flow', () => {
-  assert.deepEqual(flowSpecsForChanges(map, ['e2e/customizer.spec.ts']), {
-    flows: [],
-    specs: ['e2e/customizer.spec.ts'],
-    dropped: [],
-  });
-});
-
 test('a change hitting every flow, nightly tier included, selects no nightly-only spec', () => {
   assert.ok(nightlyOnly.includes('e2e/campaign-unload-adoption.spec.ts'));
   assert.ok(

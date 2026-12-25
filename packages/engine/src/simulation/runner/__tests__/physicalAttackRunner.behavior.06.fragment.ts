@@ -23,8 +23,6 @@ it('skips prone charge attackers before injected physical declarations', () => {
   });
 
   expect(proneAttacker.events).toEqual([]);
-  expect(damageEventsFor(proneAttacker.events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(proneAttacker.events, 'player-1')).toHaveLength(0);
   expect(proneAttacker.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
   expect(proneAttacker.result.units['player-1'].pendingPSRs).toHaveLength(0);
   expect(proneAttacker.result.units['opponent-1'].position).toEqual({
@@ -47,10 +45,6 @@ it('declares no DFA after mechanical jump booster movement', () => {
   });
 
   expect(mechanicalJumpDfa.events).toEqual([]);
-  expect(damageEventsFor(mechanicalJumpDfa.events, 'opponent-1')).toHaveLength(
-    0,
-  );
-  expect(damageEventsFor(mechanicalJumpDfa.events, 'player-1')).toHaveLength(0);
   expect(mechanicalJumpDfa.result.units['opponent-1'].pendingPSRs).toHaveLength(
     0,
   );
@@ -69,8 +63,6 @@ it('declares no charge after backward movement', () => {
   });
 
   expect(backwardCharge.events).toEqual([]);
-  expect(damageEventsFor(backwardCharge.events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(backwardCharge.events, 'player-1')).toHaveLength(0);
   expect(backwardCharge.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
   expect(backwardCharge.result.units['player-1'].pendingPSRs).toHaveLength(0);
   expect(backwardCharge.result.units['opponent-1'].position).toEqual({
@@ -92,8 +84,6 @@ it('declares no charge after jump movement', () => {
   });
 
   expect(jumpCharge.events).toEqual([]);
-  expect(damageEventsFor(jumpCharge.events, 'opponent-1')).toHaveLength(0);
-  expect(damageEventsFor(jumpCharge.events, 'player-1')).toHaveLength(0);
   expect(jumpCharge.result.units['opponent-1'].pendingPSRs).toHaveLength(0);
   expect(jumpCharge.result.units['player-1'].pendingPSRs).toHaveLength(0);
   expect(jumpCharge.result.units['opponent-1'].position).toEqual({

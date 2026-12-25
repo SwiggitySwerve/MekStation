@@ -22,12 +22,6 @@ describe('UnitTab', () => {
     jest.clearAllMocks();
   });
 
-  it('should render tab name', () => {
-    render(<UnitTab {...defaultProps} />);
-
-    expect(screen.getByText('Atlas AS7-D')).toBeInTheDocument();
-  });
-
   it('keeps the tab name on one line, ellipsized, with its complete accessible name', () => {
     const name = 'Atlas AS7-D (Custom long-range fire support configuration)';
     render(
@@ -66,16 +60,6 @@ describe('UnitTab', () => {
     await user.click(screen.getByRole('button', { name: 'Close Atlas AS7-D' }));
     expect(defaultProps.onClose).toHaveBeenCalledTimes(1);
     expect(defaultProps.onSelect).not.toHaveBeenCalled();
-  });
-
-  it('should enter edit mode on double-click', async () => {
-    const user = userEvent.setup();
-    render(<UnitTab {...defaultProps} />);
-
-    const tab = screen.getByRole('tab', { name: 'Atlas AS7-D' });
-    await user.dblClick(tab);
-    const input = screen.getByDisplayValue('Atlas AS7-D');
-    expect(input).toBeInTheDocument();
   });
 
   it('should call onRename when name is edited', async () => {

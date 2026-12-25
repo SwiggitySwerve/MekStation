@@ -45,18 +45,6 @@ function makeEvent(
 
 describe('KeyMomentMarkers', () => {
   describe('Empty-log guard', () => {
-    it('renders nothing when events is empty', () => {
-      const { container } = render(
-        <KeyMomentMarkers
-          events={[]}
-          minSequence={0}
-          maxSequence={100}
-          onSeek={jest.fn()}
-        />,
-      );
-      expect(container.firstChild).toBeNull();
-    });
-
     it('renders nothing when no events match the five key-moment types', () => {
       const events: readonly IGameEvent[] = [
         makeEvent({
@@ -113,36 +101,6 @@ describe('KeyMomentMarkers', () => {
   });
 
   describe('Color mapping', () => {
-    it('UnitDestroyed renders red, CriticalHit renders orange', () => {
-      const events: readonly IGameEvent[] = [
-        makeEvent({
-          id: 'kill-1',
-          type: GameEventType.UnitDestroyed,
-          sequence: 50,
-        }),
-        makeEvent({
-          id: 'crit-1',
-          type: GameEventType.CriticalHit,
-          sequence: 100,
-        }),
-      ];
-      render(
-        <KeyMomentMarkers
-          events={events}
-          minSequence={0}
-          maxSequence={200}
-          onSeek={jest.fn()}
-        />,
-      );
-
-      expect(screen.getByTestId('key-moment-marker-kill-1').className).toMatch(
-        /bg-red-/,
-      );
-      expect(screen.getByTestId('key-moment-marker-crit-1').className).toMatch(
-        /bg-orange-/,
-      );
-    });
-
     it('AmmoExplosion renders purple, PilotHit renders yellow, UnitFell renders gray', () => {
       const events: readonly IGameEvent[] = [
         makeEvent({

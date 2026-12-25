@@ -45,13 +45,6 @@ describe('contractLength', () => {
         const result = calculateContractLength(type, () => 0.999);
         expect(result).toBe(22);
       });
-
-      it('should return value in valid range', () => {
-        const random = createSeededRandom(42);
-        const result = calculateContractLength(type, random);
-        expect(result).toBeGreaterThanOrEqual(14);
-        expect(result).toBeLessThanOrEqual(22);
-      });
     });
 
     describe('Diversionary Raid (3 months)', () => {

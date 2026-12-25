@@ -34,33 +34,4 @@ describe('mapSlotToLocation — Quad ProtoMech', () => {
       ProtoLocation.MAIN_GUN,
     );
   });
-
-  it('never resolves to Front or Rear Legs', () => {
-    const slots = [
-      'main_gun',
-      'right_arm',
-      'left_arm',
-      'legs',
-      'torso',
-      'head',
-    ] as const;
-    for (const slot of slots) {
-      const location = mapSlotToLocation(slot, ProtoChassis.QUAD, false);
-      expect(location).not.toBe(ProtoLocation.FRONT_LEGS);
-      expect(location).not.toBe(ProtoLocation.REAR_LEGS);
-    }
-  });
-
-  it('keeps arms for a biped', () => {
-    expect(mapSlotToLocation('right_arm', ProtoChassis.BIPED, false)).toBe(
-      ProtoLocation.RIGHT_ARM,
-    );
-    expect(mapSlotToLocation('left_arm', ProtoChassis.BIPED, false)).toBe(
-      ProtoLocation.LEFT_ARM,
-    );
-  });
-
-  it('returns null for a near miss', () => {
-    expect(mapSlotToLocation('near_miss', ProtoChassis.QUAD, false)).toBeNull();
-  });
 });

@@ -142,7 +142,7 @@ test.describe('Game Session Flow @integration @game', () => {
     // The transport steps through the recording and can jump to its end.
     const sequence = page.getByText(/^Seq #\d+$/);
     await expect(sequence).toHaveText('Seq #0', { timeout: 10_000 });
-    const scrubber = page.getByRole('slider', { name: 'Timeline scrubber' });
+    const scrubber = page.getByRole('slider', { name: 'Timeline Scrubber' });
     const position = async () =>
       Number(await scrubber.getAttribute('aria-valuenow'));
     const start = await position();

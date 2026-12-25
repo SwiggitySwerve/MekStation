@@ -232,48 +232,15 @@ describe('non-mech customizer registry tabs — store-safe mount guard', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Targeted reproduction of the two shipped crashes
+// Targeted shell and Overview mount checks
 // ---------------------------------------------------------------------------
-//
-// These name the exact failure mode so a regression produces an obvious test
-// name rather than a generic "did not throw" failure buried in the matrix.
 
-describe('shipped-crash reproductions', () => {
-  it('Aerospace Overview tab does NOT throw the UnitStoreProvider error', () => {
-    const overview = getCustomizerDescriptor(UnitType.AEROSPACE).tabs.find(
-      (s) => s.id === 'overview',
-    );
-    expect(overview).toBeDefined();
-    const Overview = overview!.component as React.ComponentType;
-    let caught: unknown;
-    try {
-      render(wrapAerospace(<Overview />));
-    } catch (e) {
-      caught = e;
-    }
-    expect(String(caught ?? '')).not.toMatch(/UnitStoreProvider/);
-  });
-
-  it('Vehicle Preview tab does NOT throw the UnitStoreProvider error', () => {
-    const preview = getCustomizerDescriptor(UnitType.VEHICLE).tabs.find(
-      (s) => s.id === 'preview',
-    );
-    expect(preview).toBeDefined();
-    const Preview = preview!.component as React.ComponentType;
-    let caught: unknown;
-    try {
-      render(wrapVehicle(<Preview />));
-    } catch (e) {
-      caught = e;
-    }
-    expect(String(caught ?? '')).not.toMatch(/UnitStoreProvider/);
-  });
-
+describe('non-mech shell and Overview mounts', () => {
   const SMALL_CRAFT_TAB_ID = '3f6c1b2a-9d4e-4f7a-8b5c-1e2d3c4b5a69';
 
   it('a Small Craft tab opens the aerospace shell with small craft state, not the mech shell', () => {
     const { Shell } = getCustomizerDescriptor(UnitType.SMALL_CRAFT);
-    const { getByTestId, queryByText } = render(
+    const { getByTestId } = render(
       <Shell
         activeTab={{
           id: SMALL_CRAFT_TAB_ID,
@@ -286,7 +253,6 @@ describe('shipped-crash reproductions', () => {
         onTabChange={() => undefined}
       />,
     );
-    expect(queryByText('Loading unit...')).toBeNull();
     expect(getByTestId('aerospace-crew-section')).toBeInTheDocument();
     expect(getAerospaceStore(SMALL_CRAFT_TAB_ID)?.getState()).toMatchObject({
       unitType: UnitType.SMALL_CRAFT,

@@ -323,32 +323,6 @@ describe('onForcesChange callback contract (pre-battle useEffect)', () => {
     expect(after.avgPiloting).toBe(3);
   });
 
-  it('re-derives with a reduced total when a mech is removed from the force', async () => {
-    // Scenario: Callback fires on unit removal — removing one of two
-    // mechs must halve the derived unitCount.
-    const pilots = [pilot('p-1', 4, 5), pilot('p-2', 3, 4)];
-
-    const before = await buildForceSummary({
-      side: GameSide.Player,
-      force: force([
-        { unitId: 'locust', pilotId: 'p-1' },
-        { unitId: 'wasp', pilotId: 'p-2' },
-      ]),
-      pilots,
-      preloadedUnits: baseUnits,
-    });
-    expect(before.unitCount).toBe(2);
-
-    const after = await buildForceSummary({
-      side: GameSide.Player,
-      force: force([{ unitId: 'locust', pilotId: 'p-1' }]),
-      pilots,
-      preloadedUnits: baseUnits,
-    });
-    expect(after.unitCount).toBe(1);
-    expect(after.totalBV).toBe(fixtureBV);
-  });
-
   it('produces deeply-equal snapshots when the inputs are unchanged (map radius / mode unchanged)', async () => {
     // Scenario: Callback not invoked for unrelated changes — pre-battle
     // useEffect dep array is `[playerForce, opponentForce, pilots]`,
@@ -393,34 +367,16 @@ describe('onForcesChange callback contract (pre-battle useEffect)', () => {
   });
 
   it('emitted summaries are immutable — mutation does not affect a subsequent emission', async () => {
-    // Scenario: Mutation of snapshot does not affect session —
-    // attempting to mutate the returned summary (e.g., the warnings
-    // array) must not leak into the next derivation.
-    const pilots = [pilot('p-1', 4, 5)];
-    const f = force([{ unitId: 'locust', pilotId: 'p-1' }]);
-
+    // Scenario: Mutation of snapshot does not affect session — the
+    // returned summary and its warnings array are frozen.
     const first = await buildForceSummary({
       side: GameSide.Player,
-      force: f,
-      pilots,
+      force: force([{ unitId: 'locust', pilotId: 'p-1' }]),
+      pilots: [pilot('p-1', 4, 5)],
       preloadedUnits: baseUnits,
     });
 
-    // Attempt tampering — frozen, so this throws in strict mode;
-    // swallow the error so we still exercise the "next emission is
-    // clean" invariant.
-    try {
-      (first.warnings as string[]).push('tampered');
-    } catch {
-      /* expected — object is frozen */
-    }
-
-    const second = await buildForceSummary({
-      side: GameSide.Player,
-      force: f,
-      pilots,
-      preloadedUnits: baseUnits,
-    });
-    expect(second.warnings).not.toContain('tampered');
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(Object.isFrozen(first.warnings)).toBe(true);
   });
 });

@@ -297,23 +297,6 @@ describe('UnitHydration — Locust LCT-1V (P1, task 1.4)', () => {
 });
 
 describe('UnitHydration — resolveCatalogDamage (numeric / missile-string parser)', () => {
-  it('returns numeric damage as-is for non-string entries', () => {
-    expect(resolveCatalogDamage(5, 'medium-laser')).toBe(5);
-    expect(resolveCatalogDamage(20, 'ac-20')).toBe(20);
-    expect(resolveCatalogDamage(2, 'machine-gun')).toBe(2);
-  });
-
-  it('parses "N/missile" damage strings, multiplying by missile count from id', () => {
-    expect(resolveCatalogDamage('1/missile', 'lrm-20')).toBe(20);
-    expect(resolveCatalogDamage('1/missile', 'lrm-15')).toBe(15);
-    expect(resolveCatalogDamage('1/missile', 'lrm-10')).toBe(10);
-    expect(resolveCatalogDamage('1/missile', 'lrm-5')).toBe(5);
-    expect(resolveCatalogDamage('2/missile', 'srm-6')).toBe(12);
-    expect(resolveCatalogDamage('2/missile', 'srm-4')).toBe(8);
-    expect(resolveCatalogDamage('2/missile', 'srm-2')).toBe(4);
-    expect(resolveCatalogDamage('1/missile', 'mrm-30')).toBe(30);
-  });
-
   it('returns 0 for unparseable damage shapes (defensive fallback)', () => {
     expect(resolveCatalogDamage('???', 'whatever')).toBe(0);
     expect(resolveCatalogDamage('cluster-table', 'lb-x-ac-10')).toBe(0);

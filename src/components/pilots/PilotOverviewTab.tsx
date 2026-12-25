@@ -14,7 +14,6 @@ import { CombatSkills } from './CombatSkills';
 export interface PilotOverviewTabProps {
   pilot: IPilot;
   pilotId: string;
-  onUpdate: () => void;
   /** True right after the pilot was created (`?creating=1`). */
   isCreationFlow?: boolean;
 }
@@ -117,7 +116,6 @@ const UNAVAILABLE_STATUS: Partial<Record<PilotStatus, string>> = {
 export function PilotOverviewTab({
   pilot,
   pilotId,
-  onUpdate,
   isCreationFlow = false,
 }: PilotOverviewTabProps): React.ReactElement {
   const isPersistent = pilot.type === PilotType.Persistent;
@@ -162,11 +160,10 @@ export function PilotOverviewTab({
         <WoundsCard wounds={pilot.wounds} />
         {isPersistent && isActive ? (
           <>
-            <PilotProgressionPanel pilot={pilot} onUpdate={onUpdate} />
+            <PilotProgressionPanel pilot={pilot} />
             <PilotAbilitiesPanel
               pilot={pilot}
               isCreationFlow={isCreationFlow}
-              onPilotChange={onUpdate}
               embedded
             />
           </>

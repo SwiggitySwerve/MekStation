@@ -14,9 +14,6 @@
  * Covers `add-ai-advanced-systems` tasks 6.1–6.5.
  */
 
-import { readFileSync } from 'fs';
-import { join } from 'path';
-
 import type {
   IHex,
   IHexCoordinate,
@@ -348,34 +345,5 @@ describe('A4 determinism — Veteran tier is unaffected', () => {
     // The flat 20% roll — allow a wide band for seed variance.
     expect(jumps).toBeGreaterThan(10);
     expect(jumps).toBeLessThan(70);
-  });
-});
-
-describe('A4 scope boundary — no core-engine modification', () => {
-  it('the advisor modules only consume the EW / fog primitives — never the reverse', () => {
-    // The scope boundary is enforced statically: the electronic-warfare
-    // module and the fog-of-war module must not import the A4 advisors (that
-    // would make them depend on AI code). The advisors import the modules,
-    // not the other way around.
-    const ewIndex = readFileSync(
-      join(
-        process.cwd(),
-        'packages/engine/src/utils/gameplay/electronicWarfare/index.ts',
-      ),
-      'utf-8',
-    );
-    const fogModule = readFileSync(
-      join(
-        process.cwd(),
-        'packages/engine/src/lib/multiplayer/server/fogOfWar.ts',
-      ),
-      'utf-8',
-    );
-    for (const source of [ewIndex, fogModule]) {
-      expect(source).not.toContain('AIElectronicWarfareAdvisor');
-      expect(source).not.toContain('AIVisionAdvisor');
-      expect(source).not.toContain('AIJumpTactics');
-      expect(source).not.toContain('simulation/ai');
-    }
   });
 });

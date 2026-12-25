@@ -50,6 +50,7 @@ import {
   ReconcileBlockerCode as Code,
   reconcileBrowserLinks,
 } from '..';
+import { openStoreCopies } from '../../__tests__/storeCopies';
 import {
   analyzeFileHistory,
   FileRecordKind,
@@ -63,7 +64,6 @@ import {
   DESIGN,
   HOSTED_MATCH,
   type ILinkStorePaths,
-  openCopies,
 } from '../../links/__tests__/linkStores';
 
 if (typeof globalThis.structuredClone === 'undefined') {
@@ -285,7 +285,7 @@ interface ISqliteCase {
 
 function sqliteCase(extraSql = ''): ISqliteCase {
   const dir = caseDir();
-  const copies = openCopies(paths, dir, { campaign: BASE_SQL + extraSql });
+  const copies = openStoreCopies(paths, dir, { campaign: BASE_SQL + extraSql });
   return {
     campaign: copies.campaign,
     inventory: inventorySqliteLinks({

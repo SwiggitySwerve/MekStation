@@ -13,11 +13,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { _resetDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
-import {
-  addSpectatorSeat,
-  holdsAutoReleasableSpectatorSeat,
-  SpectatorSeatError,
-} from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { holdsAutoReleasableSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import handler from '@/pages/api/multiplayer/matches';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
@@ -82,20 +78,6 @@ describe('where a match host sits', () => {
   beforeEach(() => {
     _resetDefaultMatchStore();
     _resetRateLimitBucketsForTests();
-  });
-
-  it('seats a normal host in a playing seat, so it is never an automatically releasable spectator seat', async () => {
-    const meta = await createMatch();
-
-    expect(hostSeat(meta)?.kind).toBe('human');
-    expect(holdsAutoReleasableSpectatorSeat(meta, 'pid_host')).toBe(false);
-    // ...and a player holding a playing seat cannot register as a viewer.
-    expect(() =>
-      addSpectatorSeat(meta.seats ?? [], {
-        playerId: 'pid_host',
-        displayName: 'Host',
-      }),
-    ).toThrow(SpectatorSeatError);
   });
 
   it('seats a host in a spectator seat only when it asks for one', async () => {

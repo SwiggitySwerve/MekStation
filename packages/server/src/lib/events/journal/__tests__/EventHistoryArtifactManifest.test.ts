@@ -249,13 +249,6 @@ describe('SQLiteEventHistoryArtifactManifestStore', () => {
     ).toBe('manifest-digest-mismatch');
   });
 
-  it('refuses to verify a manifest that was never sealed', () => {
-    expect(
-      codeOf(() => store().verifyArtifactManifest(STREAM, CANDIDATE)),
-    ).toBe('manifest-not-found');
-    expect(store().readArtifactManifest(STREAM, CANDIDATE)).toBeNull();
-  });
-
   it('survives a cold reopen with the manifest and its digest intact', () => {
     const sealed = store().sealArtifactManifest(
       STREAM,

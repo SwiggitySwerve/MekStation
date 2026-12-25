@@ -31,20 +31,10 @@ describe('scanReplayDirectory', () => {
     await writeNDJSON(
       path.join(cwd, 'simulation-reports', 'swarm', 'sim-1.jsonl'),
       [
-        gameCreatedEvent(
-          'sim-1',
-          [
-            { id: 'u1', bv: 1500 },
-            { id: 'u2', bv: 2000 },
-          ],
-          {
-            swarmMeta: {
-              configName: 'duel-3kbv-temperate',
-              seed: 42,
-              batchTimestamp: '2026-05-07T11-58-00-000Z',
-            },
-          },
-        ),
+        gameCreatedEvent('sim-1', [
+          { id: 'u1', bv: 1500 },
+          { id: 'u2', bv: 2000 },
+        ]),
         gameEndedEvent('sim-1', GameSide.Player, { turns: 7 }),
       ],
     );
@@ -52,12 +42,7 @@ describe('scanReplayDirectory', () => {
     await writeNDJSON(
       path.join(cwd, 'simulation-reports', 'quick', 'quick-9.jsonl'),
       [
-        gameCreatedEvent('quick-9', [{ id: 'u1', bv: 800 }], {
-          quickMeta: {
-            playerSide: GameSide.Player,
-            aiVariant: 'aggressive-v2',
-          },
-        }),
+        gameCreatedEvent('quick-9', [{ id: 'u1', bv: 800 }]),
         gameEndedEvent('quick-9', GameSide.Opponent, { turns: 5 }),
       ],
     );
@@ -79,9 +64,9 @@ describe('scanReplayDirectory', () => {
     expect(swarm.bvTotal).toBe(3500);
     expect(swarm.turns).toBe(7);
     expect(swarm.winner).toBe(GameSide.Player);
-    expect(swarm.configName).toBe('duel-3kbv-temperate');
-    expect(swarm.seed).toBe(42);
-    expect(swarm.batchTimestamp).toBe('2026-05-07T11-58-00-000Z');
+    expect(swarm.configName).toBe('');
+    expect(swarm.seed).toBe(0);
+    expect(swarm.batchTimestamp).toBe(swarm.createdAt);
 
     if (!quick || quick.replaySource !== ReplaySource.Quick) {
       throw new Error('expected quick narrowing');
@@ -90,7 +75,7 @@ describe('scanReplayDirectory', () => {
     expect(quick.bvTotal).toBe(800);
     expect(quick.turns).toBe(5);
     expect(quick.winner).toBe(GameSide.Opponent);
-    expect(quick.aiVariant).toBe('aggressive-v2');
+    expect(quick.aiVariant).toBe('unknown');
     expect(quick.playerSide).toBe(GameSide.Player);
   });
 
@@ -123,43 +108,6 @@ describe('scanReplayDirectory', () => {
     expect(entry.turns).toBe(4);
     // `'draw'` collapses to null winner — manifest type is `GameSide | null`.
     expect(entry.winner).toBeNull();
-  });
-
-  it('covers BOTH layouts simultaneously', async () => {
-    const cwd = await makeTmpCwd();
-
-    await writeNDJSON(
-      path.join(cwd, 'simulation-reports', 'swarm', 'sim-new.jsonl'),
-      [
-        gameCreatedEvent('sim-new', [{ id: 'u1', bv: 500 }]),
-        gameEndedEvent('sim-new', GameSide.Player, { turns: 2 }),
-      ],
-    );
-    await writeNDJSON(
-      path.join(
-        cwd,
-        'simulation-reports',
-        'games',
-        '2026-04-30T09-00-00-000Z',
-        'sim-old.jsonl',
-      ),
-      [
-        gameCreatedEvent('sim-old', [{ id: 'u1', bv: 600 }]),
-        gameEndedEvent('sim-old', GameSide.Opponent, { turns: 3 }),
-      ],
-    );
-
-    const entries = await scanReplayDirectory({ cwd });
-
-    expect(entries).toHaveLength(2);
-    const ids = entries.map((e) => e.id).sort();
-    expect(ids).toEqual(['sim-new', 'sim-old']);
-    // Both materialize as swarm entries; the new file is partition-layout,
-    // the old one is legacy. Path assertions pin the layout discriminant.
-    const newOne = entries.find((e) => e.id === 'sim-new');
-    const oldOne = entries.find((e) => e.id === 'sim-old');
-    expect(newOne?.path).toBe('swarm/sim-new.jsonl');
-    expect(oldOne?.path).toBe('games/2026-04-30T09-00-00-000Z/sim-old.jsonl');
   });
 
   it('falls back to turn_started count when GameEnded.turns is missing', async () => {

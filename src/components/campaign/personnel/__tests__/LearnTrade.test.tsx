@@ -10,6 +10,7 @@ import { getPilotRepository } from '@/services/pilots';
 import {
   drain,
   serverPilot,
+  vaultPilot,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
 import {
   buildBattleWorld,
@@ -18,9 +19,11 @@ import {
 import {
   chooseSecondJob,
   learnTrade,
+  trainLeadership,
 } from '@/stores/campaign/campaignPersonnelActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { ServicePanel } from '../ServicePanel';
@@ -54,8 +57,15 @@ it('spends the record’s experience and makes the trade the second job', async 
   )!;
   const price = Number(/\((\d+) XP\)/.exec(option.text)![1]);
   fireEvent.change(list, { target: { value: Role.VEHICLE_DRIVER } });
+  world.held.length = 0;
   fireEvent.click(screen.getByRole('button', { name: 'Learn Trade' }));
   await act(() => drain(world.held));
+
+  // The answer carries the pilot; the list is not loaded again.
+  expect(world.held.map(({ path }) => path)).toEqual([
+    `/api/pilots/${world.pilotId}/learn-trade`,
+  ]);
+  expect(vaultPilot(world.pilotId)!.career!.xp).toBe(before - price);
 
   expect(rosterEntry(world.pilotId)).toMatchObject({
     secondaryRole: Role.VEHICLE_DRIVER,
@@ -65,6 +75,29 @@ it('spends the record’s experience and makes the trade the second job', async 
   expect(screen.getByLabelText<HTMLSelectElement>('Second Job').value).toBe(
     Role.VEHICLE_DRIVER,
   );
+});
+
+it('sends nothing for a co-op guest, who cannot pay for either', async () => {
+  const world = await openWorld(500);
+  world.store.getState().updateCampaign({
+    coopSession: createGuestCoopSession('match', 'ABCDEF'),
+  });
+  world.held.length = 0;
+  render(<ServicePanel pilotId={world.pilotId} />);
+
+  expect(screen.queryByRole('button', { name: 'Learn Trade' })).toBeNull();
+  await act(async () => {
+    const answers = [
+      learnTrade(world.pilotId, Role.VEHICLE_DRIVER),
+      trainLeadership(world.pilotId),
+    ];
+    await drain(world.held);
+    expect(await Promise.all(answers)).toMatchObject([
+      { applied: false },
+      { applied: false },
+    ]);
+  });
+  expect(world.held).toEqual([]);
 });
 
 it('changes nothing without the experience for it', async () => {

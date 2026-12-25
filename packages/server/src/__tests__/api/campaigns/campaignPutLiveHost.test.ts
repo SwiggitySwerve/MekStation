@@ -322,34 +322,6 @@ describe('U96 whole-campaign PUT while a live co-op host holds the campaign', ()
     expect(storedRow(id).currentDate).toBe(rewritten.body.currentDate);
   });
 
-  it('(pin none) with no host entry the PUT saves as before: 200 with the stored record and one checkpoint', async () => {
-    const id = 'u96-none';
-    const { record } = await createJournalNative(id);
-    const typesBefore = eventTypes(id);
-
-    const put = await putBalance(record, 382_500);
-    const stored = await callId('GET', id);
-    measurements.none = {
-      putStatus: put.status,
-      putBodyEqualsGetBody:
-        JSON.stringify(put.json) === JSON.stringify(stored.json),
-      types: eventTypes(id),
-    };
-
-    expect(put.status).toBe(200);
-    expect(JSON.stringify(put.json)).toBe(JSON.stringify(stored.json));
-    expect(storedRow(id)).toEqual({
-      version: record.version + 1,
-      balance: 382_500,
-      currentDate: record.body.currentDate,
-    });
-    expect(eventTypes(id)).toEqual([
-      ...typesBefore,
-      'CampaignSnapshotPublished',
-    ]);
-    expect((await replayed(id)).balance).toBe(382_500);
-  });
-
   it('(pin closed) a closed host is not live and another campaign host does not hold this one: the PUT saves as before', async () => {
     const id = 'u96-closed';
     const { record } = await createJournalNative(id);

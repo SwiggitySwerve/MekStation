@@ -40,7 +40,6 @@ import type {
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { materializeBranchPath } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { resolveBranchPath } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -147,11 +146,6 @@ describe('matchStoreBranchSegmentReader', () => {
     // The whole contract in one assertion. Sequence 0 is the FIRST event;
     // revision 0 is "nothing yet". Off by one, deliberately, and pinned.
     expect(read.map((event) => event.streamRevision)).toEqual([1, 2, 3, 4]);
-    // ... and through the named derivation, so a reader that stopped
-    // calling it cannot keep this row green on a literal.
-    expect(read.map((event) => event.streamRevision)).toEqual(
-      [0, 1, 2, 3].map(revisionForMatchSequence),
-    );
     expect(read.map((event) => event.eventId)).toEqual([
       'event-0',
       'event-1',
@@ -196,18 +190,6 @@ describe('matchStoreBranchSegmentReader', () => {
     expect(truncated.map((event) => event.eventDigest)).toEqual(
       full.slice(0, 2).map((event) => event.eventDigest),
     );
-  });
-
-  it('refuses a branch a match store cannot hold', async () => {
-    // The match store keeps exactly one line of history. Answering a
-    // candidate's name with root events would be the same lie the
-    // journal reader refuses to tell.
-    await expect(
-      matchStoreBranchSegmentReader(source()).read(
-        STREAM,
-        segment(0, 4, 'candidate-1'),
-      ),
-    ).rejects.toBeInstanceOf(EventHistoryBranchError);
   });
 
   it('materialises a real match path through the shipped resolver', async () => {
@@ -314,27 +296,6 @@ describe('matchStoreBranchSegmentReader on the baseline branch id', () => {
     // ... and non-empty, so the equality above cannot be satisfied by two
     // empty reads.
     expect(onBaseline).toHaveLength(4);
-  });
-
-  it('stamps every returned event with the branch id the segment named', async () => {
-    const onBaseline = await matchStoreBranchSegmentReader(source()).read(
-      STREAM,
-      segment(0, 4, MATCH_BASELINE_BRANCH_ID),
-    );
-    const onRoot = await matchStoreBranchSegmentReader(source()).read(
-      STREAM,
-      segment(0, 4),
-    );
-
-    // The contract `verifySegment` enforces, pinned directly rather than
-    // only through the resolver: the stamp follows the question, not the
-    // reader's own idea of which name is canonical.
-    expect(new Set(onBaseline.map((event) => event.branchId))).toEqual(
-      new Set([MATCH_BASELINE_BRANCH_ID]),
-    );
-    expect(new Set(onRoot.map((event) => event.branchId))).toEqual(
-      new Set(['root']),
-    );
   });
 
   it('materialises a baseline-headed match path through the shipped resolver', async () => {

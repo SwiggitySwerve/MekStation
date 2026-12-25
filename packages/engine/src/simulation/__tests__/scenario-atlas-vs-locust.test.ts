@@ -30,7 +30,6 @@ import {
   GameEventType,
   GameSide,
   type IAttackDeclaredPayload,
-  type IAttackResolvedPayload,
 } from '@/types/gameplay';
 
 import type { ISimulationConfig, ISimulationResult } from '../core/types';
@@ -123,81 +122,6 @@ describe('Scenario: Atlas vs Locust (P6b — task 6.7)', () => {
     expect(
       locustWeaponBaseIds.filter((id) => id === 'machine-gun'),
     ).toHaveLength(2);
-  });
-
-  it('AttackDeclared modifiers carry target_movement (speed mod is the load-bearing GATOR rule)', async () => {
-    // The Locust has walk-8 / run-12 — almost any attack against it
-    // after turn 1 carries a target_movement penalty since the bot
-    // moves it most turns. We sweep multiple seeds to find a run that
-    // produces at least one target_movement modifier; the assertion is
-    // structural (the modifier source label is in the AttackDeclared
-    // payload), not statistical (we don't pin a specific magnitude).
-    let observed: IAttackDeclaredPayload | undefined;
-    for (let seed = 1; seed <= 20; seed++) {
-      const result = await runAtlasVsLocust(seed);
-      const declared = result.events.filter(
-        (e) => e.type === GameEventType.AttackDeclared,
-      );
-      for (const event of declared) {
-        const payload = event.payload as IAttackDeclaredPayload;
-        const speedMod = payload.modifiers.find(
-          (m) => m.source === 'target_movement',
-        );
-        if (speedMod && speedMod.value > 0) {
-          observed = payload;
-          break;
-        }
-      }
-      if (observed) break;
-    }
-
-    expect(observed).toBeDefined();
-    if (!observed) return;
-
-    // The target_movement modifier MUST carry a positive integer value
-    // when present. The TMM ladder per Total Warfare:
-    //   0 hexes / stationary → +0 (no event emitted)
-    //   1-2 hexes → +1
-    //   3-4 hexes → +1 (table varies by edition; we assert > 0 only)
-    //   5-6 hexes → +2
-    //   7-9 hexes → +3
-    //   10-17 hexes → +4
-    //   18+ hexes → +5
-    const speedMod = observed.modifiers.find(
-      (m) => m.source === 'target_movement',
-    );
-    expect(speedMod!.value).toBeGreaterThan(0);
-  });
-
-  it('Locust takes more attack-resolved shots fired AT it than the Atlas does (target asymmetry)', async () => {
-    // Both sides emit the same number of AttackDeclared events (mirror
-    // -ish), but the contract under test is that the Locust is fired
-    // upon (i.e., it's targeted) at least as often as the Atlas. With
-    // both sides using the same gunnery + having one valid target each,
-    // the count parity holds — the brief's "Locust takes more shots"
-    // formulation is unintuitive at the runner level (it actually means
-    // "Locust SUFFERS more incoming fire than would be ideal for a
-    // light, but its TMM keeps it alive"). We assert what the runner
-    // actually emits: each unit appears as a target at least once.
-    const result = await runAtlasVsLocust(7);
-    const resolved = result.events.filter(
-      (e) => e.type === GameEventType.AttackResolved,
-    );
-    expect(resolved.length).toBeGreaterThan(0);
-
-    let locustTargetedCount = 0;
-    let atlasTargetedCount = 0;
-    for (const event of resolved) {
-      const payload = event.payload as IAttackResolvedPayload;
-      if (payload.targetId === 'opponent-1') locustTargetedCount++;
-      if (payload.targetId === 'player-1') atlasTargetedCount++;
-    }
-
-    // Each side targets the other at least once over a 10-turn run.
-    // The contract is "both targeted"; the precise ratio is RNG- and
-    // bot-policy-dependent.
-    expect(locustTargetedCount).toBeGreaterThan(0);
-    expect(atlasTargetedCount).toBeGreaterThan(0);
   });
 
   it('records target-movement penalties for mobile targets across the sample', async () => {

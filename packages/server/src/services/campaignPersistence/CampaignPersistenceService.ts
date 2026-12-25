@@ -236,7 +236,7 @@ export const campaignRecordRow = {
   write(
     db: Database.Database,
     stored: SerializedCampaign,
-    origin: 'save' | 'legacy-adoption' = 'save',
+    origin: 'save' | 'legacy-adoption' | 'replica' = 'save',
   ): void {
     if (origin === 'save') {
       keepSaveBeforeBattle(db, stored);
@@ -324,23 +324,7 @@ export function storeRedeemedReplica(
     }
     const nextVersion = (row?.version ?? 0) + 1;
     const stored: SerializedCampaign = { ...record, version: nextVersion };
-    db.prepare(
-      `INSERT OR REPLACE INTO campaigns
-         (id, version, schema_version, name, faction_id, campaign_date,
-          balance, saved_at, origin_device_id, payload)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      stored.campaignId,
-      stored.version,
-      stored.schemaVersion,
-      stored.body.name,
-      stored.body.factionId,
-      stored.body.currentDate,
-      stored.body.finances.balance,
-      stored.savedAt,
-      stored.originDeviceId,
-      JSON.stringify(stored),
-    );
+    campaignRecordRow.write(db, stored, 'replica');
     return { kind: 'ok', record: stored };
   });
   return tx();
@@ -504,16 +488,17 @@ function prepareCampaignWrite(args: {
     return incomingGate;
   }
 
-  if (!args.row) {
-    return {
-      kind: 'ok',
-      record: {
-        ...incoming.record,
-        instanceId: args.hostInstanceId,
-        authority: sourceCampaignAuthority(),
-      },
-    };
-  }
+  /** The incoming record as a new source on this host. */
+  const adopted = (): PreparedWrite => ({
+    kind: 'ok',
+    record: {
+      ...incoming.record,
+      instanceId: args.hostInstanceId,
+      authority: sourceCampaignAuthority(),
+    },
+  });
+
+  if (!args.row) return adopted();
 
   let storedJson: unknown;
   try {
@@ -523,14 +508,7 @@ function prepareCampaignWrite(args: {
     // the server-owned selection or authority of an unreadable solo row.
     if (hasSoloBinding(args.db, args.envelope.campaignId))
       return { kind: 'failed', reason: UNKNOWN_AUTHORITY_ROLE_REASON };
-    return {
-      kind: 'ok',
-      record: {
-        ...incoming.record,
-        instanceId: args.hostInstanceId,
-        authority: sourceCampaignAuthority(),
-      },
-    };
+    return adopted();
   }
 
   const stored = hydrateCampaignRecord(storedJson, args.hostInstanceId);

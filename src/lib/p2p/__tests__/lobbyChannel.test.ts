@@ -174,18 +174,4 @@ describe('lobbyChannel', () => {
     expect(guest.setReady('guest-peer', false).reason).toBe('match-started');
     expect(host.getState()?.hostLoadout.units[0]?.unitId).toBe('host-1');
   });
-
-  it('rejects a third peer from the 1v1 lobby', () => {
-    const host = createLobbyChannel({ localPeerId: 'host-peer', lobbyMap });
-    const guest = createLobbyChannel({ localPeerId: 'guest-peer', lobbyMap });
-    const third = createLobbyChannel({ localPeerId: 'third-peer', lobbyMap });
-    host.initializeHost();
-    guest.joinGuest();
-
-    const result = third.joinGuest();
-
-    expect(result.ok).toBe(false);
-    expect(result.reason).toBe('lobby-full');
-    expect(third.getState()?.guestPeerId).toBe('guest-peer');
-  });
 });

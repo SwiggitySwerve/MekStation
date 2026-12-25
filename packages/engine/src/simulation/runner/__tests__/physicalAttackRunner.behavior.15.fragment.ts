@@ -4,34 +4,27 @@
  */
 
 import {
-  Facing,
   GameEventType,
   GamePhase,
-  GameSide,
-  type IGameState,
   type IMinefieldChangedPayload,
   type IRepresentedMinefieldState,
-  MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 
 import {
   EXPLICIT_UNSUPPORTED_MINEFIELD_VARIANT_TYPES,
-  createUnit,
-  createState,
   scriptedD6Random,
   createDominoChargeGrid,
   runPhaseWithState,
   damageEventsFor,
   resolvedPayload,
   expectPendingPSR,
+  createDominoChargeState,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('queues represented inferno coordinate minefield heat when domino displacement enters it', () => {
-  const baseState = createState();
   const mineCoord = { q: 1, r: 3 };
-  const state: IGameState = {
-    ...baseState,
+  const state = createDominoChargeState({
     minefields: {
       '1,3': {
         type: 'inferno',
@@ -40,29 +33,7 @@ it('queues represented inferno coordinate minefield heat when domino displacemen
         source: 'scenario',
       },
     },
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false },
-      ),
-    },
-  };
+  });
   const { events, result } = runPhaseWithState(
     'charge',
     state,
@@ -116,10 +87,8 @@ it('queues represented inferno coordinate minefield heat when domino displacemen
 });
 
 it('suppresses represented coordinate minefield fallout for detonated state during domino displacement', () => {
-  const baseState = createState();
   const mineCoord = { q: 1, r: 3 };
-  const state: IGameState = {
-    ...baseState,
+  const state = createDominoChargeState({
     minefields: {
       '1,3': {
         type: 'conventional',
@@ -128,29 +97,7 @@ it('suppresses represented coordinate minefield fallout for detonated state duri
         source: 'event',
       },
     },
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false },
-      ),
-    },
-  };
+  });
   const { events, result } = runPhaseWithState(
     'charge',
     state,
@@ -190,41 +137,17 @@ it('suppresses represented coordinate minefield fallout for detonated state duri
 it.each(EXPLICIT_UNSUPPORTED_MINEFIELD_VARIANT_TYPES)(
   'does not treat %s coordinate minefield variants as represented domino fallout',
   (variantType) => {
-    const baseState = createState();
     const mineCoord = { q: 1, r: 3 };
     const nonConventionalMinefield: IRepresentedMinefieldState = {
       type: variantType,
       damagePerLeg: 5,
       source: 'scenario',
     };
-    const state: IGameState = {
-      ...baseState,
+    const state = createDominoChargeState({
       minefields: {
         '1,3': nonConventionalMinefield,
       },
-      units: {
-        ...baseState.units,
-        'player-1': {
-          ...baseState.units['player-1'],
-          facing: Facing.South,
-          movementThisTurn: MovementType.Run,
-          hexesMovedThisTurn: 5,
-          piloting: 0,
-        },
-        'domino-blocker': createUnit(
-          'domino-blocker',
-          GameSide.Opponent,
-          { q: 1, r: 1 },
-          { pilotConscious: false },
-        ),
-        'domino-tail': createUnit(
-          'domino-tail',
-          GameSide.Opponent,
-          { q: 1, r: 2 },
-          { pilotConscious: false },
-        ),
-      },
-    };
+    });
     const { events, result } = runPhaseWithState(
       'charge',
       state,

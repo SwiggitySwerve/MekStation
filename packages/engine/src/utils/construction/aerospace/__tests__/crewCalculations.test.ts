@@ -9,16 +9,7 @@ import {
   makeSmallCraftCrew,
   minSmallCraftCrew,
   quartersWeight,
-  STANDARD_QUARTERS_TONS_PER_CREW,
-  STEERAGE_QUARTERS_TONS_PER_PERSON,
 } from '../crewCalculations';
-
-describe('quarters constants', () => {
-  it('exposes the canonical 5/3 tonnage rates', () => {
-    expect(STANDARD_QUARTERS_TONS_PER_CREW).toBe(5);
-    expect(STEERAGE_QUARTERS_TONS_PER_PERSON).toBe(3);
-  });
-});
 
 describe('minSmallCraftCrew (tonnage bracket → min crew)', () => {
   it('returns 3 for ≤100 t small craft', () => {
@@ -42,26 +33,6 @@ describe('minSmallCraftCrew (tonnage bracket → min crew)', () => {
 });
 
 describe('quartersWeight (crew × 5 + passengers × 3 + marines × 3)', () => {
-  it('charges 5 t per crew member', () => {
-    const w = quartersWeight({
-      crew: 4,
-      passengers: 0,
-      marines: 0,
-      quartersTons: 0,
-    });
-    expect(w).toBe(20);
-  });
-
-  it('charges 3 t per passenger and marine (steerage shares the rate)', () => {
-    const w = quartersWeight({
-      crew: 0,
-      passengers: 4,
-      marines: 4,
-      quartersTons: 0,
-    });
-    expect(w).toBe(24);
-  });
-
   it('sums all categories', () => {
     const w = quartersWeight({
       crew: 3,

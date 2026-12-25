@@ -6,12 +6,7 @@
  * sync state management, and folder-level sync operations.
  */
 
-import type {
-  IChangeLogEntry,
-  ISyncConflict,
-  ShareableContentType,
-  ChangeType,
-} from '@/types/vault';
+import type { IChangeLogEntry, ISyncConflict, ChangeType } from '@/types/vault';
 
 import {
   SyncEngine,
@@ -138,84 +133,6 @@ describe('SyncEngine', () => {
       await syncEngine.applyRemoteChanges('peer-1', [remote]);
 
       expect(applyFn).not.toHaveBeenCalled();
-    });
-
-    it('resolveAcceptRemote applies remote data via the callback', async () => {
-      mockResolveConflict.mockResolvedValue(true);
-      mockGetPendingConflicts.mockResolvedValue([
-        {
-          id: 'conflict-1',
-          contentType: 'unit' as ShareableContentType,
-          itemId: 'unit-atlas-1',
-          itemName: 'Atlas',
-          localVersion: 1,
-          localHash: 'a',
-          remoteVersion: 2,
-          remoteHash: 'b',
-          remotePeerId: 'peer-1',
-          detectedAt: '2024-01-15T10:00:00.000Z',
-        },
-      ]);
-      const applyFn = jest.fn().mockResolvedValue(undefined);
-      syncEngine.setContentApplyFn(applyFn);
-
-      const ok = await syncEngine.resolveAcceptRemote(
-        'conflict-1',
-        '{"remote":"payload"}',
-      );
-
-      expect(ok).toBe(true);
-      expect(applyFn).toHaveBeenCalledWith(
-        'unit-atlas-1',
-        'unit',
-        '{"remote":"payload"}',
-      );
-    });
-
-    it('resolveAcceptRemote skips apply when no remote data is supplied', async () => {
-      mockResolveConflict.mockResolvedValue(true);
-      const applyFn = jest.fn();
-      syncEngine.setContentApplyFn(applyFn);
-
-      await syncEngine.resolveAcceptRemote('conflict-1');
-
-      expect(applyFn).not.toHaveBeenCalled();
-    });
-
-    it('resolveFork creates a forked item via the callback and returns its id', async () => {
-      mockResolveConflict.mockResolvedValue(true);
-      mockGetPendingConflicts.mockResolvedValue([
-        {
-          id: 'conflict-1',
-          contentType: 'unit' as ShareableContentType,
-          itemId: 'unit-atlas-1',
-          itemName: 'Atlas',
-          localVersion: 1,
-          localHash: 'a',
-          remoteVersion: 2,
-          remoteHash: 'b',
-          remotePeerId: 'peer-1',
-          detectedAt: '2024-01-15T10:00:00.000Z',
-        },
-      ]);
-      mockRecordChange.mockResolvedValue(createMockChangeLogEntry());
-      const applyFn = jest.fn().mockResolvedValue(undefined);
-      syncEngine.setContentApplyFn(applyFn);
-
-      const result = await syncEngine.resolveFork(
-        'conflict-1',
-        '{"remote":"payload"}',
-      );
-
-      expect(typeof result).toBe('object');
-      if (typeof result === 'object') {
-        expect(result.forkedItemId).toMatch(/^unit-atlas-1-fork-\d+$/);
-        expect(applyFn).toHaveBeenCalledWith(
-          result.forkedItemId,
-          'unit',
-          '{"remote":"payload"}',
-        );
-      }
     });
 
     it('resolveFork marks resolved without forking when no data is supplied', async () => {

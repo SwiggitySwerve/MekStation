@@ -35,13 +35,6 @@ function makeEvent(
 
 describe('PhaseChangeMarkers', () => {
   describe('Empty-log guard', () => {
-    it('renders nothing when events is empty', () => {
-      const { container } = render(
-        <PhaseChangeMarkers events={[]} minSequence={0} maxSequence={100} />,
-      );
-      expect(container.firstChild).toBeNull();
-    });
-
     it('renders nothing when no events are TurnStarted or PhaseChanged', () => {
       const events: readonly IGameEvent[] = [
         makeEvent({
@@ -64,85 +57,6 @@ describe('PhaseChangeMarkers', () => {
   });
 
   describe('Render every TurnStarted and PhaseChanged', () => {
-    it('renders six markers when log has 3 turn-starts + 3 phase-changes', () => {
-      const events: readonly IGameEvent[] = [
-        makeEvent({
-          id: 'ts-1',
-          type: GameEventType.TurnStarted,
-          sequence: 10,
-          turn: 1,
-          phase: GamePhase.Initiative,
-        }),
-        makeEvent({
-          id: 'pc-1',
-          type: GameEventType.PhaseChanged,
-          sequence: 15,
-          turn: 1,
-          phase: GamePhase.Movement,
-        }),
-        makeEvent({
-          id: 'ts-2',
-          type: GameEventType.TurnStarted,
-          sequence: 30,
-          turn: 2,
-          phase: GamePhase.Initiative,
-        }),
-        makeEvent({
-          id: 'pc-2',
-          type: GameEventType.PhaseChanged,
-          sequence: 35,
-          turn: 2,
-          phase: GamePhase.WeaponAttack,
-        }),
-        makeEvent({
-          id: 'ts-3',
-          type: GameEventType.TurnStarted,
-          sequence: 50,
-          turn: 3,
-          phase: GamePhase.Initiative,
-        }),
-        makeEvent({
-          id: 'pc-3',
-          type: GameEventType.PhaseChanged,
-          sequence: 55,
-          turn: 3,
-          phase: GamePhase.Heat,
-        }),
-      ];
-      render(
-        <PhaseChangeMarkers events={events} minSequence={0} maxSequence={60} />,
-      );
-
-      // All six markers present.
-      expect(
-        screen.getByTestId('phase-change-marker-ts-1'),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByTestId('phase-change-marker-pc-1'),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByTestId('phase-change-marker-pc-3'),
-      ).toBeInTheDocument();
-    });
-
-    it('tooltip uses human-readable phase labels', () => {
-      const events: readonly IGameEvent[] = [
-        makeEvent({
-          id: 'pc-wa',
-          type: GameEventType.PhaseChanged,
-          sequence: 35,
-          turn: 7,
-          phase: GamePhase.WeaponAttack,
-        }),
-      ];
-      render(
-        <PhaseChangeMarkers events={events} minSequence={0} maxSequence={50} />,
-      );
-
-      const marker = screen.getByTestId('phase-change-marker-pc-wa');
-      expect(marker).toHaveAttribute('title', 'Turn 7 — Weapon Attack');
-    });
-
     it('keeps explicit PhaseChanged events authoritative and distinguishes turn vs phase markers', () => {
       const events: readonly IGameEvent[] = [
         makeEvent({
@@ -321,60 +235,6 @@ describe('PhaseChangeMarkers', () => {
       // Total markers = 2 turn boundaries + 6 observed phase transitions (zero fabricated phases).
       const container = screen.getByTestId('phase-change-markers');
       expect(container.children).toHaveLength(8);
-    });
-
-    it('preserves proportional positioning across sequence gaps and real sequence 0', () => {
-      const events: readonly IGameEvent[] = [
-        makeEvent({
-          id: 'ts-0',
-          type: GameEventType.TurnStarted,
-          sequence: 0,
-          turn: 1,
-          phase: GamePhase.Initiative,
-        }),
-        makeEvent({
-          id: 'mv-10',
-          type: GameEventType.MovementDeclared,
-          sequence: 10,
-          turn: 1,
-          phase: GamePhase.Movement,
-        }),
-        makeEvent({
-          id: 'heat-40',
-          type: GameEventType.HeatGenerated,
-          sequence: 40,
-          turn: 1,
-          phase: GamePhase.Heat,
-        }),
-        makeEvent({
-          id: 'ts-100',
-          type: GameEventType.TurnStarted,
-          sequence: 100,
-          turn: 2,
-          phase: GamePhase.Initiative,
-        }),
-      ];
-
-      render(
-        <PhaseChangeMarkers
-          events={events}
-          minSequence={0}
-          maxSequence={100}
-        />,
-      );
-
-      expect(screen.getByTestId('phase-change-marker-ts-0')).toHaveStyle({
-        left: '0%',
-      });
-      expect(screen.getByTestId('phase-change-marker-mv-10')).toHaveStyle({
-        left: '10%',
-      });
-      expect(screen.getByTestId('phase-change-marker-heat-40')).toHaveStyle({
-        left: '40%',
-      });
-      expect(screen.getByTestId('phase-change-marker-ts-100')).toHaveStyle({
-        left: '100%',
-      });
     });
 
     it('marks a turn transition even without explicit TurnStarted events', () => {

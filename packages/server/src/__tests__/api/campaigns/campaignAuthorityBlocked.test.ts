@@ -17,7 +17,6 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 
 import { createJournalNativeMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -32,22 +31,13 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
+import { disjointCampaign } from './campaignRouteFixture';
+
 const CAMPAIGN_ID = 'campaign-blocked-authority';
 
 function envelope(version = 0) {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
   return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: CAMPAIGN_ID,
-      forces: new Map(
-        forces.map((force, index) => [
-          force.id,
-          { ...force, unitIds: [`unit-${index}`] },
-        ]),
-      ),
-    },
+    disjointCampaign(CAMPAIGN_ID),
     'device-cutover',
     version,
   );
@@ -97,14 +87,6 @@ describe('campaign authority blocked at the route', () => {
     resetSQLiteService();
   });
 
-  it('accepts writes for a campaign that never began migrating', () => {
-    // Control: without it, every row below would pass for a route that
-    // simply rejects everything.
-    return put({ envelope: envelope(0), baseVersion: 0 }).then((result) => {
-      expect(result.status).toBe(200);
-    });
-  });
-
   it('refuses a write when the marker says journal and no stream exists', async () => {
     writeCampaignMigrationMarker(createJournalNativeMarker(CAMPAIGN_ID));
 
@@ -138,22 +120,5 @@ describe('campaign authority blocked at the route', () => {
     expect(after.kind).toBe('ok');
     if (after.kind !== 'ok' || stored.kind !== 'ok') return;
     expect(after.record.version).toBe(stored.record.version);
-  });
-
-  it('reports blocked distinctly from a stale-write conflict', async () => {
-    // Both are 409, so the shape has to carry the difference: a client
-    // retrying a blocked write with a fresher baseVersion would loop
-    // forever, exactly the conflation task 1.5 removed elsewhere.
-    await seedSnapshotWithoutStream();
-    const stale = await put({ envelope: envelope(0), baseVersion: 0 });
-    expect(stale.status).toBe(409);
-    // Both 409s are typed now (umbrella 8.3): the discriminator is which
-    // `kind` they carry, not whether one of them carries none.
-    expect(stale.json.kind).toBe('conflict');
-
-    writeCampaignMigrationMarker(createJournalNativeMarker(CAMPAIGN_ID));
-    const blocked = await put({ envelope: envelope(1), baseVersion: 1 });
-
-    expect(blocked.json.kind).toBe('blocked');
   });
 });

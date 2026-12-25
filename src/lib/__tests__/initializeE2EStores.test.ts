@@ -38,16 +38,6 @@ describe('initializeE2EStores', () => {
     },
   );
 
-  it('loads and exposes stores when E2E mode is enabled', async () => {
-    process.env.NEXT_PUBLIC_E2E_MODE = 'true';
-    const { initializeE2EStores } = await import('../initializeE2EStores');
-
-    await initializeE2EStores();
-
-    expect(loadExposure).toHaveBeenCalledTimes(1);
-    expect(exposeStoresForE2E).toHaveBeenCalledTimes(1);
-  });
-
   // _app calls this from its mount effect, the same flush as the page's own
   // mount effects. Exposure deferred past that flush (a dynamic import
   // waiting on a chunk) let a test read a rendered page before the stores

@@ -133,8 +133,17 @@ export interface IMovementDeclaredPayload {
  */
 export interface IMovementInterruptedPayload {
   readonly unitId: string;
-  /** 'backing': a vehicle failed to back over a level and stayed put. */
-  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down' | 'backing';
+  /**
+   * 'backing': a vehicle failed to back over a level and stayed put.
+   * 'destroyed': a wall it broke through was the end of it.
+   */
+  readonly cause:
+    | 'fall'
+    | 'skid'
+    | 'sideslip'
+    | 'bog-down'
+    | 'backing'
+    | 'destroyed';
   /** Where the unit is now. */
   readonly at: IHexCoordinate;
   readonly facing: Facing;

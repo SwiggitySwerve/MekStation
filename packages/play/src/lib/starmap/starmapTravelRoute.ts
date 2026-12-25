@@ -14,6 +14,18 @@ export interface IStarmapRouteLeg {
   readonly hasRechargeStation?: boolean;
 }
 
+/**
+ * The ledger id of a travel fee. Departure writes the transaction under it and
+ * the command log points at it. Saved ledgers hold this format.
+ */
+export function travelTransactionId(
+  campaignId: string,
+  generatedAt: string,
+  destinationSystemId: string,
+): string {
+  return `tx-travel-${campaignId}-${generatedAt}-${destinationSystemId}`;
+}
+
 /** One leg for each jump between the stops of `route`. */
 export function buildStarmapRouteLegs(
   route: readonly IRechargeStop[],

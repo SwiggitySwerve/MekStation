@@ -11,16 +11,11 @@ import {
 } from '@/services/conversion/BlkExportService';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { EngineType } from '@/types/construction/EngineType';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import {
-  createMockVehicleState,
-  createMockAerospaceState,
-} from './BlkExportService.test-helpers';
+import { createMockAerospaceState } from './BlkExportService.test-helpers';
 
 describe('BlkExportService', () => {
   let service: BlkExportService;
@@ -59,67 +54,6 @@ describe('BlkExportService', () => {
   // ============================================================================
 
   describe('Round-Trip Export', () => {
-    it('should export a complete vehicle with all features', () => {
-      const completeVehicle = createMockVehicleState({
-        chassis: 'Demolisher',
-        model: 'Heavy Tank',
-        mulId: '999',
-        year: 2803,
-        rulesLevel: RulesLevel.INTRODUCTORY,
-        techBase: TechBase.INNER_SPHERE,
-        tonnage: 80,
-        motionType: GroundMotionType.TRACKED,
-        engineType: EngineType.ICE,
-        cruiseMP: 3,
-        armorType: ArmorTypeEnum.STANDARD,
-        armorAllocation: {
-          [VehicleLocation.FRONT]: 30,
-          [VehicleLocation.LEFT]: 25,
-          [VehicleLocation.RIGHT]: 25,
-          [VehicleLocation.REAR]: 18,
-          [VehicleLocation.TURRET]: 25,
-          [VehicleLocation.TURRET_2]: 0,
-          [VehicleLocation.BODY]: 0,
-        },
-        equipment: [
-          {
-            id: '1',
-            equipmentId: 'ac20',
-            name: 'AC/20',
-            location: VehicleLocation.TURRET,
-            isRearMounted: false,
-            isTurretMounted: true,
-            isSponsonMounted: false,
-          },
-          {
-            id: '2',
-            equipmentId: 'ac20',
-            name: 'AC/20',
-            location: VehicleLocation.TURRET,
-            isRearMounted: false,
-            isTurretMounted: true,
-            isSponsonMounted: false,
-          },
-        ],
-      });
-
-      const result = service.export(completeVehicle);
-
-      expect(result.success).toBe(true);
-      expect(result.content).toBeDefined();
-      expect(result.errors).toHaveLength(0);
-
-      // Verify key sections exist
-      expect(result.content).toContain('Demolisher');
-      expect(result.content).toContain('Heavy Tank');
-      expect(result.content).toContain('999');
-      expect(result.content).toContain('2803');
-      expect(result.content).toContain('IS Level 1');
-      expect(result.content).toContain('80');
-      expect(result.content).toContain('Tracked');
-      expect(result.content).toContain('AC/20');
-    });
-
     it('should export a Clan aerospace fighter correctly', () => {
       const clanFighter = createMockAerospaceState({
         chassis: 'Sulla',

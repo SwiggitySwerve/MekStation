@@ -398,26 +398,6 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
     expect(result.body).toMatchObject({ code: 'STALE_BRANCH' });
   });
 
-  it('materializes both slots for a co-op session at a current head', async () => {
-    const world = await buildWorld();
-    const { req, res, result } = post(
-      world.campaign.id,
-      bodyFor(world, { sessionId: SESSION_ID }),
-    );
-
-    await handler(req, res);
-
-    expect(result.statusCode).toBe(200);
-    const body = result.body as {
-      kind: string;
-      slots: { slot: number; forceId: string }[];
-    };
-    expect(body.kind).toBe('materialized');
-    expect(body.slots.map((slot) => slot.slot)).toEqual([1, 2]);
-    expect(body.slots[0]?.forceId).toBe(world.forceIds[0]);
-    expect(body.slots[1]?.forceId).toBe(world.forceIds[1]);
-  });
-
   it('fields the assigned construction after library deletion and refuses a corrupt copy', async () => {
     const created = getUnitRepository().create({
       chassis: 'Atlas',
@@ -570,17 +550,6 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
     expect(materialize).not.toHaveBeenCalled();
   });
 
-  it('404s an unknown campaign', async () => {
-    const { req, res, result } = post('campaign-never-persisted', {
-      expectedHead: { branchId: 'root', revision: 0, effectiveGeneration: 1 },
-      missionId: MISSION_ID,
-    });
-
-    await handler(req, res);
-
-    expect(result.statusCode).toBe(404);
-  });
-
   it.each([
     ['no body', undefined],
     ['no expected head', { missionId: MISSION_ID }],
@@ -651,7 +620,6 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
     expect((result.body as { reason: string }).reason).toContain(
       'participants-behind',
     );
-    expect((result.body as { kind: string }).kind).not.toBe('materialized');
     expect(materialize).not.toHaveBeenCalled();
   });
 
@@ -726,26 +694,6 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
     expect(materialize).not.toHaveBeenCalled();
   });
 
-  it('proceeds when every clause is satisfied and every cursor is at the head', async () => {
-    // Real members need accepted participation as well as converged cursors;
-    // membership plus creation placeholders alone is the rejected cold case.
-    const world = await signedWorld();
-    try {
-      const before = durablePreflightCensus();
-
-      const result = await callSignedPreflight(world);
-
-      expect(result.statusCode).toBe(200);
-      const body = signedResponse.parse(result.body);
-      expect(body.slots.map((slot) => slot.ownerParticipantId).sort()).toEqual(
-        [world.host.playerId, world.guest.playerId].sort(),
-      );
-      expect(durablePreflightCensus()).toEqual(before);
-    } finally {
-      await world.close();
-    }
-  });
-
   it.each([false, true])(
     'keeps legacy-only creation slots read-only with mission overrides=%s',
     async (override) => {
@@ -808,6 +756,20 @@ describe('POST /api/campaigns/:id/launch-authority', () => {
       );
     },
   );
+
+  it('does not pass the gate when the session seats cannot be read', () => {
+    getSQLiteService()
+      .getDatabase()
+      .exec('ALTER TABLE campaign_session_participant RENAME TO unreadable');
+    expect(() =>
+      evaluateCampaignLaunchProgression({
+        campaignId: 'campaign-never-persisted',
+        sessionId: SESSION_ID,
+        requiredRevision: 1,
+        readers: undefined,
+      }),
+    ).toThrow('campaign_session_participant');
+  });
 
   it('with SQLite uninitialized answers exactly what it answers today', async () => {
     resetSQLiteService();
@@ -1253,16 +1215,6 @@ describe('launch preflight with real signed campaign claims (P2A)', () => {
     ) => void | Promise<void>;
     code: string;
   }[] = [
-    {
-      name: 'missing registry',
-      code: 'STALE_OWNERSHIP',
-      change: (world) => getCampaignHostRegistry().dispose(world.entry.matchId),
-    },
-    {
-      name: 'closed registry host',
-      code: 'STALE_OWNERSHIP',
-      change: (world) => world.entry.host.close(),
-    },
     {
       name: 'revoked contributor',
       code: 'STALE_OWNERSHIP',

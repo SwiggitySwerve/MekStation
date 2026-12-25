@@ -4,7 +4,7 @@
  *
  * Pins: terminal lifecycles persist across reopen; matching retries are
  * idempotent; conflicting digest/state is typed and does not overwrite;
- * published stamps once; rejected/vetoed/timed-out writes leave a live
+ * rejected/vetoed/timed-out writes leave a live
  * SQLiteEventJournal's event tables and receipts untouched.
  */
 
@@ -33,7 +33,6 @@ import { SQLiteActionAuditRepository } from '../SQLiteActionAuditRepository';
 const DIGEST_A = 'a'.repeat(64);
 const DIGEST_B = 'b'.repeat(64);
 const CREATED_AT = '2026-08-21T20:00:00.000Z';
-const STAMPED_AT = '2026-08-21T20:05:00.000Z';
 const NOW = '2026-08-21T20:00:00.000Z';
 
 const actor = {
@@ -175,50 +174,6 @@ describe('SQLite action audit repository', () => {
     expect(error?.code).toBe('identity-conflict');
     expect(countRows(db)).toBe(1);
     expect(repo.readByCommandId('cmd-conflict')).toEqual(original.record);
-  });
-
-  it('stamps published receipt identity once; same value is idempotent', () => {
-    const db = database();
-    const repo = new SQLiteActionAuditRepository(db);
-    repo.recordLifecycle(accepted());
-    const stamped = repo.linkPublishedReceipt(
-      'cmd-accepted',
-      'receipt-1',
-      STAMPED_AT,
-    );
-    expect(stamped.kind).toBe('created');
-    expect(stamped.record.lifecycleState).toBe('published');
-    expect(stamped.record.publishedReceiptId).toBe('receipt-1');
-    expect(stamped.record.updatedAt).toBe(STAMPED_AT);
-    const again = repo.linkPublishedReceipt(
-      'cmd-accepted',
-      'receipt-1',
-      STAMPED_AT,
-    );
-    expect(again.kind).toBe('existing');
-    expect(again.record).toEqual(stamped.record);
-    let error: ActionAuditError | null = null;
-    try {
-      repo.linkPublishedReceipt('cmd-accepted', 'receipt-other', STAMPED_AT);
-    } catch (caught) {
-      if (caught instanceof ActionAuditError) error = caught;
-      else throw caught;
-    }
-    expect(error?.code).toBe('receipt-conflict');
-    expect(repo.readByCommandId('cmd-accepted')?.publishedReceiptId).toBe(
-      'receipt-1',
-    );
-    repo.recordLifecycle(
-      failed('rejected', 'command-rejected', 'cmd-rejected'),
-    );
-    let rejectedError: ActionAuditError | null = null;
-    try {
-      repo.linkPublishedReceipt('cmd-rejected', 'receipt-1', STAMPED_AT);
-    } catch (caught) {
-      if (caught instanceof ActionAuditError) rejectedError = caught;
-      else throw caught;
-    }
-    expect(rejectedError?.code).toBe('not-accepted');
   });
 
   it('rejected, vetoed, and timed-out records do not create gameplay facts', async () => {

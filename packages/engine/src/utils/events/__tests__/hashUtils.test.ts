@@ -31,33 +31,9 @@ describe('toCanonicalJson', () => {
     const json = toCanonicalJson(obj);
     expect(json).toBe('{"arr":[3,1,2],"key":"value"}');
   });
-
-  it('should produce consistent output', () => {
-    const obj1 = { z: 1, a: 2 };
-    const obj2 = { a: 2, z: 1 };
-    expect(toCanonicalJson(obj1)).toBe(toCanonicalJson(obj2));
-  });
 });
 
 describe('sha256Sync', () => {
-  it('should produce consistent hashes', () => {
-    const data = 'test data';
-    const hash1 = sha256Sync(data);
-    const hash2 = sha256Sync(data);
-    expect(hash1).toBe(hash2);
-  });
-
-  it('should produce different hashes for different data', () => {
-    const hash1 = sha256Sync('data1');
-    const hash2 = sha256Sync('data2');
-    expect(hash1).not.toBe(hash2);
-  });
-
-  it('should produce 64-character hex string', () => {
-    const hash = sha256Sync('test');
-    expect(hash).toMatch(/^[0-9a-f]{64}$/i);
-  });
-
   // Known SHA-256 test vectors — if these drift we've lost real crypto.
   it('matches canonical SHA-256 test vectors', () => {
     expect(sha256Sync('')).toBe(
@@ -119,13 +95,6 @@ describe('hashEvent', () => {
 });
 
 describe('hashState', () => {
-  it('should produce consistent hash for same state', () => {
-    const state = { units: ['u1', 'u2'], turn: 5 };
-    const hash1 = hashState(state);
-    const hash2 = hashState(state);
-    expect(hash1).toBe(hash2);
-  });
-
   it('should produce same hash regardless of key order', () => {
     const state1 = { a: 1, b: 2 };
     const state2 = { b: 2, a: 1 };

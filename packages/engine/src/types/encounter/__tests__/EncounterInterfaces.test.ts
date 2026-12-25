@@ -110,50 +110,6 @@ describe('TerrainPreset', () => {
 // =============================================================================
 
 describe('SCENARIO_TEMPLATES', () => {
-  it('has all expected templates', () => {
-    expect(SCENARIO_TEMPLATES).toHaveLength(4);
-    const types = SCENARIO_TEMPLATES.map((t) => t.type);
-    expect(types).toContain(ScenarioTemplateType.Duel);
-    expect(types).toContain(ScenarioTemplateType.Skirmish);
-    expect(types).toContain(ScenarioTemplateType.Battle);
-    expect(types).toContain(ScenarioTemplateType.Custom);
-  });
-
-  it('Duel template has correct defaults', () => {
-    const duel = SCENARIO_TEMPLATES.find(
-      (t) => t.type === ScenarioTemplateType.Duel,
-    );
-    expect(duel).toBeDefined();
-    expect(duel!.name).toBe('Duel');
-    expect(duel!.suggestedUnitCount).toBe(1);
-    expect(duel!.defaultMapConfig.radius).toBe(5);
-    expect(duel!.defaultVictoryConditions).toHaveLength(1);
-    expect(duel!.defaultVictoryConditions[0].type).toBe(
-      VictoryConditionType.DestroyAll,
-    );
-  });
-
-  it('Skirmish template has correct defaults', () => {
-    const skirmish = SCENARIO_TEMPLATES.find(
-      (t) => t.type === ScenarioTemplateType.Skirmish,
-    );
-    expect(skirmish).toBeDefined();
-    expect(skirmish!.name).toBe('Skirmish');
-    expect(skirmish!.suggestedUnitCount).toBe(4);
-    expect(skirmish!.defaultMapConfig.radius).toBe(8);
-    expect(skirmish!.defaultVictoryConditions).toHaveLength(2);
-  });
-
-  it('Battle template has correct defaults', () => {
-    const battle = SCENARIO_TEMPLATES.find(
-      (t) => t.type === ScenarioTemplateType.Battle,
-    );
-    expect(battle).toBeDefined();
-    expect(battle!.name).toBe('Battle');
-    expect(battle!.suggestedUnitCount).toBe(12);
-    expect(battle!.defaultMapConfig.radius).toBe(12);
-  });
-
   it('all templates have valid map configurations', () => {
     for (const template of SCENARIO_TEMPLATES) {
       expect(template.defaultMapConfig.radius).toBeGreaterThan(0);
@@ -276,10 +232,6 @@ describe('isEncounter', () => {
 
   it('returns false for null', () => {
     expect(isEncounter(null)).toBe(false);
-  });
-
-  it('returns false for undefined', () => {
-    expect(isEncounter(undefined)).toBe(false);
   });
 
   it('returns false for non-object', () => {

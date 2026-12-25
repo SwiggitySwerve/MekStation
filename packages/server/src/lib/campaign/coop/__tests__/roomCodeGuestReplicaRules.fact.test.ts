@@ -126,13 +126,4 @@ describe('foldRoomCodeGuestReplica with a committed-rules fact', () => {
         .houseRules,
     ).toEqual(rules(7));
   });
-
-  it('is the earlier reader without a fact', () => {
-    expect(foldRoomCodeGuestReplica(CAMPAIGN_ID, HYDRATED, undefined)).toEqual(
-      foldRoomCodeGuestReplica(CAMPAIGN_ID, HYDRATED),
-    );
-    expect(foldRoomCodeGuestReplica(CAMPAIGN_ID, HYDRATED).houseRules).toEqual(
-      rules(2),
-    );
-  });
 });

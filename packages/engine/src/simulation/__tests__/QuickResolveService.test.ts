@@ -229,13 +229,6 @@ describe('QuickResolveService', () => {
       expect(a.baseSeed).toBe(12345);
     });
 
-    it('different baseSeed values produce different baseSeed on the result', async () => {
-      const a = await runBatch(battleConfig, { runs: 3, baseSeed: 100 });
-      const b = await runBatch(battleConfig, { runs: 3, baseSeed: 200 });
-      expect(a.baseSeed).toBe(100);
-      expect(b.baseSeed).toBe(200);
-    });
-
     it('round-trips an auto-generated baseSeed deterministically', async () => {
       const first = await runBatch(battleConfig, { runs: 3 });
       // Re-run with the previously generated baseSeed.

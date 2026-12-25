@@ -131,8 +131,8 @@ export function ReplaySpeedSelector({
         className={`bg-surface-raised/60 border-border-theme-subtle hover:bg-surface-raised hover:border-border-theme touch-target flex items-center justify-center rounded-lg border py-2 ${compact ? 'gap-1 px-2 sm:gap-2 sm:px-3' : 'gap-2 px-3'} transition-all duration-150 ${isOpen ? 'ring-accent/30 border-border-theme ring-2' : ''} `}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        aria-label={`Playback speed: ${formatSpeed(speed)}`}
-        title="Playback speed (+/- to adjust)"
+        aria-label={`Playback Speed: ${formatSpeed(speed)}`}
+        title="Playback Speed (+/- to adjust)"
       >
         <span className={decorationClass} aria-hidden="true">
           <AppIcon name="speed" size="inline" />
@@ -153,7 +153,7 @@ export function ReplaySpeedSelector({
           ref={dropdownRef}
           className={`bg-surface-raised/95 border-border-theme animate-in fade-in absolute z-50 min-w-[120px] ${menuPositionClass} rounded-lg border py-1 shadow-xl backdrop-blur-md duration-150`}
           role="listbox"
-          aria-label="Select playback speed"
+          aria-label="Select Playback Speed"
         >
           {PLAYBACK_SPEEDS.map((speedOption) => {
             const isSelected = speedOption === speed;

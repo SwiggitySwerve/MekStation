@@ -155,15 +155,7 @@ export class ShareLinkService {
    * Extract token from URL
    */
   readonly extractToken = (url: string): string | null => {
-    // Try custom protocol: mekstation://share/TOKEN
-    const customToken = url.match(
-      /mekstation:\/\/share\/([A-Za-z0-9_-]+)/,
-    )?.[1];
-    if (customToken) {
-      return customToken;
-    }
-
-    // Try web URL: /share/TOKEN or https://example.com/share/TOKEN
+    // A link: mekstation://share/TOKEN, /share/TOKEN or a full web URL
     const webToken = url.match(/\/share\/([A-Za-z0-9_-]+)/)?.[1];
     if (webToken) {
       return webToken;

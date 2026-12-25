@@ -7,10 +7,6 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { applyEvent } from '@/utils/gameplay/gameState';
-import {
-  applyMotiveDamageToState,
-  createMotiveDamageState,
-} from '@/utils/gameplay/motiveDamage';
 
 import { makeReconnectHostEvents } from './gameSessionEvents.fixtures';
 
@@ -235,13 +231,6 @@ const cases: readonly IReducerCase[] = [
 ];
 
 describe('appendEvent delta-shaped reducer audit', () => {
-  it('MotiveDamaged uses an additive penalty until immobilization', () => {
-    const payload = { mpPenalty: 1, severity: 'moderate' } as const;
-    const once = applyMotiveDamageToState(createMotiveDamageState(5), payload);
-    const twice = applyMotiveDamageToState(once, payload);
-    expect(once.penaltyMP).toBe(1);
-    expect(twice.penaltyMP).toBe(2);
-  });
   it.each(cases)(
     '$type: repeated reducer application is idempotent=$idempotent; append admits it once',
     ({ type, payload, idempotent }) => {

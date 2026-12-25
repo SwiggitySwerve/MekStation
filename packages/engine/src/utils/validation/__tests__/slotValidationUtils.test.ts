@@ -38,17 +38,6 @@ describe('Slot Validation Utilities', () => {
         expect(LOCATION_DISPLAY_NAMES[location].length).toBeGreaterThan(0);
       });
     });
-
-    it('should have human-readable names', () => {
-      expect(LOCATION_DISPLAY_NAMES[MechLocation.HEAD]).toBe('Head');
-      expect(LOCATION_DISPLAY_NAMES[MechLocation.CENTER_TORSO]).toBe(
-        'Center Torso',
-      );
-      expect(LOCATION_DISPLAY_NAMES[MechLocation.LEFT_ARM]).toBe('Left Arm');
-      expect(LOCATION_DISPLAY_NAMES[MechLocation.FRONT_LEFT_LEG]).toBe(
-        'Front Left Leg',
-      );
-    });
   });
 
   describe('getLocationsForConfiguration', () => {

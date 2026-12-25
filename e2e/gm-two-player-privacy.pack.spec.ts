@@ -427,7 +427,7 @@ test.describe('tactical pre-serialization privacy', () => {
     }
   });
 
-  test('E2E-20 Player 1 sealed choice reaches neither Player 2 wire nor board @E2E-20 @E2E-23 @E2E-24', async ({
+  test('E2E-20 Player 1 sealed choice reaches neither Player 2 wire nor board @E2E-20 @E2E-22 @E2E-23 @E2E-24', async ({
     browser,
     request,
   }) => {
@@ -608,30 +608,6 @@ test.describe('tactical pre-serialization privacy', () => {
           expect(historyState).not.toContain(field);
         }
       }
-    } finally {
-      await fixture.cleanup();
-    }
-  });
-
-  test('E2E-22 finalization reveals the COMMITTED declaration on the opponent delivery stream @E2E-22', async ({
-    browser,
-    request,
-  }) => {
-    test.setTimeout(240_000);
-    const fixture = await openPrivacyFixture(browser, request, 'Privacy E');
-    try {
-      const { first, second } = await seatsInOrder(fixture);
-      await advanceToShooting(fixture);
-      // Withheld before the reveal, then (a) delivered exactly once,
-      // (b) byte-identical to the shooter's committed copy, and (c) on
-      // the opponent's own gapless delivery stream.
-      const shot = await proveShotSealedUntilPass(first, second);
-
-      // Shots resolve when the phase closes, not at the reveal: neither
-      // seat holds a result yet, and the close resolves the revealed
-      // shot on both.
-      await closeShooting(fixture, [shot]);
-      expectGaplessDelivery(second.tap);
     } finally {
       await fixture.cleanup();
     }
@@ -1447,7 +1423,7 @@ async function expectShotWithheld(
   expect(shotTraces(viewer.tap.frames, shot)).toEqual([]);
   expectGaplessDelivery(viewer.tap);
   await expect(
-    viewer.page.getByLabel('Shooting results', { exact: true }),
+    viewer.page.getByLabel('Shooting Results', { exact: true }),
   ).toHaveCount(0);
   await expectHistoryLacks(viewer.page, ATTACK_HISTORY_TEXT);
   await expect(pass(viewer.page)).toBeEnabled();
@@ -1495,7 +1471,7 @@ async function closeShooting(
   for (const { page, tap } of seats) {
     await expect(battleAdvance(page)).toContainText('Lock Shooting');
     await expect(
-      page.getByLabel('Shooting results', { exact: true }),
+      page.getByLabel('Shooting Results', { exact: true }),
     ).toHaveCount(0);
     expect(frameCountOfType(tap, ATTACK_RESOLVED)).toBe(0);
   }

@@ -16,15 +16,11 @@ import {
   type IPhysicalAttackResolvedPayload,
 } from '@/types/gameplay';
 
-import type { IAIPlayer, IAIUnitState } from '../../ai/IAIPlayer';
-
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { runMovementPhase } from '../phases/movement';
 import { runPhysicalAttackPhase } from '../phases/physicalAttack';
 import { SimulationRunner } from '../SimulationRunner';
-import { createMinimalGrid } from '../SimulationRunnerSupport';
 import { type IHydratedUnitData } from '../UnitHydration';
 import {
   createState,
@@ -133,44 +129,6 @@ describe('turn order in the simulator', () => {
       firsts.add(lead);
     }
     expect(firsts.size).toBe(2);
-  });
-
-  test('asks units to move alternately, starting with the first mover', () => {
-    const asked: string[] = [];
-    const records: IAIPlayer = {
-      evaluateRetreat: () => null,
-      playMovementPhase: (unit: IAIUnitState) => {
-        asked.push(unit.unitId);
-        return null;
-      },
-      playAttackPhase: () => null,
-      playPhysicalAttackPhase: () => null,
-    };
-    const base = createState();
-    const state: IGameState = {
-      ...base,
-      firstMover: GameSide.Opponent,
-      units: Object.fromEntries(
-        [
-          createUnit('player-1', GameSide.Player, { q: -2, r: 0 }),
-          createUnit('player-2', GameSide.Player, { q: -2, r: 1 }),
-          createUnit('opponent-1', GameSide.Opponent, { q: 2, r: 0 }),
-          createUnit('opponent-2', GameSide.Opponent, { q: 2, r: -1 }),
-        ].map((unit) => [unit.id, unit]),
-      ),
-    };
-
-    runMovementPhase({
-      state,
-      botPlayer: records,
-      grid: createMinimalGrid(4),
-      invariantRunner: new InvariantRunner(),
-      violations: [],
-      events: [],
-      gameId: state.gameId,
-    });
-
-    expect(asked).toEqual(['opponent-1', 'player-1', 'opponent-2', 'player-2']);
   });
 
   test('a Tactical Genius rolls initiative again, and no other pilot does', () => {

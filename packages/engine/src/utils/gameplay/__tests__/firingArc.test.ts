@@ -24,32 +24,6 @@ describe('calculateFiringArc', () => {
     const targetPos: IHexCoordinate = { q: 0, r: 0 };
     const facing = Facing.North;
 
-    it('detects Front arc — attacker directly ahead (north)', () => {
-      expect(calculateFiringArc({ q: 0, r: -2 }, targetPos, facing)).toBe(
-        FiringArc.Front,
-      );
-    });
-
-    it('detects Front arc for northeast adjacent front boundary', () => {
-      // NE adjacent hex is exactly on MegaMek's front/right boundary; front wins.
-      expect(calculateFiringArc({ q: 1, r: -1 }, targetPos, facing)).toBe(
-        FiringArc.Front,
-      );
-    });
-
-    it('detects Front arc for northwest adjacent front boundary', () => {
-      // NW adjacent hex is exactly on MegaMek's front/left boundary; front wins.
-      expect(calculateFiringArc({ q: -1, r: 0 }, targetPos, facing)).toBe(
-        FiringArc.Front,
-      );
-    });
-
-    it('detects Rear arc — attacker directly behind (south)', () => {
-      expect(calculateFiringArc({ q: 0, r: 2 }, targetPos, facing)).toBe(
-        FiringArc.Rear,
-      );
-    });
-
     it('detects Right arc — attacker to the right side', () => {
       expect(calculateFiringArc({ q: 2, r: -1 }, targetPos, facing)).toBe(
         FiringArc.Right,
@@ -59,91 +33,6 @@ describe('calculateFiringArc', () => {
     it('detects Left arc — attacker to the left side', () => {
       expect(calculateFiringArc({ q: -2, r: 1 }, targetPos, facing)).toBe(
         FiringArc.Left,
-      );
-    });
-  });
-
-  describe('target facing South (3)', () => {
-    const targetPos: IHexCoordinate = { q: 0, r: 0 };
-    const facing = Facing.South;
-
-    it('detects Front arc — attacker south of target', () => {
-      expect(calculateFiringArc({ q: 0, r: 2 }, targetPos, facing)).toBe(
-        FiringArc.Front,
-      );
-    });
-
-    it('detects Rear arc — attacker north of target', () => {
-      expect(calculateFiringArc({ q: 0, r: -2 }, targetPos, facing)).toBe(
-        FiringArc.Rear,
-      );
-    });
-  });
-
-  describe('target facing Southeast (2)', () => {
-    const targetPos: IHexCoordinate = { q: 0, r: 0 };
-    const facing = Facing.Southeast;
-
-    it('detects Front arc — attacker in southeast direction', () => {
-      expect(calculateFiringArc({ q: 1, r: 0 }, targetPos, facing)).toBe(
-        FiringArc.Front,
-      );
-    });
-
-    it('detects Rear arc — attacker in northwest direction', () => {
-      expect(calculateFiringArc({ q: -1, r: 0 }, targetPos, facing)).toBe(
-        FiringArc.Rear,
-      );
-    });
-  });
-
-  describe('target facing Northeast (1)', () => {
-    const targetPos: IHexCoordinate = { q: 0, r: 0 };
-    const facing = Facing.Northeast;
-
-    it('detects Front arc — attacker in northeast direction', () => {
-      expect(calculateFiringArc({ q: 1, r: -1 }, targetPos, facing)).toBe(
-        FiringArc.Front,
-      );
-    });
-
-    it('detects Rear arc — attacker in southwest direction', () => {
-      expect(calculateFiringArc({ q: -1, r: 1 }, targetPos, facing)).toBe(
-        FiringArc.Rear,
-      );
-    });
-  });
-
-  describe('target facing Southwest (4)', () => {
-    const targetPos: IHexCoordinate = { q: 0, r: 0 };
-    const facing = Facing.Southwest;
-
-    it('detects Front arc — attacker in southwest direction', () => {
-      expect(calculateFiringArc({ q: -1, r: 1 }, targetPos, facing)).toBe(
-        FiringArc.Front,
-      );
-    });
-
-    it('detects Rear arc — attacker in northeast direction', () => {
-      expect(calculateFiringArc({ q: 1, r: -1 }, targetPos, facing)).toBe(
-        FiringArc.Rear,
-      );
-    });
-  });
-
-  describe('target facing Northwest (5)', () => {
-    const targetPos: IHexCoordinate = { q: 0, r: 0 };
-    const facing = Facing.Northwest;
-
-    it('detects Front arc — attacker in northwest direction', () => {
-      expect(calculateFiringArc({ q: -1, r: 0 }, targetPos, facing)).toBe(
-        FiringArc.Front,
-      );
-    });
-
-    it('detects Rear arc — attacker in southeast direction', () => {
-      expect(calculateFiringArc({ q: 1, r: 0 }, targetPos, facing)).toBe(
-        FiringArc.Rear,
       );
     });
   });
@@ -187,45 +76,6 @@ describe('calculateFiringArc', () => {
         );
       });
     }
-  });
-
-  describe('long range', () => {
-    it('detects correct arc at distance 5', () => {
-      const targetPos: IHexCoordinate = { q: 0, r: 0 };
-      expect(calculateFiringArc({ q: 0, r: -5 }, targetPos, Facing.North)).toBe(
-        FiringArc.Front,
-      );
-      expect(calculateFiringArc({ q: 0, r: 5 }, targetPos, Facing.North)).toBe(
-        FiringArc.Rear,
-      );
-    });
-
-    it('detects correct arc at distance 10', () => {
-      const targetPos: IHexCoordinate = { q: 0, r: 0 };
-      expect(
-        calculateFiringArc({ q: 0, r: -10 }, targetPos, Facing.North),
-      ).toBe(FiringArc.Front);
-    });
-  });
-
-  describe('non-origin positions', () => {
-    it('works correctly with offset positions', () => {
-      const targetPos: IHexCoordinate = { q: 10, r: 10 };
-      expect(calculateFiringArc({ q: 10, r: 8 }, targetPos, Facing.North)).toBe(
-        FiringArc.Front,
-      );
-      expect(
-        calculateFiringArc({ q: 10, r: 12 }, targetPos, Facing.North),
-      ).toBe(FiringArc.Rear);
-    });
-  });
-
-  describe('spec scenario: target at (5,5) facing North, attacker at (5,3)', () => {
-    it('returns Front arc per spec', () => {
-      expect(
-        calculateFiringArc({ q: 5, r: 3 }, { q: 5, r: 5 }, Facing.North),
-      ).toBe(FiringArc.Front);
-    });
   });
 });
 

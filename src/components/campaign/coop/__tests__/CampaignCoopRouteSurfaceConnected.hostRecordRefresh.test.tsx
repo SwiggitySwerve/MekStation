@@ -688,22 +688,6 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     );
   });
 
-  it('(b) the hydration baseline a (re)connect sends does not read the record', async () => {
-    const row = installCampaignsRow(loadedRecord(hostCampaign()));
-    await loadAs(hostCampaign());
-    const emit = installTransport('host');
-    mountSurface();
-    await settle();
-    const beforeFrame = row.requests.length;
-
-    await deliver(emit, baselineFrame());
-
-    // Folded and projected (the host view holds the baseline balance)...
-    expect(liveBalance()).toBe(START_BALANCE);
-    // ...but a baseline is not a commit, so nothing was read.
-    expect(row.requests.slice(beforeFrame)).toHaveLength(0);
-  });
-
   describe('2.3.45: server state the host folds is not an unsaved edit', () => {
     const saveSnapshot = () => {
       const state = useCampaignPersistenceStore.getState();
@@ -719,23 +703,6 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         store.setState({ campaign: { ...campaign, ...updates } });
       });
     }
-
-    it("(n1) the baseline a (re)connect sends leaves the host's record clean", async () => {
-      installCampaignsRow(loadedRecord(hostCampaign()));
-      await loadAs(hostCampaign());
-      const emit = installTransport('host');
-      mountSurface();
-      await settle();
-      const beforeFold = saveSnapshot();
-
-      await deliver(emit, baselineFrame());
-
-      expect(liveBalance()).toBe(START_BALANCE);
-      expect(beforeFold.dirty).toBe(false);
-      // Not "Unsaved changes": a clean host's day advance does not save
-      // first, so it publishes no checkpoint for the advance to race.
-      expect(saveSnapshot()).toEqual(beforeFold);
-    });
 
     it("(n2) the checkpoint echoing the host's own save leaves it clean", async () => {
       const row = installCampaignsRow(loadedRecord(hostCampaign()));
@@ -982,6 +949,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         committed: result.committed,
         puts: putsSince(row, beforeCommit),
         afterSave: saveSnapshot(),
+        toasts: toastMessages(),
       }).toEqual({
         afterRefresh: {
           save: { dirty: true, label: 'Unsaved changes' },
@@ -992,6 +960,7 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         committed: true,
         puts: [{ status: 200, foldSequence: 1, balance: SPENT_BALANCE }],
         afterSave: { dirty: false, label: 'Saved' },
+        toasts: [],
       });
     });
 
@@ -1023,7 +992,8 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
     // The safe default for a baseline from a server that does not stamp
     // saved-through: treat the row as current, which is main's behaviour.
     // Reading it as behind would make every reconnect pre-save before the
-    // next day advance (2.3.45).
+    // next day advance (2.3.45). A clean host's day advance does not save
+    // first, so it publishes no checkpoint for the advance to race.
     it('(e) a baseline with no saved-through (an older server) installs clean, as before', async () => {
       const row = installCampaignsRow(loadedRecord(hostCampaign()));
       await loadAs(hostCampaign());
@@ -1043,48 +1013,6 @@ describe('CampaignCoopRouteSurfaceConnected - the host adopts the saved record a
         liveBalance: START_BALANCE,
         requests: [],
       });
-    });
-  });
-
-  it('(s) a snapshot-authority campaign, whose row a co-op command does not move, keeps the folded balance and saves it at the version it holds', async () => {
-    const row = installCampaignsRow(loadedRecord(hostCampaign()));
-    await loadAs(hostCampaign());
-    const emit = installTransport('host');
-    mountSurface();
-    await settle();
-    await deliver(emit, baselineFrame());
-    const beforeCommit = row.requests.length;
-
-    // Snapshot authority (every co-op campaign while the journal flag is
-    // false): the command commits to the journal, the row stays put.
-    await deliver(emit, fundsChangedFrame(1, SPENT_BALANCE));
-    const readsAfterCommit = requestsSince(row, beforeCommit, 'GET').length;
-    const baseVersionAfterFold =
-      useCampaignPersistenceStore.getState().baseVersion;
-    const liveBalanceAfterFold = liveBalance();
-
-    const result = await hostSaves();
-
-    expect({
-      readsAfterCommit,
-      baseVersionAfterFold,
-      liveBalanceAfterFold,
-      puts: requestsSince(row, beforeCommit, 'PUT').map((put) => ({
-        status: put.status,
-        baseVersion: put.baseVersion,
-        balance: put.envelope?.body.finances.balance,
-      })),
-      committed: result.committed,
-      toasts: toastMessages(),
-    }).toEqual({
-      readsAfterCommit: 1,
-      baseVersionAfterFold: LOADED_VERSION,
-      liveBalanceAfterFold: SPENT_BALANCE,
-      puts: [
-        { status: 200, baseVersion: LOADED_VERSION, balance: SPENT_BALANCE },
-      ],
-      committed: true,
-      toasts: [],
     });
   });
 

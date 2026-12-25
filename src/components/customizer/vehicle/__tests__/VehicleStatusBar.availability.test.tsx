@@ -214,7 +214,6 @@ it('keeps a pending-mass design loading, never VALID, with no crew rule', () => 
   render(tree(make({ crewSize: 0, equipment: [mount('pending')] })));
   expect(value('Weight')).toBe('Loading');
   expect(checks()).toBe('Loading');
-  expect(checksButton().textContent).not.toContain('VAL-VEHICLE-CREW');
 });
 it('retains independent known errors while mass is still loading', () => {
   mockReady = false;

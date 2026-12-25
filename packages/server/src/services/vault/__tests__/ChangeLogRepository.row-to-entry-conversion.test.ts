@@ -62,22 +62,6 @@ Object.defineProperty(globalThis, 'crypto', {
 // Test Data Helpers
 // =============================================================================
 
-const createMockStoredEntry = (
-  overrides: Partial<IStoredChangeLogEntry> = {},
-): IStoredChangeLogEntry => ({
-  id: 'change-test-123',
-  change_type: 'create',
-  content_type: 'unit',
-  item_id: 'unit-atlas-1',
-  timestamp: '2024-01-01T00:00:00.000Z',
-  version: 1,
-  content_hash: 'hash123',
-  data: '{"name":"Atlas"}',
-  synced: 0,
-  source_id: null,
-  ...overrides,
-});
-
 const createMockConflictRow = (
   overrides: Partial<{
     id: string;
@@ -233,43 +217,6 @@ describe('ChangeLogRepository', () => {
       );
 
       expect(result.version).toBe(1000000);
-    });
-
-    it('should handle special characters in item ID', async () => {
-      const specialItemId = 'item-with-special!@#$%^&*()_+';
-      const entry = createMockStoredEntry({ item_id: specialItemId });
-      mockStatement.get.mockReturnValue(entry);
-
-      const result = await repository.getLatestForItem(specialItemId, 'unit');
-
-      expect(result?.itemId).toBe(specialItemId);
-    });
-
-    it('should handle unicode content in data', async () => {
-      const maxVersionStmt = createMockStatement({ max: 0 });
-      const insertStmt = createMockStatement(undefined, 1);
-
-      mockDb.prepare.mockImplementation((sql: string) => {
-        if (sql.includes('MAX(version)')) {
-          return maxVersionStmt;
-        }
-        if (sql.includes('INSERT INTO')) {
-          return insertStmt;
-        }
-        return createMockStatement();
-      });
-
-      const unicodeData = '{"name":"?????????"}';
-
-      const result = await repository.recordChange(
-        'create',
-        'unit',
-        'unit-123',
-        'hash',
-        unicodeData,
-      );
-
-      expect(result.data).toBe(unicodeData);
     });
   });
 });

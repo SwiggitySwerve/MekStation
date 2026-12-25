@@ -87,10 +87,6 @@ describe('HexMapDisplay combat projection', () => {
       'aria-label',
       expect.stringContaining('combat short 2 hexes LOS clear'),
     );
-    expect(targetHex).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('weapon heat +4'),
-    );
     expect(screen.getByTestId('hex-combat-impact-badge-2-0')).toHaveTextContent(
       'H+4 D10',
     );

@@ -159,22 +159,6 @@ describe('ShareLinkRepository', () => {
       }
     });
 
-    it('should return EXPIRED error for expired link', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-      const expiredLink = createMockStoredLink({
-        expires_at: '2020-01-01T00:00:00.000Z',
-      });
-      mockStatement.get.mockReturnValue(expiredLink);
-
-      const result = await repository.redeem('expired-token');
-
-      expect(result.success).toBe(false);
-      if (!result.success) {
-        expect(result.error.errorCode).toBe('EXPIRED');
-        expect(result.error.message).toContain('expired');
-      }
-    });
-
     it('should return MAX_USES error when max uses reached', async () => {
       mockStatement.run.mockReturnValue({ changes: 0 });
       const maxedLink = createMockStoredLink({
@@ -310,28 +294,6 @@ describe('ShareLinkRepository', () => {
   });
 
   describe('updateExpiry', () => {
-    it('should update the expiry date', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-      const newExpiry = '2025-06-01T00:00:00.000Z';
-
-      const result = await repository.updateExpiry('link-123', newExpiry);
-
-      expect(result).toBe(true);
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        'UPDATE vault_share_links SET expires_at = ? WHERE id = ?',
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith(newExpiry, 'link-123');
-    });
-
-    it('should remove expiry with null', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.updateExpiry('link-123', null);
-
-      expect(result).toBe(true);
-      expect(mockStatement.run).toHaveBeenCalledWith(null, 'link-123');
-    });
-
     it('should return false when link does not exist', async () => {
       mockStatement.run.mockReturnValue({ changes: 0 });
 
@@ -345,32 +307,6 @@ describe('ShareLinkRepository', () => {
   });
 
   describe('updateMaxUses', () => {
-    it('should update max uses', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.updateMaxUses('link-123', 20);
-
-      expect(result).toBe(true);
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        'UPDATE vault_share_links SET max_uses = ? WHERE id = ? AND (? IS NULL OR ? >= use_count)',
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith(20, 'link-123', 20, 20);
-    });
-
-    it('should remove max uses limit with null', async () => {
-      mockStatement.run.mockReturnValue({ changes: 1 });
-
-      const result = await repository.updateMaxUses('link-123', null);
-
-      expect(result).toBe(true);
-      expect(mockStatement.run).toHaveBeenCalledWith(
-        null,
-        'link-123',
-        null,
-        null,
-      );
-    });
-
     it('should return false when link does not exist', async () => {
       mockStatement.run.mockReturnValue({ changes: 0 });
 

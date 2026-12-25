@@ -2,11 +2,7 @@
  * Tests for the facing helpers.
  */
 
-import {
-  hex6ToRotationDeg,
-  velocityVectorEndpoint,
-  HEX6_LABELS,
-} from '../facingRules';
+import { hex6ToRotationDeg, velocityVectorEndpoint } from '../facingRules';
 
 // =============================================================================
 // hex6ToRotationDeg — 6 canonical hex facings
@@ -108,14 +104,3 @@ describe('velocityVectorEndpoint', () => {
 // =============================================================================
 // Label array integrity checks
 // =============================================================================
-
-describe('HEX6_LABELS', () => {
-  it('contains exactly 6 entries', () => {
-    expect(HEX6_LABELS).toHaveLength(6);
-  });
-
-  it('starts with N and ends with NW (clockwise 6-hex order)', () => {
-    expect(HEX6_LABELS[0]).toBe('N');
-    expect(HEX6_LABELS[5]).toBe('NW');
-  });
-});

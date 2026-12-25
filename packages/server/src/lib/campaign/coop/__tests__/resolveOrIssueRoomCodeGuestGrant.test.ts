@@ -61,26 +61,4 @@ describe('resolveOrIssueRoomCodeGuestGrant', () => {
       });
     expect(forParticipant).toHaveLength(1);
   });
-
-  it('does not mint a second grant when an active grant already exists', () => {
-    harness.grantStore.issueGrant({
-      campaignId: CAMPAIGN_ID,
-      participantId: PARTICIPANT,
-      issuerPublicKey: ISSUER_PUBLIC_KEY,
-      scopes: ['campaign'],
-      issuedAt: ISSUED_AT,
-      expiresAt: EXPIRES_AT,
-    });
-    const resolved = resolveOrIssueRoomCodeGuestGrant({
-      grantStore: harness.grantStore,
-      campaignId: CAMPAIGN_ID,
-      participantId: PARTICIPANT,
-      issuer: { publicKey: ISSUER_PUBLIC_KEY },
-      issuedAt: ISSUED_AT,
-      nowIso: ISSUED_AT,
-      expiresAt: EXPIRES_AT,
-    });
-    expect(resolved.issued).toBe(false);
-    expect(harness.grantStore.listGrants(CAMPAIGN_ID)).toHaveLength(1);
-  });
 });

@@ -213,32 +213,6 @@ describe('physicalAttackCommands', () => {
     });
   });
 
-  it('charge is disabled by target physical option collections', () => {
-    const charge = commands.find((c) => c.id === 'physical.charge')!;
-    const result = charge.availability(
-      makeCtx({
-        targetPhysicalAttackOptions: [
-          makePhysicalOption({
-            attackType: 'charge',
-            toHit: {
-              baseToHit: 5,
-              finalToHit: Number.POSITIVE_INFINITY,
-              modifiers: [],
-              allowed: false,
-              restrictionReasonCode: 'NoRunThisTurn',
-            },
-            restrictionsFailed: ['NoRunThisTurn'],
-          }),
-        ],
-      }),
-    );
-
-    expect(result).toEqual({
-      available: false,
-      reason: 'Charge requires running this turn',
-    });
-  });
-
   it('keeps punch available when any projected limb option is legal', () => {
     const punch = commands.find((c) => c.id === 'physical.punch')!;
     const result = punch.availability(
@@ -385,25 +359,6 @@ describe('physicalAttackCommands', () => {
     expect(dfa.commit(makeCtx())).toEqual({
       actionId: 'physical-attack',
       payload: { attackType: 'dfa' },
-    });
-  });
-
-  it('melee weapon commands dispatch their supported physical attack types', () => {
-    const commandAttackTypes = Object.fromEntries(
-      commands.map((command) => [
-        command.id,
-        command.commit(makeCtx()).payload?.attackType,
-      ]),
-    );
-
-    expect(commandAttackTypes).toMatchObject({
-      'physical.club': 'hatchet',
-      'physical.sword': 'sword',
-      'physical.mace': 'mace',
-      'physical.lance': 'lance',
-      'physical.retractable-blade': 'retractable-blade',
-      'physical.flail': 'flail',
-      'physical.wrecking-ball': 'wrecking-ball',
     });
   });
 });

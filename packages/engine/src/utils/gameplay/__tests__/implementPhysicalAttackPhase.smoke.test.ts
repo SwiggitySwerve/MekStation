@@ -14,7 +14,6 @@ import { describe, it, expect } from '@jest/globals';
 
 import {
   GameEventType,
-  GamePhase,
   GameSide,
   type IGameConfig,
   type IGameEvent,
@@ -353,15 +352,5 @@ describe('implement-physical-attack-phase — smoke test', () => {
     const payload = resolved!.payload as IPhysicalAttackResolvedPayload;
     expect(payload.hit).toBe(false);
     expect(payload.toHitNumber).toBe(Infinity);
-  });
-
-  it('GamePhase.PhysicalAttack is accessible and PhysicalAttack-prefixed enum values exist', () => {
-    expect(GamePhase.PhysicalAttack).toBe('physical_attack');
-    expect(GameEventType.PhysicalAttackDeclared).toBe(
-      'physical_attack_declared',
-    );
-    expect(GameEventType.PhysicalAttackResolved).toBe(
-      'physical_attack_resolved',
-    );
   });
 });

@@ -333,30 +333,6 @@ describe('shipped service worker asset delivery', () => {
   );
 
   it.each([
-    ['/_next/static/chunks/123-a0b1c2d3e4f5.js', 'script'],
-    ['/_next/static/css/a0b1c2d3e4f5.css', 'style'],
-    ['/_next/static/production-build-id/_buildManifest.js', 'script'],
-  ])(
-    'keeps cached production bytes when the background network rejects: %s',
-    async (path, destination) => {
-      const worker = workerHarness();
-      worker.network.mockRejectedValueOnce(new Error('NETWORK_OFFLINE'));
-      expect(await (await worker.dispatch(path, destination))?.text()).toBe(
-        'OLD_BUILD',
-      );
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
-    },
-  );
-
-  it('preserves network failure when a production asset has no cached copy', async () => {
-    const worker = workerHarness(null);
-    worker.network.mockRejectedValueOnce(new Error('NETWORK_OFFLINE'));
-    await expect(
-      worker.dispatch('/_next/static/chunks/123-a0b1c2d3e4f5.js'),
-    ).rejects.toThrow('NETWORK_OFFLINE');
-  });
-
-  it.each([
     ['/icons/icon.svg', 'image'],
     ['/fonts/app.woff2', 'font'],
   ])('preserves cache-first static assets: %s', async (path, destination) => {

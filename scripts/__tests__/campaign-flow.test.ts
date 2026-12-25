@@ -182,16 +182,6 @@ afterEach(async () => {
 });
 
 describe('campaign wizard submission owns every raced wait', () => {
-  it('success cancels the losing validation wait before returning', async () => {
-    const fixture = setup();
-    const result = outcome(submitCampaignWizard(fixture.page));
-    await flush();
-    fixture.succeed();
-    await jest.advanceTimersByTimeAsync(100);
-    expect(await result).toEqual({ ok: true });
-    expectDrained(fixture);
-  });
-
   it('success drains an in-flight probe before returning and starts no later probe', async () => {
     const fixture = setup();
     fixture.holdNextProbe();

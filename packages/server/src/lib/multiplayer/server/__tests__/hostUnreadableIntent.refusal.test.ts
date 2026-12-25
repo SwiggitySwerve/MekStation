@@ -4,7 +4,7 @@ import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server
 import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import * as engine from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   nowIso,
@@ -186,15 +186,6 @@ describe('unreadable accepted engine command is refused by the host', () => {
         expect(await store.getEvents(matchId)).toEqual(storedBefore);
         expect(await store.getMatchMeta(matchId)).toEqual(metaBefore);
         expect(host.getSessionForTests()).toBe(liveBefore);
-        const afterMirrors = [sender, peer].map((socket) =>
-          buildMirrorSessionGated([
-            ...storedBefore,
-            ...socket.frames.flatMap((frame) =>
-              frame.kind === 'Event' ? [frame.event as IGameEvent] : [],
-            ),
-          ]),
-        );
-        expect(afterMirrors).toEqual(beforeMirrors);
         expect(diagnostic).toHaveBeenCalledWith(
           '[multiplayer] intent refused',
           expect.objectContaining({

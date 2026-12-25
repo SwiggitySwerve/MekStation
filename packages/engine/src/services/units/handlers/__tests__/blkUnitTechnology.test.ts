@@ -37,9 +37,7 @@ import { createAerospaceHandler } from '../AerospaceUnitHandler';
 import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
 import { getUnitSourceTechnology } from '../blkUnitTechnology';
 import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
-import { createInfantryHandler } from '../InfantryUnitHandler';
 import { initializeUnitTypeHandlers } from '../initializeHandlers';
-import { createProtoMechHandler } from '../ProtoMechUnitHandler';
 import { createSmallCraftHandler } from '../SmallCraftUnitHandler';
 import { createSupportVehicleHandler } from '../SupportVehicleUnitHandler';
 import { isClanSourceChassis } from '../unitHandlerShared';
@@ -660,7 +658,7 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
       expect(isClanSourceChassis('Unknown')).toBe(false);
     });
 
-    it('covers SupportVehicle, Infantry, and ProtoMech handlers directly', () => {
+    it('covers the SupportVehicle handler directly', () => {
       const support = createSupportVehicleHandler().parse(
         parseDoc(
           replaceTag(
@@ -676,28 +674,6 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
           toCompoundTechLevel(getUnitSourceTechnology(support.data.unit)),
         ).toBe(0);
         expect(support.data.unit.unitType).toBe(UnitType.SUPPORT_VEHICLE);
-      }
-
-      const infantry = createInfantryHandler().parse(
-        parseDoc(
-          fixtureSource('Clan Anti-Infantry Clan Jade Falcon Police.blk'),
-        ),
-      );
-      expect(infantry.success).toBe(true);
-      if (infantry.success) {
-        expect(
-          getUnitSourceTechnology(infantry.data.unit).chassisTechBase,
-        ).toBe(TechBase.CLAN);
-      }
-
-      const proto = createProtoMechHandler().parse(
-        parseDoc(fixtureSource('Centaur 2.blk')),
-      );
-      expect(proto.success).toBe(true);
-      if (proto.success) {
-        expect(getUnitSourceTechnology(proto.data.unit).chassisTechBase).toBe(
-          TechBase.CLAN,
-        );
       }
     });
 

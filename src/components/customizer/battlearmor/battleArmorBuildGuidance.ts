@@ -19,6 +19,7 @@ import {
 import { battleArmorWeaponLimits } from '@/utils/construction/battlearmor/sourceCritical';
 import { validateSquadSize } from '@/utils/construction/battlearmor/squad';
 import { toBAWeightClass } from '@/utils/construction/battlearmor/weightClass';
+import { c3NetworkErrors } from '@/utils/equipment/c3Equipment';
 
 import type {
   IFamilyBuildField,
@@ -67,6 +68,12 @@ const BA_FIELDS = {
     tabLabel: 'Squad',
     fieldLabel: 'Weapon Location',
     selector: '#tabpanel-squad select[aria-label^="Location of "]',
+  },
+  c3System: {
+    tabId: 'squad',
+    tabLabel: 'Squad',
+    fieldLabel: 'Mounted Equipment',
+    selector: '#tabpanel-squad button[aria-label^="Remove "][aria-label*="C3"]',
   },
   trooperMass: {
     tabId: 'chassis',
@@ -184,6 +191,14 @@ export function getBattleArmorBuildGuidance(
       ValidationCategory.CONSTRUCTION,
       BA_FIELDS.weaponLocation,
       'Move a weapon to another location or remove it.',
+    ),
+    ...issues(
+      c3NetworkErrors(state.equipment.map((mount) => mount.equipmentId)),
+      'error',
+      'VAL-BA-NETWORK',
+      ValidationCategory.EQUIPMENT,
+      BA_FIELDS.c3System,
+      'Remove one of the C3 systems.',
     ),
   ];
   const weightClass = toBAWeightClass(state.weightClass);

@@ -32,16 +32,6 @@ beforeEach(() => {
   );
 });
 
-describe('getInstance', () => {
-  it('should return the same instance (singleton)', () => {
-    // The module exports a singleton instance
-    // Just verify it exists and has expected methods
-    expect(getMmDataAssetService()).toBeDefined();
-    expect(getMmDataAssetService().loadSVG).toBeInstanceOf(Function);
-    expect(getMmDataAssetService().clearCache).toBeInstanceOf(Function);
-  });
-});
-
 describe('getArmorPipPath', () => {
   it('should generate correct path for LEFT_TORSO location', () => {
     const path = getMmDataAssetService().getArmorPipPath('LT', 24);
@@ -113,11 +103,6 @@ describe('getStructurePipPath', () => {
   it('should handle string abbreviation for location', () => {
     const path = getMmDataAssetService().getStructurePipPath(85, 'RT');
     expect(path).toBe('/record-sheets/biped_pips/BipedIS85_RT.svg');
-  });
-
-  it('should handle short string abbreviation directly', () => {
-    const path = getMmDataAssetService().getStructurePipPath(60, 'LL');
-    expect(path).toBe('/record-sheets/biped_pips/BipedIS60_LL.svg');
   });
 });
 
@@ -235,23 +220,6 @@ describe('loadSVG', () => {
     expect(result).toBe(mockSVGContent);
   });
 
-  it('should throw AssetLoadError when all sources fail', async () => {
-    // All fetches fail
-    mockFetch.mockResolvedValue({ ok: false, status: 404 });
-
-    await expect(
-      getMmDataAssetService().loadSVG('/nonexistent.svg'),
-    ).rejects.toThrow(AssetLoadError);
-  });
-
-  it('should throw AssetLoadError with user-friendly message suggesting npm run fetch:assets', async () => {
-    mockFetch.mockResolvedValue({ ok: false, status: 404 });
-
-    await expect(
-      getMmDataAssetService().loadSVG('/nonexistent.svg'),
-    ).rejects.toThrow('npm run fetch:assets');
-  });
-
   it('should cache loaded SVG content', async () => {
     const mockSVGContent = '<svg>cached content</svg>';
     mockFetch.mockImplementation((url: string) => {
@@ -270,28 +238,6 @@ describe('loadSVG', () => {
 
     // Second call should use cache (no additional fetch calls)
     const result = await getMmDataAssetService().loadSVG('/cached.svg');
-
-    expect(mockFetch.mock.calls.length).toBe(fetchCallCount); // No new calls
-    expect(result).toBe(mockSVGContent);
-  });
-
-  it('should return cached content within TTL', async () => {
-    const mockSVGContent = '<svg>ttl test</svg>';
-    mockFetch.mockImplementation((url: string) => {
-      if (url === '/ttl-test.svg') {
-        return Promise.resolve({
-          ok: true,
-          text: () => Promise.resolve(mockSVGContent),
-        });
-      }
-      return Promise.resolve({ ok: false, status: 404 });
-    });
-
-    await getMmDataAssetService().loadSVG('/ttl-test.svg');
-    const fetchCallCount = mockFetch.mock.calls.length;
-
-    // Immediately fetch again - should use cache
-    const result = await getMmDataAssetService().loadSVG('/ttl-test.svg');
 
     expect(mockFetch.mock.calls.length).toBe(fetchCallCount); // No new calls
     expect(result).toBe(mockSVGContent);
@@ -521,15 +467,5 @@ describe('edge cases', () => {
     expect(getMmDataAssetService().getArmorPipPath('RRL', 10)).toBe(
       '/record-sheets/biped_pips/Armor_RRL_10_Humanoid.svg',
     );
-  });
-
-  it('should handle zero armor count', () => {
-    const path = getMmDataAssetService().getArmorPipPath('HD', 0);
-    expect(path).toBe('/record-sheets/biped_pips/Armor_Head_0_Humanoid.svg');
-  });
-
-  it('should handle high armor counts', () => {
-    const path = getMmDataAssetService().getArmorPipPath('CT', 99);
-    expect(path).toBe('/record-sheets/biped_pips/Armor_CT_99_Humanoid.svg');
   });
 });

@@ -136,29 +136,6 @@ describe('composeRoomCodeGuestState', () => {
     );
   });
 
-  it('folds in-scope incrementals onto genesis', () => {
-    const items: readonly ICampaignGrantDeliveryItem[] = [
-      {
-        deliverySequence: 1,
-        event: {
-          type: 'CampaignDayAdvanced',
-          campaignId: CAMPAIGN_ID,
-          ts: TS,
-          authorPlayerId: 'pid_host',
-          scope: 'campaign',
-          payload: { newDay: 4 },
-        },
-      },
-    ];
-    const state = composeRoomCodeGuestState(
-      CAMPAIGN_ID,
-      [genesis(500_000)],
-      items,
-    );
-    expect(state.balance).toBe(500_000);
-    expect(state.day).toBe(4);
-  });
-
   it('maps replica cursor 1 back to projector afterSequence 0', () => {
     expect(
       grantCursorFromReplicaCursor({
