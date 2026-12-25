@@ -243,29 +243,3 @@ function timeSince(startDate: Date, currentDate: string): TimeInRankResult {
 
   return { days: totalDays, months, years, display };
 }
-
-/**
- * Checks if a roster entry was recently promoted (within a threshold).
- *
- * @param entry - The roster entry to check
- * @param currentDate - ISO date string for the current date
- * @param monthsThreshold - Number of months to consider "recent" (default: 6)
- * @returns true if the entry was promoted within the threshold period
- */
-export function isRecentlyPromoted(
-  entry: ICampaignRosterEntry,
-  currentDate: string,
-  monthsThreshold: number = 6,
-): boolean {
-  if (!entry.lastPromotionDate) {
-    return false;
-  }
-
-  const promotionDate = new Date(entry.lastPromotionDate);
-  const current = new Date(currentDate);
-
-  const thresholdDate = new Date(current);
-  thresholdDate.setUTCMonth(thresholdDate.getUTCMonth() - monthsThreshold);
-
-  return promotionDate >= thresholdDate;
-}
