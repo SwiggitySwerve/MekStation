@@ -22,7 +22,6 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GameEventType, GameSide } from '@/types/gameplay';
 import {
   applyLiveWeaponLegalityToWeapons,
-  canonicalWeaponMountLocation,
   canWeaponFireIndirectly,
   checkAttackerOperability,
   checkTargetOnField,
@@ -39,6 +38,8 @@ import {
   buildWeaponAttacks,
 } from '@/utils/gameplay/weaponAttackBuilder';
 import { logger } from '@/utils/logger';
+
+import { canonicalWeaponMountLocation } from '../hullDownRestrictions';
 
 const baseMl1: IWeapon = {
   id: 'ml-1',

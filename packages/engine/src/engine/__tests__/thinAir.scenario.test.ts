@@ -22,6 +22,7 @@ import {
   GameSide,
   MovementType,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import {
   createCriticalHitResolvedEvent,
@@ -262,7 +263,7 @@ describe('a breach check after a hit', () => {
     expect(unit.componentDamage!.weaponsDestroyed).toEqual(
       expect.arrayContaining(guns),
     );
-    const bins = Object.values(unit.ammoState ?? {}).filter((bin) =>
+    const bins = Object.values(usableAmmo(unit) ?? {}).filter((bin) =>
       /right.?torso/i.test(bin.location),
     );
     expect(bins.length).toBeGreaterThan(0);

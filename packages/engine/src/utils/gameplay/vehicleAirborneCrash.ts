@@ -23,6 +23,7 @@ import { computeEffectiveMP } from './motiveDamage';
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
 import { weatherPilotingModifiers } from './pilotingSkillRolls/weatherModifiers';
 import { terrainFeaturesAt } from './sessionTerrain';
+import { shockPilotingModifier } from './tasers';
 import { lowestAltitude } from './vehicleAltitude';
 import { vehicleDrivingModifier } from './vehicleDrivingModifier';
 
@@ -128,8 +129,8 @@ function canRollToLand(
 }
 
 /**
- * Driving skill, damage, VDNI, a tired crew and the weather, for the rolls that
- * take nothing from `calculatePSRModifiers`, which adds the last two itself
+ * Driving skill, damage, VDNI, a tired crew, a taser and the weather, for the rolls that
+ * take nothing from `calculatePSRModifiers`, which adds the last three itself
  * (Entity.getBasePilotingRoll, Entity.java:8982-9062).
  */
 export function drivingTarget(struck: IStruckVehicle): number {
@@ -144,7 +145,8 @@ export function drivingTarget(struck: IStruckVehicle): number {
     (target, { value }) => target + value,
     (unit.piloting ?? 5) +
       vehicleDrivingModifier(struck) +
-      pilotingFatigueModifier(unit),
+      pilotingFatigueModifier(unit) +
+      shockPilotingModifier(unit),
   );
 }
 

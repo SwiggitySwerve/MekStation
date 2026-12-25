@@ -228,7 +228,7 @@ export async function getUnitState(
  * Stock armor (catalog allocation) for the demo duel. Both designs start
  * undamaged, so current armor equals maximum armor.
  */
-export const DEMO_MAX_ARMOR = {
+export const DEMO_ARMOR = {
   'unit-player-1': {
     head: 9,
     center_torso: 47,
@@ -256,9 +256,6 @@ export const DEMO_MAX_ARMOR = {
     right_leg: 20,
   },
 } as const;
-
-/** Opening armor of the demo duel: undamaged stock designs. */
-export const DEMO_ARMOR = DEMO_MAX_ARMOR;
 
 /**
  * Internal structure of the demo duel (100-ton and 50-ton standard Mechs).

@@ -67,6 +67,18 @@ it('keeps one id for a condition that lasts several days', () => {
   expect(log(blocked, '2')[0].id).toBe(log(blocked, '1')[0].id);
 });
 
+it('logs a unit whose repairs wait once, but every missed loan payment', () => {
+  const blocked = event('repair_blocked', 'Repair blocked for u1');
+  const missed = event('loan_missed', 'Missed a loan payment of 5,000 C-bills');
+  const entries = log([blocked, blocked, missed, missed]);
+  expect(entries.map(({ message }) => message)).toEqual([
+    blocked.description,
+    missed.description,
+    missed.description,
+  ]);
+  expect(new Set(entries.map(({ id }) => id)).size).toBe(3);
+});
+
 it('calls a unit by its name', () => {
   const messages: string[] = [];
   appendDayEventActivityEntries(

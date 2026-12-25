@@ -113,6 +113,8 @@ export interface IWeaponAttackData {
   readonly calledShotDirection?: import('./CombatLocationTypes').CalledShot;
   readonly guidance?: import('./CombatAttackTypes').IWeaponAttack['guidance'];
   readonly mode?: import('./IndirectFireInterfaces').WeaponFireMode;
+  /** The shot reaches only the legs of a 'Mech standing in the water. */
+  readonly onlyLegs?: true;
   /** The location the shot was aimed at. */
   readonly aimedLocation?: import('./CombatLocationTypes').AimedLocation;
   /** Weapon ID */
@@ -121,6 +123,8 @@ export interface IWeaponAttackData {
   readonly weaponName: string;
   /** Damage per hit */
   readonly damage: number;
+  /** What it deals in each bracket of the air; an aircraft in flight only. */
+  readonly attackValues?: import('./CombatWeaponTypes').AttackValues;
   /** Heat generated */
   readonly heat: number;
   /** Range brackets, recorded only for a Sandblaster, whose bonus reads them. */
@@ -367,6 +371,7 @@ export interface IHeatPayload {
     | 'engine_hit'
     | 'stealth_armor'
     | 'emp_interference'
+    | 'shock_interference'
     | 'flawed_cooling'
     | 'environment'
     | 'dissipation'
@@ -395,13 +400,15 @@ export interface IHeatPayload {
    * unit's depth, working sinks and posture. `environmentalModifier` is the
    * temperature adjustment. `heatGenerationReduction` is the per-turn
    * generated-heat reduction from abilities such as Cool Under Fire, capped by
-   * generated heat.
+   * generated heat. `coolantPod` is what a coolant pod added, absent when none
+   * was used.
    */
   readonly breakdown?: {
     readonly baseDissipation: number;
     readonly waterBonus: number;
     readonly environmentalModifier?: number;
     readonly heatGenerationReduction?: number;
+    readonly coolantPod?: number;
   };
 }
 

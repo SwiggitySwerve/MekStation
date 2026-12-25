@@ -101,6 +101,7 @@ export const battleGlyphs = {
     </g>
   ),
   jam: <path d="M2 7h11v5H8l-1.5 6H3l1.2-6H2V7ZM16 6.5l6 6m0-6-6 6" />,
+  shock: <path d="M2 4v16M22 4v16M4 12h4l2-6 4 12 2-6h4" />,
   hand: (
     <path d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
   ),

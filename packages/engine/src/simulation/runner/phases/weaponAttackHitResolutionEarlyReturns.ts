@@ -50,6 +50,7 @@ interface IWeaponHitCommonOptions {
 interface IResolveWeaponHitEarlyOptions extends IWeaponHitCommonOptions {
   location: CombatLocation;
   partialCover: boolean;
+  onlyLegs?: boolean;
   damageableCoverProvider?: ILOSDamageableCoverProvider;
   grid?: IHexGrid;
   d6Roller: () => number;
@@ -116,7 +117,7 @@ export function resolveWeaponHitEarlyReturn(
     options.ammoWeaponType,
   );
 
-  const partialCoverResult = resolvePartialCoverLegHit(options);
+  const partialCoverResult = resolveCoveredHit(options);
   if (partialCoverResult !== undefined) {
     return {
       resolved: true,
@@ -144,12 +145,12 @@ export function resolveWeaponHitEarlyReturn(
   };
 }
 
-function resolvePartialCoverLegHit(
+function resolveCoveredHit(
   options: IResolveWeaponHitEarlyOptions,
 ): IGameState | undefined {
-  if (!options.partialCover || !isLegLocation(options.location)) {
-    return undefined;
-  }
+  const legs = isLegLocation(options.location);
+  const covered = options.onlyLegs ? !legs : options.partialCover && legs;
+  if (!covered) return undefined;
 
   emitCoveredLegMiss({
     events: options.events,
@@ -170,7 +171,8 @@ function resolvePartialCoverLegHit(
     events: options.events,
     gameId: options.gameId,
     attackerId: options.unitId,
-    provider: options.damageableCoverProvider,
+    // Water takes no damage.
+    provider: options.onlyLegs ? undefined : options.damageableCoverProvider,
     grid: options.grid,
     d6Roller: options.d6Roller,
     damage: resolveLowProfileGlancingHit({

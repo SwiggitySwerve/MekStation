@@ -177,6 +177,18 @@ const cases: readonly IReducerCase[] = [
     idempotent: true,
   },
   {
+    type: GameEventType.UnitShocked,
+    payload: {
+      unitId,
+      sourceUnitId: 'attacker',
+      source: 'mech-taser',
+      roll: 12,
+      effect: 'shutdown',
+      turns: 3,
+    },
+    idempotent: true,
+  },
+  {
     type: GameEventType.EmpMinefieldEffectApplied,
     payload: { unitId, effect: 'shutdown', durationTurns: 2 },
     idempotent: true,

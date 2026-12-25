@@ -9,11 +9,14 @@ import type {
   IGameUnit,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import type {
+  IHexCoordinate,
+  IHexGrid,
+} from '@/types/gameplay/HexGridInterfaces';
 
 import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 
-import { hexDistance } from './hexMath';
+import { coordToKey, hexDistance, hexesInRange } from './hexMath';
 import {
   calculateOccupiedLOS,
   resolveOccupiedLineOfSightContext,
@@ -297,6 +300,20 @@ export function isWithinSensorRange(
 ): boolean {
   return (
     hexDistance(observer.position, target.position) <= getSensorRange(observer)
+  );
+}
+
+/** The hexes of the board in which `observer` would see another unit. */
+export function hexesInSight(
+  observer: IUnitGameState,
+  state: VisibilityState,
+): readonly IHexCoordinate[] {
+  const losContext = resolveVisibilityLineOfSightContext(state);
+  return hexesInRange(observer.position, getSensorRange(observer)).filter(
+    (hex) =>
+      losContext.grid.hexes.has(coordToKey(hex)) &&
+      calculateOccupiedLOS(losContext, observer.position, hex, observer.id)
+        .hasLOS,
   );
 }
 

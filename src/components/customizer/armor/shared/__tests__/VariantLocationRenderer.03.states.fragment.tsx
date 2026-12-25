@@ -105,17 +105,40 @@ describe('VariantLocationRenderer', () => {
       expect(circles.length).toBeGreaterThan(0);
     });
 
-    it('premium-material renders dot indicators', () => {
-      const props = makeProps({
-        variant: 'premium-material',
-        data: ARMOR_DATA_PARTIAL,
-        showRear: false,
-      });
-      const { container } = renderInSvg(props);
-      const circles = container.querySelectorAll('circle');
-      // Five dots, besides the three circles of the number badge.
-      expect(circles).toHaveLength(8);
-    });
+    it.each([
+      ['Quad', { x: 65, y: 0, width: 70, height: 45 }],
+      ['Tripod', { x: 120, y: 0, width: 60, height: 50 }],
+    ])(
+      'premium-material keeps the %s head label clear of its number',
+      (_, pos) => {
+        const { container } = renderInSvg(
+          makeProps({
+            variant: 'premium-material',
+            label: 'HD',
+            pos,
+            data: { current: 9, maximum: 9 },
+          }),
+        );
+        const label = Array.from(container.querySelectorAll('text')).find(
+          (text) => text.textContent === 'HD',
+        )!;
+        const edges = Array.from(container.querySelectorAll('circle')).map(
+          (circle) => {
+            const [cy, r, stroke] = ['cy', 'r', 'stroke-width'].map((name) =>
+              Number(circle.getAttribute(name)),
+            );
+            return { top: cy - r - stroke / 2, bottom: cy + r + stroke / 2 };
+          },
+        );
+        expect(edges).toHaveLength(3);
+        expect(Math.min(...edges.map(({ top }) => top))).toBeGreaterThan(
+          Number(label.getAttribute('y')),
+        );
+        expect(Math.max(...edges.map(({ bottom }) => bottom))).toBeLessThan(
+          pos.y + pos.height,
+        );
+      },
+    );
 
     it('premium-material renders number badge', () => {
       const props = makeProps({

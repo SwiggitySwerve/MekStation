@@ -61,6 +61,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly sprintedThisTurn?: boolean;
   /** What the crew's campaign fatigue adds (`pilotingFatigueModifier`). */
   readonly fatigueModifier?: number;
+  /** What a taser's interference adds (`shockPilotingModifier`). */
+  readonly shockModifier?: number;
   readonly pilotingSkill?: number;
   /** False when nobody is awake to roll; the check then fails (`resolvePSR`). */
   readonly pilotConscious?: boolean;
@@ -129,6 +131,12 @@ export function calculatePSRModifiers(
     'Pilot Fatigue',
     input.fatigueModifier ?? 0,
     'fatigue',
+  );
+  appendModifier(
+    modifiers,
+    'Taser Interference',
+    input.shockModifier ?? 0,
+    'shock',
   );
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);

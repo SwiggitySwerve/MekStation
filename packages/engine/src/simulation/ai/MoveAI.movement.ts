@@ -305,7 +305,7 @@ export function enrichScoreContext(
   const scored: IScoreMoveContext = {
     ...ctx,
     bearingShares: weaponBearingShares(ctx.attacker),
-    rangeEstimates: new RangeEstimates(ctx.attacker),
+    rangeEstimates: new RangeEstimates(ctx.attacker, ctx.grid),
     tierMovement: tierParams.movement,
     tierCoordination: tierParams.coordination,
     tierObjective: tierParams.objective,

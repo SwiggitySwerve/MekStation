@@ -20,6 +20,7 @@ import {
 } from '@/utils/gameplay/damage/targetHeat';
 import { damageThroughBlueShield } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { averageSmallUnitDamage } from '@/utils/gameplay/smallUnitFire';
+import { shockWorth } from '@/utils/gameplay/tasers';
 
 import type { IAIUnitState, IWeapon } from './types';
 
@@ -74,7 +75,8 @@ function antiArmorShare(
 }
 
 /**
- * What one hit of the weapon does to this target on average. `attacker` says
+ * What one hit of the weapon does to this target on average, a taser's shock
+ * included. `attacker` says
  * which of its weapons fire indirectly at the target and what they are loaded
  * with.
  */
@@ -116,17 +118,19 @@ export function damageAgainst(
       );
   if (onPlatoon !== undefined && share !== 1)
     return antiArmorPlatoonPoints(onPlatoon);
+  const unit = target.estimatedShotContext?.unit;
   return (
     onPlatoon ??
-    averageThroughShelter(
-      weapon,
-      weapon.damage,
-      undefined,
-      averageHitDamage(
-        { ...weapon, damage },
-        { unitType: target.unitType, combatState },
-      ),
-      shelter,
-    )
+    (unit ? shockWorth(weapon, unit) : 0) +
+      averageThroughShelter(
+        weapon,
+        weapon.damage,
+        undefined,
+        averageHitDamage(
+          { ...weapon, damage },
+          { unitType: target.unitType, combatState },
+        ),
+        shelter,
+      )
   );
 }

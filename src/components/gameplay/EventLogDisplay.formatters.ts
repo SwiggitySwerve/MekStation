@@ -256,7 +256,11 @@ function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as IMovementDeclaredPayload;
   return {
     unitId: payload.unitId,
-    text: `${movedText(payload)} (${moveCostText(payload)})`,
+    // Hidden information can cut what the move used up.
+    text:
+      payload.mpUsed === undefined
+        ? movedText(payload)
+        : `${movedText(payload)} (${moveCostText(payload)})`,
   };
 }
 
@@ -303,6 +307,16 @@ function formatMovementInvalid(event: IGameEvent): IEventFormatParts {
   };
 }
 
+/** The roll an attack needs, unless hidden information cut it. */
+function needs(toHitNumber: number | undefined): string {
+  return toHitNumber === undefined ? '' : `, needs ${toHitNumber}+`;
+}
+
+/** What indirect fire adds to the roll, unless hidden information cut it. */
+function indirectPenalty(toHitPenalty: number | undefined): string {
+  return toHitPenalty === undefined ? '' : ` (+${toHitPenalty} TN)`;
+}
+
 function formatAttackDeclared(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
@@ -310,8 +324,8 @@ function formatAttackDeclared(
   const payload = event.payload as {
     attackerId: string;
     targetId?: string;
-    weapons: readonly string[];
-    toHitNumber: number;
+    weapons?: readonly string[];
+    toHitNumber?: number;
     weaponAttacks?: IAttackDeclaredPayload['weaponAttacks'];
     aimedLocation?: IAttackDeclaredPayload['aimedLocation'];
   };
@@ -347,9 +361,13 @@ function formatAttackDeclared(
     payload.targetId && unitName(payload.targetId) !== payload.targetId
       ? ` at ${unitName(payload.targetId)}`
       : '';
+  // Hidden information can cut what was fired and how well.
+  const shots = payload.weapons
+    ? `Aimed ${plural(payload.weapons.length, 'weapon')}`
+    : 'Fired';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${calls}${aimed ? `, aimed at ${aimed}` : ''}`,
+    text: `${shots}${target}${needs(payload.toHitNumber)}${modes}${calls}${aimed ? `, aimed at ${aimed}` : ''}`,
   };
 }
 
@@ -392,16 +410,16 @@ function formatPhysicalAttackDeclared(
   const limbSuffix = payload.limb ? ` (${payload.limb})` : '';
   // Picking a club up is aimed at no one, and only a girder is rolled for.
   const aim =
-    payload.attackType === 'find-club'
+    payload.attackType === 'find-club' || payload.targetId === undefined
       ? ''
       : ` vs ${unitName(payload.targetId)}`;
-  const needs =
+  const need =
     payload.attackType === 'find-club' && payload.toHitNumber === 0
       ? ''
-      : `, needs ${payload.toHitNumber}+`;
+      : needs(payload.toHitNumber);
   return {
     unitId: payload.attackerId,
-    text: `Physical attack declared: ${physicalAttackTypeLabel(payload.attackType)}${limbSuffix}${aim}${needs}`,
+    text: `Physical attack declared: ${physicalAttackTypeLabel(payload.attackType)}${limbSuffix}${aim}${need}`,
   };
 }
 
@@ -476,13 +494,14 @@ function formatPhysicalAttackResolved(
  * An attack refused before any roll carries no finite to-hit number: live
  * events hold `Infinity`, persisted copies hold `null` (JSON cannot store
  * `Infinity`). The wording stays generic so the refusal reason and any
- * limb or location detail in the payload are never shown.
+ * limb or location detail in the payload are never shown. A number that is
+ * absent was cut by hidden information: that attack was rolled for.
  */
 function isDeclinedWithoutRoll(
   payload: IPhysicalAttackResolvedPayload,
 ): boolean {
   const toHitNumber: unknown = payload.toHitNumber;
-  return typeof toHitNumber !== 'number' || !Number.isFinite(toHitNumber);
+  return toHitNumber !== undefined && !Number.isFinite(toHitNumber);
 }
 
 function formatPhysicalAttackHit(
@@ -678,19 +697,19 @@ function formatIndirectFireSpotterSelected(
     : UNSEEN_SPOTTER_NAME;
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: spotted by ${spotter} (+${payload.toHitPenalty} TN)`,
+    text: `Indirect fire: spotted by ${spotter}${indirectPenalty(payload.toHitPenalty)}`,
   };
 }
 
 function formatIndirectFireNarcOverride(event: IGameEvent): IEventFormatParts {
   const payload = event.payload as {
     attackerId: string;
-    basis: 'narc' | 'inarc';
-    toHitPenalty: number;
+    basis?: 'narc' | 'inarc';
+    toHitPenalty?: number;
   };
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: ${payload.basis} beacon override on target (+${payload.toHitPenalty} TN)`,
+    text: `Indirect fire: ${payload.basis ? `${payload.basis} ` : ''}beacon override on target${indirectPenalty(payload.toHitPenalty)}`,
   };
 }
 
@@ -720,7 +739,7 @@ function formatIndirectFireSpotterLost(
     : UNSEEN_SPOTTER_NAME;
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: ${spotter} lost — attack misses (${payload.reason})`,
+    text: `Indirect fire: ${spotter} lost — attack misses${payload.reason ? ` (${payload.reason})` : ''}`,
   };
 }
 

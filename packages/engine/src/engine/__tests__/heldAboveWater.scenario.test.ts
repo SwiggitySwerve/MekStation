@@ -8,6 +8,7 @@ import {
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { representedWaterAttackInvalidStateForWeapon } from '@/utils/gameplay/underwaterAttacks';
+import { mountsBelow } from '@/utils/gameplay/underwaterGuns';
 
 import { catalogBattle } from './catalogBattle';
 
@@ -80,7 +81,10 @@ describe.each([
       targetPosition: target.position,
       attacker,
       target,
-      weapon: { isTorpedo: true },
+      weapon: {
+        isTorpedo: true,
+        ...(mountsBelow(grid, attacker) && { underWater: 'fires' as const }),
+      },
     });
     expect(refused === undefined).toBe(depth > 0);
   });

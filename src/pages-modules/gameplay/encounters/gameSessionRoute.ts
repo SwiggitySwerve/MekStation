@@ -11,23 +11,23 @@ export function nonEmpty(value: string | null | undefined): string | null {
     : null;
 }
 
-/** The page of a battle; a campaign's battle names its campaign and mission. */
+/**
+ * The page of a battle; a campaign's battle names its campaign and mission. A
+ * watched one opens with the computer playing every side.
+ */
 export function buildGameSessionRoute(
   sessionId: string,
   linkage?: IPreBattleLaunchLinkage,
+  watched = false,
 ): string {
   const campaignId = nonEmpty(linkage?.campaignId);
   const missionId =
     nonEmpty(linkage?.missionId) ??
     nonEmpty(linkage?.contractId) ??
     nonEmpty(linkage?.scenarioId);
-  if (!campaignId || !missionId) {
-    return `/gameplay/games/${sessionId}`;
-  }
-
   const params = new URLSearchParams({
-    campaignId,
-    missionId,
-  });
-  return `/gameplay/games/${sessionId}?${params.toString()}`;
+    ...(campaignId && missionId && { campaignId, missionId }),
+    ...(watched && { spectator: '1' }),
+  }).toString();
+  return `/gameplay/games/${sessionId}${params && `?${params}`}`;
 }

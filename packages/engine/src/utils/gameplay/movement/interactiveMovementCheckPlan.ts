@@ -83,6 +83,8 @@ export function planDeclaredExtremeGravity(
     movementType: declared.movementType,
     mpUsed: declared.mpUsed,
     path: declared.path,
+    steps: declared.steps,
+    afterFall: declared.afterFall,
     capability: resolveMovementCapabilityWithUnitLegProfile(
       unit,
       capability,

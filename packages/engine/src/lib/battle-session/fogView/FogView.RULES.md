@@ -58,6 +58,8 @@ tell that the other side has entries.
 - In a battle of several sides each side sees for itself. A player holds one
   side, or they would see for two. A side that is out keeps its own view until
   the battle ends.
+- There a unit's marks (TAG, Narc, iNarc) are known with the unit, but not which
+  other side set them. Whoever sees the shooter is told as it happens.
 - Of the initiative everybody reads each side's last roll. Modifiers, and the
   ties that give them away, are for the side itself.
 - Dice (`rolls`) are told to nobody: the first event of a command carries the

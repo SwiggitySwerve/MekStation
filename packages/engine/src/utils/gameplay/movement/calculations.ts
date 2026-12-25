@@ -102,10 +102,11 @@ export function getPavementRoadBonusMP(
   movementMode: MovementTravelMode,
   context: Pick<
     IMovementCostContext,
-    'optionalRules' | 'pavementRoadBonusProfile'
+    'optionalRules' | 'pavementRoadBonusProfile' | 'vehicleTerrain'
   > = {},
 ): number {
-  return isPavementRoadBonusEligibleMode(movementMode, context)
+  return !context.vehicleTerrain?.roadBonusLost &&
+    isPavementRoadBonusEligibleMode(movementMode, context)
     ? PAVEMENT_ROAD_BONUS_MP
     : 0;
 }

@@ -314,6 +314,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       mpSpent: finiteInt.optional(),
       movementType: movementTypeSchema.optional(),
       heatChange: finiteNumber.optional(),
+      roadBonusLost: z.literal(true).optional(),
       path: z.array(hexCoordinateSchema),
       displaced: z.array(physicalDisplacementSchema).optional(),
       fallOnUnit: fallOnUnitSchema.optional(),

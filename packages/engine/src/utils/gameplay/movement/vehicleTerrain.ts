@@ -3,10 +3,11 @@
  * Cross-Country, Scout Bike, a bulldozer and a bicycle or monocycle chassis
  * change about it, and the jungle no walking unit may enter (MegaMek
  * 48fcb2f64, Tank.java:838-975, SupportTank.java:235-266, and
- * Mek.java:5090-5125 for 'Mechs on tracks). Water is ruled elsewhere; these maps have no
- * magma or geysers. Only the hex entered is asked: MegaMek also forbids
- * leaving such a hex (MoveStep.java:4262-4285) since it never puts a unit
- * there, but deployment here may, so leaving stays allowed.
+ * Mek.java:5090-5125 for 'Mechs on tracks). A 'Mech drives only as a QuadVee
+ * here. Water is ruled elsewhere; these maps have no magma or geysers. Only the
+ * hex entered is asked: MegaMek also forbids leaving such a hex
+ * (MoveStep.java:4262-4285) since it never puts a unit there, but deployment
+ * here may, so leaving stays allowed.
  */
 import type { IUnitGameState, MovementTravelMode } from '@/types/gameplay';
 
@@ -21,6 +22,9 @@ import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import type { IMovementCostContext } from './costContext';
 
+import { hasQuadVeeWheels, isDrivingQuadVee, isQuadVee } from './quadVee';
+import { isRuntimeConversionInProgress } from './runtimeConversionMode';
+
 type GroundMotive = 'tracked' | 'wheeled' | 'hover';
 type VehicleMotive = GroundMotive | 'wige';
 
@@ -34,6 +38,14 @@ export interface IVehicleTerrainFacts {
   /** A support vehicle on a bicycle or monocycle chassis. */
   readonly cycle?: true;
   readonly bulldozer?: true;
+  /**
+   * A QuadVee on its tracks or wheels, or on its way to or from them. No road
+   * and no driver opens ground to it, and water keeps one that converts out
+   * (Mek.java:5090-5125).
+   */
+  readonly quadVee?: 'driving' | 'converting';
+  /** It has lost the road bonus for the rest of the turn (`roadBonus.ts`). */
+  readonly roadBonusLost?: true;
 }
 
 /** A combat vehicle heavier than this is superheavy (BLKTankFile.java:94-120). */
@@ -42,14 +54,37 @@ const SUPERHEAVY_OVER_TONS = { tracked: 100, wheeled: 80, hover: 50 } as const;
 const isMotive = (type: string | undefined): type is GroundMotive =>
   type === 'tracked' || type === 'wheeled' || type === 'hover';
 
-/** The facts of a vehicle of these motive types; none for other units. */
-export function vehicleTerrainFacts(unit: {
+/** What `vehicleTerrainFacts` reads, of a unit on the roster or in a battle. */
+export type DrivenChassis = {
   readonly unitType?: string;
   readonly motionType?: string;
-  readonly tonnage?: number;
-  readonly unitQuirks?: readonly string[];
-  readonly terrainGear?: IUnitGameState['terrainGear'];
-}): IVehicleTerrainFacts | undefined {
+} & Partial<
+  Pick<
+    IUnitGameState,
+    | 'tonnage'
+    | 'unitQuirks'
+    | 'terrainGear'
+    | 'isQuad'
+    | 'conversionMode'
+    | 'pendingConversionStepCount'
+    | 'pendingConversionMpCost'
+    | 'criticalSlotManifest'
+    | 'roadBonusLost'
+  >
+>;
+
+/** The facts of what drives on one of these motive types; none for others. */
+export function vehicleTerrainFacts(
+  unit: DrivenChassis,
+): IVehicleTerrainFacts | undefined {
+  const converts = isRuntimeConversionInProgress(unit);
+  if (isQuadVee(unit) && (converts || isDrivingQuadVee(unit))) {
+    const wheels = unit.conversionMode === 'wheeled' || hasQuadVeeWheels(unit);
+    return {
+      motive: wheels ? 'wheeled' : 'tracked',
+      quadVee: converts ? 'converting' : 'driving',
+    };
+  }
   const support = unit.unitType === UnitType.SUPPORT_VEHICLE;
   const motive = unit.motionType?.toLowerCase();
   if (!(support || unit.unitType === UnitType.VEHICLE)) return undefined;
@@ -64,6 +99,7 @@ export function vehicleTerrainFacts(unit: {
     ...(hasQuirk(unit.unitQuirks ?? [], 'scout_bike') && { scoutBike: true }),
     ...(support && unit.terrainGear?.includes('cycle') && { cycle: true }),
     ...(unit.terrainGear?.includes('bulldozer') && { bulldozer: true }),
+    ...(unit.roadBonusLost && { roadBonusLost: true }),
   };
 }
 
@@ -106,6 +142,7 @@ function crossCountry({
   return (
     vehicleTerrain !== undefined &&
     !vehicleTerrain.support &&
+    !vehicleTerrain.quadVee &&
     hasSPA(pilotAbilities ?? [], 'cross_country')
   );
 }
@@ -113,7 +150,7 @@ function crossCountry({
 /**
  * The feature that keeps the mover out of a hex, if any. A mover with no facts
  * is an ordinary combat vehicle. A road in the hex opens it to a combat vehicle
- * (not rough under tracks); support vehicles get no such help.
+ * (not rough under tracks); support vehicles and QuadVees get no such help.
  */
 export function vehicleBarringFeature(
   features: readonly ITerrainFeature[],
@@ -128,7 +165,7 @@ export function vehicleBarringFeature(
     return features.find(isFoliage);
   }
   if (!isMotive(movementType)) return undefined;
-  const combat = facts?.support !== true;
+  const combat = !facts?.support && !facts?.quadVee;
   const superheavy = combat && facts?.superheavy === true;
   const trained = !superheavy && crossCountry(context);
   return features.find((feature) => {
@@ -207,13 +244,23 @@ export function groundEntryBlockedReason({
   ) {
     return undefined;
   }
+  const facts = context.vehicleTerrain;
+  if (
+    facts?.quadVee === 'converting' &&
+    terrain.terrainFeatures.some(
+      ({ type, level }) => type === TerrainType.Water && level > 0,
+    ) &&
+    !terrain.terrainFeatures.some(({ type }) => type === TerrainType.Ice)
+  )
+    return 'Water keeps a converting QuadVee out';
   if (isWalker(movementType, context)) {
     return terrain.terrainFeatures.some((feature) => foliageLevel(feature) > 2)
       ? 'Ultra heavy jungle keeps walking units out'
       : undefined;
   }
+  // A QuadVee that converts to its legs is still held by its tracks.
   const motive =
-    movementType === 'jump' ? context.vehicleTerrain?.motive : movementType;
+    movementType === 'jump' || facts?.quadVee ? facts?.motive : movementType;
   if (!motive) return undefined;
   const barring = vehicleBarringFeature(
     terrain.terrainFeatures,

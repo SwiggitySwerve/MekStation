@@ -4,9 +4,11 @@ import {
   GameEventType,
   GamePhase,
   MovementType,
+  TerrainType,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks';
 import {
@@ -228,4 +230,80 @@ it('counts any lost track or wheel once on a drive roll, and no gyro', () => {
       ['Motive damage', 3],
       ...damage,
     ]);
+});
+
+/** Why the hex ahead is closed to a walk, or 'open', with that terrain in it. */
+function ahead(
+  battle: ICatalogBattle,
+  features: readonly { readonly type: TerrainType; readonly level: number }[],
+  unit = quadVee(battle),
+): string {
+  const { hexes } = battle.session.getGrid();
+  const { q, r } = unit.position;
+  const key = `${q},${r - 1}`;
+  hexes.set(key, { ...hexes.get(key)!, terrain: JSON.stringify(features) });
+  const range = deriveReachableHexes(
+    unit,
+    MovementType.Walk,
+    battle.session.getGrid(),
+    battle.session.getMovementCapability('attacker')!,
+  ).find(({ hex }) => hex.q === q && hex.r === r - 1)!;
+  return range.reachable ? 'open' : (range.blockedReason ?? 'closed');
+}
+
+describe('the ground a QuadVee drives on (Mek.java:5090-5125)', () => {
+  const [ROUGH, LIGHT, HEAVY, SNOW, WATER] = (
+    [
+      [TerrainType.Rough, 1],
+      [TerrainType.LightWoods, 1],
+      [TerrainType.HeavyWoods, 1],
+      [TerrainType.Snow, 2],
+      [TerrainType.Water, 1],
+    ] as const
+  ).map(([type, level]) => ({ type, level }));
+  const DIRT_ROAD = { type: TerrainType.Road, level: 3 };
+
+  it.each([
+    ['tracks through light woods', HARPAGOS, [LIGHT], 'open'],
+    ['tracks over rough ground', HARPAGOS, [ROUGH], 'open'],
+    ['tracks not into heavy woods', HARPAGOS, [HEAVY], /Heavy woods keep/],
+    // A dirt road opens these to a vehicle.
+    ['nor on a road there', HARPAGOS, [HEAVY, DIRT_ROAD], /Heavy woods keep/],
+    ['wheels not into light woods', NOTOS, [LIGHT, DIRT_ROAD], /Light woods/],
+    ['wheels not into rough ground', NOTOS, [ROUGH, DIRT_ROAD], /Rough/],
+    ['wheels not into deep snow', NOTOS, [SNOW], /Deep snow keeps/],
+    ['tracks into water', HARPAGOS, [WATER], 'open'],
+  ])('%s', (_what, unit, features, answer) => {
+    expect(ahead(driving(catalogBattle(unit, 6)), features)).toEqual(
+      answer === 'open' ? 'open' : expect.stringMatching(answer),
+    );
+  });
+
+  it('gets no help from a driver with Cross-Country', () => {
+    const battle = driving(catalogBattle(HARPAGOS, 6));
+    const trained = { ...quadVee(battle), abilities: ['cross_country'] };
+    expect(ahead(battle, [HEAVY], trained)).toMatch(/Heavy woods keep/);
+  });
+
+  it('walks through all of it on its legs', () => {
+    const battle = catalogBattle(NOTOS, 6);
+    while (
+      battle.session.getSession().currentState.phase !== GamePhase.Movement
+    )
+      battle.session.advancePhase();
+    for (const feature of [HEAVY, ROUGH, SNOW, WATER])
+      expect(ahead(battle, [feature])).toBe('open');
+  });
+
+  it.each(['vehicle', 'mek'] as const)(
+    'is held by its tracks, and by water, while it converts: %s',
+    (mode) => {
+      const battle = catalogBattle(HARPAGOS, 6);
+      if (mode === 'mek') driving(battle);
+      convert(battle, mode);
+      expect(ahead(battle, [HEAVY])).toMatch(/Heavy woods keep/);
+      expect(ahead(battle, [WATER])).toMatch(/^Water /);
+      expect(ahead(battle, [])).toBe('open');
+    },
+  );
 });
