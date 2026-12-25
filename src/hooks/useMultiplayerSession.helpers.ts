@@ -300,22 +300,20 @@ function handleHostMigrated(
   migrated: Extract<IServerMessage, { readonly kind: 'HostMigrated' }>,
   context: EventHandlerContext,
 ): void {
+  const { hostPlayerId } = migrated;
   const lobby = context.lobbyStateRef.current;
-  if (lobby) {
-    handleLobbyUpdated(
-      { ...lobby, hostPlayerId: migrated.hostPlayerId },
-      context,
-    );
-  }
-  const name = lobby?.seats.find(
-    (seat) => seat.occupant?.playerId === migrated.hostPlayerId,
-  )?.occupant?.displayName;
+  if (lobby) handleLobbyUpdated({ ...lobby, hostPlayerId }, context);
+  const seat = lobby?.seats.find((s) => s.occupant?.playerId === hostPlayerId);
+  const [who, be] =
+    hostPlayerId === context.auth.playerId
+      ? ['You', 'are']
+      : [seat?.occupant?.displayName ?? 'Another player', 'is'];
   context.setIntentError({
     kind: IntentNoticeKind.HostChanged,
     reason:
-      migrated.hostPlayerId === context.auth.playerId
-        ? 'You are now the host.'
-        : `${name ?? 'Another player'} is now the host.`,
+      migrated.reason === 'first-host-returned'
+        ? `${who} ${be} back and ${be} the host again.`
+        : `${who} ${be} now the host.`,
   });
 }
 

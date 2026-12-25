@@ -61,7 +61,7 @@ import {
   radicalHeatSinksDamaged,
   radicalHeatSinkTarget,
 } from './radicalHeatSinks';
-import { litByOrder, searchlightOrders } from './searchlights';
+import { litByOrder, searchlightOrders } from './searchlightOrders';
 import { armShields, shieldCapacity } from './shields';
 import { getUnitOperability } from './unitOperability';
 

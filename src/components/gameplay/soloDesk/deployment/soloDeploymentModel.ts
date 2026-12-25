@@ -91,6 +91,7 @@ export function forceUnits(
 export const ORDINARY_PLANET = Object.freeze({
   gravity: 1,
   atmosphere: 'standard',
+  temperature: 'normal',
 } as const);
 
 /** What a planet sets in a battle there; nothing where all is ordinary. */

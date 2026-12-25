@@ -38,8 +38,8 @@ import {
   groundedDropShipFootprint,
   groundedDropShipOccupant,
 } from '../unitFootprint';
+import { unitWaterDepth } from '../unitInWater';
 import { getUnitOperability } from '../unitOperability';
-import { standingWaterDepth } from '../waterDepth';
 import { shellBlast } from './blast';
 import { flakBlast, isInFlak, type IFlak } from './flak';
 
@@ -54,20 +54,20 @@ export interface IBlast {
   readonly flak?: IFlak;
 }
 
-/** Levels a unit fills: its feet and its top, water below 0 of the hex. */
-function levelsOf(unit: IUnitGameState, hex: IHex): readonly [number, number] {
+/** Levels a unit fills in the hex: its feet and its top. */
+export function levelsOf(
+  unit: IUnitGameState,
+  grid: IHexGrid,
+  hex: IHex,
+): readonly [number, number] {
   const altitude = unitAltitudeLevels(unit);
-  const floats =
-    unit.combatState?.kind === 'vehicle' ||
-    unit.combatState?.kind === 'platoon';
   const feet =
-    hex.elevation +
-    (altitude || (floats ? 0 : -standingWaterDepth(hex.terrain)));
+    hex.elevation + (altitude || -unitWaterDepth(grid, unit, hex.coord));
   return [feet, feet + physicalAttackUnitHeight(unit)];
 }
 
 /** Whether the unit is there to be hit; an aircraft in flight is above it all. */
-function mayBeStruck(unit: IUnitGameState): boolean {
+export function mayBeStruck(unit: IUnitGameState): boolean {
   return (
     getUnitOperability(unit).onField &&
     !(unit.combatState?.kind === 'aero' && unitAltitudeLevels(unit) > 0)
@@ -77,6 +77,7 @@ function mayBeStruck(unit: IUnitGameState): boolean {
 /** Whether the blast hits a unit in this cell's hex. */
 function isReached(
   unit: IUnitGameState,
+  grid: IHexGrid,
   hex: IHex,
   cell: IBlastCell,
   flak: IFlak | undefined,
@@ -84,7 +85,7 @@ function isReached(
   if (flak)
     return getUnitOperability(unit).onField && isInFlak(unit, hex, cell, flak);
   if (!mayBeStruck(unit)) return false;
-  const [feet, top] = levelsOf(unit, hex);
+  const [feet, top] = levelsOf(unit, grid, hex);
   return cell.level >= feet && cell.level <= top;
 }
 
@@ -173,7 +174,7 @@ export function artilleryBlastEvents(
       if (
         struck.has(id) ||
         !occupies(unit, cell.hex) ||
-        !isReached(unit, hex, cell, flak)
+        !isReached(unit, now, hex, cell, flak)
       )
         continue;
       struck.add(id);
@@ -218,7 +219,9 @@ export function unitsInBlast(
     const cell = cells.find((each) => {
       const hex = grid.hexes.get(coordToKey(each.hex));
       return (
-        hex && occupies(unit, each.hex) && isReached(unit, hex, each, flak)
+        hex &&
+        occupies(unit, each.hex) &&
+        isReached(unit, grid, hex, each, flak)
       );
     });
     return cell ? [{ unitId: unit.id, damage: cell.damage }] : [];

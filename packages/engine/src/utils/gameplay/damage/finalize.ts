@@ -245,6 +245,7 @@ function resolveCriticalHitOutcomeForLocation(options: {
       criticalHitModifier: ctx.criticalHitModifier,
       optionalRules: ctx.optionalRules,
       gyroType: ctx.gyroType,
+      crewSeats: currentState.crewSeats,
     },
   );
 }

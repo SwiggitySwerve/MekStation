@@ -43,7 +43,7 @@ import {
   type IGameSession,
   type IRetreatTriggeredPayload,
 } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';

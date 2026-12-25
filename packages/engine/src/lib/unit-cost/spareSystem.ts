@@ -7,16 +7,27 @@
  * (for Endo Steel with its side) and triple-strength myomer. A quad's legs have
  * location names of their own here.
  */
-import { COCKPIT_DEFINITIONS } from '@/types/construction/CockpitType';
+import type { IUnitSpares } from '@/types/campaign/UnitCombatState';
+
+import {
+  mapGyroType,
+  mapTechBase,
+} from '@/services/units/unitLoaderService/componentMappers';
+import {
+  COCKPIT_DEFINITIONS,
+  getNativeCockpitType,
+} from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { GYRO_DEFINITIONS, GyroType } from '@/types/construction/GyroType';
 import {
   INTERNAL_STRUCTURE_DEFINITIONS,
-  type InternalStructureType,
+  InternalStructureType,
+  mapSerializedStructureType,
 } from '@/types/construction/InternalStructureType';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 
-import { COCKPIT_COST, frameCost, GYRO_COST } from './mechSystemCost';
+import { mechCostSlots, type IMechCostUnit } from './mechCostSlots';
+import { COCKPIT_COST, fellBack, frameCost, GYRO_COST } from './mechSystemCost';
 
 const slug = (text: string): string =>
   text
@@ -51,15 +62,64 @@ export interface ISpareFrame {
   readonly tripleStrength: boolean;
 }
 
-/** `Left Arm Frame (50 Tons, Endo Steel (IS), Triple-Strength)`. */
-export function spareFrameName(frame: ISpareFrame): string | undefined {
+/** The name of a frame without its location, which goes in front. */
+function frameKind(frame: Omit<ISpareFrame, 'location'>): string | undefined {
   const structure = INTERNAL_STRUCTURE_DEFINITIONS.find(
     ({ type }) => type === frame.structure,
   );
   return (
     structure &&
-    `${frame.location} Frame (${frame.tonnage} Tons, ${structure.name}${frame.tripleStrength ? ', Triple-Strength' : ''})`
+    `Frame (${frame.tonnage} Tons, ${structure.name}${frame.tripleStrength ? ', Triple-Strength' : ''})`
   );
+}
+
+/** `Left Arm Frame (50 Tons, Endo Steel (IS), Triple-Strength)`. */
+export function spareFrameName(frame: ISpareFrame): string | undefined {
+  const kind = frameKind(frame);
+  return kind && `${frame.location} ${kind}`;
+}
+
+/**
+ * What stores call the gyro, cockpit and frames of a 'Mech's unit file or saved
+ * design. Left out: a system whose type the file does not name, and the frames
+ * of a unit built from several or with a myomer the name does not tell.
+ */
+export function spareNames(design: Partial<IMechCostUnit>): IUnitSpares {
+  const { tonnage = 0, engine, gyro, cockpit, structure } = design;
+  const gyroType = mapGyroType(gyro?.type ?? '');
+  const gyroName =
+    gyro && !fellBack(gyroType === GyroType.STANDARD, gyro.type)
+      ? spareGyroName(gyroType, engine?.rating ?? 0)
+      : undefined;
+  const cockpitType = getNativeCockpitType(cockpit ?? '');
+  const cockpitName = cockpitType && spareCockpitName(cockpitType);
+  const myomer = mechCostSlots({ techBase: '', ...design, tonnage })
+    .map(({ key }) => key)
+    .filter((key) => /myomer|tsm$/.test(key));
+  const structureType = mapSerializedStructureType(
+    structure?.type ?? '',
+    mapTechBase(design.techBase ?? ''),
+  );
+  const frame =
+    structure &&
+    !structure.typeByLocation &&
+    !structure.locationTonnage &&
+    !fellBack(
+      structureType === InternalStructureType.STANDARD,
+      structure.type,
+    ) &&
+    myomer.every((key) => /^(?:is|cl)?(?:triplestrengthmyomer|tsm)$/.test(key))
+      ? frameKind({
+          tonnage,
+          structure: structureType,
+          tripleStrength: myomer.length > 0,
+        })
+      : undefined;
+  return {
+    ...(gyroName && { gyro: gyroName }),
+    ...(cockpitName && { cockpit: cockpitName }),
+    ...(frame && { frame }),
+  };
 }
 
 const PLACES: ReadonlySet<string> = new Set(

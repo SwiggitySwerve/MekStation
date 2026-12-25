@@ -12,6 +12,7 @@ import type {
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import {
   assignSoloPilot,
+  reseatSoloCrew,
   unassignSoloPilot,
 } from '@/lib/campaign/authority/soloAssignment';
 import { decideSoloHeldPeople } from '@/lib/campaign/authority/soloHeldPeople';
@@ -67,6 +68,9 @@ export async function executeSoloRequest(
       break;
     case 'UnassignPilot':
       unassignSoloPilot(access, command);
+      break;
+    case 'ReseatCrew':
+      reseatSoloCrew(access, command);
       break;
     case 'Hire':
       hireSoloRecruit(access, command);

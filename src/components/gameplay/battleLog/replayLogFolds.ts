@@ -18,6 +18,7 @@ import {
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { vehicleHitPlaceLabel } from '@/components/gameplay/recordSheetLiveFacts';
 import { GameEventType, GamePhase } from '@/types/gameplay';
+import { pilotAfterHit } from '@/utils/gameplay/crewSeats';
 
 /** Steps with nothing to tell on their own: their action or result has a row. */
 const FOLDED: ReadonlySet<GameEventType> = new Set([
@@ -73,14 +74,14 @@ const payloadOf = (event: IGameEvent | undefined): Payload =>
   (event?.payload ?? {}) as Payload;
 
 /** Pilot wounds as the log writes them: "2/6", then "unconscious" or "killed". */
-export function woundsAt({ totalWounds, ...hit }: IPilotHitPayload): string {
+export function woundsAt(hit: IPilotHitPayload): string {
+  const { hits, killed } = pilotAfterHit(hit);
   return [
-    `${totalWounds}/6`,
-    totalWounds >= 6
-      ? 'killed'
-      : hit.knockedOutRoles?.length
-        ? `${knockedOutWords(hit)} unconscious`
-        : knockedOutWords(hit) && 'unconscious',
+    `${hits}/6`,
+    killed && 'killed',
+    hit.knockedOutRoles?.length
+      ? `${knockedOutWords(hit)} unconscious`
+      : !killed && knockedOutWords(hit) && 'unconscious',
   ]
     .filter(Boolean)
     .join(' ');

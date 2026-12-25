@@ -16,6 +16,7 @@ import {
   measureBlkSourceMass,
 } from '../blkSourceMass';
 import { advancedAerospaceTechnologyErrors } from './advancedTechnology';
+import { resolveAdvancedAerospaceEquipmentTech } from './advancedTechnologyEquipment';
 import { validateFixedWingSupportSourceFuel } from './fixedWingSupportFuel';
 import { validateFixedWingSupportSourceArmor } from './fixedWingSupportValidation';
 import { resolveAerospaceSourceArmor } from './sourceArmor';
@@ -100,7 +101,12 @@ export function assessAerospaceSource(
     if (isFixedWingSupportSource(s.unitType)) {
       errors.push(...validateFixedWingSupportSourceFuel(s));
     } else {
-      errors.push(...advancedAerospaceTechnologyErrors(s, { validationYear }));
+      errors.push(
+        ...advancedAerospaceTechnologyErrors(s, {
+          validationYear,
+          resolveEquipmentTech: resolveAdvancedAerospaceEquipmentTech,
+        }),
+      );
     }
     const mass = measureBlkSourceMass(s);
     if (mass) {

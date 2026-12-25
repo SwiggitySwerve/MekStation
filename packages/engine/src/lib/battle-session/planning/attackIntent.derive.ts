@@ -105,6 +105,7 @@ export function deriveWeaponLegalityForTarget({
   minimumRangeApplies,
   weaponRuleBlockedReason,
   rangeEndpoints,
+  placed,
 }: {
   readonly weapons: readonly IWeaponStatus[];
   readonly attacker: IIntentAttackerGeometry;
@@ -125,6 +126,11 @@ export function deriveWeaponLegalityForTarget({
     readonly attacker: IWeaponRangeEndpoint;
     readonly target: IWeaponRangeEndpoint;
   };
+  /** The same units in full: water covers a unit by how it stands in it. */
+  readonly placed?: {
+    readonly attacker: IUnitGameState;
+    readonly target: IUnitGameState;
+  };
 }): readonly ICombatWeaponRangeOption[] {
   const geometry = rangeEndpoints
     ? weaponAttackGeometry(
@@ -142,6 +148,7 @@ export function deriveWeaponLegalityForTarget({
   return deriveCombatWeaponRangeOptions({
     weapons,
     ...geometry,
+    placed,
     attacker: attackerContext,
     grid,
     attackerPosition: attacker.position,
@@ -154,7 +161,11 @@ export function deriveWeaponLegalityForTarget({
 type IntentTargetGeometry = Required<
   Pick<
     Parameters<typeof deriveWeaponLegalityForTarget>[0],
-    'attacker' | 'targetPosition' | 'rangeEndpoints' | 'weaponRuleBlockedReason'
+    | 'attacker'
+    | 'targetPosition'
+    | 'rangeEndpoints'
+    | 'placed'
+    | 'weaponRuleBlockedReason'
   >
 >;
 
@@ -192,6 +203,7 @@ export function intentWeaponGeometry(
             : attackerArcContextFromUnitState(attackerId, from),
         targetPosition: to.position,
         rangeEndpoints: { attacker: from, target: to },
+        placed: { attacker: from, target: to },
         weaponRuleBlockedReason: (weapon) =>
           flightAttackBlockedReason(from, to) ??
           spheroidGunBlockedReason(from, to, weapon),

@@ -84,3 +84,7 @@ export function recordedTorsoTwistFacing(
 ): Facing {
   return getTwistedFacing(facing, torsoTwist === 'left' ? 'right' : 'left');
 }
+
+export function firingArcToString(arc: FiringArc): `${FiringArc}` {
+  return arc;
+}

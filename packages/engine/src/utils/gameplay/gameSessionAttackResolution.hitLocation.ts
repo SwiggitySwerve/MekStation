@@ -12,6 +12,7 @@ import {
   type RangedRules,
 } from '@/types/gameplay/HouseRules';
 
+import { isPopUpMineLauncher, popUpMineMekHit } from './battlearmor/popUpMines';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { type calculateFiringArc } from './firingArc';
 import {
@@ -109,6 +110,13 @@ function hasRecordedTargetPartialCover(
 export function resolveBattleMechHitLocation(
   input: IResolveBattleMechHitLocationInput,
 ): IBattleMechHitLocationOutcome {
+  const { weaponId, weaponName } = input.weaponData;
+  // A mine goes off under the center torso, whatever covers the target.
+  if (isPopUpMineLauncher(weaponId, weaponName))
+    return {
+      hitLocationResult: popUpMineMekHit(input.firingArc),
+      absorbedByPartialCover: false,
+    };
   const called = input.weaponData.calledShotDirection;
   if (called === 'high' || called === 'low') {
     // Neither table strikes what partial cover hides.

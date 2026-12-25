@@ -34,6 +34,7 @@ import {
 import { appendEvent } from '../gameSessionCore';
 import { legHeatSinkCapacity } from '../heat';
 import { createShutdownPSR, resolvePSR } from '../pilotingSkillRolls';
+import { waterUnder } from './waterBoard.test-helpers';
 
 const UNIT_ID = 'p2-heat-unit';
 
@@ -289,7 +290,7 @@ describe('Phase 2.1 heat applied vs removed', () => {
         22,
       );
       const after = resolveHeatPhase(before, controlledRolls([12]), {
-        getWaterDepth: () => 1,
+        board: waterUnder(before, UNIT_ID, 1),
       });
       expect(after.currentState.units[UNIT_ID].heat).toBe(22 - 10 - bonus);
     },
@@ -298,7 +299,7 @@ describe('Phase 2.1 heat applied vs removed', () => {
   it('depth-2 water adds min(capacity, 6) dissipation', () => {
     const before = withHeat(heatPhaseSession(), 25);
     const after = resolveHeatPhase(before, controlledRolls([12]), {
-      getWaterDepth: () => 2,
+      board: waterUnder(before, UNIT_ID, 2),
     });
     expect(after.currentState.units[UNIT_ID].heat).toBe(25 - 10 - 6);
   });
@@ -312,7 +313,7 @@ describe('Phase 2.1 heat applied vs removed', () => {
       withHeat(damaged, 15),
       controlledRolls([12]),
       {
-        getWaterDepth: () => 2,
+        board: waterUnder(damaged, UNIT_ID, 2),
       },
     );
     expect(after.currentState.units[UNIT_ID].heat).toBe(15 - 4 - 4);

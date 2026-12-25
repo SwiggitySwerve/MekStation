@@ -33,6 +33,7 @@ import {
   _resetCoopRuntimeSessions,
   publishCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
+import { setCoopAccessEnded } from '@/lib/campaign/coop/coopSessionEnded';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { createCampaign } from '@/types/campaign/Campaign';
@@ -357,7 +358,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       await openPage([]);
       expect(
         await screen.findByTestId('launch-nobody-can-fight'),
-      ).toHaveTextContent(/None of your units can fight in this battle's air/);
+      ).toHaveTextContent(
+        /None of your units can fight in the air of this battle/,
+      );
       expect(screen.getByText('Missions Page')).toHaveAttribute(
         'href',
         '/gameplay/campaigns/campaign-coop-1/missions',
@@ -390,11 +393,28 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId('coop-launch-mission')).not.toBeInTheDocument();
     expect(screen.queryByTestId('coop-mission-ground')).toBeNull();
+    expect(screen.queryByTestId('coop-mission-hidden')).toBeNull();
     expect(
       screen.getByRole('button', { name: 'Join Mission' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('coop-participation-picker')).toBeInTheDocument();
     expect(mockLaunchCoopMission).not.toHaveBeenCalled();
+  });
+
+  it('tells a guest that the host ended their access', async () => {
+    mockGetCampaign.mockReturnValue({
+      ...makeSoloLaunchCampaign('Ended access'),
+      coopSession: createGuestCoopSession('match-launch-1', 'ABC234'),
+    });
+    await act(async () => {
+      render(<CoopMissionLaunchPage />);
+    });
+    const said = () => screen.queryAllByText(/host ended your access/i);
+    expect(said()).toHaveLength(0);
+    act(() => setCoopAccessEnded('match-launch-1', true));
+    expect(said()).toHaveLength(1);
+    act(() => setCoopAccessEnded('match-launch-1', false));
+    expect(said()).toHaveLength(0);
   });
 
   it.each(['deploy', 'command-hq'] as const)(
@@ -789,6 +809,81 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     expect(mockLaunchCoopMission.mock.calls[0][0].mapConfig.terrain).toBe(
       terrain,
     );
+  });
+
+  it.each([
+    ['open, as before,', '', undefined],
+    [
+      'with hidden information',
+      'identified',
+      { fogOfWar: true, fogDetail: 'identified' },
+    ],
+  ])('launches a co-op mission %s', async (_name, pick, hidden) => {
+    const campaign = makeSoloLaunchCampaign('Hidden');
+    const own = makeForce(campaign.rootForceId, ['u-host-1']);
+    const theirs = makeForce('force-guest', ['u-guest-1']);
+    mockGetCampaign.mockReturnValue({
+      ...campaign,
+      forces: new Map([
+        [own.id, own],
+        [theirs.id, theirs],
+      ]),
+      coopSession: createHostCoopSession('ABC234', 'match-launch-1'),
+    });
+    publishCoopParticipation({
+      matchId: 'match-launch-1',
+      missionId: 'mission-alpha',
+      playerId: 'guest',
+      role: 'guest',
+      choice: 'deploy',
+      forceId: theirs.id,
+    });
+    let page!: ReturnType<typeof render>;
+    const open = async () => {
+      await act(async () => {
+        page = render(<CoopMissionLaunchPage />);
+      });
+    };
+    const setting = () => screen.getByLabelText('Hidden Information');
+    await open();
+    expect(setting()).toHaveValue('');
+    expect(screen.getByTestId('coop-mission-hidden')).toHaveTextContent(
+      /it cannot be corrected or rewound/,
+    );
+    fireEvent.change(setting(), { target: { value: pick } });
+    // A reload keeps the choice.
+    page.unmount();
+    await open();
+    expect(setting()).toHaveValue(pick);
+
+    const launchButton = await screen.findByTestId('coop-launch-mission');
+    await waitFor(() => expect(launchButton).not.toBeDisabled());
+    // Only a campaign with a shared log can start a shared battle.
+    const head = { branchId: 'main', revision: 3, effectiveGeneration: 1 };
+    const reply = (body: object) =>
+      ({ ok: true, status: 200, json: async () => body }) as Response;
+    const answer = global.fetch;
+    global.fetch = async (url, init) => {
+      if (String(url).endsWith('/head'))
+        return reply({ kind: 'head', ...head });
+      if (String(url).endsWith('/launch-authority'))
+        return reply({ kind: 'current', head });
+      return answer(url, init);
+    };
+    try {
+      await act(async () => {
+        launchButton.click();
+      });
+    } finally {
+      global.fetch = answer;
+    }
+    expect(mockLaunchCoopMission.mock.calls[0][3].mission.hidden).toEqual(
+      hidden,
+    );
+    // The contract's next battle, by the same link, is open again.
+    page.unmount();
+    await open();
+    expect(setting()).toHaveValue('');
   });
 
   it('launches a co-op mission and has the server settle it', async () => {
@@ -1524,6 +1619,27 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(launch).toBeEnabled();
   });
 
+  it("does not take what stood before for the answer to the host's own pick", async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('deploy')));
+    const launch = screen.getByTestId('coop-launch-mission');
+    await waitFor(() => expect(launch).toBeEnabled());
+
+    const hq = screen.getByTestId('participation-command-hq');
+    fireEvent.click(hq);
+    // Another player's pick sends every record again, this one's old one too.
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    expect(hq).toHaveAttribute('aria-pressed', 'true');
+    expect(launch).toBeDisabled();
+
+    await act(async () => socket.inject(refusal('lost-race')));
+    expect(hq).toHaveAttribute('aria-pressed', 'false');
+    expect(launch).toBeEnabled();
+  });
+
   /** Launch is open: both play, and the host now sends the guest to Command HQ. */
   async function hostMovesGuestToCommandHq() {
     const { rootForce } = await mountHost();
@@ -1610,6 +1726,23 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(launch).toBeEnabled();
   });
 
+  it('says the chosen ground again after a drop, for a server that restarted', async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    fireEvent.change(screen.getByLabelText('Terrain'), {
+      target: { value: 'heavy_woods' },
+    });
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    await act(async () => sockets[1].open());
+    // As a default, so a pick the server still holds stays.
+    expect(participations(sockets[1])).toEqual([
+      expect.objectContaining({ asDefault: true, ground: 'Heavy Woods' }),
+    ]);
+  });
+
   it('sends nothing again after a drop when the server has answered', async () => {
     const { rootForce } = await mountHost();
     const [socket] = sockets;
@@ -1689,6 +1822,67 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
     await act(async () => socket.inject(ownPick('force-guest', 'deploy')));
     expect(screen.getByTestId('mission-force-own')).toHaveValue('force-guest');
+  });
+
+  it('tells a guest which other guest picked what', async () => {
+    const others = ['Ann', 'Bo'].map((name, index) => ({
+      participantId: `pid-guest-${index + 2}`,
+      isGameMaster: false,
+      displayName: name,
+      connected: true,
+    }));
+    const member = { isGameMaster: false, displayName: 'Me', connected: true };
+    const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(
+      async (url) =>
+        ({
+          ok: String(url).endsWith(`/matches/${MATCH}/participants`),
+          status: 200,
+          json: async () => ({
+            campaignId: CAMPAIGN,
+            participants: [
+              { ...member, participantId: 'pid-gm-1', isGameMaster: true },
+              { ...member, participantId: 'pid-guest-1' },
+              ...others,
+            ],
+          }),
+        }) as Response,
+    );
+    storeCoopCampaignToken({
+      matchId: MATCH,
+      playerId: 'pid-guest-1',
+      wireToken: 'wire',
+      displayName: 'Me',
+    });
+    mockGetCampaign.mockReturnValue({
+      ...makeSoloLaunchCampaign('Two guests'),
+      forces: new Map([
+        ['force-guest', makeForce('force-guest', ['u-guest-1'])],
+      ]),
+      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+    });
+    try {
+      await act(async () => {
+        render(<CoopMissionLaunchPage />);
+      });
+      act(() =>
+        publishCoopParticipation({
+          matchId: MATCH,
+          playerId: 'pid-guest-3',
+          role: 'guest',
+          missionId: 'mission-alpha',
+          choice: 'deploy',
+          forceId: 'force-guest',
+        }),
+      );
+      const forces = await screen.findByTestId('mission-forces');
+      await waitFor(() =>
+        expect(forces).toHaveTextContent('Bo: Force force-guest'),
+      );
+      expect(forces).toHaveTextContent('Ann: Not Picked Yet');
+      expect(forces).not.toHaveTextContent(/The Other Player|Me:/);
+    } finally {
+      fetchMock.mockRestore();
+    }
   });
 
   it('says the ground the host chooses, and keeps it over a reload', async () => {

@@ -17,6 +17,7 @@ import type {
 
 import { STRUCTURE_ALONE } from '@/types/unit/AerospaceArcTypes';
 import { plural } from '@/utils/formatting/plural';
+import { pilotAfterHit } from '@/utils/gameplay/crewSeats';
 import {
   PLATOON_LOCATION,
   trooperIndexOf,
@@ -116,12 +117,15 @@ export function formatPilotHitEntry(
 ): string {
   const target = resolveUnitName(payload.unitId);
   const cause = payload.source.replace(/_/g, ' ');
-  if (payload.totalWounds >= 6) {
-    return `Pilot killed · ${target} (${payload.totalWounds} wounds, ${cause})`;
-  }
   const out = knockedOutWords(payload);
   const conscious = out ? ` — ${out} unconscious` : '';
-  return `${payload.knockedOutRoles ? 'Crew' : 'Pilot'} takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${payload.totalWounds}/6 wounds, ${cause})${conscious}`;
+  const { hits, killed } = pilotAfterHit(payload);
+  if (killed) {
+    // Of a crew the others may live on, awake or not.
+    const others = payload.pilotExtraHits ? conscious : '';
+    return `Pilot killed · ${target} (${hits} wounds, ${cause})${others}`;
+  }
+  return `${payload.knockedOutRoles ? 'Crew' : 'Pilot'} takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${hits}/6 wounds, ${cause})${conscious}`;
 }
 
 /**
@@ -175,7 +179,7 @@ export function humanCause(cause: string): string {
  * BattleTech canon.
  */
 export function isPilotKilled(payload: IPilotHitPayload): boolean {
-  return payload.totalWounds >= 6;
+  return pilotAfterHit(payload).killed;
 }
 
 /**

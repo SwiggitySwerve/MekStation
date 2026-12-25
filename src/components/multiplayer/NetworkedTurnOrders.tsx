@@ -28,7 +28,7 @@ import {
   type GameSide,
   type IUnitToken,
 } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
