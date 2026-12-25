@@ -5,7 +5,7 @@ import {
   UNIT_QUIRK_IDS,
   calculatePSRModifiers,
   PSRTrigger,
-  createDamagePSR,
+  createPlainPSR,
   createFlankingAndTurningPSR,
   createLegDamagePSR,
   createRubblePSR,
@@ -27,7 +27,7 @@ describe('Piloting Skill Rolls', () => {
         5,
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [UNIT_QUIRK_IDS.EASY_TO_PILOT],
@@ -83,7 +83,7 @@ describe('Piloting Skill Rolls', () => {
         [UNIT_QUIRK_IDS.UNBALANCED],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [UNIT_QUIRK_IDS.UNBALANCED],
@@ -107,7 +107,7 @@ describe('Piloting Skill Rolls', () => {
         [UNIT_QUIRK_IDS.NO_ARMS],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [UNIT_QUIRK_IDS.NO_ARMS],
@@ -140,7 +140,7 @@ describe('Piloting Skill Rolls', () => {
       );
       const outOfControlMods = calculatePSRModifiers(
         {
-          ...createDamagePSR('unit-1'),
+          ...createPlainPSR('unit-1'),
           reasonCode: PSRTrigger.OutOfControl,
           triggerSource: PSRTrigger.OutOfControl,
         },
@@ -150,7 +150,7 @@ describe('Piloting Skill Rolls', () => {
         ['maneuvering_ace'],
       );
       const damageMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],
@@ -183,7 +183,7 @@ describe('Piloting Skill Rolls', () => {
 
     it('should apply Animal Mimicry only to quad Mek PSRs', () => {
       const quadMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],
@@ -191,7 +191,7 @@ describe('Piloting Skill Rolls', () => {
         true,
       );
       const bipedMods = calculatePSRModifiers(
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         [],

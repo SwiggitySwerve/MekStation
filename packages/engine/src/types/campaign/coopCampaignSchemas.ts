@@ -19,10 +19,6 @@ import type { IGuestProposal } from './CoopCampaign';
 
 import { CampaignIntentSchema } from './campaignSyncSchemas';
 
-// =============================================================================
-// Guest proposal schema
-// =============================================================================
-
 /**
  * The schema for an `IGuestProposal`. The wrapped `intent` reuses CO1's
  * `CampaignIntentSchema` discriminated union, so a malformed intent
@@ -36,10 +32,6 @@ const GuestProposalSchema = z.object({
   ts: z.string().min(1),
   intent: CampaignIntentSchema,
 });
-
-// =============================================================================
-// Boundary helpers
-// =============================================================================
 
 /**
  * Parse an untrusted candidate into a typed `IGuestProposal`, or `null`

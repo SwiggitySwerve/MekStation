@@ -456,7 +456,6 @@ test('E2E-34 a client-supplied roll cannot influence the result and viewers see 
     // One server roll, identical for both viewers, and never the client's.
     expect(hostInitiative).toEqual(guestInitiative);
     expect(hostInitiative).not.toContain(CLIENT_ROLL);
-    expect(guestInitiative).not.toContain(CLIENT_ROLL);
     expect(readStore(match.matchId).eventCount).toBeGreaterThan(
       before.eventCount,
     );

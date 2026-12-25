@@ -1,9 +1,6 @@
 /**
  * Result Type — shared discriminated union for fallible operations.
  *
- * This file owns the canonical `ResultType<T, E>` and `AsyncResult<T, E>`
- * type definitions.
- *
  * @example
  * ```typescript
  * import type { ResultType } from '@/types/common/result';

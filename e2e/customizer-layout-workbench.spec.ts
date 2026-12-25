@@ -556,7 +556,6 @@ test('critical locations fit below pinned tools and offer one phone location pil
     for (const swatch of await key.locator('[aria-hidden="true"]').all()) {
       const box = (await swatch.boundingBox())!;
       expect(box.width).toBe(14);
-      expect(box.height).toBeGreaterThanOrEqual(12);
       expect(box.height).toBe(12);
     }
     for (const label of await key.locator('span').all()) {

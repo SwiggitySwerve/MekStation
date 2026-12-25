@@ -21,28 +21,6 @@ test.describe('GameplayLayout slot identity @smoke @game @wave-7-gate', () => {
     await session.waitForGameLoaded();
   });
 
-  test('root layout container resolves exactly once', async ({ page }) => {
-    // A second copy of this id would mean two battle screens on top of each
-    // other.
-    const roots = page.locator('[data-testid="gameplay-layout"]');
-    await expect(roots).toHaveCount(1);
-  });
-
-  test('main content slot resolves exactly once', async ({ page }) => {
-    const mainContent = page.locator('[data-testid="gameplay-main-content"]');
-    await expect(mainContent).toHaveCount(1);
-  });
-
-  test('map-center slot (map-panel) resolves exactly once', async ({
-    page,
-  }) => {
-    // The map is the canonical center slot — its identity is the most
-    // load-bearing for hex-click coordinate routing.
-    const mapPanel = page.locator('[data-testid="map-panel"]');
-    await expect(mapPanel).toHaveCount(1);
-    await expect(mapPanel.first()).toBeVisible();
-  });
-
   test('right-tray slot (record-sheet-panel) resolves on desktop width', async ({
     page,
   }) => {
@@ -51,10 +29,7 @@ test.describe('GameplayLayout slot identity @smoke @game @wave-7-gate', () => {
     // the one edge panel only when the player inspects a unit. Phones use
     // the drawer instead and never render this desktop slot.
     const recordSheet = page.locator('[data-testid="record-sheet-panel"]');
-    if (!(await page.getByTestId('desktop-battle').isVisible())) {
-      expect(await recordSheet.count()).toBeLessThanOrEqual(1);
-      return;
-    }
+    await expect(page.getByTestId('desktop-battle')).toBeVisible();
     await expect(recordSheet).toHaveCount(0);
 
     // Focus the Atlas from the turn order, then inspect it.
@@ -85,6 +60,9 @@ test.describe('GameplayLayout slot identity @smoke @game @wave-7-gate', () => {
     // inside list containers and are list items, not slots.
     const rootHandle = page.locator('[data-testid="gameplay-layout"]');
     await expect(rootHandle).toHaveCount(1);
+    await expect(page.getByTestId('gameplay-main-content')).toHaveCount(1);
+    await expect(page.getByTestId('map-panel')).toHaveCount(1);
+    await expect(page.getByTestId('map-panel')).toBeVisible();
 
     const allIds = await rootHandle
       .locator('[data-testid]')
@@ -101,6 +79,7 @@ test.describe('GameplayLayout slot identity @smoke @game @wave-7-gate', () => {
     const structuralSlots = [
       'gameplay-main-content',
       'map-panel',
+      'tactical-action-dock',
       'record-sheet-panel',
       'resize-handle',
     ];

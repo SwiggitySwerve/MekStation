@@ -64,12 +64,11 @@ function parseAnswer(
     : { kind: 'bound', unitSource: source, design, digest };
 }
 
-function refusalMessage(payload: unknown, status: number): string | null {
+function refusalMessage(payload: unknown): string | null {
   return isRecord(payload) &&
     payload.kind === 'refused' &&
     typeof payload.message === 'string' &&
-    payload.message.length > 0 &&
-    status !== 200
+    payload.message.length > 0
     ? payload.message
     : null;
 }
@@ -140,7 +139,7 @@ async function askAlone(
   }
   if (response.status !== 200)
     return refused(
-      refusalMessage(payload, response.status) ??
+      refusalMessage(payload) ??
         `assigned design request returned ${response.status}`,
     );
   return (
@@ -190,7 +189,7 @@ async function askTogether(
     if (response.status >= 500 || response.status === 413) return null;
     const payload: unknown = await response.json();
     if (response.status !== 200) {
-      const message = refusalMessage(payload, response.status);
+      const message = refusalMessage(payload);
       return message === null ? null : asked.map(() => refused(message));
     }
     if (!isRecord(payload)) return null;

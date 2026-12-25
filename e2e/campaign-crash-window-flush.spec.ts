@@ -34,7 +34,7 @@ import {
   installBrowserDiagnostics,
   isFatalBrowserDiagnosticEvent,
   type BrowserDiagnosticEvent,
-} from './helpers';
+} from './helpers/browserDiagnostics';
 import {
   advanceDayInUi,
   campaignDateText,

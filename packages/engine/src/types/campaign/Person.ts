@@ -1,12 +1,5 @@
 /**
- * Injury types for campaign personnel.
- *
- * After the legacy person god-type was deleted in
- * `wire-iperson-hard-cutover` PR5, this module shrank to just the
- * injury value-type plus its factory. Both are consumed by the
- * medical helpers and the campaign roster entry
- * (`ICampaignRosterEntry.injuries`), neither of which needs anything
- * beyond IInjury / createInjury.
+ * Injury value type for campaign personnel.
  *
  * @module campaign/Person
  */

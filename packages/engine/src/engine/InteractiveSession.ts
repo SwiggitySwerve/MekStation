@@ -104,15 +104,15 @@ import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 import type { IAdaptedUnit, IAvailableActions } from './types';
 
-import { CombatOutcomeJournal } from './combatOutcomeJournal';
+import {
+  CombatOutcomeJournal,
+  type IOutcomePublicationStorage,
+} from './combatOutcomeJournal';
 import { seedHexTerrainFromGrid } from './GameEngine.helpers';
 import {
   computeInteractiveSessionIndirectFireContext,
   getInteractiveSessionAvailableActions,
-  getInteractiveSessionGrid,
   getInteractiveSessionMovementCapability,
-  getInteractiveSessionSession,
-  getInteractiveSessionState,
   getInteractiveSessionUnitWeapons,
 } from './InteractiveSession.accessors';
 import { applyInteractiveSessionFlight } from './InteractiveSession.actions.flight';
@@ -159,7 +159,6 @@ import {
   hydrateRecoverableSessionFromMatchLog,
   hydrateSessionFromMatchLog,
   loadSessionOutcomePublication,
-  type OutcomePublicationStorage,
   type MatchLogHydrationStorage,
 } from './InteractiveSession.persistence';
 import {
@@ -275,7 +274,7 @@ export class InteractiveSession
   private readonly d6Roller?: D6Roller;
   private startedAt: string;
   private readonly outcomeJournal = new CombatOutcomeJournal();
-  private outcomePublicationStorage: OutcomePublicationStorage | undefined =
+  private outcomePublicationStorage: IOutcomePublicationStorage | undefined =
     getInteractiveSessionHost()?.matchLog;
 
   /** Scratch flag: finalize state on game-over but never touch the bus. */
@@ -626,7 +625,7 @@ export class InteractiveSession
   static async fromSessionAsync(
     session: IGameSession,
     readCustom?: ReadCustomCombatDefinition,
-    publicationStorage?: OutcomePublicationStorage,
+    publicationStorage?: IOutcomePublicationStorage,
     assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
   ): Promise<InteractiveSession> {
     // Refuse a changed identity or settings before resolving any design.
@@ -654,7 +653,7 @@ export class InteractiveSession
   static async fromLocalSessionWithUnits(
     session: IGameSession,
     adapted: readonly IAdaptedUnit[],
-    publicationStorage?: OutcomePublicationStorage,
+    publicationStorage?: IOutcomePublicationStorage,
   ): Promise<InteractiveSession> {
     const playerAdapted = adapted.filter((u) => u.side === GameSide.Player);
     const opponentAdapted = adapted.filter((u) => u.side === GameSide.Opponent);
@@ -705,14 +704,14 @@ export class InteractiveSession
   }
 
   getState = (): IGameState => {
-    return getInteractiveSessionState(this.runtimeContext);
+    return this.runtimeContext.getSession().currentState;
   };
 
   /** A phase pass and an AI order must use the same effective roster. */
   getActiveUnitId = (): string | null => getActivePhaseUnitId(this.session);
 
   getSession = (): IGameSession => {
-    return getInteractiveSessionSession(this.runtimeContext);
+    return this.runtimeContext.getSession();
   };
 
   appendEvent = (event: IGameEvent): void => {
@@ -769,7 +768,7 @@ export class InteractiveSession
    * with simulation outcomes.
    */
   getGrid = (): IHexGrid => {
-    return getInteractiveSessionGrid(this.runtimeContext);
+    return this.runtimeContext.grid;
   };
 
   getAvailableActions = (unitId: string): IAvailableActions => {
@@ -1262,7 +1261,7 @@ export async function recoverInteractiveSession(
 ): Promise<InteractiveSession> {
   const session = await hydrateRecoverableSessionFromMatchLog(matchId, storage);
   const acknowledge = storage.acknowledgeOutcomePublication;
-  const publicationStorage: OutcomePublicationStorage = {
+  const publicationStorage: IOutcomePublicationStorage = {
     getOutcomePublication: (publicationMatchId, terminalEventId) =>
       storage.getOutcomePublication?.(publicationMatchId, terminalEventId) ??
       Promise.resolve(undefined),
