@@ -247,7 +247,7 @@ function deltaToFinalStatus(
  * The dice are the campaign's own for this battle and unit. No dice are rolled
  * for any other unit, or without a campaign.
  */
-function squadWreckIsLost(
+export function squadWreckIsLost(
   delta: IUnitCombatDelta,
   matchId: string,
   campaign: SalvageDiceCampaign | undefined,

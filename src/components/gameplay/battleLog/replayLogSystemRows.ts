@@ -25,6 +25,7 @@ import type {
 
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
+import { clearedInTheOpen } from '@/lib/battle-session/hiddenMinefields';
 import { GameEventType } from '@/types/gameplay';
 import {
   ammoDumpOrderBin,
@@ -255,8 +256,9 @@ function buildRow(
 ): SystemRow | undefined {
   const actor = unit((event.payload as { unitId?: string }).unitId);
   switch (event.type) {
-    // Only a detonation and a field a probe revealed are public. Laying and
-    // clearing mines stays unspecific so the row cannot give a hidden field away.
+    // Only a detonation, a field a probe revealed and one cleared in the open
+    // are public. Anything else stays unspecific so the row cannot give a
+    // hidden field away.
     case GameEventType.MinefieldChanged: {
       const p = event.payload as IMinefieldChangedPayload;
       const exploded =
@@ -265,6 +267,11 @@ function buildRow(
         return {
           icon: 'status',
           text: `Minefield: found ${p.hex.q},${p.hex.r}`,
+        };
+      if (clearedInTheOpen(p) && p.hex)
+        return {
+          icon: 'status',
+          text: `Minefield: cleared ${p.hex.q},${p.hex.r}`,
         };
       return exploded && p.hex
         ? {

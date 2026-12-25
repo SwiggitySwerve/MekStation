@@ -131,11 +131,11 @@ export function correctableBattles(
  */
 function salvageChange(
   db: Database.Database,
+  { campaignId, body }: SerializedCampaign,
   save: ICampaignBattleSave,
-  waiting: readonly ICombatOutcome[],
   gone: readonly string[],
 ): number {
-  const { campaignId, body } = save.record;
+  const waiting = body.pendingBattleOutcomes ?? [];
   const salvageOf = (outcome: ICombatOutcome): number =>
     battleConsequences(campaignId, body, outcome).salvageValue;
   const resultOf = (id: string, from: ICampaignBattleSave | null) =>
@@ -247,8 +247,8 @@ export async function correctCountedBattle({
         before,
         salvageChange: salvageChange(
           db,
+          envelope,
           save,
-          body.pendingBattleOutcomes ?? [],
           battlesGone(
             saved,
             current.body,

@@ -24,6 +24,7 @@ import {
   resolveBattleArmorArmorSelection,
   resolveBattleArmorSourceArmorTech,
 } from '@/utils/construction/battlearmor/armorSelection';
+import { unmountedManipulators } from '@/utils/construction/battlearmor/manipulators';
 import {
   BA_MECHANICAL_JUMP_BOOSTER_INTERNAL_NAME,
   deduplicateBattleArmorSlotlessMotiveLines,
@@ -246,8 +247,13 @@ export function exportBattleArmorUnit(
       unit.squadSize,
       errors,
     );
+    const squadBlock = blockOrder[0];
+    for (const { line } of unmountedManipulators(
+      unit,
+      (blocks[squadBlock] ?? []).map((line) => ({ equipmentId: line })),
+    ))
+      (blocks[squadBlock] ??= []).push(line);
     if (shouldSynthesizeMechanicalJumpBooster(unit)) {
-      const squadBlock = blockOrder[0];
       if (!blocks[squadBlock]) blocks[squadBlock] = [];
       blocks[squadBlock].push(
         `${BA_MECHANICAL_JUMP_BOOSTER_INTERNAL_NAME}:Body`,

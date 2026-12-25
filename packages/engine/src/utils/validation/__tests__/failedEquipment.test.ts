@@ -24,9 +24,6 @@
  * - equipment/EquipmentType.java:860-911
  */
 
-import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
@@ -44,6 +41,8 @@ import {
   isIgnoredFailedEquipment,
   type FailedEquipmentProfile,
 } from '@/utils/validation/failedEquipment';
+
+import pinned from './failedEquipment.pinned-sources.json';
 
 const blkParser = new BlkParserService();
 const mtfParser = new MTFParserService();
@@ -1061,506 +1060,492 @@ describe('pinned MegaMek native identity & AmmoType MunitionMutator close-miss c
   });
 });
 
-const PINNED_MM_DATA_DIR = 'E:/Projects/Personal/mm-data';
-const PINNED_MM_DATA_SHA = '50f7efef0c9f775b0258f8283525ed4f906e1985';
-const hasPinnedMmData = existsSync(PINNED_MM_DATA_DIR);
-
+/** The text of an official unit file at the pinned mm-data commit. */
 function readPinnedMmData(relPath: string): string {
-  return execFileSync(
-    'git',
-    ['-C', PINNED_MM_DATA_DIR, 'show', `${PINNED_MM_DATA_SHA}:${relPath}`],
-    { encoding: 'utf8' },
-  );
+  const source = new Map(Object.entries(pinned.sources)).get(relPath);
+  if (source === undefined) throw new Error(`not in the fixture: ${relPath}`);
+  return source;
 }
 
-const describePinned = hasPinnedMmData ? describe : describe.skip;
+describe('representative real pinned mm-data units and edited copies', () => {
+  const realBlkCases: ReadonlyArray<{
+    readonly label: string;
+    readonly path: string;
+    readonly expectedProfile: FailedEquipmentProfile | undefined;
+    readonly injectTag: string;
+    readonly supportsSlotless: boolean;
+  }> = [
+    {
+      label: 'Tank with slotless CLCASE (Epona Pursuit Tank E)',
+      path: 'data/mekfiles/vehicles/3060u/Epona Pursuit Tank E.blk',
+      expectedProfile: 'tank',
+      injectTag: 'Turret Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'VTOL (Ferret Light Scout VTOL)',
+      path: 'data/mekfiles/vehicles/3039u/Ferret Light Scout VTOL.blk',
+      expectedProfile: 'tank',
+      injectTag: 'Front Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'SupportTank with unsupported-mass items (Buffel VII)',
+      path: 'data/mekfiles/vehicles/3075 Support tanks/Buffel VII Engineering Support Vehicle (Cargo).blk',
+      expectedProfile: 'tank',
+      injectTag: 'Body Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label:
+        'SupportTank with Dumper & Basic Fire Control (Brunel Dump Truck AC20)',
+      path: 'data/mekfiles/vehicles/Operation Klondike/Brunel Dump Truck AC20.blk',
+      expectedProfile: 'tank',
+      injectTag: 'Body Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'LargeSupportTank (Dromedary Water Transport)',
+      path: 'data/mekfiles/vehicles/3075 Support tanks/Dromedary Water Transport.blk',
+      expectedProfile: 'tank',
+      injectTag: 'Body Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'SupportVTOL (Tonbo Superheavy Transport)',
+      path: 'data/mekfiles/vehicles/3085u/Cutting Edge/Tonbo Superheavy Transport.blk',
+      expectedProfile: 'tank',
+      injectTag: 'Body Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'AeroSpaceFighter (Star Dagger S-2B)',
+      path: 'data/mekfiles/fighters/FR 2765/Kurita/Star Dagger S-2B.blk',
+      expectedProfile: 'aero',
+      injectTag: 'Nose Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'ConvFighter (Boeing Jump Bomber)',
+      path: 'data/mekfiles/convfighter/3039u/Boeing Jump Bomber.blk',
+      expectedProfile: 'aero',
+      injectTag: 'Nose Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'FixedWingSupport (Boomerang Spotter Plane)',
+      path: 'data/mekfiles/convfighter/3039u/Boomerang Spotter Plane.blk',
+      expectedProfile: 'tank',
+      injectTag: 'Nose Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'SmallCraft (Dragonstar Assault Transport)',
+      path: 'data/mekfiles/smallcraft/HBHK/Dragonstar Assault Transport (3060).blk',
+      expectedProfile: 'aero',
+      injectTag: 'Nose Equipment',
+      supportsSlotless: false,
+    },
+    {
+      label: 'DropShip (Gaajian System Patrol Boat)',
+      path: 'data/mekfiles/dropships/HBHK/Gaajian System Patrol Boat (3060).blk',
+      expectedProfile: 'aero',
+      injectTag: 'Nose Equipment',
+      supportsSlotless: false,
+    },
+    {
+      label: 'JumpShip (Comitatus JumpShip)',
+      path: 'data/mekfiles/jumpships/3057R/Clan/Comitatus JumpShip (2995).blk',
+      expectedProfile: 'aero',
+      injectTag: 'Nose Equipment',
+      supportsSlotless: false,
+    },
+    {
+      label: 'WarShip (Aegis Heavy Cruiser 2843)',
+      path: 'data/mekfiles/warship/3057/Clan/Aegis Heavy Cruiser (2843).blk',
+      expectedProfile: 'aero',
+      injectTag: 'Nose Equipment',
+      supportsSlotless: false,
+    },
+    {
+      label: 'SpaceStation (Crucible Station)',
+      path: 'data/mekfiles/spacestation/HB HL/Crucible Station.blk',
+      expectedProfile: 'aero',
+      injectTag: 'Nose Equipment',
+      supportsSlotless: false,
+    },
+    {
+      label: 'IS BattleArmor with slotless (Achileus BA)',
+      path: 'data/mekfiles/battlearmor/3058Uu/Achileus BA (Sqd 4) [Laser].blk',
+      expectedProfile: 'ba',
+      injectTag: 'Squad Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'Clan BattleArmor with Point Equipment (Elemental BA Headhunter)',
+      path: 'data/mekfiles/battlearmor/3058Uu/Elemental BA (Headhunter) (Sqd4).blk',
+      expectedProfile: 'ba',
+      injectTag: 'Point Equipment',
+      supportsSlotless: true,
+    },
+    {
+      label: 'ProtoMek (Gorgon 6)',
+      path: 'data/mekfiles/protomeks/3145/NTNU/Gorgon 6.blk',
+      expectedProfile: 'protomek',
+      injectTag: 'Torso Equipment',
+      supportsSlotless: false,
+    },
+    {
+      label: 'ProtoMek (Centaur 4)',
+      path: 'data/mekfiles/protomeks/3060/Centaur 4.blk',
+      expectedProfile: 'protomek',
+      injectTag: 'Torso Equipment',
+      supportsSlotless: false,
+    },
+    {
+      label: 'ProtoMek Quad (Basilisk ProtoMech (Quad) - ProtoQuadMeleeSystem)',
+      path: 'data/mekfiles/protomeks/WoR/Basilisk ProtoMech (Quad).blk',
+      expectedProfile: 'protomek',
+      injectTag: 'Torso Equipment',
+      supportsSlotless: false,
+    },
+    {
+      label: 'Infantry (Foot Platoon AFFS)',
+      path: 'data/mekfiles/infantry/AFFS/Foot Platoon (AFFS) (Flamer 3067+).blk',
+      expectedProfile: undefined,
+      injectTag: 'Field Guns Equipment',
+      supportsSlotless: false,
+    },
+  ];
 
-describePinned(
-  'representative real pinned mm-data units and edited copies',
-  () => {
-    const realBlkCases: ReadonlyArray<{
-      readonly label: string;
-      readonly path: string;
-      readonly expectedProfile: FailedEquipmentProfile | undefined;
-      readonly injectTag: string;
-      readonly supportsSlotless: boolean;
-    }> = [
-      {
-        label: 'Tank with slotless CLCASE (Epona Pursuit Tank E)',
-        path: 'data/mekfiles/vehicles/3060u/Epona Pursuit Tank E.blk',
-        expectedProfile: 'tank',
-        injectTag: 'Turret Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label: 'VTOL (Ferret Light Scout VTOL)',
-        path: 'data/mekfiles/vehicles/3039u/Ferret Light Scout VTOL.blk',
-        expectedProfile: 'tank',
-        injectTag: 'Front Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label: 'SupportTank with unsupported-mass items (Buffel VII)',
-        path: 'data/mekfiles/vehicles/3075 Support tanks/Buffel VII Engineering Support Vehicle (Cargo).blk',
-        expectedProfile: 'tank',
-        injectTag: 'Body Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label:
-          'SupportTank with Dumper & Basic Fire Control (Brunel Dump Truck AC20)',
-        path: 'data/mekfiles/vehicles/Operation Klondike/Brunel Dump Truck AC20.blk',
-        expectedProfile: 'tank',
-        injectTag: 'Body Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label: 'LargeSupportTank (Dromedary Water Transport)',
-        path: 'data/mekfiles/vehicles/3075 Support tanks/Dromedary Water Transport.blk',
-        expectedProfile: 'tank',
-        injectTag: 'Body Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label: 'SupportVTOL (Tonbo Superheavy Transport)',
-        path: 'data/mekfiles/vehicles/3085u/Cutting Edge/Tonbo Superheavy Transport.blk',
-        expectedProfile: 'tank',
-        injectTag: 'Body Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label: 'AeroSpaceFighter (Star Dagger S-2B)',
-        path: 'data/mekfiles/fighters/FR 2765/Kurita/Star Dagger S-2B.blk',
-        expectedProfile: 'aero',
-        injectTag: 'Nose Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label: 'ConvFighter (Boeing Jump Bomber)',
-        path: 'data/mekfiles/convfighter/3039u/Boeing Jump Bomber.blk',
-        expectedProfile: 'aero',
-        injectTag: 'Nose Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label: 'FixedWingSupport (Boomerang Spotter Plane)',
-        path: 'data/mekfiles/convfighter/3039u/Boomerang Spotter Plane.blk',
-        expectedProfile: 'tank',
-        injectTag: 'Nose Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label: 'SmallCraft (Dragonstar Assault Transport)',
-        path: 'data/mekfiles/smallcraft/HBHK/Dragonstar Assault Transport (3060).blk',
-        expectedProfile: 'aero',
-        injectTag: 'Nose Equipment',
-        supportsSlotless: false,
-      },
-      {
-        label: 'DropShip (Gaajian System Patrol Boat)',
-        path: 'data/mekfiles/dropships/HBHK/Gaajian System Patrol Boat (3060).blk',
-        expectedProfile: 'aero',
-        injectTag: 'Nose Equipment',
-        supportsSlotless: false,
-      },
-      {
-        label: 'JumpShip (Comitatus JumpShip)',
-        path: 'data/mekfiles/jumpships/3057R/Clan/Comitatus JumpShip (2995).blk',
-        expectedProfile: 'aero',
-        injectTag: 'Nose Equipment',
-        supportsSlotless: false,
-      },
-      {
-        label: 'WarShip (Aegis Heavy Cruiser 2843)',
-        path: 'data/mekfiles/warship/3057/Clan/Aegis Heavy Cruiser (2843).blk',
-        expectedProfile: 'aero',
-        injectTag: 'Nose Equipment',
-        supportsSlotless: false,
-      },
-      {
-        label: 'SpaceStation (Crucible Station)',
-        path: 'data/mekfiles/spacestation/HB HL/Crucible Station.blk',
-        expectedProfile: 'aero',
-        injectTag: 'Nose Equipment',
-        supportsSlotless: false,
-      },
-      {
-        label: 'IS BattleArmor with slotless (Achileus BA)',
-        path: 'data/mekfiles/battlearmor/3058Uu/Achileus BA (Sqd 4) [Laser].blk',
-        expectedProfile: 'ba',
-        injectTag: 'Squad Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label:
-          'Clan BattleArmor with Point Equipment (Elemental BA Headhunter)',
-        path: 'data/mekfiles/battlearmor/3058Uu/Elemental BA (Headhunter) (Sqd4).blk',
-        expectedProfile: 'ba',
-        injectTag: 'Point Equipment',
-        supportsSlotless: true,
-      },
-      {
-        label: 'ProtoMek (Gorgon 6)',
-        path: 'data/mekfiles/protomeks/3145/NTNU/Gorgon 6.blk',
-        expectedProfile: 'protomek',
-        injectTag: 'Torso Equipment',
-        supportsSlotless: false,
-      },
-      {
-        label: 'ProtoMek (Centaur 4)',
-        path: 'data/mekfiles/protomeks/3060/Centaur 4.blk',
-        expectedProfile: 'protomek',
-        injectTag: 'Torso Equipment',
-        supportsSlotless: false,
-      },
-      {
-        label:
-          'ProtoMek Quad (Basilisk ProtoMech (Quad) - ProtoQuadMeleeSystem)',
-        path: 'data/mekfiles/protomeks/WoR/Basilisk ProtoMech (Quad).blk',
-        expectedProfile: 'protomek',
-        injectTag: 'Torso Equipment',
-        supportsSlotless: false,
-      },
-      {
-        label: 'Infantry (Foot Platoon AFFS)',
-        path: 'data/mekfiles/infantry/AFFS/Foot Platoon (AFFS) (Flamer 3067+).blk',
-        expectedProfile: undefined,
-        injectTag: 'Field Guns Equipment',
-        supportsSlotless: false,
-      },
-    ];
+  it.each(realBlkCases)(
+    'validates pinned BLK $label cleanly and catches unknown edits',
+    ({ path, expectedProfile, injectTag, supportsSlotless }) => {
+      const raw = readPinnedMmData(path);
+      const doc = parseBlk(raw);
+      const clean = evaluateBlkFailedEquipment(doc);
+      expect(clean.profile).toBe(expectedProfile);
+      expect(clean.failedEquipment).toEqual([]);
+      expect(clean.errors).toEqual([]);
 
-    it.each(realBlkCases)(
-      'validates pinned BLK $label cleanly and catches unknown edits',
-      ({ path, expectedProfile, injectTag, supportsSlotless }) => {
-        const raw = readPinnedMmData(path);
-        const doc = parseBlk(raw);
-        const clean = evaluateBlkFailedEquipment(doc);
-        expect(clean.profile).toBe(expectedProfile);
-        expect(clean.failedEquipment).toEqual([]);
-        expect(clean.errors).toEqual([]);
+      if (expectedProfile === undefined) {
+        return;
+      }
 
-        if (expectedProfile === undefined) {
-          return;
-        }
-
-        // Inject unknown equipment into a located block
-        const editedLocated = raw.includes(`<${injectTag}>`)
-          ? raw.replace(
-              `<${injectTag}>`,
-              `<${injectTag}>\nISUnknownProbeEquipment9999`,
-            )
-          : `${raw}\n<${injectTag}>\nISUnknownProbeEquipment9999\n</${injectTag}>\n`;
-        const editedDoc = parseBlk(editedLocated);
-        if (expectedProfile === 'protomek') {
-          // BLKProtoMekFile.java:223-247 has no addFailedEquipment call by default.
-          expect(findFailedBlkEquipment(editedDoc)).toEqual([]);
-          // Strict opt-in passes clean canonical ProtoMek (incl. ProtoQuadMeleeSystem)
-          // and catches unknown located edits.
-          expect(
-            findFailedBlkEquipment(doc, { respectProtoMekLoaderDrop: false }),
-          ).toEqual([]);
-          expect(
-            findFailedBlkEquipment(editedDoc, {
-              respectProtoMekLoaderDrop: false,
-            }),
-          ).toContain('ISUnknownProbeEquipment9999');
-        } else {
-          expect(findFailedBlkEquipment(editedDoc)).toContain(
-            'ISUnknownProbeEquipment9999',
-          );
-        }
-
-        // Inject unknown equipment into <slotless_equipment>
-        const editedSlotless = raw.includes('<slotless_equipment>')
-          ? raw.replace(
-              '<slotless_equipment>',
-              '<slotless_equipment>\nISUnknownSlotlessProbe9999',
-            )
-          : `${raw}\n<slotless_equipment>\nISUnknownSlotlessProbe9999\n</slotless_equipment>\n`;
-        const slotlessFailed = findFailedBlkEquipment(parseBlk(editedSlotless));
-        if (supportsSlotless) {
-          expect(slotlessFailed).toContain('ISUnknownSlotlessProbe9999');
-        } else {
-          expect(slotlessFailed).not.toContain('ISUnknownSlotlessProbe9999');
-        }
-      },
-    );
-
-    const realMtfCases: ReadonlyArray<{
-      readonly label: string;
-      readonly path: string;
-      readonly expectedCatalogGap?: readonly string[];
-    }> = [
-      {
-        label: 'Atlas AS7-A',
-        path: 'data/mekfiles/meks/3025 CCE/Assault/Atlas AS7-A.mtf',
-      },
-      {
-        label: 'Black Hawk (Nova) U (nocrit:CLCASE:RT)',
-        path: 'data/mekfiles/meks/3085u/ONN/Black Hawk (Nova) U.mtf',
-      },
-      {
-        label: 'Revenant UBM-1A',
-        path: 'data/mekfiles/meks/Jihad Final Reckoning/Revenant UBM-1A.mtf',
-      },
-      {
-        label: 'Boreas A (QuadVee Conversion Gear)',
-        path: 'data/mekfiles/meks/QuadVees/Boreas A.mtf',
-      },
-      {
-        label: 'Screamer LAM SCR-1X-LAM (Landing Gear & Avionics)',
-        path: 'data/mekfiles/meks/LAMS/Screamer LAM SCR-1X-LAM.mtf',
-      },
-      {
-        label: 'Scarecrow UCU-F4 (Endo-Composite)',
-        path: 'data/mekfiles/meks/3145/Davion/Scarecrow UCU-F4.mtf',
-      },
-      {
-        label: 'Quickdraw QKD-8X (IS Stealth)',
-        path: 'data/mekfiles/meks/XTRs/Corporations/Quickdraw QKD-8X.mtf',
-      },
-      {
-        label: 'Awesome AWS-9Ma (:SIZE:)',
-        path: 'data/mekfiles/meks/3050U/Awesome AWS-9Ma.mtf',
-      },
-      {
-        label: 'UrbanMech LAM UM-A07 (LAM Fuel Tank)',
-        path: 'data/mekfiles/meks/Force Packs/UrbanLAM/UrbanMech LAM UM-A07.mtf',
-      },
-      {
-        label: 'Exterminator EXT-4C (Mek Null Signature System)',
-        path: 'data/mekfiles/meks/3050U/Exterminator EXT-4C.mtf',
-      },
-      {
-        label: 'Raptor II RPT-2X (Mek Void Signature System)',
-        path: 'data/mekfiles/meks/3085u/Cutting Edge/Raptor II RPT-2X.mtf',
-      },
-      {
-        label:
-          'Diomede D-M3D-3 ConstructionMech (MechSprayer & Nail/Rivet Ammo)',
-        path: 'data/mekfiles/meks/3085u/Cutting Edge/Diomede D-M3D-3 ConstructionMech.mtf',
-      },
-      {
-        label: 'Flashfire FLS-P5 (ISFluidGun Ammo)',
-        path: 'data/mekfiles/meks/3055U/Flashfire FLS-P5.mtf',
-      },
-      {
-        label: 'Wasp WSP-1 (ISPrototypeJumpJet)',
-        path: 'data/mekfiles/meks/XTRs/Primitives II/Wasp WSP-1.mtf',
-      },
-      {
-        label: 'Emperor EMP-6X (ISSuperCooledMyomer)',
-        path: 'data/mekfiles/meks/XTRs/RISC/Emperor EMP-6X.mtf',
-      },
-      {
-        label: 'Fwltur FWL-3V SalvageMech (MechanicalJumpBooster)',
-        path: 'data/mekfiles/meks/3085u/Cutting Edge/Fwltur FWL-3V SalvageMech.mtf',
-      },
-      {
-        label: 'Arana MilitiaMech ARA-S-1 (Ejection Seat (Industrial Mech))',
-        path: 'data/mekfiles/meks/ISP3/Arana MilitiaMech ARA-S-1.mtf',
-      },
-      {
-        label: 'Rhino (Ram Plate)',
-        path: 'data/mekfiles/meks/Turning Points/OTP Hanseatic Crusade/Rhino.mtf',
-      },
-      {
-        label: 'UrbanKnight UM-DKX (ChainDrapeCape)',
-        path: 'data/mekfiles/meks/Urbanfest/UrbanKnight UM-DKX.mtf',
-      },
-      {
-        label: 'Antlion LK-3D (Clan Ammo SC Mortar-4)',
-        path: 'data/mekfiles/meks/3145/Davion/Antlion LK-3D.mtf',
-      },
-      {
-        label: 'Dragon II DRG-11R (CLArrowIVClusterAmmo)',
-        path: 'data/mekfiles/meks/3145/Kurita/Dragon II DRG-11R.mtf',
-      },
-      {
-        label: 'Fenris (Ice Ferret) C (Clan Ammo LRM-5 (Clan) Artemis-capable)',
-        path: 'data/mekfiles/meks/3050U/Fenris (Ice Ferret) C.mtf',
-      },
-      {
-        label: 'Loki (Hellbringer) A (Clan Ammo LRM-20 (Clan) Narc-capable)',
-        path: 'data/mekfiles/meks/3050U/Loki (Hellbringer) A.mtf',
-      },
-      {
-        label: 'Masakari (Warhawk) B (Clan Ammo SRM-6 (Clan) Narc-capable)',
-        path: 'data/mekfiles/meks/3050U/Masakari (Warhawk) B.mtf',
-      },
-      {
-        label: 'Mad Cat III 2 (Clan Ammo SRM-6 (Clan) Artemis V-capable)',
-        path: 'data/mekfiles/meks/ProtoTypes/Mad Cat III 2.mtf',
-      },
-      {
-        label: 'Orion ON1-M (IS Ammo LRM-20 Narc-capable)',
-        path: 'data/mekfiles/meks/3050U/Orion ON1-M.mtf',
-      },
-      {
-        label: 'Avatar AV1-OH (IS Ammo MML-3 LRM/SRM Artemis-capable)',
-        path: 'data/mekfiles/meks/3058Uu/Avatar AV1-OH.mtf',
-      },
-      {
-        label: 'Fenris (Ice Ferret) U (Clan Ammo LRTorpedo-5 & SRTorpedo-4)',
-        path: 'data/mekfiles/meks/3085u/ONN/Fenris (Ice Ferret) U.mtf',
-      },
-      {
-        label:
-          'Mad Cat (Timber Wolf) U (Clan Ammo LRTorpedo-15 Artemis-capable)',
-        path: 'data/mekfiles/meks/3085u/ONN/Mad Cat (Timber Wolf) U.mtf',
-      },
-      {
-        label:
-          'Vulture (Mad Dog) U (Clan Ammo LRTorpedo-15 (Clan) Artemis V-capable)',
-        path: 'data/mekfiles/meks/3085u/ONN/Vulture (Mad Dog) U.mtf',
-      },
-      {
-        label:
-          'Avatar AV1-OU (IS Ammo SRTorpedo-4 & LRTorpedo-15 Artemis-capable)',
-        path: 'data/mekfiles/meks/3085u/ONN/Avatar AV1-OU.mtf',
-      },
-      {
-        label:
-          'Excalibur EXC-B2b-EC (ClanImprovedLRM20Ammo (Clan) Artemis-capable)',
-        path: 'data/mekfiles/meks/Golden Century/Excalibur EXC-B2b-EC.mtf',
-      },
-      {
-        label: 'Griffin GRF-3N (ISEnhancedLRM10 Ammo Artemis-capable)',
-        path: 'data/mekfiles/meks/Rec Guides ilClan/Vol 1/Griffin GRF-3N.mtf',
-      },
-    ];
-
-    it.each(realMtfCases)(
-      'validates pinned MTF $label cleanly and catches unknown crit/nocrit edits',
-      ({ path, expectedCatalogGap }) => {
-        const raw = readPinnedMmData(path);
-        const parsed = parseMtf(raw);
-        const clean = evaluateMtfFailedEquipment(parsed);
-        expect(clean.profile).toBe('mek');
-        expect(clean.failedEquipment).toEqual(expectedCatalogGap ?? []);
-
-        // Replace an actual critical-slot -Empty- within the location's real slot count
-        // (Head and Legs have 6 real slots; lines 7-12 in MTF files are unused padding).
-        const lines = raw.split(/\r?\n/);
-        const slotLimits: Readonly<Record<string, number>> = {
-          'Left Arm:': 12,
-          'Right Arm:': 12,
-          'Left Torso:': 12,
-          'Right Torso:': 12,
-          'Center Torso:': 12,
-          'Head:': 6,
-          'Left Leg:': 6,
-          'Right Leg:': 6,
-          'Front Left Leg:': 6,
-          'Front Right Leg:': 6,
-          'Rear Left Leg:': 6,
-          'Rear Right Leg:': 6,
-        };
-        let currentLimit = 0;
-        let slotIndex = 0;
-        let targetLineIndex = -1;
-        let fallbackLineIndex = -1;
-        for (let i = 0; i < lines.length; i++) {
-          const trimmed = lines[i].trim();
-          if (trimmed.endsWith(':')) {
-            currentLimit = slotLimits[trimmed] ?? 0;
-            slotIndex = 0;
-            continue;
-          }
-          if (currentLimit > 0 && trimmed !== '' && !trimmed.startsWith('#')) {
-            if (slotIndex < currentLimit) {
-              if (trimmed === '-Empty-') {
-                targetLineIndex = i;
-                break;
-              }
-              if (
-                fallbackLineIndex < 0 &&
-                !trimmed.includes('Actuator') &&
-                !/^(?:fusion engine|engine|life support|sensors|cockpit|gyro|shoulder|hip|landing gear|avionics|conversion gear)/i.test(
-                  trimmed,
-                )
-              ) {
-                fallbackLineIndex = i;
-              }
-            }
-            slotIndex++;
-          }
-        }
-        const replaceAt =
-          targetLineIndex >= 0 ? targetLineIndex : fallbackLineIndex;
-        expect(replaceAt).toBeGreaterThanOrEqual(0);
-        lines[replaceAt] = 'ISUnknownProbeEquipment9999';
-        const editedCrit = lines.join('\n');
-        expect(findFailedMtfEquipment(parseMtf(editedCrit))).toContain(
+      // Inject unknown equipment into a located block
+      const editedLocated = raw.includes(`<${injectTag}>`)
+        ? raw.replace(
+            `<${injectTag}>`,
+            `<${injectTag}>\nISUnknownProbeEquipment9999`,
+          )
+        : `${raw}\n<${injectTag}>\nISUnknownProbeEquipment9999\n</${injectTag}>\n`;
+      const editedDoc = parseBlk(editedLocated);
+      if (expectedProfile === 'protomek') {
+        // BLKProtoMekFile.java:223-247 has no addFailedEquipment call by default.
+        expect(findFailedBlkEquipment(editedDoc)).toEqual([]);
+        // Strict opt-in passes clean canonical ProtoMek (incl. ProtoQuadMeleeSystem)
+        // and catches unknown located edits.
+        expect(
+          findFailedBlkEquipment(doc, { respectProtoMekLoaderDrop: false }),
+        ).toEqual([]);
+        expect(
+          findFailedBlkEquipment(editedDoc, {
+            respectProtoMekLoaderDrop: false,
+          }),
+        ).toContain('ISUnknownProbeEquipment9999');
+      } else {
+        expect(findFailedBlkEquipment(editedDoc)).toContain(
           'ISUnknownProbeEquipment9999',
         );
+      }
 
-        // Append unknown nocrit line
-        const editedNoCrit = `${raw}\nnocrit:ISUnknownNoCritProbe9999:CT\n`;
-        expect(findFailedMtfEquipment(parseMtf(editedNoCrit))).toContain(
-          'ISUnknownNoCritProbe9999',
-        );
+      // Inject unknown equipment into <slotless_equipment>
+      const editedSlotless = raw.includes('<slotless_equipment>')
+        ? raw.replace(
+            '<slotless_equipment>',
+            '<slotless_equipment>\nISUnknownSlotlessProbe9999',
+          )
+        : `${raw}\n<slotless_equipment>\nISUnknownSlotlessProbe9999\n</slotless_equipment>\n`;
+      const slotlessFailed = findFailedBlkEquipment(parseBlk(editedSlotless));
+      if (supportsSlotless) {
+        expect(slotlessFailed).toContain('ISUnknownSlotlessProbe9999');
+      } else {
+        expect(slotlessFailed).not.toContain('ISUnknownSlotlessProbe9999');
+      }
+    },
+  );
 
-        // Append Mek-ignored token vs case-variant token
-        const editedIgnored = `${raw}\nnocrit:CC Sensors:HD\n`;
-        expect(findFailedMtfEquipment(parseMtf(editedIgnored))).not.toContain(
-          'CC Sensors',
-        );
-        const editedLower = `${raw}\nnocrit:cc sensors:HD\n`;
-        expect(findFailedMtfEquipment(parseMtf(editedLower))).toContain(
-          'cc sensors',
-        );
-      },
+  const realMtfCases: ReadonlyArray<{
+    readonly label: string;
+    readonly path: string;
+    readonly expectedCatalogGap?: readonly string[];
+  }> = [
+    {
+      label: 'Atlas AS7-A',
+      path: 'data/mekfiles/meks/3025 CCE/Assault/Atlas AS7-A.mtf',
+    },
+    {
+      label: 'Black Hawk (Nova) U (nocrit:CLCASE:RT)',
+      path: 'data/mekfiles/meks/3085u/ONN/Black Hawk (Nova) U.mtf',
+    },
+    {
+      label: 'Revenant UBM-1A',
+      path: 'data/mekfiles/meks/Jihad Final Reckoning/Revenant UBM-1A.mtf',
+    },
+    {
+      label: 'Boreas A (QuadVee Conversion Gear)',
+      path: 'data/mekfiles/meks/QuadVees/Boreas A.mtf',
+    },
+    {
+      label: 'Screamer LAM SCR-1X-LAM (Landing Gear & Avionics)',
+      path: 'data/mekfiles/meks/LAMS/Screamer LAM SCR-1X-LAM.mtf',
+    },
+    {
+      label: 'Scarecrow UCU-F4 (Endo-Composite)',
+      path: 'data/mekfiles/meks/3145/Davion/Scarecrow UCU-F4.mtf',
+    },
+    {
+      label: 'Quickdraw QKD-8X (IS Stealth)',
+      path: 'data/mekfiles/meks/XTRs/Corporations/Quickdraw QKD-8X.mtf',
+    },
+    {
+      label: 'Awesome AWS-9Ma (:SIZE:)',
+      path: 'data/mekfiles/meks/3050U/Awesome AWS-9Ma.mtf',
+    },
+    {
+      label: 'UrbanMech LAM UM-A07 (LAM Fuel Tank)',
+      path: 'data/mekfiles/meks/Force Packs/UrbanLAM/UrbanMech LAM UM-A07.mtf',
+    },
+    {
+      label: 'Exterminator EXT-4C (Mek Null Signature System)',
+      path: 'data/mekfiles/meks/3050U/Exterminator EXT-4C.mtf',
+    },
+    {
+      label: 'Raptor II RPT-2X (Mek Void Signature System)',
+      path: 'data/mekfiles/meks/3085u/Cutting Edge/Raptor II RPT-2X.mtf',
+    },
+    {
+      label: 'Diomede D-M3D-3 ConstructionMech (MechSprayer & Nail/Rivet Ammo)',
+      path: 'data/mekfiles/meks/3085u/Cutting Edge/Diomede D-M3D-3 ConstructionMech.mtf',
+    },
+    {
+      label: 'Flashfire FLS-P5 (ISFluidGun Ammo)',
+      path: 'data/mekfiles/meks/3055U/Flashfire FLS-P5.mtf',
+    },
+    {
+      label: 'Wasp WSP-1 (ISPrototypeJumpJet)',
+      path: 'data/mekfiles/meks/XTRs/Primitives II/Wasp WSP-1.mtf',
+    },
+    {
+      label: 'Emperor EMP-6X (ISSuperCooledMyomer)',
+      path: 'data/mekfiles/meks/XTRs/RISC/Emperor EMP-6X.mtf',
+    },
+    {
+      label: 'Fwltur FWL-3V SalvageMech (MechanicalJumpBooster)',
+      path: 'data/mekfiles/meks/3085u/Cutting Edge/Fwltur FWL-3V SalvageMech.mtf',
+    },
+    {
+      label: 'Arana MilitiaMech ARA-S-1 (Ejection Seat (Industrial Mech))',
+      path: 'data/mekfiles/meks/ISP3/Arana MilitiaMech ARA-S-1.mtf',
+    },
+    {
+      label: 'Rhino (Ram Plate)',
+      path: 'data/mekfiles/meks/Turning Points/OTP Hanseatic Crusade/Rhino.mtf',
+    },
+    {
+      label: 'UrbanKnight UM-DKX (ChainDrapeCape)',
+      path: 'data/mekfiles/meks/Urbanfest/UrbanKnight UM-DKX.mtf',
+    },
+    {
+      label: 'Antlion LK-3D (Clan Ammo SC Mortar-4)',
+      path: 'data/mekfiles/meks/3145/Davion/Antlion LK-3D.mtf',
+    },
+    {
+      label: 'Dragon II DRG-11R (CLArrowIVClusterAmmo)',
+      path: 'data/mekfiles/meks/3145/Kurita/Dragon II DRG-11R.mtf',
+    },
+    {
+      label: 'Fenris (Ice Ferret) C (Clan Ammo LRM-5 (Clan) Artemis-capable)',
+      path: 'data/mekfiles/meks/3050U/Fenris (Ice Ferret) C.mtf',
+    },
+    {
+      label: 'Loki (Hellbringer) A (Clan Ammo LRM-20 (Clan) Narc-capable)',
+      path: 'data/mekfiles/meks/3050U/Loki (Hellbringer) A.mtf',
+    },
+    {
+      label: 'Masakari (Warhawk) B (Clan Ammo SRM-6 (Clan) Narc-capable)',
+      path: 'data/mekfiles/meks/3050U/Masakari (Warhawk) B.mtf',
+    },
+    {
+      label: 'Mad Cat III 2 (Clan Ammo SRM-6 (Clan) Artemis V-capable)',
+      path: 'data/mekfiles/meks/ProtoTypes/Mad Cat III 2.mtf',
+    },
+    {
+      label: 'Orion ON1-M (IS Ammo LRM-20 Narc-capable)',
+      path: 'data/mekfiles/meks/3050U/Orion ON1-M.mtf',
+    },
+    {
+      label: 'Avatar AV1-OH (IS Ammo MML-3 LRM/SRM Artemis-capable)',
+      path: 'data/mekfiles/meks/3058Uu/Avatar AV1-OH.mtf',
+    },
+    {
+      label: 'Fenris (Ice Ferret) U (Clan Ammo LRTorpedo-5 & SRTorpedo-4)',
+      path: 'data/mekfiles/meks/3085u/ONN/Fenris (Ice Ferret) U.mtf',
+    },
+    {
+      label: 'Mad Cat (Timber Wolf) U (Clan Ammo LRTorpedo-15 Artemis-capable)',
+      path: 'data/mekfiles/meks/3085u/ONN/Mad Cat (Timber Wolf) U.mtf',
+    },
+    {
+      label:
+        'Vulture (Mad Dog) U (Clan Ammo LRTorpedo-15 (Clan) Artemis V-capable)',
+      path: 'data/mekfiles/meks/3085u/ONN/Vulture (Mad Dog) U.mtf',
+    },
+    {
+      label:
+        'Avatar AV1-OU (IS Ammo SRTorpedo-4 & LRTorpedo-15 Artemis-capable)',
+      path: 'data/mekfiles/meks/3085u/ONN/Avatar AV1-OU.mtf',
+    },
+    {
+      label:
+        'Excalibur EXC-B2b-EC (ClanImprovedLRM20Ammo (Clan) Artemis-capable)',
+      path: 'data/mekfiles/meks/Golden Century/Excalibur EXC-B2b-EC.mtf',
+    },
+    {
+      label: 'Griffin GRF-3N (ISEnhancedLRM10 Ammo Artemis-capable)',
+      path: 'data/mekfiles/meks/Rec Guides ilClan/Vol 1/Griffin GRF-3N.mtf',
+    },
+  ];
+
+  it.each(realMtfCases)(
+    'validates pinned MTF $label cleanly and catches unknown crit/nocrit edits',
+    ({ path, expectedCatalogGap }) => {
+      const raw = readPinnedMmData(path);
+      const parsed = parseMtf(raw);
+      const clean = evaluateMtfFailedEquipment(parsed);
+      expect(clean.profile).toBe('mek');
+      expect(clean.failedEquipment).toEqual(expectedCatalogGap ?? []);
+
+      // Replace an actual critical-slot -Empty- within the location's real slot count
+      // (Head and Legs have 6 real slots; lines 7-12 in MTF files are unused padding).
+      const lines = raw.split(/\r?\n/);
+      const slotLimits: Readonly<Record<string, number>> = {
+        'Left Arm:': 12,
+        'Right Arm:': 12,
+        'Left Torso:': 12,
+        'Right Torso:': 12,
+        'Center Torso:': 12,
+        'Head:': 6,
+        'Left Leg:': 6,
+        'Right Leg:': 6,
+        'Front Left Leg:': 6,
+        'Front Right Leg:': 6,
+        'Rear Left Leg:': 6,
+        'Rear Right Leg:': 6,
+      };
+      let currentLimit = 0;
+      let slotIndex = 0;
+      let targetLineIndex = -1;
+      let fallbackLineIndex = -1;
+      for (let i = 0; i < lines.length; i++) {
+        const trimmed = lines[i].trim();
+        if (trimmed.endsWith(':')) {
+          currentLimit = slotLimits[trimmed] ?? 0;
+          slotIndex = 0;
+          continue;
+        }
+        if (currentLimit > 0 && trimmed !== '' && !trimmed.startsWith('#')) {
+          if (slotIndex < currentLimit) {
+            if (trimmed === '-Empty-') {
+              targetLineIndex = i;
+              break;
+            }
+            if (
+              fallbackLineIndex < 0 &&
+              !trimmed.includes('Actuator') &&
+              !/^(?:fusion engine|engine|life support|sensors|cockpit|gyro|shoulder|hip|landing gear|avionics|conversion gear)/i.test(
+                trimmed,
+              )
+            ) {
+              fallbackLineIndex = i;
+            }
+          }
+          slotIndex++;
+        }
+      }
+      const replaceAt =
+        targetLineIndex >= 0 ? targetLineIndex : fallbackLineIndex;
+      expect(replaceAt).toBeGreaterThanOrEqual(0);
+      lines[replaceAt] = 'ISUnknownProbeEquipment9999';
+      const editedCrit = lines.join('\n');
+      expect(findFailedMtfEquipment(parseMtf(editedCrit))).toContain(
+        'ISUnknownProbeEquipment9999',
+      );
+
+      // Append unknown nocrit line
+      const editedNoCrit = `${raw}\nnocrit:ISUnknownNoCritProbe9999:CT\n`;
+      expect(findFailedMtfEquipment(parseMtf(editedNoCrit))).toContain(
+        'ISUnknownNoCritProbe9999',
+      );
+
+      // Append Mek-ignored token vs case-variant token
+      const editedIgnored = `${raw}\nnocrit:CC Sensors:HD\n`;
+      expect(findFailedMtfEquipment(parseMtf(editedIgnored))).not.toContain(
+        'CC Sensors',
+      );
+      const editedLower = `${raw}\nnocrit:cc sensors:HD\n`;
+      expect(findFailedMtfEquipment(parseMtf(editedLower))).toContain(
+        'cc sensors',
+      );
+    },
+  );
+
+  it('catches orphan bay ammo edited into real pinned WarShip Aegis Heavy Cruiser (2843)', () => {
+    const raw = readPinnedMmData(
+      'data/mekfiles/warship/3057/Clan/Aegis Heavy Cruiser (2843).blk',
     );
+    const withOrphan = raw.replace(
+      '<Nose Equipment>',
+      '<Nose Equipment>\nClan Ammo LRM-20:24',
+    );
+    expect(findFailedBlkEquipment(parseBlk(withOrphan))).toEqual([
+      'Clan Ammo LRM-20',
+    ]);
+  });
 
-    it('catches orphan bay ammo edited into real pinned WarShip Aegis Heavy Cruiser (2843)', () => {
-      const raw = readPinnedMmData(
-        'data/mekfiles/warship/3057/Clan/Aegis Heavy Cruiser (2843).blk',
-      );
-      const withOrphan = raw.replace(
-        '<Nose Equipment>',
-        '<Nose Equipment>\nClan Ammo LRM-20:24',
-      );
-      expect(findFailedBlkEquipment(parseBlk(withOrphan))).toEqual([
-        'Clan Ammo LRM-20',
-      ]);
-    });
+  it('ignores Weapons-summary-only unknown edit on real pinned Atlas AS7-A.mtf (MtfFile.java:1883-1885)', () => {
+    const raw = readPinnedMmData(
+      'data/mekfiles/meks/3025 CCE/Assault/Atlas AS7-A.mtf',
+    );
+    const edited = raw.replace(
+      /Weapons:(\d+)/,
+      (_m, count) =>
+        `Weapons:${Number(count) + 1}\n1 ISUnknownWeaponsSummaryOnly9999, Left Torso`,
+    );
+    expect(findFailedMtfEquipment(parseMtf(edited))).toEqual([]);
+  });
 
-    it('ignores Weapons-summary-only unknown edit on real pinned Atlas AS7-A.mtf (MtfFile.java:1883-1885)', () => {
-      const raw = readPinnedMmData(
-        'data/mekfiles/meks/3025 CCE/Assault/Atlas AS7-A.mtf',
-      );
-      const edited = raw.replace(
-        /Weapons:(\d+)/,
-        (_m, count) =>
-          `Weapons:${Number(count) + 1}\n1 ISUnknownWeaponsSummaryOnly9999, Left Torso`,
-      );
-      expect(findFailedMtfEquipment(parseMtf(edited))).toEqual([]);
-    });
+  it('rejects A/B close-miss edits injected into real pinned MTF files', () => {
+    const orionRaw = readPinnedMmData(
+      'data/mekfiles/meks/3050U/Orion ON1-M.mtf',
+    );
+    const orionCrossTech = orionRaw.replace(
+      'IS Ammo LRM-20 Narc-capable',
+      'IS Ammo LRM-20 (Clan) Narc-capable',
+    );
+    expect(findFailedMtfEquipment(parseMtf(orionCrossTech))).toEqual([
+      'IS Ammo LRM-20 (Clan) Narc-capable',
+    ]);
 
-    it('rejects A/B close-miss edits injected into real pinned MTF files', () => {
-      const orionRaw = readPinnedMmData(
-        'data/mekfiles/meks/3050U/Orion ON1-M.mtf',
-      );
-      const orionCrossTech = orionRaw.replace(
-        'IS Ammo LRM-20 Narc-capable',
-        'IS Ammo LRM-20 (Clan) Narc-capable',
-      );
-      expect(findFailedMtfEquipment(parseMtf(orionCrossTech))).toEqual([
-        'IS Ammo LRM-20 (Clan) Narc-capable',
-      ]);
-
-      const madCatURaw = readPinnedMmData(
-        'data/mekfiles/meks/3085u/ONN/Mad Cat (Timber Wolf) U.mtf',
-      );
-      const madCatUWrongSuffix = madCatURaw.replace(
-        'Clan Ammo LRTorpedo-15 Artemis-capable',
-        'Clan Ammo LRTorpedo-15 (Clan) Artemis-capable',
-      );
-      expect(findFailedMtfEquipment(parseMtf(madCatUWrongSuffix))).toContain(
-        'Clan Ammo LRTorpedo-15 (Clan) Artemis-capable',
-      );
-    });
-  },
-);
+    const madCatURaw = readPinnedMmData(
+      'data/mekfiles/meks/3085u/ONN/Mad Cat (Timber Wolf) U.mtf',
+    );
+    const madCatUWrongSuffix = madCatURaw.replace(
+      'Clan Ammo LRTorpedo-15 Artemis-capable',
+      'Clan Ammo LRTorpedo-15 (Clan) Artemis-capable',
+    );
+    expect(findFailedMtfEquipment(parseMtf(madCatUWrongSuffix))).toContain(
+      'Clan Ammo LRTorpedo-15 (Clan) Artemis-capable',
+    );
+  });
+});

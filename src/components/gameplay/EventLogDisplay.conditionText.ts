@@ -1,6 +1,6 @@
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { isUnknownMinefield } from '@/lib/battle-session/hiddenMinefields';
+import { clearedInTheOpen } from '@/lib/battle-session/hiddenMinefields';
 /**
  * Battle-log sentences for everything outside the move, shoot, damage and
  * heat cycle: explosions, stand-ups, shutdowns, vehicles, infantry,
@@ -590,10 +590,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
         : p.reason === 'detection' && p.minefield?.revealed && p.hex
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
-          : p.reason === 'clearing' &&
-              p.minefield &&
-              !isUnknownMinefield(p.minefield) &&
-              p.hex
+          : clearedInTheOpen(p) && p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
             : 'Minefield changed',
   ),

@@ -143,6 +143,22 @@ describe('guest proposal transport waiter ownership', () => {
     await expect(result).resolves.toMatchObject({ status: 'committed' });
   });
 
+  it('ends a proposal the server turned away while rebuilding the campaign', async () => {
+    const { transport, proposal, frames } = fixture();
+    const result = submitGuestProposalOverTransport(transport, proposal);
+    [...frames].forEach((handler) =>
+      handler({
+        kind: 'Error',
+        matchId: 'match',
+        ts: proposal.ts,
+        code: 'PROJECTION_REBUILDING',
+        intentId: 'proposal',
+      }),
+    );
+    await expect(result).rejects.toThrow('rebuilding the campaign');
+    expect(frames.size).toBe(0);
+  });
+
   it('settles the old waiter on replacement without closing a foreign socket or replaying a proposal', async () => {
     const old = fixture();
     registerCampaignSyncTransport(old.transport);

@@ -606,7 +606,7 @@ describe('the game master corrects a counted battle', () => {
           fixture.entry.host,
           deriveCoopBattleConsequences({
             outcome: { ...outcome, matchId: SECOND },
-            campaignId: fixture.entry.campaignId,
+            campaign: { id: fixture.entry.campaignId },
             playerSide: GameSide.Player,
             missionPayout: 0,
             designations: {},

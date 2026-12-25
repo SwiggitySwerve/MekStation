@@ -478,10 +478,12 @@ function syncPendingWrite(
   store.getState().setPendingWrite?.(next);
 }
 
+/** Installs `record`; a guest's page stays a guest's, whoever saved the record. */
 function writeLiveCampaign(
-  campaign: ICampaign,
+  record: ICampaign,
   pendingSource?: CampaignPendingOutcomeSource,
 ): void {
+  const campaign = preserveGuestCoopSession(record, readLiveCampaign());
   if (pendingSource === 'server') {
     installServerCampaign(campaign);
     return;
@@ -968,6 +970,13 @@ async function runSave(
   if (get().legacyUnadopted) {
     return { status: 'skipped' };
   }
+  // A guest follows the host's record and never writes it.
+  if (campaign.coopSession?.mode === 'guest') {
+    return {
+      status: 'error',
+      errorMessage: 'Only the host can change this campaign.',
+    };
+  }
   const baseVersion = get().baseVersion;
   const savedEditSeq = get().editSeq;
   // A load or reset during the request owns what happens next: no retry.
@@ -1265,10 +1274,7 @@ async function runLoad(
         liveCampaign.coopSession?.mode !== 'guest';
       let loadedCampaign = cacheStands
         ? liveCampaign
-        : preserveGuestCoopSession(
-            deserializeCampaignRecord(migrated),
-            liveCampaign,
-          );
+        : deserializeCampaignRecord(migrated);
       if (cacheStands) {
         if (!guard && !refresh && !get().dirty && startedWithForeignRoster()) {
           restoreRosterProjection(id, migrated.body.rosterProjection);

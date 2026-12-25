@@ -41,12 +41,12 @@ import {
 /** What `outcome` means for the campaign; no salvage once it was withdrawn. */
 export function battleConsequences(
   campaignId: string,
-  body: Pick<SerializedCampaignBody, 'rosterProjection'>,
+  body: Pick<SerializedCampaignBody, 'rosterProjection' | 'rngSeed'>,
   outcome: ICombatOutcome,
 ): ICoopBattleConsequences {
   const consequences = deriveCoopBattleConsequences({
     outcome,
-    campaignId,
+    campaign: { id: campaignId, rngSeed: body.rngSeed },
     playerSide: GameSide.Player,
     missionPayout: 0,
     designations: Object.fromEntries(

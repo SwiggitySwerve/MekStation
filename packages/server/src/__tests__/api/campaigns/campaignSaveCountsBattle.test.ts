@@ -14,6 +14,7 @@ import {
   deriveCoopBattleConsequences,
   reconcileCoopBattle,
 } from '@/lib/campaign/coop/reconcileCoopBattle';
+import { squadWreckIsLost } from '@/lib/campaign/salvage/salvageEngine';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import {
   _resetCampaignHostRegistry,
@@ -167,7 +168,7 @@ function sendFromOlderPage(
     host,
     deriveCoopBattleConsequences({
       outcome,
-      campaignId: ID,
+      campaign: { id: ID, rngSeed: record().body.rngSeed },
       playerSide: GameSide.Player,
       missionPayout: 0,
       designations: {},
@@ -280,6 +281,28 @@ describe('a campaign with a shared log', () => {
       expect(receipts()).toEqual(['m-1']);
     },
   );
+
+  it("rolls the campaign's own dice for a wiped-out squad", async () => {
+    const won = wonBattle('m-1');
+    const [squad] = won.unitDeltas
+      .filter(({ side }) => side === GameSide.Opponent)
+      .map((delta) => ({ ...delta, internalsRemaining: { trooper_1: 0 } }));
+    const isLost = (rngSeed: number) =>
+      squadWreckIsLost(squad, 'm-1', { id: ID, rngSeed });
+    // A seed that finds the wreck when the campaign without one loses it, or
+    // the other way round: the seed has to reach the dice.
+    const unseeded = squadWreckIsLost(squad, 'm-1', { id: ID });
+    const rngSeed = [...Array(100).keys()].find(
+      (seed) => isLost(seed) !== unseeded,
+    );
+    const base = record();
+
+    await countingPut([{ ...won, unitDeltas: [squad] }], {
+      base: { ...base, body: { ...base.body, rngSeed } },
+    });
+
+    expect(await loggedPool()).toBe(unseeded ? WRECK : 0);
+  });
 
   it('counts a battle whose salvage was withdrawn, without the salvage', async () => {
     jest.mocked(readDurableCampaignArtifactUse).mockReturnValue({
