@@ -65,6 +65,9 @@ function loadFailed(matchId: string, cause?: unknown): Error {
   return new Error('The match could not be loaded', { cause });
 }
 
+/** How long a battle stays in memory with nobody connected to it. */
+export const IDLE_BATTLE_MS = 30 * 60 * 1000;
+
 export interface IRegistryDeps {
   /** Match store the registry hands to every host. Defaults to `getDefaultMatchStore()`. */
   store?: IMatchStore;
@@ -143,7 +146,10 @@ export class MatchHostRegistry {
   ): Promise<ServerMatchHost | null> => {
     if (this.isSettling(matchId)) return null;
     const existing = this.hosts.get(matchId);
-    if (existing && !existing.isClosed()) return existing;
+    if (existing && !existing.isClosed()) {
+      existing.noteWanted();
+      return existing;
+    }
 
     // Refused recovery must not fall through to a fresh empty host.
     if (this.isQuarantined(matchId)) return null;
@@ -307,6 +313,30 @@ export class MatchHostRegistry {
     );
   };
 
+  /** Whether anybody, player or watcher, is connected to the match. */
+  isAttended = (matchId: string): boolean => {
+    const host = this.hosts.get(matchId);
+    return host !== undefined && !host.isClosed() && host.hasConnections();
+  };
+
+  /**
+   * Lets go of the running battles nobody has been connected to for
+   * IDLE_BATTLE_MS. They stay stored as they are, and `getOrCreate` rebuilds
+   * one when a player returns. A lobby is left alone: not all of it is stored.
+   */
+  releaseIdle = async (): Promise<void> => {
+    for (const [matchId, host] of Array.from(this.hosts)) {
+      if (host.emptyFor() < IDLE_BATTLE_MS) continue;
+      const meta = await this.store.getMatchMeta(matchId).catch(() => null);
+      if (meta?.status !== 'active') continue;
+      await host.whenIdle();
+      // Nothing may run between this check and the stop.
+      if (host.emptyFor() < IDLE_BATTLE_MS) continue;
+      host.stopServing();
+      if (this.hosts.get(matchId) === host) this.hosts.delete(matchId);
+    }
+  };
+
   /** Number of currently-tracked hosts (open or otherwise). */
   size = (): number => {
     return this.hosts.size;
@@ -352,7 +382,14 @@ export class MatchHostRegistry {
 export function getMatchHostRegistry(): MatchHostRegistry {
   const slot = matchHostRegistrySlot();
   if (!slot.registry) {
-    slot.registry = new MatchHostRegistry();
+    const registry = new MatchHostRegistry();
+    slot.registry = registry;
+    const timer = setInterval(() => {
+      registry.releaseIdle().catch((error: unknown) => {
+        logger.warn('[MatchHostRegistry] idle battles not let go', error);
+      });
+    }, IDLE_BATTLE_MS / 6);
+    (timer as Partial<NodeJS.Timeout>).unref?.();
   }
   return slot.registry;
 }

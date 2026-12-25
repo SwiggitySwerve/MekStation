@@ -61,11 +61,12 @@ jest.mock('next/link', () => ({
 }));
 
 const mockReload = jest.fn();
+let mockRoom = 'ROOM01';
 
 const mockPush = jest.fn(async () => true);
 jest.mock('next/router', () => ({
   useRouter: () => ({
-    query: { roomCode: 'ROOM01' },
+    query: { roomCode: mockRoom },
     reload: mockReload,
     push: mockPush,
   }),
@@ -692,6 +693,25 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       ).toHaveAttribute('href', '/multiplayer');
     },
   );
+
+  it('opens a running battle by its id, which no invite names any more', async () => {
+    mockRoom = '3f0c1b52-6f7e-4a53-9d0e-0a4b6b1f7c11';
+    mockSession = baseSession('active');
+    try {
+      render(<LobbyPage />);
+      expect(screen.queryByText(mockRoom)).toBeNull();
+      await unlockVault();
+      expect(
+        await screen.findByTestId('lobby-match-header'),
+      ).toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Room code/)).toBeNull();
+      expect(jest.mocked(global.fetch).mock.calls.flat().join()).not.toContain(
+        '/invites/',
+      );
+    } finally {
+      mockRoom = 'ROOM01';
+    }
+  });
 
   it('says so when the lobby is no longer on the server', async () => {
     mockSession = {

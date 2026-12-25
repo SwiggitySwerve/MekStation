@@ -54,6 +54,13 @@ interface IResolveError {
 
 const INVITE_FAILED = 'The invite could not be opened';
 
+/**
+ * A running match has no room code any more. Its players return by its id,
+ * which is a UUID, in the place of the code.
+ */
+const isMatchId = (room: string): boolean =>
+  /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(room);
+
 function useInviteResolution(roomCode: string | null): {
   readonly resolution: IInviteResolution | null;
   readonly resolveError: IResolveError | null;
@@ -66,6 +73,10 @@ function useInviteResolution(roomCode: string | null): {
 
   useEffect(() => {
     if (!roomCode) return;
+    if (isMatchId(roomCode)) {
+      setResolution({ matchId: roomCode, status: 'active' });
+      return;
+    }
     let cancelled = false;
     setResolveError(null);
     void (async () => {
@@ -187,8 +198,8 @@ function LobbyAuthPrompt({
 }): React.ReactElement {
   return (
     <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
-      <MatchPageHeader title="Lobby">
-        <RoomCode code={roomCode} />
+      <MatchPageHeader title={isMatchId(roomCode) ? 'Your Match' : 'Lobby'}>
+        {!isMatchId(roomCode) && <RoomCode code={roomCode} />}
       </MatchPageHeader>
       <form
         onSubmit={(event) => {
@@ -535,7 +546,11 @@ export default function LobbyPage(): React.ReactElement {
       <LobbyMatchFrame notice={sessionNotice}>
         <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
         <NetworkedGameSurface
-          roomHeader={<LobbyMatchHeader roomCode={roomCode} />}
+          roomHeader={
+            <LobbyMatchHeader
+              roomCode={isMatchId(roomCode) ? undefined : roomCode}
+            />
+          }
           compactAvailability
           fitViewport
           mirrorSession={session.mirrorSession}
