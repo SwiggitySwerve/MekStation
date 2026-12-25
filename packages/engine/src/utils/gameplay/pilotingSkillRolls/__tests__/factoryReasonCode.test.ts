@@ -22,11 +22,6 @@ import {
   // damage family
   createDamagePSR,
   createLegDamagePSR,
-  createHipActuatorPSR,
-  createGyroPSR,
-  createUpperLegActuatorPSR,
-  createLowerLegActuatorPSR,
-  createFootActuatorPSR,
 
   // environment family
   createShutdownPSR,
@@ -45,13 +40,11 @@ import {
   createRunningDamagedGyroPSR,
   createControlledSideslipPSR,
   createFlankingAndTurningPSR,
-  createOutOfControlPSR,
   createMASCFailurePSR,
   createSuperchargerFailurePSR,
   getMASCOrSuperchargerFailureTargetNumber,
   PSRTrigger,
 } from '..';
-import { createStandUpAttempt } from '..';
 
 describe('PSR factory reasonCode population (PR E)', () => {
   const ENTITY = 'unit-1';
@@ -139,27 +132,6 @@ describe('PSR factory reasonCode population (PR E)', () => {
         PSRTrigger.PhaseDamage20Plus,
       ],
       ['createLegDamagePSR', createLegDamagePSR(ENTITY), PSRTrigger.LegDamage],
-      [
-        'createHipActuatorPSR',
-        createHipActuatorPSR(ENTITY),
-        PSRTrigger.HipActuatorDestroyed,
-      ],
-      ['createGyroPSR', createGyroPSR(ENTITY), PSRTrigger.GyroHit],
-      [
-        'createUpperLegActuatorPSR',
-        createUpperLegActuatorPSR(ENTITY),
-        PSRTrigger.UpperLegActuatorHit,
-      ],
-      [
-        'createLowerLegActuatorPSR',
-        createLowerLegActuatorPSR(ENTITY),
-        PSRTrigger.LowerLegActuatorHit,
-      ],
-      [
-        'createFootActuatorPSR',
-        createFootActuatorPSR(ENTITY),
-        PSRTrigger.FootActuatorHit,
-      ],
     ])('%s populates reasonCode', (_name, psr, expected) => {
       expect(psr.reasonCode).toBe(expected);
       expect(typeof psr.reason).toBe('string');
@@ -242,11 +214,6 @@ describe('PSR factory reasonCode population (PR E)', () => {
         PSRTrigger.FlankingAndTurning,
       ],
       [
-        'createOutOfControlPSR',
-        createOutOfControlPSR(ENTITY),
-        PSRTrigger.OutOfControl,
-      ],
-      [
         'createMASCFailurePSR',
         createMASCFailurePSR(ENTITY),
         PSRTrigger.MASCFailure,
@@ -268,18 +235,6 @@ describe('PSR factory reasonCode population (PR E)', () => {
         triggerSource: 'movement-step:7',
         additionalModifier: -1,
       });
-    });
-  });
-
-  describe('phaseChecks factory', () => {
-    it('createStandUpAttempt produces a PSR with reasonCode StandingUp', () => {
-      const stub = {
-        id: ENTITY,
-        prone: true,
-      } as unknown as Parameters<typeof createStandUpAttempt>[0];
-      const result = createStandUpAttempt(stub, 4);
-      expect(result).not.toBeNull();
-      expect(result!.psr.reasonCode).toBe(PSRTrigger.StandingUp);
     });
   });
 });

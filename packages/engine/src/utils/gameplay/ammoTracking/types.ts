@@ -14,11 +14,6 @@ import type {
 export type CASEProtectionLevel = 'none' | 'case' | 'case_ii';
 
 /**
- * Unit CASE configuration: maps locations to their CASE protection level.
- */
-export type UnitCASEConfig = Partial<Record<string, CASEProtectionLevel>>;
-
-/**
  * Construction data for initializing ammo bins at game start.
  *
  * Re-exported from the single source-of-truth definition in

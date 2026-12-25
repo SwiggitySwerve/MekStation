@@ -16,11 +16,7 @@ import {
  * Tests for event-sourced game state derivation.
  */
 
-import {
-  deriveState,
-  getUnitsAwaitingAction,
-  allUnitsLocked,
-} from '../gameState';
+import { deriveState, allUnitsLocked } from '../gameState';
 import { createStateWithUnits } from './gameState.test-helpers';
 
 // =============================================================================
@@ -107,36 +103,6 @@ describe('deriveState', () => {
 // =============================================================================
 // State Query Functions
 // =============================================================================
-
-describe('getUnitsAwaitingAction', () => {
-  it('should return units with pending lock state', () => {
-    const state = createStateWithUnits([
-      {
-        id: 'u1',
-        lockState: LockState.Pending,
-        destroyed: false,
-        pilotConscious: true,
-      },
-      {
-        id: 'u2',
-        lockState: LockState.Locked,
-        destroyed: false,
-        pilotConscious: true,
-      },
-      {
-        id: 'u3',
-        lockState: LockState.Pending,
-        destroyed: true,
-        pilotConscious: true,
-      },
-    ]);
-
-    const awaiting = getUnitsAwaitingAction(state);
-
-    expect(awaiting).toHaveLength(1);
-    expect(awaiting[0].id).toBe('u1');
-  });
-});
 
 describe('allUnitsLocked', () => {
   it('should return true when all active units are locked', () => {

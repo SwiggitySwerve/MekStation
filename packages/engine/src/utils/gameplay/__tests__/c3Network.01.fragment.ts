@@ -8,7 +8,6 @@ import {
   createC3NovaNetwork,
   createEmptyC3State,
   addC3Network,
-  removeC3Network,
   getUnitNetwork,
   updateC3UnitECMStatus,
   getC3TargetingBenefit,
@@ -253,17 +252,6 @@ describe('C3 Network State Management', () => {
     const state = addC3Network(createEmptyC3State(), network);
     expect(state.networks).toHaveLength(1);
     expect(state.networks[0].networkId).toBe('net1');
-  });
-
-  it('should remove a network from state', () => {
-    const network = createC3MasterSlaveNetwork('net1', [
-      createC3Unit({ entityId: 'A', teamId: 'team1', role: 'master' }),
-      createC3Unit({ entityId: 'B', teamId: 'team1', role: 'slave' }),
-    ])!;
-
-    let state = addC3Network(createEmptyC3State(), network);
-    state = removeC3Network(state, 'net1');
-    expect(state.networks).toHaveLength(0);
   });
 
   it('should find the network a unit belongs to', () => {

@@ -68,9 +68,6 @@ export {
 } from './modifiers';
 export { findPath } from './pathfinding';
 export {
-  isPlaceableWaypoint,
-  placeableWaypointHexes,
-  reachableEnvelopesByMode,
   remainingMpForMode,
   routeLeg,
   routeLegMemoized,
