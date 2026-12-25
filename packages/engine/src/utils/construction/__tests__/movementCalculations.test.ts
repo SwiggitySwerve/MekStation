@@ -86,6 +86,11 @@ describe('movementCalculations', () => {
       expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBe(10); // floor(5 * 2.0) = 10
     });
 
+    it('should calculate combined sprint MP (2.5x)', () => {
+      const modifiers = { runMultiplierBonus: 1.0, flatMPBonus: 0 };
+      expect(calculateMaxRunMPWithModifiers(5, modifiers)).toBe(13); // ceil(5 * 2.5) = 13
+    });
+
     // Java: +2 walk MP, less 1 for the 9 heat (BipedMek.java:178-188), then
     // half as much again, rounded up (Entity.java:4015-4016).
     it.each([

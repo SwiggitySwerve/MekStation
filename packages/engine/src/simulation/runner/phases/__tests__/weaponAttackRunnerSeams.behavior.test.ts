@@ -57,6 +57,7 @@ import type { IViolation } from '../../../invariants/types';
 import { SeededRandom } from '../../../core/SeededRandom';
 import { InvariantRunner } from '../../../invariants/InvariantRunner';
 import { DEFAULT_COMPONENT_DAMAGE } from '../../SimulationRunnerConstants';
+import * as weaponAttackC3 from '../weaponAttackC3';
 import { getSelectedFiringMode } from '../weaponAttackFiringModes';
 import { runAttackPhase } from '../weaponAttackRunner';
 import { buildWeaponAttackShotContext } from '../weaponAttackShotContext';
@@ -858,6 +859,16 @@ describe('Seam 2: target operability delegation, disabled/withdrawn/invalid targ
     expect(splitResult.units[attacker.id].weaponsFiredThisTurn).toEqual([
       ml1.id,
     ]);
+  });
+});
+
+describe('Seam 5: weaponAttackC3 obsolete scalar helper stays removed with compatibility exports intact', () => {
+  it('omits removed isTargetInAttackerFrontArc while keeping C3 and missile guidance exports', () => {
+    expect('isTargetInAttackerFrontArc' in weaponAttackC3).toBe(false);
+    expect(typeof weaponAttackC3.hydrateC3StateForAttack).toBe('function');
+    expect(typeof weaponAttackC3.isFlightPathAffectedByINarcECM).toBe(
+      'function',
+    );
   });
 });
 

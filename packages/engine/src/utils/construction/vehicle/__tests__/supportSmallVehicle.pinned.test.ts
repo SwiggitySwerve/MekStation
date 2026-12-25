@@ -6,6 +6,7 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { createSupportRegistryMass } from '@/services/units/handlers/supportRegistryMass';
 import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
+import { parseMountSourceSize } from '@/utils/equipment/equipmentSize';
 
 import { getEquipmentEntry } from '../../equipmentBVResolver';
 import { computeSupportVehicleWeight } from '../supportWeight';
@@ -120,6 +121,16 @@ it.each(['-1', '0'])(
     expect(weight.total).toBe(59.5);
   },
 );
+
+// Pure owners.
+it.each([
+  ['Cargo:SIZE:20.0', 20],
+  ['Support Laser:SIZE:2.0', 2],
+  ['Communications Equipment:OMNI:SIZE:7.0', 7],
+  ['LRT 10', 1],
+])('reads the %s mount size as %s', (token, size) => {
+  expect(parseMountSourceSize(token)).toBe(size);
+});
 
 describe('fire control mass owner', () => {
   const advanced = { id: 'advanced-fire-control', weight: 0 };

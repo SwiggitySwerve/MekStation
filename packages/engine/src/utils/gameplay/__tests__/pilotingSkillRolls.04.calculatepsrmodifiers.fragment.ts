@@ -7,6 +7,7 @@ import {
   PSRTrigger,
   createPlainPSR,
   createFlankingAndTurningPSR,
+  createLegDamagePSR,
   createRubblePSR,
   createSkiddingPSR,
   createStandingUpPSR,
@@ -14,6 +15,66 @@ import {
 
 describe('Piloting Skill Rolls', () => {
   describe('calculatePSRModifiers', () => {
+    it('should apply Easy Pilot to source-backed PSRs only when piloting is worse than 3', () => {
+      const terrainMods = calculatePSRModifiers(
+        createRubblePSR('unit-1'),
+        DEFAULT_COMP_DAMAGE,
+        0,
+        [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+        [],
+        false,
+        undefined,
+        5,
+      );
+      const damageMods = calculatePSRModifiers(
+        createPlainPSR('unit-1'),
+        DEFAULT_COMP_DAMAGE,
+        0,
+        [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+        [],
+        false,
+        undefined,
+        5,
+      );
+      const skilledPilotMods = calculatePSRModifiers(
+        createRubblePSR('unit-1'),
+        DEFAULT_COMP_DAMAGE,
+        0,
+        [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+        [],
+        false,
+        undefined,
+        3,
+      );
+      const legDamageMods = calculatePSRModifiers(
+        createLegDamagePSR('unit-1'),
+        DEFAULT_COMP_DAMAGE,
+        0,
+        [UNIT_QUIRK_IDS.EASY_TO_PILOT],
+        [],
+        false,
+        undefined,
+        5,
+      );
+
+      expect(terrainMods).toEqual([
+        {
+          name: 'Piloting quirks',
+          source: 'quirk',
+          value: -1,
+        },
+      ]);
+      expect(damageMods).toEqual([
+        {
+          name: 'Piloting quirks',
+          source: 'quirk',
+          value: -1,
+        },
+      ]);
+      expect(skilledPilotMods).toHaveLength(0);
+      expect(legDamageMods).toHaveLength(0);
+    });
+
     it('should apply Unbalanced only to terrain PSRs', () => {
       const terrainMods = calculatePSRModifiers(
         createRubblePSR('unit-1'),

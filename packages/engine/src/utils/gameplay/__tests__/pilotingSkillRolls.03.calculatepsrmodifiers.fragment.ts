@@ -86,6 +86,12 @@ describe('Piloting Skill Rolls', () => {
       });
     });
 
+    it('should not include zero additional modifier', () => {
+      const psr: IPendingPSR = createPlainPSR('unit-1');
+      const mods = calculatePSRModifiers(psr, DEFAULT_COMP_DAMAGE, 0);
+      expect(mods).toHaveLength(0);
+    });
+
     it.each([
       [UNIT_QUIRK_IDS.HARD_TO_PILOT, 1],
       [UNIT_QUIRK_IDS.CRAMPED_COCKPIT, 1],
@@ -102,6 +108,35 @@ describe('Piloting Skill Rolls', () => {
           value: expectedValue,
         },
       ]);
+    });
+
+    it('suppresses source-backed Cramped Cockpit PSR penalties for Small Pilot', () => {
+      const psr: IPendingPSR = createPlainPSR('unit-1');
+      const crampedMods = calculatePSRModifiers(
+        psr,
+        DEFAULT_COMP_DAMAGE,
+        0,
+        [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
+        [],
+        false,
+        undefined,
+        5,
+      );
+      const smallPilotMods = calculatePSRModifiers(
+        psr,
+        DEFAULT_COMP_DAMAGE,
+        0,
+        [UNIT_QUIRK_IDS.CRAMPED_COCKPIT],
+        ['small_pilot'],
+        false,
+        undefined,
+        5,
+      );
+
+      expect(crampedMods).toEqual([
+        { name: 'Piloting quirks', source: 'quirk', value: 1 },
+      ]);
+      expect(smallPilotMods).toHaveLength(0);
     });
 
     it('should apply Stable only to source-backed kick/push PSRs', () => {
