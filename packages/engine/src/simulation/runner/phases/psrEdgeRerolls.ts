@@ -30,6 +30,7 @@ export function resolveRunnerPSRs(options: {
   readonly d6Roller: D6Roller;
   /** The runner keeps the critical slots beside the unit. */
   readonly manifest?: CriticalSlotManifest;
+  readonly optionalRules?: readonly string[];
 }): IRunnerPSRBatchResult {
   if (options.pendingPSRs.length === 0) {
     return {
@@ -42,10 +43,14 @@ export function resolveRunnerPSRs(options: {
 
   const results: IPSRResult[] = [];
   const clearedPSRs: IPendingPSR[] = [];
-  const unitInputs = buildPsrUnitModifierInputs({
-    ...options.unit,
-    criticalSlotManifest: options.manifest ?? options.unit.criticalSlotManifest,
-  });
+  const unitInputs = {
+    ...buildPsrUnitModifierInputs({
+      ...options.unit,
+      criticalSlotManifest:
+        options.manifest ?? options.unit.criticalSlotManifest,
+    }),
+    optionalRules: options.optionalRules,
+  };
 
   for (const [i, psr] of options.pendingPSRs.entries()) {
     const result: IPSRResult = resolvePSR(

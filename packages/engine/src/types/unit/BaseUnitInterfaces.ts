@@ -320,21 +320,6 @@ export interface ISquadUnit extends IBaseUnit {
 // ============================================================================
 
 /**
- * Check if unit is an aerospace unit
- */
-export function isAerospaceUnit(unit: IBaseUnit): unit is IAerospaceUnit {
-  return (
-    unit.unitType === UnitType.AEROSPACE ||
-    unit.unitType === UnitType.CONVENTIONAL_FIGHTER ||
-    unit.unitType === UnitType.SMALL_CRAFT ||
-    unit.unitType === UnitType.DROPSHIP ||
-    unit.unitType === UnitType.JUMPSHIP ||
-    unit.unitType === UnitType.WARSHIP ||
-    unit.unitType === UnitType.SPACE_STATION
-  );
-}
-
-/**
  * Check if unit is a mech (BattleMech, OmniMech, IndustrialMech)
  */
 export function isMechUnit(unit: { readonly unitType: string }): boolean {

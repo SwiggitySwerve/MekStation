@@ -277,10 +277,7 @@ describe('MobileEquipmentRow', () => {
       expect(screen.getByTitle('Assign to location')).toBeInTheDocument();
     });
 
-    it('should show location dropdown when link button is clicked', async () => {
-      const _user = userEvent.setup({
-        advanceTimers: jest.advanceTimersByTime,
-      });
+    it('should show the location dropdown while the menu is open', () => {
       render(
         <MobileEquipmentRow
           {...defaultProps}

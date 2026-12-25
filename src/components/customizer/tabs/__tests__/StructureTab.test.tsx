@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
-import { customizerStyles as cs } from '@/components/customizer/styles';
 import { StructureTab } from '@/components/customizer/tabs/StructureTab';
+import { disabledButtonClasses } from '@/components/ui/Button';
 import { useUnitStore } from '@/stores/useUnitStore';
 
 // Mock dependencies
@@ -303,7 +303,7 @@ describe('StructureTab', () => {
     // fill, unlike the enabled "+" beside it.
     const decrease = screen.getByRole('button', { name: 'Decrease Jump MP' });
     expect(decrease).toBeDisabled();
-    for (const token of cs.button.disabledVisible.split(' '))
+    for (const token of disabledButtonClasses.split(' '))
       expect(decrease).toHaveClass(token);
     expect(
       screen.getByRole('button', { name: 'Increase Jump MP' }),

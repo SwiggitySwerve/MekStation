@@ -24,25 +24,6 @@ import { useAppearanceStore } from '@/stores/useAppearanceStore';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
 import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
 
-// Mock localStorage so persistence middleware doesn't bleed across tests.
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', { value: localStorageMock });
-
 beforeEach(() => {
   localStorage.clear();
   act(() => {
@@ -177,30 +158,6 @@ describe('useAppearanceStore', () => {
       expect(result.current.draftAppearance).toBeNull();
       expect(result.current.hasUnsavedUITheme).toBe(false);
       expect(result.current.hasUnsavedOtherAppearance).toBe(false);
-    });
-
-    it('getEffectiveAccentColor / UITheme / FontSize prefer draft over saved', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => {
-        result.current.setDraftAccentColor('cyan');
-        result.current.setDraftUITheme('neon');
-        result.current.setDraftFontSize('large');
-      });
-      expect(result.current.getEffectiveAccentColor()).toBe('cyan');
-      expect(result.current.getEffectiveUITheme()).toBe('neon');
-      expect(result.current.getEffectiveFontSize()).toBe('large');
-    });
-
-    it('getEffective getters fall back to saved when no draft', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => {
-        result.current.setAccentColor('rose');
-        result.current.setUITheme('tactical');
-        result.current.setFontSize('small');
-      });
-      expect(result.current.getEffectiveAccentColor()).toBe('rose');
-      expect(result.current.getEffectiveUITheme()).toBe('tactical');
-      expect(result.current.getEffectiveFontSize()).toBe('small');
     });
   });
 

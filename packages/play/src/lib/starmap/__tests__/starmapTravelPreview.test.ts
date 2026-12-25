@@ -363,7 +363,11 @@ describe('starmap travel preview', () => {
     );
 
     expect(preview.status).toBe('blocked');
-    expect(preview.reasons.join(' ')).toContain('above the 1-jump');
+    expect(preview.reasons).toEqual([
+      expect.stringMatching(
+        /^jump-limit: Route requires \d+ jumps, above the 1-jump/,
+      ),
+    ]);
   });
 
   it('blocks current-system destinations with a zero-day same-date preview', () => {

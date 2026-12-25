@@ -6,6 +6,15 @@
  */
 
 import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+
+import {
+  VersionHistoryRepository,
+  resetVersionHistoryRepository,
+} from '../VersionHistoryRepository';
+import {
   VersionHistoryService,
   type ApplyContentFn,
 } from '../VersionHistoryService';
@@ -159,7 +168,24 @@ describe('VersionHistoryService', () => {
   // ===========================================================================
 
   describe('Rollback', () => {
+    it('refuses when nothing can apply the content, and records nothing', async () => {
+      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
+      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
+
+      await expect(
+        service.rollbackToVersion('unit-1', 'unit', 1, 'local'),
+      ).resolves.toEqual({
+        success: false,
+        error:
+          'Restoring a saved version is not supported; nothing was changed',
+      });
+      await expect(service.getHistory('unit-1', 'unit')).resolves.toHaveLength(
+        2,
+      );
+    });
+
     it('should rollback to a previous version', async () => {
+      service.setApplyContentFn(async () => true);
       await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
       await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
       await service.saveVersion('unit', 'unit-1', '{"v":3}', 'local');
@@ -223,6 +249,7 @@ describe('VersionHistoryService', () => {
     });
 
     it('should rollback by version ID', async () => {
+      service.setApplyContentFn(async () => true);
       const v1 = await service.saveVersion(
         'unit',
         'unit-1',
@@ -253,10 +280,6 @@ describe('VersionHistoryService', () => {
   });
 
   // ===========================================================================
-  // Version Pruning
-  // ===========================================================================
-
-  // ===========================================================================
   // Multi-Item Isolation
   // ===========================================================================
 
@@ -272,6 +295,45 @@ describe('VersionHistoryService', () => {
       expect(unitHistory[0].contentType).toBe('unit');
       expect(pilotHistory).toHaveLength(1);
       expect(pilotHistory[0].contentType).toBe('pilot');
+    });
+  });
+});
+
+describe('VersionHistoryService over SQLite', () => {
+  beforeEach(() => {
+    resetSQLiteService();
+    resetVersionHistoryRepository();
+    getSQLiteService({ path: ':memory:' }).initialize();
+  });
+
+  afterEach(() => {
+    resetVersionHistoryRepository();
+    resetSQLiteService();
+  });
+
+  it('counts every saved version of an item past a thousand', async () => {
+    const repository = new VersionHistoryRepository();
+    const first = await repository.saveVersion(
+      'unit',
+      'unit-1',
+      '{}',
+      'hash',
+      'local',
+    );
+    getSQLiteService()
+      .getDatabase()
+      .prepare('UPDATE version_history SET created_at = ? WHERE id = ?')
+      .run('2020-01-01T00:00:00.000Z', first.id);
+    for (let version = 2; version <= 1001; version += 1) {
+      await repository.saveVersion('unit', 'unit-1', '{}', 'hash', 'local');
+    }
+
+    await expect(
+      new VersionHistoryService(repository).getHistorySummary('unit-1', 'unit'),
+    ).resolves.toMatchObject({
+      currentVersion: 1001,
+      totalVersions: 1001,
+      oldestVersion: '2020-01-01T00:00:00.000Z',
     });
   });
 });

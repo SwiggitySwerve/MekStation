@@ -13,7 +13,6 @@ import {
   getSyncEngine,
   resetSyncEngine,
   type ContentHashFn,
-  type ContentDataFn,
 } from '../SyncEngine';
 
 // =============================================================================

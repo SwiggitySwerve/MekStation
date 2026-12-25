@@ -183,18 +183,6 @@ export function unregisterStore(unitId: string): boolean {
 }
 
 /**
- * Remove a store and delete its localStorage entry
- */
-export function deleteUnit(unitId: string): boolean {
-  const removed = unitStores.delete(unitId);
-  if (removed) {
-    const storageKey = `megamek-unit-${unitId}`;
-    safeRemoveItem(storageKey);
-  }
-  return removed;
-}
-
-/**
  * Clear all stores from the registry
  * Optionally also clear localStorage
  */

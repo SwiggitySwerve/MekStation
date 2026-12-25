@@ -13,11 +13,14 @@
 
 import { describe, it, expect } from '@jest/globals';
 
+import { AI_TIER_REGISTRY } from '@/simulation/ai/AITierRegistry';
+import { resolveResourceParameters } from '@/simulation/ai/AITierResolvers';
 import {
   AttackAI,
   applyHeatBudget,
   scoreTarget,
 } from '@/simulation/ai/AttackAI';
+import { planVolley } from '@/simulation/ai/BotPlayerVolley';
 import {
   DEFAULT_BEHAVIOR,
   type IAIUnitState,
@@ -154,6 +157,32 @@ describe('improve-bot-basic-combat-competence — smoke test', () => {
       ];
       const result = applyHeatBudget(weapons, 0, 0, 13);
       expect(result.map((w) => w.id)).toEqual(['mlaser', 'sl']);
+    });
+
+    it('keeps a weapon that makes no heat', () => {
+      const weapons = [makeWeapon('laser', 5, 2), makeWeapon('mg', 2, 0)];
+      const result = applyHeatBudget(weapons, 12, 0, 13);
+      expect(result.map((w) => w.id)).toEqual(['mg']);
+    });
+
+    it('still fires the best weapon beside a free one when the planner throttles', () => {
+      // 12 heat, 10 sinks: the laser fits this turn (23 of 23), but not the
+      // lowered budget of a planner that sees 14 heat the turn after.
+      const attacker = {
+        ...makeUnit('a', { q: 0, r: 0 }, [
+          makeWeapon('laser', 25, 11),
+          makeWeapon('mg', 2, 0),
+        ]),
+        heat: 12,
+        heatDissipation: 10,
+      };
+      const target = makeUnit('t', { q: 0, r: 1 }, []);
+      const { weapons } = planVolley(attacker, target, {
+        attackAI: new AttackAI(),
+        behavior: DEFAULT_BEHAVIOR,
+        resource: resolveResourceParameters(AI_TIER_REGISTRY.Veteran),
+      });
+      expect(weapons.map((w) => w.id)).toEqual(['laser', 'mg']);
     });
 
     it('drops everything when even the lightest weapon overflows', () => {

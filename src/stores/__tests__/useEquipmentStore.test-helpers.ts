@@ -74,16 +74,12 @@ describe('useEquipmentStore', () => {
       filters: {
         search: '',
         techBase: null,
-        category: null,
         activeCategories: new Set<EquipmentCategory>(),
         showAllCategories: true,
         hidePrototype: false,
         hideOneShot: false,
         hideAmmoWithoutWeapon: false,
         hideUnavailable: true,
-        maxWeight: null,
-        maxCriticalSlots: null,
-        maxYear: null,
       },
       pagination: {
         currentPage: 1,
@@ -229,34 +225,6 @@ describe('useEquipmentStore', () => {
     });
   });
 
-  describe('Weight and Slot Filters', () => {
-    it('should filter by max critical slots', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setMaxCriticalSlots(2);
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(filtered.every((e) => e.criticalSlots <= 2)).toBe(true);
-    });
-  });
-
-  describe('Year Filter', () => {
-    it('should filter by max year', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.setMaxYear(2500);
-      });
-
-      const filtered = result.current.getFilteredEquipment();
-      expect(filtered.every((e) => e.introductionYear <= 2500)).toBe(true);
-    });
-  });
-
   describe('Clear Filters', () => {
     it('should clear all filters', () => {
       const { result } = renderHook(() => useEquipmentStore());
@@ -265,14 +233,12 @@ describe('useEquipmentStore', () => {
         result.current.setSearch('test');
         result.current.setTechBaseFilter(TechBase.CLAN);
         result.current.toggleHidePrototype();
-        result.current.setMaxWeight(10);
         result.current.clearFilters();
       });
 
       expect(result.current.filters.search).toBe('');
       expect(result.current.filters.techBase).toBeNull();
       expect(result.current.filters.hidePrototype).toBe(false);
-      expect(result.current.filters.maxWeight).toBeNull();
     });
 
     it('should reset page when clearing filters', () => {
@@ -394,20 +360,6 @@ describe('useEquipmentStore', () => {
             e.techBase === TechBase.INNER_SPHERE,
         ),
       ).toBe(true);
-    });
-
-    it('getPaginatedEquipment should respect page and page size', () => {
-      const { result } = renderHook(() => useEquipmentStore());
-
-      act(() => {
-        result.current.setEquipment(mockEquipment);
-        result.current.toggleHideUnavailable();
-        result.current.setPageSize(2);
-        result.current.setPage(1);
-      });
-
-      const paginated = result.current.getPaginatedEquipment();
-      expect(paginated).toHaveLength(2);
     });
   });
 });

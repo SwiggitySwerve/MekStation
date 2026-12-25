@@ -26,15 +26,6 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
 });
 
-it('names the missing LAM Fuel Tank definition prerequisite', () => {
-  expect(
-    classifyCriticalSlotNoticeIdentity({ lookupToken: 'LAM Fuel Tank' }).effect,
-  ).toHaveProperty(
-    'prerequisite',
-    'Missing equipment definition for LAM Fuel Tank (C3/C2 metadata/resolution).',
-  );
-});
-
 it.each([
   [
     '6-dark-age/standard/Scarecrow UCU-F4',

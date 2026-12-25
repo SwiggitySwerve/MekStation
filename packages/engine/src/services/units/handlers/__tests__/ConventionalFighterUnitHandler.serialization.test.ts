@@ -6,7 +6,6 @@
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
-import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -109,41 +108,6 @@ describe('ConventionalFighterUnitHandler', () => {
 
         const serializeResult = handler.serialize(parseResult.data!.unit);
         expect(serializeResult.data?.serialized?.rulesLevel).toBeDefined();
-      });
-    });
-
-    describe('deserialize', () => {
-      it('should return failure result (not implemented)', () => {
-        const serialized: ISerializedUnit = {
-          id: 'test-id',
-          chassis: 'Test',
-          model: 'T-1',
-          unitType: String(UnitType.CONVENTIONAL_FIGHTER),
-          configuration: 'Conventional Fighter (ICE)',
-          techBase: 'Inner Sphere',
-          rulesLevel: 'Standard',
-          era: 'Succession Wars',
-          year: 3025,
-          tonnage: 50,
-          engine: { type: 'ICE', rating: 200 },
-          gyro: { type: 'Standard' },
-          cockpit: 'Standard',
-          structure: { type: 'Standard' },
-          armor: {
-            type: 'Standard',
-            allocation: { nose: 16, leftWing: 12, rightWing: 12, aft: 8 },
-          },
-          heatSinks: { type: 'Single', count: 0 },
-          movement: { walk: 6, jump: 0 },
-          equipment: [],
-          criticalSlots: {},
-        };
-
-        const result = handler.deserialize(serialized);
-        expect(result.success).toBe(false);
-        expect(
-          result.error!.errors.some((e) => e.includes('not yet implemented')),
-        ).toBe(true);
       });
     });
   });

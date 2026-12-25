@@ -1,5 +1,5 @@
 import { HEX_COLORS } from '@/constants/hexMap';
-import { MAP_FILL_STRENGTHS } from '@/constants/mapOverlays';
+import { MAP_FILL_STRENGTHS, MAP_HEX_PAINT } from '@/constants/mapOverlays';
 import { MovementType, type IMovementRangeHex } from '@/types/gameplay';
 
 import { deriveHexOverlayState } from '../HexCell.overlayModel';
@@ -22,6 +22,9 @@ const hex = (
   movementModeOptions: options,
 });
 
+const fillOf = ({ paint }: ReturnType<typeof deriveHexOverlayState>) =>
+  paint && MAP_HEX_PAINT[paint].fill;
+
 describe('movement band fills', () => {
   it('fills a walkable hex the run overlay lists as Run with the walk tint, once', () => {
     const state = deriveHexOverlayState({
@@ -31,8 +34,8 @@ describe('movement band fills', () => {
         { movementType: MovementType.Walk, reachable: true, mpCost: 2 },
       ]),
     });
+    expect(fillOf(state)).toBe(HEX_COLORS.movementRangeWalk);
     expect(state).toMatchObject({
-      fill: HEX_COLORS.movementRangeWalk,
       kind: 'movement-legal',
       opacity: MAP_FILL_STRENGTHS.standard.movement,
     });
@@ -47,29 +50,30 @@ describe('movement band fills', () => {
         { movementType: MovementType.Run, reachable: true, mpCost: 5 },
       ]),
     });
+    expect(fillOf(state)).toBe(HEX_COLORS.movementRangeRun);
     expect(state).toMatchObject({
-      fill: HEX_COLORS.movementRangeRun,
       kind: 'movement-legal',
       movementNonColorEncoding: 'run-dashed-border',
     });
   });
 
   it('keeps blocked and jump cues', () => {
-    expect(
-      deriveHexOverlayState({
-        ...base,
-        movementInfo: hex(MovementType.Run, false),
-      }),
-    ).toMatchObject({
-      fill: HEX_COLORS.movementRangeUnreachable,
+    const blocked = deriveHexOverlayState({
+      ...base,
+      movementInfo: hex(MovementType.Run, false),
+    });
+    expect(fillOf(blocked)).toBe(HEX_COLORS.movementRangeUnreachable);
+    expect(blocked).toMatchObject({
       kind: 'movement-blocked',
       movementNonColorEncoding: 'blocked-cross-hatch',
     });
     expect(
-      deriveHexOverlayState({
-        ...base,
-        movementInfo: hex(MovementType.Jump, true),
-      }).fill,
+      fillOf(
+        deriveHexOverlayState({
+          ...base,
+          movementInfo: hex(MovementType.Jump, true),
+        }),
+      ),
     ).toBe(HEX_COLORS.movementRangeJump);
   });
 });

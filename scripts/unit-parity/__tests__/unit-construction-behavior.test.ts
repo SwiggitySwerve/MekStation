@@ -20,11 +20,9 @@ import {
   projectMechValidation,
 } from '../../../packages/engine/src/utils/validation/mechValidationProjection';
 import {
-  BEHAVIOR_CELL_IDS,
   BEHAVIOR_GOAL_PINS,
   behaviorLocalSetting,
   evaluateProductionDesign,
-  probeAllBehaviorCells,
   probeCellShowUnderweight,
   probeCellSkip,
   type BehaviorCellId,
@@ -235,27 +233,6 @@ describe('real production validator probes for showUnderweightEntity across all 
       javaOptions: {},
     });
     expect(local).toHaveProperty('gap');
-  });
-
-  test('probeAllBehaviorCells covers every cell deterministically', () => {
-    const all = probeAllBehaviorCells();
-    expect(Object.keys(all.skip).sort()).toEqual([...BEHAVIOR_CELL_IDS].sort());
-    expect(Object.keys(all.showUnderweightEntity).sort()).toEqual(
-      [...BEHAVIOR_CELL_IDS].sort(),
-    );
-    expect(
-      Object.values(all.skip).filter((r) => r.status === 'observed'),
-    ).toHaveLength(11);
-    expect(
-      Object.values(all.showUnderweightEntity).filter(
-        (r) => r.status === 'observed',
-      ),
-    ).toHaveLength(10);
-    expect(
-      Object.values(all.showUnderweightEntity).filter(
-        (r) => r.status === 'inapplicable',
-      ),
-    ).toHaveLength(1);
   });
 
   test('every weight-checked baseline across all 14 subtypes sits at exact design tonnage', () => {

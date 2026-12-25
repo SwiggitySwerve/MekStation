@@ -15,7 +15,7 @@ import type {
   IServiceResult,
 } from '../useElectron';
 
-import { AdvancedTab } from '../DesktopSettingsDialog.tabs';
+import { AdvancedTab, GeneralTab } from '../DesktopSettingsDialog.tabs';
 const mockCacheApprovals: Array<() => unknown> = [];
 const mockCacheDismissals: Array<() => unknown> = [];
 jest.mock('@/components/ui', () => {
@@ -151,7 +151,6 @@ const api: IElectronAPI = {
 const props: TabContentProps = {
   localSettings: settings,
   updateLocalSetting: jest.fn(),
-  handleSelectDirectory: jest.fn(),
   handleReset: jest.fn(),
   api,
 };
@@ -218,6 +217,23 @@ function open() {
   fireEvent.click(screen.getByRole('button', { name: 'Clear Cache' }));
   return screen.getByRole('dialog', { name: 'Clear application cache?' });
 }
+describe('settings the desktop app does not read', () => {
+  it('are not offered', () => {
+    render(
+      <>
+        <GeneralTab {...props} />
+        <AdvancedTab {...props} />
+      </>,
+    );
+
+    expect(
+      screen.queryByLabelText('Default Save Directory'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Data Directory')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/developer tools/i)).not.toBeInTheDocument();
+  });
+});
+
 describe('Desktop cache feedback', () => {
   it.each(['Cancel', 'Escape'])('%s leaves cache untouched', (action) => {
     render(<AdvancedTab {...props} />);

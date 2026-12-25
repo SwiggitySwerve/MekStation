@@ -8,13 +8,8 @@ import {
   type MTFExportService,
   getMTFExportService,
 } from '@/services/conversion/MTFExportService';
-import { getMTFParserService } from '@/services/conversion/MTFParserService';
-import {
-  type ISerializedUnit,
-  ISerializedFluff,
-} from '@/types/unit/UnitSerialization';
-
-import { createMinimalUnit } from './MTFExportService.test-helpers';
+import { MTFParserService } from '@/services/conversion/MTFParserService';
+import { type ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 describe('MTFExportService', () => {
   let service: MTFExportService;
@@ -80,7 +75,7 @@ describe('MTFExportService', () => {
   // ============================================================================
 
   describe('OmniMech Variant Workflow', () => {
-    const parser = getMTFParserService();
+    const parser = new MTFParserService();
 
     it('should support variant switching workflow: Prime -> reset -> A variant', () => {
       // Step 1: Start with Prime variant (has pod equipment)

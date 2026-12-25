@@ -16,7 +16,6 @@ import {
   getEquipmentLookupService,
   resetEquipmentLookupService,
 } from '../EquipmentLookupService';
-import { filterEquipmentByCriteria } from '../EquipmentSearch';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -88,27 +87,11 @@ const converters = [
 ];
 
 describe.each(converters)('$name unit-type metadata', ({ convert }) => {
-  it.each([undefined, [], [UnitType.BATTLE_ARMOR]])(
-    'preserves %j and its loader-search meaning',
-    (types) => {
-      const item = convert(types);
-      expect(item.allowedUnitTypes).toEqual(types);
-      expect(Object.hasOwn(item, 'allowedUnitTypes')).toBe(types !== undefined);
-      for (const unitType of Object.values(UnitType)) {
-        const expected =
-          types === undefined
-            ? [
-                UnitType.BATTLEMECH,
-                UnitType.VEHICLE,
-                UnitType.AEROSPACE,
-              ].includes(unitType)
-            : types.includes(unitType);
-        expect(filterEquipmentByCriteria([item], { unitType })).toHaveLength(
-          expected ? 1 : 0,
-        );
-      }
-    },
-  );
+  it.each([undefined, [], [UnitType.BATTLE_ARMOR]])('preserves %j', (types) => {
+    const item = convert(types);
+    expect(item.allowedUnitTypes).toEqual(types);
+    expect(Object.hasOwn(item, 'allowedUnitTypes')).toBe(types !== undefined);
+  });
 });
 
 beforeEach(() => {

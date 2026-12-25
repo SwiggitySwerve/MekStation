@@ -200,27 +200,6 @@ describe('Unit Store', () => {
     });
   });
 
-  describe('setAllComponentTechBases()', () => {
-    it('should replace all component tech bases', () => {
-      const store = createISTestStore();
-
-      const newTechBases = {
-        chassis: TechBase.CLAN,
-        gyro: TechBase.CLAN,
-        engine: TechBase.CLAN,
-        heatsink: TechBase.INNER_SPHERE,
-        targeting: TechBase.INNER_SPHERE,
-        myomer: TechBase.INNER_SPHERE,
-        movement: TechBase.CLAN,
-        armor: TechBase.CLAN,
-      };
-
-      store.getState().setAllComponentTechBases(newTechBases);
-
-      expect(store.getState().componentTechBases).toEqual(newTechBases);
-    });
-  });
-
   // ===========================================================================
   // Cockpit Actions Tests
   // ===========================================================================

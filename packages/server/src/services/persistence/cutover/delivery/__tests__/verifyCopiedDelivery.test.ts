@@ -34,7 +34,7 @@ import {
   DeliveryIssueCode as Code,
   DeliveryIssueSeverity as Severity,
   type ICopiedDeliveryVerification,
-  verifyCopiedDelivery,
+  inventoryAndVerifyDelivery,
 } from '..';
 import { createSqliteCopyRun, restoreSqliteCopyRun } from '../../sqlite';
 import {
@@ -103,11 +103,11 @@ async function verify(
 ): Promise<ICopiedDeliveryVerification> {
   const copies = openDeliveryCopies(paths, caseDir(), mutate);
   try {
-    return await verifyCopiedDelivery({
+    return inventoryAndVerifyDelivery({
       campaign: copies.campaign,
       matches: copies.matches,
       snapshot,
-    });
+    }).delivery;
   } finally {
     copies.close();
   }
@@ -285,7 +285,10 @@ describe('verifyCopiedDelivery: valid histories', () => {
     const campaign = open('campaign');
     const matches = open('match');
     try {
-      const fromRestore = await verifyCopiedDelivery({ campaign, matches });
+      const fromRestore = inventoryAndVerifyDelivery({
+        campaign,
+        matches,
+      }).delivery;
       const fromCopy = await verify();
       expect(fromRestore.issues).toEqual([]);
       expect(fromRestore.proofHash).toBe(fromCopy.proofHash);
@@ -304,14 +307,14 @@ describe('verifyCopiedDelivery: valid histories', () => {
     const getSpy = jest.mocked(sqliteService.getSQLiteService);
     getSpy.mockClear();
     try {
-      const first = await verifyCopiedDelivery({
+      const first = inventoryAndVerifyDelivery({
         campaign: copies.campaign,
         matches: copies.matches,
-      });
-      const second = await verifyCopiedDelivery({
+      }).delivery;
+      const second = inventoryAndVerifyDelivery({
         campaign: copies.campaign,
         matches: copies.matches,
-      });
+      }).delivery;
       expect(second).toEqual(first);
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(getSpy).not.toHaveBeenCalled();
@@ -334,13 +337,13 @@ describe('verifyCopiedDelivery: valid histories', () => {
     expect(text).not.toContain('"type":"game');
   });
 
-  it('refuses one handle for both stores and missing inputs', async () => {
+  it('refuses one handle for both stores and missing inputs', () => {
     const db = new Database(':memory:');
     try {
-      await expect(
-        verifyCopiedDelivery({ campaign: db, matches: db }),
-      ).rejects.toThrow('separate handles');
-      await expect(verifyCopiedDelivery({})).rejects.toThrow('Supply');
+      expect(() =>
+        inventoryAndVerifyDelivery({ campaign: db, matches: db }),
+      ).toThrow('separate handles');
+      expect(() => inventoryAndVerifyDelivery({})).toThrow('Supply');
     } finally {
       db.close();
     }
@@ -452,7 +455,9 @@ describe('verifyCopiedDelivery: terminal outcomes and the campaign inbox', () =>
   it('lists a published coop outcome as unverifiable without the campaign stream', async () => {
     const copies = openDeliveryCopies(paths, caseDir());
     try {
-      const report = await verifyCopiedDelivery({ matches: copies.matches });
+      const report = inventoryAndVerifyDelivery({
+        matches: copies.matches,
+      }).delivery;
       expect(codes(report)).toEqual([
         `${Code.OutcomeDeliveryUnverifiable}:${MARKED}`,
       ]);

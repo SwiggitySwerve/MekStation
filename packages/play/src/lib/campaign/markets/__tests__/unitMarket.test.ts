@@ -39,6 +39,8 @@ import {
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
+import type { RandomFn } from '../../utils/campaignRng';
+
 import {
   calculateItemCount,
   calculatePricePercent,
@@ -47,7 +49,6 @@ import {
   generateUnitOffers,
   purchaseUnit,
   unitOfferPrice,
-  type RandomFn,
 } from '../unitMarket';
 import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
 

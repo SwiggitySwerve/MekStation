@@ -20,6 +20,19 @@ describe('WeightedTable', () => {
       expect(['rare', 'common']).toContain(result);
     });
 
+    it('should pick across weights that add up to less than 1', () => {
+      const table = new WeightedTable<string>();
+      table.add(1 / 1000, 'first');
+      table.add(1 / 1000, 'second');
+      table.add(1 / 2000, 'third');
+
+      expect([0, 0.5, 0.9].map((roll) => table.select(() => roll))).toEqual([
+        'first',
+        'second',
+        'third',
+      ]);
+    });
+
     it('should return null for empty table', () => {
       const table = new WeightedTable<string>();
       const rng = new SeededRandom(42);

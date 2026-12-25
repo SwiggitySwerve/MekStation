@@ -2,23 +2,19 @@ import { render } from '@testing-library/react';
 /**
  * Card a11y tests.
  *
- * Card is used everywhere in the UI; this validates each visual variant
- * and the `CardSection` heading wrapper render axe-clean. Notable check:
- * the `accent-bottom` variant adds a decorative div that should not
- * trip "regions without name" or similar landmark rules.
+ * Card is used everywhere in the UI; this validates that it and the
+ * `CardSection` heading wrapper render axe-clean. The variants change
+ * classes only.
  */
 import React from 'react';
 
 import { axe } from '@/__tests__/helpers/axe';
 import { Card, CardSection } from '@/components/ui/Card';
 
-// accent-bottom adds an element; the other variants change classes only.
-const VARIANTS = ['default', 'accent-bottom'] as const;
-
 describe('Card a11y', () => {
-  it.each(VARIANTS)('has no axe violations for variant=%s', async (variant) => {
+  it('has no axe violations', async () => {
     const { container } = render(
-      <Card variant={variant} accentColor="amber">
+      <Card accentColor="amber">
         <h2>Reactor Status</h2>
         <p>Heat sinks online.</p>
       </Card>,

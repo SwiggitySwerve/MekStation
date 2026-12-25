@@ -1,24 +1,10 @@
 import * as H from './HexMapDisplay.combatProjection.test-helpers';
 
 const {
-  Facing,
-  FiringArc,
-  GamePhase,
   GameSide,
-  GameStatus,
-  HEX_COLORS,
   HexMapDisplay,
-  MovementType,
   TerrainType,
   TokenUnitType,
-  addC3Network,
-  createAerospaceCombatState,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
-  getToHitModifierRow,
-  makeAerospaceCombatState,
-  makeC3CombatState,
   makeCombatState,
   makeToken,
   makeWeapon,
@@ -26,9 +12,6 @@ const {
   screen,
 } = H;
 
-type IGameState = H.IGameState;
-type IUnitToken = H.IUnitToken;
-type IWeaponStatus = H.IWeaponStatus;
 describe('HexMapDisplay combat projection', () => {
   it('does not project adjacent horizontal cover for vehicle targets', () => {
     const selected = makeToken({

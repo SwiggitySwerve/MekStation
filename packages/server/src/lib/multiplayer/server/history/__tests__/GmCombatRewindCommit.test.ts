@@ -25,8 +25,8 @@ import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryIm
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
-import { journalBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -265,7 +265,7 @@ describe('commitGmCombatRewind', () => {
       branches: branches(),
       leases: leases(),
       manifests: manifests(),
-      reader: journalBranchSegmentReader<ProbePayload>(journal()),
+      reader: campaignBranchSegmentReader<ProbePayload>(journal()),
       probe: probe(),
       readOutcomeId: async () => null,
       isMatchCompleted: async () => false,
@@ -332,7 +332,7 @@ describe('commitGmCombatRewind', () => {
   }
 
   function flappingReader(): IBranchSegmentReader<IProjectableBranchEvent> {
-    const inner = journalBranchSegmentReader<ProbePayload>(journal());
+    const inner = campaignBranchSegmentReader<ProbePayload>(journal());
     let reads = 0;
     return {
       read: async (stream, segment) => {

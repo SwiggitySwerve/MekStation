@@ -80,29 +80,20 @@ function saveCampaignNaming(pilotId: string): void {
     );
 }
 
+function setCount(
+  pilotId: string,
+  column: 'missions_completed' | 'total_kills',
+): void {
+  getSQLiteService()
+    .getDatabase()
+    .prepare(`UPDATE pilots SET ${column} = 1 WHERE id = ?`)
+    .run(pilotId);
+}
+
 /** Ways a pilot stops being a new pilot. */
 const PAST_CREATION: readonly (readonly [string, (id: string) => unknown])[] = [
-  [
-    'flew a mission',
-    (id) =>
-      getPilotRepository().recordMission(id, {
-        gameId: 'game-1',
-        missionName: 'Raid',
-        outcome: 'victory',
-        xpEarned: 0,
-        kills: 0,
-      }),
-  ],
-  [
-    'scored a kill',
-    (id) =>
-      getPilotRepository().recordKill(id, {
-        targetId: 'unit-1',
-        targetName: 'Locust',
-        weaponUsed: 'Medium Laser',
-        gameId: 'game-1',
-      }),
-  ],
+  ['flew a mission', (id) => setCount(id, 'missions_completed')],
+  ['scored a kill', (id) => setCount(id, 'total_kills')],
   [
     'has a campaign battle on record',
     (id) =>

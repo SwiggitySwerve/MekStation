@@ -237,13 +237,6 @@ export const SNEAK_ELIGIBLE_MOTIVES = new Set<InfantryMotive>([
   InfantryMotive.FOOT,
 ]);
 
-/** Sneak armor kit variants */
-export const SNEAK_ARMOR_KITS = new Set<InfantryArmorKitType>([
-  InfantryArmorKitType.SNEAK_CAMO,
-  InfantryArmorKitType.SNEAK_IR,
-  InfantryArmorKitType.SNEAK_ECM,
-]);
-
 // ============================================================================
 // Platoon Defaults per Motive
 // ============================================================================

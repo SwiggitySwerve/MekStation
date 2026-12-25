@@ -51,8 +51,6 @@ interface LobbyStoreActions {
    * `null` if no channel is bound.
    */
   readonly handlePeerDisconnect: (peerId: string) => ILobbyChannelResult | null;
-  readonly clearLobbyError: () => void;
-  readonly resetLobby: () => void;
 }
 
 type LobbyStore = LobbyStoreState & LobbyStoreActions;
@@ -171,14 +169,6 @@ export const useLobbyStore = create<LobbyStore>((set, get) => ({
       set({ lobbyState: result.state });
     }
     return result;
-  },
-
-  clearLobbyError: () => {
-    set({ error: null, lastRejection: null });
-  },
-
-  resetLobby: () => {
-    get().unbindChannel();
   },
 }));
 

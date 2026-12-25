@@ -9,7 +9,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import type { IRawSerializedUnit } from '../types';
 
 import puma from '../../../../../../../public/data/units/battlemechs/3-succession-wars/advanced/Puma A.json';
-import { restoreCriticalSlotEquipment } from '../criticalSlotEquipment';
+import { restoreCriticalSlotEquipmentWithDiagnostics } from '../criticalSlotEquipment';
 import { parseCriticalSlotToken } from '../equipmentResolution';
 import { UnitLoaderService } from '../unitLoader';
 
@@ -198,7 +198,7 @@ it.each([
 );
 
 it('keeps direct empty-summary ammo recovery separate from the summary admission guard', () => {
-  const items = restoreCriticalSlotEquipment(
+  const items = restoreCriticalSlotEquipmentWithDiagnostics(
     [],
     [],
     TechBase.INNER_SPHERE,
@@ -207,7 +207,7 @@ it('keeps direct empty-summary ammo recovery separate from the summary admission
     50,
     false,
     true,
-  );
+  ).equipment;
   expect(items).toHaveLength(1);
   expect(items[0].isOmniPodMounted).toBe(true);
   expect(load([], { LEFT_TORSO: ['IS Ammo AC/5 (OMNIPOD)'] })).toEqual([]);

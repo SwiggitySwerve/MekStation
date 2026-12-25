@@ -3,7 +3,6 @@
  *
  * Covers:
  *   Spec § Requirement: Tab Dirty Tracking
- *     – Scenario: Dirty marker appears on edit
  *     – Scenario: Navigation warning: leaving a dirty tab prompts confirm
  */
 
@@ -99,11 +98,6 @@ describe('useCustomizerTabs — initial state', () => {
     const { result } = renderTabsHook();
     expect(result.current.dirtyTabs.size).toBe(0);
   });
-
-  it('starts with empty errorTabs', () => {
-    const { result } = renderTabsHook();
-    expect(result.current.errorTabs.size).toBe(0);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -141,41 +135,6 @@ describe('useCustomizerTabs — dirty tracking', () => {
     });
     act(() => result.current.clearAllDirty());
     expect(result.current.dirtyTabs.size).toBe(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// setErrorTabs
-// ---------------------------------------------------------------------------
-
-describe('useCustomizerTabs — error tracking', () => {
-  it('setErrorTabs replaces the error map and exposes rule codes per tab', () => {
-    const { result } = renderTabsHook();
-    act(() =>
-      result.current.setErrorTabs(
-        new Map([
-          ['armor', 'VAL-MECH-ARMOR-MAX'],
-          ['equipment', 'VAL-MECH-EQUIP-WEIGHT'],
-        ]),
-      ),
-    );
-    expect(result.current.errorTabs.has('armor')).toBe(true);
-    expect(result.current.errorTabs.has('equipment')).toBe(true);
-    // The value for each entry is the rule code — this is the data the tab
-    // bar renders as an ARIA label.
-    expect(result.current.errorTabs.get('armor')).toBe('VAL-MECH-ARMOR-MAX');
-    expect(result.current.errorTabs.get('equipment')).toBe(
-      'VAL-MECH-EQUIP-WEIGHT',
-    );
-  });
-
-  it('setErrorTabs with an empty map clears all errors', () => {
-    const { result } = renderTabsHook();
-    act(() =>
-      result.current.setErrorTabs(new Map([['armor', 'VAL-MECH-ARMOR-MAX']])),
-    );
-    act(() => result.current.setErrorTabs(new Map()));
-    expect(result.current.errorTabs.size).toBe(0);
   });
 });
 

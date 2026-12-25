@@ -37,40 +37,12 @@ export class MockContactRepository {
     );
   };
 
-  getByPublicKey = async (publicKey: string): Promise<IContact | null> => {
-    return (
-      Array.from(this.contacts.values()).find(
-        (c) => c.publicKey === publicKey,
-      ) || null
-    );
-  };
-
   getAll = async (): Promise<IContact[]> => {
     return Array.from(this.contacts.values()).sort((a, b) => {
       const nameA = a.nickname || a.displayName;
       const nameB = b.nickname || b.displayName;
       return nameA.localeCompare(nameB);
     });
-  };
-
-  getTrusted = async (): Promise<IContact[]> => {
-    return Array.from(this.contacts.values())
-      .filter((c) => c.isTrusted)
-      .sort((a, b) => {
-        const nameA = a.nickname || a.displayName;
-        const nameB = b.nickname || b.displayName;
-        return nameA.localeCompare(nameB);
-      });
-  };
-
-  search = async (query: string): Promise<IContact[]> => {
-    const q = query.toLowerCase();
-    return Array.from(this.contacts.values()).filter(
-      (c) =>
-        c.nickname?.toLowerCase().includes(q) ||
-        c.displayName.toLowerCase().includes(q) ||
-        c.friendCode.toLowerCase().includes(q),
-    );
   };
 
   updateNickname = async (
@@ -97,41 +69,8 @@ export class MockContactRepository {
     return true;
   };
 
-  updateLastSeen = async (id: string, lastSeenAt: string): Promise<boolean> => {
-    const contact = this.contacts.get(id);
-    if (!contact) return false;
-    contact.lastSeenAt = lastSeenAt;
-    return true;
-  };
-
-  updateFromIdentity = async (
-    id: string,
-    displayName: string,
-    avatar: string | null,
-  ): Promise<boolean> => {
-    const contact = this.contacts.get(id);
-    if (!contact) return false;
-    contact.displayName = displayName;
-    contact.avatar = avatar;
-    return true;
-  };
-
   delete = async (id: string): Promise<boolean> => {
     return this.contacts.delete(id);
-  };
-
-  deleteByFriendCode = async (friendCode: string): Promise<boolean> => {
-    const contact = await this.getByFriendCode(friendCode);
-    if (!contact) return false;
-    return this.contacts.delete(contact.id);
-  };
-
-  exists = async (friendCode: string): Promise<boolean> => {
-    return (await this.getByFriendCode(friendCode)) !== null;
-  };
-
-  count = async (): Promise<number> => {
-    return this.contacts.size;
   };
 
   // Helper to reset for tests

@@ -177,8 +177,11 @@ describe('Friend Code', () => {
 });
 
 // =============================================================================
-// Cryptographic Operations (require Web Crypto / Node crypto)
+// Cryptographic Operations
 // =============================================================================
+
+// jsdom's window.crypto has no `subtle`, so IdentityService uses Node's
+// webcrypto here.
 
 describe('Cryptographic Operations', () => {
   describe('generateKeyPair', () => {
@@ -297,6 +300,69 @@ describe('Cryptographic Operations', () => {
 
       // Different IV/salt means different ciphertext
       expect(encrypted1.ciphertext).not.toBe(encrypted2.ciphertext);
+    });
+  });
+
+  describe('createIdentity', () => {
+    it('should create a complete identity', async () => {
+      const { createIdentity } =
+        await import('@/services/vault/IdentityService');
+
+      const stored = await createIdentity('TestUser', 'password123');
+
+      expect(stored.id).toBeDefined();
+      expect(stored.displayName).toBe('TestUser');
+      expect(stored.publicKey).toBeDefined();
+      expect(stored.encryptedPrivateKey).toBeDefined();
+      expect(stored.friendCode).toMatch(
+        /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/,
+      );
+      expect(stored.createdAt).toBeDefined();
+    });
+  });
+
+  describe('unlockIdentity', () => {
+    it('should unlock with correct password', async () => {
+      const { createIdentity, unlockIdentity } =
+        await import('@/services/vault/IdentityService');
+
+      const stored = await createIdentity('TestUser', 'password123');
+      const identity = await unlockIdentity(stored, 'password123');
+
+      expect(identity.displayName).toBe('TestUser');
+      expect(identity.privateKey).toBeDefined();
+      expect(identity.publicKey).toBe(stored.publicKey);
+    });
+
+    it('should fail with wrong password', async () => {
+      const { createIdentity, unlockIdentity } =
+        await import('@/services/vault/IdentityService');
+
+      const stored = await createIdentity('TestUser', 'password123');
+
+      await expect(unlockIdentity(stored, 'wrongpassword')).rejects.toThrow();
+    });
+  });
+
+  describe('signMessage / verifyMessage', () => {
+    it('should sign and verify string messages', async () => {
+      const {
+        createIdentity,
+        unlockIdentity,
+        signMessage,
+        verifyMessage,
+        getPublicIdentity,
+      } = await import('@/services/vault/IdentityService');
+
+      const stored = await createIdentity('TestUser', 'password123');
+      const identity = await unlockIdentity(stored, 'password123');
+      const publicIdentity = getPublicIdentity(identity);
+
+      const message = 'This is a test message';
+      const signature = await signMessage(message, identity);
+      const isValid = await verifyMessage(message, signature, publicIdentity);
+
+      expect(isValid).toBe(true);
     });
   });
 });

@@ -68,7 +68,6 @@ export interface IFullUnit {
 export interface ICanonicalUnitService {
   getIndex(options?: UnitIndexOptions): Promise<readonly IUnitIndexEntry[]>;
   getById(id: string, options?: UnitLookupOptions): Promise<IFullUnit | null>;
-  getByIds(ids: string[], options?: UnitLookupOptions): Promise<IFullUnit[]>;
   query(criteria: IUnitQueryCriteria): Promise<readonly IUnitIndexEntry[]>;
 }
 
@@ -308,19 +307,6 @@ export class CanonicalUnitService implements ICanonicalUnitService {
     } finally {
       if (this.unitLoads.get(loadKey) === load) this.unitLoads.delete(loadKey);
     }
-  };
-
-  /**
-   * Get multiple units by ID (parallel loading)
-   */
-  getByIds = async (
-    ids: string[],
-    options: UnitLookupOptions = {},
-  ): Promise<IFullUnit[]> => {
-    const results = await Promise.all(
-      ids.map((id) => this.getById(id, options)),
-    );
-    return results.filter((unit): unit is IFullUnit => unit !== null);
   };
 
   /**

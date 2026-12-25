@@ -126,7 +126,6 @@ export function pilotingTargetFor(
     unit.pilotWounds,
     {
       ...buildPsrUnitModifierInputs(unit),
-      gyroType: unit.gyroType,
       optionalRules,
       pilotingSkill: piloting,
     },

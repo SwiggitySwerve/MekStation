@@ -1,22 +1,19 @@
 /**
  * Infantry Construction Tests
  *
- * Covers all 11 spec scenarios from the infantry-unit-system delta spec plus
- * the 6 VAL-INF-* rule ID registration requirement.
+ * Covers the spec scenarios of the infantry-unit-system delta spec.
  */
 
+import { isInfantryArmorKitAvailable } from '@/components/customizer/infantry/InfantryBuildTab.logic';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import {
   InfantryMotive,
-  InfantryArmorKitType,
-  IFieldGun,
   IPlatoonComposition,
   INFANTRY_MOTIVE_PROFILES,
   PLATOON_DEFAULTS,
   MOTIVE_MP,
   ANTI_MECH_ELIGIBLE_MOTIVES,
   SNEAK_ELIGIBLE_MOTIVES,
-  SNEAK_ARMOR_KITS,
   PLATOON_MIN_TROOPERS,
   PLATOON_MAX_TROOPERS,
   VTOL_MAX_TROOPERS,
@@ -32,25 +29,19 @@ import {
   buildFieldGun,
   deriveFieldGunCrewCount,
   findFieldGunById,
-  getFieldGunConstructionTonnage,
 } from '@/utils/construction/infantry/fieldGuns';
 import {
   totalTroopers,
-  effectiveFiringTroopers,
   secondaryWeaponCount,
   HEAVY_WEAPON_MOTIVES,
-  getMotiveProfile,
 } from '@/utils/construction/infantry/platoonComposition';
 import {
   validatePlatoonSize,
   validatePlatoonDefaultWarning,
   validateMotiveCompatibility,
-  validateArmorKit,
   validatePrimaryWeapon,
   validateFieldGuns,
   validateAntiMechTraining,
-  validateInfantryConstruction,
-  INF_VALIDATION_RULE_IDS,
 } from '@/utils/construction/infantry/validation';
 import { getInfantryWeaponTable } from '@/utils/construction/infantry/weaponTable';
 
@@ -147,61 +138,28 @@ describe('VAL-INF-MOTIVE: VTOL troop cap', () => {
   });
 });
 
-// =============================================================================
-// Spec Scenario 5: Flak kit modifier — damage divisor applied
-// (InfantryArmorKitType.FLAK is a distinct non-sneak kit)
-// =============================================================================
-
-describe('VAL-INF-ARMOR-KIT: Flak armor kit', () => {
-  it('Flak kit passes validation for Foot motive', () => {
-    const errors = validateArmorKit(
-      InfantryMotive.FOOT,
-      InfantryArmorKitType.FLAK,
-    );
-    expect(errors).toHaveLength(0);
+describe('Armor kit availability by motive', () => {
+  it('allows Flak for Foot and Motorized platoons', () => {
+    for (const motive of [InfantryMotive.FOOT, InfantryMotive.MOTORIZED]) {
+      expect(isInfantryArmorKitAvailable(motive, InfantryArmorKit.FLAK)).toBe(
+        true,
+      );
+    }
   });
 
-  it('Flak kit passes validation for Motorized motive', () => {
-    const errors = validateArmorKit(
-      InfantryMotive.MOTORIZED,
-      InfantryArmorKitType.FLAK,
+  it('refuses every sneak suit outside Foot motive', () => {
+    const sneakKits = Object.values(InfantryArmorKit).filter((kit) =>
+      kit.startsWith('Sneak'),
     );
-    expect(errors).toHaveLength(0);
-  });
-});
-
-// =============================================================================
-// Spec Scenario 6: Sneak suit motive restriction — VAL-INF-ARMOR-KIT
-// =============================================================================
-
-describe('VAL-INF-ARMOR-KIT: Sneak suit restriction', () => {
-  it('emits error when Motorized platoon tries to use Sneak Camo', () => {
-    const errors = validateArmorKit(
-      InfantryMotive.MOTORIZED,
-      InfantryArmorKitType.SNEAK_CAMO,
-    );
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]).toMatch(/Sneak suits require Foot motive/);
-  });
-
-  it('Sneak Camo is allowed for Foot motive', () => {
-    const errors = validateArmorKit(
-      InfantryMotive.FOOT,
-      InfantryArmorKitType.SNEAK_CAMO,
-    );
-    expect(errors).toHaveLength(0);
-  });
-
-  it('all sneak kit variants in SNEAK_ARMOR_KITS fail for non-Foot motives', () => {
-    const nonFootMotives = [
-      InfantryMotive.JUMP,
-      InfantryMotive.MOTORIZED,
-      InfantryMotive.MECHANIZED_TRACKED,
-    ];
-    for (const kit of Array.from(SNEAK_ARMOR_KITS)) {
-      for (const motive of nonFootMotives) {
-        const errors = validateArmorKit(motive, kit);
-        expect(errors.length).toBeGreaterThan(0);
+    expect(sneakKits).toHaveLength(6);
+    for (const kit of sneakKits) {
+      expect(isInfantryArmorKitAvailable(InfantryMotive.FOOT, kit)).toBe(true);
+      for (const motive of [
+        InfantryMotive.JUMP,
+        InfantryMotive.MOTORIZED,
+        InfantryMotive.MECHANIZED_TRACKED,
+      ]) {
+        expect(isInfantryArmorKitAvailable(motive, kit)).toBe(false);
       }
     }
   });
@@ -210,21 +168,12 @@ describe('VAL-INF-ARMOR-KIT: Sneak suit restriction', () => {
     expect(SNEAK_ELIGIBLE_MOTIVES.size).toBe(1);
     expect(SNEAK_ELIGIBLE_MOTIVES.has(InfantryMotive.FOOT)).toBe(true);
   });
-});
 
-// =============================================================================
-// Spec Scenario 7: Environmental Sealing enables vacuum deployment
-// =============================================================================
-
-describe('Environmental Sealing armor kit', () => {
-  it('Environmental Sealing passes VAL-INF-ARMOR-KIT for any motive', () => {
-    const motives = Object.values(InfantryMotive);
-    for (const motive of motives) {
-      const errors = validateArmorKit(
-        motive,
-        InfantryArmorKitType.ENVIRONMENTAL_SEALING,
-      );
-      expect(errors).toHaveLength(0);
+  it('allows the Environmental kit for any motive', () => {
+    for (const motive of Object.values(InfantryMotive)) {
+      expect(
+        isInfantryArmorKitAvailable(motive, InfantryArmorKit.ENVIRONMENTAL),
+      ).toBe(true);
     }
   });
 });
@@ -234,13 +183,6 @@ describe('Environmental Sealing armor kit', () => {
 // =============================================================================
 
 describe('Primary and Secondary Weapon Selection', () => {
-  it('28-trooper Foot platoon: all 28 carry primary (Laser Rifle)', () => {
-    // Primary applies uniformly — the count equals platoon strength
-    const platoonStrength = 28;
-    // All troopers fire primary; effective count = platoonStrength - fieldGunCrew
-    expect(effectiveFiringTroopers(platoonStrength, 0)).toBe(28);
-  });
-
   it('28-trooper platoon with SRM Launcher secondary at ratio 1-per-4 = 7 secondaries', () => {
     const count = secondaryWeaponCount(28, 4);
     expect(count).toBe(7);
@@ -304,16 +246,10 @@ describe('VAL-INF-WEAPON: Heavy primary on Foot', () => {
 });
 
 // =============================================================================
-// Spec Scenario 10a: AC/5 crew 3 subtracts from personal weapon count
+// Spec Scenario 10: field gun crew
 // =============================================================================
 
 describe('VAL-INF-FIELD-GUN: Field gun crew accounting', () => {
-  it('20-trooper platoon with AC/5 (crew 3): 17 fire personal weapons', () => {
-    const ac5 = makeFieldGun('ac5', 'Autocannon/5', 3);
-    const effective = effectiveFiringTroopers(20, ac5.crew);
-    expect(effective).toBe(17);
-  });
-
   // Spec Scenario 10b: AC/20 over-crew — VAL-INF-FIELD-GUN
   it('5-trooper platoon with AC/20 (crew 5): VAL-INF-FIELD-GUN fires', () => {
     const ac20 = makeFieldGun('ac20', 'Autocannon/20', 5);
@@ -357,11 +293,8 @@ describe('VAL-INF-FIELD-GUN: Field gun crew accounting', () => {
     expect(ac5.ammoRounds).toBe(12);
   });
 
-  it('field-gun deployed tonnage is tracked but construction tonnage is zero', () => {
-    const ac5 = buildFieldGun(requiredFieldGunEntry('ac5'));
-    const specShape: IFieldGun = ac5;
+  it('tracks the deployed field-gun tonnage in the catalog', () => {
     expect(findFieldGunById('ac5')?.tonnage).toBe(8);
-    expect(getFieldGunConstructionTonnage(specShape)).toBe(0);
   });
 
   it('rejects field guns outside the approved list', () => {
@@ -467,7 +400,7 @@ describe('Motive MP derivation', () => {
   });
 
   it('Mechanized Tracked: ground MP 3 and adds mechanized armor', () => {
-    const profile = getMotiveProfile(InfantryMotive.MECHANIZED_TRACKED);
+    const profile = INFANTRY_MOTIVE_PROFILES[InfantryMotive.MECHANIZED_TRACKED];
     expect(profile.movement.groundMP).toBe(3);
     expect(profile.hasMechanizedArmor).toBe(true);
   });
@@ -480,116 +413,6 @@ describe('Motive MP derivation', () => {
     const profile = INFANTRY_MOTIVE_PROFILES[InfantryMotive.MECHANIZED_VTOL];
     expect(profile.movement.groundMP).toBe(6);
     expect(profile.movementMode).toBe('vertical');
-  });
-});
-
-// =============================================================================
-// Rule ID registration — all 6 VAL-INF-* IDs must be present
-// =============================================================================
-
-describe('VAL-INF-* rule registry', () => {
-  const REQUIRED_RULE_IDS = [
-    'VAL-INF-PLATOON',
-    'VAL-INF-MOTIVE',
-    'VAL-INF-ARMOR-KIT',
-    'VAL-INF-WEAPON',
-    'VAL-INF-FIELD-GUN',
-    'VAL-INF-ANTI-MECH',
-  ] as const;
-
-  it('INF_VALIDATION_RULE_IDS registers all 6 required rule IDs', () => {
-    expect(INF_VALIDATION_RULE_IDS).toHaveLength(6);
-    for (const ruleId of REQUIRED_RULE_IDS) {
-      expect(INF_VALIDATION_RULE_IDS).toContain(ruleId);
-    }
-  });
-});
-
-// =============================================================================
-// Composite validator — validateInfantryConstruction
-// =============================================================================
-
-describe('validateInfantryConstruction (composite)', () => {
-  it('valid Foot Rifle Platoon (28 troopers, standard armor, no field gun, no anti-mech) passes', () => {
-    const result = validateInfantryConstruction({
-      motive: InfantryMotive.FOOT,
-      totalTroopers: 28,
-      armorKit: InfantryArmorKitType.STANDARD,
-      isPrimaryHeavy: false,
-      fieldGuns: [],
-      hasAntiMechTraining: false,
-    });
-    expect(result.isValid).toBe(true);
-    expect(result.errors).toHaveLength(0);
-  });
-
-  it('valid Jump SRM Platoon (25 troopers, no heavy weapon, anti-mech allowed) passes', () => {
-    const result = validateInfantryConstruction({
-      motive: InfantryMotive.JUMP,
-      totalTroopers: 25,
-      armorKit: InfantryArmorKitType.STANDARD,
-      isPrimaryHeavy: false,
-      fieldGuns: [],
-      hasAntiMechTraining: true,
-    });
-    expect(result.isValid).toBe(true);
-    expect(result.errors).toHaveLength(0);
-  });
-
-  it('invalid platoon: Mechanized with Sneak kit fails VAL-INF-ARMOR-KIT', () => {
-    const result = validateInfantryConstruction({
-      motive: InfantryMotive.MECHANIZED_TRACKED,
-      totalTroopers: 20,
-      armorKit: InfantryArmorKitType.SNEAK_CAMO,
-      isPrimaryHeavy: false,
-      fieldGuns: [],
-      hasAntiMechTraining: false,
-    });
-    expect(result.isValid).toBe(false);
-    expect(result.errors.some((e) => e.includes('VAL-INF-ARMOR-KIT'))).toBe(
-      true,
-    );
-  });
-
-  it('invalid platoon: over-size (35 troopers) fails VAL-INF-PLATOON', () => {
-    const result = validateInfantryConstruction({
-      motive: InfantryMotive.FOOT,
-      totalTroopers: 35,
-      armorKit: InfantryArmorKitType.NONE,
-      isPrimaryHeavy: false,
-      fieldGuns: [],
-      hasAntiMechTraining: false,
-    });
-    expect(result.isValid).toBe(false);
-    expect(result.errors.some((e) => e.includes('VAL-INF-PLATOON'))).toBe(true);
-  });
-
-  it('Motorized + anti-mech training fails VAL-INF-ANTI-MECH', () => {
-    const result = validateInfantryConstruction({
-      motive: InfantryMotive.MOTORIZED,
-      totalTroopers: 28,
-      armorKit: InfantryArmorKitType.STANDARD,
-      isPrimaryHeavy: false,
-      fieldGuns: [],
-      hasAntiMechTraining: true,
-    });
-    expect(result.isValid).toBe(false);
-    expect(result.errors.some((e) => e.includes('VAL-INF-ANTI-MECH'))).toBe(
-      true,
-    );
-  });
-
-  it('returns warnings for non-default but otherwise legal platoon sizes', () => {
-    const result = validateInfantryConstruction({
-      motive: InfantryMotive.FOOT,
-      totalTroopers: 12,
-      armorKit: InfantryArmorKitType.STANDARD,
-      isPrimaryHeavy: false,
-      fieldGuns: [],
-      hasAntiMechTraining: false,
-    });
-    expect(result.isValid).toBe(true);
-    expect(result.warnings).toHaveLength(1);
   });
 });
 

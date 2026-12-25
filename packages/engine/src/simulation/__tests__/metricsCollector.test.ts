@@ -5,6 +5,7 @@
  */
 
 import type { ISimulationResult } from '../core/types';
+import type { ISimulationRunResult } from '../runner/types';
 
 import { MetricsCollector } from '../metrics/MetricsCollector';
 
@@ -59,6 +60,36 @@ describe('MetricsCollector', () => {
       expect(metrics).toHaveLength(2);
       expect(metrics[0].seed).toBe(1);
       expect(metrics[1].seed).toBe(2);
+    });
+  });
+
+  describe('violations of a run result', () => {
+    it('are kept and counted', () => {
+      const result: ISimulationRunResult = {
+        seed: 7,
+        winner: 'draw',
+        turns: 1,
+        durationMs: 1,
+        events: [],
+        violations: [
+          {
+            invariant: 'armor_bounds',
+            severity: 'critical',
+            message: 'armor below zero',
+            context: {},
+          },
+        ],
+        keyMoments: [],
+        anomalies: [],
+        haltedByCriticalAnomaly: false,
+      };
+
+      collector.recordGame(result);
+
+      expect(collector.getAggregate().totalViolations).toBe(1);
+      expect(collector.getAggregate().violationsByType).toEqual({
+        armor_bounds: 1,
+      });
     });
   });
 

@@ -269,7 +269,9 @@ async function runCli(args, repoRoot) {
 function parseArguments(args) {
   const options = { group: undefined, runId: undefined };
   for (const argument of args) {
-    const [name, value] = argument.split('=', 2);
+    // The value is everything after the first "=", so a second one is checked
+    // with it and not cut off.
+    const [, name, value] = /^([^=]*)=(.*)$/s.exec(argument) ?? [];
     if (name === '--group' && value && !options.group) options.group = value;
     else if (name === '--run-id' && value && !options.runId)
       options.runId = value;

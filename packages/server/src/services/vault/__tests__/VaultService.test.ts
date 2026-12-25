@@ -110,29 +110,6 @@ describe('VaultService', () => {
       expect(items).toHaveLength(0);
     });
 
-    it('should get folders containing item', async () => {
-      const folder1 = await service.createFolder('Folder 1');
-      const folder2 = await service.createFolder('Folder 2');
-      await service.addItemToFolder(folder1.id, 'unit-123', 'unit');
-      await service.addItemToFolder(folder2.id, 'unit-123', 'unit');
-
-      const folders = await service.getItemFolders('unit-123', 'unit');
-      expect(folders).toHaveLength(2);
-    });
-
-    it('should move item between folders', async () => {
-      const folder1 = await service.createFolder('From');
-      const folder2 = await service.createFolder('To');
-      await service.addItemToFolder(folder1.id, 'unit-123', 'unit');
-
-      await service.moveItem('unit-123', 'unit', folder1.id, folder2.id);
-
-      const items1 = await service.getFolderItems(folder1.id);
-      const items2 = await service.getFolderItems(folder2.id);
-      expect(items1).toHaveLength(0);
-      expect(items2).toHaveLength(1);
-    });
-
     it('should remove item from all folders', async () => {
       const folder1 = await service.createFolder('Folder 1');
       const folder2 = await service.createFolder('Folder 2');
@@ -209,24 +186,6 @@ describe('VaultService', () => {
       expect(result).toBe(true);
       const updatedFolder = await service.getFolder(folder.id);
       expect(updatedFolder?.isShared).toBe(true);
-    });
-
-    it('should share item with contact', async () => {
-      mockContacts.set('PEER-1234-ABCD', {
-        id: 'contact-1',
-        friendCode: 'PEER-1234-ABCD',
-        nickname: null,
-        displayName: 'Test User',
-      });
-
-      const result = await service.shareItemWithContact(
-        'unit-123',
-        'unit',
-        'PEER-1234-ABCD',
-        'write',
-      );
-
-      expect(result).toBe(true);
     });
 
     it('should share category with contact', async () => {

@@ -1,24 +1,7 @@
 import * as H from './addCombatPhaseUIFlows.smoke.test-helpers';
 
-const {
-  CommitMoveButton,
-  Facing,
-  FacingPicker,
-  MovementType,
-  React,
-  WeaponSelector,
-  ac20,
-  destroyedPpc,
-  fireEvent,
-  lrm15,
-  mediumLaser,
-  render,
-  screen,
-} = H;
+const { WeaponSelector, ac20, destroyedPpc, mediumLaser, render, screen } = H;
 
-type IAttackerState = H.IAttackerState;
-type ITargetState = H.ITargetState;
-type IWeapon = H.IWeapon;
 describe('WeaponSelector', () => {
   it('shows the Destroyed badge on a destroyed weapon and disables its checkbox', () => {
     render(

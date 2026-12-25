@@ -16,6 +16,7 @@ import { isOfficer } from '@/lib/campaign/ranks/rankService';
 import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 
+/** Whole months a promotion counts as recent, the last one included. */
 const MONTHS_FOR_RECENT_PROMOTION = 6;
 
 /** From this age people retire rather than look for a better place. */
@@ -73,7 +74,9 @@ export function getFounderModifier(
 }
 
 /**
- * Returns -1 if the entry was promoted within the last 6 months, 0 otherwise.
+ * Returns -1 while at most 6 whole months have passed since the promotion, so
+ * until the day before the seventh; 0 otherwise. MekHQ
+ * `RetirementDefectionTracker`, "Recent Promotion Modifier" (e7adc2c).
  *
  * NPC behavior: PROCESS — `lastPromotionDate` lives on the roster entry so
  * this modifier fires for NPCs and PCs alike.
@@ -90,11 +93,7 @@ export function getRecentPromotionModifier(
 
   if (!now || !promotionDate) return 0;
 
-  const monthsDiff =
-    (now.getUTCFullYear() - promotionDate.getUTCFullYear()) * 12 +
-    (now.getUTCMonth() - promotionDate.getUTCMonth());
-
-  return monthsDiff < MONTHS_FOR_RECENT_PROMOTION
+  return monthsBetween(promotionDate, now) <= MONTHS_FOR_RECENT_PROMOTION
     ? RECENT_PROMOTION_MODIFIER
     : 0;
 }

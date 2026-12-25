@@ -68,7 +68,6 @@ import {
 } from '@/lib/events/journal/EventJournalContract';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { itemAt } from '@/utils/indexed';
 
 /**
  * Principal recorded on replica ingest commands. authorityType is the
@@ -89,6 +88,30 @@ function replicaPrincipal(streamId: string): IResolvedJournalPrincipal {
  */
 function replicaCommandId(streamId: string, deliverySequence: number): string {
   return `campaign-replica:${streamId}:${deliverySequence}`;
+}
+
+/**
+ * Every row of one replica stream after `afterRevision`, in append order.
+ * The stream type is pinned to campaign-replica, so a caller cannot read a
+ * source campaign stream through it.
+ */
+async function readReplicaStream<TPayload>(
+  journal: IEventJournal<TPayload>,
+  streamId: string,
+  afterRevision: number,
+): Promise<readonly IStoredEvent<TPayload>[]> {
+  const events: IStoredEvent<TPayload>[] = [];
+  for (;;) {
+    const page = await journal.readStream({
+      streamType: CAMPAIGN_REPLICA_STREAM_TYPE,
+      streamId,
+      branchId: ROOT_EVENT_BRANCH_ID,
+      afterRevision: events.at(-1)?.streamRevision ?? afterRevision,
+      limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
+    });
+    events.push(...page);
+    if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return events;
+  }
 }
 
 export class SQLiteCampaignReplicaStore {
@@ -314,19 +337,6 @@ export class SQLiteCampaignReplicaStore {
   }
 
   /**
-   * Count of durable replica rows for this grant. Used by ingest tests
-   * to prove a duplicate page does not write.
-   */
-  public async storedEventCount(
-    campaignId: string,
-    grantId: string,
-  ): Promise<number> {
-    const streamId = campaignReplicaStreamId(campaignId, grantId);
-    const events = await this.readStoredEvents(streamId);
-    return events.length;
-  }
-
-  /**
    * The stream folded through its last stored row: the kept head plus the
    * rows after its revision, which then becomes the kept head.
    */
@@ -350,31 +360,19 @@ export class SQLiteCampaignReplicaStore {
 
   /**
    * Pages the replica journal stream from the row after `fromRevision`
-   * (default: the whole stream). streamType is pinned to
-   * campaign-replica so a caller cannot ask this adapter to read a
-   * source campaign stream either.
+   * (default: the whole stream) and checks every envelope.
    */
   private async readStoredEvents(
     streamId: string,
     fromRevision = 0,
   ): Promise<readonly IStoredEvent<ICampaignReplicaEnvelope>[]> {
-    const events: IStoredEvent<ICampaignReplicaEnvelope>[] = [];
-    let afterRevision = fromRevision;
-    for (;;) {
-      const page = await this.journal.readStream({
-        streamType: CAMPAIGN_REPLICA_STREAM_TYPE,
-        streamId,
-        branchId: ROOT_EVENT_BRANCH_ID,
-        afterRevision,
-        limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
-      });
-      for (const stored of page) {
-        parseCampaignReplicaEnvelope(stored.payload);
-        events.push(stored);
-      }
-      if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return events;
-      afterRevision = itemAt(page, page.length - 1).streamRevision;
-    }
+    const events = await readReplicaStream(
+      this.journal,
+      streamId,
+      fromRevision,
+    );
+    for (const stored of events) parseCampaignReplicaEnvelope(stored.payload);
+    return events;
   }
 
   /** Every stored rules fact of one grant, in append order. */
@@ -383,22 +381,10 @@ export class SQLiteCampaignReplicaStore {
     grantId: string,
   ): Promise<readonly ICampaignReplicaCommittedRules[]> {
     const streamId = campaignReplicaRulesStreamId(campaignId, grantId);
-    const facts: ICampaignReplicaCommittedRules[] = [];
-    let afterRevision = 0;
-    for (;;) {
-      const page = await this.rulesJournal.readStream({
-        streamType: CAMPAIGN_REPLICA_STREAM_TYPE,
-        streamId,
-        branchId: ROOT_EVENT_BRANCH_ID,
-        afterRevision,
-        limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
-      });
-      for (const stored of page) {
-        facts.push(parseCampaignReplicaRulesEnvelope(stored.payload));
-      }
-      if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return facts;
-      afterRevision = itemAt(page, page.length - 1).streamRevision;
-    }
+    const events = await readReplicaStream(this.rulesJournal, streamId, 0);
+    return events.map((stored) =>
+      parseCampaignReplicaRulesEnvelope(stored.payload),
+    );
   }
 
   /**

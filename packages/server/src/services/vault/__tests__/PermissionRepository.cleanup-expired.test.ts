@@ -309,53 +309,6 @@ describe('PermissionRepository', () => {
     jest.clearAllMocks();
   });
 
-  // ===========================================================================
-  // Initialization
-  // ===========================================================================
-
-  describe('cleanupExpired', () => {
-    beforeEach(() => {
-      repository = new PermissionRepository();
-    });
-
-    it('should remove expired permissions', async () => {
-      const expiredAt = new Date(Date.now() - 1000).toISOString();
-      const futureAt = new Date(Date.now() + 86400000).toISOString();
-
-      await repository.create({
-        granteeId: 'user-1',
-        scopeType: 'item',
-        scopeId: 'unit-1',
-        scopeCategory: null,
-        level: 'read',
-        expiresAt: expiredAt,
-      });
-      await repository.create({
-        granteeId: 'user-2',
-        scopeType: 'item',
-        scopeId: 'unit-2',
-        scopeCategory: null,
-        level: 'read',
-        expiresAt: futureAt,
-      });
-      await repository.create({
-        granteeId: 'user-3',
-        scopeType: 'item',
-        scopeId: 'unit-3',
-        scopeCategory: null,
-        level: 'read',
-        expiresAt: null, // No expiry
-      });
-
-      const count = await repository.cleanupExpired();
-
-      expect(count).toBe(1);
-
-      const remaining = await repository.getAll();
-      expect(remaining).toHaveLength(2);
-    });
-  });
-
   describe('getPermissionRepository singleton', () => {
     it('should return the same instance', () => {
       resetPermissionRepository();

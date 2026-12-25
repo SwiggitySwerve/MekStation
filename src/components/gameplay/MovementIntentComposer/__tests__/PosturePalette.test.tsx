@@ -20,7 +20,6 @@ function entry(
     action: 'STAND_UP',
     label: 'Stand Up',
     mpCost: 2,
-    offered: true,
     disabled: false,
     ...overrides,
   };

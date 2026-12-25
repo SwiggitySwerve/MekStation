@@ -68,7 +68,6 @@ describe('useVaultExport', () => {
         createIdentity: jest.fn(),
         unlockIdentity: jest.fn(),
         lockIdentity: jest.fn(),
-        updateDisplayName: jest.fn(),
         clearError: jest.fn(),
       });
 

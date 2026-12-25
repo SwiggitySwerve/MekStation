@@ -198,7 +198,6 @@ describe('C15 composer context lifecycle', () => {
     useGameplayStore.getState().setComposedTwist(Facing.South);
     useGameplayStore.getState().setAttackTarget('enemy-1');
     useGameplayStore.getState().togglePlannedWeapon('laser');
-    useGameplayStore.getState().toggleWeapon('laser');
     useGameplayStore.getState().addPostureAction('GO_PRONE', 1);
     useGameplayStore.getState().lockIn(MovementType.Walk);
     useGameplayStore.getState().setPlannedMovement({
@@ -372,7 +371,6 @@ describe('tactical turn cleanup', () => {
   const attackActions = [
     'commitAttack',
     'commitComposedVolley',
-    'fireWeapons',
     'holdFire',
   ] as const;
 
@@ -425,12 +423,6 @@ describe('tactical turn cleanup', () => {
           'enemy-1',
           ['laser'],
           {},
-        );
-      } else if (action === 'fireWeapons') {
-        expect(session.applyAttack).toHaveBeenCalledWith(
-          'attacker',
-          'enemy-1',
-          ['laser'],
         );
       } else {
         expect(session.applyVolley).toHaveBeenCalledWith(
@@ -1039,9 +1031,6 @@ function buildPhysicalFakeSession(
           limb,
         },
       );
-    },
-    __setSession: (s: IGameSession) => {
-      snapshot = s;
     },
   } as unknown as InteractiveSession;
 }

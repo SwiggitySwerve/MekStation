@@ -370,113 +370,6 @@ describe('getById', () => {
 });
 
 // ============================================================================
-// getByCategory
-// ============================================================================
-describe('getByCategory', () => {
-  it('should filter by category', () => {
-    const energyWeapons = service.getByCategory(
-      EquipmentCategory.ENERGY_WEAPON,
-    );
-
-    for (const item of energyWeapons) {
-      expect(item.category).toBe(EquipmentCategory.ENERGY_WEAPON);
-    }
-  });
-
-  it('should return empty array for category with no items', () => {
-    // If all categories have items, this might not be testable
-    const result = service.getByCategory('INVALID' as EquipmentCategory);
-    expect(Array.isArray(result)).toBe(true);
-  });
-
-  it('should return energy weapons', () => {
-    const energyWeapons = service.getByCategory(
-      EquipmentCategory.ENERGY_WEAPON,
-    );
-    expect(energyWeapons.length).toBeGreaterThan(0);
-  });
-
-  it('should return ballistic weapons', () => {
-    const ballisticWeapons = service.getByCategory(
-      EquipmentCategory.BALLISTIC_WEAPON,
-    );
-    expect(ballisticWeapons.length).toBeGreaterThan(0);
-  });
-});
-
-// ============================================================================
-// getByTechBase
-// ============================================================================
-describe('getByTechBase', () => {
-  it('should filter by Inner Sphere tech base', () => {
-    const isEquipment = service.getByTechBase(TechBase.INNER_SPHERE);
-    expect(isEquipment.length).toBeGreaterThan(0);
-
-    for (const item of isEquipment) {
-      expect(item.techBase).toBe(TechBase.INNER_SPHERE);
-    }
-  });
-
-  it('should filter by Clan tech base', () => {
-    const clanEquipment = service.getByTechBase(TechBase.CLAN);
-    expect(clanEquipment.length).toBeGreaterThan(0);
-
-    for (const item of clanEquipment) {
-      expect(item.techBase).toBe(TechBase.CLAN);
-    }
-  });
-});
-
-// ============================================================================
-// getByEra
-// ============================================================================
-describe('getByEra', () => {
-  it('should filter by year', () => {
-    const year = 3050;
-    const available = service.getByEra(year);
-
-    for (const item of available) {
-      expect(item.introductionYear).toBeLessThanOrEqual(year);
-    }
-  });
-
-  it('should return more equipment for later years', () => {
-    const earlyYear = service.getByEra(2500);
-    const lateYear = service.getByEra(3100);
-
-    expect(lateYear.length).toBeGreaterThanOrEqual(earlyYear.length);
-  });
-});
-
-// ============================================================================
-// search
-// ============================================================================
-describe('search', () => {
-  it('should find equipment by name substring', () => {
-    const results = service.search('laser');
-    expect(results.length).toBeGreaterThan(0);
-
-    for (const item of results) {
-      expect(item.name.toLowerCase()).toContain('laser');
-    }
-  });
-
-  it('should be case-insensitive', () => {
-    const lower = service.search('laser');
-    const upper = service.search('LASER');
-    const mixed = service.search('LaSeR');
-
-    expect(lower.length).toBe(upper.length);
-    expect(lower.length).toBe(mixed.length);
-  });
-
-  it('should return empty array for no matches', () => {
-    const results = service.search('xyznonexistent123');
-    expect(results).toEqual([]);
-  });
-});
-
-// ============================================================================
 // query - Combined Filters
 // ============================================================================
 describe('query', () => {
@@ -512,6 +405,15 @@ describe('query', () => {
     for (const item of results) {
       expect(item.name.toLowerCase()).toContain('pulse');
     }
+  });
+
+  it('should match names case-insensitively', () => {
+    const lower = service.query({ nameQuery: 'laser' });
+
+    expect(lower.length).toBeGreaterThan(0);
+    expect(service.query({ nameQuery: 'LASER' })).toHaveLength(lower.length);
+    expect(service.query({ nameQuery: 'LaSeR' })).toHaveLength(lower.length);
+    expect(service.query({ nameQuery: 'xyznonexistent123' })).toEqual([]);
   });
 
   it('should filter by rules level', () => {

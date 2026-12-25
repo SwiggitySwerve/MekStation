@@ -227,9 +227,13 @@ describe('infantry fieldGuns identity mapping (pinned MegaMek 48fcb2f64)', () =>
       }),
     );
 
-    // clearFieldGuns removes CLArrowIV + CLArrowIVAmmo and persists through detached portable reopen.
+    // Removing the gun removes CLArrowIV + CLArrowIVAmmo and persists through detached portable reopen.
     const arrowStore = createInfantryStore(arrow);
-    arrowStore.getState().clearFieldGuns();
+    arrowStore
+      .getState()
+      .removeFieldGunAssignment(
+        arrowStore.getState().fieldGuns[0].assignmentId!,
+      );
     const arrowClearedWeight = computeInfantryCarryingWeightFromState(
       arrowStore.getState(),
     );

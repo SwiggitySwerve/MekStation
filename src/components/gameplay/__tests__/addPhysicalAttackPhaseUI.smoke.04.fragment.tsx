@@ -1,35 +1,10 @@
+import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
+
 import * as H from './addPhysicalAttackPhaseUI.smoke.test-helpers';
 
-const {
-  ActuatorType,
-  EMPTY_DAMAGE,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
-  PhysicalAttackPreview,
-  React,
-  buildAttackInput,
-  fireEvent,
-  render,
-  screen,
-  usePhysicalAttackPlanStore,
-  withActuator,
-} = H;
+const { EMPTY_DAMAGE, GameSide, MovementType } = H;
 
-type IComponentDamageState = H.IComponentDamageState;
-type IGameSession = H.IGameSession;
-type IINarcPodState = H.IINarcPodState;
-type IPhysicalAttackDeclaredPayload = H.IPhysicalAttackDeclaredPayload;
-type IPhysicalAttackInput = H.IPhysicalAttackInput;
-type InteractiveSession = H.InteractiveSession;
 describe('getEligiblePhysicalAttacks', () => {
-  const { getEligiblePhysicalAttacks } =
-    // Inline require: the test suite already mocks zustand stores up top
-    // and we want the projection under test without re-plumbing imports.
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    require('@/utils/gameplay/physicalAttacks/eligibility');
-
   function makeUnit(
     id: string,
     side: import('@/types/gameplay').GameSide,

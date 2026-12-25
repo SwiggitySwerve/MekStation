@@ -69,7 +69,6 @@ describe('SaveUnitDialog', () => {
         isCustomConflict: mode === 'overwrite',
         conflictingUnitId:
           mode === 'overwrite' ? 'existing-library' : undefined,
-        suggestedName: mode === 'overwrite' ? 'Atlas AS7-D-2' : undefined,
       });
       const { rerender } = render(
         <SaveUnitDialog {...defaultProps} isSaving />,
@@ -88,9 +87,6 @@ describe('SaveUnitDialog', () => {
       expect(screen.getByLabelText('Variant Designation')).toBeDisabled();
       expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
       if (mode === 'overwrite') {
-        expect(
-          screen.getByRole('button', { name: 'Save As New' }),
-        ).toBeDisabled();
         expect(screen.getByRole('button', { name: 'Suggest' })).toBeDisabled();
       }
       rerender(<SaveUnitDialog {...defaultProps} isSaving={false} />);

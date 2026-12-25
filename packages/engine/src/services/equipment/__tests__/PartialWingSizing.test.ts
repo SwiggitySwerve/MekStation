@@ -9,6 +9,7 @@ import {
 import {
   calculateEnhancementSlots,
   calculateEnhancementWeight,
+  createEnhancementEquipmentList,
 } from '@/utils/equipment/enhancementEquipmentUtils';
 
 import spider from '../../../../../../public/data/units/battlemechs/5-civil-war/standard/Spider SDR-8X.json';
@@ -176,3 +177,18 @@ it('rejects the native rounding option on other formula operations', () => {
     'nativeTonRounding requires half-ton MULTIPLY_ROUND',
   );
 });
+
+// The editor mounts no partial wing; a unit's own wing cells or mount stay.
+it.each([TechBase.INNER_SPHERE, TechBase.CLAN])(
+  'mounts nothing for a %s Partial Wing enhancement',
+  (techBase) => {
+    expect(
+      createEnhancementEquipmentList(
+        MovementEnhancementType.PARTIAL_WING,
+        50,
+        techBase,
+        10,
+      ),
+    ).toEqual([]);
+  },
+);

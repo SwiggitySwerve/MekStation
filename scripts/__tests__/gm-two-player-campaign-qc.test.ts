@@ -621,6 +621,21 @@ describe('GM and two-player campaign QC runner', () => {
     },
   );
 
+  // `visibility` is a reserved name, so an option that were accepted would end
+  // in NOT_IMPLEMENTED and start no browser.
+  it('rejects an option value by its whole text, past a second "="', () => {
+    const runId = run('--group=visibility', '--run-id=abc=def');
+    expect([runId.status, runId.stderr.trim()]).toEqual([
+      2,
+      '[qc:gm-two-player-campaign] INVALID_RUN_ID runId=abc=def',
+    ]);
+    const group = run('--group=visibility=x', '--run-id=abc');
+    expect([group.status, group.stderr.trim()]).toEqual([
+      2,
+      '[qc:gm-two-player-campaign] UNKNOWN_GROUP group=visibility=x',
+    ]);
+  });
+
   it('relays a non-zero Playwright status instead of reporting success', () => {
     // Any CI gate on this runner gates on the launcher's exit code, so a
     // launcher that normalised a failing Playwright run to 0 would make

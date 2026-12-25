@@ -696,7 +696,6 @@ it('reads only indexed committed blobs, reports fixtures, and ignores dirty/untr
     expect(JSON.stringify(readCatalog(repo, 'HEAD', ['battlearmor']))).toBe(
       JSON.stringify(result),
     );
-    git('show', 'HEAD:public/data/units/battlearmor/unit.json');
     fs.writeFileSync(path.join(dir, 'index.json'), '{}');
     expect(readCatalog(repo, 'HEAD', ['battlearmor'])).toEqual(result);
   } finally {

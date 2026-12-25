@@ -309,48 +309,6 @@ describe('PermissionRepository', () => {
     jest.clearAllMocks();
   });
 
-  // ===========================================================================
-  // Initialization
-  // ===========================================================================
-
-  describe('getByCategory', () => {
-    beforeEach(() => {
-      repository = new PermissionRepository();
-    });
-
-    it('should return all permissions for a category', async () => {
-      await repository.create({
-        granteeId: 'user-1',
-        scopeType: 'category',
-        scopeId: null,
-        scopeCategory: 'units',
-        level: 'read',
-        expiresAt: null,
-      });
-      await repository.create({
-        granteeId: 'user-2',
-        scopeType: 'category',
-        scopeId: null,
-        scopeCategory: 'units',
-        level: 'write',
-        expiresAt: null,
-      });
-      await repository.create({
-        granteeId: 'user-1',
-        scopeType: 'category',
-        scopeId: null,
-        scopeCategory: 'pilots',
-        level: 'read',
-        expiresAt: null,
-      });
-
-      const grants = await repository.getByCategory('units');
-
-      expect(grants).toHaveLength(2);
-      expect(grants.every((g) => g.scopeCategory === 'units')).toBe(true);
-    });
-  });
-
   describe('getAll', () => {
     beforeEach(() => {
       repository = new PermissionRepository();

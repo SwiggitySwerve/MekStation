@@ -82,13 +82,12 @@ function InfantryCustomizerInner({
   const state = useInfantryStore((s) => s);
   const infantryMotive = state.infantryMotive;
 
-  const { visibleSpecs, activeTab, setActiveTab, dirtyTabs, errorTabs } =
-    useCustomizerTabs({
-      specs: INFANTRY_TABS,
-      state: { infantryMotive },
-      initialTabId: initialTab,
-      onTabChange: (tabId) => onTabChange?.(tabId as InfantryTabId),
-    });
+  const { visibleSpecs, activeTab, setActiveTab } = useCustomizerTabs({
+    specs: INFANTRY_TABS,
+    state: { infantryMotive },
+    initialTabId: initialTab,
+    onTabChange: (tabId) => onTabChange?.(tabId as InfantryTabId),
+  });
 
   const tabConfigs = toCustomizerTabConfigs(visibleSpecs);
 
@@ -155,8 +154,6 @@ function InfantryCustomizerInner({
         activeTab={activeTab}
         onTabChange={setActiveTab}
         readOnly={readOnly}
-        dirtyTabs={dirtyTabs}
-        errorTabs={errorTabs}
         checks={
           <FamilyBuildStatus
             familyLabel="infantry"

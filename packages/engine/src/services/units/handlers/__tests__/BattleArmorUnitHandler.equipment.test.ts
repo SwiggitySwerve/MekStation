@@ -19,7 +19,6 @@ import {
   createAssaultBADocument,
   createBAWithSpecialEquipmentDocument,
   createBAWithTurretDocument,
-  createBAWithAPMountDocument,
   createBAWithMultipleLocationsDocument,
   createMinimalBADocument,
 } from './BattleArmorUnitHandler.test-helpers';
@@ -137,15 +136,6 @@ describe('BattleArmorUnitHandler', () => {
       );
       expect(turretEquip).toBeDefined();
       expect(turretEquip?.location).toBe(BattleArmorLocation.TURRET);
-    });
-
-    it('should mark AP mount equipment correctly', () => {
-      const doc = createBAWithAPMountDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      const apEquip = result.data?.unit?.equipment.find((e) => e.isAPMount);
-      expect(apEquip).toBeDefined();
     });
 
     it('should handle empty equipment', () => {

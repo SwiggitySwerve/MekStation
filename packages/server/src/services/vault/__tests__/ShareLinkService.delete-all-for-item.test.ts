@@ -31,38 +31,6 @@ describe('ShareLinkService', () => {
     service = new ShareLinkService(mockRepo as any, 'mekstation://share');
   });
 
-  // ===========================================================================
-  // Creating Share Links
-  // ===========================================================================
-
-  describe('deleteAllForItem', () => {
-    it('should delete all links for item', async () => {
-      await service.create({
-        scopeType: 'item',
-        scopeId: 'unit-1',
-        level: 'read',
-      });
-      await service.create({
-        scopeType: 'item',
-        scopeId: 'unit-1',
-        level: 'write',
-      });
-      await service.create({
-        scopeType: 'item',
-        scopeId: 'unit-2',
-        level: 'read',
-      });
-
-      const count = await service.deleteAllForItem('item', 'unit-1');
-
-      expect(count).toBe(2);
-
-      const remaining = await service.getAllLinks();
-      expect(remaining).toHaveLength(1);
-      expect(remaining[0].scopeId).toBe('unit-2');
-    });
-  });
-
   describe('isLinkValid', () => {
     it('should return true for valid active link', async () => {
       const createResult = await service.create({

@@ -12,19 +12,9 @@ import type { IBattleModifier } from '@/types/scenario';
 import { AMBUSH, NIGHT_BATTLE } from '@/constants/scenario/modifiers';
 import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
 
-const mockRouterPush = jest.fn();
 const mockNavigateToGameSession = navigateToGameSession as jest.MockedFunction<
   typeof navigateToGameSession
 >;
-jest.mock('next/router', () => ({
-  useRouter: () => ({
-    push: mockRouterPush,
-    pathname: '/gameplay/quick',
-    query: {},
-    events: { on: jest.fn(), off: jest.fn() },
-  }),
-}));
-
 jest.mock('@/lib/battle-session/tacticalNavigation', () => ({
   navigateToGameSession: jest.fn(),
 }));
@@ -126,7 +116,6 @@ import { QuickGameReview } from '../QuickGameReview';
 
 describe('QuickGameReview play options', () => {
   beforeEach(() => {
-    mockRouterPush.mockReset();
     mockNavigateToGameSession.mockReset();
     mockStartGame.mockReset();
     mockStartGame.mockReturnValue(true);

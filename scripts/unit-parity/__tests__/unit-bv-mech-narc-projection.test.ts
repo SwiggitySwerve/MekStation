@@ -56,11 +56,7 @@ test('projects a real zero-valued available bin without changing arithmetic pool
 
 test('preserves physical-bin multiplicity, cleaning, location and source order', () => {
   const input: UnitData = {
-    ...source([
-      'ISNarcBeacon',
-      'ISNarc Pods (OMNIPOD)',
-      'ISNarc Pods|ISNarc Pods',
-    ]),
+    ...unit,
     criticalSlots: {
       LEFT_TORSO: [
         'ISNarcBeacon',

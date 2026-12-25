@@ -24,19 +24,6 @@ import {
   resolveProtoZeroEquipmentMountBV,
 } from './protoMechBVEquipment';
 
-/**
- * Compute the proto offensive speed factor.
- *
- * `mp = runMP + round(max(jumpMP, 0) / 2)` (no UMU input for this contract).
- * `sf = round(pow(1 + (mp − 5) / 10, 1.2) × 100) / 100`
- */
-export function calculateProtoSpeedFactor(
-  runMP: number,
-  jumpMP: number,
-): number {
-  return calculateOffensiveSpeedFactor(runMP, jumpMP);
-}
-
 interface OffensivePieces {
   readonly weaponBV: number;
   readonly weaponMountBV?: readonly IProtoMechBVWeaponMount[];
@@ -189,7 +176,8 @@ function calculateProtoOffensive(unit: IProtoMechUnit): OffensivePieces {
   // Keep the public breakdown field without inventing weight-only offense.
   const physicalWeaponBV = 0;
 
-  const speedFactor = calculateProtoSpeedFactor(unit.runMP, unit.jumpMP);
+  // This contract has no UMU input.
+  const speedFactor = calculateOffensiveSpeedFactor(unit.runMP, unit.jumpMP);
 
   const weaponBV = rawWeaponBV;
   const offensiveBV =

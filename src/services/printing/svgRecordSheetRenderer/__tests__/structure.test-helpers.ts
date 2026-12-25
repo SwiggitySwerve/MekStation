@@ -488,7 +488,7 @@ describe('structure.ts', () => {
       (abbreviation) => {
         const doc = createMockSVGDocument();
         expect(() =>
-          generateStructurePipsForLocationFallback(doc, getSvgRoot(doc), {
+          generateStructurePipsForLocationFallback(doc, {
             location: abbreviation,
             abbreviation,
             points: 3,
@@ -500,7 +500,7 @@ describe('structure.ts', () => {
 
     it.each([0, -1])('leaves a %i point region empty', (points) => {
       const doc = createMockSVGDocument('<g id="isPipsCT"/>');
-      generateStructurePipsForLocationFallback(doc, getSvgRoot(doc), {
+      generateStructurePipsForLocationFallback(doc, {
         location: 'Center Torso',
         abbreviation: 'CT',
         points,
@@ -519,7 +519,7 @@ describe('structure.ts', () => {
       jest
         .mocked(ArmorPipLayout.addPips)
         .mockImplementationOnce(actual.ArmorPipLayout.addPips);
-      generateStructurePipsForLocationFallback(doc, getSvgRoot(doc), {
+      generateStructurePipsForLocationFallback(doc, {
         location: 'Center Torso',
         abbreviation: 'CT',
         points: 7,

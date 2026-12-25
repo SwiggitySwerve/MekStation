@@ -218,20 +218,9 @@ describe('campaign save reducer', () => {
       { type: 'launch-conflict-reported', conflict: launchConflict },
       { type: 'save-refused', refusal },
     );
-    const cleared = reduceCampaignSaveState(reported, {
-      type: 'error-cleared',
-    });
-    expect(cleared).toMatchObject({
-      saveState: 'idle',
-      errorMessage: null,
-      saveRefusal: null,
-      launchConflict,
-    });
-    expect(reduceCampaignSaveState(cleared, { type: 'error-cleared' })).toBe(
-      cleared,
-    );
+    expect(reported).toMatchObject({ launchConflict });
     expect(
-      reduceCampaignSaveState(cleared, { type: 'launch-conflict-cleared' })
+      reduceCampaignSaveState(reported, { type: 'launch-conflict-cleared' })
         .launchConflict,
     ).toBeNull();
   });

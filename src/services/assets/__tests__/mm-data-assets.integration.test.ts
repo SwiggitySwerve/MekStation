@@ -19,7 +19,6 @@ import {
   getMmDataAssetService,
   MechConfiguration,
 } from '@/services/assets/MmDataAssetService';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 // Data extractors are tested in their own unit tests
 // This file focuses on asset loading and SVG validation
 
@@ -366,10 +365,7 @@ describeIfAssets('MmDataAssetService Path Generation', () => {
     expect(fs.existsSync(fullPath)).toBe(true);
 
     // Get a pip path and verify the file exists
-    const pipPath = getMmDataAssetService().getArmorPipPath(
-      MechLocation.HEAD,
-      5,
-    );
+    const pipPath = getMmDataAssetService().getArmorPipPath('HD', 5);
     const fullPipPath = path.join(process.cwd(), 'public', pipPath);
     expect(fs.existsSync(fullPipPath)).toBe(true);
   });

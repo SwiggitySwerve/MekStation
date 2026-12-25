@@ -228,30 +228,6 @@ describe('Version History Flow Integration', () => {
         to: 'AS7-K',
       });
     });
-
-    it('should compare any version with latest', async () => {
-      const itemId = 'unit-compare-latest';
-
-      // Create multiple versions
-      for (let i = 1; i <= 5; i++) {
-        await service.saveVersion(
-          'unit',
-          itemId,
-          createMechContent({ model: `Model-${i}` }),
-          'local',
-        );
-      }
-
-      // Compare v2 with latest (v5)
-      const diff = await service.diffWithLatest(itemId, 'unit', 2);
-
-      expect(diff?.fromVersion).toBe(2);
-      expect(diff?.toVersion).toBe(5);
-      expect(diff?.modifications.model).toEqual({
-        from: 'Model-2',
-        to: 'Model-5',
-      });
-    });
   });
 
   // ===========================================================================
@@ -337,72 +313,6 @@ describe('Version History Flow Integration', () => {
       expect(v3).toBeDefined();
       const v3Content = JSON.parse(v3!.content) as TestMech;
       expect(v3Content.model).toBe('V3');
-    });
-  });
-
-  // ===========================================================================
-  // Version Pruning Workflow
-  // ===========================================================================
-
-  describe('Version Pruning Workflow', () => {
-    it('should keep only N most recent versions', async () => {
-      const itemId = 'unit-prune';
-
-      // Create 10 versions
-      for (let i = 1; i <= 10; i++) {
-        await service.saveVersion(
-          'unit',
-          itemId,
-          createMechContent({ model: `V${i}` }),
-          'local',
-        );
-      }
-
-      // Prune to keep only 3
-      const deleted = await service.pruneVersions(itemId, 'unit', 3);
-      expect(deleted).toBe(7);
-
-      // Should have versions 8, 9, 10
-      const history = await service.getHistory(itemId, 'unit');
-      expect(history).toHaveLength(3);
-      expect(history.map((v) => v.version)).toEqual([10, 9, 8]);
-    });
-
-    it('should not prune if fewer versions than keep count', async () => {
-      const itemId = 'unit-no-prune';
-
-      // Create 2 versions
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-
-      // Try to prune with keepCount of 5
-      const deleted = await service.pruneVersions(itemId, 'unit', 5);
-      expect(deleted).toBe(0);
-
-      const history = await service.getHistory(itemId, 'unit');
-      expect(history).toHaveLength(2);
-    });
-
-    it('should delete all versions for an item', async () => {
-      const itemId = 'unit-delete-all';
-      const otherId = 'unit-keep';
-
-      // Create versions for both items
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-      await service.saveVersion('unit', itemId, createMechContent(), 'local');
-      await service.saveVersion('unit', otherId, createMechContent(), 'local');
-
-      // Delete all for first item
-      const deleted = await service.deleteAllVersions(itemId, 'unit');
-      expect(deleted).toBe(2);
-
-      // First item should have no versions
-      const itemHistory = await service.getHistory(itemId, 'unit');
-      expect(itemHistory).toHaveLength(0);
-
-      // Other item should be unaffected
-      const otherHistory = await service.getHistory(otherId, 'unit');
-      expect(otherHistory).toHaveLength(1);
     });
   });
 

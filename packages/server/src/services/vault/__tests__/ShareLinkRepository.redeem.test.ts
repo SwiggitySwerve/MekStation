@@ -321,49 +321,6 @@ describe('ShareLinkRepository', () => {
     });
   });
 
-  describe('deleteByItem', () => {
-    it('should delete all links for an item', async () => {
-      mockStatement.run.mockReturnValue({ changes: 3 });
-
-      const result = await repository.deleteByItem('item', 'unit-123');
-
-      expect(result).toBe(3);
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        'DELETE FROM vault_share_links WHERE scope_type = ? AND scope_id = ?',
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith('item', 'unit-123');
-    });
-  });
-
-  describe('cleanupExpired', () => {
-    it('should delete expired links', async () => {
-      mockStatement.run.mockReturnValue({ changes: 5 });
-
-      const result = await repository.cleanupExpired();
-
-      expect(result).toBe(5);
-      expect(mockDb.prepare).toHaveBeenCalledWith(
-        'DELETE FROM vault_share_links WHERE expires_at IS NOT NULL AND expires_at < ?',
-      );
-      expect(mockStatement.run).toHaveBeenCalledWith(expect.any(String));
-    });
-
-    it('should use current timestamp for comparison', async () => {
-      mockStatement.run.mockReturnValue({ changes: 0 });
-
-      const before = Date.now();
-      await repository.cleanupExpired();
-      const after = Date.now();
-
-      const runCalls = mockStatement.run.mock.calls as [[string]];
-      const runCall = runCalls[0][0];
-      const callTime = new Date(runCall).getTime();
-
-      expect(callTime).toBeGreaterThanOrEqual(before);
-      expect(callTime).toBeLessThanOrEqual(after);
-    });
-  });
-
   describe('singleton', () => {
     beforeEach(() => {
       resetShareLinkRepository();

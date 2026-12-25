@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -27,7 +28,6 @@ import type {
 } from '../EventHistoryCandidateVerification';
 
 import {
-  journalBranchSegmentReader,
   materializeBranchPath,
   resolveBranchPath,
 } from '../EventHistoryBranchResolver';
@@ -165,9 +165,9 @@ describe('verifyCandidatePath', () => {
   }
 
   function reader(): ReturnType<
-    typeof journalBranchSegmentReader<ProbePayload>
+    typeof campaignBranchSegmentReader<ProbePayload>
   > {
-    return journalBranchSegmentReader(journal());
+    return campaignBranchSegmentReader(journal());
   }
 
   async function verify(

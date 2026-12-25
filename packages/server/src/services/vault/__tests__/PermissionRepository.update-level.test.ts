@@ -343,18 +343,6 @@ describe('PermissionRepository', () => {
     });
   });
 
-  describe('updateExpiry', () => {
-    beforeEach(() => {
-      repository = new PermissionRepository();
-    });
-
-    it('should return false for non-existent permission', async () => {
-      const success = await repository.updateExpiry('non-existent', null);
-
-      expect(success).toBe(false);
-    });
-  });
-
   describe('delete', () => {
     beforeEach(() => {
       repository = new PermissionRepository();

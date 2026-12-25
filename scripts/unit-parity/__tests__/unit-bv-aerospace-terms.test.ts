@@ -238,8 +238,10 @@ test('legacy omission and unresolved identities do not invent native ammo terms'
       }),
     ),
   ).toEqual({});
-  expect(calculateAerospaceAmmoBVPools([srm], []).total).toBe(0);
-  expect(calculateAerospaceAmmoBVPools([srm], [bin(100)], true).total).toBe(21);
+  expect(calculateAerospaceAmmoBVPools([srm], [], [srm]).total).toBe(0);
+  expect(calculateAerospaceAmmoBVPools([srm], [bin(100)], [srm]).total).toBe(
+    21,
+  );
 });
 
 test('defensive launcher caps remain raw facts outside offensive ammo arithmetic', () => {

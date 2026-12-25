@@ -341,3 +341,34 @@ describe('the technician’s roll at the end', () => {
     expect(campaign.refitOrders?.[0]?.status).toBe('completed');
   });
 });
+
+it('leaves no armor where the new design has none', () => {
+  const order = makeOrder({ estimatedHours: 8 });
+  const design = order.targetDesign!;
+  const limits = (center: number, left: number) => ({
+    unitId: 'unit-1',
+    maxArmorPerLocation: { center_torso: center, left_arm: left },
+    maxStructurePerLocation: {},
+    maxAmmoPerBin: {},
+  });
+  const { campaign } = refitProcessor.process(
+    {
+      ...makeCampaign([
+        { ...order, targetDesign: { ...design, limits: limits(16, 0) } },
+      ]),
+      unitCombatStates: {
+        'unit-1': createInitialCombatState({
+          unitId: 'unit-1',
+          armorPerLocation: { center_torso: 10, left_arm: 10 },
+          structurePerLocation: {},
+        }),
+      },
+      unitMaxStates: { 'unit-1': limits(10, 10) },
+    },
+    TEST_DATE,
+  );
+  expect(campaign.unitCombatStates['unit-1'].currentArmorPerLocation).toEqual({
+    center_torso: 16,
+    left_arm: 0,
+  });
+});

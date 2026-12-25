@@ -138,8 +138,6 @@ describe('useServiceWorker', () => {
         const { result } = await mountServiceWorker();
         expect(result.current.isWaiting).toBe(true);
         expect(postMessage).toHaveBeenCalledTimes(shouldActivate ? 1 : 0);
-        act(() => result.current.skipWaiting());
-        expect(postMessage).toHaveBeenLastCalledWith({ type: 'SKIP_WAITING' });
       },
     );
 
@@ -247,33 +245,6 @@ describe('useServiceWorker', () => {
       await act(async () => undefined);
       expect(mockNavigator.serviceWorker.register).toHaveBeenCalledTimes(1);
       unmount();
-    });
-  });
-
-  it('asks the active worker to cache the given URLs', async () => {
-    const postMessage = jest.fn();
-    mockNavigator.serviceWorker.register.mockResolvedValueOnce({
-      active: workerDouble({ postMessage }),
-      addEventListener: jest.fn(),
-    });
-    const { result } = await mountServiceWorker();
-    postMessage.mockClear();
-
-    act(() => result.current.cacheUrls(['/test']));
-
-    expect(postMessage).toHaveBeenCalledWith({
-      type: 'CACHE_URLS',
-      urls: ['/test'],
-    });
-  });
-
-  describe('Controller Detection', () => {
-    it('should detect when service worker is controlling the page', async () => {
-      mockNavigator.serviceWorker.controller = workerDouble();
-
-      const { result } = await mountServiceWorker();
-
-      expect(result.current.isActivated).toBe(true);
     });
   });
 

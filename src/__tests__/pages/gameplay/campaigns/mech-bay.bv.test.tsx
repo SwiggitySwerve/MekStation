@@ -4,7 +4,7 @@ import React from 'react';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 import { RefitClass } from '@/types/campaign/Refit';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
@@ -186,7 +186,7 @@ describe('MechBayPage BV loading', () => {
       id: 'retry-refit',
       unitId: 'roster-atlas',
       status: 'in-progress',
-      targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+      targetConfiguration: STANDARD_50_TON_CONFIGURATION,
       refitClass: RefitClass.EquipmentSwap,
       estimatedCost: 1000,
       estimatedHours: 20,

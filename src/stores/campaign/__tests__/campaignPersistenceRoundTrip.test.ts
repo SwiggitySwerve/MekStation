@@ -42,7 +42,7 @@ import {
   deserializeCampaignBody,
   serializeCampaign as serializeCampaignBody,
 } from '@/lib/campaign/persistence/serializeCampaign';
-import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import {
   SAMPLE_CANDIDATES,
   SAMPLE_OFFERS,
@@ -276,7 +276,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
       id: 'first',
       unitId: 'unit-a',
       status: 'in-progress' as const,
-      targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+      targetConfiguration: STANDARD_50_TON_CONFIGURATION,
       refitClass: RefitClass.EquipmentSwap,
       estimatedCost: 1000,
       estimatedHours: 20,

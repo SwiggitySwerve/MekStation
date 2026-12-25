@@ -4,11 +4,12 @@
  * Verifies that ForceService.assignPilot and ForceService.assignPilotAndUnit
  * check duplicate pilots via a narrow indexed repository lookup without
  * hydrating unrelated forces or recalculating their unit BV/stats, while
- * preserving exact duplicate, slot-order, same-slot, cross-force, and
- * missing-assignment semantics.
+ * preserving exact duplicate, slot-order, same-slot and cross-force semantics.
+ * A missing assignment is refused as not found.
  */
 
 import {
+  ForceErrorCode,
   getForceRepository,
   resetForceRepository,
   setForceRepositoryCanonicalStatsResolver,
@@ -382,23 +383,22 @@ describe('ForceService pilot assignment indexed lookup', () => {
     const getAllForcesSpy = jest.spyOn(getForceRepository(), 'getAllForces');
     const forceService = getForceService();
 
-    // Missing assignment delegates to updateAssignment without false duplicate errors
+    // A missing assignment is reported as such, not as a duplicate pilot
+    const missing = {
+      success: false,
+      error: 'Assignment not found',
+      errorCode: ForceErrorCode.NotFound,
+    };
     expect(
       forceService.assignPilot('assign-does-not-exist', activePilot),
-    ).toEqual({
-      success: true,
-      id: 'assign-does-not-exist',
-    });
+    ).toEqual(missing);
     expect(
       forceService.assignPilotAndUnit(
         'assign-does-not-exist',
         activePilot,
         'unit-x',
       ),
-    ).toEqual({
-      success: true,
-      id: 'assign-does-not-exist',
-    });
+    ).toEqual(missing);
 
     // Missing pilot
     expect(forceService.assignPilot(slotIds[0], 'pilot-missing')).toEqual({

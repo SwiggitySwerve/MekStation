@@ -29,6 +29,7 @@ import {
   appendManifestEntry,
   repairQuickManifestMetadata,
 } from '../index-writer';
+import { gameCreatedEvent, writeNDJSON } from './backfill-scan.test-helpers';
 
 // ---------------------------------------------------------------------------
 // Tmpdir factory + fixture builders
@@ -136,6 +137,28 @@ describe('appendManifestEntry', () => {
 
     // Sanity — the rename was attempted exactly once (no retry loop).
     expect(renameSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the games already on disk when the index file is missing', async () => {
+    const cwd = await makeTmpCwd();
+    for (const id of ['quick-a', 'quick-b', 'quick-c']) {
+      await writeNDJSON(
+        path.join(cwd, 'simulation-reports', 'quick', `${id}.jsonl`),
+        [gameCreatedEvent(id, [])],
+      );
+    }
+
+    await appendManifestEntry(makeQuickEntry('quick-c'), { cwd });
+
+    const after: IReplayManifestEntry[] = JSON.parse(
+      await fs.readFile(indexPath(cwd), 'utf8'),
+    );
+    expect(after.map((entry) => entry.id)).toEqual([
+      'quick-a',
+      'quick-b',
+      'quick-c',
+    ]);
+    expect(after[2]).toEqual(makeQuickEntry('quick-c'));
   });
 
   it('creates the parent simulation-reports/ directory when absent', async () => {

@@ -215,11 +215,6 @@ test('one delivered flush needs no later PUT', () => {
   ).toBe('delivered-observed');
 });
 
-// Optional fixture-free audit: read C4's external report, never copy it into git.
-const historyPath = process.env.MEKSTATION_UNLOAD_HISTORY_FILE;
-if (historyPath) {
-}
-
 test('retained strict-final-row diagnostic still rejects later overwrites', () => {
   const trial = input();
   expect(assessFlushAcceptance(trial.puts, before, trial.after).accepted).toBe(

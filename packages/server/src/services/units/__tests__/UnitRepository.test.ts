@@ -487,6 +487,26 @@ describe('UnitRepository', () => {
   });
 
   describe('list', () => {
+    it('skips a row whose stored data is not JSON and lists the rest', () => {
+      const [broken] = ['Broken', 'Sound'].map(
+        (variant) =>
+          repository.create({
+            chassis: 'Atlas',
+            variant,
+            data: { chassis: 'Atlas', variant, tonnage: 100 },
+          }).data!.id,
+      );
+      getSQLiteService()
+        .getDatabase()
+        .prepare("UPDATE custom_units SET data = '{broken' WHERE id = ?")
+        .run(broken);
+      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+
+      expect(repository.list().map((unit) => unit.variant)).toEqual(['Sound']);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining(broken!));
+      warn.mockRestore();
+    });
+
     it.each([
       ['Battle Armor', 4, { weightClass: 'HEAVY' }, WeightClass.HEAVY],
       [

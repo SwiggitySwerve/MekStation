@@ -12,7 +12,6 @@ import { clearAllStores } from '@/stores/unitStoreRegistry';
 import {
   useTabManagerStore,
   UNIT_TEMPLATES,
-  TabInfo,
 } from '@/stores/useTabManagerStore';
 import { TechBase } from '@/types/enums/TechBase';
 
@@ -28,8 +27,6 @@ import { setupMockLocalStorage } from './storeTestHelpers';
 export interface TestScenario {
   /** Array of created tab IDs */
   tabIds: string[];
-  /** Tab info for each unit */
-  tabs: TabInfo[];
   /** Cleanup function */
   cleanup: () => void;
 }
@@ -77,11 +74,8 @@ export function createMultiUnitScenario(unitCount: number): TestScenario {
     }
   });
 
-  const tabs = useTabManagerStore.getState().tabs;
-
   return {
     tabIds,
-    tabs,
     cleanup: () => {
       clearAllStores(true);
       mockStorage.cleanup();

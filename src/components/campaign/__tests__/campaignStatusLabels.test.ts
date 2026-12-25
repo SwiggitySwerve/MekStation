@@ -11,6 +11,7 @@ import {
   repairWorkLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
+import { getPilotStatusStyles } from '@/components/campaign/RosterStateCards';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 describe('campaignStatusLabels', () => {
@@ -93,5 +94,22 @@ describe('campaignStatusLabels', () => {
     expect(repairStatusDisplayLabel('paused' as RepairTicketStatus)).toBe(
       'paused',
     );
+  });
+
+  it('keeps the roster pilot badge colours, muted for retired and deserted', () => {
+    expect(
+      Object.values(CampaignPilotStatus).map((status) =>
+        getPilotStatusStyles(status),
+      ),
+    ).toEqual([
+      { badge: 'success' },
+      { badge: 'warning' },
+      { badge: 'red' },
+      { badge: 'info' },
+      { badge: 'info' },
+      { badge: 'red' },
+      { badge: 'muted' },
+      { badge: 'muted' },
+    ]);
   });
 });

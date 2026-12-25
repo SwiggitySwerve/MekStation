@@ -63,43 +63,6 @@ describe('InfantryUnitHandler', () => {
   });
 
   // ==========================================================================
-  // Deserialization
-  // ==========================================================================
-
-  describe('deserialize', () => {
-    it('should return failure result (not yet implemented)', () => {
-      // Create a minimal mock ISerializedUnit for testing
-      const serialized = {
-        id: 'test-id',
-        chassis: 'Test',
-        model: 'Test',
-        unitType: 'Infantry',
-        configuration: 'Foot',
-        techBase: 'Inner Sphere',
-        rulesLevel: 'Introductory',
-        era: 'Succession Wars',
-        year: 3025,
-        tonnage: 0.1,
-        engine: { type: 'None', rating: 0 },
-        gyro: { type: 'None' },
-        cockpit: 'None',
-        structure: { type: 'None' },
-        armor: { type: 'None', allocation: {} },
-        heatSinks: { type: 'None', count: 0 },
-        movement: { walk: 1, jump: 0 },
-        equipment: [],
-        criticalSlots: {},
-      };
-
-      const result = handler.deserialize(serialized);
-      expect(result.success).toBe(false);
-      expect(
-        result.error!.errors.some((e) => e.includes('not yet implemented')),
-      ).toBe(true);
-    });
-  });
-
-  // ==========================================================================
   // Factory Function
   // ==========================================================================
 

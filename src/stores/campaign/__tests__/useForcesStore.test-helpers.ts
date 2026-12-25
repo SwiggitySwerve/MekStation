@@ -108,26 +108,6 @@ describe('useForcesStore', () => {
       });
     });
 
-    describe('removeForce', () => {
-      it('should remove force from Map', () => {
-        const force = createTestForce();
-        store.getState().addForce(force);
-        expect(store.getState().forces.size).toBe(1);
-
-        store.getState().removeForce(force.id);
-        expect(store.getState().forces.size).toBe(0);
-        expect(store.getState().getForce(force.id)).toBeUndefined();
-      });
-
-      it('should handle non-existent ID (no-op)', () => {
-        const force = createTestForce();
-        store.getState().addForce(force);
-
-        store.getState().removeForce('non-existent-id');
-        expect(store.getState().forces.size).toBe(1);
-      });
-    });
-
     describe('updateForce', () => {
       it('should update updatedAt timestamp', async () => {
         const force = createTestForce();
@@ -212,36 +192,6 @@ describe('useForcesStore', () => {
   // ===========================================================================
 
   describe('Query Methods', () => {
-    describe('getSubForces', () => {
-      it('should return sub-forces of a parent', () => {
-        const parent = createTestForce({ id: 'parent', name: 'Parent' });
-        const child1 = createTestForce({
-          id: 'child-1',
-          name: 'Child 1',
-          parentForceId: 'parent',
-        });
-        const child2 = createTestForce({
-          id: 'child-2',
-          name: 'Child 2',
-          parentForceId: 'parent',
-        });
-        const unrelated = createTestForce({
-          id: 'unrelated',
-          name: 'Unrelated',
-        });
-
-        store.getState().addForce(parent);
-        store.getState().addForce(child1);
-        store.getState().addForce(child2);
-        store.getState().addForce(unrelated);
-
-        const subForces = store.getState().getSubForces('parent');
-        expect(subForces).toHaveLength(2);
-        expect(subForces).toContainEqual(child1);
-        expect(subForces).toContainEqual(child2);
-      });
-    });
-
     describe('getRootForce', () => {
       it('should return force with no parent', () => {
         const root = createTestForce({

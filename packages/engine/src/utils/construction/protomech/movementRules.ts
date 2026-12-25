@@ -15,6 +15,7 @@
  * Pure: no React, store or UI imports. The messages are Java's, without the line end.
  */
 
+import { compactId } from './compactId';
 import { computeRunMP } from './movementCaps';
 
 /** TestProtoMek.GLIDER_MIN_FLANK_MP (TestProtoMek.java:75). */
@@ -32,17 +33,14 @@ export const PROTO_EXTENDED_JUMP_JET_ID = 'ExtendedJumpJetSystem';
 /** EquipmentTypeLookup.PROTOMEK_UMU, MiscType.createProtomekUMU (MiscType.java:2079). */
 const PROTO_UMU_ID = 'ProtoMechUMU';
 
-const squash = (id: string): string =>
-  id.toLowerCase().replace(/[^a-z0-9]/g, '');
-
 /** A BLK name or display name of the Extended Jump Jet System. */
 export function isProtoExtendedJumpJet(equipmentId: string): boolean {
-  return squash(equipmentId) === squash(PROTO_EXTENDED_JUMP_JET_ID);
+  return compactId(equipmentId) === compactId(PROTO_EXTENDED_JUMP_JET_ID);
 }
 
 /** A BLK name of the ProtoMech UMU (display name "UMU" is not matched). */
 export function isProtoUmu(equipmentId: string): boolean {
-  return squash(equipmentId) === squash(PROTO_UMU_ID);
+  return compactId(equipmentId) === compactId(PROTO_UMU_ID);
 }
 
 /** What the movement rules read from a loadout. */

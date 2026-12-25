@@ -2,28 +2,15 @@ import * as H from './addPhysicalAttackPhaseUI.smoke.test-helpers';
 
 const {
   ActuatorType,
-  EMPTY_DAMAGE,
-  GameEventType,
-  GamePhase,
-  GameSide,
-  MovementType,
   PhysicalAttackPreview,
-  React,
   buildAttackInput,
   fireEvent,
   render,
   screen,
-  usePhysicalAttackPlanStore,
   withActuator,
 } = H;
 
-type IComponentDamageState = H.IComponentDamageState;
-type IGameSession = H.IGameSession;
-type IINarcPodState = H.IINarcPodState;
-type IPhysicalAttackDeclaredPayload = H.IPhysicalAttackDeclaredPayload;
 type IPhysicalAttackInput = H.IPhysicalAttackInput;
-type InteractiveSession = H.InteractiveSession;
-type PhysicalAttackType = H.PhysicalAttackType;
 describe('PhysicalAttackPreview', () => {
   function renderPreview(
     attackInput: IPhysicalAttackInput,

@@ -27,8 +27,8 @@ import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitS
 import { BattleArmorCustomizer } from '../battlearmor/BattleArmorCustomizer';
 import { CustomizerConfirmationProvider } from '../dialogs/CustomizerConfirmationProvider';
 import { buildInfantryUnitObject } from '../infantry/buildInfantryUnitObject';
-import { InfantryBuildTab } from '../infantry/InfantryBuildTab';
 import { InfantryCustomizer } from '../infantry/InfantryCustomizer';
+import { InfantrySecondaryWeaponsTab } from '../infantry/InfantrySecondaryWeaponsTab';
 import { QuickSheet } from '../preview/QuickSheet';
 
 jest.mock('../equipment/EquipmentBrowser', () => ({
@@ -110,20 +110,14 @@ test('an imported primary stays selected and uses a readable catalog name until 
   expect(store.getState().secondaryWeaponCount).toBe(2);
 });
 
-test('the combined construction editor does not multiply the per-squad ratio by the number of squads', () => {
+test('the secondary weapon tab does not multiply the per-squad ratio by the number of squads', () => {
   const store = infantry();
   render(
     <InfantryStoreContext.Provider value={store}>
-      <InfantryBuildTab />
+      <InfantrySecondaryWeaponsTab />
     </InfantryStoreContext.Provider>,
   );
-  const pick = screen
-    .getAllByRole('option', { name: 'None' })
-    .map((item) => item.closest('select'))
-    .find((item) => item?.querySelector('option[value="inf-srm2"]'));
-  // The secondary list also contains every primary option.
-  if (!pick) throw Error('Expected a secondary selector');
-  change(pick, 'inf-srm2');
+  change(choice('Secondary Weapon (Optional)'), 'inf-srm2');
   expect(store.getState().secondaryWeaponCount).toBe(1);
 });
 

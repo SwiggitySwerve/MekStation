@@ -6,8 +6,6 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
 import React from 'react';
 
 type SeatId = 'local-seat-1' | 'local-seat-2';
@@ -32,15 +30,11 @@ interface IWrite {
   password?: string;
   label?: string;
 }
-jest.doMock(
-  '@/lib/campaign/coop/localSeatCredentialStore',
-  () => ({
-    listLocalSeats: jest.fn(),
-    writeLocalSeat: jest.fn(),
-    LocalSeatRequestError: class extends Error {},
-  }),
-  { virtual: true },
-);
+jest.doMock('@/lib/campaign/coop/localSeatCredentialStore', () => ({
+  listLocalSeats: jest.fn(),
+  writeLocalSeat: jest.fn(),
+  LocalSeatRequestError: class extends Error {},
+}));
 
 const store = jest.requireMock(
   '@/lib/campaign/coop/localSeatCredentialStore',
@@ -49,10 +43,9 @@ const store = jest.requireMock(
   writeLocalSeat: jest.Mock<Promise<IOutcome>, [IWrite]>;
   LocalSeatRequestError: new (message: string) => Error;
 };
-const componentPath = path.join(__dirname, '..', 'LocalSeatOperatorPanel.tsx');
-const LocalSeatOperatorPanel: React.ComponentType = existsSync(componentPath)
-  ? require(componentPath).LocalSeatOperatorPanel
-  : () => null;
+const { LocalSeatOperatorPanel } = require('../LocalSeatOperatorPanel') as {
+  LocalSeatOperatorPanel: React.ComponentType;
+};
 
 function seats(first = 0, second = 4): ISeat[] {
   return [

@@ -23,7 +23,6 @@ import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { pilotOrCrewState } from '../recordSheetLiveFacts';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
-import { turnInstruction, turnStage } from '../turnSequence/turnPresentation';
 
 export { panelClass } from '../soloUnitDisplay';
 const headingClass = 'text-text-theme-primary text-sm font-semibold';
@@ -52,10 +51,7 @@ export function BattleStatus({
   return (
     <div className={`rounded-xl border p-4 ${OWNER_TONE[owner]}`}>
       <h2 className="text-text-theme-primary text-lg font-semibold">
-        Turn {turn} ·{' '}
-        {session.currentState.sequencedTurns
-          ? turnStage(session.currentState)
-          : getPhaseDisplayName(phase)}
+        Turn {turn} · {getPhaseDisplayName(phase)}
       </h2>
       <p
         className="text-text-theme-secondary mt-1 text-sm"
@@ -84,16 +80,7 @@ export function BattleStatus({
             <strong className="text-text-theme-primary">{activeName}</strong>
           </>
         )}
-        {owner === 'none' &&
-          (!session.currentState.sequencedTurns
-            ? 'No activation pending'
-            : session.currentState.phase !== GamePhase.Initiative &&
-              'All activations complete')}
-        {session.currentState.sequencedTurns && (
-          <span className="block">
-            {turnInstruction(session.currentState, GameSide.Player)}
-          </span>
-        )}
+        {owner === 'none' && 'No activation pending'}
       </p>
     </div>
   );

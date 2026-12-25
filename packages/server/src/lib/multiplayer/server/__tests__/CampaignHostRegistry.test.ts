@@ -9,7 +9,8 @@ import type {
 
 import {
   readCampaignSessionState,
-  writeCampaignSessionState,
+  writeCampaignSessionActiveBranch,
+  writeCampaignSessionReadinessRevision,
 } from '@/services/campaignPersistence/CampaignSessionStateStore';
 import {
   getSQLiteService,
@@ -572,10 +573,13 @@ describe('CampaignHostRegistry', () => {
       // Set through the store, not through advance/set: this row is the
       // recovery path. A write-path defect must not be able to hide a
       // recovery that still defaults.
-      writeCampaignSessionState({
+      const seed = {
         campaignId: 'campaign-registry',
         sessionId: 'match-campaign',
-        readinessRevision: 4,
+      };
+      writeCampaignSessionReadinessRevision({ ...seed, readinessRevision: 4 });
+      writeCampaignSessionActiveBranch({
+        ...seed,
         activeBranch: 'rewind-alpha',
       });
       const store = new InMemoryMatchStore({ quiet: true });

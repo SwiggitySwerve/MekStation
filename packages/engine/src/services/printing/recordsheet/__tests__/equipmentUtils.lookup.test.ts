@@ -1,11 +1,6 @@
 import { WeaponCategory, type IWeapon } from '@/types/equipment';
 
-import {
-  getDamageCode,
-  formatMissileDamage,
-  lookupWeapon,
-  isUnhittableEquipmentName,
-} from '../equipmentUtils';
+import { lookupWeapon } from '../equipmentUtils';
 import { createMockWeapon } from './equipmentUtils.test-helpers';
 
 describe('lookupWeapon', () => {

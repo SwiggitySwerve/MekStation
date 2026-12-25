@@ -14,7 +14,6 @@ import {
   PSRTrigger,
   checkPhaseDamagePSR,
   createDamagePSR,
-  isGyroDestroyed,
   isLegLocation,
   makeDiceSequence,
   resolvePSR,
@@ -65,24 +64,6 @@ describe('Piloting Skill Rolls', () => {
       expect(isLegLocation('left_arm')).toBe(false);
       expect(isLegLocation('center_torso')).toBe(false);
       expect(isLegLocation('head')).toBe(false);
-    });
-  });
-
-  describe('isGyroDestroyed', () => {
-    it('should return false for 1 gyro hit', () => {
-      expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 1 })).toBe(
-        false,
-      );
-    });
-    it('should return true for 2 gyro hits', () => {
-      expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 2 })).toBe(
-        true,
-      );
-    });
-    it('should return true for 3+ gyro hits', () => {
-      expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 3 })).toBe(
-        true,
-      );
     });
   });
 

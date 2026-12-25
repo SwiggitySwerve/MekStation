@@ -47,11 +47,11 @@ const IS_MECH = [
   'Reactive',
   'Reflective',
   'Hardened',
-  'Ferro-Lamellor',
   'Ballistic-Reinforced',
   'Commercial',
 ];
-const CLAN_MECH = ['Standard', 'Ferro-Fibrous (Clan)'];
+// Ferro-Lamellor is Clan armor: ArmorType.java:1035 (48fcb2f64).
+const CLAN_MECH = ['Standard', 'Ferro-Fibrous (Clan)', 'Ferro-Lamellor'];
 
 describe('mech armor selector (ArmorTab.tsx:324 <- useTechBaseSync.ts:217)', () => {
   it('offers exactly this list for an Inner Sphere armor tech base', () => {

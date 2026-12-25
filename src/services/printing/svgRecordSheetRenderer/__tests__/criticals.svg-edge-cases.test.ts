@@ -10,16 +10,7 @@ import {
   createMockSlot,
   createMockSvgDoc,
   getCreatedElements,
-  mockConsoleWarn,
 } from './criticals.test-helpers';
-
-beforeEach(() => {
-  mockConsoleWarn.mockClear();
-});
-
-afterAll(() => {
-  mockConsoleWarn.mockRestore();
-});
 
 describe('SVG Element Creation', () => {
   it('should use correct SVG namespace for all elements', () => {

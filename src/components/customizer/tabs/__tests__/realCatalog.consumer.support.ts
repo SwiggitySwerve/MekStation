@@ -68,6 +68,7 @@ type OpenableFamily = Exclude<
   UnitFamily,
   'gunemplacements' | 'buildings' | 'handheld'
 >;
+// Owner ruling 2026-11-02: regenerate every pinned Mek, removing stale designs.
 const SOURCE_TYPES: Record<OpenableFamily, Record<string, number>> = {
   battlemechs: { BattleMech: 4263 },
   vehicles: { Vehicle: 1074 + 12, 'Support Vehicle': 178 + 25 + 24, VTOL: 131 },
@@ -81,8 +82,6 @@ const SOURCE_TYPES: Record<OpenableFamily, Record<string, number>> = {
   infantry: { Infantry: 1820 },
   protomechs: { ProtoMech: 86 },
 };
-// Owner ruling 2026-11-02: regenerate every pinned Mek, removing stale designs.
-const EXPECTED_TYPES = SOURCE_TYPES;
 const STORE_READERS = {
   battlemechs: getUnitStore,
   vehicles: getVehicleStore,
@@ -148,7 +147,7 @@ export function testCatalog(
         const started = performance.now();
         const directory = path.join('public/data/units', family);
         const index = read<Index>(path.join(directory, 'index.json'));
-        const expected = EXPECTED_TYPES[family];
+        const expected = SOURCE_TYPES[family];
         const total = Object.values(expected).reduce(
           (sum, count) => sum + count,
           0,

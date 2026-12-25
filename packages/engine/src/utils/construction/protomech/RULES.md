@@ -506,8 +506,8 @@ MegaMekLab has three motives (BIPED, QUAD, GLIDER) and one tonnage spinner of
 `TestProtoMek.MAX_STD_TONNAGE` (9) (`PMChassisView.java:75-79,135-139,205-207`). The
 editor therefore offers three motives and one list, the weight class and status bar derive
 "Ultraheavy" from tonnage (`isProtoUltraheavyTonnage`, `getProtoWeightClass`), and the
-store's tonnage clamp is 2 to 15 t whatever the motive. `VAL-PROTO-CHASSIS` has no finding
-left: no motive and tonnage disagree. A tonnage edit keeps the walk MP and recomputes the
+store's tonnage clamp is 2 to 15 t whatever the motive. No motive and tonnage disagree, so
+there is no chassis rule. A tonnage edit keeps the walk MP and recomputes the
 engine; when the rating would be over 500 it is refused with a reason
 (`protoTonnageChangeError`, from `PMStructureTab.java:446-456`), and walk is never rewritten.
 `setTonnage` also stores the weight class derived from the new tonnage: the stored value is

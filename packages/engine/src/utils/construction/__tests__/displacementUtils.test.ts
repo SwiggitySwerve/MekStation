@@ -1,12 +1,17 @@
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import { MechLocation } from '@/types/construction';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
+import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import {
   getDisplacedEquipment,
   getEquipmentDisplacedByEngineChange,
   getEquipmentDisplacedByGyroChange,
   applyDisplacement,
 } from '@/utils/construction/displacementUtils';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
 interface MockEquipment {
   instanceId: string;
@@ -176,5 +181,64 @@ describe('displacementUtils', () => {
       expect(result[1].location).toBeDefined();
       expect(result[2].location).toBeUndefined();
     });
+  });
+});
+
+describe('displacement of split and spread parts', () => {
+  const mount = (
+    instanceId: string,
+    parts: Pick<
+      IMountedEquipmentInstance,
+      'location' | 'slots' | 'splitSlots' | 'spreadSlots'
+    >,
+  ): IMountedEquipmentInstance => ({
+    instanceId,
+    equipmentId: 'ac-20',
+    name: 'AC/20',
+    category: EquipmentCategory.BALLISTIC_WEAPON,
+    weight: 14,
+    criticalSlots: 10,
+    heat: 7,
+    techBase: TechBase.INNER_SPHERE,
+    isRearMounted: false,
+    isRemovable: true,
+    isOmniPodMounted: false,
+    ...parts,
+  });
+  const splitGun = mount('split-ac20', {
+    location: MechLocation.RIGHT_ARM,
+    slots: [4, 5, 6, 7, 8, 9, 10, 11],
+    splitSlots: { location: MechLocation.RIGHT_TORSO, slots: [0, 1] },
+  });
+  const spreadItem = mount('spread-item', {
+    location: MechLocation.LEFT_ARM,
+    slots: [4],
+    spreadSlots: [{ location: MechLocation.LEFT_TORSO, slots: [2] }],
+  });
+
+  it('displaces a mount whose split or spread cells the new engine needs', () => {
+    const result = getEquipmentDisplacedByEngineChange(
+      [splitGun, spreadItem],
+      EngineType.STANDARD,
+      250,
+      EngineType.XL_IS,
+      250,
+      GyroType.STANDARD,
+    );
+
+    expect(result.displacedEquipmentIds).toEqual(['spread-item', 'split-ac20']);
+    expect(result.affectedLocations).toEqual([
+      MechLocation.LEFT_TORSO,
+      MechLocation.RIGHT_TORSO,
+    ]);
+  });
+
+  it('leaves a displaced mount holding no critical slot at all', () => {
+    const displaced = applyDisplacement(
+      [splitGun, spreadItem],
+      ['split-ac20', 'spread-item'],
+    );
+
+    expect(displaced.flatMap((item) => getSlotParts(item))).toEqual([]);
   });
 });

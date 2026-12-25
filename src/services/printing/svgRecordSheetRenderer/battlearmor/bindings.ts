@@ -2,7 +2,7 @@
  * Battle Armor family — template bindings.
  *
  * Pure function mapping an `IBattleArmorRecordSheetData` to the
- * `{ texts, pips, pipCounts }` structure consumed by the templated
+ * `{ texts, pipCounts }` structure consumed by the templated
  * render path. Text targets are keyed against the Phase-0
  * `BATTLEARMOR_TEMPLATE_IDS` catalog; the typed per-trooper `PipCounts`
  * contract is computed from each trooper's armor pip count and is the
@@ -10,7 +10,7 @@
  *
  * The Battle Armor sheet's pips are NOT per-location single-region
  * groups (the Wave-1 `PipFill` model) — they are a per-trooper column
- * grid. `pips` is therefore the typed per-trooper structure the
+ * grid. `pipCounts` is therefore the typed per-trooper structure the
  * `layoutBattleArmorPipGrid` pip-engine helper consumes directly; the
  * dispatch wrapper hands it straight to that helper rather than through
  * the shared `applyPips` path.
@@ -55,8 +55,6 @@ export interface BattleArmorBindings {
    * `layoutBattleArmorPipGrid` pip-engine helper — Battle Armor does not
    * use the Wave-1 `PipFill` per-location model.
    */
-  readonly pips: BattleArmorPipCounts;
-  /** Alias of `pips` — the fidelity-gate input (mirrors Wave-1 naming). */
   readonly pipCounts: BattleArmorPipCounts;
   /**
    * Template element ids to hide: the suit frame of every column beyond the
@@ -145,7 +143,7 @@ export function computeBattleArmorPipCounts(
   const troopers: BattleArmorTrooperPips[] = [];
   // The template exposes pips_0..pips_5 — 6 trooper columns. A squad
   // never exceeds 6 troopers; clamp defensively.
-  const limit = Math.min(data.troopers.length, 6);
+  const limit = Math.min(data.troopers.length, BATTLEARMOR_MAX_TROOPERS);
   for (let column = 0; column < limit; column++) {
     const trooper = data.troopers[column];
     troopers.push({
@@ -208,5 +206,5 @@ export function bindBattleArmor(
   for (let i = pipCounts.troopers.length; i < BATTLEARMOR_MAX_TROOPERS; i++)
     hiddenIds.push(`${BATTLEARMOR_TEMPLATE_IDS.suitPrefix}${i}`);
 
-  return { texts, pips: pipCounts, pipCounts, hiddenIds, hiddenFields };
+  return { texts, pipCounts, hiddenIds, hiddenFields };
 }

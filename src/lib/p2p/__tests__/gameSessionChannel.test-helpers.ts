@@ -31,7 +31,6 @@ import {
   deriveLocalMatchStatusFromAwareness,
   getGameSessionAwarenessStates,
   joinLocalPeerAsGuest,
-  onGameSessionLifecycleEvent,
   promoteLocalPeerToHost,
   type IGameSessionAwarenessAdapter,
   type IGameSessionAwarenessState,
@@ -537,50 +536,36 @@ describe('gameSessionChannel', () => {
 });
 
 describe('game session role and intent contracts', () => {
-  it('marks the local room creator as host in awareness and logs HostPromoted', () => {
+  it('marks the local room creator as host in awareness', () => {
     const awareness = new TestAwareness(1);
-    const lifecycleEvents: string[] = [];
-    const unsubscribe = onGameSessionLifecycleEvent((event) => {
-      lifecycleEvents.push(`${event.type}:${event.peerId}`);
-    });
-
     const metadata = promoteLocalPeerToHost({
       awareness,
       localPeerId: 'host-peer',
       now: () => '2026-04-30T00:00:00.000Z',
     });
 
-    unsubscribe();
     expect(
       awareness.getStates().get(1)?.[GAME_SESSION_AWARENESS_FIELD],
     ).toEqual(metadata);
     expect(getGameSessionAwarenessStates(awareness)).toEqual([metadata]);
-    expect(lifecycleEvents).toEqual(['HostPromoted:host-peer']);
   });
 
-  it('marks the first joiner as guest and logs GuestJoined', () => {
+  it('marks the first joiner as guest', () => {
     const awareness = new TestAwareness(2);
     awareness.setPeerState(1, {
       peerId: 'host-peer',
       role: 'host',
       assignedAt: '2026-04-30T00:00:00.000Z',
     });
-    const lifecycleEvents: string[] = [];
-    const unsubscribe = onGameSessionLifecycleEvent((event) => {
-      lifecycleEvents.push(`${event.type}:${event.peerId}`);
-    });
-
     const metadata = joinLocalPeerAsGuest({
       awareness,
       localPeerId: 'guest-peer',
       now: () => '2026-04-30T00:00:01.000Z',
     });
 
-    unsubscribe();
     expect(
       awareness.getStates().get(2)?.[GAME_SESSION_AWARENESS_FIELD],
     ).toEqual(metadata);
-    expect(lifecycleEvents).toEqual(['GuestJoined:guest-peer']);
   });
 
   it('rejects a second guest joiner for networked 1v1', () => {

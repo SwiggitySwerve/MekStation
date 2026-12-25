@@ -6,16 +6,7 @@ import {
   createMockSlot,
   createMockSvgDoc,
   getCreatedElements,
-  mockConsoleWarn,
 } from './criticals.test-helpers';
-
-beforeEach(() => {
-  mockConsoleWarn.mockClear();
-});
-
-afterAll(() => {
-  mockConsoleWarn.mockRestore();
-});
 
 describe('Slot Content Rendering', () => {
   it('should render empty slots as "-Empty-" in gray', () => {

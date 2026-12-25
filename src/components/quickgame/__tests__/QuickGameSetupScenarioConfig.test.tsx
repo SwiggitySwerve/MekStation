@@ -153,10 +153,6 @@ describe('ScenarioConfigStep — accessible controls and force summary', () => {
     seedGameWithStep();
   });
 
-  afterEach(() => {
-    cleanup();
-  });
-
   it('names every scenario control programmatically', () => {
     render(<ScenarioConfigStep />);
 

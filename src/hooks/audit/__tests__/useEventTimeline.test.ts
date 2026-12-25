@@ -159,32 +159,6 @@ describe('useEventTimeline', () => {
       expect(result.current.pagination.hasMore).toBe(true);
     });
 
-    it('should go to specific page', async () => {
-      const events = Array.from({ length: 10 }, (_, i) =>
-        createMockEvent({ sequence: i + 1 }),
-      );
-      const eventStore = createMockEventStore(events);
-
-      const { result } = renderHook(() =>
-        useEventTimeline({
-          eventStore,
-          pageSize: 3,
-        }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.events.length).toBe(3);
-      });
-
-      act(() => {
-        result.current.goToPage(2);
-      });
-
-      await waitFor(() => {
-        expect(result.current.pagination.page).toBe(2);
-      });
-    });
-
     it('should load more in infinite scroll mode', async () => {
       const events = Array.from({ length: 10 }, (_, i) =>
         createMockEvent({ sequence: i + 1 }),
@@ -216,33 +190,6 @@ describe('useEventTimeline', () => {
         expect(result.current.allEvents.length).toBe(6);
       });
     });
-
-    it('should change page size', async () => {
-      const events = Array.from({ length: 10 }, (_, i) =>
-        createMockEvent({ sequence: i + 1 }),
-      );
-      const eventStore = createMockEventStore(events);
-
-      const { result } = renderHook(() =>
-        useEventTimeline({
-          eventStore,
-          pageSize: 3,
-        }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.events.length).toBe(3);
-      });
-
-      act(() => {
-        result.current.setPageSize(5);
-      });
-
-      await waitFor(() => {
-        expect(result.current.pagination.pageSize).toBe(5);
-        expect(result.current.events.length).toBe(5);
-      });
-    });
   });
 
   describe('actions', () => {
@@ -265,34 +212,6 @@ describe('useEventTimeline', () => {
 
       await waitFor(() => {
         expect(result.current.events.length).toBe(2);
-      });
-    });
-
-    it('should reset filters and pagination', async () => {
-      const events = [
-        createMockEvent({ sequence: 1, category: EventCategory.Game }),
-        createMockEvent({ sequence: 2, category: EventCategory.Campaign }),
-      ];
-      const eventStore = createMockEventStore(events);
-
-      const { result } = renderHook(() =>
-        useEventTimeline({
-          eventStore,
-          initialFilters: { category: EventCategory.Game },
-        }),
-      );
-
-      await waitFor(() => {
-        expect(result.current.events.length).toBe(1);
-      });
-
-      act(() => {
-        result.current.reset();
-      });
-
-      await waitFor(() => {
-        expect(result.current.events.length).toBe(2);
-        expect(result.current.filters).toEqual({});
       });
     });
   });

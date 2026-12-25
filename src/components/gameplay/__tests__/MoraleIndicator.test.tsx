@@ -9,6 +9,8 @@ import { GameSide } from '@/types/gameplay';
 
 import { MoraleIndicator } from '../MoraleIndicator';
 
+const SIDES = [GameSide.Player, GameSide.Opponent];
+
 describe('MoraleIndicator', () => {
   it('renders a row per side with the morale level', () => {
     render(
@@ -17,6 +19,8 @@ describe('MoraleIndicator', () => {
           [GameSide.Player]: 'INSPIRED',
           [GameSide.Opponent]: 'BROKEN',
         }}
+        sideOrder={SIDES}
+        sideLabels={{}}
       />,
     );
     expect(screen.getByTestId('morale-level-player')).toHaveTextContent(

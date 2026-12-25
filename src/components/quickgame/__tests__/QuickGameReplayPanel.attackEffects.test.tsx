@@ -20,7 +20,6 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import {
-  Facing,
   GameEventType,
   GamePhase,
   GameSide,
@@ -32,17 +31,11 @@ import {
 import { QuickGameReplayPanel } from '../QuickGameReplayPanel';
 
 // =============================================================================
-// Mocks — capture the props HexMapDisplay receives so we can assert
+// Mocks — expose the props HexMapDisplay receives so we can assert
 // `mapId` + `events` + `tokens` flow into it correctly. The internal
 // `<AttackEffectsLayer>` mount inside HexMapDisplay is implicit from
 // the production code (HexMapDisplay.tsx line 463).
 // =============================================================================
-
-const hexMapPropsCapture: Array<{
-  mapId: string | undefined;
-  tokenCount: number;
-  eventCount: number;
-}> = [];
 
 jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
   HexMapDisplay: (props: {
@@ -51,11 +44,6 @@ jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => ({
     tokens: readonly { unitId: string }[];
     events?: readonly { id: string }[];
   }) => {
-    hexMapPropsCapture.push({
-      mapId: props.mapId,
-      tokenCount: props.tokens.length,
-      eventCount: props.events?.length ?? 0,
-    });
     return (
       <div
         data-testid="hex-map-display-mock"
@@ -143,10 +131,6 @@ function makeStandardEvents(): readonly IGameEvent[] {
 // =============================================================================
 
 describe('QuickGameReplayPanel — AttackEffectsLayer integration', () => {
-  beforeEach(() => {
-    hexMapPropsCapture.length = 0;
-  });
-
   describe('spec scenario: QuickGameReplayPanel mounts the attack effects layer', () => {
     it('passes a replay-scoped mapId that does NOT collide with live-play default-map', () => {
       const events = makeStandardEvents();

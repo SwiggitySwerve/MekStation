@@ -154,7 +154,7 @@ describe('ValidationSummary readout warnings', () => {
     expect(dialog).toHaveTextContent(heatNote.message);
   });
 
-  it('puts the unit name above the heading and the counts in the status button format', () => {
+  it('names the dialog with the unit and shows the counts in the status button format', () => {
     render(
       <ValidationSummary
         validation={withOneError()}
@@ -165,10 +165,9 @@ describe('ValidationSummary readout warnings', () => {
     fireEvent.click(screen.getByRole('button', { name: /show issues/ }));
     const dialog = screen.getByRole('dialog');
     const title = within(dialog).getByRole('heading', { level: 3 });
-    const unit = within(title).getByText(
-      'Atlas AS7-D (Danielle) with a very long name',
+    expect(title).toHaveTextContent(
+      /^Atlas AS7-D \(Danielle\) with a very long name Build Status$/,
     );
-    expect(within(title).getByText('Build Status')).toBeInTheDocument();
     // The verdict is its own label; each count is one unbreakable unit in
     // the status button's format: coloured words, no pill.
     const summary = dialog.querySelector('[id$="-summary"]')!;
