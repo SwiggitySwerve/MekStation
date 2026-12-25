@@ -70,19 +70,22 @@ export function fogAccess(
   return side as GameSide;
 }
 
+type LedMatch = Parameters<typeof fogAccess>[0];
+
+/** Whether `playerId` is the host and only watches, so holds no side. */
+export function hostsAsWatcher(
+  { hostPlayerId, seats }: LedMatch,
+  playerId: string,
+): boolean {
+  return hostPlayerId === playerId && isSpectatorPlayer(seats ?? [], playerId);
+}
+
 /**
  * Whether `playerId` leads a match with hidden information without a side:
  * the only one who may tell a side what the other one hides.
  */
-export function leadsFoggedMatch(
-  meta: Parameters<typeof fogAccess>[0],
-  playerId: string,
-): boolean {
-  return (
-    meta.config.fogOfWar === true &&
-    meta.hostPlayerId === playerId &&
-    isSpectatorPlayer(meta.seats ?? [], playerId)
-  );
+export function leadsFoggedMatch(meta: LedMatch, playerId: string): boolean {
+  return meta.config.fogOfWar === true && hostsAsWatcher(meta, playerId);
 }
 
 /**
