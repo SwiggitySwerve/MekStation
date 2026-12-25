@@ -22,7 +22,7 @@ import {
 } from './MatchHostRegistry';
 
 export interface IWireMatchSocket extends IMatchSocket {
-  on(event: 'message', listener: (data: unknown) => void): this;
+  on(event: 'message' | 'pong', listener: (data: unknown) => void): this;
   on(event: 'close' | 'error', listener: () => void): this;
 }
 
@@ -35,6 +35,7 @@ type HostLike = Pick<
   | 'handleDeliveryAck'
   | 'handleIntent'
   | 'noteInbound'
+  | 'notePong'
   | 'releaseConnection'
 >;
 
@@ -127,6 +128,7 @@ export async function bindMultiplayerSocketConnection({
         );
       });
   });
+  socket.on('pong', (data) => boundContext?.host.notePong(socket, data));
   const cleanupBoundSocket = (): void => {
     boundContext?.cleanup();
   };
