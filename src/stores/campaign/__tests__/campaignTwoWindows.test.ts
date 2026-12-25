@@ -222,10 +222,12 @@ it('keeps a waiting battle result when another window saves', async () => {
   const a = openWindow();
   await a.open(x);
   serverDown = true;
+  const log = Array.from({ length: 20 }, (_, sequence) => ({ sequence }));
   a.campaign.getState().enqueueOutcome({
     matchId: 'match-1',
     contractId: null,
     scenarioId: null,
+    report: { log },
     unitDeltas: [],
   } as unknown as ICombatOutcome);
   await a.save();
@@ -236,9 +238,9 @@ it('keeps a waiting battle result when another window saves', async () => {
 
   const reopened = openWindow();
   await reopened.open(x);
-  expect(
-    reopened.campaign.getState().pendingBattleOutcomes.map((o) => o.matchId),
-  ).toEqual(['match-1']);
+  expect(reopened.campaign.getState().pendingBattleOutcomes).toEqual([
+    expect.objectContaining({ matchId: 'match-1', report: { log } }),
+  ]);
 });
 
 it('does not bring back a roster change the server refused', async () => {

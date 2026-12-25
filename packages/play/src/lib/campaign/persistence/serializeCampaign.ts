@@ -31,6 +31,7 @@ import {
   rehydrateContractMarket,
   rehydrateMissionMap,
 } from './missionSerialization';
+import { unpackWaitingLogs } from './waitingLogs';
 
 // Finances (nested Money + Date)
 
@@ -247,7 +248,7 @@ export function deserializeCampaignBody(
     unitMaxStates: body.unitMaxStates,
     salvageAllocations: body.salvageAllocations,
     salvageReports: body.salvageReports,
-    pendingBattleOutcomes: body.pendingBattleOutcomes,
+    pendingBattleOutcomes: unpackWaitingLogs(body.pendingBattleOutcomes),
     processedBattleIds: body.processedBattleIds,
     battleUnitManifests: body.battleUnitManifests,
     legacyCombatStateFlags: body.legacyCombatStateFlags,

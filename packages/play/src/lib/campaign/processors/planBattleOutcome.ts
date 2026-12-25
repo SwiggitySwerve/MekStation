@@ -159,6 +159,10 @@ export function planBattleOutcome({
       effects: NO_EFFECTS,
     };
   }
+  if (outcome.unreadableLog !== undefined)
+    throw new Error(
+      "The event log of this battle could not be read from this browser's storage, so the result was not counted. It still waits here.",
+    );
   const processed = campaign.processedBattleIds ?? [];
   const missions = new Map(campaign.missions);
   const unitStates: Record<string, IUnitCombatState> = {
