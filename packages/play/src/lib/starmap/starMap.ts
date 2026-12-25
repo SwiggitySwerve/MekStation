@@ -19,10 +19,11 @@ import { itemAt } from '@/utils/indexed';
 
 import type { IStarMapFile, StarMapWorldRow } from './starMapFile';
 
+import { createFactionData, type IFactionData } from './factionData';
 import { createJumpGraph, type IJumpGraph } from './jumpGraph';
 import { dayOf, valueOn } from './starMapFile';
 
-export interface IStarMap extends IJumpGraph {
+export interface IStarMap extends IJumpGraph, IFactionData {
   /**
    * Every system somebody has discovered by `date`, abandoned ones included.
    * The two systems no source has (retired) are left out.
@@ -177,6 +178,7 @@ function createStarMap(file: IStarMapFile): IStarMap {
   let shown: { day: number; systems: readonly IStarSystem[] } | undefined;
   return {
     ...createJumpGraph(file),
+    ...createFactionData(file),
     systemsOn(date) {
       const day = dayOf(date);
       if (shown?.day !== day) {
