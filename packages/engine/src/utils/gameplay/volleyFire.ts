@@ -1,8 +1,8 @@
 /**
  * Which weapons a unit may fire together in one turn: a prone 'Mech props
  * itself up on an arm, a ProtoMech fires its main gun or its arms, and battle
- * armor lays its pop-up mines alone. The player's screens, the declaration, the simulator and the computer all ask
- * here.
+ * armor lays its pop-up mines alone. The player's screens, the declaration, the
+ * simulator and the computer all ask here.
  */
 import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
 

@@ -35,8 +35,10 @@ import {
   kitAir,
 } from '@/utils/construction/infantry/nativeArmorKits';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
+import { BOMBS } from '@/utils/gameplay/aerospace/bombs';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import { isMicroBombRack } from '@/utils/gameplay/battlearmor/microBombs';
 import {
   isPopUpMineLauncher,
   POP_UP_MINE_DAMAGE,
@@ -587,13 +589,18 @@ export function adaptBattleArmorConstruction(
     }
     const data = getWeaponData(item.id);
     if (data) {
+      // The catalog knows no figure for the damage of a mine or a bomb.
+      const ownHexDamage = isPopUpMineLauncher(item.id)
+        ? POP_UP_MINE_DAMAGE
+        : isMicroBombRack(item.id)
+          ? BOMBS.he.damage
+          : undefined;
       equipment.push({
         id: item.id,
         ...location,
-        // The catalog knows no figure for the damage of a mine.
-        ...(isPopUpMineLauncher(item.id) && {
+        ...(ownHexDamage !== undefined && {
           line: {
-            damage: POP_UP_MINE_DAMAGE,
+            damage: ownHexDamage,
             shortRange: 0,
             mediumRange: 0,
             longRange: 0,

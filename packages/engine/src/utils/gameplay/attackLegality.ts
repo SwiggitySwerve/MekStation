@@ -34,6 +34,7 @@ import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
 import { isStrafing } from './aerospace/strafing';
 import { isSecondaryTarget } from './attackTargets';
+import { microBombTargetBlockedReason } from './battlearmor/microBombs';
 import { popUpMineTargetBlockedReason } from './battlearmor/popUpMines';
 import { swarmHostId } from './battlearmor/swarm';
 import {
@@ -726,14 +727,15 @@ export function evaluateInitialAttackLiveLegality(input: {
     : undefined;
 }
 
-/** Why TAG or pop-up mines cannot be used on this target, if so. */
+/** Why TAG, pop-up mines or a bomb rack cannot be used on this target, if so. */
 export function weaponTargetBlockedReason(
   target: IUnitGameState | undefined,
   weapon: Parameters<typeof tagTargetBlockedReason>[1],
 ): string | undefined {
   return (
     tagTargetBlockedReason(target, weapon) ??
-    popUpMineTargetBlockedReason(target, weapon)
+    popUpMineTargetBlockedReason(target, weapon) ??
+    microBombTargetBlockedReason(weapon)
   );
 }
 

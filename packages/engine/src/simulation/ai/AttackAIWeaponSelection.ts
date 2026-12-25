@@ -1,6 +1,7 @@
 import type { IHexGrid } from '@/types/gameplay';
 
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
+import { microBombTargetBlockedReason } from '@/utils/gameplay/battlearmor/microBombs';
 import { popUpMineTargetBlockedReason } from '@/utils/gameplay/battlearmor/popUpMines';
 import {
   hullDownLegWeaponBlockedReason,
@@ -119,6 +120,8 @@ export function createWeaponPlanningLegalityCheck(
   return (weapon: IWeapon): boolean => {
     if (target.nativeDamageUnavailable) return false;
     if (popUpMineTargetBlockedReason(targetUnit, weapon)) return false;
+    // The computer never drops it, as in MegaMek.
+    if (microBombTargetBlockedReason(weapon)) return false;
     if (
       restricted &&
       protoSensorRangeBlocked(

@@ -96,8 +96,8 @@ interface IVehicleCriticalDispatchResult {
  * The modifier of each critical roll of one hit: one for a through-armor result
  * of the location table, one for reaching the structure and one for an
  * armor-piercing round that did not or for a pop-up mine, so a hit can roll
- * twice (MegaMek
- * 48fcb2f64 TWDamageManager.java:273-283, :1763, :1777, :3153-3186).
+ * twice (MegaMek 48fcb2f64 TWDamageManager.java:273-283, :1763, :1777,
+ * :3153-3186).
  */
 function criticalRolls(input: IVehicleCriticalDispatchInput): number[] {
   const [hit] = input.damageResult.locationDamages;

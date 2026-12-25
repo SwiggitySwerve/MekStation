@@ -181,6 +181,7 @@ const HEX_TARGET: Record<HexTargetKind, string> = {
   building: 'building at',
   ignite: 'hex',
   artillery: 'hex',
+  'micro-bomb': 'hex',
 };
 
 /** What a shot at a hex did; an artillery shell that misses lands elsewhere. */
@@ -484,7 +485,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
     'Shooting at a hex',
     (p, name) =>
-      isBombing(p.targetKind)
+      isBombing(p.targetKind) || p.targetKind === 'micro-bomb'
         ? `${name(p.attackerId)} bombs ${p.hex.q},${p.hex.r}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
@@ -500,7 +501,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      isBombing(p.targetKind)
+      isBombing(p.targetKind) || p.targetKind === 'micro-bomb'
         ? `${name(p.attackerId)}: ${bombText(p)}`
         : p.targetKind === 'ignite'
           ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
