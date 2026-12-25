@@ -13,7 +13,6 @@ import {
   ResolvedPosition,
   ValidationError,
   ValidationResult,
-  ValidationWarning,
 } from './LayoutTypes';
 
 // ============================================================================
@@ -126,21 +125,11 @@ function checkOverlaps(
       const tolerance = arePartsConnected(config, loc1, loc2) ? 2 : 0;
 
       if (boxesOverlap(box1, box2, tolerance)) {
-        // Check if this is intentional (contain constraint)
-        const isContained = config.constraints.some(
-          (c) =>
-            c.type === 'contain' &&
-            ((c.source.part === loc1 && c.target.part === loc2) ||
-              (c.source.part === loc2 && c.target.part === loc1)),
-        );
-
-        if (!isContained) {
-          errors.push({
-            type: 'overlap',
-            parts: [loc1, loc2],
-            message: `Parts ${loc1} and ${loc2} overlap`,
-          });
-        }
+        errors.push({
+          type: 'overlap',
+          parts: [loc1, loc2],
+          message: `Parts ${loc1} and ${loc2} overlap`,
+        });
       }
     }
   }
@@ -312,134 +301,6 @@ function checkMissingAnchors(
 }
 
 // ============================================================================
-// Warning Checks
-// ============================================================================
-
-/**
- * Check for tight gaps that might cause visual issues
- */
-function checkTightGaps(
-  layout: ResolvedLayout,
-  config: MechLayoutConfig,
-): ValidationWarning[] {
-  const warnings: ValidationWarning[] = [];
-  const positions = Object.entries(layout.positions) as Array<
-    [MechLocation, ResolvedPosition]
-  >;
-  const tightGapThreshold = config.minGap * 1.5;
-
-  for (let i = 0; i < positions.length; i++) {
-    for (let j = i + 1; j < positions.length; j++) {
-      const [loc1, pos1] = positions[i];
-      const [loc2, pos2] = positions[j];
-
-      if (!pos1 || !pos2) continue;
-      if (arePartsConnected(config, loc1, loc2)) continue;
-
-      const box1 = toBoundingBox(pos1);
-      const box2 = toBoundingBox(pos2);
-      const gap = calculateGap(box1, box2);
-
-      if (gap >= config.minGap && gap < tightGapThreshold) {
-        warnings.push({
-          type: 'tight_gap',
-          parts: [loc1, loc2],
-          message: `Gap between ${loc1} and ${loc2} is tight (${gap.toFixed(1)}px)`,
-        });
-      }
-    }
-  }
-
-  return warnings;
-}
-
-/**
- * Check for large gaps that might indicate layout issues
- */
-function checkLargeGaps(
-  layout: ResolvedLayout,
-  config: MechLayoutConfig,
-): ValidationWarning[] {
-  const warnings: ValidationWarning[] = [];
-  const largeGapThreshold = config.minGap * 5;
-
-  for (const constraint of config.constraints) {
-    if (constraint.type !== 'anchor-to-anchor') continue;
-
-    const sourcePos = layout.positions[constraint.source.part];
-    const targetPos = layout.positions[constraint.target.part];
-
-    if (!sourcePos || !targetPos) continue;
-
-    const sourceAnchor = constraint.source.anchor
-      ? sourcePos.anchors[constraint.source.anchor]
-      : sourcePos.anchors['center'];
-    const targetAnchor = constraint.target.anchor
-      ? targetPos.anchors[constraint.target.anchor]
-      : targetPos.anchors['center'];
-
-    if (!sourceAnchor || !targetAnchor) continue;
-
-    const distance = Math.sqrt(
-      Math.pow(sourceAnchor.x - targetAnchor.x, 2) +
-        Math.pow(sourceAnchor.y - targetAnchor.y, 2),
-    );
-
-    const expectedGap = constraint.gap ?? 0;
-    if (distance > expectedGap + largeGapThreshold) {
-      warnings.push({
-        type: 'large_gap',
-        parts: [constraint.source.part, constraint.target.part],
-        message: `Large gap between ${constraint.source.part} and ${constraint.target.part} (${distance.toFixed(1)}px)`,
-      });
-    }
-  }
-
-  return warnings;
-}
-
-/**
- * Check for unused anchors
- */
-function checkUnusedAnchors(
-  layout: ResolvedLayout,
-  config: MechLayoutConfig,
-): ValidationWarning[] {
-  const warnings: ValidationWarning[] = [];
-  const usedAnchors = new Set<string>();
-
-  // Collect all used anchors from constraints
-  for (const constraint of config.constraints) {
-    if (constraint.source.anchor) {
-      usedAnchors.add(`${constraint.source.part}:${constraint.source.anchor}`);
-    }
-    if (constraint.target.anchor) {
-      usedAnchors.add(`${constraint.target.part}:${constraint.target.anchor}`);
-    }
-  }
-
-  // Check for unused custom anchors (skip standard anchors)
-  const standardAnchors = new Set(['top', 'bottom', 'left', 'right', 'center']);
-
-  for (const part of config.parts) {
-    for (const anchor of part.anchors) {
-      if (standardAnchors.has(anchor.id)) continue;
-
-      const key = `${part.id}:${anchor.id}`;
-      if (!usedAnchors.has(key)) {
-        warnings.push({
-          type: 'unused_anchor',
-          parts: [part.id],
-          message: `Anchor '${anchor.id}' on part ${part.id} is not used in any constraint`,
-        });
-      }
-    }
-  }
-
-  return warnings;
-}
-
-// ============================================================================
 // Main Validation Function
 // ============================================================================
 
@@ -458,46 +319,8 @@ export function validateLayout(
     ...checkSymmetricPartOverlaps(layout, config),
   ];
 
-  const warnings: ValidationWarning[] = [
-    ...checkTightGaps(layout, config),
-    ...checkLargeGaps(layout, config),
-    ...checkUnusedAnchors(layout, config),
-  ];
-
   return {
     valid: errors.length === 0,
     errors,
-    warnings,
   };
-}
-
-/**
- * Format validation result as a human-readable string
- */
-export function formatValidationResult(result: ValidationResult): string {
-  const lines: string[] = [];
-
-  if (result.valid) {
-    lines.push('Layout is valid');
-  } else {
-    lines.push('Layout validation failed:');
-  }
-
-  if (result.errors.length > 0) {
-    lines.push('');
-    lines.push('Errors:');
-    for (const error of result.errors) {
-      lines.push(`  - [${error.type}] ${error.message}`);
-    }
-  }
-
-  if (result.warnings.length > 0) {
-    lines.push('');
-    lines.push('Warnings:');
-    for (const warning of result.warnings) {
-      lines.push(`  - [${warning.type}] ${warning.message}`);
-    }
-  }
-
-  return lines.join('\n');
 }

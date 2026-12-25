@@ -249,7 +249,6 @@ export const GEOMETRIC_QUAD_LAYOUT: MechLayoutConfig = {
   constraints: QUAD_CONSTRAINTS,
   padding: 10,
   minGap: 5,
-  visualConnectors: false,
   scale: 1,
 };
 
@@ -273,22 +272,5 @@ export const BATTLEMECH_QUAD_LAYOUT: MechLayoutConfig = {
   constraints: QUAD_CONSTRAINTS,
   padding: 10,
   minGap: 4,
-  visualConnectors: false,
   scale: 1,
 };
-
-// ============================================================================
-// All Quad Layouts
-// ============================================================================
-
-const QUAD_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_QUAD_LAYOUT,
-  BATTLEMECH_QUAD_LAYOUT,
-];
-
-/**
- * Get a quad layout by ID
- */
-export function getQuadLayout(id: string): MechLayoutConfig | undefined {
-  return QUAD_LAYOUTS.find((layout) => layout.id === id);
-}

@@ -263,7 +263,6 @@ export const GEOMETRIC_TRIPOD_LAYOUT: MechLayoutConfig = {
   constraints: TRIPOD_CONSTRAINTS,
   padding: 10,
   minGap: 2, // Compact tripod layout allows tighter spacing
-  visualConnectors: false,
   scale: 1,
 };
 
@@ -288,22 +287,5 @@ export const BATTLEMECH_TRIPOD_LAYOUT: MechLayoutConfig = {
   constraints: TRIPOD_CONSTRAINTS,
   padding: 10,
   minGap: 4,
-  visualConnectors: false,
   scale: 1,
 };
-
-// ============================================================================
-// All Tripod Layouts
-// ============================================================================
-
-const TRIPOD_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_TRIPOD_LAYOUT,
-  BATTLEMECH_TRIPOD_LAYOUT,
-];
-
-/**
- * Get a tripod layout by ID
- */
-export function getTripodLayout(id: string): MechLayoutConfig | undefined {
-  return TRIPOD_LAYOUTS.find((layout) => layout.id === id);
-}

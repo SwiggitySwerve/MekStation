@@ -216,7 +216,6 @@ export function BlueprintArmorPlate({
       aria-pressed={selected}
       className={[
         styles.plate,
-        isRear ? styles.rearPlate : styles.frontPlate,
         issue === 'warning' ? styles.isWarning : '',
         issue === 'error' ? styles.isError : '',
         lit ? styles.isLit : '',

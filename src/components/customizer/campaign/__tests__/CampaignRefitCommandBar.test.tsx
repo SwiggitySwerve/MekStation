@@ -152,7 +152,6 @@ function renderCommandBar(options?: {
         currentConfiguration:
           options?.currentConfiguration ?? DEFAULT_UNIT_CONFIGURATION,
         openedDesign: options?.opened ? state : null,
-        returnHref: '/gameplay/campaigns/campaign-1/missions/mission-1/launch',
       }}
     >
       <UnitStoreContext.Provider value={store}>

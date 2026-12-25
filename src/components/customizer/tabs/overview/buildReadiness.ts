@@ -60,11 +60,6 @@ export interface ReadinessRow {
   readonly status: StatStatus;
   /** Severity shown by the row's icon, matching the status panel groups. */
   readonly severity: ReadinessSeverity;
-  /**
-   * Neutral incomplete icon. No row sets it: the Slots row counts slots only
-   * and the Unplaced Equipment row carries the placement error.
-   */
-  readonly pending?: boolean;
   /** One plain sentence describing the current state. */
   readonly sentence: string;
   /** Rule result the readout does not already explain, if any. */

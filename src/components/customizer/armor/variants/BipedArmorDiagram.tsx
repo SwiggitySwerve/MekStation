@@ -120,7 +120,7 @@ export function BipedArmorDiagram({
               width="404"
               height="424"
               fill={`url(#${gridId})`}
-              opacity={variant === 'megamek' ? 0 : 0.32}
+              opacity={0.32}
               aria-hidden="true"
             />
             <BipedStructureFrame />

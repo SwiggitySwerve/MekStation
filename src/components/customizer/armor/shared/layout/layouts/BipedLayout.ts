@@ -19,7 +19,6 @@ import type {
 import {
   connectAnchors,
   edgeAnchor,
-  gapConstraint,
   layoutConfig,
   offsetAnchor,
   pathPart,
@@ -197,15 +196,6 @@ const BIPED_CONSTRAINTS: LayoutConstraint[] = [
     5,
     70,
   ),
-
-  // Ensure legs don't overlap - require minimum gap between them
-  gapConstraint(
-    'leg-separation',
-    MechLocation.LEFT_LEG,
-    MechLocation.RIGHT_LEG,
-    10,
-    60,
-  ),
 ];
 
 // ============================================================================
@@ -255,29 +245,6 @@ export const REALISTIC_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
 });
 
 /**
- * MegaMek-style biped layout
- */
-export const MEGAMEK_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
-  id: 'megamek-biped',
-  name: 'MegaMek Biped',
-  style: 'megamek',
-  parts: [
-    resizePart(CENTER_TORSO, 60, 100),
-    resizePart(HEAD, 60, 44),
-    // Wider side torsos to create more separation between arms and legs
-    resizePart(LEFT_TORSO, 48, 96),
-    resizePart(RIGHT_TORSO, 48, 96),
-    resizePart(LEFT_ARM, 24, 120),
-    resizePart(RIGHT_ARM, 24, 120),
-    // Slightly narrower legs to avoid arm overlap
-    resizePart(LEFT_LEG, 46, 152),
-    resizePart(RIGHT_LEG, 46, 152),
-  ],
-  constraints: BIPED_CONSTRAINTS,
-  minGap: 4,
-});
-
-/**
  * BattleMech-style biped layout (used by CleanTech/Standard variant)
  */
 export const BATTLEMECH_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
@@ -297,21 +264,3 @@ export const BATTLEMECH_BIPED_LAYOUT: MechLayoutConfig = layoutConfig({
   constraints: BIPED_CONSTRAINTS,
   minGap: 2, // Compact layout allows tighter spacing
 });
-
-// ============================================================================
-// All Biped Layouts
-// ============================================================================
-
-const BIPED_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_BIPED_LAYOUT,
-  REALISTIC_BIPED_LAYOUT,
-  MEGAMEK_BIPED_LAYOUT,
-  BATTLEMECH_BIPED_LAYOUT,
-];
-
-/**
- * Get a biped layout by ID
- */
-export function getBipedLayout(id: string): MechLayoutConfig | undefined {
-  return BIPED_LAYOUTS.find((layout) => layout.id === id);
-}

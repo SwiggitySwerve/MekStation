@@ -157,51 +157,6 @@ export function resolveConstraint(
       return true;
     }
 
-    case 'align-horizontal': {
-      sourceState.y =
-        targetState.y + targetState.height / 2 - sourceState.height / 2;
-      if (!sourceState.resolved) {
-        sourceState.x = targetState.x + targetState.width + gap;
-      }
-
-      sourceState.resolved = true;
-      return true;
-    }
-
-    case 'align-vertical': {
-      sourceState.x =
-        targetState.x + targetState.width / 2 - sourceState.width / 2;
-      if (!sourceState.resolved) {
-        sourceState.y = targetState.y + targetState.height + gap;
-      }
-
-      sourceState.resolved = true;
-      return true;
-    }
-
-    case 'stack-vertical': {
-      sourceState.x =
-        targetState.x + targetState.width / 2 - sourceState.width / 2;
-      sourceState.y = targetState.y + targetState.height + gap;
-      sourceState.resolved = true;
-      return true;
-    }
-
-    case 'stack-horizontal': {
-      sourceState.x = targetState.x + targetState.width + gap;
-      sourceState.y =
-        targetState.y + targetState.height / 2 - sourceState.height / 2;
-      sourceState.resolved = true;
-      return true;
-    }
-
-    case 'gap': {
-      sourceState.x = targetState.x + targetState.width + gap;
-      sourceState.y = targetState.y;
-      sourceState.resolved = true;
-      return true;
-    }
-
     default:
       return false;
   }

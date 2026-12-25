@@ -247,7 +247,6 @@ export const GEOMETRIC_QUADVEE_LAYOUT: MechLayoutConfig = {
   constraints: QUADVEE_CONSTRAINTS,
   padding: 10,
   minGap: 5,
-  visualConnectors: false,
   scale: 1,
 };
 
@@ -271,22 +270,5 @@ export const BATTLEMECH_QUADVEE_LAYOUT: MechLayoutConfig = {
   constraints: QUADVEE_CONSTRAINTS,
   padding: 10,
   minGap: 4,
-  visualConnectors: false,
   scale: 1,
 };
-
-// ============================================================================
-// All QuadVee Layouts
-// ============================================================================
-
-const QUADVEE_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_QUADVEE_LAYOUT,
-  BATTLEMECH_QUADVEE_LAYOUT,
-];
-
-/**
- * Get a QuadVee layout by ID
- */
-export function getQuadVeeLayout(id: string): MechLayoutConfig | undefined {
-  return QUADVEE_LAYOUTS.find((layout) => layout.id === id);
-}

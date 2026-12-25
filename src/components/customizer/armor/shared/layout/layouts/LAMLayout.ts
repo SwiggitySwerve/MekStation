@@ -24,7 +24,6 @@ import type {
 import {
   connectAnchors,
   edgeAnchor,
-  gapConstraint,
   layoutConfig,
   offsetAnchor,
   rectangularPart,
@@ -171,15 +170,6 @@ const LAM_CONSTRAINTS: LayoutConstraint[] = [
     5,
     70,
   ),
-
-  // Leg separation constraint
-  gapConstraint(
-    'leg-separation',
-    MechLocation.LEFT_LEG,
-    MechLocation.RIGHT_LEG,
-    10,
-    60,
-  ),
 ];
 
 // ============================================================================
@@ -227,19 +217,3 @@ export const BATTLEMECH_LAM_LAYOUT: MechLayoutConfig = layoutConfig({
   constraints: LAM_CONSTRAINTS,
   minGap: 4,
 });
-
-// ============================================================================
-// All LAM Layouts
-// ============================================================================
-
-const LAM_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_LAM_LAYOUT,
-  BATTLEMECH_LAM_LAYOUT,
-];
-
-/**
- * Get a LAM layout by ID
- */
-export function getLAMLayout(id: string): MechLayoutConfig | undefined {
-  return LAM_LAYOUTS.find((layout) => layout.id === id);
-}

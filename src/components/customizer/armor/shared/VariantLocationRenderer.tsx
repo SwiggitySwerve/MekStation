@@ -13,7 +13,6 @@ import {
 import {
   TacticalLocationContent,
   PremiumLocationContent,
-  MegaMekLocationContent,
 } from './LocationValidation';
 import { LocationPosition } from './MechSilhouette';
 
@@ -91,16 +90,6 @@ export function VariantLocation({
       )}
       {variant === 'premium-material' && (
         <PremiumLocationContent
-          pos={pos}
-          data={data}
-          showRear={showRear}
-          label={label}
-          isSelected={isSelected}
-          isHovered={isHovered}
-        />
-      )}
-      {variant === 'megamek' && (
-        <MegaMekLocationContent
           pos={pos}
           data={data}
           showRear={showRear}
