@@ -33,8 +33,8 @@ function InternalLoss({ hit }: { hit: IDemoDamage }) {
       {hit.armor > 0 ? '+' : ''}
       {hit.internal}{' '}
       <abbr
-        title="Internal structure"
-        aria-label="Internal structure"
+        title="Internal Structure"
+        aria-label="Internal Structure"
         className="no-underline"
       >
         IS
@@ -46,7 +46,7 @@ function InternalLoss({ hit }: { hit: IDemoDamage }) {
 function ShotDamage({ hit }: { hit: IDemoDamage }) {
   return (
     <table
-      aria-label="Damage by location"
+      aria-label="Damage by Location"
       className={styles.table + ' ' + styles.shot}
     >
       <thead className="sr-only">
@@ -143,13 +143,13 @@ export function DemoDamageTable({
   const rows = damageRows(step);
   if (!rows.length) return null;
   return (
-    <table aria-label="Damage by location" className={styles.table}>
+    <table aria-label="Damage by Location" className={styles.table}>
       <thead className="sr-only">
         <tr>
           <th scope="col">Unit</th>
           {step.melee && <th scope="col">Cause</th>}
           <th scope="col">
-            {step.melee ? 'Armor' : 'Armor and internal damage'}
+            {step.melee ? 'Armor' : 'Armor and Internal Damage'}
           </th>
           <th scope="col">Total</th>
         </tr>

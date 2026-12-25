@@ -407,7 +407,7 @@ export async function playManually(
       shot = aim !== null;
     } else if (own) {
       await page.getByTestId('compact-orders').click();
-      commandButton = button(page, 'Pass activation');
+      commandButton = button(page, 'Pass Activation');
     } else if (activeUnitId) {
       commandButton = button(page, 'Resolve Enemy Activation');
       kind = 'StepOpponent';

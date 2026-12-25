@@ -191,10 +191,9 @@ function pilotsTouchedPerOutcome(
 }
 
 /**
- * Collapse the player side's pilot final-statuses across all applied
- * outcomes. The last
- * outcome that touches a pilot wins — multi-match days where the same
- * pilot fought twice end up with the more recent state.
+ * The last status of each of the player's pilots over all applied outcomes, so
+ * a pilot who fought twice counts once. Keyed as the roster update finds a
+ * pilot: a unit id is only unique within its own battle.
  */
 function collapsePilotStatuses(
   outcomes: readonly ICombatOutcome[],
@@ -203,7 +202,7 @@ function collapsePilotStatuses(
   for (const outcome of outcomes) {
     for (const delta of outcome.unitDeltas) {
       if (delta.side !== GameSide.Player) continue;
-      out.set(delta.unitId, delta.pilotState.finalStatus);
+      out.set(delta.pilotRef ?? delta.unitId, delta.pilotState.finalStatus);
     }
   }
   return out;

@@ -54,9 +54,9 @@ async function checkFigures(board: Locator, ids: readonly string[]) {
 async function freeze(page: Page, label: string, fraction: number) {
   const compact = await logButton(page).isVisible();
   if (compact) await logButton(page).click();
-  await page.getByLabel('Jump to effect').selectOption({ label });
+  await page.getByLabel('Jump to Effect').selectOption({ label });
   if (compact) await optionsButton(page).click();
-  const slider = page.getByRole('slider', { name: 'Step progress' });
+  const slider = page.getByRole('slider', { name: 'Step Progress' });
   const maximum = Number(await slider.getAttribute('max'));
   await slider.fill(String(Math.round(fraction * maximum)));
   if (compact) await closeTool(page);
@@ -168,17 +168,17 @@ test.describe('Guided battle @game', () => {
     await expect(board.getByTestId('tabletop-mech')).toHaveCount(2);
     await checkFigures(board, ['uziel-uzl-2s', 'urbanmech-metro-1']);
     await frame(page, info, 'opening');
-    const progress = page.getByRole('slider', { name: 'Step progress' });
+    const progress = page.getByRole('slider', { name: 'Step Progress' });
     const seek = async (value: number) =>
       progress.fill(
         String(Math.round(Number(await progress.getAttribute('max')) * value)),
       );
     const play = page.getByRole('button', { name: 'Play', exact: true });
     const stepLabel = page.getByTestId('demo-step-progress');
-    const hold = page.getByRole('button', { name: 'Pause at step end' });
+    const hold = page.getByRole('button', { name: 'Pause at Step End' });
     await hold.click();
     await expect(hold).toHaveAttribute('aria-pressed', 'true');
-    await page.getByLabel('Playback speed').selectOption('2');
+    await page.getByLabel('Playback Speed').selectOption('2');
     await seek(0.97);
     await expect(stepLabel).toContainText(/^Step 1 of \d+/);
     await play.click();
@@ -194,32 +194,32 @@ test.describe('Guided battle @game', () => {
     await expect(play).toBeVisible();
     await hold.click();
     await expect(hold).toHaveAttribute('aria-pressed', 'false');
-    await page.getByLabel('Playback speed').selectOption('1');
+    await page.getByLabel('Playback Speed').selectOption('1');
     await freeze(page, 'Jump', 0.45);
     await expect(board.getByTestId('demo-moving-unit')).toBeVisible();
     await frame(page, info, 'jump');
-    const phases = page.getByRole('navigation', { name: 'Turn sequence' });
+    const phases = page.getByRole('navigation', { name: 'Turn Sequence' });
     await expect(board.getByTestId('movement-arrow')).toHaveCount(2);
     await seek(1);
     await expect(board.getByTestId('movement-arrow')).toHaveCount(2);
     await frame(page, info, 'move-plans');
-    await page.getByRole('button', { name: 'Next step' }).click();
+    await page.getByRole('button', { name: 'Next Step' }).click();
     await seek(0.4);
     await expect(board.getByTestId('movement-arrow')).toHaveCount(2);
     await seek(0.65);
     await expect(board.getByTestId('movement-arrow')).toHaveCount(0);
-    await phases.getByRole('button', { name: 'Go to Early melee' }).click();
+    await phases.getByRole('button', { name: 'Go to Early Melee' }).click();
     await seek(0.57);
     await expect(board.getByTestId('demo-melee')).toBeVisible();
     await frame(page, info, 'early-melee');
-    await phases.getByRole('button', { name: 'Go to Declare shots' }).click();
+    await phases.getByRole('button', { name: 'Go to Declare Shots' }).click();
     await seek(0.7);
     await expect(board.getByTestId('demo-target')).toBeVisible();
     await expect(board.locator('[data-demo-flight]')).toHaveCount(0);
     await frame(page, info, 'declare');
     await phases.getByRole('button', { name: 'Go to Melee' }).click();
     await seek(0.55);
-    const kick = page.getByRole('region', { name: 'Current action' });
+    const kick = page.getByRole('region', { name: 'Current Action' });
     await expect(kick.getByRole('heading')).toHaveAccessibleName(
       /Lantern attacks Bramble/,
     );
@@ -275,9 +275,9 @@ test.describe('Guided battle @game', () => {
       (await target.getAttribute('aria-label')) ?? (await target.innerText());
     await target.click();
     await expect(stepLabel).not.toHaveText(lockLabel);
-    await expect(roster).toContainText(/Shot review · \d+ of \d+/);
+    await expect(roster).toContainText(/Shot Review · \d+ of \d+/);
     await expect(play).toBeVisible({ timeout: 30000 });
-    const current = page.getByRole('region', { name: 'Current action' });
+    const current = page.getByRole('region', { name: 'Current Action' });
     const missed = /\bmiss(es|ed)?\b/i.test(chosenName);
     await expect(current).toContainText(missed ? /\bmiss/i : /\bhit/i);
     // The reviewed shot names the same attacker and target as the button.
@@ -291,10 +291,10 @@ test.describe('Guided battle @game', () => {
     await phases.getByRole('button', { name: 'Go to Lock Shooting' }).click();
     await seek(0.53);
     await expect(roster).toContainText('Destroyed');
-    await phases.getByRole('button', { name: 'Go to Shot review' }).click();
+    await phases.getByRole('button', { name: 'Go to Shot Review' }).click();
     await seek(0.63);
-    await expect(roster).toContainText('Shot review');
-    const details = page.getByRole('button', { name: 'Action details' });
+    await expect(roster).toContainText('Shot Review');
+    const details = page.getByRole('button', { name: 'Action Details' });
     await expect(current.getByRole('heading')).toHaveAccessibleName(
       'Bramble fires at Lantern',
     );
@@ -318,7 +318,7 @@ test.describe('Guided battle @game', () => {
     await freeze(page, 'Medium Laser · Internal hit', 0.56);
     await expect(board.locator('[data-discharge]')).toBeVisible();
     await frame(page, info, 'internal');
-    const action = page.getByRole('region', { name: 'Current action' });
+    const action = page.getByRole('region', { name: 'Current Action' });
     await freeze(page, 'PPC · Center torso destroyed', 0.6);
     await expect(board.locator('[data-shockwave]')).toBeVisible();
     const shotHeading = action.getByRole('heading');
@@ -354,7 +354,7 @@ test.describe('Guided battle @game', () => {
     const units = page.getByRole('tabpanel', { name: 'Units' });
     await expect(units).toContainText('Destroyed');
     await frame(page, info, 'engine-rotated');
-    await page.getByRole('slider', { name: 'Step progress' }).press('Home');
+    await page.getByRole('slider', { name: 'Step Progress' }).press('Home');
     await expect(board.locator('[data-demo-impact]')).toHaveCount(0);
     await expect(units).not.toContainText('Destroyed');
     await expect(action).not.toContainText(/destroyed|Rolled 10/);
@@ -365,7 +365,7 @@ test.describe('Guided battle @game', () => {
     await checkFigures(board, CAST_PRINTS);
     await frame(page, info, 'lances');
     const dfa = page
-      .getByLabel('Jump to effect')
+      .getByLabel('Jump to Effect')
       .locator('option')
       .filter({ hasText: /^Halyard uses Death From Above/ });
     await expect(dfa).toContainText(/Sorrel −[0-9]+, Halyard −[0-9]+/);
@@ -428,10 +428,10 @@ test.describe('Guided battle @game', () => {
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true });
     const board = page.getByTestId('demo-board');
-    const progress = page.getByRole('slider', { name: 'Step progress' });
+    const progress = page.getByRole('slider', { name: 'Step Progress' });
     const label = page.getByTestId('demo-step-progress');
     await button('Pause').click();
-    await page.getByLabel('Playback speed').selectOption('2');
+    await page.getByLabel('Playback Speed').selectOption('2');
     const expectResult = async (step: number) => {
       await expect(label).toContainText('Step ' + step + ' of ');
       await expect(label).toContainText('Step complete');
@@ -443,16 +443,16 @@ test.describe('Guided battle @game', () => {
       .locator('[data-step-index="1"]')
       .click();
     await expectResult(2);
-    await button('Next step').click();
+    await button('Next Step').click();
     await expectResult(3);
-    await button('Previous step').click();
+    await button('Previous Step').click();
     await expectResult(2);
-    await button('Replay step').click();
+    await button('Replay Step').click();
     await expect(button('Pause')).toBeVisible();
     await expectResult(2);
     // Both controls are enabled. Crossing the end restarts this same step.
-    await button('Pause at step end').click();
-    await button('Loop step').click();
+    await button('Pause at Step End').click();
+    await button('Loop Step').click();
     const max = Number(await progress.getAttribute('max'));
     await progress.fill(String(Math.round(max * 0.97)));
     await button('Play').click();
@@ -461,7 +461,7 @@ test.describe('Guided battle @game', () => {
       .toBeLessThan(max * 0.5);
     await expect(label).toContainText('Step 2 of ');
     await expect(button('Pause')).toBeVisible();
-    await button('Loop step').click();
+    await button('Loop Step').click();
     await expectResult(2);
     expect(writes).toEqual([]);
   });
@@ -496,11 +496,11 @@ test.describe('Guided battle @game', () => {
     await expect(play).toBeVisible();
     await optionsButton(page).press('Enter');
     await expect(
-      page.getByRole('slider', { name: 'Step progress' }),
+      page.getByRole('slider', { name: 'Step Progress' }),
     ).toHaveValue('0');
     await page.keyboard.press('Escape');
     await expect(optionsButton(page)).toBeFocused();
-    await page.getByRole('button', { name: 'Next step' }).press('Enter');
+    await page.getByRole('button', { name: 'Next Step' }).press('Enter');
     await expect(page.getByTestId('demo-board')).toHaveAttribute(
       'data-demo-result',
       'after',
@@ -509,7 +509,7 @@ test.describe('Guided battle @game', () => {
     await frame(page, info, 'narrow');
     await expectBoardFits(page);
     const currentTitle = await page
-      .getByRole('region', { name: 'Current action' })
+      .getByRole('region', { name: 'Current Action' })
       .getByRole('heading')
       .innerText();
     await logButton(page).press('Enter');
@@ -537,7 +537,7 @@ test.describe('Guided battle @game', () => {
     await page.keyboard.press('Escape');
     await expect(logButton(page)).toBeFocused();
     await optionsButton(page).click();
-    for (const label of ['Step progress', 'Playback speed']) {
+    for (const label of ['Step Progress', 'Playback Speed']) {
       const visible = await page.getByLabel(label).evaluate((el) => {
         const { x, y, width, height } = el.getBoundingClientRect();
         return (
@@ -556,7 +556,7 @@ test.describe('Guided battle @game', () => {
     await freeze(page, 'PPC · Center torso destroyed', 0.6);
     await expect(page.locator('[data-demo-effects] circle')).toBeVisible();
     await expect(
-      page.getByRole('region', { name: 'Current action' }),
+      page.getByRole('region', { name: 'Current Action' }),
     ).toContainText('CT destroyed');
     await expect(page.locator('[data-spark],[data-shockwave]')).toHaveCount(0);
     // Prove this paused frame is one where normal motion draws sparks, so the
@@ -567,7 +567,7 @@ test.describe('Guided battle @game', () => {
     const endRing = effects.locator('circle[r="13"]');
     await optionsButton(page).click();
     const frozenAt = await page
-      .getByRole('slider', { name: 'Step progress' })
+      .getByRole('slider', { name: 'Step Progress' })
       .inputValue();
     await closeTool(page);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -583,7 +583,7 @@ test.describe('Guided battle @game', () => {
     await expect(effects.locator('[data-demo-impact]')).toHaveCount(0);
     await optionsButton(page).click();
     await expect(
-      page.getByRole('slider', { name: 'Step progress' }),
+      page.getByRole('slider', { name: 'Step Progress' }),
     ).toHaveValue(frozenAt);
     await closeTool(page);
     await expect(play).toBeVisible();
@@ -639,7 +639,7 @@ test.describe('Guided battle @game', () => {
     await expect(page.getByTestId('demo-board')).toBeInViewport({ ratio: 1 });
     await expect(endRing).toBeInViewport({ ratio: 1 });
     await expect(
-      page.getByRole('region', { name: 'Current action' }),
+      page.getByRole('region', { name: 'Current Action' }),
     ).toBeInViewport({ ratio: 1 });
     await expectBoardFits(page);
     await logButton(page).click();
@@ -675,7 +675,7 @@ test.describe('Guided battle @game', () => {
     await closeTool(page);
     const overflows = await page
       .locator(
-        'main, [data-testid="guided-battle"], [aria-label="Demo playback"]',
+        'main, [data-testid="guided-battle"], [aria-label="Demo Playback"]',
       )
       .evaluateAll((els) =>
         els
@@ -683,7 +683,7 @@ test.describe('Guided battle @game', () => {
           .map((el) => el.tagName),
       );
     expect(overflows).toEqual([]);
-    const transport = page.getByRole('group', { name: 'Demo playback' });
+    const transport = page.getByRole('group', { name: 'Demo Playback' });
     await transport.scrollIntoViewIfNeeded();
     const cramped = await transport
       .locator('button, select')
@@ -719,7 +719,7 @@ test.describe('Guided battle @game', () => {
       await expect(transport).toBeInViewport({ ratio: 1 });
       await expectBoardFits(page);
       await logButton(page).click();
-      await expect(page.getByLabel('Jump to effect')).toBeInViewport({
+      await expect(page.getByLabel('Jump to Effect')).toBeInViewport({
         ratio: 1,
       });
       await expect(page.getByRole('tab', { name: 'Timeline' })).toBeInViewport({
@@ -739,7 +739,7 @@ test.describe('Guided battle @game', () => {
     await frame(page, info, 'tablet-lances');
     await freeze(page, 'Jump', 0.2);
     await optionsButton(page).click();
-    await page.getByRole('button', { name: 'Pause at step end' }).click();
+    await page.getByRole('button', { name: 'Pause at Step End' }).click();
     await closeTool(page);
     await play.click();
     await expect(
@@ -752,9 +752,9 @@ test.describe('Guided battle @game', () => {
     ).toHaveCount(0);
     await expect(play).toBeVisible();
     await optionsButton(page).click();
-    await expect(page.getByRole('dialog')).toContainText('This step');
+    await expect(page.getByRole('dialog')).toContainText('This Step');
     await expect(
-      page.getByRole('slider', { name: 'Step progress' }),
+      page.getByRole('slider', { name: 'Step Progress' }),
     ).toHaveValue('1000');
     await closeTool(page);
     expect(writes).toEqual([]);
@@ -792,15 +792,15 @@ test.describe('Guided battle on a touchscreen @game', () => {
       await page.setViewportSize({ width, height });
       const forward = width === 320;
       const step = page.getByRole('button', {
-        name: forward ? 'Next step' : 'Previous step',
+        name: forward ? 'Next Step' : 'Previous Step',
       });
       const dialog = page.getByRole('dialog');
       if (forward)
-        await page.getByRole('button', { name: 'Action details' }).tap();
+        await page.getByRole('button', { name: 'Action Details' }).tap();
       await expect(dialog).toHaveAttribute('aria-live', 'polite');
       const count = Number(
         await page
-          .locator('[aria-label="Battle progress"]')
+          .locator('[aria-label="Battle Progress"]')
           .getAttribute('aria-valuemax'),
       );
       expect(count).toBe(68);
@@ -809,7 +809,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
         if (i) await step.tap();
         const position = forward ? i + 1 : count - i;
         await expect(
-          page.locator('[aria-label="Battle progress"]'),
+          page.locator('[aria-label="Battle Progress"]'),
         ).toHaveAttribute('aria-valuenow', String(position));
         const broken = await splitWords(page);
         const clipped = await dialog.evaluate((root) =>
@@ -847,7 +847,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
       .tap();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(logButton(page)).toHaveAccessibleName(
-      'Battle log, step 15/68',
+      'Battle Log, step 15/68',
     );
     await page.addStyleTag({ content: 'html{font-size:200% !important;}' });
     for (const [width, height] of [
@@ -857,7 +857,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     ]) {
       await page.setViewportSize({ width, height });
       await expectLandingPair(
-        page.getByRole('region', { name: 'Current action' }),
+        page.getByRole('region', { name: 'Current Action' }),
       );
       await frame(page, info, 'large-' + width + 'x' + height);
       await expectBoardFits(page);
@@ -866,21 +866,21 @@ test.describe('Guided battle on a touchscreen @game', () => {
       ).toHaveCount(0);
       const dialog = page.getByRole('dialog');
       for (const name of [
-        /^Battle log, step/,
+        /^Battle Log, step/,
         /^Units$/,
-        /^Playback options$/,
-        /^Action details$/,
+        /^Playback Options$/,
+        /^Action Details$/,
       ]) {
         await page.getByRole('button', { name }).tap();
         await expect(dialog).toBeInViewport({ ratio: 1 });
         await expectContentFits(dialog);
         await expectTouchTargets(dialog);
-        if (name.source.includes('Action details')) {
+        if (name.source.includes('Action Details')) {
           await expectLandingPair(dialog);
           await frame(page, info, 'large-details-' + width);
           await expectDamageFits(page);
         }
-        if (name.source.includes('Battle log')) {
+        if (name.source.includes('Battle Log')) {
           const row = dialog.locator('[aria-current="step"]');
           await expect
             .poll(async () => (await shownInList(row)).fully)
@@ -906,10 +906,10 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await expect(weapons).toHaveText(['ML', 'PPC']);
     await weapons.nth(1).tap();
     await expect(logButton(page)).toHaveAccessibleName(
-      'Battle log, step 48/68',
+      'Battle Log, step 48/68',
     );
     await expect(
-      page.getByRole('region', { name: 'Current action' }),
+      page.getByRole('region', { name: 'Current Action' }),
     ).toContainText('Medium Laser · PPC');
     await logButton(page).tap();
     await expect(salvo).toHaveAttribute('aria-current', 'step');
@@ -930,9 +930,9 @@ test.describe('Guided battle on a touchscreen @game', () => {
       .last()
       .tap();
     await page.setViewportSize({ width: 320, height: 460 });
-    const details = page.getByRole('button', { name: 'Action details' });
+    const details = page.getByRole('button', { name: 'Action Details' });
     const dialog = page.getByRole('dialog');
-    const table = dialog.getByRole('table', { name: 'Damage by location' });
+    const table = dialog.getByRole('table', { name: 'Damage by Location' });
     await details.tap();
     await expect(table.locator('tbody tr')).toHaveCount(5);
     await expect(dialog.getByRole('heading')).toHaveText('Volley · 8/9 hit');
@@ -958,7 +958,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     );
     await expect(dialog.getByText('AC/20', { exact: true })).toBeVisible();
     await expect(dialog.getByText('9 vs 8+')).toBeVisible();
-    await expect(dialog.getByTitle('Shot review')).toContainText('2/9');
+    await expect(dialog.getByTitle('Shot Review')).toContainText('2/9');
     await expect(dialog.locator('[data-step-kind="initiative"]')).toBeVisible();
     await expect(table.getByRole('columnheader')).toHaveText([
       'Loc',
@@ -975,13 +975,13 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await frame(page, info, 'damage-shot-large');
     await expectDamageFits(page);
     // The breakdown replaces the caption. Use the transport without closing it.
-    await page.getByRole('button', { name: 'Previous step' }).tap();
+    await page.getByRole('button', { name: 'Previous Step' }).tap();
     await expect(dialog.getByRole('heading')).toHaveAccessibleName(
       'Bramble fires at Lantern',
     );
     await expect(table.locator('tbody')).toHaveText(/RT\s*4\s*—\s*−4/);
     await expectDamageFits(page);
-    await page.getByRole('button', { name: 'Next step' }).tap();
+    await page.getByRole('button', { name: 'Next Step' }).tap();
     await expect(dialog.getByRole('heading')).toHaveAccessibleName(
       'Gravel fires at Lantern',
     );
@@ -1003,31 +1003,31 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await row.tap();
     await expect(row).toHaveAttribute('aria-current', 'step');
     await expectLandingPair(
-      page.getByRole('region', { name: 'Current action' }),
+      page.getByRole('region', { name: 'Current Action' }),
     );
     await checkFigures(page.getByTestId('demo-board'), CAST_PRINTS);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(logButton(page)).toHaveAccessibleName(
-      'Battle log, step 15/68',
+      'Battle Log, step 15/68',
     );
     await expect(timeline).toHaveCount(0);
-    const caption = page.getByRole('region', { name: 'Current action' });
+    const caption = page.getByRole('region', { name: 'Current Action' });
     await expect(caption).toContainText('Sorrel −17');
     await expect(caption).toContainText('Halyard −11');
     await expect(caption).not.toContainText('melee is spent');
     await expect(
-      page.getByRole('progressbar', { name: 'Battle progress' }),
+      page.getByRole('progressbar', { name: 'Battle Progress' }),
     ).toHaveAttribute('aria-valuenow', '15');
     await frame(page, info, 'touch-board');
     await expectBoardFits(page);
     await expectContactLabels(page);
-    const details = page.getByRole('button', { name: 'Action details' });
+    const details = page.getByRole('button', { name: 'Action Details' });
     await details.tap();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeInViewport({ ratio: 1 });
     await expect(dialog).toHaveAccessibleName('Halyard attacks Sorrel');
     await expectLandingPair(dialog);
-    const damage = dialog.getByRole('table', { name: 'Damage by location' });
+    const damage = dialog.getByRole('table', { name: 'Damage by Location' });
     await expect(damage.getByRole('columnheader')).toHaveText([
       'Unit',
       'Cause',
@@ -1045,7 +1045,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await expect(damage.getByTitle('Left Torso')).toHaveText('LT');
     await expect(damage.getByTitle('Right Leg')).toHaveText('RL');
     await expect(dialog).not.toContainText(
-      /Turn 1|Early melee|loses \d+ armor|self|Action details/,
+      /Turn 1|Early Melee|loses \d+ armor|self|Action Details/,
     );
     await expect(dialog).not.toContainText(/melee is spent/i);
     await expectNoAxeViolations(page, dialog);
@@ -1072,13 +1072,13 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await expect(dialog).toHaveCount(0);
     await expect(caption).toBeFocused();
     await expect(logButton(page)).toHaveAccessibleName(
-      'Battle log, step 16/68',
+      'Battle Log, step 16/68',
     );
     await logButton(page).tap();
     await expect(next).toHaveAttribute('aria-current', 'step');
     await expect.poll(async () => (await shownInList(next)).fully).toBe(true);
     await closeTool(page);
-    await page.getByRole('button', { name: 'Previous step' }).tap();
+    await page.getByRole('button', { name: 'Previous Step' }).tap();
     for (const [width, height] of [
       [320, 460],
       [320, 568],
@@ -1091,14 +1091,14 @@ test.describe('Guided battle on a touchscreen @game', () => {
       await page.setViewportSize({ width, height });
       await expectBoardFits(page);
       await expect(logButton(page)).toHaveAccessibleName(
-        'Battle log, step 15/68',
+        'Battle Log, step 15/68',
       );
       await expectLandingPair(caption);
       await frame(page, info, 'touch-' + width + 'x' + height);
       await expectContactLabels(page);
     }
-    const phases = page.getByRole('navigation', { name: 'Turn sequence' });
-    await phases.getByRole('button', { name: /Early melee/ }).tap();
+    const phases = page.getByRole('navigation', { name: 'Turn Sequence' });
+    await phases.getByRole('button', { name: /Early Melee/ }).tap();
     await expectContentFits(dialog);
     await expectTouchTargets(dialog);
     await frame(page, info, 'touch-stages');

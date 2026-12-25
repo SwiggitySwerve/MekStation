@@ -104,6 +104,20 @@ describe('share link redeem page', () => {
     expect(screen.getByText('1 / 5')).toBeInTheDocument();
   });
 
+  it.each(['read', 'write', 'admin'])(
+    'promises no rights for a link stored as %s, which nothing gives',
+    async (level) => {
+      mockRedeemResponse({ success: true, link: { ...redeemedLink, level } });
+      render(<ShareLinkPage />);
+
+      expect(await screen.findByText('Lance roster')).toBeInTheDocument();
+      expect(screen.queryByText('Permission')).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(/full access|copy & edit|view & copy/i),
+      ).not.toBeInTheDocument();
+    },
+  );
+
   it('labels the home navigation truthfully and still navigates home', async () => {
     mockRedeemResponse({ success: true, link: redeemedLink });
     render(<ShareLinkPage />);

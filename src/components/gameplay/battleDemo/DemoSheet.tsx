@@ -9,9 +9,9 @@ import styles from './DemoSheet.module.css';
 export enum DemoTool {
   Log = 'Timeline',
   Roster = 'Units',
-  Stage = 'Turn sequence',
-  Details = 'Action details',
-  Options = 'Playback options',
+  Stage = 'Turn Sequence',
+  Details = 'Action Details',
+  Options = 'Playback Options',
 }
 
 export interface IDemoSheetControls {
@@ -36,7 +36,7 @@ export function DemoSheet({
   const headingId = React.useId();
   const inline = tool === DemoTool.Details;
   const inspector = tool === DemoTool.Log || tool === DemoTool.Roster;
-  const title = heading ?? (inspector ? 'Battle log' : tool);
+  const title = heading ?? (inspector ? 'Battle Log' : tool);
   useLayoutEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;

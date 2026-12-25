@@ -182,7 +182,7 @@ describe('GM battle corrections', () => {
     session.concede(GameSide.Player);
     expect(() =>
       session.applyGmCorrection({ family: 'heat', unitId: 'a', heat: 1 }),
-    ).toThrow(/not active/);
+    ).toThrow(/not in play/);
   });
 
   it('has a replay schema that refuses a private GM reason', () => {

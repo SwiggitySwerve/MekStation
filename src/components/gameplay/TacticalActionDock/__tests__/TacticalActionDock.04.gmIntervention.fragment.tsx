@@ -364,7 +364,7 @@ describe('TacticalActionDock GM intervention surface', () => {
     ).toBeVisible();
     expect(
       screen.getByTestId('gm-intervention-approval-issue'),
-    ).toHaveTextContent('stale state fingerprint');
+    ).toHaveTextContent('Something has changed since');
     expect(approve).toHaveBeenCalledWith(original);
     expect(original.freshness).toBe(fingerprint);
     expect(cancel).not.toHaveBeenCalled();
@@ -485,10 +485,10 @@ describe('TacticalActionDock GM intervention surface', () => {
       />,
     );
 
-    fireEvent.click(screen.getByTestId('command-btn-gm.grant-resource'));
+    fireEvent.click(screen.getByTestId('command-btn-gm.set-initiative'));
 
     const dialog = screen.getByRole('dialog', {
-      name: 'Grant Resource (GM)',
+      name: 'Set Initiative (GM)',
     });
     expect(dialog).toHaveAttribute('data-gm-preview-status', 'rejected');
     expect(

@@ -950,7 +950,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     await expect(lock).toBeVisible();
     await expect(lock).toHaveAttribute(
       'aria-label',
-      'Hold position (lock in as Stationary)',
+      'Hold Position (lock in as Stationary)',
     );
     await closeOrders(page);
     await expect(lock).toBeHidden();
@@ -974,7 +974,7 @@ test.describe('tactical command journey @game @command-screen', () => {
     ).toContainText('Hex ' + before.origin.q + ',' + before.origin.r + '.');
     await grid.press('Shift+Enter');
     expect((await readComposedLocomotion(page)).legs).toEqual([]);
-    await expect(lock).toHaveAttribute('aria-label', /^Hold position/);
+    await expect(lock).toHaveAttribute('aria-label', /^Hold Position/);
     expect(await eventCount()).toBe(before.count);
     await grid.press('Escape');
     // The opening heading comes from the board fit, so assert one real
