@@ -1,6 +1,5 @@
 /**
  * The durable answer to "what does this campaign's cutover marker say?"
- * (design-campaign-authority-and-sync task 5.7; design D10).
  *
  * `ICampaignMarkerIo` is the RULE — adoption and snapshot backfill both
  * take it as a parameter. This is the one place that resolves it against

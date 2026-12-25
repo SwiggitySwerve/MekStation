@@ -2,13 +2,20 @@
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
+import { planAuthoritativeAIMovement } from '@/engine/aiMovementPlanning';
 import { toAIUnitState } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { Facing, MovementType, TerrainType } from '@/types/gameplay';
+import {
+  Facing,
+  GameEventType,
+  MovementType,
+  TerrainType,
+} from '@/types/gameplay';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
+import { planRunnerMovementLeg } from '../../runner/phases/movementCommit';
 import { priceWalls } from '../AIWalls';
 import { BotPlayer } from '../BotPlayer';
 import { MoveAI } from '../MoveAI';
@@ -177,5 +184,83 @@ describe('the choice of a move', () => {
       );
       expect(move?.payload.to).toEqual({ q: 1, r: 2 });
     }
+  });
+
+  it('goes round a building to the hex behind it', () => {
+    const open = createHexGrid({ radius: 4 });
+    const terrain = terrainStringFromFeatures([
+      { type: TerrainType.Building, level: 2, constructionFactor: 15 },
+    ]);
+    const grid = {
+      ...open,
+      hexes: new Map(open.hexes).set('0,2', {
+        ...open.hexes.get('0,2')!,
+        terrain,
+      }),
+    };
+    const state = stateOf(ATLAS);
+    const battle = catalogBattle(ATLAS, 6, ATLAS).session.getSession();
+    const capability = { walkMP: 7, runMP: 11, jumpMP: 0 };
+    const position = {
+      unitId: state.id,
+      coord: START,
+      facing: Facing.North,
+      prone: false,
+    };
+    const movesOn = (board: typeof grid) =>
+      new MoveAI(DEFAULT_BEHAVIOR).getValidMoves(
+        board,
+        position,
+        MovementType.Walk,
+        capability,
+      );
+    const move = priceWalls(
+      movesOn(grid),
+      toAIUnitState(state, [], 4),
+      grid,
+      movesOn,
+    ).find(
+      ({ destination, facing }) =>
+        facing === Facing.North && hexEquals(destination, BEYOND),
+    )!;
+    expect(move).toMatchObject({ avoidsBuildings: true });
+    expect(move.wallCost).toBeUndefined();
+
+    const payload = {
+      unitId: state.id,
+      from: START,
+      to: BEYOND,
+      facing: Facing.North,
+      movementType: MovementType.Walk,
+      mpUsed: move.mpCost,
+      heatGenerated: 1,
+    };
+    // Both executors, the session's and the simulator's, take that way.
+    const pathsOf = (avoidsBuildings?: true) => {
+      const order = { ...payload, ...(avoidsBuildings && { avoidsBuildings }) };
+      return [
+        planAuthoritativeAIMovement({
+          session: battle,
+          grid,
+          unitId: state.id,
+          unit: state,
+          capability,
+          moveEvent: { type: GameEventType.MovementDeclared, payload: order },
+        }),
+        planRunnerMovementLeg({
+          grid,
+          unitId: state.id,
+          unit: state,
+          payload: order,
+          validationCapability: capability,
+          validationHeat: 0,
+        }).validation,
+      ];
+    };
+    for (const plan of pathsOf(true)) {
+      expect(plan).toMatchObject({ valid: true, mpCost: move.mpCost });
+      expect(plan.path).not.toContainEqual(NEXT);
+    }
+    for (const plan of pathsOf()) expect(plan.path).toContainEqual(NEXT);
   });
 });

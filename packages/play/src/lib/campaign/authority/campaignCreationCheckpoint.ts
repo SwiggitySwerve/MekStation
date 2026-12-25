@@ -292,7 +292,7 @@ async function commitSlotOwnership(
  * Stage 6 - canonical unit references. Every roster unit the campaign
  * adopted must resolve, and a custom design must resolve to its recorded
  * assignment (or, unbound, its durable record) with its construction
- * identity intact (task 10.2). One unresolved unit fails the whole
+ * identity intact. One unresolved unit fails the whole
  * checkpoint: adopting the rest would publish a campaign whose roster
  * silently lost a player's design. Reads only; it runs before any write.
  */

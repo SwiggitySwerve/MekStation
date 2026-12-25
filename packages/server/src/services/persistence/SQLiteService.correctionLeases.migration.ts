@@ -1,6 +1,5 @@
 /**
- * Durable correction-lease storage (add-authoritative-history-branches
- * task 2.1; design D2).
+ * Durable correction-lease storage.
  *
  * One additive table. A correction lease is the durable answer to "who is
  * currently allowed to rebuild this stream's history, against which head,
@@ -28,7 +27,7 @@
  *   `(stream_type, stream_id) WHERE state = 'active'`. Load-bearing: it
  *   binds any writer, including one that never comes through the store.
  * - **Identity is immutable, expiry only extends, state moves once.** Three
- *   triggers. Renewal must preserve the epoch (design D2), so the epoch is
+ *   triggers. Renewal must preserve the epoch, so the epoch is
  *   in the immutable set and only `expires_at_ms` may move - upward.
  * - **A lease binds to a branch that exists in its own stream.** A
  *   composite foreign key into `event_history_branches`. Without it a lease

@@ -21,6 +21,7 @@ import {
 } from '@/lib/campaign/battle/campaignBattle';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import {
+  Facing,
   FiringArc,
   GameEventType,
   GamePhase,
@@ -94,7 +95,7 @@ function adjacentPhysicalSession(battle: ICampaignBattle): IGameSession {
   const { session } = battle;
   const units = session.currentState.units;
   const enemy = units[opponentId];
-  const position = { q: enemy.position.q, r: enemy.position.r - 1 };
+  const position = { q: enemy.position.q + 1, r: enemy.position.r - 1 };
   return {
     ...session,
     currentState: {
@@ -105,8 +106,8 @@ function adjacentPhysicalSession(battle: ICampaignBattle): IGameSession {
         [playerId]: {
           ...units[playerId],
           position,
-          facing: 3,
-          secondaryFacing: 3,
+          facing: Facing.Southwest,
+          secondaryFacing: Facing.Southwest,
         },
       },
     },
@@ -120,7 +121,7 @@ let playerPhysical: ICampaignBattle;
 let opponentMovement: ICampaignBattle;
 
 beforeAll(() => {
-  initial = open({ damaged: false, mapRadius: 9 });
+  initial = open({ damaged: false, mapRadius: 5 });
   playerMovement = drive(initial, activation(GamePhase.Movement, playerId));
   opponentMovement = drive(initial, activation(GamePhase.Movement, opponentId));
   playerWeapons = drive(initial, activation(GamePhase.WeaponAttack, playerId));
@@ -138,9 +139,12 @@ describe('alternating solo battles', () => {
   it.each([GameSide.Player, GameSide.Opponent])(
     'sends only the winning %s side’s order command',
     (winner) => {
-      const rolled = resolveCampaignAction(open({ sequencedTurns: true }), {
-        kind: 'AdvancePhase',
-      });
+      const rolled = resolveCampaignAction(
+        open({ sequencedTurns: true, mapRadius: 5 }),
+        {
+          kind: 'AdvancePhase',
+        },
+      );
       const session = {
         ...rolled.session,
         currentState: {

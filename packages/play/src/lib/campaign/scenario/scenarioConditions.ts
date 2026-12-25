@@ -1,8 +1,5 @@
 /**
- * Scenario conditions generation and effects system
- *
- * Generates random environmental conditions for scenarios and determines
- * force composition restrictions based on those conditions.
+ * Draws random environmental conditions for scenarios.
  *
  * @module campaign/scenario/scenarioConditions
  */
@@ -17,39 +14,6 @@ import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioType
 import { itemAt } from '@/utils/indexed';
 
 import { type RandomFn } from './battleChance';
-
-// =============================================================================
-// Condition Effects Interface
-// =============================================================================
-
-/**
- * Effects of scenario conditions on force composition.
- *
- * Determines which unit types are restricted or banned based on
- * environmental conditions like gravity, atmosphere, etc.
- *
- * @example
- * const effects = getConditionEffects({ gravity: 0.15 });
- * if (effects.noTanks) {
- *   // Cannot deploy tanks in this scenario
- * }
- */
-export interface IConditionEffect {
-  /** Tanks are banned from this scenario */
-  readonly noTanks: boolean;
-
-  /** Conventional infantry are banned from this scenario */
-  readonly noConvInfantry: boolean;
-
-  /** Battle armor are banned from this scenario */
-  readonly noBattleArmor: boolean;
-
-  /** Aerospace units are banned from this scenario */
-  readonly noAerospace: boolean;
-
-  /** Human-readable description of restrictions */
-  readonly description: string;
-}
 
 // =============================================================================
 // Condition Generation
@@ -174,68 +138,5 @@ export function generateRandomConditions(
     gravity,
     temperature,
     atmosphere,
-  };
-}
-
-// =============================================================================
-// Condition Effects
-// =============================================================================
-
-/**
- * Determine force composition restrictions based on scenario conditions.
- *
- * Analyzes environmental conditions and returns which unit types are
- * restricted or banned. Builds a human-readable description of all
- * restrictions.
- *
- * Restriction rules:
- * - Low gravity (≤0.2 G): Tanks banned (too heavy for low-G environment)
- * - Toxic/Tainted atmosphere: Conventional infantry and tanks banned
- *   (require environmental protection)
- *
- * @param conditions - Scenario environmental conditions
- * @returns Effects object with restriction flags and description
- *
- * @example
- * const effects = getConditionEffects({
- *   gravity: 0.15,
- *   atmosphere: 'toxic',
- * });
- * logger.debug(effects.noTanks); // true
- * logger.debug(effects.noConvInfantry); // true
- * logger.debug(effects.description);
- * // "Low gravity restricts tanks. Toxic atmosphere restricts infantry and tanks. "
- */
-export function getConditionEffects(
-  conditions: IScenarioConditions,
-): IConditionEffect {
-  let noTanks = false;
-  let noConvInfantry = false;
-  const noBattleArmor = false;
-  const noAerospace = false;
-  let description = '';
-
-  // Low gravity restricts tanks
-  if (conditions.gravity !== undefined && conditions.gravity <= 0.2) {
-    noTanks = true;
-    description += 'Low gravity restricts tanks. ';
-  }
-
-  // Toxic/tainted atmosphere restricts conventional infantry and tanks
-  if (
-    conditions.atmosphere === 'toxic' ||
-    conditions.atmosphere === 'tainted'
-  ) {
-    noConvInfantry = true;
-    noTanks = true;
-    description += 'Toxic atmosphere restricts infantry and tanks. ';
-  }
-
-  return {
-    noTanks,
-    noConvInfantry,
-    noBattleArmor,
-    noAerospace,
-    description,
   };
 }

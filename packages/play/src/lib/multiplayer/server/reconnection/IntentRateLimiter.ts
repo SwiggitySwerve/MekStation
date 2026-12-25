@@ -2,7 +2,7 @@
  * IntentRateLimiter — per-connection token-bucket rate limiter for the
  * authoritative intent dispatch.
  *
- * Per `harden-multiplayer-transport` design D6: a malicious or buggy
+ * A malicious or buggy
  * client can flood the host with intents. The authoritative server
  * applies a per-connection token bucket — an intent that exceeds the
  * configured budget is rejected with a non-fatal

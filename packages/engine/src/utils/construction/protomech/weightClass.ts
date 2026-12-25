@@ -26,9 +26,7 @@
 import { WeightClass } from '@/types/enums/WeightClass';
 import { ProtoWeightClass } from '@/types/unit/ProtoMechInterfaces';
 
-// =============================================================================
 // Tonnage range constants
-// =============================================================================
 
 /** Minimum tonnage for a Standard ProtoMech (`TestProtoMek.MIN_TONNAGE`). */
 export const PROTO_MIN_TONNAGE = 2;
@@ -37,9 +35,7 @@ export const PROTO_MAX_STANDARD_TONNAGE = 9;
 /** Maximum tonnage for any ProtoMech (`TestProtoMek.MAX_TONNAGE`). */
 export const PROTO_MAX_TONNAGE = 15;
 
-// =============================================================================
 // Single authoritative weight class table & projections
-// =============================================================================
 
 export interface ProtoWeightClassBand {
   readonly maxTonnage: number;

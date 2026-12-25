@@ -95,6 +95,7 @@ describe('repository scripts that fail', () => {
       '--cpu-prof',
       '--no-call-counts',
       '--no-cache',
+      '--repeats=1',
       '--scenario=u8-32x34-e500',
       `--out=${out}`,
     ]);

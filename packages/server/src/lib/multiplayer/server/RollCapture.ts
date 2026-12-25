@@ -1,7 +1,7 @@
 /**
  * RollCapture — recording wrapper around an `IServerDiceRoller`.
  *
- * Wave 3a of Phase 4. The host installs a fresh `RollCapture` per intent
+ * The host installs a fresh `RollCapture` per intent
  * tick, lets the engine consume rolls during resolution, then drains the
  * captured d6 sequence and stamps it onto the new event payloads before
  * broadcast. Clients render exactly what the server saw — they do not

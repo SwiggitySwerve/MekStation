@@ -65,10 +65,6 @@ import {
   validateVTOLReportedWeight,
 } from './vehicleUnitHandlerWeight';
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 const VTOL_LOCATION_MAP: Record<string, VTOLLocation> = {
   front: VTOLLocation.FRONT,
   left: VTOLLocation.LEFT,
@@ -82,9 +78,7 @@ const VTOL_LOCATION_MAP: Record<string, VTOLLocation> = {
   body: VTOLLocation.BODY,
 };
 
-// ============================================================================
 // VTOL Unit Handler
-// ============================================================================
 
 /**
  * Handler for VTOL units
@@ -357,9 +351,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
   }
 }
 
-// ============================================================================
 // Registration Helper
-// ============================================================================
 
 /**
  * Create VTOL handler instance

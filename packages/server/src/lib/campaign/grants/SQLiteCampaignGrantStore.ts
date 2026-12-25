@@ -1,5 +1,5 @@
 /**
- * SQLite campaign-grant store (design D5, task 2.1).
+ * SQLite campaign-grant store.
  *
  * Borrowed-handle adapter over the v14 `campaign_grant` table. Grant
  * ids are minted here from crypto randomness. Scopes are canonicalized
@@ -75,7 +75,7 @@ export class SQLiteCampaignGrantStore implements ICampaignGrantStore {
 
   /**
    * Active and revoked grants for a campaign, oldest-issued first then
-   * grant id, so the share surface (task 2.2) can show history.
+   * grant id, so the share surface can show history.
    */
   public listGrants(campaignId: string): readonly ICampaignGrant[] {
     if (!isNonempty(campaignId)) return [];

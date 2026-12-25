@@ -64,9 +64,10 @@ describe('physicalAttacks', () => {
           ),
         ).toMatchObject({
           attackerPSR: true,
-          // A missed mace rolls at +2 whatever the grip.
+          // A missed mace rolls at +2 whatever the grip, then for the grip.
           attackerPSRModifier: attackType === 'mace' ? 2 : 0,
           attackerDamage: 0,
+          ...(attackType === 'mace' ? { attackerGripPSR: true } : {}),
         });
 
         expect(

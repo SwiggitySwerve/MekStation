@@ -9,9 +9,7 @@
  * - MRM with an Apollo: -1 to the cluster roll (Total Warfare)
  */
 
-// =============================================================================
 // Weapon Type Detection
-// =============================================================================
 import type {
   IClusterModifiers,
   ITargetStatusFlags,
@@ -81,9 +79,7 @@ export function isSemiGuidedLRM(weaponId: string): boolean {
   return /semi[-\s]?guided/.test(id) || /\bsg[-\s]?lrm\b/.test(id);
 }
 
-// =============================================================================
 // 13.5: Artemis IV/prototype IV/V Cluster Bonus
-// =============================================================================
 
 function isArtemisSuppressedByECM(targetStatus: ITargetStatusFlags): boolean {
   return (
@@ -138,9 +134,7 @@ export function getArtemisVBonus(
   return 3;
 }
 
-// =============================================================================
 // 13.6: Narc/iNarc Beacon
-// =============================================================================
 
 /**
  * Calculate Narc beacon cluster table bonus.
@@ -154,9 +148,7 @@ export function getNarcBonus(targetStatus: ITargetStatusFlags): number {
   return 2;
 }
 
-// =============================================================================
 // 13.8: MRM Cluster Column Modifier
-// =============================================================================
 
 /**
  * An MRM launcher rolls on the cluster table with -1 when an Apollo system aims
@@ -271,9 +263,7 @@ export function getPilotClusterModifier(shot: {
   return hasSPA(abilities, 'cluster_hitter') ? 1 : 0;
 }
 
-// =============================================================================
 // 13.5-13.8: Combined Cluster Modifier Calculator
-// =============================================================================
 
 /**
  * Calculate total cluster roll modifier from all source-backed cluster-table

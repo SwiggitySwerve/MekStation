@@ -10,8 +10,9 @@ offer identity. The shared store create action initializes enabled local and
 host markets before publishing state or saving. The initializer and daily
 processor use the same campaign-seeded personnel stream. IDs derive from
 campaign identity, resolved seed, UTC date and ordinal without extra attribute
-rolls. VTOL pilots are rolled from a stream of their own, as often beside
-ground crews as MekHQ's tables have them, so the other offers do not move. Stored identities and explicit empty pools are never regenerated.
+rolls. VTOL, conventional aircraft and vessel pilots are each rolled from a
+stream of their own, as often beside ground crews as MekHQ's tables have them,
+so the other offers do not move. Stored identities and explicit empty pools are never regenerated.
 Disabled markets retain their absence so enabling a local market later can
 still initialize it on first open.
 
@@ -99,10 +100,17 @@ many (ubiquitous), price modifier +2, quality F (115-117,
 UnitMarketType.java:181). No Clan civilian vehicle is listed, so a Clan company
 is offered none.
 
-Both roll from dice of their own, keyed by the day, and follow every other
-offer, so they change no 'Mech or vehicle offer.
+Conventional fighters have a rarity of their own at each seller (130, 181, 203,
+239, 337). Small craft are on the open market alone: rare, price modifier +2
+(139). Neither is named by a faction table, and no Clan conventional fighter is
+listed. A campaign seats one named person in a small craft, its pilot, where
+MekHQ also asks for gunners and crew.
 
-Conventional fighters and ships are not listed, though MekHQ offers them.
+All of them roll from dice of their own, keyed by the day, and follow the
+'Mechs and vehicles, the last two after every other offer, so they change no
+offer that was there before them.
+
+DropShips and JumpShips are not listed, though MekHQ offers them.
 MekHQ offers no ProtoMeks, WarShips or space stations.
 
 ## Infantry and battle armor

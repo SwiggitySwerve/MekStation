@@ -7,8 +7,8 @@
  * phase locally rolled PSRs the host never saw. Handing the session this
  * roller turns that into a named failure at the first die.
  *
- * C-1c PR 0, Option A. Option B (the guest asks the host to resolve)
- * needs a live host pipeline and is recorded OPEN against it.
+ * Having the guest ask the host to resolve instead would need a live host
+ * pipeline.
  */
 
 import type { D6Roller } from '@/utils/gameplay/diceTypes';

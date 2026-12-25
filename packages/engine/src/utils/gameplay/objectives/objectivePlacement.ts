@@ -57,7 +57,7 @@ export function objectiveMarkerTypeFor(
 
 /**
  * Derives the objective placement config for a scenario from its
- * objective type and (optionally) its victory conditions (task 1.3).
+ * objective type and (optionally) its victory conditions.
  * Returns `null` for a markerless (`destroy` / `escort` / `recon`)
  * scenario.
  *

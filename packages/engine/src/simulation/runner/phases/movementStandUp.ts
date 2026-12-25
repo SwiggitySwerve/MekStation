@@ -103,6 +103,8 @@ export function canAttemptRunnerStandUp(options: {
     unitState: unit,
     unitPiloting: unit.piloting ?? DEFAULT_PILOTING,
     movementCapability: effectiveCapability,
+    // Read only for what makes standing impossible.
+    grid: undefined,
     optionalRules,
   });
   if (standUpPsr.impossibleReason !== undefined) {
@@ -173,11 +175,14 @@ function resolveRunnerStandUpAttempt(
     componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     pilotWounds: unit.pilotWounds,
     diceRoller: d6Roller,
-    ...buildPsrUnitModifierInputs({
-      ...unit,
-      criticalSlotManifest:
-        options.manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest,
-    }),
+    ...buildPsrUnitModifierInputs(
+      {
+        ...unit,
+        criticalSlotManifest:
+          options.manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest,
+      },
+      { grid: options.grid },
+    ),
     optionalRules: options.optionalRules,
   });
   const modifiers = result.modifiers.reduce(
@@ -299,7 +304,10 @@ export function resolveRunnerStandUps(
 }
 
 /** Forget the MP a finished move had used. */
-function endRunnerMovingOn(state: IGameState, unitId: string): IGameState {
+export function endRunnerMovingOn(
+  state: IGameState,
+  unitId: string,
+): IGameState {
   const unit = state.units[unitId];
   if (!unit?.movingOnAfterFall) return state;
   const { movingOnAfterFall: _ended, ...rest } = unit;

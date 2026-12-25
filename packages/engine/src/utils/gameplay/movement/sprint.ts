@@ -5,8 +5,6 @@
  */
 import {
   MovementType,
-  type IHexCoordinate,
-  type IHexGrid,
   type IMovementCapability,
   type IPendingPSR,
   type IUnitGameState,
@@ -17,11 +15,6 @@ import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
 import { getMaxMP, getSprintMPForCapability } from './movementCapability';
 import { boosterMPFigures } from './movementEnhancementPlan';
 import { TACOPS_SPRINT } from './movementRuleIds';
-import {
-  terrainAt,
-  terrainFeaturesFromTag,
-  terrainPilotingModifier,
-} from './terrainFeatureQueries';
 import { canFall } from './terrainPsrTriggers';
 
 /**
@@ -80,8 +73,6 @@ export function planSprintBoosterPSRs(options: {
   readonly capability: IMovementCapability | undefined;
   readonly heatPenalty: number;
   readonly stepIndex: number;
-  readonly grid: IHexGrid;
-  readonly destination: IHexCoordinate;
 }): readonly IPendingPSR[] {
   const { capability, heatPenalty, mpUsed, unit, unitId } = options;
   if (options.movementType !== MovementType.Sprint || !capability) return [];
@@ -96,19 +87,16 @@ export function planSprintBoosterPSRs(options: {
     unitHeightProfile: capability.unitHeightProfile,
     inMovementPhase: true,
   });
-  const ground = terrainPilotingModifier(
-    terrainFeaturesFromTag(terrainAt(options.grid, options.destination)),
-  );
   const roll = (
     due: boolean,
     reason: string,
-    additionalModifier = ground,
+    noGround?: true,
   ): readonly IPendingPSR[] =>
     due
       ? [
           {
             ...createSprintingWithBoosterPSR(unitId, reason, options.stepIndex),
-            additionalModifier,
+            ...(noGround ? { noGround } : {}),
           },
         ]
       : [];
@@ -125,7 +113,7 @@ export function planSprintBoosterPSRs(options: {
       falls && mpUsed > boosterMPFigures(capability, heatPenalty).runNoBoost,
       'Booster used in a sprint',
       // MovePathHandler.java:1325-1327 adds no terrain.
-      0,
+      true,
     ),
   ];
 }

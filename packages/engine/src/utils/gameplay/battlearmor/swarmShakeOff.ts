@@ -27,12 +27,8 @@ import { createPSRResolvedEvent } from '../gameEvents';
 import { appendEvent } from '../gameSessionEvents';
 import { getMaxMP } from '../movement/calculations';
 import { fallWaterDepth } from '../movement/fallDrop';
-import {
-  terrainAt,
-  terrainFeaturesFromTag,
-  terrainPilotingModifier,
-} from '../movement/terrainFeatureQueries';
-import { effectiveSessionGrid } from '../sessionTerrain';
+import { drivingGroundModifier } from '../movement/terrainFeatureQueries';
+import { effectiveSessionGrid, terrainFeaturesAt } from '../sessionTerrain';
 import { appendImplantReactions } from '../suicideImplants';
 import { getUnitOperability } from '../unitOperability';
 import { drivingTarget } from '../vehicleAirborneCrash';
@@ -155,19 +151,17 @@ export function shakeOffSwarmTargetNumber(
   if (!unit || !vehicle || squadId === undefined) return undefined;
   const squad = session.currentState.units[squadId]?.combatState;
   const board = effectiveSessionGrid(session, grid);
-  // Terrain counts only for a vehicle on the ground (Entity.java:13623-13627).
-  const airborne = (vehicle.altitude ?? 0) > 0;
   const piloting =
     unit.piloting ??
     session.units?.find(({ id }) => id === unitId)?.piloting ??
     5;
   return (
     drivingTarget({ unit: { ...unit, piloting }, vehicle }) +
-    (board && !airborne
-      ? terrainPilotingModifier(
-          terrainFeaturesFromTag(terrainAt(board, unit.position)),
-        )
-      : 0) +
+    drivingGroundModifier(
+      vehicle,
+      terrainFeaturesAt(board, unit.position),
+      unit.abilities,
+    ) +
     (vehicle.motionType === GroundMotionType.VTOL ? 2 : 4) +
     (squad?.kind === 'squad' && squad.state.hasMagneticClaws ? 1 : 0)
   );

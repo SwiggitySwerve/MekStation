@@ -12,10 +12,6 @@ import {
 } from '@/services/core/createSingleton';
 import { getSQLiteService } from '@/services/persistence';
 
-// =============================================================================
-// Repository
-// =============================================================================
-
 /**
  * Repository for vault identity persistence
  */
@@ -31,7 +27,6 @@ export class IdentityRepository {
     const database = getSQLiteService();
     await database.initialize();
 
-    // Create identity table if not exists
     database.getDatabase().exec(`
       CREATE TABLE IF NOT EXISTS vault_identities (
         id TEXT PRIMARY KEY,
@@ -51,9 +46,6 @@ export class IdentityRepository {
     this.initialized = true;
   };
 
-  /**
-   * Save a new identity
-   */
   readonly save = async (identity: IStoredIdentity): Promise<void> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -77,9 +69,6 @@ export class IdentityRepository {
     );
   };
 
-  /**
-   * Get the active identity
-   */
   readonly getActive = async (): Promise<IStoredIdentity | null> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -91,9 +80,6 @@ export class IdentityRepository {
     return row ? this.rowToIdentity(row) : null;
   };
 
-  /**
-   * Get identity by ID
-   */
   readonly getById = async (id: string): Promise<IStoredIdentity | null> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -105,9 +91,6 @@ export class IdentityRepository {
     return row ? this.rowToIdentity(row) : null;
   };
 
-  /**
-   * Get identity by friend code
-   */
   readonly getByFriendCode = async (
     friendCode: string,
   ): Promise<IStoredIdentity | null> => {
@@ -121,9 +104,6 @@ export class IdentityRepository {
     return row ? this.rowToIdentity(row) : null;
   };
 
-  /**
-   * Get all identities
-   */
   readonly getAll = async (): Promise<IStoredIdentity[]> => {
     await this.initialize();
     const database = getSQLiteService().getDatabase();
@@ -237,10 +217,6 @@ interface StoredIdentityRow {
   avatar: string | null;
   is_active: number;
 }
-
-// =============================================================================
-// Singleton
-// =============================================================================
 
 const identityRepositoryFactory: SingletonFactory<IdentityRepository> =
   createSingleton((): IdentityRepository => new IdentityRepository());

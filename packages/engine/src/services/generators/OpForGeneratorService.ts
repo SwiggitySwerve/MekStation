@@ -20,9 +20,7 @@ import {
 } from '../../types/scenario';
 import { Era } from '../../types/temporal/Era';
 
-// =============================================================================
 // Skill Level Mappings
-// =============================================================================
 
 /**
  * Base skills for each skill level.
@@ -51,9 +49,7 @@ const DEFAULT_SKILL_VARIANCE: ISkillVariance = {
   greenChance: 0.1,
 };
 
-// =============================================================================
 // Pilot Name Generator
-// =============================================================================
 
 /**
  * Sample first names for pilot generation.
@@ -141,9 +137,7 @@ function generatePilotName(randomFn: () => number = Math.random): string {
   return `${firstName} ${lastName}`;
 }
 
-// =============================================================================
 // OpFor Generator Class
-// =============================================================================
 
 /**
  * OpFor Generator Service
@@ -354,9 +348,7 @@ export class OpForGeneratorService {
   }
 }
 
-// =============================================================================
 // Singleton Instance
-// =============================================================================
 
 /**
  * Singleton OpFor generator service.

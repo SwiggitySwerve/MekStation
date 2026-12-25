@@ -12,7 +12,7 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
  * Inputs for `applyInteractiveSessionAttack` — the live session and the
  * cached per-unit weapon map.
  *
- * Wave 8 PR-K5: `grid` and `targetHex` are OPTIONAL fields. When `grid`
+ * `grid` and `targetHex` are OPTIONAL fields. When `grid`
  * is supplied, `applyInteractiveSessionAttack` pre-computes the
  * indirect-fire resolution per weapon and threads the first
  * `permitted && isIndirect` result into `declareAttack` (the engine path
@@ -43,10 +43,10 @@ export interface IApplyAttackInput {
   >;
   /** Optional teammate-assisted called-shot intent keyed by weapon id. */
   readonly teammateCalledShots?: Readonly<Record<string, boolean>>;
-  /** Wave 8 PR-K5: optional grid for indirect-fire LOS + spotter election. */
+  /** Optional grid for indirect-fire LOS + spotter election. */
   readonly grid?: IHexGrid;
   /**
-   * Wave 8 PR-K5: optional override of the target hex carried on the
+   * Optional override of the target hex carried on the
    * indirect-fire event payloads. Defaults to the target unit's live
    * position when omitted.
    */

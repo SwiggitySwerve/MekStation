@@ -63,10 +63,7 @@ import {
   saveCampaignBattle,
   type ICampaignBattle,
 } from './campaignBattle';
-import {
-  planSoloEncounter,
-  type ISoloEncounterPreview,
-} from './soloEncounterPlan';
+import { planSoloEncounter } from './soloEncounterPlan';
 
 export {
   previewSoloEncounter,
@@ -98,7 +95,11 @@ interface ISoloEncounterSnapshot {
   readonly source: ISoloAuthority;
   readonly rules: IHouseRuleReview | null;
   readonly history?: ICampaignBattle;
-  readonly preview?: ISoloEncounterPreview;
+  /** The deployment under review, as it would launch now. */
+  readonly plan?: Pick<
+    ReturnType<typeof planSoloEncounter>,
+    'preview' | 'encounter' | 'staging'
+  >;
 }
 
 /**
@@ -124,12 +125,12 @@ export function readSoloEncounterSnapshot(
   if (saved) return { source, rules, history: recover(saved) };
   if (!selection.success) return { source, rules };
   try {
-    const { preview } = planSoloEncounter(
+    const plan = planSoloEncounter(
       db,
       { ...source, selection: selection.data },
       soloEncounterSelectionSchema.parse(key.selection),
     );
-    return { source, rules, preview };
+    return { source, rules, plan };
   } catch {
     return { source, rules };
   }
@@ -167,6 +168,10 @@ function admitLaunch(
   } as const;
 }
 
+/**
+ * Launches without an open review. Only tests call it: the game goes through
+ * `launchSoloOperation`, which requires one.
+ */
 export function launchSoloEncounter(
   access: ISoloCampaignAccess,
   input: unknown,

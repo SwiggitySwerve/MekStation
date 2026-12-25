@@ -2,7 +2,7 @@
  * Morale Signal Gatherer — distil a day into `IMoraleSignals`
  *
  * Pure function, no IO. The morale processor needs a fixed, enumerated set
- * of morale-affecting signals for the day (design D8). This module derives
+ * of morale-affecting signals for the day. This module derives
  * those signals deterministically from:
  *
  *   - `campaign.recentlyAppliedOutcomes` — battle outcomes applied this day

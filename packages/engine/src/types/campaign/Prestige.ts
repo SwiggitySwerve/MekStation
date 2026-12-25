@@ -13,9 +13,7 @@
  * @module types/campaign/Prestige
  */
 
-// =============================================================================
 // Unit Prestige
-// =============================================================================
 
 /** Inclusive lower bound of a unit's prestige score. */
 export const PRESTIGE_MIN = 0;
@@ -57,9 +55,7 @@ export interface IUnitPrestige {
   readonly history: readonly IUnitPrestigeHistoryEntry[];
 }
 
-// =============================================================================
 // Company Morale
-// =============================================================================
 
 /**
  * Company morale states, linearly ordered worst-to-best. The morale

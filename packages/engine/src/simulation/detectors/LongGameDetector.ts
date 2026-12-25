@@ -15,16 +15,10 @@
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
 /** Default threshold for long-game detection (turns) */
 const DEFAULT_LONG_GAME_THRESHOLD = 50;
 
-// =============================================================================
 // Internal Tracking State
-// =============================================================================
 
 interface BattleTrackingState {
   /** Highest turn number seen for this battle */
@@ -42,9 +36,7 @@ interface DetectorTrackingState {
   anomalyCounter: number;
 }
 
-// =============================================================================
 // LongGameDetector
-// =============================================================================
 
 /**
  * Detects long-game anomalies from a stream of game events.
@@ -81,9 +73,7 @@ export class LongGameDetector {
     return state.anomalies;
   }
 
-  // ===========================================================================
   // Initialization
-  // ===========================================================================
 
   private initializeTrackingState(): DetectorTrackingState {
     return {
@@ -106,9 +96,7 @@ export class LongGameDetector {
     return state.battleStates.get(battleId)!;
   }
 
-  // ===========================================================================
   // Event Processing
-  // ===========================================================================
 
   private processEvent(
     event: IGameEvent,
@@ -133,9 +121,7 @@ export class LongGameDetector {
     }
   }
 
-  // ===========================================================================
   // Anomaly Creation
-  // ===========================================================================
 
   private createAnomaly(
     event: IGameEvent,

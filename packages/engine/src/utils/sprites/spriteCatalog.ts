@@ -5,9 +5,7 @@
 
 import type { ChassisArchetype, SpriteWeightBucket } from '@/types/gameplay';
 
-// =============================================================================
 // Shared constants
-// =============================================================================
 
 /** Standard viewBox for every sprite. Anchor is center (100,100). */
 export const SPRITE_VIEWBOX = '0 0 200 200';
@@ -15,9 +13,7 @@ export const SPRITE_VIEWBOX_SIZE = 200;
 export const SPRITE_ANCHOR_X = 100;
 export const SPRITE_ANCHOR_Y = 100;
 
-// =============================================================================
 // Catalog key
-// =============================================================================
 
 /**
  * Compose the catalog key for a given archetype × weight combination.
