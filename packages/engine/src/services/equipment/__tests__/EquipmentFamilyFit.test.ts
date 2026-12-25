@@ -215,6 +215,9 @@ it.each([
   // Its size cannot be set, and this round has no weight per shot.
   ['mission-equipment-storage', BATTLE_ARMOR],
   ['clan-torpedo-lrm5', BATTLE_ARMOR],
+  // MegaMek has no such weapon, so its file would lose it.
+  ['improved-small-laser', BATTLE_ARMOR],
+  ['improved-medium-laser', BATTLE_ARMOR],
   // TestTank.legalForMotiveType: not on a VTOL.
   ['minesweeper', VTOL],
 ])('does not offer %s to a %s', (id, family) => {
