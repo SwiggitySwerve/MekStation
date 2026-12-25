@@ -8,6 +8,14 @@ import { createCampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';
 
+let mockRunning: { href: string; encounterId: string }[] = [];
+jest.mock('@/pages-modules/gameplay/games/useUnfinishedBattles', () => ({
+  useUnfinishedBattles: () => ({ battles: mockRunning }),
+}));
+afterEach(() => {
+  mockRunning = [];
+});
+
 function makeContract(status: MissionStatus) {
   return createContract({
     id: `mission-${status}`,
@@ -40,6 +48,16 @@ describe('MissionCard launch affordance', () => {
       screen.getByRole('link', { name: 'Launch Extra Battle' }),
     ).toBeVisible();
     expect(screen.getByText(/^No battle is offered now\./)).toBeVisible();
+  });
+
+  it('continues an extra battle that is running', () => {
+    mockRunning = [{ href: '/gameplay/games/extra', encounterId: 'enc' }];
+    const mission = { ...makeContract(MissionStatus.ACTIVE), battles: [] };
+    render(<MissionCard campaignId="campaign-one" mission={mission} next />);
+    expect(
+      screen.getByRole('link', { name: 'Continue Battle' }),
+    ).toHaveAttribute('href', '/gameplay/games/extra');
+    expect(screen.queryByText(/No battle is offered/)).toBeNull();
   });
 
   it.each([true, false])(

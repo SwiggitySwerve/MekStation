@@ -49,6 +49,10 @@ export interface IMovementComposerContext {
   readonly active: boolean;
   /** Runtime (damage-adjusted) movement capability of the selected unit. */
   readonly capability: IMovementCapability | null;
+  /** The movement of any unit of the player's side, also one aboard. */
+  readonly capabilityOf?: (unitId: string) => IMovementCapability | null;
+  /** The teammate who commands a unit, where this player does not. */
+  readonly commandedBy?: (unitId: string) => string | undefined;
   /** The selected unit's runtime state (heat, posture flags, position). */
   readonly unit: IUnitGameState | null;
   /**

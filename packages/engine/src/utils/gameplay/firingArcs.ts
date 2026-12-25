@@ -4,6 +4,7 @@
  */
 
 import {
+  type Facing,
   type IHexCoordinate,
   type IUnitPosition,
   FiringArc,
@@ -35,7 +36,12 @@ export function angleOffFacing(
   // Shared MegaMek-aligned hex geometry (hexMath.hexAngle): neighbor
   // directions land on exact 60-degree increments, which the boundary
   // comparisons below depend on.
-  let angle = hexAngle(coord, target) - facingToAngle(facing);
+  return offFacing(hexAngle(coord, target), facing);
+}
+
+/** An absolute bearing as degrees off a facing, from -180 to 180. */
+function offFacing(bearing: number, facing: Facing): number {
+  let angle = bearing - facingToAngle(facing);
   while (angle > 180) angle -= 360;
   while (angle < -180) angle += 360;
   return angle;
@@ -80,7 +86,7 @@ export function determineArc(
   }
 
   const absoluteAngle = hexAngle(attacker.coord, target);
-  const relativeAngle = angleOffFacing(attacker, target);
+  const relativeAngle = offFacing(absoluteAngle, attacker.facing);
   const absRelative = Math.abs(relativeAngle);
 
   let arc: FiringArc;

@@ -89,6 +89,21 @@ export const VALID_COMBAT_MISSION_EVENT_PAYLOADS: Readonly<
     facing: 3,
     turn: 4,
   },
+  unit_boarded: {
+    unitId: 'player-3-foot-platoon',
+    carrierId: 'player-2-maxim',
+    room: 0,
+    space: 2.5,
+    turn: 2,
+  },
+  unit_got_off: {
+    unitId: 'player-3-foot-platoon',
+    carrierId: 'player-2-maxim',
+    position: { q: 1, r: 2 },
+    facing: 0,
+    turn: 4,
+    escapeRoll: 3,
+  },
   unit_ejected: {
     unitId: 'opponent-2-warhammer-whm-6r',
     turn: 5,

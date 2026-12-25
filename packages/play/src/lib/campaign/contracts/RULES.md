@@ -56,7 +56,9 @@ CampaignNewDayManager.java:2230-2258).
   battle can be fought on the seven days after it is offered. Declining it or letting it pass is a
   refused engagement if it is a turning point: -2, like a defeat, and it counts
   towards enemy morale. A
-  result that arrives later still replaces the refusal. A contract that ends
+  result that arrives later still replaces the refusal, for a battle let pass
+  while it was played. After the player declined it, only a hosted co-op result
+  does (`wasDecidedOtherwise`). A contract that ends
   without any battle fought is a partial success at best. MekHQ would call it a
   success; full pay for no fighting is what the option is there to end.
 - **The enemy** is sized at launch: the saved percentage of the units that
@@ -81,7 +83,8 @@ CampaignNewDayManager.java:2230-2258).
   (`IContractBattle.reinforcements`) before anything else happens, and the
   dice belong to the battle and the force, so leaving, reloading or launching
   again never rolls anew. Units that were sent stay with the battle, and a force
-  turned back cannot be sent to it again. A battle launched before results were
+  turned back cannot be sent to it again. Settling the battle without playing it
+  follows the same results and rolls nothing. A battle launched before results were
   saved keeps the arrivals it had; nothing is written into it.
   When every force sent is turned back the battle stays open for others until
   its last day. Only declining it or letting that day pass refuses it.

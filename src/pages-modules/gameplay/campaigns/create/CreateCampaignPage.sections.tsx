@@ -5,6 +5,7 @@ import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignStartField } from '@/components/campaign/CampaignStartField';
 import { Input, Textarea } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { ALL_PRESETS, CampaignPreset } from '@/types/campaign/CampaignPreset';
 import {
   CAMPAIGN_TYPE_DESCRIPTIONS,
@@ -202,7 +203,7 @@ export function ReviewStep({
             value: CAMPAIGN_TYPE_DISPLAY[campaignType],
           },
           ...(homeFaction ? [{ label: 'Faction', value: homeFaction }] : []),
-          { label: 'Start Date', value: startDate },
+          { label: 'Start Date', value: formatCampaignDate(startDate) },
           { label: 'Preset', value: selectedPresetName ?? 'Custom' },
           {
             label: 'Roster',

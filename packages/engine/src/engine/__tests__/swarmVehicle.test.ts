@@ -4,6 +4,7 @@
  */
 import type { IGameSession } from '@/types/gameplay';
 
+import { moveWithOrder } from '@/lib/battle-session/planning/movementIntent';
 import {
   Facing,
   GameEventType,
@@ -16,7 +17,6 @@ import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import {
   appendShakeOffSwarm,
   shakeOffSwarmBlockedReason,
-  shakeOffSwarmMove,
   shakeOffSwarmOffer,
   shakeOffSwarmTargetNumber,
 } from '@/utils/gameplay/battlearmor/swarmShakeOff';
@@ -265,14 +265,15 @@ it('is what a computer squad does to a tank in its hex', () => {
 it('moves at flank speed however the draft stood', () => {
   const unit = { position: { q: 1, r: 2 }, facing: Facing.South };
   const stays = { destination: unit.position, path: [unit.position] };
-  expect(shakeOffSwarmMove(null, unit)).toMatchObject({
+  expect(moveWithOrder(null, unit, MovementType.Run)).toMatchObject({
     ...stays,
     movementType: MovementType.Run,
   });
   expect(
-    shakeOffSwarmMove(
+    moveWithOrder(
       { ...stays, facing: Facing.North, movementType: MovementType.Stationary },
       unit,
+      MovementType.Run,
     ),
   ).toMatchObject({ facing: Facing.North, movementType: MovementType.Run });
 });

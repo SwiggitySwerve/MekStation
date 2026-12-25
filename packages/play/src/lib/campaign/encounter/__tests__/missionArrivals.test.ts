@@ -437,7 +437,7 @@ it('keeps the rolls of a battle called off and ordered again', () => {
     battles: [{ ...fought, refusedOn: '3025-01-01' }],
   };
   expect(orderBattle(contract, BATTLE).battles).toEqual([fought]);
-  // For another force Alpha would be the reinforcement: everybody rolls anew.
+  // For another force Alpha would be the reinforcement: the rolls are dropped.
   expect(orderBattle(contract, { ...BATTLE, forceId: 'fire' }).battles).toEqual(
     [{ ...fought, forceId: 'fire', reinforcements: {} }],
   );
