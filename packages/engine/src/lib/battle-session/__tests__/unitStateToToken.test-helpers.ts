@@ -508,6 +508,22 @@ describe('unitStateToToken — fog redaction (isHidden=true)', () => {
     expect((token as { hasMainGun?: boolean }).hasMainGun).toBeUndefined();
   });
 
+  it('shows a turned torso only of a unit in sight', () => {
+    const torsoOf = (fog: IFogProjection, isHidden: boolean) =>
+      unitStateToToken(
+        'u1',
+        baseState({ secondaryFacing: Facing.Northeast }),
+        UNIT_INFO,
+        {},
+        fog,
+        isHidden,
+      ).secondaryFacing;
+    expect(torsoOf({}, false)).toBe(Facing.Northeast);
+    expect(torsoOf(FOG_PROJECTION, true)).toBeUndefined();
+    // Remembered as it was last seen, facing and all.
+    expect(torsoOf({ facing: Facing.North }, false)).toBeUndefined();
+  });
+
   it('does NOT redact when isHidden=false (visible enemies render normally)', () => {
     const state = baseState({
       combatState: {

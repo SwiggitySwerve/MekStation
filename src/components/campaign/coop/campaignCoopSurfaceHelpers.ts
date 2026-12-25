@@ -174,7 +174,8 @@ function rejectedProposal(
  * Sends a proposal and answers with the GM's decision. One the server turned
  * away because the GM is not connected is sent again when they are back, also
  * across a lost connection of this window: the server never took it, and it
- * says after every join whether the GM is there.
+ * says after every join whether the GM is there. Rejects when the server
+ * turned it away while it was rebuilding the campaign.
  */
 export function submitGuestProposalOverTransport(
   transport: ICampaignSyncTransport,
@@ -188,22 +189,24 @@ export function submitGuestProposalOverTransport(
   }
   ids.add(proposal.proposalId);
   submittedProposalIds.set(transport, ids);
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     let settled = false;
     let waitsForGm = false;
     let offFrame = (): void => undefined;
     let offError = (): void => undefined;
     let offClose = (): void => undefined;
     let offActive = (): void => undefined;
-    const finish = (result: GuestProposalResult): void => {
+    const stop = (settle: () => void): void => {
       if (settled) return;
       settled = true;
       offFrame();
       offError();
       offClose();
       offActive();
-      resolve(result);
+      settle();
     };
+    const finish = (result: GuestProposalResult): void =>
+      stop(() => resolve(result));
     const disconnected = (): void => {
       finish(rejectedProposal(proposal.proposalId, 'session-closed'));
     };
@@ -215,6 +218,20 @@ export function submitGuestProposalOverTransport(
           message.intentId === proposal.proposalId
         ) {
           waitsForGm = true;
+          return;
+        }
+        if (
+          message.kind === 'Error' &&
+          message.code === 'PROJECTION_REBUILDING' &&
+          message.intentId === proposal.proposalId
+        ) {
+          stop(() =>
+            reject(
+              new Error(
+                'the server is rebuilding the campaign. Propose it again in a moment.',
+              ),
+            ),
+          );
           return;
         }
         if (message.kind === 'MatchResumed' && waitsForGm) {

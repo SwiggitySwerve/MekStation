@@ -147,6 +147,8 @@ describe('NetworkedCommandResultFeed', () => {
     expect(second).toHaveAttribute('data-status', 'manual-required');
     expect(second).toHaveTextContent('Needs manual resolution');
     expect(list).not.toHaveTextContent('manual-required');
+    expect(first!.querySelector('[data-icon-name="check"]')).not.toBeNull();
+    expect(second!.querySelector('[data-icon-name="edit"]')).not.toBeNull();
     expect(
       screen.queryByTestId('network-command-result-overflow'),
     ).not.toBeInTheDocument();

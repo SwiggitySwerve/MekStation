@@ -118,6 +118,11 @@ describe('an impossible start hex', () => {
       ground({ q: -3, r: 6 }, TerrainType.Water),
       ground({ q: -4, r: 6 }, TerrainType.Water),
     ],
+    [
+      'a tank in water',
+      vehicle(GroundMotionType.TRACKED),
+      ground(FIRST, TerrainType.Water),
+    ],
   ])('moves %s to the nearest allowed hex', (_name, unit, ...terrain) => {
     const session = battle(
       terrain.filter((hex) => hex !== undefined),
@@ -147,6 +152,11 @@ describe('an impossible start hex', () => {
     [
       'a hovercraft over deep water',
       vehicle(GroundMotionType.HOVER),
+      ground(FIRST, TerrainType.Water, 3),
+    ],
+    [
+      'an amphibious tank on deep water',
+      { ...vehicle(GroundMotionType.TRACKED), terrainGear: ['amphibious'] },
       ground(FIRST, TerrainType.Water, 3),
     ],
   ])('leaves %s where it is', (_name, unit, hex) => {

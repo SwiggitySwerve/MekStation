@@ -304,10 +304,16 @@ test('electronics and compatible ammo update without changing unrelated filters 
   ).toEqual(before);
   await page.getByRole('button', { name: 'Ammo', exact: true }).click();
   await hideUnmatchedAmmo(page, true);
-  await search.fill('SRM Ammo');
-  await expect(details(page, 'SRM Ammo')).toBeVisible();
-  await search.fill('LRM Ammo');
-  await expect(details(page, 'LRM Ammo')).toBeVisible();
+  await search.fill('SRM');
+  await expect(
+    details(page, 'SRM 6 Ammo, Inner Sphere and Clan'),
+  ).toBeVisible();
+  await expect(details(page, 'SRM Ammo')).toHaveCount(0);
+  await search.fill('LRM');
+  await expect(
+    details(page, 'LRM 20 Ammo, Inner Sphere and Clan'),
+  ).toBeVisible();
+  await expect(details(page, 'LRM Ammo')).toHaveCount(0);
   await search.fill('Gauss Ammo');
   await expect(details(page, 'Gauss Ammo')).toBeHidden();
   await page.getByRole('button', { name: 'Ballistic', exact: true }).click();

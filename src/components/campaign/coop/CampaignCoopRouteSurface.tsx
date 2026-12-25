@@ -454,9 +454,8 @@ export function CampaignCoopRouteSurface(
           {availability}
           {!accessEnded && (
             <p>
-              You are joined as a guest. Mutation controls on every sub-route
-              submit proposals to the host for review instead of mutating
-              campaign state directly.
+              You are joined as a guest. Only the host changes the campaign.
+              Where you can ask for something, the button says Propose.
             </p>
           )}
           {guestLifecycle && (

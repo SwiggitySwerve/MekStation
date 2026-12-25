@@ -61,7 +61,7 @@ export function attackPassLabel(reason: string): string {
 }
 
 function stageName(phase: GamePhase, early: boolean): string {
-  return early ? 'Early melee' : TURN_STAGE_NAMES[phase];
+  return early ? 'Early Melee' : TURN_STAGE_NAMES[phase];
 }
 
 export function turnStage(state: IGameState): string {

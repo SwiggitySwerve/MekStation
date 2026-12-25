@@ -55,6 +55,8 @@ export interface INativeAttackHit {
   readonly weaponData: IWeaponAttackData;
   readonly attackRollTotal: number;
   readonly toHitNumber: number;
+  /** What a glancing blow adds to the critical rolls. */
+  readonly glancingModifier?: number;
   /** A later group of a shot whose first group has hit already. */
   readonly laterHit?: boolean;
   readonly attackDirection: VehicleAttackDirection;
@@ -89,6 +91,8 @@ export interface INativeHitEventWriter {
   readonly gameId: string;
   readonly turn: number;
   readonly nextSequence: number;
+  /** The battle before this damage. */
+  readonly history: readonly IGameEvent[];
   readonly emit: (event: IGameEvent) => void;
 }
 
@@ -113,6 +117,7 @@ export function buildNativeDamageBatch(
   const output: INativeHitEventWriter = {
     gameId,
     turn,
+    history,
     get nextSequence() {
       return history.length + events.length;
     },

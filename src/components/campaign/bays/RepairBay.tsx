@@ -25,6 +25,7 @@ import {
   repairWorkLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import {
   Badge,
   buttonClasses,
@@ -133,24 +134,26 @@ function RepairTicketRow({
               ticket alone has no order to change. */}
           {!(isFirst && isLast) && (
             <>
-              <IconButton
-                icon="arrow-up"
-                iconSize="inline"
-                label="Raise Repair Priority"
-                onClick={onMoveUp}
-                disabled={isFirst}
-                className="disabled:opacity-30"
-                data-testid={`repair-ticket-up-${ticket.ticketId}`}
-              />
-              <IconButton
-                icon="arrow-down"
-                iconSize="inline"
-                label="Lower Repair Priority"
-                onClick={onMoveDown}
-                disabled={isLast}
-                className="disabled:opacity-30"
-                data-testid={`repair-ticket-down-${ticket.ticketId}`}
-              />
+              <HostOnly>
+                <IconButton
+                  icon="arrow-up"
+                  iconSize="inline"
+                  label="Raise Repair Priority"
+                  onClick={onMoveUp}
+                  disabled={isFirst}
+                  className="disabled:opacity-30"
+                  data-testid={`repair-ticket-up-${ticket.ticketId}`}
+                />
+                <IconButton
+                  icon="arrow-down"
+                  iconSize="inline"
+                  label="Lower Repair Priority"
+                  onClick={onMoveDown}
+                  disabled={isLast}
+                  className="disabled:opacity-30"
+                  data-testid={`repair-ticket-down-${ticket.ticketId}`}
+                />
+              </HostOnly>
             </>
           )}
         </>
@@ -329,6 +332,7 @@ export function RepairBay({
 
   return (
     <div className="space-y-2" data-testid="repair-bay-queue">
+      <HostOnly to="change the repair order" />
       {unitIds.map((unitId) => (
         <RepairUnitGroup
           key={unitId}
