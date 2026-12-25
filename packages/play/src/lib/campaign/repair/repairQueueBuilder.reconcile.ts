@@ -83,7 +83,8 @@ export function subtractOutstandingRepairWork(
  * by newer tickets. Older saves queued the full shortage again after each
  * battle, so the newest ticket covers it all. A ticket with no counterpart,
  * manual and maintenance orders, and units whose condition or limits are not
- * recorded, are left alone. Returns the same queue when nothing is surplus.
+ * recorded, are left alone, except that a wreck left to the enemy keeps no
+ * open ticket at all. Returns the same queue when nothing is surplus.
  */
 export function cancelSurplusRepairTickets(
   campaign: Pick<
@@ -99,6 +100,15 @@ export function cancelSurplusRepairTickets(
     const { unitId, kind } = ticket;
     const state = open.get(unitId) ?? campaign.unitCombatStates[unitId];
     const maxState = campaign.unitMaxStates?.[unitId];
+    // A wreck left to the enemy: nobody can work on it any more.
+    if (
+      state?.leftOnField &&
+      isActiveRepairTicket(ticket) &&
+      isBeyondRepair(state, maxState)
+    ) {
+      surplus.add(ticket);
+      continue;
+    }
     if (
       ticket.source !== 'combat' ||
       kind === 'heat-recovery' ||
