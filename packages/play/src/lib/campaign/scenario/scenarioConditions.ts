@@ -63,19 +63,8 @@ function drawFrom<T>(odds: Odds<T>, random: RandomFn): T {
 }
 
 /**
- * Atmosphere options for scenario generation.
- */
-const ATMOSPHERE_TYPES = [
-  'standard',
-  'thin',
-  'dense',
-  'toxic',
-  'tainted',
-] as const;
-
-/**
  * Whether a day of this campaign may offer a contract battle, which is fought
- * in the planet's gravity and so needs the star map (loadStarMap).
+ * in the planet's gravity and air and so needs the star map (loadStarMap).
  */
 export function mayOfferContractBattle(campaign: ICampaign): boolean {
   return (
@@ -85,17 +74,30 @@ export function mayOfferContractBattle(campaign: ICampaign): boolean {
 }
 
 /**
- * Gravity of the planet a contract is fought on, as MekHQ e7adc2c6f sets it
- * (AtBDynamicScenarioFactory.java:2135): 1 G where nobody recorded it, and
- * within what a battle can be set up with. Needs the star map (loadStarMap).
+ * Gravity and air of the planet a contract is fought on, as MekHQ e7adc2c6f
+ * sets them (AtBDynamicScenarioFactory.java:2135, Planet.java:656): 1 G and
+ * standard air where nobody recorded them. Gravity stays within what a battle
+ * can be set up with, very high pressure counts as high, and air that only
+ * burns is left out because it harms nothing a battle here has. Needs the star
+ * map (loadStarMap).
  */
-export function contractGravity(
+export function contractPlanetConditions(
   { systemId }: Pick<IContract, 'systemId'>,
   date: Date,
-): number {
+): Pick<IScenarioConditions, 'gravity' | 'atmosphere' | 'taint'> {
   const id = starMap().resolveId(systemId);
-  const gravity = (id && starMap().planetOn(id, date).gravity) || 1;
-  return Math.min(GRAVITY_RANGE.max, Math.max(GRAVITY_RANGE.min, gravity));
+  const { gravity, pressure, taint } = id ? starMap().planetOn(id, date) : {};
+  return {
+    gravity: Math.min(
+      GRAVITY_RANGE.max,
+      Math.max(GRAVITY_RANGE.min, gravity || 1),
+    ),
+    atmosphere: pressure === 'very_high' ? 'high' : (pressure ?? 'standard'),
+    ...(taint &&
+      !taint.endsWith('_flame') && {
+        taint: taint.startsWith('toxic') ? 'toxic' : 'tainted',
+      }),
+  };
 }
 
 /**
@@ -104,21 +106,22 @@ export function contractGravity(
  * Creates a complete set of environmental conditions for a scenario.
  *
  * - Light, weather and wind: by MekHQ's odds (above)
- * - Gravity: the planet's (`contractGravity`)
+ * - Gravity and air: the planet's (`contractPlanetConditions`)
  * - Temperature: random value between -30 and +50 Celsius
- * - Atmosphere: randomly selected from 5 types
  *
  * @param random - Random number generator function (0 to 1)
- * @param gravity - Gravity of the planet the battle is on, in G
+ * @param planet - Gravity and air of the planet the battle is on
  * @returns Complete scenario conditions with all fields populated
  *
  * @example
- * const conditions = generateRandomConditions(Math.random, 0.8);
- * logger.debug(conditions.atmosphere); // 'toxic'
+ * const conditions = generateRandomConditions(Math.random, {
+ *   gravity: 0.8,
+ *   atmosphere: 'thin',
+ * });
  */
 export function generateRandomConditions(
   random: RandomFn,
-  gravity: number,
+  planet: ReturnType<typeof contractPlanetConditions>,
 ): IScenarioConditions {
   const light = drawFrom(LIGHT_ODDS, random);
   const weather = drawFrom(WEATHER_ODDS, random);
@@ -127,16 +130,11 @@ export function generateRandomConditions(
   const tempRange = 50 - -30;
   const temperature = Math.floor(random() * tempRange - 30);
 
-  // Select atmosphere (5 options)
-  const atmosphereIndex = Math.floor(random() * ATMOSPHERE_TYPES.length);
-  const atmosphere = ATMOSPHERE_TYPES[atmosphereIndex];
-
   return {
     light,
     weather,
     wind: drawFrom(WIND_ODDS, random),
-    gravity,
     temperature,
-    atmosphere,
+    ...planet,
   };
 }

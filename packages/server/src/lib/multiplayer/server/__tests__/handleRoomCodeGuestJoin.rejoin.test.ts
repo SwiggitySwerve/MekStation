@@ -246,13 +246,15 @@ describe('room-code guest rejoin', () => {
     'leaves nothing attached when the page closes while the join waits on %s',
     async (step) => {
       const log = entry().host.getEventLog();
-      const read = log[step].bind(log) as (from?: number) => Promise<never>;
+      const read = log[step].bind(log) as (
+        ...args: (number | undefined)[]
+      ) => Promise<never>;
       const entered = Promise.withResolvers<void>();
       const release = Promise.withResolvers<void>();
-      jest.spyOn(log, step).mockImplementation(async (from?: number) => {
+      jest.spyOn(log, step).mockImplementation(async (...args) => {
         entered.resolve();
         await release.promise;
-        return read(from);
+        return read(...args);
       });
       const pauseWatchers = jest.spyOn(entry().syncSession, 'onPauseChanged');
       const socket = new MockWireSocket();

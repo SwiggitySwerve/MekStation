@@ -205,6 +205,14 @@ const ITEM_EXCLUSIONS = byId([
     isbaremotesensordispenser-registry
     `,
   ],
+  // MegaMek has no such weapons (no name of theirs in EquipmentType), so a
+  // unit's file would lose them. A saved design keeps its own.
+  [
+    [...GROUND, ...AERO, UnitType.BATTLE_ARMOR],
+    `
+    improved-medium-laser improved-small-laser
+    `,
+  ],
   // Nor do these families have the weight rule of these items.
   [
     [...MECHS, ...VEHICLES],

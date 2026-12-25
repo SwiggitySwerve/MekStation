@@ -63,12 +63,15 @@ export function mergeBattleOutcomeState(
   };
 }
 
-export type CampaignPendingOutcomeSource = 'merge' | 'server';
+/** Where a campaign being installed comes from; hydrateCampaignBattleState. */
+export type CampaignPendingOutcomeSource = 'merge' | 'server' | 'server-only';
 
 /**
  * Server installs replace pending entries; processed/reviewed evidence still
  * merges. Not when `campaign` went back to correct a counted battle
  * (`battleCorrection.ts`): what this browser counted before that is undone.
+ * With `server-only` nothing merges: the local copy is given up, and a battle
+ * that counted only there has no effect left on the campaign.
  */
 export function hydrateCampaignBattleState(
   campaign: ICampaign,
@@ -77,6 +80,7 @@ export function hydrateCampaignBattleState(
 ): BattleOutcomeState & Pick<CampaignStore, 'campaign' | 'outcomeApplyErrors'> {
   const corrections = (of: ICampaign) => of.battleCorrections?.length ?? 0;
   const sameCampaign =
+    pendingSource !== 'server-only' &&
     previous?.campaign?.id === campaign.id &&
     corrections(campaign) <= corrections(previous.campaign)
       ? previous

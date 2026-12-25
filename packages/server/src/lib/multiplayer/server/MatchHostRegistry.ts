@@ -46,6 +46,16 @@ function matchAuthorityScope(matchId: string): {
   return { authorityType: 'match', authorityId: matchId };
 }
 
+/** How far the server is with a battle it settles, or why it gave up. */
+export type MatchSettlement =
+  | {
+      readonly state: 'running';
+      readonly step: 'fighting' | 'saving';
+      readonly turn: number;
+      readonly turnLimit: number;
+    }
+  | { readonly state: 'failed'; readonly message: string };
+
 export interface IRegistryDeps {
   /** Match store the registry hands to every host. Defaults to `getDefaultMatchStore()`. */
   store?: IMatchStore;
@@ -69,6 +79,11 @@ export class MatchHostRegistry {
    */
   private quarantine: ReplayQuarantineRegistry;
   private blocked: readonly IMatchRecoveryBlock[] = [];
+  /**
+   * The battles the server settles, by match id. Kept in memory only: after a
+   * restart such a battle is an ordinary running one again.
+   */
+  readonly settlements = new Map<string, MatchSettlement>();
 
   constructor(deps: IRegistryDeps = {}) {
     this.store = deps.store ?? getDefaultMatchStore();
@@ -84,8 +99,13 @@ export class MatchHostRegistry {
     return this.quarantine.isQuarantined(matchAuthorityScope(matchId));
   };
 
+  /** Whether the server fights this battle itself, so nobody may open it. */
+  isSettling = (matchId: string): boolean =>
+    this.settlements.get(matchId)?.state === 'running';
+
   /**
-   * Get or create a host for `matchId`. Returns null if the match is
+   * Get or create a host for `matchId`. Returns null if the server is
+   * settling the match, if the match is
    * quarantined (recovery refused its authority) or if the match meta
    * doesn't exist in the store — the caller MUST create the meta via
    * the REST `POST /matches` route before opening a WebSocket.
@@ -110,6 +130,7 @@ export class MatchHostRegistry {
     matchId: string,
     options: { diceSeed?: number } = {},
   ): Promise<ServerMatchHost | null> => {
+    if (this.isSettling(matchId)) return null;
     const existing = this.hosts.get(matchId);
     if (existing && !existing.isClosed()) return existing;
 
@@ -281,6 +302,8 @@ export class MatchHostRegistry {
    * server shutdown.
    */
   closeMatch = async (matchId: string): Promise<void> => {
+    if (this.isSettling(matchId))
+      throw new Error('The server is settling this battle.');
     // A delete/shutdown arriving during bootstrap must close its result.
     await this.inFlight.get(matchId)?.catch(() => null);
     const host = this.hosts.get(matchId);
@@ -301,6 +324,7 @@ export class MatchHostRegistry {
     });
     this.hosts.clear();
     this.blocked = [];
+    this.settlements.clear();
     this.quarantine = new ReplayQuarantineRegistry();
   };
 }

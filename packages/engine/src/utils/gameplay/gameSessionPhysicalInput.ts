@@ -24,6 +24,7 @@ import {
   type IRuntimePhysicalWeaponUsage,
 } from './gameSessionPhysicalWeaponUsage';
 import { coordToKey, hexDistance } from './hexMath';
+import { depthUnderSurface } from './movement/fallDrop';
 import { hasNativeHitTable } from './nativeAttackHitEvents';
 import {
   physicalAttackLimbsUsedThisTurn,
@@ -39,7 +40,6 @@ import { physicalFlightFacts } from './physicalAttacks/targetFlight';
 import { isLit } from './searchlights';
 import { raisedShieldArms } from './shields';
 import { unitMass } from './unitFall';
-import { waterDepthAtPosition } from './waterDepth';
 
 type UnitState = IGameSession['currentState']['units'][string];
 
@@ -126,7 +126,7 @@ function buildWaterFields(
     targetWaterDepth:
       targetContext?.attackerWaterDepth ??
       (grid && options.targetState
-        ? waterDepthAtPosition(grid, options.targetState.position)
+        ? depthUnderSurface(grid, options.targetState.position)
         : undefined),
   };
 }
@@ -140,7 +140,7 @@ function resolveAttackerWaterDepth(
     return context.attackerWaterDepth;
   }
   if (!grid) return undefined;
-  return waterDepthAtPosition(grid, attackerState.position);
+  return depthUnderSurface(grid, attackerState.position);
 }
 
 function buildAttackerStateFields(

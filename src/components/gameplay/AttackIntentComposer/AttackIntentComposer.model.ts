@@ -52,6 +52,7 @@ import {
   type AimedLocation,
 } from '@/types/gameplay/CombatLocationTypes';
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import {
@@ -278,9 +279,12 @@ function buildWeaponPaletteRow(
       rowContext.turrets,
     ),
     mode,
-    fireModes: mmlOutOfIndirectRounds(weapon.id, weapon.name, ammoState)
-      ? []
-      : weaponFireModes(weapon.id, weapon.name, context.unit!),
+    // A cannon shoots at hexes and lobs by itself where it has no sight.
+    fireModes:
+      artilleryWeapon(weapon.id, weapon.name) ||
+      mmlOutOfIndirectRounds(weapon.id, weapon.name, ammoState)
+        ? []
+        : weaponFireModes(weapon.id, weapon.name, context.unit!),
     aimedAt: aimedLocation
       ? recordSheetWeaponLocationLabels(aimedLocation, target?.isQuad).full
       : null,

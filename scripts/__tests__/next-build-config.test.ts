@@ -39,6 +39,7 @@ describe('production builder alias parity', () => {
             devIndicators: config.devIndicators,
             tracingRoot: config.outputFileTracingRoot,
             skipTypes: config.typescript.ignoreBuildErrors,
+            preload: config.experimental.preloadEntriesOnStart,
           }));
         `,
         ],
@@ -60,6 +61,7 @@ describe('production builder alias parity', () => {
         devIndicators?: false;
         tracingRoot: string;
         skipTypes: boolean;
+        preload: boolean;
       };
       const harness = '@/pages-modules/test-pages/TacticalMapE2EHarness';
       const target =
@@ -76,6 +78,8 @@ describe('production builder alias parity', () => {
       expect(config.output).toBe('standalone');
       expect(config.tracingRoot).toBe(repoRoot);
       expect(config.skipTypes).toBe(true);
+      // The first page would wait for all the others.
+      expect(config.preload).toBe(false);
       expect(config.devIndicators).toBe(
         phase === 'phase-development-server' && e2e === 'true'
           ? false

@@ -1,3 +1,7 @@
+import type {
+  PlanetPressure,
+  PlanetTaint,
+} from '../../packages/engine/src/types/starmap/StarSystem';
 /** Turns MegaMek's system and faction files into the star map's one file. */
 import type {
   IStarMapFile,
@@ -26,6 +30,8 @@ interface ISourcePlanet {
   readonly name?: Sourced<string>;
   readonly sysPos?: Sourced<number>;
   readonly gravity?: Sourced<number>;
+  readonly pressure?: Sourced<string>;
+  readonly atmosphere?: Sourced<string>;
   readonly event?: readonly ISourceEvent[];
 }
 
@@ -334,6 +340,42 @@ function hallOn(
 
 type HallName = keyof typeof HiringHallLevel;
 
+const PRESSURES: Readonly<Record<string, PlanetPressure | 'standard'>> = {
+  VACUUM: 'vacuum',
+  TRACE: 'trace',
+  // An older name of thin air (MegaMek 48fcb2f64 Atmosphere.java:132).
+  LOW: 'thin',
+  THIN: 'thin',
+  STANDARD: 'standard',
+  HIGH: 'high',
+  VERY_HIGH: 'very_high',
+};
+// No air at all is not a taint (AtmosphericTaint.java:180-186).
+const BREATHABLE = ['BREATHABLE', 'NONE'];
+
+/**
+ * The air of a system's main planet, for the end of its row: nothing where it
+ * is standard and breathable or not recorded (Planet.java:656-678). The source
+ * dates none of it.
+ */
+function airOf(
+  planet: ISourcePlanet | undefined,
+): readonly [NonNullable<StarMapWorldRow[11]>] | readonly [] {
+  if (
+    planet?.event?.some((event) => 'pressure' in event || 'atmosphere' in event)
+  )
+    throw new Error('The air of a planet changes by date');
+  const pressure = PRESSURES[valueOf(planet?.pressure) ?? 'STANDARD'];
+  if (!pressure)
+    throw new Error(`Unknown pressure ${valueOf(planet?.pressure)}`);
+  const air = valueOf(planet?.atmosphere) ?? 'BREATHABLE';
+  if (BREATHABLE.includes(air))
+    return pressure === 'standard' ? [] : [[pressure]];
+  if (!/^(TAINTED|TOXIC)_(CAUSTIC|POISON|FLAME)$/.test(air))
+    throw new Error(`Unknown air ${air}`);
+  return [[pressure, air.toLowerCase() as PlanetTaint]];
+}
+
 /** The best hall of any of the system's planets (PlanetarySystem.java:605-613). */
 function hallChanges(
   system: ISourceSystem,
@@ -554,6 +596,7 @@ export function buildStarMap(source: {
       timeline(populationChanges(events)),
       starOf(system),
       stationChanges(system),
+      ...airOf(primary),
     ];
   });
   worlds.push(

@@ -21,7 +21,12 @@ a hosted battle, the computer and the simulator use these same functions.
   cannot move (`ComputeToHit.java:1851-1952`). Woods and smoke in between count
   only when the shooter sees the hex.
 - A cannon has ordinary ranges and modifiers, without the bonus for an immobile
-  target (`ArtilleryCannonWeaponHandler.java`).
+  target (`ArtilleryCannonWeaponHandler.java`). Without sight of the hex it
+  lobs its shell where a friend sees it, at +1 and with the spotter's
+  penalties, as long-range missiles do. `ComputeToHitIsImpossible.java:1731`
+  waives the spotter, but line 532 still refuses the blocked shot. With sight
+  MegaMek lets the player ask for the lob too, which only costs +1; that is not
+  offered here.
 - A miss lands in one of the six directions, as far as the roll fell short; a
   target number under 2 counts as 2. Oblique Artilleryman takes 2 hexes off. A
   cannon drifts half as far, rounded up (`Scatter.java:52-68`,
@@ -77,7 +82,28 @@ deploys such a gun as a unit off the board; here any unit of the side that may
 fire calls the shell in with an artillery order. It is an indirect shot like any
 other: number 11 before adjustment, on the map after the next turn's movement,
 and corrected by whoever saw the last one land. The caller spends no heat or
-ammunition and its skills do not count. The number of shells is ours.
+ammunition and its skills do not count. The number of shells is ours. Each of
+the eight sides has a rule for its battery (`SUPPORT_RULES`); no screen offers
+those of side 3 and up yet.
+
+## At units in the air
+
+- A piece may name an enemy in the air over the hex, directly and only with
+  sight. Infantry may do so too. At an aircraft there is no shortest range, the
+  range is at most 17 hexes and leaves the altitude out, and altitude 8 is the
+  limit; at a VTOL, WiGE or the like it is 7 to 17 hexes
+  (`ComputeToHitIsImpossible.java:1183-1217, 1662-1677`).
+- The number is gunnery, the shooter's movement, abilities and quirks, +3 (+4
+  under `core_artillery`) and -2 for flak, with +1 for an aircraft at altitude 4
+  to 6 and +2 above. Heat, damage, a second target and how the target flies do
+  not count (`ComputeToHit.java:1884-1922`).
+- The shell bursts at the target's hex and height; a miss drifts and bursts at
+  the same height. At an aircraft it hits all aircraft in that one hex at that
+  altitude and nothing else. At a VTOL it has the blast of a shell, downward
+  too, and hits only what flies; woods and buildings at its level take damage
+  (`AreaEffectHelper.java:479-535, 1122-1225`, `TWGameManager.java:32114`).
+- MegaMek's cannon can name an aircraft as an ordinary gun does. Ours cannot.
+- Without a unit named, a shell hits the ground and leaves aircraft alone.
 
 ## Homing rounds
 
@@ -109,6 +135,5 @@ A shell that lands on a minefield clears it on 10 or more, after its damage
 the hex it lands in counts. Homing rounds clear nothing, and neither do our
 bombs: MegaMek's fuel-air bombs do, which do not exist here.
 
-Limits. The catalog has no Copperhead round. Aircraft do not fire artillery, and a cannon needs line
-of sight. Nobody can aim at mines on purpose. Advanced scatter, flak and
+Limits. The catalog has no Copperhead round. Aircraft do not fire artillery. Nobody can aim at mines on purpose. Advanced scatter and
 special rounds other than the standard one do not exist here.
