@@ -25,6 +25,7 @@ import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecyc
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 import { logger } from '@/utils/logger';
 
+import { listHomeAddresses, type IHomeAddress } from './homeAddresses';
 import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
 import { seatCookies, sessionOf } from './homeDoorCookies';
 import { answerDesign } from './homeDoorDesignPage';
@@ -42,11 +43,9 @@ import {
   allowedDoorRoute,
   doorGamePage,
   doorHeadersOk,
-  listHomeAddresses,
   plainTarget,
   sameSubnet,
   type IDoorGame,
-  type IHomeAddress,
 } from './homeDoorPolicy';
 import { doorGameInfo, doorRecord } from './homeDoorRecord';
 import { setHomeDoor, type IHomeDoor } from './homeDoorRegistry';

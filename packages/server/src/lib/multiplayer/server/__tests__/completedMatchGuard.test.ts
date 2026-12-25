@@ -29,8 +29,9 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
-import { STALE_LOBBY_AGE_MS, DurableMatchStore } from '../DurableMatchStore';
+import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { STALE_LOBBY_AGE_MS } from '../matchDatabaseFile';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { loseRival } from './missingRival.test-helpers';
 

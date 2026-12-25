@@ -21,6 +21,7 @@ export interface IMultiplayerHttpServerOptions extends IListener {
   readonly packaged: boolean;
   readonly loadSameHostGuard: () => typeof import('../api/sameHostGuard');
   readonly loadServerRuntime: () => typeof import('./customServerRuntime');
+  readonly loadSoloStart?: () => typeof import('./soloStart');
   readonly guardEveryRequest?: boolean;
   readonly handleRequest: (
     req: IncomingMessage,
