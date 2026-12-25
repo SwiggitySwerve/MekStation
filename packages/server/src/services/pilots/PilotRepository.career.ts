@@ -1,3 +1,5 @@
+import type Database from 'better-sqlite3';
+
 import type { IKillRecord, IMissionRecord, IPilot } from '@/types/pilot';
 
 import {
@@ -8,23 +10,42 @@ import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 
+function pilotNotFound(pilotId: string): IPilotOperationResult {
+  return {
+    success: false,
+    error: `Pilot ${pilotId} not found`,
+    errorCode: PilotErrorCode.NotFound,
+  };
+}
+
+/** Runs one career write with a shared timestamp; a throw becomes a refusal. */
+function careerWrite(
+  pilotId: string,
+  action: string,
+  write: (db: Database.Database, now: string) => void,
+): IPilotOperationResult {
+  const db = getSQLiteService().getDatabase();
+  const now = new Date().toISOString();
+  try {
+    write(db, now);
+    return { success: true, id: pilotId };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    return {
+      success: false,
+      error: `Failed to ${action}: ${message}`,
+      errorCode: PilotErrorCode.DatabaseError,
+    };
+  }
+}
+
 export function recordKill(
   pilotId: string,
   kill: Omit<IKillRecord, 'date'>,
   exists: (id: string) => boolean,
 ): IPilotOperationResult {
-  const db = getSQLiteService().getDatabase();
-  const now = new Date().toISOString();
-
-  if (!exists(pilotId)) {
-    return {
-      success: false,
-      error: `Pilot ${pilotId} not found`,
-      errorCode: PilotErrorCode.NotFound,
-    };
-  }
-
-  try {
+  if (!exists(pilotId)) return pilotNotFound(pilotId);
+  return careerWrite(pilotId, 'record kill', (db, now) => {
     db.prepare(
       `
       INSERT INTO pilot_kills (id, pilot_id, target_id, target_name, weapon_used, kill_date, game_id)
@@ -45,16 +66,7 @@ export function recordKill(
       UPDATE pilots SET total_kills = total_kills + 1, updated_at = ? WHERE id = ?
     `,
     ).run(now, pilotId);
-
-    return { success: true, id: pilotId };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: `Failed to record kill: ${message}`,
-      errorCode: PilotErrorCode.DatabaseError,
-    };
-  }
+  });
 }
 
 export function recordMission(
@@ -62,18 +74,8 @@ export function recordMission(
   mission: Omit<IMissionRecord, 'date'>,
   exists: (id: string) => boolean,
 ): IPilotOperationResult {
-  const db = getSQLiteService().getDatabase();
-  const now = new Date().toISOString();
-
-  if (!exists(pilotId)) {
-    return {
-      success: false,
-      error: `Pilot ${pilotId} not found`,
-      errorCode: PilotErrorCode.NotFound,
-    };
-  }
-
-  try {
+  if (!exists(pilotId)) return pilotNotFound(pilotId);
+  return careerWrite(pilotId, 'record mission', (db, now) => {
     db.prepare(
       `
       INSERT INTO pilot_missions (id, pilot_id, game_id, mission_name, mission_date, outcome, xp_earned, kills)
@@ -108,16 +110,7 @@ export function recordMission(
       WHERE id = ?
     `,
     ).run(mission.xpEarned, mission.xpEarned, now, pilotId);
-
-    return { success: true, id: pilotId };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: `Failed to record mission: ${message}`,
-      errorCode: PilotErrorCode.DatabaseError,
-    };
-  }
+  });
 }
 
 export function addXp(
@@ -125,18 +118,8 @@ export function addXp(
   amount: number,
   exists: (id: string) => boolean,
 ): IPilotOperationResult {
-  const db = getSQLiteService().getDatabase();
-  const now = new Date().toISOString();
-
-  if (!exists(pilotId)) {
-    return {
-      success: false,
-      error: `Pilot ${pilotId} not found`,
-      errorCode: PilotErrorCode.NotFound,
-    };
-  }
-
-  try {
+  if (!exists(pilotId)) return pilotNotFound(pilotId);
+  return careerWrite(pilotId, 'add XP', (db, now) => {
     db.prepare(
       `
       UPDATE pilots SET 
@@ -146,16 +129,7 @@ export function addXp(
       WHERE id = ?
     `,
     ).run(amount, amount, now, pilotId);
-
-    return { success: true, id: pilotId };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: `Failed to add XP: ${message}`,
-      errorCode: PilotErrorCode.DatabaseError,
-    };
-  }
+  });
 }
 
 export function spendXp(
@@ -163,17 +137,8 @@ export function spendXp(
   amount: number,
   getById: (id: string) => IPilot | null,
 ): IPilotOperationResult {
-  const db = getSQLiteService().getDatabase();
-  const now = new Date().toISOString();
-
   const pilot = getById(pilotId);
-  if (!pilot) {
-    return {
-      success: false,
-      error: `Pilot ${pilotId} not found`,
-      errorCode: PilotErrorCode.NotFound,
-    };
-  }
+  if (!pilot) return pilotNotFound(pilotId);
 
   if (!pilot.career || pilot.career.xp < amount) {
     return {
@@ -183,20 +148,11 @@ export function spendXp(
     };
   }
 
-  try {
+  return careerWrite(pilotId, 'spend XP', (db, now) => {
     db.prepare(
       `
       UPDATE pilots SET xp = xp - ?, updated_at = ? WHERE id = ?
     `,
     ).run(amount, now, pilotId);
-
-    return { success: true, id: pilotId };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: `Failed to spend XP: ${message}`,
-      errorCode: PilotErrorCode.DatabaseError,
-    };
-  }
+  });
 }

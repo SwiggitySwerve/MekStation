@@ -17,10 +17,8 @@ import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
 import { itemAt } from '@/utils/indexed';
 
 import { isReplayId } from './deleteReplay';
-import {
-  persistEncounterGame,
-  shouldPersistToDisk,
-} from './persistEncounterGame';
+import { persistEncounterGame } from './persistEncounterGame';
+import { shouldPersistToDisk } from './shouldPersistToDisk';
 
 /**
  * The library keys entries by match id, so saving again keeps one entry. False

@@ -23,7 +23,10 @@ import type {
   IProjectCampaignStreamPage,
   ProjectCampaignStreamResult,
 } from '@/lib/campaign/delivery/campaignDeliveryTypes';
-import type { ICampaignGrantStore } from '@/lib/campaign/grants/ICampaignGrantStore';
+import type {
+  ICampaignGrant,
+  ICampaignGrantStore,
+} from '@/lib/campaign/grants/ICampaignGrantStore';
 import type {
   IEventJournal,
   IStoredEvent,
@@ -172,7 +175,10 @@ function refusedResult(): ProjectCampaignStreamResult {
  * Loads one grant, mapping store throws to the typed unavailable
  * error so a driver failure cannot become an empty delivery.
  */
-function loadGrant(store: ICampaignGrantStore, grantId: string) {
+export function loadGrant(
+  store: ICampaignGrantStore,
+  grantId: string,
+): ICampaignGrant | null {
   try {
     return store.getGrant(grantId);
   } catch (error) {

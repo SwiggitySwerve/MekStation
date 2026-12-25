@@ -11,6 +11,7 @@
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
+import { tally } from '../tally';
 import { scanBattles } from './battleLinks';
 import { linkCampaignMembers, scanCampaigns } from './campaignLinks';
 import { scanConstructions, scanDesigns } from './designLinks';
@@ -31,18 +32,6 @@ import {
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const refOrder = (ref: ISqliteRecordRef) =>
   `${ref.store}\u0000${ref.table}\u0000${ref.key}`;
-
-function tally<K extends string>(
-  keys: readonly K[],
-  values: readonly K[],
-): Record<K, number> {
-  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<
-    K,
-    number
-  >;
-  for (const value of values) counts[value] += 1;
-  return counts;
-}
 
 export function inventorySqliteLinks(
   handles: ISqliteLinkHandles,

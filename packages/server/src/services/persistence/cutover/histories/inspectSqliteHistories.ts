@@ -13,6 +13,7 @@
  */
 import { SqliteLinkReader } from '../links/sqliteLinkReader';
 import { SqliteLinkStore } from '../links/sqliteLinkTypes';
+import { tally } from '../tally';
 import { digestOf, SqliteHistoryCollector } from './historyCollector';
 import { inspectHostedHistories } from './hostedHistories';
 import { inspectJournalHistories } from './journalHistories';
@@ -27,18 +28,6 @@ import {
 } from './sqliteHistoryTypes';
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-
-function tally<K extends string>(
-  keys: readonly K[],
-  values: readonly K[],
-): Record<K, number> {
-  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<
-    K,
-    number
-  >;
-  for (const value of values) counts[value] += 1;
-  return counts;
-}
 
 export async function inspectSqliteHistories(
   handles: ISqliteHistoryHandles,

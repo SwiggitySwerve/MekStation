@@ -15,6 +15,7 @@ import {
   type IBrowserInventoryItem,
 } from '@/services/persistence/cutover/browser';
 
+import { tally } from '../tally';
 import { joinCampaigns } from './reconcileCampaigns';
 import {
   block,
@@ -53,18 +54,6 @@ const BROWSER_LINK_RECONCILIATION_LIMITS: readonly string[] = Object.freeze([
   'Vault pilots held by both stores block: no shared content hash exists for them.',
   'Only the campaign handle is read; match-store rows are taken from the link inventory as given.',
 ]);
-
-function tally<K extends string>(
-  keys: readonly K[],
-  values: readonly K[],
-): Record<K, number> {
-  const counts = Object.fromEntries(keys.map((key) => [key, 0])) as Record<
-    K,
-    number
-  >;
-  for (const value of values) counts[value] += 1;
-  return counts;
-}
 
 function blockUpstream(ctx: IJoinContext): void {
   for (const item of ctx.inventory.items) {
