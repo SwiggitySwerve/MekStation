@@ -146,7 +146,7 @@ export function battleFacts(
       value: `${battle.strengthPercent}% of the units ${
         campaign.coopSession
           ? 'you send'
-          : `you start with, at least of ${campaign.forces.get(battle.forceId)?.name ?? 'its own force'}`
+          : `you start with, never less than ${campaign.forces.get(battle.forceId)?.name ?? 'its own force'}`
       }${convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''}`,
     },
     { label: 'Goal', value: battleGoalLabel(battle) },
