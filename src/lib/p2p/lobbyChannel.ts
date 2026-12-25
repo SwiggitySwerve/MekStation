@@ -77,8 +77,6 @@ export interface ILobbyChannel {
 export interface ILobbyChannelOptions {
   readonly localPeerId?: string;
   readonly lobbyMap?: Y.Map<unknown>;
-  readonly getLobbyMap?: () => Y.Map<unknown> | null;
-  readonly matchIdFactory?: () => string;
 }
 
 interface ILobbyRuntime {
@@ -139,10 +137,6 @@ export function createLobbyChannel(
   };
 }
 
-function currentPeerId(runtime: ILobbyRuntime): string {
-  return requireLocalPeerId(runtime.options);
-}
-
 function rejectLobbyIntent(
   runtime: ILobbyRuntime,
   intentId: string,
@@ -177,7 +171,9 @@ function initializeLobbyHost(
   runtime: ILobbyRuntime,
   hostPeerId?: string,
 ): ILobbyState {
-  const state = createInitialLobbyState(hostPeerId ?? currentPeerId(runtime));
+  const state = createInitialLobbyState(
+    hostPeerId ?? requireLocalPeerId(runtime.options),
+  );
   requireLobbyMap(runtime.options).set(LOBBY_STATE_KEY, state);
   return state;
 }
@@ -192,7 +188,7 @@ function joinLobbyGuest(
   if (state.closed)
     return rejectLobbyIntent(runtime, 'lobby:joinGuest', 'lobby-closed');
 
-  const peerId = guestPeerId ?? currentPeerId(runtime);
+  const peerId = guestPeerId ?? requireLocalPeerId(runtime.options);
   if (state.hostPeerId === peerId) return { ok: true, state };
   if (state.guestPeerId && state.guestPeerId !== peerId) {
     return rejectLobbyIntent(runtime, 'lobby:joinGuest', 'lobby-full');
@@ -234,7 +230,7 @@ function updateLobbyLoadout(
   }
 
   const ownerPeerId = getLobbyOwnerForSide(state, side);
-  if (!ownerPeerId || ownerPeerId !== currentPeerId(runtime)) {
+  if (!ownerPeerId || ownerPeerId !== requireLocalPeerId(runtime.options)) {
     return rejectLobbyIntent(
       runtime,
       `lobby:updateLoadout:${side}`,
@@ -264,7 +260,7 @@ function updateLobbyMapConfig(
   if (state.closed) {
     return rejectLobbyIntent(runtime, 'lobby:updateMapConfig', 'lobby-closed');
   }
-  if (state.hostPeerId !== currentPeerId(runtime)) {
+  if (state.hostPeerId !== requireLocalPeerId(runtime.options)) {
     return rejectLobbyIntent(runtime, 'lobby:updateMapConfig', 'host-only');
   }
   return writeLobbyState(runtime, {
@@ -287,7 +283,7 @@ function setLobbyReady(
     return rejectLobbyIntent(runtime, 'lobby:setReady', 'match-started');
   if (state.closed)
     return rejectLobbyIntent(runtime, 'lobby:setReady', 'lobby-closed');
-  if (peerId !== currentPeerId(runtime)) {
+  if (peerId !== requireLocalPeerId(runtime.options)) {
     return rejectLobbyIntent(runtime, 'lobby:setReady', 'unauthorized-slot');
   }
 
@@ -316,7 +312,7 @@ function setLobbyHostSide(
     return rejectLobbyIntent(runtime, 'lobby:setHostSide', 'match-started');
   if (state.closed)
     return rejectLobbyIntent(runtime, 'lobby:setHostSide', 'lobby-closed');
-  if (state.hostPeerId !== currentPeerId(runtime)) {
+  if (state.hostPeerId !== requireLocalPeerId(runtime.options)) {
     return rejectLobbyIntent(runtime, 'lobby:setHostSide', 'host-only');
   }
   return writeLobbyState(runtime, {
@@ -337,7 +333,7 @@ function launchLobby(
   if (state.matchId) return { ok: true, state };
   if (state.closed)
     return rejectLobbyIntent(runtime, 'lobby:launch', 'lobby-closed');
-  if (state.hostPeerId !== currentPeerId(runtime)) {
+  if (state.hostPeerId !== requireLocalPeerId(runtime.options)) {
     return rejectLobbyIntent(runtime, 'lobby:launch', 'host-only');
   }
   if (!canLaunchLobby(state)) {
@@ -345,7 +341,7 @@ function launchLobby(
   }
   return writeLobbyState(runtime, {
     ...state,
-    matchId: matchId ?? runtime.options.matchIdFactory?.() ?? createMatchId(),
+    matchId: matchId ?? createMatchId(),
   });
 }
 
@@ -387,19 +383,16 @@ function handleLobbyPeerDisconnect(
 }
 
 export function readLobbyState(
-  options: Pick<ILobbyChannelOptions, 'lobbyMap' | 'getLobbyMap'> = {},
+  options: Pick<ILobbyChannelOptions, 'lobbyMap'> = {},
 ): ILobbyState | null {
   const state = requireLobbyMap(options).get(LOBBY_STATE_KEY);
   return parseLobbyState(state);
 }
 
 function requireLobbyMap(
-  options: Pick<ILobbyChannelOptions, 'lobbyMap' | 'getLobbyMap'>,
+  options: Pick<ILobbyChannelOptions, 'lobbyMap'>,
 ): Y.Map<unknown> {
-  const lobbyMap =
-    options.lobbyMap ??
-    options.getLobbyMap?.() ??
-    getYMap<unknown>(LOBBY_MAP_NAME);
+  const lobbyMap = options.lobbyMap ?? getYMap<unknown>(LOBBY_MAP_NAME);
 
   if (!lobbyMap) {
     throw new Error('No active lobby Y.Map');

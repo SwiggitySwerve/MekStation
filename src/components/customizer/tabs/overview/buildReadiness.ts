@@ -40,6 +40,7 @@ import {
   flattenErrors,
   noteHeading,
   OVERWEIGHT_FIX,
+  UNDERWEIGHT_FIX,
 } from '@/components/customizer/shared/ValidationSummaryRows';
 import { calculateArmorPercentage } from '@/services/pilot-mech-card/PilotMechCardDataService';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
@@ -229,6 +230,8 @@ function weightSentence(
     return `${over} ${max} limit. ${OVERWEIGHT_FIX}`;
   }
   if (remaining === 0) return `All ${max} used.`;
+  // "Underweight by 2.0 t" already states the amount.
+  if (titled && remaining > 0) return UNDERWEIGHT_FIX;
   return `${formatTons(remaining)} free of ${max}.`;
 }
 

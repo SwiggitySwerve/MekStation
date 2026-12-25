@@ -49,7 +49,7 @@ export enum DamageLevel {
  *   converted into inventory by the processor.
  * - `accepted` — the player took this part and it went into stores. Whole
  *   units stay `awarded`; force or roster membership shows they were taken.
- * - `declined` — candidate has been deliberately skipped (Wave 4 UI).
+ * - `declined` — candidate has been deliberately skipped.
  */
 export type SalvageStatus =
   | 'pending'
@@ -107,8 +107,8 @@ export const RECOVERY_PERCENTAGE_BY_DAMAGE: Readonly<
 
 /**
  * Canonical Campaign Ops C-Bills-per-ton repair cost factor by damage
- * level. These are MVP placeholders sized so unit tests have stable
- * arithmetic; Wave 4 / repair pipeline will tune to canon tables.
+ * level. These are placeholders sized so unit tests have stable
+ * arithmetic, not the values of the canon tables.
  */
 export const REPAIR_COST_PER_TON_BY_DAMAGE: Readonly<
   Record<DamageLevel, number>

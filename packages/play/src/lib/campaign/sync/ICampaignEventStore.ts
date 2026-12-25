@@ -50,13 +50,6 @@ export class CampaignEventSequenceCollisionError extends Error {
 }
 
 /**
- * The persistence boundary for the campaign event log.
- *
- * All methods are async so a future durable implementation can use a
- * network / SQLite backend without changing call sites. The in-memory
- * implementation satisfies the contract via `Promise.resolve`.
- */
-/**
  * Thrown by the host's D10 pipeline when a committed batch's applied
  * digest diverges from the expected digest committed with it: the
  * projection was rebuilt from the journal, nothing was broadcast, and

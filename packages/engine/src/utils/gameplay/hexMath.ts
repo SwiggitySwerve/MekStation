@@ -210,7 +210,11 @@ function lerp(a: number, b: number, t: number): number {
 /**
  * Round cube coordinates to nearest hex.
  */
-function cubeRound(cube: { x: number; y: number; z: number }): ICubeCoordinate {
+export function cubeRound(cube: {
+  x: number;
+  y: number;
+  z: number;
+}): ICubeCoordinate {
   let rx = Math.round(cube.x);
   let ry = Math.round(cube.y);
   let rz = Math.round(cube.z);

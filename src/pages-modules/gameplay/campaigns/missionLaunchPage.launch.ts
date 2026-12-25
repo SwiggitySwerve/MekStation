@@ -28,6 +28,7 @@ import {
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
 import {
   recordCoopMissionOutcome,
@@ -35,6 +36,7 @@ import {
 } from '@/stores/campaign/coopMissionOutcomes';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import {
   contractBattleIds,
@@ -49,7 +51,6 @@ import {
   joinRecordedCoopMission,
   prepareCoopMission,
 } from './missionLaunchPage.coop';
-import { campaignEncounterHref } from './missionLaunchPage.helpers';
 
 export { syncLaunchedMission };
 export type CampaignPageStore = ReturnType<typeof useCampaignStore>;
@@ -208,6 +209,7 @@ async function launchCoopMissionFromPage(
       matchId,
       missionKey,
       ...contractBattleIds(latest.campaign.missions.get(missionKey)),
+      ...lostBattleIds(latest.campaign),
       ...(battle ? [battle.id] : []),
     ],
     prepare: async () => {
@@ -304,8 +306,7 @@ async function launchSinglePlayerMissionFromPage({
       store,
     });
     await router.push(
-      campaignEncounterHref({
-        encounterId,
+      buildEncounterDetailHref(encounterId, {
         campaignId: campaignKey,
         missionId: missionKey,
       }),

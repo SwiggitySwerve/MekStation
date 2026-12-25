@@ -76,8 +76,6 @@ function getLaunchErrorMessage(mode: BattleMode): string {
       return 'Failed to start interactive mode';
     case 'spectator':
       return 'Failed to start spectator mode';
-    default:
-      return 'Failed to launch battle';
   }
 }
 
@@ -89,8 +87,6 @@ function getLaunchErrorLogLabel(mode: BattleMode): string {
       return 'Interactive mode failed:';
     case 'spectator':
       return 'Spectator mode failed:';
-    default:
-      return 'Battle launch failed:';
   }
 }
 

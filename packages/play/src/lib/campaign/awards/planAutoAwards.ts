@@ -44,6 +44,8 @@ export interface IAutoAwardInput {
    * monthly run. Absent = the whole roster.
    */
   readonly participantPilotIds?: readonly string[];
+  /** The battle the awards are for, if one. */
+  readonly matchId?: string;
 }
 
 /**
@@ -205,12 +207,14 @@ export function evaluateAutoAwards(input: IAutoAwardInput): IAwardGrantEvent[] {
  *
  * One entry per awardId: a repeat grant of a stackable award increments
  * `timesEarned` on the existing entry and keeps its first `earnedAt` and
- * context. The award UI keys awards by awardId.
+ * context. The award UI keys awards by awardId. `matchId` is the battle that
+ * earned the grants, kept so that a corrected battle can take them back.
  */
 export function stackAwardGrants(
   pilots: readonly IPilot[],
   campaignId: string,
   grantEvents: readonly IAwardGrantEvent[],
+  matchId?: string,
 ): ReadonlyMap<string, readonly IPilotAward[]> {
   const updated = new Map<string, readonly IPilotAward[]>();
   if (grantEvents.length === 0) return updated;
@@ -222,7 +226,7 @@ export function stackAwardGrants(
     const award: IPilotAward = {
       awardId: event.awardId,
       earnedAt: event.timestamp,
-      context: { campaignId },
+      context: { campaignId, ...(matchId && { matchIds: [matchId] }) },
       timesEarned: 1,
     };
     const existing = grantsByPilotId.get(event.personId);
@@ -243,7 +247,15 @@ export function stackAwardGrants(
       if (held === undefined) {
         awards.push(grant);
       } else {
-        awards[index] = { ...held, timesEarned: held.timesEarned + 1 };
+        const matchIds = [
+          ...(held.context.matchIds ?? []),
+          ...(grant.context.matchIds ?? []),
+        ];
+        awards[index] = {
+          ...held,
+          timesEarned: held.timesEarned + 1,
+          ...(matchIds.length && { context: { ...held.context, matchIds } }),
+        };
       }
     }
     updated.set(pilot.id, awards);
@@ -264,5 +276,6 @@ export function planAutoAwards(
     input.pilots,
     input.campaign.id,
     evaluateAutoAwards(input),
+    input.matchId,
   );
 }

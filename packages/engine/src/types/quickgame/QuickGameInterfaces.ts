@@ -234,7 +234,7 @@ export interface IQuickGameState {
   isDirty: boolean;
   /**
    * Debug `?seed=N` override parsed from the quick-game page's query string
-   * (design D5, mirrors `multiplayerHttpServer.js`'s MP seed parse). Consumed by
+   * (mirrors `multiplayerHttpServer.js`'s MP seed parse). Consumed by
    * `startBattle` / `startSpectatorMode` / `startInteractiveSkirmish` via
    * `createEngineForQuickGame`; `null` (absent/invalid) falls back to
    * `Date.now()`. Not persisted across sessions (excluded from the store's
@@ -277,7 +277,7 @@ export interface IQuickGameActions {
   startGame: () => boolean;
   /**
    * Set (or clear, via `null`) the debug `?seed=N` override read from the
-   * quick-game page's query string (design D5). Consumed internally by the
+   * quick-game page's query string. Consumed internally by the
    * three start actions below via `createEngineForQuickGame`.
    */
   setSeedOverride: (seed: number | null) => void;

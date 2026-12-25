@@ -2,7 +2,7 @@ import type { UnitData } from '../../../packages/engine/src/utils/construction/v
 
 import { EngineType } from '../../../packages/engine/src/types/construction/EngineType';
 import { calculateExplosivePenalties } from '../../../packages/engine/src/utils/construction/battleValueExplosivePenalties';
-import { calculateUnitBV } from '../validate-bv-calculator';
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 
 const unit: UnitData = {
   id: 'split-gauss',

@@ -35,6 +35,7 @@ import {
   getTechBaseBadgeClass,
   getTechBaseShortName,
 } from '@/utils/colors/techBaseColors';
+import { TARGETING_COMPUTER_IDS } from '@/utils/equipment/equipmentConstants';
 import { getTabLabel } from '@/utils/validation/validationNavigation';
 
 import {
@@ -78,6 +79,7 @@ function useComponentValues(): IComponentValues {
   const heatSinkCount = useUnitStore((s) => s.heatSinkCount);
   const armorType = useUnitStore((s) => s.armorType);
   const enhancement = useUnitStore((s) => s.enhancement);
+  const equipment = useUnitStore((s) => s.equipment);
 
   return useMemo(() => {
     const engineDef = getEngineDefinition(engineType);
@@ -103,7 +105,10 @@ function useComponentValues(): IComponentValues {
       gyro: gyroDef?.name ?? 'Standard',
       engine: `${engineDef?.name ?? 'Standard Fusion'} ${engineRating}`,
       heatsink: `${heatSinkCount} ${heatSinkDef?.name ?? 'Single'}`,
-      targeting: 'None',
+      targeting:
+        equipment.find((item) =>
+          TARGETING_COMPUTER_IDS.includes(item.equipmentId),
+        )?.name ?? 'None',
       myomer: myomerName,
       movement: movementName,
       armor: armorDef?.name ?? 'Standard',
@@ -117,6 +122,7 @@ function useComponentValues(): IComponentValues {
     heatSinkCount,
     armorType,
     enhancement,
+    equipment,
   ]);
 }
 

@@ -7,6 +7,9 @@ import type {
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
 import { GameEventType, MovementType } from '@/types/gameplay';
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
+import { hexDistance } from '@/utils/gameplay/hexMath';
+import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { missionExitEdge } from '@/utils/gameplay/objectives/battleMission';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
 
@@ -58,7 +61,6 @@ import {
   weighedAgainstShooting,
 } from './BotPlayerPhysical';
 import {
-  computeMovementHeat,
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
 } from './BotPlayerRetreatSignals';
@@ -578,7 +580,7 @@ export class BotPlayer implements IAIPlayer {
     return applyHeatBudget(
       weapons,
       attacker.heat,
-      computeMovementHeat(attacker.movementType, attacker.hexesMoved),
+      calculateMovementHeat(attacker.movementType, attacker.hexesMoved),
       heatBudgetBeforeSinks(attacker, this.behavior),
     );
   }
@@ -643,11 +645,9 @@ export class BotPlayer implements IAIPlayer {
     const meleeTargets = targets.filter((target) => {
       if (target.destroyed) return false;
       if (target.unitId === attacker.unitId) return false;
-      const dq = target.position.q - attacker.position.q;
-      const dr = target.position.r - attacker.position.r;
-      const ds = -dq - dr;
-      const distance = (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
-      return distance <= MELEE_RANGE_HEXES;
+      return (
+        hexDistance(attacker.position, target.position) <= MELEE_RANGE_HEXES
+      );
     });
 
     if (meleeTargets.length === 0) return null;
@@ -667,17 +667,7 @@ export class BotPlayer implements IAIPlayer {
     const bestAttack = chooseBestPhysicalAttack(
       tonnage,
       piloting,
-      {
-        engineHits: 0,
-        gyroHits: 0,
-        sensorHits: 0,
-        lifeSupport: 0,
-        cockpitHit: false,
-        actuators: {},
-        weaponsDestroyed: [],
-        heatSinksDestroyed: 0,
-        jumpJetsDestroyed: 0,
-      },
+      DEFAULT_COMPONENT_DAMAGE,
       {
         attackerProne: false,
         heat: attacker.heat,

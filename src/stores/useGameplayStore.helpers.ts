@@ -10,7 +10,6 @@ import {
   IGameplayUIState,
   IUnitToken,
   IWeaponStatus,
-  GAME_PHASE_ORDER,
   GamePhase,
   GameSide,
   type IAttackIntentState,
@@ -164,26 +163,12 @@ export function advanceInteractivePhaseLogic(
     return;
   }
 
-  advanceKnownInteractivePhase(interactiveSession);
+  // Every phase advances through the interactive session, PhysicalAttack
+  // included: leaving it resolves the declared physical attacks, and without it
+  // the UI's Physical advance was a silent no-op.
+  interactiveSession.advancePhase();
   resetInteractiveSelection(interactiveSession, state, set);
 }
-
-function advanceKnownInteractivePhase(
-  interactiveSession: InteractiveSession,
-): void {
-  const advanceablePhases: ReadonlySet<GamePhase> =
-    ADVANCEABLE_INTERACTIVE_PHASES;
-  if (advanceablePhases.has(interactiveSession.getState().phase)) {
-    interactiveSession.advancePhase();
-  }
-}
-
-// Every phase advances through the interactive session, PhysicalAttack
-// included: leaving it resolves the declared physical attacks, and without it
-// the UI's Physical advance was a silent no-op.
-const ADVANCEABLE_INTERACTIVE_PHASES: ReadonlySet<GamePhase> = new Set(
-  GAME_PHASE_ORDER,
-);
 
 function resetInteractiveSelection(
   interactiveSession: InteractiveSession,

@@ -1,7 +1,7 @@
 /**
  * Player Identity Types
  *
- * Wave 2 of Phase 4 (multiplayer foundation). Defines the on-the-wire
+ * Defines the on-the-wire
  * shapes for player references, signed bearer tokens, and stored player
  * profiles. Every shape is paired with a zod schema so REST + WS
  * boundaries can validate before trusting.

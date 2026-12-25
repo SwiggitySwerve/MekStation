@@ -23,8 +23,6 @@ import type {
 
 import {
   BEHAVIOR_GOAL_PINS,
-  defaultCheckCatalog,
-  evaluateProductionDesign,
   type BehaviorProbeStatus,
   type IRulePin,
   type IValidationOutcome,
@@ -473,15 +471,12 @@ const ARMOR_PROBE_CONFIG: IBoundaryProbeConfig<
   consumerCellIds: ARMOR_CONSUMER_CELL_IDS,
   nonConsumerReasons: NON_CONSUMER_REASONS,
   rulePins: ARMOR_RULE_PINS,
-  cellSpecs: CELL_DESIGN_SPECS,
   builders: SUBTYPE_ARMOR_BUILDERS,
   probeName: 'armor',
   errorLabel: 'an armor-limit',
   nonMatchStatus: 'non-armor-rejection',
   nonMatchLabel: 'non-armor',
   isSpecificError: isArmorLimitError,
-  defaultCheckCatalog,
-  evaluateProductionDesign,
   toObservation: (base, armorErrors, nonArmorErrors) => ({
     ...base,
     armorErrors,

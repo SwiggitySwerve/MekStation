@@ -245,6 +245,29 @@ describe('Overview build readiness', () => {
     expect(rows.armor.label).toBe('Armor');
   });
 
+  it('names unused tonnage as a legal warning', () => {
+    const { weight } = byId(
+      getReadinessRows(
+        balanced,
+        resultOf(
+          [],
+          [
+            issue(
+              ValidationCategory.WEIGHT,
+              UnitValidationSeverity.WARNING,
+              'Unit is under its tonnage by 4.0 tons (96.0/100 tons)',
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(weight).toMatchObject({
+      label: 'Underweight by 4.0 t',
+      status: 'warning',
+      sentence: 'Legal, but there is room for equipment or armor.',
+    });
+  });
+
   it('keeps the row label when a row holds several issues', () => {
     const rows = byId(
       getReadinessRows(

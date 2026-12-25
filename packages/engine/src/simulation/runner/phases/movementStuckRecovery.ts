@@ -35,6 +35,7 @@ export function runStuckRecoveryRolls(options: {
   readonly gameId: string;
   readonly grid: IHexGrid;
   readonly d6Roller: D6Roller;
+  readonly optionalRules: readonly string[] | undefined;
 }): IGameState {
   let currentState = options.currentState;
   for (const unitId of stuckUnitIdsForRecovery(currentState.units)) {
@@ -49,6 +50,7 @@ function rollStuckRecovery(options: {
   readonly gameId: string;
   readonly grid: IHexGrid;
   readonly d6Roller: D6Roller;
+  readonly optionalRules: readonly string[] | undefined;
   readonly unitId: string;
 }): IGameState {
   const { currentState, d6Roller, events, gameId, grid, unitId } = options;
@@ -77,6 +79,7 @@ function rollStuckRecovery(options: {
     piloting,
     componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     d6Roller,
+    optionalRules: options.optionalRules,
   });
   events.push(
     createPSRResolvedEvent({

@@ -255,7 +255,7 @@ function quantityEntry(
       status: 'failed-local',
       reason: fact.failure,
     };
-  const compared = compareVerifierNumber(java.value, fact.values[key], 'raw');
+  const compared = compareVerifierNumber(java.value, fact.values[key]);
   return {
     key,
     unit,

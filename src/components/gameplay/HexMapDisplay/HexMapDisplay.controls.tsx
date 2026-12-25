@@ -177,7 +177,7 @@ export function MapControls(props: MapControlsProps): React.ReactElement {
         onFocusCapture={rememberFocus}
       >
         {surface.fullscreen && (
-          <BattleFullscreenButton fullscreen={surface.fullscreen} iconOnly />
+          <BattleFullscreenButton fullscreen={surface.fullscreen} />
         )}
         {!boardOverridden && <ZoomButtons interaction={interaction} />}
       </div>

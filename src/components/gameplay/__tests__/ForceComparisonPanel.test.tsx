@@ -122,6 +122,22 @@ describe('ForceComparisonPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('expands once both summaries arrive after it mounts', () => {
+    const { rerender } = render(
+      <ForceComparisonPanel player={null} opponent={null} />,
+    );
+    rerender(
+      <ForceComparisonPanel
+        player={makeSummary(GameSide.Player)}
+        opponent={makeSummary(GameSide.Opponent)}
+      />,
+    );
+    expect(screen.getByTestId('force-comparison-toggle')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
   it('shows the warning icon when any delta is high severity', () => {
     render(
       <ForceComparisonPanel

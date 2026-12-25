@@ -83,11 +83,15 @@ export function flattenErrors(
 }
 
 const OVERWEIGHT_MESSAGE = /exceeds maximum tonnage by ([\d.]+) t\b/i;
+const UNDERWEIGHT_MESSAGE = /under its tonnage by ([\d.]+) t\b/i;
 /**
  * The one fix sentence for an overweight unit, used by the status panel (in
  * place of the rule's own suggestion) and the Overview readiness row.
  */
 export const OVERWEIGHT_FIX = 'Remove equipment or armor.';
+/** The same for a unit with tonnage left, which stays legal. */
+export const UNDERWEIGHT_FIX =
+  'Legal, but there is room for equipment or armor.';
 /** Messages this short read well as the heading itself. */
 const HEADING_MESSAGE_LENGTH = 64;
 
@@ -95,8 +99,8 @@ const HEADING_MESSAGE_LENGTH = 64;
  * Plain heading for a rule result plus the explanation shown beneath it.
  * Wording only: the amount comes from the rule's own message, never
  * recomputed here. Short single-sentence messages are their own heading.
- * Overweight states its amount once, in the heading (no full stop, like the
- * other headings), so its body is only the fix (`OVERWEIGHT_FIX`, the same
+ * Overweight and underweight state their amount once, in the heading (no full
+ * stop, like the other headings), so the body is only the fix (the same
  * sentence the readiness row ends with) instead of repeating the amount.
  */
 export function describeIssue(error: IUnitValidationError): {
@@ -111,6 +115,12 @@ export function describeIssue(error: IUnitValidationError): {
     return {
       heading: overweightHeading(formatTons(Number(overweight[1]))),
       fix: OVERWEIGHT_FIX,
+    };
+  const underweight = UNDERWEIGHT_MESSAGE.exec(message);
+  if (underweight)
+    return {
+      heading: `Underweight by ${formatTons(Number(underweight[1]))}`,
+      fix: UNDERWEIGHT_FIX,
     };
   if (
     message.length <= HEADING_MESSAGE_LENGTH &&

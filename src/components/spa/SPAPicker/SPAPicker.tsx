@@ -20,6 +20,7 @@ import { SPAItem } from './SPAItem';
 import {
   SPA_ALL_SOURCES,
   SPA_CATEGORY_LABELS,
+  type SPAPickerMode,
   type SPAPickerProps,
 } from './types';
 
@@ -182,7 +183,7 @@ function SPAList({
   onSelect,
 }: {
   readonly visible: readonly ISPADefinition[];
-  readonly mode: SPAPickerProps['mode'];
+  readonly mode: SPAPickerMode;
   readonly excludedSet: ReadonlySet<string>;
   readonly availableXP: number | undefined;
   readonly onSelect: (
@@ -196,7 +197,7 @@ function SPAList({
         <SPAItem
           key={spa.id}
           spa={spa}
-          mode={mode ?? 'browse'}
+          mode={mode}
           excluded={excludedSet.has(spa.id)}
           unaffordable={isUnaffordable(spa, availableXP)}
           onSelect={onSelect}
@@ -273,13 +274,6 @@ export function SPAPicker({
     });
   };
 
-  const handleItemSelect = useCallback(
-    (spa: ISPADefinition, designation?: ISPADesignation) => {
-      onSelect(spa, designation);
-    },
-    [onSelect],
-  );
-
   return (
     <div
       className="flex flex-col gap-3"
@@ -321,7 +315,7 @@ export function SPAPicker({
             mode={mode}
             excludedSet={excludedSet}
             availableXP={availableXP}
-            onSelect={handleItemSelect}
+            onSelect={onSelect}
           />
         )}
       </TabPanel>

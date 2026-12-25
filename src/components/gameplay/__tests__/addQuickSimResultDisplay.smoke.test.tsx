@@ -286,6 +286,29 @@ describe('TurnCountHistogram', () => {
     expect(rows.length).toBe(8);
   });
 
+  it('does not pile small per-bucket shares into the last bar', () => {
+    render(
+      <TurnCountHistogram
+        stats={{
+          mean: 20,
+          median: 20,
+          p25: 10,
+          p75: 30,
+          p90: 36,
+          min: 0,
+          max: 40,
+        }}
+        successfulRuns={5}
+      />,
+    );
+    const counts = within(screen.getByTestId('turn-count-histogram-table'))
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => Number(row.lastElementChild!.textContent));
+    expect(counts.reduce((sum, count) => sum + count, 0)).toBe(5);
+    expect(counts[counts.length - 1]).toBeLessThanOrEqual(1);
+  });
+
   it('renders the empty state when fewer than 2 successful runs', () => {
     render(
       <TurnCountHistogram

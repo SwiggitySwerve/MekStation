@@ -66,6 +66,7 @@ export function runMovementPhase(options: {
     gameId,
     grid,
     d6Roller,
+    optionalRules,
   });
 
   for (const unitId of runnerTurnOrder(currentState)) {

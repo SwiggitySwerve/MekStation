@@ -26,8 +26,6 @@ import {
   type IPreparedEncounterForecast,
 } from './encounterForecast';
 
-export const DEFAULT_RUN_COUNT = 100;
-
 type PreparedQuickSimBattle = {
   readonly battle: IQuickResolveBattleConfig | null;
   readonly isPreparing: boolean;

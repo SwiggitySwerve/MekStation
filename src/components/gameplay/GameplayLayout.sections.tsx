@@ -233,6 +233,8 @@ export function RecordSheetBody({
   const unitId = selectedUnitId ?? '';
   return (
     <RecordSheetDisplay
+      // A new sheet per unit, so its counts start at that unit's history.
+      key={unitId}
       unitName={selectedUnitInfo.name}
       designation={selectedUnitFromSession.unitRef}
       state={selectedUnit}

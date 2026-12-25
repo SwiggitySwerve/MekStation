@@ -16,6 +16,8 @@
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 import type { GameSide } from '@/types/gameplay';
 
+import { cubeRound, cubeToAxial } from '@/utils/gameplay/hexMath';
+
 import type { IFireAssignment } from './AIFireCoordinator';
 import type {
   IObjectiveLancePlan,
@@ -122,32 +124,9 @@ export function computeLanceCentroid(
     sumQ += unit.position.q;
     sumR += unit.position.r;
   }
-  const meanQ = sumQ / living.length;
-  const meanR = sumR / living.length;
-
-  // Axial -> cube, round, repair the largest-error component.
-  const x = meanQ;
-  const z = meanR;
-  const y = -x - z;
-
-  let rx = Math.round(x);
-  let ry = Math.round(y);
-  let rz = Math.round(z);
-
-  const dx = Math.abs(rx - x);
-  const dy = Math.abs(ry - y);
-  const dz = Math.abs(rz - z);
-
-  if (dx > dy && dx > dz) {
-    rx = -ry - rz;
-  } else if (dy > dz) {
-    ry = -rx - rz;
-  } else {
-    rz = -rx - ry;
-  }
-
-  // Cube -> axial: q = x, r = z.
-  return { q: rx, r: rz };
+  const x = sumQ / living.length;
+  const z = sumR / living.length;
+  return cubeToAxial(cubeRound({ x, y: -x - z, z }));
 }
 
 /**

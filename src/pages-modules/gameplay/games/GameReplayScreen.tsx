@@ -45,10 +45,6 @@ interface IReplaySummary {
   readonly maxTurn: number | undefined;
 }
 
-function useReplaySummary(events: readonly IGameEvent[]): IReplaySummary {
-  return useMemo(() => summarizeEvents(events), [events]);
-}
-
 function summarizeEvents(events: readonly IGameEvent[]): IReplaySummary {
   if (events.length === 0) {
     return { count: 0, minTurn: undefined, maxTurn: undefined };
@@ -122,7 +118,10 @@ export function GameReplayScreen({
     mapId: 'replay',
   });
   const currentLine = useReplayCurrentLine(namedEvents, replay.currentIndex);
-  const uploadSummary = useReplaySummary(directEvents);
+  const uploadSummary = useMemo(
+    () => summarizeEvents(directEvents),
+    [directEvents],
+  );
   const battleRules = useReplayBattleRules(recording?.events ?? null);
   useReplayKeyboardBindings({
     replay,

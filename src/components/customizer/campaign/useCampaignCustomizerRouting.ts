@@ -4,7 +4,7 @@ import type { ParsedUrlQuery } from 'querystring';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 
-import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
+import type { CustomizerRouteTabId } from '@/hooks/useCustomizerRouter';
 import type { TabInfo, TabManagerState } from '@/stores/useTabManagerStore';
 
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
@@ -54,7 +54,7 @@ interface UseCampaignCustomizerRoutingArgs {
   readonly isHydrated: boolean;
   readonly nextRouter: NextRouter;
   readonly routerIsReady: boolean;
-  readonly routerTabId: CustomizerTabId;
+  readonly routerTabId: CustomizerRouteTabId;
   readonly selectTab: TabManagerState['selectTab'];
   readonly setLastSubTab: TabManagerState['setLastSubTab'];
   readonly tabs: readonly TabInfo[];

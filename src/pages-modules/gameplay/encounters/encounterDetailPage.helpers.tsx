@@ -34,7 +34,6 @@ type RawForceIds = {
 } | null;
 
 type EncounterTemplate = (typeof SCENARIO_TEMPLATES)[number] | null;
-type QuickResolvePrep = QuickResolvePrepResult;
 
 export function getEncounterTemplate(
   templateType: string | undefined,
@@ -158,7 +157,7 @@ export function EncounterDetailBody({
   readonly canLaunch: boolean;
   readonly isBattleLocked: boolean;
   readonly rawForceIds: RawForceIds;
-  readonly quickResolve: QuickResolvePrep;
+  readonly quickResolve: QuickResolvePrepResult;
   readonly quickResolveResult: IBatchResult | null;
   readonly showDeleteConfirm: boolean;
   readonly showGenerateModal: boolean;
@@ -277,7 +276,7 @@ function QuickResolveSummary({
   readonly canLaunch: boolean;
   readonly encounterId: string;
   readonly isBattleLocked: boolean;
-  readonly quickResolve: QuickResolvePrep;
+  readonly quickResolve: QuickResolvePrepResult;
   readonly quickResolveResult: IBatchResult | null;
   readonly quickSimHref?: string;
 }): React.ReactElement | null {

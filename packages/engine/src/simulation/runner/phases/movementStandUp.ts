@@ -178,6 +178,7 @@ function resolveRunnerStandUpAttempt(
       criticalSlotManifest:
         options.manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest,
     }),
+    optionalRules: options.optionalRules,
   });
   const modifiers = result.modifiers.reduce(
     (total, modifier) => total + modifier.value,

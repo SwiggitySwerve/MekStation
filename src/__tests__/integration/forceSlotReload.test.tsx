@@ -378,7 +378,11 @@ describe('one change on the force page', () => {
     });
     await pickBoForSlotTwo();
     await waitFor(() => expect(mockToast).toHaveBeenCalled());
-    expect(screen.getByText('Failed to fetch')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'The forces could not be loaded. Check that MekStation is running, then try again.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText('Ada')).toBeInTheDocument();
     expectStoreIsFresh();
 

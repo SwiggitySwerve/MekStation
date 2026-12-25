@@ -227,7 +227,7 @@ it('offers a retry when the history cannot load', async () => {
 
   override = () => null;
   await userEvent.click(
-    screen.getByRole('button', { name: 'Retry Version History' }),
+    screen.getByRole('button', { name: 'Try Again: Version History' }),
   );
   expect(await row(1)).toBeInTheDocument();
 });

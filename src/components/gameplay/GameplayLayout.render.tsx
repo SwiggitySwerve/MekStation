@@ -48,6 +48,7 @@ import { BattleSidesProvider } from './battleSidesContext';
 import { C3NetworkOrder } from './C3NetworkOrder';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
 import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
+import { ElectedSpottersProvider } from './ElectedSpotters';
 import { unitToFly } from './FlightOrders/flightOrders.model';
 import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
 import { RecordSheetOrInspector } from './GameplayLayout.desktopRightTray';
@@ -59,7 +60,6 @@ import { GameplayMainContentArea } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
 import { GameplayTopBand } from './GameplayLayout.topBand';
 import { viewerSideOf } from './GameplayLayout.types';
-import { TacticalCommandShell } from './TacticalCommandShell';
 import { TacticalTurnRail } from './TacticalTurnRail';
 import { LocalTurnBar } from './turnSequence/LocalTurnBar';
 
@@ -431,11 +431,7 @@ export function GameplayLayoutView(
   );
   return (
     <BattleSidesProvider units={session.units}>
-      <TacticalCommandShell
-        viewerPlayerId={localFogPlayerId}
-        shellMode={shellMode}
-        sessionId={session.id}
-      >
+      <ElectedSpottersProvider>
         <div
           className={`bg-surface-base flex h-full min-h-0 flex-col ${liveControls ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'} ${className}`}
           data-testid="gameplay-layout"
@@ -484,7 +480,7 @@ export function GameplayLayoutView(
             </>
           )}
         </div>
-      </TacticalCommandShell>
+      </ElectedSpottersProvider>
     </BattleSidesProvider>
   );
 }

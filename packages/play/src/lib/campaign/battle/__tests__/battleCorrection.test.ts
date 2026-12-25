@@ -1,0 +1,152 @@
+import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
+
+import { planOutcomeUnitWrites } from '@/lib/campaign/battleUnitManifest';
+import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
+import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import {
+  COMBAT_OUTCOME_VERSION,
+  CombatEndReason,
+  PilotFinalStatus,
+  UnitFinalStatus,
+} from '@/types/combat/CombatOutcome';
+import { GameSide } from '@/types/gameplay';
+
+import {
+  battleResultSummary,
+  campaignBeforeBattle,
+  canSpare,
+  correctedOutcome,
+} from '../battleCorrection';
+
+const WHOLE = { CT: 10 };
+const LIMITS = {
+  unitMaxStates: {
+    ours: {
+      unitId: 'ours',
+      maxArmorPerLocation: WHOLE,
+      maxStructurePerLocation: WHOLE,
+      maxAmmoPerBin: { 'bin-1': 24 },
+    },
+  },
+};
+
+function lost(unitId: string, side: GameSide) {
+  return {
+    unitId,
+    side,
+    destroyed: true,
+    finalStatus: UnitFinalStatus.Destroyed,
+    armorRemaining: { CT: 0 },
+    internalsRemaining: { CT: 0 },
+    destroyedLocations: ['CT'],
+    destroyedComponents: [],
+    heatEnd: 9,
+    ammoRemaining: { 'bin-1': 3 },
+    exitReason: 'ejected' as const,
+    pilotState: {
+      conscious: true,
+      wounds: 2,
+      killed: false,
+      finalStatus: PilotFinalStatus.Wounded,
+    },
+  };
+}
+
+const outcome = {
+  version: COMBAT_OUTCOME_VERSION,
+  matchId: 'match-1',
+  contractId: null,
+  scenarioId: null,
+  endReason: CombatEndReason.Destruction,
+  capturedAt: '3025-01-05T00:00:00.000Z',
+  report: {
+    version: 1,
+    matchId: 'match-1',
+    winner: GameSide.Opponent,
+    reason: 'destruction',
+    turnCount: 4,
+    units: [],
+    mvpUnitId: null,
+    log: [],
+  },
+  unitDeltas: [lost('ours', GameSide.Player), lost('foe', GameSide.Opponent)],
+} as unknown as IAppliedCombatOutcome;
+
+const delta = (of: IAppliedCombatOutcome, unitId: string) =>
+  of.unitDeltas.find((entry) => entry.unitId === unitId)!;
+
+it('gives a spared company unit back as its design has it', () => {
+  const next = correctedOutcome(outcome, { units: { ours: 'spared' } }, LIMITS);
+  expect(delta(next, 'ours')).toMatchObject({
+    destroyed: false,
+    finalStatus: UnitFinalStatus.Intact,
+    armorRemaining: WHOLE,
+    destroyedLocations: [],
+    ammoRemaining: { 'bin-1': 24 },
+    pilotState: { wounds: 2 },
+  });
+  expect(delta(next, 'ours')).not.toHaveProperty('exitReason');
+  expect(battleResultSummary(next).companyUnitsDestroyed).toBe(0);
+});
+
+it('leaves a spared enemy neither wreck nor prisoner', () => {
+  const next = correctedOutcome(outcome, { units: { foe: 'spared' } }, {});
+  expect(delta(next, 'foe')).toMatchObject({
+    destroyed: false,
+    exitReason: 'retreated',
+  });
+});
+
+it('cannot take back damage from an unknown condition', () => {
+  expect(canSpare(delta(outcome, 'ours'), outcome, {})).toBe(false);
+  expect(() =>
+    correctedOutcome(outcome, { units: { ours: 'spared' } }, {}),
+  ).toThrow('does not know the condition');
+});
+
+it('ends the battle in a way that fits the winner', () => {
+  expect(correctedOutcome(outcome, { winner: 'draw' }, LIMITS)).toMatchObject({
+    endReason: CombatEndReason.TurnLimit,
+    report: { winner: 'draw', reason: 'turn_limit' },
+  });
+  expect(
+    correctedOutcome(outcome, { winner: GameSide.Player }, LIMITS),
+  ).toMatchObject({
+    endReason: CombatEndReason.Destruction,
+    report: { winner: GameSide.Player },
+  });
+});
+
+it('kills a pilot at six hits and refuses more', () => {
+  const next = correctedOutcome(outcome, { pilotHits: { ours: 6 } }, LIMITS);
+  expect(delta(next, 'ours').pilotState).toMatchObject({
+    killed: true,
+    finalStatus: PilotFinalStatus.KIA,
+  });
+  expect(() =>
+    correctedOutcome(outcome, { pilotHits: { ours: 7 } }, LIMITS),
+  ).toThrow('0 to 6 hits');
+  expect(() =>
+    correctedOutcome(outcome, { units: { stranger: 'destroyed' } }, LIMITS),
+  ).toThrow('stranger did not fight');
+});
+
+// Older battles hold units no launch recorded; they counted without them.
+it('counts a battle again whose unit was never identified', () => {
+  const { body } = buildSerializedCampaign(buildPopulatedCampaign(), 'here', 1);
+  const next = campaignBeforeBattle({
+    saved: body,
+    current: { ...body, processedBattleIds: ['match-1'] },
+    outcomes: [{ ...outcome, unitManifest: {} }],
+    matchId: 'match-1',
+    correction: { winner: 'draw' },
+    reason: 'Wrong.',
+    nowIso: '2026-12-24T00:00:00.000Z',
+  });
+  const [waiting] = next.pendingBattleOutcomes!;
+  const plan = planOutcomeUnitWrites(next, waiting);
+  expect(plan.errors).toEqual([]);
+  expect(plan.unapplied.map(({ delta: { unitId } }) => unitId)).toEqual([
+    'ours',
+  ]);
+});
