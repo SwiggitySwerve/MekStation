@@ -1,7 +1,7 @@
 import { EquipmentBehaviorFlag } from '@/types/enums/EquipmentFlag';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { getNativeAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
+import { ammoTypeAndRack } from '@/utils/construction/nativeAmmoGroup';
 
 import { isOfTechBase } from './equipmentTechSide';
 
@@ -128,7 +128,7 @@ export function needsNoLauncher(round: Pick<IEquipmentItem, 'id'>): boolean {
 
 /** MegaMek's ammunition type and rack size, the same for launcher and round. */
 function rackOf(item: IEquipmentItem): string | undefined {
-  return getNativeAmmoBVGroup(item.id) ?? getNativeAmmoBVGroup(item.name);
+  return ammoTypeAndRack(item.id) ?? ammoTypeAndRack(item.name);
 }
 
 /** The matcher of every weapon in a catalog, made once per catalog. */
