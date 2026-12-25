@@ -1284,7 +1284,9 @@ function ammoCompatibilityGapClass(
   }
   if (
     ammo.category === 'Artillery' ||
-    /\barrow|long tom|sniper|thumper/i.test(text)
+    // The air-to-air Arrow hangs on a bomb point; it is no artillery round.
+    (ammo.id !== 'air-to-air-arrow' &&
+      /\barrow|long tom|sniper|thumper/i.test(text))
   ) {
     return 'unsupported-artillery-ammo';
   }
