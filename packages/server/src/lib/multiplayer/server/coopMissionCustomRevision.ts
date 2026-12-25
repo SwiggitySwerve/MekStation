@@ -15,6 +15,7 @@ export type CoopCustomRevisionResult =
       readonly kind: 'refused';
       /** `unit-ref`: the request names another design than the roster. */
       readonly reason: 'unit-ref' | 'revision';
+      readonly unitId: string;
       readonly message: string;
     };
 
@@ -47,6 +48,7 @@ export function pinCoopCustomRevisions(
       return {
         kind: 'refused',
         reason: 'unit-ref',
+        unitId: unit.unitId,
         message: `Deploying unit ${unit.unitId} does not match its campaign design.`,
       };
     }
@@ -56,6 +58,7 @@ export function pinCoopCustomRevisions(
       return {
         kind: 'refused',
         reason: 'revision',
+        unitId: unit.unitId,
         message: `Deploying unit ${unit.unitId} has a malformed assigned revision.`,
       };
     }
@@ -65,6 +68,7 @@ export function pinCoopCustomRevisions(
       return {
         kind: 'refused',
         reason: 'revision',
+        unitId: unit.unitId,
         message: `Deploying unit ${unit.unitId} needs revision ${version}, which is unavailable.`,
       };
     }

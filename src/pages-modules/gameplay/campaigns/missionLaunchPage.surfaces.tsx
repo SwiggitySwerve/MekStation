@@ -19,10 +19,13 @@ import {
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import { RulesLevel } from '@/types/enums/RulesLevel';
+import { titleWords } from '@/utils/formatting/titleWords';
 import { generateUUID } from '@/utils/uuid';
 
 import { MissionReadinessPanel } from '../../../components/campaign/missionLaunchReadinessPanel';
 import { battleFacts } from './missionContractDisplay';
+import { groundWords, MissionGroundControl } from './MissionGroundControl';
+import { type MissionGround, missionMap } from './missionLaunchPage.helpers';
 import { MissionRefitReturnStatus } from './MissionRefitReturnStatus';
 
 interface ISinglePlayerMissionLaunchSurfaceProps {
@@ -42,6 +45,9 @@ interface ISinglePlayerMissionLaunchSurfaceProps {
 
 interface ICoopMissionLaunchSurfaceProps {
   readonly battle?: IContractBattle;
+  /** The ground the host chose; null: the mission's own. */
+  readonly ground: MissionGround | null;
+  readonly onGroundChange: (ground: MissionGround | null) => void;
   readonly breadcrumbs: BreadcrumbItem[];
   readonly isLaunching: boolean;
   readonly dayAdvanceInFlight: boolean;
@@ -172,6 +178,8 @@ export function SinglePlayerMissionLaunchSurface({
 
 export function CoopMissionLaunchSurface({
   battle,
+  ground,
+  onGroundChange,
   breadcrumbs,
   isLaunching,
   dayAdvanceInFlight,
@@ -218,7 +226,19 @@ export function CoopMissionLaunchSurface({
           <CampaignFactList
             className="max-w-xl"
             data-testid="coop-launch-battle"
-            facts={battleFacts(battle, loadedCampaign.forces)}
+            facts={battleFacts(battle, loadedCampaign.forces, (own) =>
+              guest
+                ? `${own}, Unless the Host Changes It`
+                : groundWords(ground, own),
+            )}
+          />
+        )}
+        {!guest && (
+          <MissionGroundControl
+            ground={ground}
+            own={titleWords(missionMap(battle).terrain)}
+            disabled={isLaunching}
+            onChange={onGroundChange}
           />
         )}
         {children}

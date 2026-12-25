@@ -5,7 +5,6 @@ import type {
   IGmCampaignInterventionState,
   IGmCampaignPublicEffect,
   IGmPrivateMetadata,
-  IInterventionConflict,
   IInterventionLedgerCommand,
   IInterventionLedgerImplementer,
   IInterventionLedgerPreview,
@@ -19,11 +18,7 @@ import {
   applyGmCampaignProjectedEffects,
   projectCampaignEffectsForRecord,
 } from './GmCampaignInterventionProjection';
-import {
-  blockedInterventionPreview,
-  isNonEmptyString,
-  isRecord,
-} from './gmInterventionHelpers';
+import { blockedInterventionPreview, isRecord } from './gmInterventionHelpers';
 
 type CampaignPreview = IInterventionLedgerPreview<
   IGmPrivateMetadata,
@@ -109,7 +104,7 @@ export function createGmCampaignInterventionImplementer(
           projected.effect,
           ...(projected.additionalEffects ?? []),
         ],
-        conflicts: normalizeConflicts(command.payload.conflicts),
+        conflicts: [],
       };
     },
     apply(record, state): IGmCampaignInterventionState {
@@ -142,22 +137,6 @@ export function registerGmCampaignInterventionImplementers(
     registerGmCampaignInterventionImplementer(ledger, domain),
   );
   return ledger;
-}
-
-function normalizeConflicts(
-  conflicts: IGmCampaignInterventionCommandPayload['conflicts'] | undefined,
-): readonly IInterventionConflict[] {
-  return (conflicts ?? [])
-    .filter(
-      (conflict) =>
-        isNonEmptyString(conflict.code) && isNonEmptyString(conflict.message),
-    )
-    .map((conflict) => ({
-      code: conflict.code,
-      message: conflict.message,
-      affectedRefs: conflict.affectedRefs,
-      requiresManualTakeover: conflict.requiresManualTakeover,
-    }));
 }
 
 function isCampaignCommandPayload(

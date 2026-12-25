@@ -105,6 +105,8 @@ export function avoidTarget(
       state,
       unit,
       optionalRules: session.config.optionalRules,
+      // TWGameManager.java:5095 adds no terrain.
+      ground: null,
     }) ?? null
   );
 }

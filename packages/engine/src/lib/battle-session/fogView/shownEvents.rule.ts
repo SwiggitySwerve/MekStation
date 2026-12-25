@@ -166,7 +166,7 @@ export function each(rule: IRule): Field {
 }
 
 /** The ids of a list that are own or in sight; no list if none is. */
-export const unitsInSight: Field = (value, cut) => {
+export const unitsInSight = (value: unknown, cut: ICut): unknown => {
   if (!Array.isArray(value)) return undefined;
   const shown = value.filter((id) => cut.knows(id));
   return shown.length > 0 ? shown : undefined;

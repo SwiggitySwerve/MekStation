@@ -51,6 +51,7 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   advancePhase,
@@ -60,7 +61,6 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { buildInteractiveMovementTerrainEvents } from '@/utils/gameplay/gameSessionMovementTerrain';
-import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
@@ -638,7 +638,7 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         pendingConversionStepCount: 1,
         pendingConversionMpCost: 2,
         componentDamage: {
-          ...createDefaultComponentDamage(),
+          ...buildDefaultComponentDamageState(),
           gyroHits: 1,
         },
       });

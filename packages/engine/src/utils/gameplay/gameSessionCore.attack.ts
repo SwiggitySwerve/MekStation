@@ -34,10 +34,7 @@ import {
   appendIndirectFireEvents,
   createDeclaredAttackEvent,
 } from './gameSessionCore.attackEvents';
-import {
-  buildDeclaredAttackToHit,
-  normalizeIndirectFireResolution,
-} from './gameSessionCore.attackToHit';
+import { buildDeclaredAttackToHit } from './gameSessionCore.attackToHit';
 import { appendEvent } from './gameSessionEvents';
 import { isProtoMechSensorUnit } from './protomech/sensorRestrictions';
 import {
@@ -192,7 +189,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     weapons,
     range,
     rangeBracket,
-    indirectFireResolutionInput,
+    indirectFireResolution,
     targetHex,
     targetPartialCover = false,
     interveningTerrainEffects = [],
@@ -210,7 +207,7 @@ export const declareAttack: DeclareAttack = (...args) => {
     weapons,
     range,
     rangeBracket,
-    indirectFireResolutionInput,
+    indirectFireResolution,
     targetHex,
     targetPartialCover,
     interveningTerrainEffects,
@@ -247,9 +244,6 @@ export const declareAttack: DeclareAttack = (...args) => {
       );
       if (invalid) return invalid;
     }
-    const indirect = normalizeIndirectFireResolution(
-      indirectFireResolutionInput,
-    );
     const { weaponsInRange, rangeBlockedReason } = weaponsAtAttackRange(
       session,
       attackerUnit,
@@ -258,7 +252,7 @@ export const declareAttack: DeclareAttack = (...args) => {
       grid,
       distance,
       weapons,
-      indirect?.permitted && indirect.isIndirect,
+      indirectFireResolution?.permitted && indirectFireResolution.isIndirect,
     );
     if (!weaponsInRange.length)
       return appendAttackInvalid(

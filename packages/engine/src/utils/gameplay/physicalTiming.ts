@@ -147,7 +147,6 @@ export function canDodge(unit: IUnitGameState): boolean {
 /** A charge, a death from above or a Street Fighter attack. */
 function hasEarlyAttack(unit: IUnitGameState): boolean {
   return (
-    !unit.isWithdrawing &&
     isPhaseActivationEligible(unit, GamePhase.PhysicalAttack) &&
     (!!movementAttack(unit) || canFightEarly(unit))
   );
@@ -253,11 +252,7 @@ export function participatesInPhysicalWindow(
 ): boolean {
   const { currentState: state } = session;
   if (!state.sequencedTurns) return true;
-  if (
-    unit.isWithdrawing ||
-    !isPhaseActivationEligible(unit, GamePhase.PhysicalAttack)
-  )
-    return false;
+  if (!isPhaseActivationEligible(unit, GamePhase.PhysicalAttack)) return false;
   // MegaMek resolves one physical phase, so a dodge must be open to a unit
   // while an early attack on it can still be answered, and it then is that
   // unit's melee for both windows.

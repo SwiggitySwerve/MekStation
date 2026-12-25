@@ -22,6 +22,7 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveForecast';
+import { forecastPsrTargetNumber } from '@/utils/gameplay/movement/movementCheckForecast';
 import { TACOPS_SPRINT } from '@/utils/gameplay/movement/movementRuleIds';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
@@ -228,11 +229,23 @@ it('adds the ground to the fast sprint roll, not to the booster roll', () => {
       .filter((event) => event.type === GameEventType.PSRTriggered)
       .map((event) => event.payload as IPSRTriggeredPayload)
       .filter((psr) => psr.reasonCode === PSRTrigger.SprintingWithBooster)
-      .map((psr) => [psr.reason, psr.additionalModifier]),
+      .map((psr) => [psr.reason, psr.noGround]),
   ).toEqual([
-    ['Sprinting with MASC or Supercharger', 1],
-    ['Booster used in a sprint', 0],
+    ['Sprinting with MASC or Supercharger', undefined],
+    ['Booster used in a sprint', true],
   ]);
+  const pilot = session.getState().units.p;
+  expect(
+    (pilot.pendingPSRs ?? []).map((psr) =>
+      forecastPsrTargetNumber(psr, {
+        state: pilot,
+        unit: { piloting: 5 },
+        optionalRules: undefined,
+        ground: { grid },
+      }),
+    ),
+    // Both take the sprint's +2; the sand under the last hex counts once.
+  ).toEqual([8, 7]);
 });
 
 it('raises the target number when MASC is used turn after turn', () => {
