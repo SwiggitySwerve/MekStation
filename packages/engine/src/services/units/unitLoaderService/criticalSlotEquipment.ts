@@ -49,6 +49,7 @@ import {
 import { resolveCriticalSlots } from './criticalSlotResolution';
 import { sizeListedDistributedEnhancement } from './distributedEnhancementRecovery';
 import { parseCriticalSlotToken } from './equipmentResolution';
+import { restoreSerializedFrameSlot } from './frameSlotRecovery';
 import { mountedDefinitionFields } from './mountedDefinitionFields';
 import {
   compareSourceCriticalLocations,
@@ -102,13 +103,16 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
   // weapons with the existing owner before it claims its cells.
   const restoredMapped = recalculateTargetingComputers(
     mapped.map((item, index) =>
-      restoreSerializedHeatSink(
+      restoreSerializedFrameSlot(
         itemAt(serialized, index),
-        restoreSerializedCategory(
+        restoreSerializedHeatSink(
           itemAt(serialized, index),
-          item,
-          resolvedByLocation,
-          entries,
+          restoreSerializedCategory(
+            itemAt(serialized, index),
+            item,
+            resolvedByLocation,
+            entries,
+          ),
         ),
       ),
     ),
@@ -361,8 +365,10 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
   }
 
   const equipment = [...placed, ...recovered];
+  const isMarker = ({ kind }: IRecognizedCriticalEntry) =>
+    kind === 'armor-marker' || kind === 'structure-marker';
   for (const entry of sourceCells) {
-    if (summaryComponentKinds.has(entry.kind)) continue;
+    if (summaryComponentKinds.has(entry.kind) || isMarker(entry)) continue;
     for (const mount of recoverCriticalSlotEntries(
       recoveryInputFor(entry, equipment),
     )) {
@@ -373,6 +379,25 @@ export function restoreCriticalSlotEquipmentWithDiagnostics(
       else equipment.push(mount);
     }
   }
+  // One marker cell brings back all slots of its armor or structure type. They
+  // come last and in a fixed order, so a reopened save lists them the same way.
+  equipment.push(
+    ...sourceCells
+      .filter(isMarker)
+      .filter(
+        (cell, index, all) =>
+          all.findIndex(({ kind }) => kind === cell.kind) === index,
+      )
+      .flatMap((entry) =>
+        recoverCriticalSlotEntries(recoveryInputFor(entry, equipment)),
+      )
+      .sort((a, b) =>
+        a.location && b.location
+          ? compareSourceCriticalLocations(a.location, b.location) ||
+            (a.slots?.[0] ?? 0) - (b.slots?.[0] ?? 0)
+          : 0,
+      ),
+  );
   const restoredEquipment = !isOmni
     ? equipment
     : equipment.map((item, index) => {

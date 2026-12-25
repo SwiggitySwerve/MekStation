@@ -7,14 +7,13 @@ import {
   type MechConfiguration,
   getLocationsForConfig,
 } from '@/types/construction/MechConfigurationSystem';
-import { isValidLocationForEquipment } from '@/types/equipment/EquipmentPlacement';
 import { canChangeEquipmentMount } from '@/utils/construction/equipmentMutationPolicy';
 
 import type { ArmActuatorConfig } from './topology';
-import type { SlotAssignment } from './types';
+import type { KeptCell, SlotAssignment } from './types';
 
 import { getAvailableSlotIndices } from './queries';
-import { findEquipmentSlotAssignment } from './splitAllocation';
+import { findEquipmentSlotAssignment, isOpenTo } from './splitAllocation';
 
 export enum PlacementBlock {
   ReadOnly = 'Read-only unit',
@@ -55,7 +54,7 @@ export function getEquipmentPlacementOption(
     ? PlacementBlock.ReadOnly
     : !canChangeEquipmentMount(isOmni, equipment)
       ? PlacementBlock.Fixed
-      : !isValidLocationForEquipment(equipment.equipmentId, location)
+      : !isOpenTo(equipment, location)
         ? PlacementBlock.Restricted
         : !assignment
           ? PlacementBlock.NoSpace
@@ -79,6 +78,7 @@ export interface ISingleLocationLayout {
   readonly armActuators?: ArmActuatorConfig;
   readonly cockpitType?: string;
   readonly isOmni: boolean;
+  readonly keptCells?: readonly KeptCell[];
 }
 
 /** The catalog and quick assignment offer one location at a time.
@@ -102,6 +102,7 @@ export function singleLocationOptions(
         layout.armActuators,
         layout.cockpitType,
         layout.configuration,
+        layout.keptCells,
       ),
       layout.isOmni,
       readOnly,

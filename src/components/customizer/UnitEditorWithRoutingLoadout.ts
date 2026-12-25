@@ -5,6 +5,7 @@ import type {
   LoadoutEquipmentItem,
 } from '@/components/customizer/equipment/GlobalLoadoutTray';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { KeptCell } from '@/utils/construction/slotOperations';
 import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 import { MechLocation } from '@/types/construction';
@@ -37,6 +38,8 @@ interface UseUnitEditorLoadoutOptions {
   gyroType: GyroType;
   cockpitType?: string;
   armActuators?: ArmActuatorConfig;
+  /** Source cells the editor only reads; nothing is placed on them. */
+  keptCells?: readonly KeptCell[];
   removeEquipment: (instanceId: string) => void;
   clearAllEquipment: () => void;
   clearEquipmentLocation: (instanceId: string) => void;
@@ -117,6 +120,7 @@ export function useUnitEditorLoadout({
   clearAllEquipment,
   clearEquipmentLocation,
   updateEquipmentLocation,
+  keptCells,
 }: UseUnitEditorLoadoutOptions): UseUnitEditorLoadoutResult {
   const [selectedEquipmentId, setSelectedEquipmentId] = useState<string | null>(
     null,
@@ -200,6 +204,7 @@ export function useUnitEditorLoadout({
           (candidate) => candidate.instanceId !== instanceId,
         ),
         isOmni,
+        keptCells,
       }).map((option) => ({
         ...option,
         label: option.location,
@@ -220,6 +225,7 @@ export function useUnitEditorLoadout({
       armActuators,
       cockpitType,
       isOmni,
+      keptCells,
     ],
   );
 

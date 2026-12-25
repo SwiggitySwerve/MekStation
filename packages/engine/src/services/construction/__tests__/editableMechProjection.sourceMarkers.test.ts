@@ -9,6 +9,7 @@ import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { draftBeforeFrameSlots } from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
@@ -20,7 +21,7 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 
 import { isSourceMarkerRemoved } from '../editableMechProjection';
 import {
-  load,
+  load as loadUnit,
   bvInput,
 } from './editableMechProjection.sourceMarkers.test-helpers';
 
@@ -56,7 +57,7 @@ const TSM = 'Triple Strength Myomer';
 // MegaMek 48fcb2f64 MekBVCalculator.java:456-497 and reference-full.jsonl.gz.
 describe('a source heat sink kit in a renamed library design', () => {
   it('retains an explicit kit through a portable edit without relying on a unit name', () => {
-    const original = load(RYOKEN);
+    const original = loadUnit(RYOKEN);
     const regular = serializeCustomUnitState(original, {
       id: 'unrelated-source',
       chassis: 'New chassis',
@@ -89,7 +90,7 @@ describe('a source heat sink kit in a renamed library design', () => {
 // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, EquipmentType.java:89,
 // BVCalculator.java:359-420,461-462,1489-1498. Hardened includes rear points.
 describe('patchwork armor in the editor and after a library save', () => {
-  const open = () => load('6-dark-age/standard/Aquagladius AQS-5 MAM');
+  const open = () => loadUnit('6-dark-age/standard/Aquagladius AQS-5 MAM');
   const reopen = (state: UnitState) => {
     const saved = serializeCustomUnitState(state, {
       id: state.id,
@@ -206,7 +207,10 @@ describe('isSourceMarkerRemoved', () => {
   );
 });
 
-describe('the BV input after armor and structure edits', () => {
+// The editor swaps placed slots with the type. A draft from before they were
+// items holds them as read-only cells, which the BV input drops by type.
+describe('the BV input after armor and structure edits of an older draft', () => {
+  const load = (file: string) => draftBeforeFrameSlots(loadUnit(file));
   it('keeps every source-only cell of the unedited Ryoken', () => {
     const state = load(RYOKEN);
     expect(state.bvContext?.sourceOnlySlots?.length).toBeGreaterThan(0);
