@@ -49,12 +49,34 @@ function damagePerTurn({ combatState }: IUnitGameState): number {
   return Math.round(DAMAGE_PER_TROOPER * troopers);
 }
 
+function damageAfter(unit: IUnitGameState, turns: number): number {
+  return damagePerTurn(unit) * Math.min(turns, DEMOLITION_TURNS);
+}
+
 /** What the charge a unit works on would do if it were set now. */
 export function chargeDamage(unit: IUnitGameState): number {
-  return (
-    damagePerTurn(unit) *
-    Math.min(unit.layingCharges?.turns ?? 0, DEMOLITION_TURNS)
-  );
+  return damageAfter(unit, unit.layingCharges?.turns ?? 0);
+}
+
+/**
+ * The charges once the weapon phase is over. One ordered set in it is as large
+ * as the troopers left after its fire make it, and there is none without them
+ * (TWGameManager.java:16850-16880, 29705-29708).
+ */
+export function chargesAfterFire(
+  { demolitionCharges }: IGameState,
+  units: IGameState['units'],
+): Pick<IGameState, 'demolitionCharges'> {
+  if (!demolitionCharges?.some(({ setBy }) => setBy)) return {};
+  return {
+    demolitionCharges: demolitionCharges.flatMap(({ setBy, ...charge }) => {
+      if (!setBy) return [charge];
+      const unit = units[setBy.unitId];
+      const damage =
+        unit && !unit.destroyed ? damageAfter(unit, setBy.turns) : 0;
+      return damage > 0 ? [{ ...charge, damage }] : [];
+    }),
+  };
 }
 
 /** A unit at work on a charge neither moves nor fights (Infantry.java:460). */
@@ -103,7 +125,15 @@ export function stateAfterDemolitionOrder(
         units: withWork(undefined),
         demolitionCharges: [
           ...charges,
-          { hex: unit.position, side: unit.side, damage: chargeDamage(unit) },
+          {
+            hex: unit.position,
+            side: unit.side,
+            damage: chargeDamage(unit),
+            ...(state.phase === GamePhase.WeaponAttack &&
+              unit.layingCharges && {
+                setBy: { unitId, turns: unit.layingCharges.turns },
+              }),
+          },
         ],
       };
     case 'detonate-charges':

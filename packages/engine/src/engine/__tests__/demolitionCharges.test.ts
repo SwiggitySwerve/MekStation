@@ -11,6 +11,10 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  createDamageAppliedEvent,
+  createPhaseChangedEvent,
+} from '@/utils/gameplay/gameEvents';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { createTerrainChangedEvent } from '@/utils/gameplay/gameEvents/status';
 import { appendEvent } from '@/utils/gameplay/gameSession';
@@ -129,6 +133,46 @@ describe('demolition charges', () => {
     battle.nextWeaponPhase();
     expect(cfOf(battle)).toBe('clear');
     expect(demolitionOrders(battle)).toEqual([]);
+  });
+
+  // TWGameManager.java:16850-16880, 29705-29708.
+  it('are as large as the troopers left after the fire of that phase', () => {
+    const settled = (left: number) => {
+      const battle = layFor(battleAt(500), 2);
+      battle.session.giveUnitOrder('attacker', 'set-charges');
+      const log = battle.session.getSession();
+      const { turn, phase, units } = log.currentState;
+      const men = units.attacker.structure.platoon!;
+      const shot = appendEvent(
+        log,
+        createDamageAppliedEvent({
+          gameId: log.id,
+          sequence: log.events.length,
+          turn,
+          phase,
+          unitId: 'attacker',
+          location: 'platoon',
+          damage: men - left,
+          armorRemaining: 0,
+          structureRemaining: left,
+          locationDestroyed: left === 0,
+        }),
+      );
+      return appendEvent(
+        shot,
+        createPhaseChangedEvent(
+          shot.id,
+          shot.events.length,
+          turn,
+          phase,
+          GamePhase.PhysicalAttack,
+        ),
+      ).currentState.demolitionCharges;
+    };
+    expect(settled(10)).toEqual([
+      { hex: { q, r }, side: GameSide.Player, damage: 2 * 11 },
+    ]);
+    expect(settled(0)).toEqual([]);
   });
 
   // TWGameManager.java:16451-16468.
