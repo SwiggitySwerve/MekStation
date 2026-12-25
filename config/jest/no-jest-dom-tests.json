@@ -223,6 +223,7 @@
   "packages/engine/src/engine/__tests__/cockpitPiloting.test.ts",
   "packages/engine/src/engine/__tests__/combatAmmunitionSeeds.test.ts",
   "packages/engine/src/engine/__tests__/combatSeedDerivation.test.ts",
+  "packages/engine/src/engine/__tests__/computerAtmRounds.scenario.test.ts",
   "packages/engine/src/engine/__tests__/computerFireChoices.scenario.test.ts",
   "packages/engine/src/engine/__tests__/computerHoming.scenario.test.ts",
   "packages/engine/src/engine/__tests__/computerHotMovement.test.ts",
