@@ -90,6 +90,17 @@ function panelControls(view3dActive: boolean): GameplayLayoutControls {
   } as unknown as GameplayLayoutControls;
 }
 
+const battleStart = {
+  id: 'battle-start',
+  gameId: 'game',
+  sequence: 0,
+  timestamp: '2026-12-09T00:00:00.000Z',
+  type: GameEventType.GameStarted,
+  turn: 1,
+  phase: GamePhase.Movement,
+  payload: { firstSide: GameSide.Player },
+} as IGameEvent;
+
 function renderPanel(
   fogOfWar: boolean,
   tokens: readonly IUnitToken[],
@@ -117,7 +128,7 @@ function renderPanel(
     },
   } as unknown as IGameSession;
   const controls = panelControls(view3dActive);
-  render(
+  const panel = (events: readonly IGameEvent[]) => (
     <BattleSurface.Provider
       value={
         compactMelee
@@ -143,8 +154,8 @@ function renderPanel(
         mapPanelWidth={100}
         session={session}
         tokens={tokens}
-        visibleEvents={visibleEvents}
-        movementEvents={visibleEvents}
+        visibleEvents={events}
+        movementEvents={events}
         selectedUnit={selectedUnit}
         hexTerrain={[]}
         tacticalProjectionFrame={
@@ -170,8 +181,11 @@ function renderPanel(
         interactivePhase={undefined}
         hitChance={undefined}
       />
-    </BattleSurface.Provider>,
+    </BattleSurface.Provider>
   );
+  // Events arrive after the battle opens: a log it opens with plays nothing.
+  const { rerender } = render(panel([battleStart]));
+  rerender(panel([battleStart, ...visibleEvents]));
   return controls;
 }
 
