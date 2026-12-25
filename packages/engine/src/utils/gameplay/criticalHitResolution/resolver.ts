@@ -58,15 +58,6 @@ interface ICriticalHitsResolutionInput {
   readonly edgeOptions: ICriticalEdgeOptions;
 }
 
-interface ITacResolutionInput {
-  readonly unitId: string;
-  readonly tacLocation: CombatLocation;
-  readonly manifest: CriticalSlotManifest;
-  readonly componentDamage: IComponentDamageState;
-  readonly diceRoller: D6Roller;
-  readonly edgeOptions: ICriticalEdgeOptions;
-}
-
 interface ICriticalHitDetermination {
   readonly critCount: number;
   readonly limbBlownOff: boolean;
@@ -119,16 +110,24 @@ export function checkTACTrigger(
  * limb or head is lost instead; `locationBlownOff` and `headDestroyed` say so.
  */
 export function processTAC(...args: ProcessTacArgs): ICriticalResolutionResult {
-  const input = createTacInput(args);
+  const [
+    unitId,
+    tacLocation,
+    manifest,
+    componentDamage,
+    diceRoller,
+    ,
+    edgeOptions,
+  ] = args;
   return resolveCriticalHits(
-    input.unitId,
-    input.tacLocation,
-    input.manifest,
-    input.componentDamage,
-    input.diceRoller,
+    unitId,
+    tacLocation,
+    manifest,
+    componentDamage,
+    diceRoller,
     undefined,
     undefined,
-    input.edgeOptions,
+    edgeOptions,
   );
 }
 
@@ -153,27 +152,6 @@ function createCriticalHitsInput(
     componentDamage,
     diceRoller,
     forceCrits,
-    edgeOptions,
-  };
-}
-
-function createTacInput(args: ProcessTacArgs): ITacResolutionInput {
-  const [
-    unitId,
-    tacLocation,
-    manifest,
-    componentDamage,
-    diceRoller,
-    ,
-    edgeOptions = {},
-  ] = args;
-
-  return {
-    unitId,
-    tacLocation,
-    manifest,
-    componentDamage,
-    diceRoller,
     edgeOptions,
   };
 }

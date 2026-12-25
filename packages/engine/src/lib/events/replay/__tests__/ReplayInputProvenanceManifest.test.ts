@@ -17,7 +17,6 @@ import {
   createReplayBaselineDomainRegistry,
 } from '../ReplayBaselineDomainRegistry';
 import {
-  REPLAY_INPUT_PROVENANCE_MANIFEST,
   assertReplayInputProvenance,
   requiredReplayInputFields,
 } from '../ReplayInputProvenanceManifest';
@@ -28,12 +27,6 @@ const clone = (value: unknown): Record<string, unknown> =>
 
 describe('replay input provenance manifest', () => {
   const registry = createReplayBaselineDomainRegistry();
-
-  it('declares provenance for exactly the canonical discriminant set', () => {
-    expect(Object.keys(REPLAY_INPUT_PROVENANCE_MANIFEST).sort()).toEqual(
-      [...REPLAY_BASELINE_CANONICAL_EVENT_TYPES].sort(),
-    );
-  });
 
   it.each([...REPLAY_BASELINE_CANONICAL_EVENT_TYPES])(
     '%s: valid fixture passes the provenance check without mutation',

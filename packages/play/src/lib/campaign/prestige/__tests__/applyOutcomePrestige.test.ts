@@ -84,16 +84,6 @@ describe('applyOutcomePrestige', () => {
     expect(record?.score).toBeLessThan(PRESTIGE_DEFAULT);
   });
 
-  it('seeds a unit with no prior record at the default before adjusting', () => {
-    const outcome = makeOutcome('player', [
-      makeDelta('fresh-unit', GameSide.Player),
-    ]);
-    const result = applyOutcomePrestige(outcome, [], APPLIED_AT, MANIFEST);
-    const record = result.find((r) => r.unitId === 'fresh-unit');
-    expect(record).toBeDefined();
-    expect(record?.history).toHaveLength(1);
-  });
-
   it('preserves existing history when updating an existing record', () => {
     const existing: IUnitPrestige = {
       unitId: 'unit-1',

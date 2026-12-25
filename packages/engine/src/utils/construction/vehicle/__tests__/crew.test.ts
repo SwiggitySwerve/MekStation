@@ -85,6 +85,7 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
   it('ignores a legacy configured crew: 50 t derives 4 whether 4 or 3 was stored', () => {
     expect(combatCrew(50, GroundMotionType.TRACKED, 4)).toBe(4);
     expect(combatCrew(50, GroundMotionType.TRACKED, 3)).toBe(4);
+    expect(combatCrew(4, GroundMotionType.VTOL, 2)).toBe(1);
   });
 
   it('is unknown while a non-ammunition mount is unresolved (M16)', () => {
@@ -159,8 +160,7 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
 
 // One support size-class owner (engine.ts), pinned to MegaMek 48fcb2f64
 // EntityWeightClass.java: small under 5 t (:76), the medium ceiling by movement
-// mode (:79-99; getWeightClass :333-391). The old handler band (<= 5 small,
-// <= 80 medium for every motion) fails each case below.
+// mode (:79-99; getWeightClass :333-391).
 describe('support-vehicle size class (one owner)', () => {
   it.each([
     [4.99, GroundMotionType.WHEELED, SupportVehicleSizeClass.SMALL],

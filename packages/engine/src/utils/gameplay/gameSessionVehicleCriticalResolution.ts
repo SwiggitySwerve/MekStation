@@ -619,8 +619,8 @@ function emitVehicleCriticalEvents(
     targetId,
     location,
     0,
-    vehicleCritComponentType(crit.kind),
-    gun?.name ?? vehicleCritComponentName(crit.kind),
+    vehicleCritComponentTypes[crit.kind],
+    gun?.name ?? vehicleCritComponentNames[crit.kind],
     crit.kind,
     destroyed || (crit.kind === 'weapon_destroyed' && gun !== undefined),
     undefined,
@@ -747,10 +747,6 @@ const vehicleCritComponentTypes: Record<VehicleCritKind, string> = {
   weapon_jammed: 'weapon',
 };
 
-function vehicleCritComponentType(kind: VehicleCritKind): string {
-  return vehicleCritComponentTypes[kind];
-}
-
 const vehicleCritComponentNames: Record<VehicleCritKind, string> = {
   ammo_explosion: 'Ammo',
   cargo_hit: 'Cargo',
@@ -774,10 +770,6 @@ const vehicleCritComponentNames: Record<VehicleCritKind, string> = {
   weapon_destroyed: 'Vehicle weapon',
   weapon_jammed: 'Vehicle weapon jammed',
 };
-
-function vehicleCritComponentName(kind: VehicleCritKind): string {
-  return vehicleCritComponentNames[kind];
-}
 
 function hasExplosiveAmmoForVehicle(
   ammoState: Record<string, IAmmoSlotState> | undefined,

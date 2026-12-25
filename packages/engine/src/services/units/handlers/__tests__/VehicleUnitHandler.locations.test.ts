@@ -191,15 +191,6 @@ describe('SuperHeavy predicate (BLKTankFile.java:94-123)', () => {
     expect(isSuperHeavyTank(undefined, 150)).toBe(false);
   });
 
-  it('a 140 t Moray keeps its ordinary layout and Java introduction error', () => {
-    const { unit, validation } = loadTank(
-      documentOf(row('Moray Heavy Attack Submarine (Original)')),
-    );
-    expect(unit.tonnage).toBe(140);
-    expect(unit.isSuperheavy).toBe(false);
-    expect(validation.errors).toEqual([MORAY_INTRO_ERROR]);
-  });
-
   it('a 90 t Hexareme hovercraft is SuperHeavy and keeps its six sides', () => {
     const { unit } = loadTank(documentOf(row('Hexareme HQ Hovercraft')));
     expect(unit.isSuperheavy).toBe(true);

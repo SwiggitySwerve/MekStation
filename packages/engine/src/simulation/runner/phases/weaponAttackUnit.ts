@@ -44,7 +44,7 @@ import type { WeaponAttackManifestResolver } from './weaponAttackManifest';
 import type { IDeclaredWeaponShot } from './weaponAttackShots';
 
 import { withAttackSight } from '../../ai/AIAttackSight';
-import { plannedTurnOrders } from '../../ai/AISwitchedGear';
+import { plannedShotOrders } from '../../ai/AISwitchedGear';
 import { DEFAULT_GUNNERY } from '../SimulationRunnerConstants';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { applyRunnerCombatLog, runnerCombatLog } from './runnerUnitFall';
@@ -318,7 +318,7 @@ function shellShelter(
       currentState: recordRunnerGearOrders(
         options,
         unitId,
-        plannedTurnOrders(turns),
+        plannedShotOrders(turns),
       ),
     },
     order,

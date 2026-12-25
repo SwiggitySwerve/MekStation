@@ -1,24 +1,12 @@
 import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
-import { AXIAL_DIRECTION_DELTAS } from '@/types/gameplay';
-
 import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
+import { facingForHexTransition } from './groundTurnPricing';
 
 const WIGE_SHEER_CLIFF_ASCENT_SURCHARGE_MP = 1;
-
-function directionFromTo(
-  from: IHexCoordinate,
-  to: IHexCoordinate,
-): number | null {
-  const delta = { q: to.q - from.q, r: to.r - from.r };
-  const direction = AXIAL_DIRECTION_DELTAS.findIndex(
-    (candidate) => candidate.q === delta.q && candidate.r === delta.r,
-  );
-  return direction >= 0 ? direction : null;
-}
 
 function featureHasCliffExitToward(
   feature: ITerrainFeature,
@@ -33,7 +21,7 @@ export function hasDirectionalCliffTopTowards(
   from: IHexCoordinate,
   toward: IHexCoordinate,
 ): boolean {
-  const direction = directionFromTo(from, toward);
+  const direction = facingForHexTransition(from, toward);
   if (direction === null) return false;
   return terrainFeatures.some((feature) =>
     featureHasCliffExitToward(feature, direction),

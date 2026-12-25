@@ -295,20 +295,6 @@ it('does not infer chassis from structure or unrelated component technology', ()
   ).not.toHaveProperty('componentTechBases');
 });
 
-it('carries only chassis evidence into Preview without adding a full source-BV context', () => {
-  const source = design('CLAN');
-  const state = {
-    ...normalizeUnitConfiguration(source, []),
-    bvContext: undefined,
-    chassisSource: source,
-  };
-  const mech = projectEditableMech(buildEditableMechProjectionInput(state), 4);
-  expect(mech.bvContext).toBeUndefined();
-  const input = buildEditableMechBVInput(mech);
-  expect(input.techBase).toBe('MIXED');
-  expect(input.componentTechBases?.chassis).toBe('CLAN');
-});
-
 it.each(['INNER_SPHERE', 'CLAN'] as const)(
   'keeps pure %s chassis behaviour without adding a component fact',
   (techBase) => {

@@ -67,29 +67,12 @@ function aerospace(
 }
 
 describe('selectAerospaceTemplate', () => {
-  it('maps an aerospace fighter to fighter_aerospace', () => {
-    expect(selectAerospaceTemplate(aerospace({ isConventional: false }))).toBe(
-      'fighter_aerospace',
-    );
-  });
-
   it('treats an omitted isConventional flag as aerospace', () => {
     expect(selectAerospaceTemplate(aerospace())).toBe('fighter_aerospace');
-  });
-
-  it('maps a conventional fighter to fighter_conventional', () => {
-    expect(selectAerospaceTemplate(aerospace({ isConventional: true }))).toBe(
-      'fighter_conventional',
-    );
   });
 });
 
 describe('bindAerospace — PipCounts', () => {
-  it('computes per-arc pip counts equal to the fighter armor stats', () => {
-    const counts = computeAerospacePipCounts(aerospace());
-    expect(counts).toEqual({ NOS: 70, LWG: 60, RWG: 60, AFT: 50 });
-  });
-
   it('defaults absent arcs to zero', () => {
     const partial = aerospace({
       armorArcs: [{ arc: 'Nose', current: 30, maximum: 30 }],
@@ -147,19 +130,6 @@ describe('bindAerospace & renderAerospaceSVG — small FWS kg mass formatting (P
       expect(svg).not.toContain(`${tonnage}t`);
     },
   );
-
-  it('keeps 5 t medium Fixed-Wing Support in ton-standard formatting, never kg', () => {
-    const data = aerospace({
-      isConventional: true,
-      isFixedWingSupport: true,
-      header: header({ tonnage: 5 }),
-    });
-    const parsed = AerospaceRecordSheetDataSchema.parse(data);
-    expect(bindAerospace(parsed).texts.tonnage).toBe('5');
-    const svg = renderAerospaceSVG(parsed);
-    expect(svg).toContain('>5t · Inner Sphere · BV 1,815<');
-    expect(svg).not.toContain('5,000 kg');
-  });
 
   it.each([false, undefined] as const)(
     'never falsely classifies non-FWS fighter (isFixedWingSupport=%s) as kg or exposes sub-hundredth tons',

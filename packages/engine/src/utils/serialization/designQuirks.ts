@@ -38,22 +38,30 @@ type INamedMount = Pick<IMountedEquipmentInstance, 'equipmentId' | 'name'> &
   Partial<Pick<IMountedEquipmentInstance, 'category'>>;
 
 /**
+ * The catalog id of a weapon name as a unit file spells it. The name owns its
+ * side: a CL-prefixed or Clan-marked name is the Clan item, any other name the
+ * Inner Sphere item.
+ */
+function resolveQuirkWeaponId(name: string): string | undefined {
+  const clan = getTechHintFromToken(name) === 'clan';
+  return resolveEquipmentId(
+    name,
+    clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
+    clan ? TechBaseMode.CLAN : TechBaseMode.INNER_SPHERE,
+    undefined,
+  ).resolvedId;
+}
+
+/**
  * Whether `name`, as a unit file spells a weapon, is this mount. The name owns
- * its side, independent of any unit or mount mode: a CL-prefixed or
- * Clan-marked name is the Clan item, any other name the Inner Sphere item.
- * MegaMek also requires a weapon or club (Entity.java:17284-17287); the
+ * its side, independent of any unit or mount mode. MegaMek also requires a
+ * weapon or club (Entity.java:17284-17287); the
  * catalog's categories cannot express that, so only ammunition is excluded.
  */
 function isWeapon(name: string, mount: INamedMount): boolean {
-  const clan = getTechHintFromToken(name) === 'clan';
   return (
     mount.category !== EquipmentCategory.AMMUNITION &&
-    resolveEquipmentId(
-      name,
-      clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
-      clan ? TechBaseMode.CLAN : TechBaseMode.INNER_SPHERE,
-      undefined,
-    ).resolvedId === mount.equipmentId
+    resolveQuirkWeaponId(name) === mount.equipmentId
   );
 }
 
@@ -160,13 +168,7 @@ export function mountedWeaponQuirks(
       .toLowerCase();
   const kept = Object.entries(weaponQuirks ?? {}).filter(([key]) => {
     const name = parseNativeWeaponQuirkKey(key)?.weapon ?? key;
-    const clan = getTechHintFromToken(name) === 'clan';
-    const id = resolveEquipmentId(
-      name,
-      clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
-      clan ? TechBaseMode.CLAN : TechBaseMode.INNER_SPHERE,
-      undefined,
-    ).resolvedId;
+    const id = resolveQuirkWeaponId(name);
     return mounts.some(
       (mount) =>
         mount.equipmentId.split(':', 1)[0] === id ||

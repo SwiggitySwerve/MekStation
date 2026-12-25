@@ -104,6 +104,7 @@ describe('MTF component vocabulary', () => {
     ['2', 'STANDARD'],
     ['3', 'ADVANCED'],
     ['4', 'EXPERIMENTAL'],
+    // MtfFile.java:828-902; 15 pinned corpus units declare level 5.
     ['5', 'UNOFFICIAL'],
   ])('rules level %s', (level, identity) => {
     expect(mapRulesLevel(level)).toBe(identity);

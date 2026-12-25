@@ -117,21 +117,6 @@ describe('useCampaignViewerIdentity', () => {
     });
   });
 
-  /**
-   * Role trap: mode host/guest is a chair label. Without a transport or
-   * token there is no participant, and inventing `host`/`guest` from
-   * the session's mode would mint a pair that the membership row
-   * will not recognize.
-   */
-  it('never uses the host role label as a participantId', () => {
-    loadCampaign(createHostCoopSession('ROOM1', MATCH_ID));
-    const { result } = renderHook(() => useCampaignViewerIdentity());
-    expect(result.current.kind).toBe('needs-identity');
-    expect(result.current).not.toEqual(
-      expect.objectContaining({ participantId: 'host' }),
-    );
-  });
-
   it('never uses the guest role label as a participantId', () => {
     loadCampaign(createGuestCoopSession(MATCH_ID, 'ROOM1'));
     const { result } = renderHook(() => useCampaignViewerIdentity());

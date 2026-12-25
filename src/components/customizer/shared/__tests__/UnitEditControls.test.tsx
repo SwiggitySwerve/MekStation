@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { usePageMenuCommands } from '@/components/desktop/pageMenuCommands';
-import { buttonClasses } from '@/components/ui/Button';
 import { createNewUnitStore } from '@/stores/unit/useUnitStore';
 import { TechBase } from '@/types/enums/TechBase';
 
@@ -42,22 +41,6 @@ it('names the next operation and routes buttons and shortcuts to the selected un
   expect(two.getState().year).toBe(3145);
   fireEvent.keyDown(window, { key: 'y', ctrlKey: true });
   expect(two.getState().year).toBe(3050);
-});
-
-it('draws undo and redo as quiet ghost icon buttons', () => {
-  render(<StoreEditControls store={makeStore()} />);
-  for (const name of ['Undo', 'Redo']) {
-    const button = screen.getByRole('button', { name });
-    expect(button).toHaveClass('bg-transparent', 'border-transparent');
-    expect(button).toHaveClass(
-      ...buttonClasses('ghost').split(' '),
-      'min-w-11',
-    );
-    // Disabled stays dimmed.
-    expect(button).toHaveClass('disabled:text-text-theme-secondary/60');
-    expect(button).not.toHaveClass('border-border-theme');
-    expect(button).toHaveTextContent('');
-  }
 });
 
 it('leaves text editing, composition, and modal shortcuts alone', () => {

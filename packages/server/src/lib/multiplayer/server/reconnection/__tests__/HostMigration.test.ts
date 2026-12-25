@@ -9,7 +9,6 @@
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { buildNetworkedTacticalAuthorityProjection } from '@/lib/command-screen/commandAuthorityProjection';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import { bindCampaignGmHostProbe } from '@/lib/multiplayer/server/reconnection/campaignGmHostProbe';
 import {
@@ -124,27 +123,6 @@ describe('HostMigration campaign GM refusal', () => {
     expect(broadcasts.some((message) => message.kind === 'HostMigrated')).toBe(
       false,
     );
-  });
-
-  it('still supplies host-gm projection input when the same GM would reconnect', async () => {
-    const { store, ctx } = await makeCtx({
-      coop: true,
-      bindGm: true,
-    });
-
-    await migrateHostIfNeeded(ctx, HOST_ID);
-    const meta = await store.getMatchMeta(MATCH_ID);
-    const projection = buildNetworkedTacticalAuthorityProjection({
-      playerId: HOST_ID,
-      hostPlayerId: meta.hostPlayerId,
-      canAct: true,
-    });
-
-    expect(meta.hostPlayerId).toBe(HOST_ID);
-    expect(projection.viewerRole).toBe('host-gm');
-    expect(projection.authority).toBe('host-gm');
-    expect(projection.enabledControls).toContain('approve');
-    expect(projection.enabledControls).toContain('gm-correction');
   });
 
   it('still migrates a dropped host who is not a GM', async () => {

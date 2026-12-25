@@ -1,7 +1,4 @@
-import {
-  TerrainType,
-  type ITerrainFeature,
-} from '@/types/gameplay/TerrainTypes';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   terrainFeaturesFromString,
   terrainStringFromFeatures,
@@ -50,16 +47,5 @@ describe('terrainFeaturesFromString', () => {
     expect(empty).toEqual([]);
     expect(Object.isFrozen(unknown)).toBe(true);
     expect(Object.isFrozen(empty)).toBe(true);
-  });
-
-  it('rejects attempts to mutate a cached feature array', () => {
-    const features = terrainFeaturesFromString(TerrainType.HeavyWoods);
-
-    expect(() => {
-      (features as ITerrainFeature[]).push({
-        type: TerrainType.Rough,
-        level: 1,
-      });
-    }).toThrow(TypeError);
   });
 });

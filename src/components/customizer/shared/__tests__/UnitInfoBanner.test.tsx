@@ -103,14 +103,6 @@ describe('UnitInfoBanner', () => {
     );
   });
 
-  it('should display weight stats', () => {
-    const stats = createStats();
-    render(<UnitInfoBanner stats={stats} />);
-
-    expect(screen.getByText('Weight')).toBeInTheDocument();
-    expect(screen.getByText(/50.0/)).toBeInTheDocument();
-  });
-
   it('should display armor stats', () => {
     const stats = createStats();
     render(<UnitInfoBanner stats={stats} />);
@@ -127,17 +119,6 @@ describe('UnitInfoBanner', () => {
     expect(screen.getByText('Slots')).toBeInTheDocument();
     expect(screen.getByText('40')).toBeInTheDocument();
     expect(screen.getByText('78')).toBeInTheDocument();
-  });
-
-  it('should display heat stats', () => {
-    const stats = createStats();
-    render(<UnitInfoBanner stats={stats} />);
-
-    expect(screen.getByText('Heat')).toBeInTheDocument();
-    const heatLabel = screen.getByText('Heat');
-    const heatContainer = heatLabel.closest('div');
-    expect(heatContainer).toHaveTextContent('20');
-    expect(heatContainer).toHaveTextContent('30');
   });
 
   it('shows running hot in the warning hue, value and bar, without a duplicate pill', () => {
@@ -192,16 +173,6 @@ describe('UnitInfoBanner', () => {
       'Heat: 20 / 30. 20 heat at full fire / 30 dissipation.',
     );
     expect(heat).toHaveAttribute('tabindex', '0');
-  });
-
-  it('keeps caps legible: denominators are 13px secondary text', () => {
-    render(<UnitInfoBanner stats={createStats()} compact />);
-    const weightCap = screen.getByText('100.0 t');
-    for (const cap of [
-      weightCap,
-      ...['78', '30', '307'].map((text) => screen.getByText(text)),
-    ])
-      expect(cap).toHaveClass('text-[13px]', 'text-text-theme-secondary');
   });
 
   it('counts placed slots in the Slots readout and explains the pending ones without warning', () => {

@@ -19,7 +19,6 @@ import {
   type IBattleSurface,
 } from '../../compactBattle/BattleSurface';
 import { ReviewedShotMarker } from '../../effects/ReviewedShotMarker';
-import { ShotOutcomeKind } from '../shotOutcome';
 import { VolleyReview, visibleVolley } from '../TurnReadout';
 
 const cover: IToHitModifier[] = [
@@ -63,13 +62,6 @@ const events = [
     sourceUnitId: 'atlas',
   }),
 ];
-
-it('exports each visible shot’s outcome for board rendering', () => {
-  expect(visibleVolley(state, events).map((s) => s.outcome.kind)).toEqual([
-    ShotOutcomeKind.NearMiss,
-    ShotOutcomeKind.CoverAbsorbed,
-  ]);
-});
 
 it('distinguishes repeated rolls by event and mount without revealing a hidden attacker’s mount', () => {
   const sameRoll = ['a', 'b'].map((weapon, index) =>

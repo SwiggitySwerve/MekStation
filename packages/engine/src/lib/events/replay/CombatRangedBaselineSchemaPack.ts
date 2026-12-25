@@ -35,6 +35,7 @@ import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
+import { baselinePack, combatBaselineSchemaId } from './baselinePack';
 import { hexCoordinateSchema } from './CombatLifecycleSharedSchemas';
 
 /** The fourteen ranged/indirect discriminants this pack owns. */
@@ -434,24 +435,4 @@ export const COMBAT_RANGED_EVENT_TYPES: readonly GameEventType[] =
  * composition into a `ReplaySchemaRegistry`.
  */
 export const COMBAT_RANGED_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaRegistration[] =
-  Object.freeze(
-    (
-      Object.entries(COMBAT_RANGED_PAYLOAD_SCHEMAS) as readonly [
-        GameEventType,
-        z.ZodType,
-      ][]
-    ).map(([eventType, schema]) =>
-      Object.freeze({
-        eventType,
-        targetSchemaVersion: 1,
-        schemas: [
-          {
-            schemaVersion: 1,
-            schemaId: `combat.${eventType}.v1`,
-            parse: (payload: unknown) => schema.parse(payload),
-          },
-        ],
-        transitions: [],
-      }),
-    ),
-  );
+  baselinePack(COMBAT_RANGED_PAYLOAD_SCHEMAS, combatBaselineSchemaId);

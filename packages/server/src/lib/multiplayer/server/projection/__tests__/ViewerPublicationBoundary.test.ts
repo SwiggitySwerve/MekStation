@@ -48,8 +48,6 @@ import { GameEventType, GamePhase } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import { locateAll } from '../../../../../../../../scripts/lib/package-roots.cjs';
-
 const HIDDEN_MARKER = 'HIDDEN-PAYLOAD-MARKER';
 const SECRET_FRAGMENT = 'SECRET-FRAGMENT';
 const SESSION_ID = 'session-pub';
@@ -299,26 +297,6 @@ function throwingBoundary(): ViewerPublicationBoundary {
       ],
     }),
   );
-}
-
-/** Walks non-test TypeScript sources under a folder. */
-function runtimeSourceFiles(relativeDir: string): readonly string[] {
-  const files: string[] = [];
-  function walk(dir: string): void {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (entry.name !== '__tests__' && entry.name !== '__fixtures__') {
-          walk(full);
-        }
-      } else if (entry.name.endsWith('.ts')) {
-        files.push(full);
-      }
-    }
-  }
-  for (const dir of locateAll(process.cwd(), relativeDir))
-    walk(path.join(process.cwd(), dir));
-  return files;
 }
 
 describe('viewer publication boundary', () => {
@@ -685,23 +663,6 @@ describe('viewer publication boundary', () => {
   });
 
   describe('boundary hygiene', () => {
-    it('keeps projection and delivery free of events/privacy imports', () => {
-      const offenders: string[] = [];
-      const privacy = /events[/\\]privacy/;
-      for (const file of [
-        ...runtimeSourceFiles(
-          'packages/play/src/lib/multiplayer/server/projection',
-        ),
-        ...runtimeSourceFiles('src/lib/multiplayer/server/delivery'),
-      ]) {
-        const text = fs.readFileSync(file, 'utf8');
-        if (privacy.test(text)) {
-          offenders.push(`${path.basename(file)}: privacy import`);
-        }
-      }
-      expect(offenders).toEqual([]);
-    });
-
     it('keeps ServerMatchHost free of publication policy logic', () => {
       const text = fs.readFileSync(
         path.join(

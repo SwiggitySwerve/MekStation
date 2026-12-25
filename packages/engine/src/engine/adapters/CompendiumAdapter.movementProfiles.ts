@@ -138,6 +138,15 @@ export function movementHeatProfileFromUnitData(
   return undefined;
 }
 
+/** The unit's motion type text: its own fields, else its movement record's. */
+function rawMotionType(unitData: Record<string, unknown>): string | undefined {
+  const movement = recordField(unitData.movement);
+  return (
+    stringField(unitData, 'motionType', 'motiveType', 'movementType') ??
+    stringField(movement, 'motionType', 'motiveType', 'movementType')
+  );
+}
+
 export function movementTerrainProfileFromUnitData(
   unitData: Record<string, unknown>,
 ): MovementTerrainProfile | undefined {
@@ -306,13 +315,4 @@ export function movementModeFromUnitData(
   const raw = rawMotionType(unitData);
   if (typeof raw !== 'string') return undefined;
   return MOVEMENT_MODE_BY_KEY[normalizedKey(raw)];
-}
-
-/** The motion type as the unit states it, else as its movement block does. */
-function rawMotionType(unitData: Record<string, unknown>): string | undefined {
-  const names = ['motionType', 'motiveType', 'movementType'];
-  return (
-    stringField(unitData, ...names) ??
-    stringField(recordField(unitData.movement), ...names)
-  );
 }

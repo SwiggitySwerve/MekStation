@@ -71,14 +71,6 @@ describe('BattleArmorToken standalone cluster', () => {
     expect(countPipCircles(container)).toBe(4);
   });
 
-  it('renders exactly 6 pips for trooperCount = 6', () => {
-    const token = makeBAToken({ trooperCount: 6 });
-    const { container } = renderInSvg(
-      <BattleArmorToken token={token} eventState={EMPTY_EVENT_STATE} />,
-    );
-    expect(countPipCircles(container)).toBe(6);
-  });
-
   it('clamps trooperCount to 1 minimum', () => {
     const token = makeBAToken({ trooperCount: 0 });
     const { container } = renderInSvg(

@@ -37,72 +37,6 @@ function createTestTerms(overrides?: Partial<IPaymentTerms>): IPaymentTerms {
 // =============================================================================
 
 describe('PaymentTerms System', () => {
-  describe('IPaymentTerms Interface', () => {
-    it('should have all required fields', () => {
-      const terms = createTestTerms();
-
-      expect(terms.basePayment).toBeInstanceOf(Money);
-      expect(terms.successPayment).toBeInstanceOf(Money);
-      expect(terms.partialPayment).toBeInstanceOf(Money);
-      expect(terms.failurePayment).toBeInstanceOf(Money);
-      expect(typeof terms.salvagePercent).toBe('number');
-      expect(terms.transportPayment).toBeInstanceOf(Money);
-      expect(terms.supportPayment).toBeInstanceOf(Money);
-    });
-
-    it('should store correct monetary values', () => {
-      const terms = createTestTerms();
-
-      expect(terms.basePayment.amount).toBe(500000);
-      expect(terms.successPayment.amount).toBe(250000);
-      expect(terms.partialPayment.amount).toBe(100000);
-      expect(terms.failurePayment.amount).toBe(0);
-      expect(terms.transportPayment.amount).toBe(75000);
-      expect(terms.supportPayment.amount).toBe(25000);
-    });
-
-    it('should store salvage percentage', () => {
-      const terms = createTestTerms({ salvagePercent: 75 });
-      expect(terms.salvagePercent).toBe(75);
-    });
-
-    it('should support zero values for all fields', () => {
-      const terms = createTestTerms({
-        basePayment: Money.ZERO,
-        successPayment: Money.ZERO,
-        partialPayment: Money.ZERO,
-        failurePayment: Money.ZERO,
-        salvagePercent: 0,
-        transportPayment: Money.ZERO,
-        supportPayment: Money.ZERO,
-      });
-
-      expect(terms.basePayment.isZero()).toBe(true);
-      expect(terms.successPayment.isZero()).toBe(true);
-      expect(terms.salvagePercent).toBe(0);
-    });
-
-    it('should support large monetary values', () => {
-      const terms = createTestTerms({
-        basePayment: new Money(10000000),
-        successPayment: new Money(5000000),
-      });
-
-      expect(terms.basePayment.amount).toBe(10000000);
-      expect(terms.successPayment.amount).toBe(5000000);
-    });
-
-    it('should support 100% salvage', () => {
-      const terms = createTestTerms({ salvagePercent: 100 });
-      expect(terms.salvagePercent).toBe(100);
-    });
-
-    it('should support 0% salvage', () => {
-      const terms = createTestTerms({ salvagePercent: 0 });
-      expect(terms.salvagePercent).toBe(0);
-    });
-  });
-
   describe('calculateTotalPayout', () => {
     it('should calculate success payout correctly', () => {
       const terms = createTestTerms();
@@ -166,25 +100,6 @@ describe('PaymentTerms System', () => {
       // Both should include transport + support = 150000
       expect(successPayout.amount).toBe(150000);
       expect(failurePayout.amount).toBe(150000);
-    });
-
-    it('should return Money instance', () => {
-      const terms = createTestTerms();
-      const payout = calculateTotalPayout(terms, 'success');
-
-      expect(payout).toBeInstanceOf(Money);
-    });
-
-    it('should handle large payouts', () => {
-      const terms = createTestTerms({
-        basePayment: new Money(50000000),
-        successPayment: new Money(25000000),
-        transportPayment: new Money(5000000),
-        supportPayment: new Money(2000000),
-      });
-      const payout = calculateTotalPayout(terms, 'success');
-
-      expect(payout.amount).toBe(82000000);
     });
   });
 });

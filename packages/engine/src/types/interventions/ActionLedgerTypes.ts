@@ -48,7 +48,9 @@ export interface IActionLedgerRecord<
   readonly sequence: number;
 }
 
-export interface IPlayerVisibleActionLedgerRecord<TPublic = unknown> {
+export interface IPlayerVisibleActionLedgerRecord<
+  TPublic = unknown,
+> extends IInterventionLedgerMetadata {
   readonly id: string;
   readonly sequence: number;
   readonly recordKind: ActionLedgerRecordKind;
@@ -62,12 +64,6 @@ export interface IPlayerVisibleActionLedgerRecord<TPublic = unknown> {
   readonly causedBy?: readonly string[];
   readonly supersedes?: readonly string[];
   readonly interventionRecordId?: string;
-  readonly previewId?: string;
-  readonly subjectIds?: readonly string[];
-  readonly beforeSummary?: string;
-  readonly afterSummary?: string;
-  readonly resultingStateSummary?: string;
-  readonly redactionPolicy?: IInterventionLedgerMetadata['redactionPolicy'];
   readonly createdAt: string;
   readonly approvedAt?: string;
 }

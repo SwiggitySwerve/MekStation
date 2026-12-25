@@ -27,7 +27,6 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { plural } from '@/utils/formatting/plural';
 
-import type { IContractFulfilledEvent } from '../contractFulfillmentBus';
 import type { IDayEvent } from '../dayPipeline';
 import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helpers';
 
@@ -94,8 +93,6 @@ export interface IPlanBattleOutcomeInput {
 
 /** Commit-time effects the caller performs after committing the plan. */
 export interface IBattleOutcomeEffects {
-  /** Publish on the contract fulfillment bus; null when no contract settled. */
-  readonly contractFulfilled: IContractFulfilledEvent | null;
   /** Write to the device-local quarantine store (R3); already pending on the campaign. */
   readonly quarantineRecords: readonly IUnappliedDeltaQuarantineRecord[];
   /**
@@ -132,7 +129,6 @@ export function isBattleOutcomeApplied(
 }
 
 const NO_EFFECTS: IBattleOutcomeEffects = {
-  contractFulfilled: null,
   quarantineRecords: [],
   awards: null,
 };
@@ -454,15 +450,6 @@ export function planBattleOutcome({
     pilotPatches,
     battleRecords,
     effects: {
-      contractFulfilled: contractDelta?.flippedToTerminal
-        ? {
-            contractId: contractDelta.contract.id,
-            newStatus: contractDelta.contract.status,
-            matchId: outcome.matchId,
-            playerWon: wonByPlayer,
-            publishedAt: nowIso,
-          }
-        : null,
       quarantineRecords: unapplied.records,
       // A co-op guest grants nothing; its pilots earn through the host's
       // apply (P4(a)). Only the roster pilots who fought are evaluated.

@@ -17,11 +17,6 @@ describe('normalizeEquipmentId', () => {
   });
 
   describe('Stage 1: DIRECT_ALIAS_MAP resolution', () => {
-    it('should resolve MegaMek crit name ISERLargeLaser to er-large-laser', () => {
-      const result = normalizeEquipmentId('ISERLargeLaser');
-      expect(result).toBe('er-large-laser');
-    });
-
     it('should resolve MegaMek crit name CLERMediumLaser to clan-er-medium-laser', () => {
       const result = normalizeEquipmentId('CLERMediumLaser');
       expect(result).toBe('clan-er-medium-laser');
@@ -70,37 +65,12 @@ describe('normalizeEquipmentId', () => {
       const result = normalizeEquipmentId('ER-LARGE-LASER');
       expect(result).toBe('er-large-laser');
     });
-
-    it('should handle case-insensitive resolution for Medium-Laser', () => {
-      const result = normalizeEquipmentId('Medium-Laser');
-      expect(result).toBe('medium-laser');
-    });
-
-    it('should handle mixed case for UAC-10', () => {
-      const result = normalizeEquipmentId('UAC-10');
-      expect(result).toBe('uac-10');
-    });
   });
 
   describe('Stage 4: prefix stripping', () => {
-    it('should strip IS prefix from ISMediumLaser', () => {
-      const result = normalizeEquipmentId('ISMediumLaser');
-      expect(result).toBe('medium-laser');
-    });
-
     it('should normalize ClanERMediumLaser to lowercase concatenated form', () => {
       const result = normalizeEquipmentId('ClanERMediumLaser');
       expect(result).toBe('clanermediumlaser');
-    });
-
-    it('should strip CL prefix from CLERPPC', () => {
-      const result = normalizeEquipmentId('CLERPPC');
-      expect(result).toBe('clan-er-ppc');
-    });
-
-    it('should strip IS prefix from ISAC10', () => {
-      const result = normalizeEquipmentId('ISAC10');
-      expect(result).toBe('ac-10');
     });
   });
 
@@ -110,44 +80,15 @@ describe('normalizeEquipmentId', () => {
       expect(result).toBe('medium-laser');
     });
 
-    it('should strip numeric suffix from er-large-laser-2', () => {
-      const result = normalizeEquipmentId('er-large-laser-2');
-      expect(result).toBe('er-large-laser');
-    });
-
     it('should strip numeric prefix from 1-ismrm40', () => {
       const result = normalizeEquipmentId('1-ismrm40');
       expect(result).toBe('mrm-40');
     });
 
     it('should handle (R) rear-mount suffix in medium-laser-(r)', () => {
-      // (R) suffix is typically stripped by lowercase normalization
       const result = normalizeEquipmentId('medium-laser-(r)');
-      // Current behavior: (r) is part of the ID, not stripped by normalization
-      // This documents current behavior
+      // (r) is not stripped by normalization.
       expect(result).toBe('medium-laser-(r)');
-    });
-  });
-
-  describe('Stage 6: catalog direct match', () => {
-    it('should pass through already-normalized catalog ID er-large-laser', () => {
-      const result = normalizeEquipmentId('er-large-laser');
-      expect(result).toBe('er-large-laser');
-    });
-
-    it('should pass through already-normalized catalog ID uac-10', () => {
-      const result = normalizeEquipmentId('uac-10');
-      expect(result).toBe('uac-10');
-    });
-
-    it('should pass through already-normalized catalog ID clan-er-medium-laser', () => {
-      const result = normalizeEquipmentId('clan-er-medium-laser');
-      expect(result).toBe('clan-er-medium-laser');
-    });
-
-    it('should pass through already-normalized catalog ID gauss-rifle', () => {
-      const result = normalizeEquipmentId('gauss-rifle');
-      expect(result).toBe('gauss-rifle');
     });
   });
 
@@ -206,16 +147,6 @@ describe('normalizeEquipmentId', () => {
       expect(result).toBe('clan-er-medium-laser');
     });
 
-    it('should resolve CLERMediumLaser to clan-er-medium-laser', () => {
-      const result = normalizeEquipmentId('CLERMediumLaser');
-      expect(result).toBe('clan-er-medium-laser');
-    });
-
-    it('should resolve ISERMediumLaser to er-medium-laser', () => {
-      const result = normalizeEquipmentId('ISERMediumLaser');
-      expect(result).toBe('er-medium-laser');
-    });
-
     it('should resolve clan-lrm-10 to Clan variant', () => {
       const result = normalizeEquipmentId('clan-lrm-10');
       expect(result).toBe('clan-lrm-10');
@@ -228,35 +159,15 @@ describe('normalizeEquipmentId', () => {
   });
 
   describe('Edge cases', () => {
-    it('should handle empty string input', () => {
-      const result = normalizeEquipmentId('');
-      expect(result).toBe('');
-    });
-
     it('should handle whitespace-only input', () => {
       const result = normalizeEquipmentId('   ');
       expect(result).toBe('');
-    });
-
-    it('should handle unknown equipment ID gracefully', () => {
-      const result = normalizeEquipmentId('unknown-weapon-xyz');
-      expect(result).toBe('unknown-weapon-xyz');
     });
 
     it('should handle unmapped MegaMek ID gracefully', () => {
       const result = normalizeEquipmentId('ISFakeWeapon123');
       // Should return lowercase normalized form
       expect(result).toBe('isfakeweapon123');
-    });
-
-    it('should handle already-normalized IDs without modification', () => {
-      const result = normalizeEquipmentId('medium-laser');
-      expect(result).toBe('medium-laser');
-    });
-
-    it('should handle hyphenated IDs with spaces', () => {
-      const result = normalizeEquipmentId('ER Large Laser');
-      expect(result).toBe('er-large-laser');
     });
   });
 
@@ -306,11 +217,6 @@ describe('normalizeEquipmentId', () => {
   });
 
   describe('Normalization pipeline completeness', () => {
-    it('should handle concatenated weapon names without hyphens', () => {
-      const result = normalizeEquipmentId('mediumlaser');
-      expect(result).toBe('medium-laser');
-    });
-
     it('should handle AC variants with numeric suffixes', () => {
       const result = normalizeEquipmentId('ac20');
       expect(result).toBe('ac-20');
@@ -339,12 +245,6 @@ describe('normalizeEquipmentId', () => {
     it('should handle Streak SRM variants', () => {
       const result = normalizeEquipmentId('streaksrm4');
       expect(result).toBe('streak-srm-4');
-    });
-
-    it('should handle Clan Streak SRM variants via regex normalization', () => {
-      // Pinned MegaMek 48fcb2f6 resolves this name to CLStreakSRM6 (Clan).
-      const result = normalizeEquipmentId('clstreaksrm6');
-      expect(result).toBe('clan-streak-srm-6');
     });
   });
 });

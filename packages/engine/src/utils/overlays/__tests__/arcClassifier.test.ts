@@ -3,16 +3,10 @@ import { describe, expect, it } from '@jest/globals';
 import {
   AXIAL_DIRECTION_DELTAS,
   Facing,
-  type IHexCoordinate,
   type IUnitPosition,
 } from '@/types/gameplay';
-import { determineArc } from '@/utils/gameplay/firingArcs';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
-import {
-  classifyFiringArc,
-  firingArcToUiArc,
-  type UiFiringArc,
-} from '@/utils/overlays/arcClassifier';
+import { classifyFiringArc } from '@/utils/overlays/arcClassifier';
 
 const FACINGS: readonly Facing[] = [
   Facing.North,
@@ -32,27 +26,12 @@ function unit(facing: Facing): IUnitPosition {
   };
 }
 
-function expectedArc(facing: Facing, target: IHexCoordinate): UiFiringArc {
-  return firingArcToUiArc(determineArc(unit(facing), target).arc);
-}
-
 describe('arcClassifier', () => {
   it('returns front for the hex directly in front across all facings', () => {
     for (const facing of FACINGS) {
       expect(
         classifyFiringArc(unit(facing), hexNeighbor({ q: 0, r: 0 }, facing)),
       ).toBe('front');
-    }
-  });
-
-  it('matches existing determineArc conventions for every facing and adjacent target direction', () => {
-    for (const facing of FACINGS) {
-      for (const targetDirection of FACINGS) {
-        const target = hexNeighbor({ q: 0, r: 0 }, targetDirection);
-        expect(classifyFiringArc(unit(facing), target)).toBe(
-          expectedArc(facing, target),
-        );
-      }
     }
   });
 

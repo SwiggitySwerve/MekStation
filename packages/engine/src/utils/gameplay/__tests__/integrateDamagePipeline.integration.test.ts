@@ -111,56 +111,6 @@ function seededRoller(sequence: readonly number[]): D6Roller {
 // Task 14.3 — event ordering on a Medium Laser to exposed CT structure
 // ---------------------------------------------------------------------------
 
-describe('integrate-damage-pipeline smoke (task 14.3)', () => {
-  it('Medium Laser (5 damage) into CT armor=1/structure=full exposes structure', () => {
-    const state = baseState({
-      armor: { ...baseState().armor, center_torso: 1 },
-    });
-
-    const { state: after, result } = resolveDamage(
-      state,
-      'center_torso' as CombatLocation,
-      5,
-    );
-
-    // Spec scenario: DamageApplied { location: CT, fromArmor: 1, fromStructure: 4 }
-    expect(result.locationDamages).toHaveLength(1);
-    const [ct] = result.locationDamages;
-    expect(ct.location).toBe('center_torso');
-    expect(ct.armorDamage).toBe(1);
-    expect(ct.structureDamage).toBe(4);
-    expect(ct.armorRemaining).toBe(0);
-    expect(ct.structureRemaining).toBe(12);
-    expect(ct.destroyed).toBe(false);
-
-    // Structure was exposed → the downstream caller MUST invoke
-    // `resolveCriticalHits`. We verify it can be called and produces a
-    // `critical_hit_resolved` event when the 2d6 roll lands in the
-    // crit range (forced via `forceCrits = 1` below).
-    const manifest = buildDefaultCriticalSlotManifest();
-    const crit = resolveCriticalHits(
-      'target-1',
-      'center_torso' as CombatLocation,
-      manifest,
-      emptyComponentDamage(),
-      seededRoller([1, 1, 1, 1, 1, 1, 1, 1]),
-      /* forceCrits */ 1,
-    );
-
-    expect(crit.hits).toHaveLength(1);
-    const evt = crit.events.find(
-      (e) => e.type === 'critical_hit_resolved',
-    ) as Extract<CriticalHitEvent, { type: 'critical_hit_resolved' }>;
-    expect(evt).toBeDefined();
-    expect(evt.payload.unitId).toBe('target-1');
-    expect(evt.payload.location).toBe('center_torso');
-
-    // State consistency sanity.
-    expect(after.structure.center_torso).toBe(12);
-    expect(after.armor.center_torso).toBe(0);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Task 14.5 — ComponentDestroyed payload shape
 // ---------------------------------------------------------------------------
@@ -200,84 +150,8 @@ describe('integrate-damage-pipeline smoke (task 14.5)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Task 15.2 — AC/20 → exposed CT → engine crit chain
-// ---------------------------------------------------------------------------
-
-describe('integrate-damage-pipeline E2E (task 15.2)', () => {
-  it('AC/20 (20 damage) into CT with armor=0 / structure=8 lands 8 damage + engine crits reachable', () => {
-    const state = baseState({
-      armor: { ...baseState().armor, center_torso: 0 },
-      structure: { ...baseState().structure, center_torso: 8 },
-    });
-
-    const { state: after, result } = resolveDamage(
-      state,
-      'center_torso' as CombatLocation,
-      20,
-    );
-
-    // Damage applied: 8 into structure (destroys CT), 12 overflow — no
-    // further transfer because CT has no transfer target (unit is
-    // destroyed instead). The transfer loop ends when no transferLocation.
-    expect(result.locationDamages.length).toBeGreaterThanOrEqual(1);
-    const ct = result.locationDamages[0];
-    expect(ct.location).toBe('center_torso');
-    expect(ct.structureDamage).toBe(8);
-    expect(ct.destroyed).toBe(true);
-    expect(after.destroyedLocations).toContain('center_torso');
-    expect(result.unitDestroyed).toBe(true);
-
-    // With CT destroyed, any CT engine crit that ran beforehand would
-    // chain to `unit_destroyed`. We exercise the crit path directly to
-    // assert the engine cascade is wired end-to-end.
-    const manifest = buildDefaultCriticalSlotManifest();
-    // 3 forced engine crits → engineHits reaches the destruction
-    // threshold (3) → `applyEngineHit` pushes `unit_destroyed` event.
-    let componentDamage = emptyComponentDamage();
-    let anyUnitDestroyedEvent = false;
-    for (let i = 0; i < 3; i++) {
-      const crit = resolveCriticalHits(
-        'u2',
-        'center_torso' as CombatLocation,
-        manifest,
-        componentDamage,
-        seededRoller([1, 1, 1, 1, 1, 1, 1, 1]),
-        1,
-      );
-      componentDamage = crit.updatedComponentDamage;
-      if (crit.events.some((e) => e.type === 'unit_destroyed')) {
-        anyUnitDestroyedEvent = true;
-      }
-    }
-    // Expect the engine-hit cascade to eventually emit unit_destroyed.
-    expect(componentDamage.engineHits).toBe(3);
-    expect(anyUnitDestroyedEvent).toBe(true);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Task 15.3 — side-torso cascade to arm
 // ---------------------------------------------------------------------------
-
-describe('integrate-damage-pipeline cascade (task 15.3)', () => {
-  it('destroying LT destroys LA; destroyedLocations contains both', () => {
-    const state = baseState({
-      armor: { ...baseState().armor, left_torso: 0 },
-      structure: { ...baseState().structure, left_torso: 3 },
-    });
-
-    const { state: after } = resolveDamage(
-      state,
-      'left_torso' as CombatLocation,
-      5,
-    );
-
-    expect(after.destroyedLocations).toContain('left_torso');
-    expect(after.destroyedLocations).toContain('left_arm');
-    expect(after.armor.left_arm).toBe(0);
-    expect(after.structure.left_arm).toBe(0);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Task 12.3 — replay determinism

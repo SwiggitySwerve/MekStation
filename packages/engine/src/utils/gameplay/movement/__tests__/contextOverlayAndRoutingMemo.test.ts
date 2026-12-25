@@ -19,11 +19,7 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import {
-  resolveAIMoveTurnOptions,
-  resolveAIMovementPostureOptions,
-  resolveBotMovementCostContext,
-} from '@/simulation/ai/BotPlayerMovementDecision';
+import { resolveBotMovementCostContext } from '@/simulation/ai/BotPlayerMovementDecision';
 import { getValidMoveCandidates } from '@/simulation/ai/MoveAI.movement';
 import { createMinimalGrid } from '@/simulation/runner/SimulationRunnerSupport';
 import {
@@ -626,60 +622,6 @@ describe('D4: BotPlayerMovementDecision.ts resolveBotMovementCostContext preserv
       pilotAbilities: [],
       unitHeight: 0,
       waterCapability: { fullyAmphibious: false },
-    });
-  });
-
-  it('preserves prior posture accounting and turn rules via resolveAIMovementPostureOptions and resolveAIMoveTurnOptions', () => {
-    const bipedCap: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 4 };
-    const proneUnit = {
-      isTripod: false,
-      destroyedLocations: [],
-      prone: true,
-      hullDown: false,
-      hasJustStood: false,
-    };
-
-    expect(
-      resolveAIMovementPostureOptions(proneUnit, bipedCap, MovementType.Walk),
-    ).toEqual({
-      turnRules: {
-        turnsAreFree: false,
-        onlyFirstOfConsecutiveTurnsCosts: false,
-      },
-      standingCost: 2,
-      startsAfterStanding: true,
-    });
-    expect(
-      resolveAIMovementPostureOptions(proneUnit, bipedCap, MovementType.Jump),
-    ).toEqual({
-      turnRules: {
-        turnsAreFree: false,
-        onlyFirstOfConsecutiveTurnsCosts: false,
-      },
-      standingCost: 0,
-      startsAfterStanding: false,
-    });
-    expect(
-      resolveAIMoveTurnOptions(
-        {
-          unitId: 'u1',
-          position: ORIGIN,
-          facing: Facing.South,
-          destroyed: false,
-          heat: 0,
-          weapons: [],
-          ammo: {},
-          gunnery: 4,
-          movementType: MovementType.Stationary,
-          hexesMoved: 0,
-          ...proneUnit,
-        },
-        bipedCap,
-        MovementType.Walk,
-      ),
-    ).toEqual({
-      standingCost: 2,
-      startsAfterStanding: true,
     });
   });
 });

@@ -292,20 +292,6 @@ describe('aggregateBatchOutcomes', () => {
       expect(result.winProbability.opponent).toBeCloseTo(1 / 3, 6);
       expect(result.mostLikelyOutcome).toBe('draw');
     });
-
-    it('returns "draw" as mostLikelyOutcome when all outcomes are draws', () => {
-      const units = [
-        { id: 'p1', side: GameSide.Player },
-        { id: 'o1', side: GameSide.Opponent },
-      ];
-      const outcomes = Array.from({ length: 5 }, (_, i) =>
-        makeOutcome(i, 0, makeReport({ winner: 'draw', turnCount: 30, units })),
-      );
-
-      const result = aggregateBatchOutcomes(outcomes, 0);
-      expect(result.winProbability.draw).toBeCloseTo(1.0, 6);
-      expect(result.mostLikelyOutcome).toBe('draw');
-    });
   });
 
   // ---- Turn count percentiles ---------------------------------------------

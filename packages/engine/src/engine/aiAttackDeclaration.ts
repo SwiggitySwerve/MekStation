@@ -1,11 +1,13 @@
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
-import type { ITurnPlan } from '@/simulation/ai/AttackAI.twist';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
-import { plannedTurnOrders } from '@/simulation/ai/AISwitchedGear';
+import {
+  type IShotPlan,
+  plannedShotOrders,
+} from '@/simulation/ai/AISwitchedGear';
 import { selectPrimaryWeaponAttackTargetId } from '@/utils/gameplay/attackTargets';
 import { equipmentSwitchedEvent } from '@/utils/gameplay/equipmentSwitch';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
@@ -73,13 +75,13 @@ function sessionWithOptionalRules(
   };
 }
 
-/** The session with the plan's arm flip and mount turns ordered. */
-export function withPlannedGearTurns(
+/** The session with the plan's arm flip, mount turns and rounds ordered. */
+export function withPlannedShotOrders(
   session: IGameSession,
   attackerId: string,
-  plan: ITurnPlan,
+  plan: IShotPlan,
 ): IGameSession {
-  return plannedTurnOrders(plan).reduce((log, order) => {
+  return plannedShotOrders(plan).reduce((log, order) => {
     const event = equipmentSwitchedEvent(
       log,
       attackerId,
@@ -131,9 +133,9 @@ export function declareAuthoritativeAIAttack(input: {
       (a, b) => Number(b.targetId === primary) - Number(a.targetId === primary),
     );
   const session = sessionWithOptionalRules(input.session, optionalRules);
-  // A battle that gives no gear orders of its own has turned nothing yet.
+  // A battle that gives no gear orders of its own has turned and loaded nothing yet.
   const aimed = turnToFire(
-    withPlannedGearTurns(session, attackerId, attackEvent.payload),
+    withPlannedShotOrders(session, attackerId, attackEvent.payload),
     attackerId,
     attackEvent.payload,
   );

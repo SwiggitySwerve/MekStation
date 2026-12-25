@@ -25,8 +25,6 @@ import {
   type SQLiteEventRow,
 } from './SQLiteEventJournalHydration';
 
-export { SQLITE_EVENT_JOURNAL_EVENT_COLUMNS, type SQLiteEventRow };
-
 type DbRow = Readonly<Record<string, unknown>>;
 type ReceiptRow = DbRow & { readonly commandDigest: unknown };
 type HeadRow = Readonly<{ streamRevision: number; eventDigest: string }>;

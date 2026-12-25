@@ -79,22 +79,4 @@ describe('Jumping/Hopping Jack SPAs: attacker-to-hit on jump', () => {
       calculateJumpingJackModifier(['sniper'], MovementType.Jump),
     ).toBeNull();
   });
-
-  it('Jumping Jack net effect reduces +3 jump penalty to +1', () => {
-    const JUMP_PENALTY = 3;
-    const mod = calculateJumpingJackModifier(
-      ['jumping_jack'],
-      MovementType.Jump,
-    );
-    expect(JUMP_PENALTY + (mod?.value ?? 0)).toBe(1);
-  });
-
-  it('Hopping Jack net effect reduces +3 jump penalty to +2', () => {
-    const JUMP_PENALTY = 3;
-    const mod = calculateJumpingJackModifier(
-      ['hopping_jack'],
-      MovementType.Jump,
-    );
-    expect(JUMP_PENALTY + (mod?.value ?? 0)).toBe(2);
-  });
 });

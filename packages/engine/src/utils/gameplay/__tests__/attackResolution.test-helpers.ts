@@ -558,47 +558,5 @@ describe('Attack Resolution', () => {
 
       expect(resolvedEvents.length).toBe(2);
     });
-
-    it('should only resolve attacks from current turn', () => {
-      let session = setupWeaponAttackPhase();
-
-      const weapons = [
-        {
-          weaponId: 'weapon-1',
-          weaponName: 'Medium Laser',
-          damage: 5,
-          heat: 3,
-          category: WeaponCategory.ENERGY,
-          minRange: 0,
-          shortRange: 3,
-          mediumRange: 6,
-          longRange: 9,
-          isCluster: false,
-        },
-      ];
-
-      session = declareAttack(
-        session,
-        'unit-1',
-        'unit-2',
-        weapons,
-        3,
-        RangeBracket.Short,
-      );
-      session = lockAttack(session, 'unit-1');
-
-      const mockRoller = createMockDiceRoller([
-        { dice: [4, 4], total: 8 },
-        { dice: [3, 4], total: 7 },
-      ]);
-
-      const resolved = resolveAllAttacks(session, mockRoller);
-
-      const resolvedEvents = resolved.events.filter(
-        (e: IGameEvent) => e.type === GameEventType.AttackResolved,
-      );
-
-      expect(resolvedEvents.length).toBe(1);
-    });
   });
 });

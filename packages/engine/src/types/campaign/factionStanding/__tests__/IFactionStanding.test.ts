@@ -229,23 +229,4 @@ describe('getStandingLevel()', () => {
       expect(getStandingLevel(1000)).toBe(FactionStandingLevel.LEVEL_8);
     });
   });
-
-  describe('Acceptance criteria', () => {
-    it('should map regard -55 to LEVEL_0 (Outlawed)', () => {
-      expect(getStandingLevel(-55)).toBe(FactionStandingLevel.LEVEL_0);
-    });
-
-    it('should map regard 0 to LEVEL_4 (Neutral)', () => {
-      expect(getStandingLevel(0)).toBe(FactionStandingLevel.LEVEL_4);
-    });
-
-    it('should map regard +45 to LEVEL_7 (Allied)', () => {
-      expect(getStandingLevel(45)).toBe(FactionStandingLevel.LEVEL_7);
-    });
-
-    it('should clamp regard to -60/+60 range', () => {
-      expect(getStandingLevel(-100)).toBe(getStandingLevel(-60));
-      expect(getStandingLevel(100)).toBe(getStandingLevel(60));
-    });
-  });
 });

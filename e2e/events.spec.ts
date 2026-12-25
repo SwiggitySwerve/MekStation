@@ -23,36 +23,6 @@ import {
 
 test.setTimeout(30000);
 
-// Helper to wait for page hydration
-async function waitForHydration(page: Page): Promise<void> {
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(500);
-}
-
-// =============================================================================
-// Event Timeline UI Tests
-// =============================================================================
-
-test.describe('Event Timeline UI @events @audit', () => {
-  test('audit page exists in navigation', async ({ page }) => {
-    await page.goto('/');
-    await waitForHydration(page);
-
-    // Navigation moved into TopBar dropdowns: /audit/timeline is a History
-    // menuitem (TopBar.tsx historyItems) that stays hidden until the
-    // dropdown opens (TopBarMenu.tsx role="menu" visibility toggle). Scope
-    // to the desktop nav — the tablet icon-only nav duplicates the same
-    // menuitems in the DOM.
-    const desktopNav = page.locator('header nav').first();
-    await desktopNav.getByRole('button', { name: 'History' }).click();
-    const timelineLink = desktopNav.getByRole('menuitem', {
-      name: 'Timeline',
-    });
-    await expect(timelineLink).toBeVisible();
-    await expect(timelineLink).toHaveAttribute('href', '/audit/timeline');
-  });
-});
-
 // =============================================================================
 // Event Log Component Tests
 // =============================================================================

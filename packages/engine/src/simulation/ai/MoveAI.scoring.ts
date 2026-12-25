@@ -14,6 +14,7 @@ import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { canFireInSameHex } from '@/utils/gameplay/infantry/ranged';
 import { terrainTagOffersCover } from '@/utils/gameplay/terrainCover';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
 import { weaponUsesSecondaryFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IElectronicWarfareContext } from './AIElectronicWarfareAdvisor';
@@ -32,10 +33,7 @@ import { adviseDestination as adviseEcmDestination } from './AIElectronicWarfare
 import { plannedLineOfSight } from './AILineOfSight';
 import { missionGoalScore } from './AIMissionGoal';
 import { adviseDestination as adviseVisionDestination } from './AIVisionAdvisor';
-import {
-  attackerArcContextFromAIUnit,
-  weaponCanCoverArc,
-} from './AttackAIWeaponSelection';
+import { attackerArcContextFromAIUnit } from './AttackAIWeaponSelection';
 import { RangeEstimates } from './MoveAI.range';
 
 export interface IScoreMoveContext {
@@ -110,7 +108,7 @@ export function weaponBearingShares(unit: IAIUnitState): IBearingShares {
           .filter(
             (weapon) =>
               weaponUsesSecondaryFacing(context, weapon) === turns &&
-              weaponCanCoverArc(weapon, arc),
+              weaponMountCoversTargetArc(weapon, arc),
           )
           .reduce((sum, weapon) => sum + weapon.damage, 0) / total;
   const shares = (turns: boolean): ArcShares => ({

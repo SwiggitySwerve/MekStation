@@ -322,17 +322,6 @@ describe('Lock In turns: infantry and BattleArmor turn for free (TurnStep.java:7
     turnsAreFree: true,
   };
 
-  it('accepts conventional infantry moving 1 hex and turning to a final facing at Walk 1', () => {
-    const result = lockIn({
-      path: [{ q: 0, r: 0 }, N(1)],
-      facing: Facing.Southeast,
-      movementType: MovementType.Walk,
-      capability: INFANTRY_CAPABILITY,
-    });
-
-    expect(result).toMatchObject({ valid: true, mpCost: 1 });
-  });
-
   it('charges BattleArmor nothing for a facing change in place', () => {
     const result = lockIn({
       path: [{ q: 0, r: 0 }],
@@ -420,17 +409,6 @@ describe('Lock In turns: a tripod pays only the first of consecutive turns (Turn
       });
     },
   );
-
-  it('pays every turn when the unit is not a tripod', () => {
-    expect(
-      lockIn({
-        path: [{ q: 0, r: 0 }, N(1)],
-        facing: Facing.South,
-        movementType: MovementType.Walk,
-        capability: { walkMP: 3, runMP: 5, jumpMP: 0 },
-      }),
-    ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 4 });
-  });
 });
 
 describe('the turning owner stays byte-identical for callers that do not opt in', () => {

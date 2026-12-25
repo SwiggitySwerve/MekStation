@@ -18,6 +18,7 @@ import {
   runAutomaticPhase,
   damageEventsFor,
   resolvedPayload,
+  declaredByPlayer1,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('honors an injected source-backed jump jet attack declaration as selected-leg damage without PSR side effects', () => {
@@ -209,12 +210,7 @@ it('automatically selects brush-off against attached iNARC pods when it is the b
     target: { iNarcPods },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',

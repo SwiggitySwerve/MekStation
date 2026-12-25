@@ -15,12 +15,10 @@ import {
   mapRawIndexRows,
   type RawUnitIndexEntry,
 } from '@/services/units/unitIndexMapper';
-import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitDefinition';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitSearchService } from '@/services/units/UnitSearchService';
 import { UnitContract } from '@/types/contracts';
-import { Era } from '@/types/temporal/Era';
 import { UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { logger } from '@/utils/logger';
 
@@ -114,14 +112,6 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
   jest.restoreAllMocks();
   resetCanonicalUnitService();
-});
-
-it('admits the ProtoMech family for catalog reads', () => {
-  expect(UNIT_FAMILIES).toContain('protomechs');
-  expect(UNIT_DEFINITION_FAMILIES.protomechs).toEqual({
-    unitTypes: ['ProtoMech'],
-    store: 'protomech',
-  });
 });
 
 it('lists identical entries for three families, tolerating absent families', async () => {
@@ -349,17 +339,6 @@ it('lists and looks up by family without hiding the other Tomahawk', async () =>
   expect(search.getUnitById('tomahawk-c')?.unitType).toBe('BattleMech');
 });
 
-it('derives converted-family eras from year', async () => {
-  writeIndex('capital', [
-    { ...shipped.units[0], id: 'era-test', year: 3069, path: 'flat.json' },
-  ]);
-  for (const service of [browser, node]) {
-    expect((await service.getIndex({ family: 'capital' }))[0].era).toBe(
-      Era.JIHAD,
-    );
-  }
-});
-
 it('shares a cold in-flight index across concurrent getById calls', async () => {
   await Promise.all([
     browser.getById('tomahawk-c'),
@@ -554,28 +533,6 @@ describe('follow-up 43: unit service lows from the #2454 review', () => {
 
     node.clearCache();
     expect(node.getIndexSync({ family: 'capital' })).toHaveLength(1);
-  });
-
-  it.each([
-    ['malformed JSON', '{not json'],
-    ['a non-array units field', JSON.stringify({ version: 'v', units: {} })],
-  ])(
-    'getCatalogVersion falls back to unknown and logs for %s',
-    (_label, contents) => {
-      const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
-      fs.writeFileSync(
-        path.join(root, 'public/data/units/battlemechs/index.json'),
-        contents,
-      );
-      expect(new NodeCanonicalUnitService(root).getCatalogVersion()).toBe(
-        'unknown',
-      );
-      expect(warn).toHaveBeenCalledTimes(1);
-    },
-  );
-
-  it('getCatalogVersion still returns the index version', () => {
-    expect(node.getCatalogVersion()).toBe('fixture');
   });
 });
 

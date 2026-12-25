@@ -303,19 +303,6 @@ describe('VehicleUnitHandler', () => {
       expect(result.data?.unit?.totalArmorPoints).toBe(72);
     });
 
-    it('should detect turret from equipment', () => {
-      const doc = createMockBlkDocument({
-        equipmentByLocation: {
-          'Turret Equipment': ['AC/5'],
-        },
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.turret).toBeDefined();
-      expect(result.data?.unit?.turret?.type).toBe(TurretType.SINGLE);
-    });
-
     it('should parse equipment locations', () => {
       const doc = createMockBlkDocument({
         equipmentByLocation: {

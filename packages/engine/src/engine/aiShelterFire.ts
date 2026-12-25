@@ -43,7 +43,7 @@ import { effectiveSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { averageSmallUnitDamage } from '@/utils/gameplay/smallUnitFire';
 import { getProbability } from '@/utils/gameplay/toHit/aggregation';
 
-import { withPlannedGearTurns } from './aiAttackDeclaration';
+import { withPlannedShotOrders } from './aiAttackDeclaration';
 
 interface IShelterFireChoice {
   readonly session: IHexFireLog;
@@ -275,7 +275,7 @@ export function declareShelterFire(
   grid: IHexGrid,
 ): IGameSession {
   return declareHexAttack(
-    withPlannedGearTurns(session, order.attackerId, turns),
+    withPlannedShotOrders(session, order.attackerId, turns),
     order,
     weapons,
     grid,

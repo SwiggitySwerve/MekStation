@@ -25,7 +25,7 @@ import {
   type CampaignAction,
 } from '@/lib/campaign/battle/campaignAction';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
-import { plannedTurnOrders } from '@/simulation/ai/AISwitchedGear';
+import { plannedShotOrders } from '@/simulation/ai/AISwitchedGear';
 import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -148,7 +148,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     // One order to a step; the shots are chosen anew after each.
     const order = (
       shelling
-        ? plannedTurnOrders(shelling.turns)
+        ? plannedShotOrders(shelling.turns)
         : chooseInteractiveGearOrders(context, unit, proposal)
     ).find((gear) => giveGearOrder(session, unitId, gear) !== session);
     if (order) return { ...order, unitId };

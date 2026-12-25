@@ -47,6 +47,6 @@ export function deriveVehicleToHitContext(
       recordedPivot ||
       attackerUnit.combatState.state.turretPivotedThisTurn === true,
     vehicleWeaponMountLocation: weapon.vehicleMountLocation,
-    vehicleWeaponIsTurretMounted: weapon.vehicleIsTurretMounted ?? false,
+    vehicleWeaponIsTurretMounted: weapon.vehicleIsTurretMounted,
   };
 }

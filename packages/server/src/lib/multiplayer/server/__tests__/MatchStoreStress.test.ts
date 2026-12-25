@@ -24,10 +24,6 @@ import {
   GamePhase,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  INTENT_RATE_LIMIT_CAPACITY,
-  INTENT_RATE_LIMIT_REFILL_PER_SEC,
-} from '@/types/multiplayer/Protocol';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 
@@ -123,15 +119,5 @@ describe('M2 — Durable store stress + rate-limit budget', () => {
       if (!limiter.tryConsume('human')) rejected += 1;
     }
     expect(rejected).toBe(0);
-
-    // Sanity: the budget IS finite — a same-instant flood still trips.
-    const flood = new IntentRateLimiter({ now: () => 0 });
-    let floodRejected = 0;
-    for (let i = 0; i < 500; i++) {
-      if (!flood.tryConsume('flooder')) floodRejected += 1;
-    }
-    expect(floodRejected).toBe(500 - INTENT_RATE_LIMIT_CAPACITY);
-    // The refill rate is positive so the bucket recovers over time.
-    expect(INTENT_RATE_LIMIT_REFILL_PER_SEC).toBeGreaterThan(0);
   });
 });

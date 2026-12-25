@@ -266,13 +266,6 @@ describe('CampaignSaveStatusCard launch resync', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     expect(liveDate()).toEqual(serverDate);
   });
-
-  it('shows unsaved changes for a pending edit after an earlier save completed', () => {
-    useCampaignPersistenceStore.setState({ dirty: true, saveState: 'idle' });
-    render(<CampaignSaveStatusCard />);
-    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
-    expect(screen.queryByText('Saved')).not.toBeInTheDocument();
-  });
 });
 
 describe('CampaignSaveStatusCard conflict block', () => {

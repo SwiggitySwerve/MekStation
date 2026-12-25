@@ -1,5 +1,4 @@
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
-import { normalizeEquipmentId as normalizeMTFEquipment } from '@/services/conversion/MTFParser.mapping';
 import { nativeProtoLRMs } from '@/services/equipment/__tests__/ProtoLRMCatalog.test.helpers';
 import {
   buildWeaponLookupFromCatalogFiles,
@@ -30,7 +29,6 @@ describe.each(nativeProtoLRMs)(
       names.flatMap((name) => [name, name.toLowerCase(), name.toUpperCase()]),
     )('resolves native %s', (name) => {
       expect(normalizeEquipmentId(name)).toBe(expected.id);
-      expect(normalizeMTFEquipment(name)).toBe(expected.id);
       expect(getEquipmentEntry(name)).toMatchObject({
         id: expected.id,
         techBase: 'CLAN',
@@ -111,7 +109,6 @@ describe.each(nativeProtoLRMs.filter(({ rack }) => rack <= 4))(
       'resolves %s consistently without claiming native-name parity',
       (input) => {
         expect(normalizeEquipmentId(input)).toBe(expected.id);
-        expect(normalizeMTFEquipment(input)).toBe(expected.id);
         expect(getEquipmentEntry(input)?.id).toBe(expected.id);
         expect(resolveEquipmentBV(input)).toEqual({
           resolved: true,

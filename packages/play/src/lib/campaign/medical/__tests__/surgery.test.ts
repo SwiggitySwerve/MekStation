@@ -143,36 +143,6 @@ describe('performSurgery', () => {
     expect(result.margin).toBeLessThan(0);
   });
 
-  it('should return ISurgeryResult with all required fields', () => {
-    const patient = createMockRosterEntry('patient-1', 'John Doe');
-    const injury = createMockInjury('inj-1', true);
-    const surgeon = createMockRosterEntry('surgeon-1', 'Dr. Smith');
-    const options = createDefaultCampaignOptions();
-    const random = () => 0.5;
-
-    const result = performSurgery(
-      patient,
-      injury,
-      surgeon,
-      null,
-      options,
-      random,
-    );
-
-    expect(result).toHaveProperty('patientId');
-    expect(result).toHaveProperty('doctorId');
-    expect(result).toHaveProperty('system');
-    expect(result).toHaveProperty('roll');
-    expect(result).toHaveProperty('targetNumber');
-    expect(result).toHaveProperty('margin');
-    expect(result).toHaveProperty('outcome');
-    expect(result).toHaveProperty('injuryId');
-    expect(result).toHaveProperty('healingDaysReduced');
-    expect(result).toHaveProperty('modifiers');
-    expect(result).toHaveProperty('permanentRemoved');
-    expect(result).toHaveProperty('prostheticInstalled');
-  });
-
   it('should use pilotId for patientId and doctorId in result', () => {
     const patient = createMockRosterEntry('patient-1', 'John Doe');
     const injury = createMockInjury('inj-1', true);

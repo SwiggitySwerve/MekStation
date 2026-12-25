@@ -138,6 +138,9 @@ describe('campaign combat outcome inbox SQLite migration', () => {
     ]);
 
     insertReceipt(db);
+    const seeded = (db.prepare(`SELECT * FROM ${TABLE}`).all() as object[]).map(
+      (row) => plain(row),
+    );
     const schemaBefore = schemaSnapshot(db);
     const countBefore = plain(
       db.prepare(`SELECT COUNT(*) AS c FROM ${TABLE}`).get() as { c: number },
@@ -163,20 +166,9 @@ describe('campaign combat outcome inbox SQLite migration', () => {
         },
       ),
     ).toStrictEqual(countBefore);
-  });
-
-  it('preserves rows across re-apply', () => {
-    const db = database();
-    insertReceipt(db);
-    const seeded = (db.prepare(`SELECT * FROM ${TABLE}`).all() as object[]).map(
-      (row) => plain(row),
-    );
-
-    db.exec(CAMPAIGN_COMBAT_OUTCOME_INBOX_MIGRATION.up);
-
     expect(
-      (db.prepare(`SELECT * FROM ${TABLE}`).all() as object[]).map((row) =>
-        plain(row),
+      (reopened.prepare(`SELECT * FROM ${TABLE}`).all() as object[]).map(
+        (row) => plain(row),
       ),
     ).toStrictEqual(seeded);
   });

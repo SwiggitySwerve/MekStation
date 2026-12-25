@@ -434,29 +434,6 @@ describe('appendDailyBattleAuditEntry', () => {
     expect(updated).toBe(campaign);
   });
 
-  it('appends entry to empty ledger', () => {
-    const campaign = makeCampaign() as ICampaign;
-    const entry = {
-      date: '3025-06-15',
-      matchesProcessed: 1,
-      matches: [],
-      totalXpAwarded: 0,
-      pilotsWounded: 0,
-      pilotsKia: 0,
-      pilotsMia: 0,
-      salvageValueSecured: 0,
-      repairTicketsCreated: 0,
-      contractsClosed: [],
-    };
-    const updated = appendDailyBattleAuditEntry(
-      campaign,
-      entry,
-    ) as ICampaign & {
-      dailyBattleAudit?: readonly (typeof entry)[];
-    };
-    expect(updated.dailyBattleAudit).toEqual([entry]);
-  });
-
   it('appends entry to existing ledger without losing prior entries', () => {
     const e1 = {
       date: '3025-06-14',

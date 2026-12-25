@@ -4,7 +4,7 @@ import type { IAILanceContext } from './AILancePlanner';
 import type { IScoreMoveContext } from './MoveAI';
 import type { IAIUnitState } from './types';
 
-import { maximumWeaponRange } from './AILoadedWeapon';
+import { longestWeaponRange } from './AILoadedWeapon';
 
 export function objectiveMoveFields(
   unitId: string,
@@ -52,12 +52,7 @@ export function applyObjectiveTargetDiscipline(
   const hex = objectivePlan.targetHexes.get(attacker.unitId);
   if (!hex) return validTargets;
 
-  let maxRange = 0;
-  for (const weapon of attacker.weapons) {
-    if (weapon.destroyed) continue;
-    const range = maximumWeaponRange(attacker, weapon);
-    if (range > maxRange) maxRange = range;
-  }
+  const maxRange = longestWeaponRange(attacker);
   if (maxRange <= 0) return validTargets;
 
   const inDiscipline = validTargets.filter(

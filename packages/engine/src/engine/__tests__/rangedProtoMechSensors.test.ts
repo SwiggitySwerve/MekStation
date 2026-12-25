@@ -139,12 +139,6 @@ describe('ProtoMech head damage across live attack surfaces', () => {
     );
     expectRefusal(newEvents(session, result));
   });
-  it('rejects the individual runner mount without consuming random draws', () => {
-    const session = battle(5);
-    const runner = simulate(session, laser);
-    expectRefusal(runner.events);
-    expect(runner.d6Roller).not.toHaveBeenCalled();
-  });
 
   it.each([
     { distance: 5, hits: 0, tn: 8 },

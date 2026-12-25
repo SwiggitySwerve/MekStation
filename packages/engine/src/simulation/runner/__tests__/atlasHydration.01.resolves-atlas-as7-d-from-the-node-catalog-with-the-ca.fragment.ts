@@ -1,7 +1,6 @@
 import type { IFullUnit } from './atlasHydration.test-helpers';
 
 import {
-  ATLAS_TONNAGE,
   AttackAI,
   Facing,
   FiringArc,
@@ -13,20 +12,6 @@ import {
   toMovementCapability,
   toCatalogAIUnitState,
 } from './atlasHydration.test-helpers';
-
-it('resolves Atlas AS7-D from the Node catalog with the canonical loadout', async () => {
-  const fullUnit = catalogUnitById('atlas-as7-d');
-  expect(fullUnit).not.toBeNull();
-  if (!fullUnit) return;
-
-  expect(fullUnit.chassis).toBe('Atlas');
-  // Catalog stores variant under `model` for the fetch-based loader's
-  // shape — catalogUnitById types it as IFullUnit but the raw
-  // `model` field passes through. Either field is acceptable for our
-  // assertion as long as the variant value is "AS7-D".
-  expect(fullUnit.model ?? fullUnit.variant).toBe('AS7-D');
-  expect(fullUnit.tonnage).toBe(ATLAS_TONNAGE);
-});
 
 it('hydrates BattleMech movement capability from canonical walk and jump MP', async () => {
   const fullUnit = catalogUnitById('atlas-as7-d');

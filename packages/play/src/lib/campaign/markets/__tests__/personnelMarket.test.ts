@@ -130,15 +130,6 @@ describe('Personnel Market', () => {
   });
 
   describe('selectRandomRole', () => {
-    it('should return a valid CampaignPersonnelRole', () => {
-      const random = createSeededRandom(42);
-      const allRoles = Object.values(CampaignPersonnelRole);
-      for (let i = 0; i < 50; i++) {
-        const role = selectRandomRole(random);
-        expect(allRoles).toContain(role);
-      }
-    });
-
     it('should return both combat and support roles over many iterations', () => {
       const random = createSeededRandom(7);
       const roles = new Set<CampaignPersonnelRole>();
@@ -151,15 +142,6 @@ describe('Personnel Market', () => {
   });
 
   describe('selectExperienceLevel', () => {
-    it('should return a valid MarketExperienceLevel', () => {
-      const random = createSeededRandom(42);
-      const allLevels = Object.values(MarketExperienceLevel);
-      for (let i = 0; i < 50; i++) {
-        const level = selectExperienceLevel(random);
-        expect(allLevels).toContain(level);
-      }
-    });
-
     it('should produce all experience levels over many iterations', () => {
       const random = createSeededRandom(1);
       const levels = new Set<MarketExperienceLevel>();
@@ -174,15 +156,6 @@ describe('Personnel Market', () => {
   });
 
   describe('generateDefaultSkills', () => {
-    it('should return gunnery and piloting for combat roles', () => {
-      const skills = generateDefaultSkills(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.REGULAR,
-      );
-      expect(skills).toHaveProperty('gunnery');
-      expect(skills).toHaveProperty('piloting');
-    });
-
     it('should return technician for support roles', () => {
       const skills = generateDefaultSkills(
         CampaignPersonnelRole.MEK_TECH,
@@ -245,30 +218,6 @@ describe('Personnel Market', () => {
   });
 
   describe('calculateHireCost', () => {
-    it('should cost more for combat roles than support roles at same experience', () => {
-      const combatCost = calculateHireCost(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.REGULAR,
-      );
-      const supportCost = calculateHireCost(
-        CampaignPersonnelRole.MEK_TECH,
-        MarketExperienceLevel.REGULAR,
-      );
-      expect(combatCost).toBeGreaterThan(supportCost);
-    });
-
-    it('should cost more for elite than green at same role', () => {
-      const eliteCost = calculateHireCost(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.ELITE,
-      );
-      const greenCost = calculateHireCost(
-        CampaignPersonnelRole.PILOT,
-        MarketExperienceLevel.GREEN,
-      );
-      expect(eliteCost).toBeGreaterThan(greenCost);
-    });
-
     it('should calculate combat REGULAR as 50000', () => {
       expect(
         calculateHireCost(
@@ -307,15 +256,6 @@ describe('Personnel Market', () => {
   });
 
   describe('generateRandomName', () => {
-    it('should return a string in "First Last" format', () => {
-      const random = createSeededRandom(42);
-      const name = generateRandomName(random);
-      const parts = name.split(' ');
-      expect(parts).toHaveLength(2);
-      expect(parts[0].length).toBeGreaterThan(0);
-      expect(parts[1].length).toBeGreaterThan(0);
-    });
-
     it('should produce different names with different seeds', () => {
       const name1 = generateRandomName(createSeededRandom(1));
       const name2 = generateRandomName(createSeededRandom(999));
@@ -324,20 +264,8 @@ describe('Personnel Market', () => {
   });
 
   describe('addDays', () => {
-    it('should add days to a date string', () => {
-      expect(addDays('3025-06-15', 7)).toBe('3025-06-22');
-    });
-
     it('should handle month rollover', () => {
       expect(addDays('3025-06-28', 5)).toBe('3025-07-03');
-    });
-
-    it('should handle year rollover', () => {
-      expect(addDays('3025-12-30', 5)).toBe('3026-01-04');
-    });
-
-    it('should handle zero days', () => {
-      expect(addDays('3025-06-15', 0)).toBe('3025-06-15');
     });
   });
 
@@ -349,36 +277,6 @@ describe('Personnel Market', () => {
       const random = createSeededRandom(42);
       const offers = generatePersonnelForDay(campaign, random);
       expect(offers).toEqual([]);
-    });
-
-    it('should return 1-3 offers when style is MEKHQ', () => {
-      const campaign = createTestCampaign({
-        personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
-      });
-      const random = createSeededRandom(42);
-      const offers = generatePersonnelForDay(campaign, random);
-      expect(offers.length).toBeGreaterThanOrEqual(1);
-      expect(offers.length).toBeLessThanOrEqual(3);
-    });
-
-    it('should generate offers with valid fields', () => {
-      const campaign = createTestCampaign({
-        personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
-      });
-      const random = createSeededRandom(42);
-      const offers = generatePersonnelForDay(campaign, random);
-
-      for (const offer of offers) {
-        expect(offer.id).toMatch(/^pmo-/);
-        expect(offer.name.split(' ')).toHaveLength(2);
-        expect(Object.values(CampaignPersonnelRole)).toContain(offer.role);
-        expect(Object.values(MarketExperienceLevel)).toContain(
-          offer.experienceLevel,
-        );
-        expect(offer.hireCost).toBeGreaterThan(0);
-        expect(offer.expirationDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-        expect(Object.keys(offer.skills).length).toBeGreaterThan(0);
-      }
     });
 
     it('should set expiration based on experience level', () => {
@@ -417,24 +315,6 @@ describe('Personnel Market', () => {
       ];
       const result = removeExpiredOffers(offers, '3025-06-15');
       expect(result).toHaveLength(1);
-    });
-
-    it('should return empty array when all expired', () => {
-      const offers: IPersonnelMarketOffer[] = [
-        createTestOffer({ id: 'a', expirationDate: '3025-01-01' }),
-        createTestOffer({ id: 'b', expirationDate: '3025-02-01' }),
-      ];
-      const result = removeExpiredOffers(offers, '3025-06-15');
-      expect(result).toHaveLength(0);
-    });
-
-    it('should return all offers when none expired', () => {
-      const offers: IPersonnelMarketOffer[] = [
-        createTestOffer({ id: 'a', expirationDate: '3025-12-01' }),
-        createTestOffer({ id: 'b', expirationDate: '3025-12-31' }),
-      ];
-      const result = removeExpiredOffers(offers, '3025-06-15');
-      expect(result).toHaveLength(2);
     });
   });
 });

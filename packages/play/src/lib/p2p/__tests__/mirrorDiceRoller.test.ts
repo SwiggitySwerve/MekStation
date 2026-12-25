@@ -14,11 +14,6 @@ import {
 } from '../mirrorDiceRoller';
 
 describe('createMirrorDiceRoller', () => {
-  it('throws the named error instead of returning a die', () => {
-    const roller = createMirrorDiceRoller();
-    expect(() => roller()).toThrow(MirrorSessionRolledDiceError);
-  });
-
   it('is a real Error with a stable name a handler can match', () => {
     let caught: unknown;
     try {

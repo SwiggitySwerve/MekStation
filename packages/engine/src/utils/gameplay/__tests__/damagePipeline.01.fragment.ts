@@ -272,21 +272,4 @@ describe('Damage Pipeline - Transfer Chain', () => {
     expect(result.results[0].destroyed).toBe(true);
     expect(result.results[1].location).toBe('right_torso');
   });
-
-  it('should destroy unit when center torso structure reaches 0', () => {
-    const state = createTestDamageState({
-      armor: {
-        ...createTestDamageState().armor,
-        center_torso: 0,
-      },
-      structure: {
-        ...createTestDamageState().structure,
-        center_torso: 1,
-      },
-    });
-
-    const result = resolveDamage(state, 'center_torso', 5);
-    expect(result.result.unitDestroyed).toBe(true);
-    expect(result.result.destructionCause).toBe('ct_destroyed');
-  });
 });

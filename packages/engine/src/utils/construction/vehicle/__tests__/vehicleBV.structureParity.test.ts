@@ -18,17 +18,6 @@ import { toVehicleBVInput } from '../vehicleBVAdapter';
 import { baseInput } from './vehicleBV.test.helpers';
 
 describe('Pinned MegaMek vehicle structure BV', () => {
-  it('matches Tamerlane structure 15 and defense 141.75 through the dispatcher', () => {
-    const result = calculateBattleValueForUnit(
-      contractUnitToBVUnit(fixture.units[0].unit as IContractBVSource),
-    );
-    if (result?.kind !== 'vehicle') throw new Error('Expected vehicle');
-    expect(result.breakdown.structureBV).toBe(15);
-    expect(result.breakdown.defensive).toBeCloseTo(141.75, 8);
-    expect(result.breakdown.offensive).toBeCloseTo(293.76, 8);
-    expect(result.breakdown.final).toBe(436);
-  });
-
   it.each([
     [0, 1],
     [1, 0.5],

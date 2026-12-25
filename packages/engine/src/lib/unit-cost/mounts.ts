@@ -7,6 +7,7 @@
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { resolveRoboticControlWeight } from '@/utils/construction/roboticControl';
 import { countsTowardTargetingComputer } from '@/utils/construction/targetingComputerMass';
+import { isPowerAmplifierEnergyWeapon } from '@/utils/construction/vehicle/powerAmplifier';
 import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
 
 import type { IMechCostUnit } from './mechCostSlots';
@@ -45,6 +46,14 @@ export function mountsOf(unit: IMountingUnit) {
 }
 
 export type IUnitMount = ReturnType<typeof mountsOf>[number];
+
+/** An energy mount that needs a power amplifier on a non-fusion engine. */
+export const isAmplifiedEnergyMount = ({ entry }: IUnitMount): boolean =>
+  entry?.category === 'Energy' &&
+  isPowerAmplifierEnergyWeapon({
+    ...entry,
+    category: EquipmentCategory.ENERGY_WEAPON,
+  });
 
 /** A weight every one of these weapons must have; an unknown one is named. */
 export function tonsOf(

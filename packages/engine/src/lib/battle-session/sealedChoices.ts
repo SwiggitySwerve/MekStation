@@ -29,21 +29,21 @@ export type SealedFinalizedAudience = (
   actorId: string | null,
 ) => boolean;
 
-/** Tactical choices that are withheld until their authoritative reveal. */
-export const MATCH_WIRE_SEALED_DECLARATION_TYPES = new Set<GameEventType>([
+const SEALED_DECLARATION_TYPES = [
   GameEventType.MovementDeclared,
   GameEventType.MovementInterrupted,
   GameEventType.AttackDeclared,
   GameEventType.HexAttackDeclared,
   GameEventType.PhysicalAttackDeclared,
-]);
+] as const;
+
+/** Tactical choices that are withheld until their authoritative reveal. */
+export const MATCH_WIRE_SEALED_DECLARATION_TYPES = new Set<GameEventType>(
+  SEALED_DECLARATION_TYPES,
+);
 
 type SealedDeclarationType =
-  | GameEventType.MovementDeclared
-  | GameEventType.MovementInterrupted
-  | GameEventType.AttackDeclared
-  | GameEventType.HexAttackDeclared
-  | GameEventType.PhysicalAttackDeclared
+  | (typeof SEALED_DECLARATION_TYPES)[number]
   | GameEventType.UnitOrderGiven;
 
 interface IWireEvent {

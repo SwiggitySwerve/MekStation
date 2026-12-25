@@ -110,25 +110,7 @@ export interface IRawElectronicsData extends Pick<
   allowedLocations?: string[];
 }
 
-export interface IRawMiscEquipmentData extends Pick<
-  ITemporalEntity,
-  'introductionYear' | 'extinctionYear' | 'reintroductionYear'
-> {
-  id: string;
-  name: string;
-  category: string;
-  techBase: string;
-  rulesLevel: string;
-  weight: number;
-  criticalSlots: number;
-  costCBills: number;
-  battleValue: number;
-  special?: string[];
-  variableEquipmentId?: string;
-  allowedUnitTypes?: string[];
-  flags?: string[];
-  allowedLocations?: string[];
-}
+export type IRawMiscEquipmentData = IRawElectronicsData;
 
 export interface IEquipmentFile<T> {
   $schema?: string;
@@ -236,14 +218,18 @@ export function convertAmmunition(raw: IRawAmmunitionData): IAmmunition {
   };
 }
 
-export function convertElectronics(raw: IRawElectronicsData): IElectronics {
+/** The fields electronics and miscellaneous equipment share, plus their own category. */
+function convertGear<C>(
+  raw: IRawElectronicsData,
+  parseCategory: (category: string) => C,
+) {
   const allowedUnitTypes = parseAllowedUnitTypes(raw.allowedUnitTypes);
   const flags = parseFlags(raw.flags);
 
   return {
     id: raw.id,
     name: raw.name,
-    category: parseElectronicsCategory(raw.category),
+    category: parseCategory(raw.category),
     techBase: parseTechBase(raw.techBase),
     ...sharedTechFlag(raw.techBase),
     rulesLevel: parseRulesLevel(raw.rulesLevel),
@@ -264,32 +250,12 @@ export function convertElectronics(raw: IRawElectronicsData): IElectronics {
   };
 }
 
+export function convertElectronics(raw: IRawElectronicsData): IElectronics {
+  return convertGear(raw, parseElectronicsCategory);
+}
+
 export function convertMiscEquipment(
   raw: IRawMiscEquipmentData,
 ): IMiscEquipment {
-  const allowedUnitTypes = parseAllowedUnitTypes(raw.allowedUnitTypes);
-  const flags = parseFlags(raw.flags);
-
-  return {
-    id: raw.id,
-    name: raw.name,
-    category: parseMiscEquipmentCategory(raw.category),
-    techBase: parseTechBase(raw.techBase),
-    ...sharedTechFlag(raw.techBase),
-    rulesLevel: parseRulesLevel(raw.rulesLevel),
-    weight: raw.weight,
-    criticalSlots: raw.criticalSlots,
-    costCBills: raw.costCBills,
-    battleValue: raw.battleValue,
-    introductionYear: raw.introductionYear,
-    extinctionYear: raw.extinctionYear,
-    reintroductionYear: raw.reintroductionYear,
-    ...(raw.special && { special: raw.special }),
-    ...(raw.variableEquipmentId && {
-      variableEquipmentId: raw.variableEquipmentId,
-    }),
-    ...(raw.allowedUnitTypes !== undefined && { allowedUnitTypes }),
-    ...(flags.length > 0 && { flags }),
-    ...(raw.allowedLocations && { allowedLocations: raw.allowedLocations }),
-  };
+  return convertGear(raw, parseMiscEquipmentCategory);
 }

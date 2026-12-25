@@ -12,6 +12,10 @@ import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
 import { withAmmoDumpLimits } from '../gameState/ammoDump';
 import { withShields } from '../shields';
+import {
+  isLamAirMekConversionMode,
+  normalizeNonNegativeInteger,
+} from './altitudeControlAccounting';
 import { withPowerReverse } from './backwardMove';
 import { withBattleMovement } from './conditionsMovement';
 import { withJamClearingLimits } from './jamClearingMove';
@@ -126,21 +130,6 @@ function altitudePositiveProtoControlMode(
   return (unit.combatState.state.altitude ?? 0) > 0 ? 'wige' : undefined;
 }
 
-function normalizedLamAirMekAltitude(unit: IUnitGameState): number {
-  const altitude = unit.lamAirMekAltitude;
-  return altitude === undefined || !Number.isFinite(altitude)
-    ? 0
-    : Math.max(0, Math.floor(altitude));
-}
-
-function isLamAirMekAltitudeState(unit: IUnitGameState): boolean {
-  return (
-    unit.conversionMode === 1 ||
-    unit.conversionMode === 'airmek' ||
-    unit.conversionMode === 'airmech'
-  );
-}
-
 function altitudeControlBlockedReason(mode: 'vtol' | 'wige'): string {
   return mode === 'vtol'
     ? AIRBORNE_VTOL_GROUND_MOVEMENT_BLOCKED_REASON
@@ -174,8 +163,8 @@ export function runtimeMovementAltitudeControlContext(
     };
   }
 
-  const lamAirMekAltitude = normalizedLamAirMekAltitude(unit);
-  if (lamAirMekAltitude <= 0 || !isLamAirMekAltitudeState(unit)) {
+  const lamAirMekAltitude = normalizeNonNegativeInteger(unit.lamAirMekAltitude);
+  if (lamAirMekAltitude <= 0 || !isLamAirMekConversionMode(unit)) {
     return undefined;
   }
   return {
@@ -260,7 +249,7 @@ export function runtimeMovementProjectionBlockedReason(
   if (
     profile &&
     isLamAirMekMode(unit, profile) &&
-    normalizedLamAirMekAltitude(unit) > 0 &&
+    normalizeNonNegativeInteger(unit.lamAirMekAltitude) > 0 &&
     movementMode !== 'wige'
   ) {
     return AIRBORNE_LAM_AIRMEK_GROUND_MOVEMENT_BLOCKED_REASON;

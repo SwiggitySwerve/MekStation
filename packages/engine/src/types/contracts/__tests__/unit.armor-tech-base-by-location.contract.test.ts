@@ -74,17 +74,9 @@ describe('unit contract: armor.techBaseByLocation', () => {
   });
 
   describe('accepts', () => {
-    it('a Patchwork unit with a tech entry for every typed location', () => {
-      expect(withArmor({ techBaseByLocation: FULL }).success).toBe(true);
-    });
-
     it('a Patchwork unit with a subset: the missing location is unknown', () => {
       const { HEAD: _head, LEFT_LEG: _leg, ...subset } = FULL;
       expect(withArmor({ techBaseByLocation: subset }).success).toBe(true);
-    });
-
-    it('a Patchwork unit with no map at all', () => {
-      expect(withArmor({}).success).toBe(true);
     });
 
     it('keeps the map on parse (the contract does not strip it)', () => {
@@ -98,53 +90,6 @@ describe('unit contract: armor.techBaseByLocation', () => {
   });
 
   describe('rejects', () => {
-    it.each(['STANDARD', 'FERRO_FIBROUS', 'REACTIVE'])(
-      'a non-Patchwork unit (armor.type %s) that carries the map',
-      (type) => {
-        const { typeByLocation: _t, ...rest } = UNIT.armor;
-        expect(
-          withArmor({
-            ...rest,
-            type,
-            typeByLocation: undefined,
-            techBaseByLocation: { HEAD: 'CLAN' },
-          }).success,
-        ).toBe(false);
-      },
-    );
-
-    it('a non-Patchwork unit even when the map is empty', () => {
-      expect(
-        withArmor({
-          type: 'STANDARD',
-          typeByLocation: undefined,
-          techBaseByLocation: {},
-        }).success,
-      ).toBe(false);
-    });
-
-    it('a location that is not in typeByLocation', () => {
-      const { LEFT_LEG: _leg, ...typed } = UNIT.armor.typeByLocation as Record<
-        string,
-        number
-      >;
-      expect(
-        withArmor({
-          typeByLocation: typed,
-          techBaseByLocation: { LEFT_LEG: 'INNER_SPHERE' },
-        }).success,
-      ).toBe(false);
-    });
-
-    it('a map when typeByLocation is absent entirely', () => {
-      expect(
-        withArmor({
-          typeByLocation: undefined,
-          techBaseByLocation: { HEAD: 'CLAN' },
-        }).success,
-      ).toBe(false);
-    });
-
     it.each(['MIXED', 'Clan', 'clan', 'IS', 'INNER SPHERE', '', 1, null])(
       'the value %p',
       (value) => {

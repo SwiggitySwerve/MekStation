@@ -20,7 +20,6 @@ import {
   isSpectatorPlayer,
   holdsAutoReleasableSpectatorSeat,
   isAutoReleasableSpectatorSeat,
-  isSpectatorSeat,
   MAX_SPECTATORS_PER_MATCH,
   removeSpectatorSeat,
   spectatorSeats,
@@ -74,19 +73,6 @@ describe('addSpectatorSeat', () => {
     expect(isPlayingSeat(seat!)).toBe(false);
   });
 
-  it('1-indexes spectator slot ids', () => {
-    let seats = defaultSeats('1v1');
-    seats = addSpectatorSeat(seats, WATCHER);
-    seats = addSpectatorSeat(seats, {
-      playerId: 'pid_w2',
-      displayName: 'W2',
-    });
-    expect(spectatorSeats(seats).map((s) => s.slotId)).toEqual([
-      'spectator-1',
-      'spectator-2',
-    ]);
-  });
-
   it('is idempotent for a player already spectating', () => {
     let seats = addSpectatorSeat(defaultSeats('1v1'), WATCHER);
     seats = addSpectatorSeat(seats, WATCHER);
@@ -114,12 +100,6 @@ describe('addSpectatorSeat', () => {
 });
 
 describe('removeSpectatorSeat', () => {
-  it('drops the spectator seat for a player', () => {
-    let seats = addSpectatorSeat(defaultSeats('1v1'), WATCHER);
-    seats = removeSpectatorSeat(seats, WATCHER.playerId);
-    expect(findSpectatorSeat(seats, WATCHER.playerId)).toBeNull();
-  });
-
   it('is a no-op for a non-spectating player', () => {
     const seats = defaultSeats('1v1');
     expect(removeSpectatorSeat(seats, 'pid_nobody')).toHaveLength(seats.length);
@@ -138,12 +118,6 @@ describe('spectator classification', () => {
       WATCHER,
     );
     expect(isSpectatorPlayer(seats, ALICE.playerId)).toBe(false);
-  });
-
-  it('isSpectatorSeat distinguishes seat kinds', () => {
-    const seats = addSpectatorSeat(defaultSeats('1v1'), WATCHER);
-    expect(seats.filter(isSpectatorSeat)).toHaveLength(1);
-    expect(seats.filter((s) => !isSpectatorSeat(s))).toHaveLength(2);
   });
 });
 

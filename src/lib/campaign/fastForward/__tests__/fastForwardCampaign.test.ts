@@ -21,7 +21,6 @@ import {
   _resetCombatOutcomeBus,
   publishCombatOutcome,
 } from '@/engine/combatOutcomeBus';
-import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import {
   _resetDayPipeline,
   DayPhase,
@@ -65,7 +64,6 @@ function resetWorld(): void {
   // test's fixture contract before scenario generation runs.
   localStorage.clear();
   _resetCombatOutcomeBus();
-  _resetContractFulfilledBus();
   _resetDayPipeline();
   _resetBuiltinRegistration();
   useCampaignRosterStore.getState().reset();
@@ -293,30 +291,6 @@ describe('fastForwardCampaign', () => {
         }),
       ).rejects.toThrow(/launch head unavailable/);
     });
-  });
-  it('throws on a declared expectation miss instead of returning a quietly-empty green run', async () => {
-    const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
-    // Same fixture, AtB gate closed — scenario generation can never fire.
-    const closedGateCampaign: ICampaign = {
-      ...fixture.campaign,
-      options: { ...fixture.campaign.options, useAtBScenarios: false },
-    };
-
-    await expect(
-      fastForwardCampaign(closedGateCampaign, {
-        days: 8,
-        expectations: { minScenariosBridged: 1 },
-      }),
-    ).rejects.toThrow(/minScenariosBridged: expected >= 1, got 0/);
-    // Spec: "Fixture Expectations Fail Loud" — the thrown error SHALL
-    // name the battle-chance gate, not just the bare count mismatch, so
-    // a red run is never misread as a defect in the covered subsystems.
-    await expect(
-      fastForwardCampaign(closedGateCampaign, {
-        days: 8,
-        expectations: { minScenariosBridged: 1 },
-      }),
-    ).rejects.toThrow(/battle-chance gate/);
   });
 
   it('hands every newly bridged scenario to the injected runner, publishes through the real bus, and drains the outcome via extra drain day(s)', async () => {

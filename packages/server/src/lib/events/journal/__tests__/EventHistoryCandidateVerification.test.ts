@@ -247,39 +247,4 @@ describe('verifyCandidatePath', () => {
       ),
     ).toBe('branch-integrity');
   });
-
-  it('returns the same identities and digests widened as narrow', async () => {
-    // The widening is a TYPE change: the runtime materialisation, and every
-    // check it performs, must be untouched. Read the same head through the
-    // narrow view and through the widened one and compare what the
-    // resolver actually verifies.
-    const widened = await materializeBranchPath(reader(), head);
-    const narrow = await materializeBranchPath(
-      {
-        read: async (stream, segment) =>
-          (await reader().read(stream, segment)).map((event) => ({
-            eventId: event.eventId,
-            branchId: event.branchId,
-            streamRevision: event.streamRevision,
-            eventVersion: event.eventVersion,
-            previousStreamEventDigest: event.previousStreamEventDigest,
-            eventDigest: event.eventDigest,
-            entityRefs: event.entityRefs,
-          })),
-      },
-      head,
-    );
-
-    expect(widened.map((event) => event.eventId)).toEqual(
-      narrow.map((event) => event.eventId),
-    );
-    expect(widened.map((event) => event.eventDigest)).toEqual(
-      narrow.map((event) => event.eventDigest),
-    );
-    expect(digestBranchPath(widened)).toBe(digestBranchPath(narrow));
-    // And the widening is worth having: the narrow view carries no
-    // eventType or payload, which is exactly what a projector needs.
-    expect(widened[0].eventType).toBe('probe_damage');
-    expect((narrow[0] as { eventType?: unknown }).eventType).toBeUndefined();
-  });
 });

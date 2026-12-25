@@ -83,8 +83,6 @@ const DEFAULT_BV_CHUNK_SIZE = 32;
 // unit boundaries so unrelated requests get a turn during a cold catalog load.
 const ASYNC_BV_SLICE_MS = 8;
 
-export { isValidCatalogBV };
-
 function normalizeChunkSize(chunkSize?: number): number {
   if (
     typeof chunkSize === 'number' &&

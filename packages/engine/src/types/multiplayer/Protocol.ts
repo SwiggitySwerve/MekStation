@@ -1245,8 +1245,8 @@ const CampaignRulesChangedMessageSchema = z.strictObject({
 });
 
 /**
- * CampaignForcesChanged: which units a force holds, or who commands it,
- * changed in a committed save. As bare as `CampaignRulesChanged`, for the same
+ * CampaignForcesChanged: which units a force holds, who commands it, or the
+ * House or Clan the campaign serves changed in a committed save. As bare as `CampaignRulesChanged`, for the same
  * reason: a guest reads the saved campaign again.
  */
 const CampaignForcesChangedMessageSchema = z.strictObject({

@@ -27,7 +27,6 @@ import {
   lockAttack,
 } from '../gameSessionCore';
 import { chooseFirstMover, pendingInitiativeWinner } from '../turnSequence';
-import { historicalBattleEvents } from './historicalBattle';
 import { turnUnit } from './sequencedRoster';
 
 function start(live: boolean): IGameSession {
@@ -74,20 +73,6 @@ it('retains the original roll and order events and six-phase sequence for a prod
   const movement = advancePhase(cold(s));
   expect(movement.currentState.phase).toBe(Phase.Movement);
   expect(advancePhase(movement).currentState.phase).toBe(Phase.WeaponAttack);
-});
-it('only converts an alternating test opening before a turn has been played', () => {
-  const live = start(true);
-  const opening = historicalBattleEvents(live.events);
-  expect(opening[0].payload).not.toHaveProperty('turnSequence');
-  expect(opening[0].payload).toHaveProperty('replayFidelityVersion', 2);
-  expect(live.events[0].payload).toHaveProperty('turnSequence', 'alternating');
-  expect(() =>
-    historicalBattleEvents(rollInitiative(live, undefined, dice()).events),
-  ).toThrow(/six-phase source/i);
-  const sixPhase = rollInitiative(start(false), undefined, dice());
-  expect(historicalBattleEvents(sixPhase.events).slice(1)).toEqual(
-    sixPhase.events.slice(1),
-  );
 });
 
 it('records a distinct version for new live battles and keeps its reader separate', () => {

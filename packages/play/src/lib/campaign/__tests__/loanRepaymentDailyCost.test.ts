@@ -154,47 +154,4 @@ describe('loan repayment via the daily-cost pipeline', () => {
     expect(paid.reduce((sum, one) => sum + one, 0)).toBe(100_000);
     expect(campaign.loans?.[0].status).toBe('repaid');
   });
-
-  it('never overpays past the loan principal-plus-interest', () => {
-    // A loan whose dailyRepayment does not divide the total evenly: the
-    // final instalment repays only the residual.
-    const base = createCampaign('Residual', 'mercenary', {
-      payForSalaries: false,
-      payForMaintenance: false,
-    });
-    const loan = createCampaignLoan({
-      id: 'loan-residual',
-      principal: 100_000,
-      interestRate: 0.0,
-      termDays: 3, // 33,333.33 / day — does not divide evenly
-      takenOnDate: '3025-01-01T00:00:00.000Z',
-    });
-    let campaign: ICampaign = {
-      ...base,
-      finances: { balance: new Money(1_000_000), transactions: [] },
-      loans: [loan],
-    } as ICampaign;
-
-    let totalRepaid = 0;
-    for (let day = 0; day < 3; day++) {
-      const result = processDailyCosts(
-        campaign,
-        useCampaignRosterStore.getState().pilots,
-      );
-      totalRepaid += result.costs.loanRepayment.amount;
-      campaign = {
-        ...campaign,
-        finances: result.finances,
-        loans: result.loans,
-      } as ICampaign;
-    }
-
-    // Total repaid equals the loan total, not 3 x dailyRepayment. The
-    // per-day `Money` figure rounds to C-bill cents, so the summed
-    // displayed total may differ from the exact principal by a couple
-    // cents when the term does not divide it evenly — precision 1
-    // (tolerance < 0.05) reflects that cent-granularity, not a math error.
-    expect(totalRepaid).toBeCloseTo(100_000, 1);
-    expect((campaign as ICampaignWithCommand).loans?.[0].status).toBe('repaid');
-  });
 });

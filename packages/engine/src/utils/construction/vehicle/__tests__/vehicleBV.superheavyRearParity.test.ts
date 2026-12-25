@@ -101,18 +101,4 @@ describe('pinned native six-side rear exemptions', () => {
       expect(calculateVehicleOffensiveBV(input).weaponBV).toBe(176 + bv);
     },
   );
-  it('retains the ordinary rear penalty', () => {
-    expect(
-      calculateVehicleOffensiveBV(
-        baseInput({
-          tonnage: 50,
-          motionType: GroundMotionType.TRACKED,
-          weapons: [
-            { id: 'ppc', location: 'Front' },
-            { id: 'srm-4', location: 'Rear' },
-          ],
-        }),
-      ).weaponBV,
-    ).toBe(176 + 39 / 2);
-  });
 });

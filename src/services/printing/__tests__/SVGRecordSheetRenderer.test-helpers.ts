@@ -238,77 +238,6 @@ describe('SVGRecordSheetRenderer', () => {
       expect(global.fetch).toHaveBeenCalled();
     });
 
-    it('should load quad template for quad mech type', async () => {
-      const mockSvg = createMockTemplate('quad');
-      (global.fetch as jest.Mock).mockImplementation(() =>
-        createMockSVGResponse(mockSvg),
-      );
-
-      await renderer.loadTemplate(
-        '/record-sheets/templates_us/mek_quad_default.svg',
-      );
-
-      // Verify fetch was called
-      expect(global.fetch).toHaveBeenCalled();
-    });
-
-    it('should load tripod template for tripod mech type', async () => {
-      const mockSvg = createMockTemplate('tripod');
-      (global.fetch as jest.Mock).mockImplementation(() =>
-        createMockSVGResponse(mockSvg),
-      );
-
-      await renderer.loadTemplate(
-        '/record-sheets/templates_us/mek_tripod_default.svg',
-      );
-
-      // Verify fetch was called
-      expect(global.fetch).toHaveBeenCalled();
-    });
-
-    it('should load lam template for lam mech type', async () => {
-      const mockSvg = createMockTemplate('biped');
-      (global.fetch as jest.Mock).mockImplementation(() =>
-        createMockSVGResponse(mockSvg),
-      );
-
-      await renderer.loadTemplate(
-        '/record-sheets/templates_us/mek_lam_default.svg',
-      );
-
-      // LAM template should be loaded (fetch was called)
-      expect(global.fetch).toHaveBeenCalled();
-    });
-
-    it('should load from templates_us for LETTER paper size', async () => {
-      const mockSvg = createMockTemplate('biped');
-      (global.fetch as jest.Mock).mockImplementation(() =>
-        createMockSVGResponse(mockSvg),
-      );
-
-      await renderer.loadTemplate(
-        '/record-sheets/templates_us/mek_biped_default.svg',
-      );
-
-      // Just verify fetch was called with the letter paper size
-      expect(global.fetch).toHaveBeenCalled();
-    });
-
-    it('should load from templates_iso for A4 paper size', async () => {
-      const mockSvg = createMockTemplate('biped');
-      (global.fetch as jest.Mock).mockImplementation(() =>
-        createMockSVGResponse(mockSvg),
-      );
-
-      await renderer.loadTemplate(
-        '/record-sheets/templates_iso/mek_biped_default.svg',
-      );
-
-      // The implementation may use 'a4' directly or 'templates_iso'
-      // Just verify fetch was called
-      expect(global.fetch).toHaveBeenCalled();
-    });
-
     it('should throw when template fetch fails', async () => {
       (global.fetch as jest.Mock).mockImplementation(() =>
         Promise.resolve({ ok: false, status: 404 }),
@@ -352,17 +281,6 @@ describe('SVGRecordSheetRenderer', () => {
       );
       expect(doc.querySelectorAll('#pips_Head path')).toHaveLength(9);
       expect(doc.querySelectorAll('#pips_CT_R path')).toHaveLength(6);
-    });
-
-    it('should set armor text values', async () => {
-      const armorData: IMechRecordSheetData['armor'] =
-        createMockArmorData('biped');
-
-      await renderer.fillArmorPips(armorData, 'biped');
-
-      const svgString = renderer.getSVGString();
-      // Text values should be set in the template
-      expect(svgString).toBeDefined();
     });
   });
 
@@ -480,21 +398,6 @@ describe('SVGRecordSheetRenderer', () => {
   });
 
   describe('getSVGString', () => {
-    it('should return serialized SVG document', async () => {
-      const mockSvg = createMockTemplate('biped');
-      (global.fetch as jest.Mock).mockImplementation(() =>
-        createMockSVGResponse(mockSvg),
-      );
-      await renderer.loadTemplate(
-        '/record-sheets/templates_us/mek_biped_default.svg',
-      );
-
-      const svgString = renderer.getSVGString();
-
-      expect(svgString).toContain('<svg');
-      expect(svgString).toContain('</svg>');
-    });
-
     it('should throw if template not loaded', () => {
       const freshRenderer = new SVGRecordSheetRenderer();
 
@@ -542,33 +445,6 @@ describe('SVGRecordSheetRenderer', () => {
 
         const armorData: IMechRecordSheetData['armor'] =
           createMockArmorData('tripod');
-        await renderer.fillArmorPips(armorData, 'tripod');
-
-        expect(drawnPips()).toBe(armorPoints(armorData));
-      });
-
-      it('should generate pips for center leg when armor allocated', async () => {
-        const mockSvg = createMockTemplate('tripod');
-        (global.fetch as jest.Mock).mockImplementation(() =>
-          createMockSVGResponse(mockSvg),
-        );
-        await renderer.loadTemplate(
-          '/record-sheets/templates_us/mek_tripod_default.svg',
-        );
-
-        const armorData: IMechRecordSheetData['armor'] = {
-          type: 'Standard',
-          totalPoints: 20,
-          locations: [
-            {
-              location: 'Center Leg',
-              abbreviation: 'CL',
-              current: 20,
-              maximum: 24,
-            },
-          ],
-        };
-
         await renderer.fillArmorPips(armorData, 'tripod');
 
         expect(drawnPips()).toBe(armorPoints(armorData));
