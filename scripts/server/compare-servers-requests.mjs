@@ -365,15 +365,6 @@ export async function writes(call, { suffix, guest }) {
   await get((s) => ({
     url: `/api/vault/versions/diff?itemId=${at(s.unit)}&contentType=unit&from=1&to=2`,
   }));
-  await post((s) => ({
-    url: '/api/vault/versions/rollback',
-    body: {
-      itemId: s.unit,
-      contentType: 'unit',
-      version: 1,
-      createdBy: 'Host',
-    },
-  }));
   await post(fixed('/api/vault/sync', {}));
 
   // Saved replays and battle reports.

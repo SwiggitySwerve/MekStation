@@ -5,7 +5,7 @@
  * - Identity management (create, unlock, update)
  * - Folder operations (CRUD, hierarchy)
  * - Share links (create, redeem, expire)
- * - Version history (create, list, diff, rollback)
+ * - Version history (create, list, diff)
  * - Permissions (bulk operations)
  * - Signing (bundle creation)
  */
