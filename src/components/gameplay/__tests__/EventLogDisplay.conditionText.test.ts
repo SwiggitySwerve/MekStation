@@ -379,6 +379,11 @@ it('does not say who laid or found a minefield', () => {
 it.each([
   ['remove', { damagePerLeg: 6 }, 'Shell cleared the minefield at 1,2'],
   ['remove', { damagePerLeg: 6, hidden: true }, 'Minefield changed'],
+  [
+    'remove',
+    { damagePerLeg: 6, hidden: true, detectedBySides: ['player'] },
+    'Shell cleared the minefield at 1,2',
+  ],
   // The field is thinner, not gone.
   ['set', { damagePerLeg: 4 }, 'Minefield changed'],
 ])('a shell changes the minefield: %s %j', (operation, minefield, expected) => {
@@ -391,12 +396,19 @@ it.each([
   expect(text).toBe(expected);
 });
 
-it('says where an active probe found a minefield', () => {
-  const { text } = line(GameEventType.MinefieldChanged, {
-    operation: 'set',
-    reason: 'detection',
-    hex: { q: 1, r: 2 },
-    minefield: { damagePerLeg: 0, hidden: false, revealed: true },
-  });
-  expect(text).toBe('Active probe found a minefield at 1,2');
-});
+it.each([
+  ['detect', { damagePerLeg: 0, hidden: true }],
+  // A battle from before a find was the finder's alone.
+  ['set', { damagePerLeg: 0, hidden: false, revealed: true }],
+])(
+  'says where an active probe found a minefield: %s',
+  (operation, minefield) => {
+    const { text } = line(GameEventType.MinefieldChanged, {
+      operation,
+      reason: 'detection',
+      hex: { q: 1, r: 2 },
+      minefield,
+    });
+    expect(text).toBe('Active probe found a minefield at 1,2');
+  },
+);

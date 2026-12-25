@@ -52,7 +52,7 @@ import { applyMissionExits } from '@/utils/gameplay/morale/withdrawalProcessing'
 import { runSessionObjectivePass } from '@/utils/gameplay/objectives/objectiveSession';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { bringReinforcements } from '@/utils/gameplay/reinforcements';
-import { checkSearchlights } from '@/utils/gameplay/searchlights';
+import { checkSearchlights } from '@/utils/gameplay/searchlightOrders';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {
@@ -87,8 +87,6 @@ export interface IInteractiveSessionPhaseContext {
   readonly weaponRosters?: WeaponRostersByUnit;
   /** Encounter grid for cover damage and physical displacement validation. */
   readonly grid?: () => IHexGrid | undefined;
-  /** Water-depth provider for the Heat-phase cooling bonus. */
-  readonly waterDepthAt: (position: IHexCoordinate) => number;
   /** Terrain heat provider for fire and other environmental heat sources. */
   readonly environmentHeatEffectAt: (position: IHexCoordinate) => number;
   /** Win-condition predicate — gates the End-phase advance. */
@@ -273,12 +271,6 @@ export function advanceInteractiveSessionPhase(
   }
 
   if (phase === GamePhase.Heat) {
-    // `resolveHeatPhase` accepts an optional `getWaterDepth`
-    // provider. `IHex.terrain` is a plain `string` here (no
-    // structured depth), so we parse the `water:N` convention (used
-    // by future water-tagged hexes) and return 0 for any terrain
-    // that doesn't match. Existing grids use `'clear'` → bonus 0.
-    //
     // Derive the MaxTech
     // heat-scale critical-location roller from the same injected
     // stream as every other resolver here. When no roller was
@@ -288,7 +280,6 @@ export function advanceInteractiveSessionPhase(
     // drive phases through this same call.
     const heatD6Roller = context.d6RollerForResolvers();
     session = resolveHeatPhase(session, context.diceRollerForResolvers(), {
-      getWaterDepth: (_unitId, position) => context.waterDepthAt(position),
       getEnvironmentHeatEffect: (_unitId, position) =>
         context.environmentHeatEffectAt(position),
       board: context.grid?.(),

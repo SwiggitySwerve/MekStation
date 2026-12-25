@@ -35,8 +35,10 @@ import {
   EjectIntentSchema,
   FlyIntentSchema,
   WithdrawIntentSchema,
+  ArrivalHexIntentSchema,
   C3NetworkIntentSchema,
 } from '@/types/multiplayer/Protocol';
+import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { mayOrderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import {
@@ -49,6 +51,7 @@ import {
   type VictoryWinner,
 } from '@/utils/gameplay/objectives/customVictory';
 import { phaseOfMeleeOrder } from '@/utils/gameplay/physicalTiming';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
   mayOrderStealthArmorSwitch,
@@ -84,6 +87,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   WithdrawIntentSchema.strict(),
   EjectIntentSchema.strict(),
   C3NetworkIntentSchema.strict(),
+  ArrivalHexIntentSchema.strict(),
   ActivateMovementEnhancementIntentSchema.strict(),
   // The engine refuses an order the unit may not give.
   ChangeAltitudeIntentSchema.strict(),
@@ -131,6 +135,12 @@ export function parseCampaignAction(
   if (action.kind === 'ChooseC3Network') {
     if (chooseC3Network(session, action.unitId, action.peerId) === session)
       throw new CampaignActionRefused('That C3 link cannot be chosen now');
+    return action;
+  }
+  if (action.kind === 'ChooseArrivalHex') {
+    const board = createRecoveredGridFromSession(session);
+    if (chooseArrivalHex(session, board, action.unitId, action.hex) === session)
+      throw new CampaignActionRefused('That unit cannot arrive there');
     return action;
   }
   if (action.kind === 'AdvancePhase') {
@@ -192,7 +202,7 @@ export function parseCampaignAction(
     action.kind === 'UnitOrder' &&
     // The session itself refuses a change of mode or altitude, with the reason.
     !isMovementStateOrder(action.order) &&
-    !mayGiveUnitOrder(session, unitId, action.order)
+    !mayGiveUnitOrder(session, unitId, action.order, action.troopers)
   )
     throw new CampaignActionRefused('That order cannot be given now');
   if (

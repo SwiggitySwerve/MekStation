@@ -2,9 +2,11 @@
  * Display helpers for the solo deployment panel. They label server-supplied
  * facts and shape the proposal; every decision and guard stays on the server.
  */
+import type { AirRefusals } from '@/lib/campaign/readiness/airReadiness';
 import type { MissionReadinessUnitStatus } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type {
   ISoloEditedBattle,
+  ISoloOffer,
   ISoloOperationDesk,
   ISoloRosterUnit,
   SoloOperation,
@@ -14,6 +16,7 @@ import type { IEnvironmentalConditions } from '@/types/gameplay';
 import {
   battleConditions,
   describeBattleConditions,
+  describePlanetConditions,
 } from '@/constants/scenario/battleConditions';
 import { soloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { representativeUnitByRef } from '@/lib/campaign/wizard/representativeUnits';
@@ -84,6 +87,37 @@ export function forceUnits(
     desk.units.filter((unit) => unit.unit.unitId === unitId),
   );
 }
+
+export const ORDINARY_PLANET = Object.freeze({
+  gravity: 1,
+  atmosphere: 'standard',
+  temperature: 'normal',
+} as const);
+
+/** What a planet sets in a battle there; nothing where all is ordinary. */
+export const unusualPlanet = (
+  planet: ISoloOffer['planet'],
+): Partial<IEnvironmentalConditions> =>
+  planet && describePlanetConditions(planet) ? planet : {};
+
+/** The units, with those the planet's air would kill held back. */
+export const withAirRefusals = (
+  units: readonly ISoloRosterUnit[],
+  refusals: AirRefusals | null,
+): ISoloRosterUnit[] =>
+  units.map((unit) => {
+    const message = refusals?.get(unit.unit.unitId);
+    return message
+      ? {
+          ...unit,
+          status: 'blocked',
+          reasons: [
+            ...unit.reasons,
+            { code: 'unsurvivable_air', message, severity: 'blocker' },
+          ],
+        }
+      : unit;
+  });
 
 /** The first unit the server has not blocked, so one-on-one is the default. */
 export function defaultSelection(units: readonly ISoloRosterUnit[]): string[] {

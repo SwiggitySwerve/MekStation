@@ -654,7 +654,9 @@ describe('viewer publication boundary', () => {
         expect(MATCH_WIRE_V2_DECISIONS[eventType].kind).toBe(
           MATCH_WIRE_SEALED_DECLARATION_TYPES.has(eventType) ||
             // Some unit orders are secret; the reveal lets the others through.
-            eventType === GameEventType.UnitOrderGiven
+            eventType === GameEventType.UnitOrderGiven ||
+            // Where a reinforcement arrives is its side's secret until then.
+            eventType === GameEventType.ArrivalHexChosen
             ? 'sealed-to-actor-until-revealed'
             : 'public',
         );

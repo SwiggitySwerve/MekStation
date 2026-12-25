@@ -32,6 +32,9 @@ export type AtmosphereCondition =
  */
 export type AirTaint = 'tainted' | 'toxic';
 
+/** How that air harms people. */
+export type AirTaintKind = 'caustic' | 'poison';
+
 export type TemperatureCondition = 'extreme_cold' | 'normal' | 'extreme_heat';
 
 export interface IEnvironmentalConditions {
@@ -44,5 +47,13 @@ export interface IEnvironmentalConditions {
   readonly atmosphere: AtmosphereCondition;
   /** Absent in breathable air. */
   readonly taint?: AirTaint;
+  /** Absent in battles begun before it counted: such air hurts nobody more. */
+  readonly taintKind?: AirTaintKind;
   readonly temperature: TemperatureCondition;
+}
+
+/** Above 50 or below -30 °C (MegaMek 48fcb2f64 PlanetaryConditions.java:964). */
+export function extremeTemperature(celsius = 20): TemperatureCondition {
+  if (celsius > 50) return 'extreme_heat';
+  return celsius < -30 ? 'extreme_cold' : 'normal';
 }

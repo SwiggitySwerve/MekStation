@@ -8,6 +8,7 @@ import {
   maintenanceToday,
   recordTransaction,
 } from '@/lib/finances/FinanceService';
+import { financialYearEndedBefore } from '@/lib/finances/financialYear';
 import { makePayment, isLoanPaidOff } from '@/lib/finances/loanService';
 import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
 import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
@@ -19,6 +20,11 @@ import {
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
+import {
+  housingRestsOnJourneys,
+  paysForFood,
+  paysForHousing,
+} from '@/types/campaign/options/foodAndHousing';
 import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -30,7 +36,6 @@ import {
   DayPhase,
   isFirstOfMonth,
   isFirstOfQuarter,
-  isFirstOfYear,
 } from '../dayPipeline';
 import { housingStandingMultiplier } from '../factionStanding/housingStanding';
 import { planetaryCostShare } from '../planetaryCostReductions';
@@ -121,21 +126,24 @@ function processFoodAndHousing(
   date: Date,
   entries: readonly ICampaignRosterEntry[],
 ): FinancialStepResult {
-  if (campaign.options.useFoodAndHousing === false) {
-    return { events: [], campaign };
-  }
-
-  const foodCost = calculateFoodAndHousing(
+  const { options, arrivesOn } = campaign;
+  const travels = arrivesOn !== undefined && date < new Date(arrivesOn);
+  const food = paysForFood(options);
+  const housing =
+    paysForHousing(options) && !(travels && housingRestsOnJourneys(options));
+  const cost = calculateFoodAndHousing(
     entries,
+    { food, housing },
     housingStandingMultiplier(campaign, date),
   );
+  const what = [food && 'food', housing && 'housing'].filter(Boolean);
 
   return charge(campaign, {
     id: `tx-food-housing-${date.toISOString()}`,
     type: TransactionType.FoodAndHousing,
-    amount: foodCost,
+    amount: cost,
     date,
-    description: 'Monthly food and housing costs',
+    description: `Monthly ${what.join(' and ')} costs`,
   });
 }
 
@@ -197,7 +205,7 @@ function isTaxDay(campaign: ICampaign, date: Date): boolean {
     case 'quarterly':
       return isFirstOfQuarter(date);
     default:
-      return isFirstOfYear(date);
+      return financialYearEndedBefore(campaign.options, date) !== undefined;
   }
 }
 

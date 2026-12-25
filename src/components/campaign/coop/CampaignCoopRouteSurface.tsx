@@ -43,7 +43,6 @@ import type {
   GuestProposalResult,
 } from '@/types/campaign/CoopCampaign';
 
-import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import {
   campaignRefusalFromServerErrorCode,
@@ -51,11 +50,10 @@ import {
   toCampaignLifecyclePosture,
   type GmConnectionGap,
 } from '@/lib/campaign/lifecycle/campaignLifecycleState';
-import { COOP_GUEST_MARKET_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
 import { campaignSyncPostureFromMirrorStatus } from '@/lib/campaign/replica/campaignSyncUxState';
 import { buildCoopCampaignAuthorityProjection } from '@/lib/command-screen';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
-import { wholeCBills } from '@/types/campaign/Money';
+import { formatCBills, wholeCBills } from '@/types/campaign/Money';
 
 import { CampaignSyncStateBanner } from './CampaignSyncStateBanner';
 import { GmScopeAuditList } from './GmScopeAuditList';
@@ -75,9 +73,10 @@ import { useGuestProposals } from './useGuestProposals';
  * The campaign-detail sub-routes that surface guest proposal controls.
  * Mirrors the 5 mutation-surface sub-routes called out by task 2.2
  * (`personnel`, `mech-bay`, `hiring`, `contract-market`, `finances`),
- * plus the dashboard which is host-side-only, and the starmap, repair bay,
- * unit market, forces, missions and GM ledger, where the host's changes need its
- * connection, a guest follows them, and guests have no proposal.
+ * plus the dashboard which is host-side-only, and the starmap, the other bays,
+ * acquisitions, unit market, forces, missions and GM ledger, where the host's
+ * changes need its connection, a guest follows them, and guests have no
+ * proposal.
  */
 export type CampaignCoopRouteId =
   | 'dashboard'
@@ -88,27 +87,34 @@ export type CampaignCoopRouteId =
   | 'finances'
   | 'starmap'
   | 'repair-bay'
+  | 'salvage'
+  | 'medical-bay'
+  | 'acquisitions'
   | 'unit-market'
   | 'forces'
   | 'missions'
   | 'gm-ledger';
 
+/** What a guest proposes to spend, and to draw from the salvage pool. */
+const PROPOSED_SPENDING = 50_000;
+const PROPOSED_SALVAGE = 100_000;
+
 /**
- * Build the proposal actions for a given campaign sub-route. Each action
- * raises an `ICampaignIntent` of the kind the route's mutation controls
- * would have invoked on a single-player campaign. The intent payload is
- * route-appropriate but minimal — the GM review surface is what decides
- * whether the proposal is reasonable; the guest controls do not enforce
- * any campaign-side constraints (spec "every campaign-mutating control
- * on the page tree SHALL submit IGuestProposal").
- *
- * Wave 6.1 ships the canonical action set per route. Subsequent waves
- * may add per-pilot / per-mech granularity by extending this map.
+ * What a guest can propose on a campaign sub-route. The host refuses spending
+ * above the balance and salvage above the pool (`CampaignMatchHostIntent`), so
+ * neither is offered then: `note` says why. Every other page has nothing to
+ * propose. A hire or an acceptance names an offer from the host's market, which
+ * a guest only looks at; the page's own buttons say so.
  */
-function buildActionsForRoute(
+function guestProposalsForRoute(
   routeId: CampaignCoopRouteId,
   campaignId: string,
-): readonly IGuestActionDescriptor[] {
+  balance: number | undefined,
+  salvagePool: number | undefined,
+): {
+  readonly actions: readonly IGuestActionDescriptor[];
+  readonly note?: string;
+} {
   const baseIntent = <K extends ICampaignIntent['kind']>(
     kind: K,
     payload: Extract<ICampaignIntent, { kind: K }>['payload'],
@@ -120,74 +126,46 @@ function buildActionsForRoute(
       payload,
     }) as ICampaignIntent;
 
-  switch (routeId) {
-    // K14b: a hire or an acceptance must name an offer from the host's
-    // market, and guests do not receive it - so there is no real offer to
-    // propose. These used to raise an invented recruit at 12,000 C-bills
-    // and an invented contract. Shown disabled, with the reason.
-    case 'personnel':
-    case 'hiring':
-      return [
-        {
-          kind: 'HireOffer',
-          label: 'Propose: Hire Pilot',
-          disabledReason: COOP_GUEST_MARKET_REFUSAL,
-        },
-      ];
-    case 'contract-market':
-      return [
-        {
-          kind: 'AcceptContract',
-          label: 'Propose: Accept Contract',
-          disabledReason: COOP_GUEST_MARKET_REFUSAL,
-        },
-      ];
-    case 'finances':
-      return [
+  if (routeId === 'finances') {
+    const amount = formatCBills(PROPOSED_SPENDING);
+    if (balance !== undefined && balance < PROPOSED_SPENDING)
+      return {
+        actions: [],
+        note: `You can propose spending once the company has ${amount}.`,
+      };
+    return {
+      actions: [
         {
           kind: 'SpendFunds',
-          label: 'Propose: Spend Funds',
+          label: `Propose: Spend ${amount}`,
           buildIntent: () =>
             baseIntent('SpendFunds', {
-              amount: 50000,
+              amount: PROPOSED_SPENDING,
               reason: 'Co-op proposal — operational expenditure',
             }),
         },
-      ];
-    case 'mech-bay':
-      return [
+      ],
+    };
+  }
+  if (routeId === 'mech-bay') {
+    const amount = formatCBills(PROPOSED_SALVAGE);
+    if (salvagePool !== undefined && salvagePool < PROPOSED_SALVAGE)
+      return {
+        actions: [],
+        note: `You can propose how to use salvage once the pool holds ${amount}.`,
+      };
+    return {
+      actions: [
         {
           kind: 'AllocateSalvage',
-          label: 'Propose: Allocate Salvage',
+          label: `Propose: Allocate ${amount} of Salvage`,
           buildIntent: () =>
-            baseIntent('AllocateSalvage', {
-              value: 100000,
-            }),
+            baseIntent('AllocateSalvage', { value: PROPOSED_SALVAGE }),
         },
-      ];
-    case 'dashboard':
-      // Dashboard is host-side-only; guests never see action buttons here.
-      return [];
-    case 'starmap':
-      // Only the host moves the company; there is no travel proposal.
-      return [];
-    case 'repair-bay':
-      // There is no proposal for changing the repair order.
-      return [];
-    case 'unit-market':
-      // Only the host trades; there is no purchase or sale proposal.
-      return [];
-    case 'forces':
-    case 'missions':
-    case 'gm-ledger':
-      // A guest only follows the host here.
-      return [];
-    default: {
-      const exhaustive: never = routeId;
-      void exhaustive;
-      return [];
-    }
+      ],
+    };
   }
+  return { actions: [] };
 }
 
 // =============================================================================
@@ -195,7 +173,6 @@ function buildActionsForRoute(
 // =============================================================================
 
 export interface CampaignCoopRouteSurfaceProps {
-  readonly compactAvailability?: boolean;
   /** The current campaign — drives the co-op gate. */
   readonly campaign: ICampaign | null;
   /** Identifier of the current sub-route. */
@@ -264,14 +241,13 @@ export interface CampaignCoopRouteSurfaceProps {
       | 'synced'
       | 'missing-token'
       | 'reconnecting'
-      | 'paused';
+      | 'paused'
+      | 'access-ended';
     readonly balance?: number;
     readonly salvagePool?: number;
     readonly rosterUnitCount?: number;
     /** How many of `rosterUnitCount` are destroyed. */
     readonly destroyedUnitCount?: number;
-    readonly pilotCount?: number;
-    readonly lastSequence?: number;
   };
 }
 
@@ -318,25 +294,30 @@ export function CampaignCoopRouteSurface(
 
   // Always call hooks unconditionally — the early-return below is a render
   // gate, not a hook gate.
-  const guestActions = useMemo(
-    () => buildActionsForRoute(routeId, campaign?.id ?? 'unknown-campaign'),
-    [routeId, campaign?.id],
+  const guestProposals = useMemo(
+    () =>
+      guestProposalsForRoute(
+        routeId,
+        campaign?.id ?? 'unknown-campaign',
+        guestMirrorSummary?.balance,
+        guestMirrorSummary?.salvagePool,
+      ),
+    [
+      campaign?.id,
+      guestMirrorSummary?.balance,
+      guestMirrorSummary?.salvagePool,
+      routeId,
+    ],
   );
   const hostsSession = useHostsCoopSession(campaign?.coopSession);
   const proposalsApi = useGuestProposals(proposalTransport, proposingPlayerId);
   const authorityProjection = useMemo(
     () =>
       buildCoopCampaignAuthorityProjection({
-        mode:
-          campaign?.coopSession?.mode === 'host'
-            ? 'host'
-            : campaign?.coopSession?.mode === 'guest'
-              ? 'guest'
-              : 'single-player',
         routeId,
         pendingProposalCount: pendingProposals.length,
       }),
-    [campaign?.coopSession?.mode, pendingProposals.length, routeId],
+    [pendingProposals.length, routeId],
   );
   // The host's posture. `lastRefusalCode` is a raw wire code, so it goes
   // through the mapper rather than being trusted as a posture.
@@ -404,12 +385,6 @@ export function CampaignCoopRouteSurface(
     return null;
   }
 
-  const availability = (
-    <div className={props.compactAvailability ? 'hidden sm:block' : undefined}>
-      <ModeAvailabilityNotice mode="coop" compact={props.compactAvailability} />
-    </div>
-  );
-
   if (campaign.coopSession.mode === 'host') {
     // Host-review surface mounts ONLY on the dashboard so the host sees
     // the pending queue at a glance — sub-routes stay clean (task 2.1).
@@ -418,7 +393,6 @@ export function CampaignCoopRouteSurface(
     }
     return (
       <div data-testid="campaign-coop-route-surface-host" className="mb-6">
-        {availability}
         <HostGmReviewSurface
           pending={pendingProposals}
           onDecide={onDecide}
@@ -443,20 +417,15 @@ export function CampaignCoopRouteSurface(
     // Guest mode is render-only on the dashboard — proposals get raised
     // from the mutation sub-routes, not the dashboard summary.
     if (dashboardMount) {
+      // What a guest can see and do here no longer holds then.
+      const accessEnded = guestMirrorSummary?.status === 'access-ended';
       return (
         <div
           data-testid="campaign-coop-route-surface-guest-dashboard-banner"
           className="mb-6 rounded-lg border border-sky-700 bg-sky-900/30 p-4 text-sm text-sky-200"
         >
-          {availability}
-          <p>
-            You are joined as a guest. Only the host changes the campaign. Where
-            you can ask for something, the button says Propose.
-          </p>
           {guestLifecycle && (
-            <div className="mt-3">
-              <CampaignSyncStateBanner posture={guestLifecycle} />
-            </div>
+            <CampaignSyncStateBanner posture={guestLifecycle} />
           )}
           {/*
             Scoped-perspective label (task 3.6). A guest view legitimately
@@ -467,30 +436,25 @@ export function CampaignCoopRouteSurface(
             inference channel the scoped projection and snapshot proofs
             exist to close.
           */}
-          <p
-            data-testid="guest-scoped-perspective-label"
-            className="mt-3 text-xs text-sky-300/80"
-          >
-            Scoped view: you see the campaign activity shared with you. Other
-            activity in this campaign is not part of your view.
-          </p>
-          {guestMirrorSummary ? (
+          {!accessEnded && (
+            <p>
+              Only the host changes this campaign. You can propose spending
+              under Finances & Loans and salvage in the Mech Bay.{' '}
+              <span data-testid="guest-scoped-perspective-label">
+                Some of what the host does is private and not shown to you.
+              </span>
+            </p>
+          )}
+          {guestMirrorSummary && !accessEnded ? (
             <dl
-              className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-5"
+              className="mt-3 grid grid-cols-3 gap-x-4 gap-y-1 text-xs"
               data-testid="guest-mirror-sync-summary"
             >
               <div>
-                <dt className="text-sky-300/80">Sync</dt>
-                <dd data-testid="guest-mirror-sync-status">
-                  {guestMirrorSummary.status}
-                </dd>
-              </div>
-              <div>
                 <dt className="text-sky-300/80">Balance</dt>
                 <dd data-testid="guest-mirror-balance">
-                  {guestMirrorSummary.balance === undefined ||
-                  guestMirrorSummary.balance === null
-                    ? 'pending'
+                  {guestMirrorSummary.balance === undefined
+                    ? 'Loading'
                     : wholeCBills(guestMirrorSummary.balance)}
                 </dd>
               </div>
@@ -498,7 +462,7 @@ export function CampaignCoopRouteSurface(
                 <dt className="text-sky-300/80">Salvage</dt>
                 <dd data-testid="guest-mirror-salvage">
                   {guestMirrorSummary.salvagePool === undefined
-                    ? 'pending'
+                    ? 'Loading'
                     : wholeCBills(guestMirrorSummary.salvagePool)}
                 </dd>
               </div>
@@ -512,12 +476,6 @@ export function CampaignCoopRouteSurface(
                   )}
                 </dd>
               </div>
-              <div>
-                <dt className="text-sky-300/80">Seq</dt>
-                <dd data-testid="guest-mirror-last-sequence">
-                  {guestMirrorSummary.lastSequence ?? -1}
-                </dd>
-              </div>
             </dl>
           ) : null}
         </div>
@@ -525,11 +483,10 @@ export function CampaignCoopRouteSurface(
     }
     return (
       <div data-testid="campaign-coop-route-surface-guest" className="mb-6">
-        {availability}
         <GuestProposalSurface
           api={proposalsApi}
-          actions={guestActions}
-          authorityProjection={authorityProjection}
+          actions={guestProposals.actions}
+          note={guestProposals.note}
           syncPosture={guestLifecycle}
           onClearLifecycleRefusal={onClearRefusal}
         />

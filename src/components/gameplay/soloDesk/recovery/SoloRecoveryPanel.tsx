@@ -36,9 +36,6 @@ export interface ISoloRecoveryPanelProps {
   readonly onRecover: (quoteId: string) => Promise<boolean>;
 }
 
-/** How many orders with results stay on the desk, the latest included. */
-const SHOWN_RESULTS = 5;
-
 type Outcome =
   | { readonly kind: 'done'; readonly title: string }
   | { readonly kind: 'unconfirmed' };
@@ -55,6 +52,7 @@ export function SoloRecoveryPanel({
   const [choice, setChoice] = useState('');
   const [sending, setSending] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [showEarlier, setShowEarlier] = useState(false);
   const quotes = desk.recovery ?? [];
   // A refreshed desk can drop or requote an order; never keep a stale one.
   const selected = quotes.find((quote) => quote.id === choice);
@@ -68,8 +66,7 @@ export function SoloRecoveryPanel({
   const earlier = orders
     .slice(0, -1)
     .filter((row) => row.notes)
-    .reverse()
-    .slice(0, SHOWN_RESULTS - (last ? 1 : 0));
+    .reverse();
   const hasResults = Boolean(last) || earlier.length > 0;
 
   useEffect(() => {
@@ -195,14 +192,21 @@ export function SoloRecoveryPanel({
             </>
           )}
           {earlier.length > 0 && (
-            <Disclosure title={`Earlier Order Results (${earlier.length})`}>
-              <ol className="space-y-2">
-                {earlier.map((order) => (
-                  <li key={order.id}>
-                    <SoloOrderResults order={order} />
-                  </li>
-                ))}
-              </ol>
+            <Disclosure
+              title={`Earlier Order Results (${earlier.length})`}
+              open={showEarlier}
+              onOpenChange={setShowEarlier}
+            >
+              {/* A long campaign has hundreds: drawn only when looked at. */}
+              {showEarlier && (
+                <ol className="max-h-96 space-y-2 overflow-auto">
+                  {earlier.map((order) => (
+                    <li key={order.id}>
+                      <SoloOrderResults order={order} />
+                    </li>
+                  ))}
+                </ol>
+              )}
             </Disclosure>
           )}
         </div>

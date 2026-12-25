@@ -87,7 +87,7 @@ it('says what a liked company saves on food and housing and finds on offer', () 
     options: {
       ...base.options,
       useRoleBasedSalaries: true,
-      useFoodAndHousing: true,
+      payForFood: true,
     },
     factionStandings: {
       Davion: {

@@ -58,7 +58,7 @@ describe('SoloRosterPanel', () => {
     expect(
       within(locust).getByText('No pilot assigned. Assign one before launch.'),
     ).toBeInTheDocument();
-    expect(within(locust).queryByText('Assign pilot')).not.toBeInTheDocument();
+    expect(within(locust).queryByText('Assign Pilot')).not.toBeInTheDocument();
 
     const wasp = unitCard(/Wasp WSP-1A/);
     expect(within(wasp).getByText('Eligible')).toBeInTheDocument();

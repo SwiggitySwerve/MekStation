@@ -118,8 +118,11 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   ChooseC3Network: (session, intent) => {
     session.chooseC3Network(intent.unitId, intent.peerId);
   },
+  ChooseArrivalHex: (session, intent) => {
+    session.chooseArrivalHex(intent.unitId, intent.hex);
+  },
   UnitOrder: (session, intent) => {
-    session.giveUnitOrder(intent.unitId, intent.order);
+    session.giveUnitOrder(intent.unitId, intent.order, intent.troopers);
   },
   Fly: (session, intent) => {
     session.fly(intent.unitId, intent.orders);

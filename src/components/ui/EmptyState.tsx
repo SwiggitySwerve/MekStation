@@ -3,7 +3,7 @@ import React from 'react';
 interface EmptyStateProps {
   icon?: React.ReactNode;
   title: string;
-  message?: string;
+  message?: React.ReactNode;
   /** The button that fills it. */
   action?: React.ReactNode;
   'data-testid'?: string;

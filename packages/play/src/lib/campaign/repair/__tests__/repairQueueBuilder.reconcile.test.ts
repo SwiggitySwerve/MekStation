@@ -4,7 +4,10 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
-import { subtractOutstandingRepairWork } from '../repairQueueBuilder.reconcile';
+import {
+  cancelSurplusRepairTickets,
+  subtractOutstandingRepairWork,
+} from '../repairQueueBuilder.reconcile';
 
 const MAX: IUnitMaxState = {
   unitId: 'u1',
@@ -74,5 +77,34 @@ describe('subtractOutstandingRepairWork', () => {
       { ...armor('LT', 0), pointsToRestore: undefined },
     ]);
     expect(next.currentArmorPerLocation).toEqual({ LT: 10, XX: 1 });
+  });
+});
+
+describe('cancelSurplusRepairTickets', () => {
+  /** The left torso armour is whole, so every ticket for it is surplus. */
+  const surplus = (...queue: IRepairTicket[]) =>
+    cancelSurplusRepairTickets({
+      repairQueue: queue,
+      unitCombatStates: {
+        u1: { ...STATE, currentArmorPerLocation: { LT: 18, RL: 26 } },
+        u2: STATE,
+      },
+      unitMaxStates: { u1: MAX, u2: MAX },
+    })?.map(({ status }) => status);
+  const first = armor('LT', 8);
+  const again = { ...first, matchId: 'd2' };
+
+  it('cancels tickets that repeat the repair of another battle', () => {
+    expect(surplus(first, again)).toEqual(['cancelled', 'cancelled']);
+  });
+
+  it.each<[string, IRepairTicket]>([
+    ['the same battle', first],
+    ['another place', { ...again, location: 'RL', status: 'completed' }],
+    ['another unit', { ...again, unitId: 'u2' }],
+    ['another kind', { ...again, kind: 'structure', status: 'completed' }],
+    ['a manual order', { ...again, source: 'manual' }],
+  ])('leaves a ticket alone beside one for %s', (_what, other) => {
+    expect(surplus(first, other)).toEqual(['queued', other.status]);
   });
 });

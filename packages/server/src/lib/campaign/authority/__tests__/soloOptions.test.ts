@@ -1,5 +1,5 @@
 /**
- * The owner turning Advanced Medical and fatigue on and off between missions,
+ * The owner changing the medical system and fatigue between missions,
  * across a restart and refused proposals.
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
@@ -53,7 +53,7 @@ it('accepts only the two options', () => {
   for (const bad of [
     { ...valid, healingRateMultiplier: 10 },
     { ...valid, options: { startingFunds: 1 } },
-    { ...valid, medicalSystem: 'alternate' },
+    { ...valid, medicalSystem: 'magic' },
     { ...valid, useFatigue: 'yes' },
     { ...valid, expected: undefined },
   ])

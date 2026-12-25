@@ -115,7 +115,14 @@ import type { SensorRangeCheck } from './weaponAttackRange';
 import { ppcHitDamage } from './gameState/switchedEquipmentState';
 import { averageSmallUnitDamage } from './smallUnitFire';
 
+/** Both units as they stand on the board, as far as the caller knows them. */
+interface IPlacedUnits {
+  readonly attacker?: IUnitGameState;
+  readonly target?: IUnitGameState;
+}
+
 interface IWeaponRangeOptions {
+  readonly placed?: IPlacedUnits;
   /** What the building around the target takes of each hit. */
   readonly shelter?: number;
   readonly target?: IUnitGameState;
@@ -172,7 +179,9 @@ function weaponRangeOptionForStatus({
   weaponRuleBlockedReason,
   sensorCheck,
   shelter,
+  placed,
 }: {
+  readonly placed?: IPlacedUnits;
   readonly shelter?: number;
   readonly target?: IUnitGameState;
   readonly shooter?: IProjectedShooter;
@@ -203,7 +212,8 @@ function weaponRangeOptionForStatus({
           grid,
           attackerPosition,
           targetPosition,
-          target,
+          attacker: placed?.attacker,
+          target: placed?.target,
           weapon,
         })
       : undefined;

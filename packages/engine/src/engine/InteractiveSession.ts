@@ -62,6 +62,7 @@ import {
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { flyStraightOn } from '@/utils/gameplay/aerospace/flightAction';
+import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
@@ -873,6 +874,7 @@ export class InteractiveSession
   giveUnitOrder = (
     unitId: string,
     order: UnitOrder | MovementStateOrder,
+    troopers?: number,
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
@@ -881,10 +883,16 @@ export class InteractiveSession
       return;
     }
     this.runtimeContext.setSession(
-      giveUnitOrder(this.session, unitId, order, {
-        d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
-        grid: this.grid,
-      }),
+      giveUnitOrder(
+        this.session,
+        unitId,
+        order,
+        {
+          d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          grid: this.grid,
+        },
+        troopers,
+      ),
     );
   };
 
@@ -912,6 +920,14 @@ export class InteractiveSession
     this.assertActiveForAction();
     this.runtimeContext.setSession(
       chooseC3Network(this.session, unitId, peerId),
+    );
+  };
+
+  /** Where a unit still on its way is to arrive (`arrivalHex`). */
+  chooseArrivalHex = (unitId: string, hex: IHexCoordinate | null): void => {
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(
+      chooseArrivalHex(this.session, this.grid, unitId, hex),
     );
   };
 

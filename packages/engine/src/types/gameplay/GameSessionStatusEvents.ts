@@ -402,6 +402,17 @@ export interface IUnitRetreatedPayload {
   readonly turn: number;
 }
 
+/** The hex a reinforcement is to arrive in; null leaves it to the rule. */
+export interface IArrivalHexChosenPayload {
+  readonly unitId: string;
+  readonly hex: IHexCoordinate | null;
+  /**
+   * The unit is due and could not take the hex, so the rule places it. Told
+   * here and not with the arrival, which others see too.
+   */
+  readonly taken?: true;
+}
+
 /** `UnitArrived` payload: a reinforcement stands on its side's edge. */
 export interface IUnitArrivedPayload {
   readonly unitId: string;
@@ -864,6 +875,9 @@ export function ammoDumpOrderBin(
 /** The order's `weaponId` that switches a Radical Heat Sink System. */
 export const RADICAL_HEAT_SINKS_ORDER_ID = 'radical-heat-sinks';
 
+/** The order's `weaponId` that has a command console's crew swap seats. */
+export const CREW_SWAP_ORDER_ID = 'crew-swap';
+
 /** A turn of an active Blue Shield, with the roll it made from the sixth on. */
 export interface IBlueShieldCheckedPayload {
   readonly unitId: string;
@@ -1018,6 +1032,7 @@ export type GameEventPayload =
   | ICriticalHitPayload
   | IRetreatTriggeredPayload
   | IUnitRetreatedPayload
+  | IArrivalHexChosenPayload
   | IUnitArrivedPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload

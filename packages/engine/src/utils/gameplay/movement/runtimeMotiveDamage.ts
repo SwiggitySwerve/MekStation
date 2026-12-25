@@ -1,7 +1,7 @@
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { thrustAfterEngineHits } from '@/utils/gameplay/aerospace/state';
 import { impMPLoss } from '@/utils/gameplay/damage/impWarheads';
 

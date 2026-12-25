@@ -1,8 +1,7 @@
 /**
  * Against the Bot (AtB) Contract Types and Definitions
  *
- * Defines 19 contract types organized into 4 groups (Garrison, Raid, Guerrilla, Special),
- * with operational tempo ranges.
+ * Defines 19 contract types organized into 4 groups (Garrison, Raid, Guerrilla, Special).
  *
  * Based on MekHQ's AtB contract system.
  *
@@ -12,8 +11,7 @@
 /**
  * 19 Against the Bot contract types organized into 4 groups.
  *
- * Each type has an operational tempo range (multiplier on base pay) and
- * typical contract duration.
+ * Each type has a typical contract duration.
  *
  * @example
  * const type: AtBContractType = AtBContractType.GARRISON_DUTY;
@@ -61,8 +59,6 @@ export type ContractGroup = 'garrison' | 'raid' | 'guerrilla' | 'special';
  * @example
  * const def = CONTRACT_TYPE_DEFINITIONS[AtBContractType.GARRISON_DUTY];
  * logger.debug(def.name); // 'Garrison Duty'
- * logger.debug(def.opsTempo.min); // 1.0
- * logger.debug(def.opsTempo.max); // 1.0
  */
 export interface IContractTypeDefinition {
   /** Display name of the contract type */
@@ -76,12 +72,6 @@ export interface IContractTypeDefinition {
 
   /** Typical contract duration in months */
   readonly durationMonths: number;
-
-  /** Operational tempo range (pay multiplier); not connected, no pay uses it. */
-  readonly opsTempo: {
-    readonly min: number;
-    readonly max: number;
-  };
 }
 
 /**
@@ -105,7 +95,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'garrison',
     description: 'Defend a fixed position or installation',
     durationMonths: 18,
-    opsTempo: { min: 1.0, max: 1.0 },
   },
 
   [AtBContractType.CADRE_DUTY]: {
@@ -113,7 +102,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'garrison',
     description: 'Train and mentor local forces',
     durationMonths: 12,
-    opsTempo: { min: 0.8, max: 0.8 },
   },
 
   [AtBContractType.SECURITY_DUTY]: {
@@ -121,7 +109,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'garrison',
     description: 'Provide security for a location or convoy',
     durationMonths: 6,
-    opsTempo: { min: 1.2, max: 1.2 },
   },
 
   [AtBContractType.RIOT_DUTY]: {
@@ -129,7 +116,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'garrison',
     description: 'Suppress civil unrest and maintain order',
     durationMonths: 4,
-    opsTempo: { min: 1.0, max: 1.0 },
   },
 
   [AtBContractType.RETAINER]: {
@@ -137,7 +123,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'garrison',
     description: 'Maintain readiness on standby',
     durationMonths: 12,
-    opsTempo: { min: 1.3, max: 1.3 },
   },
 
   // Raid Group (6 types)
@@ -147,7 +132,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'raid',
     description: 'Conduct a raid to distract enemy forces',
     durationMonths: 3,
-    opsTempo: { min: 1.8, max: 1.8 },
   },
 
   [AtBContractType.OBJECTIVE_RAID]: {
@@ -155,7 +139,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'raid',
     description: 'Raid to capture or destroy a specific objective',
     durationMonths: 3,
-    opsTempo: { min: 1.6, max: 1.6 },
   },
 
   [AtBContractType.RECON_RAID]: {
@@ -163,7 +146,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'raid',
     description: 'Conduct reconnaissance in force',
     durationMonths: 3,
-    opsTempo: { min: 1.6, max: 1.6 },
   },
 
   [AtBContractType.EXTRACTION_RAID]: {
@@ -171,7 +153,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'raid',
     description: 'Raid to extract personnel or assets',
     durationMonths: 3,
-    opsTempo: { min: 1.6, max: 1.6 },
   },
 
   [AtBContractType.ASSASSINATION]: {
@@ -179,7 +160,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'raid',
     description: 'Eliminate a high-value target',
     durationMonths: 3,
-    opsTempo: { min: 1.9, max: 1.9 },
   },
 
   [AtBContractType.OBSERVATION_RAID]: {
@@ -187,7 +167,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'raid',
     description: 'Raid to observe and report on enemy activity',
     durationMonths: 3,
-    opsTempo: { min: 1.6, max: 1.6 },
   },
 
   // Guerrilla Group (4 types)
@@ -197,7 +176,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'guerrilla',
     description: 'Conduct sustained guerrilla operations',
     durationMonths: 24,
-    opsTempo: { min: 2.1, max: 2.1 },
   },
 
   [AtBContractType.ESPIONAGE]: {
@@ -205,7 +183,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'guerrilla',
     description: 'Gather intelligence through covert operations',
     durationMonths: 12,
-    opsTempo: { min: 2.4, max: 2.4 },
   },
 
   [AtBContractType.SABOTAGE]: {
@@ -213,7 +190,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'guerrilla',
     description: 'Conduct sabotage operations against enemy infrastructure',
     durationMonths: 24,
-    opsTempo: { min: 2.4, max: 2.4 },
   },
 
   [AtBContractType.TERRORISM]: {
@@ -221,7 +197,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'guerrilla',
     description: 'Conduct terror operations to demoralize enemy',
     durationMonths: 3,
-    opsTempo: { min: 1.9, max: 1.9 },
   },
 
   // Special Group (4 types)
@@ -231,7 +206,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'special',
     description: 'Conduct a large-scale planetary assault',
     durationMonths: 9,
-    opsTempo: { min: 1.5, max: 1.5 },
   },
 
   [AtBContractType.RELIEF_DUTY]: {
@@ -239,7 +213,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'special',
     description: 'Provide relief and humanitarian assistance',
     durationMonths: 9,
-    opsTempo: { min: 1.4, max: 1.4 },
   },
 
   [AtBContractType.PIRATE_HUNTING]: {
@@ -247,7 +220,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'special',
     description: 'Hunt and eliminate pirate forces',
     durationMonths: 6,
-    opsTempo: { min: 1.0, max: 1.0 },
   },
 
   [AtBContractType.MOLE_HUNTING]: {
@@ -255,7 +227,6 @@ export const CONTRACT_TYPE_DEFINITIONS: Record<
     group: 'special',
     description: 'Hunt and eliminate infiltrators and saboteurs',
     durationMonths: 6,
-    opsTempo: { min: 1.2, max: 1.2 },
   },
 };
 

@@ -103,6 +103,11 @@ export interface IUnitCombatDelta {
   readonly pilotRef?: string | null;
   /** Side the unit fought on. */
   readonly side: GameSide;
+  /**
+   * A ground vehicle or VTOL, whose people roll to survive its loss. Omitted
+   * for every other unit and on outcomes from before it was recorded.
+   */
+  readonly isVehicle?: true;
   /** True if the unit was destroyed during the session. */
   readonly destroyed: boolean;
   /**
@@ -143,7 +148,7 @@ export interface IUnitCombatDelta {
   /**
    * Pilot state snapshot used by the campaign roster pipeline. `killed`
    * and `finalStatus: KIA` mean the pilot reached 6 hits or the unit was
-   * destroyed by a pilot kill or a destroyed head, never after ejecting
+   * destroyed by a crew or pilot kill or a destroyed head, never after ejecting
    * (`isPilotKilled` in `packages/engine/src/lib/battle-session/outcome/combatOutcome.ts`).
    */
   readonly pilotState: {
@@ -157,6 +162,12 @@ export interface IUnitCombatDelta {
      */
     readonly crewSeats?: PerCrewSeat<CrewSeatStatus>;
   };
+  /**
+   * `pilotState` as the battle left it, once a game master corrected the
+   * pilot's hits or the driver of a lost vehicle rolled to survive. Both are
+   * the pilot's alone, so the rest of the crew read this. Omitted otherwise.
+   */
+  readonly crewState?: IUnitCombatDelta['pilotState'];
 }
 
 /**

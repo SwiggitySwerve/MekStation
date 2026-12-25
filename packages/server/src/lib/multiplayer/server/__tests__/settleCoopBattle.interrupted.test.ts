@@ -8,10 +8,13 @@ import assert from 'node:assert/strict';
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { logger } from '@/utils/logger';
 
-import { getMatchHostRegistry } from '../MatchHostRegistry';
+import { getCampaignHostRegistry } from '../CampaignHostRegistry';
+import { getMatchHostRegistry, IDLE_BATTLE_MS } from '../MatchHostRegistry';
 import { decideCommandBatch } from '../ServerMatchHostDecision';
+import { MockWireSocket } from './campaignGrantChannel.test-helpers';
 import { openRouteFixture } from './coopMissionCreate.harness';
 import {
   askToSettle,
@@ -115,6 +118,55 @@ it('is closed and counted at the next start after a stop while closing', async (
   expect(await listedBattle(fixture)).toBeUndefined();
 });
 
+/** Both players open the battle; the computer then moves if it is its turn. */
+async function openBattle(matchId: string): Promise<void> {
+  const { entry, host, guest } = fixture;
+  const campaign = await getCampaignHostRegistry().getOrCreate(entry.matchId);
+  campaign?.syncSession.noteGmConnected();
+  const battle = await getMatchHostRegistry().getOrCreate(matchId);
+  assert.ok(battle);
+  for (const { playerId } of [host, guest]) {
+    const socket = new MockWireSocket();
+    await battle.admitSocket(socket, playerId);
+    await battle.handleSessionJoin(
+      socket,
+      playerId,
+      undefined,
+      undefined,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+  }
+  await battle.whenIdle();
+}
+
+it('can still be settled after the computer moved in the opened battle', async () => {
+  const { store } = fixture;
+  const matchId = await launch(fixture);
+  const lastActor = async () =>
+    (await store.getLastCommandReceipt(matchId))?.actorId;
+  // Whose turn it is after a piece depends on the dice.
+  for (
+    let pieces = 0;
+    pieces < 20 && (await lastActor()) !== 'server:coop-opponent';
+    pieces += 1
+  ) {
+    stopAfter(1);
+    await settle(fixture, matchId);
+    jest.mocked(store.appendCommandBatch).mockRestore();
+    await restart(fixture);
+    await openBattle(matchId);
+  }
+  expect(await lastActor()).toBe('server:coop-opponent');
+
+  expect((await listedBattle(fixture))?.settlement).toEqual({
+    state: 'interrupted',
+  });
+  await settle(fixture, matchId);
+  expect(store.checkMatchRecord(matchId).kind).toBe('intact');
+  expect(campaignBody(fixture).processedBattleIds).toEqual([matchId]);
+});
+
 it('is refused once somebody has played on', async () => {
   const { store, host } = fixture;
   const matchId = await launch(fixture);
@@ -148,4 +200,27 @@ it('is refused once somebody has played on', async () => {
   });
   expect(running.isClosed()).toBe(false);
   expect(await store.getEvents(matchId)).toEqual(before);
+});
+
+it('is not taken for settling when the server fails to read it back', async () => {
+  const { store, host } = fixture;
+  const matchId = await launch(fixture);
+  const registry = getMatchHostRegistry();
+  const later = Date.now() + IDLE_BATTLE_MS;
+  const clock = jest.spyOn(Date, 'now').mockReturnValue(later);
+  await registry.releaseIdle();
+  clock.mockRestore();
+  expect(registry.get(matchId)).toBeNull();
+
+  jest.spyOn(store, 'getEvents').mockRejectedValueOnce(new Error('disk busy'));
+  expect(await askToSettle(matchId, host)).toEqual({
+    status: 500,
+    body: { error: 'The server could not settle this battle.' },
+  });
+  expect(registry.isSettling(matchId)).toBe(false);
+  expect((await listedBattle(fixture))?.settlement).toEqual({ state: 'open' });
+
+  await settle(fixture, matchId);
+  expect(store.checkMatchRecord(matchId).kind).toBe('intact');
+  expect(campaignBody(fixture).processedBattleIds).toEqual([matchId]);
 });

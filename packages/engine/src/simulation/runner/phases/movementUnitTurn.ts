@@ -4,6 +4,10 @@ import { getHeatMovementPenalty } from '@/constants/heat';
 import { chooseAIBombs } from '@/engine/aiBombing';
 import { sparedBy } from '@/engine/aiHonor';
 import {
+  chooseAIShakeOffOrder,
+  type IAIShakeOffOrder,
+} from '@/engine/aiShakeOffSwarm';
+import {
   type Facing,
   GameEventType,
   GamePhase,
@@ -16,8 +20,9 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { flyByComputer } from '@/utils/gameplay/aerospace/flightAction';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { shakeOffSwarmMpCost } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
@@ -56,7 +61,7 @@ import {
   endRunnerMovingOn,
   resolveRunnerStandUp,
 } from './movementStandUp';
-import { applyRunnerCombatLog } from './runnerUnitFall';
+import { applyRunnerCombatLog, runnerCombatLog } from './runnerUnitFall';
 import { shakeOffRunnerSwarm } from './swarmTurn';
 import { createGameEvent } from './utils';
 import { orderJamCleared } from './weaponAttackJams';
@@ -132,20 +137,9 @@ export function runMovementUnitTurn(
     unit,
     movementCapabilitiesByUnit?.get(unitId),
   );
-  const shaken = unit.movingOnAfterFall
-    ? undefined
-    : shakeOffRunnerSwarm(
-        currentState,
-        { ...options, grid },
-        unitId,
-        capabilityContext.capability,
-        d6Roller,
-        movementCapabilitiesByUnit,
-      );
-  if (shaken) return shaken;
   const aiUnit = toAIUnitState(unit, weaponsByUnit?.get(unitId));
   const opening = recordedOpening(events);
-  const moveEvent = requestAIMovement(
+  const planned = requestAIMovement(
     botPlayer,
     aiUnit,
     grid,
@@ -162,7 +156,7 @@ export function runMovementUnitTurn(
     },
   );
 
-  if (moveEvent && isGoProneMovementPayload(moveEvent.payload)) {
+  if (planned && isGoProneMovementPayload(planned.payload)) {
     return resolveGoProneMovement({
       currentState,
       events,
@@ -179,17 +173,35 @@ export function runMovementUnitTurn(
     ) ?? capabilityContext.capability;
   if (
     unit.prone &&
-    (!canAttemptRunnerStandUp({
-      unit,
-      capability: validationCapability,
-      validationHeat: capabilityContext.validationHeat,
-      optionalRules,
-    }) ||
+    (planned?.payload.staysDown ||
+      !canAttemptRunnerStandUp({
+        unit,
+        capability: validationCapability,
+        validationHeat: capabilityContext.validationHeat,
+        optionalRules,
+      }) ||
       (unit.movingOnAfterFall &&
         !mayStandAfterFall(unit, validationCapability)))
   ) {
     return currentState;
   }
+
+  const shakeOff =
+    unit.movingOnAfterFall || unit.swarmedByUnitId === undefined
+      ? null
+      : chooseAIShakeOffOrder(
+          {
+            session: runnerCombatLog(currentState, options),
+            grid,
+            unitId,
+            unit,
+            capability: capabilityContext.capability,
+          },
+          planned,
+        );
+  const payload = shakeOff
+    ? shakeOffPayload(unit, shakeOff, planned)
+    : planned?.payload;
 
   /** Whatever cut the order short, it picks its next with the MP it has left. */
   const endOrder = (after: IGameState): IGameState =>
@@ -212,7 +224,7 @@ export function runMovementUnitTurn(
 
   // MegaMek ranks standing up and going on with any other path
   // (MovePath.java:1688-1701, Princess.java:4005), see aiMovementResolution.ts.
-  if (!moveEvent) {
+  if (!payload) {
     return unit.prone ? endOrder(standUp(currentState)) : currentState;
   }
 
@@ -226,7 +238,7 @@ export function runMovementUnitTurn(
     grid,
     unitId,
     unit,
-    payload: moveEvent.payload,
+    payload,
     validationCapability,
     validationHeat: capabilityContext.validationHeat,
     environmentalConditions,
@@ -235,8 +247,7 @@ export function runMovementUnitTurn(
 
   if (
     unit.prone &&
-    (!validation.valid ||
-      moveEvent.payload.movementType === MovementType.Stationary)
+    (!validation.valid || payload.movementType === MovementType.Stationary)
   ) {
     return endOrder(standUp(currentState));
   }
@@ -247,7 +258,7 @@ export function runMovementUnitTurn(
       gameId,
       unitId,
       unit,
-      payload: moveEvent.payload,
+      payload,
       error: validation.error,
       mpCost: validation.mpCost,
       heatGenerated: validation.heatGenerated,
@@ -255,6 +266,9 @@ export function runMovementUnitTurn(
     return currentState;
   }
 
+  const mpCost =
+    validation.mpCost +
+    (shakeOff ? shakeOffSwarmMpCost(unit, capabilityContext.capability) : 0);
   let mayMove = true;
   const boostedState = applyRunnerCombatLog(
     currentState,
@@ -266,8 +280,8 @@ export function runMovementUnitTurn(
         {
           unit,
           capability: validationCapability,
-          movementType: moveEvent.payload.movementType,
-          mpUsed: validation.mpCost,
+          movementType: payload.movementType,
+          mpUsed: mpCost,
           heatPenalty: getHeatMovementPenalty(capabilityContext.validationHeat),
           optionalRules,
         },
@@ -297,12 +311,13 @@ export function runMovementUnitTurn(
     unitId,
     // As it was planned: lying down, when it stood up for this move.
     unit: entryAt(boostedState.units, unitId),
-    payload: moveEvent.payload,
+    payload,
     validationCapability,
-    mpCost: validation.mpCost,
+    mpCost,
     heatGenerated: validation.heatGenerated,
-    path: validation.path,
+    path: shakeOff?.path ?? validation.path,
     pathPlanned: true,
+    ...(shakeOff ? { shakeOffSwarm: true } : {}),
     turnRules,
     startsAfterStanding,
     hullDownExitAttempt,
@@ -317,7 +332,37 @@ export function runMovementUnitTurn(
     { currentState: readyState },
     { currentState: moved },
   );
-  return endOrder(moved);
+  return shakeOff
+    ? endRunnerMovingOn(
+        shakeOffRunnerSwarm(
+          moved,
+          { ...options, grid },
+          unitId,
+          d6Roller,
+          movementCapabilitiesByUnit,
+        ),
+        unitId,
+      )
+    : endOrder(moved);
+}
+
+/** The move that carries a shake-off, declared at flank speed. */
+function shakeOffPayload(
+  unit: MovementUnit,
+  { to, facing, path }: IAIShakeOffOrder,
+  planned: IMovementEvent | null,
+): MovementCommandPayload {
+  return {
+    // A drive keeps what else was planned for it; staying put has no plan.
+    ...(path ? planned?.payload : {}),
+    unitId: unit.id,
+    from: unit.position,
+    to,
+    facing,
+    movementType: MovementType.Run,
+    mpUsed: 0,
+    heatGenerated: 0,
+  };
 }
 
 function shouldSkipMovementUnit(unit: MovementUnit): boolean {

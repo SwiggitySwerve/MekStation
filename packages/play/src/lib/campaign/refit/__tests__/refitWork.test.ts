@@ -331,6 +331,7 @@ describe('the part limits', () => {
     return refitPartLimits(
       {
         campaignType: CampaignType.MERCENARY,
+        factionId: 'mercenary',
         currentDate: new Date(`${year}-01-01T00:00:00.000Z`),
         options: {
           ...createDefaultCampaignOptions(),

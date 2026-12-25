@@ -4,6 +4,7 @@ import {
   MovementType,
   PSRTrigger,
   type IGameEvent,
+  type IGameState,
   type IMovementDeclaredPayload,
   type IMovementInterruptedPayload,
   type IPSRResolvedPayload,
@@ -91,6 +92,26 @@ export function standUpTryHeat(
     );
   });
   return tries.length * standUpHeatCost(unit);
+}
+
+/**
+ * Whether the heat of a move waits for the Heat phase, as in MegaMek
+ * (Entity.java:6125, HeatResolver.java:503). A battle recorded before players'
+ * battles did so added it with the move.
+ */
+export function movementHeatWaits(
+  state: Pick<IGameState, 'directResolution' | 'movementHeatWaits'>,
+): boolean {
+  return Boolean(state.movementHeatWaits || state.directResolution);
+}
+
+/** The unit's heat once a move, or its correction, made `change`. */
+export function heatWithMove(
+  state: IGameState,
+  unit: IUnitGameState,
+  change: number,
+): number {
+  return movementHeatWaits(state) ? unit.heat : unit.heat + change;
 }
 
 /** Read the committed heat before any conversion or movement reserves were cleared.

@@ -11,7 +11,7 @@ import type {
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { movementStateFacts } from '@/lib/battle-session/planning/movementStateContext';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import {
   infantryAltitudeControl,
   landingHexFull,

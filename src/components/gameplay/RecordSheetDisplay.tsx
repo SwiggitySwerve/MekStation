@@ -20,6 +20,7 @@ import {
   IWeaponStatus,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { shownHits } from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
@@ -243,7 +244,7 @@ export function RecordSheetDisplay({
               gunnery={gunnery}
               piloting={piloting}
               pilotHitCount={unitEvents.pilotHitCount}
-              wounds={state.pilotWounds}
+              wounds={shownHits(state)}
               conscious={state.pilotConscious}
               crew={crew}
               several={state.crewType !== undefined}
