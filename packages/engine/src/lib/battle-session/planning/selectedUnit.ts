@@ -1,7 +1,7 @@
 import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 /**
- * Per `add-interactive-combat-core-ui` task 2.4: derived projection
+ * Derived projection
  * shape combining the config-side `IGameUnit` with the live
  * `IUnitGameState`. Returned by `useSelectedUnit` so consumers don't
  * need to re-derive by id from `currentState.units` + `session.units`

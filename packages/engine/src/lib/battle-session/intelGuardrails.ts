@@ -23,10 +23,6 @@
 import type { IInspectorProjection } from '@/types/gameplay/TacticalInspectorInterfaces';
 import type { OpponentIntelTier } from '@/types/gameplay/TacticalShellInterfaces';
 
-// =============================================================================
-// Guard function
-// =============================================================================
-
 /**
  * Assert that `projection` does not contain any exact fields that the
  * `tier` is supposed to redact.

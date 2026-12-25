@@ -109,9 +109,8 @@ function gameOutcomeReasonToGameEndedReason(
     case 'mutual_destruction':
       return 'destruction';
     case 'aborted':
-    case 'timeout':
-      // Legacy adapter behavior: these reasons also became destruction.
-      // Correcting their semantics is a follow-up; preserve seeded outcomes.
+      // Legacy adapter behavior: an abort also becomes destruction.
+      // Correcting its semantics is a follow-up; preserve seeded outcomes.
       return 'destruction';
     default: {
       const exhaustive: never = reason;
@@ -168,6 +167,8 @@ export class GameEngine {
     opponentUnits: readonly IAdaptedUnit[],
     gameUnits: readonly IGameUnit[],
     linkage: IBattleLaunchLinkage = {},
+    /** The session's id, for a caller whose battles must repeat; else random. */
+    id?: string,
   ): IGameSession {
     const autoResolveTurnLimit =
       this.turnLimit > 0 ? this.turnLimit : MAX_TURNS;
@@ -182,6 +183,7 @@ export class GameEngine {
           gameUnits,
           linkage,
           {
+            id,
             turnLimit: autoResolveTurnLimit,
           },
         ),
@@ -219,6 +221,7 @@ export class GameEngine {
         gameConfig.environmentalConditions?.atmosphere,
       ),
       {
+        id,
         encounterMeta: linkage.encounterMeta,
         quickMeta: linkage.quickMeta,
         hexTerrain: seedHexTerrainFromGrid(grid),

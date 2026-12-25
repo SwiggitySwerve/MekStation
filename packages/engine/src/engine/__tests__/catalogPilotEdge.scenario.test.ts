@@ -257,8 +257,9 @@ function strike(
 
 describe('Edge for a fighter pilot', () => {
   it('rolls a knock-out from heat again', () => {
+    // Without ammunition: at this heat it would explode and wound first.
     const fighter = catalogUnitFiles('aerospace').find((path) =>
-      path.endsWith('/Ahab AHB-443'),
+      path.endsWith('/Bashkir C'),
     )!;
     const battle = catalogBattle(fighter, 10, ATLAS, ['maxtech_heat_scale'], {
       attackerPilot: owning('edge_when_aero_ko'),

@@ -1,9 +1,9 @@
 /**
  * ViewerHistoryService contract (authority-audit PR 9).
  *
- * Pins: gate-first refusals before any store read; history byte parity
- * with projectWithCursor; hidden-gap sequences; timeline redaction;
- * export deny-by-default; projection-failure with no partial export.
+ * Pins: gate-first refusals before any store read; hidden-gap export
+ * sequences; timeline redaction; export deny-by-default;
+ * projection-failure with no partial export.
  */
 
 import type Database from 'better-sqlite3';
@@ -49,38 +49,23 @@ import type {
   IPrivateRetentionRun,
 } from '@/lib/events/privacy/IPrivateRecordRepository';
 import type {
-  IAuthorizedViewer,
   IMembershipRecord,
   IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import type {
-  DeliveryCursorValidation,
-  IDeliveryCursor,
-  IDeliveryEpochBaseline,
-  IDeliveryEpochStore,
-  IDeliveryMapping,
-  IDeliverySequenceAssignment,
-} from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
 import type { IViewerAudienceProjectorDefinition } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
 import type { JsonValue } from '@/lib/multiplayer/server/projection/ViewerProjectionTypes';
 
 import { SQLiteActionAuditRepository } from '@/lib/events/audit/SQLiteActionAuditRepository';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
-import {
-  AuthorizedViewerResolver,
-  mintVerifiedPrincipal,
-} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
+import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { HumanActionAuthorizationError } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
-import { projectWithCursor } from '@/lib/multiplayer/server/delivery/projectWithDelivery';
-import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 import { ViewerHistoryService } from '@/lib/multiplayer/server/history/ViewerHistoryService';
 import {
   VIEWER_GM_TIMELINE_KEYS,
   VIEWER_PLAYER_TIMELINE_KEYS,
   VIEWER_PRIVATE_DEFAULT_EXPORT_KEYS,
-  isGmTimelineEntry,
 } from '@/lib/multiplayer/server/history/ViewerHistoryTypes';
 import { viewerTimelineDigest } from '@/lib/multiplayer/server/history/viewerTimelineDigest';
 import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
@@ -101,7 +86,6 @@ const STREAM_TYPE = 'history-proof';
 const SESSION_ID = 'session-history';
 const MATCH_ID = 'match-history';
 const FOREIGN_SESSION = 'foreign-session-history';
-const FOREIGN_EPOCH_ID = 'b'.repeat(32);
 const PRIVATE_SECRET = 'GM-PRIVATE-PAYLOAD-HISTORY-PR9';
 const HIDDEN_SECRET = 'HIDDEN-AUTHORITY-BODY-PR9';
 const BOOM_SECRET = 'BOOM-SECRET-FRAGMENT-PR9';
@@ -331,36 +315,6 @@ class ProbePrivateRepository implements IPrivateRecordRepository {
   }
 }
 
-/** Probe that records and refuses every delivery-epoch operation. */
-class ProbeEpochStore implements IDeliveryEpochStore {
-  public calls: string[] = [];
-
-  public resolveEpoch(): IDeliveryEpochBaseline {
-    this.calls.push('resolveEpoch');
-    throw new Error(PROBE_MESSAGE);
-  }
-
-  public validateCursor(): DeliveryCursorValidation {
-    this.calls.push('validateCursor');
-    throw new Error(PROBE_MESSAGE);
-  }
-
-  public assignSequences(): readonly IDeliverySequenceAssignment[] {
-    this.calls.push('assignSequences');
-    throw new Error(PROBE_MESSAGE);
-  }
-
-  public readMappings(): readonly IDeliveryMapping[] {
-    this.calls.push('readMappings');
-    throw new Error(PROBE_MESSAGE);
-  }
-
-  public bumpGeneration(): number {
-    this.calls.push('bumpGeneration');
-    throw new Error(PROBE_MESSAGE);
-  }
-}
-
 /** Copies headline onto a fresh projector payload. */
 function projectHeadline(payload: unknown): JsonValue {
   if (typeof payload !== 'object' || payload === null) return { headline: '' };
@@ -411,29 +365,12 @@ function recordedAt(): string {
   return RECORDED_AT;
 }
 
-function createdAt(): string {
-  return CREATED_AT;
-}
-
 function seatedResolver(): AuthorizedViewerResolver {
   const source = new FakeMembershipSource();
   source.set(PLAYER_ROW);
   source.set(OTHER_ROW);
   source.set(GM_ROW);
   return new AuthorizedViewerResolver(source);
-}
-
-/** Mints a branded viewer from a membership row. */
-async function resolveViewer(
-  row: IMembershipRecord,
-): Promise<IAuthorizedViewer> {
-  const source = new FakeMembershipSource();
-  source.set(row);
-  const resolver = new AuthorizedViewerResolver(source);
-  return resolver.resolve(
-    mintVerifiedPrincipal(row.principalId),
-    row.campaignSessionId,
-  );
 }
 
 function committed(result: EventJournalAppendResult): IStoredEvent[] {
@@ -508,14 +445,6 @@ function leakBlob(value: unknown): string {
   return JSON.stringify(value);
 }
 
-function historyRequest(cursor: IDeliveryCursor | null = null) {
-  return {
-    streamType: STREAM_TYPE,
-    streamId: SESSION_ID,
-    cursor,
-  };
-}
-
 describe('ViewerHistoryService', function () {
   let dir: string;
   let dbPath: string;
@@ -537,17 +466,6 @@ describe('ViewerHistoryService', function () {
     return getSQLiteService().getDatabase();
   }
 
-  function mappingCount(epochId: string): number {
-    const row = getSQLiteService()
-      .getDatabase()
-      .prepare(
-        `SELECT COUNT(*) AS c FROM delivery_event_mapping
-         WHERE delivery_epoch_id = ?`,
-      )
-      .get(epochId) as { c: number };
-    return row.c;
-  }
-
   function makeProjection(
     journal: IEventJournal,
     definition: IViewerAudienceProjectorDefinition = audienceDefinition(),
@@ -564,12 +482,10 @@ describe('ViewerHistoryService', function () {
       readonly definition?: IViewerAudienceProjectorDefinition;
       readonly auditRepo?: IActionAuditRepository;
       readonly privateRepo?: IPrivateRecordRepository;
-      readonly epochStore?: IDeliveryEpochStore;
     } = {},
   ): {
     readonly history: ViewerHistoryService;
     readonly projection: ViewerProjectionService;
-    readonly store: IDeliveryEpochStore;
     readonly audit: IActionAuditRepository;
     readonly privateRepo: IPrivateRecordRepository;
     readonly resolver: AuthorizedViewerResolver;
@@ -577,19 +493,16 @@ describe('ViewerHistoryService', function () {
     const db = database();
     const resolver = options.resolver ?? seatedResolver();
     const projection = makeProjection(journal, options.definition);
-    const store =
-      options.epochStore ?? new SQLiteDeliveryEpochStore(db, createdAt);
     const audit = options.auditRepo ?? new SQLiteActionAuditRepository(db);
     const privateRepo =
       options.privateRepo ?? new SQLitePrivateRecordRepository(db);
     const history = new ViewerHistoryService({
       resolver,
       projection,
-      epochStore: store,
       auditRepo: audit,
       privateRepo,
     });
-    return { history, projection, store, audit, privateRepo, resolver };
+    return { history, projection, audit, privateRepo, resolver };
   }
 
   describe('gate-first', function () {
@@ -597,20 +510,11 @@ describe('ViewerHistoryService', function () {
       const journal = new ProbeJournal(new InMemoryEventJournal(recordedAt));
       const audit = new ProbeAuditRepository();
       const privateRepo = new ProbePrivateRepository();
-      const epochStore = new ProbeEpochStore();
       const { history } = makeHistory(journal, {
         auditRepo: audit,
         privateRepo,
-        epochStore,
       });
 
-      const historyError = await catchAuth(async function () {
-        return history.readHistory(
-          'unknown-principal',
-          SESSION_ID,
-          historyRequest(),
-        );
-      });
       const timelineError = await catchAuth(async function () {
         return history.readTimeline('unknown-principal', SESSION_ID, {
           campaignSessionId: SESSION_ID,
@@ -623,37 +527,25 @@ describe('ViewerHistoryService', function () {
         });
       });
 
-      expect(historyError.code).toBe('no-viewer');
       expect(timelineError.code).toBe('no-viewer');
       expect(exportError.code).toBe('no-viewer');
-      expect(historyError.message).toBe('Authorization refused');
-      expect(timelineError.message).toBe(historyError.message);
-      expect(exportError.message).toBe(historyError.message);
-      expect(historyError.message).not.toContain('unknown-principal');
+      expect(timelineError.message).toBe('Authorization refused');
+      expect(exportError.message).toBe(timelineError.message);
+      expect(timelineError.message).not.toContain('unknown-principal');
       expect(journal.readStreamCalls).toBe(0);
       expect(audit.calls).toEqual([]);
       expect(privateRepo.calls).toEqual([]);
-      expect(epochStore.calls).toEqual([]);
     });
 
     it('refuses wrong-scope requests with a constant message and no foreign load', async function () {
       const journal = new ProbeJournal(new InMemoryEventJournal(recordedAt));
       const audit = new ProbeAuditRepository();
       const privateRepo = new ProbePrivateRepository();
-      const epochStore = new ProbeEpochStore();
       const { history } = makeHistory(journal, {
         auditRepo: audit,
         privateRepo,
-        epochStore,
       });
 
-      const historyError = await catchAuth(async function () {
-        return history.readHistory(PLAYER_ROW.principalId, SESSION_ID, {
-          streamType: STREAM_TYPE,
-          streamId: FOREIGN_SESSION,
-          cursor: null,
-        });
-      });
       const timelineError = await catchAuth(async function () {
         return history.readTimeline(PLAYER_ROW.principalId, SESSION_ID, {
           campaignSessionId: FOREIGN_SESSION,
@@ -666,17 +558,14 @@ describe('ViewerHistoryService', function () {
         });
       });
 
-      expect(historyError.code).toBe('wrong-session');
       expect(timelineError.code).toBe('wrong-session');
       expect(exportError.code).toBe('wrong-session');
-      expect(historyError.message).toBe('Authorization refused');
-      expect(timelineError.message).toBe(historyError.message);
-      expect(exportError.message).toBe(historyError.message);
-      expect(historyError.message).not.toContain(FOREIGN_SESSION);
+      expect(timelineError.message).toBe('Authorization refused');
+      expect(exportError.message).toBe(timelineError.message);
+      expect(timelineError.message).not.toContain(FOREIGN_SESSION);
       expect(journal.readStreamCalls).toBe(0);
       expect(audit.calls).toEqual([]);
       expect(privateRepo.calls).toEqual([]);
-      expect(epochStore.calls).toEqual([]);
     });
 
     it('propagates membership infrastructure failures without an auth verdict', async function () {
@@ -685,15 +574,13 @@ describe('ViewerHistoryService', function () {
         resolver: new AuthorizedViewerResolver(new BrokenMembershipSource()),
         auditRepo: new ProbeAuditRepository(),
         privateRepo: new ProbePrivateRepository(),
-        epochStore: new ProbeEpochStore(),
       });
       let caught: unknown;
       try {
-        await history.readHistory(
-          PLAYER_ROW.principalId,
-          SESSION_ID,
-          historyRequest(),
-        );
+        await history.exportForViewer(PLAYER_ROW.principalId, SESSION_ID, {
+          streamType: STREAM_TYPE,
+          streamId: SESSION_ID,
+        });
       } catch (error) {
         caught = error;
       }
@@ -703,108 +590,8 @@ describe('ViewerHistoryService', function () {
     });
   });
 
-  describe('history parity', function () {
-    it('matches projectWithCursor byte-for-byte on the same resolved viewer', async function () {
-      const journal = new InMemoryEventJournal(recordedAt);
-      await appendEvent(journal, {
-        expectedRevision: 0,
-        eventType: 'public_notice',
-        payload: { headline: 'NOTICE-A' },
-        commandId: 'cmd-hist-a',
-      });
-      await appendEvent(journal, {
-        expectedRevision: 1,
-        eventType: 'public_notice',
-        payload: { headline: 'NOTICE-B' },
-        commandId: 'cmd-hist-b',
-      });
-      const { history, projection, store } = makeHistory(journal);
-      const warmup = await history.readHistory(
-        PLAYER_ROW.principalId,
-        SESSION_ID,
-        historyRequest(),
-      );
-      expect(warmup.kind).toBe('page');
-      if (warmup.kind !== 'page') return;
-
-      const viewer = await resolveViewer(PLAYER_ROW);
-      const cursor: IDeliveryCursor = {
-        deliveryEpochId: warmup.deliveryEpochId,
-        afterSequence: 0,
-      };
-      const viaDirect = await projectWithCursor(
-        projection,
-        store,
-        viewer,
-        { streamType: STREAM_TYPE, streamId: SESSION_ID },
-        cursor,
-      );
-      const viaService = await history.readHistory(
-        PLAYER_ROW.principalId,
-        SESSION_ID,
-        historyRequest(cursor),
-      );
-      expect(viaService).toEqual(viaDirect);
-    });
-
-    it('passes stale cursors through with no sequence assignment', async function () {
-      const journal = new InMemoryEventJournal(recordedAt);
-      await appendEvent(journal, {
-        expectedRevision: 0,
-        eventType: 'public_notice',
-        payload: { headline: 'NOTICE-A' },
-        commandId: 'cmd-stale-a',
-      });
-      const { history, projection, store } = makeHistory(journal);
-      const warmup = await history.readHistory(
-        PLAYER_ROW.principalId,
-        SESSION_ID,
-        historyRequest(),
-      );
-      expect(warmup.kind).toBe('page');
-      if (warmup.kind !== 'page') return;
-      const before = mappingCount(warmup.deliveryEpochId);
-      const gm = await resolveViewer(GM_ROW);
-      const gmEpoch = store.resolveEpoch(gm, {
-        streamType: STREAM_TYPE,
-        streamId: SESSION_ID,
-        projectorVersion: 1,
-      });
-      const staleCursor: IDeliveryCursor = {
-        deliveryEpochId: gmEpoch.deliveryEpochId,
-        afterSequence: 0,
-      };
-      const player = await resolveViewer(PLAYER_ROW);
-      const viaDirect = await projectWithCursor(
-        projection,
-        store,
-        player,
-        { streamType: STREAM_TYPE, streamId: SESSION_ID },
-        staleCursor,
-      );
-      const viaService = await history.readHistory(
-        PLAYER_ROW.principalId,
-        SESSION_ID,
-        historyRequest(staleCursor),
-      );
-      const unknown = await history.readHistory(
-        PLAYER_ROW.principalId,
-        SESSION_ID,
-        historyRequest({
-          deliveryEpochId: FOREIGN_EPOCH_ID,
-          afterSequence: 0,
-        }),
-      );
-      expect(viaService).toEqual(viaDirect);
-      expect(unknown).toEqual(viaService);
-      expect(viaService.kind).toBe('stale-epoch');
-      expect('facts' in viaService).toBe(false);
-      expect(mappingCount(warmup.deliveryEpochId)).toBe(before);
-    });
-  });
-
   describe('hidden gap', function () {
-    it('pages visible facts with gapless durable sequences across hidden events', async function () {
+    it('exports visible facts with gapless sequence hints across hidden events', async function () {
       const journal = new InMemoryEventJournal(recordedAt);
       await appendEvent(journal, {
         expectedRevision: 0,
@@ -825,20 +612,16 @@ describe('ViewerHistoryService', function () {
         commandId: 'cmd-gap-b',
       });
       const { history } = makeHistory(journal);
-      const page = await history.readHistory(
+      const exported = await history.exportForViewer(
         PLAYER_ROW.principalId,
         SESSION_ID,
-        historyRequest(),
+        { streamType: STREAM_TYPE, streamId: SESSION_ID },
       );
-      expect(page.kind).toBe('page');
-      if (page.kind !== 'page') return;
       const sequences: number[] = [];
       const headlines: string[] = [];
-      for (let index = 0; index < page.facts.length; index += 1) {
-        const delivered = page.facts[index];
-        if (delivered === undefined) continue;
-        sequences.push(delivered.deliverySequence);
-        const payload = delivered.fact.payload;
+      for (const fact of exported.stream.facts) {
+        sequences.push(fact.sequenceHint);
+        const payload = fact.payload;
         if (
           typeof payload === 'object' &&
           payload !== null &&
@@ -849,7 +632,7 @@ describe('ViewerHistoryService', function () {
       }
       expect(sequences).toEqual([1, 2]);
       expect(headlines).toEqual(['PUBLIC-A', 'PUBLIC-B']);
-      expect(leakBlob(page)).not.toContain(HIDDEN_SECRET);
+      expect(leakBlob(exported)).not.toContain(HIDDEN_SECRET);
     });
   });
 
@@ -980,10 +763,10 @@ describe('ViewerHistoryService', function () {
         expect(Object.keys(entry)).toEqual([...VIEWER_GM_TIMELINE_KEYS]);
       }
       expect(
-        gmEntries[0] !== undefined && isGmTimelineEntry(gmEntries[0]),
+        gmEntries[0] !== undefined && 'committedFirstRevision' in gmEntries[0],
       ).toBe(true);
       const gmOwn = gmEntries[0];
-      if (gmOwn === undefined || !isGmTimelineEntry(gmOwn)) {
+      if (gmOwn === undefined || !('committedFirstRevision' in gmOwn)) {
         throw new Error('expected a gm timeline entry with committed range');
       }
       expect(gmOwn.committedFirstRevision).toBe(PLAYER_FIRST_REV);

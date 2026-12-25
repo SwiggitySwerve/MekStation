@@ -47,9 +47,6 @@ export interface UnitValidationState {
   isValidating: boolean;
 }
 
-/**
- * Default state when validation hasn't run yet
- */
 const DEFAULT_STATE: UnitValidationState = {
   status: 'valid',
   errorCount: 0,
@@ -62,9 +59,6 @@ const DEFAULT_STATE: UnitValidationState = {
   isValidating: false,
 };
 
-/**
- * Map IUnitValidationResult to ValidationStatus
- */
 function mapToValidationStatus(
   result: IUnitValidationResult,
 ): ValidationStatus {
@@ -108,11 +102,9 @@ export function useUnitValidation(
 
   const validatableUnit = useMechValidationInput();
 
-  // Create a snapshot of all validation dependencies
   const validationSnapshot = useMemo(
     () => ({
       validatableUnit,
-      // Include validation options
       disabled: options?.disabled,
       campaignYear: options?.campaignYear,
       validationYear: options?.validationYear,
@@ -121,7 +113,6 @@ export function useUnitValidation(
       skipRules: options?.skipRules,
       maxErrors: options?.maxErrors,
       categories: options?.categories,
-      unitCategories: options?.unitCategories,
     }),
     [
       validatableUnit,
@@ -133,7 +124,6 @@ export function useUnitValidation(
       options?.skipRules,
       options?.maxErrors,
       options?.categories,
-      options?.unitCategories,
     ],
   );
 
@@ -152,20 +142,16 @@ export function useUnitValidation(
   // shows a stale "settled" value for one commit after an input changes.
   const isValidating = validationSnapshot !== debouncedSnapshot;
 
-  // Build validatable unit object and run validation (using debounced snapshot)
   const validationState = useMemo<UnitValidationState>(() => {
-    // Return default state if disabled
     if (debouncedSnapshot.disabled) {
       return { ...DEFAULT_STATE, isValidating: false };
     }
 
-    // Ensure rules are initialized
     if (!areRulesInitialized()) {
       initializeUnitValidationRules();
     }
 
     try {
-      // Run validation
       const result = validateUnit(debouncedSnapshot.validatableUnit, {
         campaignYear: debouncedSnapshot.campaignYear,
         validationYear: debouncedSnapshot.validationYear,
@@ -174,10 +160,8 @@ export function useUnitValidation(
         skipRules: debouncedSnapshot.skipRules,
         maxErrors: debouncedSnapshot.maxErrors,
         categories: debouncedSnapshot.categories,
-        unitCategories: debouncedSnapshot.unitCategories,
       });
 
-      // Count critical errors separately
       let criticalCount = 0;
       let errorCount = 0;
 
@@ -218,7 +202,6 @@ export function useUnitValidation(
     }
   }, [debouncedSnapshot]);
 
-  // Return validation state with current isValidating flag
   return {
     ...validationState,
     isValidating,
