@@ -11,6 +11,7 @@ import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
 import { ammoIdOf, partIdFor } from '../partIdentity';
 import table from './partTechnology.json';
+import { techFactionCodes, type TechUser } from './techFaction';
 
 /** The table's columns; a year of 0 is none. */
 type Row = readonly [
@@ -27,12 +28,12 @@ type Row = readonly [
   reintroduced: number,
   clanExtinct: number,
   clanReintroduced: number,
+  /** Who had the prototype | production | reintroduction. */
+  factions?: string,
 ];
 
 const PARTS = table.parts as unknown as Readonly<Record<string, Row>>;
 const AMMUNITION = table.ammunition as unknown as typeof PARTS;
-
-type User = Pick<ICampaign, 'campaignType' | 'factionId'>;
 
 /** A rounds part is looked up by its ammunition, which has its own ids. */
 function rowOf(partId: string): Row | undefined {
@@ -42,42 +43,135 @@ function rowOf(partId: string): Row | undefined {
   return part && PARTS[part.id];
 }
 
+/** One side's years, 0 for none, and who had the technology first. */
+interface ISideYears {
+  readonly prototype: number;
+  readonly production: number;
+  readonly common: number;
+  readonly extinct: number;
+  readonly reintroduced: number;
+}
+
+function sideYears(row: Row, clan: boolean): ISideYears {
+  const [prototype, production, common] = (
+    clan ? row.slice(6, 9) : row.slice(3, 6)
+  ) as number[];
+  const [extinct, reintroduced] = (
+    clan ? row.slice(11, 13) : row.slice(9, 11)
+  ) as number[];
+  return {
+    prototype: prototype!,
+    production: production!,
+    common: common!,
+    extinct: extinct!,
+    reintroduced: reintroduced!,
+  };
+}
+
+/** After the extinction year and before the reintroduction year `back`. */
+const isLost = (
+  { extinct, reintroduced }: ISideYears,
+  year: number,
+  back = reintroduced,
+): boolean =>
+  extinct > 0 && extinct < year && (reintroduced === 0 || year < back);
+
+/** The least MegaMek lets pass until others have it (TechAdvancement.java:99-102). */
+const [AFTER_PROTOTYPE, AFTER_PRODUCTION, AFTER_RETURN] = [8, 10, 10];
+
+/**
+ * The years as they are for a user who goes by `codes`: a faction that is not
+ * among those that had the prototype, the production or the reintroduction
+ * waits. 0 where it never gets it that way. MegaMek 48fcb2f64
+ * TechAdvancement.java:535-555, 579-597 and 654-684.
+ */
+function yearsFor(
+  row: Row,
+  clan: boolean,
+  codes: readonly string[],
+): Pick<ISideYears, 'prototype' | 'production' | 'common' | 'reintroduced'> {
+  const side = sideYears(row, clan);
+  const { common } = side;
+  const [first = '', built = '', returned = ''] = (row[13] ?? '').split('|');
+  const waits = (list: string): boolean =>
+    list !== '' &&
+    ![...codes, clan ? 'CLAN' : 'IS'].some((code) =>
+      list.split(',').includes(code),
+    );
+  const before = (year: number, date: number) => year > 0 && year < date;
+
+  let { prototype, production, reintroduced } = side;
+  if (prototype && waits(first)) {
+    const date = prototype + AFTER_PROTOTYPE;
+    prototype =
+      before(production, date) || before(common, date) || isLost(side, date)
+        ? 0
+        : date;
+  }
+  if (production && waits(built)) {
+    const date = production + AFTER_PRODUCTION;
+    production = before(common, date + 1) || isLost(side, date) ? 0 : date;
+  }
+  if (reintroduced && waits(returned))
+    reintroduced =
+      production > reintroduced
+        ? production
+        : common > reintroduced
+          ? common
+          : reintroduced + AFTER_RETURN;
+  return { prototype, production, common, reintroduced };
+}
+
+/**
+ * The first year this campaign's faction can have the part; undefined when the
+ * option is off or the table does not say for this side, and then the catalog's
+ * year counts. MegaMek 48fcb2f64 TechAdvancement.java:705-715.
+ */
+export function factionIntroductionYear(
+  campaign: TechUser,
+  partId: string,
+): number | undefined {
+  const codes = techFactionCodes(campaign);
+  const row = codes && rowOf(partId);
+  if (!codes || !row?.[13]) return undefined;
+  const clan = campaign.campaignType === CampaignType.CLAN;
+  const { prototype, production, common, reintroduced } = yearsFor(
+    row,
+    clan,
+    codes,
+  );
+  const years = [reintroduced, prototype || production || common].filter(
+    (year) => year > 0,
+  );
+  return years.length > 0 ? Math.min(...years) : undefined;
+}
+
 /**
  * Whether a part is out of use in `year`: after its side's extinction year and
  * before its reintroduction. A Clan campaign goes by the Clan years. ComStar
- * never lost what the Inner Sphere later recovered. MegaMek 48fcb2f64
+ * never lost what the Inner Sphere later recovered. With introduction years by
+ * faction, one that did not bring the part back waits longer. MegaMek 48fcb2f64
  * interfaces/ITechnology.java:225-234; MekHQ e7adc2c6f Campaign.java:4861.
  */
 export function isOutOfUse(
-  { campaignType, factionId }: User,
+  campaign: TechUser,
   partId: string,
   year: number,
 ): boolean {
   const row = rowOf(partId);
   if (!row) return false;
-  const [
-    ,
-    ,
-    ,
-    ,
-    ,
-    ,
-    ,
-    ,
-    ,
-    extinct,
-    reintroduced,
-    clanExtinct,
-    clanReintroduced,
-  ] = row;
+  const { campaignType, factionId } = campaign;
   const comStar =
     factionId === 'comstar' || campaignType === CampaignType.COMSTAR;
-  if (comStar && reintroduced) return false;
-  const [gone, back] =
-    campaignType === CampaignType.CLAN
-      ? [clanExtinct, clanReintroduced]
-      : [extinct, reintroduced];
-  return gone > 0 && gone < year && (back === 0 || year < back);
+  if (comStar && sideYears(row, false).reintroduced) return false;
+  const clan = campaignType === CampaignType.CLAN;
+  const side = sideYears(row, clan);
+  const codes = techFactionCodes(campaign);
+  return isLost(
+    side,
+    year,
+    codes ? yearsFor(row, clan, codes).reintroduced : side.reintroduced,
+  );
 }
 
 /** SimpleTechLevel's order, and our setting's up to Experimental. */

@@ -43,6 +43,7 @@ import {
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { exportFinancialYears } from './financialYearExport';
 import { isPromiseLike } from './maybePromise';
 import { addMissionsToStore } from './missionsStoreSync';
 import { deliverDueUnits } from './unitDeliveryActions';
@@ -185,6 +186,7 @@ export function commitDay(
       toast({ message, variant: 'error' }),
     );
     sendDayAwards(day.events);
+    exportFinancialYears(get().campaign, day.events);
     if (!result.committed) return null;
     day.saved?.();
     // Bought units that are due join once the day is saved.

@@ -239,6 +239,7 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
       { key: 'variableTechLevel', about: PARTS, ...on.searches },
       { key: 'limitByYear', about: PARTS, ...on.searches },
       { key: 'noExtinctParts', about: PARTS, ...on.searches },
+      { key: 'factionIntroductionYears', about: PARTS, ...on.yearsCount },
       { key: 'restrictPartsByMission', about: PARTS, ...on.searches },
       {
         key: 'allowClanEquipment',

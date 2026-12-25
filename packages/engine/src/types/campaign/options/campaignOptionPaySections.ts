@@ -1,8 +1,14 @@
 /** The sections of the Options page about pay and running costs. */
-import type { IOptionSection } from './workingOption';
+import type { IOptionSection, IWorkingOption } from './workingOption';
 
 import * as on from './campaignOptionConditions';
 import { PAY_ROLES } from './payRoles';
+
+/** An older save has one switch for food and housing. */
+const ONE_BILL: Pick<IWorkingOption, 'legacy' | 'whenAbsent'> = {
+  legacy: (o) => o.useFoodAndHousing,
+  whenAbsent: true,
+};
 
 export const PAY_SECTIONS: readonly IOptionSection[] = [
   {
@@ -13,7 +19,8 @@ export const PAY_SECTIONS: readonly IOptionSection[] = [
       { key: 'useRoleBasedSalaries' },
       { key: 'payForSecondaryRole', ...on.paidByRole },
       { key: 'overheadPercent', ...on.overheads },
-      { key: 'useFoodAndHousing', ...on.paidByRole },
+      { key: 'payForFood', ...ONE_BILL, ...on.paidByRole },
+      { key: 'payForHousing', ...ONE_BILL, ...on.paidByRole },
       { key: 'standingChangesHousing', whenAbsent: false, ...on.housed },
       { key: 'useTaxes', ...on.paidByRole },
       { key: 'taxRate', ...on.taxed },
@@ -23,9 +30,24 @@ export const PAY_SECTIONS: readonly IOptionSection[] = [
         choices: [
           { value: 'monthly', label: 'Monthly' },
           { value: 'quarterly', label: 'Quarterly' },
-          { value: 'annually', label: 'Yearly' },
+          { value: 'annually', label: 'Every Financial Year' },
         ],
       },
+      {
+        key: 'financialYear',
+        // An older save collects yearly tax in January and reports nothing.
+        whenAbsent: 'calendar',
+        choices: [
+          { value: 'semiannual', label: 'Half A Year' },
+          { value: 'annual', label: 'One Year' },
+          { value: 'biennial', label: 'Two Years' },
+          { value: 'quinquennial', label: 'Five Years' },
+          { value: 'decennial', label: 'Ten Years' },
+          { value: 'forever', label: 'It Never Ends' },
+          { value: 'calendar', label: 'One Year, Without A Report' },
+        ],
+      },
+      { key: 'exportFinancialYear', ...on.booksClose },
       { key: 'peacetimeCosts' },
       { key: 'peacetimeCostsShown', ...on.runningCosts },
       { key: 'runningCostsByTechnology', ...on.runningCosts },
