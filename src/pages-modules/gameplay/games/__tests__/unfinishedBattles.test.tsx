@@ -188,9 +188,16 @@ it('keeps only the battle its encounter is running', async () => {
 it("keeps a campaign's battle while the contract still waits for it", async () => {
   const battles = [
     { id: 'b1', encounterId: 'enc-open', dueOn: '3025-01-10' },
-    { id: 'b2', encounterId: 'enc-declined', refusedOn: '3025-01-05' },
+    {
+      id: 'b2',
+      encounterId: 'enc-declined',
+      refusedOn: '3025-01-05',
+      declined: true,
+    },
+    // Its week passed while it was played: the result still counts.
+    { id: 'b4', encounterId: 'enc-late', refusedOn: '3025-01-05' },
   ];
-  for (const id of ['open', 'declined', 'over']) {
+  for (const id of ['open', 'late', 'declined', 'over']) {
     await store(id, {
       encounterName: `Border Raid: ${id}`,
       config: {
@@ -230,6 +237,7 @@ it("keeps a campaign's battle while the contract still waits for it", async () =
       encounterId: 'enc-open',
       href: '/gameplay/games/open?campaignId=camp&missionId=raid',
     }),
+    expect.objectContaining({ encounterId: 'enc-late' }),
   ]);
 });
 

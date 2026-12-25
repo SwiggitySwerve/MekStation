@@ -11,6 +11,7 @@ import type {
 } from '@/types/campaign/ContractBattle';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { isContract } from '@/types/campaign/Mission';
@@ -34,6 +35,10 @@ export function lastBattleDay(offeredOn: Date): string {
 
 const isOpen = (battle: IContractBattle): boolean =>
   battle.matchId === undefined && battle.refusedOn === undefined;
+
+/** Whether a result can still decide it: one let pass was perhaps begun. */
+const takesResult = (battle: IContractBattle): boolean =>
+  battle.matchId === undefined && !battle.declined;
 
 /** The battles still waiting for an answer, the most urgent first. */
 export function openBattles(
@@ -119,16 +124,25 @@ export function orderBattle(
   };
 }
 
-/** Unchanged when the battle is not open. */
-export function refuseBattle<T extends IMission>(
+const refuseBattle = <T extends IMission>(
+  mission: T,
+  battleId: string,
+  change: Partial<IContractBattle>,
+): T =>
+  openBattles(mission).some(({ id }) => id === battleId)
+    ? updateBattle(mission, battleId, change)
+    : mission;
+
+/** The player turns a battle down. Unchanged when it is not open. */
+export const declineBattle = <T extends IMission>(
   mission: T,
   battleId: string,
   today: Date,
-): T {
-  return openBattles(mission).some(({ id }) => id === battleId)
-    ? updateBattle(mission, battleId, { refusedOn: campaignDay(today) })
-    : mission;
-}
+): T =>
+  refuseBattle(mission, battleId, {
+    refusedOn: campaignDay(today),
+    declined: true,
+  });
 
 /** As `today` closes, refuses every open battle that had to be fought by it. */
 export function refuseOverdueBattles(
@@ -143,7 +157,8 @@ export function refuseOverdueBattles(
   );
   return {
     contract: overdue.reduce(
-      (current, { id }) => refuseBattle(current, id, today),
+      (current, { id }) =>
+        refuseBattle(current, id, { refusedOn: campaignDay(today) }),
       contract,
     ),
     missed: overdue,
@@ -161,15 +176,18 @@ export const isBattleEncounter = (
 
 /**
  * Whether the mission still waits for the battle fought in this encounter: it
- * is active, and a battle the contract offered was neither declined nor counted.
+ * is active, and a battle the contract offered was neither declined nor
+ * counted. One whose week passed while it was played still is.
  */
 export const awaitsBattle = (
   mission: IMission | undefined,
   encounterId: string,
 ): boolean =>
   mission?.status === MissionStatus.ACTIVE &&
-  (!isBattleEncounter(mission, encounterId) ||
-    openBattles(mission).some((battle) => battle.encounterId === encounterId));
+  (!isContract(mission) ||
+    !mission.battles?.some(
+      (battle) => battle.encounterId === encounterId && !takesResult(battle),
+    ));
 
 /**
  * The employer's units in a battle. None in a co-op campaign, whose missions
@@ -240,7 +258,8 @@ export const waitingResult = <T extends { readonly scenarioId: string | null }>(
 
 /**
  * Whether the contract battle a result names was decided without it: another
- * result of it was applied or waits, or the battle was declined or let pass.
+ * result of it was applied or waits, or the player declined it. A hosted battle
+ * always counts, as on the server.
  */
 export function wasDecidedOtherwise(
   mission: IMission | undefined,
@@ -248,8 +267,13 @@ export function wasDecidedOtherwise(
   pending: readonly { readonly scenarioId: string | null }[],
 ): boolean {
   const battle = battleOfResult(mission, outcome);
-  if (!battle || battle.matchId === outcome.matchId) return false;
-  return !isOpen(battle) || waitingResult(battle, pending) !== undefined;
+  if (
+    !battle ||
+    battle.matchId === outcome.matchId ||
+    isCoopMissionMatchId(outcome.matchId)
+  )
+    return false;
+  return !takesResult(battle) || waitingResult(battle, pending) !== undefined;
 }
 
 /** Why a battle with a waiting result can be neither fought nor declined. */
