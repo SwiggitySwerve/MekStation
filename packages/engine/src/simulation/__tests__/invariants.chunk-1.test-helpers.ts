@@ -102,6 +102,20 @@ describe('Invariant Checkers', () => {
       expect(violations).toHaveLength(2);
     });
 
+    it('should ignore units that have left the map', () => {
+      const state = createMinimalGameState({
+        units: {
+          unit1: createMinimalUnit('unit1', {
+            position: { q: 0, r: 0 },
+            hasRetreated: true,
+          }),
+          unit2: createMinimalUnit('unit2', { position: { q: 0, r: 0 } }),
+        },
+      });
+
+      expect(checkUnitPositionUniqueness(state)).toEqual([]);
+    });
+
     it('should ignore destroyed units', () => {
       const state = createMinimalGameState({
         units: {

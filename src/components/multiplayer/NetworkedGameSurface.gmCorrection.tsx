@@ -1,7 +1,7 @@
 /**
  * The host GM's value corrections in a hosted battle: heat, ammunition,
- * damage, an attack, position, initiative, an objective, a rescue. The server applies
- * the order; `getGmCorrectionRefusal` says here beforehand why it would not.
+ * damage, an attack, a critical hit, position, initiative, an objective, a
+ * rescue. The server applies the order; `getGmCorrectionRefusal` says here beforehand why it would not.
  */
 import React, { useMemo, useState } from 'react';
 
@@ -30,6 +30,7 @@ const BATTLE_VALUES: readonly GmTacticalCommandId[] = [
   'gm.set-initiative',
   'gm.set-objective',
   'gm.correct-attack',
+  'gm.restore-equipment',
 ];
 
 const CORRECTIONS: ReadonlyArray<{
@@ -38,6 +39,7 @@ const CORRECTIONS: ReadonlyArray<{
 }> = [
   { value: 'gm.set-damage', label: 'Damage' },
   { value: 'gm.correct-attack', label: 'Attack' },
+  { value: 'gm.restore-equipment', label: 'Lost Equipment' },
   { value: 'gm.set-heat-ammo', label: 'Heat or Ammo' },
   { value: 'gm.set-position-facing', label: 'Position and Facing' },
   { value: 'gm.set-lifecycle', label: 'Rescue a Unit' },

@@ -415,7 +415,7 @@ export default async function handler(
       );
       if (authority.kind === 'blocked') {
         res.status(409).json({
-          error: 'campaign authority is blocked',
+          error: `${authority.detail ?? "This campaign's history cannot be read."} New changes cannot be saved. You can still open the campaign, and Export Data keeps it.`,
           kind: 'blocked',
           reason: authority.reason,
         });

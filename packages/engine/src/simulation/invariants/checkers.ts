@@ -18,7 +18,7 @@ export function checkUnitPositionUniqueness(
   const positionMap = new Map<string, string[]>();
 
   for (const unit of Object.values(state.units)) {
-    if (unit.destroyed) continue;
+    if (unit.destroyed || unit.hasRetreated) continue;
 
     const key = coordKey(unit.position.q, unit.position.r);
     const existing = positionMap.get(key) || [];

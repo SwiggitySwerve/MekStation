@@ -172,14 +172,25 @@ function textAfterActor(line: string, actor?: string): string {
     : line;
 }
 
-/** An attack as the game master ruled it: the row of a shot, marked GM. */
-function gmAttackRow(
+/**
+ * An attack as the game master ruled it, or a critical hit taken back: the row
+ * of the shot or of the hit, marked GM.
+ */
+function gmRulingRow(
   events: readonly IGameEvent[],
   index: number,
   unit: (id: unknown) => IReplayLogUnit | undefined,
   known?: Readonly<Record<string, string>>,
 ): RowParts | undefined {
   const ruled = events[index].payload as IGmCorrectionAppliedPayload;
+  if (ruled.family === 'equipment' && ruled.componentName)
+    return {
+      icon: 'status',
+      sign: 'repair',
+      actor: unit(ruled.unitId),
+      text: `${ruled.componentName}: hit taken back (GM)`,
+      result: place(ruled.location),
+    };
   // Hidden information can cut what the attack did.
   if (ruled.family !== 'attack' || typeof ruled.hit !== 'boolean')
     return undefined;
@@ -248,7 +259,7 @@ function rowParts(
       };
     }
     case GameEventType.GmCorrectionApplied:
-      return gmAttackRow(events, index, unit, weapons);
+      return gmRulingRow(events, index, unit, weapons);
     case GameEventType.SpottingDeclared: {
       const spotting = event.payload as ISpottingDeclaredPayload;
       return {

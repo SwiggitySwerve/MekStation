@@ -57,9 +57,8 @@ export function ruledAttack(
       };
 }
 
-/** This turn's attacks, the latest first, each with a label of its own. */
-export function attackChoices(session: IGameSession) {
-  // The names on the map, which tell two units of one design apart.
+/** The names on the map, which tell two units of one design apart. */
+export function battleUnitNames(session: IGameSession): (id: string) => string {
   const units = deriveLabelNames(
     session.units.map(({ id, name, side }) => ({
       unitId: id,
@@ -68,17 +67,30 @@ export function attackChoices(session: IGameSession) {
       designation: name,
     })),
   );
-  const nameOf = (id: string) => units.get(id)?.full ?? 'Unknown unit';
-  const weapons = revealedWeaponNames(session.events);
+  return (id) => units.get(id)?.full ?? 'Unknown unit';
+}
+
+/** Labels, the second and later ones of one name with a number. */
+export function numbered(): (name: string, rest: string) => string {
   const seen = new Map<string, number>();
+  return (name, rest) => {
+    const count = (seen.get(name) ?? 0) + 1;
+    seen.set(name, count);
+    return `${name}${count > 1 ? ` (${count})` : ''}${rest}`;
+  };
+}
+
+/** This turn's attacks, the latest first, each with a label of its own. */
+export function attackChoices(session: IGameSession) {
+  const nameOf = battleUnitNames(session);
+  const weapons = revealedWeaponNames(session.events);
+  const label = numbered();
   const labelled = correctableAttacks(session).map((attack) => {
     const { attackerId, targetId, weaponId, attackType } = attack;
     const by = attackType
       ? physicalAttackTypeLabel(attackType).replace(/[-_]/g, ' ')
       : ((weaponId && weapons[mountKey(attackerId, weaponId)]) ?? 'Shot');
     const made = `${nameOf(attackerId)}, ${by} at ${nameOf(targetId)}`;
-    const count = (seen.get(made) ?? 0) + 1;
-    seen.set(made, count);
     const did = !attack.hit
       ? 'miss'
       : [
@@ -93,7 +105,7 @@ export function attackChoices(session: IGameSession) {
     return {
       attack,
       value: String(attack.attackSequence),
-      label: `${made}${count > 1 ? ` (${count})` : ''}: ${did}`,
+      label: label(made, `: ${did}`),
     };
   });
   return labelled.reverse();

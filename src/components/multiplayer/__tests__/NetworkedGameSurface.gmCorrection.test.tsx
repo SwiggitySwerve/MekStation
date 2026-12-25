@@ -162,6 +162,83 @@ it('sends the value the host entered for a unit of the other side', async () => 
   expect(apply).toBeDisabled();
 });
 
+it('offers only hits that can be taken back, and sends the one chosen', async () => {
+  const user = userEvent.setup();
+  const ready = battle();
+  const hits = [
+    ['engine', 'Engine'],
+    ['weapon', 'Medium Laser'],
+    ['weapon', 'Medium Laser'],
+  ].map(
+    ([componentType, componentName], index) =>
+      ({
+        id: `hit-${index}`,
+        gameId: ready.id,
+        turn: 1,
+        phase: GamePhase.WeaponAttack,
+        timestamp: '2026-09-02T00:00:00.000Z',
+        sequence: ready.events.length + index,
+        type: GameEventType.CriticalHitResolved,
+        payload: {
+          unitId: 'opponent-1',
+          location: 'left_arm',
+          slotIndex: index,
+          componentType,
+          componentName,
+          weaponId: `laser-${index}`,
+          effect: 'destroyed',
+          destroyed: true,
+        },
+      }) as IGameEvent,
+  );
+  const session = hits.reduce((log, hit) => appendEvent(log, hit), ready);
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(
+    screen.getByLabelText('Correction'),
+    'Lost Equipment',
+  );
+  const list = screen.getByLabelText('Equipment');
+  expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
+    'Choose Equipment',
+    'Marauder: Medium Laser, Left Arm (2), turn 1',
+    'Marauder: Medium Laser, Left Arm, turn 1',
+  ]);
+  const apply = screen.getByRole('button', { name: 'Correct' });
+  expect(apply).toBeDisabled();
+  await user.selectOptions(list, 'Marauder: Medium Laser, Left Arm, turn 1');
+  await user.click(apply);
+  const correction = {
+    family: 'equipment',
+    unitId: 'opponent-1',
+    hitSequence: hits[1].sequence,
+    location: 'left_arm',
+    componentName: 'Medium Laser',
+    componentDamage: { weaponsDestroyed: ['laser-2'] },
+    gear: {},
+    slots: [],
+  } as const;
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat().at(-1)!)).toEqual({
+    kind: 'GmCorrection',
+    correction,
+  });
+  rerender(
+    surface(
+      appendEvent(session, createGmCorrectionAppliedEvent(session, correction))
+        .events,
+    ),
+  );
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Corrected. Every player sees the new value.',
+  );
+  expect(
+    Array.from(
+      screen.getByLabelText('Equipment').children,
+      ({ textContent }) => textContent,
+    ),
+  ).toEqual(['Choose Equipment', 'Marauder: Medium Laser, Left Arm, turn 1']);
+});
+
 it('corrects an attack of this turn, and says beforehand what changes', async () => {
   const user = userEvent.setup();
   const POINTS = { left_arm: 10, right_arm: 10 };
