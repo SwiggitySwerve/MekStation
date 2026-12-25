@@ -25,6 +25,7 @@ import {
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredHeat';
 
 import { catalogBattle } from './catalogBattle';
 import { reach } from './catalogQuirks.test-helpers';
@@ -219,9 +220,10 @@ describe('a field found on the way', () => {
       movementThisTurn: MovementType.Run,
       sprintedThisTurn: false,
       skiddedThisTurn: true,
-      heat: heat + 2,
+      heat,
       lockState: LockState.Planning,
     });
+    expect(declaredMovementHeatForUnit(events.slice(from), 'attacker')).toBe(2);
   });
 
   it('gives no further move when it finds nothing, and no second search', () => {
