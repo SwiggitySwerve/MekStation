@@ -1,6 +1,6 @@
 /**
  * Keeps local Jest runs small. Hosted CI (the `CI` variable) is never changed:
- * no refusal, no slot, no worker limit.
+ * no refusal, no slot, no worker limit, no memory limit.
  *
  * At most SLOTS runs work at once on this machine, whichever worktree they
  * start in. A slot is a lock on /tmp/mek-test-slot-<n>, held by the `flock`
@@ -12,6 +12,8 @@ import { spawnSync } from 'node:child_process';
 const SLOTS = [1, 2, 3];
 const SLOT_BUSY = 75;
 const LOCAL_WORKERS = 3;
+/** Without a limit V8 lets a worker grow past 3 GB before it cleans up. */
+const LOCAL_HEAP_MB = 900;
 
 /** Jest options whose value is the next argument, so that is not a file. */
 const TAKES_VALUE =
@@ -73,8 +75,19 @@ export const withFewWorkers = (args) =>
     ? args
     : [...args, `--maxWorkers=${LOCAL_WORKERS}`];
 
-/** spawnSync that first waits for a free slot when it runs locally. */
-export function spawnInSlot(command, args, options) {
+/** `env` with a heap limit for a local Jest and its workers, unless it sets one. */
+export function withHeapLimit(env = process.env) {
+  const own = env.NODE_OPTIONS ?? '';
+  if (isHosted(env) || /--max[-_]old[-_]space[-_]size/.test(own)) return env;
+  return {
+    ...env,
+    NODE_OPTIONS: `${own} --max-old-space-size=${LOCAL_HEAP_MB}`.trim(),
+  };
+}
+
+/** spawnSync of Jest that first waits for a free slot when it runs locally. */
+export function spawnInSlot(command, args, spawnOptions) {
+  const options = { ...spawnOptions, env: withHeapLimit(spawnOptions?.env) };
   const useSlots =
     !isHosted() &&
     !args.some((arg) => HOLDS_NO_SLOT.test(arg)) &&
