@@ -37,14 +37,12 @@ const ROUNDS = {
 export function atmLoad(
   weapon: { readonly id: string; readonly name: string },
   ammoState: IUnitGameState['ammoState'],
-  bin: IAmmoSlotState | null = findAvailableAmmoBin(
-    ammoState ?? {},
-    weapon.name,
-    weapon.id,
-  ),
+  named?: IAmmoSlotState,
 ): (typeof HIGH_EXPLOSIVE_RANGES & { readonly damage: number }) | undefined {
   const rack = missileRackSize(weapon.id, weapon.name);
   if (rack === undefined) return undefined;
+  const bin =
+    named ?? findAvailableAmmoBin(ammoState ?? {}, weapon.name, weapon.id);
   const round = bin && atmRound(bin);
   if (!round || round === 'iiw') return undefined;
   const { points, ...ranges } = ROUNDS[round];

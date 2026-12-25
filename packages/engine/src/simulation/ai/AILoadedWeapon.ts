@@ -13,6 +13,7 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { atmLoad } from '@/utils/gameplay/clusterWeapons/atmRounds';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IAIUnitState, IWeapon } from './types';
 
@@ -33,26 +34,27 @@ function atmRoundsAt(distance: number): readonly ('he' | 'er' | 'standard')[] {
 }
 
 /**
- * The bin the computer fires an ATM from at `distance`; the next one for any
- * other weapon and for a launcher whose Static Ammo Feed keeps its round.
+ * The bin the computer fires an ATM from at `distance`, which is the next one
+ * for a launcher whose Static Ammo Feed keeps its round; null for any other
+ * weapon. The planner asks this for every weapon at every hex it weighs, so
+ * other weapons are turned away before their bins are searched.
  */
 function chosenBin(
   { ammoState = {}, estimatedShotContext }: Loader,
   weapon: IWeapon,
   distance: number,
 ): IAmmoSlotState | null {
-  const next = findAvailableAmmoBin(ammoState, weapon.name, weapon.id);
+  if (!/atm/i.test(weaponTypeText(weapon.id, weapon.name))) return null;
+  const bins = binsFor(ammoState, weapon.name, weapon.id).filter(
+    (bin) => roundsInBin(bin, weapon.name) > 0,
+  );
+  const next = bins[0] ?? null;
   if (
-    !next ||
-    !/atm/i.test(next.weaponType) ||
     estimatedShotContext?.unit?.weaponQuirks?.[weapon.id]?.includes(
       'static_feed',
     )
   )
     return next;
-  const bins = binsFor(ammoState, weapon.name, weapon.id).filter(
-    (bin) => roundsInBin(bin, weapon.name) > 0,
-  );
   for (const round of atmRoundsAt(distance)) {
     const bin = bins.find((held) => (atmRound(held) ?? 'standard') === round);
     if (bin) return bin;
@@ -68,12 +70,13 @@ export function ammoFeedsAt(
 ): readonly string[] {
   return weapons.flatMap((weapon) => {
     const bin = chosenBin(attacker, weapon, distance);
+    if (!bin) return [];
     const next = findAvailableAmmoBin(
       attacker.ammoState ?? {},
       weapon.name,
       weapon.id,
     );
-    return !bin || bin === next
+    return bin === next
       ? []
       : [`${AMMO_FEED_ORDER_PREFIX}${weapon.id}:${bin.binId}`];
   });
@@ -92,11 +95,8 @@ export function weaponAsFiredAt(
   distance: number,
 ): IWeapon {
   const { firingModes } = weapon;
-  const atm = atmLoad(
-    weapon,
-    attacker.ammoState,
-    chosenBin(attacker, weapon, distance),
-  );
+  const bin = chosenBin(attacker, weapon, distance);
+  const atm = bin && atmLoad(weapon, attacker.ammoState, bin);
   if (atm)
     // A weapon already loaded keeps the damage worked out for its target.
     return weapon.longRange === atm.longRange
