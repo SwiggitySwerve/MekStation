@@ -308,6 +308,8 @@ export interface BattleArmorStoreActions
   setEquipmentAPMount: (instanceId: string, isAPMount: boolean) => void;
   setEquipmentTurretMount: (instanceId: string, isTurret: boolean) => void;
   setEquipmentModular: (instanceId: string, isModular: boolean) => void;
+  /** Set how many shots an ammunition bin holds. */
+  setEquipmentShots: (instanceId: string, shots: number) => void;
   clearAllEquipment: () => void;
 
   // Metadata Actions
