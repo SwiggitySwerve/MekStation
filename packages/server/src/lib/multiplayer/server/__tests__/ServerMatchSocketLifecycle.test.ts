@@ -182,6 +182,31 @@ describe('ServerMatchSocketLifecycle', () => {
     expect(onLastSocketDropped).toHaveBeenCalledWith('p1');
   });
 
+  it('keeps a behind connection for as long as its queue shrinks', () => {
+    // The client applies a replay only when it is complete. Closing a
+    // slow link in the middle would start the same replay from zero.
+    const { broadcaster, lifecycle } = makeLifecycle();
+    const socket = Object.assign(makeMockSocket(), {
+      bufferedAmount: MAX_BUFFERED_BYTES * 2,
+    });
+    lifecycle.attach(socket, 'p1');
+    expect(broadcaster.admitForSend(socket)).toBe(false);
+
+    const wait = (ticks: number, sentPerTick: number) => {
+      for (let tick = 0; tick < ticks; tick += 1) {
+        socket.bufferedAmount -= sentPerTick;
+        jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+        lifecycle.noteInbound(socket);
+      }
+    };
+    const limit = HEARTBEAT_TIMEOUT_MS / HEARTBEAT_INTERVAL_MS;
+    wait(limit * 3, 1000);
+    expect(lifecycle.count()).toBe(1);
+    // It stands still: from here on the limit counts.
+    wait(limit + 1, 0);
+    expect(lifecycle.count()).toBe(0);
+  });
+
   it('survives indefinitely on the client heartbeat cadence alone', () => {
     // The two halves of the contract, joined. The row above proves ONE
     // refresh keeps a socket alive; this drives the cadence the client

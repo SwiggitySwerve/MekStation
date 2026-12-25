@@ -91,7 +91,8 @@ describe('committed fixture configuration', () => {
     );
     expect(firstMissed).toBe(MAX_VIEWER_UNACKED);
     cursors.acknowledge('slow', MAX_VIEWER_UNACKED - 1);
-    expect(cursors.isIsolated('slow')).toBe(false);
+    expect(cursors.mayResume('slow')).toBe(true);
+    cursors.resume('slow');
     for (const authority of tail.slice(firstMissed ?? 0)) {
       expect(cursors.admit('slow', authority)).toBe(true);
       cursors.acknowledge('slow', cursors.assign('slow', authority));

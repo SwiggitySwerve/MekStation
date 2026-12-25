@@ -213,7 +213,7 @@ async function seatedHost() {
   const sockB = makeSocket();
   expect(await host.admitSocket(sockA, 'pA')).not.toBeNull();
   expect(await host.admitSocket(sockB, 'pB')).not.toBeNull();
-  return { host, sockA, sockB };
+  return { host, store, sockA, sockB };
 }
 
 /** One phase advance driven by the host player. */
@@ -343,7 +343,7 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
 
   /** pB held everything up to `held`, then missed two phase advances. */
   async function stalledViewer() {
-    const { host, sockA, sockB } = await seatedHost();
+    const { host, store, sockA, sockB } = await seatedHost();
     await host.handleSessionJoin(
       sockB,
       'pB',
@@ -357,7 +357,7 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     await advance(host, 0);
     await advance(host, 1);
     sockB.sent.length = 0;
-    return { host, sockA, sockB, held };
+    return { host, store, sockA, sockB, held };
   }
   const ack = (host: ServerMatchHost, sequence: number) =>
     host.handleDeliveryAck('pB', sequence);
@@ -448,6 +448,38 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     expect(missed.length).toBeGreaterThan(sent);
     expect(missed).toEqual(missed.map((_, index) => held + 1 + index));
     expect(host.viewerIssued('pB')).toBe(held + 1 + missed.length);
+  });
+
+  it('closes only the slow tab when its catch-up cannot read the match', async () => {
+    const { host, store, sockA, sockB } = await stalledViewer();
+    const fastTab = makeSocket();
+    await host.handleSessionJoin(
+      fastTab,
+      'pB',
+      undefined,
+      MATCH,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    const closed: string[] = [];
+    sockA.close = () => void closed.push('pA');
+    sockB.close = () => void closed.push('slow tab');
+    fastTab.close = () => void closed.push('fast tab');
+    const newest = Math.max(...deliveredSequences(fastTab));
+    sockB.buffered = 0;
+    jest
+      .spyOn(store, 'getEvents')
+      .mockRejectedValueOnce(new Error('SQLITE_BUSY'));
+
+    // A receipt that throws costs the tab that sent it its connection.
+    await expect(ack(host, newest)).resolves.toBeUndefined();
+    expect(new Set(closed)).toEqual(new Set(['slow tab']));
+    expect(host.socketCount()).toBe(2);
+
+    await advance(host, 2);
+    const fast = deliveredSequences(fastTab);
+    expect(fast.length).toBeGreaterThan(newest + 1);
+    expect(fast).toEqual(fast.map((_, index) => index));
   });
 
   it('does not attach a connection again that closed before its catch-up ran', async () => {

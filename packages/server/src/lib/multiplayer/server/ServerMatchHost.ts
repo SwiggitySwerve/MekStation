@@ -1474,6 +1474,7 @@ export class ServerMatchHost {
       const resumeFrom = fullReplay
         ? 0
         : (firstMissed ?? (lastSeq != null ? lastSeq + 1 : 0));
+      let catchesUp = false;
       const joined = await handleSessionJoin(
         {
           ...buildReplayContext(this.internals()),
@@ -1497,7 +1498,7 @@ export class ServerMatchHost {
               socket,
               replayFidelityReaderMaxVersion,
             );
-          this.broadcaster.resume(socket);
+          catchesUp = this.broadcaster.resume(socket);
           // One that closed while this join waited its turn stays detached.
           if (
             socket.readyState === 1 &&
@@ -1512,6 +1513,8 @@ export class ServerMatchHost {
       if (!joined) this.tearDownRefusedJoin(socket);
       if (joined) {
         this.rewindResyncViewers.delete(playerId);
+        // What this player missed has its numbers now.
+        if (catchesUp) this.deliveryCursors.resume(playerId);
         if (socket.readyState !== 1) return;
         // A player's first socket ends their absence; a second one changes
         // nothing for the others.
@@ -2119,12 +2122,7 @@ export class ServerMatchHost {
       deliverySequence >= this.deliveryCursors.issued(playerId)
     )
       return;
-    const wasIsolated = this.deliveryCursors.isIsolated(playerId);
     this.deliveryCursors.acknowledge(playerId, deliverySequence);
-    // Read before the wait below: a client acknowledges every event of a
-    // replay, and only the receipt that ended the isolation may resume.
-    const isolationEnded =
-      wasIsolated && !this.deliveryCursors.isIsolated(playerId);
     if (hasViewerDeliveryAcknowledgementStore(this.store)) {
       try {
         await this.store.acknowledgeViewerDelivery({
@@ -2139,32 +2137,41 @@ export class ServerMatchHost {
         );
       }
     }
-    // Isolation cleared: resume the same way a reconnect does. The
-    // delivery cursor is the last applied frame;
-    // firstMissedAuthoritySequence is the replay start. Do not start
-    // from the live head — that would skip the gap this viewer was owed.
-    // A connection that fell behind resumes from what IT was given (the
-    // receipt may be another tab's), and only once its queue has drained.
-    for (const attached of this.lifecycle.attachedSockets()) {
-      if (attached.playerId !== playerId) continue;
-      const behind = this.broadcaster.isBehind(attached.socket);
-      if (
-        behind
-          ? !this.broadcaster.claimCatchUp(attached.socket)
-          : !isolationEnded
-      )
-        continue;
-      await this.handleSessionJoin(
-        attached.socket,
-        playerId,
-        undefined,
-        this.matchId,
-        behind
-          ? this.broadcaster.deliveredCursor(attached.socket)
-          : deliverySequence,
-        this.socketReaderMaxVersions.get(attached.socket),
-        streamGeneration,
+    // Resume the same way a reconnect does, once the isolation may end and
+    // the connection has room. Each connection starts from what IT was
+    // given (the receipt may be another tab's), not from the live head:
+    // that would skip the gap it was owed.
+    const isolated = this.deliveryCursors.isIsolated(playerId);
+    if (isolated && !this.deliveryCursors.mayResume(playerId)) return;
+    // Claimed together: a catch-up can publish the opponent's reply, which
+    // must not overtake what this player's other tabs still lack.
+    const lacking = this.lifecycle
+      .attachedSockets()
+      .filter(
+        (attached) =>
+          attached.playerId === playerId &&
+          this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
+    for (const { socket } of lacking) {
+      try {
+        await this.handleSessionJoin(
+          socket,
+          playerId,
+          undefined,
+          this.matchId,
+          this.broadcaster.deliveredCursor(socket),
+          this.socketReaderMaxVersions.get(socket),
+          streamGeneration,
+        );
+      } catch (error) {
+        // Thrown on, it would close the connection that sent the receipt.
+        // Closed, the one that lacks events comes back and resumes.
+        logger.warn(
+          '[ServerMatchHost] catching a connection up failed; it resumes when it reconnects',
+          error,
+        );
+        this.tearDownRefusedJoin(socket);
+      }
     }
   };
 

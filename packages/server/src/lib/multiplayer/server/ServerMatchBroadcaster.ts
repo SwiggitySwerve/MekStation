@@ -31,6 +31,15 @@ import { logger } from '@/utils/logger';
  */
 export const MAX_BUFFERED_BYTES = 1_048_576;
 
+interface IBehind {
+  /** When it fell behind or last made progress. */
+  since: number;
+  /** The fewest bytes `stuckSince` has seen in its buffer. */
+  queued: number;
+  /** A catch-up is already on its way. */
+  catchingUp: boolean;
+}
+
 export class ServerMatchBroadcaster {
   /**
    * Live registry of attached sockets. The lifecycle collaborator owns
@@ -39,14 +48,8 @@ export class ServerMatchBroadcaster {
    */
   private readonly sockets = new Set<IMatchSocket>();
 
-  /**
-   * Connections whose outbound buffer passed `MAX_BUFFERED_BYTES`: when
-   * that happened, and whether a catch-up is already on its way.
-   */
-  private readonly behind = new Map<
-    IMatchSocket,
-    { readonly since: number; catchingUp: boolean }
-  >();
+  /** Connections that lack events: nothing live goes to them. */
+  private readonly behind = new Map<IMatchSocket, IBehind>();
 
   /** Highest viewer delivery number handed to each connection. */
   private readonly deliveredSeq = new Map<IMatchSocket, number>();
@@ -84,27 +87,53 @@ export class ServerMatchBroadcaster {
     return this.behind.has(socket);
   };
 
-  /** When this connection fell behind, or undefined when it has not. */
-  behindSince = (socket: IMatchSocket): number | undefined => {
-    return this.behind.get(socket)?.since;
+  /**
+   * Since when a behind connection has made no progress: it fell behind, or
+   * its queue was seen shorter than ever since. Undefined when not behind.
+   */
+  stuckSince = (socket: IMatchSocket): number | undefined => {
+    const state = this.behind.get(socket);
+    if (!state) return undefined;
+    const queued = socket.bufferedAmount ?? 0;
+    if (queued < state.queued) {
+      state.since = Date.now();
+      state.queued = queued;
+    }
+    return state.since;
   };
 
   /**
-   * Claim the catch-up of a behind connection whose buffer has drained.
-   * True once per time it falls behind: a client acknowledges every event
-   * on its own, and each of those receipts asks here.
+   * Claim the catch-up of a connection whose buffer has drained. `owed`: it
+   * lacks events even if it is not behind, because its viewer was isolated.
+   * True once per time: a client acknowledges every event on its own, and
+   * each of those receipts asks here. The connection is behind until
+   * `resume`, so nothing live overtakes what it lacks.
    */
-  claimCatchUp = (socket: IMatchSocket): boolean => {
+  claimCatchUp = (socket: IMatchSocket, owed = false): boolean => {
+    if (owed && !this.behind.has(socket)) this.fallBehind(socket);
     const state = this.behind.get(socket);
     if (!state || state.catchingUp || isSaturated(socket)) return false;
     state.catchingUp = true;
     return true;
   };
 
-  /** Live frames may follow again: a replay of what it lacks goes out now. */
-  resume = (socket: IMatchSocket): void => {
+  /**
+   * Live frames may follow again: a replay of what it lacks goes out now.
+   * True when that is a claimed catch-up.
+   */
+  resume = (socket: IMatchSocket): boolean => {
+    const claimed = this.behind.get(socket)?.catchingUp === true;
     this.behind.delete(socket);
+    return claimed;
   };
+
+  private fallBehind(socket: IMatchSocket): void {
+    this.behind.set(socket, {
+      since: Date.now(),
+      queued: socket.bufferedAmount ?? 0,
+      catchingUp: false,
+    });
+  }
 
   /** Sockets currently in the behind state. */
   behindSockets = (): readonly IMatchSocket[] => {
@@ -133,7 +162,7 @@ export class ServerMatchBroadcaster {
   admitForSend = (socket: IMatchSocket): boolean => {
     if (this.behind.has(socket)) return false;
     if (isSaturated(socket)) {
-      this.behind.set(socket, { since: Date.now(), catchingUp: false });
+      this.fallBehind(socket);
       return false;
     }
     return true;
@@ -221,8 +250,10 @@ export class ServerMatchBroadcaster {
    * connection was given, not what we tried to give it. A replay that
    * replaces the stream numbers it from the start again. A replay may
    * carry a late reveal's high number first, so the highest one counts.
+   * A closed `ws` does not throw: nothing is kept for one that left.
    */
   private noteDelivered(socket: IMatchSocket, message: IServerMessage): void {
+    if (!this.sockets.has(socket)) return;
     if (message.kind === 'ReplayStart' && message.replacesStream)
       this.deliveredSeq.delete(socket);
     for (const sequence of deliverySequencesOf(message))

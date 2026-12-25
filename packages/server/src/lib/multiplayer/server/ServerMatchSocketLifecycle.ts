@@ -128,15 +128,14 @@ export class ServerMatchSocketLifecycle {
     const heartbeatTimer = setInterval(() => {
       const state = this.sockets.get(socket);
       if (!state) return;
-      // A connection that fell behind gets as long to drain and catch up
-      // as a silent one gets to speak: a long replay on a slow link takes
-      // more than one tick, and closing it would start that replay again.
-      // The client comes back after 500 ms, so this wait is also what
-      // keeps a link that never copes from reconnecting in a tight loop.
-      const behindSince = this.deps.broadcaster.behindSince(socket);
+      // A connection that fell behind may stand still as long as a silent
+      // one. While its queue shrinks it stays: the client applies a replay
+      // only when it is complete, so closing it would start a long one on
+      // a slow link again and again.
+      const stuckSince = this.deps.broadcaster.stuckSince(socket);
       if (
-        behindSince !== undefined &&
-        Date.now() - behindSince > HEARTBEAT_TIMEOUT_MS
+        stuckSince !== undefined &&
+        Date.now() - stuckSince > HEARTBEAT_TIMEOUT_MS
       ) {
         this.detach(socket);
         return;

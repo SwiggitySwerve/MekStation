@@ -24,6 +24,7 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { MAX_BUFFERED_BYTES } from '../ServerMatchBroadcaster';
 import { ServerMatchHost } from '../ServerMatchHost';
 
 const MATCH = 'm-viewer-unacked-bound';
@@ -392,6 +393,74 @@ describe('ServerMatchHost per-viewer unacked bound', () => {
       ),
     ).toHaveLength(1);
   });
+
+  it.each([
+    ['at once', 0],
+    ['after the queue drained', MAX_BUFFERED_BYTES + 1],
+  ])(
+    'numbers the missed events before later ones when the hold ends %s',
+    async (_, buffered) => {
+      const { host, sockP2 } = await seatedHost();
+      const socket = sockP2 as typeof sockP2 & { bufferedAmount: number };
+      await host.handleSessionJoin(
+        socket,
+        P2,
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
+      );
+      let { step } = await isolateP2(host);
+      const held = host.viewerIssued(P2) - 1;
+      const next = async () => {
+        await advance(host, step);
+        await ackHealthy(host);
+        step += 1;
+      };
+      await next();
+      socket.sent.length = 0;
+
+      // The receipts arrive while a command is running...
+      const running = next();
+      socket.bufferedAmount = buffered;
+      const received = host.handleDeliveryAck(P2, held);
+      await Promise.all([running, received]);
+      await next();
+      // ...or before the queue has room; then a later one brings the rest.
+      socket.bufferedAmount = 0;
+      await host.handleDeliveryAck(P2, held);
+      await next();
+
+      const events = host.getSessionForTests().events;
+      const position = new Map(
+        events.map(({ id, sequence }) => [id, sequence]),
+      );
+      const got = (
+        socket.sent as {
+          kind?: string;
+          event?: { id: string };
+          events?: { id: string }[];
+          deliverySequence?: number;
+          deliverySequences?: number[];
+        }[]
+      ).flatMap((frame) => {
+        if (frame.kind === 'Event')
+          return [{ id: frame.event!.id, number: frame.deliverySequence! }];
+        if (frame.kind !== 'ReplayChunk') return [];
+        return frame.events!.map(({ id }, index) => ({
+          id,
+          number: frame.deliverySequences![index]!,
+        }));
+      });
+      expect(got.map(({ number }) => number)).toEqual(
+        got.map((_item, index) => held + 1 + index),
+      );
+      const order = got.map(({ id }) => position.get(id)!);
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      expect(order.at(-1)).toBe(events.at(-1)!.sequence);
+      expect(host.viewerIsolated(P2)).toBe(false);
+    },
+  );
 
   it("the GM is never isolated by another viewer's backlog", async () => {
     const { host } = await seatedHost();

@@ -101,6 +101,7 @@ describe('ServerMatchBroadcaster backpressure', () => {
   it('counts replayed events, and starts over when a replay replaces the stream', () => {
     const broadcaster = new ServerMatchBroadcaster();
     const socket = bufferedSocket(0);
+    broadcaster.register(socket);
     const send = (frame: object) =>
       broadcaster.safeSend(socket, {
         matchId: 'match-bp',
@@ -125,6 +126,17 @@ describe('ServerMatchBroadcaster backpressure', () => {
     });
     send({ kind: 'ReplayChunk', events: [{}], deliverySequences: [0] });
     expect(broadcaster.deliveredCursor(socket)).toBe(0);
+  });
+
+  it('keeps nothing of a connection that is gone', () => {
+    // `ws` does not throw for a closed socket, so a late replay still
+    // looks sent. Its row would stay until the match ends.
+    const broadcaster = new ServerMatchBroadcaster();
+    const socket = bufferedSocket(0);
+    broadcaster.register(socket);
+    broadcaster.unregister(socket);
+    broadcaster.safeSend(socket, eventFrame(4));
+    expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
   });
 
   it('does not advance the cursor on unsequenced frames', () => {

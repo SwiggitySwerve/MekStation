@@ -64,9 +64,10 @@ export class ViewerDeliveryCursors {
 
   /**
    * Viewers who hit the unacked bound. Isolated independently: one
-   * stalled consumer must not freeze anyone else. Cleared on an ack
-   * that brings unacked back under the cap; resume then uses the same
-   * firstMissedAuthoritySequence path a reconnect uses.
+   * stalled consumer must not freeze anyone else. An ack that brings
+   * unacked back under the cap allows a replay from
+   * firstMissedAuthoritySequence, as a reconnect gets; `resume` clears
+   * the isolation once that replay has numbered what was missed.
    */
   private readonly isolated = new Set<string>();
 
@@ -204,9 +205,24 @@ export class ViewerDeliveryCursors {
     return pending > 0 ? pending : 0;
   }
 
-  /** True once this viewer tripped the unacked bound and has not yet acked under it. */
+  /** True from the first refusal until `resume`: no live event gets a number. */
   isIsolated(playerId: string): boolean {
     return this.isolated.has(playerId);
+  }
+
+  /** Whether an isolated viewer has confirmed enough to be sent the rest. */
+  mayResume(playerId: string): boolean {
+    return (
+      this.isolated.has(playerId) && this.unacked(playerId) < MAX_VIEWER_UNACKED
+    );
+  }
+
+  /**
+   * End the isolation. Call after the replay of the missed events: a live
+   * event numbered earlier would come before them in the viewer's stream.
+   */
+  resume(playerId: string): void {
+    this.isolated.delete(playerId);
   }
 
   /**
@@ -234,17 +250,12 @@ export class ViewerDeliveryCursors {
 
   /**
    * Record the contiguous applied receipt. Monotonic: a stale ack is a
-   * no-op. An ack that brings unacked under the cap clears isolation
-   * so the viewer can resume; isolationResume stays until that missed
-   * authority is assigned again.
+   * no-op. It does not end an isolation, see `mayResume`.
    */
   acknowledge(playerId: string, deliverySequence: number): void {
     const previous = this.lastAcked.get(playerId);
     if (previous !== undefined && deliverySequence < previous) return;
     this.lastAcked.set(playerId, deliverySequence);
-    if (this.unacked(playerId) < MAX_VIEWER_UNACKED) {
-      this.isolated.delete(playerId);
-    }
   }
 
   /** How many frames this viewer has been sent. Test/observability. */
