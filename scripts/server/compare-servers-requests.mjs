@@ -244,6 +244,10 @@ export async function writes(call, { suffix, guest }) {
     body: { data: { ...unit, notes: 'changed' }, notes: 'second' },
   }));
   await get((s) => ({ url: custom(s, '/export') }));
+  await post((s) => ({
+    url: '/api/units/custom/export',
+    body: { ids: [s.unit, 'nobody'] },
+  }));
   await post((s) => ({ url: custom(s, '/revert/1'), body: { notes: 'back' } }));
   await post(
     fixed('/api/units/custom/suggest-name', {

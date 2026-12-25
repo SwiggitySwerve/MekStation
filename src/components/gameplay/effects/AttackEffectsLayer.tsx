@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { IGameEvent, IUnitToken } from '@/types/gameplay';
 
@@ -125,6 +125,18 @@ export function AttackEffectsLayer({
       tokenById,
     ],
   );
+  // A shot whose end drops out of sight is over: drawn again when the end comes
+  // back, it would start from the beginning.
+  useEffect(() => {
+    const inSight = new Set(
+      Array.from(effectEvents.values(), ({ event }) => event.id),
+    );
+    // Asked first: setting even the same state would draw the page once more.
+    if (Array.from(playing).every((id) => inSight.has(id))) return;
+    setPlaying(
+      (ids) => new Set(Array.from(ids).filter((id) => inSight.has(id))),
+    );
+  }, [effectEvents, playing]);
   useEventEffects(mapId, events, startAttack);
 
   return (

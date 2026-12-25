@@ -264,7 +264,8 @@ export interface CampaignCoopRouteSurfaceProps {
       | 'synced'
       | 'missing-token'
       | 'reconnecting'
-      | 'paused';
+      | 'paused'
+      | 'access-ended';
     readonly balance?: number;
     readonly salvagePool?: number;
     readonly rosterUnitCount?: number;
@@ -443,16 +444,20 @@ export function CampaignCoopRouteSurface(
     // Guest mode is render-only on the dashboard — proposals get raised
     // from the mutation sub-routes, not the dashboard summary.
     if (dashboardMount) {
+      // What a guest can see and do here no longer holds then.
+      const accessEnded = guestMirrorSummary?.status === 'access-ended';
       return (
         <div
           data-testid="campaign-coop-route-surface-guest-dashboard-banner"
           className="mb-6 rounded-lg border border-sky-700 bg-sky-900/30 p-4 text-sm text-sky-200"
         >
           {availability}
-          <p>
-            You are joined as a guest. Only the host changes the campaign. Where
-            you can ask for something, the button says Propose.
-          </p>
+          {!accessEnded && (
+            <p>
+              You are joined as a guest. Only the host changes the campaign.
+              Where you can ask for something, the button says Propose.
+            </p>
+          )}
           {guestLifecycle && (
             <div className="mt-3">
               <CampaignSyncStateBanner posture={guestLifecycle} />
@@ -467,14 +472,16 @@ export function CampaignCoopRouteSurface(
             inference channel the scoped projection and snapshot proofs
             exist to close.
           */}
-          <p
-            data-testid="guest-scoped-perspective-label"
-            className="mt-3 text-xs text-sky-300/80"
-          >
-            Scoped view: you see the campaign activity shared with you. Other
-            activity in this campaign is not part of your view.
-          </p>
-          {guestMirrorSummary ? (
+          {!accessEnded && (
+            <p
+              data-testid="guest-scoped-perspective-label"
+              className="mt-3 text-xs text-sky-300/80"
+            >
+              Scoped view: you see the campaign activity shared with you. Other
+              activity in this campaign is not part of your view.
+            </p>
+          )}
+          {guestMirrorSummary && !accessEnded ? (
             <dl
               className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-5"
               data-testid="guest-mirror-sync-summary"

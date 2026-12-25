@@ -267,6 +267,15 @@ export class InMemoryMatchStore
     return latest;
   };
 
+  getCommandActors = async (matchId: string): Promise<readonly string[]> => {
+    const rec = this.records.get(matchId);
+    if (!rec) throw new MatchNotFoundError(matchId);
+    const actors = Array.from(rec.receipts.values())
+      .filter(({ commandId }) => commandId !== `create:${matchId}`)
+      .map(({ actorId }) => actorId);
+    return Array.from(new Set(actors));
+  };
+
   /**
    * Drop the live tail from `fromSequence` inclusive. Same observable
    * behaviour as the durable sibling move: head, getEvents,

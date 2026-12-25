@@ -236,4 +236,46 @@ describe('skid slide', () => {
     expect(plan.end).toEqual(ONE);
     expect(plan.consequences).toEqual([{ type: 'air_crash', hex: TWO }]);
   });
+
+  describe('over a roof too weak for the unit', () => {
+    const roof = (at: IHexCoordinate, level: number, factor: number) => ({
+      at,
+      type: TerrainType.Building,
+      level,
+      constructionFactor: factor,
+    });
+    const from = (elevation: number) => ({ at: START, elevation });
+
+    it('stops on it', () => {
+      expect(slide({ grid: grid([from(2), roof(ONE, 2, 49)]) })).toEqual({
+        entered: [ONE],
+        end: ONE,
+        consequences: [{ type: 'roof', hex: ONE }],
+      });
+    });
+
+    it('spares a roof that bears it, and one a floating vehicle is on', () => {
+      const strong = grid([from(2), roof(ONE, 2, 50)]);
+      expect(slide({ grid: strong, distance: 1 }).consequences).toEqual([]);
+      const weak = grid([from(2), roof(ONE, 2, 49)]);
+      expect(
+        slide({ grid: weak, distance: 1, fullyAmphibious: true }).consequences,
+      ).toEqual([]);
+    });
+
+    it('takes the weight of a fall from another roof as high above ground', () => {
+      const roofs = grid([from(4), roof(ONE, 4, 90), roof(TWO, 2, 49)]);
+      expect(slide({ grid: roofs }).consequences).toEqual([
+        { type: 'fall', hex: TWO, levels: 2 },
+        { type: 'roof', hex: TWO },
+      ]);
+    });
+
+    it('holds under a fall from open ground', () => {
+      const ledge = grid([from(4), roof(ONE, 2, 49)]);
+      expect(slide({ grid: ledge }).consequences).toEqual([
+        { type: 'fall', hex: ONE, levels: 2 },
+      ]);
+    });
+  });
 });
