@@ -1,5 +1,12 @@
 import { CriticalEffectType } from '@/types/gameplay';
-import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
+import {
+  getFrontCombatLocation,
+  getTransferCombatLocation,
+} from '@/types/gameplay/CombatLocationHelpers';
+import {
+  isReactiveArmorSlotName,
+  isUnhittableSlotName,
+} from '@/utils/equipment/unhittableSlots';
 
 import type {
   CombatLocation,
@@ -93,11 +100,49 @@ export function getSlotsForLocation(
   return manifest[getFrontCombatLocation(location)] ?? [];
 }
 
-/** A critical hit can still find this slot. */
-export function isSlotCriticalEffectCandidate(
-  slot: ICriticalSlotEntry,
-): boolean {
+/** What the slot holds still works. */
+export function isSlotIntact(slot: ICriticalSlotEntry): boolean {
   return !slot.destroyed && slot.missing !== true && slot.breached !== true;
+}
+
+/** A critical hit can still find this slot (CriticalSlot.java:163). */
+export function isSlotHittable(slot: ICriticalSlotEntry): boolean {
+  return isSlotIntact(slot) && !isUnhittableSlotName(slot.componentName);
+}
+
+/**
+ * Where a critical hit on `location` lands: there, or in the next location
+ * inward as long as every slot was gone before this phase or can never be hit
+ * (Entity.java:6278, TWGameManager.java:23436-23465). Reactive armor stops it
+ * where it struck, while that location has armor, but not further inward. Null when it lands in a location lost in this
+ * very phase, where no slot is left. Chosen once for all hits of a roll.
+ */
+export function criticalHitLocation(
+  manifest: CriticalSlotManifest,
+  location: CombatLocation,
+  unit: Pick<
+    ICriticalEdgeOptions,
+    'armor' | 'destroyedLocations' | 'lostThisPhase'
+  >,
+): CombatLocation | null {
+  const front = getFrontCombatLocation(location);
+  const slots = getSlotsForLocation(manifest, location);
+  const inward = getTransferCombatLocation(location);
+  const lost = unit.destroyedLocations?.includes(front) === true;
+  const passesOn =
+    inward !== null &&
+    slots.every(
+      ({ componentName, destroyed }) =>
+        isUnhittableSlotName(componentName) ||
+        ((destroyed || lost) && !unit.lostThisPhase?.(front)),
+    ) &&
+    !(
+      (unit.armor?.[front] ?? 0) > 0 &&
+      slots.some(({ componentName }) => isReactiveArmorSlotName(componentName))
+    );
+  if (passesOn)
+    return criticalHitLocation(manifest, inward, { ...unit, armor: {} });
+  return lost ? null : location;
 }
 
 export function createResolutionResult(

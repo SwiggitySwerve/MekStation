@@ -107,13 +107,17 @@ function ran(
   );
 }
 
-function resolve(session: IGameSession, map: IHexGrid = grid()) {
+function resolve(
+  session: IGameSession,
+  map: IHexGrid = grid(),
+  d6Roller = () => 1,
+) {
   return appendInteractiveMovementTerrainEffects(session, {
     grid: map,
     unitId: 'm1',
     fromFacing: session.currentState.units.m1.facing,
     capability: CAPABILITY,
-    d6Roller: () => 1,
+    d6Roller,
   });
 }
 
@@ -160,6 +164,16 @@ describe('extreme gravity', () => {
     expect(landed.structure.left_leg).toBe(5);
     expect(landed.prone ?? false).toBe(false);
     expect(landed.pendingPSRs ?? []).toEqual([]);
+  });
+
+  it('rolls once for critical hits on each leg', () => {
+    // TWGameManager.java:29957-29970: two dice for the check, two for each leg.
+    let dice = 0;
+    resolve(ran(0.5, 9), grid(), () => {
+      dice++;
+      return 1;
+    });
+    expect(dice).toBe(6);
   });
 
   it('damages the front of a vehicle and rolls for its motive system', () => {

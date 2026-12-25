@@ -22,40 +22,93 @@ test.beforeEach(async ({ page }) => {
 const orders = (page: Page) => page.getByTestId('compact-orders');
 const viewport = (width: number, height: number) => ({ width, height });
 
+/**
+ * What each control shows on screen, read in one step, because every step
+ * waits for the drawn map. `inView` means all of it is in view, `hits` tells
+ * whether a tap on its centre and near the corners of its 44px square lands on
+ * it, and `iconOnly` whether it draws an icon and no words.
+ */
+async function measure(controls: Locator) {
+  return controls.evaluateAll(measureNodes);
+}
+
+/** Runs in the page, so it may use nothing from this file. */
+async function measureNodes(found: Element | Element[]) {
+  const nodes = [found].flat();
+  const parts = new Map<Element, number>();
+  await new Promise<void>((done) => {
+    if (nodes.length === 0) done();
+    const observer = new IntersectionObserver((entries) => {
+      for (const e of entries) parts.set(e.target, e.intersectionRatio);
+      if (parts.size < nodes.length) return;
+      observer.disconnect();
+      done();
+    });
+    for (const node of nodes) observer.observe(node);
+  });
+  return nodes.map((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect();
+    const hit = (dx: number, dy: number) => {
+      const at = [x + width / 2 + dx, y + height / 2 + dy] as const;
+      const top = document.elementFromPoint(...at);
+      return (
+        node.contains(top) || {
+          width: innerWidth,
+          height: innerHeight,
+          hit: top?.closest('[data-testid]')?.getAttribute('data-testid'),
+          at,
+        }
+      );
+    };
+    return {
+      x,
+      y,
+      width,
+      height,
+      // The tolerance of toBeInViewport({ ratio: 1 }).
+      inView: parts.get(node)! > 1 - 1e-9,
+      hits: [hit(0, 0), hit(-20, -20), hit(20, -20), hit(-20, 20), hit(20, 20)],
+      iconOnly:
+        !!node.querySelector('svg') &&
+        [node, ...node.querySelectorAll('*')].every(
+          (el) =>
+            el.closest('.sr-only') ||
+            !el.checkVisibility() ||
+            getComputedStyle(el).fontSize === '0px' ||
+            ![...el.childNodes].some(
+              (child) =>
+                child.nodeType === 3 && /[a-z]/i.test(child.textContent ?? ''),
+            ),
+        ),
+    };
+  });
+}
+
+/** The measures of the controls in the order given. It waits for each one, and
+ * fails when a locator finds two. */
+async function measureEach(...controls: Locator[]) {
+  return Promise.all(
+    controls.map(async (control) => (await control.evaluate(measureNodes))[0]),
+  );
+}
+
+type Measured = Awaited<ReturnType<typeof measure>>[number];
+
 /** A round face still owns the full 44px touch square. A missed corner
- * can otherwise activate the hex under the map tool. Several controls are
- * measured in one step, because each step waits for the drawn map. */
+ * can otherwise activate the hex under the map tool. */
+function expectSquares(measured: readonly Measured[], name: string) {
+  expect
+    .soft(
+      measured.map(({ hits }) => hits),
+      name,
+    )
+    .toEqual(measured.map(() => [true, true, true, true, true]));
+}
+
 async function expectTouchSquare(...controls: Locator[]) {
   const all = controls.reduce((some, control) => some.or(control));
   await expect(all).toHaveCount(controls.length);
-  const hits = await all.evaluateAll((buttons) =>
-    buttons.map((button) => {
-      const b = button.getBoundingClientRect();
-      const x = b.left + b.width / 2;
-      const y = b.top + b.height / 2;
-      const hit = (dx: number, dy: number) => {
-        const node = document.elementFromPoint(x + dx, y + dy);
-        return (
-          button.contains(node) || {
-            width: innerWidth,
-            height: innerHeight,
-            hit: node?.closest('[data-testid]')?.getAttribute('data-testid'),
-            at: [x + dx, y + dy],
-          }
-        );
-      };
-      return [
-        hit(0, 0),
-        hit(-20, -20),
-        hit(20, -20),
-        hit(-20, 20),
-        hit(20, 20),
-      ];
-    }),
-  );
-  expect
-    .soft(hits, all.toString())
-    .toEqual(controls.map(() => [true, true, true, true, true]));
+  expectSquares(await measure(all), all.toString());
 }
 
 /** Dense single-line choices leave room for the board. The grip and
@@ -90,16 +143,16 @@ async function checkPortraitAllies(page: Page) {
   await expect(name).toHaveAccessibleName(/team roster/i);
   const previous = controls.getByRole('button', { name: 'Previous ally' });
   const next = controls.getByRole('button', { name: 'Next ally' });
-  const [pill, back, forward, rotate] = await Promise.all(
-    [name, previous, next, page.getByTestId('projection-rotate-left')].map(
-      async (control) => {
-        await expectTouchSquare(control);
-        const box = (await control.boundingBox())!;
-        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
-        return box;
-      },
-    ),
+  const measured = await measureEach(
+    name,
+    previous,
+    next,
+    page.getByTestId('projection-rotate-left'),
   );
+  expectSquares(measured, 'name, both ally arrows and turn left');
+  for (const box of measured)
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  const [pill, back, forward, rotate] = measured;
   expect(pill.x).toBeLessThanOrEqual(12);
   expect(pill.width).toBeGreaterThanOrEqual(120);
   expect(pill.x + pill.width).toBeLessThan(page.viewportSize()!.width / 2);
@@ -137,35 +190,35 @@ async function checkPortraitEdges(page: Page) {
   const { width, height } = page.viewportSize()!;
   expect(width).toBeLessThan(height);
   const left = page.getByTestId('compact-unit-controls');
-  const right = [
+  await checkPortraitAllies(page);
+  const right = await measureEach(
     page.getByTestId('facing-picker-trigger'),
     orders(page),
     page.getByTestId('movement-lock-in-btn'),
-  ];
-  await checkPortraitAllies(page);
+  );
+  expectSquares(right, 'turn, orders and Lock In');
   let lastY = 0;
-  for (const button of right) {
-    const b = (await button.boundingBox())!;
+  for (const b of right) {
     expect(b.x).toBeGreaterThan(width - 58);
     expect(b.y).toBeGreaterThanOrEqual(lastY);
     lastY = b.y + b.height;
-    await expectTouchSquare(button);
   }
   const stats = left.locator('[data-effect]');
   await expect(stats).toHaveCount(4);
   lastY = 0;
-  for (const stat of await stats.all()) {
-    const b = (await stat.boundingBox())!;
+  for (const b of await measure(stats)) {
     expect(b.x + b.width).toBeLessThan(width / 4);
     expect(b.y).toBeGreaterThanOrEqual(lastY);
     lastY = b.y + b.height;
   }
-  for (const id of ['projection-rotate-left', 'projection-rotate-right']) {
-    const button = page.getByTestId(id);
-    const box = (await button.boundingBox())!;
+  const turns = await measureEach(
+    page.getByTestId('projection-rotate-left'),
+    page.getByTestId('projection-rotate-right'),
+  );
+  expectSquares(turns, 'both turn buttons');
+  for (const box of turns) {
     expect(box.y).toBeGreaterThan(height - 60);
     expect(Math.abs(box.x + box.width / 2 - width / 2)).toBeLessThan(32);
-    await expectTouchSquare(button);
   }
 }
 
@@ -180,11 +233,14 @@ async function checkMap(page: Page) {
       );
     })
     .toEqual(page.viewportSize());
-  await expect(page.getByTestId('app-top-bar')).toHaveCount(0);
-  await expect(page.getByTestId('hotkey-hint-badge')).toBeHidden();
-  await expect(page.getByTestId('mp-legend')).toBeHidden();
-  await expect(page.getByTestId('tactical-action-dock')).toBeHidden();
-  await expect(panel(page)).toBeHidden();
+  // Side by side, as every question waits for the drawn map.
+  await Promise.all([
+    expect(page.getByTestId('app-top-bar')).toHaveCount(0),
+    expect(page.getByTestId('hotkey-hint-badge')).toBeHidden(),
+    expect(page.getByTestId('mp-legend')).toBeHidden(),
+    expect(page.getByTestId('tactical-action-dock')).toBeHidden(),
+    expect(panel(page)).toBeHidden(),
+  ]);
   expect(
     await page.evaluate(
       () =>
@@ -340,53 +396,60 @@ async function readPickedOrder(
  */
 async function checkBoardSummary(page: Page, picked: IPickedOrder) {
   const summary = page.getByTestId('movement-lock-in-summary');
-  await expect(page.getByTestId(`budget-option-${picked.mode}`)).toBeHidden();
   const heading = page.getByTestId('waypoint-route-total');
-  await expect(heading).toHaveAttribute('data-route-total-mode', picked.mode);
-  await expect(heading).toHaveAttribute(
-    'data-route-total-mp',
-    picked.price.split(' ')[0],
-  );
-  await expect(heading.locator('rect, text')).toHaveCount(0);
-  await expect(
-    page.getByTestId('waypoint-layer').locator('[data-route-facing]'),
-  ).toHaveAttribute('data-route-facing', String(picked.facing));
-  await expect(summary).toHaveAttribute('data-summary-mode', picked.mode);
-  await expect(summary).toHaveAttribute(
-    'data-summary-facing',
-    String(picked.facing),
-  );
-  await expect(summary).toContainText(new RegExp(`\\b${picked.price}\\b`));
-  await expect(summary).toContainText(
-    `Heat ${picked.heat > 0 ? '+' : ''}${picked.heat}`,
-  );
-  await expect(summary).toContainText(`Facing ${picked.facingLabel}`);
-  await expect(summary).toContainText(
-    `Fire ${picked.fire >= 0 ? '+' : ''}${picked.fire}`,
-  );
-  await expect(summary).toContainText('Def +' + picked.evasion);
   const effects = page.getByTestId('focused-movement-effects');
-  await expect(effects).toHaveAttribute('data-move-mode', picked.mode);
-  await expect(effects.locator('[data-effect="route"]')).toHaveText(
-    picked.price.replace(' of ', '/').replace(' MP', ''),
+  // Side by side, as every question waits for the drawn map.
+  await Promise.all([
+    expect(page.getByTestId(`budget-option-${picked.mode}`)).toBeHidden(),
+    expect(heading).toHaveAttribute('data-route-total-mode', picked.mode),
+    expect(heading).toHaveAttribute(
+      'data-route-total-mp',
+      picked.price.split(' ')[0],
+    ),
+    expect(heading.locator('rect, text')).toHaveCount(0),
+    expect(
+      page.getByTestId('waypoint-layer').locator('[data-route-facing]'),
+    ).toHaveAttribute('data-route-facing', String(picked.facing)),
+    expect(summary).toHaveAttribute('data-summary-mode', picked.mode),
+    expect(summary).toHaveAttribute(
+      'data-summary-facing',
+      String(picked.facing),
+    ),
+    expect(summary).toContainText(new RegExp(`\\b${picked.price}\\b`)),
+    expect(summary).toContainText(
+      `Heat ${picked.heat > 0 ? '+' : ''}${picked.heat}`,
+    ),
+    expect(summary).toContainText(`Facing ${picked.facingLabel}`),
+    expect(summary).toContainText(
+      `Fire ${picked.fire >= 0 ? '+' : ''}${picked.fire}`,
+    ),
+    expect(summary).toContainText('Def +' + picked.evasion),
+    expect(effects).toHaveAttribute('data-move-mode', picked.mode),
+    expect(effects.locator('[data-effect="route"]')).toHaveText(
+      picked.price.replace(' of ', '/').replace(' MP', ''),
+    ),
+    ...(
+      [
+        ['heat', picked.heat],
+        ['fire', picked.fire],
+        ['evasion', picked.evasion],
+      ] as const
+    ).map(([key, value]) =>
+      expect(effects.locator('[data-effect="' + key + '"]')).toHaveText(
+        (value < 0 ? '' : '+') + value,
+      ),
+    ),
+    expect(effects.locator('svg')).toHaveCount(4),
+    expect(effects).toBeInViewport({ ratio: 1 }),
+  ]);
+  const [owner, name] = await measureEach(
+    effects,
+    page.getByTestId('compact-focus'),
   );
-  for (const [key, value] of [
-    ['heat', picked.heat],
-    ['fire', picked.fire],
-    ['evasion', picked.evasion],
-  ] as const) {
-    await expect(effects.locator('[data-effect="' + key + '"]')).toHaveText(
-      (value < 0 ? '' : '+') + value,
-    );
-  }
-  await expect(effects.locator('svg')).toHaveCount(4);
-  const owner = (await effects.boundingBox())!;
-  const name = (await page.getByTestId('compact-focus').boundingBox())!;
   expect(owner.y + owner.height).toBeLessThanOrEqual(name.y);
   expect(owner.x).toBeLessThan(name.x + name.width);
-  for (const element of [effects, ...(await effects.locator('svg').all())]) {
-    await expect(element).toBeInViewport({ ratio: 1 });
-    const b = (await element.boundingBox())!;
+  for (const b of [owner, ...(await measure(effects.locator('svg')))]) {
+    expect(b.inView).toBe(true);
     expect(b.width).toBeGreaterThanOrEqual(10);
     expect(b.x).toBeGreaterThanOrEqual(owner.x);
     expect(b.x + b.width).toBeLessThanOrEqual(owner.x + owner.width);
@@ -396,42 +459,28 @@ async function checkBoardSummary(page: Page, picked: IPickedOrder) {
 /** Only the hit areas paint over the board. Verify every button, including
  * the ones at the ends of a flyout, actually receives the tap. */
 async function checkToolRow(page: Page, id: string) {
-  const toggle = page.getByTestId(id);
-  const origin = (await toggle.boundingBox())!;
-  await expectTouchSquare(toggle);
+  const [origin] = await measureEach(page.getByTestId(id));
+  expectSquares([origin], id);
   const buttons = panel(page).getByRole('button');
-  expect(await buttons.count()).toBeGreaterThan(1);
-  for (const button of await buttons.all()) {
-    const b = (await button.boundingBox())!;
+  const row = await measure(buttons);
+  expect(row.length).toBeGreaterThan(1);
+  expectSquares(row, 'the tools of ' + id);
+  await expect(
+    panel(page).getByRole('button', { name: /.+/ }),
+    'every tool has a name',
+  ).toHaveCount(row.length);
+  const { width, height } = page.viewportSize()!;
+  for (const b of row) {
     expect(Math.min(b.width, b.height)).toBeGreaterThanOrEqual(44);
-    await expectTouchSquare(button);
-    if (page.viewportSize()!.width < page.viewportSize()!.height) {
+    if (width < height) {
       expect(b.x).toBeCloseTo(origin.x, 0);
       expect(b.y).toBeGreaterThanOrEqual(origin.y + origin.height);
     } else {
       expect(b.x + b.width).toBeLessThanOrEqual(origin.x);
       expect(Math.abs(b.y - origin.y)).toBeLessThan(2);
     }
-    await expect(button).toBeInViewport({ ratio: 1 });
-    await expect(button).toHaveAccessibleName(/.+/);
-    expect(
-      await button.evaluate((node) => {
-        return (
-          !!node.querySelector('svg') &&
-          [node, ...node.querySelectorAll('*')].every(
-            (el) =>
-              el.closest('.sr-only') ||
-              !el.checkVisibility() ||
-              getComputedStyle(el).fontSize === '0px' ||
-              ![...el.childNodes].some(
-                (child) =>
-                  child.nodeType === 3 &&
-                  /[a-z]/i.test(child.textContent ?? ''),
-              ),
-          )
-        );
-      }),
-    ).toBe(true);
+    expect(b.inView).toBe(true);
+    expect(b.iconOnly).toBe(true);
   }
 }
 
@@ -452,9 +501,10 @@ async function checkMovementStrip(page: Page) {
   await expect(area.getByTestId('movement-cost-ledger')).toBeHidden();
   const choices = area.locator('[data-budget-mode]');
   const more = area.getByRole('button', { name: 'More movement options' });
-  let last: { x: number; y: number; width: number } | undefined;
-  for (const choice of await choices.all()) {
-    const rect = (await choice.boundingBox())!;
+  let last: Measured | undefined;
+  const modes = await measure(choices);
+  expect(modes.length).toBeGreaterThan(0);
+  for (const rect of modes) {
     if (width < height) {
       expect(rect.x).toBeGreaterThan(width - 58);
       if (last) {
@@ -466,32 +516,35 @@ async function checkMovementStrip(page: Page) {
       expect(rect.x).toBeGreaterThanOrEqual(last.x + last.width);
     }
     last = rect;
-    const mode = await choice.getAttribute('data-budget-mode');
-    const speed = choice.locator('[data-speed]');
-    await expect(speed).toBeVisible();
-    await expect(speed).toHaveText(/^\d+$/);
-    await expect(speed.locator('[data-speed-mark]')).toHaveCount(
-      mode === 'walk' ? 1 : 2,
-    );
-    if (mode === 'jump')
-      await expect(speed.locator('g')).toHaveAttribute(
-        'transform',
-        /rotate\(-90/,
-      );
   }
-  for (const control of [
-    ...(await choices.all()),
-    more,
-    orders(page),
-    ...(await page
-      .getByTestId('facing-picker-overlay')
-      .getByRole('button')
-      .all()),
-  ]) {
-    await expect(control).toBeInViewport({ ratio: 1 });
-    const rect = (await control.boundingBox())!;
+  await Promise.all(
+    (await choices.all()).map(async (choice) => {
+      const mode = await choice.getAttribute('data-budget-mode');
+      const speed = choice.locator('[data-speed]');
+      await expect(speed).toBeVisible();
+      await expect(speed).toHaveText(/^\d+$/);
+      await expect(speed.locator('[data-speed-mark]')).toHaveCount(
+        mode === 'walk' ? 1 : 2,
+      );
+      if (mode === 'jump')
+        await expect(speed.locator('g')).toHaveAttribute(
+          'transform',
+          /rotate\(-90/,
+        );
+    }),
+  );
+  await expect(more).toBeInViewport({ ratio: 1 });
+  const controls = [
+    ...modes,
+    ...(await measureEach(more, orders(page))),
+    ...(await measure(
+      page.getByTestId('facing-picker-overlay').getByRole('button'),
+    )),
+  ];
+  expectSquares(controls, 'the movement strip');
+  for (const rect of controls) {
+    expect(rect.inView).toBe(true);
     expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44);
-    await expectTouchSquare(control);
   }
 }
 
@@ -1031,126 +1084,136 @@ test('one map and one order survive touch, inspection and rotation @game', async
   await expect(advance(page)).toContainText('Lock Movement');
 });
 
-test('Map floats by its trigger without taking a column or a row from the battlefield @game', async ({
-  page,
-}, info) => {
-  await startMobile(page);
-  await plotGroundRoute(page, 'touch');
-  const before = await draft(page);
-  const field = page.getByTestId('hex-map-container');
-  const board = await field.elementHandle();
-  for (const [width, height] of [
+// Two tests, so that a slow machine finishes each within its time.
+for (const sizes of [
+  [
     [900, 720],
     [720, 320],
     [320, 720],
+  ],
+  [
     [390, 844],
     [1280, 720],
-  ]) {
-    await page.setViewportSize(viewport(width, height));
-    // A wide window renames only the battle root. Its tools keep the ids,
-    // positions and touch targets they have on a phone.
-    const wide = width >= 1024;
-    await expect(
-      page.getByTestId(wide ? 'desktop-battle' : 'compact-battle'),
-    ).toBeVisible();
-    await expect(
-      page.getByTestId(wide ? 'compact-battle' : 'desktop-battle'),
-    ).toHaveCount(0);
-    const trigger = page.getByTestId('compact-map');
-    const tools = panel(page);
-    await expect(trigger).toBeVisible();
-    const full = { x: 0, y: 0, width, height };
-    await expect.poll(() => field.boundingBox()).toEqual(full);
-    // A viewport resize may reframe the default camera. Once settled, opening
-    // the tools must not change either its world view or its on-screen box.
-    await trigger.tap({ trial: true });
-    const view = page.getByTestId('map-viewport-sizer');
-    const camera = await view.getAttribute('viewBox');
-    await trigger.tap();
-    await expect(tools).toHaveAttribute('data-battle-panel', 'map');
-    await expect(tools).toBeInViewport({ ratio: 1 });
-    await page.screenshot({
-      path: info.outputPath('map-overlay-' + width + '.png'),
-      animations: 'disabled',
-    });
-    expect(await field.boundingBox()).toEqual(full);
-    expect(await board!.evaluate((node) => node.isConnected)).toBe(true);
-    expect
-      .soft(await view.getAttribute('viewBox'), 'Map opened at ' + width)
-      .toBe(camera);
-    await expect
-      .soft(tools.getByRole('tooltip'))
-      .toHaveCount(0, { timeout: 500 });
-    const box = (await tools.boundingBox())!;
-    expect(box.y + box.height).toBeLessThan(height);
-    expect(box.x + box.width).toBeLessThan(width);
-    await checkToolRow(page, 'compact-map');
-    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    await expect(tools.getByTestId('projection-tabletop')).toBeVisible();
-    await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
-    await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
-    await expect(page.getByTestId('compact-camera')).toHaveCount(0);
-    for (const id of ['zoom-in-btn', 'zoom-out-btn', 'reset-view-btn']) {
-      const control = page.getByTestId(id);
-      await expect(control).toHaveCount(1);
-      await expect(control).toBeInViewport({ ratio: 1 });
-      expect((await control.boundingBox())!.x).toBeLessThan(14);
-      await expectTouchSquare(control);
+  ],
+]) {
+  const at = sizes.map(([width]) => width).join(', ');
+  test(`Map floats by its trigger without taking a column or a row from the battlefield at ${at} @game`, async ({
+    page,
+  }, info) => {
+    await startMobile(page);
+    await plotGroundRoute(page, 'touch');
+    const before = await draft(page);
+    const field = page.getByTestId('hex-map-container');
+    const board = await field.elementHandle();
+    for (const [width, height] of sizes) {
+      await page.setViewportSize(viewport(width, height));
+      // A wide window renames only the battle root. Its tools keep the ids,
+      // positions and touch targets they have on a phone.
+      const wide = width >= 1024;
+      await expect(
+        page.getByTestId(wide ? 'desktop-battle' : 'compact-battle'),
+      ).toBeVisible();
+      await expect(
+        page.getByTestId(wide ? 'compact-battle' : 'desktop-battle'),
+      ).toHaveCount(0);
+      const trigger = page.getByTestId('compact-map');
+      const tools = panel(page);
+      await expect(trigger).toBeVisible();
+      const full = { x: 0, y: 0, width, height };
+      await expect.poll(() => field.boundingBox()).toEqual(full);
+      // A viewport resize may reframe the default camera. Once settled, opening
+      // the tools must not change either its world view or its on-screen box.
+      await trigger.tap({ trial: true });
+      const view = page.getByTestId('map-viewport-sizer');
+      const camera = await view.getAttribute('viewBox');
+      await trigger.tap();
+      await expect(tools).toHaveAttribute('data-battle-panel', 'map');
+      await expect(tools).toBeInViewport({ ratio: 1 });
+      await page.screenshot({
+        path: info.outputPath('map-overlay-' + width + '.png'),
+        animations: 'disabled',
+      });
+      expect(await field.boundingBox()).toEqual(full);
+      expect(await board!.evaluate((node) => node.isConnected)).toBe(true);
+      expect
+        .soft(await view.getAttribute('viewBox'), 'Map opened at ' + width)
+        .toBe(camera);
+      await expect
+        .soft(tools.getByRole('tooltip'))
+        .toHaveCount(0, { timeout: 500 });
+      const box = (await tools.boundingBox())!;
+      expect(box.y + box.height).toBeLessThan(height);
+      expect(box.x + box.width).toBeLessThan(width);
+      await checkToolRow(page, 'compact-map');
+      await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      await expect(tools.getByTestId('projection-tabletop')).toBeVisible();
+      await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
+      await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
+      await expect(page.getByTestId('compact-camera')).toHaveCount(0);
+      const zooms = await measureEach(
+        page.getByTestId('zoom-in-btn'),
+        page.getByTestId('zoom-out-btn'),
+        page.getByTestId('reset-view-btn'),
+      );
+      expectSquares(zooms, 'the zoom buttons at ' + width);
+      for (const control of zooms) {
+        expect(control.inView).toBe(true);
+        expect(control.x).toBeLessThan(14);
+      }
+      const turns = await measureEach(
+        page.getByTestId('projection-rotate-left'),
+        page.getByTestId('projection-rotate-right'),
+      );
+      expectSquares(turns, 'both turn buttons at ' + width);
+      for (const turn of turns) expect(turn.y).toBeGreaterThan(height - 60);
+      const [l, r] = turns;
+      expect((l.x + r.x + r.width) / 2).toBeCloseTo(width / 2, 0);
+      await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
+      await page.screenshot({
+        path: info.outputPath('map-camera-' + width + '.png'),
+        animations: 'disabled',
+      });
+      await page.getByTestId('compact-terrain').tap();
+      await checkToolRow(page, 'compact-terrain');
+      await expect(tools.getByTestId('projection-tabletop')).toBeHidden();
+      await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
+      await page.screenshot({
+        path: info.outputPath('map-layers-' + width + '.png'),
+        animations: 'disabled',
+      });
+      const layer = tools.getByRole('button', { name: 'Cover', exact: true });
+      const wasOn = await layer.getAttribute('aria-pressed');
+      await layer.tap();
+      await expect(layer).toHaveAttribute(
+        'aria-pressed',
+        String(wasOn !== 'true'),
+      );
+      await layer.tap();
+      await expect(layer).toHaveAttribute('aria-pressed', wasOn!);
+      const target = page.getByTestId('compact-targeting');
+      await target.tap();
+      await checkToolRow(page, 'compact-targeting');
+      await expect(layer).toBeHidden();
+      await expect(tools.getByTestId('overlay-toggle-los')).toBeVisible();
+      await target.tap();
+      await expect(target).toBeFocused();
+      await expect(tools).toBeHidden();
+      expect(await field.boundingBox()).toEqual(full);
+      expect
+        .soft(await view.getAttribute('viewBox'), 'Map closed at ' + width)
+        .toBe(camera);
+      expect(await draft(page)).toEqual(before);
+      // Only a wide window keeps Pass on the board beside Orders.
+      const pass = page
+        .getByTestId('compact-pass')
+        .getByRole('button', { name: 'Pass Activation', exact: true });
+      if (wide) {
+        await expect(pass).toBeInViewport({ ratio: 1 });
+        await pass.tap({ trial: true });
+      } else await expect(pass).toHaveCount(0);
     }
-    const left = page.getByTestId('projection-rotate-left');
-    const right = page.getByTestId('projection-rotate-right');
-    for (const turn of [left, right]) {
-      await expectTouchSquare(turn);
-      expect((await turn.boundingBox())!.y).toBeGreaterThan(height - 60);
-    }
-    const l = (await left.boundingBox())!,
-      r = (await right.boundingBox())!;
-    expect((l.x + r.x + r.width) / 2).toBeCloseTo(width / 2, 0);
-    await expect(tools.getByTestId('overlay-toggle-cover')).toBeHidden();
-    await page.screenshot({
-      path: info.outputPath('map-camera-' + width + '.png'),
-      animations: 'disabled',
-    });
-    await page.getByTestId('compact-terrain').tap();
-    await checkToolRow(page, 'compact-terrain');
-    await expect(tools.getByTestId('projection-tabletop')).toBeHidden();
-    await expect(tools.getByTestId('zoom-in-btn')).toBeHidden();
-    await page.screenshot({
-      path: info.outputPath('map-layers-' + width + '.png'),
-      animations: 'disabled',
-    });
-    const layer = tools.getByRole('button', { name: 'Cover', exact: true });
-    const wasOn = await layer.getAttribute('aria-pressed');
-    await layer.tap();
-    await expect(layer).toHaveAttribute(
-      'aria-pressed',
-      String(wasOn !== 'true'),
-    );
-    await layer.tap();
-    await expect(layer).toHaveAttribute('aria-pressed', wasOn!);
-    const target = page.getByTestId('compact-targeting');
-    await target.tap();
-    await checkToolRow(page, 'compact-targeting');
-    await expect(layer).toBeHidden();
-    await expect(tools.getByTestId('overlay-toggle-los')).toBeVisible();
-    await target.tap();
-    await expect(target).toBeFocused();
-    await expect(tools).toBeHidden();
-    expect(await field.boundingBox()).toEqual(full);
-    expect
-      .soft(await view.getAttribute('viewBox'), 'Map closed at ' + width)
-      .toBe(camera);
-    expect(await draft(page)).toEqual(before);
-    // Only a wide window keeps Pass on the board beside Orders.
-    const pass = page
-      .getByTestId('compact-pass')
-      .getByRole('button', { name: 'Pass Activation', exact: true });
-    if (wide) {
-      await expect(pass).toBeInViewport({ ratio: 1 });
-      await pass.tap({ trial: true });
-    } else await expect(pass).toHaveCount(0);
-  }
-});
+  });
+}
 
 test('opening the other battle overlays leaves the same playable field and staged move @game', async ({
   page,
@@ -1180,9 +1243,11 @@ test('opening the other battle overlays leaves the same playable field and stage
       orders(page),
     ];
     if (width === 900) buttons.push(page.getByTestId('compact-unit'));
+    // A resize may reframe the camera, so let it settle before reading it. After
+    // that each closed overlay must leave it as it was.
+    await buttons[0].tap({ trial: true });
+    const camera = await viewport.getAttribute('viewBox');
     for (const trigger of buttons) {
-      await trigger.tap({ trial: true });
-      const camera = await viewport.getAttribute('viewBox');
       await trigger.tap();
       await expect(panel(page)).toBeInViewport({ ratio: 1 });
       const key = await panel(page).getAttribute('data-battle-panel');
@@ -1191,9 +1256,14 @@ test('opening the other battle overlays leaves the same playable field and stage
         path: info.outputPath('floating-' + name + '.png'),
         animations: 'disabled',
       });
-      expect(await map.boundingBox(), name).toEqual({ x: 0, y: 0, ...size });
-      expect.soft(await viewport.getAttribute('viewBox'), name).toBe(camera);
-      const box = (await panel(page).boundingBox())!;
+      const [field, view, bounds] = await Promise.all([
+        map.boundingBox(),
+        viewport.getAttribute('viewBox'),
+        panel(page).boundingBox(),
+      ]);
+      expect(field, name).toEqual({ x: 0, y: 0, ...size });
+      expect.soft(view, name).toBe(camera);
+      const box = bounds!;
       expect
         .soft(
           box.width * box.height,

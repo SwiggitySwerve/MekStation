@@ -22,12 +22,12 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 import type { ICriticalSlotEntry } from '@/utils/gameplay/criticalHitResolution';
 
-import { isUnhittableEquipmentName } from '@/services/printing/recordsheet/equipmentUtils';
 import {
   getHeatSinkDefinition,
   HeatSinkType,
 } from '@/types/construction/HeatSinkType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { isUnhittableSlotName } from '@/utils/equipment/unhittableSlots';
 
 /**
  * The systems a 'Mech has one of, wherever their slots are: MekHQ makes one
@@ -49,9 +49,6 @@ const CHECKED: readonly string[] = [
   'actuator',
   ...WHOLE_SYSTEMS,
 ] satisfies readonly IUnitMountedPart['componentType'][];
-
-/** CASE and endo-composite (MegaMek MiscType.java:4717, 9874). */
-const ALSO_UNHITTABLE = /^(?:IS|CL|Clan)? ?CASE|Endo-Composite/i;
 
 /** The most slots of one name that are still one item. */
 function slotsPerItem({
@@ -158,10 +155,9 @@ export function mountedPartsOf({
       const { slotIndex, componentName, weaponId } = slot;
       if (
         !CHECKED.includes(slot.componentType) ||
-        isUnhittableEquipmentName(componentName) ||
+        isUnhittableSlotName(componentName) ||
         (slot.componentType === 'actuator' &&
-          /shoulder|hip/i.test(componentName)) ||
-        ALSO_UNHITTABLE.test(componentName)
+          /shoulder|hip/i.test(componentName))
       )
         continue;
       // A weapon's id names it, wherever its slots are.

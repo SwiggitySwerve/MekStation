@@ -30,6 +30,7 @@ import type {
 } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type {
   IIntactMatchPart,
+  IMatchRecordHeader,
   IMatchRecordState,
   MatchRecordCheck,
 } from '@/lib/multiplayer/server/matchRecordTypes';
@@ -592,6 +593,8 @@ export interface IHomeGuestBook {
   find(matchId: string, sessionDigest: string): IKeptGuest | undefined;
   /** Adds a guest, or updates the one with the same player id. */
   keep(matchId: string, guest: IKeptGuest): void;
+  /** Whether the player joined this game through the home door. */
+  holds(matchId: string, playerId: string): boolean;
 }
 
 /**
@@ -806,6 +809,9 @@ export interface IMatchStore
 
   /** One page of the record, as the home door gives it to a friend's device. */
   matchRecordPage?(matchId: string, from: number): DoorRecordAnswer;
+
+  /** What the record says of the match and its players when it began. */
+  matchRecordHeader?(matchId: string): IMatchRecordHeader | null;
 
   /** The public key this computer signs its records with. */
   recordKey?(): string;
