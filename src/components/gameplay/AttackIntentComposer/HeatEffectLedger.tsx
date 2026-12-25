@@ -105,7 +105,7 @@ function Stat({
 export function HeatEffectLedger({
   model,
 }: HeatEffectLedgerProps): React.ReactElement {
-  const { totals, projectedHeat, chips } = model;
+  const { totals, projectedHeat, coolantPod, chips } = model;
   const heatState = worstChipState(chips);
   return (
     <div
@@ -151,6 +151,15 @@ export function HeatEffectLedger({
             >
               {totals.totalHeat}
             </Stat>
+            {coolantPod !== undefined && (
+              <Stat
+                testId="ledger-coolant-pod"
+                label="Coolant Pod"
+                title="A coolant pod is used in the Heat Phase"
+              >
+                −{coolantPod}
+              </Stat>
+            )}
           </>
         )}
         <Stat testId="ledger-expected-damage" label="exp. dmg">
