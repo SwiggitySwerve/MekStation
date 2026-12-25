@@ -40,6 +40,11 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   ],
   [
     GameEventType.EquipmentSwitched,
+    { weaponId: 'light:a', on: true, litUnitIds: ['a', 'b'] },
+    'An unseen unit lights up Atlas and Raven',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
     { unitId: 'a', on: true, weaponId: 'ghost:ecm:' },
     'Atlas makes no ghost target',
   ],
@@ -335,6 +340,19 @@ it('does not say who laid or found a minefield', () => {
     expect(text).toBe('Minefield changed');
     expect(unitId).toBeUndefined();
   }
+});
+
+it.each([
+  [{ damagePerLeg: 6 }, 'Shell cleared the minefield at 1,2'],
+  [{ damagePerLeg: 6, hidden: true }, 'Minefield changed'],
+])('a shell clears the minefield %j', (minefield, expected) => {
+  const { text } = line(GameEventType.MinefieldChanged, {
+    operation: 'remove',
+    reason: 'clearing',
+    hex: { q: 1, r: 2 },
+    minefield,
+  });
+  expect(text).toBe(expected);
 });
 
 it('says where an active probe found a minefield', () => {

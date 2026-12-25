@@ -35,19 +35,19 @@ import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLau
 /**
  * Co-op mission launch path (CO2).
  *
- * Per design D1, a co-op campaign mission launch is *composition* (build
+ * A co-op campaign mission launch is *composition* (build
  * one encounter from two rosters) plus *routing* (send it through the
  * existing `ServerMatchHost` server-authoritative combat loop) — NOT a
  * new combat path. This module is the routing step:
  *
  *   1. compose the co-op encounter from both players' force
  *      contributions via `composeCoopEncounter` — this is where a
- *      zero-`deploy` launch is BLOCKED (design D2);
+ *      zero-`deploy` launch is BLOCKED;
  *   2. create the hosted mission match on the server, materialise the
  *      repository encounter through `launchCampaignEncounter`, and link it
  *      to that accepted match (`POST /api/encounters/:id/hosted-link`), so
  *      the co-op encounter runs on the authoritative `ServerMatchHost` and
- *      no second local session is minted (design D1 / spec "Co-op
+ *      no second local session is minted (spec "Co-op
  *      encounter runs through the existing combat host").
  *
  * A mission whose match already exists is not composed or created again:
@@ -56,7 +56,7 @@ import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLau
  * The composed `ICoopEncounterComposition` is returned alongside the
  * launch result so the caller can route each deploying player to the
  * map and each `command-hq` player to the campaign-management surfaces
- * (design D2 / spec "Per-Mission Participation Choice").
+ * (spec "Per-Mission Participation Choice").
  *
  * @module lib/campaign/coop/launchCoopMission
  */
@@ -109,9 +109,7 @@ export interface ICoopMissionLaunchProgress extends ICampaignEncounterLaunchProg
   missionMatchId?: string;
 }
 
-// =============================================================================
 // Result
-// =============================================================================
 
 /**
  * The outcome of a co-op mission launch — a discriminated union over
@@ -136,7 +134,7 @@ export type LaunchCoopMissionResult =
     }
   | {
       readonly ok: false;
-      /** Set when the composition itself was rejected (design D2). */
+      /** Set when the composition itself was rejected. */
       readonly compositionRejection?: CoopCompositionRejection;
       /** Human-readable failure reason. */
       readonly error: string;
@@ -144,16 +142,13 @@ export type LaunchCoopMissionResult =
       readonly retryable?: boolean;
     };
 
-// =============================================================================
 // Launch
-// =============================================================================
 
 /**
  * Launch a co-op campaign mission with both players' forces.
  *
  * @param baseEncounter - the single-force encounter from the
- *   `add-campaign-combat-loop` mission→encounter bridge
- *   (`buildEncounterFromScenario`)
+ *   mission→encounter bridge (`buildEncounterFromScenario`)
  * @param contributions - one `ICoopForceContribution` per player,
  *   carrying the force and the player's `deploy` / `command-hq` choice
  * @param service - explicit service (defaults to the browser HTTP adapter)
@@ -186,7 +181,7 @@ export async function launchCoopMission(
 
   // Step 1 — compose the co-op encounter. A zero-`deploy` launch is
   // BLOCKED here with a typed rejection; no encounter is created
-  // (design D2 / spec "Mission with no deploying player is blocked").
+  // (spec "Mission with no deploying player is blocked").
   const composed = composeCoopEncounter(baseEncounter, contributions);
   if (!composed.ok) {
     return {
@@ -285,6 +280,12 @@ export async function launchCoopMission(
     }
     const { response, reply } = created;
     if (!response.ok) {
+      // Only the server knows which unit it is, so its own words are shown.
+      if (
+        reply.code === 'COOP_MISSION_DESIGN_UNAVAILABLE' &&
+        typeof reply.error === 'string'
+      )
+        return { ok: false, error: reply.error };
       const reason =
         typeof reply.code === 'string'
           ? reply.code

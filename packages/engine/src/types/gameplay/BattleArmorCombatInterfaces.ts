@@ -9,9 +9,7 @@
  * remains immutable and the combat engine can manage per-trooper state here.
  */
 
-// =============================================================================
 // Per-trooper state
-// =============================================================================
 
 /**
  * Per-trooper combat state inside a BA squad.
@@ -31,9 +29,7 @@ export interface IBattleArmorTrooperState {
   readonly equipmentDestroyed: readonly string[];
 }
 
-// =============================================================================
 // Squad-wide combat state
-// =============================================================================
 
 /**
  * Stealth armor variant active on the squad (affects to-hit modifiers).
@@ -101,9 +97,7 @@ export interface IBattleArmorCombatState {
   readonly destroyed: boolean;
 }
 
-// =============================================================================
 // Anti-mech: leg attack
-// =============================================================================
 
 /**
  * Result of a BA anti-mech leg attack.
@@ -123,9 +117,7 @@ export interface IBattleArmorLegAttackResult {
   readonly survivingTroopers: number;
 }
 
-// =============================================================================
 // Anti-mech: swarm attack
-// =============================================================================
 
 /**
  * Result of an attach-swarm roll.
@@ -167,9 +159,7 @@ export interface IBattleArmorSwarmDismountResult {
   readonly dismountDamage: number;
 }
 
-// =============================================================================
 // Vibro-claw physical attack
-// =============================================================================
 
 /**
  * Result of a BA vibro-claw melee attack (MegaMek cluster model:
@@ -210,9 +200,7 @@ export interface IVibroClawAttackResolvedPayload {
   readonly survivingTroopers: number;
 }
 
-// =============================================================================
 // Squad fire aggregation
-// =============================================================================
 
 /**
  * Aggregated squad-fire result: number of shots / damage scaled by survivors.
@@ -227,9 +215,7 @@ export interface IBattleArmorSquadFireResult {
   readonly heatGenerated: 0;
 }
 
-// =============================================================================
 // Event payloads
-// =============================================================================
 
 /**
  * A single trooper was killed by an incoming hit. `trooperIndex` references the

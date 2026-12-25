@@ -10,6 +10,7 @@ import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import { toast } from '@/components/shared/Toast';
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
+import { isStorageFull, writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { ICampaignAdvance } from './campaignDayCompute';
@@ -28,6 +29,7 @@ import {
   toastNotSaved,
 } from './campaignDayCommit';
 import { computeDays } from './campaignDayCompute';
+import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import { toastDayAlreadyAdvanced } from './hostClockTurn';
 import { finishOwedDays } from './owedDayCommit';
@@ -100,7 +102,7 @@ export async function advanceCoopDay(
   if (!report) return saved;
   const { reason, restoreFailure } = report;
   if (restoreFailure || !failure) {
-    toastNotSaved(asked.name, reason, restoreFailure);
+    toastNotSaved(get, asked.name, reason, restoreFailure);
     return null;
   }
   const live = get().campaign;
@@ -115,7 +117,7 @@ export async function advanceCoopDay(
   if (failure.kind === 'conflict' && mayRunAgain)
     return advanceCoopDay(set, get, campaign, asked, false);
   if (failure.kind === 'unconfirmed') toastUnconfirmed();
-  else toastDayRefused(asked.name, reason, failure);
+  else toastDayRefused(get, asked.name, reason, failure);
   return null;
 }
 
@@ -188,8 +190,9 @@ function keepQueuedOutcomes(
   queued: CampaignStore['pendingBattleOutcomes'],
 ): void {
   const state = get();
-  if (state.campaign?.id !== campaignId) return;
-  const ledgers = mergeBattleOutcomeState(state.campaign, {
+  const { campaign } = state;
+  if (campaign?.id !== campaignId) return;
+  const ledgers = mergeBattleOutcomeState(campaign, {
     pendingBattleOutcomes: [...state.pendingBattleOutcomes, ...queued],
     processedBattleIds: state.processedBattleIds,
     reviewedBattleIds: state.reviewedBattleIds,
@@ -199,7 +202,7 @@ function keepQueuedOutcomes(
   ) {
     return;
   }
-  set({ ...ledgers, campaign: { ...state.campaign, ...ledgers } });
+  writeIfRoom(() => set({ ...ledgers, campaign: { ...campaign, ...ledgers } }));
 }
 
 /**
@@ -218,10 +221,14 @@ async function saveBeforeComputingDay(get: CampaignGet): Promise<boolean> {
   }
   // The caller finishes an owed day and says so.
   if (get().campaign?.owedDayWork) return false;
+  const reason = result.reason ?? 'the save was refused';
   toast({
-    message: `The day was not advanced: the campaign could not be saved first (${result.reason ?? 'the save was refused'}). Try again.`,
+    message: isStorageFull(reason)
+      ? `The day was not advanced, because this browser's storage is full. ${whatIsKept(get())} ${MAKE_ROOM} Then try again.`
+      : `The day was not advanced: the campaign could not be saved first (${reason}). Try again.`,
     variant: 'error',
-    duration: 7000,
+    // Stays until it is closed: it tells the player what to do.
+    duration: isStorageFull(reason) ? 0 : 7000,
   });
   return false;
 }
@@ -237,13 +244,14 @@ function toastUnconfirmed(): void {
 
 /** The player's words for a refused day. */
 function toastDayRefused(
+  get: CampaignGet,
   what: string,
   reason: string,
   failure: DaySaveFailure,
 ): void {
   const code = failure.kind === 'refused' ? failure.code : undefined;
   if (code !== 'CAMPAIGN_NOT_CONVERGED' && code !== 'SYSTEM_CLOSED') {
-    toastNotSaved(what, reason, null);
+    toastNotSaved(get, what, reason, null);
     return;
   }
   toast({

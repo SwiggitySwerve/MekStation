@@ -6,6 +6,7 @@ import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { DayReport } from '@/lib/campaign/dayReportTypes';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
+import { moraleNeedsStarMap } from '@/lib/campaign/processors/contractMoraleProcessor';
 import {
   refreshesContractMarket,
   refreshesUnitMarket,
@@ -22,6 +23,7 @@ import {
   logTravelPreview,
 } from '@/lib/starmap/starmapTravelCommandDiagnostics';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type {
@@ -31,11 +33,7 @@ import type {
   MaybePromise,
 } from './useCampaignStore.types';
 
-import {
-  advanceDayLocally,
-  errorMessage,
-  toastNotSaved,
-} from './campaignDayCommit';
+import { advanceDayLocally } from './campaignDayCommit';
 import { ONE_DAY, type ICampaignAdvance } from './campaignDayCompute';
 import { daysOfRun, startDayRun } from './campaignDayRun';
 import { campaignDayStores } from './campaignDayStores';
@@ -63,9 +61,9 @@ const loadPilotVault: LoadPilotVault = (campaign, outcomes) =>
  * Run `run` as the only clock-moving action (day advance, multi-day advance,
  * travel) in flight on this store, holding `dayAdvanceInFlight` until its
  * result settles. A call made meanwhile changes nothing, toasts once and
- * returns `busy`, and so does one that the browser's full storage refuses.
- * Releases on a throw as well as on a result. A co-op host's
- * other windows take turns (inHostClockTurn).
+ * returns `busy`. Releases on a throw as well as on a result. The lock is not
+ * part of the browser's copy, so a full storage neither refuses nor keeps it.
+ * A co-op host's other windows take turns (inHostClockTurn).
  */
 function runExclusive<T>(
   set: CampaignSet,
@@ -81,20 +79,11 @@ function runExclusive<T>(
     });
     return busy;
   }
-  const release = (): void => set({ dayAdvanceInFlight: false });
-  try {
-    set({ dayAdvanceInFlight: true });
-  } catch (error) {
-    // Each write also goes to the browser's storage, after the store has it:
-    // a full one throws with the flag already set, and again on taking it back.
-    try {
-      release();
-    } catch {
-      // The store has it.
-    }
-    toastNotSaved(ONE_DAY.name, errorMessage(error), null);
-    return busy;
-  }
+  const lock = (dayAdvanceInFlight: boolean): void => {
+    writeIfRoom(() => set({ dayAdvanceInFlight }));
+  };
+  const release = (): void => lock(false);
+  lock(true);
   let result: MaybePromise<T>;
   try {
     result = inHostClockTurn(get, busy, run);
@@ -167,6 +156,7 @@ function advanceOneDay(
       ).some(
         (day) =>
           refreshesContractMarket(campaign, day) ||
+          moraleNeedsStarMap(campaign, day) ||
           refreshesUnitMarket(campaign, day),
       )) &&
     !isStarMapLoaded()

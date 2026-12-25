@@ -180,6 +180,7 @@ describe('co-op host mutation persistence', () => {
       hours: 20,
       parts: [],
       systems: [],
+      toStores: [],
       technology: {},
     },
     targetConfiguration: {

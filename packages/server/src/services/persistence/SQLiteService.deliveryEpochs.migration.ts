@@ -23,7 +23,7 @@ const membershipRevision = (column: string): string =>
   `typeof(${column}) = 'integer' AND ${column} BETWEEN ${-MAX_SAFE_INTEGER} AND ${MAX_SAFE_INTEGER}`;
 
 /**
- * Durable viewer delivery epochs (authority-audit PR 7, design D2).
+ * Durable viewer delivery epochs.
  *
  * ADDITIVE ONLY: three new tables, no foreign keys into journal, audit,
  * or private-record tables, and no column or trigger changes on them.

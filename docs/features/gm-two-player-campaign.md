@@ -54,7 +54,7 @@ Membership is a durable row, not the invite code. Binders register a socket as a
 
 Cold reauthentication uses account/vault identity plus that durable row and mints a scoped session token that never appears in a URL (`e2e/gm-two-player-token.pack.spec.ts` E2E-16). A mismatched player id is refused before payload disclosure.
 
-When the last GM connection drops, the campaign session pauses. Nobody is promoted. `noteGmDisconnected` is the recoverable pause; `hostDisconnected` is terminal (closes the host, room code stops resolving, no campaign-tier host migration) (`packages/play/src/lib/multiplayer/server/CampaignSyncSession.ts`). Only the same reauthenticated GM can resume. Participant removal is a host-only audited command.
+When the last GM connection drops, the campaign session pauses. Nobody is promoted. A connected guest is told so, and a proposal the server turned away meanwhile is sent again when the GM is back (`noteGmDisconnected`, `packages/play/src/lib/multiplayer/server/CampaignSyncSession.ts`). Only the same reauthenticated GM can resume. Participant removal is a host-only audited command.
 
 ## Rewind boundary
 

@@ -41,9 +41,7 @@ import {
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
 
-// ============================================================================
 // DropShip Unit Handler
-// ============================================================================
 
 /**
  * Handler for DropShip units

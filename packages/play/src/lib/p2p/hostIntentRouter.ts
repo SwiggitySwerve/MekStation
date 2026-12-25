@@ -1,8 +1,7 @@
 /**
  * Host-side intent router.
  *
- * Wave 4 multiplayer foundation B (`add-p2p-game-session-sync` § 5.3 +
- * § 7.2): the host listens for guest-authored intents on the peer
+ * The host listens for guest-authored intents on the peer
  * channel, translates each one via `intentTranslation`, and
  * either:
  *   1. Appends the events through the host's engine (which broadcasts
@@ -11,7 +10,7 @@
  *   3. Broadcasts a structured `peer-rejected` envelope back to the
  *      guest so its UI can surface a toast.
  *
- * § 7.2: when the guest is currently `PeerPending` (their awareness
+ * When the guest is currently `PeerPending` (their awareness
  * dropped — see `gameSessionRoles.deriveLocalMatchStatusFromAwareness`),
  * the router buffers incoming intents instead of applying them. The
  * host will drain the buffer on reconnect (the channel re-delivers
@@ -19,8 +18,13 @@
  * the buffer drain helper exposes the queued intents so a UI banner
  * can show "1 pending action will run on reconnect".
  *
- * Pure module — no React, no global stores. Wiring is done by the
- * page-level hook.
+ * Pure module — no React, no global stores.
+ *
+ * Switched off, and kept on purpose: the owner decided on 23/24 December 2026
+ * to keep play between two browsers without a server for now. That is this
+ * folder, `src/lib/p2p`, and the reconnect channel of `ServerMatchHost`
+ * (`bindReconnectChannel`, `handleReconnectRequest`). Do not report them as
+ * unused.
  */
 
 import type {

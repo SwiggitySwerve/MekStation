@@ -1,6 +1,5 @@
 /**
- * Turns a tactical lifecycle posture into a command availability answer
- * (umbrella 19.2, finding #37).
+ * Turns a tactical lifecycle posture into a command availability answer.
  *
  * The dock already speaks `CommandAvailability` - `{available: true}` or
  * `{available: false, reason}` - and already renders that reason through
@@ -12,12 +11,11 @@
  * `pending` and `sealed` as well, and those are the player's OWN
  * declarations in flight rather than a stale view of the board. Whether a
  * player may queue a second command while one is unacked is a real
- * product decision about tactical play; 19.2 is about refusing commands
- * the client knows the server will not honour. Conflating the two would
- * change how queuing works as a side effect of an accessibility-and-
- * refusals task, so the gated set below is exactly 19.2's four
- * conditions - rebuild, stale branch, blocked recovery, and required
- * convergence - and nothing else.
+ * product decision about tactical play; this gate is about refusing
+ * commands the client knows the server will not honour. Conflating the
+ * two would change how queuing works as a side effect, so the gated set
+ * below is exactly four conditions - rebuild, stale branch, blocked
+ * recovery, and required convergence - and nothing else.
  *
  * `commandsEnabled` therefore stays unread by this gate. It is still the
  * right field for a surface that wants "is my view authoritative at all",

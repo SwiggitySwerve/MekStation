@@ -204,6 +204,15 @@ describe('tabletop scenery model', () => {
     }
   });
 
+  it('stands the trees of jungle as thick as woods of its level', () => {
+    const kinds = (type: TerrainType, level: number) =>
+      plan(cell(2, 1, { type, level })).props.map(({ kind }) => kind);
+    const { HeavyWoods, Jungle, LightWoods } = TerrainType;
+    expect(kinds(Jungle, 1)).toEqual(kinds(LightWoods, 1));
+    expect(kinds(Jungle, 3)).toEqual(kinds(HeavyWoods, 1));
+    expect(kinds(Jungle, 1)).not.toEqual(kinds(HeavyWoods, 1));
+  });
+
   it('keeps the unit footprint clear and props short on occupied hexes', () => {
     for (let q = -5; q <= 5; q++) {
       for (const feature of [

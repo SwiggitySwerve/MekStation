@@ -538,7 +538,7 @@ describe('GameEngine', () => {
       ).toHaveLength(0);
     });
 
-    it.each([42, 111])(
+    it.each([42, 108])(
       'preserves the C4 auto-resolve baseline for seed %i',
       (seed) => {
         const { session } = runOriginalShortRangeGame(seed, 7);
@@ -587,7 +587,7 @@ describe('GameEngine', () => {
             type === GameEventType.PhysicalAttackDeclared,
         );
         // Both battles shoot, kick, and knock a 'Mech down that tries to stand
-        // as the first part of its move. Seed 42's never makes the roll.
+        // as the first part of its move.
         expect(new Set(declarations.map(({ type }) => type)).size).toBe(2);
         const attempts = events.flatMap(({ type, turn, payload }, index) => {
           const move = payload as IMovementDeclaredPayload;
@@ -642,8 +642,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '2f58437c9f046acd5caee87bb839da4104898718e3dc2b28961ec3b5a0eed41b'
-            : '7f0ed34418dc915deafebd549e7964139b176e4c1842eb338a669b0854ac9813',
+            ? '8f7b03be393d5f9517fc55f42fe61bc1266885d23353da58cdf174d95073fbd4'
+            : '8239f9da271c678ff278b848092770c1fcca07a6eb18eac79f9fd63f96801a8d',
         );
         const actual = {
           seed,
@@ -675,33 +675,31 @@ describe('GameEngine', () => {
         // (KickAttackAction.java:338-350).
         // Both again: the heat total after a heat event includes the heat of each
         // try to stand (MovePathHandler.java:3046). Nothing else changed.
+        // Both on 2026-12-25: a crippled 'Mech withdraws, leaves alone who leaves
+        // it alone, and its pilot ejects when it cannot move
+        // (Princess.java:1842-1862, :3823-3850). Seed 42 is the same until turn 18:
+        // one hit in a vital part no longer makes a 'Mech leave, so it fights on
+        // to the turn limit. Seed 108 took the place of 111, which now loses
+        // a torso, and the two rule versions count its rear armor differently.
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 48,
+              declarations: 54,
               events:
-                '5b534c1dfac8b0800cab13d99c18a7aaeba143941a66b0df9adca5d927a6b4c0',
-              outcome: {
-                winner: 'opponent',
-                reason: 'destruction',
-                turns: 18,
-              },
+                'da919251f9081ad94f44dd2dbef46f7ecbcf784c8f7aac2b21d562cc333a3cec',
+              outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
               units:
-                'b5d7620e13eaab6d6a9b641f9e847bcb1bbea56f4e9140a342048251080b8fb7',
+                '882a63f16ee37a490ca0c2d96a5518db6268f0beab6ffb13828d2beeda8488f1',
             },
-            '111': {
-              seed: 111,
-              declarations: 8,
+            '108': {
+              seed: 108,
+              declarations: 21,
               events:
-                '0a46bf4980d735e360d27b669830a26bd08b719c17fcde8824062f7a7fd64c22',
-              outcome: {
-                winner: 'player',
-                reason: 'destruction',
-                turns: 4,
-              },
+                '3bbd03c09b0d5d8d543de794eddee20e7f890e8cfd1f18f1dee2610aab160659',
+              outcome: { winner: 'opponent', reason: 'destruction', turns: 8 },
               units:
-                'dd863cfeb24411040abaedfdf55fea494e426200d35f61f7b5c4a9ad14b8836c',
+                'f2435e7c6c0f31b0f9e0c28aae48643c3de27ba63110857d7d34ba8571568a50',
             },
           }[seed],
         );

@@ -3,6 +3,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { reconcileCoopOutcomeForCampaign } from '@/lib/campaign/coop/reconcileCoopOutcome';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
+import { isStorageFull } from '@/stores/utils/clientSafeStorage';
 
 import type { CampaignStore, MaybePromise } from './useCampaignStore.types';
 
@@ -13,6 +14,7 @@ import {
 import { emitBattleActivityEntries } from './campaignDayActivity';
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
+import { lacksStoredResult, toastResultNotStored } from './campaignStorageFull';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { emitPendingOutcomeAddedEvent } from './useCampaignStore.persistence';
@@ -37,28 +39,45 @@ export function isCampaignLinkedOutcome(outcome: ICombatOutcome): boolean {
   return hasContract || hasScenario;
 }
 
+/**
+ * Queue a battle result for the next day. When it does not fit in the browser
+ * storage it is queued in this page only: the player is told and the call
+ * throws, so the battle keeps its result and offers it again. A co-op host
+ * shares the battle all the same: a later write may store it unnoticed, and the
+ * server takes each battle once (CampaignMatchHostOutcomeInbox).
+ */
 export function enqueueCampaignOutcome(
   get: GetCampaignStore,
   set: SetCampaignStore,
   outcome: ICombatOutcome,
 ): void {
   const { campaign, pendingBattleOutcomes } = get();
-  if (pendingBattleOutcomes.some((o) => o.matchId === outcome.matchId)) return;
+  if (pendingBattleOutcomes.some((o) => o.matchId === outcome.matchId)) {
+    // Offered again after it did not fit: any write stores the queue.
+    if (lacksStoredResult(get())) set({});
+    return;
+  }
   if (isOutcomeApplied(get(), campaign, outcome.matchId)) return;
   const nextPending = [...pendingBattleOutcomes, outcome];
-  set({
-    pendingBattleOutcomes: nextPending,
-    campaign: campaign
-      ? { ...campaign, pendingBattleOutcomes: nextPending }
-      : null,
-  });
+  let refused: unknown;
+  try {
+    set({
+      pendingBattleOutcomes: nextPending,
+      campaign: campaign
+        ? { ...campaign, pendingBattleOutcomes: nextPending }
+        : null,
+    });
+  } catch (error) {
+    if (!isStorageFull(error)) throw error;
+    toastResultNotStored();
+    refused = error;
+  }
   emitPendingOutcomeAddedEvent(campaign, outcome, nextPending.length);
   // D-4 remediation (2026-06-09 audit): a co-op HOST campaign reconciles
   // the battle's campaign-facing consequences (salvage, roster changes)
-  // into the shared CO1 event log the moment the outcome lands — this is
-  // the production caller `reconcileCoopBattle` shipped without. Runs
-  // AFTER the dedup guards above so a re-published matchId can never
-  // double-reconcile. Fire-and-forget: the gate never throws, and it
+  // into the shared CO1 event log the moment the outcome lands. The
+  // guards above stop a repeat in this page, the server one after a reload.
+  // Fire-and-forget: the gate never throws, and it
   // resolves null for single-player campaigns, guest mirrors, or when no
   // live CampaignMatchHost is registered for this campaign.
   void reconcileCoopOutcomeForCampaign(
@@ -66,6 +85,7 @@ export function enqueueCampaignOutcome(
     outcome,
     buildRosterDesignations(),
   );
+  if (refused) throw refused;
 }
 
 /**

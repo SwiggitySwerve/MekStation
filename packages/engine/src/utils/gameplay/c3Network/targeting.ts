@@ -163,10 +163,6 @@ export function getC3TargetingBenefit(
   };
 }
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 /**
  * The members whose data reaches the shooter. Enemy ECM anywhere on the line
  * between two of them cuts it, not only at its ends (Total Warfare:

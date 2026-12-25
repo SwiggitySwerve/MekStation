@@ -50,10 +50,9 @@ export const AppendEventBatchSchema = z
   .object({
     streamType: DurableIdSchema,
     streamId: DurableIdSchema,
-    // Widened from `z.literal(ROOT_EVENT_BRANCH_ID)` with task 16.2: the
-    // same non-empty-id rule every other durable id carries. The pin
-    // narrowed to a shape check; the branch RULE above the journal is
-    // what refuses an id that is not the stream's effective branch.
+    // A shape check: the same non-empty-id rule every other durable id
+    // carries. The branch RULE above the journal is what refuses an id
+    // that is not the stream's effective branch.
     expectedBranchId: DurableIdSchema,
     expectedRevision: SafeNonnegativeIntegerSchema,
     commandId: DurableIdSchema,
@@ -99,7 +98,7 @@ export const CommandReceiptSchema = z
   .strict() satisfies z.ZodType<JournalContract.ICommandReceipt>;
 // A read names the branch it walks. The SQL already filters by branch_id;
 // pinning this query to root refused every candidate-branch read at the
-// schema while the stored rows underneath were legal (finding #99).
+// schema while the stored rows underneath were legal.
 export const ReadStreamQuerySchema = z
   .object({
     streamType: DurableIdSchema,

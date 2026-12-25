@@ -41,9 +41,7 @@ import {
   getNumericFromRaw,
 } from './WarShipUnitHandler.helpers';
 
-// ============================================================================
 // WarShip Unit Handler
-// ============================================================================
 
 /**
  * Handler for WarShip units

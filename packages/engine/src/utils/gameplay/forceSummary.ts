@@ -17,9 +17,7 @@ import type { GameSide } from '@/types/gameplay';
 
 import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from '@/constants/PilotConstants';
 
-// =============================================================================
 // Public Types
-// =============================================================================
 
 /**
  * Heat sink type indicator used when computing dissipation. `single`
@@ -129,9 +127,7 @@ export interface IForceSummary {
   readonly warnings: readonly string[];
 }
 
-// =============================================================================
 // Derivation
-// =============================================================================
 
 /**
  * Derive a force summary from a normalized input. Skips entries flagged
@@ -253,6 +249,4 @@ export function deriveForceSummary(input: IForceSummaryInput): IForceSummary {
   });
 }
 
-// =============================================================================
 // Adapter — Engine Adapted Units
-// =============================================================================

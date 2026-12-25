@@ -1,5 +1,5 @@
 /**
- * Stable campaign intent identity and retry replay (umbrella E2E-08 fix).
+ * Stable campaign intent identity and retry replay.
  *
  * A client intent carrying an `intentId` maps to the durable command id
  * `campaign-intent:<campaignId>:<intentId>` - the identity a retry

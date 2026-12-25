@@ -1,5 +1,5 @@
 /**
- * LIVE campaign-stream rebuild admission (umbrella 16.3 clause A).
+ * LIVE campaign-stream rebuild admission.
  *
  * Mirrors `refuseDuringHistoryRebuild` on the combat host: a synchronous
  * read of the durable rebuild state, a typed Error, and no queue. The
@@ -50,8 +50,8 @@ function campaignRebuildErrorFrame(
 /**
  * WHAT: consult the campaign stream's durable rebuild and send the
  * typed refusal when a lease is live.
- * WHY: the LIVE door used to dispatch the three mutating arms before
- * any rebuild consult, so a CampaignHostIntent could commit into the
+ * WHY: without this consult before the three mutating arms, a
+ * CampaignHostIntent could commit into the
  * history the correction is replacing. Same reader the HTTP pipeline
  * uses; a store with no lease table answers null.
  */

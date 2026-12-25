@@ -610,34 +610,34 @@ describe('GM rescue', () => {
   });
 });
 
-describe('GM objective correction', () => {
-  async function withObjective() {
-    const session = battle();
-    const events = session.getSession().events.map((event) =>
-      event.type === GameEventType.GameCreated
-        ? {
-            ...event,
-            payload: {
-              ...event.payload,
-              objectives: {
-                '1,0': {
-                  id: 'objective-1',
-                  hexKey: '1,0',
-                  objectiveType: 'capture',
-                  owningSide: 'neutral',
-                  controlSide: 'neutral',
-                  controlRule: 'sole-occupancy',
-                  holdTurnsRequired: 3,
-                  holdProgress: 0,
-                },
+async function withObjective() {
+  const session = battle();
+  const events = session.getSession().events.map((event) =>
+    event.type === GameEventType.GameCreated
+      ? {
+          ...event,
+          payload: {
+            ...event.payload,
+            objectives: {
+              '1,0': {
+                id: 'objective-1',
+                hexKey: '1,0',
+                objectiveType: 'capture',
+                owningSide: 'neutral',
+                controlSide: 'neutral',
+                controlRule: 'sole-occupancy',
+                holdTurnsRequired: 3,
+                holdProgress: 0,
               },
             },
-          }
-        : event,
-    );
-    return restored(session, events as IGameEvent[]);
-  }
+          },
+        }
+      : event,
+  );
+  return restored(session, events as IGameEvent[]);
+}
 
+describe('GM objective correction', () => {
   const marker = (controlSide: 'player' | 'neutral', holdProgress: number) => ({
     family: 'objective' as const,
     objectiveId: 'objective-1',
@@ -667,6 +667,34 @@ describe('GM objective correction', () => {
     expectRefused(await withObjective(), correction, reason);
   });
 });
+
+it.each([
+  ['ammunition', () => battle(), ammo('a', BIN, 2)],
+  [
+    'objective',
+    withObjective,
+    {
+      family: 'objective',
+      objectiveId: 'objective-1',
+      controlSide: 'player',
+      holdProgress: 2,
+    },
+  ],
+] as const)(
+  'refuses an %s correction only for hidden information',
+  async (_name, start, correction) => {
+    const session = (await start()).getSession();
+    const grid = battle().getGrid();
+    const hidden = {
+      ...session,
+      config: { ...session.config, fogOfWar: true },
+    };
+    expect(getGmCorrectionRefusal(session, grid, correction)).toBeUndefined();
+    expect(getGmCorrectionRefusal(hidden, grid, correction)).toBe(
+      'A battle with hidden information takes no corrections.',
+    );
+  },
+);
 
 describe('GM correction replay schema', () => {
   it.each([

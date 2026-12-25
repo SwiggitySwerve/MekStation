@@ -126,6 +126,20 @@ it('keeps Electronics independent of Other and ammunition visibility', () => {
   expect(ids()).toEqual([electronics.id, misc.id]);
 });
 
+it('lists a coolant pod without any weapon', () => {
+  const pod: CatalogItem = {
+    ...misc,
+    id: 'coolant-pod-registry',
+    name: 'Coolant Pod',
+    category: EquipmentCategory.AMMUNITION,
+  };
+  store().setEquipment([pod]);
+  expect(ids()).toEqual([pod.id]);
+  store().setUnitContext(3150, TechBase.INNER_SPHERE, []);
+  store().toggleHideAmmoWithoutWeapon();
+  expect(ids()).toEqual([pod.id]);
+});
+
 it('represents deselecting the last category consistently as All', () => {
   store().selectCategory(EquipmentCategory.ELECTRONICS, false);
   store().selectCategory(EquipmentCategory.ELECTRONICS, true);

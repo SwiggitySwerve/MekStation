@@ -96,6 +96,10 @@ export const EDGE_TRIGGERS: Record<
     name: 'Hull Breach',
     description: 'Reroll a roll that breaches the hull',
   },
+  edge_when_fire: {
+    name: 'Burning Hex',
+    description: 'Reroll a failed roll to come through a fire unharmed',
+  },
   edge_when_aero_alt_loss: {
     name: 'Aero Altitude Loss',
     description: 'Reroll an aerospace altitude-loss check',
@@ -141,6 +145,7 @@ export const REPRESENTED_BATTLEMECH_EDGE_TRIGGERS = [
  */
 export const BATTLE_EDGE_TRIGGERS = [
   ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
+  'edge_when_fire',
   'edge_when_aero_ko',
   'edge_when_aero_alt_loss',
   'edge_when_aero_explosion',
@@ -304,11 +309,12 @@ export function spendAircraftEdge(
 }
 
 /**
- * Edge on a weapon's own check of its attack roll, on a failed ejection or on a
- * hull breach: with the trigger and a point left, one is spent and two new dice
- * are rolled (UltraWeaponHandler.java:223-239, EnergyWeaponHandler.java:83-100,
- * TWGameManager.java:30004-30020, 23608-23640). The caller judges the new roll as it judged
- * the first. No dice are drawn otherwise.
+ * Edge on a weapon's own check of its attack roll, on a failed ejection, on a
+ * hull breach or on the roll to come through a fire: with the trigger and a
+ * point left, one is spent and two new dice are rolled
+ * (UltraWeaponHandler.java:223-239, EnergyWeaponHandler.java:83-100,
+ * TWGameManager.java:30004-30020, 23608-23640, 17517-17535). The caller judges
+ * the new roll as it judged the first. No dice are drawn otherwise.
  */
 export function rerollWithEdge(
   unit: {
@@ -320,12 +326,13 @@ export function rerollWithEdge(
     | 'edge_when_uac_jams_or_malfunctions'
     | 'edge_when_risc_fail'
     | 'edge_when_eject_fails'
-    | 'edge_when_breach',
+    | 'edge_when_breach'
+    | 'edge_when_fire',
   d6: () => number,
 ):
   | {
       readonly roll: number;
-      readonly edgeTrigger: EdgeBattleMechTriggerType;
+      readonly edgeTrigger: EdgeTriggerType;
       readonly edgePointsRemaining: number;
     }
   | undefined {

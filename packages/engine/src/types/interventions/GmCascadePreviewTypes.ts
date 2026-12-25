@@ -9,7 +9,6 @@ import type {
 
 export type GmCascadePreviewStatus =
   | 'ready'
-  | 'requires-manual-takeover'
   | 'blocked'
   | 'unsupported'
   | 'deferred'

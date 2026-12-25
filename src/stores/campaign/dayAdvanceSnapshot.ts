@@ -47,6 +47,7 @@ import {
   clearUnsavedPilotAwards,
   markUnsavedPilotAwards,
 } from '@/stores/usePilotStore.api';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
 import type { CampaignGet, CampaignSet } from './useCampaignStore.types';
 
@@ -142,7 +143,10 @@ export function recordStoredCampaign(
 
 /**
  * Put back what the attempt wrote. Returns the message of the first restore
- * that failed, or null; one failing restore does not stop the others.
+ * that failed, or null; one failing restore does not stop the others. One whose
+ * copy the full browser storage refused did not fail: the store is restored,
+ * and the campaign's copy is written again when the clock lock is given back
+ * (runExclusive), after every other copy has given up the day's room.
  */
 export function rollbackDayAdvance(
   set: CampaignSet,
@@ -153,7 +157,7 @@ export function rollbackDayAdvance(
   let failure: string | null = null;
   const attempt = (restore: () => void): void => {
     try {
-      restore();
+      writeIfRoom(restore);
     } catch (error) {
       failure ??= error instanceof Error ? error.message : String(error);
     }
