@@ -168,16 +168,11 @@ export default function QuickGamePage(): React.ReactElement {
     setSeedOverride(null);
   }, [router.isReady, router.query.seed, setSeedOverride]);
 
-  // Handle starting a new game
-  const handleStart = () => {
-    startNewGame();
-  };
-
   // Show welcome screen if no game
   if (!game) {
     return (
       <>
-        <WelcomeScreen onStart={handleStart} />
+        <WelcomeScreen onStart={startNewGame} />
       </>
     );
   }
