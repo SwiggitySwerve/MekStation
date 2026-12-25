@@ -99,6 +99,7 @@ function applyOutcome(
         effects.awards.trigger,
         stores,
         effects.awards.pilotIds,
+        outcome.matchId,
       )
     : null;
   if (awards) {

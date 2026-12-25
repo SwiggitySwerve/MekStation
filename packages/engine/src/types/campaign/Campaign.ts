@@ -8,6 +8,7 @@
  * @module campaign/Campaign
  */
 
+import type { IBattleCorrectionRecord } from '@/types/campaign/BattleCorrection';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import type {
@@ -273,6 +274,8 @@ export interface ICampaign {
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
   /** Wrecks the employer offers money for, until the player chooses. */
   readonly battleLossOffers?: readonly IBattleLossOffer[];
+  /** Results the game master replaced after they had counted, oldest first. */
+  readonly battleCorrections?: readonly IBattleCorrectionRecord[];
 
   /**
    * Company morale state (`add-campaign-refit-and-prestige`, design D8).

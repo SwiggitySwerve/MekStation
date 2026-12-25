@@ -1,4 +1,5 @@
 import type { IShoppingList } from '@/types/campaign/acquisition/acquisitionTypes';
+import type { IBattleCorrectionRecord } from '@/types/campaign/BattleCorrection';
 import type { IBattleLossOffer } from '@/types/campaign/BattleLossOffer';
 import type { IPendingBattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 import type {
@@ -199,6 +200,7 @@ export interface SerializedCampaignState {
   unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
   /** Wrecks the employer offers money for. */
   battleLossOffers?: readonly IBattleLossOffer[];
+  battleCorrections?: readonly IBattleCorrectionRecord[];
   /** Company morale state (D8; D-1 sweep). */
   moraleState?: MoraleState;
   /** Company morale transition history (D9; D-1 sweep). */
@@ -373,6 +375,7 @@ export function serializeCampaign(
     unitPrestige: campaign.unitPrestige,
     unitMaintenance: campaign.unitMaintenance,
     battleLossOffers: campaign.battleLossOffers,
+    battleCorrections: campaign.battleCorrections,
     moraleState: campaign.moraleState,
     moraleTransitions: campaign.moraleTransitions,
     moraleCountedMatchIds: campaign.moraleCountedMatchIds,
@@ -492,6 +495,7 @@ export function deserializeCampaign(
     unitPrestige: serialized.unitPrestige,
     unitMaintenance: serialized.unitMaintenance,
     battleLossOffers: serialized.battleLossOffers,
+    battleCorrections: serialized.battleCorrections,
     moraleState: serialized.moraleState,
     moraleTransitions: serialized.moraleTransitions,
     moraleCountedMatchIds: serialized.moraleCountedMatchIds,

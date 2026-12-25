@@ -50,19 +50,21 @@ import { dayBetween } from './campaignSourceGenesis';
  * root branch (where campaign commands and snapshots append), in revision
  * order, replayed from an empty state. It parses the stored payloads as
  * they are and does not re-verify each event's digest, as the journal's
- * async reader does.
+ * async reader does. `through` is the last revision to read.
  */
 export function readCampaignJournalState(
   db: Database.Database,
   campaignId: string,
+  through = Number.MAX_SAFE_INTEGER,
 ): ICampaignAuthoritativeState {
   const rows = db
     .prepare(
       `SELECT payload_json AS payloadJson FROM event_journal_events
         WHERE stream_type = ? AND stream_id = ? AND branch_id = ?
+          AND stream_revision <= ?
         ORDER BY stream_revision`,
     )
-    .all(CAMPAIGN_STREAM_TYPE, campaignId, ROOT_EVENT_BRANCH_ID) as {
+    .all(CAMPAIGN_STREAM_TYPE, campaignId, ROOT_EVENT_BRANCH_ID, through) as {
     readonly payloadJson: string;
   }[];
   return replayCampaignEvents(

@@ -1,0 +1,143 @@
+/**
+ * A counted battle is corrected from the browser and counts again at once.
+ * The stores, the campaign, pilot and correction routes and SQLite are the
+ * real ones.
+ */
+import type { NextApiHandler, NextApiRequest, NextApiResponse } from 'next';
+
+import { createMocks, type RequestMethod } from 'node-mocks-http';
+
+import campaignHandler from '@/pages/api/campaigns/[id]';
+import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
+import {
+  answer,
+  drain,
+  jsonResponse,
+  serverPilot,
+  vaultPilot,
+} from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { GameSide } from '@/types/gameplay';
+
+import {
+  correctCountedBattle,
+  loadCorrectableBattles,
+} from '../correctCountedBattle';
+import {
+  BATTLE,
+  buildBattleWorld,
+  resetDayWorld,
+} from './campaignDayWorld.test-helpers';
+
+jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+beforeEach(resetDayWorld);
+afterEach(resetDayWorld);
+
+/** The world with real campaign routes, and pilot requests answered at once. */
+async function countedBattle() {
+  const world = await buildBattleWorld('single');
+  const pilotFetch = global.fetch;
+  global.fetch = jest.fn(async (url: unknown, init?: RequestInit) => {
+    const path = String(url);
+    const [, id, rest] = /^\/api\/campaigns\/([^/]+)(\/.*)?$/.exec(path) ?? [];
+    if (!id) {
+      const response = pilotFetch(path, init);
+      const request = world.held.at(-1);
+      if (request && !request.done) void answer(request);
+      return response;
+    }
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: (init?.method ?? 'GET') as RequestMethod,
+      query: { id },
+      ...(init?.body ? { body: JSON.parse(String(init.body)) } : {}),
+    });
+    const handler: NextApiHandler = rest ? correctionHandler : campaignHandler;
+    await handler(req, res);
+    return jsonResponse(res._getStatusCode(), res._getJSONData());
+  }) as unknown as typeof fetch;
+
+  const { store } = world;
+  const save = async () => {
+    useCampaignPersistenceStore.getState().markDirty();
+    expect(
+      await useCampaignPersistenceStore.getState().saveCampaign(),
+    ).toMatchObject({ status: 'saved' });
+    await drain(world.held);
+  };
+  await save();
+  expect(await store.getState().retryOutcomeApplication(BATTLE)).toBe(true);
+  await save();
+  return { ...world, save, id: store.getState().campaign!.id };
+}
+
+const pilotEntry = (pilotId: string) =>
+  useCampaignRosterStore.getState().pilots.find((p) => p.pilotId === pilotId)!;
+
+// Kills earn experience only in a battle that was won.
+it.each([
+  { correction: { winner: 'draw' as const }, xp: 1 },
+  { correction: { pilotHits: { 'unit-alpha': 1 } }, xp: 3 },
+])(
+  'counts the result corrected by $correction once, for the campaign and the pilot',
+  async ({ correction, xp }) => {
+    const { store, held, id, pilotId, save } = await countedBattle();
+    expect(serverPilot(pilotId)!.career!.xp).toBe(3);
+    store.getState().appendActivityLogEntry({
+      id: 'lost-day',
+      category: 'medical',
+      timestamp: new Date().toISOString(),
+      campaignDay: 9,
+      campaignDate: '3025-06-19',
+      message: 'Alpha recovered',
+    } as Parameters<
+      ReturnType<typeof store.getState>['appendActivityLogEntry']
+    >[0]);
+
+    const { version, battles } = await loadCorrectableBattles(id);
+    expect(battles.map(({ matchId }) => matchId)).toEqual([BATTLE]);
+    expect(
+      await correctCountedBattle(id, {
+        matchId: BATTLE,
+        baseVersion: version,
+        reason: 'The objective was theirs.',
+        correction,
+      }),
+    ).toBeNull();
+    await drain(held);
+    await save();
+
+    const { campaign, pendingBattleOutcomes, activityLog } = store.getState();
+    expect(pendingBattleOutcomes).toEqual([]);
+    expect(campaign!.processedBattleIds).toEqual([BATTLE]);
+    expect(campaign!.battleCorrections).toHaveLength(1);
+    expect(campaign!.battleCorrections![0]).toMatchObject({
+      before: { winner: GameSide.Player },
+      after: { winner: correction.winner ?? GameSide.Player },
+    });
+    expect(activityLog.map((entry) => entry.id)).not.toContain('lost-day');
+    expect(pilotEntry(pilotId).campaignXpEarned).toBe(xp);
+    expect(serverPilot(pilotId)!.career!.xp).toBe(xp);
+    expect(vaultPilot(pilotId)!.career!.xp).toBe(xp);
+    expect(
+      serverPilot(pilotId)!.battleRecords!.filter((r) => r.matchId === BATTLE),
+    ).toHaveLength(1);
+  },
+);
+
+it('changes nothing when the campaign was saved since the game master looked', async () => {
+  const { store, id, save } = await countedBattle();
+  const { version } = await loadCorrectableBattles(id);
+  await save();
+  const before = store.getState().campaign;
+  await expect(
+    correctCountedBattle(id, {
+      matchId: BATTLE,
+      baseVersion: version,
+      reason: 'Too late.',
+      correction: { winner: 'draw' },
+    }),
+  ).rejects.toThrow('The campaign has changed since');
+  expect(store.getState().campaign).toBe(before);
+});

@@ -8,6 +8,7 @@
  * detection.
  */
 
+import type { IBattleCorrectionRecord } from '@/types/campaign/BattleCorrection';
 import type { BattleResult } from '@/types/gameplay/BattleResult';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
@@ -266,6 +267,8 @@ export interface SerializedCampaignBody {
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
   /** Wrecks the employer offers money for, until the player chooses. */
   readonly battleLossOffers?: readonly IBattleLossOffer[];
+  /** Results the game master replaced after they had counted, oldest first. */
+  readonly battleCorrections?: readonly IBattleCorrectionRecord[];
   /** Company morale state (D8). */
   readonly moraleState?: MoraleState;
   /** Company morale transition history (D9). */

@@ -151,6 +151,8 @@ export interface IAwardContext {
   readonly missionId?: string;
   /** Game ID if earned in specific game */
   readonly gameId?: string;
+  /** The campaign battles it was earned in, one entry for each time. */
+  readonly matchIds?: readonly string[];
   /** Additional context data */
   readonly data?: Record<string, unknown>;
 }

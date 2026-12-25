@@ -124,6 +124,15 @@ export async function saveCampaignRecordThroughJournal(
     readonly origin?: 'ordinary-put';
     /** Writes that stand or fall with the row; it throws to undo both. */
     readonly alongside?: () => void;
+    /**
+     * The envelope is an earlier save: the snapshot takes what only the
+     * journal holds from this revision, except the house rules, and
+     * `before` runs ahead of the row write.
+     */
+    readonly goingBack?: {
+      readonly journalRevision: number;
+      readonly before: () => void;
+    };
   },
 ): Promise<CampaignRecordJournalSaveResult> {
   const campaignId = input.envelope.campaignId;
@@ -149,16 +158,27 @@ export async function saveCampaignRecordThroughJournal(
       // keeps the pilots, contracts and salvage pool the journal holds,
       // which the record does not represent. A genesis can only commit on
       // an empty stream, so it carries nothing.
-      const journalState = readCampaignJournalState(db, campaignId);
+      const latest = readCampaignJournalState(db, campaignId);
+      const journalState = input.goingBack
+        ? {
+            ...readCampaignJournalState(
+              db,
+              campaignId,
+              input.goingBack.journalRevision,
+            ),
+            houseRules: latest.houseRules,
+          }
+        : latest;
       const record = pin
         ? withNewCampaignRules(plan.record)
         : withJournalHouseRules(plan.record, journalState);
       // Results go first: the log stamps the state's digest on the batch's
       // last event, and a reader accepts a snapshot only with its digest.
       const next = genesis ? 0 : campaignRootRevision(db, campaignId);
-      const results = genesis
-        ? []
-        : battleResultEvents(record, next, input.occurredAt);
+      const results =
+        genesis || input.goingBack
+          ? []
+          : battleResultEvents(record, next, input.occurredAt);
       const snapshot = campaignSnapshotCommand({
         envelope: record,
         purpose: input.purpose,
@@ -181,6 +201,7 @@ export async function saveCampaignRecordThroughJournal(
       };
     },
     (db, { record, pin }, append) => {
+      input.goingBack?.before();
       if (!pin) campaignRecordRow.write(db, record);
       input.alongside?.();
       const appended = append();
