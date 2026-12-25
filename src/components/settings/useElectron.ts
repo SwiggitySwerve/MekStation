@@ -21,6 +21,7 @@ export type {
   IImportInspection,
   IImportStartResult,
   IPageDataResult,
+  IPageDataStart,
   IRecentFile,
   ISettingsChangeEvent,
   PageMenuCommand,

@@ -1,3 +1,4 @@
+import { EventEmitter } from 'events';
 import * as fs from 'fs/promises';
 import * as os from 'os';
 import * as path from 'path';
@@ -55,6 +56,10 @@ function handlerFor(channel: string): Handler {
   return handler;
 }
 
+function pageOf(id: number) {
+  return { sender: Object.assign(new EventEmitter(), { id }) };
+}
+
 describe('desktop file access from the page', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -79,8 +84,8 @@ describe('desktop file access from the page', () => {
     });
     setupHandlers({ exportData, pageData: new PageDataFile(folder) });
     mockFromWebContents.mockReturnValue(null);
-    const page = { sender: { id: 1 } };
-    const other = { sender: { id: 2 } };
+    const page = pageOf(1);
+    const other = pageOf(2);
 
     await handlerFor('page-data:begin')(page);
     await handlerFor('page-data:add')(page, '{"a"');
@@ -92,6 +97,82 @@ describe('desktop file access from the page', () => {
     expect(exported).toEqual([null, '{"a":1}', null]);
     await fs.rm(folder, { recursive: true });
   });
+});
+
+describe('one export or import at a time', () => {
+  let folder: string;
+  let pageData: PageDataFile;
+  const [page, other] = [pageOf(1), pageOf(2)];
+  const begin = (from = other) => handlerFor('page-data:begin')(from);
+  const inspect = () => handlerFor('import-data:inspect')(other);
+  const jobs = {
+    exportData: jest.fn(),
+    dataImport: {
+      inspect: jest.fn(async () => ({ status: 'cancelled' as const })),
+      apply: jest.fn(),
+      cancel: jest.fn(async () => undefined),
+      pendingPageData: jest.fn(async () => null),
+      readPageData: jest.fn(async () => new Uint8Array()),
+      finishPageData: jest.fn(async () => undefined),
+    },
+  };
+
+  beforeEach(async () => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    mockFromWebContents.mockReturnValue(null);
+    folder = await fs.mkdtemp(path.join(os.tmpdir(), 'mekstation-ipc-'));
+    pageData = new PageDataFile(folder);
+    setupHandlers({ ...jobs, pageData });
+  });
+  afterEach(() => fs.rm(folder, { recursive: true }));
+
+  it.each([
+    ['export', 'export-data', jobs.exportData, { status: 'cancelled' }],
+    ['export', 'export-data', jobs.exportData, { status: 'failed' }],
+    [
+      'import',
+      'import-data:apply',
+      jobs.dataImport.apply,
+      { status: 'failed' },
+    ],
+  ])(
+    'refuses both while an %s writes, and neither after it (%s, %#)',
+    async (_name, channel, job, result) => {
+      let end!: (value: object) => void;
+      job.mockReturnValue(new Promise((resolve) => (end = resolve)));
+      expect(await begin(page)).toEqual({ success: true });
+      const writing = handlerFor(channel)(page);
+
+      expect(await begin()).toEqual({ busy: true });
+      expect(await begin(page)).toEqual({ busy: true });
+      expect(await inspect()).toEqual({ status: 'busy' });
+
+      end(result);
+      await writing;
+      expect(await inspect()).toEqual({ status: 'cancelled' });
+      expect(await begin()).toEqual({ success: true });
+    },
+  );
+
+  it('starts nothing more once an import restarts the app', async () => {
+    jobs.dataImport.apply.mockResolvedValue({ status: 'restarting' });
+    await begin(page);
+    await handlerFor('import-data:apply')(page);
+    expect(await begin(page)).toEqual({ busy: true });
+    expect(await inspect()).toEqual({ status: 'busy' });
+  });
+
+  it.each(['destroyed', 'did-navigate', 'render-process-gone'])(
+    'gives up the copy of a page that is gone (%s)',
+    async (event) => {
+      await begin(page);
+      expect(await begin()).toEqual({ busy: true });
+      page.sender.emit(event);
+      while (pageData.busy) await new Promise((done) => setTimeout(done, 5));
+      expect(await inspect()).toEqual({ status: 'cancelled' });
+      expect(await begin()).toEqual({ success: true });
+    },
+  );
 });
 
 describe('desktop menu and recent unit messages from the page', () => {

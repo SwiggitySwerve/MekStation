@@ -22,6 +22,7 @@ import type {
   IImportInspection,
   IImportStartResult,
   IPageDataResult,
+  IPageDataStart,
   IRecentFile,
   ISettingsChangeEvent,
   PageMenuCommand,
@@ -114,7 +115,7 @@ const electronAPI: IElectronAPI = {
   },
 
   // The page's own data, in parts
-  async beginPageData(): Promise<IPageDataResult> {
+  async beginPageData(): Promise<IPageDataStart> {
     return await ipcRenderer.invoke('page-data:begin');
   },
   async addPageData(part: string): Promise<IPageDataResult> {

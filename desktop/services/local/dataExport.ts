@@ -5,7 +5,7 @@ import * as path from 'path';
 
 import type { IDesktopSettings } from '../../types/BaseTypes';
 
-import { isDiskFull } from './pageDataFile';
+import { sqliteCode } from './pageDataFile';
 import { ZipFile } from './zipFile';
 
 export interface IExportDatabases {
@@ -132,8 +132,8 @@ async function writeExport(
     try {
       await copyDatabase(source, copy);
     } catch (error) {
-      if (isDiskFull(error)) throw error;
       console.error(`Could not export ${name}:`, error);
+      if (!isDamaged(error)) throw error;
       throw new Error(
         `${holds} could not be read. The stored data may be damaged.`,
       );
@@ -287,10 +287,23 @@ async function copyDatabase(source: string, target: string): Promise<void> {
   }
 }
 
+class DamagedError extends Error {}
+
+/** SQLite's own numbers for a damaged file and for one that is no database. */
+const SQLITE_DAMAGED: readonly (number | null)[] = [11, 26];
+
+function isDamaged(error: unknown): boolean {
+  return (
+    error instanceof DamagedError || SQLITE_DAMAGED.includes(sqliteCode(error))
+  );
+}
+
 export function assertIntact(database: DatabaseSync): void {
   const [result] = database.prepare('PRAGMA integrity_check').all();
   if (result?.integrity_check !== 'ok') {
-    throw new Error(`it is damaged (${String(result?.integrity_check)})`);
+    throw new DamagedError(
+      `it is damaged (${String(result?.integrity_check)})`,
+    );
   }
 }
 

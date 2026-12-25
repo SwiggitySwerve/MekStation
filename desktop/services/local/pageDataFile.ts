@@ -2,7 +2,7 @@ import { randomBytes } from 'crypto';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
-import type { IPageDataResult } from '../../types/BaseTypes';
+import type { IPageDataResult, IPageDataStart } from '../../types/BaseTypes';
 
 /** Holds only page data on its way to an export; emptied at every start. */
 const FOLDER = 'page-data';
@@ -12,12 +12,15 @@ const PART_SIZE = 1 << 20;
 /** SQLite's own number for a full disk. */
 const SQLITE_FULL = 13;
 
+/** SQLite's number for what went wrong, without its finer detail. */
+export function sqliteCode(error: unknown): number | null {
+  const { errcode } = (error ?? {}) as { errcode?: unknown };
+  return typeof errcode === 'number' ? errcode & 0xff : null;
+}
+
 export function isDiskFull(error: unknown): boolean {
-  const { code, errcode } = (error ?? {}) as {
-    code?: unknown;
-    errcode?: unknown;
-  };
-  return code === 'ENOSPC' || errcode === SQLITE_FULL;
+  const { code } = (error ?? {}) as { code?: unknown };
+  return code === 'ENOSPC' || sqliteCode(error) === SQLITE_FULL;
 }
 
 /**
@@ -57,11 +60,17 @@ export async function readFilePart(
 
 /**
  * Gathers what a page keeps in browser storage in a file. The page sends it
- * in parts, because a long history does not fit in one text. One page sends
- * at a time; the last to begin wins.
+ * in parts, because a long history does not fit in one text.
+ *
+ * Exports and imports both pass through here, and share files after it. So
+ * one copy runs at a time, from its first part until it was used, whichever
+ * page asks.
  */
 export class PageDataFile {
   private readonly folder: string;
+  private running = false;
+  private closed = false;
+  /** The copy that still takes parts. */
   private current: { readonly page: number; readonly file: string } | null =
     null;
 
@@ -69,42 +78,49 @@ export class PageDataFile {
     this.folder = path.join(userDataPath, FOLDER);
   }
 
+  /** True while an export or import runs. */
+  get busy(): boolean {
+    return this.running || this.closed;
+  }
+
+  /** The app restarts, which would cut off any further copy. */
+  close(): void {
+    this.closed = true;
+  }
+
   /** Removes what a crash left behind. */
   async clear(): Promise<void> {
     await fs.rm(this.folder, { recursive: true, force: true });
   }
 
-  begin(page: number): Promise<IPageDataResult> {
-    return this.attempt(async () => {
-      await this.discard();
+  async begin(page: number): Promise<IPageDataStart> {
+    if (this.busy) return { busy: true };
+    this.running = true;
+    const name = `${randomBytes(4).toString('hex')}.json`;
+    const file = path.join(this.folder, name);
+    this.current = { page, file };
+    return this.attempt(page, async () => {
       await fs.mkdir(this.folder, { recursive: true, mode: 0o700 });
-      const name = `${randomBytes(4).toString('hex')}.json`;
-      const file = path.join(this.folder, name);
       await fs.writeFile(file, '', { flag: 'wx', mode: 0o600 });
-      this.current = { page, file };
     });
   }
 
   /** A part that cannot be stored takes all before it along. */
   add(page: number, part: unknown): Promise<IPageDataResult> {
-    return this.attempt(async () => {
-      if (this.current?.page !== page) {
-        throw new Error('Another MekStation window started an export.');
+    return this.attempt(page, async () => {
+      if (this.current?.page !== page || typeof part !== 'string') {
+        throw new Error('The page data could not be read.');
       }
-      try {
-        if (typeof part !== 'string') {
-          throw new Error('The page data could not be read.');
-        }
-        await fs.appendFile(this.current.file, part);
-      } catch (error) {
-        await this.drop(page);
-        throw error;
-      }
+      await fs.appendFile(this.current.file, part);
     });
   }
 
+  /** Gives up the page's copy, unless it is in use already. */
   async drop(page: number): Promise<void> {
-    if (this.current?.page === page) await this.discard();
+    const { current } = this;
+    if (current?.page !== page) return;
+    this.current = null;
+    await this.release(current.file);
   }
 
   /** Runs `action` with the page's file, or null, and removes it after. */
@@ -118,23 +134,32 @@ export class PageDataFile {
     try {
       return await action(current.file);
     } finally {
-      await fs.rm(current.file, { force: true });
+      await this.release(current.file);
     }
   }
 
-  private async attempt(step: () => Promise<void>): Promise<IPageDataResult> {
+  private async attempt(
+    page: number,
+    step: () => Promise<void>,
+  ): Promise<IPageDataResult> {
     try {
       await step();
       return { success: true };
     } catch (error) {
       console.error('Page data could not be stored:', error);
+      await this.drop(page);
       return { success: false, error: failureText(error) };
     }
   }
 
-  private async discard(): Promise<void> {
-    const { current } = this;
-    this.current = null;
-    if (current) await fs.rm(current.file, { force: true });
+  private async release(file: string): Promise<void> {
+    try {
+      await fs.rm(file, { force: true });
+    } catch (error) {
+      // The next start empties the folder.
+      console.error('Page data could not be removed:', error);
+    } finally {
+      this.running = false;
+    }
   }
 }

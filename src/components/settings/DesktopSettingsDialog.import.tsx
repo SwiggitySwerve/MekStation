@@ -3,7 +3,7 @@
  * is picked and checked by the main process; this shows what it holds beside
  * what is stored now, and replaces everything only on the player's word.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import {
   Button,
@@ -20,7 +20,12 @@ import type {
   IImportInspection,
 } from './useElectron';
 
-import { importedPageData, sendPageData, type OnPercent } from './pageData';
+import {
+  ALREADY_RUNNING,
+  importedPageData,
+  sendPageData,
+  type OnPercent,
+} from './pageData';
 
 type Ready = Extract<IImportInspection, { status: 'ready' }>;
 
@@ -113,6 +118,15 @@ interface IImporting {
 /** An import from the pick of the file to the restart, and what it shows. */
 export function useImport(api: IElectronAPI | null): IImporting {
   const [state, setState] = useState<State>({ step: 'idle' });
+  const checking = useRef(false);
+
+  // A check that outlives the dialog could drop the next file picked.
+  useEffect(
+    () => () => {
+      if (checking.current) void api?.cancelImport();
+    },
+    [api],
+  );
 
   const choose = async () => {
     if (!api) return;
@@ -122,13 +136,18 @@ export function useImport(api: IElectronAPI | null): IImporting {
       if (picked.status === 'ready') {
         const onPercent = (percent: number) =>
           setState({ step: 'checking', percent });
+        checking.current = true;
         setState(await review(api, picked, onPercent));
       } else if (picked.status === 'failed') {
         setState({ step: 'failed', error: picked.error });
+      } else if (picked.status === 'busy') {
+        setState({ step: 'failed', error: ALREADY_RUNNING });
       } else setState({ step: 'idle' });
     } catch (error) {
       await api.cancelImport();
       setState({ step: 'failed', error: message(error) });
+    } finally {
+      checking.current = false;
     }
   };
 
@@ -143,6 +162,8 @@ export function useImport(api: IElectronAPI | null): IImporting {
       const result = await api.applyImport();
       if (result.status === 'failed') {
         setState({ step: 'failed', error: result.error });
+      } else if (result.status === 'busy') {
+        setState({ step: 'failed', error: ALREADY_RUNNING });
       }
     } catch (error) {
       setState({ step: 'failed', error: message(error) });
@@ -177,7 +198,7 @@ export function JobProgress({
   return (
     <div id={JOB_PROGRESS_ID} className="space-y-1">
       <LoadingState inline message={children} />
-      <p className="text-text-theme-secondary text-xs">{note}</p>
+      <p className="text-text-theme-secondary pl-8 text-xs">{note}</p>
     </div>
   );
 }
@@ -205,21 +226,26 @@ export function ImportData({
         Import Data
       </Button>
 
-      {state.step === 'failed' && (
-        <Notice>
-          Nothing was imported. {state.error} Your data is as it was. Try again,
-          or choose another export file.
-        </Notice>
-      )}
+      {state.step === 'failed' &&
+        (state.error === ALREADY_RUNNING ? (
+          <Notice tone="info" className="items-start">
+            {state.error}
+          </Notice>
+        ) : (
+          <Notice className="items-start">
+            Nothing was imported. {state.error} Your data is as it was. Try
+            again, or choose another export file.
+          </Notice>
+        ))}
 
       {state.step === 'checking' && state.percent !== null && (
-        <JobProgress note="Nothing is imported when you close this.">
+        <JobProgress note="Closing this cancels the import.">
           {`Checking the file: ${state.percent}%`}
         </JobProgress>
       )}
 
       {state.step === 'starting' && (
-        <JobProgress note="The import goes on when you close this.">
+        <JobProgress note="You can close this. The import continues, then MekStation restarts.">
           {state.percent !== null && state.percent < 100
             ? `Reading your data for a backup: ${state.percent}%`
             : 'Saving a backup, then MekStation restarts.'}

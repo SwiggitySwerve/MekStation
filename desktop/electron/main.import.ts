@@ -329,10 +329,8 @@ export class DataImport {
 
   private async once<T>(
     step: () => Promise<T>,
-  ): Promise<T | { status: 'failed'; error: string }> {
-    if (this.busy) {
-      return { status: 'failed', error: 'An import is already running.' };
-    }
+  ): Promise<T | { status: 'busy' } | { status: 'failed'; error: string }> {
+    if (this.busy) return { status: 'busy' };
     this.busy = true;
     try {
       return await step();

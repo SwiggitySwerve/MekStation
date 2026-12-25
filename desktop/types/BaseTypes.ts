@@ -133,6 +133,9 @@ export type IPageDataResult =
   | { readonly success: true }
   | { readonly success: false; readonly error: string };
 
+/** Whether the page may send its data, or another export or import runs */
+export type IPageDataStart = IPageDataResult | { readonly busy: true };
+
 /** Outcome of exporting the player's data to one file */
 export type IExportDataResult =
   | {
@@ -174,11 +177,13 @@ export type IImportInspection =
       readonly soloCampaigns: number;
     }
   | { readonly status: 'cancelled' }
+  | { readonly status: 'busy' }
   | { readonly status: 'failed'; readonly error: string };
 
 /** Outcome of confirming an import */
 export type IImportStartResult =
   | { readonly status: 'restarting' }
+  | { readonly status: 'busy' }
   | { readonly status: 'failed'; readonly error: string };
 
 // ============================================================================

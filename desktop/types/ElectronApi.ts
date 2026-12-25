@@ -11,6 +11,7 @@ import type {
   IImportInspection,
   IImportStartResult,
   IPageDataResult,
+  IPageDataStart,
   IRecentFile,
   ISettingsChangeEvent,
   PageMenuCommand,
@@ -39,7 +40,7 @@ export interface IElectronAPI {
   // What this page keeps in browser storage, handed over in parts: a long
   // history does not fit in one text. `exportData` and `applyImport` use the
   // parts added since the last begin.
-  beginPageData(): Promise<IPageDataResult>;
+  beginPageData(): Promise<IPageDataStart>;
   addPageData(part: string): Promise<IPageDataResult>;
   dropPageData(): Promise<void>;
 

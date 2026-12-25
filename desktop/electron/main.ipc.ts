@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain } from 'electron';
+import { BrowserWindow, ipcMain, type WebContents } from 'electron';
 
 import type { DataImport } from './main.import';
 
@@ -173,7 +173,18 @@ export function setupIpcHandlers({
   });
 
   // Only the page that began adds parts, and only it can use them.
-  ipcMain.handle('page-data:begin', ({ sender }) => pageData.begin(sender.id));
+  const watched = new WeakSet<WebContents>();
+  ipcMain.handle('page-data:begin', ({ sender }) => {
+    const { id } = sender;
+    if (!watched.has(sender)) {
+      watched.add(sender);
+      const gone = () => void pageData.drop(id);
+      sender.on('destroyed', gone);
+      sender.on('did-navigate', gone);
+      sender.on('render-process-gone', gone);
+    }
+    return pageData.begin(id);
+  });
   ipcMain.handle('page-data:add', ({ sender }, part: unknown) =>
     pageData.add(sender.id, part),
   );
@@ -187,15 +198,19 @@ export function setupIpcHandlers({
 
   // The page never names a file here; the main process asks the player.
   ipcMain.handle('import-data:inspect', (event) =>
-    dataImport.inspect(senderWindow(event)),
+    pageData.busy
+      ? { status: 'busy' }
+      : dataImport.inspect(senderWindow(event)),
   );
   ipcMain.handle('import-data:read-page', (event, at: unknown) =>
     dataImport.readPageData(at, senderWindow(event)),
   );
   ipcMain.handle('import-data:apply', (event) =>
-    pageData.use(event.sender.id, (file) =>
-      dataImport.apply(file, senderWindow(event)),
-    ),
+    pageData.use(event.sender.id, async (file) => {
+      const result = await dataImport.apply(file, senderWindow(event));
+      if (result.status === 'restarting') pageData.close();
+      return result;
+    }),
   );
   ipcMain.handle('import-data:cancel', () => dataImport.cancel());
   ipcMain.handle('import-data:pending-page', () =>

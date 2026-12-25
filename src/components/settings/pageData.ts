@@ -12,31 +12,18 @@ function percentOf(done: number, total: number): number {
   return Math.floor((share * 100) / STEP) * STEP;
 }
 
-/** Said when a copy is asked for while another is under way. */
-export const STILL_READING =
-  'Your data is already being read. Try again when that is done.';
-
-/** The app gathers one copy per page, so a second would mix with the first. */
-let sending = false;
+/** Said when an export or import is asked for while another one runs. */
+export const ALREADY_RUNNING =
+  'An export or import is already running. Try again when it is done.';
 
 /**
  * Hands the desktop app what this page keeps in browser storage, in parts, or
- * throws why it could not.
+ * throws why it could not. The app takes one copy at a time.
  */
 export async function sendPageData(
   api: IElectronAPI,
   onPercent: OnPercent,
 ): Promise<void> {
-  if (sending) throw new Error(STILL_READING);
-  sending = true;
-  try {
-    await sendAll(api, onPercent);
-  } finally {
-    sending = false;
-  }
-}
-
-async function sendAll(api: IElectronAPI, onPercent: OnPercent): Promise<void> {
   const { captureBrowserStores, countBrowserRecords } =
     await import('@/services/persistence/cutover/browser');
   const handles = {
@@ -45,6 +32,7 @@ async function sendAll(api: IElectronAPI, onPercent: OnPercent): Promise<void> {
   };
   const total = await countBrowserRecords(handles);
   const begun = await api.beginPageData();
+  if ('busy' in begun) throw new Error(ALREADY_RUNNING);
   if (!begun.success) throw new Error(begun.error);
   try {
     const captured = await captureBrowserStores(handles, {

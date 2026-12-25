@@ -96,18 +96,4 @@ describe('desktop data export', () => {
     });
     expect(mockShowSaveDialog).not.toHaveBeenCalled();
   });
-
-  it('runs one export at a time', async () => {
-    let pick!: (value: object) => void;
-    mockShowSaveDialog.mockReturnValue(new Promise((r) => (pick = r)));
-    const first = run();
-    await expect(run()).resolves.toEqual({
-      status: 'failed',
-      error: 'An export is already running.',
-    });
-    pick({ canceled: true, filePath: '' });
-    await first;
-    mockShowSaveDialog.mockResolvedValue({ canceled: true, filePath: '' });
-    await expect(run()).resolves.toEqual({ status: 'cancelled' });
-  });
 });

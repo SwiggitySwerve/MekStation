@@ -17,8 +17,6 @@ interface IExportDataContext {
   readonly userDataPath: string;
 }
 
-let running = false;
-
 /**
  * Exports the player's data to a file they pick here. The page never names
  * the file, so it cannot use the export to write somewhere else.
@@ -30,7 +28,6 @@ export async function exportData({
   settings,
   ...sources
 }: IExportDataContext): Promise<IExportDataResult> {
-  if (running) return failed('An export is already running.');
   if (!ownerWindow || !databases || !settings) {
     return failed('MekStation is still starting. Try again in a moment.');
   }
@@ -38,7 +35,6 @@ export async function exportData({
     return failed('The page data could not be read.');
   }
 
-  running = true;
   let target: string | undefined;
   try {
     const { canceled, filePath } = await dialog.showSaveDialog(ownerWindow, {
@@ -56,8 +52,6 @@ export async function exportData({
   } catch (error) {
     console.error('Data export failed:', error);
     return failed(failureText(error, target));
-  } finally {
-    running = false;
   }
 }
 

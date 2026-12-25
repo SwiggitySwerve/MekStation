@@ -202,7 +202,7 @@ function DesktopSettingsFooter({
 }): React.ReactElement {
   if (nothingToSave) {
     return (
-      <Button variant="secondary" onClick={onClose} disabled={isSaving}>
+      <Button variant="ghost" onClick={onClose} disabled={isSaving}>
         Close
       </Button>
     );

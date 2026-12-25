@@ -11,7 +11,7 @@ import {
   JobProgress,
   useImport,
 } from './DesktopSettingsDialog.import';
-import { sendPageData, STILL_READING } from './pageData';
+import { sendPageData, ALREADY_RUNNING } from './pageData';
 
 type Outcome = Exclude<IExportDataResult, { status: 'cancelled' }>;
 
@@ -62,7 +62,7 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
         </Button>
 
         {exporting && (
-          <JobProgress note="The export goes on when you close this.">
+          <JobProgress note="You can close this. The export continues.">
             {percent < 100
               ? `Reading your data: ${percent}%`
               : 'Writing the file. A long history takes a while.'}
@@ -70,10 +70,14 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
         )}
 
         {outcome?.status === 'failed' &&
-          (outcome.error === STILL_READING ? (
-            <Notice tone="info">{outcome.error}</Notice>
+          (outcome.error === ALREADY_RUNNING ? (
+            <Notice tone="info" className="items-start">
+              {outcome.error}
+            </Notice>
           ) : (
-            <Notice>The export failed. {outcome.error}</Notice>
+            <Notice className="items-start">
+              The export failed. {outcome.error}
+            </Notice>
           ))}
         {outcome?.status === 'saved' && (
           <>

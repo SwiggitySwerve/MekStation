@@ -6,6 +6,7 @@ import { crc32, inflateRawSync } from 'zlib';
 
 import { DEFAULT_DESKTOP_SETTINGS } from '../../../types/BaseTypes';
 import { exportUserData, IExportSources } from '../dataExport';
+import { failureText } from '../pageDataFile';
 
 /** Reads a zip through its central directory, checking sizes and checksums. */
 async function readZip(file: string): Promise<Map<string, Buffer>> {
@@ -306,6 +307,25 @@ describe('exportUserData', () => {
       'userData',
     ]);
     expect(await fs.readdir(userDataPath)).not.toContain('export-staging');
+  });
+
+  it.each([
+    ['a file that is no database', true],
+    ['a database it cannot open', false],
+  ])('calls %s damaged: %s', async (what, damaged) => {
+    const main = path.join(root, 'odd', 'odd.db');
+    await fs.mkdir(path.dirname(main));
+    if (damaged) await fs.writeFile(main, 'no database '.repeat(500));
+    else await fs.mkdir(main);
+    const error = await exportUserData(
+      { ...sources, databases: { ...sources.databases, main } },
+      destination,
+    ).catch((reason: unknown) => reason);
+    expect(failureText(error)).toBe(
+      damaged
+        ? 'Campaigns, units and pilots could not be read. The stored data may be damaged.'
+        : 'MekStation could not use one of its files. Restart MekStation and try again.',
+    );
   });
 
   it('refuses a copy that SQLite can read but reports as damaged', async () => {

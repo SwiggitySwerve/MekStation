@@ -52,18 +52,47 @@ describe('PageDataFile', () => {
     expect(await left()).toEqual([]);
   });
 
-  it('starts anew for the page that begins last', async () => {
+  it('holds one copy at a time, for every page, until it was used', async () => {
+    const busy = { busy: true };
     await data.begin(1);
     await data.add(1, 'one');
-    await data.begin(2);
-    await data.add(2, 'two');
-    expect(await data.add(1, 'more')).toEqual({
-      success: false,
-      error: 'Another MekStation window started an export.',
+    expect(await data.begin(1)).toEqual(busy);
+    expect(await data.begin(2)).toEqual(busy);
+    expect(await data.add(2, 'two')).toMatchObject({ success: false });
+    await data.drop(2);
+    await data.use(1, async (file) => {
+      expect(await fs.readFile(String(file), 'utf8')).toBe('one');
+      await data.drop(1);
+      expect(data.busy).toBe(true);
+      expect(await data.begin(1)).toEqual(busy);
+      expect(await data.begin(2)).toEqual(busy);
     });
+    expect(data.busy).toBe(false);
+    expect(await data.begin(2)).toEqual({ success: true });
+  });
+
+  it('is free again after a copy that failed, was lost or was given up', async () => {
+    await data.begin(1);
+    await data
+      .use(1, () => Promise.reject(new Error('no')))
+      .catch(() => undefined);
+    expect(data.busy).toBe(false);
+    await data.begin(1);
+    await data.add(1, { not: 'text' });
+    expect(data.busy).toBe(false);
+    await data.begin(1);
     await data.drop(1);
-    expect(await textOf(1)).toBeNull();
-    expect(await textOf(2)).toBe('two');
+    expect(data.busy).toBe(false);
+    await fs.writeFile(path.join(root, 'file'), '');
+    const nowhere = new PageDataFile(path.join(root, 'file'));
+    expect(await nowhere.begin(1)).toMatchObject({ success: false });
+    expect(nowhere.busy).toBe(false);
+  });
+
+  it('takes no copy once the app is about to restart', async () => {
+    await data.begin(1);
+    await data.use(1, async () => data.close());
+    expect(await data.begin(1)).toEqual({ busy: true });
   });
 
   it('drops an export given up, and clears what a crash left', async () => {

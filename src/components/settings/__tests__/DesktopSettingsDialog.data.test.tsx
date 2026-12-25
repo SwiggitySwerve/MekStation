@@ -1,5 +1,4 @@
 import {
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -14,6 +13,7 @@ import type {
   IExportDataResult,
   IImportInspection,
   IPageDataResult,
+  IPageDataStart,
 } from '../useElectron';
 
 import { DataTab } from '../DesktopSettingsDialog.tabs';
@@ -22,6 +22,9 @@ interface ICaptureCall {
   readonly write: (part: string) => Promise<void>;
   readonly onProgress: (records: number) => void;
 }
+
+const RUNNING =
+  'An export or import is already running. Try again when it is done.';
 
 const mockCapture = jest.fn();
 const mockRead = jest.fn();
@@ -39,7 +42,7 @@ function pageData() {
   return {
     sent: () => parts?.join('') ?? null,
     api: {
-      beginPageData: jest.fn(async (): Promise<IPageDataResult> => {
+      beginPageData: jest.fn(async (): Promise<IPageDataStart> => {
         parts = [];
         return { success: true };
       }),
@@ -140,7 +143,7 @@ describe('Export Data', () => {
       expect(button).toHaveAccessibleDescription(/Reading your data: 45%/);
     }
     expect(
-      screen.getByText('The export goes on when you close this.'),
+      screen.getByText('You can close this. The export continues.'),
     ).toBeInTheDocument();
     finish();
     await waitFor(() =>
@@ -148,30 +151,17 @@ describe('Export Data', () => {
     );
   });
 
-  it('sends one copy at a time, also after the dialog was closed and opened again', async () => {
-    let finish!: () => void;
-    mockCapture.mockImplementationOnce(async ({ write }: ICaptureCall) => {
-      await write('{"units":');
-      await new Promise<void>((resolve) => (finish = resolve));
-      await write('["atlas"]}');
-      return { ok: true };
-    });
-    const first = show({ status: 'cancelled' });
-    await waitFor(() => expect(finish).toBeDefined());
-    cleanup();
-
-    const second = show({ status: 'cancelled' }, first.page);
-    expect(
-      await screen.findByText(
-        'Your data is already being read. Try again when that is done.',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    finish();
-    await waitFor(() =>
-      expect(first.exported).toEqual(['{"units":["atlas"]}']),
+  it('waits its turn while another export or import runs', async () => {
+    const page = pageData();
+    page.api.beginPageData.mockResolvedValue({ busy: true });
+    const { exportData } = show({ status: 'cancelled' }, page);
+    expect((await screen.findByText(RUNNING)).closest('[role]')).toHaveRole(
+      'status',
     );
-    expect(second.exportData).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(page.api.addPageData).not.toHaveBeenCalled();
+    expect(page.api.dropPageData).not.toHaveBeenCalled();
+    expect(exportData).not.toHaveBeenCalled();
   });
 
   it('exports nothing when a part could not be stored', async () => {
@@ -227,9 +217,11 @@ describe('Import Data', () => {
       }),
       cancelImport: jest.fn(async () => undefined),
     };
-    render(<DataTab {...({ api } as unknown as TabContentProps)} />);
+    const { unmount } = render(
+      <DataTab {...({ api } as unknown as TabContentProps)} />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Import Data' }));
-    return api;
+    return Object.assign(api, { close: unmount });
   }
 
   const ready: IImportInspection = {
@@ -343,6 +335,54 @@ describe('Import Data', () => {
       'Nothing was imported. The page data in the file is damaged.',
     );
     expect(api.cancelImport).toHaveBeenCalled();
+  });
+
+  it('drops the file when the dialog closes during its check, but not once the backup runs', async () => {
+    const reading = open(ready);
+    mockRead.mockImplementation(
+      async (source: (at: number) => Promise<Uint8Array>) => {
+        await source(0);
+        return new Promise(() => {});
+      },
+    );
+    expect(
+      await screen.findByText('Closing this cancels the import.'),
+    ).toBeInTheDocument();
+    expect(reading.cancelImport).not.toHaveBeenCalled();
+    reading.close();
+    expect(reading.cancelImport).toHaveBeenCalledTimes(1);
+
+    const replacing = open(ready);
+    replacing.addPageData.mockReturnValue(new Promise(() => {}));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Replace Everything' }),
+    );
+    expect(
+      await screen.findByText(
+        'You can close this. The import continues, then MekStation restarts.',
+      ),
+    ).toBeInTheDocument();
+    replacing.close();
+    expect(replacing.cancelImport).not.toHaveBeenCalled();
+  });
+
+  it('waits its turn while another export or import runs', async () => {
+    const early = open({ status: 'busy' });
+    expect((await screen.findByText(RUNNING)).closest('[role]')).toHaveRole(
+      'status',
+    );
+    early.close();
+
+    const late = open(ready);
+    late.beginPageData.mockResolvedValue({ busy: true });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Replace Everything' }),
+    );
+    expect((await screen.findByText(RUNNING)).closest('[role]')).toHaveRole(
+      'status',
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(late.applyImport).not.toHaveBeenCalled();
   });
 
   it('changes nothing when the backup cannot be written', async () => {
