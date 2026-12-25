@@ -13,7 +13,7 @@ import { readBattleOpening } from '@/utils/gameplay/battleOpening';
 import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDamage';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
-import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
+import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
 import { seedTurnLimitByDamage } from '@/utils/gameplay/turnLimitOutcome';
 

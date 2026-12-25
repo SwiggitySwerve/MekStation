@@ -59,7 +59,7 @@ import {
   minefieldSettingSchema,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
-import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
+import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
 import { logger } from '@/utils/logger';
 
 import type { CoopUnitRecord, CoopUnitRecords } from './coopMissionAdmission';

@@ -16,7 +16,7 @@ import { readBattleDeployment } from '../deployPlacement';
 import { seedEcmLineRule } from '../electronicWarfare/lineRule';
 import { withBattleCoreLegDamage } from '../movement/runtimeLegDamage';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
-import { seedRetreatVictory } from '../objectives/retreatVictory';
+import { seedRetreatVictory } from '../objectives/retreatCondition';
 import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
 import { seedTurnLimitByDamage } from '../turnLimitOutcome';
