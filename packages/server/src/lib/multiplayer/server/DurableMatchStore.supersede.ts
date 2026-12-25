@@ -166,12 +166,9 @@ export function supersedeMatchStoreFrom(
   matchId: string,
   fromSequence: number,
   at: string,
-  mode: 'rewind' | 'coordinated-replacement' = 'rewind',
 ): void {
   db.transaction(() => {
-    // The coordinated correction owns its delivered slot and must be
-    // able to adopt it or update it in place in the enclosing transaction.
-    if (mode === 'rewind') archiveCutOutcome(db, matchId, fromSequence, at);
+    archiveCutOutcome(db, matchId, fromSequence, at);
     db.prepare(`DELETE FROM mp_viewer_delivery WHERE match_id = ?`).run(
       matchId,
     );
