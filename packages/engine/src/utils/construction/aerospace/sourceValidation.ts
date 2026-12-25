@@ -84,10 +84,13 @@ export function assessAerospaceSource(
   const errors = [
     ...validateAerospaceSourceIntroYears(s, validationYear),
     ...aerospaceSourceMixedTechnologyErrors(s),
-    ...c3NetworkErrors(collectSourceEquipmentLines(s)),
   ];
   const capital = advanced(s);
   const small = large(s);
+  // Fighters and fixed-wing support only; see c3NetworkErrors.
+  if (!capital && !small) {
+    errors.push(...c3NetworkErrors(collectSourceEquipmentLines(s)));
+  }
   const bays = aerospaceBays(s.transporters ?? [], sourceClan(s));
   let measuredWeight: number | undefined;
   if (isNativeDocument(s)) {

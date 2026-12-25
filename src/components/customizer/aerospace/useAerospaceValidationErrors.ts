@@ -94,9 +94,11 @@ export function useAerospaceValidationErrors(): AerospaceValidationError[] {
               }
             : undefined,
       }),
-      ...c3NetworkErrors(equipment.map((mount) => mount.equipmentId)).map(
-        (message) => ({ ruleId: 'VAL-AERO-NETWORK', message }),
-      ),
+      // Not for small craft; see c3NetworkErrors.
+      ...(isSmallCraft
+        ? []
+        : c3NetworkErrors(equipment.map((mount) => mount.equipmentId))
+      ).map((message) => ({ ruleId: 'VAL-AERO-NETWORK', message })),
     ],
     [
       tonnage,

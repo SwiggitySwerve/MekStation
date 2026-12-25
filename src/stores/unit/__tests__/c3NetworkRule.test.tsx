@@ -72,11 +72,12 @@ it.each([
   );
 });
 
-it('sends a fighter with two Nova CEWS to the Equipment tab', () => {
+function novaCraft(isSmallCraft: boolean) {
   const store = createNewAerospaceStore({
-    name: 'Nova Fighter',
-    tonnage: 50,
+    name: 'Nova Craft',
+    tonnage: isSmallCraft ? 150 : 50,
     techBase: TechBase.CLAN,
+    isSmallCraft,
   });
   const { result } = renderHook(() => useAerospaceValidationErrors(), {
     wrapper: ({ children }: { children: React.ReactNode }) => (
@@ -90,10 +91,24 @@ it('sends a fighter with two Nova CEWS to the Equipment tab', () => {
       ({ ruleId }) => ruleId === 'VAL-AERO-NETWORK',
     );
   const nova = item('nova-combined-electronic-warfare-system-cews');
-  act(() => void store.getState().addEquipment(nova));
+  const mountNova = () => act(() => void store.getState().addEquipment(nova));
+  return { store, issues, mountNova };
+}
+
+it('accepts a small craft with two Nova CEWS', () => {
+  const { store, issues, mountNova } = novaCraft(true);
+  mountNova();
+  mountNova();
+  expect(store.getState().equipment).toHaveLength(2);
+  expect(issues()).toEqual([]);
+});
+
+it('sends a fighter with two Nova CEWS to the Equipment tab', () => {
+  const { issues, mountNova } = novaCraft(false);
+  mountNova();
   expect(issues()).toEqual([]);
 
-  act(() => void store.getState().addEquipment(nova));
+  mountNova();
   expect(issues()).toEqual([
     expect.objectContaining({
       message:

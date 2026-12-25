@@ -80,7 +80,8 @@ ammunition. Catalog metadata and its normalization are consumed unchanged.
 
 `c3NetworkErrors` (`packages/engine/src/utils/equipment/c3Equipment.ts`) owns
 the rule that a unit mounts one C3 network, for 'Mechs (VAL-BM-019), vehicles,
-aerospace craft and battle armor. Pinned MegaMek `48fcb2f64`
+fighters, fixed-wing support and battle armor. Pinned MegaMek `48fcb2f64`
 `TestEntity.java:1703-1709,1773-1779,1828-1831`: all slaves count as one, each
 C3i and each Nova CEWS counts, and masters count only beside one of those
-without a slave. ProtoMechs and infantry are exempt there.
+without a slave. ProtoMechs, infantry, small craft, DropShips and capital craft
+are exempt there.

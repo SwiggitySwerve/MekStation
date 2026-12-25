@@ -112,9 +112,9 @@ describe('unit families', () => {
     if (!parsed.success) throw new Error(JSON.stringify(parsed.error));
     return [...handler.validate(parsed.data.unit).errors];
   };
-  const craft = (equipment: string[]): string[] =>
+  const craft = (equipment: string[], unitType = 'Aero'): string[] =>
     validateAerospaceSource({
-      unitType: 'Aero',
+      unitType,
       tonnage: 50,
       year: 3100,
       type: 'Clan Level 3',
@@ -144,6 +144,24 @@ describe('unit families', () => {
       refused('Nova CEWS and Nova CEWS'),
     );
   });
+
+  it.each(['ConvFighter', 'FixedWingSupport'])(
+    'refuses a %s with two Nova CEWS',
+    (unitType) => {
+      expect(network(craft(['NovaCEWS', 'NovaCEWS'], unitType))).toEqual(
+        refused('Nova CEWS and Nova CEWS'),
+      );
+    },
+  );
+
+  // TestSmallCraft.java:664 and TestAdvancedAerospace.java:695 replace the
+  // shared check without calling it.
+  it.each(['SmallCraft', 'Dropship', 'Jumpship', 'Warship', 'SpaceStation'])(
+    'accepts a %s with two Nova CEWS',
+    (unitType) => {
+      expect(network(craft(['NovaCEWS', 'NovaCEWS'], unitType))).toEqual([]);
+    },
+  );
 
   it('refuses battle armor with both of its C3 systems', () => {
     expect(network(suit(['ISBC3i']))).toEqual([]);

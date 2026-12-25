@@ -124,8 +124,9 @@ function c3NetworkPart(name: string): string | undefined {
  * TestEntity.java:1703-1709,1773-1779,1828-1831). All slaves count as one and
  * cover the masters; each C3i and each Nova CEWS counts, so two of them are
  * refused as well. Masters alone never are. Naval C3 is no part of the rule.
- * ProtoMechs and infantry have none: TestProtoMek.java:296 and TestInfantry do
- * not run the shared check.
+ * ProtoMechs, infantry, small craft and larger craft have none:
+ * TestProtoMek.java:296, TestInfantry, TestSmallCraft.java:664 and
+ * TestAdvancedAerospace.java:695 do not run the shared check.
  */
 export function c3NetworkErrors(equipmentNames: readonly string[]): string[] {
   const parts = equipmentNames.flatMap((name) => c3NetworkPart(name) ?? []);
