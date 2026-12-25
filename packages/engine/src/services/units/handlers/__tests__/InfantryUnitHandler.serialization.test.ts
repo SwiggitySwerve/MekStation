@@ -4,29 +4,15 @@
  * Comprehensive tests for Infantry BLK parsing, validation, calculations, and serialization
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  InfantryArmorKit,
-  InfantrySpecialization,
-} from '@/types/unit/PersonnelInterfaces';
-import { calculateInfantryBVFromUnit } from '@/utils/construction/infantry';
 
 import {
   InfantryUnitHandler,
   createInfantryHandler,
 } from '../InfantryUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createJumpInfantryDocument,
-  createMechanizedInfantryDocument,
-  createFieldGunInfantryDocument,
-  createAntiMechInfantryDocument,
-  createAugmentedInfantryDocument,
-  createClanInfantryDocument,
-} from './InfantryUnitHandler.test-helpers';
+import { createMockBlkDocument } from './InfantryUnitHandler.test-helpers';
 
 describe('InfantryUnitHandler', () => {
   let handler: InfantryUnitHandler;
@@ -40,16 +26,6 @@ describe('InfantryUnitHandler', () => {
   // ==========================================================================
 
   describe('serialize', () => {
-    it('should serialize successfully', () => {
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const serializeResult = handler.serialize(parseResult.data!.unit);
-      expect(serializeResult.success).toBe(true);
-      expect(serializeResult.data?.serialized).toBeDefined();
-    });
-
     it('should include unit type in serialized output', () => {
       const doc = createMockBlkDocument();
       const parseResult = handler.parse(doc);

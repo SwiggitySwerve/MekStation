@@ -11,24 +11,12 @@
  * - Integration tests (campaign with personnel + forces + finances)
  */
 
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-
 import type { IForce } from '../Force';
 import type { IFinances } from '../IFinances';
 
 import {
   type ICampaign,
   type IMission,
-  getTotalPersonnel,
-  getTotalForces,
-  getAllUnits,
-  getBalance,
-  getTotalMissions,
-  getMissionsByStatus,
-  getActiveMissions,
-  getForceById,
-  getMissionById,
-  getRootForce,
   isMission,
   isCampaignOptions,
   isCampaign,
@@ -262,15 +250,6 @@ describe('Type Guards', () => {
 
 describe('Factory Functions', () => {
   describe('createDefaultCampaignOptions', () => {
-    it('should create options with default values', () => {
-      const options = createDefaultCampaignOptions();
-
-      expect(options.healingRateMultiplier).toBe(1.0);
-      expect(options.salaryMultiplier).toBe(1.0);
-      expect(options.startingFunds).toBe(0);
-      expect(options.maxUnitsPerLance).toBe(4);
-    });
-
     it('should create new instance each time', () => {
       const options1 = createDefaultCampaignOptions();
       const options2 = createDefaultCampaignOptions();

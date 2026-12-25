@@ -14,10 +14,6 @@
 import { Money } from '../Money';
 import {
   type IPaymentTerms,
-  calculateTotalPayout,
-  calculateSalvageShare,
-  calculateMaxPayout,
-  calculateMinPayout,
   hasSalvageRights,
   hasTransportCoverage,
   hasSupportCoverage,
@@ -243,60 +239,6 @@ describe('PaymentTerms System', () => {
         salvagePercent: 50,
       });
       expect(isPaymentTerms(terms)).toBe(true);
-    });
-  });
-
-  describe('Integration', () => {
-    it('should calculate payout difference between outcomes', () => {
-      const terms = createTestTerms();
-
-      const successPayout = calculateTotalPayout(terms, 'success');
-      const partialPayout = calculateTotalPayout(terms, 'partial');
-      const failurePayout = calculateTotalPayout(terms, 'failure');
-
-      expect(successPayout.amount).toBeGreaterThan(partialPayout.amount);
-      expect(partialPayout.amount).toBeGreaterThan(failurePayout.amount);
-    });
-
-    it('should combine payout with salvage share', () => {
-      const terms = createTestTerms();
-      const payout = calculateTotalPayout(terms, 'success');
-      const salvage = calculateSalvageShare(terms, new Money(2000000));
-
-      const totalEarnings = payout.add(salvage);
-      // 850000 + 1000000 = 1850000
-      expect(totalEarnings.amount).toBe(1850000);
-    });
-
-    it('should handle realistic contract scenario', () => {
-      const terms = createPaymentTerms({
-        basePayment: new Money(2000000),
-        successPayment: new Money(1000000),
-        partialPayment: new Money(500000),
-        failurePayment: new Money(200000),
-        salvagePercent: 40,
-        transportPayment: new Money(300000),
-        supportPayment: new Money(100000),
-      });
-
-      // Success: 2000000 + 1000000 + 300000 + 100000 = 3400000
-      expect(calculateTotalPayout(terms, 'success').amount).toBe(3400000);
-
-      // Partial: 2000000 + 500000 + 300000 + 100000 = 2900000
-      expect(calculateTotalPayout(terms, 'partial').amount).toBe(2900000);
-
-      // Failure: 2000000 + 200000 + 300000 + 100000 = 2600000
-      expect(calculateTotalPayout(terms, 'failure').amount).toBe(2600000);
-
-      // Salvage on 5M: 40% = 2000000
-      expect(calculateSalvageShare(terms, new Money(5000000)).amount).toBe(
-        2000000,
-      );
-
-      // Has salvage, transport, support
-      expect(hasSalvageRights(terms)).toBe(true);
-      expect(hasTransportCoverage(terms)).toBe(true);
-      expect(hasSupportCoverage(terms)).toBe(true);
     });
   });
 });

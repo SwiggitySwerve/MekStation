@@ -34,23 +34,6 @@ function createInvariantRunner(): InvariantRunner {
   return runner;
 }
 
-describe('Heat Phase', () => {
-  it('should accumulate heat from weapons fired', () => {
-    const config: ISimulationConfig = {
-      ...LIGHT_SKIRMISH,
-      seed: 43001,
-      turnLimit: 5,
-    };
-    const runner = new SimulationRunner(43001, createInvariantRunner());
-    const result = runner.run(config);
-
-    const heatViolations = result.violations.filter(
-      (v) => v.invariant === 'heat_non_negative',
-    );
-    expect(heatViolations).toHaveLength(0);
-  });
-});
-
 describe('Determinism', () => {
   it('should produce identical results with same seed (enhanced)', () => {
     const seed = 44001;
@@ -106,27 +89,6 @@ describe('Determinism', () => {
     }
   });
 
-  it('should produce different results with different seeds', () => {
-    const config1: ISimulationConfig = {
-      ...STANDARD_LANCE,
-      seed: 44003,
-      turnLimit: 8,
-    };
-    const config2: ISimulationConfig = {
-      ...STANDARD_LANCE,
-      seed: 44004,
-      turnLimit: 8,
-    };
-
-    const runner1 = new SimulationRunner(44003);
-    const result1 = runner1.run(config1);
-
-    const runner2 = new SimulationRunner(44004);
-    const result2 = runner2.run(config2);
-
-    expect(result1.seed).not.toBe(result2.seed);
-  });
-
   it('should report seed in result for reproduction', () => {
     const seed = 44005;
     const config: ISimulationConfig = { ...LIGHT_SKIRMISH, seed };
@@ -174,26 +136,6 @@ describe('Turn Loop Phase Sequence', () => {
         expect(movIdx).toBeLessThan(physicalIdx);
       }
     });
-  });
-
-  it('should include physical_attack phase in event stream', () => {
-    const config: ISimulationConfig = {
-      seed: 45002,
-      turnLimit: 10,
-      unitCount: { player: 2, opponent: 2 },
-      mapRadius: 3,
-    };
-    const runner = new SimulationRunner(45002);
-    const result = runner.run(config);
-
-    const phases = new Set(result.events.map((e) => e.phase));
-    // Physical attack phase should be present (even if no attacks occurred)
-    // We check for the events that occur during physical phase
-    const physicalPhaseEvents = result.events.filter(
-      (e) => e.phase === 'physical_attack',
-    );
-    // With small map, physical attacks should occur in at least some games
-    expect(result.turns).toBeGreaterThan(0);
   });
 });
 

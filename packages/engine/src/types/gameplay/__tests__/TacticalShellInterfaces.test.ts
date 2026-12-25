@@ -29,30 +29,5 @@ describe('TacticalShellInterfaces', () => {
       expect(state.activeContext.pinnedDrawerId).toBeNull();
       expect(state.opponentVisibilityScopes).toEqual({});
     });
-
-    it('keeps the three unit references independent (not aliases)', () => {
-      // Gate 4: selectedUnit / activeUnit / inspectedUnit MUST be three
-      // independent fields. Setting one MUST NOT implicitly set another.
-      // (This test exercises the shape; mutators that maintain the
-      // invariant ship with PR-B when the shell wraps GameplayLayout.)
-      const state = createDefaultShellState('player-1');
-      const mutated = {
-        ...state,
-        selectedUnit: 'unit-a',
-      };
-
-      expect(mutated.selectedUnit).toBe('unit-a');
-      expect(mutated.activeUnit).toBeNull();
-      expect(mutated.inspectedUnit).toBeNull();
-    });
-
-    it('starts with an empty per-opponent scope map', () => {
-      // Gate 1: viewerPlayerId + opponentVisibilityScopes ship from day
-      // one but are empty for a single-viewer match (no opponents tracked
-      // means no per-opponent redaction needed). Multi-viewer matches
-      // populate the map at session start.
-      const state = createDefaultShellState('player-1');
-      expect(Object.keys(state.opponentVisibilityScopes)).toEqual([]);
-    });
   });
 });

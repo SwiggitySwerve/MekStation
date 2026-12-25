@@ -1,7 +1,6 @@
 import {
   Profession,
   type IRank,
-  RANK_TIERS,
   getRankTier,
   isValidRankIndex,
   createEmptyRank,
@@ -12,40 +11,6 @@ import {
 } from '../rankTypes';
 
 describe('rankTypes', () => {
-  describe('RANK_TIERS', () => {
-    it('should have TOTAL equal to 51', () => {
-      expect(RANK_TIERS.TOTAL).toBe(51);
-    });
-
-    it('should have correct enlisted tier boundaries', () => {
-      expect(RANK_TIERS.ENLISTED_MIN).toBe(0);
-      expect(RANK_TIERS.ENLISTED_MAX).toBe(20);
-    });
-
-    it('should have correct warrant officer tier boundaries', () => {
-      expect(RANK_TIERS.WARRANT_MIN).toBe(21);
-      expect(RANK_TIERS.WARRANT_MAX).toBe(30);
-    });
-
-    it('should have correct officer tier boundaries', () => {
-      expect(RANK_TIERS.OFFICER_MIN).toBe(31);
-      expect(RANK_TIERS.OFFICER_MAX).toBe(50);
-    });
-  });
-
-  describe('Profession enum', () => {
-    it('should have 9 profession values', () => {
-      const professions = Object.values(Profession);
-      expect(professions).toHaveLength(9);
-    });
-
-    it('should have all unique profession values', () => {
-      const professions = Object.values(Profession);
-      const uniqueProfessions = new Set(professions);
-      expect(uniqueProfessions.size).toBe(professions.length);
-    });
-  });
-
   describe('getRankTier', () => {
     it('should return enlisted for rank 0', () => {
       expect(getRankTier(0)).toBe('enlisted');

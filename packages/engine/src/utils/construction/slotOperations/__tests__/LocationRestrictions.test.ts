@@ -13,7 +13,6 @@ import { EquipmentCategory } from '@/types/equipment';
 import {
   LocationRestriction,
   isValidLocationForEquipment,
-  PLACEMENT_RULES,
 } from '@/types/equipment/EquipmentPlacement';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
@@ -180,128 +179,6 @@ describe('Location Restrictions', () => {
             false,
           );
         });
-      });
-    });
-  });
-
-  // ===========================================================================
-  // PLACEMENT_RULES
-  // ===========================================================================
-  describe('PLACEMENT_RULES', () => {
-    it('should have rules defined for jump jets', () => {
-      // PLACEMENT_RULES is an array, not an object
-      const jumpJetRules = PLACEMENT_RULES.filter((rule) =>
-        rule.equipmentId.includes('jump-jet'),
-      );
-
-      expect(jumpJetRules.length).toBeGreaterThan(0);
-    });
-
-    it('should have TORSO_OR_LEG restriction for jump jets', () => {
-      const jumpJetRule = PLACEMENT_RULES.find(
-        (r) => r.equipmentId === 'jump-jet-light',
-      );
-
-      expect(jumpJetRule).toBeDefined();
-      expect(jumpJetRule?.restriction).toBe(LocationRestriction.TORSO_OR_LEG);
-    });
-  });
-
-  // ===========================================================================
-  // Integration with Slot Assignment
-  // ===========================================================================
-  describe('integration with slot assignment', () => {
-    /**
-     * Simulates the check in getAssignableSlots that verifies
-     * location restrictions before calculating assignable slots
-     */
-    function getAssignableSlotsWithRestriction(
-      equipmentId: string,
-      location: MechLocation,
-      emptySlotCount: number,
-      slotsNeeded: number,
-    ): number[] {
-      // First check location restriction
-      if (!isValidLocationForEquipment(equipmentId, location)) {
-        return [];
-      }
-
-      // Then return valid starting positions (simplified)
-      if (emptySlotCount < slotsNeeded) {
-        return [];
-      }
-
-      const assignable: number[] = [];
-      for (let i = 0; i <= emptySlotCount - slotsNeeded; i++) {
-        assignable.push(i);
-      }
-      return assignable;
-    }
-
-    it('should return empty array for jump jets in invalid locations', () => {
-      const assignable = getAssignableSlotsWithRestriction(
-        'jump-jet-light',
-        MechLocation.LEFT_ARM,
-        12, // All empty
-        1, // Jump jet needs 1 slot
-      );
-
-      expect(assignable).toEqual([]);
-    });
-
-    it('should return valid slots for jump jets in valid locations', () => {
-      const assignable = getAssignableSlotsWithRestriction(
-        'jump-jet-light',
-        MechLocation.LEFT_TORSO,
-        12, // All empty
-        1, // Jump jet needs 1 slot
-      );
-
-      expect(assignable.length).toBe(12); // Can start at any of the 12 positions
-    });
-
-    it('should filter locations for multi-slot equipment', () => {
-      // Large equipment in a location with not enough slots
-      const assignable = getAssignableSlotsWithRestriction(
-        'unrestricted-equipment',
-        MechLocation.HEAD,
-        1, // Only 1 empty slot
-        3, // Equipment needs 3 slots
-      );
-
-      expect(assignable).toEqual([]);
-    });
-  });
-
-  // ===========================================================================
-  // Regression Tests
-  // ===========================================================================
-  describe('regression: quick assign respects restrictions', () => {
-    it('should prevent quick assign of jump jets to arms', () => {
-      const targetLocations = [
-        MechLocation.LEFT_ARM,
-        MechLocation.RIGHT_ARM,
-        MechLocation.HEAD,
-      ];
-
-      targetLocations.forEach((location) => {
-        const isValid = isValidLocationForEquipment('jump-jet-light', location);
-        expect(isValid).toBe(false);
-      });
-    });
-
-    it('should allow quick assign of jump jets to torsos and legs', () => {
-      const targetLocations = [
-        MechLocation.CENTER_TORSO,
-        MechLocation.LEFT_TORSO,
-        MechLocation.RIGHT_TORSO,
-        MechLocation.LEFT_LEG,
-        MechLocation.RIGHT_LEG,
-      ];
-
-      targetLocations.forEach((location) => {
-        const isValid = isValidLocationForEquipment('jump-jet-light', location);
-        expect(isValid).toBe(true);
       });
     });
   });

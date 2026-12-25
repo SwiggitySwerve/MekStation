@@ -5,24 +5,15 @@
  */
 
 import { VTOLLocation } from '@/types/construction/UnitLocation';
-import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType, IVTOL } from '@/types/unit/VehicleInterfaces';
 
 import { type VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
 // ============================================================================
 import {
   createMockBlkDocument,
-  createChinTurretVTOLDocument,
   createScoutVTOLDocument,
-  createHeavyVTOLDocument,
-  createClanVTOLDocument,
-  createOverweightVTOLDocument,
   createNoMovementVTOLDocument,
-  createCustomRotorVTOLDocument,
-  createExcessiveRotorArmorDocument,
 } from './VTOLUnitHandler.test-helpers';
 
 describe('VTOLUnitHandler', () => {
@@ -43,17 +34,6 @@ describe('VTOLUnitHandler', () => {
 
     it('should have correct display name', () => {
       expect(handler.displayName).toBe('VTOL');
-    });
-
-    it('should return VTOL locations', () => {
-      const locations = handler.getLocations();
-      expect(locations).toContain(VTOLLocation.FRONT);
-      expect(locations).toContain(VTOLLocation.LEFT);
-      expect(locations).toContain(VTOLLocation.RIGHT);
-      expect(locations).toContain(VTOLLocation.REAR);
-      expect(locations).toContain(VTOLLocation.TURRET);
-      expect(locations).toContain(VTOLLocation.ROTOR);
-      expect(locations).toContain(VTOLLocation.BODY);
     });
 
     it('should return all VTOLLocation enum values', () => {
@@ -114,14 +94,6 @@ describe('VTOLUnitHandler', () => {
   // ==========================================================================
 
   describe('parse - basic', () => {
-    it('should parse valid BLK document successfully', () => {
-      const doc = createMockBlkDocument();
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit).toBeDefined();
-    });
-
     it('should parse unit type as VTOL', () => {
       const doc = createMockBlkDocument();
       const result = handler.parse(doc);

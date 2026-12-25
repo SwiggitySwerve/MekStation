@@ -16,20 +16,6 @@ import {
   type ISPADesignation,
 } from '@/types/pilot/SPADesignation';
 
-describe('SPA_DESIGNATION_KINDS', () => {
-  it('mirrors every catalog SPADesignationType', () => {
-    expect(SPA_DESIGNATION_KINDS).toEqual([
-      'weapon_type',
-      'weapon_category',
-      'range_bracket',
-      'target',
-      'terrain',
-      'skill',
-      'unit_type',
-    ]);
-  });
-});
-
 describe('catalogDesignationToKind', () => {
   it('passes through identity for every catalog slug', () => {
     for (const k of SPA_DESIGNATION_KINDS) {

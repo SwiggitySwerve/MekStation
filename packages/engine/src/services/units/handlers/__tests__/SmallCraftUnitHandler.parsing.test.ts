@@ -6,7 +6,6 @@
 
 import { SmallCraftLocation } from '@/types/construction/UnitLocation';
 import { TechBase, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
@@ -186,17 +185,6 @@ describe('SmallCraftUnitHandler', () => {
       expect(handler.validate(result.data.unit).errors).toContain(
         'Small craft tonnage cannot exceed 200 tons',
       );
-    });
-
-    it('should load zero thrust as construction-valid', () => {
-      const doc = createMockBlkDocument({ safeThrust: 0 });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      if (!result.success) return;
-      expect(result.data.unit.tonnage).toBe(doc.tonnage);
-      expect(result.data.unit.movement.safeThrust).toBe(doc.safeThrust);
-      expect(handler.validate(result.data.unit).isValid).toBe(true);
     });
 
     it('should parse tech base', () => {

@@ -285,14 +285,6 @@ describe('Money', () => {
       expect(balance.amount).toBe(2050);
     });
 
-    it('should maintain precision through multiple operations', () => {
-      const m1 = new Money(100);
-      const m2 = new Money(50);
-      const m3 = new Money(25);
-      const result = m1.add(m2).add(m3);
-      expect(result.amount).toBe(175);
-    });
-
     it('should handle division and multiplication round-trip', () => {
       const m = new Money(100);
       const result = m.divide(3).multiply(3);

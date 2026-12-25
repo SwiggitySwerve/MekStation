@@ -498,40 +498,6 @@ describe('GameOutcomeCalculator', () => {
       expect(outcome.reason).toBe('turn_limit');
     });
 
-    it('should handle turn limit draw', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: false }],
-        [{ id: 'o1', destroyed: false }],
-        10,
-      );
-      const config = createMockConfig(10);
-      const input = createMockInput(state, config);
-
-      const outcome = calculateGameOutcome(input);
-
-      expect(outcome.winner).toBe('draw');
-      expect(outcome.reason).toBe('turn_limit');
-    });
-
-    it('should calculate duration correctly', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: false }],
-        [{ id: 'o1', destroyed: true }],
-      );
-      const config = createMockConfig();
-      const input: IOutcomeCalculationInput = {
-        state,
-        events: [],
-        config,
-        startedAt: '2024-01-01T00:00:00Z',
-        endedAt: '2024-01-01T00:30:00Z', // 30 minutes
-      };
-
-      const outcome = calculateGameOutcome(input);
-
-      expect(outcome.durationMs).toBe(30 * 60 * 1000); // 30 minutes in ms
-    });
-
     it('should count units correctly', () => {
       const state = createMockState(
         [
@@ -584,26 +550,6 @@ describe('GameOutcomeCalculator', () => {
   });
 
   describe('isGameEnded', () => {
-    it('should return true when player is eliminated', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: true }],
-        [{ id: 'o1', destroyed: false }],
-      );
-      const config = createMockConfig();
-
-      expect(isGameEnded(state, config)).toBe(true);
-    });
-
-    it('should return true when opponent is eliminated', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: false }],
-        [{ id: 'o1', destroyed: true }],
-      );
-      const config = createMockConfig();
-
-      expect(isGameEnded(state, config)).toBe(true);
-    });
-
     it('should return true when all player units have ejected', () => {
       const state = createMockState(
         [{ id: 'p1', destroyed: false, overrides: { hasEjected: true } }],

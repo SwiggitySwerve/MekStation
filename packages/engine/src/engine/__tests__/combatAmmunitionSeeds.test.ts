@@ -1,4 +1,5 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+import type { IAmmoConsumedPayload } from '@/types/gameplay';
 import type { IGameUnit } from '@/types/gameplay';
 
 import { hydrateAmmoStateFromFullUnit } from '@/simulation/runner/UnitHydrationAmmo';
@@ -119,33 +120,20 @@ it('records ammunition consumption and resolved ammunition-fed attacks in an ear
   const consumed = result.events.find(
     (event) => event.type === GameEventType.AmmoConsumed,
   );
-  expect(consumed).toBeDefined();
-  if (
-    !consumed ||
-    !('unitId' in consumed.payload) ||
-    !('binId' in consumed.payload) ||
-    !('roundsRemaining' in consumed.payload) ||
-    typeof consumed.payload.binId !== 'string' ||
-    typeof consumed.payload.unitId !== 'string'
-  )
-    return;
+  const spent = consumed!.payload as IAmmoConsumedPayload;
   const before = hydrateGameSessionFromEvents(
     result.events[0].gameId,
-    result.events.slice(0, consumed.sequence),
+    result.events.slice(0, consumed!.sequence),
   );
   const after = hydrateGameSessionFromEvents(
     result.events[0].gameId,
-    result.events.slice(0, consumed.sequence + 1),
+    result.events.slice(0, consumed!.sequence + 1),
   );
   const initialBin =
-    before.currentState.units[consumed.payload.unitId].ammoState?.[
-      consumed.payload.binId
-    ];
+    before.currentState.units[spent.unitId].ammoState?.[spent.binId];
   const replayBin =
-    after.currentState.units[consumed.payload.unitId].ammoState?.[
-      consumed.payload.binId
-    ];
-  expect(replayBin?.remainingRounds).toBe(consumed.payload.roundsRemaining);
+    after.currentState.units[spent.unitId].ammoState?.[spent.binId];
+  expect(replayBin?.remainingRounds).toBe(spent.roundsRemaining);
   expect(replayBin?.remainingRounds).toBe(
     (initialBin?.remainingRounds ?? 0) - 1,
   );

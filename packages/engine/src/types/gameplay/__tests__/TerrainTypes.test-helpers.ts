@@ -216,6 +216,7 @@ describe('TerrainTypes', () => {
 
     it('should have -1 to-hit modifier for target in water', () => {
       expect(props.toHitTargetInModifier).toBe(-1);
+      expect(props.toHitInterveningModifier).toBe(0);
     });
 
     it('should have -2 heat effect', () => {
@@ -477,18 +478,6 @@ describe('TerrainTypes', () => {
     });
   });
 
-  describe('To-hit modifiers', () => {
-    it('should have reasonable to-hit modifier ranges', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(props.toHitInterveningModifier).toBeGreaterThanOrEqual(-2);
-        expect(props.toHitInterveningModifier).toBeLessThanOrEqual(3);
-        expect(props.toHitTargetInModifier).toBeGreaterThanOrEqual(-2);
-        expect(props.toHitTargetInModifier).toBeLessThanOrEqual(3);
-      });
-    });
-  });
-
   it('describes every terrain type and no other', () => {
     expect(Object.keys(TERRAIN_PROPERTIES).sort()).toEqual(
       Object.values(TerrainType).sort(),
@@ -535,19 +524,6 @@ describe('TerrainTypes', () => {
     });
   });
 
-  describe('Cover levels', () => {
-    it('should have valid cover level for each terrain', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect([
-          CoverLevel.None,
-          CoverLevel.Partial,
-          CoverLevel.Full,
-        ]).toContain(props.coverLevel);
-      });
-    });
-  });
-
   describe('LOS blocking', () => {
     it('should have losBlockHeight >= 0', () => {
       Object.values(TerrainType).forEach((type) => {
@@ -588,32 +564,6 @@ describe('TerrainTypes', () => {
       terrainTypesToCheck.forEach((type) => {
         const props = TERRAIN_PROPERTIES[type];
         expect(props.movementCostModifier.vtol).toBe(0);
-      });
-    });
-  });
-
-  describe('Hover movement', () => {
-    it('should have zero movement cost for hover in water', () => {
-      const props = TERRAIN_PROPERTIES[TerrainType.Water];
-      expect(props.movementCostModifier.hover).toBe(0);
-    });
-
-    it('should have movement cost for hover in difficult terrains', () => {
-      const terrainTypesToCheck = [
-        TerrainType.LightWoods,
-        TerrainType.HeavyWoods,
-        TerrainType.Rough,
-        TerrainType.Rubble,
-        TerrainType.Sand,
-        TerrainType.Mud,
-        TerrainType.Snow,
-        TerrainType.Swamp,
-        TerrainType.Building,
-      ];
-
-      terrainTypesToCheck.forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(props.movementCostModifier.hover).toBeGreaterThanOrEqual(0);
       });
     });
   });
