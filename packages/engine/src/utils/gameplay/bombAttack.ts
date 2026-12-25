@@ -47,6 +47,7 @@ import { isAirborneGameUnit } from './groundToGround';
 import { cannotFireReason } from './hexAttack';
 import { coordToKey, hexEquals } from './hexMath';
 import { computeHexTargetTerrainChange } from './hexTarget';
+import { isFuelTankFeature } from './lineOfSight.terrain';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { splitPhysicalDamageIntoClusters } from './physicalAttacks';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -222,6 +223,45 @@ function levelsOf(
   return { low, high: low + height };
 }
 
+/** Everyone still in the battle who is on or just over the hex. */
+function unitsIn(
+  { currentState }: ICombatLog,
+  hex: IHexCoordinate,
+): readonly IUnitGameState[] {
+  return Object.values(currentState.units).filter(
+    (unit) =>
+      hexEquals(unit.position, hex) &&
+      !unit.destroyed &&
+      !unit.hasRetreated &&
+      !unit.hasEjected &&
+      !isAirborneGameUnit(unit),
+  );
+}
+
+/**
+ * The level the bomb goes off at: the ground or, in a building's hex, the
+ * level of the first enemy no more than one above the roof
+ * (TWGameManager.java:32355-32371).
+ */
+function impactLevel(
+  session: ICombatLog,
+  sourceId: string,
+  hex: IHexCoordinate,
+  grid: IHexGrid,
+): number | undefined {
+  const roof = terrainAt(grid, hex).find(
+    (it) => it.type === TerrainType.Building && !isFuelTankFeature(it),
+  )?.level;
+  if (roof === undefined) return undefined;
+  const side = session.currentState.units[sourceId]?.side;
+  const ground = grid.hexes.get(coordToKey(hex))?.elevation ?? 0;
+  const above = unitsIn(session, hex)
+    .filter((unit) => unit.side !== side)
+    .map((unit) => targetHeights(unit).elevation)
+    .find((elevation) => elevation <= roof + 1);
+  return ground + (above ?? 0);
+}
+
 /** Everyone in a hex the blast reaches, friends too, each of them once. */
 function reachedUnits(
   session: ICombatLog,
@@ -229,18 +269,9 @@ function reachedUnits(
   grid: IHexGrid,
   struck: ReadonlySet<string>,
 ): readonly IUnitGameState[] {
-  return Object.values(session.currentState.units).filter((unit) => {
-    if (
-      struck.has(unit.id) ||
-      !hexEquals(unit.position, hex) ||
-      unit.destroyed ||
-      unit.hasRetreated ||
-      unit.hasEjected ||
-      isAirborneGameUnit(unit)
-    )
-      return false;
+  return unitsIn(session, hex).filter((unit) => {
     const { low, high } = levelsOf(unit, grid);
-    return low <= level && level <= high;
+    return !struck.has(unit.id) && low <= level && level <= high;
   });
 }
 
@@ -261,7 +292,8 @@ function explode<Log extends ICombatLog>(
   const struck = new Set<string>();
   let session = start;
   const board = () => effectiveSessionGrid(session, grid) ?? grid;
-  for (const place of bombBlast(type, center, board())) {
+  const from = impactLevel(session, sourceId, center, board());
+  for (const place of bombBlast(type, center, board(), from)) {
     const { hex, level, damage, toBuilding } = place;
     const ground = board().hexes.get(coordToKey(hex));
     if (!ground) continue;
