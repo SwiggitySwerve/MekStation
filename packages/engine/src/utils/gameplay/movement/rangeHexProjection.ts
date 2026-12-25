@@ -169,8 +169,7 @@ export function allowedPathCostFor(
   pathBudget: number,
   maxPathCost: number,
 ): number {
-  return maxPathCost > pathBudget &&
-    keepsToPavementOrRoad(grid, path, movementMode)
+  return maxPathCost > pathBudget && keepsToPavementOrRoad(grid, path)
     ? maxPathCost
     : pathBudget;
 }

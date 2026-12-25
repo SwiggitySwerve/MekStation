@@ -242,7 +242,7 @@ export function validateSuppliedMovementPath(input: {
 
     if (
       isPavementRoadBonusPath &&
-      !hexHasPavementRoadBonusSurface(input.grid, current, movementMode)
+      !hexHasPavementRoadBonusSurface(input.grid, current)
     ) {
       isPavementRoadBonusPath = false;
     }

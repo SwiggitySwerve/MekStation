@@ -96,7 +96,8 @@ it('gates represented infantry pavement bonus behind the TacOps option', () => {
   });
 });
 
-it('requires dirt and gravel road bonus paths to match MegaMek motive eligibility', () => {
+// MegaMek 48fcb2f64 Compute.java:6338-6383 lets only paved hexes connect.
+it('gives no road bonus on a dirt or gravel road', () => {
   let dirtGrid = createHexGrid({ radius: 4 });
   let gravelGrid = createHexGrid({ radius: 4 });
   for (const q of [0, 1, 2, 3]) {
@@ -143,9 +144,9 @@ it('requires dirt and gravel road bonus paths to match MegaMek motive eligibilit
     },
   ).find((r) => r.hex.q === 3 && r.hex.r === 0);
 
-  expect(hoverDirt).toMatchObject({ reachable: true, mpCost: 3 });
+  expect(hoverDirt).toBeUndefined();
   expect(trackedDirt).toBeUndefined();
-  expect(trackedGravel).toMatchObject({ reachable: true, mpCost: 3 });
+  expect(trackedGravel).toBeUndefined();
   expect(wheeledGravel).toBeUndefined();
 });
 

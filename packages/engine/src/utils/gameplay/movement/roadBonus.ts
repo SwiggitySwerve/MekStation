@@ -12,29 +12,25 @@ import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import { coordToKey } from '../hexMath';
 import { getPavementRoadBonusMP } from './calculations';
-import { isPavementRoadBonusSurfaceFeature } from './terrainRules';
+import { isPavementSurfaceFeature } from './terrainRules';
 
 export function hexHasPavementRoadBonusSurface(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  movementType: MovementTravelMode,
 ): boolean {
   const hex = grid.hexes.get(coordToKey(coord));
   if (!hex) return false;
   return terrainFeaturesFromString(hex.terrain).some((feature) =>
-    isPavementRoadBonusSurfaceFeature(feature, movementType),
+    isPavementSurfaceFeature(feature),
   );
 }
 
-/** Every hex of `path`, its start included, has a surface for the bonus. */
+/** Every hex of `path`, its start included, is paved, a paved road or a bridge. */
 export function keepsToPavementOrRoad(
   grid: IHexGrid,
   path: readonly IHexCoordinate[],
-  movementMode: MovementTravelMode,
 ): boolean {
-  return path.every((hex) =>
-    hexHasPavementRoadBonusSurface(grid, hex, movementMode),
-  );
+  return path.every((hex) => hexHasPavementRoadBonusSurface(grid, hex));
 }
 
 /**
@@ -47,7 +43,7 @@ export function roadBonusOn(
   movementMode: MovementTravelMode,
   context: Parameters<typeof getPavementRoadBonusMP>[1],
 ): number {
-  return keepsToPavementOrRoad(grid, path, movementMode)
+  return keepsToPavementOrRoad(grid, path)
     ? getPavementRoadBonusMP(movementMode, context)
     : 0;
 }

@@ -268,7 +268,7 @@ export function classifyNeighbourEntry(
   if (!isInBounds(grid, neighbor)) return 'blocked';
   if (
     options.requirePavementRoadBonusSurface &&
-    !hexHasPavementRoadBonusSurface(grid, neighbor, movementType)
+    !hexHasPavementRoadBonusSurface(grid, neighbor)
   ) {
     return 'blocked';
   }

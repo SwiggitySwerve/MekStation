@@ -147,3 +147,5 @@ In an alternating battle (producer 4) every unit ends its move on ground free of
 ## Road bonus
 
 `roadBonus.ts` owns the 1 MP a move gains on pavement and road. Every hex counts, the one the move starts in included (MegaMek `48fcb2f64`, `MoveStep.java:1121-1142`). The order check, the reachable range, a move cut short and the extreme gravity check all ask it. Neighbouring paved hexes always connect here, as they do in MegaMek on a board that names no road exits.
+
+A dirt or gravel road gives no bonus. MegaMek's own rule looks unfinished there: its check of the starting hex lets a hover unit on dirt, and a hover or tracked unit on gravel, keep the bonus (`MoveStep.java:1130-1136`), but every step then needs paved hexes on both sides (`Compute.java:6338-6383`), so nobody ever gets it. We follow what its code does.
