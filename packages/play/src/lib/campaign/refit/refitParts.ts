@@ -33,6 +33,7 @@ import type { IRefitDiff } from './refitDiff';
 
 import { looseRoundsId } from '../partIdentity';
 import { isStandInPrice, listPrice, shotsPerTon } from '../repair/supplyPrice';
+import { cockpitOf, frameOf, gyroOf } from './refitTakenOff';
 
 export interface IRefitPart {
   readonly partId: string;
@@ -43,7 +44,7 @@ export interface IRefitPart {
   readonly quantity?: number;
   /**
    * What fills it from stores. Absent when a stored part does not say which
-   * unit it is for: a gyro, cockpit, frame or armor other than standard, and
+   * unit it is for: armor other than standard, a frame of unusual myomer and
    * equipment made to the unit's weight.
    */
   readonly stock?: {
@@ -58,6 +59,10 @@ export interface IRefitPart {
 const oneOf = (partId: string, name: string) => ({
   stock: { partId, name, quantity: 1 },
 });
+
+/** One of a part whose name says what it fits. */
+const namedAs = (name: string | undefined) =>
+  name === undefined ? {} : oneOf(name, name);
 
 /** The parts a refit fits that the unit did not have, at their list price. */
 export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
@@ -122,7 +127,9 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
       .filter((system) => fitted[system])
       .map((system) => ({
         ...component(system),
-        ...(system === 'engine' && engine && oneOf(engine, engine)),
+        ...namedAs(
+          { engine, gyro: gyroOf(after), cockpit: cockpitOf(after) }[system],
+        ),
       })),
     ...(sink
       ? Array.from({ length: fitted.sinksIn }, () => ({
@@ -141,7 +148,11 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
         ...(type && { structure: { type } }),
       });
       return [
-        { partId, value: point * getStructurePoints(after.tonnage, place) },
+        {
+          partId,
+          value: point * getStructurePoints(after.tonnage, place),
+          ...namedAs(frameOf(after, place)),
+        },
         // MissingMekLocation.java:331-339: a new head comes with both.
         ...(place === MechLocation.HEAD
           ? [component('sensors'), component('life support')]

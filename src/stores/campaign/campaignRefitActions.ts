@@ -122,7 +122,11 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
   );
   // The part limits are about buying: a system from stores is not asked about.
   const has = (parts: IRefitWork['parts'], id: string) =>
-    parts.some(({ partId }) => partId === id);
+    parts.some(({ partId }) =>
+      id === 'structure'
+        ? partId.startsWith('internal-structure-')
+        : partId === id,
+    );
   const systems = work.systems.filter(
     ({ partId }) => !has(work.parts, partId) || has(toBuy, partId),
   );
@@ -241,7 +245,7 @@ export async function commitRefitOrder(
   const claimed = wreckClaimRefusal(campaign, params.unitId);
   if (claimed) return { applied: false, reason: claimed };
 
-  const { refitClass, hours } = params.work;
+  const { refitClass, hours, toStores } = params.work;
   if (!refitClass) return { applied: false, reason: NO_REFIT_WORK };
 
   const proposed = createRefitOrder({
@@ -315,6 +319,7 @@ export async function commitRefitOrder(
       estimatedCost,
       ...(price > 0 ? { price } : {}),
       ...(lots.length > 0 ? { storedParts: lots } : {}),
+      ...(toStores.length > 0 ? { toStores } : {}),
       ...(refitCostsQuality(refitClass) && { costsQuality: true }),
       difficulty: refitDifficulty(refitClass),
       targetDesign: {

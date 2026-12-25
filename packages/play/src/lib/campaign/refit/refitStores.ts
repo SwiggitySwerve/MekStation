@@ -4,9 +4,8 @@
  * for ammunition). A stored part counts only when what is recorded of it says it
  * fits (`IRefitPart.stock`): an actuator needs the weight of the unit it came
  * off (MekActuator.java:130-133), ammunition is the same kind from any bin
- * (AmmoStorage.java:201-204). A gyro, cockpit or frame records nothing that
- * says it fits (MekGyro.java:149-152, MekCockpit.java:129-131,
- * MekLocation.java:273-300), so it is not used.
+ * (AmmoStorage.java:201-204). An engine, gyro, cockpit or frame says it in its
+ * name (`ratedEngine.ts`, `spareSystem.ts`).
  */
 import type {
   IPartsInventory,

@@ -488,7 +488,7 @@ describe('parts from stores', () => {
     expect(rounds('ammo-ct-3-ammo-lrm-15', 10).fromStores).toEqual([]);
   });
 
-  it('never a gyro, which does not say what it fits', () => {
+  it('never a gyro that does not say what it fits', () => {
     expect(
       supply({ gyroType: GyroType.XL }, lot('gyro', 3)).fromStores,
     ).toEqual([]);

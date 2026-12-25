@@ -87,11 +87,18 @@ keep their old class, price and time.
   `Refit.java` 1373-1405); the part limits ask only about what is bought. The
   order takes them out of stores at once and puts them back when it is
   cancelled before work starts. A stored part must say that it fits: equipment,
-  heat sinks, standard armor, an engine with its rating and tons, an actuator
+  heat sinks, standard armor, an engine with its rating and tons, a gyro with its
+  type and tons, a cockpit with its type, a frame with its location, unit tons,
+  structure and myomer, an actuator
   salvaged from a unit of the same weight, and rounds of the same ammunition
   from any bin (never converted from another kind). Bought and older actuators
-  record no weight. A gyro, cockpit or frame records nothing that says it fits,
-  so a refit buys it.
+  record no weight.
+- The gyro, cockpit and frames a refit takes off go into stores when it is done
+  ([refitTakenOff](refitTakenOff.ts), `Refit.java` 2207-2274), named for what
+  they fit. Not kept: a center torso, a limb with a bad hip or shoulder, and
+  anything damaged, as stores record no damage. The order lists them
+  (`toStores`), so an older order puts nothing there. Other parts it takes off
+  are not kept yet.
 - The bought parts go on the campaign's shopping list, one order for each kind,
   rated as parts nothing else rates and marked with the refit
   ([refitDelivery](refitDelivery.ts)). They are searched for and delivered like

@@ -8,7 +8,8 @@
  * `hoursCompleted` reaches its `estimatedHours` the order completes: the
  * unit's repair limits and any damage still to repair move to the order's
  * saved design (`refitDesign.ts`), repairs of parts it no longer has are
- * cancelled, work beyond Class B lowers its quality by one level, its campaign
+ * cancelled, the systems it took off go into stores (`refitTakenOff.ts`), work
+ * beyond Class B lowers its quality by one level, its campaign
  * configuration
  * (`campaign.unitConfigurations[unitId]`) becomes the order's
  * `targetConfiguration`, and a day event is emitted. The roster is not part
@@ -41,6 +42,7 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
+import { addInventoryItem } from '../partsInventory';
 import { refitTarget, rollRefitCheck } from '../refit/refitCheck';
 import { refitClassLabel } from '../refit/refitClass';
 import { refitWait } from '../refit/refitDelivery';
@@ -52,6 +54,7 @@ import {
   getConflictingRefitUnitIds,
   isActiveRefitOrder,
 } from '../refit/refitPipeline';
+import { sparesForStores } from '../refit/refitTakenOff';
 import { cancelRepairsOfRemovedParts } from '../repair/repairQueueBuilder.reconcile';
 import { createDailyRandom } from '../utils/campaignRng';
 
@@ -91,7 +94,7 @@ export const createRefitProcessor = (
     const existingConfigs = campaign.unitConfigurations ?? {};
     const nextConfigs: Record<string, MechBuildConfig> = { ...existingConfigs };
     const designs = new Map<string, IRefitTargetDesign>();
-    let { unitMaintenance } = campaign;
+    let { unitMaintenance, partsInventory } = campaign;
 
     const nextOrders: IRefitOrder[] = orders.map((order) => {
       if (!isActiveRefitOrder(order) || conflictingUnitIds.has(order.unitId)) {
@@ -151,9 +154,21 @@ export const createRefitProcessor = (
       if (result.completed) {
         designs.set(order.unitId, targetDesign);
         nextConfigs[order.unitId] = order.targetConfiguration;
+        const kept = unitMaintenance?.[order.unitId] ?? NEW_UNIT_MAINTENANCE;
+        const spares = sparesForStores(order, {
+          state: campaign.unitCombatStates?.[order.unitId],
+          limits: campaign.unitMaxStates?.[order.unitId],
+          quality: kept.quality,
+          date: campaign.currentDate,
+        });
+        for (const lot of spares)
+          partsInventory = addInventoryItem(partsInventory, lot);
+        const stored = spares.map(({ quantity, partName }) =>
+          quantity > 1 ? `${quantity} × ${partName}` : partName,
+        );
         events.push({
           type: 'refit-completed',
-          description: `Refit to ${refitDesignName(targetDesign)} completed (${refitClassLabel(order.refitClass)})`,
+          description: `Refit to ${refitDesignName(targetDesign)} completed (${refitClassLabel(order.refitClass)})${stored.length > 0 ? `. Put in stores: ${stored.join('; ')}` : ''}`,
           severity: 'info',
           data: {
             refitOrderId: order.id,
@@ -162,7 +177,6 @@ export const createRefitProcessor = (
             estimatedHours: order.estimatedHours,
           },
         });
-        const kept = unitMaintenance?.[order.unitId] ?? NEW_UNIT_MAINTENANCE;
         const quality = degradeQuality(kept.quality);
         if (order.costsQuality && quality !== kept.quality) {
           unitMaintenance = {
@@ -220,6 +234,7 @@ export const createRefitProcessor = (
       refitOrders: nextOrders,
       unitConfigurations: nextConfigs,
       ...(unitMaintenance && { unitMaintenance }),
+      ...(partsInventory && { partsInventory }),
       ...(designs.size > 0 ? { unitCombatStates, unitMaxStates } : {}),
       ...(repairQueue ? { repairQueue } : {}),
     };

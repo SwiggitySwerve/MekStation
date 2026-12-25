@@ -99,6 +99,7 @@ const WORK: IRefitWork = {
   hours: 20,
   parts: [{ partId: 'ppc', value: 200_000 }],
   systems: [],
+  toStores: [],
   technology: {},
 };
 
@@ -516,6 +517,24 @@ describe('with a PPC in stores', () => {
     await cancelCampaignRefitOrder(live().id, placed!.id);
     expect(live().partsInventory).toEqual([ppcs(3)]);
   });
+});
+
+it('puts the gyro it took off into stores when it is done, and not before', async () => {
+  const gyro = {
+    partId: 'standard-gyro-3-tons',
+    partName: 'Standard Gyro (3 Tons)',
+    quantity: 1,
+  };
+  await orderRefit(saveRefitDesign(), {
+    ...WORK,
+    toStores: [{ ...gyro, system: 'gyro', location: 'Center Torso' }],
+  });
+  await startRefit();
+  expect(live().partsInventory ?? []).toEqual([]);
+  await workRefit();
+  save(0);
+  expect(live().partsInventory).toMatchObject([gyro]);
+  expect(JSON.stringify(readCampaign(live().id))).toContain(gyro.partId);
 });
 
 it('finishes with the ordered design after the library loses it', async () => {
