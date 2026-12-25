@@ -637,12 +637,8 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
             lo === 'clbpod' ||
             lo.includes('m-pod') ||
             lo === 'ismpod' ||
-            lo === 'clmpod') &&
-          !lo.includes('ammo')
-        )
-          r.defEquipIds.push(clean);
-        else if (
-          (lo.includes('a-pod') ||
+            lo === 'clmpod' ||
+            lo.includes('a-pod') ||
             lo.includes('antipersonnel') ||
             lo === 'isapod' ||
             lo === 'clapod') &&

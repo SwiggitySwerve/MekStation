@@ -69,9 +69,7 @@ export function validateConstruction(
     ),
   );
 
-  steps.push(
-    calculateArmor(config.armorType, config.totalArmorPoints, config.tonnage),
-  );
+  steps.push(calculateArmor(config.armorType, config.totalArmorPoints));
 
   const movement = calculateMovementEquipment(config);
   if (
