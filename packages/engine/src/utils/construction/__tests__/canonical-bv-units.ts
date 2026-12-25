@@ -1,13 +1,4 @@
-/**
- * Canonical BattleMech configurations with known BV values for TDD testing.
- *
- * Data sourced from:
- * - Master Unit List (masterunitlist.info)
- * - Sarna.net BattleTech Wiki
- * - MegaMek unit files
- *
- * These fixtures are used to validate BV 2.0 calculation accuracy.
- */
+/** Hand-made BattleMechs that pin what the BV calculator gives, not published values. */
 
 export interface ArmorPoints {
   head: number;
@@ -74,7 +65,7 @@ export interface CanonicalBVUnit {
 }
 
 export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
-  // 1. Atlas AS7-D (100t Assault) - BV: 1,897
+  // 1. Atlas AS7-D (100t Assault)
   // Canonical loadout from Sarna/MUL: AC/20, LRM-20, SRM-6, 4x ML (2 rear)
   {
     id: 'atlas-as7-d',
@@ -194,7 +185,7 @@ export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
     heatSinks: { type: 'Single', count: 20 },
   },
 
-  // 2. Locust LCT-1V (20t Light) - Calculated BV: 390
+  // 2. Locust LCT-1V (20t Light)
   // Canonical: 1×ML, 2×MG, 46 armor pts, 10 SHS
   {
     id: 'locust-lct-1v',
@@ -266,7 +257,7 @@ export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
     heatSinks: { type: 'Single', count: 10 },
   },
 
-  // 3. Hunchback HBK-4G (50t Medium) - Calculated BV: 1,080
+  // 3. Hunchback HBK-4G (50t Medium)
   {
     id: 'hunchback-hbk-4g',
     name: 'Hunchback HBK-4G',
@@ -336,7 +327,7 @@ export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
     heatSinks: { type: 'Single', count: 10 },
   },
 
-  // 4. Awesome AWS-8Q (80t Heavy, 3x PPC) - Calculated BV: 1,312
+  // 4. Awesome AWS-8Q (80t Heavy, 3x PPC)
   {
     id: 'awesome-aws-8q',
     name: 'Awesome AWS-8Q',
@@ -406,7 +397,7 @@ export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
     heatSinks: { type: 'Single', count: 28 },
   },
 
-  // 5. Stinger STG-3R (20t Light, Jump Jets) - Calculated BV: 439
+  // 5. Stinger STG-3R (20t Light, Jump Jets)
   {
     id: 'stinger-stg-3r',
     name: 'Stinger STG-3R',
@@ -460,7 +451,7 @@ export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
     heatSinks: { type: 'Single', count: 10 },
   },
 
-  // 6. Commando COM-2D (25t Light, SRMs) - Calculated BV: 560
+  // 6. Commando COM-2D (25t Light, SRMs)
   {
     id: 'commando-com-2d',
     name: 'Commando COM-2D',
@@ -522,7 +513,7 @@ export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
     heatSinks: { type: 'Single', count: 10 },
   },
 
-  // 7. Centurion CN9-A (50t Medium, Mixed) - Calculated BV: 838
+  // 7. Centurion CN9-A (50t Medium, Mixed)
   {
     id: 'centurion-cn9-a',
     name: 'Centurion CN9-A',
@@ -592,7 +583,7 @@ export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
     heatSinks: { type: 'Single', count: 10 },
   },
 
-  // 8. Marauder MAD-3R (75t Heavy) - Calculated BV: 1,031
+  // 8. Marauder MAD-3R (75t Heavy)
   {
     id: 'marauder-mad-3r',
     name: 'Marauder MAD-3R',
@@ -662,7 +653,7 @@ export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
     heatSinks: { type: 'Single', count: 14 },
   },
 
-  // 9. Warhammer WHM-6R (70t Heavy) - Calculated BV: 969
+  // 9. Warhammer WHM-6R (70t Heavy)
   {
     id: 'warhammer-whm-6r',
     name: 'Warhammer WHM-6R',
@@ -748,7 +739,7 @@ export const CANONICAL_BV_UNITS: CanonicalBVUnit[] = [
     heatSinks: { type: 'Single', count: 13 },
   },
 
-  // 10. BattleMaster BLR-1G (85t Assault) - Calculated BV: 1,186
+  // 10. BattleMaster BLR-1G (85t Assault)
   {
     id: 'battlemaster-blr-1g',
     name: 'BattleMaster BLR-1G',

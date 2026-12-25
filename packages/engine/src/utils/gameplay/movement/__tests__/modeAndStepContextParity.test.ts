@@ -20,7 +20,7 @@ import {
 import { validateCommittedMovement } from '../commitValidation';
 import { movementCostContextForStep } from '../costContext';
 import { routeLeg } from '../intentRouting';
-import { movementModeForPath, movementModeForRange } from '../mode';
+import { movementModeForPath } from '../mode';
 import {
   createPathSearchSpace,
   findPath,
@@ -99,9 +99,6 @@ describe('R1: walk capability mode resolution and running-gait legality', () => 
       MovementType.Evade,
     ]) {
       expect(movementModeForPath(move, COMPENDIUM_WALK_CAPABILITY)).toBe('run');
-      expect(movementModeForRange(move, COMPENDIUM_WALK_CAPABILITY)).toBe(
-        'run',
-      );
     }
     expect(
       movementModeForPath(MovementType.Walk, COMPENDIUM_WALK_CAPABILITY),

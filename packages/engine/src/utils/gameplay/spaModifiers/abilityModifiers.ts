@@ -16,10 +16,14 @@ import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 
 import { hasSPA } from './canonicalize';
 
+function normalizedUnitType(unitType: string): string {
+  return unitType.replace(/[\s_-]/g, '').toLowerCase();
+}
+
 function isMekTargetUnitType(unitType?: string): boolean {
   if (!unitType) return true;
 
-  const normalized = unitType.replace(/[\s_-]/g, '').toLowerCase();
+  const normalized = normalizedUnitType(unitType);
   return (
     normalized === 'battlemech' ||
     normalized === 'omnimech' ||
@@ -28,14 +32,9 @@ function isMekTargetUnitType(unitType?: string): boolean {
 }
 
 function isMekOrProtoMekUnitType(unitType?: string): boolean {
-  if (!unitType) return true;
-
-  const normalized = unitType.replace(/[\s_-]/g, '').toLowerCase();
   return (
-    normalized === 'battlemech' ||
-    normalized === 'omnimech' ||
-    normalized === 'industrialmech' ||
-    normalized === 'protomech'
+    isMekTargetUnitType(unitType) ||
+    normalizedUnitType(unitType ?? '') === 'protomech'
   );
 }
 
@@ -513,8 +512,5 @@ export function getHotDogHeatTargetNumberModifier(
 export function getSomeLikeItHotHeatPenaltyReduction(
   abilities: readonly string[],
 ): number {
-  return hasSPA(abilities, 'some_like_it_hot') ||
-    hasSPA(abilities, 'some-like-it-hot')
-    ? 1
-    : 0;
+  return hasSPA(abilities, 'some_like_it_hot') ? 1 : 0;
 }

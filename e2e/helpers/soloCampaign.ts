@@ -407,7 +407,7 @@ export async function playManually(
       shot = aim !== null;
     } else if (own) {
       await page.getByTestId('compact-orders').click();
-      commandButton = button(page, 'Pass activation');
+      commandButton = button(page, 'Pass Activation');
     } else if (activeUnitId) {
       commandButton = button(page, 'Resolve Enemy Activation');
       kind = 'StepOpponent';
@@ -495,20 +495,15 @@ export async function checkNarrowReview(page: Page): Promise<void> {
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
       .toBe(390);
-    for (const name of ['Unit Results Table', 'Recorded Unit State Table']) {
-      const region = page.getByRole('group', { name, exact: true });
-      await expect(region).toHaveAttribute('tabindex', '0');
-      await region.focus();
-      await expect(region).toBeFocused();
+    // Every figure is in sight: nothing has to scroll sideways.
+    for (const name of ['Unit Results', 'Recorded Unit State']) {
+      const table = page.getByRole('table', { name, exact: true });
+      await expect(table).toBeVisible();
       expect(
-        await region.evaluate(
-          (element) => element.scrollWidth > element.clientWidth,
+        await table.evaluate(
+          ({ parentElement: box }) => box!.scrollWidth - box!.clientWidth,
         ),
-      ).toBe(true);
-      await page.keyboard.press('ArrowRight');
-      await expect
-        .poll(() => region.evaluate((element) => element.scrollLeft))
-        .toBeGreaterThan(0);
+      ).toBe(0);
     }
   } finally {
     await page.setViewportSize(size);

@@ -2,8 +2,6 @@
  * Battle Armor Squad Composition Utilities
  *
  * Handles squad size defaults, validation, and tech-base rules.
- *
- * Requirement: Squad Composition
  */
 
 import type { TechBase } from '@/types/enums/TechBase';

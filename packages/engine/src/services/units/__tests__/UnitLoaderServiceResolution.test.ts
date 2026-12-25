@@ -4,7 +4,6 @@ import {
   type EquipmentRegistry,
 } from '@/services/equipment/EquipmentRegistry';
 import {
-  normalizeEquipmentId,
   resolveEquipmentId,
   inferPreferredTechBaseFromCriticalSlots,
 } from '@/services/units/unitLoaderService/equipmentResolution';
@@ -17,6 +16,7 @@ import {
   type IWeapon,
   WeaponCategory,
 } from '@/types/equipment/weapons/interfaces';
+import { normalizeEquipmentId } from '@/utils/construction/equipmentBV/normalization';
 
 jest.mock('@/services/equipment/EquipmentLookupService', () => {
   const _mock_equipmentLookupService = {
@@ -90,57 +90,36 @@ function createMockRegistryWeapon(
 describe('UnitLoaderService Equipment Resolution', () => {
   describe('normalizeEquipmentId', () => {
     it('should normalize Ultra AC IDs', () => {
-      expect(normalizeEquipmentId('Ultra-AC-5', TechBase.INNER_SPHERE)).toBe(
-        'uac-5',
-      );
-      expect(normalizeEquipmentId('Ultra AC 5', TechBase.INNER_SPHERE)).toBe(
-        'uac-5',
-      );
-      expect(normalizeEquipmentId('UltraAC5', TechBase.INNER_SPHERE)).toBe(
-        'uac-5',
-      );
+      expect(normalizeEquipmentId('Ultra-AC-5')).toBe('uac-5');
+      expect(normalizeEquipmentId('Ultra AC 5')).toBe('uac-5');
+      expect(normalizeEquipmentId('UltraAC5')).toBe('uac-5');
     });
 
     it('should normalize Clan Ultra AC IDs', () => {
-      expect(normalizeEquipmentId('Clan-Ultra-AC-5', TechBase.CLAN)).toBe(
-        'clan-uac-5',
-      );
+      expect(normalizeEquipmentId('Clan-Ultra-AC-5')).toBe('clan-uac-5');
     });
 
     it('should normalize LB X AC IDs', () => {
-      expect(normalizeEquipmentId('LB-10-X-AC', TechBase.INNER_SPHERE)).toBe(
-        'lb-10-x-ac',
-      );
+      expect(normalizeEquipmentId('LB-10-X-AC')).toBe('lb-10-x-ac');
     });
 
     it('should normalize Rotary AC IDs', () => {
-      expect(normalizeEquipmentId('Rotary-AC-5', TechBase.INNER_SPHERE)).toBe(
-        'rac-5',
-      );
+      expect(normalizeEquipmentId('Rotary-AC-5')).toBe('rac-5');
     });
 
     it('should normalize Light AC IDs', () => {
-      expect(normalizeEquipmentId('Light-AC-5', TechBase.INNER_SPHERE)).toBe(
-        'lac-5',
-      );
+      expect(normalizeEquipmentId('Light-AC-5')).toBe('lac-5');
     });
 
     it('should normalize ER laser IDs', () => {
-      expect(
-        normalizeEquipmentId(
-          'Extended-Range-Large-Laser',
-          TechBase.INNER_SPHERE,
-        ),
-      ).toBe('er-large-laser');
+      expect(normalizeEquipmentId('Extended-Range-Large-Laser')).toBe(
+        'er-large-laser',
+      );
     });
 
     it('should normalize ammo IDs', () => {
-      expect(
-        normalizeEquipmentId('Ultra-AC-5-Ammo', TechBase.INNER_SPHERE),
-      ).toBe('uac-5-ammo');
-      expect(
-        normalizeEquipmentId('LB-10-X-AC-Ammo', TechBase.INNER_SPHERE),
-      ).toBe('lb-10-x-ammo');
+      expect(normalizeEquipmentId('Ultra-AC-5-Ammo')).toBe('uac-5-ammo');
+      expect(normalizeEquipmentId('LB-10-X-AC-Ammo')).toBe('lb-10-x-ammo');
     });
   });
 

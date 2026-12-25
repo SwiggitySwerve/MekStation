@@ -1,3 +1,4 @@
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -10,7 +11,6 @@ import type {
 
 import { type D6Roller, roll2d6 } from '../hitLocation';
 import { createEdgeState, resolveEdgeBattleMechTrigger } from '../spaModifiers';
-import { normalizeLocation } from './manifest';
 import { isSlotCriticalEffectCandidate } from './resolverState';
 
 const CRITICAL_EXPLOSION_EDGE_TRIGGER = 'edge_when_explosion' as const;
@@ -103,7 +103,7 @@ export function selectCriticalSlotWithEdge(
   diceRoller: D6Roller,
   edgeOptions: ICriticalEdgeOptions = {},
 ): ICriticalSlotSelectionResult {
-  const normalizedLocation = normalizeLocation(location);
+  const normalizedLocation = getFrontCombatLocation(location);
   const slots = manifest[normalizedLocation];
   if (!slots || slots.length === 0) return { slot: null };
 

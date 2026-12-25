@@ -23,8 +23,6 @@ interface IBattlePresentation {
 export function useBattlePresentation(
   sessionId: string,
   enabled: boolean,
-  /** Only a small screen gets the battle layout; a wide one keeps the older. */
-  smallOnly = false,
 ): IBattlePresentation {
   const { breakpoint } = useTacticalViewport();
   const phoneLayout =
@@ -39,7 +37,7 @@ export function useBattlePresentation(
     compact: enabled && constrained,
     phoneLayout,
     battleLayout:
-      enabled && !constrained && !smallOnly
+      enabled && !constrained
         ? {
             showNavigation,
             toggle: () =>

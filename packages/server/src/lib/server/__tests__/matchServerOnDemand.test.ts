@@ -34,14 +34,23 @@ const realDoor = {
 let steps: string[] = [];
 let server: Server | undefined;
 let wire: string;
+/** Whether the bound socket stays open. */
+let stay = false;
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
+async function called(mock: jest.Mock | jest.SpyInstance): Promise<void> {
+  for (let i = 0; i < 400 && !mock.mock.calls.length; i += 1) await tick();
+  expect(mock).toHaveBeenCalled();
+}
+const answer = jest.fn((res: { end(body: string): void }) => res.end('app'));
 const load = jest.fn();
 const startWithoutMatchServer = jest.fn();
+const finishHostedWork = jest.fn(async () => undefined);
 
 function matchServer() {
   const bind = async ({ socket }: { socket: WebSocket }) => {
     steps.push('bind');
     socket.send('bound');
-    socket.close();
+    if (!stay) socket.close();
     return { connectionKey: 'k' };
   };
   return {
@@ -57,6 +66,7 @@ function matchServer() {
     bindCampaignSyncConnection: bind,
     createCampaignSessionMembershipPort: () => ({}),
     attachHomeDoor: () => setHomeDoor(realDoor),
+    finishHostedWork,
   };
 }
 
@@ -69,7 +79,7 @@ async function start(): Promise<number> {
     loadServerRuntime: load,
     loadSoloStart: () => ({ startWithoutMatchServer, attachLateHomeDoor }),
     handleRequest: async (_req: unknown, res: { end(body: string): void }) =>
-      res.end('app'),
+      answer(res),
   });
   server = started;
   await new Promise((resolve) => started.once('listening', resolve));
@@ -105,6 +115,9 @@ beforeAll(async () => {
 
 beforeEach(() => {
   steps = [];
+  stay = false;
+  answer.mockClear();
+  finishHostedWork.mockClear();
   load.mockReset().mockImplementation(matchServer);
   startWithoutMatchServer.mockReset().mockResolvedValue(true);
   open.mockClear();
@@ -171,6 +184,49 @@ it('tells the player when the load fails, and the next one tries again', async (
   expect(await join(port)).toBe('bound');
   expect(load).toHaveBeenCalledTimes(2);
 });
+
+it.each(['SIGTERM', 'SIGINT'] as const)(
+  'on %s answers and saves what was begun, then sends players away and exits 0',
+  async (signal) => {
+    const exit = jest
+      .spyOn(process, 'exit')
+      .mockImplementation(() => undefined as never);
+    let finishRequest = () => {};
+    let finishOrder = () => {};
+    answer.mockImplementationOnce((res) => {
+      finishRequest = () => res.end('saved');
+    });
+    finishHostedWork.mockImplementationOnce(
+      () => new Promise((resolve) => (finishOrder = () => resolve(undefined))),
+    );
+    stay = true;
+    const port = await start();
+    const player = new WebSocket(
+      `ws://127.0.0.1:${port}/api/multiplayer/socket?matchId=m`,
+      credentialProtocols(wire),
+    );
+    const left = new Promise<number>((resolve) => player.on('close', resolve));
+    await new Promise((resolve) => player.once('message', resolve));
+    const request = fetch(`http://127.0.0.1:${port}/`);
+    await called(answer);
+
+    process.emit(signal);
+    await tick();
+    await expect(fetch(`http://127.0.0.1:${port}/`)).rejects.toThrow();
+    expect(finishHostedWork).not.toHaveBeenCalled();
+    finishRequest();
+    expect(await (await request).text()).toBe('saved');
+    await called(finishHostedWork);
+    expect(player.readyState).toBe(WebSocket.OPEN);
+    expect(exit).not.toHaveBeenCalled();
+
+    finishOrder();
+    // Service Restart: the client connects again.
+    expect(await left).toBe(1012);
+    await called(exit);
+    expect(exit.mock.calls).toEqual([[0]]);
+  },
+);
 
 describe('the home door before the match server is loaded', () => {
   const game = { address: '10.0.0.2', matchId: 'm', roomCode: 'ABC234' };

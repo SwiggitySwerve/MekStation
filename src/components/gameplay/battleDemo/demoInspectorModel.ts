@@ -255,7 +255,7 @@ export function demoReviewLabel(
 ): string | null {
   if (!step.review) return null;
   const { number, count } = step.review;
-  return `Shot review ${number} of ${count} · ${resolved ? 'after' : 'before'} impact`;
+  return `Shot Review ${number} of ${count} · ${resolved ? 'after' : 'before'} impact`;
 }
 
 /** All three presentations must agree, including before a shot lands. */

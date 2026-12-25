@@ -4,7 +4,7 @@
  *
  * `checkpointRecoveryPort` adds acceleration, and adds it WITHOUT a second
  * copy of the trust rules. It asks `BranchCheckpointCache.offer` (which
- * admits a row only through `selectRecoveryBase`, so the digest law and
+ * admits a row only through `selectRecoveryBaseAtRevision`, so the digest law and
  * the live-chain-digest binding both hold) and it checks the tail with the
  * shipped `evaluateReplayTailContinuity`. A row the live history cannot
  * attest is not an error - the offer simply is not made, an EARLIER

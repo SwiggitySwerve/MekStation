@@ -155,8 +155,9 @@ function readMounts(
 export function toComparableDesign(
   recorded: Dict,
   label: string,
+  isCanonical = false,
 ): IComparableDesign {
-  const saved = projectEditorSave(recorded);
+  const saved = projectEditorSave(recorded, isCanonical);
   const raw = saved ?? recorded;
   // The owner reads only `parsedData`; the record columns are not needed.
   const fields = parseUnitFields({ parsedData: raw } as UnitData);

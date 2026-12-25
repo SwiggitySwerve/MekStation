@@ -2,7 +2,13 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 
 import type { ILOSResult } from './lineOfSight.types';
 
-import { cubeToAxial, hexAngle, hexDistance, hexEquals } from './hexMath';
+import {
+  cubeRound,
+  cubeToAxial,
+  hexAngle,
+  hexDistance,
+  hexEquals,
+} from './hexMath';
 
 /**
  * Calculate the LOS height at a specific point along the line.
@@ -88,30 +94,6 @@ export function normalizeLosHex({ q, r }: IHexCoordinate): IHexCoordinate {
   return { q: normalizeZero(q), r: normalizeZero(r) };
 }
 
-function roundCubeToAxial(cube: {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-}): IHexCoordinate {
-  let rx = Math.round(cube.x);
-  let ry = Math.round(cube.y);
-  let rz = Math.round(cube.z);
-
-  const xDiff = Math.abs(rx - cube.x);
-  const yDiff = Math.abs(ry - cube.y);
-  const zDiff = Math.abs(rz - cube.z);
-
-  if (xDiff > yDiff && xDiff > zDiff) {
-    rx = -ry - rz;
-  } else if (yDiff > zDiff) {
-    ry = -rx - rz;
-  } else {
-    rz = -rx - ry;
-  }
-
-  return normalizeLosHex(cubeToAxial({ x: rx, y: ry, z: rz }));
-}
-
 export function hexLineWithPerpendicularNudge(
   from: IHexCoordinate,
   to: IHexCoordinate,
@@ -144,7 +126,9 @@ export function hexLineWithPerpendicularNudge(
     const y = fromPixel.y + (toPixel.y - fromPixel.y) * t + normalY;
     const q = x / SQRT_3;
     const r = (y - q) / 2;
-    line.push(roundCubeToAxial({ x: q, y: -q - r, z: r }));
+    line.push(
+      normalizeLosHex(cubeToAxial(cubeRound({ x: q, y: -q - r, z: r }))),
+    );
   }
 
   return line;

@@ -270,9 +270,6 @@ export class ScenarioGeneratorService {
         },
         minLanceSize: Math.max(1, Math.floor(config.playerUnitCount * 0.5)),
         maxLanceSize: Math.ceil(config.playerUnitCount * 1.5),
-        bvFloor: config.playerBV * effectiveDifficulty * 0.85,
-        bvCeiling: config.playerBV * effectiveDifficulty * 1.15,
-        allowCombinedArms: false,
       },
       this.random.bind(this),
     );

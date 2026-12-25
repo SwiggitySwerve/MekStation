@@ -12,7 +12,7 @@ import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
 import { DEFAULT_PILOT_SKILLS } from '@/constants/PilotConstants';
-import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
+import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { detachCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { UNKNOWN_PILOT_REF } from '@/lib/campaign/pilotRefPlaceholder';
@@ -236,7 +236,7 @@ async function adaptAssignments(
     }
     const adapted =
       saved?.kind === 'bound'
-        ? await adaptAssignedDesign(resolvedRef, saved, options)
+        ? adaptAssignedConstruction(resolvedRef, saved, options)
         : await adaptUnbound(
             resolvedRef,
             options,
@@ -305,6 +305,33 @@ function recordedNames(
   );
 }
 
+/** One side's battle unit: its slot, its ref and its pilot's numbers. */
+function buildGameUnit(
+  side: GameSide,
+  assignment: AssignedForceUnit,
+  index: number,
+  name: string | undefined,
+  unitRef: string,
+  adapted: IAdaptedUnit | undefined,
+  pilots: readonly IPilot[],
+  optionalRules: readonly string[] | undefined,
+): IGameUnit {
+  const pilot = getAssignedPilot(assignment.pilotId, pilots);
+  const { gunnery, piloting } = getPilotSkills(assignment.pilotId, pilots);
+  return {
+    id: buildSessionUnitId(side, index, assignment.unitId),
+    name: name ?? assignment.unitId,
+    side,
+    unitRef,
+    pilotRef: assignment.pilotId ?? UNKNOWN_PILOT_REF,
+    gunnery,
+    piloting,
+    pilotToughness: getPilotToughness(assignment.pilotId, pilots),
+    ...projectAssignedPilotAbilities(pilot, optionalRules, assignment.position),
+    ...frozenCustomDefinition(adapted),
+  };
+}
+
 function buildGameUnits(
   playerAssignments: readonly AssignedForceUnit[],
   opponentAssignments: readonly AssignedForceUnit[],
@@ -317,44 +344,30 @@ function buildGameUnits(
   optionalRules?: readonly string[],
 ): IGameUnit[] {
   return [
-    ...playerAssignments.map((assignment, index) => {
-      const pilot = getAssignedPilot(assignment.pilotId, pilots);
-      return {
-        id: buildSessionUnitId(GameSide.Player, index, assignment.unitId),
-        name: playerNames[index] ?? assignment.unitId,
-        side: GameSide.Player,
-        unitRef: playerResolvedUnitRefs[index] ?? assignment.unitId ?? '',
-        pilotRef: assignment.pilotId ?? UNKNOWN_PILOT_REF,
-        gunnery: getPilotSkills(assignment.pilotId, pilots).gunnery,
-        piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
-        pilotToughness: getPilotToughness(assignment.pilotId, pilots),
-        ...projectAssignedPilotAbilities(
-          pilot,
-          optionalRules,
-          assignment.position,
-        ),
-        ...frozenCustomDefinition(playerAdapted[index]),
-      };
-    }),
-    ...opponentAssignments.map((assignment, index) => {
-      const pilot = getAssignedPilot(assignment.pilotId, pilots);
-      return {
-        id: buildSessionUnitId(GameSide.Opponent, index, assignment.unitId),
-        name: opponentNames[index] ?? assignment.unitId,
-        side: GameSide.Opponent,
-        unitRef: assignment.unitId ?? '',
-        pilotRef: assignment.pilotId ?? UNKNOWN_PILOT_REF,
-        gunnery: getPilotSkills(assignment.pilotId, pilots).gunnery,
-        piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
-        pilotToughness: getPilotToughness(assignment.pilotId, pilots),
-        ...projectAssignedPilotAbilities(
-          pilot,
-          optionalRules,
-          assignment.position,
-        ),
-        ...frozenCustomDefinition(opponentAdapted[index]),
-      };
-    }),
+    ...playerAssignments.map((assignment, index) =>
+      buildGameUnit(
+        GameSide.Player,
+        assignment,
+        index,
+        playerNames[index],
+        playerResolvedUnitRefs[index] ?? assignment.unitId,
+        playerAdapted[index],
+        pilots,
+        optionalRules,
+      ),
+    ),
+    ...opponentAssignments.map((assignment, index) =>
+      buildGameUnit(
+        GameSide.Opponent,
+        assignment,
+        index,
+        opponentNames[index],
+        assignment.unitId,
+        opponentAdapted[index],
+        pilots,
+        optionalRules,
+      ),
+    ),
   ];
 }
 

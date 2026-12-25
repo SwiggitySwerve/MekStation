@@ -120,6 +120,7 @@ describe('combat-fidelity / Heat math (dissipation, water)', () => {
     expect(getActiveHeatEffects(30)).toEqual([
       'Automatic shutdown',
       'Ammo explosion risk (TN 8)',
+      '-6 walking MP',
       '+4 to-hit penalty',
     ]);
 

@@ -462,7 +462,7 @@ it.each(['solo', 'host', 'guest'])(
     expect(own.onAction).not.toHaveBeenCalled();
     expect(peer.onSendGameIntent).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole('button', { name: /Lock In|Stay here|Hold position/i }),
+      screen.getByRole('button', { name: /Lock In|Stay here|Hold Position/i }),
     );
     const order =
       mode === 'solo'
@@ -600,7 +600,7 @@ it('shows the same firing wheel, edge tools and roster on the full desktop in bo
     expect(screen.getByTestId('compact-targeting')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Hold Fire' })).toBeEnabled();
     expect(
-      screen.queryByRole('button', { name: 'Pass activation' }),
+      screen.queryByRole('button', { name: 'Pass Activation' }),
     ).toBeNull();
     fireEvent.click(screen.getByTestId('compact-focus'));
     expect(screen.getByTestId('compact-panel')).toHaveAttribute(
@@ -694,7 +694,7 @@ it('does not substitute a wildcard attack when the hosted design is unavailable'
   render(<NetworkedGameSurface {...props} playerAdapted={[]} />);
   expect(screen.getByText(/Unit data unavailable/)).toBeVisible();
   expect(screen.queryByTestId('weapon-wheel-grip')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Pass activation' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
   expect(props.onSendGameIntent).toHaveBeenCalledTimes(1);
   expect(
     toServerIntent(

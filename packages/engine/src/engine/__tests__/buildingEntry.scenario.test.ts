@@ -5,6 +5,7 @@ import {
   GameEventType,
   GamePhase,
   type IGameEvent,
+  type IHex,
   type IMovementInterruptedPayload,
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
@@ -196,6 +197,45 @@ describe('a unit that breaks through a wall', () => {
     expect(roll(walk(battle, 1, [6, 6]))).toMatchObject([{ targetNumber: 10 }]);
   });
 
+  it.each([
+    // Omega: 150 tons, +4 for a superheavy.
+    ['a superheavy', '5-civil-war/standard/Omega SHP-4X', 10, 25],
+    // Mackie: 100 tons, +1 for Oversized.
+    ['an Oversized unit', '1-age-of-war/standard/Mackie MSK-5S', 7, 30],
+  ])('is harder for %s', (_, file, targetNumber, left) => {
+    const battle = facing(40, { source: `battlemechs/${file}` });
+    const events = walk(battle, 1, [6, 6]);
+    expect(roll(events)).toMatchObject([{ targetNumber }]);
+    expect(factorAfter(events)).toEqual([left]);
+  });
+
+  it('counts the hexes before a fall when it moves on', () => {
+    const source = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
+    const battle = facing(40, { source, distance: 9, hexes: [3] });
+    const grid = battle.session.getGrid();
+    const wet = coordToKey(ahead(battle, 2));
+    (grid.hexes as Map<string, IHex>).set(wet, {
+      ...grid.hexes.get(wet)!,
+      terrain: terrainStringFromFeatures([
+        { type: TerrainType.Rubble, level: 1 },
+      ]),
+    });
+    walk(battle, 2, [1, 1]);
+    expect(at(battle)).toMatchObject({
+      prone: true,
+      movingOnAfterFall: { hexesMoved: 2 },
+    });
+    // The fall may have turned it: walk one hex north all the same.
+    const events = walk(battle, 1, [6, 6, 6, 6], MovementType.Run);
+    // 5, a cramped cockpit, a medium building, and 1 for the third hex.
+    expect(
+      roll(events).filter(
+        ({ reasonCode }) => reasonCode === PSRTrigger.EnteringBuilding,
+      ),
+    ).toMatchObject([{ targetNumber: 8 }]);
+    expectReplay(battle);
+  });
+
   it('is under the building when the wall was all that held it up', () => {
     const battle = facing(10, { level: 3 });
     const events = walk(battle, 2, [6, 6, 3, 3]);
@@ -206,7 +246,6 @@ describe('a unit that breaks through a wall', () => {
   });
 
   it('passes over the wall in a jump', () => {
-    // 5, a cramped cockpit, a medium building, and 0, 1 and 2 for the way.
     const source = 'battlemechs/1-age-of-war/standard/Griffin GRF-1N';
     const events = walk(facing(90, { source }), 1, [], MovementType.Jump);
     expect(of(events, GameEventType.MovementDeclared)).toHaveLength(1);

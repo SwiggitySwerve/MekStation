@@ -12,18 +12,10 @@ import {
   type ExportableAerospaceUnit,
 } from './BlkExportAerospace';
 import {
-  exportBattleArmorUnit,
-  type ExportableBattleArmorUnit,
-} from './BlkExportBattleArmor';
-import {
   extractBlkIdentity,
   formatBlkTypeHeader,
   writeBlkCommonHeader,
 } from './BlkExportCommon';
-import {
-  exportInfantryUnit,
-  type ExportableInfantryUnit,
-} from './BlkExportInfantry';
 import {
   formatProtoMechArmor,
   formatProtoMechMotion,
@@ -43,16 +35,6 @@ export function exportAerospace(
   unit: ExportableAerospaceUnit,
 ): IBlkExportResult {
   return exportAerospaceUnit(unit);
-}
-
-export function exportBattleArmor(
-  unit: ExportableBattleArmorUnit,
-): IBlkExportResult {
-  return exportBattleArmorUnit(unit);
-}
-
-export function exportInfantry(unit: ExportableInfantryUnit): IBlkExportResult {
-  return exportInfantryUnit(unit);
 }
 
 /**

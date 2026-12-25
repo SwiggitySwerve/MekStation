@@ -171,7 +171,7 @@ export async function adaptAssignedCatalogUnits(
   readAssigned: ReadAssignedCatalogDesign = fetchAssignedDesign,
 ): Promise<ReadonlyMap<string, IAdaptedUnit>> {
   // The adapter brings the equipment catalog, so pages fetch it to recover a battle.
-  const { adaptAssignedDesign } =
+  const { adaptAssignedConstruction } =
     await import('./adapters/adaptAssignedDesign');
   const assigned = new Map<string, IAdaptedUnit>();
   const campaignId = session.config.campaignId;
@@ -196,11 +196,9 @@ export async function adaptAssignedCatalogUnits(
       throw new Error(
         `Cannot verify the assigned design for ${sessionUnitId}.`,
       );
-    const adapted = await adaptAssignedDesign(slot.unitRef, copy, {
+    const adapted = adaptAssignedConstruction(slot.unitRef, copy, {
       side: slot.side,
     });
-    if (!adapted)
-      throw new Error(`Cannot recover assigned design for ${sessionUnitId}.`);
     assigned.set(sessionUnitId, { ...adapted, id: sessionUnitId });
   }
   return assigned;

@@ -31,8 +31,8 @@ import { entryAt } from '@/utils/indexed';
 
 import {
   BlkProjectionError,
-  CONTRACT_MAX_ENGINE_RATING,
   findRawTag,
+  isContractEngineRating,
   firstTagValue,
   parseStrictInt,
   parseStrictNonNegativeNumber,
@@ -345,9 +345,7 @@ export function projectVehicleBlkDefinition(
     movement: unit.movement,
     engine: {
       type: engineType,
-      ...(Number.isFinite(unit.engineRating) &&
-      unit.engineRating >= 0 &&
-      unit.engineRating <= CONTRACT_MAX_ENGINE_RATING
+      ...(isContractEngineRating(unit.engineRating)
         ? { rating: unit.engineRating }
         : {}),
     },

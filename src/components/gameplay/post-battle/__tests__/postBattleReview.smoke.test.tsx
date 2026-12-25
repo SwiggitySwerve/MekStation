@@ -300,7 +300,7 @@ describe('Post-battle review panels', () => {
     render(<SalvagePanel report={makeSalvageReport()} />);
     expect(screen.getByTestId('salvage-totals')).toBeInTheDocument();
     expect(screen.getByTestId('salvage-total-mercenary')).toHaveTextContent(
-      '200,000 CB',
+      '200,000 C-bills',
     );
     expect(screen.getByTestId('salvage-candidate-enemy-1')).toHaveTextContent(
       'Locust LCT-1V',

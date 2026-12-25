@@ -313,14 +313,11 @@ function resolveDamageDestruction(
   }
 
   return {
-    state:
-      stateAfterDestruction.destroyed === false
-        ? {
-            ...stateAfterDestruction,
-            destroyed: true,
-            destructionCause: eventCause,
-          }
-        : stateAfterDestruction,
+    state: {
+      ...stateAfterDestruction,
+      destroyed: true,
+      destructionCause: eventCause,
+    },
     destroyed: true,
     cause: eventCause,
   };

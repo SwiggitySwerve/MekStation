@@ -8,21 +8,9 @@ import type { IStandUpRuleOptions } from '@/utils/gameplay/standUpRules';
 
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 
-import { getStandingCost } from './validation';
+import type { StandUpProjection } from './reachableProjectionTypes';
 
-type StandUpProjection = Pick<
-  IMovementRangeHex,
-  | 'standUpRequired'
-  | 'standUpMode'
-  | 'standUpCost'
-  | 'standUpPsrRequired'
-  | 'standUpPsrReason'
-  | 'standUpPsrTargetNumber'
-  | 'standUpPsrModifier'
-  | 'standUpPsrModifierDetails'
-  | 'standUpPsrImpossibleReason'
-  | 'standUpPsrAutomaticSuccessReason'
->;
+import { getStandingCost } from './validation';
 
 export function deriveStandUpProjection(
   unit: IUnitGameState,

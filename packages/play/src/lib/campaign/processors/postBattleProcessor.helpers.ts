@@ -567,7 +567,7 @@ export function playerWon(outcome: ICombatOutcome): boolean {
 /**
  * Apply an outcome's contract effects. Returns the updated contract,
  * the previous status, and whether the status flip is terminal (so the
- * caller can publish a `ContractFulfilled` event). Returns null when
+ * caller can settle the contract). Returns null when
  * no contract was bound to the outcome / id was unresolvable.
  */
 export function applyContractDelta(

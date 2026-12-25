@@ -143,8 +143,8 @@ describe('hosted move order: compact phone row', () => {
   });
 
   it.each([
-    ['Hold position', 'Hold'],
-    ['Pass activation', 'Pass'],
+    ['Hold Position', 'Hold'],
+    ['Pass Activation', 'Pass'],
   ])(
     'shows %s as a short phone label with the full accessible name',
     (name, short) => {
@@ -160,9 +160,9 @@ describe('hosted move order: compact phone row', () => {
     },
   );
 
-  it('keeps Pass activation a single immediate order', () => {
+  it('keeps Pass Activation a single immediate order', () => {
     const send = renderBar(null);
-    fireEvent.click(screen.getByRole('button', { name: 'Pass activation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0].type).toBe('passActivation');
   });

@@ -505,17 +505,6 @@ export function mapMechLocation(locationStr: string): MechLocation | undefined {
   return locationMap[normalized];
 }
 
-/**
- * Set armor value for a specific location in IArmorAllocation
- */
-function setArmorValue(
-  result: IArmorAllocation,
-  location: MechLocation,
-  value: number,
-): void {
-  result[location] = value;
-}
-
 function isSplitArmorValue(value: unknown): value is {
   front: number;
   rear: number;
@@ -552,7 +541,7 @@ function applyArmorAllocationEntry(
   }
 
   if (typeof value === 'number') {
-    setArmorValue(result, location, value);
+    result[location] = value;
     return;
   }
 
@@ -560,7 +549,7 @@ function applyArmorAllocationEntry(
     return;
   }
 
-  setArmorValue(result, location, value.front);
+  result[location] = value.front;
   setRearArmorValue(result, location, value.rear);
 }
 

@@ -36,7 +36,7 @@ import {
   getPavementRoadBonusMP,
   movementCostContextForCapability,
 } from '@/utils/gameplay/movement/calculations';
-import { movementModeForRange } from '@/utils/gameplay/movement/mode';
+import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 import {
   createPathSearchSpace,
   findPath,
@@ -184,7 +184,7 @@ function loadReferenceProjection(): IReferenceProjectionHarness {
       );
       const pathBudget = Math.max(0, mp - turnOptions.standingCost);
       const roadBonus = getPavementRoadBonusMP(
-        movementModeForRange(mpType, capability),
+        movementModeForPath(mpType, capability),
         movementCostContextForCapability(mpType, capability, {
           environmentalConditions: ruleOptions.environmentalConditions,
           optionalRules: ruleOptions.optionalRules,

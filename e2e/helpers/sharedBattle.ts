@@ -12,7 +12,7 @@ export const battleAdvance = (page: Page): Locator =>
   page.getByTestId('sp-advance-phase-button');
 /** Only one of these can end an empty activation. Locators stay strict. */
 export const declineActivation = (page: Page): Locator =>
-  page.getByRole('button', { name: /^(Pass activation|Hold Fire)$/ });
+  page.getByRole('button', { name: /^(Pass Activation|Hold Fire)$/ });
 
 /** Only the root name changes when a live battle crosses the breakpoint. */
 export async function expectBattleRoot(
