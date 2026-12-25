@@ -11,9 +11,9 @@ import {
   STANDARD_SRCS_ID,
   isRoboticControlId,
   resolveRoboticControlWeight,
-  sizeRoboticControl,
   standardRoboticControlWeight,
 } from '../roboticControl';
+import { sizeByUnitTonnage } from '../unitTonnageMount';
 
 /**
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587, MiscType.java:745-768.
@@ -40,8 +40,19 @@ describe('roboticControl (MegaMek MiscType.java:745-768)', () => {
       isRemovable: true,
       isOmniPodMounted: false,
     };
-    expect(sizeRoboticControl(mount, 50).weight).toBe(2.5);
-    expect(sizeRoboticControl(mount, undefined).weight).toBe(0);
+    expect(sizeByUnitTonnage(mount, 50).weight).toBe(2.5);
+    expect(sizeByUnitTonnage(mount, undefined).weight).toBe(0);
+  });
+
+  // MiscType.java:724-730 at the same pin.
+  it.each([
+    ['droneoperatingsystem', 50, 5.5],
+    ['droneoperatingsystem', 75, 8],
+    ['boobytrap', 50, 5],
+    ['boobytrap', 75, 7.5],
+  ])('weighs %s on a %d-ton unit', (equipmentId, tonnage, weight) => {
+    const mount = { equipmentId, weight: 0 } as IMountedEquipmentInstance;
+    expect(sizeByUnitTonnage(mount, tonnage).weight).toBe(weight);
   });
 
   it('recognizes all five SRCS / SASRCS catalog identifiers', () => {

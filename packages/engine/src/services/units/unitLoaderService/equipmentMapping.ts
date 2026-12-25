@@ -10,7 +10,7 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type { ISerializedEquipmentInput } from '@/types/unit/UnitSerialization';
 
 import { EquipmentCategory } from '@/types/equipment';
-import { sizeRoboticControl } from '@/utils/construction/roboticControl';
+import { sizeByUnitTonnage } from '@/utils/construction/unitTonnageMount';
 import { logger } from '@/utils/logger';
 
 import { mapMechLocation } from './componentMappers';
@@ -169,7 +169,7 @@ export function mapEquipmentWithDiagnostics(
 
   const restored = restoreCriticalSlotEquipmentWithDiagnostics(
     keptSerialized,
-    mapped.map((item) => sizeRoboticControl(item, tonnage)),
+    mapped,
     unitTechBase,
     unitTechBaseMode,
     unitCriticalSlots,
@@ -178,9 +178,16 @@ export function mapEquipmentWithDiagnostics(
     isOmni,
     systems,
   );
+  // Restoring gives a placed item its catalog weight, so size it afterwards.
+  const sized = {
+    ...restored,
+    equipment: restored.equipment.map((item) =>
+      sizeByUnitTonnage(item, tonnage),
+    ),
+  };
   return unresolvedEquipmentIds.length > 0
-    ? { ...restored, unresolvedEquipmentIds }
-    : restored;
+    ? { ...sized, unresolvedEquipmentIds }
+    : sized;
 }
 
 /**
