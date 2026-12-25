@@ -6,6 +6,7 @@
  * pipeline here is the real one the store runs, with the roster store seeded
  * so the daily-costs processor really charges salaries each day.
  */
+import { toast } from '@/components/shared/Toast';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { resetEventStore } from '@/lib/events/EventStoreService';
@@ -27,25 +28,6 @@ import { resetSequence } from '@/utils/events/eventFactory';
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 beforeAll(loadStarMap);
-
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', { value: localStorageMock });
-Object.defineProperty(global, 'localStorage', { value: localStorageMock });
 
 // A fixed in-game date. `createCampaign` stamps the real clock, and the morale
 // window keeps an outcome only if `capturedAt` is on or before the campaign
@@ -104,7 +86,8 @@ function seedPilots(): void {
 }
 
 beforeEach(() => {
-  localStorageMock.clear();
+  jest.mocked(toast).mockClear();
+  localStorage.clear();
   resetEventStore();
   resetSequence(0);
   _resetDayPipeline();

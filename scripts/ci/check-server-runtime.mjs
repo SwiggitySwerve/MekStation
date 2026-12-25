@@ -1,10 +1,11 @@
 // Fails when a shipped standalone image lacks the prebuilt server runtime that
-// server.js loads. Without it the server refuses to start.
+// server.js loads. Without a bundle the server refuses to start; without the
+// source map its stack traces silently stop naming src/ files.
 //   node scripts/ci/check-server-runtime.mjs --pack <electron-builder output dir> --expect <hydrated standalone dir>
 //   node scripts/ci/check-server-runtime.mjs --image <standalone image dir> [--expect <hydrated standalone dir>]
 // --pack checks every packed app under the output dir (<platform>-unpacked and
-// mac*/<name>.app); --expect also requires each bundle to match the hydrated
-// copy byte for byte. Exit 0 when every bundle is present, non-empty and
+// mac*/<name>.app); --expect also requires each file to match the hydrated
+// copy byte for byte. Exit 0 when every file is present, non-empty and
 // matching; 1 otherwise, listing each problem.
 
 import { createHash } from 'node:crypto';
@@ -18,6 +19,9 @@ import {
 } from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
 
 const PACKED_IMAGE_DIR = 'next-standalone';
+const runtimeFiles = Object.values(SERVER_RUNTIME_BUNDLES).flatMap(
+  ({ output, map }) => (map ? [output, map] : [output]),
+);
 
 function isDirectory(directory) {
   return fs.statSync(directory, { throwIfNoEntry: false })?.isDirectory();
@@ -49,7 +53,7 @@ function sha256(file) {
 export function checkServerRuntime(images, expectDir = null) {
   const problems = [];
   for (const image of images) {
-    for (const { output } of Object.values(SERVER_RUNTIME_BUNDLES)) {
+    for (const output of runtimeFiles) {
       const relative = path.join(SERVER_RUNTIME_BUNDLE_DIR, output);
       const file = path.join(image, relative);
       const size = fs.statSync(file, { throwIfNoEntry: false })?.size;
@@ -105,18 +109,15 @@ export function main(argv) {
   const problems = checkServerRuntime(images, expectDir);
   if (problems.length > 0) {
     console.error(
-      `server-runtime check failed: server.js loads these prebuilt bundles and does not start without them.\n${problems
+      `server-runtime check failed: server.js needs these prebuilt bundles to start, and the source map to name src/ files in stack traces.\n${problems
         .map((problem) => `  - ${problem}`)
         .join('\n')}`,
     );
     return 1;
   }
-  const bundles = Object.values(SERVER_RUNTIME_BUNDLES)
-    .map(({ output }) => output)
-    .join(', ');
   for (const checked of images)
     console.log(
-      `server-runtime OK: ${checked} (${bundles}${expectDir ? `; matches ${expectDir}` : ''})`,
+      `server-runtime OK: ${checked} (${runtimeFiles.join(', ')}${expectDir ? `; matches ${expectDir}` : ''})`,
     );
   return 0;
 }

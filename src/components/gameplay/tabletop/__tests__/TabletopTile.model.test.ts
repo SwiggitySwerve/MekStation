@@ -10,7 +10,7 @@ import {
   buildTabletopWalls,
   isTabletopEdgeVisible,
   tabletopBoardFloorLift,
-  tabletopDirectionForEdge,
+  tabletopEdgeForDirection,
   tabletopRimEdges,
   tabletopHexVertex,
   tabletopWallDetailPath,
@@ -45,9 +45,9 @@ function lookup(...rows: IHexTerrain[]): ReadonlyMap<string, IHexTerrain> {
 }
 
 describe('tabletop tile edges', () => {
-  it('maps every hex edge onto the axial neighbour it faces', () => {
-    [0, 1, 2, 3, 4, 5].forEach((edge) => {
-      const direction = tabletopDirectionForEdge(edge);
+  it('maps every axial neighbour onto the hex edge that faces it', () => {
+    hexNeighbors(origin).forEach((_, direction) => {
+      const edge = tabletopEdgeForDirection(direction);
       const a = tabletopHexVertex(edge);
       const b = tabletopHexVertex(edge + 1);
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };

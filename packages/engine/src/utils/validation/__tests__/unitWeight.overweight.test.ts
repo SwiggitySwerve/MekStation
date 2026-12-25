@@ -907,7 +907,7 @@ describe('Cross-caller agreement across all local overweight consumers', () => {
         maxWeight: tonnage,
         ...extra,
       },
-      options: { strictMode: true, includeWarnings: true, includeInfos: true },
+      options: {},
     };
   }
 

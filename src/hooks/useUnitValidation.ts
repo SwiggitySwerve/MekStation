@@ -122,9 +122,6 @@ export function useUnitValidation(
       maxErrors: options?.maxErrors,
       categories: options?.categories,
       unitCategories: options?.unitCategories,
-      strictMode: options?.strictMode,
-      includeWarnings: options?.includeWarnings,
-      includeInfos: options?.includeInfos,
     }),
     [
       validatableUnit,
@@ -137,9 +134,6 @@ export function useUnitValidation(
       options?.maxErrors,
       options?.categories,
       options?.unitCategories,
-      options?.strictMode,
-      options?.includeWarnings,
-      options?.includeInfos,
     ],
   );
 
@@ -181,9 +175,6 @@ export function useUnitValidation(
         maxErrors: debouncedSnapshot.maxErrors,
         categories: debouncedSnapshot.categories,
         unitCategories: debouncedSnapshot.unitCategories,
-        strictMode: debouncedSnapshot.strictMode ?? true,
-        includeWarnings: debouncedSnapshot.includeWarnings ?? true,
-        includeInfos: debouncedSnapshot.includeInfos ?? true,
       });
 
       // Count critical errors separately

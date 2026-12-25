@@ -183,7 +183,7 @@ function ProgressItem({
   const { award, current, required, percentage } = progressInfo;
   const rarityColor = getRarityColor(award.rarity);
   const progressBarColor = getProgressBarColor(award.rarity);
-  const IconComponent = getAwardIcon(award.icon);
+  const IconComponent = getAwardIcon(award);
   const strokeWidth = getRarityStrokeWidth(award.rarity);
 
   return (

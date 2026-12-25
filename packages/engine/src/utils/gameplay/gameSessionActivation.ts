@@ -14,6 +14,7 @@ import { entryAt } from '@/utils/indexed';
 import { isInFlight } from './aerospace/flightState';
 import { alternatingOrder } from './alternatingOrder';
 import { battleSides } from './battleSides';
+import { choosesGhostTarget } from './electronicWarfare/ghostTargets';
 import {
   isEarlyPhysical,
   physicalWindowStart,
@@ -23,7 +24,15 @@ import {
 } from './physicalTiming';
 import { isPhaseActivationEligible } from './unitOperability';
 
-export function assertActiveUnit(session: IGameSession, unitId: string): void {
+/**
+ * Refuses a command for a unit that has not the activation. While units still
+ * name their ghost targets the active one may only do that, or pass.
+ */
+export function assertActiveUnit(
+  session: IGameSession,
+  unitId: string,
+  { namesGhostTarget = false }: { readonly namesGhostTarget?: boolean } = {},
+): void {
   if (
     session.currentState.sequencedTurns &&
     (session.currentState.status !== GameStatus.Active ||
@@ -31,6 +40,10 @@ export function assertActiveUnit(session: IGameSession, unitId: string): void {
   ) {
     throw new Error('Only the active unit can declare or lock an action');
   }
+  if (!namesGhostTarget && choosesGhostTarget(session, unitId))
+    throw new GameplayActionRefused(
+      'Name a ghost target, or pass, before anyone fires',
+    );
 }
 
 /** A refused proposal can be corrected or passed. Engine failures propagate. */
@@ -191,6 +204,21 @@ export function getPhaseActivationOrder(session: IActivationSource): string[] {
     const side = unit?.side ?? gameUnit.side ?? null;
     bySide.get(side)?.push(gameUnit.id);
   }
+  const eligible = [...bySide.values()].map((ids) =>
+    ids.filter((id) => isPhaseActivationEligible(units[id], phase)),
+  );
+  // Before anyone fires, the units that make ghost targets name them in turn.
+  if (eligible.flat().some((id) => choosesGhostTarget(session, id)))
+    return phaseAlternation(
+      session.currentState,
+      ...eligible.map((ids) =>
+        ids.filter(
+          (id) =>
+            units[id]?.ghostTargetOrders !== undefined ||
+            choosesGhostTarget(session, id),
+        ),
+      ),
+    );
   const order = phaseAlternation(session.currentState, ...bySide.values());
   return order.filter((unitId) =>
     isPhaseActivationEligible(units[unitId], phase),
@@ -210,10 +238,13 @@ export function getActivePhaseUnitId(
     (status !== GameStatus.Active || !PHASE_LOCK_EVENTS[phase])
   )
     return null;
+  const order = getPhaseActivationOrder(session);
   return (
-    getPhaseActivationOrder(session).find((unitId) => {
+    order.find((unitId) => choosesGhostTarget(session, unitId)) ??
+    order.find((unitId) => {
       const lock = entryAt(session.currentState.units, unitId).lockState;
       return lock === LockState.Pending || lock === LockState.Planning;
-    }) ?? null
+    }) ??
+    null
   );
 }

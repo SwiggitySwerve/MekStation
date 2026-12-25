@@ -8,7 +8,7 @@
  * `connectMultiplayerSession` (the lobby page's helpers), and the mirror is
  * `buildMirrorSessionGated` over that client's mirror log. Capabilities are
  * then derived exactly as `useLobbyMovementCapabilities` derives them
- * (`localSideFromSeats` + `deriveHostedMovementCapabilities` with the default
+ * (`localSideFromSeats` + `deriveHostedBattleRoster` with the default
  * ports and no assignments), and the planner context and legal ground range
  * are built from them. Nothing here hands the planner a capability map.
  *
@@ -35,7 +35,7 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { Facing, IGameSession, IUnitToken } from '@/types/gameplay';
 
 import {
-  deriveHostedMovementCapabilities,
+  deriveHostedBattleRoster,
   NO_ASSIGNED_CATALOG_UNITS,
 } from '@/lib/multiplayer/hostedMovementCapabilities';
 import {
@@ -191,7 +191,7 @@ async function plannerFrom(mirror: IGameSession | null) {
   expect(mirror).not.toBeNull();
   const session = mirror!;
   const viewer = localSideFromSeats(matchMeta().seats!, HOST_PLAYER);
-  const capabilities = await deriveHostedMovementCapabilities(
+  const { capabilities } = await deriveHostedBattleRoster(
     session,
     viewer,
     NO_ASSIGNED_CATALOG_UNITS,

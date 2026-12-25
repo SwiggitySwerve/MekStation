@@ -19,9 +19,6 @@ const {
 const {
   UnitType,
 } = require('../../packages/engine/src/types/unit/BattleMechInterfaces.ts');
-const {
-  isUnitTypeAllowed,
-} = require('../../packages/engine/src/services/validation/rules/equipment/EquipmentUnitTypeRuleTypes.ts');
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const root = resolve('public/data/equipment/official');
 const baseline = read(new URL('./baseline.json', import.meta.url));
@@ -132,18 +129,5 @@ for (const entry of entries) {
       : loader.getWeaponById(entry.id);
     assert(parsed, `Loader omitted ${entry.id}`);
     assert.deepEqual(parsed.allowedUnitTypes, flags);
-    for (const unitType of unitTypes) {
-      const admitted = (
-        electronics
-          ? loader.searchElectronics({ unitType })
-          : loader.searchWeapons({ unitType })
-      ).some((candidate) => candidate.id === entry.id);
-      assert.equal(admitted, flags.includes(unitType), unitType);
-      assert.equal(
-        isUnitTypeAllowed(unitType, parsed.allowedUnitTypes),
-        flags.includes(unitType),
-        `${entry.id} validation on ${unitType}`,
-      );
-    }
   });
 }

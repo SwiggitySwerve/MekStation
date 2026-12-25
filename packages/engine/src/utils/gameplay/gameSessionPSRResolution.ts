@@ -14,10 +14,10 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { createPSRResolvedEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import { isGyroDestroyedForType } from './gyroRules';
 import { failedBogDownGrantsJumpUnstick } from './movement/stuckState';
 import { canFall } from './movement/terrainPsrTriggers';
 import {
-  isGyroDestroyed,
   type IPSRBatchResult,
   type IPSRResult,
   resolveAllPSRs,
@@ -187,7 +187,13 @@ function resolvePendingPsrForUnit(
   session: IGameSession,
   context: IPsrUnitResolutionContext,
 ): IGameSession {
-  if (isGyroDestroyed(context.componentDamage)) {
+  if (
+    isGyroDestroyedForType(
+      context.componentDamage,
+      context.unitState.gyroType ?? context.unit.gyroType,
+      { optionalRules: session.config.optionalRules },
+    )
+  ) {
     return resolveDestroyedGyroPsr(session, context);
   }
 
@@ -245,7 +251,10 @@ function resolveBatchedPsr(
     context.componentDamage,
     context.unitState.pilotWounds,
     context.d6Roller,
-    buildPsrUnitModifierInputs(context.unitState, context.unit),
+    {
+      ...buildPsrUnitModifierInputs(context.unitState, context.unit),
+      optionalRules: session.config.optionalRules,
+    },
   );
 
   let currentSession = appendBatchedPsrResults(session, context, batchResult);

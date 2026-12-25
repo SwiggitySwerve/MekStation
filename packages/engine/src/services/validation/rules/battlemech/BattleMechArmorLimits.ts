@@ -96,10 +96,6 @@ export const BattleMechArmorLimits: IUnitValidationRuleDefinition = {
       hasPatchworkArmor: armorContext.hasPatchworkArmor,
     });
 
-    if (issues.length === 0) {
-      return createEmptyRuleResult(this);
-    }
-
     const errors: IUnitValidationError[] = [];
     for (const issue of issues) {
       if (issue.kind === 'location-max') {

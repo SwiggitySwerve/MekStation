@@ -232,48 +232,6 @@ export class ChangeLogRepository {
     return result.changes;
   };
 
-  /**
-   * Get all changes for an item
-   */
-  readonly getHistoryForItem = async (
-    itemId: string,
-    contentType: ShareableContentType | 'folder',
-  ): Promise<IChangeLogEntry[]> => {
-    await this.initialize();
-    const db = getSQLiteService().getDatabase();
-
-    const rows = db
-      .prepare(`
-        SELECT * FROM vault_change_log 
-        WHERE item_id = ? AND content_type = ?
-        ORDER BY version ASC
-      `)
-      .all(itemId, contentType) as IStoredChangeLogEntry[];
-
-    return rows.map((row) => this.rowToEntry(row));
-  };
-
-  /**
-   * Prune old synced changes (keep recent history)
-   */
-  readonly pruneOldChanges = async (keepCount = 1000): Promise<number> => {
-    await this.initialize();
-    const db = getSQLiteService().getDatabase();
-
-    const result = db
-      .prepare(`
-      DELETE FROM vault_change_log 
-      WHERE synced = 1 AND version < (
-        SELECT MIN(version) FROM (
-          SELECT version FROM vault_change_log ORDER BY version DESC LIMIT ?
-        )
-      )
-    `)
-      .run(keepCount);
-
-    return result.changes;
-  };
-
   // ===========================================================================
   // Conflict Operations
   // ===========================================================================

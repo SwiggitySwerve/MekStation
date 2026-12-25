@@ -19,7 +19,6 @@ import {
   createGameCreatedEvent,
   createGameStartedEvent,
   createGameEndedEvent,
-  createPhaseChangedEvent,
   createInitiativeRolledEvent,
   createMovementDeclaredEvent,
   createAttackDeclaredEvent,
@@ -29,8 +28,6 @@ import {
   createUnitDestroyedEvent,
   serializeEvent,
   deserializeEvent,
-  serializeEvents,
-  deserializeEvents,
 } from '../gameEvents';
 
 // =============================================================================
@@ -140,60 +137,6 @@ describe('Event Serialization', () => {
     });
   });
 
-  describe('serializeEvents', () => {
-    it('should serialize multiple events to JSON array string', () => {
-      const events = [
-        createGameCreatedEvent('game-1', createTestConfig(), []),
-        createGameStartedEvent('game-1', 1, GameSide.Player),
-      ];
-
-      const json = serializeEvents(events);
-
-      expect(typeof json).toBe('string');
-      const parsed = JSON.parse(json) as unknown[];
-      expect(Array.isArray(parsed)).toBe(true);
-      expect(parsed).toHaveLength(2);
-    });
-
-    it('should handle empty array', () => {
-      const json = serializeEvents([]);
-
-      expect(json).toBe('[]');
-    });
-  });
-
-  describe('deserializeEvents', () => {
-    it('should deserialize JSON array string to events', () => {
-      const original = [
-        createGameCreatedEvent('game-1', createTestConfig(), [
-          createTestUnit(),
-        ]),
-        createGameStartedEvent('game-1', 1, GameSide.Player),
-        createPhaseChangedEvent(
-          'game-1',
-          2,
-          1,
-          GamePhase.Initiative,
-          GamePhase.Movement,
-        ),
-      ];
-      const json = serializeEvents(original);
-
-      const deserialized = deserializeEvents(json);
-
-      expect(deserialized).toHaveLength(3);
-      expect(deserialized[0].type).toBe(GameEventType.GameCreated);
-      expect(deserialized[1].type).toBe(GameEventType.GameStarted);
-      expect(deserialized[2].type).toBe(GameEventType.PhaseChanged);
-    });
-
-    it('should handle empty array', () => {
-      const deserialized = deserializeEvents('[]');
-
-      expect(deserialized).toHaveLength(0);
-    });
-  });
-
   describe('round-trip serialization', () => {
     it('should maintain event integrity through serialize/deserialize', () => {
       const events = [
@@ -284,8 +227,9 @@ describe('Event Serialization', () => {
         ),
       ];
 
-      const json = serializeEvents(events);
-      const restored = deserializeEvents(json);
+      const restored = events.map((event) =>
+        deserializeEvent(serializeEvent(event)),
+      );
 
       expect(restored).toHaveLength(events.length);
       for (let i = 0; i < events.length; i++) {

@@ -199,7 +199,7 @@ export function audiencesFor(
   ];
 }
 
-function withVisibilityAssignments(
+function withSideAssignments(
   state: IGameState,
   input: IShadowAudienceInput,
 ): IGameState {
@@ -286,14 +286,14 @@ export function compareJournalAuthorityShadow(
     const liveState =
       input.audience === undefined
         ? null
-        : withVisibilityAssignments(
+        : withSideAssignments(
             input.liveSession.getSession().currentState,
             input.audience,
           );
     const scratchStateWithAssignments =
       input.audience === undefined
         ? null
-        : withVisibilityAssignments(
+        : withSideAssignments(
             preSession.getSession().currentState,
             input.audience,
           );

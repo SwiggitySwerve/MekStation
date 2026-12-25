@@ -5,8 +5,6 @@
  * Tests cover SVG loading, caching, path generation, and configuration management.
  */
 
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-
 import { useSameOriginMirrors } from './sameOriginMirrors';
 
 // We need to mock fetch before importing the service
@@ -45,73 +43,28 @@ describe('getInstance', () => {
 });
 
 describe('getArmorPipPath', () => {
-  it('should generate correct path for HEAD location', () => {
-    const path = getMmDataAssetService().getArmorPipPath(MechLocation.HEAD, 9);
-    expect(path).toBe('/record-sheets/biped_pips/Armor_Head_9_Humanoid.svg');
-  });
-
-  it('should generate correct path for CENTER_TORSO location', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.CENTER_TORSO,
-      35,
-    );
-    expect(path).toBe('/record-sheets/biped_pips/Armor_CT_35_Humanoid.svg');
-  });
-
   it('should generate correct path for LEFT_TORSO location', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.LEFT_TORSO,
-      24,
-    );
+    const path = getMmDataAssetService().getArmorPipPath('LT', 24);
     expect(path).toBe('/record-sheets/biped_pips/Armor_LT_24_Humanoid.svg');
   });
 
   it('should generate correct path for RIGHT_TORSO location', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.RIGHT_TORSO,
-      24,
-    );
+    const path = getMmDataAssetService().getArmorPipPath('RT', 24);
     expect(path).toBe('/record-sheets/biped_pips/Armor_RT_24_Humanoid.svg');
   });
 
-  it('should generate correct path for LEFT_ARM location', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.LEFT_ARM,
-      16,
-    );
-    expect(path).toBe('/record-sheets/biped_pips/Armor_LArm_16_Humanoid.svg');
-  });
-
-  it('should generate correct path for RIGHT_ARM location', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.RIGHT_ARM,
-      16,
-    );
-    expect(path).toBe('/record-sheets/biped_pips/Armor_RArm_16_Humanoid.svg');
-  });
-
   it('should generate correct path for LEFT_LEG location', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.LEFT_LEG,
-      20,
-    );
+    const path = getMmDataAssetService().getArmorPipPath('LL', 20);
     expect(path).toBe('/record-sheets/biped_pips/Armor_LLeg_20_Humanoid.svg');
   });
 
   it('should generate correct path for RIGHT_LEG location', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.RIGHT_LEG,
-      20,
-    );
+    const path = getMmDataAssetService().getArmorPipPath('RL', 20);
     expect(path).toBe('/record-sheets/biped_pips/Armor_RLeg_20_Humanoid.svg');
   });
 
   it('should generate correct path with rear suffix when isRear is true', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.CENTER_TORSO,
-      12,
-      true,
-    );
+    const path = getMmDataAssetService().getArmorPipPath('CT', 12, true);
     expect(path).toBe('/record-sheets/biped_pips/Armor_CT_R_12_Humanoid.svg');
   });
 
@@ -139,43 +92,21 @@ describe('getArmorPipPath', () => {
     const path = getMmDataAssetService().getArmorPipPath('FLL', 10);
     expect(path).toBe('/record-sheets/biped_pips/Armor_FLL_10_Humanoid.svg');
   });
-
-  it('should handle quad mech locations (FRONT_LEFT_LEG)', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.FRONT_LEFT_LEG,
-      10,
-    );
-    expect(path).toBe('/record-sheets/biped_pips/Armor_FLL_10_Humanoid.svg');
-  });
-
-  it('should default to CT for unknown location strings', () => {
-    const path = getMmDataAssetService().getArmorPipPath('UNKNOWN', 20);
-    expect(path).toBe('/record-sheets/biped_pips/Armor_CT_20_Humanoid.svg');
-  });
 });
 
 describe('getStructurePipPath', () => {
   it('should generate correct path for 50-ton mech HEAD', () => {
-    const path = getMmDataAssetService().getStructurePipPath(
-      50,
-      MechLocation.HEAD,
-    );
+    const path = getMmDataAssetService().getStructurePipPath(50, 'HD');
     expect(path).toBe('/record-sheets/biped_pips/BipedIS50_HD.svg');
   });
 
   it('should generate correct path for 75-ton mech CENTER_TORSO', () => {
-    const path = getMmDataAssetService().getStructurePipPath(
-      75,
-      MechLocation.CENTER_TORSO,
-    );
+    const path = getMmDataAssetService().getStructurePipPath(75, 'CT');
     expect(path).toBe('/record-sheets/biped_pips/BipedIS75_CT.svg');
   });
 
   it('should generate correct path for 100-ton mech LEFT_ARM', () => {
-    const path = getMmDataAssetService().getStructurePipPath(
-      100,
-      MechLocation.LEFT_ARM,
-    );
+    const path = getMmDataAssetService().getStructurePipPath(100, 'LA');
     expect(path).toBe('/record-sheets/biped_pips/BipedIS100_LA.svg');
   });
 
@@ -187,14 +118,6 @@ describe('getStructurePipPath', () => {
   it('should handle short string abbreviation directly', () => {
     const path = getMmDataAssetService().getStructurePipPath(60, 'LL');
     expect(path).toBe('/record-sheets/biped_pips/BipedIS60_LL.svg');
-  });
-
-  it('should default to CT abbreviation for unknown locations', () => {
-    const path = getMmDataAssetService().getStructurePipPath(
-      45,
-      'UNKNOWN_LOCATION',
-    );
-    expect(path).toBe('/record-sheets/biped_pips/BipedIS45_CT.svg');
   });
 });
 
@@ -591,35 +514,29 @@ describe('AssetLoadError', () => {
 
 describe('edge cases', () => {
   it('should handle center leg location for tripod', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.CENTER_LEG,
-      15,
-    );
+    const path = getMmDataAssetService().getArmorPipPath('CL', 15);
     expect(path).toBe('/record-sheets/biped_pips/Armor_CL_15_Humanoid.svg');
   });
 
   it('should handle all quad leg locations', () => {
-    expect(
-      getMmDataAssetService().getArmorPipPath(MechLocation.FRONT_RIGHT_LEG, 10),
-    ).toBe('/record-sheets/biped_pips/Armor_FRL_10_Humanoid.svg');
-    expect(
-      getMmDataAssetService().getArmorPipPath(MechLocation.REAR_LEFT_LEG, 10),
-    ).toBe('/record-sheets/biped_pips/Armor_RLL_10_Humanoid.svg');
-    expect(
-      getMmDataAssetService().getArmorPipPath(MechLocation.REAR_RIGHT_LEG, 10),
-    ).toBe('/record-sheets/biped_pips/Armor_RRL_10_Humanoid.svg');
+    expect(getMmDataAssetService().getArmorPipPath('FRL', 10)).toBe(
+      '/record-sheets/biped_pips/Armor_FRL_10_Humanoid.svg',
+    );
+    expect(getMmDataAssetService().getArmorPipPath('RLL', 10)).toBe(
+      '/record-sheets/biped_pips/Armor_RLL_10_Humanoid.svg',
+    );
+    expect(getMmDataAssetService().getArmorPipPath('RRL', 10)).toBe(
+      '/record-sheets/biped_pips/Armor_RRL_10_Humanoid.svg',
+    );
   });
 
   it('should handle zero armor count', () => {
-    const path = getMmDataAssetService().getArmorPipPath(MechLocation.HEAD, 0);
+    const path = getMmDataAssetService().getArmorPipPath('HD', 0);
     expect(path).toBe('/record-sheets/biped_pips/Armor_Head_0_Humanoid.svg');
   });
 
   it('should handle high armor counts', () => {
-    const path = getMmDataAssetService().getArmorPipPath(
-      MechLocation.CENTER_TORSO,
-      99,
-    );
+    const path = getMmDataAssetService().getArmorPipPath('CT', 99);
     expect(path).toBe('/record-sheets/biped_pips/Armor_CT_99_Humanoid.svg');
   });
 });

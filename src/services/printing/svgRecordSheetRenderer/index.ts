@@ -1,7 +1,6 @@
 /**
  * SVG Record Sheet Renderer
- * Barrel export
+ * Barrel export for the main renderer class
  */
 
-// Main renderer class
 export { SVGRecordSheetRenderer } from './renderer';

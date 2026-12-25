@@ -4,22 +4,12 @@
  * Tests for Small Craft BLK parsing and validation
  */
 
-import { SmallCraftLocation } from '@/types/construction/UnitLocation';
-import { TechBase, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-
 import {
   type SmallCraftUnitHandler,
   createSmallCraftHandler,
 } from '../SmallCraftUnitHandler';
 // ============================================================================
-import {
-  createMockBlkDocument,
-  createSpheroidSmallCraft,
-  createAssaultBoat,
-} from './SmallCraftUnitHandler.test-helpers';
+import { createMockBlkDocument } from './SmallCraftUnitHandler.test-helpers';
 
 describe('SmallCraftUnitHandler', () => {
   let handler: SmallCraftUnitHandler;

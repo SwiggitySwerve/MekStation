@@ -2,7 +2,7 @@
  * What the automatic steps passed over since the last choice, why they
  * stopped, and the switch that turns them off.
  */
-import React, { useId, useMemo, useState } from 'react';
+import React, { useId, useLayoutEffect, useMemo, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogHeading } from '@/components/ui/Log';
@@ -24,9 +24,12 @@ export function AutomaticStepsStrip({
   stoppedBy,
   names,
   weaponNames,
+  onFolded,
 }: IAutomaticSteps & {
   readonly names: Record<string, string>;
   readonly weaponNames: Record<string, string>;
+  /** Told when the strip folds, unfolds, appears folded or goes away. */
+  readonly onFolded: (folded: boolean) => void;
 }): React.ReactElement | null {
   const listId = useId();
   // Open lists close with their run, so a new run never opens one by itself.
@@ -54,8 +57,11 @@ export function AutomaticStepsStrip({
     return byPhase;
   }, [open, skipped, weaponNames, names]);
 
-  if (steps === 0 && stoppedBy.length === 0) return null;
-  if (dismissed === run) return null;
+  const shown = (steps > 0 || stoppedBy.length > 0) && dismissed !== run;
+  const folded = shown && !open && stoppedBy.length === 0;
+  useLayoutEffect(() => onFolded(folded), [folded, onFolded]);
+
+  if (!shown) return null;
   const count = plural(steps, 'automatic step');
   return (
     <section
@@ -63,7 +69,7 @@ export function AutomaticStepsStrip({
       data-testid="automatic-steps"
       // While closed, a phone draws it as a tool button (CompactBattle.module.css)
       // and the map frames the units clear of it.
-      data-folded={(!open && stoppedBy.length === 0) || undefined}
+      data-folded={folded || undefined}
       data-map-fit-inset={open ? undefined : ''}
       className="bg-tactical-surface/95 border-tactical-border-strong text-tactical-text pointer-events-auto flex max-h-full min-h-0 max-w-full flex-col rounded-lg border text-sm shadow-lg"
     >

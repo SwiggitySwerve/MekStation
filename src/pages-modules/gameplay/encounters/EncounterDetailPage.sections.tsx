@@ -101,6 +101,25 @@ export function EncounterDetailNotFoundState(): React.ReactElement {
   );
 }
 
+/** The list did not load, so nobody knows whether the encounter exists. */
+export function EncounterLoadError({
+  message,
+  onRetry,
+}: {
+  readonly message: string;
+  readonly onRetry: () => void;
+}): React.ReactElement {
+  return (
+    <PageError
+      title="Could Not Load Encounter"
+      message={message}
+      backLink="/gameplay/encounters"
+      backLabel="Back to Encounters"
+      onRetry={onRetry}
+    />
+  );
+}
+
 function MessageList({
   messages,
 }: {
@@ -329,7 +348,7 @@ export function EncounterBattleSettingsCard({
                 <span className="text-accent">•</span>
                 {getVictoryConditionLabel(victoryCondition)}
                 {victoryCondition.turnLimit &&
-                  ` (${victoryCondition.turnLimit} turns)`}
+                  ` (${plural(victoryCondition.turnLimit, 'turn')})`}
                 {victoryCondition.threshold &&
                   ` (${victoryCondition.threshold}%)`}
                 {victoryDecidedByNote(victoryCondition.type) && (

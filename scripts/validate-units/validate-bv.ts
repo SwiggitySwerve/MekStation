@@ -220,8 +220,11 @@ async function main(): Promise<void> {
           }
         }
       }
+      const mulOnly = [...mulBVMap.keys()].filter(
+        (id) => !megamekBVMap.has(id),
+      ).length;
       console.log(
-        `  MUL BV fallback available for: ${mulBVMap.size} units (${mulBVMap.size - megamekBVMap.size > 0 ? mulBVMap.size - megamekBVMap.size + ' additional' : 'all superseded by MegaMek'})`,
+        `  MUL BV fallback available for: ${mulBVMap.size} units (${mulOnly > 0 ? mulOnly + ' additional' : 'all superseded by MegaMek'})`,
       );
     }
   }

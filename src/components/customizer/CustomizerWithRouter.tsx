@@ -287,6 +287,7 @@ export default function CustomizerWithRouter(): React.ReactElement {
     isCampaignLoading,
     isCampaignSyncPending,
     returnToCampaign,
+    unavailableReason,
     unavailableUnitId,
   } = useCampaignCustomizerRouting({
     activeTabId,
@@ -435,6 +436,7 @@ export default function CustomizerWithRouter(): React.ReactElement {
         {campaignSaveIndicator}
         <CampaignUnitUnavailableState
           unitId={unavailableUnitId}
+          reason={unavailableReason}
           onReturn={returnToCampaign}
         />
       </>

@@ -40,6 +40,7 @@ import {
 import { IComponentTechBases } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { IComponentSelections } from '@/unit-editor/multiUnitTabs';
+import { filterArmorTypes } from '@/utils/techBaseValidation.filters';
 
 // =============================================================================
 // Types
@@ -177,23 +178,10 @@ function filterHeatSinks(techBase: TechBase): HeatSinkDefinition[] {
   });
 }
 
-/**
- * Filter armor options by tech base
- * Standard is available to both
- * Ferro-Fibrous variants are tech-base-specific
- */
+/** The armor definitions filterArmorTypes allows for this tech base. */
 function filterArmors(techBase: TechBase): ArmorDefinition[] {
-  return ARMOR_DEFINITIONS.filter((armor) => {
-    // Native-only types can be named but are not selectable yet.
-    if (armor.nativeOnly) return false;
-    if (armor.type === ArmorTypeEnum.STANDARD) return true;
-    if (armor.type === ArmorTypeEnum.FERRO_FIBROUS_IS)
-      return techBase === TechBase.INNER_SPHERE;
-    if (armor.type === ArmorTypeEnum.FERRO_FIBROUS_CLAN)
-      return techBase === TechBase.CLAN;
-    // Other experimental types are typically IS-only
-    return techBase === TechBase.INNER_SPHERE;
-  });
+  const allowed = new Set(filterArmorTypes(techBase));
+  return ARMOR_DEFINITIONS.filter((armor) => allowed.has(armor.type));
 }
 
 // =============================================================================

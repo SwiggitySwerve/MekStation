@@ -34,12 +34,12 @@ import {
 } from '../SimulationRunnerState';
 import { rollMountJam } from './mountJam';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
-import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
 import {
   applyCritAmmoExplosions,
   applyDumpingAmmoExplosions,
 } from './weaponAttackAmmoExplosions';
+import { emitCritEvents } from './weaponAttackCriticalEvents';
 import { applyCriticalPSRTriggers } from './weaponAttackPsrTriggers';
 
 interface IApplyPhysicalDamageOptions {
@@ -64,7 +64,7 @@ interface IApplyPhysicalDamageOptions {
 
 type PhysicalDamageResult = ReturnType<typeof resolveDamage>;
 
-export function getOrSeedPhysicalCriticalManifest(
+function getOrSeedPhysicalCriticalManifest(
   manifestsByUnit: Map<string, CriticalSlotManifest> | undefined,
   unitId: string,
 ): CriticalSlotManifest | undefined {
@@ -105,6 +105,7 @@ function resolvePhysicalDamageResult(
               buildDefaultComponentDamageState(),
             optionalRules: options.optionalRules,
             criticalHitModifier: options.criticalHitModifier,
+            gyroType: options.unitBefore.gyroType,
           },
         },
     options.hitLocation,
@@ -198,30 +199,6 @@ function emitPhysicalDamageAppliedEvents(options: {
       ),
     );
   }
-}
-
-function emitPhysicalCriticalEventsForDamage(options: {
-  events: IGameEvent[];
-  gameId: string;
-  turn: number;
-  sourceUnitId?: string;
-  targetId: string;
-  criticalEvents: readonly CriticalHitEvent[];
-  targetPilotingSkill?: number;
-}): void {
-  if (options.criticalEvents.length === 0) return;
-
-  emitPhysicalCriticalEvents({
-    events: options.events,
-    gameId: options.gameId,
-    turn: options.turn,
-    ...(options.sourceUnitId !== undefined
-      ? { attackerId: options.sourceUnitId }
-      : {}),
-    targetId: options.targetId,
-    critEvents: options.criticalEvents,
-    targetPilotingSkill: options.targetPilotingSkill,
-  });
 }
 
 function emitPhysicalUnitDestroyedEvent(options: {
@@ -341,14 +318,15 @@ export function applyPhysicalDamage(
     damageResult,
     jam: mount.jam,
   });
-  emitPhysicalCriticalEventsForDamage({
+  emitCritEvents({
     events: options.events,
     gameId: options.gameId,
     turn: nextState.turn,
-    sourceUnitId: options.sourceUnitId,
+    attackerId: options.sourceUnitId ?? options.unitId,
     targetId: options.unitId,
-    criticalEvents,
+    critEvents: criticalEvents,
     targetPilotingSkill: unitBefore.piloting,
+    phase: GamePhase.PhysicalAttack,
   });
   nextState = applyPhysicalAmmoExplosions({
     ...options,

@@ -480,3 +480,27 @@ describe('ErrorBoundary', () => {
     });
   });
 });
+
+it('stops offering Try Again after the last attempt of a child that keeps failing', () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+  const Failing = (): React.ReactElement => {
+    throw new Error('Still broken');
+  };
+  render(
+    <ErrorBoundary maxRecoveryAttempts={2}>
+      <Failing />
+    </ErrorBoundary>,
+  );
+  const tryAgain = (label: string) =>
+    fireEvent.click(screen.getByRole('button', { name: label }));
+
+  tryAgain('Try Again (1/2)');
+  tryAgain('Try Again (2/2)');
+  expect(screen.queryByRole('button', { name: /Try Again/ })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+  expect(
+    screen.getByRole('button', { name: 'Try Again (1/2)' }),
+  ).toBeInTheDocument();
+  jest.restoreAllMocks();
+});

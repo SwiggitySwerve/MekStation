@@ -63,10 +63,14 @@ export function tabletopHexVertex(index: number): ITabletopPoint {
 }
 
 /**
- * The `hexNeighbors` direction a local edge faces. Neighbour N (index 0)
- * lies at 270° on screen, so it sits across the edge whose outward normal is
- * 270°: edge 4. Each later edge turns 60° clockwise.
+ * Local edge facing the `hexNeighbors` direction. Neighbour N (index 0)
+ * lies at 270° on screen, so its edge is the one whose outward normal is
+ * 270°: edge 4. Each later direction turns 60° clockwise.
  */
+export function tabletopEdgeForDirection(direction: number): number {
+  return (((direction + 4) % 6) + 6) % 6;
+}
+
 export function tabletopDirectionForEdge(edge: number): number {
   return (((edge + 2) % 6) + 6) % 6;
 }

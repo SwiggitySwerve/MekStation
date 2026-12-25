@@ -31,12 +31,16 @@ export function attackerHasWorkingThrashArmOrLeg(
   );
 }
 
-/** Resolves the selected punch/melee arm to a destroyed-location key. */
+/** The arm that makes the attack, the right one unless the left is named. */
+export function selectedArm(input: IPhysicalAttackInput): 'left' | 'right' {
+  return input.limb === 'leftArm' || input.arm === 'left' ? 'left' : 'right';
+}
+
+/** The location of that arm. */
 export function selectedArmLocation(
   input: IPhysicalAttackInput,
 ): 'left_arm' | 'right_arm' {
-  if (input.limb === 'leftArm' || input.arm === 'left') return 'left_arm';
-  return 'right_arm';
+  return `${selectedArm(input)}_arm`;
 }
 
 /** True when the selected punch arm location is destroyed. */
@@ -54,10 +58,9 @@ export function selectedArmShieldRaised(input: IPhysicalAttackInput): boolean {
 
 /** Cargo carried on the arm selected for the attack. */
 export function selectedArmCarryingCargo(input: IPhysicalAttackInput): boolean {
-  if (input.limb === 'leftArm' || input.arm === 'left') {
-    return input.leftArmCarryingCargo === true;
-  }
-  return input.rightArmCarryingCargo === true;
+  return selectedArm(input) === 'left'
+    ? input.leftArmCarryingCargo === true
+    : input.rightArmCarryingCargo === true;
 }
 
 /** True when either arm is carrying cargo. */
@@ -234,24 +237,6 @@ export function anyFrontLegDestroyed(input: IPhysicalAttackInput): boolean {
   );
 }
 
-/** Resolves brush-off arm side from limb/arm selection. */
-export function selectedBrushOffArm(
-  input: IPhysicalAttackInput,
-): 'left' | 'right' {
-  if (input.limb === 'leftArm' || input.arm === 'left') return 'left';
-  return 'right';
-}
-
-/** True when the selected brush-off arm location is destroyed. */
-export function selectedBrushOffArmMissing(
-  input: IPhysicalAttackInput,
-): boolean {
-  return attackerLocationDestroyed(
-    input,
-    selectedBrushOffArm(input) === 'left' ? 'left_arm' : 'right_arm',
-  );
-}
-
 /** Resolves grapple side from explicit side or limb/arm selection. */
 export function selectedGrappleSide(
   input: IPhysicalAttackInput,
@@ -260,14 +245,4 @@ export function selectedGrappleSide(
   if (input.limb === 'leftArm' || input.arm === 'left') return 'left';
   if (input.limb === 'rightArm' || input.arm === 'right') return 'right';
   return 'both';
-}
-
-/** Grapple side includes the left arm. */
-export function grappleSelectsLeft(side: GrappleAttackSide): boolean {
-  return side === 'left' || side === 'both';
-}
-
-/** Grapple side includes the right arm. */
-export function grappleSelectsRight(side: GrappleAttackSide): boolean {
-  return side === 'right' || side === 'both';
 }

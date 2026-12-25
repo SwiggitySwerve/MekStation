@@ -1,5 +1,3 @@
-import fs from 'fs';
-
 import {
   exportBattleArmor,
   exportProtoMech,
@@ -148,11 +146,6 @@ it.each(families)(
         return { id: row.id, result: 'fail', error: String(error) };
       }
     });
-    if (process.env.UL25C_REPORT)
-      fs.writeFileSync(
-        `${process.env.UL25C_REPORT}/${family}.json`,
-        JSON.stringify(results, null, 2),
-      );
     expect(results.filter((row) => row.result === 'fail')).toEqual([]);
   },
 );

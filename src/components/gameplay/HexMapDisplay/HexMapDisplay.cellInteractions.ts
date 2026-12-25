@@ -1,6 +1,13 @@
 /** Shared focus, hover and selection for native ground and wall hits.
  */
-import { useCallback, useMemo, useState, type ReactElement } from 'react';
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 
 import type { IHexCoordinate } from '@/types/gameplay';
 
@@ -80,22 +87,28 @@ export function useCellInteractions({
   // A touch tap has no lasting hover, so the pinned LOS hex stands in for
   // it and feeds the same projected LOS pipeline a mouse hover does.
   const hoveredHex = pointerHex ?? tapLos.hex;
-  const handleHexClick = useCallback(
-    (hex: IHexCoordinate) => {
-      setHoveredHex(null);
-      tapLos.onHexClick(hex);
-      onHexHover?.(null);
-      onHexClick?.(hex);
-    },
-    [onHexClick, onHexHover, tapLos],
-  );
-  const handleHexHover = useCallback(
-    (hex: IHexCoordinate | null) => {
-      setHoveredHex(hex);
-      onHexHover?.(hex);
-    },
-    [onHexHover],
-  );
+  // Every cell holds these two handlers, so a new identity draws the whole
+  // map again. They keep theirs and read the page's callbacks, which change
+  // with the selection, phase and mode, from the last committed render.
+  const committed = useRef({
+    onHexClick,
+    onHexHover,
+    pinLos: tapLos.onHexClick,
+  });
+  useLayoutEffect(() => {
+    committed.current = { onHexClick, onHexHover, pinLos: tapLos.onHexClick };
+  });
+  const handleHexClick = useCallback((hex: IHexCoordinate) => {
+    const page = committed.current;
+    setHoveredHex(null);
+    page.pinLos(hex);
+    page.onHexHover?.(null);
+    page.onHexClick?.(hex);
+  }, []);
+  const handleHexHover = useCallback((hex: IHexCoordinate | null) => {
+    setHoveredHex(hex);
+    committed.current.onHexHover?.(hex);
+  }, []);
   // Stable leave handler so HexCell's `onMouseLeave` prop never
   // churns — pairs with the hex-passing onClick/onMouseEnter contract
   // (audit 2026-06-09 G, W5.1a).

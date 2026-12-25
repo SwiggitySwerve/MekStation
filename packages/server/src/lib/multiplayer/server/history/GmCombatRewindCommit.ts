@@ -35,7 +35,10 @@ import type { IGmAuthorityContext } from '@/types/interventions';
 
 import { activateCandidateBranch } from '@/lib/events/journal/EventHistoryActivation';
 import { resolveBranchPath } from '@/lib/events/journal/EventHistoryBranchResolver';
-import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
+import {
+  blockBuildingBranch,
+  createCorrectionCandidateBranch,
+} from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { verifyCandidatePath } from '@/lib/events/journal/EventHistoryCandidateVerification';
 import { readActiveBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { deriveAndSealCandidateImpact } from '@/lib/events/journal/EventHistoryImpactDerivation';
@@ -51,7 +54,7 @@ import {
   type IGmCombatRewindCommitDeps,
   type IGmCombatRewindCommitRequest,
 } from './GmCombatRewindCommitTypes';
-import { matchStreamRef } from './GmCombatRewindPreview';
+import { isBelowRewindFloor, matchStreamRef } from './GmCombatRewindPreview';
 import { splitsAnOrder } from './gmRewindPoints';
 
 export {
@@ -114,10 +117,7 @@ export async function commitGmCombatRewind<TState>(
     );
   }
   const parent = deps.branches.requireBranch(stream, priorHead.branchId);
-  if (
-    request.targetRevision < parent.baseRevision ||
-    request.targetRevision < 1
-  ) {
+  if (isBelowRewindFloor(request.targetRevision, parent.baseRevision)) {
     return refuseCommit(
       'rewind-target-below-branch-base',
       `Revision ${request.targetRevision} precedes branch '${parent.branchId}' base revision ${parent.baseRevision}`,
@@ -193,7 +193,7 @@ async function runCorrection<TState>(
         deps.verification,
       );
     } catch (error) {
-      blockFailedCandidate(deps, stream, candidate.branchId);
+      blockBuildingBranch(deps.branches, stream, candidate.branchId);
       return refuseCommit(
         'candidate-verification-failed',
         error instanceof Error
@@ -238,7 +238,7 @@ async function runCorrection<TState>(
       })
       .immediate();
     if ('kind' in activated) {
-      blockFailedCandidate(deps, stream, candidate.branchId);
+      blockBuildingBranch(deps.branches, stream, candidate.branchId);
       return activated;
     }
 
@@ -252,7 +252,7 @@ async function runCorrection<TState>(
     });
   } catch (error) {
     if (candidateBranchId !== null) {
-      blockFailedCandidate(deps, stream, candidateBranchId);
+      blockBuildingBranch(deps.branches, stream, candidateBranchId);
     }
     return mapCommitCaught(error);
   } finally {
@@ -285,25 +285,5 @@ function blockStrandedCandidates<TState>(
     if (branch.status === 'building') {
       deps.branches.transitionBranchStatus(stream, branch.branchId, 'blocked');
     }
-  }
-}
-
-/**
- * M-H4: a candidate this commit built and could not activate is
- * terminal. Blocked while the lease is still held. A failure to block
- * must not replace the refusal or error the caller is owed; the next
- * commit's stranded sweep retries it.
- */
-function blockFailedCandidate<TState>(
-  deps: IGmCombatRewindCommitDeps<TState>,
-  stream: IEventHistoryStreamRef,
-  branchId: string,
-): void {
-  try {
-    if (deps.branches.readBranch(stream, branchId)?.status === 'building') {
-      deps.branches.transitionBranchStatus(stream, branchId, 'blocked');
-    }
-  } catch {
-    // Left `building`; the next commit's sweep blocks it.
   }
 }

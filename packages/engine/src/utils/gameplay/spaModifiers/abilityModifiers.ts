@@ -1,7 +1,7 @@
 /**
  * General Ability Modifiers
  * Blood Stalker, Multi-Tasker, Jumping/Hopping Jack, Dodge, Melee Specialist,
- * Tactical Genius, Iron Man, Hot Dog, Cluster Hitter, and related abilities.
+ * Hot Dog, and related abilities.
  */
 
 import type { IToHitModifierDetail } from '@/types/gameplay';
@@ -77,15 +77,6 @@ export function calculateMultiTaskerModifier(
     source: 'spa',
     description: 'Multi-Tasker: -1 secondary target penalty',
   };
-}
-
-/**
- * Cluster Hitter: +1 column shift on cluster hit table.
- * This doesn't return a to-hit modifier — it's a damage modifier.
- * Used when resolving cluster weapon hits.
- */
-export function getClusterHitterBonus(abilities: readonly string[]): number {
-  return hasSPA(abilities, 'cluster_hitter') ? 1 : 0;
 }
 
 /**
@@ -352,15 +343,6 @@ export function getMeleeSpecialistDamageBonus(
   return hasSPA(abilities, 'melee_specialist') ? 1 : 0;
 }
 
-/**
- * Melee Master grants an additional physical attack, not flat damage.
- */
-export function getMeleeMasterDamageBonus(
-  _abilities: readonly string[],
-): number {
-  return 0;
-}
-
 interface IHeavyLifterGroundObjectCapacityInput {
   readonly unitTonnage: number;
   readonly abilities?: readonly string[];
@@ -506,30 +488,6 @@ export function drivesWithVdni(
 }
 
 /**
- * Legacy numeric wrapper for callers that only need the PSR modifier value.
- */
-export function getVdniPilotingModifier(
-  abilities: readonly string[],
-  unitType?: string,
-  neuralInterfaceActive = true,
-): number {
-  return (
-    calculateNeuralInterfacePilotingModifier(
-      abilities,
-      unitType,
-      neuralInterfaceActive,
-    )?.value ?? 0
-  );
-}
-
-/**
- * Tactical Genius is an initiative reroll gate, not a flat initiative bonus.
- */
-export function getTacticalGeniusBonus(_abilities: readonly string[]): number {
-  return 0;
-}
-
-/**
  * MegaMek uses Pain Resistance for consciousness/wake-up rolls and
  * ammunition-explosion pilot damage, not ranged to-hit wound relief.
  */
@@ -538,13 +496,6 @@ export function getEffectiveWounds(
   pilotWounds: number,
 ): number {
   return pilotWounds;
-}
-
-/**
- * MegaMek Iron Man reduces ammunition-explosion pilot damage only.
- */
-export function getIronManModifier(_abilities: readonly string[]): number {
-  return 0;
 }
 
 /**

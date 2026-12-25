@@ -14,8 +14,6 @@ import {
   PSRTrigger,
   checkPhaseDamagePSR,
   createDamagePSR,
-  createStandUpAttempt,
-  isGyroDestroyed,
   isLegLocation,
   makeDiceSequence,
   resolvePSR,
@@ -76,66 +74,6 @@ describe('Piloting Skill Rolls', () => {
       expect(isLegLocation('left_arm')).toBe(false);
       expect(isLegLocation('center_torso')).toBe(false);
       expect(isLegLocation('head')).toBe(false);
-    });
-  });
-
-  describe('isGyroDestroyed', () => {
-    it('should return false for 0 gyro hits', () => {
-      expect(isGyroDestroyed(DEFAULT_COMP_DAMAGE)).toBe(false);
-    });
-    it('should return false for 1 gyro hit', () => {
-      expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 1 })).toBe(
-        false,
-      );
-    });
-    it('should return true for 2 gyro hits', () => {
-      expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 2 })).toBe(
-        true,
-      );
-    });
-    it('should return true for 3+ gyro hits', () => {
-      expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 3 })).toBe(
-        true,
-      );
-    });
-  });
-
-  describe('createStandUpAttempt', () => {
-    const makeProneUnit = (prone: boolean): IUnitGameState => ({
-      id: 'unit-1',
-      side: GameSide.Player,
-      position: { q: 0, r: 0 },
-      facing: Facing.North,
-      heat: 0,
-      movementThisTurn: MovementType.Stationary,
-      hexesMovedThisTurn: 0,
-      armor: {},
-      structure: {},
-      destroyedLocations: [],
-      destroyedEquipment: [],
-      ammo: {},
-      pilotWounds: 0,
-      pilotConscious: true,
-      destroyed: false,
-      lockState: LockState.Pending,
-      prone,
-    });
-
-    it('should return stand-up attempt for prone unit', () => {
-      const result = createStandUpAttempt(makeProneUnit(true), 4);
-      expect(result).not.toBeNull();
-      expect(result!.psr.triggerSource).toBe(PSRTrigger.StandingUp);
-      expect(result!.mpCost).toBe(4);
-    });
-
-    it('should return null for non-prone unit', () => {
-      const result = createStandUpAttempt(makeProneUnit(false), 4);
-      expect(result).toBeNull();
-    });
-
-    it('should use correct walking MP cost', () => {
-      const result = createStandUpAttempt(makeProneUnit(true), 6);
-      expect(result!.mpCost).toBe(6);
     });
   });
 

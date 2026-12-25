@@ -85,3 +85,21 @@ const SWARM_HIT_TABLE: readonly CombatLocation[] = [
 export function swarmHitLocation(roll: number): CombatLocation {
   return SWARM_HIT_TABLE[roll - 2] ?? 'center_torso';
 }
+
+/** Whether the target is infantry or battle armor clinging to this attacker. */
+export function targetIsSwarmingInfantryOnAttacker(
+  attackerId: string,
+  target: IUnitGameState | undefined,
+): boolean {
+  if (!target?.isSwarming) return false;
+  const unitType = target.unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (
+    target.combatState?.kind !== 'squad' &&
+    unitType !== 'infantry' &&
+    unitType !== 'battlearmor'
+  ) {
+    return false;
+  }
+  const hostId = swarmHostId(target);
+  return hostId === undefined || hostId === attackerId;
+}

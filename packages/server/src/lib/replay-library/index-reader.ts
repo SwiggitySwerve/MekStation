@@ -23,6 +23,7 @@ import { ReplaySource } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
 import { lacksForces, lacksTurns, repairStoredManifest } from './index-writer';
+import { replayLibraryRoot } from './libraryRoot';
 
 /**
  * Backfill scan invoked when `replay-index.json` is missing. PR 3 wires the
@@ -64,11 +65,11 @@ export interface IReadReplayIndexOptions {
 
 /**
  * Resolves the absolute path to `simulation-reports/replay-index.json` rooted
- * at the supplied `cwd` (or `process.cwd()` when omitted).
+ * at the supplied `cwd` (or `replayLibraryRoot()` when omitted).
  */
 function resolveIndexPath(cwd?: string): string {
   return path.resolve(
-    cwd ?? process.cwd(),
+    replayLibraryRoot(cwd),
     'simulation-reports',
     'replay-index.json',
   );
@@ -114,7 +115,7 @@ function hasRecognizedReplaySource(
 export async function readReplayIndex(
   options: IReadReplayIndexOptions = {},
 ): Promise<readonly IReplayManifestEntry[]> {
-  const cwd = options.cwd ?? process.cwd();
+  const cwd = replayLibraryRoot(options.cwd);
   const indexPath = resolveIndexPath(cwd);
   const backfillScan = options.backfillScan ?? defaultBackfillScan;
 

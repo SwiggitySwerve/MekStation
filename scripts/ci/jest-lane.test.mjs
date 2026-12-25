@@ -227,6 +227,30 @@ test('every browser test needs --all on a local machine only', () => {
   ]);
 });
 
+test("an option's value is not taken for a named spec", () => {
+  for (const option of [
+    '-G',
+    '--grep-invert',
+    '--test-list-invert',
+    '--add-reporter',
+    '--browser',
+    '--tsconfig',
+    '--last-failed-file',
+    '--run-agents',
+    '--update-source-method',
+    '--debug',
+    '--shuffle',
+    '-u',
+    '--update-snapshots',
+  ])
+    assert.ok(planLocalRun(['test', option, 'value'], false).refusal, option);
+  // Either of these opens UI mode, which runs no test by itself.
+  for (const option of ['--ui-host', '--ui-port'])
+    assert.deepEqual(planLocalRun(['test', option, '0'], false), {
+      args: ['test', option, '0'],
+    });
+});
+
 test('--flow becomes the specs of that flow', () => {
   assert.deepEqual(
     planLocalRun(['test', '--flow', 'designer-journey'], false),

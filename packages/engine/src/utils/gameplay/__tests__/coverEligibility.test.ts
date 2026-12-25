@@ -49,7 +49,6 @@ import { deriveTargetCoverState } from '../combatProjection.rangeHexState';
 import {
   getHexCoverInfo,
   getTargetCoverInfo,
-  hexProvidesPartialCover,
   targetCoverOptionsForUnitState,
   tokenUsesMekHorizontalCover,
   tokenUsesMekWaterCover,
@@ -399,7 +398,7 @@ describe('Cover eligibility — non-Mech targets in building hexes & Mek hull-do
         ]),
       );
 
-      expect(hexProvidesPartialCover(buildingHex, options)).toBe(false);
+      expect(getHexCoverInfo(buildingHex, options).partialCover).toBe(false);
       expect(getHexCoverInfo(buildingHex, options)).toMatchObject({
         terrain: TerrainType.Building,
         coverLevel: CoverLevel.None,
@@ -407,9 +406,9 @@ describe('Cover eligibility — non-Mech targets in building hexes & Mek hull-do
         modifier: 0,
         reason: undefined,
       });
-      expect(hexProvidesPartialCover(multiFeatureBuildingHex, options)).toBe(
-        false,
-      );
+      expect(
+        getHexCoverInfo(multiFeatureBuildingHex, options).partialCover,
+      ).toBe(false);
 
       const grid = gridWith([makeHex(0, 0), makeHex(1, 0), buildingHex]);
       expect(
@@ -478,7 +477,7 @@ describe('Cover eligibility — non-Mech targets in building hexes & Mek hull-do
         unitType: undefined,
         combatState: { kind, state: {} as never },
       });
-      expect(hexProvidesPartialCover(buildingHex, options)).toBe(false);
+      expect(getHexCoverInfo(buildingHex, options).partialCover).toBe(false);
     }
   });
 
@@ -549,16 +548,16 @@ describe('Cover eligibility — non-Mech targets in building hexes & Mek hull-do
   it('honors explicit targetHexBuildingCoverEligible option overrides', () => {
     const buildingHex = makeHex(2, 0, TerrainType.Building);
     expect(
-      hexProvidesPartialCover(buildingHex, {
+      getHexCoverInfo(buildingHex, {
         targetHexBuildingCoverEligible: false,
-      }),
+      }).partialCover,
     ).toBe(false);
     expect(
-      hexProvidesPartialCover(buildingHex, {
+      getHexCoverInfo(buildingHex, {
         horizontalCoverEligible: false,
         targetHexWaterCoverEligible: false,
         targetHexBuildingCoverEligible: true,
-      }),
+      }).partialCover,
     ).toBe(true);
   });
 });

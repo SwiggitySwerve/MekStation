@@ -151,6 +151,10 @@ describe('Wide battle uses the shared edge controls', () => {
     fireEvent.click(status);
     expect(status).toHaveAttribute('aria-expanded', 'true');
     expect(openPanel()).toBe('roster');
+    // The pill cuts a long goal off, so the list it opens repeats it in full.
+    expect(within(panel()).getByTestId('battle-goal-full')).toHaveTextContent(
+      screen.getByTestId('battle-goal').textContent!,
+    );
     expect(screen.getAllByTestId('tactical-turn-rail')).toHaveLength(1);
     expect(panel()).toContainElement(roster);
     expect(roster).toBeVisible();
@@ -173,6 +177,8 @@ describe('Wide battle uses the shared edge controls', () => {
     expect(screen.getByTestId('compact-pass')).toHaveAttribute(
       'data-map-fit-inset',
     );
+    // The open movement tools leave Pass its place in the row.
+    expect(root()).toHaveAttribute('data-pass-beside');
     expect(orders).toHaveAttribute('data-move-step', 'plot-or-stay');
     expect(orders).toHaveAccessibleName(/Plot or stay/);
     expect(orders).toHaveAttribute('aria-expanded', 'false');

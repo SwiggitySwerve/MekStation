@@ -48,6 +48,7 @@ import { BattleSidesProvider } from './battleSidesContext';
 import { C3NetworkOrder } from './C3NetworkOrder';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
 import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
+import { ElectedSpottersProvider } from './ElectedSpotters';
 import { unitToFly } from './FlightOrders/flightOrders.model';
 import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
 import { RecordSheetOrInspector } from './GameplayLayout.desktopRightTray';
@@ -59,7 +60,6 @@ import { GameplayMainContentArea } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
 import { GameplayTopBand } from './GameplayLayout.topBand';
 import { viewerSideOf } from './GameplayLayout.types';
-import { TacticalCommandShell } from './TacticalCommandShell';
 import { TacticalTurnRail } from './TacticalTurnRail';
 import { LocalTurnBar } from './turnSequence/LocalTurnBar';
 
@@ -136,9 +136,29 @@ export interface IGameplayLayoutViewProps {
   readonly onEventLogCollapsedChange: (collapsed: boolean) => void;
 }
 
-export function GameplayLayoutView(
+/**
+ * On a small screen the game master's tools take the place of the unit's own
+ * orders: a tap picks the unit to correct and plots nothing.
+ */
+function withoutUnitOrders(
   view: IGameplayLayoutViewProps,
+): IGameplayLayoutViewProps {
+  return {
+    ...view,
+    planningPanel: undefined,
+    intentComposer: undefined,
+    composerDockContext: undefined,
+    attackComposerContext: undefined,
+    mpLegend: undefined,
+    onMovementModeSelect: undefined,
+  };
+}
+
+export function GameplayLayoutView(
+  props: IGameplayLayoutViewProps,
 ): React.ReactElement {
+  const gmTools = props.compact && props.shellMode === 'gm';
+  const view = gmTools ? withoutUnitOrders(props) : props;
   const {
     className,
     planningPanel,
@@ -203,7 +223,9 @@ export function GameplayLayoutView(
   const { compact } = view;
   const liveControls = compact || !!controls.battleLayout;
   const fullscreen = useBattleFullscreen(liveControls ? session.id : null);
-  const choosing = !!liveControls && !!pendingInitiativeWinner(session);
+  // Set Initiative is one of the tools, so the choice does not cover them.
+  const choosing =
+    !!liveControls && !gmTools && !!pendingInitiativeWinner(session);
   const activeId = phaseQueueProjection.activeUnitId;
   const busy = commandGate?.available === false || !isPlayerTurn;
   const showsFlightOrders =
@@ -211,6 +233,7 @@ export function GameplayLayoutView(
   // The flight orders carry their own pass, "Fly Straight On".
   const passControl =
     liveControls &&
+    !gmTools &&
     !showsFlightOrders &&
     viewerSideOf(view) &&
     activeId &&
@@ -408,11 +431,7 @@ export function GameplayLayoutView(
   );
   return (
     <BattleSidesProvider units={session.units}>
-      <TacticalCommandShell
-        viewerPlayerId={localFogPlayerId}
-        shellMode={shellMode}
-        sessionId={session.id}
-      >
+      <ElectedSpottersProvider>
         <div
           className={`bg-surface-base flex h-full min-h-0 flex-col ${liveControls ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'} ${className}`}
           data-testid="gameplay-layout"
@@ -461,7 +480,7 @@ export function GameplayLayoutView(
             </>
           )}
         </div>
-      </TacticalCommandShell>
+      </ElectedSpottersProvider>
     </BattleSidesProvider>
   );
 }

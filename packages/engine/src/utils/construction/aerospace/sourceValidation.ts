@@ -24,7 +24,6 @@ import { aerospaceSourceCriticalErrors } from './sourceCritical';
 import { isFixedWingSupportSource } from './sourceFamily';
 import {
   aerospaceSourceMixedTechnologyErrors,
-  validateAerospaceSourceEquipmentIntroYears,
   validateAerospaceSourceIntroYears,
 } from './sourceIntroduction';
 import {
@@ -35,19 +34,6 @@ import {
   sourceClan,
   sourcePoints,
 } from './sourceWeight';
-
-/**
- * MegaMek 48fcb2f64 TestEntity.hasIncorrectIntroYear:1487-1512 (equipment loop),
- * called by TestAero:828 and TestSupportVehicle:1221 only (not TestSmallCraft
- * or TestAdvancedAerospace). Full Omni/Equipment/Armor/Cockpit/Engine checks
- * live in `./sourceIntroduction`.
- */
-export function validateEquipmentIntroYears(
-  s: Source,
-  validationYear?: number,
-): string[] {
-  return validateAerospaceSourceEquipmentIntroYears(s, validationYear);
-}
 
 function isNativeDocument(source: Source): source is IBlkDocument {
   return source.mappedUnitType !== undefined && hasNativeBlkHeader(source);

@@ -29,7 +29,6 @@ import type {
 import {
   commitDay,
   installDays,
-  isPromiseLike,
   type DayNotSavedReporter,
 } from './campaignDayCommit';
 import {
@@ -40,6 +39,7 @@ import {
 import { campaignDayStores } from './campaignDayStores';
 import { journeyAdvance } from './campaignJourney';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
+import { isPromiseLike } from './maybePromise';
 import { withStarMap } from './withStarMap';
 
 /**

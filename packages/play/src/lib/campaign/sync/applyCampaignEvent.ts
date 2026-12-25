@@ -41,6 +41,7 @@ function applyRosterUnitChanged(
   event: ICampaignEvent<'RosterUnitChanged'>,
 ): ICampaignAuthoritativeState {
   const { change, unit } = event.payload;
+  // `added` and `repaired` both write the unit's post-change shape.
   if (change === 'removed') {
     const nextUnits = { ...state.rosterUnits };
     delete nextUnits[unit.unitId];
@@ -74,6 +75,7 @@ const CAMPAIGN_EVENT_REDUCERS: CampaignEventReducerMap = {
     ...state,
     day: event.payload.newDay,
   }),
+  // Adopt the host's resulting balance rather than re-deriving it from the delta.
   FundsChanged: (state, event) => ({
     ...state,
     balance: event.payload.balance,
@@ -125,76 +127,6 @@ export function applyCampaignEvent(
   event: ICampaignEvent,
 ): ICampaignAuthoritativeState {
   return reduceCampaignEvent(state, event);
-  /*
-  switch (event.type) {
-    case 'CampaignSnapshotPublished': {
-      // A snapshot is a whole-state baseline — adopt it verbatim. This
-      // is how a joining or large-gap-resyncing guest seeds its mirror.
-      return event.payload.state;
-    }
-
-    case 'CampaignDayAdvanced': {
-      return { ...state, day: event.payload.newDay };
-    }
-
-    case 'FundsChanged': {
-      // The event carries the resulting balance (design D3) — adopt it
-      // directly rather than re-deriving from the delta, so a guest that
-      // applies the event lands on exactly the host's figure.
-      return { ...state, balance: event.payload.balance };
-    }
-
-    case 'PilotHired': {
-      const { pilot } = event.payload;
-      return {
-        ...state,
-        pilots: { ...state.pilots, [pilot.pilotId]: pilot },
-      };
-    }
-
-    case 'ContractAccepted': {
-      const { contract } = event.payload;
-      return {
-        ...state,
-        contracts: { ...state.contracts, [contract.contractId]: contract },
-      };
-    }
-
-    case 'RosterUnitChanged': {
-      const { change, unit } = event.payload;
-      if (change === 'removed') {
-        const nextUnits = { ...state.rosterUnits };
-        delete nextUnits[unit.unitId];
-        return { ...state, rosterUnits: nextUnits };
-      }
-      // `added` and `repaired` both write the unit's post-change shape.
-      return {
-        ...state,
-        rosterUnits: { ...state.rosterUnits, [unit.unitId]: unit },
-      };
-    }
-
-    case 'SalvageAllocated': {
-      const { poolRemaining, recoveredUnit } = event.payload;
-      const nextUnits = recoveredUnit
-        ? { ...state.rosterUnits, [recoveredUnit.unitId]: recoveredUnit }
-        : state.rosterUnits;
-      return {
-        ...state,
-        salvagePool: poolRemaining,
-        rosterUnits: nextUnits,
-      };
-    }
-
-    default: {
-      // Exhaustiveness guard — a new `CampaignEventType` that lands
-      // without a reducer arm trips this at compile time.
-      const exhaustive: never = event;
-      void exhaustive;
-      return state;
-    }
-  }
-  */
 }
 
 /**

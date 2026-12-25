@@ -26,7 +26,6 @@ export {
   calculateGroundPathMpCost,
   prepareGroundPathMpCost,
   getEnvironmentalMaxMP,
-  getFacingChangeCost,
   getStandingCost,
   getValidDestinations,
 } from './validation';
@@ -69,20 +68,13 @@ export {
 } from './modifiers';
 export { findPath } from './pathfinding';
 export {
-  isPlaceableWaypoint,
-  placeableWaypointHexes,
-  reachableEnvelopesByMode,
   remainingMpForMode,
   routeLeg,
   routeLegMemoized,
   routeLegMemoKey,
 } from './intentRouting';
 export type { IRouteAnchor, IRouteLegRequest } from './intentRouting';
-export {
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
-  maneuveringAceLateralShiftDirection,
-} from './lateralShift';
+export { maneuveringAceLateralShiftDirection } from './lateralShift';
 export { deriveReachableHexes } from './reachable';
 export {
   automaticWigeLandingContext,

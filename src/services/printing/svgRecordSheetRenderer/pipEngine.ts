@@ -8,11 +8,9 @@
  *
  * The engine builds on `ArmorPipLayout` — the proven MegaMekLab-derived
  * region-geometry layout (mirroring `ArmorPipLayout.java` +
- * `PrintEntity.java`) — and adds one cross-family concern:
- *
- *   - the alternate-clustering flag (`groupByFive` in `ArmorPipLayout`,
- *     `ArmorPipLayout.java`'s grouped-by-five placement) surfaced so
- *     callers can request clustered pip placement.
+ * `PrintEntity.java`) — and surfaces its alternate-clustering flag
+ * (`groupByFive`, `ArmorPipLayout.java`'s grouped-by-five placement) so
+ * callers can request clustered pip placement.
  *
  * Region rect geometry is read from the `<rect>` `x/y/width/height`
  * attributes (`Bounds.fromRect`). When a caller instead measures via
@@ -51,11 +49,12 @@ export interface PipLayoutOptions {
 }
 
 /**
- * Lay out pips against an already-resolved group element.
+ * Lay out `count` pips inside an already-resolved template region group.
  *
- * Used when the caller has resolved the group itself (e.g.
- * `TemplateRecordSheetRenderer.applyPips`). The `grouped` fallback
- * is the caller's responsibility.
+ * Delegates to `ArmorPipLayout.addPips`, which positions the pips within
+ * the region's measured `<rect>` bounds. A `count` of zero or fewer is
+ * a no-op. Finding the group, including the `<id>grouped` fallback, is
+ * the caller's job (`TemplateRecordSheetRenderer.applyPips`).
  */
 export function layoutPipsInGroup(
   svgDoc: Document,
@@ -81,8 +80,8 @@ export function layoutPipsInGroup(
 //
 // Two additive helpers for the Wave-2 infantry / battle-armor families.
 // They layer ONTO the per-location pip layout above — neither modifies
-// `layoutPipsInGroup` / `ArmorPipLayout`, so the mech and
-// Wave-1 families are unaffected.
+// `layoutPipsInGroup` / `ArmorPipLayout`, so the mech and Wave-1 families
+// are unaffected.
 // ============================================================================
 
 /** One trooper column's per-suit armor pip count for the BA pip grid. */

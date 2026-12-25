@@ -31,6 +31,7 @@ import { SculptLayer, type SculptedTokens } from './BattleView3D.sculpts';
 
 const DARK_TONE = 0.45;
 const DIMMED_TONE = 0.5;
+const GLASS_COLOUR = '#e0f2fe';
 
 const boxGeometry = new THREE.BoxGeometry(1, 1, 1);
 /** Pick volume: radius in hex units (a hex is 1 centre-to-vertex). */
@@ -51,10 +52,12 @@ interface IPartInstances {
   readonly colours: THREE.Color[];
 }
 
-const TONES: readonly PartTone[] = ['body', 'dark'];
+const TONES: readonly PartTone[] = ['body', 'dark', 'glass'];
 
 function partColour(token: IToken3D, tone: PartTone): THREE.Color {
-  const colour = new THREE.Color(token.bodyColour);
+  const colour = new THREE.Color(
+    tone === 'glass' ? GLASS_COLOUR : token.bodyColour,
+  );
   if (tone === 'dark') colour.multiplyScalar(DARK_TONE);
   if (token.dimmed) colour.multiplyScalar(DIMMED_TONE);
   return colour;
@@ -66,6 +69,7 @@ function buildPartInstances(
   const result: Record<PartTone, IPartInstances> = {
     body: { matrices: [], colours: [] },
     dark: { matrices: [], colours: [] },
+    glass: { matrices: [], colours: [] },
   };
   const unitMatrix = new THREE.Matrix4();
   const partMatrix = new THREE.Matrix4();
@@ -179,11 +183,18 @@ export function Units({
             args={[boxGeometry, undefined, parts[tone].matrices.length]}
             raycast={() => null}
           >
-            <meshStandardMaterial
-              roughness={tone === 'body' ? 0.55 : 0.7}
-              metalness={0.3}
-              flatShading
-            />
+            {tone === 'glass' ? (
+              <meshStandardMaterial
+                emissive="#7dd3fc"
+                emissiveIntensity={0.5}
+              />
+            ) : (
+              <meshStandardMaterial
+                roughness={tone === 'body' ? 0.55 : 0.7}
+                metalness={0.3}
+                flatShading
+              />
+            )}
           </instancedMesh>
         ),
       )}

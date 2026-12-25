@@ -6,13 +6,7 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
-import { VTOLLocation } from '@/types/construction/UnitLocation';
-import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { TurretType, IVTOL } from '@/types/unit/VehicleInterfaces';
-
-import { VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
 
 // ============================================================================
 // Test Fixtures

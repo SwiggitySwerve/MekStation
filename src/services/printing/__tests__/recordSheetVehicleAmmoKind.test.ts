@@ -203,6 +203,8 @@ it('retains ammo kind through custom save/reload without changing canonical iden
   const savedNative = calculateBattleValueForUnit(nativeUnit(saved));
   if (savedNative?.kind !== 'vehicle') throw new Error('Wrong BV family');
   const owner = computeVehicleBVFromState(state);
+  // No structureBV: the saved contract has an extra zero-valued turret
+  // location, so the saved unit's structureBV can differ from the editor's.
   expect(savedNative.breakdown).toMatchObject({
     weaponBV: owner.weaponBV,
     ammoBV: owner.ammoBV,

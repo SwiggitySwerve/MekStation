@@ -241,7 +241,7 @@ describe('provable behavioral ceiling probes (real production calculators)', () 
     });
   });
 
-  test('battlemechs/TestMek getWeightCeilingPowerAmp observes HALF_TON via getEditorMechWeight -> getRetainedSystemWeight', () => {
+  test('battlemechs/TestMek getWeightCeilingPowerAmp observes HALF_TON via getEditorMechWeight -> getRetainedSystemWeightBreakdown', () => {
     const res = probeMekPowerAmpCeiling({ observeCeiling });
     expect(res.status).toBe('observed');
     expect(res.value).toBe('HALF_TON');

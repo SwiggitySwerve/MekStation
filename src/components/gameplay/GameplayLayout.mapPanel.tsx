@@ -59,7 +59,6 @@ import { movementBudgets } from './MovementIntentComposer/movementDecision';
 import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
-import { ShellSlot } from './TacticalCommandShell';
 import { MovementBands } from './turnSequence/MovementBandsLayer';
 import { MovementCheckMarkers } from './turnSequence/MovementCheckMarkers';
 import {
@@ -145,27 +144,31 @@ export function GameplayMapPanel({
     turnsWhileProne(state.movementIntent),
   );
   const surface = useBattleSurface();
+  // The game master's tools on a small screen: a tap picks a unit to correct.
+  const gmTools = surface?.gmTools === true;
   const openMapMenu = useMapMenu()?.open;
   // The compact melee composer owns the selected actor. An empty map tap
   // has no melee command and must not reach legacy deselection.
   const onHexClick =
-    surface && session.currentState.phase === GamePhase.PhysicalAttack
+    gmTools ||
+    (surface && session.currentState.phase === GamePhase.PhysicalAttack)
       ? undefined
       : controls.handleHexClick;
-  const onUnitClick = surface
-    ? (id: string) => {
-        const target = mapTokens.find((token) => token.unitId === id);
-        if (
-          session.currentState.phase === GamePhase.WeaponAttack &&
-          target &&
-          !watching &&
-          target.side !== playerSide &&
-          surface.activeId
-        ) {
-          controls.handleTokenClick(id);
-        } else surface.inspect(id);
-      }
-    : controls.handleTokenClick;
+  const onUnitClick =
+    surface && !gmTools
+      ? (id: string) => {
+          const target = mapTokens.find((token) => token.unitId === id);
+          if (
+            session.currentState.phase === GamePhase.WeaponAttack &&
+            target &&
+            !watching &&
+            target.side !== playerSide &&
+            surface.activeId
+          ) {
+            controls.handleTokenClick(id);
+          } else surface.inspect(id);
+        }
+      : controls.handleTokenClick;
   /** The hex is the last waypoint, or the drawn range reaches it. */
   const hexTakesMove = (hex: IUnitToken['position']): boolean => {
     const last = intentComposer?.lastWaypointHex;
@@ -349,181 +352,175 @@ export function GameplayMapPanel({
     [hexTerrain, tacticalProjectionFrame],
   );
   const board = (
-    <ShellSlot id="map-center" ownerId="HexMapDisplay">
-      <div
-        className="relative min-w-0 flex-1"
-        data-testid="map-panel"
-        data-map-panel-width={mapPanelWidth}
-      >
-        <HexMapDisplay
-          projectionMode="tabletop"
-          radius={session.config.mapRadius}
-          tokens={shownTokens}
-          mapId={session.id}
-          events={visibleEvents}
-          selectedHex={selectedHex}
-          draftFacing={
-            composerActive
-              ? (intentComposer?.finalFacing ?? undefined)
-              : undefined
-          }
-          hexTerrain={hexTerrain}
-          tacticalProjectionFrame={tacticalProjectionFrame}
-          movementRange={movementRange}
-          targetUnitId={activeTargetId}
-          unitWeapons={unitWeapons}
-          selectedWeaponIds={selectedWeaponIds}
-          combatState={session.currentState}
-          objectives={session.currentState.objectives}
-          mission={session.currentState.mission}
-          optionalRules={session.config.optionalRules}
-          environmentalConditions={session.config.environmentalConditions}
-          friendlySide={playerSide}
-          spectator={watching}
-          highlightPath={highlightPath}
-          movementTraces={traces}
-          hoverMpCost={hoverMpCost}
-          hoverUnreachable={hoverUnreachable}
-          mpLegend={composerMapLegendState(mpLegend, composerActive)}
-          // Single Movement Authority: when the composer owns the HUD the in-map
-          // MP legend is a passive key — the composer is the sole movement
-          // selector, so we withhold the mode-select callback as well.
-          onMovementModeSelect={
-            composerActive ? undefined : onMovementModeSelect
-          }
-          onHexClick={onHexClick}
-          onHexHover={onHexHover}
-          onTokenClick={onTokenClick}
-          onTokenDoubleClick={onTokenDoubleClick}
-          onMapMenu={openMapMenu}
-          onInteractionReady={onInteractionReady}
-          view3dToggle={{
-            pressed: view3d.enabled,
-            onToggle: view3d.toggle,
-            buttonRef: view3dToggleRef,
-          }}
-          boardOverride={
-            view3d.active
-              ? ({ validTargetUnitIds }) => (
-                  <BattleView3D
-                    radius={session.config.mapRadius}
-                    hexTerrain={boardTerrain}
-                    tokens={shownTokens}
-                    movementBands={bands}
-                    routeTotal={waypoints?.routeTotal}
-                    traces={traces}
-                    validTargetUnitIds={validTargetUnitIds}
-                    onHexClick={onHexClick}
-                    onHexHover={onHexHover}
-                    onTokenClick={onTokenClick}
-                    onTokenDoubleClick={onTokenDoubleClick}
-                    onContextLost={view3d.markContextLost}
-                    onUnmountWithFocus={focusView3dToggle}
-                  />
-                )
-              : undefined
-          }
-          svgOverlayChildren={
-            <>
-              <MovementBands cells={bands} />
-              <BattleAimLine />
-              <MovementTraces traces={traces} />
-              {physicalAttackIntent ? (
-                <PhysicalAttackIntentArrow
-                  {...physicalAttackIntent}
-                  side={selectedUnit?.side ?? playerSide}
-                  testId="physical-attack-intent-arrow"
+    <div
+      className="relative min-w-0 flex-1"
+      data-testid="map-panel"
+      data-map-panel-width={mapPanelWidth}
+    >
+      <HexMapDisplay
+        projectionMode="tabletop"
+        radius={session.config.mapRadius}
+        tokens={shownTokens}
+        mapId={session.id}
+        events={visibleEvents}
+        selectedHex={selectedHex}
+        draftFacing={
+          composerActive
+            ? (intentComposer?.finalFacing ?? undefined)
+            : undefined
+        }
+        hexTerrain={hexTerrain}
+        tacticalProjectionFrame={tacticalProjectionFrame}
+        movementRange={movementRange}
+        targetUnitId={activeTargetId}
+        unitWeapons={unitWeapons}
+        selectedWeaponIds={selectedWeaponIds}
+        combatState={session.currentState}
+        objectives={session.currentState.objectives}
+        mission={session.currentState.mission}
+        optionalRules={session.config.optionalRules}
+        environmentalConditions={session.config.environmentalConditions}
+        friendlySide={playerSide}
+        spectator={watching}
+        highlightPath={highlightPath}
+        movementTraces={traces}
+        hoverMpCost={hoverMpCost}
+        hoverUnreachable={hoverUnreachable}
+        mpLegend={composerMapLegendState(mpLegend, composerActive)}
+        // Single Movement Authority: when the composer owns the HUD the in-map
+        // MP legend is a passive key — the composer is the sole movement
+        // selector, so we withhold the mode-select callback as well.
+        onMovementModeSelect={composerActive ? undefined : onMovementModeSelect}
+        onHexClick={onHexClick}
+        onHexHover={onHexHover}
+        onTokenClick={onTokenClick}
+        onTokenDoubleClick={onTokenDoubleClick}
+        onMapMenu={openMapMenu}
+        onInteractionReady={onInteractionReady}
+        view3dToggle={{
+          pressed: view3d.enabled,
+          onToggle: view3d.toggle,
+          buttonRef: view3dToggleRef,
+        }}
+        boardOverride={
+          view3d.active
+            ? ({ validTargetUnitIds }) => (
+                <BattleView3D
+                  radius={session.config.mapRadius}
+                  hexTerrain={boardTerrain}
+                  tokens={shownTokens}
+                  movementBands={bands}
+                  routeTotal={waypoints?.routeTotal}
+                  traces={traces}
+                  validTargetUnitIds={validTargetUnitIds}
+                  onHexClick={onHexClick}
+                  onHexHover={onHexHover}
+                  onTokenClick={onTokenClick}
+                  onTokenDoubleClick={onTokenDoubleClick}
+                  onContextLost={view3d.markContextLost}
+                  onUnmountWithFocus={focusView3dToggle}
                 />
-              ) : null}
-            </>
-          }
-          waypoints={waypoints}
-          foregroundSvgChildren={
-            <>
-              <IncomingArtilleryLayer events={visibleEvents} />
-              <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
-              <MovementCheckMarkers
-                budget={budget}
-                route={route}
-                waypoints={waypoints}
+              )
+            : undefined
+        }
+        svgOverlayChildren={
+          <>
+            <MovementBands cells={bands} />
+            <BattleAimLine />
+            <MovementTraces traces={traces} />
+            {physicalAttackIntent ? (
+              <PhysicalAttackIntentArrow
+                {...physicalAttackIntent}
+                side={selectedUnit?.side ?? playerSide}
+                testId="physical-attack-intent-arrow"
               />
-            </>
-          }
-          overlayChildren={
-            <>
-              <MapOverlayChildren
-                showTray={!isNarrow}
-                mapTools={mapTools}
-                mapRadius={session.config.mapRadius}
-                tokens={mapTokens}
-                camera={{
-                  zoom: controls.camera.zoom,
-                  pan: controls.camera.pan,
-                }}
-                onCenterAt={controls.handleMinimapCenterAt}
-                onDragPan={controls.handleMinimapDragPan}
-                // The minimap drives the hidden SVG camera, so it hides in 3D.
-                minimapVisible={controls.minimapVisible && !view3d.active}
-                hideHint={!!surface || !!controls.battleLayout}
-                helpOpen={!surface && controls.helpOpen}
-                onCloseHelp={controls.handleCloseHelp}
-              />
-              {intentComposer?.composerActive &&
-                facingAnchor &&
-                (intentComposer.lastWaypointHex ||
-                  stayingProne ||
-                  !liesAfterFall) && (
-                  <BattleOutlet into="facing">
-                    <FacingPickerOverlay
-                      key={selectedUnit?.id}
-                      anchorHex={facingAnchor}
-                      inPlace={!intentComposer.lastWaypointHex}
-                      proneTurn={
-                        stayingProne
-                          ? {
-                              mp: proneTurnMp,
-                              speedChosen:
-                                intentComposer.previewMode !== undefined,
-                              onCancel: dropProneTurn,
-                            }
-                          : undefined
-                      }
-                      selected={intentComposer.finalFacing}
-                      onSelect={intentComposer.onFacingSelect}
-                    />
-                  </BattleOutlet>
-                )}
-              {surface?.hud}
-            </>
-          }
-          className="h-full"
-        />
-        {view3d.notice && (
-          <div
-            className="bg-surface-deep/90 text-text-theme-primary absolute top-2 left-1/2 z-20 max-w-[90%] -translate-x-1/2 rounded px-3 py-2 text-xs shadow"
-            role="status"
-            data-testid="battle-view-3d-notice"
-            data-battle-view-3d-status={view3d.status}
-          >
-            {view3d.notice}
-          </div>
-        )}
-        <PhaseChangeAnnouncer
-          phase={session.currentState.phase}
-          turn={session.currentState.turn}
-          firstMover={session.currentState.firstMover}
-          playerSide={watching ? null : playerSide}
-        />
-        <BattleEventAnnouncer
-          sessionId={session.id}
-          events={visibleEvents}
-          tokens={mapTokens}
-        />
-        {!surface && interactivePhase && (
-          <HitChancePanel hitChance={hitChance} />
-        )}
-      </div>
-    </ShellSlot>
+            ) : null}
+          </>
+        }
+        waypoints={waypoints}
+        foregroundSvgChildren={
+          <>
+            <IncomingArtilleryLayer events={visibleEvents} />
+            <BattleShotMarkers mapId={session.id} tokens={mapTokens} />
+            <MovementCheckMarkers
+              budget={budget}
+              route={route}
+              waypoints={waypoints}
+            />
+          </>
+        }
+        overlayChildren={
+          <>
+            <MapOverlayChildren
+              showTray={!isNarrow}
+              mapTools={mapTools}
+              mapRadius={session.config.mapRadius}
+              tokens={mapTokens}
+              camera={{
+                zoom: controls.camera.zoom,
+                pan: controls.camera.pan,
+              }}
+              onCenterAt={controls.handleMinimapCenterAt}
+              onDragPan={controls.handleMinimapDragPan}
+              // The minimap drives the hidden SVG camera, so it hides in 3D.
+              minimapVisible={controls.minimapVisible && !view3d.active}
+              hideHint={!!surface || !!controls.battleLayout}
+              helpOpen={!surface && controls.helpOpen}
+              onCloseHelp={controls.handleCloseHelp}
+            />
+            {intentComposer?.composerActive &&
+              facingAnchor &&
+              (intentComposer.lastWaypointHex ||
+                stayingProne ||
+                !liesAfterFall) && (
+                <BattleOutlet into="facing">
+                  <FacingPickerOverlay
+                    key={selectedUnit?.id}
+                    anchorHex={facingAnchor}
+                    inPlace={!intentComposer.lastWaypointHex}
+                    proneTurn={
+                      stayingProne
+                        ? {
+                            mp: proneTurnMp,
+                            speedChosen:
+                              intentComposer.previewMode !== undefined,
+                            onCancel: dropProneTurn,
+                          }
+                        : undefined
+                    }
+                    selected={intentComposer.finalFacing}
+                    onSelect={intentComposer.onFacingSelect}
+                  />
+                </BattleOutlet>
+              )}
+            {surface?.hud}
+          </>
+        }
+        className="h-full"
+      />
+      {view3d.notice && (
+        <div
+          className="bg-surface-deep/90 text-text-theme-primary absolute top-2 left-1/2 z-20 max-w-[90%] -translate-x-1/2 rounded px-3 py-2 text-xs shadow"
+          role="status"
+          data-testid="battle-view-3d-notice"
+          data-battle-view-3d-status={view3d.status}
+        >
+          {view3d.notice}
+        </div>
+      )}
+      <PhaseChangeAnnouncer
+        phase={session.currentState.phase}
+        turn={session.currentState.turn}
+        firstMover={session.currentState.firstMover}
+        playerSide={watching ? null : playerSide}
+      />
+      <BattleEventAnnouncer
+        sessionId={session.id}
+        events={visibleEvents}
+        tokens={mapTokens}
+      />
+      {!surface && interactivePhase && <HitChancePanel hitChance={hitChance} />}
+    </div>
   );
   return withBattleMiniatures(board, session.id, mapTokens, miniatureRoster);
 }

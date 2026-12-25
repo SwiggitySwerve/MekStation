@@ -11,6 +11,7 @@ describe('BattleView3D.parts tactical mech marker', () => {
     expect(light).toEqual(heavy);
     expect(light.length).toBeGreaterThanOrEqual(2);
     expect(light.length).toBeLessThanOrEqual(4);
+    expect(light.some((p) => p.tone === 'glass')).toBe(false);
     const maxTop = Math.max(...light.map((p) => p.position[1] + p.size[1] / 2));
     expect(maxTop).toBeLessThanOrEqual(0.65);
   });

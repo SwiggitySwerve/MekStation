@@ -44,4 +44,7 @@ async function generateIcons() {
   console.log(`\nDone! Generated ${SIZES.length} icon files.`);
 }
 
-generateIcons().catch(console.error);
+generateIcons().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

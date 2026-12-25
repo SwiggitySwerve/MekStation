@@ -5,6 +5,8 @@ import type { IProtoMechUnit } from '@/types/unit/ProtoMechInterfaces';
 
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 
+import { compactId } from './compactId';
+
 export const PROTO_ARMOR_CODES = {
   STANDARD_PROTOMEK: 42,
   ELECTRIC_DISCHARGE: 18,
@@ -52,7 +54,7 @@ export function protoArmorContractType(
 }
 
 export function isProtoEDPArmorMount(equipmentId: string): boolean {
-  const id = equipmentId.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const id = compactId(equipmentId);
   return [
     'clanelectricdischargeprotomech',
     'electricdischargeprotomech',

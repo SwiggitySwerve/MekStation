@@ -4,16 +4,16 @@ import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import { hasClanChassis } from '@/utils/construction/validate-bv-chassis';
 import { isClanCaseSourceId } from '@/utils/construction/vehicle/equipmentMounts';
+import {
+  normalizeEquipmentSignalKey,
+  normalizedWithoutTechPrefix,
+} from '@/utils/equipment/equipmentNameKeys';
 
 import {
   criticalSlotsFromFullUnit,
   equipmentSignalsFromFullUnit,
 } from './UnitHydrationEquipment';
 import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
-import {
-  normalizeEquipmentSignalKey,
-  normalizedWithoutTechPrefix,
-} from './UnitHydrationText';
 
 type UnitCaseProtection = NonNullable<IUnitGameState['caseProtection']>;
 type UnitCaseProtectionLevel = UnitCaseProtection[string];

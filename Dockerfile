@@ -50,15 +50,18 @@ ENV HOSTNAME="0.0.0.0"
 # on 0.0.0.0, so containers sharing its Docker network can also reach it.
 ENV MEKSTATION_CONTAINER_LISTEN=all-interfaces
 
-# Copy necessary files from builder. public/ already includes data/ (units,
-# equipment) and record-sheets/, so they are not copied a second time.
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/.next/standalone ./
-COPY --from=builder /app/.next/static ./.next/static
+# Saved replays go in the volume with the databases, in
+# /app/data/simulation-reports. Older images kept them in the container itself,
+# where replacing it lost them: scripts/docker/keep-replays.mjs saves those.
+ENV REPLAY_LIBRARY_ROOT=/app/data
 
-# Create data directory for SQLite and set permissions
-RUN mkdir -p /app/data && \
-    chown -R nextjs:nodejs /app
+# The server writes to data/, so nextjs owns it. Owners are set here and by
+# COPY: a recursive chown after the copy would store every file a second time.
+RUN mkdir -p data && chown nextjs:nodejs . data
+
+# The hydrated standalone folder is the whole app: it already includes public/
+# and .next/static.
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 
 # Switch to non-root user
 USER nextjs
@@ -73,4 +76,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3600/api/health || exit 1
 
 # Start the application
-CMD ["node", "server.js"]
+CMD ["node", "--env-file=packages/server/src/lib/server/server.env", "server.js"]

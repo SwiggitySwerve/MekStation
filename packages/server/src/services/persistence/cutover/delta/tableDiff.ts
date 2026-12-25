@@ -7,7 +7,7 @@ import type Database from 'better-sqlite3';
 
 import type { ISqliteTableInventory } from '../sqlite';
 
-import { encodeSqliteTuple } from '../sqlite/sqliteCanonical';
+import { encodeSqliteTuple, quoteIdent } from '../sqlite/sqliteCanonical';
 
 const ROWID_ALIASES = new Set(['rowid', 'oid', '_rowid_']);
 
@@ -30,7 +30,7 @@ export interface ITableDiff {
 function quote(name: string, columns: readonly string[]): string {
   return ROWID_ALIASES.has(name) && !columns.includes(name)
     ? name
-    : `"${name.replace(/"/g, '""')}"`;
+    : quoteIdent(name);
 }
 
 function readKeyedRows(

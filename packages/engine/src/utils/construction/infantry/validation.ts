@@ -7,7 +7,6 @@
  * Rule IDs:
  *   VAL-INF-PLATOON   — platoon size 5–30
  *   VAL-INF-MOTIVE    — motive × platoon size compatibility
- *   VAL-INF-ARMOR-KIT — armor kit × motive compatibility
  *   VAL-INF-WEAPON    — primary weapon × motive legality
  *   VAL-INF-FIELD-GUN — field gun crew vs. platoon size
  *   VAL-INF-ANTI-MECH — anti-mech training × motive legality
@@ -18,14 +17,11 @@ import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 import { STANDARD_ARTILLERY } from '@/types/equipment/ArtilleryTypes';
 import {
   ANTI_MECH_ELIGIBLE_MOTIVES,
-  type InfantryArmorKitType,
   InfantryMotive,
   type IInfantryFieldGun,
   PLATOON_DEFAULTS,
   PLATOON_MAX_TROOPERS,
   PLATOON_MIN_TROOPERS,
-  SNEAK_ARMOR_KITS,
-  SNEAK_ELIGIBLE_MOTIVES,
   VTOL_MAX_TROOPERS,
 } from '@/types/unit/InfantryInterfaces';
 
@@ -137,23 +133,6 @@ export function validateMotiveCompatibility(
 }
 
 /**
- * VAL-INF-ARMOR-KIT: armor kit must be compatible with the motive.
- * Sneak suits require Foot motive.
- */
-export function validateArmorKit(
-  motive: InfantryMotive,
-  armorKit: InfantryArmorKitType,
-): string[] {
-  const errors: string[] = [];
-  if (SNEAK_ARMOR_KITS.has(armorKit) && !SNEAK_ELIGIBLE_MOTIVES.has(motive)) {
-    errors.push(
-      `[VAL-INF-ARMOR-KIT] Sneak suits require Foot motive, got ${motive}`,
-    );
-  }
-  return errors;
-}
-
-/**
  * VAL-INF-WEAPON: heavy primary weapons require Mechanized or Motorized motive.
  *
  * @param isPrimaryHeavy - whether the selected primary weapon is flagged isHeavy
@@ -246,66 +225,6 @@ export function validateAntiMechTraining(
     );
   }
   return errors;
-}
-
-// ============================================================================
-// Rule registry
-// ============================================================================
-
-/** All VAL-INF rule IDs registered by this module. */
-export const INF_VALIDATION_RULE_IDS = [
-  'VAL-INF-PLATOON',
-  'VAL-INF-MOTIVE',
-  'VAL-INF-ARMOR-KIT',
-  'VAL-INF-WEAPON',
-  'VAL-INF-FIELD-GUN',
-  'VAL-INF-ANTI-MECH',
-] as const;
-
-// ============================================================================
-// Composite validator
-// ============================================================================
-
-/** Input shape for the full infantry construction validation pass. */
-export interface InfantryValidationInput {
-  motive: InfantryMotive;
-  totalTroopers: number;
-  armorKit: InfantryArmorKitType;
-  /** Whether the selected primary weapon is flagged as a heavy weapon */
-  isPrimaryHeavy: boolean;
-  fieldGuns: readonly IInfantryFieldGun[];
-  hasAntiMechTraining: boolean;
-}
-
-/** Aggregate result returned by validateInfantryConstruction. */
-export interface InfantryValidationResult {
-  isValid: boolean;
-  errors: string[];
-  warnings: string[];
-}
-
-/**
- * Run all VAL-INF-* rules in a single pass and return the aggregated result.
- */
-export function validateInfantryConstruction(
-  input: InfantryValidationInput,
-): InfantryValidationResult {
-  const errors = Array.from(
-    new Set([
-      ...validatePlatoonSize(input.totalTroopers),
-      ...validateMotiveCompatibility(input.motive, input.totalTroopers),
-      ...validateArmorKit(input.motive, input.armorKit),
-      ...validatePrimaryWeapon(input.motive, input.isPrimaryHeavy),
-      ...validateFieldGuns(input.motive, input.totalTroopers, input.fieldGuns),
-      ...validateAntiMechTraining(input.motive, input.hasAntiMechTraining),
-    ]),
-  );
-  const warnings = validatePlatoonDefaultWarning(
-    input.motive,
-    input.totalTroopers,
-  );
-
-  return { isValid: errors.length === 0, errors, warnings };
 }
 
 /** Construction limits resolved by `validateInfantrySource`: squad size,

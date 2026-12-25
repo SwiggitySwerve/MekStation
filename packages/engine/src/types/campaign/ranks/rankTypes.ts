@@ -35,22 +35,6 @@ export const RANK_TIERS = {
   TOTAL: 51,
 } as const;
 
-export type RankTier = 'enlisted' | 'warrant_officer' | 'officer';
-
-export function getRankTier(rankIndex: number): RankTier {
-  if (rankIndex >= RANK_TIERS.OFFICER_MIN) return 'officer';
-  if (rankIndex >= RANK_TIERS.WARRANT_MIN) return 'warrant_officer';
-  return 'enlisted';
-}
-
-export function isValidRankIndex(rankIndex: number): boolean {
-  return (
-    Number.isInteger(rankIndex) &&
-    rankIndex >= 0 &&
-    rankIndex < RANK_TIERS.TOTAL
-  );
-}
-
 export function createEmptyRank(): IRank {
   return { names: {}, officer: false, payMultiplier: 1.0 };
 }
@@ -64,21 +48,3 @@ export function createRanks(
   }
   return Object.freeze(ranks);
 }
-
-// Type guards
-export function isProfession(value: unknown): value is Profession {
-  return (
-    typeof value === 'string' &&
-    Object.values(Profession).includes(value as Profession)
-  );
-}
-
-export function isRankTier(value: unknown): value is RankTier {
-  return (
-    value === 'enlisted' || value === 'warrant_officer' || value === 'officer'
-  );
-}
-
-export const ALL_PROFESSIONS: readonly Profession[] = Object.freeze(
-  Object.values(Profession),
-);

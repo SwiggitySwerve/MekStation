@@ -5,10 +5,7 @@ import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
 import { homeFactionCodes } from '../campaign/homeFaction';
 import { starMap } from './starMap';
-import {
-  DEFAULT_STARMAP_TRAVEL_RULES,
-  type IStarmapTravelRules,
-} from './starmapTravelRules';
+import { DEFAULT_STARMAP_TRAVEL_RULES } from './starmapTravelRules';
 
 export { CONTRACT_FACTION_CODES } from './factionNames';
 
@@ -32,7 +29,6 @@ export interface IStarmapSystemLens {
 export function buildStarmapSystemLens(
   campaign: ICampaign,
   systemId: string,
-  rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
 ): IStarmapSystemLens | undefined {
   const map = starMap();
   const system = map.findSystem(systemId, campaign.currentDate);
@@ -40,7 +36,7 @@ export function buildStarmapSystemLens(
   const jumpsRequired = map.jumpsBetween(
     campaign.currentSystemId ?? 'terra',
     systemId,
-    rules.maxJumpDistanceLy,
+    DEFAULT_STARMAP_TRAVEL_RULES.maxJumpDistanceLy,
     campaign.currentDate,
   );
   const contracts = Array.from(campaign.missions.values()).filter(
@@ -55,7 +51,7 @@ export function buildStarmapSystemLens(
     jumpsRequired,
     withinTravelOrderRange:
       jumpsRequired !== undefined &&
-      jumpsRequired <= rules.maxJumpsPerTravelOrder,
+      jumpsRequired <= DEFAULT_STARMAP_TRAVEL_RULES.maxJumpsPerTravelOrder,
     contractCount: contracts.length,
     nearestDeadlineDate: contracts
       .map((mission) => mission.endDate)

@@ -8,7 +8,6 @@ import { GameEventType, GameStatus } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 
 import {
-  rewindCampaignBattle,
   saveCampaignBattle,
   type ICampaignBattle,
   type ICampaignBattleSave,
@@ -20,7 +19,10 @@ import {
   simulateSoloBattle,
 } from '../soloEncounter';
 import { applySoloBattle } from '../soloSettlement';
-import { replayCampaignBattle } from './replayCampaignBattle';
+import {
+  replayCampaignBattle,
+  rewindCampaignBattle,
+} from './replayCampaignBattle';
 import { restart, setupSolo, withSoloDatabase } from './soloFixture';
 import { advanceSoloStep } from './soloPlayFixture';
 

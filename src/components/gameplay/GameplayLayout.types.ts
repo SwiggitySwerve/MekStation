@@ -168,8 +168,6 @@ export interface GameplayLayoutProps {
    * Default 'combat' for live play; pass 'replay' from the replay route,
    * 'gm' for referee mode, 'spectator' for a hosted match somebody watches.
    * The watched AI battle renders through `SpectatorView`, not this layout.
-   * Shell mode flows into `TacticalCommandShell` and
-   * drives mode-aware slot owner selection.
    */
   shellMode?: ShellMode;
   /** Optional GM intervention surface used by the tactical command dock. */
