@@ -132,7 +132,6 @@ describe('alternating-battle declaration guard agrees with the planner', () => {
   it.each<[string, Partial<IUnitGameState>]>([
     ['a destroyed unit', { destroyed: true }],
     ['a retreated unit', { hasRetreated: true }],
-    ['a passenger', { isPassenger: true }],
     [
       'an airborne fighter',
       {

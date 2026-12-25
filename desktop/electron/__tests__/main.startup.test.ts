@@ -1,4 +1,5 @@
 const mockShowMessageBox = jest.fn();
+const mockAsk = jest.fn();
 const mockStopEmbeddedServer = jest.fn();
 const mockHandlers: Record<string, (...args: unknown[]) => unknown> = {};
 const mockApp = {
@@ -12,13 +13,18 @@ const mockApp = {
 
 jest.mock('electron', () => ({
   app: mockApp,
-  BrowserWindow: { getAllWindows: jest.fn(() => []) },
-  dialog: { showMessageBox: mockShowMessageBox },
+  BrowserWindow: {
+    getAllWindows: jest.fn(() => []),
+    fromWebContents: jest.fn(() => 'the window'),
+  },
+  dialog: { showMessageBox: mockShowMessageBox, showMessageBoxSync: mockAsk },
 }));
 jest.mock('../main.server', () => ({
   ...jest.requireActual('../main.server'),
   stopEmbeddedServer: () => mockStopEmbeddedServer(),
 }));
+
+import { EventEmitter } from 'events';
 
 import { cleanupServices } from '../main.cleanup';
 import { registerAppEvents } from '../main.lifecycle';
@@ -135,6 +141,36 @@ describe('desktop quit lifecycle', () => {
     mockHandlers['will-quit'](willQuit);
     expect(willQuit.preventDefault).not.toHaveBeenCalled();
     expect(mockStopEmbeddedServer).toHaveBeenCalled();
+  });
+
+  // Such a page, as one with a running battle, held the window of an app whose
+  // server was gone already.
+  it('asks before it closes a running battle, but not once the app quits', () => {
+    registerAppEvents({
+      cleanup: () => new Promise(() => {}),
+      createMainWindow: jest.fn(),
+      getMainWindow: () => null,
+    });
+    const page = new EventEmitter();
+    mockHandlers['web-contents-created']({}, page);
+    const refuse = () => {
+      const letGo = jest.fn();
+      page.emit('will-prevent-unload', { preventDefault: letGo });
+      return letGo;
+    };
+
+    mockAsk.mockReturnValueOnce(0);
+    expect(refuse()).not.toHaveBeenCalled();
+    expect(mockAsk).toHaveBeenCalledWith(
+      'the window',
+      expect.objectContaining({ buttons: ['Stay', 'Close'], cancelId: 0 }),
+    );
+    mockAsk.mockReturnValueOnce(1);
+    expect(refuse()).toHaveBeenCalled();
+
+    mockHandlers['before-quit']({ preventDefault: jest.fn() });
+    expect(refuse()).toHaveBeenCalled();
+    expect(mockAsk).toHaveBeenCalledTimes(2);
   });
 
   it('stops the embedded server as part of service cleanup', async () => {

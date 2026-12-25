@@ -3,10 +3,9 @@
  * detail page's "Quick Resolve" button.
  *
  * Owns the run-size picker, the dispatch / cancel / reset interactions,
- * and renders progress + a tiny inline result summary. Sub-Branch B
- * supplies a richer result-display surface; this component forwards
- * the aggregated `IBatchResult` up via `onComplete` so the parent can
- * route the user to that surface.
+ * and renders progress, then the result with a link to the full Quick Sim
+ * page. It also forwards the aggregated `IBatchResult` up via
+ * `onComplete`.
  */
 
 import Link from 'next/link';
@@ -32,7 +31,7 @@ export interface IQuickResolveLauncherProps {
   readonly onComplete: (result: IBatchResult) => void;
 }
 
-/** Spec § 6.2: 25 / 100 (default) / 500 batch-size choices. */
+/** The batch-size choices. */
 export const QUICK_RESOLVE_RUN_COUNT_OPTIONS = [25, 100, 500] as const;
 
 /**

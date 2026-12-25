@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 import type {
+  IGameState,
   GameSide,
   IGameEvent,
   IGameUnit,
@@ -18,6 +19,7 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { passengerStatusLines } from '@/utils/gameplay/transport/passengers';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { IFoggedContact } from './fogVisibility';
@@ -194,8 +196,9 @@ interface RecordSheetBodyProps {
   readonly visibleEvents: readonly IGameEvent[];
   /** Heat made this turn that the Heat phase still has to add. */
   readonly heatToCome?: number;
-  /** Every unit of the battle, to name who swarms whom. */
+  /** Every unit of the battle, to name who swarms whom and who rides. */
   readonly roster?: readonly IGameUnit[];
+  readonly passengers?: IGameState['passengers'];
 }
 
 export function RecordSheetBody({
@@ -213,6 +216,7 @@ export function RecordSheetBody({
   visibleEvents,
   heatToCome,
   roster,
+  passengers,
 }: RecordSheetBodyProps): React.ReactElement {
   if (selectedUnitFogContact && selectedUnitInfo) {
     return (
@@ -264,8 +268,11 @@ export function RecordSheetBody({
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
+      statusLines={[
+        ...holdStatusLines(selectedUnit, roster ?? []),
+        ...passengerStatusLines({ passengers }, unitId, roster ?? []),
+      ]}
       heatToCome={heatToCome}
-      swarmLines={holdStatusLines(selectedUnit, roster ?? [])}
       armorPerTrooper={
         selectedUnitFromSession.battleArmorInit?.armorPointsPerTrooper
       }

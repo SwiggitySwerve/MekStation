@@ -23,6 +23,7 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
+import { resolveAirExposure } from '@/utils/gameplay/airExposure';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
@@ -355,6 +356,7 @@ export class GameEngine {
       session = rollSessionControlRolls(session, d6Roller, grid);
       session = rollSessionPilotWakeUps(session, d6Roller);
       session = resolveSuffocation(session, d6Roller);
+      session = resolveAirExposure(session, d6Roller);
       session = settlePhaseEnd(session, diceRoller, movementByUnit);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       // A building that burned down falls on whoever is in it.

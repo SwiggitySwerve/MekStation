@@ -55,18 +55,19 @@ function fallsIn(unit: IUnitGameState): boolean {
   );
 }
 
+/** Whether open water takes the unit down and harms it. */
+export function sinksUnder(unit: IUnitGameState): boolean {
+  // A ProtoMech is too light for the fall to hurt it.
+  return fallsIn(unit) && unit.combatState?.kind !== 'proto';
+}
+
 /** Whether `unit`, on the surface of `hex`, goes under now that the ice is gone. */
 export function sinksIn(
   unit: IUnitGameState,
   board: IHexGrid | undefined,
   hex: IHexCoordinate,
 ): boolean {
-  // A ProtoMech is too light for the fall to hurt it.
-  return (
-    opensWater(board, hex) &&
-    fallsIn(unit) &&
-    unit.combatState?.kind !== 'proto'
-  );
+  return opensWater(board, hex) && sinksUnder(unit);
 }
 
 /** Whether a unit at ground level in `hex` has nothing but water below it. */

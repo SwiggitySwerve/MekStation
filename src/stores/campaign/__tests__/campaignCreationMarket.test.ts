@@ -19,11 +19,13 @@ import {
   serializeCampaign,
 } from '../useCampaignStore.persistence';
 
-/** Trades that apply now and then, each on dice of its own. */
+/** Trades that apply now and then, each on dice of its own: `RARE_TRADES`. */
 const RARE_ROLES: readonly CampaignPersonnelRole[] = [
   CampaignPersonnelRole.VEHICLE_CREW_VTOL,
   CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
   CampaignPersonnelRole.VESSEL_PILOT,
+  CampaignPersonnelRole.VESSEL_GUNNER,
+  CampaignPersonnelRole.VESSEL_CREW,
 ];
 
 describe('initial personnel market at campaign creation', () => {

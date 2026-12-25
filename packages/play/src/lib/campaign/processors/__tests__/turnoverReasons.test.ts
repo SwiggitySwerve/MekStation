@@ -173,6 +173,21 @@ it('leaves out every reason about factions when those are switched off', () => {
   expect(reasons({ useFactionModifiers: false })).toEqual({});
 });
 
+it('counts a recent promotion where that is on, as before the switch', () => {
+  const reasons = (options: Partial<ICampaignOptions>) =>
+    leaveDay(
+      [person({ lastPromotionDate: new Date('3029-11-01T00:00:00Z') })],
+      options,
+    ).reasons;
+  expect(reasons({})).toEqual({});
+  expect(reasons({ useRecentPromotionModifier: undefined })).toEqual({
+    'Recent Promotion': -1,
+  });
+  expect(reasons({ useRecentPromotionModifier: true })).toEqual({
+    'Recent Promotion': -1,
+  });
+});
+
 it('counts missing office staff only when that is on', () => {
   const office = (count: number) =>
     Array.from({ length: count }, (_, index) =>

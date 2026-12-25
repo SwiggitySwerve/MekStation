@@ -4,8 +4,7 @@
  * Weapon commands are target-aware — the enemy token context menu
  * preselects the right-clicked enemy as `targetUnitId`, then the dock
  * surfaces the same fire-volley command bound to that target. Both
- * surfaces dispatch through the SAME command (spec: "Context Menus
- * Mirror Command Registry").
+ * surfaces dispatch through the SAME command.
  */
 
 import type {
@@ -23,10 +22,9 @@ import {
 export function buildWeaponAttackCommands(
   ctx?: ITacticalCommandContext,
 ): readonly ITacticalCommand[] {
-  // Single Attack Authority (tactical-attack-intent spec, `attack-phase-intent-composer` design D9):
-  // while the Attack Intent Composer is active, the dock/menu declare
-  // command routes into composer state (working-target focus) and the
-  // fire/clear verbs drop — the composer's Volley Resolver is the ONLY
+  // Single Attack Authority: while the Attack Intent Composer is active, the
+  // dock/menu declare command routes into composer state (working-target focus)
+  // and the fire/clear verbs drop — the composer's Volley Resolver is the ONLY
   // home for Fire / Hold Fire, so no second surface can commit a volley.
   if (ctx?.attackComposerActive === true) {
     return [WeaponFocusTargetCommand];
@@ -42,7 +40,7 @@ export function buildWeaponAttackCommands(
  * Composer-mode replacement for `weapon.declare-attack`: same id (context
  * menus keep mirroring the registry), but committing yields a composer
  * TARGET FOCUS — no declaration enters any pipeline from the menu action
- * itself (spec scenario `Context menu routes into the composer`).
+ * itself.
  */
 const WeaponFocusTargetCommand: ITacticalCommand = {
   id: 'weapon.declare-attack',
@@ -81,8 +79,7 @@ const WeaponDeclareAttackCommand: ITacticalCommand = {
     if (!unavailable.available) return unavailable;
     if (!ctx.targetUnitId) {
       // Disabled-with-reason — the command stays visible so the player
-      // learns the gating fact. Spec: `Disabled command explains
-      // invalidity` scenario.
+      // learns the gating fact.
       return { available: false, reason: 'Choose a target first.' };
     }
     return { available: true };
@@ -96,7 +93,7 @@ const WeaponFireVolleyCommand: ITacticalCommand = {
   label: 'Fire Volley',
   hotkey: 'Enter',
   phaseConstraints: [GamePhase.WeaponAttack],
-  requiresConfirmation: true, // Irreversible commit; spec requires confirm.
+  requiresConfirmation: true, // Irreversible commit, so it asks for confirmation.
   undoable: false,
   targetsEnemy: true,
   availability(ctx) {

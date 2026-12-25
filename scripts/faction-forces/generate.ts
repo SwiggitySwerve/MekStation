@@ -24,8 +24,10 @@ import type {
   IRatedForcesFile,
 } from '../../packages/engine/src/constants/scenario/rats/factionForcesFile';
 import type { IEnemyFactionsFile } from '../../packages/engine/src/constants/scenario/rats/ratTypes';
+import type { IFullUnit } from '../../packages/engine/src/services/units/CanonicalUnitService';
 import type { IStarMapFile } from '../../packages/play/src/lib/starmap/starMapFile';
 
+import { airDoom } from '../../packages/engine/src/engine/adapters/CompendiumAdapter.air';
 import { calculateUnitBV } from '../../packages/engine/src/utils/construction/bvAdapter';
 import { buildFactionForces, type IForceFaction } from './build-faction-forces';
 import { createUnitMatcher, type ICatalogUnit } from './match-units';
@@ -231,14 +233,16 @@ function main(): void {
   const design = (id: string): FactionForcesDesignRow => {
     const unit = byId.get(id);
     if (!unit) throw new Error(`No catalog unit ${id}`);
-    return [
+    const file = readJson<IFullUnit>(path.join(CATALOG, unit.path));
+    const row = [
       id,
       unit.chassis,
       unit.model,
       unit.tonnage,
-      calculateUnitBV(readJson(path.join(CATALOG, unit.path))),
+      calculateUnitBV(file),
       unit.year,
-    ];
+    ] as const;
+    return airDoom(file).vacuumDoom ? [...row, 1] : row;
   };
 
   const notice = readFileSync(path.join(generatorFolder, '3049.xml'), 'utf8')

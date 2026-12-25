@@ -1,12 +1,14 @@
+import type { ICargoOrder } from '@/types/gameplay/CargoOrder';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IRuntimeMovementStateChangedPayload,
   StandUpMode,
 } from '@/types/gameplay/GameSessionMovementEvents';
 import type { D6Roller, DiceRoller } from '@/utils/gameplay/diceTypes';
+import type { CommittedMovementValidationResult } from '@/utils/gameplay/movement/commitValidation';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
-import { GameEventType } from '@/types/gameplay';
+import { GameEventType, type IUnitGameState } from '@/types/gameplay';
 import {
   type Facing,
   MovementType,
@@ -39,6 +41,7 @@ import {
   getHullDownExitCost,
   getStandingCost,
   hasPendingStandaloneStandUp,
+  movementDeclarationLockInvalidState,
   resolveRuntimeMovementCapability,
   validateCommittedMovement,
 } from '@/utils/gameplay/movement';
@@ -49,6 +52,13 @@ import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declare
 import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
+import {
+  appendCargoOrder,
+  cargoMovementType,
+  cargoMoveRefusal,
+  cargoMpCost,
+  standsForCargo,
+} from '@/utils/gameplay/transport/cargoOrder';
 
 import {
   commitFailedStandUpMovement,
@@ -77,6 +87,8 @@ export interface IApplyMovementInput {
   readonly backwardHexes?: readonly number[];
   /** The driver of a swarmed vehicle shakes the squad off with this move. */
   readonly shakeOffSwarm?: boolean;
+  /** Infantry that gets on or off the vehicle where the move ends. */
+  readonly cargo?: ICargoOrder;
   /** Optional authoritative roller for stand-up PSR resolution. */
   readonly diceRoller?: DiceRoller;
   /** Normal GET_UP or TacOps CAREFUL_STAND for prone stand-up attempts. */
@@ -95,10 +107,21 @@ export type IApplyMovementOrder = Pick<
   | 'backward'
   | 'backwardHexes'
   | 'shakeOffSwarm'
+  | 'cargo'
   | 'stayProne'
   | 'hullDownEntryAttempt'
   | 'goProneAttempt'
 >;
+
+/** An order given without a drive, which even an immobilized vehicle may. */
+function standingOrderValidation(
+  unit: IUnitGameState,
+): CommittedMovementValidationResult {
+  const locked = movementDeclarationLockInvalidState(unit.lockState);
+  return locked
+    ? { valid: false, ...locked }
+    : { valid: true, mpCost: 0, heatGenerated: 0, path: [unit.position] };
+}
 
 /**
  * Declare and lock a unit's movement for the current Movement phase.
@@ -108,10 +131,13 @@ export type IApplyMovementOrder = Pick<
  * lockstep with the pathfinder.
  */
 export function applyInteractiveSessionMovement(
-  input: IApplyMovementInput,
+  order: IApplyMovementInput,
 ): IGameSession {
-  const unit = input.session.currentState.units[input.unitId];
-  if (!unit) return input.session;
+  const unit = order.session.currentState.units[order.unitId];
+  if (!unit) return order.session;
+  const input = order.cargo
+    ? { ...order, movementType: cargoMovementType(order, unit) }
+    : order;
 
   const from = unit.position;
   if (isInFlight(unit)) {
@@ -150,22 +176,24 @@ export function applyInteractiveSessionMovement(
       rawMovementCapability)
     : undefined;
   const hasJustStood = hasPendingStandaloneStandUp(input.session, input.unitId);
-  const validation = validateCommittedMovement({
-    grid: gridWithOccupants,
-    unit,
-    to: input.to,
-    facing: input.facing,
-    movementType: input.movementType,
-    capability: movementCapability,
-    path: input.path,
-    backward: input.backward,
-    backwardHexes: input.backwardHexes,
-    standUpMode: input.standUpMode,
-    stayProne: input.stayProne,
-    hasJustStood,
-    environmentalConditions: input.session.config.environmentalConditions,
-    optionalRules: input.session.config.optionalRules,
-  });
+  const validation = standsForCargo(input, unit)
+    ? standingOrderValidation(unit)
+    : validateCommittedMovement({
+        grid: gridWithOccupants,
+        unit,
+        to: input.to,
+        facing: input.facing,
+        movementType: input.movementType,
+        capability: movementCapability,
+        path: input.path,
+        backward: input.backward,
+        backwardHexes: input.backwardHexes,
+        standUpMode: input.standUpMode,
+        stayProne: input.stayProne,
+        hasJustStood,
+        environmentalConditions: input.session.config.environmentalConditions,
+        optionalRules: input.session.config.optionalRules,
+      });
 
   if (!validation.valid) {
     return appendInteractiveMovementInvalid({
@@ -216,6 +244,29 @@ export function applyInteractiveSessionMovement(
     }
     shakeOffMp = shakeOffSwarmMpCost(unit, movementCapability);
   }
+
+  if (input.cargo) {
+    const details = cargoMoveRefusal(
+      input,
+      input.cargo,
+      validation.mpCost + shakeOffMp,
+    );
+    if (details) {
+      return appendInteractiveMovementInvalid({
+        session: input.session,
+        unitId: input.unitId,
+        from,
+        to: input.to,
+        facing: input.facing,
+        movementType: input.movementType,
+        reason: 'InvalidDestination',
+        details,
+        mpCost: validation.mpCost,
+        heatGenerated: validation.heatGenerated,
+      });
+    }
+  }
+  const mpUsed = validation.mpCost + shakeOffMp + cargoMpCost(input.cargo);
 
   if (input.hullDownEntryAttempt === true) {
     const invalidHullDownEntryDetails = hullDownEntryInvalidDetails({
@@ -335,7 +386,7 @@ export function applyInteractiveSessionMovement(
       unit,
       capability: movementCapability,
       movementType: input.movementType,
-      mpUsed: validation.mpCost + shakeOffMp,
+      mpUsed,
       heatPenalty: getHeatMovementPenalty(unit.heat),
       optionalRules: input.session.config.optionalRules,
     },
@@ -389,7 +440,7 @@ export function applyInteractiveSessionMovement(
     input.to,
     input.facing,
     input.movementType,
-    validation.mpCost + shakeOffMp,
+    mpUsed,
     validation.heatGenerated,
     validation.path,
     {
@@ -452,6 +503,7 @@ export function applyInteractiveSessionMovement(
       d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
     });
   }
+  if (input.cargo) session = appendCargoOrder(session, input, input.cargo);
   return lockMovementUnlessMovingOn(
     session,
     input.unitId,

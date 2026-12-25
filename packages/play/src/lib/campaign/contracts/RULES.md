@@ -56,7 +56,9 @@ CampaignNewDayManager.java:2230-2258).
   battle can be fought on the seven days after it is offered. Declining it or letting it pass is a
   refused engagement if it is a turning point: -2, like a defeat, and it counts
   towards enemy morale. A
-  result that arrives later still replaces the refusal. A contract that ends
+  result that arrives later still replaces the refusal, for a battle let pass
+  while it was played. After the player declined it, only a hosted co-op result
+  does (`wasDecidedOtherwise`). A contract that ends
   without any battle fought is a partial success at best. MekHQ would call it a
   success; full pay for no fighting is what the option is there to end.
 - **The enemy** is sized at launch: the saved percentage of the units the player
@@ -70,7 +72,9 @@ CampaignNewDayManager.java:2230-2258).
 - **The employer's units** (`employerAllies.ts`) are drawn when a mercenary
   company is offered a battle and saved with it: one 'Mech under House command, two under
   Integrated, medium ones, or light ones for a force on patrol or in training.
-  The computer plays them. They do not count towards the enemy's strength, and
+  On an airless world none comes that would die there (`needsAir`).
+  The computer plays them, in a co-op mission the server; they have no owner
+  there. They do not count towards the enemy's strength, and
   nothing that happens to them reaches the roster, the pay or the salvage. Each one
   destroyed takes 1 from the contract's score (`destroyedAllies`). In a
   breakthrough they count among the units that must leave the map.

@@ -46,8 +46,7 @@ export const AerospaceToken = React.memo(function AerospaceToken({
   const isDestroyed = token.isDestroyed || eventState.destroyed;
 
   // altitude is wired from IAerospaceCombatState.altitude via the
-  // unitStateToToken adapter (per `wire-combat-behavior-dispatch`,
-  // Council #1 PR7).
+  // unitStateToToken adapter.
   const altitude = token.altitude;
   // Hand-authored fixtures may still omit velocity; engine-backed tokens
   // receive this from IAerospaceCombatState.currentVelocity.
