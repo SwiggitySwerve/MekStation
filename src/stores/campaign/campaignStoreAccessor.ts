@@ -5,6 +5,8 @@ import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWr
 import type { PilotWriteCampaign } from '@/lib/campaign/personnel/campaignPilotRecords';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
+
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
 import type { ForcesStore } from './useForcesStore';
 import type { MissionsStore } from './useMissionsStore';
@@ -81,7 +83,10 @@ export function isInstallingServerCampaign(
   return serverInstall.campaign === null || serverInstall.campaign === next;
 }
 
-/** Runs one store installation whose changes are the server's, not edits. */
+/**
+ * Runs one store installation whose changes are the server's, not edits. The
+ * server has them, so a full browser storage does not stop it.
+ */
 function duringServerInstall(
   store: object,
   campaign: ICampaign | null,
@@ -90,7 +95,7 @@ function duringServerInstall(
   const previous = serverInstall;
   serverInstall = { store, campaign };
   try {
-    install();
+    writeIfRoom(install);
   } finally {
     serverInstall = previous;
   }
