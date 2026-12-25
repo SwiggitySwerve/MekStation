@@ -244,6 +244,21 @@ describe('campaignLogLine', () => {
       'battle',
       '<battle>"Hired Guns": 2 pilots, 1 unit',
     ],
+    [
+      'Battle recorded: victory, 4 pilots earned experience, contract paid 9 C-bills',
+      'battle',
+      '<battle><victory>4 pilots<experience><moneyIn>9 C-bills',
+    ],
+    [
+      'Battle corrected and recorded again: draw, 1 pilot earned experience',
+      'battle',
+      '<battle corrected><draw>1 pilot<experience>',
+    ],
+    [
+      'Battle recorded for "Victory, 2 pilots": defeat, 2 pilots, 1 unit',
+      'battle',
+      '<battle>"Victory, 2 pilots": <defeat>2 pilots, 1 unit',
+    ],
     ['Launched mission Sold Out', 'mission', '<mission launched>Sold Out'],
     [
       'Salvage divided: 2 for the company, 1 for the employer',

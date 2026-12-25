@@ -19,6 +19,7 @@ import { z } from 'zod';
 
 import type { CampaignEventType } from '@/types/campaign/CampaignSync';
 
+import { BATTLE_RESULTS } from '@/types/gameplay/BattleResult';
 import { campaignHouseRulesSchema } from '@/types/gameplay/HouseRules';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
@@ -122,6 +123,7 @@ const CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS = {
   BattleResultRecorded: z
     .object({
       battleId: z.string(),
+      result: z.enum(BATTLE_RESULTS).optional(),
       contractPay: z.number().finite(),
       pilots: z.array(
         z

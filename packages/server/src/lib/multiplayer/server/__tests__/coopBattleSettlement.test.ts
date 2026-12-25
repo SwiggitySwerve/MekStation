@@ -278,6 +278,7 @@ it('counts the battle as soon as it ends, and tells everyone what it earned', as
   expect(more).toEqual([]);
   expect(result.payload).toEqual({
     battleId: missionMatch,
+    result: 'defeat',
     contractPay: pay,
     pilots: expect.arrayContaining([
       {

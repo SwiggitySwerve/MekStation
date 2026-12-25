@@ -22,6 +22,7 @@
 
 import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
+import type { BattleResult } from '@/types/gameplay/BattleResult';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 // =============================================================================
@@ -287,6 +288,8 @@ export interface ICampaignMissionLaunchedPayload {
 export interface IBattleResultRecordedPayload {
   /** The battle's match id; a record counts each id once. */
   readonly battleId: string;
+  /** How it ended for the company; absent in events from before it was kept. */
+  readonly result?: BattleResult;
   /** C-bills the battle's contract paid out with it; 0 when none closed. */
   readonly contractPay: number;
   /** The pilots who earned experience with it. */

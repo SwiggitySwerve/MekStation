@@ -26,6 +26,7 @@ import {
   planBattleOutcome,
   type IBattleOutcomePlan,
 } from '@/lib/campaign/processors/planBattleOutcome';
+import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
 /** A hosted battle names its units by their roster ids. */
@@ -106,7 +107,7 @@ export function planCoopBattle(
 }
 
 /**
- * The battles `after` counts and `before` did not, each with the final
+ * The battles `after` counts and `before` did not, each with its result, the final
  * payments and the pilot experience that came with them. Two battles saved
  * together report the experience twice and the pay once.
  */
@@ -139,11 +140,17 @@ export function newBattleResults(
       xp,
       campaignXpEarned,
     }));
-  return battles.map((battleId, index) => ({
-    battleId,
-    contractPay: index === 0 ? contractPay : 0,
-    pilots,
-  }));
+  return battles.map((battleId, index) => {
+    const outcome = after.recentlyAppliedOutcomes?.find(
+      ({ matchId }) => matchId === battleId,
+    );
+    return {
+      battleId,
+      ...(outcome && { result: battleResultForSide(outcome.report.winner) }),
+      contractPay: index === 0 ? contractPay : 0,
+      pilots,
+    };
+  });
 }
 
 /** The roster changes a battle result carries, keyed by pilot id. */

@@ -53,9 +53,16 @@ it('reports a battle once, with the final payment and the pilots who earned', ()
     'tx-contract-close-c2-9',
     'tx-salaries',
   ]);
-  expect(newBattleResults(before, after)).toEqual([
+  const outcomes = [{ matchId: 'b2', report: { winner: 'opponent' } }];
+  expect(
+    newBattleResults(before, {
+      ...after,
+      recentlyAppliedOutcomes: outcomes,
+    } as never),
+  ).toEqual([
     {
       battleId: 'b2',
+      result: 'defeat',
       contractPay: 1_000,
       pilots: [{ pilotId: 'ada', xp: 6, campaignXpEarned: 6 }],
     },

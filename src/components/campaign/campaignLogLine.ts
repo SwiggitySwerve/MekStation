@@ -134,6 +134,12 @@ const verdict = (words: string): RegExp =>
     `(?<=^(?:Contract ".*"(?: fulfilled)?|Final payment for contract .+))(?: closed)? \\(${words}\\)(?=$|; paid [\\d,.]+ C-)`,
   );
 
+/** How a battle ended for the company, first in what its message tells. */
+const battleResult = (word: string): RegExp =>
+  new RegExp(
+    `(?<=^Battle (?:recorded(?: for ".*")?|corrected and recorded again): )${word}, (?=\\d+ pilots?\\b)`,
+  );
+
 /**
  * Standard words of the messages, the kind whose icon says them, and a short
  * word to see beside it where the icon alone does not tell what happened.
@@ -269,8 +275,11 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/^Standing with (?=.+ (?:rose|fell) to )/, 'standing'],
     [/^Battle recorded(?:: | for (?="))/, 'battle'],
     [/^Battle corrected and recorded again: /, 'battle', 'corrected'],
+    [battleResult('victory'), 'victory'],
+    [battleResult('defeat'), 'defeat'],
+    [battleResult('draw'), 'draw'],
     [
-      /(?<=^Battle [a-z ]+: \d+ pilots?) earned experience(?=,|$)/,
+      /(?<=^Battle [a-z ]+: (?:[a-z]+, )?\d+ pilots?) earned experience(?=,|$)/,
       'experience',
     ],
     [/(?<=^Battle [a-z ]+: .*), contract paid /, 'moneyIn'],
