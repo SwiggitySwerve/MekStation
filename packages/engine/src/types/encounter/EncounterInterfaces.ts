@@ -161,6 +161,11 @@ export interface IMapConfiguration {
    */
   readonly minefields?: IMinefieldSetting | null;
   /**
+   * The turn each late unit arrives, by its slot in either force. Absent:
+   * everyone starts on the map. An update sends all of them, or `null` for none.
+   */
+  readonly arrivals?: Readonly<Record<string, number>> | null;
+  /**
    * A loaded board file. It replaces the terrain preset and decides the
    * radius. `null` only appears in an update, to take a stored board away.
    */

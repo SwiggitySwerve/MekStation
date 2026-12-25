@@ -8,15 +8,13 @@ import { ARMOR_DEFINITIONS } from '@/types/construction/ArmorType';
 import { INTERNAL_STRUCTURE_DEFINITIONS } from '@/types/construction/InternalStructureType';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
-import {
-  ARMOR_SLOTS_EQUIPMENT_ID,
-  INTERNAL_STRUCTURE_EQUIPMENT_ID,
-} from './equipmentConstants';
+import { ARMOR_SLOTS_EQUIPMENT_ID } from './equipmentConstants';
 import {
   isStandardTSMName,
   normalizeEquipmentSignalKey,
   normalizedWithoutTechPrefix,
 } from './equipmentNameKeys';
+import { isFrameSlotId } from './frameSlots';
 
 /** One name for a slot, however its unit file, save or sheet spells it. */
 const keyOf = (name: string): string =>
@@ -64,8 +62,7 @@ export function isUnhittableSlotName(name: string): boolean {
     OTHER_SLOTS.has(key) ||
     isStandardTSMName(name) ||
     // Older saves wrote the id of an armor or structure slot into the cell.
-    name.startsWith(ARMOR_SLOTS_EQUIPMENT_ID) ||
-    name.startsWith(INTERNAL_STRUCTURE_EQUIPMENT_ID)
+    isFrameSlotId(name)
   );
 }
 

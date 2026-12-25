@@ -1,0 +1,90 @@
+import type { IUnitGameState } from '@/types/gameplay';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+
+import { Stepper } from '@/components/ui';
+import { calculateAdjustedBV } from '@/utils/construction/battleValuePilot';
+import {
+  allBombs,
+  BAY_BOMBS_PER_TURN,
+  bayBombsToLoad,
+  BOMB_TYPES,
+  bombBattleValue,
+  bombCount,
+  bombsInStores,
+  bombsOf,
+  bombsToLoad,
+} from '@/utils/gameplay/aerospace/bombs';
+
+import { BOMB_LABELS } from '../bombTexts';
+import { Field } from './Field';
+
+type Load = Pick<IAircraftOrders, 'bombs' | 'bayBombs'>;
+
+const EMPTY = { he: 0, cluster: 0 };
+
+/** Load the aircraft before its first flight: its hardpoints and its bay. */
+export function BombLoads({
+  unit,
+  orders,
+  disabled,
+  onChange,
+}: {
+  readonly unit: IUnitGameState;
+  readonly orders: Load;
+  readonly disabled: boolean;
+  readonly onChange: (load: Load) => void;
+}): React.ReactElement | null {
+  const bombs = orders.bombs ?? EMPTY;
+  const bayBombs = orders.bayBombs ?? EMPTY;
+  const stores = bombsInStores(unit);
+  const outside = bombsToLoad(unit);
+  const inBay = bayBombsToLoad(unit);
+  const all = allBombs(orders) ?? EMPTY;
+  // Stores name a later type only when they hold some.
+  const types = BOMB_TYPES.filter((type) => !stores || type in stores);
+  const steppers = (
+    places: number,
+    load: typeof bombs,
+    prefix: string,
+    change: (next: typeof bombs) => void,
+  ) =>
+    types.map((type) => (
+      <Field key={prefix + type} caption={prefix + BOMB_LABELS[type]}>
+        <Stepper
+          label={prefix + BOMB_LABELS[type]}
+          className="w-36"
+          value={bombsOf(load, type)}
+          min={0}
+          max={Math.min(
+            places - bombCount(load) + bombsOf(load, type),
+            stores
+              ? bombsOf(stores, type) - bombsOf(all, type) + bombsOf(load, type)
+              : places,
+          )}
+          disabled={disabled}
+          onChange={(count) => change({ ...load, [type]: count })}
+        />
+      </Field>
+    ));
+  if (outside + inBay === 0) return null;
+  return (
+    <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+      {outside > 0 &&
+        steppers(outside, bombs, '', (next) => onChange({ bombs: next }))}
+      {inBay > 0 &&
+        steppers(inBay, bayBombs, 'Bay: ', (next) =>
+          onChange({ bayBombs: next }),
+        )}
+      <p className="text-tactical-text-secondary text-xs">
+        {outside > 0 &&
+          `${bombCount(bombs)} of ${outside} bombs aboard, loaded before this first flight only. Each 5 of them, or part of 5, cost 1 safe thrust.`}
+        {inBay > 0 &&
+          ` ${bombCount(bayBombs)} of ${inBay} in the bomb bay${outside > 0 ? '' : ', loaded before this first flight only'}: they cost no thrust, ${BAY_BOMBS_PER_TURN} can drop in a turn, and fire from the ground may set off the rest that turn.`}
+        {bombCount(all) > 0 &&
+          ` They add ${calculateAdjustedBV(bombBattleValue(all), unit.gunnery ?? 4, unit.piloting ?? 5)} to its Battle Value.`}
+        {stores &&
+          ` The company's stores hold ${types.map((type) => `${bombsOf(stores, type)} ${BOMB_LABELS[type]}`).join(', ')}.`}
+      </p>
+    </div>
+  );
+}

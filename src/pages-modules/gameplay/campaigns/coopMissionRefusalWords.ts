@@ -8,6 +8,8 @@ const COOP_MISSION_REFUSAL_WORDS: Readonly<Record<string, string>> = {
   COOP_MISSION_ROSTER_LIMIT: `A co-op battle holds at most ${COOP_MISSION_UNIT_LIMIT} units, enemies included. Deploy fewer units and try again.`,
   COOP_MISSION_PARTICIPATION_REQUIRED:
     'Every player must choose to deploy or stay at headquarters before the mission starts.',
+  COOP_MISSION_CONTRACT_NOT_STARTED:
+    'This contract has not started. Its battles come once the company is there.',
   COOP_MISSION_UNIT_NOT_READY: 'A deploying unit is not ready.',
   COOP_MISSION_UNSUPPORTED_UNIT: 'A deploying unit cannot fight in a battle.',
   COOP_MISSION_INVALID_UNITS: CHOOSE_AGAIN,

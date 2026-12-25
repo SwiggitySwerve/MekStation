@@ -127,6 +127,7 @@ function UnitRows({
             {
               killed: state.finalStatus === PilotFinalStatus.KIA,
               kills: report?.kills ?? 0,
+              neverArrived: delta.neverArrived,
             },
           )}
         />

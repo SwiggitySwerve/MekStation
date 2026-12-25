@@ -2,6 +2,7 @@ import {
   GameEventType,
   type IGameEvent,
   type IAttackDeclaredPayload,
+  type IHexAttackResolvedPayload,
 } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
@@ -24,12 +25,20 @@ export function shotWeaponName(
   return Object.hasOwn(names, weaponId) ? entryAt(names, weaponId) : weaponId;
 }
 
-/** Weapon names the player can already see in revealed declarations. */
+/** Weapon names the player can already see in shown events. */
 export function revealedWeaponNames(
   events: readonly IGameEvent[],
 ): Record<string, string> {
   const named: Record<string, string> = {};
   for (const event of events) {
+    // A bomb's hits follow the bomb and carry only its id.
+    if (event.type === GameEventType.HexAttackResolved) {
+      const { attackerId, weaponId, weaponName } =
+        event.payload as Partial<IHexAttackResolvedPayload>;
+      if (attackerId && weaponId && weaponName)
+        named[mountKey(attackerId, weaponId)] = weaponName;
+      continue;
+    }
     if (event.type !== GameEventType.AttackDeclared) continue;
     const payload = event.payload as Partial<IAttackDeclaredPayload>;
     if (

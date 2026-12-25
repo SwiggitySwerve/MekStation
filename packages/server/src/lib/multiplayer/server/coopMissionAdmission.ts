@@ -30,11 +30,12 @@ import {
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
-import { learnMechCrews } from '@/lib/campaign/battle/learnMechCrews';
+import { learnSeats } from '@/lib/campaign/battle/learnSeats';
 import {
   deployedAirRefusal,
   opponentCanFight,
 } from '@/lib/campaign/battle/opponentCanFight';
+import { unstartedContractRefusal } from '@/lib/campaign/contracts/contractArrival';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
@@ -242,12 +243,25 @@ export function admitCoopMission(
     throw new CoopMissionRefusal(409, 'COOP_MISSION_STALE_HEAD');
   }
   const campaign = readCampaign(mission.campaignId);
-  if (
-    campaign.kind !== 'ok' ||
-    !campaign.record.body.missions.some(([id]) => id === mission.missionId)
-  ) {
+  const stored =
+    campaign.kind === 'ok'
+      ? campaign.record.body.missions.find(
+          ([id]) => id === mission.missionId,
+        )?.[1]
+      : undefined;
+  if (campaign.kind !== 'ok' || !stored) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_UNKNOWN');
   }
+  const unstarted = unstartedContractRefusal(
+    stored,
+    new Date(campaign.record.body.currentDate),
+  );
+  if (unstarted)
+    throw new CoopMissionRefusal(
+      409,
+      'COOP_MISSION_CONTRACT_NOT_STARTED',
+      unstarted,
+    );
   if (
     battlePatchError(body.config) ||
     hasSoloBinding(getSQLiteService().getDatabase(), mission.campaignId)
@@ -397,7 +411,7 @@ export function admitCoopMission(
     );
     // A crewed unit fights with its crew's skills.
     const { unitMaxStates } = campaign.record.body;
-    learnMechCrews(mission.campaignId, [unit], unitMaxStates);
+    learnSeats(mission.campaignId, [unit], unitMaxStates);
     const limits = unitMaxStates?.[unitId];
     const crewSkills = launchCrewSkills(
       unit,
@@ -460,9 +474,6 @@ export function admitCoopMission(
   }
   // A contract battle names itself; any other mission is drawn like one. The
   // enemy is sized to the deployed units.
-  const stored = campaign.record.body.missions.find(
-    ([id]) => id === mission.missionId,
-  )?.[1];
   const battle = openBattles(stored).find(
     ({ id }) => id === body.config?.scenarioId,
   );

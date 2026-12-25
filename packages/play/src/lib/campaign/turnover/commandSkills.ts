@@ -1,7 +1,8 @@
 /**
- * The Leadership skill: who may raise it and what a level costs. Its only
- * effect here is the turnover management modifier
- * (`modifiers/companyModifiers.ts`).
+ * Leadership and Strategy: who may raise them and what a level costs, the same
+ * for both (MekHQ e7adc2c SkillType.java:2290-2325). Leadership counts in the
+ * turnover management modifier (`modifiers/companyModifiers.ts`), Strategy in
+ * when a force's reinforcements arrive (`encounter/missionArrivals.ts`).
  */
 import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -15,8 +16,11 @@ import {
 
 import { professionOf } from './modifiers/companyModifiers';
 
-/** Why this person cannot raise Leadership at all, if they cannot. */
-export function leadershipRefusal(
+export const COMMAND_SKILLS = ['leadership', 'strategy'] as const;
+export type CommandSkill = (typeof COMMAND_SKILLS)[number];
+
+/** Why this person cannot raise a command skill at all, if they cannot. */
+export function commandSkillRefusal(
   entry: ICampaignRosterEntry,
 ): string | undefined {
   if (!isRosterPilotSalaryEligible(entry)) return 'They no longer serve here.';
@@ -30,15 +34,19 @@ export function leadershipRefusal(
  * campaign's cost multiplier; undefined at level 10. Level 1 includes the
  * price of learning the skill at level 0.
  */
-export function leadershipTraining(
-  { leadership = 0, traits }: CampaignSkillTerms & { leadership?: number },
+export function commandSkillTraining(
+  skill: CommandSkill,
+  {
+    [skill]: held = 0,
+    traits,
+  }: CampaignSkillTerms & Partial<Record<CommandSkill, number>>,
   { xpCostMultiplier = 1 }: Pick<CampaignSkillTerms, 'xpCostMultiplier'>,
 ): { level: number; cost: number } | undefined {
-  const level = leadership + 1;
+  const level = held + 1;
   const price = skillLevelCost(level);
   if (price === undefined) return undefined;
   const base = level === 1 ? newSkillCost(level) : price;
   const multiplier =
-    xpCostMultiplier * calculateTraitMultiplier({ traits }, 'leadership');
+    xpCostMultiplier * calculateTraitMultiplier({ traits }, skill);
   return { level, cost: Math.max(1, Math.round(base * multiplier)) };
 }

@@ -3,6 +3,8 @@ import { INTERNAL_STRUCTURE_DEFINITIONS } from '@/types/construction/InternalStr
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
 import { createArmorEquipmentList } from '../armorSlotUtils';
+import { frameSlotSheetName } from '../frameSlots';
+import { createInternalStructureEquipmentList } from '../internalStructureSlotUtils';
 import {
   isReactiveArmorSlotName,
   isUnhittableSlotName,
@@ -27,6 +29,28 @@ describe('the slots a critical hit cannot find', () => {
     );
     expect(ids.length).toBeGreaterThan(0);
     expect(ids.filter((id) => !isUnhittableSlotName(id))).toEqual([]);
+  });
+
+  it('are the same as the record sheet prints them', () => {
+    const ids = [
+      ...ARMOR_DEFINITIONS.flatMap(({ type }) =>
+        createArmorEquipmentList(type),
+      ),
+      ...INTERNAL_STRUCTURE_DEFINITIONS.flatMap(({ type }) =>
+        createInternalStructureEquipmentList(type),
+      ),
+    ].map(({ equipmentId }) => equipmentId);
+    const printed = ids.flatMap((id) =>
+      [true, false].flatMap((isClan) =>
+        [true, false].flatMap(
+          (isMixed) => frameSlotSheetName(id, { isClan, isMixed }) ?? [],
+        ),
+      ),
+    );
+    expect(printed).toEqual(
+      expect.arrayContaining(['Endo Steel [Clan]', 'Heat-Dissipating']),
+    );
+    expect(printed.filter((name) => !isUnhittableSlotName(name))).toEqual([]);
   });
 
   it.each([

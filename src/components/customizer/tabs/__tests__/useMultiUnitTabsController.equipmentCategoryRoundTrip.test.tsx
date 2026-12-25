@@ -28,6 +28,7 @@ import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import { ICreateUnitRequest } from '@/types/persistence/UnitPersistence';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { UnitState } from '@/unit-editor/unitState';
+import { isFrameSlotId } from '@/utils/equipment/frameSlots';
 
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: jest.fn() }),
@@ -171,6 +172,10 @@ async function roundTrip(id: string, legacy: boolean, unallocated = false) {
   }
   const loaded = store.getState();
   const expected = mountFacts(loaded);
+  // A placed Endo Steel or Ferro-Fibrous slot is saved as its cell alone.
+  const listed = loaded.equipment.filter(
+    (item) => !isFrameSlotId(item.equipmentId),
+  );
   const hook = renderHook(() =>
     useDialogHandlers(jest.fn(), jest.fn(), (tabId) =>
       useTabManagerStore.getState().tabs.find((tab) => tab.id === tabId),
@@ -217,7 +222,7 @@ async function roundTrip(id: string, legacy: boolean, unallocated = false) {
     ).toBe(true);
   } else {
     const savedEquipment = definition.equipment;
-    loaded.equipment.forEach((item, index) => {
+    listed.forEach((item, index) => {
       if (savedEquipment[index].isAmmo !== undefined)
         expect(savedEquipment[index].isAmmo).toBe(
           item.category === EquipmentCategory.AMMUNITION,
@@ -230,7 +235,7 @@ async function roundTrip(id: string, legacy: boolean, unallocated = false) {
       ]);
   }
   expect(definition.equipment.map((item) => item.id).sort()).toEqual(
-    loaded.equipment.map((item) => item.equipmentId).sort(),
+    listed.map((item) => item.equipmentId).sort(),
   );
   const savedState = unitLoaderService.mapToUnitState(
     parseUnit(definition),

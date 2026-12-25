@@ -3,6 +3,7 @@
  * explosions are in `demolitionCharges.ts`. MegaMek 48fcb2f64a1b.
  */
 import type {
+  IChargeChoice,
   IDemolitionCharge,
   IGameState,
   ITerrainChangedPayload,
@@ -102,11 +103,26 @@ export function demolitionBlockedReason(
     : undefined;
 }
 
+/** The charges of the side that no unit has set off yet. */
+export function chargesWaiting(
+  charges: readonly IDemolitionCharge[],
+  side: IDemolitionCharge['side'],
+): readonly IDemolitionCharge[] {
+  return charges.filter((charge) => charge.side === side && !charge.setOffBy);
+}
+
+export const isCharge = (
+  charge: IChargeChoice,
+  chosen: IChargeChoice,
+): boolean =>
+  charge.damage === chosen.damage && hexEquals(charge.hex, chosen.hex);
+
 /** The battle after a demolition order, as the order's event records it. */
 export function stateAfterDemolitionOrder(
   state: IGameState,
   unitId: string,
   order: DemolitionOrder,
+  chosen?: IChargeChoice,
 ): IGameState {
   const unit = state.units[unitId];
   if (!unit) return state;
@@ -140,15 +156,18 @@ export function stateAfterDemolitionOrder(
           },
         ],
       };
-    case 'detonate-charges':
+    case 'detonate-charges': {
+      const waiting = chargesWaiting(charges, unit.side);
+      const setOff = chosen
+        ? waiting.filter((charge) => isCharge(charge, chosen)).slice(0, 1)
+        : waiting;
       return {
         ...state,
         demolitionCharges: charges.map((charge) =>
-          charge.side === unit.side && !charge.setOffBy
-            ? { ...charge, setOffBy: unitId }
-            : charge,
+          setOff.includes(charge) ? { ...charge, setOffBy: unitId } : charge,
         ),
       };
+    }
   }
 }
 

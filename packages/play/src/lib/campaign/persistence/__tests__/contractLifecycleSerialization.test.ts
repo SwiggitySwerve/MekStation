@@ -54,7 +54,7 @@ describe('contract lifecycle load boundary', () => {
     },
   );
 
-  it.each([3, 99, 0, -1, 1.5, null, '2'])(
+  it.each([4, 99, 0, -1, 1.5, null, '2'])(
     'keeps unsupported version %s unsupported',
     (version) => {
       const raw = {
