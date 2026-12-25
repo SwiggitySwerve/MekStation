@@ -51,44 +51,56 @@ function matches(
   );
 }
 
-const byId = new Map<string, IFrameSlotKind>();
-for (const [token, marker] of Object.entries(vocabulary.criticalSlotMarkers)) {
-  const structure = INTERNAL_STRUCTURE_DEFINITIONS.find((definition) =>
-    matches(definition, marker),
-  );
-  const armor = ARMOR_DEFINITIONS.find((definition) =>
-    matches(definition, marker),
-  );
-  const [template] =
-    marker.kind === 'structure-marker'
-      ? structure
-        ? createInternalStructureEquipmentList(structure.type)
-        : []
-      : armor
-        ? createArmorEquipmentList(armor.type)
-        : [];
-  if (template) byId.set(template.equipmentId, { token, template });
+interface IFrameSlotKinds {
+  readonly byId: ReadonlyMap<string, IFrameSlotKind>;
+  readonly byName: ReadonlyMap<string, IFrameSlotKind>;
+}
+
+let kinds: IFrameSlotKinds | undefined;
+
+/** Every marked slot item by its id and its name, made on first use. */
+function frameSlotKinds(): IFrameSlotKinds {
+  if (kinds) return kinds;
+  const byId = new Map<string, IFrameSlotKind>();
+  const byName = new Map<string, IFrameSlotKind>();
+  for (const [token, marker] of Object.entries(
+    vocabulary.criticalSlotMarkers,
+  )) {
+    const structure = INTERNAL_STRUCTURE_DEFINITIONS.find((definition) =>
+      matches(definition, marker),
+    );
+    const armor = ARMOR_DEFINITIONS.find((definition) =>
+      matches(definition, marker),
+    );
+    const [template] =
+      marker.kind === 'structure-marker'
+        ? createFrameSlots(marker.kind, {
+            internalStructureType: structure?.type,
+          })
+        : createFrameSlots('armor-marker', { armorType: armor?.type });
+    if (!template) continue;
+    byId.set(template.equipmentId, { token, template });
+    byName.set(template.name, { token, template });
+  }
+  kinds = { byId, byName };
+  return kinds;
 }
 
 /** One slot item of this id, as its owner makes it; undefined for others. */
 export function frameSlotTemplate(
   equipmentId: string,
 ): IMountedEquipmentInstance | undefined {
-  return byId.get(equipmentId)?.template;
+  return frameSlotKinds().byId.get(equipmentId)?.template;
 }
 
 /** The name a unit file gives a cell of this slot item. */
 export function frameSlotToken(equipmentId: string): string | undefined {
-  return byId.get(equipmentId)?.token;
+  return frameSlotKinds().byId.get(equipmentId)?.token;
 }
-
-const tokenByName = new Map(
-  Array.from(byId.values(), ({ token, template }) => [template.name, token]),
-);
 
 /** The marker of a cell that older saves wrote with the item's own name. */
 export function frameSlotTokenByName(name: string): string | undefined {
-  return tokenByName.get(name);
+  return frameSlotKinds().byName.get(name)?.token;
 }
 
 /** Every slot item the selected type takes, none of them placed by a user. */
