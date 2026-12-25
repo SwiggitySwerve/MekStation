@@ -1,6 +1,7 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IForce } from '@/types/campaign/Force';
 import type { ILoan } from '@/types/campaign/Loan';
+import type { IInjury } from '@/types/campaign/Person';
 
 import {
   type ICampaign,
@@ -18,7 +19,6 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { type IMission, createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import { createInjury } from '@/types/campaign/Person';
 
 import {
   campaignDayStores,
@@ -113,7 +113,7 @@ describe('healingProcessor', () => {
     // Guarantee the 2d6 medicine roll always succeeds (TN = 7, roll = 12).
     const randomSpy = jest.spyOn(Math, 'random').mockReturnValue(0.99);
 
-    const injury = createInjury({
+    const injury: IInjury = {
       id: 'inj-1',
       type: 'Broken Arm',
       location: 'Left Arm',
@@ -121,7 +121,7 @@ describe('healingProcessor', () => {
       daysToHeal: 1,
       permanent: false,
       acquired: new Date('3025-01-01'),
-    });
+    };
 
     // Populate roster store so healingProcessor sees the Wounded entry.
     // A DOCTOR entry must also be present — without one, getBestAvailableDoctor

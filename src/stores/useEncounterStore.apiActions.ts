@@ -7,7 +7,6 @@ import {
   EDIT_ORDER_HEADER,
   encounterPath,
 } from '@/services/encounter/encounterApiPath';
-import { linkEncounterSession } from '@/services/encounter/encounterLifecycleClient';
 import { generateUUID } from '@/utils/uuid';
 
 import type {
@@ -400,20 +399,8 @@ export function createEncounterApiActions(
   | 'validateEncounter'
   | 'launchEncounter'
   | 'cloneEncounter'
-  | 'linkSession'
 > {
   return {
-    linkSession: (session) =>
-      runLoadingStoreAction(
-        set,
-        async () => {
-          await encounterChanges.sendChange(() =>
-            linkEncounterSession(session),
-          );
-          return reloadEncountersAfterMutation(set, get);
-        },
-        false,
-      ),
     loadEncounters: loadEncountersAction(set, get),
     createEncounter: createEncounterAction(set, get),
     updateEncounter: updateEncounterAction(set, get),
