@@ -108,6 +108,7 @@ it.each([
       undefined,
       'normal',
       [],
+      undefined,
     ).targetNumber,
   ).toBe(expected);
 });

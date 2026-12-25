@@ -21,7 +21,8 @@ export function foggedContactOf(
   const contact = fogView?.contacts[unitId];
   if (!contact) return null;
   const lastKnown = contact.lastKnown ?? null;
-  if (!contact.seen) return { lastKnown, seenOnTurn: contact.turn };
+  if (!contact.seen)
+    return { lastKnown, seenOnTurn: contact.turn, told: contact.told };
   const unit = units[unitId];
   if (contact.detail === 'exact' || !unit) return null;
   return {

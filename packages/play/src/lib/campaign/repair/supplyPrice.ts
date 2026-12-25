@@ -28,6 +28,7 @@ import {
   isSuitArmor,
   REPLACEMENT_TROOPER,
 } from '@/lib/unit-cost/smallUnitParts';
+import { spareSystemPrice } from '@/lib/unit-cost/spareSystem';
 import {
   systemPartCost,
   type IPartDesign,
@@ -106,10 +107,12 @@ function knownPrice(
     const shots = SHOTS_PER_BIN.get(bin);
     return price && shots ? price / shots : undefined;
   }
-  // A rated engine is priced by its own name, with or without a unit.
+  // An engine, gyro, cockpit or frame out of stores is priced by its own name.
   const listed =
     kind === 'component'
-      ? (catalogPrice(partId, 'equipment') ?? ratedEnginePrice(partId))
+      ? (catalogPrice(partId, 'equipment') ??
+        ratedEnginePrice(partId) ??
+        spareSystemPrice(partId))
       : undefined;
   return listed || (design && systemPartCost(partId, design));
 }

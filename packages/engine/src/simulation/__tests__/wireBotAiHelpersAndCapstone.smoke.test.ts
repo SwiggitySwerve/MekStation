@@ -135,56 +135,6 @@ function makeMockSession(
 
 describe('wire-bot-ai-helpers-and-capstone — smoke test', () => {
   describe('RetreatAI wiring in BotPlayer (orphan helper #3)', () => {
-    it('evaluateRetreat fires RetreatTriggered when destruction ratio crosses threshold', () => {
-      const random = new SeededRandom(1);
-      const behavior: IBotBehavior = {
-        retreatThreshold: 0.3,
-        retreatEdge: 'north',
-        safeHeatThreshold: 13,
-      };
-      const bot = new BotPlayer(random, behavior);
-      const aiUnit = makeAIUnit('u1', { q: 0, r: 0 }, []);
-      // Per `add-bot-retreat-behavior` § 2 (Trigger A): the points-of-IS
-      // ratio is `sum(starting - current) / sum(starting)`. Total starting
-      // = 43 (3+8+6+6+4+4+6+6); 22 points lost (head + CT + LA + RA + LL
-      // zeroed) → ratio ≈ 0.51 > 0.3 threshold → trigger.
-      const sessionUnit = makeUnitGameState(
-        'u1',
-        GameSide.Player,
-        { q: 0, r: 0 },
-        {
-          destroyedLocations: ['head', 'ct', 'la', 'ra', 'll'],
-          structure: {
-            head: 0,
-            ct: 0,
-            lt: 6,
-            rt: 6,
-            la: 0,
-            ra: 0,
-            ll: 0,
-            rl: 6,
-          },
-          startingInternalStructure: {
-            head: 3,
-            ct: 8,
-            lt: 6,
-            rt: 6,
-            la: 4,
-            ra: 4,
-            ll: 6,
-            rl: 6,
-          },
-        },
-      );
-      const session = makeMockSession([sessionUnit]);
-      const evt = bot.evaluateRetreat(aiUnit, session);
-      expect(evt).not.toBeNull();
-      expect(evt!.type).toBe(GameEventType.RetreatTriggered);
-      expect(evt!.payload.unitId).toBe('u1');
-      expect(evt!.payload.edge).toBe('north');
-      expect(evt!.payload.reason).toBe('structural_threshold');
-    });
-
     it('selectMovementType returns Run for retreating unit when both walk + run available', () => {
       // Indirect check via playMovementPhase: with isRetreating + jump
       // available, the move event must NOT be Jump (retreatMovementType

@@ -112,7 +112,7 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
             d6Roller: move.checkRoller ?? d6Roller,
             grid,
             due: dueNow,
-            ...(struck === unitId ? stop : {}),
+            ...(struck === unitId ? { ...stop, hex: at } : {}),
           }),
       },
       GamePhase.Movement,

@@ -19,6 +19,10 @@ import type { IBattleArmorMountedEquipment } from '@/types/unit/PersonnelInterfa
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 import { getInfantryKitDivisor } from '@/utils/construction/infantry/nativeArmorKits';
+import {
+  ammunitionIdOfMegaMekName,
+  equipmentIdOfMegaMekName,
+} from '@/utils/construction/megaMekNames';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { itemAt } from '@/utils/indexed';
 
@@ -34,6 +38,13 @@ export interface IWritten {
 /** Catalog ids and BLK names spell one item differently ("lrm-20", "LRM 20"). */
 function spelling(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** A fighter keeps the file's text as the item id, so "ISLRM20" is "lrm-20". */
+function itemSpelling(id: string): string {
+  return spelling(
+    equipmentIdOfMegaMekName(id) ?? ammunitionIdOfMegaMekName(id) ?? id,
+  );
 }
 
 interface IPlacement {
@@ -98,7 +109,7 @@ function placementsOf(state: object): IPlacement[] {
     const place = `${where}${rear}${cells}${extra}${suit}`;
     return [
       {
-        key: `${spelling(equipmentId)}${place}`,
+        key: `${itemSpelling(equipmentId)}${place}`,
         label: `${equipmentId}${place}`,
       },
     ];

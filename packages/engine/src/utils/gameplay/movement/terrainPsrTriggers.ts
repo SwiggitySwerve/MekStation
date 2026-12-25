@@ -251,9 +251,9 @@ function terrainPSRsForStep(
  * Terrain PSRs for a unit forced into `to` by a displacement (push, charge,
  * DFA, domino). MegaMek 48fcb2f64 `TWGameManager.doEntityDisplacement`
  * limits the terrain outcomes to the bog-down check (L9824, L10047-L10069)
- * and the water check (L9851-L9866), in that order. There is no rubble, ice or exiting-water roll, and the bog-down check
- * does not look at the hex the unit left. The PSRs carry no `movement-step`
- * stamp.
+ * and the water check (L9851-L9866), in that order. There is no rubble, ice or
+ * exiting-water roll, and the bog-down check does not look at the hex the unit
+ * left and takes no ground. The PSRs carry no `movement-step` stamp.
  */
 export function planDisplacementTerrainPSRs(options: {
   readonly grid: IHexGrid;
@@ -286,7 +286,15 @@ export function planDisplacementTerrainPSRs(options: {
     enteredFeatures: terrainFeaturesFromTag(terrainAt(grid, to)),
     fromFeatures: [],
   };
-  return [...swampBogDownPSRs(context), ...waterEntryPSRs(context)];
+  return [
+    ...swampBogDownPSRs(context).map(
+      (psr): IPendingPSR => ({
+        ...psr,
+        noGround: true,
+      }),
+    ),
+    ...waterEntryPSRs(context),
+  ];
 }
 
 function terrainPsrContext(options: TerrainPsrStepInput): TerrainPsrContext {
