@@ -238,8 +238,8 @@ export function createJumpShipDocument(): IBlkDocument {
     crew: 28,
     rawTags: {
       kfdrive: 'true',
-      dockingcollars: '3',
     },
+    transporters: [...Array<string>(3).fill('dockingcollar')],
   });
 }
 
@@ -255,9 +255,9 @@ export function createSpaceStationDocument(): IBlkDocument {
     passengers: 500,
     rawTags: {
       stationtype: 'recharge',
-      dockingcollars: '4',
-      gravdecks: '2',
+      grav_deck: '2',
     },
+    transporters: [...Array<string>(4).fill('dockingcollar')],
   });
 }
 

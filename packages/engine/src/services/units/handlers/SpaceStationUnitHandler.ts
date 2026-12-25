@@ -16,6 +16,7 @@ import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightCl
 
 import type { ISpaceStation } from './SpaceStationUnitHandler.types';
 
+import { capitalDocumentJumpFields } from '../capitalBlkBlocks';
 import {
   AbstractUnitTypeHandler,
   createFailureResult,
@@ -89,11 +90,13 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
     const rawTags = document.rawTags || {};
     const stationType = parseStationType(rawTags);
 
-    // Docking collars
-    const dockingCollars = parseNumericRaw(rawTags, 'dockingcollars') || 0;
-
-    // Grav decks
-    const gravDecks = parseNumericRaw(rawTags, 'gravdecks') || 0;
+    // Docking collars and grav decks
+    const jumpFields = capitalDocumentJumpFields(
+      document,
+      UnitType.SPACE_STATION,
+    );
+    const { dockingCollars } = jumpFields;
+    const gravDecks = jumpFields.gravDecks.length;
 
     // HPG
     const hasHPG = getBooleanFromRaw(rawTags, 'hpg');

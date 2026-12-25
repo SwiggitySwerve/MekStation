@@ -11,12 +11,12 @@ import {
 export function parseKFDrive(
   rawTags: Record<string, string | string[]>,
   tonnage: number,
+  hasLithiumFusion: boolean,
 ): IJumpShip['kfDrive'] {
   const rating =
     parseNumericRaw(rawTags, 'kfrating') || Math.ceil(tonnage / 10000);
   const integrityPoints = parseNumericRaw(rawTags, 'kfintegrity') || 4;
   const hasDriveCore = true;
-  const hasLithiumFusion = getBooleanFromRaw(rawTags, 'lithiumfusion') || false;
 
   return { rating, integrityPoints, hasDriveCore, hasLithiumFusion };
 }

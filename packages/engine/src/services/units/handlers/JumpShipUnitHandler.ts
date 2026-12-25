@@ -16,6 +16,7 @@ import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightCl
 
 import type { IJumpShip } from './JumpShipUnitHandler.types';
 
+import { capitalDocumentJumpFields } from '../capitalBlkBlocks';
 import {
   AbstractUnitTypeHandler,
   createFailureResult,
@@ -31,7 +32,6 @@ import {
   getBooleanFromRaw,
   parseCrewConfiguration,
   parseKFDrive,
-  parseNumericRaw,
   parseQuarters,
   parseTransportBays,
 } from './JumpShipUnitHandler.helpers';
@@ -77,13 +77,14 @@ export class JumpShipUnitHandler extends AbstractUnitTypeHandler<IJumpShip> {
 
     // K-F Drive
     const rawTags = document.rawTags || {};
-    const kfDrive = parseKFDrive(rawTags, document.tonnage);
-
-    // Docking collars
-    const dockingCollars = parseNumericRaw(rawTags, 'dockingcollars') || 1;
-
-    // Grav decks
-    const gravDecks = parseNumericRaw(rawTags, 'gravdecks') || 0;
+    const jumpFields = capitalDocumentJumpFields(document, UnitType.JUMPSHIP);
+    const kfDrive = parseKFDrive(
+      rawTags,
+      document.tonnage,
+      jumpFields.hasLFBattery,
+    );
+    const { dockingCollars } = jumpFields;
+    const gravDecks = jumpFields.gravDecks.length;
 
     // HPG
     const hpg = getBooleanFromRaw(rawTags, 'hpg');

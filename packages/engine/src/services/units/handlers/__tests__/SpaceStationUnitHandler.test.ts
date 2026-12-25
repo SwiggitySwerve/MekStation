@@ -49,11 +49,15 @@ function createMockBlkDocument(
     equipmentByLocation: {
       'Nose Equipment': ['Large Laser', 'Large Laser'],
     },
-    transporters: ['cargobay:10000.0:4', 'mechbay:12', 'asfbay:6:1'],
+    transporters: [
+      'cargobay:10000.0:4',
+      'mechbay:12',
+      'asfbay:6:1',
+      ...Array<string>(6).fill('dockingcollar'),
+    ],
     rawTags: {
       stationtype: 'recharge',
-      dockingcollars: '6',
-      gravdecks: '3',
+      grav_deck: '3',
       hpg: 'true',
       pressurizedmodules: '10',
     },
