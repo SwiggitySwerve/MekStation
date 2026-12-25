@@ -54,23 +54,36 @@ describe("a 'Mech on the replayed board", () => {
     expect(tokenAt(before)).not.toHaveProperty('secondaryFacing');
   });
 
-  it('is the same after steps forward and back as after a full replay', () => {
-    const { session } = catalogBattle(
+  it('shows each turn its own torso, forward, back and in a longer log', () => {
+    const { session, nextWeaponPhase } = catalogBattle(
       'battlemechs/2-star-league/standard/Atlas AS7-D',
       3,
     );
     const { facing } = session.getSession().currentState.units.attacker;
-    session.torsoTwist('attacker', ((facing + 1) % 6) as Facing);
-    session.torsoTwist('attacker', ((facing + 5) % 6) as Facing);
-    const { events } = session.getSession();
-    const forward = events.map(({ sequence }) => sequence);
+    const twistTo = (side: number) => {
+      const to = ((facing + side) % 6) as Facing;
+      session.torsoTwist('attacker', to);
+      const { events } = session.getSession();
+      return { events, at: events[events.length - 1].sequence, to };
+    };
+    const first = twistTo(1);
+    nextWeaponPhase();
+    const second = twistTo(5);
     const { result, rerender } = renderHook(
-      ({ at }) => useHexMapStateFromEvents(events, at),
-      { initialProps: { at: -1 } },
+      ({ events, at }) => useHexMapStateFromEvents(events, at),
+      { initialProps: first },
     );
 
-    for (const at of [...forward, ...forward.toReversed(), Infinity]) {
-      rerender({ at });
+    for (const { events, at, to } of [
+      first,
+      second,
+      { ...second, at: first.at, to: first.to },
+      second,
+    ]) {
+      rerender({ events, at, to });
+      expect(
+        result.current.tokens.find((t) => t.unitId === 'attacker'),
+      ).toMatchObject({ secondaryFacing: to });
       expect(result.current.tokens).toEqual(
         deriveHexMapStateFromEvents(events, at).tokens,
       );
