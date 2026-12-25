@@ -324,6 +324,7 @@ describe('shared projection cache key (perf P5)', () => {
       name: 'Renamed',
       designName: 'Renamed',
       side: GameSide.Player,
+      playedBy: 'computer',
       position: { q: 1, r: -2 },
       lastKnownPosition: { q: 2, r: 1 },
       facing: Facing.North,
