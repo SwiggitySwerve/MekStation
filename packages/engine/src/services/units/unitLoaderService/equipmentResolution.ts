@@ -27,6 +27,7 @@ import {
   techRoute,
   techRouteId,
 } from '@/utils/construction/equipmentBVCatalogData';
+import { equipmentIdOfMegaMekName } from '@/utils/construction/megaMekNames';
 
 import { parseCriticalSlotToken } from './criticalSlotToken';
 export {
@@ -421,6 +422,20 @@ function resolveSlotlessAmmo(id: string): IResolvedEquipment | null {
  * Attempt to resolve an equipment ID using multiple strategies.
  * Returns the equipment definition if found, or undefined.
  */
+/**
+ * A file without critical slots names each item for MegaMek alone. ISMGA is the
+ * Inner Sphere array there on every unit, so the unit's side is not asked.
+ */
+function resolveMegaMekName(id: string): IResolvedEquipment | null {
+  const known = equipmentIdOfMegaMekName(
+    parseCriticalSlotToken(id).lookupToken,
+  );
+  const item = known && getEquipmentLookupService().getById(known);
+  return item && item.category !== EquipmentCategory.AMMUNITION
+    ? { equipmentDef: item, resolvedId: item.id }
+    : null;
+}
+
 export function resolveEquipmentId(
   id: string,
   unitTechBase: TechBase,
@@ -445,6 +460,8 @@ export function resolveEquipmentId(
   if (saved) return { equipmentDef: saved, resolvedId: saved.id };
   const ammo = slots === undefined ? resolveSlotlessAmmo(id) : null;
   if (ammo) return ammo;
+  const native = slots === undefined ? resolveMegaMekName(id) : null;
+  if (native) return native;
   const previous = resolveLegacyEquipmentId(id, mode, slots, placedSlots);
   const target = normalizeCatalogEquipmentId(id);
   const lookup = getEquipmentLookupService();
