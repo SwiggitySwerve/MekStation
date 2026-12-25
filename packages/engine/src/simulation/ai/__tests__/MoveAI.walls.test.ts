@@ -1,4 +1,4 @@
-/** The computer weighs the walls on its way (`AIWalls.ts`). */
+/** The computer weighs the walls on its way (`AIWalls.ts`, `AIWays.ts`). */
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
@@ -16,7 +16,7 @@ import { hexEquals } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { planRunnerMovementLeg } from '../../runner/phases/movementCommit';
-import { priceWalls } from '../AIWalls';
+import { priceWays } from '../AIWays';
 import { BotPlayer } from '../BotPlayer';
 import { MoveAI } from '../MoveAI';
 import { DEFAULT_BEHAVIOR, type IMove } from '../types';
@@ -53,7 +53,7 @@ function moves(
   grid: ReturnType<typeof walled>,
   movementType = MovementType.Walk,
 ): readonly IMove[] {
-  return priceWalls(
+  return priceWays(
     new MoveAI(DEFAULT_BEHAVIOR).getValidMoves(
       grid,
       { unitId: state.id, coord: START, facing: Facing.North, prone: false },
@@ -74,7 +74,7 @@ const costOf = (
   moves(state, grid, movementType).find(
     (move) =>
       move.facing === Facing.North && hexEquals(move.destination, destination),
-  )!.wallCost ?? 0;
+  )!.wayCost ?? 0;
 
 describe('the price of a wall', () => {
   it('is the chance to fail the roll times the damage, 15 for each point', () => {
@@ -114,13 +114,13 @@ describe('the price of a wall', () => {
 
 describe('the choice of a move', () => {
   const ways = (...costs: readonly number[]): readonly IMove[] =>
-    costs.map((wallCost, q) => ({
+    costs.map((wayCost, q) => ({
       destination: { q, r: 0 },
       facing: Facing.North,
       movementType: MovementType.Walk,
       mpCost: 3,
       heatGenerated: 1,
-      wallCost,
+      wayCost,
     }));
 
   it.each([false, true])(
@@ -214,7 +214,7 @@ describe('the choice of a move', () => {
         MovementType.Walk,
         capability,
       );
-    const move = priceWalls(
+    const move = priceWays(
       movesOn(grid),
       toAIUnitState(state, [], 4),
       grid,
@@ -224,7 +224,7 @@ describe('the choice of a move', () => {
         facing === Facing.North && hexEquals(destination, BEYOND),
     )!;
     expect(move).toMatchObject({ avoidsBuildings: true });
-    expect(move.wallCost).toBeUndefined();
+    expect(move.wayCost).toBeUndefined();
 
     const payload = {
       unitId: state.id,

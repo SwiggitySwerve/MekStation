@@ -8,15 +8,22 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import { homeFactionCodes } from '@/lib/campaign/homeFaction';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import { NO_FACTION } from '@/lib/starmap/factionData';
+import { factionNameOf, isClanFaction } from '@/lib/starmap/factionNames';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   UnitMarketRarity,
   UnitMarketType,
 } from '@/types/campaign/markets/marketTypes';
 
+import type { IContractCrew } from '../contracts/contractBase';
 import type { IUnitMarketDesign } from './unitMarketDesigns';
 
+import { homeOf } from '../contracts/contractLocation';
+import { pickRandom } from '../contracts/contractRandomHelpers';
+import { unitRating } from '../turnover/modifiers/companyModifiers';
 import { getUnitMarketStandingModifier } from './marketStandingIntegration';
 
 /** One roll of one seller for one kind of unit. */
@@ -46,7 +53,8 @@ const CIVILIAN_MARKET = {
 
 /**
  * Small craft, which the open market alone sells
- * (AtBMonthlyUnitMarket.java:139; the Clan factory of :308 is not built).
+ * (AtBMonthlyUnitMarket.java:139). A Clan's factory sells them too (:308), but
+ * no Clan small craft is listed.
  */
 const SMALL_CRAFT_MARKET = {
   marketType: UnitMarketType.OPEN,
@@ -80,6 +88,81 @@ const BLACK_MARKET: IUnitMarketSource = {
   conventional: UnitMarketRarity.RARE,
   priceModifier: -8,
 };
+
+type Kind = IUnitMarketDesign['kind'];
+
+/** What a factory builds and how common it is, in the order MekHQ rolls it. */
+type IFactoryLine = readonly (readonly [Kind, UnitMarketRarity])[];
+
+/** AtBMonthlyUnitMarket.java:251-279, a step above list price. */
+const FACTORY: IFactoryLine = [
+  ['mech', UnitMarketRarity.RARE],
+  ['fighter', UnitMarketRarity.RARE],
+  ['vehicle', UnitMarketRarity.COMMON],
+  ['conventionalFighter', UnitMarketRarity.UNCOMMON],
+  ['battleArmor', UnitMarketRarity.RARE],
+  ['infantry', UnitMarketRarity.UBIQUITOUS],
+];
+const FACTORY_PRICE = 2;
+
+/** AtBMonthlyUnitMarket.java:289-306, for the Clan's own people. */
+const CLAN_FACTORY: IFactoryLine = [
+  ['mech', UnitMarketRarity.VERY_COMMON],
+  ['fighter', UnitMarketRarity.COMMON],
+  ['vehicle', UnitMarketRarity.UNCOMMON],
+  ['battleArmor', UnitMarketRarity.VERY_COMMON],
+  ['infantry', UnitMarketRarity.UBIQUITOUS],
+];
+const CLAN_FACTORY_PRICE = -4;
+
+/** The unit rating B: people who are Regular on average (Campaign.java:5345). */
+const FACTORY_RATING = 3;
+
+/**
+ * The factory's rolls. A Clan's factory sells to that Clan's companies in a
+ * system it holds, whatever their experience; a Clan company that does not say
+ * which Clan it is has none. Any other company needs the rating, and one
+ * random holder of the system has to be no Clan (:246-250). Needs the star map
+ * only where a factory could sell.
+ */
+function factoryRolls(
+  campaign: ICampaign,
+  day: string,
+  crew: IContractCrew | undefined,
+): readonly IUnitMarketRoll[] {
+  const dice = createKeyedRandom(campaign, `unit-market-factory:${day}`);
+  const rolls = (
+    line: IFactoryLine,
+    priceModifier: number,
+    code: string,
+  ): readonly IUnitMarketRoll[] =>
+    line.map(([kind, rarity]) => ({
+      marketType: UnitMarketType.FACTORY,
+      rarity,
+      priceModifier,
+      faction: factionNameOf(code),
+      kind,
+      dice,
+    }));
+  if (campaign.campaignType === CampaignType.CLAN) {
+    const own = homeFactionCodes(campaign);
+    const held =
+      own.length > 0
+        ? homeOf(campaign).factionCodes.find((code) => own.includes(code))
+        : undefined;
+    return held ? rolls(CLAN_FACTORY, CLAN_FACTORY_PRICE, held) : [];
+  }
+  if (!crew || unitRating(crew.entries, crew.pilots) < FACTORY_RATING)
+    return [];
+  const holders = homeOf(campaign).factionCodes.filter(
+    (code) => !NO_FACTION.includes(code),
+  );
+  if (holders.length === 0) return [];
+  const holder = pickRandom(holders, dice);
+  return isClanFaction(factionNameOf(holder))
+    ? []
+    : rolls(FACTORY, FACTORY_PRICE, holder);
+}
 
 /** The markets that sell units to this campaign, apart from the black market. */
 function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
@@ -127,6 +210,7 @@ export function unitMarketRolls(
   campaign: ICampaign,
   day: string,
   random: () => number,
+  crew?: IContractCrew,
 ): readonly IUnitMarketRoll[] {
   const sources = unitMarketSources(campaign);
   const mechsThenVehicles = (sellers: readonly IUnitMarketSource[]) => [
@@ -165,7 +249,7 @@ export function unitMarketRolls(
   );
   // Vehicles roll after every 'Mech, and the black market after every other
   // seller of the two; fighters, civilians, squads, platoons, conventional
-  // fighters and small craft follow all. A
+  // fighters, small craft and the factory follow all. A
   // seller's fighters and squads are as common as its 'Mechs, and every seller's
   // platoons are ubiquitous (AtBMonthlyUnitMarket.java:119-343).
   return [
@@ -205,5 +289,6 @@ export function unitMarketRolls(
       kind: 'smallCraft' as const,
       dice: smallCraftDice,
     },
+    ...factoryRolls(campaign, day, crew),
   ];
 }

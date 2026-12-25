@@ -1,13 +1,8 @@
 /**
- * BattleArmorDiagram (compatibility re-export)
+ * BattleArmorDiagram (compatibility wrapper)
  *
- * Pre-Wave 4 placeholder. The full per-type pip grid now lives in
- * {@link BattleArmorPipGrid}. This wrapper preserves the legacy
- * `<BattleArmorDiagram />` import path used by `BattleArmorCustomizer`'s
- * overview sidebar.
- *
- * Per add-per-type-armor-diagrams task 8.2: convert placeholders to re-exports
- * from the new files.
+ * Renders {@link BattleArmorPipGrid} under the `<BattleArmorDiagram />`
+ * name that `BattleArmorCustomizer`'s overview sidebar imports.
  *
  * @deprecated Import {@link BattleArmorPipGrid} directly.
  */
