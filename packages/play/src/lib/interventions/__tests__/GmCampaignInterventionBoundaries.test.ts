@@ -13,11 +13,11 @@ import { Money } from '@/types/campaign/Money';
 import type { IGmDeferredInterventionAttemptLog } from '../index';
 
 import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
+import { registerGmTimeCascadeInterventionImplementer } from '../GmTimeCascadeInterventionImplementer';
 import {
   approveGmCascadePreview,
   createGmCascadePreview,
   InterventionLedger,
-  registerGmTimeCascadeInterventionImplementer,
 } from '../index';
 
 interface CampaignBoundaryState {

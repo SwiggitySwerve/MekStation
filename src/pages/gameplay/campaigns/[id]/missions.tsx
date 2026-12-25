@@ -24,6 +24,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { contractUnderOptions } from '@/lib/campaign/contracts/contractTerms';
+import { useCampaignHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
@@ -134,6 +135,7 @@ export function MissionCard({
         </div>
       }
     >
+      {notice}
       <div className="text-text-theme-primary flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
         {contract && (
           <>
@@ -182,14 +184,14 @@ export function MissionCard({
             ? [
                 {
                   label: 'Scenarios',
-                  value: `${mission.scenarioIds.length} (deployment available)`,
+                  value: battleOpen
+                    ? mission.scenarioIds.length
+                    : `${mission.scenarioIds.length} (deployment available)`,
                 },
               ]
             : []),
         ]}
       />
-
-      {notice}
 
       {fightable && contract && (
         <ContractBattleList
@@ -201,8 +203,10 @@ export function MissionCard({
 
       {fightable &&
         (contract || (openBattles(mission).length === 0 && !battleOpen)) && (
-          <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
-            {contract && <EndContractButton contract={contract} />}
+          <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
+            {contract && (
+              <EndContractButton contract={contract} battleOpen={battleOpen} />
+            )}
             {contract && <RentFacilitiesButton contract={contract} />}
             {openBattles(mission).length === 0 && !battleOpen && (
               <Link
@@ -231,6 +235,7 @@ export default function MissionsPage(): React.ReactElement {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
   const session = shell.campaign?.coopSession;
   const { battles, refresh } = useCoopBattles(shell.campaign?.id, session);
+  useCampaignHostConnection(shell.campaign);
 
   // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
   // Show loading state during SSR/hydration

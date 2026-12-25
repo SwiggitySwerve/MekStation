@@ -12,8 +12,8 @@ import { Era } from '@/types/temporal/Era';
 import {
   OpForGeneratorService,
   opForGenerator,
-  getDefaultOpForConfig,
 } from '../OpForGeneratorService';
+import { createOpForConfig } from './opForConfig.test-helpers';
 
 describe('OpForGeneratorService', () => {
   let service: OpForGeneratorService;
@@ -26,11 +26,7 @@ describe('OpForGeneratorService', () => {
 
   describe('generate', () => {
     it('should generate an OpFor with correct structure', () => {
-      const config = getDefaultOpForConfig(
-        5000,
-        'DC',
-        Era.LATE_SUCCESSION_WARS,
-      );
+      const config = createOpForConfig(5000, 'DC', Era.LATE_SUCCESSION_WARS);
       const result = service.generate(config);
 
       expect(result).toBeDefined();
@@ -44,11 +40,7 @@ describe('OpForGeneratorService', () => {
     });
 
     it('should generate units near the target BV', () => {
-      const config = getDefaultOpForConfig(
-        6000,
-        'LA',
-        Era.LATE_SUCCESSION_WARS,
-      );
+      const config = createOpForConfig(6000, 'LA', Era.LATE_SUCCESSION_WARS);
       const result = service.generate(config);
 
       // Should be within 20% of target
@@ -57,13 +49,13 @@ describe('OpForGeneratorService', () => {
     });
 
     it('meets a force cheaper than its whole list with one unit', () => {
-      const { units } = service.generate(getDefaultOpForConfig(90));
+      const { units } = service.generate(createOpForConfig(90));
       expect(units).toHaveLength(1);
     });
 
     it('should apply difficulty multiplier', () => {
       const config = {
-        ...getDefaultOpForConfig(5000, 'PIR', Era.CLAN_INVASION),
+        ...createOpForConfig(5000, 'PIR', Era.CLAN_INVASION),
         difficultyMultiplier: 1.5,
       };
       const result = service.generate(config);
@@ -73,7 +65,7 @@ describe('OpForGeneratorService', () => {
     });
 
     it('should generate pilots for each unit', () => {
-      const config = getDefaultOpForConfig(5000);
+      const config = createOpForConfig(5000);
       const result = service.generate(config);
 
       for (const unit of result.units) {
@@ -88,7 +80,7 @@ describe('OpForGeneratorService', () => {
     });
 
     it('should assign units to lances', () => {
-      const config = getDefaultOpForConfig(10000);
+      const config = createOpForConfig(10000);
       const result = service.generate(config);
 
       // All units should have lance assignments
@@ -100,7 +92,7 @@ describe('OpForGeneratorService', () => {
 
     it('should use correct skills for Green skill level', () => {
       const config = {
-        ...getDefaultOpForConfig(5000),
+        ...createOpForConfig(5000),
         skillLevel: OpForSkillLevel.Green,
       };
       const result = service.generate(config);
@@ -114,7 +106,7 @@ describe('OpForGeneratorService', () => {
 
     it('should use correct skills for Elite skill level', () => {
       const config = {
-        ...getDefaultOpForConfig(5000),
+        ...createOpForConfig(5000),
         skillLevel: OpForSkillLevel.Elite,
       };
       const result = service.generate(config);
@@ -128,7 +120,7 @@ describe('OpForGeneratorService', () => {
 
     it('should vary skills for Mixed skill level', () => {
       const config = {
-        ...getDefaultOpForConfig(15000),
+        ...createOpForConfig(15000),
         skillLevel: OpForSkillLevel.Mixed,
       };
       const result = service.generate(config);
@@ -143,7 +135,7 @@ describe('OpForGeneratorService', () => {
     });
 
     it('should include unit metadata', () => {
-      const config = getDefaultOpForConfig(5000);
+      const config = createOpForConfig(5000);
       const result = service.generate(config);
 
       for (const unit of result.units) {
@@ -158,30 +150,6 @@ describe('OpForGeneratorService', () => {
     });
   });
 
-  describe('getDefaultOpForConfig', () => {
-    it('should create a valid default config', () => {
-      const config = getDefaultOpForConfig(5000);
-
-      expect(config.playerBV).toBe(5000);
-      expect(config.difficultyMultiplier).toBe(1.0);
-      expect(config.skillLevel).toBe(OpForSkillLevel.Regular);
-      expect(config.minLanceSize).toBe(4);
-      expect(config.maxLanceSize).toBe(12);
-    });
-
-    it('should use provided faction and era', () => {
-      const config = getDefaultOpForConfig(5000, 'CW', Era.CLAN_INVASION);
-
-      expect(config.faction).toBe('CW');
-      expect(config.era).toBe(Era.CLAN_INVASION);
-    });
-
-    it('should default to pirates faction', () => {
-      const config = getDefaultOpForConfig(5000);
-      expect(config.faction).toBe('PIR');
-    });
-  });
-
   describe('singleton instance', () => {
     it('should export a singleton instance', () => {
       expect(opForGenerator).toBeDefined();
@@ -189,7 +157,7 @@ describe('OpForGeneratorService', () => {
     });
 
     it('should generate OpFor using singleton', () => {
-      const config = getDefaultOpForConfig(5000);
+      const config = createOpForConfig(5000);
       const result = opForGenerator.generate(config);
 
       expect(result.units.length).toBeGreaterThan(0);
@@ -199,7 +167,7 @@ describe('OpForGeneratorService', () => {
   it('draws what the faction fields in the last year of the era', () => {
     const fielded = factionForceEntries('CW', 3061).map((e) => e.sourceUnitId);
     const { units } = service.generate(
-      getDefaultOpForConfig(12000, 'CW', Era.CLAN_INVASION),
+      createOpForConfig(12000, 'CW', Era.CLAN_INVASION),
     );
     expect(units.length).toBeGreaterThan(0);
     for (const unit of units) expect(fielded).toContain(unit.sourceUnitId);

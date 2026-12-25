@@ -355,36 +355,6 @@ export class OpForGeneratorService {
 }
 
 // =============================================================================
-// Default Configuration
-// =============================================================================
-
-/**
- * Default OpFor generator configuration.
- */
-export function getDefaultOpForConfig(
-  playerBV: number,
-  faction?: string,
-  era?: string,
-): IOpForGeneratorConfig {
-  return {
-    playerBV,
-    difficultyMultiplier: 1.0,
-    faction: faction || 'PIR',
-    era: era || Era.CLAN_INVASION,
-    unitTypeMix: {
-      [UnitTypeCategory.BattleMech]: 100,
-    },
-    skillLevel: OpForSkillLevel.Regular,
-    skillVariance: DEFAULT_SKILL_VARIANCE,
-    minLanceSize: 4,
-    maxLanceSize: 12,
-    bvFloor: 0.85,
-    bvCeiling: 1.15,
-    allowCombinedArms: false,
-  };
-}
-
-// =============================================================================
 // Singleton Instance
 // =============================================================================
 

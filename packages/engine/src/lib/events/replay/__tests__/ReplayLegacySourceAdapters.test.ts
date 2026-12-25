@@ -13,7 +13,6 @@ import {
   bindLegacyObjectEvent,
   LEGACY_SOURCE_FORMATS,
   LegacySourceAttributionError,
-  requireJournalEventVersion,
 } from '../ReplayLegacySourceAdapters';
 
 function codeOf(run: () => unknown): string {
@@ -229,18 +228,5 @@ describe('legacy source-format adapters', () => {
         }),
       ),
     ).toBe('invalid-source-event');
-  });
-
-  it('journal envelopes require an explicit eventVersion — no implicit default', () => {
-    expect(requireJournalEventVersion({ eventVersion: 4 })).toBe(4);
-    expect(codeOf(() => requireJournalEventVersion({}))).toBe(
-      'missing-event-version',
-    );
-    expect(codeOf(() => requireJournalEventVersion({ eventVersion: 0 }))).toBe(
-      'missing-event-version',
-    );
-    expect(
-      codeOf(() => requireJournalEventVersion({ eventVersion: '1' })),
-    ).toBe('missing-event-version');
   });
 });

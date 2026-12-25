@@ -9,13 +9,12 @@ import type { IMovementCostContext } from './costContext';
 import type { UnitMovementType } from './types';
 
 import { getHex } from '../hexGrid';
-import { BACKWARD_LEVEL_BLOCKED } from './backwardMove';
+import { BACKWARD_LEVEL_BLOCKED, levelsBetween } from './backwardMove';
 import {
   hasDirectionalCliffTopTowards,
   directionalCliffBlockedReason,
   wigeSheerCliffAscentCost,
 } from './cliffTerrain';
-import { footing } from './fallDrop';
 import {
   infantryCliffBlockedReason,
   infantryEntryBlockedReason,
@@ -352,10 +351,7 @@ export function movementElevationStepCost(
   }
 
   if (context.backward && movementType !== 'vtol') {
-    const levels = Math.abs(
-      footing(grid, fromCoord, fromHex.elevation) -
-        footing(grid, toCoord, toElevation),
-    );
+    const levels = levelsBetween(grid, fromCoord, toCoord, movementType);
     // With the optional rule one level is allowed, never across a cliff
     // either way (MoveStep.java:4064-4081).
     const allowed =

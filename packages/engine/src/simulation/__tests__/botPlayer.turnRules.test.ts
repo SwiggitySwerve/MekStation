@@ -678,7 +678,9 @@ describe('Unit-family turn context through BotPlayer', () => {
       });
     }
 
-    // Control: Infantry with active field artillery (turnsAreFree absent) or Vehicle cannot reach SE(1) at Walk 1.
+    // Field artillery (turnsAreFree absent) pays for turns but may turn one
+    // hexside and still enter its one hex (MoveStep.java:2489-2494): it backs
+    // into SE(1). A vehicle cannot pay for both at Walk 1.
     const payingCap: IMovementCapability = {
       walkMP: 1,
       runMP: 1,
@@ -692,6 +694,19 @@ describe('Unit-family turn context through BotPlayer', () => {
         artilleryInfantry,
         grid,
         payingCap,
+      )?.payload,
+    ).toMatchObject({ to: SE1, mpUsed: 1, backward: true, facing: 5 });
+    const vehicleCap: IMovementCapability = {
+      walkMP: 1,
+      runMP: 1,
+      jumpMP: 0,
+      movementHeatProfile: 'none',
+    };
+    expect(
+      new BotPlayer(new SeededRandom(17)).playMovementPhase(
+        toAIUnitState(makeUnit({ unitType: 'Vehicle' })),
+        grid,
+        vehicleCap,
       ),
     ).toBeNull();
 

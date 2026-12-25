@@ -5,11 +5,14 @@
  * reverse the facing on the way in and again on the way out. Only the walk
  * goes backwards (BackwardStep.java, MoveStep.java:777), unless the unit has
  * Power Reverse, and never up or down a level (MoveStep.java:4050-4062)
- * unless the battle has the rule below. This file plans a move that is
+ * unless the battle has the rule below, which holds for every ground unit and
+ * never for more than one level. This file plans a move that is
  * backwards from start to end; `mixedMove.ts` covers one that is not.
  */
 import {
   type Facing,
+  type IHexCoordinate,
+  type IHexGrid,
   type IMovementCapability,
   type IMovementStep,
   type IUnitGameState,
@@ -17,7 +20,9 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import { coordToKey } from '../hexMath';
 import { hasQuirk, UNIT_QUIRK_IDS } from '../quirkModifiers/catalog';
+import { footing } from './fallDrop';
 import { getMaxMP } from './movementCapability';
 import { WALK_BACKWARDS_LEVELS } from './movementRuleIds';
 
@@ -35,6 +40,35 @@ export function backwardMover<T extends { readonly facing: Facing }>(
   return { ...unit, facing: oppositeFacing(unit.facing) };
 }
 
+/** Motives that are on the surface of water, not on its bed. */
+const SURFACE_MODES: ReadonlySet<string> = new Set([
+  'tracked',
+  'wheeled',
+  'hover',
+  'naval',
+  'hydrofoil',
+]);
+
+/**
+ * How many levels a step goes up or down. A driven unit is at the hex's own
+ * level; one on legs stands on the bed of the water (MoveStep.java:3830-3842
+ * compares the unit's altitude in the two hexes).
+ */
+export function levelsBetween(
+  grid: IHexGrid,
+  from: IHexCoordinate,
+  to: IHexCoordinate,
+  movementMode?: string,
+): number {
+  const level = (at: IHexCoordinate): number => {
+    const elevation = grid.hexes.get(coordToKey(at))?.elevation ?? 0;
+    return SURFACE_MODES.has(movementMode ?? '')
+      ? elevation
+      : footing(grid, at, elevation);
+  };
+  return Math.abs(level(from) - level(to));
+}
+
 /** The capability under which a backward move is planned: no jump. */
 export function backwardCapability(
   capability: IMovementCapability,
@@ -44,8 +78,7 @@ export function backwardCapability(
     ...capability,
     jumpMP: 0,
     backward: true,
-    ...(optionalRules?.includes(WALK_BACKWARDS_LEVELS) &&
-    capability.movementHeatProfile === 'mek'
+    ...(optionalRules?.includes(WALK_BACKWARDS_LEVELS)
       ? { backwardLevels: true }
       : {}),
   };
@@ -65,8 +98,8 @@ export function mayMoveBackward(
 /**
  * The Power Reverse quirk of a tracked or wheeled combat vehicle: it may back
  * away at flank speed (MegaMek 48fcb2f64 BackwardStep.java:65,
- * MoveStep.java:777, Quirks.java:290). MegaMek also adds 1 to its driving
- * rolls that turn (Entity.java:8966); vehicles make none here.
+ * MoveStep.java:777, Quirks.java:290). Its driving rolls that turn also take
+ * +1 (Entity.java:8966, `vehicleControlChecks.ts`).
  */
 export function withPowerReverse(
   unit: Pick<IUnitGameState, 'unitQuirks' | 'combatState'>,

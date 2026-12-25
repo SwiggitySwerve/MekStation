@@ -15,6 +15,7 @@ export const MATCH_INTENT_KINDS = {
   Move: { route: 'engine' },
   Stand: { route: 'engine' },
   GoProne: { route: 'engine' },
+  ChangeAltitude: { route: 'engine' },
   ActivateMovementEnhancement: { route: 'engine' },
   TorsoTwist: { route: 'engine' },
   ClearTurretJam: { route: 'engine' },

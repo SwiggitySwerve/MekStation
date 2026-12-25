@@ -31,11 +31,14 @@ const POSTURE_ICONS: Record<PostureActionType, AppIconName> = {
   GO_PRONE: 'arrow-down',
   HULL_DOWN: 'chevron-down',
   EVADE: 'refresh',
+  TURN_PRONE: 'turn',
 };
 
 export interface PosturePaletteProps {
   readonly entries: readonly IPosturePaletteEntry[];
   readonly onAddPosture: (action: PostureActionType, mpCost: number) => void;
+  /** Takes a drafted turn while prone back; left out when none is drafted. */
+  readonly onDropProneTurn?: () => void;
   /** The move being composed goes backwards. */
   readonly backward?: boolean;
   /** Left out for a unit that cannot walk backwards. */
@@ -50,6 +53,15 @@ const CHIP =
   'focus-visible:ring-tactical-primary flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none pointer-fine:min-h-8';
 const CHIP_READY =
   'border-tactical-border bg-tactical-surface-raised text-tactical-text hover:border-tactical-primary/60 hover:bg-tactical-surface-hover cursor-pointer';
+const CHIP_CHOSEN =
+  'border-tactical-primary bg-tactical-primary/10 text-tactical-text-strong cursor-pointer';
+
+/** A turn while prone costs what the facing picked next costs. */
+export function posturePrice(entry: IPosturePaletteEntry): string {
+  return entry.action === 'TURN_PRONE'
+    ? '1 MP per hexside'
+    : `${entry.mpCost} MP`;
+}
 
 function BackwardButton({
   backward,
@@ -58,17 +70,14 @@ function BackwardButton({
   readonly backward: boolean;
   readonly onBackward: (backward: boolean) => void;
 }): React.ReactElement {
+  const compact = useBattleSurface() !== null;
   return (
     <button
       type="button"
       aria-pressed={backward}
       onClick={() => onBackward(!backward)}
       data-testid="walk-backwards"
-      className={`${CHIP} ${
-        backward
-          ? 'border-tactical-primary bg-tactical-primary/10 text-tactical-text-strong cursor-pointer'
-          : CHIP_READY
-      }`}
+      className={`${CHIP} ${compact ? 'grow justify-center' : ''} ${backward ? CHIP_CHOSEN : CHIP_READY}`}
     >
       {backward && (
         <AppIcon name="check" size="inline" className="text-tactical-primary" />
@@ -81,46 +90,65 @@ function BackwardButton({
 export function PostureButton({
   entry,
   onAddPosture,
+  onDrop,
   testId = `posture-action-${entry.action}`,
 }: {
   readonly testId?: string;
   readonly entry: IPosturePaletteEntry;
+  /** Set while this order is drafted and can be taken back here. */
+  readonly onDrop?: () => void;
   readonly onAddPosture: (action: PostureActionType, mpCost: number) => void;
 }): React.ReactElement {
   const compact = useBattleSurface() !== null;
-  const disabled = entry.disabled;
+  const chosen = onDrop !== undefined;
+  const disabled = entry.disabled && !chosen;
+  // Its price depends on the facing picked next, and its icon alone looks like
+  // the facing control.
+  const turn = entry.action === 'TURN_PRONE';
+  const named = turn || !compact;
   const reasonId = disabled
     ? `posture-disabled-reason-${entry.action}`
     : undefined;
 
   return (
-    <div className="relative flex">
+    <div className={`relative flex ${compact ? 'grow' : ''}`}>
       <button
         type="button"
         disabled={disabled}
         onClick={() => {
-          if (!disabled) onAddPosture(entry.action, entry.mpCost);
+          if (onDrop) onDrop();
+          else if (!disabled) onAddPosture(entry.action, entry.mpCost);
         }}
         data-testid={testId}
         data-posture-action={entry.action}
         data-posture-mp={entry.mpCost}
         data-posture-disabled={disabled ? 'true' : undefined}
         aria-disabled={disabled}
+        aria-pressed={turn ? chosen : undefined}
         aria-describedby={reasonId}
         // Pointer users get the real reason too (keyboard/AT get aria-label
         // and the described-by reason).
         title={
           disabled ? entry.disabledReason : compact ? entry.label : undefined
         }
-        aria-label={`${entry.label}, ${entry.mpCost} MP${
+        aria-label={`${entry.label}, ${posturePrice(entry)}${
           disabled ? ` (unavailable: ${entry.disabledReason ?? ''})` : ''
         }`}
-        className={`${CHIP} ${
+        className={`${CHIP} ${compact ? 'grow justify-center' : ''} ${
           disabled
             ? 'border-tactical-border/60 text-tactical-text-muted decoration-tactical-text-muted/50 cursor-not-allowed bg-transparent line-through'
-            : CHIP_READY
+            : chosen
+              ? CHIP_CHOSEN
+              : CHIP_READY
         }`}
       >
+        {chosen && (
+          <AppIcon
+            name="check"
+            size="inline"
+            className="text-tactical-primary"
+          />
+        )}
         {disabled && (
           // Non-color-only disabled encoding: a blocked glyph so the disabled
           // state is distinguishable without relying on the dimmed hue alone.
@@ -128,15 +156,24 @@ export function PostureButton({
             <AppIcon name="unavailable" size="inline" />
           </span>
         )}
-        {compact ? (
-          <AppIcon name={POSTURE_ICONS[entry.action]} className="size-5" />
+        {named ? (
+          <span className="flex flex-col leading-4">
+            {entry.label}
+            {turn && (
+              <span className="text-tactical-text-muted">
+                {posturePrice(entry)}
+              </span>
+            )}
+          </span>
         ) : (
-          <span>{entry.label}</span>
+          <AppIcon name={POSTURE_ICONS[entry.action]} className="size-5" />
         )}
-        <span className="text-tactical-text-muted tabular-nums">
-          {entry.mpCost}
-          {!compact && ' MP'}
-        </span>
+        {!turn && (
+          <span className="text-tactical-text-muted tabular-nums">
+            {entry.mpCost}
+            {!compact && ' MP'}
+          </span>
+        )}
         {!compact && entry.hotkey && (
           <kbd className="border-tactical-border-strong/60 text-tactical-text-secondary rounded border px-1 font-mono text-[10px] leading-4">
             {entry.hotkey}
@@ -155,9 +192,15 @@ export function PostureButton({
 export function PosturePalette({
   entries,
   onAddPosture,
+  onDropProneTurn,
   backward = false,
   onBackward,
 }: PosturePaletteProps): React.ReactElement {
+  const compact = useBattleSurface() !== null;
+  // A turn while prone is the whole move: nothing else fits beside it.
+  const offered = onDropProneTurn
+    ? entries.filter((entry) => entry.action === 'TURN_PRONE')
+    : entries;
   return (
     <div
       className="flex min-w-0 flex-col gap-1"
@@ -168,13 +211,18 @@ export function PosturePalette({
       <span className="text-tactical-text-muted text-[10px] font-semibold tracking-wider uppercase">
         Posture
       </span>
-      {/* Bounded to two chip rows: a unit with every posture legal scrolls
-          here instead of growing the dock and pushing the board offscreen. */}
+      {/* Bounded to two chip rows in the dock: a unit with every posture legal
+          scrolls here instead of growing the dock and pushing the board
+          offscreen. The compact tool panel floats and shows them all. */}
       <div
-        className="flex max-h-[5.875rem] flex-wrap content-start items-center gap-1.5 overflow-y-auto pointer-fine:max-h-[4.5rem]"
+        className={`flex flex-wrap content-start gap-1.5 ${
+          compact
+            ? 'items-stretch'
+            : 'max-h-[5.875rem] items-center overflow-y-auto pointer-fine:max-h-[4.5rem]'
+        }`}
         data-testid="movement-posture-palette-list"
       >
-        {onBackward && (
+        {onBackward && !onDropProneTurn && (
           <BackwardButton backward={backward} onBackward={onBackward} />
         )}
         {entries.length === 0 && !onBackward && (
@@ -185,11 +233,12 @@ export function PosturePalette({
             No posture actions available.
           </span>
         )}
-        {entries.map((entry) => (
+        {offered.map((entry) => (
           <PostureButton
             key={entry.action}
             entry={entry}
             onAddPosture={onAddPosture}
+            onDrop={entry.action === 'TURN_PRONE' ? onDropProneTurn : undefined}
           />
         ))}
       </div>

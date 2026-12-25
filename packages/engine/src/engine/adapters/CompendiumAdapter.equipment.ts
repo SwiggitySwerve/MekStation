@@ -7,7 +7,8 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { ConstructionFacts } from '@/utils/gameplay/gameState/constructionFields';
 
-import { MTF_LOCATION_CODES } from '@/services/conversion/MTFParser.mapping';
+import { MTF_LOCATION_CODES } from '@/services/conversion/MTFLocations';
+import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { hydrateCASEProtectionFromFullUnit } from '@/simulation/runner/UnitHydrationCase';
 import {
@@ -27,6 +28,8 @@ import {
   hydrateTargetingComputerEquipmentFromFullUnit,
   hydrateUnitQuirksFromFullUnit,
 } from '@/simulation/runner/UnitHydrationMovement';
+import { EngineType } from '@/types/construction/EngineType';
+import { TechBase } from '@/types/enums/TechBase';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 import { isEquipmentLocationCode } from '@/utils/equipment/equipmentLocations';
 import { isPpcWeapon } from '@/utils/gameplay/gameState/switchedEquipmentState';
@@ -102,6 +105,19 @@ function hasIndustrialStructure(fullUnit: IFullUnit): boolean {
   return typeof type === 'string' && /^industrial/i.test(type);
 }
 
+/** Whether standing up builds no heat: see `standUpHeatCost`. */
+function standsWithoutHeat(fullUnit: IFullUnit): boolean {
+  const { engine } = fullUnit as Record<string, unknown>;
+  const type = mapEngineType(
+    String(recordField(engine)?.type),
+    TechBase.INNER_SPHERE,
+  );
+  return (
+    hasIndustrialStructure(fullUnit) &&
+    (type === EngineType.ICE || type === EngineType.FUEL_CELL)
+  );
+}
+
 const locationKey = (location: unknown): string =>
   typeof location === 'string'
     ? location.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -153,6 +169,7 @@ export function mekEquipment(
     hasTSM: hydrateHasTSMFromFullUnit(fullUnit),
     hasIndustrialTSM: hydrateHasIndustrialTSMFromFullUnit(fullUnit),
     hasIndustrialStructure: hasIndustrialStructure(fullUnit),
+    standsWithoutHeat: standsWithoutHeat(fullUnit),
     partialWingJumpBonus: hydratePartialWingJumpBonusFromFullUnit(fullUnit),
     weaponQuirks: weaponQuirksById(fullUnit, mekWeaponAt(manifest)),
     ...hydrateClawStateFromFullUnit(fullUnit),

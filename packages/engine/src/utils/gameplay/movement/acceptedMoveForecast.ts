@@ -2,7 +2,7 @@
  * Project an accepted route with the same declaration, state fold, terrain
  * checks and movement modifiers used at lock. No dice, events or mutations.
  */
-import { getHeatMovementPenalty, STAND_UP_HEAT } from '@/constants/heat';
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   PSRTrigger,
   type MovementType,
@@ -39,6 +39,7 @@ import {
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
 import { pendingAltitudeControlMovementCost } from './altitudeControlAccounting';
 import { pendingConversionMovementCost } from './conversionAccounting';
+import { getsUpForOrder, standUpHeatCost } from './declaredHeat';
 import { pendingRuntimeMovementOptions } from './declaredOptions';
 import { getHullDownExitCost } from './hullDownExit';
 import { hexesMovedSinceGearChange } from './mixedMove';
@@ -69,6 +70,8 @@ interface IAcceptedMoveInput {
   readonly facing: Facing;
   readonly to: IHexCoordinate;
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turns in its hex and does not get up. */
+  readonly stayProne?: boolean;
   readonly validated: Pick<
     Extract<CommittedMovementValidationResult, { valid: true }>,
     'path' | 'mpCost' | 'heatGenerated' | 'backward' | 'backwardHexes'
@@ -85,8 +88,9 @@ export function forecastAcceptedMove({
   facing,
   validated,
   standUpMode,
+  stayProne,
 }: IAcceptedMoveInput): IAcceptedMoveForecast | IBlockedMoveForecast {
-  const standUpAttempt = movementAttemptsStandUp(unit, movementType);
+  const standUpAttempt = movementAttemptsStandUp(unit, movementType, stayProne);
   const rosterUnit = standUpAttempt
     ? session.units.find((entry) => entry.id === unit.id)
     : undefined;
@@ -134,6 +138,7 @@ export function forecastAcceptedMove({
       standUpAttempt,
       standUpSucceeded: standUpAttempt,
       standUpMode: standUpMode ?? 'normal',
+      stayProne,
       hullDownExitAttempt:
         getHullDownExitCost(unit, capability, movementType) > 0,
     },
@@ -173,9 +178,12 @@ export function forecastAcceptedMove({
     };
   });
   return {
-    // The declaration leaves out the try to stand.
+    // The declaration leaves out the try to get up.
     heatGenerated:
-      declared.heatGenerated + (standUpAttempt ? STAND_UP_HEAT : 0),
+      declared.heatGenerated +
+      (!stayProne && getsUpForOrder(unit, movementType)
+        ? standUpHeatCost(unit)
+        : 0),
     attackerToHitModifier: calculateAttackerMovementModifier(
       movementType,
       target,

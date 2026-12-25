@@ -19,6 +19,7 @@ import {
   asConcedePayload,
   asEndPhasePayload,
   asGoPronePayload,
+  asChangeAltitudePayload,
   asStandPayload,
 } from './intentTranslationPayloads';
 
@@ -88,6 +89,30 @@ export function translateGoProne(
     ok: true,
     events: [],
     command: { kind: 'goProne', unitId: payload.unitId },
+  };
+}
+
+export function translateChangeAltitude(
+  intent: IGameIntent,
+  session: IGameSession,
+): IntentTranslationResult {
+  const payload = asChangeAltitudePayload(intent.payload);
+  if (!payload) {
+    return { ok: false, reason: 'malformed-payload' };
+  }
+
+  if (session.currentState.phase !== GamePhase.Movement) {
+    return { ok: false, reason: 'wrong-phase' };
+  }
+
+  if (!canLocalPeerControlUnit(session, intent.authorPeerId, payload.unitId)) {
+    return { ok: false, reason: 'unowned-unit' };
+  }
+
+  return {
+    ok: true,
+    events: [],
+    command: { kind: 'changeAltitude', ...payload },
   };
 }
 

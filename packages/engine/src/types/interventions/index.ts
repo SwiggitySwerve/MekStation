@@ -59,7 +59,6 @@ export type {
   IGmInterventionRedactionEnvelope,
   IGmPrivateMetadata,
   IGmPublicEffect,
-  IGmVisibleInterventionRecord,
   IPlayerVisibleInterventionRecord,
   IRejectedGmInterventionRequest,
 } from './GmInterventionAuthorityTypes';

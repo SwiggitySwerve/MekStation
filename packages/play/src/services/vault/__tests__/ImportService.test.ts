@@ -9,7 +9,6 @@ import type { IShareableBundle } from '@/types/vault';
 import { serializeBundle } from '@/services/vault/BundleService';
 import {
   generateImportId,
-  remapItemIds,
   validateBundleFile,
   previewBundle,
 } from '@/services/vault/ImportService';
@@ -41,37 +40,6 @@ describe('ID Generation', () => {
       const timestamp = parseInt(id.split('-')[1], 10);
       expect(timestamp).toBeGreaterThanOrEqual(before);
       expect(timestamp).toBeLessThanOrEqual(after);
-    });
-  });
-
-  describe('remapItemIds', () => {
-    it('should remap ID using the provided map', () => {
-      const item = { id: 'old-id', name: 'Test' };
-      const idMap = new Map([['old-id', 'new-id']]);
-
-      const remapped = remapItemIds(item, idMap);
-
-      expect(remapped.id).toBe('new-id');
-      expect(remapped.name).toBe('Test');
-    });
-
-    it('should generate new ID if not in map', () => {
-      const item = { id: 'unknown-id', name: 'Test' };
-      const idMap = new Map<string, string>();
-
-      const remapped = remapItemIds(item, idMap);
-
-      expect(remapped.id).toMatch(/^import-/);
-      expect(remapped.id).not.toBe('unknown-id');
-    });
-
-    it('should not mutate original item', () => {
-      const item = { id: 'old-id', name: 'Test' };
-      const idMap = new Map([['old-id', 'new-id']]);
-
-      remapItemIds(item, idMap);
-
-      expect(item.id).toBe('old-id');
     });
   });
 });

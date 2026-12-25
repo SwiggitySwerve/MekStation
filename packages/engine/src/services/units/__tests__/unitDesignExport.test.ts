@@ -9,7 +9,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { normalizeLocation } from '@/services/conversion/MTFParser.mapping';
+import { normalizeLocation } from '@/services/conversion/MTFLocations';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 

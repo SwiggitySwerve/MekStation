@@ -903,6 +903,7 @@ describe('P2P translateDeclareAttack authoritative combat derivation (F5)', () =
       concede: () => undefined,
       stand: () => undefined,
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {
