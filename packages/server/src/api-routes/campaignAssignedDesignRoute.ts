@@ -1,6 +1,6 @@
 /**
  * `GET /api/campaigns/:id/assigned-design` - one roster unit's assigned
- * design copy (preserve-design-and-campaign-unit-identity task 1.2.2).
+ * design copy.
  *
  * Query: `unitId` (required), `unitRef`, `unitSource`, `sourceVersion` -
  * the identity the caller holds for that unit - and `digest`, the copy an

@@ -2,9 +2,9 @@
  * Vibro-claw attack dispatch — legality, resolution, and standard-pipeline
  * damage application for the BA vibro-claw melee attack.
  *
- * Per `wire-vibroclaw-attack-dispatch` (battle-armor-combat "Vibroclaw
- * Attack"): the previously orphaned `resolveVibroClawAttack` resolver is
- * reachable from the combat pipeline through this dispatch. It appends one
+ * Spec scenario: battle-armor-combat "Vibroclaw Attack". The combat
+ * pipeline reaches `resolveVibroClawAttack` through this dispatch. It
+ * appends one
  * `VibroClawAttackResolved` record event, then applies the MegaMek
  * claw-sized damage clusters through the standard damage pipeline — each
  * cluster rolls its own front-arc hit location and emits `DamageApplied`

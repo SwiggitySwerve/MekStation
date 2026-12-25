@@ -1,5 +1,5 @@
 /**
- * Per-grant campaign stream projection (design D4, task 3.2).
+ * Per-grant campaign stream projection.
  *
  * Reads the campaign journal, keeps events whose stamped scope is in
  * the grant set (grantAllowsScope; no table outside the event), and

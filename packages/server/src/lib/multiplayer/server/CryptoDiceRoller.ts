@@ -1,7 +1,7 @@
 /**
  * CryptoDiceRoller — server-authoritative dice source for multiplayer.
  *
- * Wave 3a of Phase 4. Replaces the engine's default `Math.random`-backed
+ * Replaces the engine's default `Math.random`-backed
  * `defaultD6Roller` on the SERVER PATH so clients can never bias outcomes
  * by tampering with their local PRNG.
  *

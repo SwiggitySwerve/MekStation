@@ -6,6 +6,7 @@ import type { IContract } from '@/types/campaign/Mission';
  * Pin: MekHQ e7adc2c `CampaignNewDayManager.java:475-477, 1264-1271`; rules in `scenario/contractMorale.ts`.
  */
 import { DayPhase } from '@/lib/campaign/dayPipeline';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -83,6 +84,38 @@ function seedWith(roll: number): number {
     if (rollFor(s, FIRST, 'c1') === roll) return s;
   throw new Error('no seed');
 }
+
+describe('the enemy skill in the morale check', () => {
+  beforeAll(async () => {
+    await loadStarMap();
+  });
+
+  /** The level a check with a raw roll of 7 leaves a stalemate at. */
+  const after = (over: Partial<IContract>): string | undefined =>
+    (
+      contractMoraleProcessor
+        .process(
+          campaign(
+            FIRST,
+            [contract({ moraleLevel: L.STALEMATE, ...over })],
+            true,
+            seedWith(7),
+          ),
+          FIRST,
+        )
+        .campaign.missions.get('c1') as IContract
+    ).moraleLevel;
+
+  it('lets a Green enemy waver, and leaves a contract without a skill as it was', () => {
+    expect(after({ targetId: 'Liao', enemySkill: 1 })).toBe(L.WEAKENED);
+    expect(after({ targetId: 'Liao', enemySkill: 2 })).toBe(L.STALEMATE);
+    expect(after({ targetId: 'Liao' })).toBe(L.STALEMATE);
+  });
+
+  it('counts a pirate as easier to break at the same skill', () => {
+    expect(after({ targetId: 'Pirates', enemySkill: 2 })).toBe(L.WEAKENED);
+  });
+});
 
 describe('contractMoraleProcessor', () => {
   it('is the contract-morale processor, after the contract processor and before scenario generation', () => {

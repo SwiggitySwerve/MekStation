@@ -1,5 +1,5 @@
 /**
- * Deterministic replay input provenance manifest (replay-safety PR 12).
+ * Deterministic replay input provenance manifest.
  *
  * Exhaustive declaration, for EVERY canonical replay discriminant (9
  * campaign + 82 combat, keyed by runtime values with compile-time

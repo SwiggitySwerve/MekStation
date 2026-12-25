@@ -1,4 +1,5 @@
 import { GamePhase, type IUnitGameState } from '@/types/gameplay';
+import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 /** Family-specific session seam: native aerospace resolvers in, replay events out.
@@ -18,6 +19,7 @@ import {
   type IAerospaceResolveDamageParams,
 } from './aerospace/damage';
 import { dispatchHitLocation, targetIsSmallCraft } from './aerospace/dispatch';
+import { AerospaceEventType } from './aerospace/events';
 import {
   AerospaceAttackDirection,
   arcArmorKey,
@@ -27,8 +29,9 @@ import {
 import { resolveAircraftExplosionPilotDamage } from './ammoTracking/pilotDamage';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { resolvePilotConsciousnessCheck } from './damage/pilot';
+import { tracksHeat } from './damage/plasmaCannon';
 import { weaponHitKind } from './damage/specialArmor';
-import { hitEffect, isInfernoShot } from './damage/targetHeat';
+import { hitEffect, infernoTriples, isInfernoShot } from './damage/targetHeat';
 import {
   createAttackResolvedEvent,
   createComponentDestroyedEvent,
@@ -38,12 +41,106 @@ import {
 } from './gameEvents';
 import { isDropShipUnit } from './unitFootprint';
 
+/**
+ * Inferno missiles on a conventional fighter: every third one of the turn takes
+ * a point of structure, past the armor and without a critical
+ * (TWGameManager.java:7651-7689). No location is rolled there; the damage is
+ * recorded on the nose, whose armor stays as it is.
+ */
+function burnFighter(
+  input: INativeAttackHit,
+  state: IAerospaceCombatState,
+  output: INativeHitEventWriter,
+): 'damage' | undefined {
+  const { missiles, triples } = infernoTriples(
+    input.weaponData.damage,
+    input.targetState.pendingExternalHeat,
+  );
+  emitAircraftHit(input, output, { damage: 0, targetHeat: missiles });
+  if (triples === 0) return undefined;
+  const newSI = Math.max(0, state.currentSI - triples);
+  const destroyed = newSI === 0;
+  const unitId = input.targetId;
+  output.emit(
+    createDamageAppliedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      unitId,
+      sourceUnitId: input.attackerId,
+      location: AerospaceArc.NOSE,
+      damage: triples,
+      armorRemaining: getArcArmor(state, AerospaceArc.NOSE),
+      structureRemaining: newSI,
+      locationDestroyed: destroyed,
+      aerospaceState: {
+        ...state,
+        currentSI: newSI,
+        ...(destroyed && { destroyed: true }),
+      },
+      aerospaceEvents: [
+        {
+          type: AerospaceEventType.SI_REDUCED,
+          unitId,
+          previousSI: state.currentSI,
+          newSI,
+          damageApplied: triples,
+          // Nothing is halved: the hit's damage is what the structure lost.
+          halvedFrom: triples,
+        },
+        ...(destroyed
+          ? [
+              {
+                type: AerospaceEventType.UNIT_DESTROYED as const,
+                unitId,
+                cause: 'si_zero' as const,
+              },
+            ]
+          : []),
+      ],
+    }),
+  );
+  return destroyed ? 'damage' : undefined;
+}
+
+function emitAircraftHit(
+  input: INativeAttackHit,
+  output: INativeHitEventWriter,
+  hit: {
+    readonly location?: string;
+    readonly damage: number;
+    readonly targetHeat?: number;
+  },
+): void {
+  output.emit(
+    createAttackResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      attackerId: input.attackerId,
+      targetId: input.targetId,
+      weaponId: input.weaponId,
+      roll: input.attackRollTotal,
+      toHitNumber: input.toHitNumber,
+      hit: true,
+      ...hit,
+      heat: input.weaponData.heat,
+      attackerArc: input.attackDirection,
+      ammoBinId: input.ammoBinId ?? null,
+    }),
+  );
+}
+
 export function emitAerospaceAttackHit(
   input: INativeAttackHit,
   state: IAerospaceCombatState,
   output: INativeHitEventWriter,
   groundedHit?: IGroundedDropshipHitResult,
 ): 'damage' | 'pilot_death' | undefined {
+  const inferno = isInfernoShot(input.weaponData);
+  const largeCraft = isDropShipUnit(input.targetState);
+  if (inferno && !largeCraft && !tracksHeat(input.targetState))
+    return burnFighter(input, state, output);
   const target = {
     unitType:
       targetIsSmallCraft(input.targetState) ||
@@ -70,33 +167,14 @@ export function emitAerospaceAttackHit(
   // The unit keeps its armor and armor types by arc key, `leftWing`.
   const arcKey = arcArmorKey(hit.arc as Parameters<typeof arcArmorKey>[0]);
   // Large craft ignore infernos (TWGameManager.java:7690-7695).
-  const ignored =
-    isDropShipUnit(input.targetState) && isInfernoShot(input.weaponData);
+  const ignored = largeCraft && inferno;
   const { damage, targetHeat } = hitEffect(
     ignored ? { ...input.weaponData, damage: 0 } : input.weaponData,
     input.targetState,
     arcKey,
     diceRoller,
   );
-  output.emit(
-    createAttackResolvedEvent({
-      gameId: output.gameId,
-      sequence: output.nextSequence,
-      turn: output.turn,
-      attackerId: input.attackerId,
-      targetId: input.targetId,
-      weaponId: input.weaponId,
-      roll: input.attackRollTotal,
-      toHitNumber: input.toHitNumber,
-      hit: true,
-      location: hit.arc,
-      damage,
-      targetHeat,
-      heat: input.weaponData.heat,
-      attackerArc: input.attackDirection,
-      ammoBinId: input.ammoBinId ?? null,
-    }),
-  );
+  emitAircraftHit(input, output, { location: hit.arc, damage, targetHeat });
   if (ignored) return undefined;
   return emitAerospaceDamage(
     {

@@ -1,6 +1,5 @@
 /**
- * Replay projector registry with explicit no-state-change decisions
- * (replay-safety PR 13, per design D4).
+ * Replay projector registry with explicit no-state-change decisions.
  *
  * A projector carries an IMMUTABLE identity (`projectorId` +
  * `projectorVersion`) that is a SEPARATE identity from every event
@@ -8,7 +7,7 @@
  * target version or shipping a release never changes a projector's
  * identity, and a projection-logic change bumps `projectorVersion`
  * without touching any schema registration. The kernel never reads
- * schema versions - checkpoint compatibility (PR 14) binds the two
+ * schema versions - checkpoint compatibility binds the two
  * identities side by side, not merged.
  *
  * Every supported event type must carry an EXPLICIT decision: an
@@ -22,11 +21,10 @@
  * dependency-boundary test sweeps this module like every other replay
  * runtime module).
  *
- * Production projector bindings (real reducers for the canonical 88)
- * are NOT claimed here - they land with the library-integration and
- * recovery PRs. This kernel enforces the mechanics those bindings must
- * satisfy, including `assertReplayProjectorCompleteness` against the
- * supported discriminant set.
+ * Production projector bindings (real reducers for the canonical 88) are NOT
+ * claimed here. This kernel enforces the mechanics those bindings must satisfy,
+ * including `assertReplayProjectorCompleteness` against the supported
+ * discriminant set.
  */
 
 import type { ICurrentReplayPayload } from './ReplaySchemaRegistry';

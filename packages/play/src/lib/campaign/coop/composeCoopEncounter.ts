@@ -1,25 +1,24 @@
 /**
- * Co-op mission launch — two-force composition (CO2).
+ * Co-op mission launch — two-force composition.
  *
- * Per design D1, a co-op campaign mission launch builds ONE `IEncounter`
+ * A co-op campaign mission launch builds ONE `IEncounter`
  * whose force roster is the union of both players' selected forces, all
  * assigned to the SAME side against the encounter's OpFor. Co-op combat
  * is NOT a new combat path — the composed encounter is run through the
- * existing `ServerMatchHost` server-authoritative loop (D1).
+ * existing `ServerMatchHost` server-authoritative loop.
  *
- * This module is the composition step: it extends the
- * `add-campaign-combat-loop` mission→encounter bridge to accept a
- * two-force composition rather than rebuilding it. The single-force
- * bridge (`buildEncounterFromScenario`) still produces the base
+ * This module is the composition step: it extends the mission→encounter
+ * bridge to accept a two-force composition rather than rebuilding it. The
+ * single-force bridge (`buildEncounterFromScenario`) still produces the base
  * encounter; this layer composes the co-op force roster on top.
  *
  * Each player contributes a `ICoopForceContribution` (the force and the
  * player's `CoopParticipationChoice`). Only `deploy` players' forces
  * enter the encounter as commandable seats; a `command-hq` player's
- * force sits the mission out (design D2, configurable per mission).
+ * force sits the mission out (configurable per mission).
  *
  * A launch where NO player chose `deploy` has no one to fight it and is
- * BLOCKED here with a typed error (design D2 / spec scenario "Mission
+ * BLOCKED here with a typed error (spec scenario "Mission
  * with no deploying player is blocked").
  *
  * Pure and sync — no IO, no random. A re-run with the same inputs
@@ -44,7 +43,7 @@ export interface ICoopForceContribution {
   readonly role: 'host' | 'guest';
   /** The force the player contributes (its units may join the encounter). */
   readonly force: IForce;
-  /** The player's per-mission `deploy` / `command-hq` choice (design D2). */
+  /** The player's per-mission `deploy` / `command-hq` choice. */
   readonly participation: CoopParticipationChoice;
 }
 
@@ -52,7 +51,7 @@ export interface ICoopForceContribution {
  * The deployed-side roster of one composed co-op encounter — every unit
  * fielded on the shared player side, each tagged with its owning player
  * so `ServerMatchHost` seat/unit-ownership validation can reject a
- * cross-player intent (design D1 / spec scenario "Cross-player unit
+ * cross-player intent (spec scenario "Cross-player unit
  * intent is rejected").
  */
 export interface ICoopUnitSeat {
@@ -73,13 +72,13 @@ export interface ICoopEncounterComposition {
   /**
    * The base `IEncounter` the co-op composition rides — carries the map
    * config, victory conditions, OpFor config, and campaign linkage. It
-   * is run through `ServerMatchHost` unchanged for transport (D1).
+   * is run through `ServerMatchHost` unchanged for transport.
    */
   readonly encounter: IEncounter;
   /**
    * Every unit on the shared player side, tagged with its owner. The
    * union of all `deploy` players' force units — a `command-hq`
-   * player's units are absent (design D2).
+   * player's units are absent.
    */
   readonly coopSeats: readonly ICoopUnitSeat[];
 }
@@ -112,15 +111,15 @@ export type CoopCompositionResult =
  * victory conditions, OpFor, and campaign linkage. This function:
  *
  *   1. validates that at least one player chose `deploy` — a launch with
- *      both players in HQ is BLOCKED here (design D2);
+ *      both players in HQ is BLOCKED here;
  *   2. collects every `deploy` player's force units into the shared-side
  *      `coopSeats` roster, each tagged with its owner so `ServerMatchHost`
- *      can reject a cross-player intent (design D1).
+ *      can reject a cross-player intent.
  *
  * `command-hq` players' forces are deliberately NOT added to `coopSeats`
- * — they sit the mission out (design D2 default). The command-HQ
+ * — they sit the mission out. The command-HQ
  * player still receives the co-op campaign events the battle produces
- * through their CO1 mirror (post-battle reconciliation, D8).
+ * through their mirror (post-battle reconciliation).
  *
  * @param baseEncounter - the single-force encounter from the bridge
  * @param contributions - one entry per player
@@ -148,7 +147,7 @@ export function composeCoopEncounter(
     (entry) => entry.participation === 'deploy',
   );
 
-  // Design D2 — at least one player MUST deploy or the mission has no
+  // At least one player MUST deploy or the mission has no
   // one to fight it. Blocked at launch, no encounter created.
   if (deploying.length === 0) {
     return { ok: false, reason: 'no-deploying-player' };

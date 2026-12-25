@@ -6,9 +6,7 @@
 
 import type { ShareableContentType } from './VaultCoreTypes';
 
-// =============================================================================
 // Change Log Types
-// =============================================================================
 
 export type ChangeType = 'create' | 'update' | 'delete' | 'move';
 
@@ -38,9 +36,7 @@ export interface IStoredChangeLogEntry {
   source_id: string | null;
 }
 
-// =============================================================================
 // Sync State Types
-// =============================================================================
 
 export interface ISyncState {
   peerId: string;
@@ -65,6 +61,4 @@ export interface ISyncConflict {
   resolution: 'pending' | 'local' | 'remote' | 'merged' | 'forked';
 }
 
-// =============================================================================
 // P2P Transport Types
-// =============================================================================

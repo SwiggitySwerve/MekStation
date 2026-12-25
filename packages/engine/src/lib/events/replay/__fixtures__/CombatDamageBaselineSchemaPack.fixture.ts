@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat damage/heat/critical
- * baseline schema pack (replay-safety PR 7).
+ * baseline schema pack.
  *
  * `unit_destroyed` ships BOTH stored forms (public cause/killer payload
  * and the fog-of-war redacted unit-id-only notice). The heat fixtures

@@ -11,9 +11,7 @@ import {
   Facing,
 } from '@/types/gameplay';
 
-// =============================================================================
 // Coordinate Conversion
-// =============================================================================
 
 /**
  * Convert axial coordinates to cube coordinates.
@@ -52,9 +50,7 @@ export function keyToCoord(key: string): IHexCoordinate {
   return { q: Number(parts[0]), r: Number(parts[1]) };
 }
 
-// =============================================================================
 // Coordinate Arithmetic
-// =============================================================================
 
 /**
  * Add two hex coordinates.
@@ -99,9 +95,7 @@ export function hexEquals(a: IHexCoordinate, b: IHexCoordinate): boolean {
   return a.q === b.q && a.r === b.r;
 }
 
-// =============================================================================
 // Distance Calculation
-// =============================================================================
 
 /**
  * Calculate the distance between two hexes in hex steps.
@@ -114,9 +108,7 @@ export function hexDistance(a: IHexCoordinate, b: IHexCoordinate): number {
   return Math.max(dq, dr, ds);
 }
 
-// =============================================================================
 // Neighbor Calculation
-// =============================================================================
 
 /**
  * Get the neighboring hex in a given direction.
@@ -196,9 +188,7 @@ export function hexesInRange(
   return results;
 }
 
-// =============================================================================
 // Line Drawing
-// =============================================================================
 
 /**
  * Linear interpolation helper.
@@ -266,9 +256,7 @@ export function hexLine(
   return results;
 }
 
-// =============================================================================
 // Angle Calculation
-// =============================================================================
 
 /**
  * Calculate the angle from one hex to another in degrees.

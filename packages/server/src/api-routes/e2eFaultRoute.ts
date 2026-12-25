@@ -74,7 +74,7 @@ export default async function handler(
       });
       return;
     }
-    // Session scope is REQUIRED, not optional (finding #72). The catalog
+    // Session scope is REQUIRED, not optional. The catalog
     // header governing E2E-61..70 and design D9 both demand it, and an
     // arm that names no session is the defect itself: whichever append
     // ran next wore it, on any match.

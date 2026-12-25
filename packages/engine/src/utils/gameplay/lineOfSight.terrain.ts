@@ -16,6 +16,7 @@ import type {
   ISameBuildingContext,
 } from './lineOfSight.types';
 
+import { foliageHeight, foliageLevel } from './foliage';
 import { coordToKey } from './hexMath';
 import { terrainBlocksNonDiagramLOS } from './lineOfSight.geometry';
 import { terrainFeaturesFromString } from './terrainEncoding';
@@ -53,7 +54,7 @@ export function getTerrainHeight(
     return Math.max(1, Math.trunc(feature.level));
   }
 
-  return props.losBlockHeight;
+  return foliageHeight([feature]) || props.losBlockHeight;
 }
 
 export function isFuelTankFeature(
@@ -258,9 +259,9 @@ export function coveringDropShip(
 export function interveningLosDensity(feature: ITerrainFeature): number {
   switch (feature.type) {
     case TerrainType.LightWoods:
-      return 1;
     case TerrainType.HeavyWoods:
-      return 2;
+    case TerrainType.Jungle:
+      return foliageLevel(feature);
     case TerrainType.HeavyIndustrial:
     case TerrainType.PlantedField:
       return 1;

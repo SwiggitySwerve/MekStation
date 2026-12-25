@@ -107,7 +107,7 @@ export function createUnitStuckEvent(
 }
 
 /**
- * Per `wire-piloting-skill-rolls` task 9.3: fired when a prone unit
+ * Fired when a prone unit
  * successfully passes an `AttemptStand` PSR and returns upright.
  */
 export function createUnitStoodEvent(

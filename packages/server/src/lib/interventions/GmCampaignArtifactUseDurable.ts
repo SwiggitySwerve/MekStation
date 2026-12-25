@@ -1,6 +1,5 @@
 /**
  * The durable answer to "has this campaign artifact been invalidated?"
- * (umbrella 16.4-c).
  *
  * `consultCampaignArtifactUse` is the RULE and takes its two stores as
  * parameters. This is the one place that resolves those stores from the

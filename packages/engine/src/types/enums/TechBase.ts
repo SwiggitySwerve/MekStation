@@ -2,7 +2,7 @@
  * TechBase - Technology base enumeration
  * Defines the technology base classification for components and equipment.
  *
- * Per spec: Components MUST have binary tech base (Inner Sphere or Clan).
+ * Components MUST have binary tech base (Inner Sphere or Clan).
  * Mixed tech applies only to UNITS via TechBaseMode, not to components.
  */
 
@@ -50,7 +50,7 @@ export function parseTechBase(value: string | undefined): TechBase {
     case 'IS':
     case 'INNERSPHERE':
     default:
-      // Per spec: Components default to IS when source is ambiguous or mixed
+      // Components default to IS when source is ambiguous or mixed
       return TechBase.INNER_SPHERE;
   }
 }
