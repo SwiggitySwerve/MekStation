@@ -20,10 +20,8 @@ import {
   decodeStructuredValue,
   encodeStructuredValue,
 } from './browserSnapshotCodec';
-import { findProofMismatches } from './browserSnapshotProofs';
+import { snapshotRefusals } from './browserSnapshotProofs';
 import {
-  BROWSER_SNAPSHOT_FORMAT,
-  BROWSER_SNAPSHOT_FORMAT_VERSION,
   BrowserRefusalCode,
   type IBrowserRefusal,
   type IBrowserStoreHandles,
@@ -80,26 +78,6 @@ interface IPlan {
 }
 
 class StageInterrupted extends Error {}
-
-function validateSnapshot(snapshot: IBrowserStoreSnapshot): IBrowserRefusal[] {
-  if (
-    snapshot?.format !== BROWSER_SNAPSHOT_FORMAT ||
-    snapshot.formatVersion !== BROWSER_SNAPSHOT_FORMAT_VERSION
-  ) {
-    return [
-      {
-        code: BrowserRefusalCode.InvalidSnapshot,
-        location: 'snapshot',
-        detail: 'Unknown snapshot format or version',
-      },
-    ];
-  }
-  return findProofMismatches(snapshot).map((location) => ({
-    code: BrowserRefusalCode.ProofMismatch,
-    location,
-    detail: 'Content does not match its recorded proof',
-  }));
-}
 
 function planKeyed(
   location: string,
@@ -302,7 +280,7 @@ export async function stageBrowserStores(
   target: IStageTarget,
   options: IStageOptions = {},
 ): Promise<StageResult> {
-  const refusals = validateSnapshot(snapshot);
+  const refusals = snapshotRefusals(snapshot);
   if (refusals.length > 0) return { status: 'refused', refusals };
   const chunkSize = Math.max(1, options.chunkSize ?? 200);
   const present = snapshot.databases.filter((db) => db.present);

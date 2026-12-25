@@ -3,10 +3,8 @@
  * truncated or edited backup is refused before anything is restored from it.
  */
 
-import { findProofMismatches } from './browserSnapshotProofs';
+import { snapshotRefusals } from './browserSnapshotProofs';
 import {
-  BROWSER_SNAPSHOT_FORMAT,
-  BROWSER_SNAPSHOT_FORMAT_VERSION,
   BrowserRefusalCode,
   type CaptureResult,
   type IBrowserStoreSnapshot,
@@ -34,11 +32,9 @@ export function parseBrowserSnapshot(text: string): CaptureResult {
       ],
     };
   }
+  // The proofs walk both lists, so they must be lists first.
   if (
-    !parsed ||
-    parsed.format !== BROWSER_SNAPSHOT_FORMAT ||
-    parsed.formatVersion !== BROWSER_SNAPSHOT_FORMAT_VERSION ||
-    !Array.isArray(parsed.databases) ||
+    !Array.isArray(parsed?.databases) ||
     !Array.isArray(parsed.localStorage?.entries)
   ) {
     return {
@@ -52,16 +48,7 @@ export function parseBrowserSnapshot(text: string): CaptureResult {
       ],
     };
   }
-  const mismatches = findProofMismatches(parsed);
-  if (mismatches.length > 0) {
-    return {
-      ok: false,
-      refusals: mismatches.map((location) => ({
-        code: BrowserRefusalCode.ProofMismatch,
-        location,
-        detail: 'Content does not match its recorded proof',
-      })),
-    };
-  }
+  const refusals = snapshotRefusals(parsed);
+  if (refusals.length > 0) return { ok: false, refusals };
   return { ok: true, snapshot: parsed };
 }

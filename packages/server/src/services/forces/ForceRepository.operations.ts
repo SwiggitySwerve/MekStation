@@ -66,13 +66,16 @@ export function createForceOperation(
 
     return { success: true, id };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: message,
-      errorCode: ForceErrorCode.DatabaseError,
-    };
+    return databaseFailure(error);
   }
+}
+
+function databaseFailure(error: unknown): IForceOperationResult {
+  return {
+    success: false,
+    error: error instanceof Error ? error.message : 'Unknown error',
+    errorCode: ForceErrorCode.DatabaseError,
+  };
 }
 
 export function updateForceOperation(
@@ -133,12 +136,7 @@ export function updateForceOperation(
 
     return { success: true, id };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: message,
-      errorCode: ForceErrorCode.DatabaseError,
-    };
+    return databaseFailure(error);
   }
 }
 
@@ -220,12 +218,7 @@ export function updateAssignmentOperation(
 
     return assignmentWriteResult(assignmentId, changes);
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: message,
-      errorCode: ForceErrorCode.DatabaseError,
-    };
+    return databaseFailure(error);
   }
 }
 
@@ -273,11 +266,6 @@ export function swapAssignmentsOperation(
 
     return { success: true };
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown error';
-    return {
-      success: false,
-      error: message,
-      errorCode: ForceErrorCode.DatabaseError,
-    };
+    return databaseFailure(error);
   }
 }
