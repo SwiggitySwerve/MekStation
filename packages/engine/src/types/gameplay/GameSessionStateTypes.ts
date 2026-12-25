@@ -26,6 +26,7 @@ import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
 import type { ICrewFatigueState } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
+import type { IFogViewState } from './FogView';
 import type {
   ImprovisedClubType,
   IUnitDestroyedPayload,
@@ -1066,6 +1067,8 @@ export interface IGameState {
   >;
   /** Victory points so far, in a battle for control points. */
   readonly victoryPoints?: Readonly<Record<`${GameSide}`, number>>;
+  /** Only in a fogged battle's view on a player's device. */
+  readonly fogView?: IFogViewState;
   /** Game ID */
   readonly gameId: string;
   /** Current status */

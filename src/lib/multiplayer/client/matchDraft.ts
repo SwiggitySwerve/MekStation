@@ -37,6 +37,8 @@ const draftSchema = z.object({
   /** An objective select value (`matchObjective.ts`); empty is Destroy All. */
   objective: z.string().optional(),
   customObjective: z.string().optional(),
+  /** A Hidden Information select value; empty or absent is Off. */
+  hiddenInformation: z.string().optional(),
   /** What the player changed, by seat; every other seat has the defaults. */
   seats: z.record(z.string(), seatSchema),
 });
@@ -54,6 +56,7 @@ export interface IMatchDraft {
   readonly conditions?: Partial<IEnvironmentalConditions>;
   readonly objective?: string;
   readonly customObjective?: string;
+  readonly hiddenInformation?: string;
   readonly seats: Readonly<Record<string, MatchDraftSeat>>;
 }
 

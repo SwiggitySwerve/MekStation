@@ -20,6 +20,11 @@ import {
   readMatchHistoryLineage,
   rejectMatchHistoryFailure,
 } from '@/api-routes/matchHistoryViewerChain';
+import {
+  FOG_REFUSAL,
+  recordIsClosed,
+} from '@/lib/multiplayer/server/fogMatchAdmission';
+import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { viewerTimelineDigest } from '@/lib/multiplayer/server/history/viewerTimelineDigest';
 
 export interface IMatchHistoryTimelineBody {
@@ -43,6 +48,12 @@ export default async function handler(
       caller.matchId,
       { campaignSessionId: caller.matchId },
     );
+    // The lineage counts recorded events, also those the caller is not told.
+    const meta = await getDefaultMatchStore().getMatchMeta(caller.matchId);
+    if (recordIsClosed(meta)) {
+      res.status(403).json({ error: FOG_REFUSAL });
+      return;
+    }
     // Digest stays over audit entries only. Lineage is a sibling so a
     // later rewind cannot change the number the export arm already
     // compared against those rows.

@@ -17,6 +17,7 @@ import type {
   ISwarmDismountedPayload,
   ITrooperKilledPayload,
 } from './BattleArmorCombatInterfaces';
+import type { FogDetail } from './FogView';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
@@ -617,6 +618,15 @@ export type IGmCorrectionAppliedPayload =
     };
 
 /**
+ * What the game master told the other side about `unitId`: where it is, and
+ * how much they know of it from now on.
+ */
+export interface IUnitRevealedPayload {
+  readonly unitId: string;
+  readonly detail: FogDetail;
+}
+
+/**
  * Names the player who commands a unit of a shared battle from this event
  * on. `ownerPlayerId` is the player it belongs to and never changes, so
  * campaign results stay with the owner's unit and pilot.
@@ -899,6 +909,7 @@ export type GameEventPayload =
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload
   | IUnitControlChangedPayload
+  | IUnitRevealedPayload
   | IGmCorrectionAppliedPayload
   // Wave 8 PR-K4: indirect-fire dispatch events.
   | IIndirectFireSpotterSelectedPayload

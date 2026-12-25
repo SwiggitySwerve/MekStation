@@ -9,6 +9,7 @@ import type { IClientLifecycleState } from '@/lib/multiplayer/client';
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type { UnitOwners } from '@/lib/multiplayer/unitCommand';
+import type { FogDetail } from '@/types/gameplay/FogView';
 /**
  * NetworkedGameSurface — the playable client surface for a launched
  * networked match.
@@ -56,6 +57,7 @@ import {
 import { concedeIntent } from '@/lib/multiplayer/gameIntentMap';
 import { hostedBattleIntent } from '@/lib/multiplayer/hostedBattleIntent';
 import { type NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
+import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
 import {
   deriveTacticalLifecyclePosture,
@@ -71,6 +73,7 @@ import {
   GameSide,
   GameStatus,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
 
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
@@ -79,6 +82,8 @@ import type {
   GmCorrectionPreviewHandler,
 } from './NetworkedGameSurface.gmCorrection';
 
+import { GameMasterReveal } from './GameMasterReveal';
+import { knownBoard } from './knownBoard';
 import { NetworkedBattleHistory } from './NetworkedBattleHistory';
 import { NetworkedBattleHud } from './NetworkedBattleHud';
 import { NetworkedActionBar } from './NetworkedGameSurface.actionbar';
@@ -167,6 +172,8 @@ export interface INetworkedGameSurfaceProps {
   readonly onTakeOver?: (slotId: string) => void;
   /** Hand an awaited player's seat to the computer; only the host sees it. */
   readonly onMarkSeatAi?: (slotId: string) => void;
+  /** Tell the other side about a unit; only a host without a side sees it. */
+  readonly onRevealUnit?: (unitId: string, detail: FogDetail) => void;
   /**
    * The GM correction controls (umbrella 19.3, roadmap U5b). They render
    * ONLY when a caller supplies both - the no-op defaults are gone, which
@@ -247,7 +254,7 @@ export interface INetworkedGameSurfaceProps {
  */
 export function NetworkedGameSurface({
   playerAdapted,
-  mirrorSession,
+  mirrorSession: receivedSession,
   fitViewport = false,
   roomHeader,
   compactAvailability,
@@ -263,6 +270,7 @@ export function NetworkedGameSurface({
   hostPlayerId,
   onTakeOver,
   onMarkSeatAi,
+  onRevealUnit,
   onPreviewHostGmCorrection,
   onApproveHostGmCorrection,
   canApproveHostGmCorrection = false,
@@ -280,6 +288,23 @@ export function NetworkedGameSurface({
   // presentational component (D3 — the surface is the single source of
   // selection truth).
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  // Somebody who watches and holds the whole record is the game master of a
+  // match with hidden information. For them nothing on the board is hidden.
+  const seesAll =
+    spectator &&
+    receivedSession?.config.fogOfWar === true &&
+    !receivedSession.currentState.fogView;
+  const runsBattle = seesAll && hostPlayerId === playerId;
+  const mirrorSession = useMemo(
+    () =>
+      seesAll && receivedSession
+        ? {
+            ...receivedSession,
+            config: { ...receivedSession.config, fogOfWar: false },
+          }
+        : receivedSession,
+    [seesAll, receivedSession],
+  );
   const alternating = mirrorSession?.currentState.sequencedTurns;
   // A planned destination belongs to one sequenced activation, like the
   // target, and is forgotten when it ends; legacy play scopes it per turn.
@@ -376,7 +401,17 @@ export function NetworkedGameSurface({
 
   // Project every event in the viewer's server-filtered stream. A gap left
   // by fog of war does not imply a new position for the hidden unit.
-  const hexMapState = useHexMapStateFromEvents(mirrorEvents, Infinity);
+  // With hidden information the events are not the whole battle, so nothing is
+  // folded from them: the server sends what this viewer knows.
+  const known = useMemo(
+    () => knownBoard(mirrorSession, localSide),
+    [mirrorSession, localSide],
+  );
+  const recorded = useHexMapStateFromEvents(
+    known ? NO_EVENTS : mirrorEvents,
+    Infinity,
+  );
+  const hexMapState = known ?? recorded;
   const commandResults = useMemo(
     () => extractPlayerSafeCommandResults(mirrorEvents),
     [mirrorEvents],
@@ -406,10 +441,9 @@ export function NetworkedGameSurface({
   // Keep the seated board mounted through the last volley. A completed
   // game is still available for inspection until the server closes it.
   const completed = mirrorSession?.currentState.status === GameStatus.Completed;
-  // Somebody who watches gets a player's board without the orders. The shared
-  // board hides units by side, so a fogged match keeps the plain watcher's map.
-  const sharedWatcher =
-    spectator && fitViewport && !mirrorSession?.config.fogOfWar;
+  // Somebody who watches gets a player's board without the orders. With hidden
+  // information it holds only what both sides know, as the server composed it.
+  const sharedWatcher = spectator && fitViewport;
   const sharedPlayer =
     alternating &&
     (sharedWatcher || (!spectator && localSide !== null)) &&
@@ -663,7 +697,9 @@ export function NetworkedGameSurface({
       {!roomHeader && (
         <ModeAvailabilityNotice mode="hosted" compact={compactAvailability} />
       )}
-      <NetworkedAuthorityStrip projection={authorityProjection} />
+      {!runsBattle && (
+        <NetworkedAuthorityStrip projection={authorityProjection} />
+      )}
 
       {/* GM authority controls are gated by the PROJECTION's role, not by
             the raw player id - a spectator holding the host's id is still a
@@ -697,6 +733,8 @@ export function NetworkedGameSurface({
     const gate = networkedOrderAvailability(crew.gate, paused);
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
+    const reveals =
+      seesAll && onRevealUnit && !completed ? receivedSession : null;
     return (
       <section
         data-testid="networked-game-surface"
@@ -712,7 +750,18 @@ export function NetworkedGameSurface({
             session={playerSession}
             activeUnitId={projectActiveUnitId(playerSession)}
             playerSide={boardSide}
-            watching={spectator && <SpectatorIndicator compact />}
+            watching={
+              spectator && (
+                <SpectatorIndicator compact gameMaster={runsBattle} />
+              )
+            }
+            detailsAction={
+              reveals && (
+                <>
+                  Reveal Units<small>Game Master</small>
+                </>
+              )
+            }
             gate={gate}
             commandedBy={crew.commandedBy}
             playerAdapted={playerAdapted}
@@ -737,6 +786,16 @@ export function NetworkedGameSurface({
                   </p>
                 )}
                 {!completed && !spectator && orders(undefined, true)}
+                {reveals && (
+                  <GameMasterReveal
+                    session={reveals}
+                    sideNames={sideNamesOf(seats)}
+                    disabled={!gate.available}
+                    onReveal={(unitId, detail) =>
+                      onRevealUnit?.(unitId, detail)
+                    }
+                  />
+                )}
                 {details}
               </aside>
             }
@@ -902,6 +961,20 @@ export function NetworkedGameSurface({
         {details}
       </aside>
     </section>
+  );
+}
+
+const NO_EVENTS: readonly IGameEvent[] = [];
+
+/** What the lobby calls the two sides, for example Alpha and Bravo. */
+function sideNamesOf(
+  seats: readonly IMatchSeat[],
+): Readonly<Partial<Record<GameSide, string>>> {
+  return Object.fromEntries(
+    Array.from(
+      battleSidesOfSeats(seats.filter(isPlayingSeat)),
+      ([name, side]) => [side, name],
+    ),
   );
 }
 

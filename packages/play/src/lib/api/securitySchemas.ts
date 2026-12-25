@@ -7,6 +7,7 @@ import {
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { TeamLayoutSchema } from '@/types/multiplayer/Lobby';
 import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
@@ -129,6 +130,7 @@ const MatchConfigSchema = z
     customObjective: z.string().max(CUSTOM_OBJECTIVE_MAX_LENGTH).optional(),
     mission: encounterMissionSchema.optional(),
     fogOfWar: z.boolean().optional(),
+    fogDetail: z.enum(FOG_DETAILS).optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),
     minefields: minefieldSettingSchema.optional(),

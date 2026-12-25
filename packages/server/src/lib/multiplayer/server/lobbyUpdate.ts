@@ -6,6 +6,7 @@ import { describeBattleConditions } from '@/constants/scenario/battleConditions'
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { unitsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import { nowIso } from '@/types/multiplayer/Protocol';
+import { hiddenInformationSummary } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
@@ -29,7 +30,9 @@ function matchSetup(
       minefieldSummary(config.minefields),
       config.environmentalConditions &&
         describeBattleConditions(config.environmentalConditions),
+      hiddenInformationSummary(config),
     ].filter((label) => label !== undefined),
+    ...(config.fogOfWar && { hiddenInformation: true as const }),
     units: config.fogOfWar
       ? {}
       : Object.fromEntries(

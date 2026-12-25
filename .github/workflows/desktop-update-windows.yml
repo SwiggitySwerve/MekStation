@@ -104,6 +104,8 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
+      # All cases at once would hold 14 of the account's 20 runners.
+      max-parallel: 4
       matrix:
         case:
           - single-user

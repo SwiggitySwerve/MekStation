@@ -144,7 +144,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
 
   it('preserves explicit unit bootstrap selected by the create-match UI', async () => {
     const { req, res, result } = mockReqRes({
-      config: { mapRadius: 8, turnLimit: 20, fogOfWar: true },
+      config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
       layout: '1v1',
       displayName: 'Host',
       unitBootstrap: [
@@ -184,6 +184,32 @@ describe('POST /api/multiplayer/matches fog config', () => {
         unitRef: 'marauder-mad-3r',
         side: 'opponent',
       }),
+    ]);
+  });
+
+  it('conceals unit ids and start hexes only in a fogged match', async () => {
+    const create = async (fogOfWar: boolean) => {
+      const { req, res, result } = mockReqRes({
+        config: { mapRadius: 8, turnLimit: 20, fogOfWar },
+        layout: '1v1',
+        displayName: 'Host',
+      });
+      await handler(req, res);
+      const meta = createdMeta(result);
+      const stored = await getDefaultMatchStore().getMatchMeta(meta.matchId);
+      return stored.unitBootstrap?.map(({ unitId, startHex }) => ({
+        unitId,
+        r: startHex?.r,
+      }));
+    };
+
+    expect(await create(true)).toEqual([
+      { unitId: 'player-1', r: undefined },
+      { unitId: 'opponent-1', r: undefined },
+    ]);
+    expect(await create(false)).toEqual([
+      { unitId: 'player-1-atlas-as7-d', r: 0 },
+      { unitId: 'opponent-1-marauder-mad-3r', r: 0 },
     ]);
   });
 

@@ -8,7 +8,7 @@ import { exitProgress } from './battleMission';
 type Side = `${GameSide}`;
 type MissionState = Pick<
   IGameState,
-  'mission' | 'objectives' | 'units' | 'victoryPoints'
+  'fogView' | 'mission' | 'objectives' | 'units' | 'victoryPoints'
 >;
 
 const LABELS: Readonly<
@@ -42,6 +42,13 @@ const LABELS: Readonly<
     defender: 'Control Points',
   },
 };
+
+/** With hidden units, only the side on its way knows how many it has. */
+const countIsHidden = (
+  { fogView }: MissionState,
+  { attacker }: IBattleMission,
+  viewer?: Side | null,
+): boolean => fogView !== undefined && viewer !== attacker;
 
 /** The goal as `viewer` has it; without one, in words that fit both sides. */
 export function missionGoal(
@@ -83,9 +90,12 @@ export function missionGoal(
   const { needed } = exitProgress(state);
   const total = mission.exit?.unitIds.length ?? 0;
   const units = mission.kind === 'convoy' ? 'trucks' : 'units';
+  const share = countIsHidden(state, mission, viewer)
+    ? `${mission.exit?.percent}% of their ${units}`
+    : `${needed} of ${total} ${units}`;
   return {
     label,
-    detail: `${who} must take ${needed} of ${total} ${units} off the map over the ${mission.exit?.edge} edge.${
+    detail: `${who} must take ${share} off the map over the ${mission.exit?.edge} edge.${
       mission.kind === 'breakthrough' ? ' Crippled units do not count.' : ''
     }`,
     atLimit: `the side stopping ${mission.kind === 'convoy' ? 'the convoy' : 'them'} wins`,
@@ -123,6 +133,7 @@ export function missionStanding(
       ? `${held} ${base.holdProgress}/${base.holdTurnsRequired}`
       : held;
   }
+  if (countIsHidden(state, mission, viewer)) return undefined;
   const { through, needed } = exitProgress(state);
   return `${through}/${needed} Through`;
 }

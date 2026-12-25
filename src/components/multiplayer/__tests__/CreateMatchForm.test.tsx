@@ -67,6 +67,24 @@ describe('CreateMatchForm', () => {
     });
   });
 
+  it('offers how much a side may learn of the enemy', () => {
+    const { onChange } = renderForm();
+    const select = screen.getByLabelText('Hidden Information');
+    expect(Array.from(select.children, (option) => option.textContent)).toEqual(
+      [
+        'Off: Both Sides See Everything',
+        'On: Everything About Units You Find',
+        'On: Rough Condition of Units You Find',
+        'On: Only the Position of Units You Find',
+      ],
+    );
+    expect(select).toHaveValue('');
+    fireEvent.change(select, { target: { value: 'identified' } });
+    expect(onChange).toHaveBeenLastCalledWith({
+      hiddenInformation: 'identified',
+    });
+  });
+
   it('has the same fields for every team size', () => {
     const fields = (layout: IMatchDraft['layout']) => {
       const { container, unmount } = renderForm({ layout });

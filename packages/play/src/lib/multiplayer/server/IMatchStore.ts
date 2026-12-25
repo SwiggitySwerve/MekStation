@@ -37,6 +37,7 @@ import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync'
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
+import type { FogDetail } from '@/types/gameplay/FogView';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
@@ -87,6 +88,8 @@ export interface IMatchConfig {
   /** The mission: a base, a breakthrough or control points. */
   readonly mission?: EncounterMission;
   readonly fogOfWar?: boolean;
+  /** With hidden information: the most a side learns of an enemy unit. */
+  readonly fogDetail?: FogDetail;
   readonly optionalRules?: readonly string[];
   readonly environmentalConditions?: IEnvironmentalConditions;
   /** Hidden minefields the server lays at the start. Absent: none. */

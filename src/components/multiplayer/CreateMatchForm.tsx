@@ -24,6 +24,10 @@ import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectat
 import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 import {
+  HIDDEN_INFORMATION_HELP,
+  HIDDEN_INFORMATION_OPTIONS,
+} from '@/utils/gameplay/hiddenInformation';
+import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
 } from '@/utils/gameplay/minefields/minefieldSetting';
@@ -172,6 +176,15 @@ export function CreateMatchForm({
           onChange={(conditions) => onChange({ conditions })}
         />
       </Disclosure>
+      <Select
+        id="cm-hiddenInformation"
+        label="Hidden Information"
+        description={<span className="text-sm">{HIDDEN_INFORMATION_HELP}</span>}
+        variant="compact"
+        value={draft.hiddenInformation ?? ''}
+        onChange={(e) => onChange({ hiddenInformation: e.target.value })}
+        options={[...HIDDEN_INFORMATION_OPTIONS]}
+      />
       <Disclosure
         title={ruleGroupTitle(
           'Battle Rules',

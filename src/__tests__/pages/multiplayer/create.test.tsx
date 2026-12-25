@@ -283,6 +283,17 @@ describe('Choose Units', () => {
     },
   );
 
+  it('sends how much a side may learn of the enemy, and says so', async () => {
+    await open({ hiddenInformation: 'identified' });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
+      'Hidden Information, Rough Condition of Units You Find',
+    );
+    expect((await create()).config).toMatchObject({
+      fogOfWar: true,
+      fogDetail: 'identified',
+    });
+  });
+
   it('gives a whole side one Mech of the catalog, and one seat another', async () => {
     await open({ layout: '4v4', optionalRules: ['quirks_off'] });
     pickMech('Every Bravo', 'griffin');

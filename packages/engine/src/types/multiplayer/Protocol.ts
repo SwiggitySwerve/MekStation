@@ -32,6 +32,7 @@ import {
   AIMED_LOCATIONS,
   CALLED_SHOTS_DIRECTIONS,
 } from '@/types/gameplay/CombatLocationTypes';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
@@ -331,6 +332,17 @@ const WithdrawIntentSchema = z.object({
   edge: z.enum(['north', 'south', 'east', 'west']),
 });
 
+/**
+ * The game master of a match with hidden information tells the other side
+ * where a unit is and how much they know of it. Only a host who holds no side
+ * may send it.
+ */
+const RevealUnitIntentSchema = z.object({
+  kind: z.literal('RevealUnit'),
+  unitId: z.string().min(1),
+  detail: z.enum(FOG_DETAILS),
+});
+
 // ---------------------------------------------------------------------------
 // Wave 3b lobby intents
 // ---------------------------------------------------------------------------
@@ -454,6 +466,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   DeclareResultIntentSchema,
   EjectIntentSchema,
   WithdrawIntentSchema,
+  RevealUnitIntentSchema,
   OccupySeatIntentSchema,
   LeaveSeatIntentSchema,
   ReassignSeatIntentSchema,
@@ -1002,6 +1015,8 @@ export const LobbyUpdatedSchema = z.object({
       rules: z.array(z.string()),
       /** Names of the units each seat starts with, by slot id. */
       units: z.record(z.string(), z.array(z.string())),
+      /** Set when the sides do not see everything about each other. */
+      hiddenInformation: z.literal(true).optional(),
     })
     .optional(),
   /**

@@ -71,6 +71,7 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { MatchViewerHead } from './matchViewerHead';
 
+import { leadsFoggedMatch } from './fogFrames';
 import {
   runLegacyShadowComparison,
   shadowAudienceInput,
@@ -665,6 +666,10 @@ async function refuseForeignUnitCommand(
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   if (awaitsLaunch(meta)) return refuse('match-not-launched');
+  if (intent.kind === 'RevealUnit')
+    return leadsFoggedMatch(meta, verifiedPrincipalId)
+      ? null
+      : refuse('not-game-master');
 
   const actorUnitId = readActorUnitId(intent);
   const unitSide = actorUnitId === null ? undefined : units[actorUnitId]?.side;
@@ -757,7 +762,8 @@ function otherSideCanAnswer(
 
 /**
  * M3 design D5 — reject an intent that originates from a
- * `kind: 'spectator'` seat. Returns the broadcast `Error` list when the
+ * `kind: 'spectator'` seat, except that a game master may reveal a unit.
+ * Returns the broadcast `Error` list when the
  * envelope's `playerId` occupies a spectator seat, or `null` when the
  * player is a participant (or seat metadata is unavailable, in which
  * case the normal intent path runs).
@@ -771,15 +777,19 @@ async function rejectSpectatorIntent(
   envelope: IIntent,
 ): Promise<readonly IServerMessage[] | null> {
   let seats: readonly IMatchSeat[];
+  let mayReveal: boolean;
   try {
     const meta = await ctx.store.getMatchMeta(ctx.matchId);
     seats = meta.seats ?? [];
+    mayReveal =
+      envelope.intent.kind === 'RevealUnit' &&
+      leadsFoggedMatch(meta, envelope.playerId);
   } catch {
     // No seat metadata — cannot classify the player. Fall through to
     // the normal intent path rather than blocking a legitimate intent.
     return null;
   }
-  if (!isSpectatorPlayer(seats, envelope.playerId)) {
+  if (!isSpectatorPlayer(seats, envelope.playerId) || mayReveal) {
     return null;
   }
   const err = errorMessage(
