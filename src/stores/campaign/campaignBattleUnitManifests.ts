@@ -8,6 +8,7 @@
 import {
   completeLaunchManifest,
   prunePendingBattleUnitManifests,
+  withLaunchCrews,
   type ICampaignBattleUnitManifestRecord,
 } from '@/lib/campaign/battleUnitManifest';
 import { logger } from '@/utils/logger';
@@ -19,7 +20,8 @@ import { useCampaignStore } from './useCampaignStore';
  * Records the launch manifest for `matchId`, stamped with the campaign
  * date. Player units with no roster link are resolved now against the
  * current force and roster (`completeLaunchManifest`); the manifest is
- * marked complete or incomplete. Also prunes manifests that aged out
+ * marked complete or incomplete. Each vehicle's crew is recorded as it is now
+ * (`withLaunchCrews`). Also prunes manifests that aged out
  * without their battle producing an outcome. Returns false (and logs) when
  * the live campaign is not `campaignId`: the outcome then has no recorded
  * manifest and the apply takes the legacy path.
@@ -60,14 +62,22 @@ export function recordCampaignBattleUnitManifest({
       asOf: campaign.currentDate,
     },
   );
+  const roster = useCampaignRosterStore.getState();
+  const manifest = completeLaunchManifest(campaign, roster.units, {
+    units,
+    playerUnits,
+    scenarioId,
+  });
   state.updateCampaign({
     battleUnitManifests: {
       ...kept,
       [matchId]: {
-        ...completeLaunchManifest(
+        ...manifest,
+        units: withLaunchCrews(
+          manifest.units,
           campaign,
-          useCampaignRosterStore.getState().units,
-          { units, playerUnits, scenarioId },
+          roster.units,
+          roster.pilots,
         ),
         recordedOn: campaign.currentDate.toISOString(),
       },
