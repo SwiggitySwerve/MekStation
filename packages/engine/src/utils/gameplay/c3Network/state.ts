@@ -91,7 +91,7 @@ export function updateC3UnitPosition(
 
 /**
  * Update a unit's ECM disruption status.
- * Called after resolving ECM via {@link resolveECMStatus} from electronicWarfare.ts.
+ * Called after resolving ECM via {@link isECMDisrupted}.
  */
 export function updateC3UnitECMStatus(
   state: IC3NetworkState,
