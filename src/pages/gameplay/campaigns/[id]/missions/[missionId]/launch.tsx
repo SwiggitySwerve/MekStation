@@ -336,6 +336,9 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     );
   }
 
+  const deploying = (contributions ?? []).filter(
+    ({ participation }) => participation === 'deploy',
+  );
   return (
     <CoopMissionLaunchSurface
       battle={battle}
@@ -344,6 +347,10 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         setLaunchError(null);
         changeGround(next);
       }}
+      playerUnits={deploying.reduce(
+        (sum, { force }) => sum + force.unitIds.length,
+        0,
+      )}
       hidden={hidden}
       onHiddenChange={(next) => {
         setLaunchError(null);
@@ -360,13 +367,9 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       onSettle={() => launch(true)}
       readiness={readiness}
       checkingAir={airRefusals === null}
-      airBarsForce={
-        !!contributions?.some(
-          ({ participation, force }) =>
-            participation === 'deploy' &&
-            force.unitIds.some((unitId) => airRefusals?.has(unitId)),
-        )
-      }
+      airBarsForce={deploying.some(({ force }) =>
+        force.unitIds.some((unitId) => airRefusals?.has(unitId)),
+      )}
       nobodyCanFight={
         !!airRefusals?.size &&
         rosterUnits.every(({ unitId }) => whyStaysHome(unitId))

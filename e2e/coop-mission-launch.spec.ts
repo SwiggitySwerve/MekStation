@@ -3,7 +3,7 @@
  * a second force and changes it before the guest, the guest brings theirs, the host stays in Command HQ and
  * launches, reloads in mid-launch and resumes it, the guest takes the first turn, the host concedes from there, and
  * the battle counts on the campaign both of them see. The host then corrects it
- * after a second battle, which is lost, and the next launch is a new battle.
+ * after a second battle, fought on a board the host loaded and lost, and the next launch is a new battle.
  * At the end the host corrects a damaged unit, the date and the money while the
  * guest looks on. A second campaign's battle is settled without anyone playing it,
  * and a third one's is fought with hidden information.
@@ -11,6 +11,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  chooseBoard,
   concede,
   cutLaunchShort,
   expectOnlyHostCanConcede,
@@ -181,12 +182,21 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     await host.goto(missionsPath);
     await expect(host.getByText('0 / 1')).toBeVisible();
 
-    const fight = async (): Promise<string> => {
+    const fight = async (board = false): Promise<string> => {
       await pickForces(host, guest, launchPath);
+      if (board) await chooseBoard(host, guest);
       await launchAndWatch(host);
       return host.url();
     };
-    const lost = await fight();
+    const asked = host.waitForRequest(
+      (sent) =>
+        sent.url().endsWith('/api/multiplayer/matches') &&
+        sent.method() === 'POST',
+    );
+    const lost = await fight(true);
+    expect((await asked).postDataJSON()).toMatchObject({
+      config: { mapRadius: 8, board: { name: 'Long Pond' } },
+    });
     await concede(host);
     await expect(host.getByText('Opponent wins')).toBeVisible();
 

@@ -10,6 +10,7 @@ import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
@@ -107,6 +108,7 @@ export function CreateMatchForm({
 }: ICreateMatchFormProps): React.ReactElement {
   const { layout, mapRadius, board, turnLimit, optionalRules } = draft;
   const objective = playedObjective(draft);
+  const radius = board?.radius ?? mapRadius;
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
       key={rule.id}
@@ -155,7 +157,7 @@ export function CreateMatchForm({
           type="number"
           {...MAP_RADIUS}
           disabled={!!board}
-          value={board?.radius ?? mapRadius}
+          value={radius}
           onChange={(e) => onChange({ mapRadius: Number(e.target.value) })}
         />
         <Input
@@ -190,6 +192,14 @@ export function CreateMatchForm({
             disabled={!!busy}
             onChange={(next) => onChange({ board: next ?? undefined })}
           />
+          {/* A radius still being typed can be any number. */}
+          {radius >= MAP_RADIUS.min && radius <= MAP_RADIUS.max && (
+            <DeploymentZonePreview
+              radius={radius}
+              preset={draft.terrain ?? TerrainPreset.Clear}
+              board={board}
+            />
+          )}
         </div>
       </Disclosure>
       <Select

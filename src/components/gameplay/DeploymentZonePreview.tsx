@@ -4,7 +4,7 @@
  * Non-interactive hex grid preview for the pre-battle setup screen.
  * Colors each hex with the terrain `createEncounterGrid` gives it
  * (the function the battle builds its grid with; it takes no seed), and
- * marks the hexes where the units of each side start (Player blue,
+ * marks, when told how many units a side brings, the hexes where the units of each side start (Player blue,
  * Opponent red), from the placement the battle itself uses.
  *
  * The preview is intentionally simple: it does not load tokens, does
@@ -38,8 +38,8 @@ export interface DeploymentZonePreviewProps {
   preset: TerrainPreset;
   /** A loaded board file, drawn instead of the preset. */
   board?: IImportedBoard | null;
-  /** Units each side brings; each has its own start hex. */
-  unitsPerSide: number;
+  /** Units each side brings; each has its own start hex. Absent: the map only. */
+  unitsPerSide?: number;
 }
 
 // =============================================================================
@@ -122,7 +122,8 @@ export function DeploymentZonePreview({
     [radius, preset, board],
   );
   const zones = useMemo(
-    () => startHexes(unitsPerSide, radius),
+    () =>
+      unitsPerSide === undefined ? null : startHexes(unitsPerSide, radius),
     [unitsPerSide, radius],
   );
   // Terrain types on this map, in `TerrainType` declaration order.
@@ -158,8 +159,8 @@ export function DeploymentZonePreview({
     };
   }, [hexes]);
 
-  const playerHexCount = zones.player.size;
-  const opponentHexCount = zones.opponent.size;
+  const playerHexCount = zones?.player.size ?? 0;
+  const opponentHexCount = zones?.opponent.size ?? 0;
 
   // Build the legend list: each terrain type present on the map, then the
   // deployment zones.
@@ -169,6 +170,7 @@ export function DeploymentZonePreview({
       color: TERRAIN_COLORS[terrain],
       key: `terrain-${terrain}`,
     }));
+    if (!zones) return entries;
     entries.push(
       {
         label: 'Player Deployment',
@@ -182,14 +184,14 @@ export function DeploymentZonePreview({
       },
     );
     return entries;
-  }, [terrains]);
+  }, [terrains, zones]);
 
   return (
-    <Card className="mb-6" data-testid="deployment-zone-preview">
+    <Card className={zones ? 'mb-6' : ''} data-testid="deployment-zone-preview">
       <div className="p-4">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-text-theme-secondary text-sm font-medium">
-            Deployment Preview
+            {zones ? 'Deployment Preview' : 'Map Preview'}
           </h3>
           <span className="text-text-theme-muted text-xs">
             r={radius} · {plural(hexes.length, 'hex', 'hexes')}
@@ -205,15 +207,15 @@ export function DeploymentZonePreview({
             <svg
               viewBox={viewBox}
               role="img"
-              aria-label="Deployment zone preview"
+              aria-label={zones ? 'Deployment zone preview' : 'Map preview'}
               className="h-full w-full"
               data-testid="deployment-zone-svg"
             >
               {hexes.map((hex) => {
                 const { x, y } = layoutHexToPixel(hex.q, hex.r, HEX_SIZE);
                 const key = `${hex.q},${hex.r}`;
-                const inPlayerZone = zones.player.has(key);
-                const inOpponentZone = zones.opponent.has(key);
+                const inPlayerZone = !!zones?.player.has(key);
+                const inOpponentZone = !!zones?.opponent.has(key);
                 const overlayColor = inPlayerZone
                   ? PLAYER_OVERLAY
                   : inOpponentZone

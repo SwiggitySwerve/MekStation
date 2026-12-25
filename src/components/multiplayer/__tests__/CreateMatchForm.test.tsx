@@ -82,6 +82,17 @@ describe('CreateMatchForm', () => {
     expect(screen.getByLabelText('Map Radius')).toBeDisabled();
   });
 
+  it('draws the map it would play on, and none for a radius out of range', () => {
+    const { unmount } = renderForm({ mapRadius: 6 });
+    expect(screen.getByText(/^r=6/)).toBeInTheDocument();
+    unmount();
+    const withBoard = renderForm({ mapRadius: 6, board: BOARD });
+    expect(screen.getByText(/^r=5/)).toBeInTheDocument();
+    withBoard.unmount();
+    renderForm({ mapRadius: 600 });
+    expect(screen.queryByText('Map Preview')).toBeNull();
+  });
+
   it('offers no, few or many minefields', () => {
     const { onChange } = renderForm();
     const select = screen.getByLabelText('Minefields');

@@ -314,13 +314,20 @@ export function formatScenarioType(scenarioType: string): string {
 }
 
 /**
- * The map radius of a mission: the middle board size, and for more than nine
- * player units as large as gives each unit about nine hexes, the enemy at its
+ * The map radius that gives each unit about nine hexes, the enemy at its
  * largest included.
  */
+const roomyRadius = (playerUnits: number): number =>
+  Math.ceil(Math.sqrt(7.5 * playerUnits) - 0.5);
+
+/** The map radius of a mission: the middle board size, or more when crowded. */
 export function missionMapRadius(playerUnits: number): number {
-  return Math.max(8, Math.ceil(Math.sqrt(7.5 * playerUnits) - 0.5));
+  return Math.max(8, roomyRadius(playerUnits));
 }
+
+/** Whether a loaded board leaves so many units a side little room. */
+export const isCrowded = (radius: number, playerUnits: number): boolean =>
+  radius < roomyRadius(playerUnits);
 
 /** The map and the goal of a contract battle. */
 export function battleSetup(
