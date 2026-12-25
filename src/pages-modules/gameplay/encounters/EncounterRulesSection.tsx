@@ -15,7 +15,7 @@ export function EncounterRulesSection({
   encounter,
   onSave,
 }: EncounterRulesSectionProps): React.ReactElement {
-  const { withEdits, change } = useEncounterEdits(onSave);
+  const { withEdits, change } = useEncounterEdits(encounter.id, onSave);
   const { victoryConditions, optionalRules } = withEdits(encounter);
 
   return (

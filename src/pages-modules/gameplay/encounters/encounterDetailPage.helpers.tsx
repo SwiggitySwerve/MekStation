@@ -230,7 +230,11 @@ export function EncounterDetailBody({
       </div>
 
       {!isBattleLocked && (
-        <EncounterRulesSection encounter={encounter} onSave={onSaveRules} />
+        <EncounterRulesSection
+          key={encounter.id}
+          encounter={encounter}
+          onSave={onSaveRules}
+        />
       )}
 
       {!isBattleLocked && encounter.playerForce && (
