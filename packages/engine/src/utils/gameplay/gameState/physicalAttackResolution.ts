@@ -141,9 +141,10 @@ function buildBrushOffTargetState(
   };
 }
 
-function applyGrappleResolution(
+/** Links the two units and moves the attacker into the target's hex. */
+export function applyGrappleResolution(
   units: IGameState['units'],
-  payload: IPhysicalAttackResolvedPayload,
+  payload: Pick<IPhysicalAttackResolvedPayload, 'attackerId' | 'targetId'>,
 ): IGameState['units'] {
   const attacker = units[payload.attackerId];
   const target = units[payload.targetId];
@@ -195,9 +196,13 @@ function applyPhysicalDisplacements(
   );
 }
 
-function applyBreakGrappleResolution(
+/** Releases both units; one that the break moved turns to face the other. */
+export function applyBreakGrappleResolution(
   units: IGameState['units'],
-  payload: IPhysicalAttackResolvedPayload,
+  payload: Pick<
+    IPhysicalAttackResolvedPayload,
+    'attackerId' | 'targetId' | 'displacements'
+  >,
 ): IGameState['units'] {
   const attacker = units[payload.attackerId];
   const target = units[payload.targetId];
