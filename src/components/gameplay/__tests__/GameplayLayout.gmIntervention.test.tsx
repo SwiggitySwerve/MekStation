@@ -7,6 +7,8 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
+import { MovementType } from '@/types/gameplay';
+
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
 let mockRoute = {
@@ -167,6 +169,45 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       expect(screen.queryByTestId('minimap')).not.toBeInTheDocument();
     });
 
+    it('clears the map of the range, the arcs and the key of the unit whose turn it is', () => {
+      const demo = H.createDemoSession();
+      const session = {
+        ...demo,
+        currentState: {
+          ...demo.currentState,
+          phase: GamePhase.Movement,
+          sequencedTurns: true as const,
+        },
+      };
+      const show = (shellMode: 'combat' | 'gm') =>
+        renderLayout({
+          session,
+          interactiveSession: H.createInteractiveSessionStub(session),
+          selectedUnitId: 'unit-player-1',
+          movementRange: [
+            {
+              hex: { q: 1, r: 0 },
+              mpCost: 1,
+              movementType: MovementType.Walk,
+              reachable: true,
+            },
+          ],
+          shellMode,
+        });
+      const drawn = () =>
+        ['hex-overlay-1-0', 'firing-arc-overlay', 'map-paint-key'].filter(
+          (id) => screen.queryByTestId(id),
+        );
+      const played = show('combat');
+      expect(drawn()).toEqual(expect.arrayContaining(['firing-arc-overlay']));
+      const before = drawn();
+      played.unmount();
+      show('gm');
+      expect(screen.getByTestId('compact-battle')).toBeInTheDocument();
+      expect(before.length).toBeGreaterThan(1);
+      expect(drawn()).toEqual([]);
+    });
+
     it('opens the tools over the battle, without the orders of the unit', () => {
       const demo = H.createDemoSession();
       const session = {
@@ -182,7 +223,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       renderLayout({
         session,
         interactiveSession: H.createInteractiveSessionStub(session),
-        selectedUnitId: 'unit-opponent-1',
+        selectedUnitId: 'unit-player-1',
         onUnitSelect,
         shellMode: 'gm',
         gmIntervention: { preview, approve: jest.fn() },
@@ -199,6 +240,9 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
       ).toEqual(
         expect.not.arrayContaining([expect.not.stringMatching(/^gm\./)]),
       );
+      // A tap picks the unit to correct and leaves the player's selection.
+      fireEvent.click(screen.getByTestId('unit-token-unit-opponent-1'));
+      expect(onUnitSelect).not.toHaveBeenCalled();
       fireEvent.click(screen.getByTestId('command-btn-gm.set-damage'));
       expect(preview).toHaveBeenLastCalledWith(
         expect.objectContaining({

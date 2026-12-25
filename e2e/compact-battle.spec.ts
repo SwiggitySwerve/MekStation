@@ -1241,7 +1241,7 @@ test('opening the other battle overlays leaves the same playable field and stage
 
 test('the battle menu opens the game master tools and they lead back @game', async ({
   page,
-}) => {
+}, info) => {
   await startMobile(page);
   await page.getByTestId('compact-menu').tap();
   await page.getByRole('link', { name: 'Game Master Tools' }).tap();
@@ -1252,6 +1252,10 @@ test('the battle menu opens the game master tools and they lead back @game', asy
       ratio: 1,
     });
   await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
+  // The map is clear at once, also of what the unit's own orders draw.
+  for (const id of ['movement-bands', 'firing-arc-overlay', 'map-paint-key'])
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('tools-open.png') });
   const close = page.getByRole('link', { name: 'Close Game Master Tools' });
   await expect(close).toBeInViewport({ ratio: 1 });
   // A tap picks the unit to correct; the tools stay open and name it.
@@ -1274,16 +1278,30 @@ test('the battle menu opens the game master tools and they lead back @game', asy
     page.evaluate((id) => {
       const { session, ui } = window.__ZUSTAND_STORES__!.gameplay.getState();
       const { armor } = session!.currentState.units[id];
-      return { left: armor.left_arm, selected: ui.selectedUnitId };
+      return { left: armor.left_arm, picked: ui.selectedUnitId === id };
     }, enemy.id);
   await confirm.getByLabel('Location').selectOption({ label: 'Left Arm' });
   await confirm.getByLabel('Armor').fill('3');
   await page.getByTestId('gm-intervention-approve').tap();
-  await expect.poll(damaged).toEqual({ left: 3, selected: enemy.id });
+  await expect.poll(damaged).toEqual({ left: 3, picked: false });
+  // The position takes numbers and needs no tap on the map.
+  const placed = () =>
+    page.evaluate((id) => {
+      const { position, facing } =
+        window.__ZUSTAND_STORES__!.gameplay.getState().session!.currentState
+          .units[id];
+      return { ...position, facing };
+    }, enemy.id);
+  const from = await placed();
+  const to = { q: from.q, r: from.r + 1, facing: (from.facing + 1) % 6 };
+  await page.getByTestId('command-btn-gm.set-position-facing').tap();
+  await confirm.getByLabel('Hex r').fill(String(to.r));
+  await confirm.getByLabel('Facing').selectOption(String(to.facing));
+  await page.getByTestId('gm-intervention-approve').tap();
+  await expect.poll(placed).toEqual(to);
   await close.tap();
   await expect(page).not.toHaveURL(/mode=gm/);
   // The unit whose turn it is has the player's orders again.
-  await expect.poll(async () => (await damaged()).selected).not.toBe(enemy.id);
   await expect(page.getByTestId('compact-orders')).toHaveAttribute(
     'data-move-step',
     /./,
@@ -1292,6 +1310,46 @@ test('the battle menu opens the game master tools and they lead back @game', asy
   await expect(
     page.getByRole('link', { name: 'Game Master Tools' }),
   ).toBeVisible();
+});
+
+test('widening the window under the game master tools loses neither the selection nor the drafted move @game', async ({
+  page,
+}, info) => {
+  await startMobile(page);
+  await plotGroundRoute(page, 'touch');
+  const staged = await draft(page);
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await expect(page.getByTestId('command-btn-gm.set-damage')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('tools-over-draft.png') });
+  const selected = () =>
+    page.evaluate(
+      () => window.__ZUSTAND_STORES__!.gameplay.getState().ui.selectedUnitId,
+    );
+  const active = await selected();
+  const enemy = await page.evaluate(
+    () =>
+      window
+        .__ZUSTAND_STORES__!.gameplay.getState()
+        .session!.units.find((u) => u.side === 'opponent')!,
+  );
+  await page.getByTestId('unit-token-' + enemy.id).tap();
+  const title = panel(page).getByRole('heading').locator('..');
+  await expect(title).toContainText(enemy.name);
+  const close = page.getByRole('link', { name: 'Close Game Master Tools' });
+  // A turned phone goes on with the picked unit.
+  await page.setViewportSize({ width: 720, height: 320 });
+  await expect(title).toContainText(enemy.name);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByTestId('compact-battle')).toHaveCount(0);
+  await close.click();
+  await expect(page).not.toHaveURL(/mode=gm/);
+  await expect.poll(selected).toBe(active);
+  expect(await draft(page)).toEqual(staged);
+  await page.setViewportSize(viewport(320, 720));
+  await expect(page.getByTestId('movement-bands')).toBeVisible();
+  expect(await selected()).toBe(active);
+  expect(await draft(page)).toEqual(staged);
 });
 
 test('short viewports retain camera controls, guarded exit and navigation @game', async ({

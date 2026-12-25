@@ -3,13 +3,7 @@
  * Main split-view layout for the gameplay interface.
  */
 
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
@@ -96,6 +90,9 @@ import {
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
+/** What the map draws of a move under the game master's tools on a phone. */
+const NOTHING_PLOTTED: readonly never[] = [];
+
 /**
  * Main gameplay layout with split view.
  */
@@ -103,9 +100,8 @@ export function GameplayLayout({
   session,
   serverBattle,
   planningPanel,
-  selectedUnitId,
+  selectedUnitId: orderedUnitId,
   onUnitSelect,
-  onUnitPick,
   onAction,
   onHexClick,
   onHexHover: onHexHoverProp,
@@ -153,7 +149,12 @@ export function GameplayLayout({
   );
   // The game master corrects units here and plots nothing.
   const gmTools = compact && shellMode === 'gm';
-  const selectUnit = gmTools && onUnitPick ? onUnitPick : onUnitSelect;
+  // The unit they pick is kept apart from the player's selection, which would
+  // drop the orders drafted for the unit whose turn it is.
+  const [gmPick, setGmPick] = useState<string | null>(null);
+  if (gmPick && shellMode !== 'gm') setGmPick(null);
+  const selectedUnitId = (gmTools && gmPick) || orderedUnitId;
+  const selectUnit = gmTools ? setGmPick : onUnitSelect;
   const {
     hoveredHex,
     onHexHover,
@@ -166,9 +167,9 @@ export function GameplayLayout({
     resolveMovementHover: gmTools ? undefined : resolveMovementHover,
     hoveredHex: hoveredHexProp,
     onHexHover: onHexHoverProp,
-    movementRange: movementRangeProp,
+    movementRange: gmTools ? NOTHING_PLOTTED : movementRangeProp,
     hoverMovementInfo: hoverMovementInfoProp,
-    highlightPath: highlightPathProp,
+    highlightPath: gmTools ? NOTHING_PLOTTED : highlightPathProp,
     hoverMpCost: hoverMpCostProp,
     hoverUnreachable: hoverUnreachableProp,
   });
@@ -200,14 +201,6 @@ export function GameplayLayout({
     useState<MapInteractionState | null>(null);
   const { isNarrow, drawerOpen, handleToggleDrawer } =
     useResponsiveRecordSheet();
-
-  // Closing the tools gives the selection back to the unit whose turn it is.
-  const hadGmTools = useRef(gmTools);
-  useEffect(() => {
-    if (hadGmTools.current && !gmTools)
-      onUnitPick?.(phaseQueueProjection.activeUnitId);
-    hadGmTools.current = gmTools;
-  }, [gmTools, onUnitPick, phaseQueueProjection.activeUnitId]);
 
   const eventActorLookup = useMemo(() => buildEventActorLookup(units), [units]);
   const combatGrid = useMemo(() => source?.getGrid() ?? null, [source]);
