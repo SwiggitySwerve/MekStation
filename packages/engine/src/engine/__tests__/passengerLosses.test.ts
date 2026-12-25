@@ -34,6 +34,12 @@ const state = (battle: ICatalogBattle) => session(battle).currentState;
  */
 function awesomeAndLoadedApc(facing?: Facing): ICatalogBattle {
   const battle = catalogBattle(AWESOME, 10, APC, [], { foe: PLATOON });
+  board(battle, facing);
+  return battle;
+}
+
+/** The target drives to the platoon and takes it aboard. */
+function board(battle: ICatalogBattle, facing?: Facing): void {
   do battle.session.advancePhase();
   while (state(battle).phase !== GamePhase.Movement);
   battle.session.applyMovement(
@@ -47,20 +53,20 @@ function awesomeAndLoadedApc(facing?: Facing): ICatalogBattle {
   );
   expect(state(battle).units.target.passengersAboard).toBe(1);
   battle.nextWeaponPhase();
-  return battle;
 }
 
 type Apc = ReturnType<typeof state>['units'][string];
 
-/** Changes the APC where it stands. */
-function change(battle: ICatalogBattle, to: (apc: Apc) => Partial<Apc>): void {
+/** Changes the APC, or another unit, where it stands. */
+function change(
+  battle: ICatalogBattle,
+  to: (unit: Apc) => Partial<Apc>,
+  id = 'target',
+): void {
   const held = battle.session as unknown as { session: IGameSession };
   const { currentState, events } = held.session;
-  const { target } = currentState.units;
-  const units = {
-    ...currentState.units,
-    target: { ...target, ...to(target) },
-  };
+  const unit = currentState.units[id];
+  const units = { ...currentState.units, [id]: { ...unit, ...to(unit) } };
   const changed = { ...currentState, units };
   stampFoldRevision(changed, events);
   held.session = { ...held.session, currentState: changed };
@@ -151,6 +157,37 @@ it('loses the platoon with the wreck on 5 or more', () => {
   const { target, foe } = state(battle).units;
   expect(foe).toMatchObject({ position: target.position, destroyed: true });
   expect(state(battle).passengers).toBeUndefined();
+});
+
+it('gives nobody a roll when a gun blows the vehicle up', () => {
+  const battle = catalogBattle(
+    'battlemechs/2-star-league/standard/Atlas AS7-D',
+    3,
+    'vehicles/Challenger MBT Mk. XV',
+    [],
+    { foe: PLATOON },
+  );
+  // No tank with a Gauss rifle has room for a platoon, so this one gets it.
+  change(battle, () => ({ troopRooms: [{ kind: 'compartment', space: 10 }] }));
+  // It is too slow to drive to the platoon.
+  const { position } = state(battle).units.target;
+  change(battle, () => ({ position }), 'foe');
+  board(battle);
+  const laser = battle.attacker.weapons.find(({ name }) =>
+    /medium laser/i.test(name),
+  );
+  if (!laser) throw new Error('No laser');
+  // Through the turret; "weapon destroyed" takes the Gauss rifle.
+  const { events } = battle.fire(
+    [laser.id],
+    [...HIT, 6, 6, 5, 3, 5, 3, 4, 3, 1, 1],
+  );
+  expect(ofType(events, GameEventType.CriticalHitResolved)[0]).toMatchObject({
+    explosionDamage: 20,
+  });
+  expect(
+    ofType(events, GameEventType.UnitDestroyed).map(({ unitId }) => unitId),
+  ).toEqual(['target', 'foe']);
 });
 
 describe('a wreck', () => {

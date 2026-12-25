@@ -2,6 +2,10 @@
  * What becomes of the units aboard a vehicle that is hit or lost (MegaMek
  * 48fcb2f64). A cargo hit wounds one of them; from a wreck each gets out on a
  * roll, or is lost with it. Ground vehicles only: nothing else carries yet.
+ *
+ * Two differences: a vehicle that sinks has the cause of any other loss here, so
+ * its passengers roll too, and so do those of one whose crew is killed, which
+ * counts as destroyed.
  */
 import type {
   Facing,
@@ -118,14 +122,19 @@ function blewUp(
     combat.state.destructionCause === 'fuel_tank_explosion'
   )
     return true;
-  // A gun that went up and took the last structure of its side.
-  const before = events
+  // A gun that went up and took the last structure of its side: of all that
+  // befell the vehicle, the last damage follows the critical hit on that gun.
+  const [gun, blast] = events
     .slice(0, at)
-    .filter(({ type }) => type !== GameEventType.LocationDestroyed);
-  const [gun, blast] = before.slice(-2);
+    .filter(
+      ({ type, payload }) =>
+        (type === GameEventType.DamageApplied ||
+          type === GameEventType.CriticalHitResolved) &&
+        (payload as IDamageAppliedPayload).unitId === unitId,
+    )
+    .slice(-2);
   return (
     blast?.type === GameEventType.DamageApplied &&
-    (blast.payload as IDamageAppliedPayload).unitId === unitId &&
     gun?.type === GameEventType.CriticalHitResolved &&
     (gun.payload as ICriticalHitResolvedPayload).explosionDamage !== undefined
   );

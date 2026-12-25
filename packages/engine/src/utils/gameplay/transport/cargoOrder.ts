@@ -83,7 +83,8 @@ function carrierRefusal(
 
 /**
  * Why `unit` cannot get on `carrier` where both stand. It may not have moved
- * or got off this turn (Entity.java:2398-2404); a large support vehicle takes
+ * or got off this turn (Entity.java:2398-2404, which also bars one that clears
+ * mines; no unit does that here); a large support vehicle takes
  * units from the hexes around it (Compute.java:8279-8306).
  */
 function getOnRefusal(
