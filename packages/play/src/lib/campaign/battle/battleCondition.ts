@@ -233,7 +233,15 @@ export function withCampaignConditions(
     const crewFatigue =
       source &&
       unitCrewFatigue(source, rosterUnit, pilot, pilots, design?.crewSlots);
-    const tired = crewFatigue ? { ...unit, crewFatigue } : unit;
+    const tired = crewFatigue
+      ? {
+          ...unit,
+          crewFatigue:
+            unit.arrivesOnTurn === undefined
+              ? crewFatigue
+              : { ...crewFatigue, fromArrival: true as const },
+        }
+      : unit;
     if (!linked) return tired;
     if (!design) throw new Error(`No construction for unit '${unit.id}'`);
     return {

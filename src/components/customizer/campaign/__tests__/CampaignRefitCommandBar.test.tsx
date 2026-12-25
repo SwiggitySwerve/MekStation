@@ -14,6 +14,7 @@ import type { IUnitValidationResult } from '@/types/validation/UnitValidationInt
 import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import {
   buildCampaignEditorUnitState,
@@ -219,7 +220,7 @@ describe('CampaignRefitCommandBar', () => {
       '1 change to this unit',
     );
     expect(screen.getByTestId('campaign-refit-context')).toHaveTextContent(
-      '3025-01-03',
+      formatCampaignDate('3025-01-03'),
     );
     expect(screen.getByTestId('campaign-refit-context')).toHaveTextContent(
       'Campaign refit limits',

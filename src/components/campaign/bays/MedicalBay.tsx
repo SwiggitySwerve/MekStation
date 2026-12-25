@@ -1,7 +1,7 @@
 /**
  * Medical Bay
  *
- * The injured-pilot list (CP2a — `add-campaign-bay-ui`, design D4).
+ * The injured-pilot list.
  * Renders `ICampaignInventory.medicalBay` — each injured pilot's injury
  * level, days-to-recover, and recovery status.
  *
@@ -101,7 +101,7 @@ export interface MedicalBayProps {
 
 /**
  * The Medical Bay page body — the injured-pilot list. Renders an empty
- * state when no pilots are injured (design D7 — empty, not error). A
+ * state when no pilots are injured (empty, not an error). A
  * recovery-copy note makes clear healing happens on day advancement.
  */
 export function MedicalBay({

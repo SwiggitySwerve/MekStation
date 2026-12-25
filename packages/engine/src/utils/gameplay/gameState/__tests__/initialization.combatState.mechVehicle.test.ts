@@ -31,7 +31,6 @@ describe('createInitialUnitState mech, vehicle, and legacy seeding', () => {
       unitType: UnitType.BATTLEMECH,
       isQuad: true,
       armsFlipped: true,
-      isPassenger: true,
       isSwarming: true,
       armorTypeByLocation,
       isMakingDFA: true,
@@ -56,7 +55,6 @@ describe('createInitialUnitState mech, vehicle, and legacy seeding', () => {
     expect(state).toMatchObject({
       isQuad: true,
       armsFlipped: true,
-      isPassenger: true,
       isSwarming: true,
       isMakingDFA: true,
       isMakingDisplacementAttack: true,

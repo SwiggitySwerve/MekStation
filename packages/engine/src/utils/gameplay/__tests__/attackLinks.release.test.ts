@@ -73,6 +73,7 @@ describe('attack link release characterization', () => {
     expect(after.units.squad).toStrictEqual({
       ...before.units.squad,
       isSwarming: false,
+      cameOffHost: true,
       combatState: { kind: 'squad', state: detached },
     });
     expect(combatState.state.swarmingUnitId).toBe('host');

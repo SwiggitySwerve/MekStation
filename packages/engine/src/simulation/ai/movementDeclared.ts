@@ -18,6 +18,7 @@ export function movementDeclared(
       movementType: move.movementType,
       ...(move.backward ? { backward: true } : {}),
       ...(move.avoidsBuildings ? { avoidsBuildings: true } : {}),
+      ...(move.avoidsIce ? { avoidsIce: true } : {}),
       mpUsed: move.mpCost,
       heatGenerated: move.heatGenerated,
     },

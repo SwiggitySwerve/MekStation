@@ -39,6 +39,7 @@ import {
   toCampaignSummary,
   withoutCampaignHouseRules,
 } from '@/lib/campaign/persistence';
+import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import {
   storedReplayFenceOf,
   withoutClientFence,
@@ -519,17 +520,21 @@ function prepareCampaignWrite(args: {
   if (storedGate.kind !== 'ok') {
     return storedGate;
   }
+  const { houseRules } = stored.record.body;
+  // A log the browser could not read does not replace the stored one.
+  const pendingBattleOutcomes = withReadableLogs(
+    incoming.record.body.pendingBattleOutcomes,
+    stored.record.body.pendingBattleOutcomes,
+  );
   return {
     kind: 'ok',
     record: {
       ...incoming.record,
-      body:
-        stored.record.body.houseRules === undefined
-          ? incoming.record.body
-          : {
-              ...incoming.record.body,
-              houseRules: stored.record.body.houseRules,
-            },
+      body: {
+        ...incoming.record.body,
+        ...(houseRules !== undefined && { houseRules }),
+        ...(pendingBattleOutcomes && { pendingBattleOutcomes }),
+      },
       instanceId: stored.record.instanceId,
       authority: stored.record.authority,
     },

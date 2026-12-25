@@ -22,12 +22,17 @@ type BattleUnits = IGameState['units'];
 /** Owners as recorded when a co-op mission launched. They never change. */
 export function readUnitOwners(
   units:
-    | readonly { readonly unitId: string; readonly ownerPlayerId?: string }[]
+    | readonly {
+        readonly unitId: string;
+        readonly ownerPlayerId?: string;
+        readonly playedBy?: 'computer';
+      }[]
     | undefined,
 ): UnitOwners {
-  const owners = new Map<string, string>();
-  for (const { unitId, ownerPlayerId } of units ?? [])
+  const owners = new Map<string, string | null>();
+  for (const { unitId, ownerPlayerId, playedBy } of units ?? [])
     if (ownerPlayerId) owners.set(unitId, ownerPlayerId);
+    else if (playedBy) owners.set(unitId, null);
   return owners;
 }
 

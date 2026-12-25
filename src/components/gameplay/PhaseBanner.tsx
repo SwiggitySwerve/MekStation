@@ -97,12 +97,10 @@ function getCompactPhaseAccent(phase: GamePhase): string {
 // =============================================================================
 
 /**
- * Per `add-interactive-combat-core-ui` § 10.3: active-side token
- * colors. We surface the same blue/red palette the hex map uses for
- * unit tokens (blue-500 = Player, red-500 = Opponent) as a
- * background accent next to the turn indicator, so the banner shows
- * BOTH the current phase (existing full-width colored background)
- * AND whose side is acting without color conflicts.
+ * Active-side token colors. We surface the same blue/red palette the hex map
+ * uses for unit tokens (blue-500 = Player, red-500 = Opponent) as a background
+ * accent next to the turn indicator, so the banner shows BOTH the current phase
+ * (the banner's own color) AND whose side is acting without color conflicts.
  */
 function getActiveSideClasses(
   side: GameSide,

@@ -429,6 +429,7 @@ export interface IPilotHitPayload {
     | 'myomer_booster'
     | 'g_forces'
     | 'suffocation'
+    | 'caustic_air'
     | 'suicide_implants'
     | 'ejection';
   /** Consciousness check required? */
@@ -554,6 +555,11 @@ export interface ICriticalHitResolvedPayload {
    * criticals derive damage from ammo state instead.
    */
   readonly explosionDamage?: number;
+  /**
+   * The damage behind a cargo hit on a vehicle with units aboard; one of them
+   * takes it in the events that follow.
+   */
+  readonly cargoDamage?: number;
   readonly effect: string;
   readonly destroyed: boolean;
   /** A turret jam the crew can clear; older jams were locks. */

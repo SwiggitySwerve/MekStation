@@ -96,6 +96,15 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
       componentName: z.string().min(1),
       componentDamage: z
         .object({
+          engineHits: count,
+          gyroHits: count,
+          sensorHits: count,
+          lifeSupport: count,
+          actuators: z.record(z.string(), z.boolean()),
+          actuatorsByLocation: z.record(
+            z.string(),
+            z.record(z.string(), z.boolean()),
+          ),
           weaponsDestroyed: z.array(z.string()),
           heatSinksDestroyed: count,
           jumpJetsDestroyed: count,
@@ -155,6 +164,7 @@ export const gmCorrectionSchema = z.discriminatedUnion('family', [
       slots: z.array(
         z.object({ location: z.string().min(1), slotIndex: count }).strict(),
       ),
+      droppedRoll: count.optional(),
     })
     .strict(),
 ]);

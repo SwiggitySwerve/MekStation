@@ -300,6 +300,106 @@ test('ordinary save can beat a competing keepalive at the same base', () => {
   );
 });
 
+/** An ordinary save leaves just before the flush, and the server takes the flush. */
+function flushFirstInput() {
+  const late = {
+    ...put(1),
+    sinceEditMs: 1999,
+    sincePagehideMs: null as number | null,
+  };
+  late.postData = (late.postData ?? '').replace('save-1', 'late-save');
+  const flush = { ...put(1, true), sinceEditMs: 2001, sincePagehideMs: 1 };
+  const puts = [late, flush];
+  return { ...ordinaryInput(), puts, contextWrites: context(puts) };
+}
+
+test.each([
+  ['arrives late', true],
+  ['is cut off by the closing page', false],
+])(
+  'the flush is delivered when the ordinary save before it %s',
+  (_what, arrives) => {
+    const trial = flushFirstInput();
+    if (!arrives) trial.contextWrites.shift();
+    expect(classifyUnloadDelivery(trial)).toMatchObject({
+      class: 'delivered-observed',
+      eligible: true,
+      firstObservedMs: 75,
+      chainVersions: [2],
+    });
+  },
+);
+
+test.each([
+  'flush-not-observed',
+  'other-body-stored',
+  'other-savedAt-stored',
+  'flush-at-another-base',
+  'save-at-another-base',
+  'identical-save',
+  'missing-flush-receipt',
+  'extra-writer',
+  'later-uncaptured-version',
+  'failed-poll',
+  'unavailable-capture',
+])('a flush that beat an ordinary save fails closed for %s', (fault) => {
+  const trial = flushFirstInput();
+  const rebase = (index: number) => {
+    const sent = trial.puts[index];
+    sent.postData = (sent.postData ?? '').replace(
+      '"baseVersion":1',
+      '"baseVersion":0',
+    );
+    trial.contextWrites = context(trial.puts);
+  };
+  switch (fault) {
+    case 'flush-not-observed':
+      trial.poll = poll([before]);
+      break;
+    case 'other-body-stored':
+      trial.poll.versions[1].record.body.nested = { value: 'other' };
+      break;
+    case 'other-savedAt-stored':
+      trial.poll.versions[1].record.savedAt = 'other';
+      break;
+    case 'flush-at-another-base':
+      rebase(1);
+      break;
+    case 'save-at-another-base':
+      rebase(0);
+      break;
+    case 'identical-save':
+      trial.puts[0].postData = trial.puts[1].postData;
+      trial.puts[0].sinceEditMs = 2001;
+      trial.contextWrites = context(trial.puts);
+      break;
+    case 'missing-flush-receipt':
+      trial.contextWrites.pop();
+      break;
+    case 'extra-writer':
+      trial.contextWrites.push(context([put(2)])[0]);
+      break;
+    case 'later-uncaptured-version':
+      trial.after = record(2);
+      trial.poll = poll([before, record(1), record(2)]);
+      break;
+    case 'failed-poll':
+      trial.poll.errors.push({ elapsedMs: 100, message: 'timeout' });
+      break;
+    case 'unavailable-capture':
+      trial.captureAvailable = false;
+      break;
+  }
+  expect(classifyUnloadDelivery(trial).class).toBe('unattributable');
+});
+
+test('a flush that beat an ordinary save does not hide a lost edit', () => {
+  expect(
+    classifyUnloadDelivery({ ...flushFirstInput(), valuesPresent: false })
+      .class,
+  ).toBe('undelivered');
+});
+
 test('ordinary save proves the pending outcome with the expected matchId', () => {
   const trial = ordinaryInput();
   trial.timing.expectedMatchId = 'match-edited';
