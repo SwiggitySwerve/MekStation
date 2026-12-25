@@ -113,15 +113,6 @@ function makeOutcome(
   return { runIndex, seed: baseSeed + runIndex, durationMs: 1, report };
 }
 
-function makeErrorOutcome(runIndex: number, baseSeed: number): IBatchOutcome {
-  return {
-    runIndex,
-    seed: baseSeed + runIndex,
-    durationMs: 1,
-    error: 'Synthetic failure',
-  };
-}
-
 describe('aggregateBatchOutcomes', () => {
   // ---- Heat shutdown frequency --------------------------------------------
   describe('heat shutdown frequency', () => {

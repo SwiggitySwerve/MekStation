@@ -17,9 +17,11 @@ import {
   Stepper,
 } from '@/components/ui';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { plural } from '@/utils/formatting/plural';
 import {
   BOMB_TYPES,
   bombCount,
+  bombsInStores,
   bombsToLoad,
 } from '@/utils/gameplay/aerospace/bombs';
 import {
@@ -177,6 +179,7 @@ export function FlightOrders({
   );
   const leavesForGood = orders.leaveForGood === true;
   const bombPlaces = bombsToLoad(unit);
+  const stores = bombsInStores(unit);
   const bombs = orders.bombs ?? { he: 0, cluster: 0 };
 
   return frame(
@@ -266,7 +269,7 @@ export function FlightOrders({
               className="border-tactical-border flex items-center gap-1 rounded-md border pl-2"
             >
               {turn.direction === 'left' ? 'Left' : 'Right'} after{' '}
-              {turn.afterHexes} hexes
+              {plural(turn.afterHexes, 'hex', 'hexes')}
               <IconButton
                 icon="close"
                 label={`Remove Turn ${index + 1}`}
@@ -333,7 +336,10 @@ export function FlightOrders({
                 className="w-36"
                 value={bombs[type]}
                 min={0}
-                max={bombPlaces - bombCount(bombs) + bombs[type]}
+                max={Math.min(
+                  bombsToLoad(unit, type),
+                  bombPlaces - bombCount(bombs) + bombs[type],
+                )}
                 disabled={disabled}
                 onChange={(count) =>
                   change({ bombs: { ...bombs, [type]: count } })
@@ -344,6 +350,8 @@ export function FlightOrders({
           <p className="text-tactical-text-secondary text-xs">
             {bombCount(bombs)} of {bombPlaces} bombs aboard, loaded before this
             first flight only. Each 5 of them, or part of 5, cost 1 safe thrust.
+            {stores &&
+              ` The company's stores hold ${stores.he} HE and ${stores.cluster} cluster bombs.`}
           </p>
         </div>
       )}

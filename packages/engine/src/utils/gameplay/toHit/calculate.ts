@@ -1,7 +1,6 @@
 import type { RangeBracket } from '@/types/gameplay';
 import type {
   IAttackerState,
-  ICombatContext,
   ITargetState,
   IToHitCalculation,
   IToHitModifierDetail,
@@ -67,7 +66,6 @@ import {
 import {
   calculateMinimumRangeModifier,
   getRangeModifierForBracket,
-  getRangeBracket,
 } from './rangeModifiers';
 import {
   calculateSemiGuidedTagIndirectFireModifier,
@@ -568,18 +566,4 @@ export function calculateToHit(...args: CalculateToHitArgs): IToHitCalculation {
     ],
     hasGunneryAptitude(input.attacker.abilities),
   );
-}
-
-export function calculateToHitFromContext(
-  context: ICombatContext,
-  minRange: number = 0,
-): IToHitCalculation {
-  const rangeBracket = getRangeBracket(context.range, 3, 6, 15);
-  return calculateToHit({
-    attacker: context.attacker,
-    target: context.target,
-    rangeBracket,
-    range: context.range,
-    minRange,
-  });
 }

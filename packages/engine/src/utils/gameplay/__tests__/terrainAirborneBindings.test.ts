@@ -17,7 +17,6 @@ import type {
   IAttackDeclaredPayload,
   IGameSession,
   IHexGrid,
-  IUnitGameState,
   IUnitToken,
   IWeaponAttack,
   IWeaponStatus,

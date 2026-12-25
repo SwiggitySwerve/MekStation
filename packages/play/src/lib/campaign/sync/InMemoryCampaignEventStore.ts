@@ -148,17 +148,6 @@ export class InMemoryCampaignEventStore
     return last ? last.sequence : -1;
   };
 
-  /** Number of campaign logs currently tracked. Test/observability. */
-  size = (): number => {
-    return this.logs.size;
-  };
-
-  /** Drop every log. Used by tests for isolation. */
-  reset = (): void => {
-    this.logs.clear();
-    this.clearPorts();
-  };
-
   private getOrCreate(campaignId: string): ICampaignLogRecord {
     let record = this.logs.get(campaignId);
     if (!record) {

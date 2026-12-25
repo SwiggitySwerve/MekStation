@@ -1,36 +1,4 @@
-import { MovementType, RangeBracket } from '@/types/gameplay';
-import { IAttackerState, ITargetState } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
-
 import {
-  calculateWeaponSpecialistModifier,
-  calculateGunnerySpecialistModifier,
-  calculateBloodStalkerModifier,
-  calculateRangeMasterModifier,
-  calculateSniperModifier,
-  calculateMultiTaskerModifier,
-  getClusterHitterBonus,
-  calculateJumpingJackModifier,
-  calculateDodgeManeuverModifier,
-  calculateMeleeSpecialistModifier,
-  calculateFrogmanPhysicalToHitModifier,
-  calculateNeuralInterfacePilotingModifier,
-  calculateGroundObjectLiftCapacity,
-  calculateVdniRangedToHitModifier,
-  calculateTerrainMasterDefensiveToHitModifier,
-  calculateShakyStickModifier,
-  checkGroundObjectLiftCapacity,
-  getFrogmanWaterPSRModifier,
-  getHeavyLifterGroundObjectLiftMultiplier,
-  getMeleeMasterDamageBonus,
-  getMeleeSpecialistDamageBonus,
-  getMountaineerRubblePSRModifier,
-  getTacticalGeniusBonus,
-  getVdniPilotingModifier,
-  getEffectiveWounds,
-  getIronManModifier,
-  getHotDogHeatTargetNumberModifier,
-  getSomeLikeItHotHeatPenaltyReduction,
   createEdgeState,
   canUseEdge,
   deriveEdgePointCountFromPilotAbilities,
@@ -40,19 +8,10 @@ import {
   type EdgeTriggerType,
   EDGE_TRIGGERS,
   BATTLE_EDGE_TRIGGERS,
-  OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS,
   REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
-  SPA_CATALOG,
-  getSPACatalogSize,
-  getSPAsForPipeline,
-  getSPAsByCategory,
   hasSPA,
   getConsciousnessCheckModifier,
-  getObliqueAttackerBonus,
-  getSharpshooterBonus,
-  calculateAttackerSPAModifiers,
 } from '../spaModifiers';
-import { calculateToHit } from '../toHit';
 
 describe('spaModifiers', () => {
   describe('Edge Trigger System', () => {
@@ -100,20 +59,16 @@ describe('spaModifiers', () => {
         'edge_when_aero_explosion',
         'edge_when_aero_lucky_crit',
       ]);
-      expect(OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS).toEqual([
-        'edge_when_aero_nuke_crit',
-        'edge_when_aero_unit_cargo_lost',
-      ]);
-
-      const partitionedTriggers = [
-        ...BATTLE_EDGE_TRIGGERS,
-        ...OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS,
-      ].sort();
-
-      expect(new Set(partitionedTriggers).size).toBe(
-        partitionedTriggers.length,
+      // Every trigger a battle leaves out, and no trigger twice.
+      expect(new Set(BATTLE_EDGE_TRIGGERS).size).toBe(
+        BATTLE_EDGE_TRIGGERS.length,
       );
-      expect(partitionedTriggers).toEqual(Object.keys(EDGE_TRIGGERS).sort());
+      expect(
+        Object.keys(EDGE_TRIGGERS).filter(
+          (trigger) =>
+            !(BATTLE_EDGE_TRIGGERS as readonly string[]).includes(trigger),
+        ),
+      ).toEqual(['edge_when_aero_nuke_crit', 'edge_when_aero_unit_cargo_lost']);
     });
 
     it('creates edge state with correct initial values', () => {
@@ -293,56 +248,7 @@ describe('spaModifiers', () => {
     });
   });
 
-  describe('SPA Catalog', () => {
-    it('contains at least 35 entries', () => {
-      expect(getSPACatalogSize()).toBeGreaterThanOrEqual(35);
-    });
-
-    it('includes all key combat SPAs', () => {
-      const requiredSPAs = [
-        'weapon-specialist',
-        'gunnery-specialist',
-        'blood-stalker',
-        'sniper',
-        'range-master',
-        'cluster-hitter',
-        'multi-tasker',
-        'hopping-jack',
-        'jumping-jack',
-        'dodge-maneuver',
-        'shaky_stick',
-        'melee-specialist',
-        'melee-master',
-        'tactical-genius',
-        'pain-resistance',
-        'iron-man',
-        'hot-dog',
-      ];
-      for (const id of requiredSPAs) {
-        expect(SPA_CATALOG[id]).toBeDefined();
-      }
-    });
-
-    it('returns SPAs for to-hit pipeline', () => {
-      const toHitSPAs = getSPAsForPipeline('to-hit');
-      expect(toHitSPAs.length).toBeGreaterThan(5);
-      expect(toHitSPAs.some((s) => s.id === 'weapon-specialist')).toBe(true);
-    });
-
-    it('returns SPAs by category', () => {
-      const gunnerySPAs = getSPAsByCategory('gunnery');
-      expect(gunnerySPAs.length).toBeGreaterThan(3);
-    });
-
-    it('declares Sandblaster as a designated cluster-table damage SPA', () => {
-      expect(SPA_CATALOG.sandblaster).toMatchObject({
-        pipelines: ['damage'],
-        combatEffect: expect.stringContaining('+4/+3/+2'),
-        requiresDesignation: true,
-        designationType: 'weapon_type',
-      });
-    });
-
+  describe('hasSPA', () => {
     it('hasSPA correctly checks ability list', () => {
       expect(hasSPA(['weapon-specialist', 'sniper'], 'sniper')).toBe(true);
       expect(hasSPA(['weapon-specialist'], 'sniper')).toBe(false);

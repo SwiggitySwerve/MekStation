@@ -63,8 +63,6 @@ const mockRepository = {
                 defeats: 0,
                 draws: 0,
                 totalKills: 0,
-                killRecords: [],
-                missionHistory: [],
                 xp: options.startingXp || 0,
                 totalXpEarned: options.startingXp || 0,
                 rank: options.rank || 'MechWarrior',
@@ -164,17 +162,6 @@ const mockRepository = {
           [outcomeKey]: pilot.career[outcomeKey] + 1,
           xp: pilot.career.xp + mission.xpEarned,
           totalXpEarned: pilot.career.totalXpEarned + mission.xpEarned,
-          missionHistory: [
-            ...pilot.career.missionHistory,
-            {
-              gameId: mission.gameId,
-              missionName: mission.missionName,
-              date: new Date().toISOString(),
-              outcome: mission.outcome,
-              xpEarned: mission.xpEarned,
-              kills: mission.kills,
-            },
-          ],
         },
         updatedAt: new Date().toISOString(),
       };

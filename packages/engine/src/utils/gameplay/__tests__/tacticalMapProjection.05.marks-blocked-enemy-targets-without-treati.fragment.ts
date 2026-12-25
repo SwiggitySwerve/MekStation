@@ -1,16 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
-  COMBAT_RULE_REFERENCES,
-  CoverLevel,
-  LOS_BLOCKER_RULE_REFERENCES,
-  MOVEMENT_RULE_REFERENCES,
-  MovementType,
-  REPRESENTED_MINEFIELD_RULE_REFERENCES,
   RangeBracket,
-  TERRAIN_RULE_REFERENCES,
   TerrainType,
-  WATER_ENVIRONMENT_RULE_REFERENCES,
   buildTacticalMapHexProjection,
   buildTacticalMapHexProjectionLookup,
   combat,

@@ -57,10 +57,6 @@ export function readLifecycleReaderHeader(raw: unknown): {
   return { level: SHIPPED_LIFECYCLE_READER, declared: false };
 }
 
-export function parseLifecycleReaderHeader(raw: unknown): number {
-  return readLifecycleReaderHeader(raw).level;
-}
-
 /**
  * The reader level needed to process a stored version: absent or 1 is 1, any
  * other positive safe integer is itself, anything else is `null` (unreadable

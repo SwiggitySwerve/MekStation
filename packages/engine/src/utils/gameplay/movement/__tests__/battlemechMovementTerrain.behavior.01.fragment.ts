@@ -1,38 +1,20 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IHexCoordinate,
-  IHexGrid,
-  UnitMovementType,
-} from './battlemechMovementTerrain.test-helpers';
-
 import {
   Facing,
   MovementType,
-  TERRAIN_PROPERTIES,
   TerrainType,
   assertMovementStepConservation,
   calculateAttackerMovementModifier,
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
   calculateMovementHeat,
   calculateTMM,
   canStand,
-  coordToKey,
   createHexGrid,
   decomposeMovementSteps,
-  deriveMovementRangeHexForDestination,
-  deriveReachableHexes,
-  findPath,
-  getHexMovementCost,
   getStandingCost,
-  getValidDestinations,
-  maneuveringAceLateralShiftDirection,
   positionAtOrigin,
   setHex,
   standardMove,
-  terrainStringFromFeatures,
-  unitAtOrigin,
   validateMovement,
 } from './battlemechMovementTerrain.test-helpers';
 

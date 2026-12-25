@@ -19,7 +19,6 @@ import {
   applyGmCampaignProjectedEffects,
   projectCampaignEffectsForRecord,
 } from './GmCampaignInterventionProjection';
-import { buildGmInterventionRedactionEnvelope } from './GmInterventionAuthority';
 
 type CampaignPreview = IInterventionLedgerPreview<
   IGmPrivateMetadata,
@@ -79,16 +78,6 @@ export function createGmCampaignInterventionImplementer(
         );
       }
 
-      const envelope = buildGmInterventionRedactionEnvelope(
-        command.payload.privateMetadata,
-        {
-          summary: command.payload.publicSummary ?? projected.summary,
-          family: command.payload.correction.family,
-          changedStateRefs: projected.changedStateRefs,
-          visibleToPlayerIds: command.payload.visibleToPlayerIds,
-        },
-      );
-
       return {
         domain,
         kind: command.kind,
@@ -97,8 +86,13 @@ export function createGmCampaignInterventionImplementer(
         targetRefs: command.targetRefs,
         causedBy: command.causedBy,
         supersedes: command.supersedes,
-        privateMetadata: envelope.privateMetadata,
-        publicEffect: envelope.publicEffect,
+        privateMetadata: command.payload.privateMetadata,
+        publicEffect: {
+          summary: command.payload.publicSummary ?? projected.summary,
+          family: command.payload.correction.family,
+          changedStateRefs: projected.changedStateRefs,
+          visibleToPlayerIds: command.payload.visibleToPlayerIds,
+        },
         domainPayload: {
           correction: command.payload.correction,
           projectedEffects: [
@@ -119,12 +113,6 @@ export function createGmCampaignInterventionImplementer(
         projectCampaignEffectsForRecord(record as CampaignRecord),
       );
     },
-    projectPublic(record): IGmCampaignPublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
-    },
   };
 }
 
@@ -144,9 +132,8 @@ export function registerGmCampaignInterventionImplementer(
 
 export function registerGmCampaignInterventionImplementers(
   ledger: InterventionLedger<IGmCampaignInterventionState>,
-  domains: readonly GmCampaignInterventionDomain[] = CAMPAIGN_INTERVENTION_DOMAINS,
 ): InterventionLedger<IGmCampaignInterventionState> {
-  domains.forEach((domain) =>
+  CAMPAIGN_INTERVENTION_DOMAINS.forEach((domain) =>
     registerGmCampaignInterventionImplementer(ledger, domain),
   );
   return ledger;

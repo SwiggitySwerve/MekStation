@@ -255,18 +255,26 @@ export function deriveWeaponEnvironmentInvalidState({
       targetContacts,
       weapons,
     }) ??
-    proneFireInvalidState(weapons, attackerUnit, proneFire) ??
-    hullDownLegInvalidState(weapons, attackerUnit) ??
-    hullDownVehicleFrontInvalidState(
-      weapons,
-      attackerUnit,
-      attackerIsRepresentedVehicle,
+    firstBlocked(weapons, (weapon) =>
+      volleyFireBlockedReason(attackerUnit, weapon, proneFire),
     ) ??
-    trajectoryInvalidState(
-      weapons,
-      attackerUnit,
-      projectedTargetUnit,
-      directLos,
+    firstBlocked(weapons, (weapon) =>
+      hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon),
+    ) ??
+    firstBlocked(weapons, (weapon) =>
+      hullDownVehicleFrontWeaponBlockedReason(
+        attackerUnit?.hullDown,
+        attackerIsRepresentedVehicle,
+        weapon,
+      ),
+    ) ??
+    firstBlocked(weapons, (weapon) =>
+      indirectTrajectoryBlockedReason(
+        attackerUnit,
+        projectedTargetUnit,
+        weapon,
+        directLos,
+      ),
     )
   );
 }
@@ -294,67 +302,13 @@ function waterAttackInvalidState({
     : undefined;
 }
 
-function proneFireInvalidState(
+/** The first weapon's blocked reason, as an invalid target. */
+function firstBlocked(
   weapons: readonly IWeaponStatus[],
-  attackerUnit: IGameState['units'][string] | undefined,
-  proneFire: IVolleyFireContext | undefined,
-): IAttackInvalidState | undefined {
-  const details = weapons
-    .map((weapon) => volleyFireBlockedReason(attackerUnit, weapon, proneFire))
-    .find(Boolean);
-  return details ? { reason: 'InvalidTarget', details } : undefined;
-}
-
-function hullDownLegInvalidState(
-  weapons: readonly IWeaponStatus[],
-  attackerUnit?: IGameState['units'][string],
-): IAttackInvalidState | undefined {
-  const blockedReason = weapons
-    .map((weapon) =>
-      hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon),
-    )
-    .find(Boolean);
-  if (!blockedReason) return undefined;
-  return {
-    reason: 'InvalidTarget',
-    details: blockedReason,
-  };
-}
-
-function hullDownVehicleFrontInvalidState(
-  weapons: readonly IWeaponStatus[],
-  attackerUnit: IGameState['units'][string] | undefined,
-  attackerIsRepresentedVehicle: boolean,
-): IAttackInvalidState | undefined {
-  const blockedReason = weapons
-    .map((weapon) =>
-      hullDownVehicleFrontWeaponBlockedReason(
-        attackerUnit?.hullDown,
-        attackerIsRepresentedVehicle,
-        weapon,
-      ),
-    )
-    .find(Boolean);
-  if (!blockedReason) return undefined;
-  return {
-    reason: 'InvalidTarget',
-    details: blockedReason,
-  };
-}
-
-function trajectoryInvalidState(
-  weapons: readonly IWeaponStatus[],
-  attackerUnit: IGameState['units'][string] | undefined,
-  projectedTargetUnit: IGameState['units'][string] | undefined,
-  directLos: boolean | undefined,
+  reasonFor: (weapon: IWeaponStatus) => string | undefined,
 ): IAttackInvalidState | undefined {
   for (const weapon of weapons) {
-    const details = indirectTrajectoryBlockedReason(
-      attackerUnit,
-      projectedTargetUnit,
-      weapon,
-      directLos,
-    );
+    const details = reasonFor(weapon);
     if (details) return { reason: 'InvalidTarget', details };
   }
   return undefined;

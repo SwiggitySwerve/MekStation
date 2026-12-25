@@ -33,7 +33,7 @@ import {
   _resetCoopRuntimeSessions,
   publishCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
-import { createCampaign, createMission } from '@/types/campaign/Campaign';
+import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import {
@@ -41,6 +41,7 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
+import { createMission } from '@/types/campaign/Mission';
 
 const mockRouterPush = jest.fn();
 const mockLaunchCoopMission = jest.fn();
@@ -257,8 +258,6 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       composition: {
         encounter: {},
         coopSeats: [],
-        deployingPlayerIds: ['host', 'guest'],
-        commandHqPlayerIds: [],
       },
     });
     mockRosterUnits = [

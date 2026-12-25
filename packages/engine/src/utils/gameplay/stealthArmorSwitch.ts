@@ -15,6 +15,7 @@ import {
   hasECMSuiteForStealth,
   hasSwitchableStealthArmor,
 } from './electronicWarfare';
+import { openGhostTargetGear } from './electronicWarfare/ghostTargets';
 import { createEventBase } from './gameEvents/base';
 import {
   getActivePhaseUnitId,
@@ -34,10 +35,8 @@ export function orderedStealthArmorOn(unit: IUnitGameState): boolean {
  * only with an ECM suite left and not ordered off, without which it is off
  * (ServerHelper.java:468-477).
  */
-function maySwitchInActivation(
-  { phase, status, units }: IGameState,
-  unitId: string,
-): boolean {
+function maySwitchInActivation(state: IGameState, unitId: string): boolean {
+  const { phase, status, units } = state;
   const unit = units[unitId];
   return (
     unit !== undefined &&
@@ -46,6 +45,7 @@ function maySwitchInActivation(
     hasSwitchableStealthArmor(unit) &&
     getUnitOperability(unit).canAct &&
     !isActivationComplete(unit) &&
+    openGhostTargetGear(state, unit).length === 0 &&
     unit.pendingECMMode !== 'off' &&
     hasECMSuiteForStealth(unit)
   );

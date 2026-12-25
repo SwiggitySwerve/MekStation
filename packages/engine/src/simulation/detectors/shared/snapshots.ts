@@ -26,40 +26,19 @@ export interface BattleStateSnapshot {
 }
 
 /**
- * Compares two armor records for equality.
+ * Compares two per-location value records for equality.
  */
-function armorEqual(
-  armor1: Record<string, number>,
-  armor2: Record<string, number>,
+function recordEqual(
+  record1: Record<string, number>,
+  record2: Record<string, number>,
 ): boolean {
-  const keys1 = Object.keys(armor1).sort();
-  const keys2 = Object.keys(armor2).sort();
+  const keys1 = Object.keys(record1).sort();
+  const keys2 = Object.keys(record2).sort();
 
   if (keys1.length !== keys2.length) return false;
 
   for (const [i, key] of keys1.entries()) {
-    if (key !== keys2[i] || armor1[key] !== armor2[key]) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
-/**
- * Compares two structure records for equality.
- */
-function structureEqual(
-  structure1: Record<string, number>,
-  structure2: Record<string, number>,
-): boolean {
-  const keys1 = Object.keys(structure1).sort();
-  const keys2 = Object.keys(structure2).sort();
-
-  if (keys1.length !== keys2.length) return false;
-
-  for (const [i, key] of keys1.entries()) {
-    if (key !== keys2[i] || structure1[key] !== structure2[key]) {
+    if (key !== keys2[i] || record1[key] !== record2[key]) {
       return false;
     }
   }
@@ -94,14 +73,14 @@ export function snapshotsEqual(
     const armor1 = snap1.armor.get(unit.id) || {};
     const armor2 = snap2.armor.get(unit.id) || {};
 
-    if (!armorEqual(armor1, armor2)) {
+    if (!recordEqual(armor1, armor2)) {
       return false;
     }
 
     const structure1 = snap1.structure.get(unit.id) || {};
     const structure2 = snap2.structure.get(unit.id) || {};
 
-    if (!structureEqual(structure1, structure2)) {
+    if (!recordEqual(structure1, structure2)) {
       return false;
     }
 

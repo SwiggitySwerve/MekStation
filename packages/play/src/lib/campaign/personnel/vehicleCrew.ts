@@ -18,6 +18,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { plural } from '@/utils/formatting/plural';
 
+import { roll2d6 } from '../utils/campaignDice';
 import { crewOf, withoutGoneCrew, type ISeatRoster } from './pilotSeats';
 
 const VEHICLE_TRADES: ReadonlySet<Role> = new Set([
@@ -201,7 +202,6 @@ export function rollWreckHits(
   random: () => number,
   advancedMedical: boolean,
 ): number {
-  const d6 = () => Math.floor(random() * 6) + 1;
-  if (d6() + d6() < 7) return 6;
+  if (roll2d6(random) < 7) return 6;
   return advancedMedical ? 1 + Math.floor(random() * 5) : 1;
 }

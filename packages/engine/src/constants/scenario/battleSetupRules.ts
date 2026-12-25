@@ -7,11 +7,13 @@ import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExpl
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import {
+  CORE_ARTILLERY,
   CORE_IMMOBILE_CHARGE,
   CORE_LEG_DAMAGE,
   CORE_SEATBELT,
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
+import { GHOST_TARGETS } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { PROBES_SEE_THROUGH_WOODS } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
@@ -89,6 +91,13 @@ export const EASIER_WATER: IBattleSetupRule = {
     "A 'Mech walks into water without a piloting roll and may run through water, still rolling when it runs in.",
 };
 
+export const EASIER_ARTILLERY: IBattleSetupRule = {
+  id: CORE_ARTILLERY,
+  label: 'Easier Long-Range Artillery',
+  description:
+    'Artillery fired at more than 17 hexes gets +4 to hit instead of +7, the same as at shorter range.',
+};
+
 export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
@@ -123,6 +132,7 @@ export const CORE_RULES: readonly IBattleSetupRule[] = [
   IMMOBILE_CHARGES,
   SIMPLER_SEATBELT,
   EASIER_WATER,
+  EASIER_ARTILLERY,
   BACKWARDS_BETWEEN_LEVELS,
   PRONE_ONE_ARM,
   ECM_ENDS_ONLY,
@@ -156,6 +166,13 @@ export const PROBES_THROUGH_WOODS: IBattleSetupRule = {
     "A shot through woods, or at a target in woods, gets -1 to hit when the shooter's active probe, or one in its C3 network, reaches the target and no enemy ECM is on the line.",
 };
 
+export const GHOST_TARGETS_OPTION: IBattleSetupRule = {
+  id: GHOST_TARGETS,
+  label: 'Ghost Targets',
+  description:
+    "Before anyone fires, an ECM suite or 7 tons of communications set to it, or a command console, may send false echoes to one unit within 6 hexes: +1 to hit a friend, or +1 on an enemy's own shots, up to +3. Each needs a piloting roll at +3. An active probe sees through them.",
+};
+
 export const FUEL_COUNTS: IBattleSetupRule = {
   id: FUEL_CONSUMPTION,
   label: 'Aircraft Burn Fuel',
@@ -168,6 +185,7 @@ export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
   CALLED_SHOTS_OPTION,
   PROBES_THROUGH_WOODS,
+  GHOST_TARGETS_OPTION,
   STARTING_FIRES,
   FUEL_COUNTS,
   USE_DESIGN_QUIRKS,

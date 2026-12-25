@@ -123,13 +123,6 @@ export function parseRoomCode(input: string): string | null {
 // =============================================================================
 
 /**
- * Get a description of the room code format for UI hints.
- */
-export function getRoomCodeHint(): string {
-  return `${ROOM_CODE_LENGTH} characters (letters and numbers)`;
-}
-
-/**
  * Get the placeholder pattern for room code input.
  */
 export function getRoomCodePlaceholder(): string {

@@ -113,18 +113,16 @@ export function movementDeclaredPayload(
     unitId,
   } = input;
   const mode = movementAnimationModeForType(movementType);
-  const conversionStepCount = normalizedConversionStepCount(
+  const conversionStepCount = normalizedStepCount(
     options?.conversionStepCount,
     options?.conversionMpCost,
   );
-  const conversionMpCost = normalizedConversionMpCost(
-    options?.conversionMpCost,
-  );
-  const altitudeControlStepCount = normalizedAltitudeControlStepCount(
+  const conversionMpCost = normalizedMpCost(options?.conversionMpCost);
+  const altitudeControlStepCount = normalizedStepCount(
     options?.altitudeControlStepCount,
     options?.altitudeControlMpCost,
   );
-  const altitudeControlMpCost = normalizedAltitudeControlMpCost(
+  const altitudeControlMpCost = normalizedMpCost(
     options?.altitudeControlMpCost,
   );
   const conversionSteps = buildConversionSteps(
@@ -271,7 +269,7 @@ export function createGoProneMovementDeclaredEvent(
   };
 }
 
-function normalizedConversionStepCount(
+function normalizedStepCount(
   stepCount: number | undefined,
   mpCost: number | undefined,
 ): number {
@@ -281,22 +279,7 @@ function normalizedConversionStepCount(
   return mpCost !== undefined && mpCost > 0 ? 1 : 0;
 }
 
-function normalizedConversionMpCost(mpCost: number | undefined): number {
-  if (mpCost === undefined || !Number.isFinite(mpCost)) return 0;
-  return Math.max(0, Math.floor(mpCost));
-}
-
-function normalizedAltitudeControlStepCount(
-  stepCount: number | undefined,
-  mpCost: number | undefined,
-): number {
-  if (stepCount !== undefined && Number.isFinite(stepCount)) {
-    return Math.max(0, Math.floor(stepCount));
-  }
-  return mpCost !== undefined && mpCost > 0 ? 1 : 0;
-}
-
-function normalizedAltitudeControlMpCost(mpCost: number | undefined): number {
+function normalizedMpCost(mpCost: number | undefined): number {
   if (mpCost === undefined || !Number.isFinite(mpCost)) return 0;
   return Math.max(0, Math.floor(mpCost));
 }

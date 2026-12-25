@@ -18,7 +18,6 @@
  */
 
 import type {
-  IRepairPartRequirement,
   IRepairTicket,
   RepairTicketKind,
 } from '@/types/campaign/RepairTicket';
@@ -30,7 +29,6 @@ import type {
 
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
-import { partIdFor } from '../partIdentity';
 import { isBeyondRepair } from './beyondRepair';
 import { armorPartOf, structurePartOf } from './locationParts';
 
@@ -79,27 +77,7 @@ export function estimateRepairHours(
       return HOURS_PER_AMMO_RESTOCK;
     case 'heat-recovery':
       return HOURS_PER_HEAT_RECOVERY;
-    default:
-      return 0;
   }
-}
-
-// =============================================================================
-// Salvage Pool (minimal shape — Sub-Branch 3a owns the real type)
-// =============================================================================
-
-/**
- * Minimal salvage pool shape for parts matching.
- *
- * Sub-Branch 3a (salvage rules engine) owns the canonical type. We
- * declare only what we need so the builder is self-contained.
- */
-export interface ISalvagePool {
-  readonly availableParts: ReadonlyArray<{
-    readonly partId: string;
-    readonly quantity: number;
-    readonly inventoryId: string;
-  }>;
 }
 
 // =============================================================================
@@ -319,57 +297,4 @@ export function buildTicketsFromUnitState(
   }
 
   return tickets;
-}
-
-// =============================================================================
-// Parts Matching
-// =============================================================================
-
-/**
- * Try to match a single ticket's part requirements against a salvage pool.
- *
- * Returns a new ticket with `partsRequired[i].matched` set where the
- * salvage pool has enough quantity. Does NOT mutate the input ticket
- * or the pool; ticket immutability is preserved.
- *
- * If no salvage pool is provided (e.g., Sub-Branch 3a hasn't shipped
- * yet), returns the ticket unchanged.
- */
-export function matchPartsAgainstSalvage(
-  ticket: IRepairTicket,
-  salvagePool: ISalvagePool | undefined,
-): IRepairTicket {
-  if (!salvagePool || salvagePool.availableParts.length === 0) {
-    return ticket;
-  }
-
-  const matchedParts: IRepairPartRequirement[] = ticket.partsRequired.map(
-    (req) => {
-      if (req.matched) return req;
-      const candidate = salvagePool.availableParts.find(
-        (p) =>
-          partIdFor(p.partId) === partIdFor(req.partId) &&
-          p.quantity >= req.quantity,
-      );
-      if (!candidate) return req;
-      return {
-        ...req,
-        matched: true,
-        matchedFromInventoryId: candidate.inventoryId,
-      };
-    },
-  );
-
-  // If at least one previously-unmatched part is now matched and all
-  // requirements are now satisfied, advance status from parts-needed
-  // to queued. Otherwise leave the status untouched.
-  const allMatched = matchedParts.every((p) => p.matched);
-  const nextStatus =
-    ticket.status === 'parts-needed' && allMatched ? 'queued' : ticket.status;
-
-  return {
-    ...ticket,
-    partsRequired: matchedParts,
-    status: nextStatus,
-  };
 }

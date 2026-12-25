@@ -1,4 +1,3 @@
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   GameEventType,
   GameSide,
@@ -7,17 +6,9 @@ import {
   type IGameSession,
   type IGameUnit,
   type IWeaponAttack,
-  MovementType,
   RangeBracket,
 } from '@/types/gameplay';
 
-import {
-  addC3Network,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
-} from '../c3Network';
-import { buildDefaultComponentDamageState } from '../gameSessionAttackResolutionHelpers';
 import {
   advancePhase,
   createGameSession,
@@ -69,22 +60,6 @@ function buildMediumLaserAttack(): readonly IWeaponAttack[] {
       shortRange: 3,
       mediumRange: 6,
       longRange: 9,
-    } as unknown as IWeaponAttack,
-  ];
-}
-
-function buildSemiGuidedLRMAttack(): readonly IWeaponAttack[] {
-  return [
-    {
-      weaponId: 'lrm-10-1',
-      weaponName: 'LRM 10',
-      ammoType: 'semi-guided-lrm-10',
-      damage: 10,
-      heat: 4,
-      minRange: 6,
-      shortRange: 7,
-      mediumRange: 14,
-      longRange: 21,
     } as unknown as IWeaponAttack,
   ];
 }

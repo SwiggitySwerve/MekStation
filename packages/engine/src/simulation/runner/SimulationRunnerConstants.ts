@@ -1,6 +1,5 @@
 import type { IComponentDamageState } from '@/types/gameplay';
 
-import { ENGINE_HIT_HEAT } from '@/constants/heat';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 
 // Engine ceiling for any single battle. Earlier this was 10, which capped
@@ -12,7 +11,6 @@ export const MAX_TURNS = 100;
 export const DEFAULT_TONNAGE = 65;
 export const DEFAULT_PILOTING = 5;
 export const DEFAULT_GUNNERY = 4;
-export const ENGINE_HEAT_PER_CRITICAL = ENGINE_HIT_HEAT;
 export const LETHAL_PILOT_WOUNDS = 6;
 export {
   BASE_HEAT_SINKS,

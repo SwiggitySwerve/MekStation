@@ -106,10 +106,10 @@ describe('backfillLegacyRosterUnitRefs', () => {
       readiness: 'Ready',
     } as unknown as IRosterUnitProjection;
 
-    const backfilled = backfillLegacyRosterUnitRefs(
-      [missingVariant, missingBothLabels],
-      { log: false },
-    );
+    const backfilled = backfillLegacyRosterUnitRefs([
+      missingVariant,
+      missingBothLabels,
+    ]);
 
     // 'Atlas AS7-D' embeds no template label or "NNt" marker; both units pass
     // through unbackfilled but intact.

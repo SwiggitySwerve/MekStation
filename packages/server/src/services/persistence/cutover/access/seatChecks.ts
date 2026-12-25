@@ -6,7 +6,7 @@
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
-import { TACTICAL_SEAT_LIMIT } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { TACTICAL_SEAT_LIMIT } from '@/lib/events/storeCapabilityPorts';
 
 import {
   integer,

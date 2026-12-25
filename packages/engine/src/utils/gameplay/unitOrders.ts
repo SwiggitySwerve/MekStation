@@ -5,6 +5,7 @@ import {
   UNIT_ORDERS,
   type IGameEvent,
   type IGameSession,
+  type IGameState,
   type IHexGrid,
   type IUnitGameState,
   type UnitOrder,
@@ -36,6 +37,11 @@ import {
   intactECMSuites,
   type ECMMode,
 } from './electronicWarfare';
+import {
+  choosesGhostTarget,
+  ghostTargetSwitches,
+  isGhostTargetMode,
+} from './electronicWarfare/ghostTargets';
 import { createEventBase } from './gameEvents/base';
 import {
   getActivePhaseUnitId,
@@ -43,7 +49,12 @@ import {
   PHASE_LOCK_EVENTS,
 } from './gameSessionActivation';
 import { appendEvent, passPhaseActivation } from './gameSessionCore';
-import { carriesSuicideImplants, infantryKind } from './infantry/identity';
+import { GHOST_TARGET_GEAR_NAME } from './ghostTargetState';
+import {
+  carriesSuicideImplants,
+  infantryKind,
+  isDetonationOrder,
+} from './infantry/identity';
 import { livingTroopers } from './infantry/smallUnitLocations';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
@@ -58,6 +69,9 @@ const ECM_ORDER_MODES = {
   eccm: 'eccm',
   'ecm-eccm': 'ecm-eccm',
   'ecm-off': 'off',
+  'ghost-targets': 'ghost',
+  'ecm-ghost': 'ecm-ghost',
+  'eccm-ghost': 'eccm-ghost',
 } as const satisfies Partial<Record<UnitOrder, ECMMode>>;
 
 const ECM_MODE_NAMES: Readonly<Record<ECMMode, string>> = {
@@ -65,6 +79,9 @@ const ECM_MODE_NAMES: Readonly<Record<ECMMode, string>> = {
   eccm: 'ECCM',
   'ecm-eccm': 'ECM & ECCM',
   off: 'Off',
+  ghost: 'Ghost Targets',
+  'ecm-ghost': 'ECM & Ghost Targets',
+  'eccm-ghost': 'ECCM & Ghost Targets',
 };
 
 const RANGE_NAMES: Readonly<Record<VariableRangeMode, string>> = {
@@ -93,13 +110,26 @@ function isECMOrder(order: UnitOrder): order is keyof typeof ECM_ORDER_MODES {
  * here all the same, and so is "ECM & ECCM", which an Angel suite alone has
  * under that option (Entity.java:14738-14744). A Nova CEWS has no ECCM
  * (Entity.java:14726), and a suite is not switched off under stealth armor that
- * is on or going on (ServerHelper.java:444-453).
+ * is on or going on (ServerHelper.java:444-453). With the rule "Ghost Targets"
+ * an Angel suite makes them beside its field and another suite in place of it
+ * (Entity.java:14752-14762).
  */
-function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
+function mayOrderECMMode(
+  { ghostTargets }: IGameState,
+  unit: IUnitGameState,
+  mode: ECMMode,
+): boolean {
   const [suite] = intactECMSuites(unit);
   if (!suite || unit.shutdown) return false;
   if (mode === (unit.pendingECMMode ?? ecmSuiteMode(unit, suite))) return false;
-  if (mode === 'eccm') return !/nova|ncews/i.test(suite.sourceEquipmentId);
+  const nova = /nova|ncews/i.test(suite.sourceEquipmentId);
+  if (mode === 'eccm') return !nova;
+  if (isGhostTargetMode(mode))
+    return (
+      ghostTargets === true &&
+      !nova &&
+      (suite.type === 'angel') === (mode !== 'ghost')
+    );
   if (mode === 'ecm-eccm') return suite.type === 'angel';
   return !(
     mode === 'off' &&
@@ -149,11 +179,13 @@ function mayOrderInActivation(
     !unit ||
     status !== GameStatus.Active ||
     PHASE_LOCK_EVENTS[phase] === undefined ||
-    isActivationComplete(unit)
+    isActivationComplete(unit) ||
+    choosesGhostTarget(log, unitId)
   ) {
     return false;
   }
-  if (isECMOrder(order)) return mayOrderECMMode(unit, ECM_ORDER_MODES[order]);
+  if (isECMOrder(order))
+    return mayOrderECMMode(log.currentState, unit, ECM_ORDER_MODES[order]);
   if (isRangeOrder(order))
     return (
       hasQuirk(
@@ -279,6 +311,16 @@ export function giveUnitOrder(
     !isInFlight(unit) &&
     deriveTargetIsAirborne(unit) === true;
   if (flying && !dice) return session;
+  // Ordered before the activation passes, as a shot is: the last unit to act
+  // reveals the attacks of the phase, and this is one of them.
+  if (isDetonationOrder(order))
+    return passPhaseActivation(
+      appendEvent(
+        session,
+        orderEvent(session, session.events.length, unitId, order),
+      ),
+      unitId,
+    );
   const acted =
     isECMOrder(order) ||
     isRangeOrder(order) ||
@@ -330,6 +372,21 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   if (unit.searchlight)
     lines.push(`Searchlight: ${SEARCHLIGHT_NAMES[unit.searchlight]}`);
   if (unit.isIlluminated) lines.push('Lit by a Searchlight');
+  for (const gear of ghostTargetSwitches(unit)) {
+    const on = unit.ghostTargetSwitches?.[gear] === true;
+    const next = unit.pendingGhostTargetSwitches?.[gear] ?? on;
+    if (on || next)
+      lines.push(
+        `${GHOST_TARGET_GEAR_NAME[gear]}: ${on ? 'Ghost Targets' : 'Command'}` +
+          (next === on
+            ? ''
+            : `, ${next ? 'Ghost Targets' : 'Command'} from next turn`),
+      );
+  }
+  if (unit.ghostTargetCover)
+    lines.push(`Ghost Targets: +${unit.ghostTargetCover} to hit it this turn`);
+  if (unit.ghostTargetJamming)
+    lines.push(`Jammed: +${unit.ghostTargetJamming} on its shots this turn`);
   if (unit.isDodging) lines.push('Dodging');
   if (unit.clearingJams) lines.push('Clearing a Jam');
   const demolition = demolitionStatus(unit);

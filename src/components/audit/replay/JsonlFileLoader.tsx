@@ -20,6 +20,7 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { Button, Notice } from '@/components/ui';
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
+import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
 // Public types
@@ -225,7 +226,7 @@ export function JsonlFileLoader({
             </span>
           </div>
           <span className="text-text-theme-muted block text-xs">
-            {eventCount ?? 0} events
+            {plural(eventCount ?? 0, 'event')}
             {typeof minTurn === 'number' && typeof maxTurn === 'number'
               ? `, turns ${minTurn}–${maxTurn}`
               : ''}
