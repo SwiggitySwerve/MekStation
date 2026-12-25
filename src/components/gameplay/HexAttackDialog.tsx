@@ -36,10 +36,11 @@ import {
   type IHexAttackPreview,
   type IHexWeaponOption,
 } from '@/utils/gameplay/hexAttack';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { hexTargetKinds } from '@/utils/gameplay/hexTarget';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { REASON_COPY } from './PhysicalAttackPanel.helpers';
@@ -55,6 +56,9 @@ const ROUND_OPTIONS = [
   ['standard', 'Standard'],
   ['homing', 'Homing'],
 ] as const;
+
+/** The answer that names no unit. */
+const NEAREST = '';
 
 /** What the title and the button say. */
 const ORDER_LABEL: Record<HexTargetKind, { title: string; fire: string }> = {
@@ -146,6 +150,7 @@ export function HexAttackDialog({
   const [chosenKind, setChosenKind] = useState<HexTargetKind | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [wantsHoming, setWantsHoming] = useState(false);
+  const [chosenMark, setChosenMark] = useState(NEAREST);
   const [chosenStrike, setChosenStrike] = useState<string | null>(null);
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
@@ -153,6 +158,7 @@ export function HexAttackDialog({
     kind === 'artillery' &&
     hasHomingRounds(session.currentState.units[attackerId]?.ammoState);
   const homing = choosesRounds && wantsHoming;
+  const marks = homing ? enemiesNear(session, grid, hex, attackerId) : [];
 
   const preview = previewHexAttack({
     session,
@@ -202,6 +208,7 @@ export function HexAttackDialog({
       targetKind: kind,
       weaponIds: strike ? [...weaponIds, strike.id] : weaponIds,
       ...(homing && { homing }),
+      ...(homing && chosenMark !== NEAREST && { homingTargetId: chosenMark }),
       ...(keepsFiring && { keepsFiring }),
     });
     onClose();
@@ -256,6 +263,19 @@ export function HexAttackDialog({
             chosen={homing ? 'homing' : 'standard'}
             onChoose={(each) => setWantsHoming(each === 'homing')}
           />
+        )}
+        {marks.length > 1 && (
+          <>
+            <p className="text-text-theme-primary text-sm">
+              If TAG Marks Several Units, Follow
+            </p>
+            <Choices
+              label="Unit to Follow"
+              options={[[NEAREST, 'Nearest to This Hex'], ...marks]}
+              chosen={chosenMark}
+              onChoose={setChosenMark}
+            />
+          </>
         )}
         {preview.blocked ? (
           <p role="status" className="text-text-theme-primary text-sm">
@@ -366,6 +386,27 @@ export function HexAttackDialog({
 
 function homingHint(indirect: boolean): string {
   return `The round hits an enemy unit marked by TAG ${indirect ? 'in the turn it lands' : 'this turn'}, up to ${HOMING_RADIUS} hexes from this hex. Without a mark it does nothing.`;
+}
+
+/** The enemies the player sees that a homing round at this hex could follow. */
+function enemiesNear(
+  session: IGameSession,
+  grid: IHexGrid,
+  hex: IHexCoordinate,
+  attackerId: string,
+): readonly (readonly [id: string, name: string])[] {
+  const side = session.currentState.units[attackerId]?.side;
+  return Object.values(viewerKnownSessionUnits(session, grid))
+    .filter(
+      (unit) =>
+        unit.side !== side &&
+        getUnitOperability(unit).onField &&
+        hexDistance(unit.position, hex) <= HOMING_RADIUS,
+    )
+    .map(({ id }) => [
+      id,
+      session.units.find((unit) => unit.id === id)?.name ?? id,
+    ]);
 }
 
 /** Artillery lists artillery and the other targets list the other guns. */

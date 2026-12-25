@@ -1,6 +1,5 @@
 /**
- * The field vocabulary a campaign conflict decision is made in
- * (umbrella task 8.4).
+ * The field vocabulary a campaign conflict decision is made in.
  *
  * `Campaign Conflict Resolution Is Command-Based` turns on whether a
  * stale command's "declared affected fields" collide with the facts that

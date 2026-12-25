@@ -123,7 +123,7 @@ export function rollInitiative<Log extends ICombatLog>(
   if (isFreeForAll(battleSides(session.currentState.units)))
     return recordFreeForAllInitiative(session, diceRoller);
 
-  // Per `add-quick-resolve-monte-carlo`: accept an injectable D6 roller
+  // Accept an injectable D6 roller
   // so the Monte Carlo wrapper can drive initiative deterministically
   // from a SeededRandom. Default preserves prior behavior (Math.random).
   const rollFor = (side: GameSide) =>

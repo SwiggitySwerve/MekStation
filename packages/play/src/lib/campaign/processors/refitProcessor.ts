@@ -2,8 +2,8 @@
  * Refit Day Processor — day-pipeline integration
  *
  * Advances each `in-progress` refit order on the campaign by the day's
- * available tech-hours, mirroring how repair tickets are worked
- * (`add-campaign-refit-and-prestige` design D5). An order gets no hours while
+ * available tech-hours, mirroring how repair tickets are worked.
+ * An order gets no hours while
  * parts it ordered have not arrived (`refitDelivery.ts`). When a refit's
  * `hoursCompleted` reaches its `estimatedHours` the order completes: the
  * unit's repair limits and any damage still to repair move to the order's

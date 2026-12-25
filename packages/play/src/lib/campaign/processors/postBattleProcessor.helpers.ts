@@ -50,17 +50,14 @@ import { damagedPartsAfterRefit } from '../refit/refitDamagedParts';
 import { recoverWreck } from '../repair/beyondRepair';
 import { createDailyRandom } from '../utils/campaignRng';
 
-// =============================================================================
 // Pilot Application
-// =============================================================================
 
 /**
  * Map a pilot's tactical-side `PilotFinalStatus` onto the campaign-side
  * `CampaignPilotStatus`.
  *
  * Wounded with `wounds >= 5` escalates to `Critical` so the lossy
- * Critical→Wounded round-trip the legacy bridge introduced is fixed
- * (see PR4 of `wire-iperson-hard-cutover` regression test). Active
+ * Critical→Wounded round-trip the legacy bridge introduced is fixed. Active
  * returns null because we want to *preserve* the existing roster entry
  * status (the pilot may have been on extended recovery before the
  * battle and a clean Active flip would lose that context).
@@ -97,7 +94,7 @@ function pilotFinalToRosterStatus(
 /**
  * Apply a single unit delta's pilot effects.
  *
- * Per PR4 of `wire-iperson-hard-cutover`: returns a per-pilot patch the
+ * Returns a per-pilot patch the
  * caller commits via `applyPilotPatches`. The personnel Map is gone.
  *
  * XP: `battleXP` ignores the vault pilot, so a roster entry earns the same XP
@@ -254,9 +251,7 @@ export function applyPilotDelta(context: {
   };
 }
 
-// =============================================================================
 // Unit Combat-State Application
-// =============================================================================
 
 /** A delta location whose value was not a finite number and was not written. */
 export interface ISkippedNonFiniteLocation {
@@ -555,9 +550,7 @@ export function isLostOnField(
   );
 }
 
-// =============================================================================
 // Contract Application
-// =============================================================================
 
 /** Contract progression and kill XP both use the recorded player's result. */
 export function playerWon(outcome: ICombatOutcome): boolean {
@@ -658,7 +651,7 @@ export function applyContractDelta(
   const updated = moved.mission;
   missions.set(updated.id, updated);
 
-  // Per `wire-encounter-to-campaign-round-trip` Wave 5 §9: a flip
+  // A flip
   // from a non-terminal status (Active / Pending) to any terminal one
   // (Success / Partial / Failed) signals contract fulfillment.
   // Status that didn't change at all does NOT publish — re-runs are

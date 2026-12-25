@@ -24,7 +24,7 @@ import { type IAITierResourceParameters } from './AITierRegistry';
  * `remainingHpFraction` defaults to 1.0 when the battle did not record the
  * armor its units opened with.
  *
- * Per `add-ai-resource-planning` (A2) design D3: when `resource` carries a
+ * When `resource` carries a
  * non-zero `critSeekingWeight`, an ADDITIVE crit-seeking term is added —
  * proportional to the target's structural exposure (stripped armour, prior
  * internal damage). When `resource` is omitted or its `critSeekingWeight`
@@ -73,7 +73,7 @@ export function scoreTarget(
 }
 
 /**
- * Per `add-ai-resource-planning` (A2) design D3: a target's structural
+ * A target's structural
  * exposure in `[0, 1]` — a measure of how reachable a crippling critical
  * hit is.
  *

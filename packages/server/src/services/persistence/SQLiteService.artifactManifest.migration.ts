@@ -1,6 +1,5 @@
 /**
- * Affected-artifact manifest storage (add-authoritative-history-branches
- * task 2.3; design D2).
+ * Affected-artifact manifest storage.
  *
  * Before a candidate may activate, the authority has to know what
  * activating it would INVALIDATE - the replays, exports, checkpoints and

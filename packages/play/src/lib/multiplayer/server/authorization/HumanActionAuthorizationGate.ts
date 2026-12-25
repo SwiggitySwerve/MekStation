@@ -1,5 +1,5 @@
 /**
- * Human command and read authorization gate (authority-audit PR 3).
+ * Human command and read authorization gate.
  *
  * THE single application chokepoint before a human-initiated entrypoint
  * reaches authority or storage services. Every later surface (timeline,
@@ -18,7 +18,7 @@
  * do the same on any viewer they receive; property reads are not
  * authorization.
  *
- * Auth-vs-infra split (preserved from PR 2): membership source
+ * Auth-vs-infra split: membership source
  * infrastructure failures propagate as MembershipSourceUnavailableError.
  * Resolver integrity failures propagate as AuthorizedViewerError.
  * Human-facing refusals are HumanActionAuthorizationError.

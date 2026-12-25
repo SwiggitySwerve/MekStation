@@ -1,5 +1,5 @@
 /**
- * Durable campaign-session restart fields (umbrella task 9.1 remainder).
+ * Durable campaign-session restart fields.
  *
  * Role, revocation, acknowledgement cursor, and force ownership already
  * live in their own tables. What a restart still forgot is the pair the
@@ -9,7 +9,7 @@
  * These are SESSION facts, not per-participant ones. Putting them on
  * `campaign_session_participant` would copy the same counter onto every
  * seat and invite those copies to diverge. Readiness itself stays a
- * computed projection from live state (#1381); this row only remembers
+ * computed projection from live state; this row only remembers
  * the revision and branch a restart must recompute against.
  *
  * ADDITIVE ONLY: no foreign keys into campaigns, matches, or

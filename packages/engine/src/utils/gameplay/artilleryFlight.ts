@@ -295,7 +295,7 @@ export function strikeWithHomingRound<Log extends IHexFireLog>(
     hasGunneryAptitude(units[attackerId]?.abilities),
   ).total;
   const { toHitNumber } = HOMING_TO_HIT;
-  const target = homingTarget(units, attackerId, hex);
+  const target = homingTarget(units, attackerId, hex, shot.homingTargetId);
   const payload: IHexAttackResolvedPayload = {
     attackerId,
     hex,

@@ -1,6 +1,5 @@
 /**
- * Combat command decision seam (adopt-combat-event-journal-authority
- * task 2.2 / design D1).
+ * Combat command decision seam.
  *
  * Builds a scratch InteractiveSession on the live battle's state, which
  * the engine never edits in place, threads the same seeds the host was bootstrapped with,

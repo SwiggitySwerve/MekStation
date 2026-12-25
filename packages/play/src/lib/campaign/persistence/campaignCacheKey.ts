@@ -1,5 +1,5 @@
 /**
- * The identity of a cached campaign copy (task 1.3; design D2).
+ * The identity of a cached campaign copy.
  *
  * Client storage is a cache, never a source. A cache needs an identity,
  * or "is this copy the same thing the server has?" can only be guessed
@@ -20,7 +20,7 @@
 
 /** What a cached copy claims to be. */
 export interface ICampaignCacheKey {
-  /** The hosting server instance that wrote it (D2). */
+  /** The hosting server instance that wrote it. */
   readonly instanceId: string | null;
   /** Monotonic write version of the record it was taken from. */
   readonly revision: number;

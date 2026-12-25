@@ -2,7 +2,7 @@
  * Aerospace Unit Interfaces
  *
  * Defines interfaces for aerospace fighters, conventional fighters, and small craft.
- * Extended by add-aerospace-construction to include construction-time types.
+ * Includes construction-time types.
  */
 
 import type { IMountedWeaponQuirks } from '@/types/equipment/MountedEquipment';
@@ -14,9 +14,7 @@ import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces
 import { UnitType } from './BattleMechInterfaces';
 export { AerospaceArc } from './AerospaceArcTypes';
 
-// ============================================================================
 // Aerospace Sub-Type Discriminant
-// ============================================================================
 
 /**
  * Aerospace chassis sub-type used to discriminate construction rules.
@@ -28,9 +26,7 @@ export enum AerospaceSubType {
   SMALL_CRAFT = 'SmallCraft',
 }
 
-// ============================================================================
 // Aerospace Engine Type (construction-canonical)
-// ============================================================================
 
 /**
  * Engine types legal for aerospace construction.
@@ -45,9 +41,7 @@ export enum AerospaceEngineType {
   FUEL_CELL = 'FuelCell',
 }
 
-// ============================================================================
 // Small Craft Crew Interface
-// ============================================================================
 
 /**
  * Crew and quarters breakdown for small craft construction.
@@ -64,9 +58,7 @@ export interface ISmallCraftCrew {
   readonly quartersTons: number;
 }
 
-// ============================================================================
 // Aerospace Equipment
-// ============================================================================
 
 /**
  * Aerospace-mounted equipment item
@@ -82,9 +74,7 @@ export interface IAerospaceMountedEquipment extends IUnitMountedEquipmentIdentit
   readonly linkedAmmoId?: string;
 }
 
-// ============================================================================
 // Aerospace Fighter Interface
-// ============================================================================
 
 /**
  * Cockpit type for aerospace fighters
@@ -142,9 +132,7 @@ export interface IAerospace extends IAerospaceUnit, IFighterFields {
   readonly hasEjectionSeat: boolean;
 }
 
-// ============================================================================
 // Conventional Fighter Interface
-// ============================================================================
 
 /**
  * Conventional fighter engine type
@@ -181,9 +169,7 @@ export interface IConventionalFighter extends IAerospaceUnit, IFighterFields {
   readonly isSupportVehicle?: boolean;
 }
 
-// ============================================================================
 // Small Craft Interface
-// ============================================================================
 
 /**
  * Small craft-mounted equipment item
@@ -238,10 +224,6 @@ export interface ISmallCraft extends IAerospaceUnit {
    */
   readonly armorTonnage?: number;
 }
-
-// ============================================================================
-// Type Guards
-// ============================================================================
 
 /**
  * Check if unit is an aerospace fighter

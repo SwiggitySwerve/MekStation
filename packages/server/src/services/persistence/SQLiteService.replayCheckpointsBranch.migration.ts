@@ -3,8 +3,7 @@ import type Database from 'better-sqlite3';
 import { keepTriggersAndIndexes, rebuildTable, tableSql } from './sqliteSchema';
 
 /**
- * Lift the checkpoint cache's root-branch pin (umbrella task 16.2, Seam
- * C1b).
+ * Lift the checkpoint cache's root-branch pin.
  *
  * Migration 10 wrote `CHECK (branch_id = 'root')` on `replay_checkpoints`
  * deliberately: it mirrored the journal's own root pin, so a checkpoint

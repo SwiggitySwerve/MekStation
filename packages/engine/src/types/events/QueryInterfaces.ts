@@ -6,9 +6,7 @@
 import type { EventCategory, IEventContext } from './BaseEventInterfaces';
 import type { ISequenceRange, ITimeRange } from './ChunkInterfaces';
 
-// =============================================================================
 // Query Filters
-// =============================================================================
 
 /**
  * Filters for querying events.
@@ -63,9 +61,7 @@ export interface IEventQueryOptions {
   readonly sort?: IQuerySort;
 }
 
-// =============================================================================
 // Query Results
-// =============================================================================
 
 /**
  * Result of an event query.

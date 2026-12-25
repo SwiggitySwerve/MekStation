@@ -25,10 +25,6 @@ import { type D6Roller, dicePair, roll2d6 } from '../diceTypes';
 import { facingToAngle, hexAngle, hexEquals } from '../hexMath';
 import { AerospaceAttackDirection } from './state';
 
-// ============================================================================
-// Types
-// ============================================================================
-
 /**
  * Board-evaluated divided-bearing preference (`LosEffects.dividedLeftBetter`,
  * `Entity.java:13435-13457`):
@@ -87,9 +83,7 @@ export interface IGroundedDropshipHitResult {
   readonly spheroidDirectionRoll?: number;
 }
 
-// ============================================================================
 // Validation helpers (fail closed; never invent missing facts)
-// ============================================================================
 
 function assertValidCoord(coord: IHexCoordinate, label: string): void {
   if (
@@ -146,9 +140,7 @@ function drawValidatedD6(d6Roller: D6Roller, label: string): number {
   return value;
 }
 
-// ============================================================================
 // Shape helper
-// ============================================================================
 
 /**
  * Derive explicit DropShip hull shape (`isSpheroid`) from a known motion type.
@@ -163,9 +155,7 @@ export function resolveDropshipIsSpheroid(
   return undefined;
 }
 
-// ============================================================================
 // Incoming side (`ComputeSideTable.java:138`, `Entity.java:13419-13520`)
-// ============================================================================
 
 /**
  * Compute the incoming attack side against a grounded DropShip's center hex
@@ -225,9 +215,7 @@ export function resolveGroundedDropshipIncomingDirection(
   return AerospaceAttackDirection.FRONT;
 }
 
-// ============================================================================
 // Small Craft / DropShip 2d6 hit location chart (`SmallCraft.java:487-633`)
-// ============================================================================
 
 /** The totals two six-sided dice can show. */
 type SmallCraftRoll = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
@@ -325,9 +313,7 @@ export function resolveSmallCraftHitLocationArc(
   }
 }
 
-// ============================================================================
 // Primary grounded DropShip hit-location owner
-// ============================================================================
 
 /**
  * Resolve a grounded DropShip weapon hit (`HIT_NORMAL`) deterministically.

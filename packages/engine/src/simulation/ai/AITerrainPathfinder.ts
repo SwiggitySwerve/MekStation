@@ -8,11 +8,8 @@
  * sequence — so the AI move scorer can prefer a destination reached cheaply
  * over an equivalent destination reached through a wasteful route.
  *
- * The API surface (`IAIPath`, `IAIPathfindRequest`, `findPath`,
- * `findAllPaths`) is FROZEN by `add-ai-terrain-aware-movement` design D2.
- * Later Wave 2 changes (A2 resource planning, A3a coordination, A3b
- * objectives, A4 advanced systems) author against this signature — it must
- * not change.
+ * The API surface (`IAIPath`, `IAIPathfindRequest`, `findPath`, `findAllPaths`)
+ * is FROZEN. Other AI code authors against this signature — it must not change.
  *
  * Implementation is uniform-cost (Dijkstra) search over hex neighbors with
  * edge weight = the terrain movement cost of the hex being entered. Ties
@@ -278,7 +275,7 @@ function pathFromSweep(
  * budget. The origin-to-itself request returns a zero-cost reachable path
  * with an empty hex list.
  *
- * FROZEN API — `add-ai-terrain-aware-movement` design D2.
+ * FROZEN API.
  */
 export function findPath(request: IAIPathfindRequest): IAIPath {
   const { grid, origin, destination, movementType, capability } = request;
@@ -310,7 +307,7 @@ export function findPath(request: IAIPathfindRequest): IAIPath {
  * for that same destination — both reconstruct from the same uniform-cost
  * search.
  *
- * FROZEN API — `add-ai-terrain-aware-movement` design D2.
+ * FROZEN API.
  */
 export function findAllPaths(
   grid: IHexGrid,
