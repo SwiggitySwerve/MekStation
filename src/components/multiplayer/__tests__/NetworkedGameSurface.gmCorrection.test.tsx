@@ -1,10 +1,11 @@
 /** The host GM's value corrections on the hosted battle surface. */
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { DamageEntry } from '@/components/gameplay/TacticalActionDock/TacticalActionDock.gmDamageEntry';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import {
@@ -13,9 +14,11 @@ import {
   type IGameEvent,
   type IGameSession,
   type IGmCorrectionAppliedPayload,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
 import {
   advancePhase,
@@ -96,6 +99,7 @@ function surface(
     playerId?: string;
     status?: 'ready' | 'paused';
     spectator?: boolean;
+    onPreviewRewind?: () => Promise<{ kind: 'unavailable' }>;
   } = {},
 ) {
   return (
@@ -269,15 +273,16 @@ it.each([
   expect(screen.getByLabelText('Heat')).toHaveValue(9);
 });
 
-it('offers only hits that can be taken back, and sends the one chosen', async () => {
+it('offers the critical hits, says why one stays, and sends the one chosen', async () => {
   const user = userEvent.setup();
   const ready = battle();
   const hits = [
-    ['engine', 'Engine'],
-    ['weapon', 'Medium Laser'],
-    ['weapon', 'Medium Laser'],
+    ['player-1', 'weapon', 'Medium Laser'],
+    ['opponent-1', 'cockpit', 'Cockpit'],
+    ['opponent-1', 'weapon', 'Medium Laser'],
+    ['opponent-1', 'weapon', 'Medium Laser'],
   ].map(
-    ([componentType, componentName], index) =>
+    ([unitId, componentType, componentName], index) =>
       ({
         id: `hit-${index}`,
         gameId: ready.id,
@@ -287,7 +292,7 @@ it('offers only hits that can be taken back, and sends the one chosen', async ()
         sequence: ready.events.length + index,
         type: GameEventType.CriticalHitResolved,
         payload: {
-          unitId: 'opponent-1',
+          unitId,
           location: 'left_arm',
           slotIndex: index,
           componentType,
@@ -301,27 +306,57 @@ it('offers only hits that can be taken back, and sends the one chosen', async ()
   const session = hits.reduce((log, hit) => appendEvent(log, hit), ready);
   const { rerender } = render(surface(session.events));
   await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(
-    screen.getByLabelText('Correction'),
-    'Lost Equipment',
-  );
-  const list = screen.getByLabelText('Equipment');
-  expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
-    'Choose Equipment',
-    'Marauder: Medium Laser, Left Arm (2), turn 1',
-    'Marauder: Medium Laser, Left Arm, turn 1',
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Critical Hit');
+  const unit = screen.getByLabelText('Unit');
+  expect(Array.from(unit.children, ({ textContent }) => textContent)).toEqual([
+    'Marauder',
+    'Atlas',
   ]);
+  const list = screen.getByLabelText('Critical Hit');
+  expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
+    'Choose Critical Hit',
+    'Medium Laser, Left Arm (2), turn 1',
+    'Medium Laser, Left Arm, turn 1',
+    'Cockpit, Left Arm, turn 1',
+  ]);
+  // Another unit's hit is not carried over.
+  await user.selectOptions(list, 'Cockpit, Left Arm, turn 1');
+  await user.selectOptions(unit, 'Atlas');
+  expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
+    'Choose Critical Hit',
+    'Medium Laser, Left Arm, turn 1',
+  ]);
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Choose the critical hit to take back.',
+  );
+  await user.selectOptions(unit, 'Marauder');
   const apply = screen.getByRole('button', { name: 'Correct' });
+  expect(screen.getByText('What it destroyed works again.')).toBeVisible();
+  await user.selectOptions(list, 'Cockpit, Left Arm, turn 1');
+  const status = screen.getByTestId('gm-correction-status');
+  const stays =
+    'A cockpit hit kills whoever sits there. A correction does not undo that.';
+  const onPreviewRewind = async () => ({ kind: 'unavailable' }) as const;
+  expect(status.textContent).toBe(stays);
+  rerender(surface(session.events, { onPreviewRewind }));
+  expect(status.textContent).toBe(
+    `${stays} Use Rewind Battle to go back to before the hit.`,
+  );
+  // A host who only watches has no Rewind Battle.
+  rerender(surface(session.events, { onPreviewRewind, spectator: true }));
+  expect(screen.getByTestId('gm-correction-status').textContent).toBe(stays);
+  rerender(surface(session.events));
+  expect(screen.queryByText('What it destroyed works again.')).toBeNull();
   expect(apply).toBeDisabled();
-  await user.selectOptions(list, 'Marauder: Medium Laser, Left Arm, turn 1');
+  await user.selectOptions(list, 'Medium Laser, Left Arm, turn 1');
   await user.click(apply);
   const correction = {
     family: 'equipment',
     unitId: 'opponent-1',
-    hitSequence: hits[1].sequence,
+    hitSequence: hits[2].sequence,
     location: 'left_arm',
     componentName: 'Medium Laser',
-    componentDamage: { weaponsDestroyed: ['laser-2'] },
+    componentDamage: { weaponsDestroyed: ['laser-3'] },
     gear: {},
     slots: [],
   } as const;
@@ -335,10 +370,89 @@ it('offers only hits that can be taken back, and sends the one chosen', async ()
   );
   expect(
     Array.from(
-      screen.getByLabelText('Equipment').children,
+      screen.getByLabelText('Critical Hit').children,
       ({ textContent }) => textContent,
     ),
-  ).toEqual(['Choose Equipment', 'Marauder: Medium Laser, Left Arm, turn 1']);
+  ).toEqual([
+    'Choose Critical Hit',
+    'Medium Laser, Left Arm, turn 1',
+    'Cockpit, Left Arm, turn 1',
+  ]);
+});
+
+it.each([
+  [
+    'a dead trooper',
+    {
+      unitType: UnitType.BATTLE_ARMOR,
+      battleArmorInit: { squadSize: 2, armorPointsPerTrooper: 5 },
+      armorByLocation: { trooper_1: 5, trooper_2: 5 },
+      structureByLocation: { trooper_1: 1, trooper_2: 1 },
+    },
+    async (user: UserEvent) => {
+      await user.selectOptions(screen.getByLabelText('Trooper'), 'Trooper 2');
+      await user.selectOptions(screen.getByLabelText('Condition'), 'Dead');
+      expect(screen.getByLabelText('Armor')).toHaveValue(0);
+    },
+    { location: 'trooper_2', armor: 0, structure: 0 },
+  ],
+  [
+    'the integrity of an aircraft',
+    {
+      unitType: UnitType.AEROSPACE,
+      aerospaceInit: {
+        maxSI: 6,
+        armorByArc: { nose: 9, aft: 4 },
+        heatSinks: 10,
+        fuelPoints: 400,
+        safeThrust: 5,
+        maxThrust: 8,
+      },
+      armorByLocation: { nose: 9, aft: 4 },
+      structureByLocation: { si: 6 },
+    },
+    async (user: UserEvent) => {
+      await user.selectOptions(screen.getByLabelText('Location'), 'Aft');
+      const integrity = screen.getByLabelText('Structural Integrity');
+      await user.clear(integrity);
+      await user.type(integrity, '3');
+    },
+    { location: 'aft', armor: 4, structure: 3 },
+  ],
+])('sets %s', async (_, held, fill, values) => {
+  const user = userEvent.setup();
+  render(surface(battle(held).events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Damage');
+  await fill(user);
+  await user.click(screen.getByRole('button', { name: 'Correct' }));
+  expect(toServerIntent(onSendGameIntent.mock.calls.flat().at(-1)!)).toEqual({
+    kind: 'GmCorrection',
+    correction: { family: 'damage', unitId: 'player-1', ...values },
+  });
+});
+
+it('asks only for the troopers of a platoon', () => {
+  const { currentState } = battle({
+    armorByLocation: { platoon: 0 },
+    structureByLocation: { platoon: 28 },
+  });
+  const unit = {
+    ...currentState.units['player-1'],
+    combatState: { kind: 'platoon', state: { startingTroopers: 28 } },
+  } as unknown as IUnitGameState;
+  const onChange = jest.fn();
+  render(<DamageEntry unit={unit} onChange={onChange} />);
+  expect(screen.queryByLabelText('Armor')).not.toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText('Troopers'), {
+    target: { value: '12' },
+  });
+  expect(onChange).toHaveBeenLastCalledWith({
+    family: 'damage-critical',
+    unitId: 'player-1',
+    armor: { platoon: 0 },
+    structure: { platoon: 12 },
+  });
 });
 
 it('corrects an attack of this turn, and says beforehand what changes', async () => {
@@ -438,8 +552,8 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
 
 it.each([
   ['Attack', /^No attack of this turn can be corrected\./],
-  ['Lost Equipment', /^No equipment of this battle can be restored\./],
-  ['Damage', /^Damage can be corrected only on BattleMechs and vehicles\./],
+  ['Critical Hit', /^No critical hit of this battle can be taken back\./],
+  ['Damage', /^Select a unit that has armor or troopers\./],
   ['Heat or Ammo', /^Change a value to correct it\.$/],
 ])('says once why there is nothing to correct: %s', async (kind, reason) => {
   const user = userEvent.setup();

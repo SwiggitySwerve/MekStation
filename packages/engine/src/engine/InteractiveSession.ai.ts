@@ -161,6 +161,7 @@ function runInteractiveSessionMovementAI(
       unitSide !== context.side ||
       unit.destroyed ||
       swarmHostId(unit) !== undefined ||
+      unit.cameOffHost ||
       unit.layingCharges !== undefined ||
       isHeldByChainWhip(unit) ||
       isActivationComplete(unit)

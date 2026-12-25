@@ -1,10 +1,9 @@
 /**
  * FacingPicker
  *
- * Per `add-combat-phase-ui-flows`: six-way facing chooser shown after
- * the player picks a destination hex. Each button selects one of the
- * six hex facings (N, NE, SE, S, SW, NW). Clicking a button calls
- * `onSelect(facing)` so the parent can stash it on the in-progress
+ * Six-way facing chooser shown after the player picks a destination hex. Each
+ * button selects one of the six hex facings (N, NE, SE, S, SW, NW). Clicking a
+ * button calls `onSelect(facing)` so the parent can stash it on the in-progress
  * `plannedMovement` plan.
  *
  * Layout: arranged in a 3-column rosette so the spatial relation to a

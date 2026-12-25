@@ -51,6 +51,7 @@ import {
 } from '@/components/gameplay/turnSequence/turnPresentation';
 import { VolleyReview } from '@/components/gameplay/turnSequence/TurnReadout';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { Notice } from '@/components/ui';
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { useHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
@@ -455,6 +456,7 @@ function NetworkedBattle({
   const recorded = useHexMapStateFromEvents(
     known ? NO_EVENTS : mirrorEvents,
     Infinity,
+    mirrorSession?.currentState,
   );
   const hexMapState = known ?? recorded;
   const commandResults = useMemo(
@@ -593,12 +595,17 @@ function NetworkedBattle({
   const paused = interactionPaused;
   const pauseNotice = paused ? pausedInfo : null;
   const isPlayerTurn = ownership.canAct;
+  // During a pause the overlay says who hosts, not the notice over the board.
+  const hostNews =
+    pauseNotice && intentError?.kind === IntentNoticeKind.HostChanged
+      ? intentError.reason
+      : undefined;
   const pauseOverlay = pauseNotice && (
     <MatchPauseOverlay info={pauseNotice} seats={seats}>
-      {intentError?.kind === IntentNoticeKind.HostChanged && (
-        <p role="status" className="mt-2 text-sm font-medium text-amber-200">
-          {intentError.reason}
-        </p>
+      {hostNews && (
+        <Notice tone="info" className="mt-2">
+          {hostNews}
+        </Notice>
       )}
       {hostPlayerId === playerId && (
         <AwaitedSeatActions
@@ -660,7 +667,7 @@ function NetworkedBattle({
     crew.gate === commandGate
       ? turnInstruction(state, localSide)
       : undefined;
-  const error = intentError && (
+  const error = intentError && !hostNews && (
     <IntentErrorToast
       kind={intentError.kind}
       code={intentError.code}
@@ -768,6 +775,7 @@ function NetworkedBattle({
           unitNames={unitNames}
           paused={paused || status !== 'ready'}
           hidden={seesAll}
+          canRewind={playsAsHost && rewind.ask !== undefined}
           onCorrect={(corrections) =>
             onSendGameIntent(gmCorrectionIntent(playerId, corrections))
           }

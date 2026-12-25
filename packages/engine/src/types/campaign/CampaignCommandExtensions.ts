@@ -68,7 +68,7 @@ export interface ICampaignCommandExtensions {
    */
   readonly activeContract?: ICampaignActiveContract;
 
-  /** Current unit-market offers, refreshed monthly by `unitMarketProcessor`. */
+  /** Current unit-market offers, refreshed monthly by the `unit-market` day processor. */
   readonly unitMarket?: readonly IUnitMarketOffer[];
 
   /** Bought units that have not arrived yet. */

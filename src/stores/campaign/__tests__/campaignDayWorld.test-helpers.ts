@@ -206,7 +206,7 @@ export async function buildDayWorld(
   useCampaignRosterStore.getState().addPilot(options.rosterEntry(pilotId));
   const pilot = serverPilot(pilotId);
   if (!pilot) throw new Error(`expected pilot ${pilotId} in SQLite`);
-  usePilotStore.setState({ pilots: [pilot] });
+  usePilotStore.setState({ pilots: [pilot], vaultLoaded: true });
   if (mode !== 'single') {
     installCampaignPersistenceWiring();
     useCampaignPersistenceStore.getState().markDirty();

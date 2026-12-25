@@ -1,10 +1,9 @@
 /**
  * WeaponSelector
  *
- * Per `add-combat-phase-ui-flows`: list of the attacker's weapons in
- * the Attack-phase action panel. Each row exposes a checkbox so the
- * player can multi-select which weapons to fire this round, plus
- * status badges for "Destroyed", "No ammo", and "Out of range".
+ * List of the attacker's weapons in the Attack-phase action panel. Each row
+ * exposes a checkbox so the player can multi-select which weapons to fire this
+ * round, plus status badges for "Destroyed", "No ammo", and "Out of range".
  *
  * Selection is propagated up via `onToggle` so the parent (the action
  * panel wrapper) can call `useGameplayStore.togglePlannedWeapon`.
@@ -41,10 +40,9 @@ export function WeaponSelector({
       .reduce((sum, w) => sum + w.heat, 0);
   }, [weapons, selectedWeaponIds]);
 
-  // Per `add-attack-phase-ui` task 3.1: the Weapons list is collapsible
-  // so the action panel stays compact when the player has already
-  // finalized their selection. Default is open — critical target info
-  // must not hide itself on first render.
+  // The Weapons list is collapsible so the action panel stays compact when the
+  // player has already finalized their selection. Default is open — critical
+  // target info must not hide itself on first render.
   const [expanded, setExpanded] = useState(true);
 
   if (weapons.length === 0) {

@@ -146,6 +146,19 @@ function reload(): void {
   getCampaignStore();
 }
 
+/**
+ * 3.1 million characters that packing leaves as long. The browser stores a
+ * waiting log packed, and this one still needs all of its room.
+ */
+const UNPACKABLE = (() => {
+  let state = 1;
+  const next = () => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state.toString(36).slice(-5).padStart(5, '0');
+  };
+  return Array.from({ length: 620_000 }, next).join('');
+})();
+
 /** The result of a battle of twelve, as large as the browser stored one. */
 function largeOutcome(matchId: string): ICombatOutcome {
   const { report } = outcome;
@@ -157,7 +170,7 @@ function largeOutcome(matchId: string): ICombatOutcome {
     type: 'filler',
     turn: 1,
     phase: 'end',
-    payload: { text: 'x'.repeat(3_100_000) },
+    payload: { text: UNPACKABLE },
   };
   return {
     ...outcome,

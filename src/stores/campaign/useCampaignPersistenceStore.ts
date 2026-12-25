@@ -48,6 +48,7 @@ import {
   lifecycleRulesRequestHeaders,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { withoutUnreadRecords } from '@/lib/campaign/salvage/unreadSalvageRecords';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
@@ -85,6 +86,7 @@ import { updateSeatTrades } from './campaignSeatTrades';
 import {
   getCampaignStoreForRoster,
   installServerCampaign,
+  installWaitingResults,
   rehydrateStoredCampaign,
 } from './campaignStoreAccessor';
 import {
@@ -174,7 +176,8 @@ export interface ICampaignSaveOptions {
 }
 
 interface CampaignPersistenceActions {
-  loadCampaign: (id: string) => Promise<boolean>;
+  /** An aborted `signal` ends the read of the record as a failed load. */
+  loadCampaign: (id: string, signal?: AbortSignal) => Promise<boolean>;
   adoptLegacyCampaign: () => Promise<boolean>;
   saveCampaign: (
     options?: ICampaignSaveOptions,
@@ -517,6 +520,21 @@ function writeLiveCampaign(
   }
   const store = getCampaignStoreForRoster();
   store?.getState().switchCampaign(campaign, pendingSource);
+}
+
+/**
+ * A waiting result whose log this browser can no longer read is the server's
+ * again, before the copy that holds it is judged or saved.
+ */
+function takeReadableLogs({ campaignId, body }: SerializedCampaign): void {
+  const live = readLiveCampaign();
+  if (live?.id !== campaignId) return;
+  const pendingBattleOutcomes = withReadableLogs(
+    live.pendingBattleOutcomes,
+    body.pendingBattleOutcomes,
+  );
+  if (pendingBattleOutcomes !== live.pendingBattleOutcomes)
+    installWaitingResults({ ...live, pendingBattleOutcomes });
 }
 
 function preserveGuestCoopSession(
@@ -866,10 +884,14 @@ async function putLiveCampaign(
  * path a load uses - same route, same no-store policy - instead of
  * opening a second read surface that could drift from it.
  */
-function fetchCampaignRecord(id: string): Promise<Response> {
+function fetchCampaignRecord(
+  id: string,
+  signal?: AbortSignal,
+): Promise<Response> {
   return fetch(`/api/campaigns/${encodeURIComponent(id)}`, {
     cache: 'no-store',
     headers: lifecycleRulesRequestHeaders(),
+    signal,
   });
 }
 
@@ -1238,9 +1260,10 @@ function startLoad(
   set: PersistenceSet,
   get: PersistenceGet,
   id: string,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   loadGeneration += 1;
-  const load = runLoad(set, get, id);
+  const load = runLoad(set, get, id, undefined, false, signal);
   inFlightLoad = load;
   return load.finally(() => {
     if (inFlightLoad === load) {
@@ -1254,9 +1277,9 @@ function loadCampaignAction(
   set: PersistenceSet,
   get: PersistenceGet,
 ): CampaignPersistenceStore['loadCampaign'] {
-  return (id: string) => {
+  return (id, signal) => {
     restartSaveRetries();
-    return startLoad(set, get, id);
+    return startLoad(set, get, id, signal);
   };
 }
 
@@ -1279,13 +1302,14 @@ async function runLoad(
   id: string,
   guard?: () => boolean,
   refresh = false,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   const current = guard ?? (() => true);
   {
     if (!current()) return false;
     if (!guard) dispatchSaveEvent(set, { type: 'operation-started' });
     try {
-      const response = await fetchCampaignRecord(id);
+      const response = await fetchCampaignRecord(id, signal);
       if (!current()) return false;
       if (response.status === 404) {
         // Not every missing record is an error. A campaign the browser
@@ -1335,6 +1359,7 @@ async function runLoad(
           rehydrateStoredCampaign();
         });
       }
+      takeReadableLogs(migrated);
       // The roster stored beside the campaign can be older than the server's.
       if (!guard && rosterCopyLag() === 'server')
         restoreRosterProjection(id, migrated.body.rosterProjection);
