@@ -46,6 +46,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
 - **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
 - **A friend at home may join a battle** (24 December 2026), with the known limits: the host turns it on, a code is needed, the connection is not encrypted.
+- **The home door during a battle** (25 December 2026). On the host's own computer the present or the first host may open it with a new code. The first host may take the role back after 60 seconds, only while the present host is away. While a battle runs only its players get in; a friend whose browser lost its sign-in stays out. Built.
 - **An imported export file takes control of its solo campaigns** (24 December 2026), in the desktop app only. The old computer keeps its own copy.
 - **Lost troopers are replaced by unnamed replacements** (24 December 2026), bought between battles. A trooper has no name or record.
 - **Units per hex follow MegaMek** (24 December 2026): two per side and four in all, with its exceptions. Two 'Mechs never share a hex unless grappled. When a hex gets too full, the unit that came last leaves, where MegaMek rolls a die (chosen by an agent).
@@ -67,6 +68,16 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again.
 - **A finished battle is copied in full to a friend's device** (25 December 2026), also when it hid something, such as mines that never went off. Nothing hidden leaves the leading device before the end. Built; both devices need this version.
 - **Only a player with a seat may file a co-op proposal** (25 December 2026). Knowing the match is not enough. Built.
+- **One repair job per spot** (25 December 2026), done as far as the parts in stock allow, as in MekHQ.
+- **The promotion bonus against leaving is a campaign option** (25 December 2026), off for new campaigns. Campaigns that exist keep the bonus.
+- **The host alone may settle a co-op battle without playing it** (25 December 2026). Guests see the result.
+- **An old campaign without a shared log gets one when it is next opened** (25 December 2026), after a backup of the save.
+- **While nobody hosts a shared campaign, another profile on the host's own computer may still change it** (25 December 2026). To be looked at again before play with strangers.
+- **The match server may answer "sign-in refused"** (25 December 2026), so the page stops trying and asks the player to sign in again.
+- **A home battle can be opened again while it runs** (25 December 2026). On the host's own computer the present or the first host may open it to the home network again, with a new code. The first host may take the lead back after 60 seconds, only while the present host is away. While the battle runs, only its players get in. A friend whose browser lost its sign-in stays out; letting the host confirm them would be a new way to sign in and needs its own answer.
+- **Six more aircraft loads are sold to campaigns** (25 December 2026), with MegaMek's values: the small and the large fuel-air bomb, the rocket launcher pod, the TAG pod, the air-to-air Arrow and the Light Air-to-Air Missile.
+- **"(AI)" marks the player's side's units that the computer plays on the battle map's name plates** (25 December 2026).
+- **A game master who only watches may go back in a battle with hidden information** (25 December 2026). They are warned first, everybody is told, and each side sees only what it had seen at that moment.
 
 ## Gun emplacements are for look-up only
 
@@ -83,6 +94,7 @@ Later the same day the owner also approved the 106 buildings and 32 handheld wea
 - **No backups in the desktop app.** 25 October 2026: "I would guess that we don't need to be making backups and just have things saved properly the first time inside the app ecosystem". On 22 December 2026 the owner chose "Remove, add export": remove the feature, add a plain "Export Data", and leave existing backup files alone. _Source:_ `PROGRESS.md` and `units.json`, `DESKTOP-DATA-OWN-2`, `DESKTOP-DATA-EXPORT-1`.
 - **Several windows, one state.** 25 October 2026: "We should be able to open multiple windows and have the same state registered and available at all times to interact with different sections if needed. Not blocking". _An agent added:_ until it is built, a save from a window without the session token is refused with a clear reason and unsaved changes are kept. _Source:_ `units.json`, `ownerRuling20261025ReleaseBlockingSet`, decision 6.
 - **An unsaved draft goes when its customizer tab is closed** (25 December 2026), after the app has asked about the unsaved changes. Built.
+- **The browser's draft of a unit without unsaved changes may be deleted when the unit is closed** (25 December 2026). Only that unit's draft, and not while another window has it open.
 
 ## Customizer
 
@@ -102,7 +114,7 @@ Later the same day the owner also approved the 106 buildings and 32 handheld wea
 Answers of 22 December 2026. The result is described in [Packages](../packages/README.md).
 
 - **One repository, four packages.** Only the 3D models have a repository of their own.
-- **Unit and equipment data stays in Git** until the packages exist, and is then decided again. The packages now exist; this has not been asked again.
+- **Unit and equipment data stays in this repository.** Decided again on 25 December 2026, now that the packages exist.
 - **When a package may get its own repository.** All of these, measured over 60 days: at least 80% of the pull requests that touch it touch no other package; fewer than two breaking interface changes a month; its tests pass from a clean clone with nothing else present; something outside this app wants to use it. _From the plan the owner agreed to._
 
 ## Old records
@@ -162,3 +174,4 @@ Answers of 25 December 2026.
 - **Finished migrations may be tidied** if every old database still ends the same. Built once, for the database clean-up (#4035); the yes covered that change only.
 - **The clean-up job may delete GitHub's build caches of finished branches.** Built.
 - **The 58 old branches that were never merged stay for now.**
+- **Type-only imports in all of `src/`** (`verbatimModuleSyntax`, about 700 files) may be written by a tool at the very end, after the large files are split, when no other work is open.

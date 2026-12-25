@@ -35,6 +35,20 @@ const COMBAT_LOCATIONS = new Set<string>([
   'center_leg',
 ]);
 
+const LEG_ACTUATORS: ReadonlySet<ActuatorType | undefined> = new Set([
+  ActuatorType.HIP,
+  ActuatorType.UPPER_LEG,
+  ActuatorType.LOWER_LEG,
+  ActuatorType.FOOT,
+]);
+
+/**
+ * Whether a hit on this actuator asks for a piloting roll. A quad's front legs
+ * are kept as arms, so the location does not tell.
+ */
+export const isLegActuator = (type: ActuatorType | undefined): boolean =>
+  LEG_ACTUATORS.has(type);
+
 export function applyActuatorHit(
   slot: ICriticalSlotEntry,
   unitId: string,
@@ -69,12 +83,7 @@ export function applyActuatorHit(
       : {}),
   };
 
-  if (
-    actuatorType === ActuatorType.HIP ||
-    actuatorType === ActuatorType.UPPER_LEG ||
-    actuatorType === ActuatorType.LOWER_LEG ||
-    actuatorType === ActuatorType.FOOT
-  ) {
+  if (isLegActuator(actuatorType)) {
     const modifier =
       actuatorType === ActuatorType.HIP
         ? HIP_PSR_MODIFIER

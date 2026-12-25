@@ -877,6 +877,8 @@ export interface IUnitGameState {
   };
   /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
   readonly sitsOutPhase?: GamePhase;
+  /** Infantry that came off a living host this turn does nothing more in it. */
+  readonly cameOffHost?: boolean;
   /** The crew clears them this turn (`clearingTakesAttacks`). */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */

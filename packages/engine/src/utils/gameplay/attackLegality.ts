@@ -74,7 +74,8 @@ type AttackerInoperableReason =
   | 'ejected'
   | 'pilot_unconscious'
   | 'shutdown'
-  | 'clearing_jam';
+  | 'clearing_jam'
+  | 'came_off_host';
 
 interface IAttackerOperabilityCheck {
   readonly canAttack: boolean;
@@ -198,7 +199,9 @@ export function checkAttackerOperability(
         ? ['destroyed', 'is destroyed']
         : !lifecycle.crewConscious
           ? ['pilot_unconscious', 'has an unconscious pilot']
-          : ['shutdown', 'is shut down'];
+          : lifecycle.shutdown
+            ? ['shutdown', 'is shut down']
+            : ['came_off_host', 'came off its host this turn'];
   return {
     canAttack: false,
     inoperableReason,

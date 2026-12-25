@@ -21,6 +21,7 @@ const draw = (date: string, playerBV: number) =>
       createMission({ id: 'mission-1', name: 'Own engagement' }),
       date,
     ),
+    equipment: undefined,
     playerBV,
     playerUnits: 4,
     seed: 'campaign-1:mission-1',

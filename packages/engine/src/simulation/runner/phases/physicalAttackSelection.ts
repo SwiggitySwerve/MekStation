@@ -95,6 +95,7 @@ export function isInactivePhysicalAttackUnit(
     unit.hasEjected ||
     unit.shutdown ||
     clearingTakesAttacks(unit) ||
+    unit.cameOffHost === true ||
     !unit.pilotConscious
   );
 }
