@@ -364,15 +364,6 @@ export function concedeIntent(
 // =============================================================================
 
 /**
- * The engine-side concede uses `'player' | 'opponent'` literals; the
- * `IGameIntent` payload carries a `GameSide`. They are value-equal — the
- * enum members ARE those literals — so this is a safe narrowing.
- */
-function sideToWire(side: GameSide): 'player' | 'opponent' {
-  return side === GameSide.Opponent ? 'opponent' : 'player';
-}
-
-/**
  * Translate an `IGameIntent` into the server's `IIntentPayload` wire
  * shape. Returns `null` when the intent type is not one the Wave-3
  * server protocol accepts, or when the payload is structurally invalid
@@ -593,5 +584,5 @@ function toConcedeIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
   const { side } = payload;
   if (side !== GameSide.Player && side !== GameSide.Opponent) return null;
-  return { kind: 'Concede', side: sideToWire(side) };
+  return { kind: 'Concede', side };
 }

@@ -38,7 +38,10 @@ import {
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
-import { customResultRefusal } from '@/utils/gameplay/objectives/customVictory';
+import {
+  customResultRefusal,
+  type VictoryWinner,
+} from '@/utils/gameplay/objectives/customVictory';
 import { phaseOfMeleeOrder } from '@/utils/gameplay/physicalTiming';
 import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
@@ -108,7 +111,7 @@ export function parseCampaignAction(
     const refusal = customResultRefusal(
       session.currentState,
       action.side as GameSide | undefined,
-      action.winner as GameSide | 'draw' | null,
+      action.winner as VictoryWinner | null,
     );
     if (refusal) throw new CampaignActionRefused(refusal);
     return action;

@@ -35,6 +35,7 @@ import {
   bootstrapMultiplayerServer,
   getMatchHostRegistry,
 } from '@/lib/multiplayer/server/MatchHostRegistry';
+import { isMatchParticipant } from '@/lib/multiplayer/server/matchParticipant';
 
 // =============================================================================
 // Response types
@@ -95,16 +96,7 @@ async function handler(
       // but never its open-lobby invitee or spectator admission: neither
       // grants access to bootstrap positions/skills or campaign state.
       // The co-op GM is the host and need not occupy a playing seat.
-      const participant =
-        meta.hostPlayerId === auth.playerId ||
-        (meta.seats === undefined
-          ? meta.playerIds.includes(auth.playerId)
-          : meta.seats.some(
-              (seat) =>
-                seat.kind === 'human' &&
-                seat.occupant?.playerId === auth.playerId,
-            ));
-      if (!participant) {
+      if (!isMatchParticipant(meta, auth.playerId)) {
         throw new MatchNotFoundError(id);
       }
       const outcome =

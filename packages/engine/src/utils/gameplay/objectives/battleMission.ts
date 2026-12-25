@@ -23,6 +23,7 @@ import type {
 import type {
   IBattleMission,
   IBattleMissionSetting,
+  MissionSide,
 } from '@/types/scenario/BattleMission';
 import type {
   IObjectiveMarker,
@@ -48,16 +49,16 @@ export const CONTROL_RADIUS = 1;
 const BASE_HOLD_TURNS = 2;
 const EXIT_PERCENT = 66;
 
-const otherSide = (side: `${GameSide}`): `${GameSide}` =>
+const otherSide = (side: MissionSide): MissionSide =>
   side === 'player' ? 'opponent' : 'player';
 
 /** The board edge opposite a side's deployment row. */
-export function farEdge(side: `${GameSide}`): 'north' | 'south' {
+export function farEdge(side: MissionSide): 'north' | 'south' {
   return side === 'player' ? 'north' : 'south';
 }
 
 /** Points sit three fifths of the way from the middle to a side's own row. */
-function pointRow(side: `${GameSide}`, radius: number): number {
+function pointRow(side: MissionSide, radius: number): number {
   const row =
     side === 'player'
       ? Math.min(PLAYER_DEPLOY_ROW, radius)
@@ -68,7 +69,7 @@ function pointRow(side: `${GameSide}`, radius: number): number {
 function pointMarker(
   id: string,
   coord: IHexCoordinate,
-  owner: `${GameSide}`,
+  owner: MissionSide,
   holdTurnsRequired: number,
 ): IObjectiveMarker {
   return {
@@ -90,7 +91,7 @@ function missionPoints(
 ): IObjectiveMarker[] {
   const { radius } = grid.config;
   const taken = new Set<string>();
-  const place = (side: `${GameSide}`, across: number) => {
+  const place = (side: MissionSide, across: number) => {
     const r = pointRow(side, radius);
     const coord = clearHexNearest(
       grid,
@@ -229,7 +230,7 @@ export function advanceMajorityControl(
  */
 export function pointsThisTurn(
   objectives: Readonly<Record<string, IObjectiveMarker>>,
-  side: `${GameSide}`,
+  side: MissionSide,
 ): number {
   const markers = Object.values(objectives);
   const held = markers.filter(({ controlSide }) => controlSide === side);
@@ -291,7 +292,7 @@ export function exitProgress(state: Pick<IGameState, 'mission' | 'units'>): {
   };
 }
 
-const won = (side: `${GameSide}` | 'draw'): IObjectiveOutcome => ({
+const won = (side: MissionSide | 'draw'): IObjectiveOutcome => ({
   decided: true,
   winningSide:
     side === 'draw'
@@ -304,8 +305,8 @@ const won = (side: `${GameSide}` | 'draw'): IObjectiveOutcome => ({
 });
 
 function higherScore(
-  points: Readonly<Record<`${GameSide}`, number>>,
-): `${GameSide}` | 'draw' {
+  points: Readonly<Record<MissionSide, number>>,
+): MissionSide | 'draw' {
   if (points.player === points.opponent) return 'draw';
   return points.player > points.opponent ? 'player' : 'opponent';
 }
@@ -322,7 +323,7 @@ export function evaluateBattleMission(
   if (!mission) return null;
   const { kind, attacker } = mission;
   const defender = otherSide(attacker);
-  const gone = (side: `${GameSide}`) =>
+  const gone = (side: MissionSide) =>
     !hasReinforcementsComing(state, side) &&
     !Object.values(state.units).some(
       (unit) => `${unit.side}` === side && getUnitOperability(unit).onField,

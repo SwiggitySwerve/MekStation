@@ -4,7 +4,10 @@
  */
 
 import type { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-import type { IBattleMission } from '@/types/scenario/BattleMission';
+import type {
+  IBattleMission,
+  MissionSide,
+} from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import type {
@@ -33,10 +36,12 @@ import type {
 } from './GameSessionAttackEvents';
 import type {
   GamePhase,
+  DuelSide,
   GameSide,
   GameStatus,
   LockState,
   MoraleLevel,
+  SideRecord,
 } from './GameSessionCoreTypes';
 import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
 import type { IGameEvent } from './GameSessionStatusEvents';
@@ -1053,8 +1058,8 @@ export interface IGameState {
   readonly customVictory?: { readonly description?: string };
   /** The custom objective result one side claims, until the other answers. */
   readonly victoryProposal?: {
-    readonly by: GameSide;
-    readonly winner: GameSide | 'draw';
+    readonly by: DuelSide;
+    readonly winner: DuelSide | 'draw';
   };
   /**
    * What the battle is fought over, from the opening. Absent: the enemy force.
@@ -1071,7 +1076,7 @@ export interface IGameState {
     Record<string, { readonly turn: number; readonly unit: IUnitGameState }>
   >;
   /** Victory points so far, in a battle for control points. */
-  readonly victoryPoints?: Readonly<Record<`${GameSide}`, number>>;
+  readonly victoryPoints?: Readonly<Record<MissionSide, number>>;
   /** Only in a fogged battle's view on a player's device. */
   readonly fogView?: IFogViewState;
   /** Game ID */
@@ -1086,6 +1091,8 @@ export interface IGameState {
   readonly initiativeWinner?: GameSide;
   /** Side that moves first this turn */
   readonly firstMover?: GameSide;
+  /** Free-for-all battles only: every side, first to act first, this turn. */
+  readonly sideOrder?: readonly GameSide[];
   /** Index of next unit to act (for alternating phases) */
   readonly activationIndex: number;
   /** Per-unit states */
@@ -1128,7 +1135,7 @@ export interface IGameState {
    * deterministically by replaying the event log. Independent of
    * campaign-layer morale (`Contract Morale Tracking`) — D3.
    */
-  readonly battleMorale?: Record<GameSide, MoraleLevel>;
+  readonly battleMorale?: SideRecord<MoraleLevel>;
   /**
    * Optional battle-wide electromagnetic interference condition. Initiative
    * consumes this only where a source-backed rule names EMI explicitly.
@@ -1172,7 +1179,7 @@ export interface IGameSession {
   /** Network guest peer id for P2P sessions; absent/null until joined */
   readonly guestPeerId?: string | null;
   /** Peer id that controls each side in networked sessions */
-  readonly sideOwners?: Readonly<Record<GameSide, string>> | null;
+  readonly sideOwners?: Readonly<SideRecord<string>> | null;
 }
 
 /**

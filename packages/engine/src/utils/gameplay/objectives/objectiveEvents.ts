@@ -271,7 +271,7 @@ export function runObjectiveControlPass(
   }
 
   if (state.mission?.kind === 'control_points') {
-    for (const side of [GameSide.Player, GameSide.Opponent]) {
+    for (const side of [GameSide.Player, GameSide.Opponent] as const) {
       const points = pointsThisTurn(nextObjectives, side);
       if (points === 0) continue;
       const payload: IVictoryPointsScoredPayload = { side, points, turn };

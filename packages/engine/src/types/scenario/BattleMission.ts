@@ -3,7 +3,10 @@
  * a way through, a convoy or points that pay each turn. The rule that judges it
  * is `utils/gameplay/objectives/battleMission.ts`.
  */
-import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import type { ObjectiveSide } from './ScenarioObjectives';
+
+/** Every mission sets one side against one other. */
+export type MissionSide = Exclude<ObjectiveSide, 'neutral'>;
 
 export const BATTLE_MISSION_KINDS = [
   'base',
@@ -25,14 +28,14 @@ export const ENCOUNTER_MISSION_KINDS = [
 export interface EncounterMission {
   readonly kind: (typeof ENCOUNTER_MISSION_KINDS)[number];
   /** Who takes the base or breaks through. */
-  readonly attacker: `${GameSide}`;
+  readonly attacker: MissionSide;
 }
 
 /** What a battle setup asks for. */
 export interface IBattleMissionSetting {
   readonly kind: BattleMissionKind;
   /** Who takes the base, breaks through or brings the convoy across. */
-  readonly attacker: `${GameSide}`;
+  readonly attacker: MissionSide;
   /** The units that are the convoy. */
   readonly convoy?: readonly string[];
 }
@@ -48,6 +51,6 @@ export interface IBattleMissionExit {
 /** The mission as the opening of a battle records it. */
 export interface IBattleMission {
   readonly kind: BattleMissionKind;
-  readonly attacker: `${GameSide}`;
+  readonly attacker: MissionSide;
   readonly exit?: IBattleMissionExit;
 }

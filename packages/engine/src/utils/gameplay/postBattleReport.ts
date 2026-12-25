@@ -19,6 +19,7 @@ import type {
 import type { BattleResult } from '@/types/gameplay/BattleResult';
 
 import { GameEventType } from '@/types/gameplay';
+import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
 import { missionResult } from '@/utils/gameplay/objectives/battleMissionText';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
 import { recordedCustomVictory } from '@/utils/gameplay/objectives/customVictory';
@@ -213,13 +214,24 @@ export function crippleEndLabel(
   return result === 'defeat' ? 'Your Force Crippled' : 'Enemy Force Crippled';
 }
 
+/** With more than two sides no single concession ends the battle. */
+export function freeForAllEndLabel(
+  report: Pick<IPostBattleReport, 'reason' | 'units'>,
+): string | null {
+  return report.reason === 'concede' && isFreeForAll(battleSides(report.units))
+    ? DESTRUCTION_LABEL.victory
+    : null;
+}
+
 /** The result line of a whole report. */
 export function battleEndLabel(
-  report: EndedReport,
+  report: EndedReport & Pick<IPostBattleReport, 'units'>,
   result: BattleResult = 'victory',
 ): string {
   return (
-    crippleEndLabel(report, result) ?? victoryReasonLabel(report.reason, result)
+    crippleEndLabel(report, result) ??
+    freeForAllEndLabel(report) ??
+    victoryReasonLabel(report.reason, result)
   );
 }
 

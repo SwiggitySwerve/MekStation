@@ -38,6 +38,7 @@ import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { FogDetail } from '@/types/gameplay/FogView';
+import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
@@ -67,7 +68,7 @@ export type { MatchStatus };
  */
 export interface ISideAssignment {
   readonly playerId: string;
-  readonly side: 'player' | 'opponent';
+  readonly side: `${GameSide}`;
 }
 
 /**

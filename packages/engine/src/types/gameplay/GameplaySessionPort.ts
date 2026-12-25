@@ -1,6 +1,7 @@
 import type { IGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
 
 import type {
+  DuelSide,
   GameSide,
   IEncounterMeta,
   IGameCreatedPayload,
@@ -33,7 +34,7 @@ export interface IGameplaySessionIntents {
   /** A custom objective's result; see `objectives/customVictory.ts`. */
   declareResult(
     by: GameSide | undefined,
-    winner: GameSide | 'draw' | null,
+    winner: DuelSide | 'draw' | null,
   ): void;
   declareWithdrawal(
     unitId: string,

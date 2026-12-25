@@ -46,9 +46,12 @@ export function DeclareResultControl({
   const state = session.currentState;
   if (!state.customVictory || state.status !== GameStatus.Active) return null;
   const ruling = authority === 'ruling';
-  const enemy = side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
+  const [own, enemy] =
+    side === GameSide.Player
+      ? ([GameSide.Player, GameSide.Opponent] as const)
+      : ([GameSide.Opponent, GameSide.Player] as const);
   const choices: readonly (readonly [VictoryWinner, string])[] = [
-    [side, ruling ? 'Player Side Won' : 'Your Side Won'],
+    [own, ruling ? 'Player Side Won' : 'Your Side Won'],
     [enemy, ruling ? 'Opposing Side Won' : 'Enemy Won'],
     ['draw', 'Draw'],
   ];

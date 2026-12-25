@@ -42,6 +42,7 @@ import {
   MovementType,
   TokenUnitType,
 } from '@/types/gameplay';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -150,7 +151,8 @@ function legacyUnitIdsFromEvent(event: IGameEvent): readonly string[] {
 }
 
 function syntheticUnitForId(id: string): IGameUnit {
-  const side = id.startsWith('opponent-') ? GameSide.Opponent : GameSide.Player;
+  const side =
+    ALL_GAME_SIDES.find((each) => id.startsWith(`${each}-`)) ?? GameSide.Player;
   return {
     id,
     name: id,

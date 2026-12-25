@@ -18,6 +18,7 @@ import { MatchFacts } from '@/components/multiplayer/MatchFacts';
 import {
   objectiveConfig,
   objectiveLabel,
+  playedObjective,
 } from '@/components/multiplayer/matchObjective';
 import { MechPickerDialog } from '@/components/multiplayer/MechPickerDialog';
 import { SeatPilotDialog } from '@/components/multiplayer/SeatPilotDialog';
@@ -43,6 +44,7 @@ import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
+  canHideInformation,
   hiddenInformationOf,
   hiddenInformationSummary,
 } from '@/utils/gameplay/hiddenInformation';
@@ -93,12 +95,14 @@ export default function ChooseUnitsPage(): React.ReactElement {
     Object.keys(draft.conditions ?? {}).length > 0
       ? battleConditions(draft.conditions ?? {})
       : undefined;
-  const hidden = hiddenInformationOf(draft.hiddenInformation ?? '');
+  const hidden = hiddenInformationOf(
+    canHideInformation(layout) ? (draft.hiddenInformation ?? '') : '',
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<{
     readonly slotIds: readonly string[];
     readonly title: string;
-    readonly side: 'player' | 'opponent';
+    readonly side: IMatchRosterSeatRow['side'];
   } | null>(null);
   const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>(
     {},
@@ -223,7 +227,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
             teamSize(defaultSeats(layout)),
             `Map Radius ${mapRadius} Hexes`,
             `${turnLimit} Turns`,
-            objectiveLabel(draft.objective),
+            objectiveLabel(playedObjective(draft)),
             ...(customObjective ? [customObjective] : []),
             ...changedRuleLabels(optionalRules),
             ...(minefields ? [minefieldSummary(minefields) ?? ''] : []),
@@ -263,7 +267,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
       {picking && (
         <MechPickerDialog
           title={picking.title}
-          side={picking.side}
+          side={picking.side === 'player' ? 'player' : 'opponent'}
           family={family}
           setFamily={setFamily}
           mechs={units}

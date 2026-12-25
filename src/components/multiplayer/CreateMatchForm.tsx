@@ -22,9 +22,15 @@ import {
 } from '@/constants/scenario/battleSetupRules';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
-import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 import {
+  defaultSeats,
+  hasTwoSides,
+  HOSTED_LAYOUTS,
+} from '@/types/multiplayer/Lobby';
+import {
+  canHideInformation,
   HIDDEN_INFORMATION_HELP,
+  HIDDEN_INFORMATION_NEEDS_TWO_SIDES,
   HIDDEN_INFORMATION_OPTIONS,
 } from '@/utils/gameplay/hiddenInformation';
 import {
@@ -34,8 +40,10 @@ import {
 
 import {
   CUSTOM_OBJECTIVE,
+  OBJECTIVE_NEEDS_TWO_SIDES,
   OBJECTIVE_OPTIONS,
   objectiveSummary,
+  playedObjective,
 } from './matchObjective';
 import { teamSize } from './teamSize';
 
@@ -56,7 +64,7 @@ const LAYOUT_OPTIONS = HOSTED_LAYOUTS.map((layout) => {
   const seats = defaultSeats(layout);
   return {
     value: layout,
-    label: `${teamSize(seats)} (${seats.length} Seats)`,
+    label: `${layout.startsWith('ffa') ? 'Free-for-All' : teamSize(seats)} (${seats.length} Seats)`,
   };
 });
 
@@ -77,6 +85,8 @@ export function CreateMatchForm({
   secondary,
 }: ICreateMatchFormProps): React.ReactElement {
   const { layout, mapRadius, turnLimit, optionalRules } = draft;
+  const canHide = canHideInformation(layout);
+  const objective = playedObjective(draft);
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
       key={rule.id}
@@ -142,14 +152,19 @@ export function CreateMatchForm({
         id="cm-objective"
         label="Objective"
         description={
-          <span className="text-sm">{objectiveSummary(draft.objective)}</span>
+          <span className="text-sm">
+            {hasTwoSides(layout)
+              ? objectiveSummary(objective)
+              : OBJECTIVE_NEEDS_TWO_SIDES}
+          </span>
         }
         variant="compact"
-        value={draft.objective ?? ''}
+        disabled={!hasTwoSides(layout)}
+        value={objective}
         onChange={(e) => onChange({ objective: e.target.value })}
         options={OBJECTIVE_OPTIONS}
       />
-      {draft.objective === CUSTOM_OBJECTIVE && (
+      {objective === CUSTOM_OBJECTIVE && (
         <Input
           id="cm-customObjective"
           label="Objective Description"
@@ -179,9 +194,16 @@ export function CreateMatchForm({
       <Select
         id="cm-hiddenInformation"
         label="Hidden Information"
-        description={<span className="text-sm">{HIDDEN_INFORMATION_HELP}</span>}
+        description={
+          <span className="text-sm">
+            {canHide
+              ? HIDDEN_INFORMATION_HELP
+              : HIDDEN_INFORMATION_NEEDS_TWO_SIDES}
+          </span>
+        }
         variant="compact"
-        value={draft.hiddenInformation ?? ''}
+        disabled={!canHide}
+        value={canHide ? (draft.hiddenInformation ?? '') : ''}
         onChange={(e) => onChange({ hiddenInformation: e.target.value })}
         options={[...HIDDEN_INFORMATION_OPTIONS]}
       />

@@ -79,6 +79,7 @@ import {
   type AltitudeDirection,
 } from '@/utils/gameplay/movement/altitudeOrder';
 import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
+import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
 import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
@@ -1103,7 +1104,7 @@ export class InteractiveSession
   /** Claims, agrees, refuses or rules a custom objective's result. */
   declareResult = (
     by: GameSide | undefined,
-    winner: GameSide | 'draw' | null,
+    winner: VictoryWinner | null,
   ): void => {
     declareInteractiveResult(this.runtimeContext, by, winner);
   };

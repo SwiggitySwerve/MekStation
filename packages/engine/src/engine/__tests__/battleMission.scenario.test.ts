@@ -5,7 +5,7 @@
  */
 import type { BattleMissionKind } from '@/types/scenario/BattleMission';
 
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { type DuelSide, GameEventType, GameSide } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { createLiveBattleEngine } from '../createLiveBattleEngine';
@@ -22,7 +22,7 @@ function play(
     player: ['p1', 'p2', 'p3'],
     opponent: ['o1', 'o2', 'o3'],
   };
-  const force = (side: GameSide) =>
+  const force = (side: DuelSide) =>
     ids[side].map((id) => adapted(ATLAS, side, id));
   const engine = createLiveBattleEngine({
     mapRadius: 8,

@@ -12,6 +12,7 @@ import {
   DeclareResultControl,
   ResultProposalNotice,
 } from '@/components/gameplay/DeclareResultControl';
+import { isExtraSide } from '@/components/gameplay/sideLook';
 import { declareResultIntent } from '@/lib/multiplayer/gameIntentMap';
 import { localSideFromSeats } from '@/lib/multiplayer/turnOwnership';
 import { GameSide } from '@/types/gameplay';
@@ -59,7 +60,8 @@ export function networkedResultControls({
       }
     />
   );
-  if (side === null) return { claim: null, notice: null, ruling };
+  if (side === null || isExtraSide(side))
+    return { claim: null, notice: null, ruling };
   const answer = (winner: VictoryWinner | null) =>
     onSend(
       declareResultIntent(playerId, {

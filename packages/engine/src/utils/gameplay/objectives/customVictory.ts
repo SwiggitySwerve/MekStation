@@ -7,7 +7,12 @@
  * MekStation ends the battle at once, not at the end of the turn. Elimination
  * and the turn limit end these battles as they end any other.
  */
-import type { IGameConfig, IGameSession, IGameState } from '@/types/gameplay';
+import type {
+  DuelSide,
+  IGameConfig,
+  IGameSession,
+  IGameState,
+} from '@/types/gameplay';
 
 import { GameSide, GameStatus } from '@/types/gameplay';
 
@@ -16,7 +21,7 @@ import { GameplayActionRefused } from '../gameSessionActivation';
 import { endGame } from '../gameSessionCore';
 import { appendEvent } from '../gameSessionEvents';
 
-export type VictoryWinner = GameSide | 'draw';
+export type VictoryWinner = DuelSide | 'draw';
 
 /** How a battle opening records the condition, in `config.victoryConditions`. */
 export function customVictoryToken(description?: string): string {
@@ -57,7 +62,7 @@ export function customVictoryGoal({
   };
 }
 
-const enemyOf = (side: GameSide): GameSide =>
+const enemyOf = (side: GameSide): DuelSide =>
   side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
 
 /**
@@ -114,6 +119,6 @@ export function declareCustomResult(
   // Every other accepted answer comes from a side.
   return appendEvent(
     session,
-    createVictoryProposalEvent(session, by as GameSide, winner),
+    createVictoryProposalEvent(session, by as DuelSide, winner),
   );
 }

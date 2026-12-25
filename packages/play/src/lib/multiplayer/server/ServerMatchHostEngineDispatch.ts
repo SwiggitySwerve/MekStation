@@ -3,6 +3,7 @@ import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import {
+  type DuelSide,
   GameSide,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -211,13 +212,12 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     session.revealUnit(intent.unitId, intent.detail);
   },
   Concede: (session, intent) => {
-    const side = intent.side === 'player' ? GameSide.Player : GameSide.Opponent;
-    session.concede(side);
+    session.concede(intent.side as GameSide);
   },
   DeclareResult: (session, intent) => {
     session.declareResult(
       intent.side as GameSide | undefined,
-      intent.winner as GameSide | 'draw' | null,
+      intent.winner as DuelSide | 'draw' | null,
     );
   },
 };

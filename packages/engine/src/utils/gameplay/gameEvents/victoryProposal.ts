@@ -2,13 +2,13 @@
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 import type { IVictoryProposalChangedPayload } from '@/types/gameplay/GameSessionObjectiveEvents';
 
-import { GameEventType, type GameSide } from '@/types/gameplay';
+import { type DuelSide, GameEventType } from '@/types/gameplay';
 
 import { createEventBase } from './base';
 
 export function createVictoryProposalEvent(
   session: IGameSession,
-  by: GameSide,
+  by: DuelSide,
   winner: IVictoryProposalChangedPayload['winner'],
 ): IGameEvent {
   const { turn, phase } = session.currentState;

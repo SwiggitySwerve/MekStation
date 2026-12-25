@@ -3,6 +3,7 @@ import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 
+import { hasTwoSides } from '@/types/multiplayer/Lobby';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 import {
   missionVictoryToken,
@@ -10,6 +11,9 @@ import {
 } from '@/utils/gameplay/objectives/missionCondition';
 
 export const CUSTOM_OBJECTIVE = 'custom';
+
+export const OBJECTIVE_NEEDS_TWO_SIDES =
+  'In a free-for-all the last one with a unit on the field wins.';
 
 const goalOf = (mission: EncounterMission) =>
   missionGoal({ units: {} }, mission);
@@ -60,17 +64,22 @@ export function objectiveSummary(objective: string | undefined): string {
   );
 }
 
-/** What the match is created with; nothing for Destroy All Enemies. */
-export function objectiveConfig({
+/** The objective played for: attackers, defenders and claims need two sides. */
+export function playedObjective({
+  layout,
   objective,
-  customObjective,
-}: Pick<IMatchDraft, 'objective' | 'customObjective'>): Pick<
-  IMatchConfig,
-  'mission' | 'customObjective'
-> {
+}: Pick<IMatchDraft, 'layout' | 'objective'>): string {
+  return hasTwoSides(layout) ? (objective ?? '') : '';
+}
+
+/** What the match is created with; nothing for Destroy All Enemies. */
+export function objectiveConfig(
+  draft: Pick<IMatchDraft, 'layout' | 'objective' | 'customObjective'>,
+): Pick<IMatchConfig, 'mission' | 'customObjective'> {
+  const objective = playedObjective(draft);
   if (objective === CUSTOM_OBJECTIVE)
-    return { customObjective: customObjective?.trim() ?? '' };
-  const mission = recordedMission([objective ?? '']);
+    return { customObjective: draft.customObjective?.trim() ?? '' };
+  const mission = recordedMission([objective]);
   return mission ? { mission } : {};
 }
 

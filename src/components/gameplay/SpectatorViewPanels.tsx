@@ -6,6 +6,10 @@ import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort'
 import { Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { GamePhase, GameSide, IGameSession } from '@/types/gameplay';
+import { ALL_GAME_SIDES, battleSides } from '@/utils/gameplay/battleSides';
+
+import { useBattleSides } from './battleSidesContext';
+import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from './sideLook';
 
 // =============================================================================
 // Helpers
@@ -128,10 +132,12 @@ export function UnitRoster({
 }: {
   session: IGameSession;
 }): React.ReactElement {
+  const sides = battleSides(session.units);
   return (
     <div className="flex flex-col gap-3 p-3" data-testid="spectator-roster">
-      <SideRoster session={session} side={GameSide.Player} />
-      <SideRoster session={session} side={GameSide.Opponent} />
+      {sides.map((side) => (
+        <SideRoster key={side} session={session} side={side} sides={sides} />
+      ))}
     </div>
   );
 }
@@ -139,17 +145,18 @@ export function UnitRoster({
 function SideRoster({
   session: { units, currentState },
   side,
+  sides,
 }: {
   session: IGameSession;
   side: GameSide;
+  sides: readonly GameSide[];
 }): React.ReactElement {
-  const isPlayer = side === GameSide.Player;
   return (
     <div>
       <h3
-        className={`mb-2 text-xs font-bold tracking-wider uppercase ${isPlayer ? 'text-cyan-400' : 'text-red-400'}`}
+        className={`mb-2 text-xs font-bold tracking-wider uppercase ${rosterHeadingClass(side)}`}
       >
-        {isPlayer ? 'Player Force' : 'Opponent Force'}
+        {sideName(side, sides)} Force
       </h3>
       <div className="space-y-1">
         {units
@@ -179,6 +186,11 @@ function SideRoster({
   );
 }
 
+function rosterHeadingClass(side: GameSide): string {
+  if (isExtraSide(side)) return EXTRA_SIDE_LOOKS[side].textClass;
+  return side === GameSide.Player ? 'text-cyan-400' : 'text-red-400';
+}
+
 // =============================================================================
 // Results Overlay
 // =============================================================================
@@ -190,20 +202,18 @@ export function ResultsOverlay({
   interactiveSession: IGameplaySessionPort;
   sessionId: string;
 }): React.ReactElement {
+  const sides = useBattleSides();
   const result = interactiveSession.getResult();
-  const rawWinner = result?.winner ?? 'draw';
+  const winner =
+    ALL_GAME_SIDES.find((side) => `${side}` === result?.winner) ?? null;
 
-  const winnerText =
-    rawWinner === 'draw'
-      ? 'Draw'
-      : rawWinner === 'player'
-        ? 'Player Victory'
-        : 'Opponent Victory';
+  const winnerText = winner ? `${sideName(winner, sides)} Victory` : 'Draw';
 
-  const winnerColor =
-    rawWinner === 'draw'
-      ? 'text-amber-400'
-      : rawWinner === 'player'
+  const winnerColor = !winner
+    ? 'text-amber-400'
+    : isExtraSide(winner)
+      ? EXTRA_SIDE_LOOKS[winner].textClass
+      : winner === GameSide.Player
         ? 'text-emerald-400'
         : 'text-red-400';
 

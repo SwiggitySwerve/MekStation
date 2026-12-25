@@ -12,6 +12,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 
+import { BattleSidesProvider } from './battleSidesContext';
 import { HexMapDisplay } from './HexMapDisplay';
 import {
   buildSpectatorTokens,
@@ -86,100 +87,102 @@ export function SpectatorView(): React.ReactElement {
           construction. PlaybackControls
           remain because they are public (observer-controlled) not
           private (combat-actor-controlled). */}
-      <TacticalCommandShell
-        viewerPlayerId={session.id}
-        shellMode="spectator"
-        sessionId={session.id}
-      >
-        <div
-          className="bg-surface-deep relative flex h-screen flex-col"
-          data-testid="spectator-view"
+      <BattleSidesProvider units={session.units}>
+        <TacticalCommandShell
+          viewerPlayerId={session.id}
+          shellMode="spectator"
+          sessionId={session.id}
         >
-          {/* Header bar — top-band slot. */}
-          <ShellSlot id="top-band" ownerId="SpectatorHeader">
-            <div className="border-border-theme bg-surface-base/90 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 backdrop-blur-sm">
-              <div className="flex items-center gap-3">
-                <Link
-                  href="/gameplay/games"
-                  className="text-text-theme-secondary transition-colors hover:text-white"
-                  aria-label="Back to games"
-                >
-                  <AppIcon name="arrow-left" />
-                </Link>
-                <div>
-                  <h1 className="text-sm font-semibold text-white">
-                    AI vs AI — Spectator Mode
-                  </h1>
-                </div>
-              </div>
-
-              <PlaybackControls
-                playing={playing}
-                speed={speed}
-                turn={session.currentState.turn}
-                phase={session.currentState.phase}
-                gameOver={gameOver}
-                onTogglePlay={handleTogglePlay}
-                onSetSpeed={handleSetSpeed}
-                onStepForward={handleStepForward}
-              />
-
-              <div
-                className="text-text-theme-secondary flex min-w-32 flex-col text-xs md:text-right"
-                title={goal.detail}
-              >
-                <span data-testid="battle-goal">{goal.label}</span>
-                {goal.standing && (
-                  <span
-                    className="font-semibold text-white"
-                    data-testid="battle-standing"
+          <div
+            className="bg-surface-deep relative flex h-screen flex-col"
+            data-testid="spectator-view"
+          >
+            {/* Header bar — top-band slot. */}
+            <ShellSlot id="top-band" ownerId="SpectatorHeader">
+              <div className="border-border-theme bg-surface-base/90 flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 backdrop-blur-sm">
+                <div className="flex items-center gap-3">
+                  <Link
+                    href="/gameplay/games"
+                    className="text-text-theme-secondary transition-colors hover:text-white"
+                    aria-label="Back to games"
                   >
-                    {goal.standing}
-                  </span>
-                )}
-              </div>
-            </div>
-          </ShellSlot>
+                    <AppIcon name="arrow-left" />
+                  </Link>
+                  <div>
+                    <h1 className="text-sm font-semibold text-white">
+                      AI vs AI — Spectator Mode
+                    </h1>
+                  </div>
+                </div>
 
-          {/* Main content: map + sidebar */}
-          <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
-            {/* Map area — map-center slot. */}
-            <ShellSlot id="map-center" ownerId="SpectatorHexMap">
-              <div className="relative flex-1" data-testid="spectator-map">
-                <HexMapDisplay
-                  radius={session.config.mapRadius}
-                  tokens={tokens}
-                  hexTerrain={hexTerrain}
-                  objectives={session.currentState.objectives}
-                  mission={session.currentState.mission}
-                  spectator
-                  optionalRules={session.config.optionalRules}
-                  environmentalConditions={
-                    session.config.environmentalConditions
-                  }
-                  selectedHex={null}
-                  showCoordinates={false}
+                <PlaybackControls
+                  playing={playing}
+                  speed={speed}
+                  turn={session.currentState.turn}
+                  phase={session.currentState.phase}
+                  gameOver={gameOver}
+                  onTogglePlay={handleTogglePlay}
+                  onSetSpeed={handleSetSpeed}
+                  onStepForward={handleStepForward}
                 />
 
-                {/* Results overlay */}
-                {gameOver && (
-                  <ResultsOverlay
-                    interactiveSession={interactiveSession}
-                    sessionId={session.id}
-                  />
-                )}
+                <div
+                  className="text-text-theme-secondary flex min-w-32 flex-col text-xs md:text-right"
+                  title={goal.detail}
+                >
+                  <span data-testid="battle-goal">{goal.label}</span>
+                  {goal.standing && (
+                    <span
+                      className="font-semibold text-white"
+                      data-testid="battle-standing"
+                    >
+                      {goal.standing}
+                    </span>
+                  )}
+                </div>
               </div>
             </ShellSlot>
 
-            {/* Side panel — right-tray slot. */}
-            <ShellSlot id="right-tray" ownerId="SpectatorUnitRoster">
-              <div className="border-border-theme bg-surface-base/50 max-h-40 overflow-y-auto border-t md:max-h-none md:w-60 md:border-t-0 md:border-l">
-                <UnitRoster session={session} />
-              </div>
-            </ShellSlot>
+            {/* Main content: map + sidebar */}
+            <div className="flex flex-1 flex-col overflow-hidden md:flex-row">
+              {/* Map area — map-center slot. */}
+              <ShellSlot id="map-center" ownerId="SpectatorHexMap">
+                <div className="relative flex-1" data-testid="spectator-map">
+                  <HexMapDisplay
+                    radius={session.config.mapRadius}
+                    tokens={tokens}
+                    hexTerrain={hexTerrain}
+                    objectives={session.currentState.objectives}
+                    mission={session.currentState.mission}
+                    spectator
+                    optionalRules={session.config.optionalRules}
+                    environmentalConditions={
+                      session.config.environmentalConditions
+                    }
+                    selectedHex={null}
+                    showCoordinates={false}
+                  />
+
+                  {/* Results overlay */}
+                  {gameOver && (
+                    <ResultsOverlay
+                      interactiveSession={interactiveSession}
+                      sessionId={session.id}
+                    />
+                  )}
+                </div>
+              </ShellSlot>
+
+              {/* Side panel — right-tray slot. */}
+              <ShellSlot id="right-tray" ownerId="SpectatorUnitRoster">
+                <div className="border-border-theme bg-surface-base/50 max-h-40 overflow-y-auto border-t md:max-h-none md:w-60 md:border-t-0 md:border-l">
+                  <UnitRoster session={session} />
+                </div>
+              </ShellSlot>
+            </div>
           </div>
-        </div>
-      </TacticalCommandShell>
+        </TacticalCommandShell>
+      </BattleSidesProvider>
     </>
   );
 }

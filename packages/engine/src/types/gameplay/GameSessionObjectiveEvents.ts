@@ -9,7 +9,7 @@
 
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import type { GameSide } from './GameSessionCoreTypes';
+import type { DuelSide } from './GameSessionCoreTypes';
 
 /**
  * `ObjectiveCaptured` payload — a marker's `controlSide` changed to a
@@ -63,14 +63,14 @@ export interface IObjectiveProgressPayload {
 /** `VictoryProposalChanged` payload: a custom objective's open claim. */
 export interface IVictoryProposalChangedPayload {
   /** The side that claimed, refused or took back. */
-  readonly by: GameSide;
+  readonly by: DuelSide;
   /** The winner it claims; null when no claim is open any more. */
-  readonly winner: GameSide | 'draw' | null;
+  readonly winner: DuelSide | 'draw' | null;
 }
 
 /** `VictoryPointsScored` payload: what one side's points paid this turn. */
 export interface IVictoryPointsScoredPayload {
-  readonly side: GameSide;
+  readonly side: DuelSide;
   readonly points: number;
   readonly turn: number;
 }
