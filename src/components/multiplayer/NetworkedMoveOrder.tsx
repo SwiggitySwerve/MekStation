@@ -5,6 +5,7 @@ import {
   useFacingHeading,
 } from '@/components/gameplay/FacingPicker.dial';
 import { FlightOrders } from '@/components/gameplay/FlightOrders/FlightOrders';
+import { TakeOffOrder } from '@/components/gameplay/FlightOrders/TakeOffOrder';
 import {
   MOVEMENT_TYPE_LABEL,
   backwardLabel,
@@ -29,6 +30,7 @@ import {
   type IMovementCapability,
 } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
+import { isLandedAircraft } from '@/utils/gameplay/aerospace/takeOff';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidationContext';
 import { validateProneTurn } from '@/utils/gameplay/movement/proneTurn';
@@ -92,7 +94,33 @@ export function MoveOrder(props: IMoveOrderProps): React.ReactElement {
   return isInFlight(props.context.session.currentState.units[props.id]) ? (
     <FlightOrder {...props} />
   ) : (
-    <GroundMoveOrder {...props} />
+    <>
+      <GroundMoveOrder {...props} />
+      {isLandedAircraft(props.context.session.currentState.units[props.id]) && (
+        <TakeOff {...props} />
+      )}
+    </>
+  );
+}
+
+/** The take-off of an aircraft on the ground, sent to the server. */
+function TakeOff({ id, context }: IMoveOrderProps): React.ReactElement {
+  const { session, authorPeerId, onSendIntent, enabled } = context;
+  const grid = useMemo(
+    () => createRecoveredGridFromSession(session),
+    [session],
+  );
+  return (
+    <TakeOffOrder
+      key={id}
+      session={session}
+      grid={grid}
+      unitId={id}
+      disabled={!enabled}
+      onCommit={(orders) =>
+        onSendIntent(flyIntent(authorPeerId, { unitId: id, orders }))
+      }
+    />
   );
 }
 

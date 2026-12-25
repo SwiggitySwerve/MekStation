@@ -51,10 +51,10 @@ import { FACING_ORDER } from '../FacingPicker.model';
 const VELOCITY_LIMIT = 100;
 
 /**
- * The aircraft of `side` that waits for its flight orders now: in flight, not
- * moved yet and, when units take turns, the one whose turn it is.
+ * The unit of `side` that waits for its move now: not moved yet and, when
+ * units take turns, the one whose turn it is.
  */
-export function unitToFly(
+export function unitToMove(
   session: IGameSession | null,
   unitId: string | null | undefined,
   side: GameSide,
@@ -62,9 +62,17 @@ export function unitToFly(
   const state = session?.currentState;
   const unit = unitId ? state?.units[unitId] : undefined;
   if (!session || !unit || state?.phase !== GamePhase.Movement) return null;
-  return unit.side === side && isInFlight(unit) && mayActNow(session, unit)
-    ? unit
-    : null;
+  return unit.side === side && mayActNow(session, unit) ? unit : null;
+}
+
+/** The aircraft in flight of `side` that waits for its flight orders now. */
+export function unitToFly(
+  session: IGameSession | null,
+  unitId: string | null | undefined,
+  side: GameSide,
+): IUnitGameState | null {
+  const unit = unitToMove(session, unitId, side);
+  return unit && isInFlight(unit) ? unit : null;
 }
 
 export interface IEntryChoice {

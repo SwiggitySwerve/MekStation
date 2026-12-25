@@ -13,6 +13,7 @@ import {
   describeBattleConditions,
 } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
@@ -24,7 +25,13 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { settingLabel } from './settingLabel';
-import { ArrivalNote, SlotArrival, type SlotArrivals } from './SlotArrival';
+import {
+  ArrivalNote,
+  SlotArrival,
+  SlotOnGround,
+  type SlotArrivals,
+  type SlotsOnGround,
+} from './SlotArrival';
 
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,
@@ -94,7 +101,11 @@ function useCanonicalUnitNameById(
   return unitNameById;
 }
 
-interface ForceCardProps extends SlotArrivals {
+/** The slot holds an aircraft, by the family its reference names. */
+const isAircraft = (unitId: string | null): boolean =>
+  unitId !== null && parseUnitReference(unitId).family === 'aerospace';
+
+interface ForceCardProps extends SlotArrivals, SlotsOnGround {
   title: string;
   forceRef: IForceReference;
   force: IForce | undefined;
@@ -110,6 +121,8 @@ export function ForceCard({
   side,
   arrivals,
   onArrivals,
+  onGround,
+  onOnGround,
   allies = [],
 }: ForceCardProps): React.ReactElement {
   const isOpponent = side === 'opponent';
@@ -185,6 +198,13 @@ export function ForceCard({
                     arrivals={arrivals}
                     onArrivals={onArrivals}
                   />
+                  {isAircraft(assignment.unitId) && (
+                    <SlotOnGround
+                      slotId={assignment.id}
+                      onGround={onGround}
+                      onOnGround={onOnGround}
+                    />
+                  )}
                 </div>
               ))}
             {allies.map(({ name, battleValue }, index) => (

@@ -166,6 +166,11 @@ export interface IMapConfiguration {
    */
   readonly arrivals?: Readonly<Record<string, number>> | null;
   /**
+   * The slots of either force whose aircraft start on the ground. Absent: they
+   * all start in the air. An update sends all of them, or `null` for none.
+   */
+  readonly onGround?: readonly string[] | null;
+  /**
    * A loaded board file. It replaces the terrain preset and decides the
    * radius. `null` only appears in an update, to take a stored board away.
    */

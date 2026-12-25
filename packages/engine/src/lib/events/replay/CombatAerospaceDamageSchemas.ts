@@ -111,6 +111,8 @@ export const aerospaceCombatStateSchema = z
     // Absent on recordings made before sensor and FCS criticals.
     sensorHits: count.optional(),
     fcsHits: count.optional(),
+    gearHit: z.literal(true).optional(),
+    thrusterHits: count.optional(),
     destroyed: z.boolean(),
     baseSafeThrust: amount,
     baseMaxThrust: amount,
@@ -120,6 +122,8 @@ export const aerospaceCombatStateSchema = z
     airborneState: z.enum(['grounded', 'taking-off', 'airborne', 'landing']),
     dogfightWith: z.string().optional(),
     spheroid: z.literal(true).optional(),
+    vstol: z.literal(true).optional(),
+    cameDown: z.literal(true).optional(),
     flight: flightStateSchema.optional(),
     returning: z.literal(true).optional(),
   })

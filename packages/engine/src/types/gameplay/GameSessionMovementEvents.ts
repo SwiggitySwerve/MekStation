@@ -41,6 +41,14 @@ export interface IFlownMove {
   readonly bayBombs?: IBombLoad;
 }
 
+/** An aircraft's try to leave the ground; without `failed` it is in the air. */
+export interface ITakeOffMove {
+  readonly kind: 'vertical';
+  readonly failed?: true;
+  /** The attempt damaged its landing gear. */
+  readonly gearHit?: true;
+}
+
 /**
  * Movement declared event payload.
  */
@@ -127,6 +135,8 @@ export interface IMovementDeclaredPayload {
   readonly steps?: readonly IMovementStep[];
   /** Set when an aircraft flew this move. */
   readonly flight?: IFlownMove;
+  /** Set when an aircraft on the ground tried to take off. */
+  readonly takeOff?: ITakeOffMove;
 }
 
 /**

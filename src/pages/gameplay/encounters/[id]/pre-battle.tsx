@@ -408,13 +408,16 @@ export default function PreBattlePage(): React.ReactElement {
   const offersSkirmish =
     !resolvedCampaign.campaignId && !resolvedCampaign.conflict;
   const settingsLocked = isResolving || isSkirmishLaunching || !!retry;
-  const arrivalTurns = {
+  const starts = {
     arrivals: edited.mapConfig.arrivals,
+    onGround: edited.mapConfig.onGround,
     // A campaign works its arrivals out itself.
     ...(offersSkirmish &&
       !settingsLocked && {
         onArrivals: (arrivals: Readonly<Record<string, number>>) =>
           change({ mapConfig: { ...edited.mapConfig, arrivals } }),
+        onOnGround: (onGround: readonly string[]) =>
+          change({ mapConfig: { ...edited.mapConfig, onGround } }),
       }),
   };
   const breadcrumbs = buildEncounterBreadcrumbs(encounter.name, {
@@ -450,14 +453,14 @@ export default function PreBattlePage(): React.ReactElement {
                 force={playerForce}
                 side="player"
                 allies={briefedAllies}
-                {...arrivalTurns}
+                {...starts}
               />
               <ForceCard
                 title="Opponent Force"
                 forceRef={encounter.opponentForce}
                 force={opponentForce}
                 side="opponent"
-                {...arrivalTurns}
+                {...starts}
               />
             </div>
 

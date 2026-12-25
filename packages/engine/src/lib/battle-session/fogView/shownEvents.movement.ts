@@ -6,6 +6,7 @@ import type {
   IFacingChangedPayload,
   IForcedWithdrawalTriggeredPayload,
   IMovementDeclaredPayload,
+  ITakeOffMove,
   IMovementEnhancementActivatedPayload,
   IMovementInterruptedPayload,
   IMovementInvalidPayload,
@@ -105,6 +106,17 @@ const FLIGHT: IRule = {
   >,
 };
 
+/** A take-off is seen; whether the gear held is on its sheet. */
+const TAKE_OFF: IRule = {
+  roles: {},
+  when: () => true,
+  fields: {
+    kind: 'contact',
+    failed: 'contact',
+    gearHit: 'exact',
+  } satisfies Record<keyof ITakeOffMove, Field>,
+};
+
 /** The owner's steps, less any aimed at a unit it does not see. */
 const ownSteps: Field = (value, cut) =>
   cut.reads('unit', 'owner') && Array.isArray(value)
@@ -177,6 +189,7 @@ export const MOVEMENT_RULES = {
     netDisplacement: 'contact',
     steps: ownSteps,
     flight: one(FLIGHT),
+    takeOff: one(TAKE_OFF),
   } satisfies Record<keyof IMovementDeclaredPayload, Field>),
   [GameEventType.MovementInterrupted]: moveRule({
     unitId: 'contact',

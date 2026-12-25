@@ -144,6 +144,10 @@ export interface IAerospaceCombatState {
   /** Sensor and fire control hits taken; absent until the first. */
   sensorHits?: number;
   fcsHits?: number;
+  /** The landing gear is damaged; absent in old recordings. */
+  gearHit?: true;
+  /** Hits on a small craft's maneuvering thrusters; absent until the first. */
+  thrusterHits?: number;
   /** True while the unit has flown off the board. */
   offMap: boolean;
   /**
@@ -184,6 +188,10 @@ export interface IAerospaceCombatState {
   dogfightWith?: string;
   /** A small craft that hovers instead of flying forwards. */
   readonly spheroid?: true;
+  /** A conventional fighter that can take off straight up. */
+  readonly vstol?: true;
+  /** It flew in this battle and is on the ground again. */
+  cameDown?: true;
   /** Absent until the first flight, and in battles recorded without flight. */
   flight?: IFlightState;
   /** Off the map and due: its next move brings it back in. */
@@ -323,6 +331,7 @@ export function createAerospaceCombatState(params: {
   /** Dogfight opponent if the scenario starts mid-dogfight. */
   readonly dogfightWith?: string;
   readonly spheroid?: true;
+  readonly vstol?: true;
   readonly bombCapacity?: number;
   readonly bayCapacity?: number;
   readonly bombStock?: IBombLoad;
@@ -353,6 +362,7 @@ export function createAerospaceCombatState(params: {
       params.airborneState ?? (altitude === 0 ? 'grounded' : 'airborne'),
     dogfightWith: params.dogfightWith,
     ...(params.spheroid ? { spheroid: true as const } : {}),
+    ...(params.vstol ? { vstol: true as const } : {}),
     ...(params.bombCapacity ? { bombCapacity: params.bombCapacity } : {}),
     ...(params.bayCapacity ? { bayCapacity: params.bayCapacity } : {}),
     ...((params.bombCapacity || params.bayCapacity) && params.bombStock

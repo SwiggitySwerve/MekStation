@@ -60,6 +60,36 @@ it('sets and clears the turn of one unit and keeps the others', () => {
   expect(onChange).toHaveBeenLastCalledWith({ b: 6 });
 });
 
+it('starts only an aircraft on the ground, and names it once it is settled', () => {
+  const onOnGround = jest.fn();
+  const mixed = {
+    ...force,
+    assignments: force.assignments.map((slot) =>
+      slot.id === 'b' ? { ...slot, unitId: 'aerospace:stuka' } : slot,
+    ),
+  };
+  const card = (props: object) => (
+    <ForceCard
+      title="Player Force"
+      forceRef={forceRef}
+      force={mixed}
+      side="player"
+      {...props}
+    />
+  );
+  const { rerender } = render(card({ onGround: ['x'], onOnGround }));
+  // The 'Mech in slot a has no such choice.
+  fireEvent.click(screen.getByLabelText('On the Ground'));
+  expect(onOnGround).toHaveBeenLastCalledWith(['x', 'b']);
+  rerender(card({ onGround: ['x', 'b'], onOnGround }));
+  fireEvent.click(screen.getByLabelText('On the Ground'));
+  expect(onOnGround).toHaveBeenLastCalledWith(['x']);
+  rerender(card({ onGround: ['b'] }));
+  expect(screen.getByTestId('on-ground-b')).toHaveTextContent(
+    'Starts on the Ground',
+  );
+});
+
 it('only names the late units where the turns are not to be changed', () => {
   render(
     <ForceCard

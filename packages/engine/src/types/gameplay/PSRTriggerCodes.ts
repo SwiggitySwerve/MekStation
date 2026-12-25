@@ -71,6 +71,8 @@ export enum PSRTrigger {
   // An aircraft's thrust in one hex, on its structure and on its pilot
   StructuralStress = 'structural_stress',
   GForces = 'g_forces',
+  // An aircraft that leaves the ground straight up
+  TakeOff = 'take_off',
   // Fire from the ground on an open bomb bay; the bay blows up at the target
   BombBayHit = 'bomb_bay_hit',
   // Whether infantry lives through a fuel-air bomb, near or far

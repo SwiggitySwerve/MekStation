@@ -43,6 +43,8 @@ export interface IAircraftOrders extends IFlightOrders {
   /** The bombs to load it with, and its bomb bay; its first flight only. */
   readonly bombs?: IBombLoad;
   readonly bayBombs?: IBombLoad;
+  /** Leave the ground this way; velocity, altitude and turns are then fixed. */
+  readonly takeOff?: 'vertical';
 }
 
 type Aircraft = Pick<
@@ -183,13 +185,23 @@ export function flightRecord(
 
 /** The unit's combat state after the flight `payload` records. */
 export function flownCombatState(
-  payload: Pick<IMovementDeclaredPayload, 'flight' | 'path' | 'mpUsed'>,
+  payload: Pick<
+    IMovementDeclaredPayload,
+    'flight' | 'path' | 'mpUsed' | 'takeOff'
+  >,
   unit: Pick<IUnitGameState, 'combatState' | 'position'>,
 ): Pick<IUnitGameState, 'combatState'> {
   const state = aeroState(unit);
   const { flight } = payload;
-  if (!state || !flight) return {};
-  const { returning: _, ...held } = state;
+  if (!state) return {};
+  const { returning: _, ...held } = {
+    ...state,
+    ...(payload.takeOff?.gearHit ? { gearHit: true as const } : {}),
+  };
+  if (!flight)
+    return payload.takeOff
+      ? { combatState: { kind: 'aero', state: held } }
+      : {};
   return {
     combatState: {
       kind: 'aero',
@@ -198,6 +210,7 @@ export function flownCombatState(
         altitude: flight.altitude,
         currentVelocity: flight.velocity,
         nextVelocity: flight.velocity,
+        ...(payload.takeOff ? { airborneState: 'airborne' as const } : {}),
         fuelRemaining: Math.max(0, state.fuelRemaining - (flight.fuel ?? 0)),
         ...(flight.entered ? { offMap: false, offMapReturnTurn: -1 } : {}),
         ...(flight.bombs ? { bombs: flight.bombs } : {}),

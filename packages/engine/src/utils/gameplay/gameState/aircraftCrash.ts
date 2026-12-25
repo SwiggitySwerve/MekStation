@@ -26,6 +26,7 @@ export function applyAircraftCrashed(
             currentVelocity: 0,
             nextVelocity: 0,
             airborneState: 'grounded',
+            cameDown: true,
           },
         },
       },

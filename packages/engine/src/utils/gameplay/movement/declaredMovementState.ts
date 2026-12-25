@@ -22,6 +22,7 @@ type Move = Pick<
   | 'to'
   | 'path'
   | 'flight'
+  | 'takeOff'
   | 'facing'
   | 'movementType'
   | 'mpUsed'

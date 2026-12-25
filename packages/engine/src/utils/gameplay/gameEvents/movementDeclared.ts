@@ -8,6 +8,7 @@ import {
   type IGoProneStep,
   type IHexCoordinate,
   type IMovementDeclaredPayload,
+  type ITakeOffMove,
   MovementType,
   type StandUpMode,
 } from '@/types/gameplay';
@@ -60,6 +61,7 @@ export interface IMovementDeclaredEventOptions {
   /** Hexes entered along the path (MegaMek `delta_distance`). */
   readonly hexesMoved?: number;
   readonly flight?: IFlownMove;
+  readonly takeOff?: ITakeOffMove;
 }
 
 interface ICreateMovementDeclaredEventInput extends MovementEventContext {
@@ -156,6 +158,7 @@ export function movementDeclaredPayload(
       ? { hexesMoved: options.hexesMoved }
       : {}),
     ...(options?.flight ? { flight: options.flight } : {}),
+    ...(options?.takeOff ? { takeOff: options.takeOff } : {}),
     ...(options?.standUpAttempt ? { standUpAttempt: true } : {}),
     ...(options?.standUpAttempt && options.standUpSucceeded !== undefined
       ? { standUpSucceeded: options.standUpSucceeded }

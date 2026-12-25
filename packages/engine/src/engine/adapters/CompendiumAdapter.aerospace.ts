@@ -111,6 +111,20 @@ function fuelRate(
   return engine?.type === 'FUSION' ? {} : { fuelRate: 0.5 };
 }
 
+/**
+ * A conventional fighter's airframe or a support aircraft's chassis for taking
+ * off straight up (Aero.java:2211, FixedWingSupport.java:141).
+ */
+function hasVstolGear(
+  { vstol }: IFullUnit,
+  { equipment }: ReturnType<typeof UnitContract.parse>,
+): boolean {
+  return (
+    vstol === true ||
+    (equipment ?? []).some(({ id }) => /^vstolchassismod$/i.test(id))
+  );
+}
+
 export function tryAdaptAerospaceUnit(
   fullUnit: IFullUnit,
   options: IAdaptUnitOptions,
@@ -191,6 +205,7 @@ export function tryAdaptAerospaceUnit(
     ...(/spheroid/i.test(definition.motionType ?? '')
       ? { spheroid: true as const }
       : {}),
+    ...(hasVstolGear(fullUnit, definition) ? { vstol: true as const } : {}),
     ...(bombCapacity ? { bombCapacity } : {}),
     ...(bayCapacity ? { bayCapacity } : {}),
   };

@@ -504,6 +504,19 @@ describe('a unit and its moves', () => {
     ).toBeNull();
   });
 
+  it('tells that an enemy took off, not what it did to its gear', () => {
+    const takeOff = { kind: 'vertical', gearHit: true };
+    expect(
+      shown(GameEventType.MovementDeclared, { ...move, takeOff }),
+    ).toMatchObject({ takeOff: { kind: 'vertical' } });
+    expect(
+      shown(GameEventType.MovementDeclared, { ...move, takeOff }),
+    ).not.toHaveProperty('takeOff.gearHit');
+    expect(
+      shown(GameEventType.MovementDeclared, { ...move, takeOff }, audience()),
+    ).toBeNull();
+  });
+
   it('keeps an own move whole but for a target out of sight', () => {
     const own = {
       ...move,

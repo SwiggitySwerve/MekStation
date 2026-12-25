@@ -1,5 +1,6 @@
 import type { IMapConfiguration } from '@/types/encounter';
 
+import { Checkbox } from '@/components/ui';
 import { LAST_ARRIVAL_TURN } from '@/utils/gameplay/arrivalTurn';
 
 import { WholeNumberField } from './WholeNumberField';
@@ -51,6 +52,44 @@ export function SlotArrival({
         />
       </span>
     </label>
+  );
+}
+
+export interface SlotsOnGround {
+  /** The slots whose aircraft start on the ground. */
+  readonly onGround?: IMapConfiguration['onGround'];
+  /** Absent where it is not the player's to choose. */
+  readonly onOnGround?: (slotIds: readonly string[]) => void;
+}
+
+/** Whether an aircraft starts on the ground; words where that is settled. */
+export function SlotOnGround({
+  slotId,
+  onGround,
+  onOnGround,
+}: SlotsOnGround & { readonly slotId: string }): React.ReactElement | null {
+  const others = (onGround ?? []).filter((id) => id !== slotId);
+  const landed = others.length < (onGround?.length ?? 0);
+  if (!onOnGround)
+    return landed ? (
+      <div
+        className="text-text-theme-secondary w-full text-xs"
+        data-testid={`on-ground-${slotId}`}
+      >
+        Starts on the Ground
+      </div>
+    ) : null;
+  return (
+    <div className="w-full">
+      <Checkbox
+        label="On the Ground"
+        data-testid={`on-ground-${slotId}`}
+        checked={landed}
+        onChange={(checked) =>
+          onOnGround(checked ? [...others, slotId] : others)
+        }
+      />
+    </div>
   );
 }
 

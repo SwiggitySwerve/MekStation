@@ -47,6 +47,8 @@ export function aerospaceControlModifier(input: {
   >;
   readonly causes: number;
   readonly pilotWounds: number;
+  /** It stands on the ground, where flying in air adds nothing. */
+  readonly grounded?: boolean;
   readonly unitQuirks?: readonly string[];
   readonly abilities?: readonly string[];
 }): number {
@@ -58,7 +60,7 @@ export function aerospaceControlModifier(input: {
     pilotWounds +
     (state.flight?.overThrust ? 1 : 0) +
     Math.max(0, state.currentVelocity - 2 * safeThrust) +
-    ATMOSPHERIC_FIGHTER_MODIFIER +
+    (input.grounded ? 0 : ATMOSPHERIC_FIGHTER_MODIFIER) +
     calculateControlRollQuirkModifier(input.unitQuirks, input.abilities)
   );
 }
@@ -77,6 +79,7 @@ export function controlRollTarget(
       state,
       causes,
       pilotWounds: unit.pilotWounds,
+      grounded: isRepresentedAerospaceAirborne(unit) === false,
       unitQuirks: unit.unitQuirks,
       abilities: unit.abilities,
     })

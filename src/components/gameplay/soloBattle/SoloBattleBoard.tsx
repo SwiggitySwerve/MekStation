@@ -40,6 +40,7 @@ import { DeclareResultControl } from '../DeclareResultControl';
 import { EventLogDisplay } from '../EventLogDisplay';
 import { FlightOrders } from '../FlightOrders/FlightOrders';
 import { draftedPath, unitToFly } from '../FlightOrders/flightOrders.model';
+import { TakeOffOrder } from '../FlightOrders/TakeOffOrder';
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 /**
  * SoloBattleBoard — the human side of an active solo campaign battle.
@@ -419,29 +420,43 @@ function LegacySoloBoard({
       );
     if (phase === GamePhase.Movement && movement && attacker)
       return (
-        <MovementControls
-          movement={withPowerReverse(attacker, movement)}
-          unit={attacker}
-          movementType={plan.movementType}
-          backward={plan.backward}
-          onBackward={(backward) => updatePlan({ backward, destination: null })}
-          destinations={destinations}
-          chosen={destination}
-          facing={finalFacing ?? attacker.facing}
-          busy={busy}
-          onMovementType={(movementType) =>
-            updatePlan({ movementType, backward: false, destination: null })
-          }
-          onDestination={(key) => updatePlan({ destination: key })}
-          onFacing={(facing) => updatePlan({ facing })}
-          onAction={onAction}
-          order={order}
-          shakeOff={shakeOffSwarmOffer(
-            session,
-            attacker.id,
-            resolveRuntimeMovementCapability(attacker, movement),
-          )}
-        />
+        <>
+          <MovementControls
+            movement={withPowerReverse(attacker, movement)}
+            unit={attacker}
+            movementType={plan.movementType}
+            backward={plan.backward}
+            onBackward={(backward) =>
+              updatePlan({ backward, destination: null })
+            }
+            destinations={destinations}
+            chosen={destination}
+            facing={finalFacing ?? attacker.facing}
+            busy={busy}
+            onMovementType={(movementType) =>
+              updatePlan({ movementType, backward: false, destination: null })
+            }
+            onDestination={(key) => updatePlan({ destination: key })}
+            onFacing={(facing) => updatePlan({ facing })}
+            onAction={onAction}
+            order={order}
+            shakeOff={shakeOffSwarmOffer(
+              session,
+              attacker.id,
+              resolveRuntimeMovementCapability(attacker, movement),
+            )}
+          />
+          <TakeOffOrder
+            key={attacker.id}
+            session={session}
+            grid={grid}
+            unitId={attacker.id}
+            disabled={busy}
+            onCommit={(orders) =>
+              onAction({ kind: 'Fly', unitId: attacker.id, orders })
+            }
+          />
+        </>
       );
     if (phase === GamePhase.WeaponAttack)
       return (

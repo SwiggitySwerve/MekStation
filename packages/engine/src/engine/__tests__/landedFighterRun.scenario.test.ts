@@ -26,8 +26,12 @@ const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const LAM =
   'battlemechs/2-star-league/experimental/Phoenix Hawk LAM Mk I PHX-HK1';
 
-it('lets the computer taxi a landed fighter but never run it', () => {
-  const fighter = adapted('aerospace/Batu D', GameSide.Player, 'fighter');
+it('lets the computer taxi a fighter that cannot take off but never run it', () => {
+  const fighter = adapted(
+    'aerospace/Boomerang Spotter Plane',
+    GameSide.Player,
+    'fighter',
+  );
   const landed = {
     ...fighter,
     aerospaceInit: { ...fighter.aerospaceInit!, altitude: 0 },

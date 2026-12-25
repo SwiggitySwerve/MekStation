@@ -5,9 +5,9 @@
  * strikes it (Aero.java:1893-1900, TWGameManager.java:23150-23193), and
  * `TWGameManager.applyAeroCritical` (:21369-21895) says what that does.
  *
- * Landing gear, bombs, cargo, doors, docking collars, the K-F boom, life
- * support and thrusters have nothing to act on in this game: they are
- * recorded and change nothing. The tables for hits from above or below are
+ * Landing gear and thrusters count when it takes off (`takeOff.ts`). Bombs,
+ * cargo, doors, docking collars, the K-F boom and life support have nothing
+ * to act on in this game: they are recorded and change nothing. The tables for hits from above or below are
  * not here, since no shot here comes that way.
  */
 
@@ -210,6 +210,11 @@ export function aerospaceCritForLocation(
 
 // Apply a lasting result to state
 
+const thrusterHit = (state: IAerospaceCombatState): IAerospaceCombatState => ({
+  ...state,
+  thrusterHits: (state.thrusterHits ?? 0) + 1,
+});
+
 const lastingAppliers: Partial<
   Record<
     AerospaceCritCategory,
@@ -223,6 +228,9 @@ const lastingAppliers: Partial<
   }),
   sensor: (state) => ({ ...state, sensorHits: (state.sensorHits ?? 0) + 1 }),
   fcs: (state) => ({ ...state, fcsHits: (state.fcsHits ?? 0) + 1 }),
+  gear: (state) => ({ ...state, gearHit: true }),
+  leftThruster: thrusterHit,
+  rightThruster: thrusterHit,
   engine: (state) => {
     const hit = { ...state, engineHits: (state.engineHits ?? 0) + 1 };
     // TWGameManager.java:21845-21858: the last hit destroys the aircraft.
