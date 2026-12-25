@@ -731,7 +731,7 @@ export function GameplayLayout({
         ? computeMovementHeat(unit) +
           standUpTryHeat(
             session.events.filter(({ turn }) => turn === currentState.turn),
-            unit.id,
+            unit,
           ) +
           [...declaredAttacksForTurn(session, unit.id)]
             .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])

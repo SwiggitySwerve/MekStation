@@ -11,6 +11,8 @@ import {
   hullDownSupportDestroyedReason,
   isMekStyleHullDownExitCapability,
 } from '@/utils/gameplay/movement';
+import { carefulStandRefusal } from '@/utils/gameplay/movement/movingOnAfterFall';
+import { proneTurnRefusal } from '@/utils/gameplay/movement/proneTurn';
 
 import { commitStaticAction } from './commandDescriptorHelpers';
 import { movementActiveTurnUnavailableReason } from './movementCommandAvailability';
@@ -62,13 +64,17 @@ const MovementStandCommand: ITacticalCommand = {
       MovementType.Run,
       heatPenalty,
     );
-    if (Math.max(effectiveWalkMP, effectiveRunMP) < standingCost) {
+    // A unit moving on after a fall has only the MP it has not used.
+    const spent = ctx.activeUnitMpSpentBeforeFall ?? 0;
+    if (Math.max(effectiveWalkMP, effectiveRunMP) - spent < standingCost) {
       return {
         available: false,
         reason:
-          heatPenalty > 0
-            ? `Needs ${standingCost} MP to stand after heat penalty.`
-            : `Needs ${standingCost} MP to stand.`,
+          spent > 0
+            ? `Needs ${standingCost} MP to stand; not enough MP is left after the fall.`
+            : heatPenalty > 0
+              ? `Needs ${standingCost} MP to stand after heat penalty.`
+              : `Needs ${standingCost} MP to stand.`,
       };
     }
     return { available: true };
@@ -95,6 +101,10 @@ const MovementCarefulStandCommand: ITacticalCommand = {
     if (!ctx.movementCapability) {
       return { available: false, reason: 'No movement capability.' };
     }
+    const tooMuchUsed = carefulStandRefusal(
+      ctx.activeUnitMpSpentBeforeFall ?? 0,
+    );
+    if (tooMuchUsed) return { available: false, reason: `${tooMuchUsed}.` };
     const heatPenalty = getHeatMovementPenalty(ctx.activeUnitHeat ?? 0);
     const effectiveWalkMP = getMaxMP(
       ctx.movementCapability,
@@ -203,6 +213,47 @@ const MovementGoProneCommand: ITacticalCommand = {
     return { available: true };
   },
   commit: commitStaticAction('go-prone'),
+};
+
+/**
+ * Whether a prone 'Mech may turn where it lies. The order needs a facing, so
+ * only the movement composer offers it; the dock has no button for it.
+ */
+export const turnWhileProneAvailability: ITacticalCommand['availability'] = (
+  ctx,
+) => {
+  const unavailable = movementActiveTurnUnavailableReason(ctx);
+  if (unavailable) return { available: false, reason: unavailable };
+  if (ctx.activeUnitProne !== true) {
+    return {
+      available: false,
+      reason: 'Turn While Prone is only available when prone.',
+    };
+  }
+  if (!ctx.movementCapability) {
+    return { available: false, reason: 'No movement capability.' };
+  }
+  const spent = ctx.activeUnitMpSpentBeforeFall ?? 0;
+  const refusal = proneTurnRefusal(
+    {
+      prone: true,
+      unitType: undefined,
+      componentDamage: ctx.activeUnitComponentDamage,
+      gyroType: ctx.activeUnitGyroType,
+      movingOnAfterFall: { mpSpent: spent, hexesMoved: 0 },
+    },
+    ctx.movementCapability,
+    ctx.optionalRules,
+  );
+  if (refusal) return { available: false, reason: `${refusal}.` };
+  const runMP = getMaxMP(
+    ctx.movementCapability,
+    MovementType.Run,
+    getHeatMovementPenalty(ctx.activeUnitHeat ?? 0),
+  );
+  return runMP > spent
+    ? { available: true }
+    : { available: false, reason: 'No MP is left to turn.' };
 };
 
 export const MovementPostureCommands: readonly ITacticalCommand[] = [

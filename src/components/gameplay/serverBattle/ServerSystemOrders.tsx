@@ -1,6 +1,6 @@
 /**
- * The jam orders, Stealth Armor, MASC, Supercharger, a change of mode or
- * altitude and spotting beside the unit in a server battle, whose dock leaves
+ * The jam orders, Stealth Armor, MASC, Supercharger, a change of mode,
+ * Climb, Descend and spotting beside the unit in a server battle, whose dock leaves
  * out the other commands. Dumping ammunition stands among the unit actions, or
  * behind one button at the unit while it chooses its shots. Each shows only
  * while the unit may do it;
@@ -30,6 +30,7 @@ import {
 } from '../TacticalActionDock/commands/facingCommands';
 import { buildBoosterCommands } from '../TacticalActionDock/commands/movementCommands';
 import { buildMovementStateOrderCommands } from '../TacticalActionDock/commands/movementStateOrderCommands';
+import { buildRuntimeAltitudeCommands } from '../TacticalActionDock/commands/runtimeAltitudeCommands';
 import {
   isSpotTargetRefused,
   UtilityRequestSpotCommand,
@@ -82,6 +83,9 @@ export function ServerSystemOrders({
           (command) => command.availability(ctx).available,
         )
       : []),
+    ...buildRuntimeAltitudeCommands(ctx).filter(
+      (command) => command.availability(ctx).available,
+    ),
     ...(spotRefused || UtilityRequestSpotCommand.availability(ctx).available
       ? [UtilityRequestSpotCommand]
       : []),

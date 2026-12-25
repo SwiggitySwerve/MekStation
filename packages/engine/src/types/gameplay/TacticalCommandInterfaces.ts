@@ -233,6 +233,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitLockState?: LockState;
   /** Current heat on the active unit, used for heat-reduced movement MP gates. */
   readonly activeUnitHeat?: number;
+  /** MP used before a fall the active unit is moving on from. */
+  readonly activeUnitMpSpentBeforeFall?: number;
   /** True when the active unit already has a movement preview/plan queued. */
   readonly activeUnitHasPlannedMovement?: boolean;
   /**
@@ -258,14 +260,18 @@ export interface ITacticalCommandContext {
   readonly activeUnitVehicleMotionType?: GroundMotionType;
   /** Represented VTOL/WiGE vehicle altitude, where 0 means landed/hovering. */
   readonly activeUnitVehicleAltitude?: number;
+  /** A squad or platoon that may land: 0 landed, 1 flying. */
+  readonly activeUnitInfantryAltitude?: number;
+  /** MP its altitude orders and a change of mode have cost this turn. */
+  readonly activeUnitAltitudeMpSpent?: number;
+  /** Too many units stand on the ground of the hex it is above. */
+  readonly activeUnitLandingHexFull?: boolean;
   /** True when the active ProtoMek combat state is a represented Glider chassis. */
   readonly activeUnitProtoGlider?: boolean;
   /** Represented ProtoMek Glider altitude, where 0 means grounded. */
   readonly activeUnitProtoAltitude?: number;
   /** Represented LAM AirMek WiGE elevation selected through altitude controls. */
   readonly activeUnitLamAirMekAltitude?: number;
-  /** MP already spent this turn on changing mode or altitude. */
-  readonly activeUnitPendingMpCost?: number;
   /** Active unit terrain tag at its current hex, used by source-backed action gates. */
   readonly activeUnitTerrain?: string;
   /** Active unit elevation at its current hex, when represented by the map. */

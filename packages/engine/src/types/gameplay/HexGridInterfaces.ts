@@ -360,6 +360,13 @@ export interface IMovementCapability {
    * spent on a step that does not lead from water to water.
    */
   readonly landMP?: number;
+  /**
+   * Ground MP of a squad or platoon whose `walkMP` is what it flies on and
+   * that may land (see `squadFlight.ts`).
+   */
+  readonly landedMP?: number;
+  /** Set while such a squad is on the ground. */
+  readonly landed?: true;
   /** Running MP (calculated: ceil(walkMP * 1.5), less 1 for hardened legs) */
   readonly runMP: number;
   /** Hardened leg armor: run and sprint MP are 1 lower, after any booster. */

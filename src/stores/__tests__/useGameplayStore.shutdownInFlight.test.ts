@@ -15,7 +15,7 @@ it('lands a flying VTOL that is ordered to shut down', () => {
     7,
   );
   session.applyRuntimeMovementState('attacker', {
-    source: 'altitude_control_action',
+    source: 'scenario_setup',
     vehicleAltitude: 3,
   });
   for (let steps = 0; steps < 10; steps++) {

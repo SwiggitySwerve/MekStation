@@ -151,6 +151,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   /** In a chain whip grip, so shooting the other unit in it. */
   readonly chainWhipGripped?: boolean;
   readonly movementType: MovementType;
+  /** A failed skid roll this turn; it replaces the movement modifier. */
+  readonly skiddedThisTurn?: boolean;
   readonly isAirborne?: boolean;
   readonly outOfControl?: boolean;
   readonly heat: number;

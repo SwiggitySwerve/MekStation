@@ -103,6 +103,7 @@ const STATE_FIELDS = {
   pilotSpas: 'exact',
   abilities: 'exact',
   gyroType: 'exact',
+  standsWithoutHeat: 'exact',
   cockpitType: 'exact',
   crewType: 'exact',
   heatSinks: 'exact',

@@ -22,6 +22,7 @@ import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
+import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { weaponRangeProfile } from '@/utils/gameplay/range';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { volleyWeaponChoice } from '@/utils/gameplay/volleyFire';
@@ -87,9 +88,16 @@ export function withAttackSight(
     readonly environmentalConditions?: IAIUnitState['environmentalConditions'];
   },
 ): IAIUnitState {
+  const state = currentState.units[unit.unitId];
+  const standUpHeatThisTurn = state
+    ? standUpTryHeat(
+        events.filter(({ turn }) => turn === currentState.turn),
+        state,
+      )
+    : 0;
   const attacker = withVolleyFire(
-    unit,
-    currentState.units[unit.unitId],
+    standUpHeatThisTurn ? { ...unit, standUpHeatThisTurn } : unit,
+    state,
     optionalRules,
   );
   const firingFacts = recordedFiringFacts(currentState, events, rosterUnits)?.[

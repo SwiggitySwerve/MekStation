@@ -21,7 +21,7 @@ type MovementStateFacts = Pick<
   | 'activeUnitProtoGlider'
   | 'activeUnitProtoAltitude'
   | 'activeUnitLamAirMekAltitude'
-  | 'activeUnitPendingMpCost'
+  | 'activeUnitAltitudeMpSpent'
   | 'activeUnitTerrain'
   | 'activeUnitElevation'
   | 'activeUnitComponentDamage'
@@ -58,7 +58,7 @@ export function movementStateFacts(
     activeUnitProtoGlider: proto && proto.chassisType === ProtoChassis.GLIDER,
     activeUnitProtoAltitude: proto && (proto.altitude ?? 0),
     activeUnitLamAirMekAltitude: unit?.lamAirMekAltitude,
-    activeUnitPendingMpCost:
+    activeUnitAltitudeMpSpent:
       (unit?.pendingAltitudeControlMpCost ?? 0) +
       (unit?.pendingConversionMpCost ?? 0),
     activeUnitTerrain: hex?.terrain,

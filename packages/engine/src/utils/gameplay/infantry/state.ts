@@ -46,6 +46,8 @@ export enum InfantryMorale {
  * construction unit).
  */
 export interface IInfantryCombatState {
+  /** A platoon that may land: 0 landed, 1 flying. Absent means flying. */
+  readonly altitude?: number;
   /** Platoon strength at battle start; never changes during combat. */
   readonly startingTroopers: number;
   /** Current surviving trooper count (0..startingTroopers). */

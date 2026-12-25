@@ -80,6 +80,11 @@ import {
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import {
+  altitudeOrderPatch,
+  checkedMovementStatePatch,
+  type AltitudeDirection,
+} from '@/utils/gameplay/movement/altitudeOrder';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
@@ -880,6 +885,33 @@ export class InteractiveSession
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
+    const checked = checkedMovementStatePatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      patch,
+    );
+    if (!checked) return;
+    applyInteractiveSessionRuntimeMovementStateCommand(
+      this.runtimeContext,
+      unitId,
+      checked,
+    );
+  };
+
+  /** Climb or descend one level, if the unit may (`altitudeOrder.ts`). */
+  changeAltitude = (unitId: string, direction: AltitudeDirection): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    const patch = altitudeOrderPatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      direction,
+    );
+    if (!patch) return;
     applyInteractiveSessionRuntimeMovementStateCommand(
       this.runtimeContext,
       unitId,

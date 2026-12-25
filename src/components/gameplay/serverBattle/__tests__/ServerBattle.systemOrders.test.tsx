@@ -19,6 +19,7 @@ import {
   blindTankBattle,
   boosterBattle,
   enemyStealthBattle,
+  flyingSquadBattle,
   jammedGunBattle,
   jammedTankBattle,
   quadVeeBattle,
@@ -109,6 +110,22 @@ describe('a campaign battle', () => {
       <Campaign battle={resolveCampaignAction(battle, clearGun)} />,
     );
     expect(screen.queryByRole('button', { name: label })).toBeNull();
+  });
+
+  it('proposes landing a flying squad, and then offers to take off', async () => {
+    const battle = flyingSquadBattle();
+    const descend = {
+      kind: 'ChangeAltitude',
+      unitId: playerId,
+      direction: 'down',
+    } as const;
+    const view = render(<Campaign battle={battle} />);
+    expect(screen.queryByRole('button', { name: 'Climb' })).toBeNull();
+    await userEvent.click(corner().getByRole('button', { name: 'Descend' }));
+    expect(onAction.mock.calls).toEqual([[descend]]);
+    view.rerender(<Campaign battle={resolveCampaignAction(battle, descend)} />);
+    expect(corner().getByRole('button', { name: 'Climb' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Descend' })).toBeNull();
   });
 
   it('keeps the question open while the pointer crosses the map', async () => {

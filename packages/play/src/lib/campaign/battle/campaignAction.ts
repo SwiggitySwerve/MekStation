@@ -15,6 +15,7 @@ import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
   ActivateMovementEnhancementIntentSchema,
   AdvancePhaseIntentSchema,
+  ChangeAltitudeIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
   ClearTurretJamIntentSchema,
@@ -67,6 +68,8 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   UnitOrderIntentSchema.strict(),
   C3NetworkIntentSchema.strict(),
   ActivateMovementEnhancementIntentSchema.strict(),
+  // The engine refuses an order the unit may not give.
+  ChangeAltitudeIntentSchema.strict(),
 ]);
 
 export type CampaignAction = z.infer<typeof campaignActionSchema>;
@@ -123,7 +126,8 @@ export function parseCampaignAction(
   if (
     ((action.kind === 'Attack' || action.kind === 'HexAttack') &&
       phase !== GamePhase.WeaponAttack) ||
-    (action.kind === 'Move' && phase !== GamePhase.Movement) ||
+    ((action.kind === 'Move' || action.kind === 'ChangeAltitude') &&
+      phase !== GamePhase.Movement) ||
     (action.kind === 'Physical' &&
       phase !== phaseOfMeleeOrder(action.attackType))
   )

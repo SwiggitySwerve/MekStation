@@ -1096,6 +1096,7 @@ describe('Phase 2 P2P fallback movement authority', () => {
           concede: () => undefined,
           stand: () => undefined,
           goProne: () => undefined,
+          changeAltitude: () => undefined,
           activateMovementEnhancement: () => undefined,
           advancePhase: () => undefined,
           broadcastRejection: (r) =>
@@ -1122,6 +1123,7 @@ describe('Phase 2 P2P fallback movement authority', () => {
           concede: () => undefined,
           stand: () => undefined,
           goProne: () => undefined,
+          changeAltitude: () => undefined,
           activateMovementEnhancement: () => undefined,
           advancePhase: () => undefined,
           broadcastRejection: (r) =>
@@ -1397,6 +1399,7 @@ describe('Phase 2 P2P fallback movement authority', () => {
         advancePhase: () => broadcastNew(() => source.advancePhase()),
         stand: (unitId) => broadcastNew(() => source.attemptStandUp(unitId)),
         goProne: (unitId) => broadcastNew(() => source.goProne(unitId)),
+        changeAltitude: () => undefined,
         activateMovementEnhancement: (unitId, enhancement) =>
           broadcastNew(() =>
             source.activateMovementEnhancement(unitId, enhancement),

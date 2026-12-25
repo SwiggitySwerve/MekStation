@@ -5,10 +5,11 @@
  */
 
 /**
- * A 'Mech may walk backwards up or down one level with a piloting roll for
- * each such step (MegaMek 48fcb2f64 OptionsConstants `tacops_walk_backwards`,
- * MoveStep.java:4050-4085, MovePathHandler.java:4629-4652). MegaMek also lets
- * vehicles do it with a driving roll, which this app does not roll.
+ * A ground unit may walk backwards up or down one level. A 'Mech makes a
+ * piloting roll for each such step and a vehicle a driving roll; infantry and
+ * ProtoMechs roll nothing (MegaMek 48fcb2f64 OptionsConstants
+ * `tacops_walk_backwards`, MoveStep.java:4050-4085,
+ * MovePathHandler.java:4629-4673).
  */
 export const WALK_BACKWARDS_LEVELS = 'tacops_walk_backwards';
 

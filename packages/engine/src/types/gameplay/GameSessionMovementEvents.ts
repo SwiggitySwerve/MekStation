@@ -57,6 +57,8 @@ export interface IMovementDeclaredPayload {
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turned in its hex and stayed prone. */
+  readonly stayProne?: true;
   readonly hullDownExitAttempt?: boolean;
   /**
    * A later order of a turn whose move a fall ended: `mpUsed` and `hexesMoved`
@@ -111,7 +113,8 @@ export interface IMovementDeclaredPayload {
  */
 export interface IMovementInterruptedPayload {
   readonly unitId: string;
-  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down';
+  /** 'backing': a vehicle failed to back over a level and stayed put. */
+  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down' | 'backing';
   /** Where the unit is now. */
   readonly at: IHexCoordinate;
   readonly facing: Facing;
@@ -303,8 +306,6 @@ export type UnitOrder = (typeof UNIT_ORDERS)[number];
 
 /** Orders recorded as a changed movement state, not as an order given. */
 export const MOVEMENT_STATE_ORDERS = [
-  'climb',
-  'descend',
   'mek-mode',
   'airmek-mode',
   'fighter-mode',

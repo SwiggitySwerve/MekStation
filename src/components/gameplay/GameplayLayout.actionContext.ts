@@ -12,6 +12,10 @@ import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/typ
 
 import { movementStateFacts } from '@/lib/battle-session/planning/movementStateContext';
 import {
+  infantryAltitudeControl,
+  landingHexFull,
+} from '@/utils/gameplay/movement/altitudeOrder';
+import {
   hasWorkingMASC,
   hasWorkingSupercharger,
 } from '@/utils/gameplay/movement/movementBoosterState';
@@ -98,6 +102,7 @@ export function buildTacticalActionContext({
     ...movementStateFacts(selectedUnit, selectedUnitMapHex),
     activeUnitHullDown: selectedUnit?.hullDown ?? false,
     activeUnitHeat: selectedUnit?.heat ?? 0,
+    activeUnitMpSpentBeforeFall: selectedUnit?.movingOnAfterFall?.mpSpent,
     activeUnitHasPlannedMovement: hasPlannedMovement(
       plannedMovement,
       selectedUnit,
@@ -107,6 +112,13 @@ export function buildTacticalActionContext({
       ? hasWorkingSupercharger(selectedUnit)
       : false,
     activeUnitVibroClawCount: getVibroClawCount(selectedUnit),
+    activeUnitInfantryAltitude: selectedUnit
+      ? infantryAltitudeControl(selectedUnit, selectedMovementCapability)
+      : undefined,
+    activeUnitLandingHexFull:
+      !!selectedUnit &&
+      !!grid &&
+      landingHexFull(selectedUnit, session.currentState.units, grid),
     ...(cannotSpot ? { activeUnitSpotRefusal: cannotSpot } : {}),
     ...(selectedUnitId &&
     cannotSpot &&

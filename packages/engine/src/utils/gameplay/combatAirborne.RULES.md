@@ -25,7 +25,11 @@ Pinned MegaMek: `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   mode, rejects building/bridge level >= elevation, otherwise uses elevation>0.
   The existing vehicle altitude controls represent that relative elevation;
   map base elevation and unit height are not substitutes. Unspecified vehicle
-  altitude stays unknown. Other combat-envelope families are not established.
+  altitude stays unknown.
+- A battle armor squad or platoon that may land records altitude 1 or 0 from
+  its opening (`movement/squadFlight.ts`) and is judged the same way. A battle
+  recorded before that has no altitude, and its squads stay unknown. Other
+  combat-envelope families are not established.
 
 Session hydration, projection, runner and live ranged estimation use terrain
 at each participant's own position. Recorded boards use the initial features

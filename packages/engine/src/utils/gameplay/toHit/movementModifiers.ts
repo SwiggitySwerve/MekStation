@@ -14,12 +14,18 @@ export function calculateAttackerMovementModifier(
   movementType: MovementType,
   attacker?: Pick<
     IAttackerState,
-    'unitType' | 'combatStateKind' | 'dualCockpitGunner'
+    'unitType' | 'combatStateKind' | 'dualCockpitGunner' | 'skiddedThisTurn'
   >,
 ): IToHitModifierDetail {
   // MegaMek 48fcb2f64, Compute.java:2791-2794, before the Jumping Jack branch.
   const infantry = attacker && infantryKind(attacker);
-  const full = infantry ? 0 : ATTACKER_MOVEMENT_MODIFIERS[movementType];
+  // A skid replaces the walk or run number with +3 (Compute.java:2811-2812).
+  const skidded = !infantry && attacker?.skiddedThisTurn === true;
+  const full = infantry
+    ? 0
+    : skidded
+      ? 3
+      : ATTACKER_MOVEMENT_MODIFIERS[movementType];
   // Compute.java:2797-2820.
   const value = attacker?.dualCockpitGunner ? Math.trunc(full / 2) : full;
   return {
@@ -28,7 +34,9 @@ export function calculateAttackerMovementModifier(
     source: 'attacker_movement',
     description: infantry
       ? 'Infantry movement has no attack penalty'
-      : `Attacker ${movementType}: +${value}`,
+      : skidded
+        ? `Attacker ran and skidded: +${value}`
+        : `Attacker ${movementType}: +${value}`,
   };
 }
 

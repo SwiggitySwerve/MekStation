@@ -142,6 +142,21 @@ export const quadVeeBattle = (): ICampaignBattle =>
 export const ammunitionBattle = (): ICampaignBattle =>
   holdUntil(battleOf(ATLAS, ARCHER), GamePhase.Movement, playerId);
 
+/** Flying battle armor, or a VTOL, about to move. */
+export const flyingSquadBattle = (): ICampaignBattle =>
+  holdUntil(
+    battleOf('battlearmor/Sylph Battle Armor (Sqd4)', ATLAS),
+    GamePhase.Movement,
+    playerId,
+  );
+
+export const vtolBattle = (): ICampaignBattle =>
+  holdUntil(
+    battleOf('vehicles/Cobra VTOL Transport (Fusion)', ATLAS),
+    GamePhase.Movement,
+    playerId,
+  );
+
 /** The same 'Mech, about to shoot. */
 export const shootingAmmunitionBattle = (): ICampaignBattle =>
   holdUntil(battleOf(ATLAS, ARCHER), GamePhase.WeaponAttack, playerId);

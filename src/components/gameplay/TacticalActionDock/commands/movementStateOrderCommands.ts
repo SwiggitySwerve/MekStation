@@ -8,18 +8,12 @@ import {
   movementStateChange,
   movementStateRefusal,
 } from '@/lib/battle-session/planning/movementStateOrders';
-import { hasVehicleAltitudeControl } from '@/lib/battle-session/planning/runtimeAltitudeRules';
 import { GamePhase, type MovementStateOrder } from '@/types/gameplay';
 
 type OrderEntry = readonly [
   id: string,
   label: string,
   order: MovementStateOrder,
-];
-
-const ALTITUDE: readonly OrderEntry[] = [
-  ['movement.altitudeUp', 'Climb', 'climb'],
-  ['movement.altitudeDown', 'Descend', 'descend'],
 ];
 
 const conversion = (mode: keyof typeof CONVERSION_MODE_LABELS): OrderEntry => [
@@ -34,7 +28,7 @@ const CONVERSIONS = {
 };
 
 /**
- * The commands that change the unit's mode or altitude. The local battle
+ * The commands that change the unit's mode. The local battle
  * records the change at once; with `hosted` the order goes to the server,
  * which works out the change itself.
  */
@@ -43,10 +37,7 @@ export function buildMovementStateOrderCommands(
   hosted = false,
 ): readonly ITacticalCommand[] {
   const kind = unit?.movementCapability?.unitHeightProfile?.kind;
-  const entries = [
-    ...(hasVehicleAltitudeControl(unit) ? ALTITUDE : []),
-    ...(kind === 'lam' || kind === 'quadvee' ? CONVERSIONS[kind] : []),
-  ];
+  const entries = kind === 'lam' || kind === 'quadvee' ? CONVERSIONS[kind] : [];
   return entries.map(([id, label, order]) => ({
     id,
     category: 'movement',

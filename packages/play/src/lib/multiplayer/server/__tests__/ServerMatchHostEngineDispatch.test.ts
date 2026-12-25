@@ -261,6 +261,31 @@ describe('dispatchToEngine', () => {
     expect(proneUnitIds).toEqual(['player-1']);
   });
 
+  it('routes ChangeAltitude wire intents, and refuses one that changes nothing', () => {
+    const orders: Array<readonly [string, string]> = [];
+    const events: string[] = [];
+    const session = {
+      getSession: () => ({ events: [...events] }),
+      changeAltitude: (unitId: string, direction: string) => {
+        orders.push([unitId, direction]);
+        if (direction === 'down') events.push(direction);
+      },
+    } as unknown as InteractiveSession;
+    const give = (direction: 'up' | 'down') => () =>
+      dispatchToEngine(session, {
+        kind: 'ChangeAltitude',
+        unitId: 'player-1',
+        direction,
+      });
+
+    expect(give('down')).not.toThrow();
+    expect(give('up')).toThrow('This unit cannot change altitude that way now');
+    expect(orders).toEqual([
+      ['player-1', 'down'],
+      ['player-1', 'up'],
+    ]);
+  });
+
   it('routes ActivateMovementEnhancement wire intents to InteractiveSession.activateMovementEnhancement', () => {
     const activations: Array<readonly [string, string]> = [];
     const session = {

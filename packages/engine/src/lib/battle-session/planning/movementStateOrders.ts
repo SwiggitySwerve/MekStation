@@ -1,6 +1,6 @@
 /**
  * The orders that change how a unit moves before it moves: another mode for a
- * LandAirMech or QuadVee, and one level up or down for whatever flies low.
+ * LandAirMech or QuadVee. Climbing and descending: `altitudeOrder.ts`.
  */
 import type {
   IRuntimeMovementStateChangedPayload,
@@ -10,11 +10,6 @@ import type {
 
 import type { MovementStateContext } from './movementStateContext';
 
-import {
-  altitudeChange,
-  climbUnavailableReason,
-  descendUnavailableReason,
-} from './runtimeAltitudeRules';
 import {
   normalizedCommandConversionMode,
   runtimeConversionActionUnavailableReason,
@@ -68,14 +63,6 @@ function conversion(
 }
 
 const RULES: Readonly<Record<MovementStateOrder, IStateOrderRule>> = {
-  climb: {
-    refusal: climbUnavailableReason,
-    change: (ctx) => altitudeChange(ctx, 1),
-  },
-  descend: {
-    refusal: descendUnavailableReason,
-    change: (ctx) => altitudeChange(ctx, -1),
-  },
   'mek-mode': conversion('mek'),
   'airmek-mode': conversion('airmek'),
   'fighter-mode': conversion('fighter'),

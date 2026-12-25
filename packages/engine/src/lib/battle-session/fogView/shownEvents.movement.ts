@@ -112,6 +112,8 @@ export const MOVEMENT_RULES = {
     afterFall: 'contact',
     hullDownEntryAttempt: 'identified',
     goProneAttempt: 'identified',
+    // Prone or not is plain to see, and a turn without it reads as standing.
+    stayProne: 'contact',
     conversionStepCount: 'exact',
     conversionMpCost: 'exact',
     altitudeControlStepCount: 'exact',

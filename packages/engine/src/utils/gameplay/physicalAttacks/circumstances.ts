@@ -66,6 +66,7 @@ export function physicalAttackCircumstances(
       unitType: attacker.unitType,
       combatStateKind: attacker.combatState?.kind,
       dualCockpitGunner: hasDualCockpitGunner(attacker),
+      skiddedThisTurn: attacker.skiddedThisTurn,
     }).value +
     (calculateJumpingJackModifier(
       attacker.abilities ?? [],

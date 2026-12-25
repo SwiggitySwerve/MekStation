@@ -324,7 +324,6 @@ describe('changing mode and altitude', () => {
     await deploy(ARCHER, GamePhase.Movement);
     await battle.untilActive('unit-guest');
     await expectRefused('guest', given('vehicle-mode'));
-    await expectRefused('guest', given('climb'));
   });
 
   it('lets a helicopter climb as far as its MP carry it', async () => {
@@ -337,13 +336,16 @@ describe('changing mode and altitude', () => {
     };
     const session = Reflect.get(battle.host, 'session') as InteractiveSession;
     const { runMP } = session.getMovementCapability('unit-guest')!;
+    const climb = () =>
+      battle.order('guest', {
+        kind: 'ChangeAltitude',
+        unitId: 'unit-guest',
+        direction: 'up',
+      });
     const from = altitude();
-    for (let level = 1; level <= runMP; level += 1) await accept('climb');
+    for (let level = 1; level <= runMP; level += 1) await climb();
     expect(altitude()).toBe(from + runMP);
-    await expectRefused(
-      'guest',
-      given('climb'),
-      'No MP is left to change altitude.',
-    );
+    await climb();
+    expect(altitude()).toBe(from + runMP);
   });
 });
