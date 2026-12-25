@@ -7,7 +7,7 @@ import type { IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { PSRTrigger } from '@/types/gameplay';
-import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
+import { STRUCTURE_ALONE } from '@/types/unit/AerospaceArcTypes';
 
 import type { IAerospaceCombatState } from './state';
 
@@ -22,7 +22,6 @@ import { appendEvent } from '../gameSessionEvents';
 import { appendPilotDamage } from '../unitFall';
 import { controlRollTarget } from './controlRoll';
 import { AerospaceEventType } from './events';
-import { getArcArmor } from './state';
 
 export interface IStrainCheck {
   readonly reasonCode: PSRTrigger.StructuralStress | PSRTrigger.GForces;
@@ -41,11 +40,13 @@ function aeroStateOf(
 /**
  * The roll that `thrust` in one hex calls for above the structural integrity
  * (IAero.java:324-336). MegaMek notes a move above safe thrust only when it is
- * over (:1235), so this roll does not know of it.
+ * over (:1235), so this roll does not know of it. `velocity` is that before
+ * the move: an ordinary change counts from the next turn (:3283-3306).
  */
 function structureCheck(
   unit: IUnitGameState,
   thrust: number,
+  velocity: number,
 ): IStrainCheck | undefined {
   const state = aeroStateOf(unit);
   if (!state || thrust <= state.currentSI) return undefined;
@@ -53,7 +54,11 @@ function structureCheck(
   return {
     reasonCode: PSRTrigger.StructuralStress,
     reason: `${thrust} thrust in one hex, structural integrity ${state.currentSI}`,
-    targetNumber: controlRollTarget(unit, before, thrust - state.currentSI),
+    targetNumber: controlRollTarget(
+      unit,
+      { ...before, currentVelocity: velocity },
+      thrust - state.currentSI,
+    ),
   };
 }
 
@@ -75,11 +80,13 @@ function pilotCheck(
 export function strainChecks(
   unit: IUnitGameState,
   thrustByHex: readonly number[],
+  velocityBefore: number,
 ): readonly IStrainCheck[] {
   return thrustByHex.flatMap((thrust) =>
-    [structureCheck(unit, thrust), pilotCheck(unit, thrust)].filter(
-      (check) => check !== undefined,
-    ),
+    [
+      structureCheck(unit, thrust, velocityBefore),
+      pilotCheck(unit, thrust),
+    ].filter((check) => check !== undefined),
   );
 }
 
@@ -107,14 +114,13 @@ function appendStructureLoss<Log extends ICombatLog>(
     phase,
     unitId: unit.id,
     sourceUnitId: unit.id,
-    // No location is rolled; the armor there stays as it is.
-    location: AerospaceArc.NOSE,
+    location: STRUCTURE_ALONE,
     damage: 1,
     // MegaMek lowers the structure alone, which is no damage of the phase.
     phaseDamage: 0,
-    armorRemaining: getArcArmor(state, AerospaceArc.NOSE),
+    armorRemaining: 0,
     structureRemaining: newSI,
-    locationDestroyed: destroyed,
+    locationDestroyed: false,
     aerospaceState: {
       ...state,
       currentSI: newSI,
@@ -159,6 +165,7 @@ export function appendFlightStrain<Log extends ICombatLog>(
   log: Log,
   unitId: string,
   thrustByHex: readonly number[],
+  velocityBefore: number,
   d6Roller: D6Roller,
 ): Log {
   let current = log;
@@ -193,7 +200,7 @@ export function appendFlightStrain<Log extends ICombatLog>(
     let unit = unitNow();
     const state = aeroStateOf(unit);
     if (!unit || !state) return current;
-    if (fails(structureCheck(unit, thrust), unit, true)) {
+    if (fails(structureCheck(unit, thrust, velocityBefore), unit, true)) {
       current = appendStructureLoss(current, unit, state, d6Roller);
       unit = unitNow();
       if (!unit || unit.destroyed) return current;

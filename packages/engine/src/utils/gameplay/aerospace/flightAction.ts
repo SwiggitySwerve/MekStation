@@ -41,7 +41,9 @@ function appendFlight<Log extends ICombatLog>(
   const [from] = path;
   const to = path.at(-1);
   const facing = facings.at(-1);
-  if (!from || !to || facing === undefined) return log;
+  const before = log.currentState.units[unitId]?.combatState;
+  if (!from || !to || facing === undefined || before?.kind !== 'aero')
+    return log;
   const flown = appendEvent(
     log,
     createMovementDeclaredEvent({
@@ -62,7 +64,13 @@ function appendFlight<Log extends ICombatLog>(
       },
     }),
   );
-  return appendFlightStrain(flown, unitId, flight.thrustByHex, d6Roller);
+  return appendFlightStrain(
+    flown,
+    unitId,
+    flight.thrustByHex,
+    before.state.currentVelocity,
+    d6Roller,
+  );
 }
 
 /** Fly `unitId` by `orders`, or say why it cannot. */

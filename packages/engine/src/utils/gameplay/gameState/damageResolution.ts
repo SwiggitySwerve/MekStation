@@ -14,7 +14,10 @@ import {
   getFrontCombatLocation,
   torsoStructureMirror,
 } from '@/types/gameplay/CombatLocationHelpers';
-import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
+import {
+  isAerospaceHitArc,
+  STRUCTURE_ALONE,
+} from '@/types/unit/AerospaceArcTypes';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
@@ -59,7 +62,8 @@ export function applyDamageApplied(
     unit.combatState?.kind === 'aero' &&
     !aerospace &&
     payload.sourceUnitId !== undefined &&
-    isAerospaceHitArc(payload.location)
+    (isAerospaceHitArc(payload.location) ||
+      payload.location === STRUCTURE_ALONE)
   ) {
     return {
       ...state,
