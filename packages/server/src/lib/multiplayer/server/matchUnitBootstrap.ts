@@ -22,16 +22,14 @@ import {
 } from '@/engine/adapters/CompendiumAdapter';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import {
-  deriveAdaptedUnitsFromSession,
-  isCustomCombatUnitRef,
-} from '@/engine/InteractiveSession.recovery';
+import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   buildHostGameUnitFromAdapted,
   parseBootstrapEnvironmentalConditions,
 } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
+import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import {
   readServerCustomCombatDefinition,
@@ -370,7 +368,7 @@ export async function buildMatchHostBootstrapFromMeta(
 function isEngineRecoveredUnit(gameUnit: IGameUnit): boolean {
   return (
     gameUnit.customUnitDefinition !== undefined ||
-    isCustomCombatUnitRef(gameUnit.unitRef)
+    isCustomCombatReference(gameUnit.unitRef)
   );
 }
 
