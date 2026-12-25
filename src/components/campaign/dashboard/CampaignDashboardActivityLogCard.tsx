@@ -53,7 +53,7 @@ export function ActivityLogCard({
         <Link
           prefetch={false}
           href={`/gameplay/campaigns/${campaignId}/log`}
-          className="text-xs text-sky-400 hover:text-sky-200"
+          className="inline-flex items-center text-xs text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
         >
           View Full Log →
         </Link>
@@ -83,8 +83,8 @@ export function ActivityLogCard({
                 onClick={() => setActiveCategory(cat)}
                 className={
                   cat === activeCategory
-                    ? 'border-b-2 border-sky-400 px-2 py-1 text-xs text-sky-200'
-                    : 'text-text-theme-secondary hover:text-text-theme-primary px-2 py-1 text-xs'
+                    ? 'border-b-2 border-sky-400 px-2 py-1 text-xs text-sky-200 pointer-coarse:min-h-11 pointer-coarse:min-w-11'
+                    : 'text-text-theme-secondary hover:text-text-theme-primary px-2 py-1 text-xs pointer-coarse:min-h-11 pointer-coarse:min-w-11'
                 }
               >
                 {CATEGORY_LABELS[cat]}
