@@ -12,6 +12,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { isLiveWeaponJammed } from '@/utils/gameplay/attackLegality';
 import { buildSecondaryTargetState } from '@/utils/gameplay/attackTargets';
 import { callableShots, struckArc } from '@/utils/gameplay/calledShots';
@@ -290,14 +291,14 @@ export function buildWeaponAttackShotContext(options: {
     homingTeams: iNarcHomingTeams(options.targetNow),
     targetEcmProtected,
     weapon: options.baseWeapon,
-    ammoState: options.attackerNow.ammoState,
+    ammoState: usableAmmo(options.attackerNow),
   });
   const narcMark = narcPodModifier({
     attackerTeamId: options.attackerNow.side,
     markedTeams: narcPodTeams(options.targetNow),
     targetEcmProtected,
     weapon: options.baseWeapon,
-    ammoState: options.attackerNow.ammoState,
+    ammoState: usableAmmo(options.attackerNow),
     isIndirect: isIndirectFire,
     ruleOn: narcHelpsToHit(options.optionalRules),
   });

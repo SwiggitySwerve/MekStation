@@ -23,6 +23,7 @@ import type {
 import { isStrafing } from './aerospace/strafing';
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import { isRepresentedAerospaceAirborne } from './combatAirborne';
+import { coolantPodUse } from './coolantPods';
 import { tracksHeat } from './damage/plasmaCannon';
 import {
   externalHeatTaken,
@@ -33,6 +34,7 @@ import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
 import { fireCrossingHeat } from './fireCrossing';
 import { flawedCoolingHeat } from './flawedCooling';
 import {
+  createAmmoConsumedEvent,
   createHeatDissipatedEvent,
   createHeatGeneratedEvent,
 } from './gameEvents';
@@ -360,7 +362,11 @@ function calculateHeatDissipation(
   context: HeatPhaseUnitContext,
   battleConditions: IEnvironmentalConditions | undefined,
   heatMade: number,
+  heatToSink: number,
 ): HeatDissipationBreakdown {
+  const workingSinks =
+    (context.unit.heatSinks ?? BASE_HEAT_SINKS) -
+    (context.unitState.componentDamage?.heatSinksDestroyed ?? 0);
   const sinkCapacity = workingHeatSinkCapacity(
     context.unit.heatSinks ?? BASE_HEAT_SINKS,
     context.unit.heatSinkType,
@@ -373,11 +379,7 @@ function calculateHeatDissipation(
       context.unitState.criticalSlotManifest,
       context.options?.environmentalConditions ?? battleConditions,
     ) +
-    radicalHeatSinkCooling(
-      context.unitState,
-      (context.unit.heatSinks ?? BASE_HEAT_SINKS) -
-        (context.unitState.componentDamage?.heatSinksDestroyed ?? 0),
-    );
+    radicalHeatSinkCooling(context.unitState, workingSinks);
   const waterDepth = isRepresentedAerospaceAirborne(context.unitState)
     ? 0
     : unitWaterDepth(context.options?.board, context.unitState);
@@ -395,12 +397,17 @@ function calculateHeatDissipation(
     context.unitState,
     heatMade,
   );
-  const totalDissipation = Math.max(
+  const withoutPod = Math.max(
     0,
     baseDissipation +
       waterBonus +
       environmentalModifier +
       heatGenerationReduction,
+  );
+  const podUse = coolantPodUse(
+    context.unitState,
+    heatToSink - withoutPod,
+    workingSinks,
   );
 
   return {
@@ -408,7 +415,8 @@ function calculateHeatDissipation(
     waterBonus,
     environmentalModifier,
     heatGenerationReduction,
-    totalDissipation,
+    podUse,
+    totalDissipation: withoutPod + (podUse?.cooling ?? 0),
   };
 }
 
@@ -428,21 +436,22 @@ export function appendHeatSourcesAndDissipation(
     context,
     totals,
   );
-  const breakdown = calculateHeatDissipation(
-    context,
-    session.config.environmentalConditions,
-    Object.values(totals).reduce((sum, amount) => sum + amount, 0),
-  );
   const currentHeatBeforeDissipation = entryAt(
     heatGeneratedSession.currentState.units,
     context.unitId,
   ).heat;
+  const breakdown = calculateHeatDissipation(
+    context,
+    session.config.environmentalConditions,
+    Object.values(totals).reduce((sum, amount) => sum + amount, 0),
+    currentHeatBeforeDissipation,
+  );
   const newHeat = Math.max(
     0,
     currentHeatBeforeDissipation - breakdown.totalDissipation,
   );
 
-  return appendEvent(
+  const cooledSession = appendEvent(
     heatGeneratedSession,
     createHeatDissipatedEvent(
       heatGeneratedSession.id,
@@ -456,7 +465,24 @@ export function appendHeatSourcesAndDissipation(
         waterBonus: breakdown.waterBonus,
         environmentalModifier: breakdown.environmentalModifier,
         heatGenerationReduction: breakdown.heatGenerationReduction,
+        ...(breakdown.podUse && { coolantPod: breakdown.podUse.cooling }),
       },
+    ),
+  );
+  if (!breakdown.podUse) return cooledSession;
+  const { binId, weaponType } = breakdown.podUse.pod;
+  return appendEvent(
+    cooledSession,
+    createAmmoConsumedEvent(
+      cooledSession.id,
+      cooledSession.events.length,
+      context.turn,
+      GamePhase.Heat,
+      context.unitId,
+      binId,
+      weaponType,
+      1,
+      0,
     ),
   );
 }

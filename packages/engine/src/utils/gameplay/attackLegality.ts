@@ -30,7 +30,6 @@ import type {
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
 
-import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import { flightAttackBlockedReason } from './aerospace/flightAttack';
@@ -59,7 +58,7 @@ import { demolitionBlockedReason } from './demolitionState';
 import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { coordToKey } from './hexMath';
-import { normalizeWeaponMountLocation } from './hullDownRestrictions';
+import { canonicalWeaponMountLocation } from './hullDownRestrictions';
 import {
   indirectWithDirectLosBlockedReason,
   isIndirectFireCapable,
@@ -160,21 +159,6 @@ interface IAttackLiveLegalityFailure {
   readonly reason: IAttackInvalidPayload['reason'];
   readonly details: string;
   readonly weaponId?: string;
-}
-
-const REAR_TORSO_SHORTHAND: Readonly<Record<string, string>> = {
-  ctr: 'center_torso',
-  ltr: 'left_torso',
-  rtr: 'right_torso',
-};
-
-export function canonicalWeaponMountLocation(
-  location: string | null | undefined,
-): string | undefined {
-  const normalized = normalizeWeaponMountLocation(location);
-  if (!normalized) return undefined;
-  const expanded = REAR_TORSO_SHORTHAND[normalized] ?? normalized;
-  return getFrontCombatLocation(expanded as CombatLocation);
 }
 
 export function checkAttackerOperability(

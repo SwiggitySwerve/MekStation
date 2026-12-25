@@ -282,6 +282,16 @@ it.each<[GameEventType, unknown, string]>([
   ],
   [
     T.EquipmentSwitched,
+    { ...unit, on: true, weaponId: 'coolant-pod:off' },
+    '<flame> Atlas Coolant pod Kept',
+  ],
+  [
+    T.AmmoConsumed,
+    { ...unit, weaponType: 'coolant-pod-registry', roundsConsumed: 1 },
+    '<flame> Atlas Coolant pod Used',
+  ],
+  [
+    T.EquipmentSwitched,
     { ...unit, on: false, weaponId: 'vibroblade:left_arm' },
     '<equipment> Atlas Vibroblade <unavailable>',
   ],

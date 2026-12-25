@@ -6,6 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
@@ -102,7 +103,7 @@ export function declareWeaponAttackMount(options: {
       options.currentState.units[options.unitId],
     ),
     fireMode,
-    options.currentState.units[options.unitId]?.ammoState,
+    usableAmmo(options.currentState.units[options.unitId]),
   );
   // A pulse module's mode is the unit's, not the catalog weapon's.
   const baseWeapon = withFireModes(

@@ -23,6 +23,7 @@ import {
   MovementType,
   RangeBracket,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import { flightAttackModifier } from './aerospace/flightAttack';
 import { isStrafing } from './aerospace/strafing';
@@ -250,7 +251,7 @@ export function drawHexShotAmmo(
     readonly mode?: WeaponFireMode;
   } = {},
 ): ReturnType<typeof consumeShotAmmo> | undefined {
-  const ammoState = unit.ammoState ?? {};
+  const ammoState = usableAmmo(unit) ?? {};
   return firesWithoutAmmo(ammoState, weaponName, weaponId) ||
     platoonAmmunition(unit, { id: weaponId, name: weaponName }) === 'personal'
     ? undefined

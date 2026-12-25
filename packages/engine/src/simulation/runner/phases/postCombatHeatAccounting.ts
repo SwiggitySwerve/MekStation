@@ -13,6 +13,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { isRepresentedAerospaceAirborne } from '@/utils/gameplay/combatAirborne';
+import { coolantPodUse } from '@/utils/gameplay/coolantPods';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
   externalHeatTaken,
@@ -72,6 +73,8 @@ interface IHeatAccounting {
   readonly waterBonus: number;
   readonly environmentalModifier: number;
   readonly heatGenerationReduction: number;
+  /** The pod the unit spends this turn, if it does. */
+  readonly podUse?: ReturnType<typeof coolantPodUse>;
   readonly hotDogTargetNumberModifier: number;
   readonly source:
     | 'external'
@@ -172,11 +175,10 @@ export function computeHeatAccounting(options: {
   // HeatResolver.java:488-495.
   const coolingFlawHeat = flawedCoolingHeat(unit);
   const radicalDamageHeat = radicalHeatSinkDamageHeat(unit, weaponHeat > 0);
-  const radicalCooling = radicalHeatSinkCooling(
-    unit,
+  const workingSinks =
     (unit.heatSinks ?? BASE_HEAT_SINKS) -
-      (componentDamage.heatSinksDestroyed ?? 0),
-  );
+    (componentDamage.heatSinksDestroyed ?? 0);
+  const radicalCooling = radicalHeatSinkCooling(unit, workingSinks);
   const baseDissipation = workingHeatSinkCapacity(
     unit.heatSinks ?? BASE_HEAT_SINKS,
     unit.heatSinkType,
@@ -226,7 +228,7 @@ export function computeHeatAccounting(options: {
     externalHeat;
   const generated = tracksHeat(unit) ? made : 0;
   const heatGenerationReduction = combatComputerCooling(unit, generated);
-  const dissipation = Math.max(
+  const withoutPod = Math.max(
     0,
     baseDissipation +
       partialWingHeatCapacity(
@@ -241,6 +243,12 @@ export function computeHeatAccounting(options: {
   );
 
   const previousHeat = unit.heat;
+  const podUse = coolantPodUse(
+    unit,
+    previousHeat + generated - withoutPod,
+    workingSinks,
+  );
+  const dissipation = withoutPod + (podUse?.cooling ?? 0);
   const newHeat = Math.max(0, previousHeat + generated - dissipation);
 
   return {
@@ -255,6 +263,7 @@ export function computeHeatAccounting(options: {
     waterBonus,
     environmentalModifier,
     heatGenerationReduction,
+    podUse,
     hotDogTargetNumberModifier,
     source: selectGeneratedHeatSource({
       externalHeat,
@@ -270,6 +279,12 @@ export function computeHeatAccounting(options: {
       ...unit,
       externalHeatThisTurn,
       pendingExternalHeat: 0,
+      ...(podUse && {
+        ammoState: {
+          ...unit.ammoState,
+          [podUse.pod.binId]: { ...podUse.pod, remainingRounds: 0 },
+        },
+      }),
     },
   };
 }
@@ -321,11 +336,30 @@ export function emitHeatAccountingEvents(options: {
           waterBonus: accounting.waterBonus,
           environmentalModifier: accounting.environmentalModifier,
           heatGenerationReduction: accounting.heatGenerationReduction,
+          ...(accounting.podUse && { coolantPod: accounting.podUse.cooling }),
         },
       },
       unitId,
     ),
   );
+  if (accounting.podUse)
+    emission.events.push(
+      createGameEvent(
+        emission.gameId,
+        emission.events.length,
+        GameEventType.AmmoConsumed,
+        state.turn,
+        GamePhase.Heat,
+        {
+          unitId,
+          binId: accounting.podUse.pod.binId,
+          weaponType: accounting.podUse.pod.weaponType,
+          roundsConsumed: 1,
+          roundsRemaining: 0,
+        },
+        unitId,
+      ),
+    );
 
   emitHeatThresholdEvents({
     unitId,

@@ -157,6 +157,11 @@ export interface IAmmoSlotState {
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
   /** Ordered to be dumped, or dumping now; absent on any other bin. */
   readonly dump?: 'ordered' | 'dumping';
+  /**
+   * When a coolant pod is used (`coolantPods.ts`). Absent on one that waits
+   * until its unit runs too hot, and on every other bin.
+   */
+  readonly coolant?: 'dump' | 'efficient' | 'off';
   /** Whether this ammo is explosive (for CASE interactions) */
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */

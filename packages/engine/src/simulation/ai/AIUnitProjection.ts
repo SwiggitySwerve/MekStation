@@ -9,6 +9,7 @@ import {
   structureForConstruction,
   sumLocationValues,
 } from '@/types/gameplay/CombatLocationHelpers';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import {
   ammoFromWeapons,
   selectedAmmoWeaponType,
@@ -236,7 +237,7 @@ export function projectAIUnit(
     ...(haywire && { iNarcHaywire: haywire }),
     ...(unit.tagDesignated && { tagDesignated: true }),
     side: unit.side,
-    ammoState: unit.ammoState,
+    ammoState: usableAmmo(unit),
     heatDissipation: heatDissipationForAI(unit),
     weapons: applyLiveVehicleMountArcsToWeapons(
       unit,
@@ -250,7 +251,7 @@ export function projectAIUnit(
           // It does no damage: `tagWeapons`.
           .filter((weapon) => !isTagDesignatorWeapon(weapon))
           .map((weapon) => workingMachineGunArray(weapon, locatedWeapons, unit))
-          .map((weapon) => iNarcLoadedStatus(weapon, unit.ammoState))
+          .map((weapon) => iNarcLoadedStatus(weapon, usableAmmo(unit)))
           .map((weapon) =>
             holdsCharge(unit.ppcCapacitors?.[weapon.id])
               ? {
@@ -266,7 +267,7 @@ export function projectAIUnit(
       unit.ammoState && Object.keys(unit.ammoState).length > 0
         ? ammoFromWeapons(
             locatedWeapons,
-            unit.ammoState,
+            usableAmmo(unit) ?? {},
             selectedAmmoWeaponType,
             unit,
           )

@@ -395,13 +395,15 @@ export interface IHeatPayload {
    * unit's depth, working sinks and posture. `environmentalModifier` is the
    * temperature adjustment. `heatGenerationReduction` is the per-turn
    * generated-heat reduction from abilities such as Cool Under Fire, capped by
-   * generated heat.
+   * generated heat. `coolantPod` is what a coolant pod added, absent when none
+   * was used.
    */
   readonly breakdown?: {
     readonly baseDissipation: number;
     readonly waterBonus: number;
     readonly environmentalModifier?: number;
     readonly heatGenerationReduction?: number;
+    readonly coolantPod?: number;
   };
 }
 
