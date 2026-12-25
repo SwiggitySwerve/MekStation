@@ -334,38 +334,46 @@ describe('caveats name what does not survive', () => {
     expect(result.readBackMatches).toBe(true);
   });
 
-  // The claws of a new suit are settings; the file mounts them.
-  it('does not call the claws of a new suit misplaced', async () => {
-    const suit = serializeCustomSmallUnitState(
-      createDefaultBattleArmorState({
-        name: 'Probe A',
-        techBase: TechBase.INNER_SPHERE,
-      }),
-      {
-        id: 'saved-design-1',
-        chassis: 'Probe',
-        variant: 'A',
-        era: Era.CLAN_INVASION,
-      },
-    );
-    jest.mocked(customUnitApiService.getById).mockResolvedValue({
-      ...suit,
-      currentVersion: SHOWN_VERSION,
-    } as unknown as IFullUnit);
-    const result = expectReady(
-      await exportSavedUnitDesign({
-        id: suit.id,
-        chassis: String(suit.chassis),
-        variant: 'A',
-        unitType: suit.unitType,
+  // The file mounts the claws a new suit has as settings, and names the battle
+  // armor type (28, EquipmentType.java:113) where the draft holds a plain 0.
+  it.each([
+    [TechBase.INNER_SPHERE, '1'],
+    [TechBase.CLAN, '2'],
+  ])(
+    'reads a new %s suit back without a difference',
+    async (techBase, tech) => {
+      const suit = serializeCustomSmallUnitState(
+        createDefaultBattleArmorState({
+          name: 'Probe A',
+          techBase,
+        }),
+        {
+          id: 'saved-design-1',
+          chassis: 'Probe',
+          variant: 'A',
+          era: Era.CLAN_INVASION,
+        },
+      );
+      jest.mocked(customUnitApiService.getById).mockResolvedValue({
+        ...suit,
         currentVersion: SHOWN_VERSION,
-      }),
-    );
-    expect(result.file.content).toContain('BABattleClaw:LA');
-    expect(result.caveats).not.toContainEqual(
-      expect.stringContaining('Equipment'),
-    );
-  });
+      } as unknown as IFullUnit);
+      const result = expectReady(
+        await exportSavedUnitDesign({
+          id: suit.id,
+          chassis: String(suit.chassis),
+          variant: 'A',
+          unitType: suit.unitType,
+          currentVersion: SHOWN_VERSION,
+        }),
+      );
+      expect(result.file.content).toContain('BABattleClaw:LA');
+      expect(result.file.content).toContain('<armor_type>\n28\n');
+      expect(result.file.content).toContain(`<armor_tech>\n${tech}\n`);
+      expect(result.caveats).toEqual([]);
+      expect(result.readBackMatches).toBe(true);
+    },
+  );
 
   it('still names what a BA file does not carry once its mounts read back', async () => {
     const result = expectReady(

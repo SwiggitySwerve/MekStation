@@ -298,10 +298,8 @@ export function projectBattleArmorStateToBlkSource(
     );
   }
 
-  const { armorTypeCode, armorEdited } = resolveBattleArmorArmorSelection(
-    state,
-    { normalizeLegacyZeroToStandard: true },
-  );
+  const { armorTypeCode, armorEdited } =
+    resolveBattleArmorArmorSelection(state);
   const armorTech =
     resolveBattleArmorSourceArmorTech(state, armorEdited) ??
     standardArmorTechLevel(
