@@ -39,7 +39,7 @@ import {
   groundedDropShipOccupant,
 } from '../unitFootprint';
 import { getUnitOperability } from '../unitOperability';
-import { parseWaterDepth } from '../waterDepth';
+import { standingWaterDepth } from '../waterDepth';
 import { shellBlast } from './blast';
 import { flakBlast, isInFlak, type IFlak } from './flak';
 
@@ -61,7 +61,8 @@ function levelsOf(unit: IUnitGameState, hex: IHex): readonly [number, number] {
     unit.combatState?.kind === 'vehicle' ||
     unit.combatState?.kind === 'platoon';
   const feet =
-    hex.elevation + (altitude || (floats ? 0 : -parseWaterDepth(hex.terrain)));
+    hex.elevation +
+    (altitude || (floats ? 0 : -standingWaterDepth(hex.terrain)));
   return [feet, feet + physicalAttackUnitHeight(unit)];
 }
 

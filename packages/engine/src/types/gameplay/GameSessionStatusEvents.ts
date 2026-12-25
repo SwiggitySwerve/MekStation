@@ -738,7 +738,8 @@ export interface ITerrainChangedPayload {
     | 'weapons_fire'
     | 'ice_broken'
     | 'fire'
-    | 'smoke';
+    | 'smoke'
+    | 'melted';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;

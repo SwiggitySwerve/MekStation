@@ -177,6 +177,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
         'ice_broken',
         'fire',
         'smoke',
+        'melted',
       ]),
       sourceEventId: z.string().optional(),
       sourceUnitId: z.string().optional(),
