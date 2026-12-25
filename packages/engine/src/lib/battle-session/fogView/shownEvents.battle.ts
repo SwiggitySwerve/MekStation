@@ -108,9 +108,13 @@ const terrainRule: IRule = {
 
 type KeysOf<T> = T extends unknown ? keyof T : never;
 
-/** A correction of a unit needs the unit in sight; the rest is public. */
+/**
+ * A correction of a unit needs the unit in sight; the rest is public. An
+ * attack in a battle with hidden information cannot be corrected, so its rows
+ * only make sure that nothing gets out if one ever is.
+ */
 const gmCorrectionRule: IRule = {
-  roles: UNIT,
+  roles: { ...UNIT, attacker: 'attackerId' },
   when: (cut) => {
     const { family } = cut.payload;
     return (
@@ -136,6 +140,14 @@ const gmCorrectionRule: IRule = {
     objectiveId: 'open',
     controlSide: 'open',
     holdProgress: 'open',
+    attackerId: { attacker: 'contact' },
+    // Names a recorded event, whose number this audience never saw.
+    attackSequence: () => undefined,
+    weaponId: { attacker: 'identified' },
+    attackType: { attacker: 'contact' },
+    hit: 'exact',
+    damage: 'exact',
+    changes: 'exact',
   } satisfies Record<KeysOf<IGmCorrectionAppliedPayload>, Field>,
 };
 

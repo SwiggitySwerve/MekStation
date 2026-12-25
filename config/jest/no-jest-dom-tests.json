@@ -25,6 +25,7 @@
   "packages/engine/src/engine/__tests__/InteractiveSession.ejectOnField.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.ejection.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.failedStandUpDistance.test.ts",
+  "packages/engine/src/engine/__tests__/InteractiveSession.gmAttackCorrection.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.gmCorrection.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.gmCorrectionFamilies.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.indirectFire.scenario.test.ts",
