@@ -34,6 +34,7 @@ import {
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
+import { mountJams } from '@/utils/gameplay/directionalTorsoMounts';
 import {
   PLATOON_LOCATION,
   trooperIndexOf,
@@ -316,7 +317,9 @@ function rowParts(
             ? `${at} damaged`
             : breached
               ? `${at} armor gone`
-              : 'Damaged',
+              : mountJams(hit.mountJamRoll)
+                ? `${at} mount jammed`
+                : 'Damaged',
         result: repeatsShot(events, index, hit)
           ? undefined
           : trooper

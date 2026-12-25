@@ -14,6 +14,7 @@
 
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
+import { rulesFingerprintOf } from '../../scripts/next/build-identity.mjs';
 import { createGmTwoPlayerCampaignFixture } from '../fixtures/gmTwoPlayerCampaign';
 import {
   boundPlayingSeats,
@@ -355,7 +356,7 @@ async function sendMatchIntents(
   settleMs = 2_000,
 ): Promise<void> {
   await client.page.evaluate(
-    async ({ identity, campaign, frames, settle }) => {
+    async ({ identity, campaign, frames, settle, rulesFingerprint }) => {
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
       const token = identity.wireToken
         .replace(/\+/g, '-')
@@ -382,6 +383,7 @@ async function sendMatchIntents(
               ts: new Date().toISOString(),
               playerId: identity.playerId,
               token: identity.wireToken,
+              rulesFingerprint,
             }),
           );
           for (const intent of frames) {
@@ -413,6 +415,7 @@ async function sendMatchIntents(
       campaign: session,
       frames: intents,
       settle: settleMs,
+      rulesFingerprint: rulesFingerprintOf(process.cwd()),
     },
   );
 }

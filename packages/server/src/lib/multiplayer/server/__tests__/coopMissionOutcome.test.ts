@@ -114,6 +114,41 @@ it('opens the battle with the recorded condition and pilot', async () => {
   );
 });
 
+it("lets the campaign's commander lead the side, else its first unit", async () => {
+  const abilities = ['atow_combat_sense'];
+  const leaders = async (commander?: string) => {
+    const { gameUnits } = await buildMatchHostBootstrapFromMeta(
+      {
+        ...meta,
+        unitBootstrap: ['roster-1', 'roster-2', 'enemy-1'].map((unitId) => ({
+          unitId,
+          unitRef: 'atlas-as7-d',
+          side: unitId === 'enemy-1' ? 'opponent' : 'player',
+          abilities,
+        })),
+      },
+      {
+        unitRecords: new Map(
+          ['roster-1', 'roster-2'].map((id) => [
+            id,
+            {
+              name: 'Atlas',
+              state,
+              pilotWounds: 0,
+              isCommander: id === commander,
+            },
+          ]),
+        ),
+      },
+    );
+    return gameUnits
+      .filter((unit) => unit.commandsForce)
+      .map((unit) => unit.id);
+  };
+  expect(await leaders('roster-2')).toEqual(['roster-2', 'enemy-1']);
+  expect(await leaders()).toEqual(['roster-1', 'enemy-1']);
+});
+
 it('reports a finished mission, the same each time, and nothing before', async () => {
   const session = await openMission();
   session.concede(GameSide.Player);

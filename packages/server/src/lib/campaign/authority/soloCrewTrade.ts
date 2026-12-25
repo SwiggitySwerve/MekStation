@@ -12,10 +12,8 @@ import {
   crewTradeOf,
   withSeatTrades,
 } from '@/lib/campaign/personnel/crewTrade';
-import {
-  designCrewSize,
-  isVehicleTrade,
-} from '@/lib/campaign/personnel/vehicleCrew';
+import { isVehicleTrade } from '@/lib/campaign/personnel/vehicleCrew';
+import { designCrewSize } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 
 /** From the unit's limits, or its assigned design. */

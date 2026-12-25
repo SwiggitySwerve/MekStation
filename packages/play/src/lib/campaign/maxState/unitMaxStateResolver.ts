@@ -26,11 +26,11 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptAssignedDesign } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { isVehicleTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   designCrewSize,
-  isVehicleTrade,
   loadCrewCatalog,
-} from '@/lib/campaign/personnel/vehicleCrew';
+} from '@/lib/campaign/personnel/vehicleCrewSize';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';

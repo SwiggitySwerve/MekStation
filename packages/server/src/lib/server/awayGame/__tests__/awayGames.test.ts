@@ -1,0 +1,429 @@
+/**
+ * A friend's own MekStation against a real home door: two match databases, one
+ * for each computer, and the door on loopback between them.
+ *
+ * @jest-environment node
+ */
+import fs from 'node:fs';
+import { request } from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+import { createHostedTurnDriver } from '@/lib/multiplayer/server/__tests__/hostedRecoveryTurn.test-helpers';
+import {
+  startRewindableDuel,
+  warmReconnectMeta,
+  WARM_RECONNECT_MATCH_ID as MATCH,
+} from '@/lib/multiplayer/server/__tests__/warmReconnectMatch.test-helpers';
+import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import { cutMatchRecord } from '@/lib/multiplayer/server/DurableMatchStore.record';
+import {
+  _resetDefaultMatchStore,
+  _setDefaultMatchStoreForTests,
+} from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { recoverActiveMatches } from '@/lib/multiplayer/server/MatchRecovery';
+import { GamePhase, GameSide } from '@/types/gameplay';
+import { createGameEndedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
+import { logger } from '@/utils/logger';
+
+import { createHomeDoor, type IHomeDoor } from '../../homeDoor';
+import { AwayGameBook } from '../awayGameBook';
+import { createAwayGames, type IAwayGames } from '../awayGames';
+import { createDoorClient, type IDoorClientOptions } from '../doorClient';
+
+const HOST = '192.168.1.20';
+const ASK_MS = 20;
+const BUILD = {
+  appVersion: '1.0.0',
+  rulesFingerprint: null,
+  catalogFingerprint: null,
+};
+
+let root: string;
+let playedFile: string;
+let leader: DurableMatchStore;
+let friend: DurableMatchStore;
+let door: IHomeDoor;
+let games: IAwayGames;
+let saved: string[];
+/** What the host's app answers for its campaign. */
+let campaign: object | null;
+
+const file = (): string =>
+  path.join(fs.mkdtempSync(path.join(root, 'case-')), 'm.db');
+
+/** Dials the typed home address, which stands for the door on loopback. */
+const connect = (options: IDoorClientOptions) =>
+  createDoorClient({
+    ...options,
+    request: (wire, onResponse) =>
+      request(
+        {
+          ...wire,
+          host: '127.0.0.1',
+          port: openDoor().port,
+          headers: {
+            ...(wire.headers as Record<string, string>),
+            Host: `127.0.0.1:${openDoor().port}`,
+          },
+        },
+        onResponse,
+      ),
+  });
+
+function openDoor() {
+  const status = door.status();
+  return status.open ? status : { port: 1, code: '' };
+}
+
+const openFor = (campaignId?: string) =>
+  door.open({
+    address: '127.0.0.1',
+    matchId: campaignId ? 'session-1' : MATCH,
+    roomCode: 'ABC234',
+    campaignId,
+  });
+
+const newGames = () =>
+  createAwayGames({
+    store: friend,
+    book: new AwayGameBook(friend.getDatabase()),
+    build: BUILD,
+    saveReplay: async (matchId) => void saved.push(matchId),
+    connect,
+    askMs: ASK_MS,
+  });
+
+const join = (code = openDoor().code) =>
+  games.join({ address: `${HOST}:3816`, code, name: 'Robin' });
+
+const rows = (store: DurableMatchStore): unknown[] =>
+  store
+    .getDatabase()
+    .prepare(
+      'SELECT * FROM mp_match_events WHERE match_id = ? ORDER BY sequence',
+    )
+    .all(MATCH);
+
+async function until(what: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !what(); i += 1)
+    await new Promise((resolve) => setTimeout(resolve, ASK_MS));
+  expect(what()).toBe(true);
+}
+
+const endBattle = async (): Promise<void> => {
+  await leader.appendEvent(
+    MATCH,
+    createGameEndedEvent(
+      MATCH,
+      rows(leader).length,
+      2,
+      GamePhase.Movement,
+      GameSide.Player,
+      'concede',
+    ),
+  );
+  await leader.closeMatch(MATCH);
+};
+
+beforeAll(async () => {
+  jest.spyOn(logger, 'warn').mockImplementation(() => {});
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'away-games-'));
+  playedFile = path.join(root, 'played.db');
+  const store = new DurableMatchStore({ path: playedFile });
+  await startRewindableDuel(store, false);
+  const turns = createHostedTurnDriver(MATCH);
+  const host = (await recoverActiveMatches(store)).hosts.get(MATCH)!;
+  await turns.step(host, 'play');
+  await turns.driveTo(host, 'play', GamePhase.Movement, 2);
+  store.close();
+});
+
+beforeEach(async () => {
+  for (const level of ['warn', 'info', 'debug'] as const)
+    jest.spyOn(logger, level).mockImplementation(() => {});
+  const own = file();
+  fs.copyFileSync(playedFile, own);
+  leader = new DurableMatchStore({ path: own });
+  friend = new DurableMatchStore({ path: file() });
+  _setDefaultMatchStoreForTests(leader);
+  saved = [];
+  campaign = record();
+  games = newGames();
+  door = createHomeDoor({
+    port: 0,
+    listAddresses: () => [
+      { name: 'lo-test', address: '127.0.0.1', netmask: '255.0.0.0' },
+    ],
+    handleRequest: async (req, res) => {
+      expect(req.url).toBe('/api/campaigns/camp-1');
+      // As the campaign route: no answer without the reader's rules.
+      const reads = req.headers['x-mekstation-lifecycle-rules'];
+      res.statusCode = campaign && reads ? 200 : 426;
+      res.end(JSON.stringify(campaign));
+    },
+    acceptSocket: () => undefined,
+  });
+  await openFor();
+});
+
+afterEach(async () => {
+  games.stop();
+  await door.close();
+  _resetDefaultMatchStore();
+  leader.close();
+  friend.close();
+  jest.restoreAllMocks();
+});
+
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+it('keeps the battle as it is played and saves it when it ends', async () => {
+  await expect(join()).resolves.toMatchObject({
+    ok: true,
+    value: { matchId: MATCH, kind: 'battle', displayName: 'Robin' },
+  });
+  await until(() => rows(friend).length === rows(leader).length);
+  expect(saved).toEqual([]);
+
+  await endBattle();
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(rows(friend)).toEqual(rows(leader));
+  expect(friend.checkMatchRecord(MATCH)).toMatchObject({ kind: 'intact' });
+  expect(saved).toEqual([MATCH]);
+  expect(games.list()[0]).toMatchObject({ savedBattles: 1, notice: null });
+});
+
+it('goes on after a restart without the code', async () => {
+  await join();
+  await until(() => rows(friend).length > 0);
+  games.stop();
+  await endBattle();
+  games = newGames();
+  games.resume();
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(rows(friend)).toEqual(rows(leader));
+});
+
+it('asks for the new code when the door was opened again, and is the same player', async () => {
+  await join();
+  const [first] = guestIds();
+  await door.close();
+  await until(() => games.list()[0]?.state === 'away');
+  await openFor();
+  await until(() => games.list()[0]?.state === 'needs-code');
+  await join();
+  expect(guestIds()).toEqual([first]);
+  await until(() => games.list()[0]?.state === 'following');
+});
+
+const guestIds = (): unknown[] =>
+  leader
+    .getDatabase()
+    .prepare('SELECT player_id FROM mp_home_guests')
+    .pluck()
+    .all();
+
+it('takes the record anew when the host went back', async () => {
+  await join();
+  await until(() => rows(friend).length === rows(leader).length);
+  const db = leader.getDatabase();
+  const cut = rows(leader).length - 2;
+  cutMatchRecord(db, MATCH, cut);
+  db.prepare(
+    'DELETE FROM mp_match_events WHERE match_id = ? AND sequence >= ?',
+  ).run(MATCH, cut);
+  await until(() => rows(friend).length === cut);
+  await endBattle();
+  await until(() => games.list()[0]?.state === 'finished');
+  expect(rows(friend)).toEqual(rows(leader));
+});
+
+it('keeps no copy from a computer with another key', async () => {
+  await join();
+  await until(() => rows(friend).length > 0);
+  const kept = rows(friend);
+  jest.spyOn(leader, 'recordKey').mockReturnValue('another key');
+  await endBattle();
+  await until(() => games.list()[0]?.notice !== null);
+  expect(games.list()[0]?.notice).toContain('Another computer');
+  expect(rows(friend)).toEqual(kept);
+});
+
+it('says when both computers run different rules', async () => {
+  jest.replaceProperty(process, 'env', {
+    ...process.env,
+    NEXT_PUBLIC_RULES_FINGERPRINT: 'theirs',
+  });
+  games = createAwayGames({
+    store: friend,
+    book: new AwayGameBook(friend.getDatabase()),
+    build: { ...BUILD, rulesFingerprint: 'mine' },
+    saveReplay: async () => undefined,
+    connect,
+    askMs: ASK_MS,
+  });
+  await join();
+  await until(() => games.list()[0]?.notice !== null);
+  expect(games.list()[0]?.notice).toContain('different rules');
+});
+
+it('follows a campaign to its battles and never ends by itself', async () => {
+  await door.close();
+  await leader.createMatch({ ...warmReconnectMeta, matchId: 'session-1' });
+  await openFor('camp-1');
+  await expect(join()).resolves.toMatchObject({
+    ok: true,
+    value: { matchId: 'session-1', kind: 'campaign' },
+  });
+  await new Promise((resolve) => setTimeout(resolve, ASK_MS * 4));
+  expect(games.list()[0]).toMatchObject({ state: 'following' });
+  expect(rows(friend)).toEqual([]);
+
+  // The duel becomes a battle of this session.
+  leader
+    .getDatabase()
+    .prepare(
+      `UPDATE mp_matches SET meta_json =
+         json_set(meta_json, '$.coopMission', json('{"sessionId":"session-1"}'))
+       WHERE match_id = ?`,
+    )
+    .run(MATCH);
+  await endBattle();
+  await until(() => saved.length === 1);
+  expect(rows(friend)).toEqual(rows(leader));
+  expect(games.list()[0]).toMatchObject({
+    state: 'following',
+    savedBattles: 1,
+  });
+});
+
+function record(readiness = 'Ready') {
+  return {
+    campaignId: 'camp-1',
+    version: 3,
+    body: {
+      name: 'The Robins',
+      factionId: 'mercenary',
+      currentDate: '3025-02-01T00:00:00.000Z',
+      finances: { balance: 1200 },
+      missions: [['m1', { name: 'Raid', status: 'Active', extra: 1 }]],
+      rosterProjection: {
+        units: [
+          { unitId: 'u1', unitName: 'Archer', pilotId: 'p1', readiness },
+          { unitId: 'u2', unitName: 'Locust', readiness: 'Ready' },
+        ],
+        pilots: [
+          { pilotId: 'p1', pilotName: 'Robin', status: 'active', xp: 4 },
+        ],
+      },
+      // Not the shape it should have: the roster's own word is shown.
+      unitCombatStates: { u2: 'broken' },
+    },
+  };
+}
+
+it('keeps a campaign to read while the friend is away', async () => {
+  await door.close();
+  await leader.createMatch({ ...warmReconnectMeta, matchId: 'session-1' });
+  await openFor('camp-1');
+  await join();
+  await until(() => games.list()[0]?.campaignKeptAt !== null);
+  campaign = record('Damaged');
+  await until(
+    () => games.campaign('session-1')?.units[0]?.condition === 'Damaged',
+  );
+  campaign = null;
+  await until(
+    () => games.list()[0]?.notice === 'The campaign could not be copied.',
+  );
+  expect(games.list()[0]?.state).toBe('following');
+  await door.close();
+  await until(() => games.list()[0]?.state === 'away');
+
+  games.stop();
+  games = newGames();
+  expect(games.campaign('session-1')).toEqual({
+    name: 'The Robins',
+    factionId: 'mercenary',
+    currentDate: '3025-02-01T00:00:00.000Z',
+    keptAt: games.list()[0]?.campaignKeptAt,
+    balance: 1200,
+    units: [
+      { id: 'u1', name: 'Archer', pilot: 'Robin', condition: 'Damaged' },
+      { id: 'u2', name: 'Locust', pilot: null, condition: 'Ready' },
+    ],
+    people: [
+      {
+        id: 'p1',
+        name: 'Robin',
+        status: 'active',
+        kills: 0,
+        missions: 0,
+        xp: 4,
+      },
+    ],
+    missions: [{ id: 'm1', name: 'Raid', status: 'Active' }],
+  });
+  expect(games.campaign(MATCH)).toBeNull();
+});
+
+it('sends the browser in once, on a link from another site', async () => {
+  await join();
+  const way = await games.wayIn(MATCH);
+  if (!way.ok) throw new Error(way.error);
+  const url = new URL(way.value);
+  expect(url.hostname).toBe(HOST);
+  const visit = (headers: Record<string, string> = {}) =>
+    new Promise<{ status: number; cookies: string[]; body: string }>(
+      (resolve, reject) =>
+        request(
+          {
+            host: '127.0.0.1',
+            port: openDoor().port,
+            path: url.pathname + url.search,
+            headers: { 'Sec-Fetch-Site': 'cross-site', ...headers },
+          },
+          (res) => {
+            let body = '';
+            res.on('data', (chunk) => (body += chunk));
+            res.on('end', () =>
+              resolve({
+                status: res.statusCode ?? 0,
+                cookies: res.headers['set-cookie'] ?? [],
+                body,
+              }),
+            );
+          },
+        )
+          .on('error', reject)
+          .end(),
+    );
+  expect(await visit({ Host: 'evil.example' })).toMatchObject({ status: 403 });
+  const first = await visit();
+  expect(first).toMatchObject({ status: 200 });
+  expect(first.body).not.toContain('<script');
+  expect(first.cookies[0]).toMatch(/HttpOnly; SameSite=Strict$/);
+  // The cookie is the seat this MekStation holds, not a second player's.
+  expect(
+    friend
+      .getDatabase()
+      .prepare('SELECT session FROM mp_away_games')
+      .pluck()
+      .get(),
+  ).toBe(first.cookies[0]?.split(';')[0]);
+  const second = await visit();
+  expect(second).toMatchObject({ status: 403, cookies: [] });
+});
+
+it('refuses an address that is not at home and a wrong code', async () => {
+  for (const address of ['8.8.8.8', 'localhost:3816', '192.168.1.20:22', ''])
+    await expect(
+      games.join({ address, code: 'A', name: 'Robin' }),
+    ).resolves.toMatchObject({ ok: false });
+  await expect(join('AAAAAAAA')).resolves.toEqual({
+    ok: false,
+    error: expect.stringContaining('not right'),
+  });
+  expect(games.list()).toEqual([]);
+});

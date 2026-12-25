@@ -180,6 +180,12 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     roll: 10,
     active: true,
   },
+  searchlight_checked: {
+    unitId: 'player-1-atlas-as7-d',
+    location: 'left_torso',
+    roll: 8,
+    destroyed: true,
+  },
 });
 
 /**

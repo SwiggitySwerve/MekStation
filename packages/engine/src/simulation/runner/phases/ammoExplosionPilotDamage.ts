@@ -42,7 +42,8 @@ export function applyAmmoExplosionPilotDamage(
     totalExplosionDamage,
   } = options;
   const target = currentState.units[targetId];
-  if (!target) {
+  // A crew that has left takes no more hits (TWGameManager.java:19004).
+  if (!target || target.hasEjected) {
     return { currentState, pilotDestroyed: false };
   }
 

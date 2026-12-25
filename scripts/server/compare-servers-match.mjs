@@ -4,6 +4,7 @@
 import WebSocket from 'ws';
 
 import { REPLAY_READER_VERSION } from '../lib/replay-reader-version.mjs';
+import { rulesFingerprintOf } from '../next/build-identity.mjs';
 
 const WAIT_MS = 10_000;
 
@@ -113,6 +114,7 @@ export async function driveMatch({
       token: player.wireToken,
       lastSeq: 0,
       replayFidelityReaderMaxVersion: REPLAY_READER_VERSION,
+      rulesFingerprint: rulesFingerprintOf(process.cwd()),
     });
     await until('ReplayEnd', (frame) => frame.kind === 'ReplayEnd');
     return { ws, frames, say, until };

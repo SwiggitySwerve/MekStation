@@ -29,6 +29,7 @@ const unitControlChangedSchema = z
       'owner-disconnected',
       'controller-disconnected',
       'owner-returned',
+      'given-to-computer',
     ]),
   })
   .strict();

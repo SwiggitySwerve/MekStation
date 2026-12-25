@@ -437,6 +437,11 @@ describe('when nobody may take over', () => {
     ).toBe(true);
     expect(battle.host.isPausedForReconnect()).toBe(false);
     expect(battle.activeUnitId).not.toBe('unit-host');
+    expect(await changes()).toEqual([
+      ALLY_TO_HOST,
+      change('unit-host', 'host', 'computer', 'given-to-computer'),
+      change('unit-ally', 'ally', 'computer', 'given-to-computer'),
+    ]);
   });
 
   it('a player without a unit on the field does not hold up the battle', async () => {
