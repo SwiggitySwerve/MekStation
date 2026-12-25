@@ -1,29 +1,12 @@
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import fixture from '../../../../../../../scripts/__tests__/fixtures/vehicle_aero_contract_bv.json';
 import { calculateBattleValueForUnit } from '../../battleValueCalculations';
-import {
-  contractUnitToBVUnit,
-  type IContractBVSource,
-} from '../../contractBVUnitAdapter';
+import { contractUnitToBVUnit } from '../../contractBVUnitAdapter';
 import { calculateVehicleOffensiveBV } from '../vehicleBV';
 import { baseInput } from './vehicleBV.test.helpers';
 
 describe('Pinned MegaMek vehicle offensive mass contribution', () => {
-  it('Tamerlane (Flamer), Java total 436: offense equals the Java component', () => {
-    // UL-16 coord-r3/oracle/full.jsonl: Java defense 141.75, offense 293.76.
-    // The remaining TS defense difference is outside this mass term.
-    const result = calculateBattleValueForUnit(
-      // The fixture's inferred JSON union is wider than the adapter input type.
-      contractUnitToBVUnit(fixture.units[0].unit as IContractBVSource),
-    );
-    if (result?.kind !== 'vehicle') throw new Error('Expected vehicle BV');
-    expect(result.breakdown.weaponBV).toBe(98);
-    expect(result.breakdown.speedFactor).toBe(2.72);
-    expect(result.breakdown.offensive).toBeCloseTo(293.76, 8);
-  });
-
   it('Ferret VTOL (Cargo): unarmed offense includes mass before speed', () => {
     // Pinned source vehicles/3039u/Ferret Light Scout VTOL (Cargo).blk:
     // 5 tons, cruise 15, flank 23, no armor or equipment; Java offense 8.6.

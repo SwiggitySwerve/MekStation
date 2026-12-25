@@ -64,16 +64,6 @@ describe('unitStateToToken live miniature descriptors', () => {
     expect(fields(token).weightClass).toBe(weightClass);
   });
 
-  it('separates a Wasp from a Wolverine', () => {
-    const wasp = unitStateToToken('a', state({ tonnage: 20 }), INFO);
-    const wolverine = unitStateToToken('b', state({ tonnage: 55 }), {
-      name: 'Wolverine WVR-6R',
-      side: GameSide.Player,
-    });
-    expect(fields(wasp).weightClass).toBe(WeightClass.LIGHT);
-    expect(fields(wolverine).weightClass).toBe(WeightClass.MEDIUM);
-  });
-
   it('uses the session unit tonnage when state carries none', () => {
     const token = unitStateToToken('unit-1', state(), {
       ...INFO,

@@ -164,15 +164,4 @@ describe('getEngineTypeOptions', () => {
       ),
     ).not.toContain(VehicleOnlyEngineType.NONE);
   });
-
-  it('labels the new types in Title Case', () => {
-    const labels = getEngineTypeOptions(
-      UnitType.SUPPORT_VEHICLE,
-      VehicleOnlyEngineType.NONE,
-      true,
-    ).map((o) => o.label);
-    expect(labels).toEqual(
-      expect.arrayContaining(['Steam Engine', 'Battery Engine', 'No Engine']),
-    );
-  });
 });

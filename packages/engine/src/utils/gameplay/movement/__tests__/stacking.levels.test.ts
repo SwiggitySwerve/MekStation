@@ -17,7 +17,6 @@ import {
   canDeclareGroundRoute,
   gridWithUnitOccupants,
 } from '@/utils/gameplay/movement/occupancy';
-import { movementStackingDecision } from '@/utils/gameplay/movement/stacking';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 function unitState(overrides: Partial<IUnitGameState>): IUnitGameState {
@@ -195,30 +194,6 @@ describe('stacking compares the levels units stand on in water', () => {
         boardWith('clear'),
       ),
     ).toBe(false);
-  });
-});
-
-// MoveStep.java:4142-4146: a large support vehicle may not move on from a hex
-// that holds anything but infantry, at whatever level.
-describe('large support vehicle pass-through', () => {
-  it('stops under a VTOL as it stops behind any other vehicle', () => {
-    const large = unitState({
-      id: 'large',
-      unitType: UnitType.SUPPORT_VEHICLE,
-      tonnage: 120,
-      motionType: 'Tracked',
-    });
-    const above = vehicle(
-      'above',
-      GameSide.Player,
-      GroundMotionType.VTOL,
-      {},
-      5,
-    );
-
-    expect(
-      movementStackingDecision({ unit: large }, [{ unit: above }]),
-    ).toMatchObject({ canPassGround: false, canLeaveStart: false });
   });
 });
 

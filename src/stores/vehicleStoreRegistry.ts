@@ -7,6 +7,7 @@
 
 import { StoreApi } from 'zustand';
 
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   VehicleStore,
@@ -25,7 +26,7 @@ const vehicleRegistry = createStoreRegistry<
   VehicleState,
   CreateVehicleOptions
 >({
-  storageKeyPrefix: 'megamek-vehicle',
+  storageKeyPrefix: DRAFT_PREFIX.vehicle,
   registryName: 'VehicleStoreRegistry',
   createStore: createVehicleStore,
   createNewStore: createNewVehicleStore,

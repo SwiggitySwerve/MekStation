@@ -51,25 +51,9 @@ interface VersionRow {
 }
 
 /**
- * Version Repository interface
- */
-export interface IVersionRepository {
-  getVersionHistory(unitId: string): readonly IVersionMetadata[];
-  getVersion(unitId: string, version: number): IVersionRecord | null;
-  getLatestVersion(unitId: string): IVersionRecord | null;
-  revert(
-    unitId: string,
-    targetVersion: number,
-    notes?: string,
-    baseVersion?: number,
-  ): IUnitOperationResult;
-  getVersionCount(unitId: string): number;
-}
-
-/**
  * Version Repository implementation
  */
-export class VersionRepository implements IVersionRepository {
+export class VersionRepository {
   /**
    * Get version history for a unit (metadata only, no data)
    */
@@ -105,28 +89,6 @@ export class VersionRepository implements IVersionRepository {
       WHERE unit_id = ? AND version = ?
     `)
       .get(unitId, version) as VersionRow | undefined;
-
-    if (!row) {
-      return null;
-    }
-
-    return versionRowToRecord(row);
-  };
-
-  /**
-   * Get the latest version of a unit
-   */
-  getLatestVersion = (unitId: string): IVersionRecord | null => {
-    const db = getSQLiteService().getDatabase();
-
-    const row = db
-      .prepare(`
-      SELECT * FROM unit_versions
-      WHERE unit_id = ?
-      ORDER BY version DESC
-      LIMIT 1
-    `)
-      .get(unitId) as VersionRow | undefined;
 
     if (!row) {
       return null;

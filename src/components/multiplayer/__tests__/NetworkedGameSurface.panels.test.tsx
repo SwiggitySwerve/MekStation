@@ -1,17 +1,15 @@
 /**
- * Presentational contract for the authority strip, the player-safe result
- * feed and the rejected-intent toast: plain-language role and path labels
- * over raw contract tokens (which stay on data attributes), a bounded feed,
- * and a touch-sized dismiss target.
+ * Presentational contract for the authority strip and the player-safe result
+ * feed: plain-language role and path labels over raw contract tokens (which
+ * stay on data attributes), and a bounded feed.
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import type { ICommandAuthorityProjection } from '@/types/command-screen';
 import type { IPlayerCommandResult } from '@/types/command-screen/CommandScreenTypes';
 
-import { IntentErrorToast } from '../NetworkedGameSurface.overlays';
 import {
   MAX_VISIBLE_COMMAND_RESULTS,
   NetworkedAuthorityStrip,
@@ -152,27 +150,5 @@ describe('NetworkedCommandResultFeed', () => {
     expect(
       screen.queryByTestId('network-command-result-overflow'),
     ).not.toBeInTheDocument();
-  });
-});
-
-describe('IntentErrorToast', () => {
-  it('keeps the rejection wording and gives dismiss a touch-sized named target', () => {
-    const onDismiss = jest.fn();
-    render(
-      <IntentErrorToast
-        code="INVALID_INTENT"
-        reason="wrong phase"
-        onDismiss={onDismiss}
-      />,
-    );
-    const toast = screen.getByRole('alert');
-    expect(toast).toHaveTextContent(/^wrong phase$/);
-    const dismiss = within(toast).getByRole('button', {
-      name: 'Dismiss rejected action',
-    });
-    expect(dismiss.className).toMatch(/\bmin-h-11\b/);
-    expect(dismiss.className).toMatch(/\bmin-w-11\b/);
-    fireEvent.click(dismiss);
-    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

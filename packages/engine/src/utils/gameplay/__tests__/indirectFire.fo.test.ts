@@ -123,19 +123,6 @@ describe('Forward Observer SPA (indirectFire helper)', () => {
     expect(result.forwardObserverApplied).toBe(false);
   });
 
-  // pilotSpas undefined (legacy call site) — no regression
-  it('spotter with pilotSpas undefined behaves as no-FO (backward compat)', () => {
-    const spotter = makeSpotter({
-      movementType: MovementType.Walk,
-      pilotSpas: undefined,
-    });
-    const result = resolveIndirectFire(makeRequest(spotter));
-
-    expect(result.permitted).toBe(true);
-    expect(result.toHitPenalty).toBe(2);
-    expect(result.forwardObserverApplied).toBe(false);
-  });
-
   it('Oblique Attacker on the firing pilot reduces the indirect-fire penalty by 1', () => {
     const spotter = makeSpotter({ movementType: MovementType.Stationary });
     const result = resolveIndirectFire({

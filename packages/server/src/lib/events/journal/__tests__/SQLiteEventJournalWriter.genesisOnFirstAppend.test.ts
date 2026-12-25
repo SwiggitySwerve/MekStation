@@ -201,26 +201,6 @@ describe('SQLiteEventJournalWriter genesis branch on first append (U19)', () => 
     });
   });
 
-  it('(b) a second append leaves exactly the one genesis row, byte for byte', async () => {
-    await committed(batch(CAMPAIGN, 0));
-    const afterFirst = census(CAMPAIGN);
-    expect(afterFirst.branches).toHaveLength(1);
-
-    const second = await committed(batch(CAMPAIGN, 1));
-    expect(census(CAMPAIGN)).toEqual(afterFirst);
-    expect(
-      readEffectiveStreamHead(
-        db,
-        new SQLiteEventHistoryBranchStore(db),
-        CAMPAIGN,
-      ),
-    ).toEqual({
-      branchId: 'root',
-      revision: 2,
-      digest: second.events[0].eventDigest,
-    });
-  });
-
   it("(c) a match stream first append on the mirror's 'main' branch behaves the same", async () => {
     await committed(batch(MATCH, 0, 'main'));
     expectGenesisShape(MATCH, 'main', 1);

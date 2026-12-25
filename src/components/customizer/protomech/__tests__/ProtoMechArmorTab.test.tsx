@@ -95,12 +95,6 @@ function armorOf(store: Store): Record<string, number> {
 }
 
 describe('ProtoMechArmorTab: armor panel', () => {
-  it('is a real editor, not the placeholder', () => {
-    renderWith(createNewProtoMechStore({ tonnage: 5 }));
-    expect(screen.getByTestId('protomech-armor-tab')).toBeInTheDocument();
-    expect(screen.queryByText(/coming soon/i)).toBeNull();
-  });
-
   it('offers the pinned Standard and Experimental EDP armor choices without tech filtering', () => {
     renderWith(createNewProtoMechStore({ tonnage: 5 }));
     const select = screen.getByLabelText('Armor type') as HTMLSelectElement;
@@ -154,17 +148,6 @@ describe('ProtoMechArmorTab: allocation', () => {
     expect(max(L.RIGHT_ARM)).toHaveTextContent('2');
     expect(max(L.LEGS)).toHaveTextContent('6');
     expect(screen.queryByTestId(`proto-armor-max-${L.MAIN_GUN}`)).toBeNull();
-  });
-
-  it('shows the maximum armor, not the structure, beside each field', () => {
-    renderWith(createNewProtoMechStore({ tonnage: 5 }));
-    // Legs structure is 3; the armor maximum is 6.
-    expect(
-      screen.getByTestId(`proto-armor-max-${L.LEGS}`),
-    ).not.toHaveTextContent(/^\s*\/?\s*3\s*$/);
-    expect(screen.getByTestId(`proto-armor-max-${L.LEGS}`)).toHaveTextContent(
-      '6',
-    );
   });
 
   it('gives a quad no arm armor and 2x quad-leg structure in the legs', () => {

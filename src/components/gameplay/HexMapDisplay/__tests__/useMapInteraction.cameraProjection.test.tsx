@@ -57,20 +57,6 @@ function setupInteraction(
 }
 
 describe('projectMapPoint (canonical layer-transform math)', () => {
-  it('returns the input unchanged in top-down mode', () => {
-    expect(projectMapPoint({ x: 123, y: -45 }, 'topDown', 2)).toEqual({
-      x: 123,
-      y: -45,
-    });
-  });
-
-  it('applies the shear matrix(1 0 0.28 0.72) at rotation step 0', () => {
-    // matrix(1 0 0.28 0.72 0 0): x' = x + 0.28y, y' = 0.72y.
-    const projected = projectMapPoint({ x: 100, y: 50 }, 'isometric2d', 0);
-    expect(projected.x).toBeCloseTo(114, 5);
-    expect(projected.y).toBeCloseTo(36, 5);
-  });
-
   it('rotates BEFORE shearing at rotation step 2 (120°)', () => {
     // rotate(120°): (100, 0) -> (-50, 86.6025…); then shear:
     // x' = -50 + 0.28 * 86.6025 = -25.7513, y' = 0.72 * 86.6025 = 62.3538.

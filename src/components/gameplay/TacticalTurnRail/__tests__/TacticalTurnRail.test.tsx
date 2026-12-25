@@ -124,13 +124,6 @@ describe('TacticalTurnRail force framing', () => {
     expect(screen.queryByRole('button', { current: true })).toBeNull();
   });
 
-  it('marks exactly one live active unit as current', () => {
-    renderRail();
-    expect(screen.getAllByRole('button', { current: true })).toEqual([
-      byId('rail-unit-allied-live'),
-    ]);
-  });
-
   it.each([
     ['allied-live', LockState.Pending],
     ['opposing-live', LockState.Pending],
@@ -153,7 +146,7 @@ describe('TacticalTurnRail force framing', () => {
       expect(ejected).toHaveAttribute('data-status', 'skipped');
       expect(ejected).toHaveAccessibleName('Atlas — Skipped');
       expect(ejected).not.toHaveAttribute('aria-current');
-      expect(ejected).not.toHaveClass('animate-pulse');
+      expect(screen.queryByTestId('rail-unit-allied-live-live')).toBeNull();
     },
   );
 

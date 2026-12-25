@@ -17,6 +17,7 @@ import {
   createPhysicalGrid,
   runPhase,
   resolvedPayload,
+  expectUnmoved,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('rejects side-adjacent push targets that are not directly ahead', () => {
@@ -31,8 +32,7 @@ it('rejects side-adjacent push targets that are not directly ahead', () => {
     damage: 0,
   });
   expect(resolved.displacements).toBeUndefined();
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('does not schedule injected physical attacks against non-adjacent targets', () => {
@@ -64,8 +64,7 @@ it('does not schedule injected physical attacks against friendly targets', () =>
     ),
   ).toEqual([]);
   expect(result.units['opponent-1'].side).toBe(GameSide.Player);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('does not schedule injected physical attacks against destroyed targets', () => {
@@ -81,8 +80,7 @@ it('does not schedule injected physical attacks against destroyed targets', () =
     ),
   ).toEqual([]);
   expect(result.units['opponent-1'].destroyed).toBe(true);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('applies source-backed push displacement when the target hex is valid', () => {

@@ -10,6 +10,8 @@ import { itemAt } from '@/utils/indexed';
 
 import type { IStarmapTravelPreview } from './starmapTravelTypes';
 
+import { travelTransactionId } from './starmapTravelRoute';
+
 export function logTravelNoCampaign(systemId: string): void {
   logInvalidCommandAction({
     commandId: travelCommandId(systemId),
@@ -138,7 +140,11 @@ function travelTransactionRef(
 ): string | undefined {
   // A free journey writes no ledger entry to point at.
   return preview.destinationSystem && !preview.travelFees.isZero()
-    ? `tx-travel-${campaignId}-${preview.generatedAt}-${preview.destinationSystem.id}`
+    ? travelTransactionId(
+        campaignId,
+        preview.generatedAt,
+        preview.destinationSystem.id,
+      )
     : undefined;
 }
 

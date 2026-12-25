@@ -20,6 +20,7 @@ import type Database from 'better-sqlite3';
 
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   type DeliveryCursorValidation,
   type DeliveryEpochClock,
@@ -43,7 +44,6 @@ import {
   hydrateMappingRow,
   invalidRequest,
   isIdentityUniqueViolation,
-  isNonempty,
   isSequenceUniqueViolation,
   staleEpochResult,
   MAX_EPOCH_ID_ATTEMPTS,

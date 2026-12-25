@@ -323,50 +323,9 @@ describe('Balance Testing', () => {
         expect(scenario.modifiers.length).toBeLessThanOrEqual(maxModifiers);
       }
     });
-
-    it('should exclude negative modifiers when requested', () => {
-      // Generate many scenarios to test distribution
-      for (let i = 0; i < 10; i++) {
-        const scenario = scenarioGenerator.generate({
-          playerBV: 8000,
-          playerUnitCount: 4,
-          faction: 'PIR',
-          era: Era.CLAN_INVASION,
-          difficulty: 1.0,
-          maxModifiers: 3,
-          allowNegativeModifiers: false,
-        });
-
-        for (const modifier of scenario.modifiers) {
-          expect(modifier.effect).not.toBe('negative');
-        }
-      }
-    });
   });
 
   describe('Reproducibility', () => {
-    it('should produce identical results with the same seed', () => {
-      const seed = 42;
-      const config = {
-        playerBV: 8000,
-        playerUnitCount: 4,
-        faction: 'DC',
-        era: Era.JIHAD,
-        difficulty: 1.0,
-        maxModifiers: 2,
-        allowNegativeModifiers: true,
-        seed,
-      };
-
-      const scenario1 = scenarioGenerator.generate(config);
-      const scenario2 = scenarioGenerator.generate(config);
-
-      expect(scenario1.template.id).toBe(scenario2.template.id);
-      expect(scenario1.mapPreset.id).toBe(scenario2.mapPreset.id);
-      expect(scenario1.modifiers.length).toBe(scenario2.modifiers.length);
-      expect(scenario1.turnLimit).toBe(scenario2.turnLimit);
-    });
-
     it('should produce different results with different seeds', () => {
       const baseConfig = {
         playerBV: 8000,

@@ -46,6 +46,7 @@ import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
+import { terrainSummary } from '@/utils/gameplay/terrainSummary';
 
 /** The seats side by side, each side in seat order. */
 function bySide(
@@ -69,6 +70,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
   const draft = useMatchDraft();
   const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
   const {
+    terrain,
     minefields,
     environmentalConditions: conditions,
     customObjective,
@@ -179,6 +181,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
           facts={[
             teamSize(defaultSeats(layout)),
             `Map Radius ${mapRadius} Hexes`,
+            ...(terrain ? [terrainSummary(terrain) ?? ''] : []),
             `${turnLimit} Turns`,
             objectiveLabel(playedObjective(draft)),
             ...(customObjective ? [customObjective] : []),

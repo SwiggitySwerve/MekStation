@@ -118,16 +118,6 @@ describe('fitCameraToHexes', () => {
     if (tightY) expect(m.bottom).toBeCloseTo(FIT_PADDING, 6);
   });
 
-  it('zooms in past the whole-board view for a small group', () => {
-    const camera = fitCameraToHexes({
-      hexes: spread,
-      layers: TOP_DOWN,
-      viewBox: BOARD,
-      viewport: VIEWPORT,
-    })!;
-    expect(camera.zoom).toBeGreaterThan(1);
-  });
-
   it('caps the zoom so one unit is drawn no larger than the token cap', () => {
     const camera = fitCameraToHexes({
       hexes: [{ q: 2, r: -1 }],

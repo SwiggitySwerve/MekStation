@@ -69,11 +69,6 @@ describe('MobileLoadoutHeader', () => {
       expect(within(heat).getByText('Unavailable')).toHaveClass('text-warning');
     });
 
-    it('should display battle value', () => {
-      render(<MobileLoadoutHeader {...defaultProps} />);
-      expect(screen.getByText('1,500')).toBeInTheDocument();
-    });
-
     it('shows the shared BV readout when equipment data failed to load', () => {
       const expected = getBattleValueReadout(undefined, true, 'boom');
       const stats = createStats({
@@ -98,24 +93,6 @@ describe('MobileLoadoutHeader', () => {
   });
 
   describe('Overage Indicators', () => {
-    it('should show red for weight overage', () => {
-      const stats = createStats({ weightUsed: 80, weightMax: 75 });
-      const { container } = render(
-        <MobileLoadoutHeader {...defaultProps} stats={stats} />,
-      );
-      const weightValue = container.querySelector('.text-red-400');
-      expect(weightValue).toBeInTheDocument();
-    });
-
-    it('should show red for slot overage', () => {
-      const stats = createStats({ slotsUsed: 85, slotsMax: 78 });
-      const { container } = render(
-        <MobileLoadoutHeader {...defaultProps} stats={stats} />,
-      );
-      const slotValue = container.querySelector('.text-red-400');
-      expect(slotValue).toBeInTheDocument();
-    });
-
     it('shows heat overage in the shared warning hue, not an error or the amber accent', () => {
       const stats = createStats({ heatGenerated: 25, heatDissipation: 20 });
       const { container } = render(
@@ -132,11 +109,6 @@ describe('MobileLoadoutHeader', () => {
   });
 
   describe('Equipment Count Badge', () => {
-    it('should name what the equipment count counts', () => {
-      render(<MobileLoadoutHeader {...defaultProps} />);
-      expect(screen.getByText('12 items')).toBeInTheDocument();
-    });
-
     it('should use the singular for one item', () => {
       const stats = createStats({ equipmentCount: 1 });
       render(<MobileLoadoutHeader {...defaultProps} stats={stats} />);

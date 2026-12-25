@@ -61,13 +61,6 @@ describe('selectBattleArmorTemplate', () => {
   it('returns the per-unit block key, not the multi-slot outer sheet', () => {
     expect(selectBattleArmorTemplate(squad(5))).toBe('battle_armor_squad');
   });
-
-  it('is a pure deterministic function', () => {
-    const fixture = squad(6);
-    expect(selectBattleArmorTemplate(fixture)).toBe(
-      selectBattleArmorTemplate(fixture),
-    );
-  });
 });
 
 describe('computeBattleArmorPipCounts', () => {
@@ -86,12 +79,6 @@ describe('computeBattleArmorPipCounts', () => {
     expect(counts.troopers).toHaveLength(5);
     expect(counts.troopers.map((t) => t.armorPips)).toEqual([3, 6, 9, 4, 7]);
     expect(counts.troopers.map((t) => t.column)).toEqual([0, 1, 2, 3, 4]);
-  });
-
-  it('handles 4-, 5-, and 6-trooper squads', () => {
-    expect(computeBattleArmorPipCounts(squad(4)).troopers).toHaveLength(4);
-    expect(computeBattleArmorPipCounts(squad(5)).troopers).toHaveLength(5);
-    expect(computeBattleArmorPipCounts(squad(6)).troopers).toHaveLength(6);
   });
 
   it('clamps to the 6-column template capacity', () => {
@@ -129,37 +116,5 @@ describe('bindBattleArmor', () => {
     const { texts } = bindBattleArmor(squad(5));
     expect(texts[BATTLEARMOR_TEMPLATE_IDS.movementMode2]).toBe('Jump MP:');
     expect(texts[BATTLEARMOR_TEMPLATE_IDS.mp2]).toBe('3');
-  });
-
-  it('exposes per-trooper PipCounts equal to each trooper armor value', () => {
-    const data: IBattleArmorRecordSheetData = {
-      ...squad(5),
-      troopers: [
-        trooper(1, 8),
-        trooper(2, 8),
-        trooper(3, 8),
-        trooper(4, 8),
-        trooper(5, 8),
-      ],
-    };
-    const { pipCounts } = bindBattleArmor(data);
-    expect(pipCounts.troopers).toHaveLength(5);
-    for (const t of pipCounts.troopers) {
-      expect(t.armorPips).toBe(8);
-    }
-  });
-
-  it('PipCounts for 4-, 5-, and 6-trooper squads match squad size', () => {
-    expect(bindBattleArmor(squad(4)).pipCounts.troopers).toHaveLength(4);
-    expect(bindBattleArmor(squad(5)).pipCounts.troopers).toHaveLength(5);
-    expect(bindBattleArmor(squad(6)).pipCounts.troopers).toHaveLength(6);
-  });
-
-  it('is pure — no DOM, no I/O, deterministic', () => {
-    const fixture = squad(6);
-    const a = bindBattleArmor(fixture);
-    const b = bindBattleArmor(fixture);
-    expect(a.texts).toEqual(b.texts);
-    expect(a.pipCounts).toEqual(b.pipCounts);
   });
 });

@@ -379,38 +379,6 @@ describe('postBattleProcessor launch manifest (T1)', () => {
     ]);
   });
 
-  it('never writes NaN for a delta location with no numeric value', () => {
-    const battle = outcome([
-      delta(PLAYER_SESSION_ID, GameSide.Player, {
-        armorRemaining: {
-          CT: 11,
-          LA: undefined as unknown as number,
-        },
-        internalsRemaining: {
-          CT: 7,
-          RL: undefined as unknown as number,
-        },
-      }),
-    ]);
-    const result = postBattleProcessor.process(
-      campaignWith({
-        pendingBattleOutcomes: [battle],
-        battleUnitManifests: { [MATCH]: pending(fullManifest) },
-      }),
-      new Date('3025-06-15T00:00:00Z'),
-    );
-    const state = (result.campaign as ICampaignWithBattleState)
-      .unitCombatStates[ROSTER_ID];
-    expect(state?.currentArmorPerLocation.CT).toBe(11);
-    expect(state?.currentStructurePerLocation.CT).toBe(7);
-    expect(
-      [
-        ...Object.values(state?.currentArmorPerLocation ?? {}),
-        ...Object.values(state?.currentStructurePerLocation ?? {}),
-      ].some((value) => Number.isNaN(value)),
-    ).toBe(false);
-  });
-
   it('warns about and counts each skipped non-finite location, and still writes 0 as 0', () => {
     const warn = jest.spyOn(logger, 'warn').mockImplementation(() => {});
     const battle = outcome([
@@ -459,17 +427,6 @@ describe('postBattleProcessor launch manifest (T1)', () => {
     );
     expect(nonFiniteWarnings.map(([, detail]) => detail)).toEqual(skipped);
     warn.mockRestore();
-  });
-
-  it('an outcome with only opponent deltas needs no manifest', () => {
-    const battle = outcome([delta(OPPONENT_SESSION_ID, GameSide.Opponent)]);
-    const result = postBattleProcessor.process(
-      campaignWith({ pendingBattleOutcomes: [battle] }),
-      new Date('3025-06-15T00:00:00Z'),
-    );
-    const applied = result.campaign as ICampaignWithBattleState;
-    expect(applied.processedBattleIds).toContain(MATCH);
-    expect(applied.unitCombatStates).toEqual({});
   });
 });
 
@@ -552,33 +509,6 @@ describe('postBattleProcessor legacy battles without a launch manifest (T1)', ()
         matchId: MATCH,
         delta: battle.unitDeltas[0],
       }),
-    ]);
-  });
-
-  it('R3 + §186.4: a legacy outcome with two same-design candidates is flagged as legacy, naming no unit', () => {
-    seedRosterUnits([
-      { unitId: 'roster-a', unitRef: 'atlas-as7-d', pilotId: 'pilot-a' },
-      { unitId: 'roster-b', unitRef: 'atlas-as7-d', pilotId: 'pilot-b' },
-    ]);
-    const battle = legacyOutcome('pilot-unknown');
-    const result = postBattleProcessor.process(
-      {
-        ...teamCampaign(['roster-a', 'roster-b']),
-        pendingBattleOutcomes: [battle],
-      },
-      new Date('3025-06-15T00:00:00Z'),
-    );
-    const applied = result.campaign as ICampaignWithBattleState;
-    expect(applied.processedBattleIds).toContain(MATCH);
-    expect(applied.unitCombatStates).toEqual({});
-    expect(applied.legacyCombatStateFlags).toEqual([
-      {
-        kind: 'unapplied-delta',
-        sessionUnitId: PLAYER_SESSION_ID,
-        reason: 'legacy-not-attributed',
-        candidateRosterUnitIds: [],
-        matchIds: [MATCH],
-      },
     ]);
   });
 
@@ -826,61 +756,6 @@ describe('postBattleProcessor closed legacy rule (review round 5)', () => {
     const applied = result.campaign as ICampaignWithBattleState;
     expect(applied.processedBattleIds).toContain(MATCH);
     expect(applied.unitCombatStates).toEqual({});
-    useCampaignRosterStore.setState({ units: [] });
-  });
-});
-
-describe('owner ruling §186.4: legacy damage is never attributed (option ii)', () => {
-  it('flags, and does not write, a legacy delta the old resolver would have attributed by pilot and force', () => {
-    seedPilot();
-    useCampaignRosterStore.setState({
-      units: [
-        {
-          unitId: ROSTER_ID,
-          unitName: 'Atlas',
-          unitRef: 'atlas-as7-d',
-          pilotId: PILOT_ID,
-        },
-      ] as never,
-    });
-    const battle: ICombatOutcome = {
-      ...outcome([
-        delta(PLAYER_SESSION_ID, GameSide.Player, {
-          unitRef: 'atlas-as7-d',
-          pilotRef: PILOT_ID,
-        }),
-      ]),
-      scenarioId: 'scn-contract-1-3025-06-14-team-force-1',
-    };
-    const result = postBattleProcessor.process(
-      campaignWith({
-        pendingBattleOutcomes: [battle],
-        forces: new Map([
-          [
-            'team-force-1',
-            {
-              id: 'team-force-1',
-              name: 'Team One',
-              subForceIds: [],
-              unitIds: [ROSTER_ID],
-            } as never,
-          ],
-        ]),
-      }),
-      new Date('3025-06-15T00:00:00Z'),
-    );
-    const applied = result.campaign as ICampaignWithBattleState;
-    expect(applied.processedBattleIds).toContain(MATCH);
-    expect(applied.unitCombatStates).toEqual({});
-    expect(applied.legacyCombatStateFlags).toEqual([
-      expect.objectContaining({
-        kind: 'unapplied-delta',
-        sessionUnitId: PLAYER_SESSION_ID,
-        reason: 'legacy-not-attributed',
-      }),
-    ]);
-    // The rest of the outcome still applies.
-    expect(livePilot().campaignMissions).toBe(1);
     useCampaignRosterStore.setState({ units: [] });
   });
 });

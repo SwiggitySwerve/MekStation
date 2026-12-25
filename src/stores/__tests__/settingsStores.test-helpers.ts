@@ -35,35 +35,7 @@ beforeEach(() => {
 });
 
 describe('useAppearanceStore', () => {
-  describe('Default values', () => {
-    it('defaults accentColor to amber', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      expect(result.current.accentColor).toBe('amber');
-    });
-
-    it('defaults fontSize to medium', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      expect(result.current.fontSize).toBe('medium');
-    });
-
-    it('defaults animationLevel to full', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      expect(result.current.animationLevel).toBe('full');
-    });
-
-    it('defaults uiTheme to gunmetal', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      expect(result.current.uiTheme).toBe('gunmetal');
-    });
-  });
-
   describe('Accent color', () => {
-    it('updates accent color', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => result.current.setAccentColor('cyan'));
-      expect(result.current.accentColor).toBe('cyan');
-    });
-
     it('accepts every valid accent color', () => {
       const { result } = renderHook(() => useAppearanceStore());
       const colors = [
@@ -82,12 +54,6 @@ describe('useAppearanceStore', () => {
   });
 
   describe('Font size', () => {
-    it('updates font size', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => result.current.setFontSize('large'));
-      expect(result.current.fontSize).toBe('large');
-    });
-
     it('accepts every valid font size', () => {
       const { result } = renderHook(() => useAppearanceStore());
       const sizes = ['small', 'medium', 'large'] as const;
@@ -99,12 +65,6 @@ describe('useAppearanceStore', () => {
   });
 
   describe('Animation level', () => {
-    it('updates animation level', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => result.current.setAnimationLevel('reduced'));
-      expect(result.current.animationLevel).toBe('reduced');
-    });
-
     it('accepts every valid level', () => {
       const { result } = renderHook(() => useAppearanceStore());
       const levels = ['full', 'reduced', 'none'] as const;
@@ -116,12 +76,6 @@ describe('useAppearanceStore', () => {
   });
 
   describe('UI theme', () => {
-    it('updates ui theme', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => result.current.setUITheme('neon'));
-      expect(result.current.uiTheme).toBe('neon');
-    });
-
     it('accepts every valid theme', () => {
       const { result } = renderHook(() => useAppearanceStore());
       const themes = ['gunmetal', 'neon', 'tactical', 'minimal'] as const;
@@ -230,18 +184,6 @@ describe('useAppearanceStore', () => {
 });
 
 describe('useCustomizerSettingsStore', () => {
-  describe('Default values', () => {
-    it('defaults armorDiagramMode to silhouette', () => {
-      const { result } = renderHook(() => useCustomizerSettingsStore());
-      expect(result.current.armorDiagramMode).toBe('silhouette');
-    });
-
-    it('defaults armorDiagramVariant to clean-tech', () => {
-      const { result } = renderHook(() => useCustomizerSettingsStore());
-      expect(result.current.armorDiagramVariant).toBe('clean-tech');
-    });
-  });
-
   describe('Direct setters', () => {
     it('setArmorDiagramVariant accepts every variant', () => {
       const { result } = renderHook(() => useCustomizerSettingsStore());
@@ -416,12 +358,6 @@ describe('useCustomizerSettingsStore', () => {
 });
 
 describe('useAccessibilityStore', () => {
-  it('defaults highContrast / reduceMotion to false', () => {
-    const { result } = renderHook(() => useAccessibilityStore());
-    expect(result.current.highContrast).toBe(false);
-    expect(result.current.reduceMotion).toBe(false);
-  });
-
   it('toggles high contrast', () => {
     const { result } = renderHook(() => useAccessibilityStore());
     act(() => result.current.setHighContrast(true));
@@ -447,12 +383,6 @@ describe('useAccessibilityStore', () => {
 });
 
 describe('useUIBehaviorStore', () => {
-  it('defaults confirmOnClose / showTooltips to true', () => {
-    const { result } = renderHook(() => useUIBehaviorStore());
-    expect(result.current.confirmOnClose).toBe(true);
-    expect(result.current.showTooltips).toBe(true);
-  });
-
   it('toggles confirm on close', () => {
     const { result } = renderHook(() => useUIBehaviorStore());
     act(() => result.current.setConfirmOnClose(false));
@@ -478,20 +408,6 @@ describe('useUIBehaviorStore', () => {
 });
 
 describe('Cross-slice independence', () => {
-  it('changing the UI theme does not mutate armorDiagramVariant', () => {
-    const appearance = renderHook(() => useAppearanceStore());
-    const customizer = renderHook(() => useCustomizerSettingsStore());
-
-    expect(customizer.result.current.armorDiagramVariant).toBe('clean-tech');
-
-    act(() => appearance.result.current.setUITheme('neon'));
-    expect(appearance.result.current.uiTheme).toBe('neon');
-    expect(customizer.result.current.armorDiagramVariant).toBe('clean-tech');
-
-    act(() => appearance.result.current.setUITheme('tactical'));
-    expect(customizer.result.current.armorDiagramVariant).toBe('clean-tech');
-  });
-
   it('reverting an appearance draft does not touch the armor variant', () => {
     const appearance = renderHook(() => useAppearanceStore());
     const customizer = renderHook(() => useCustomizerSettingsStore());

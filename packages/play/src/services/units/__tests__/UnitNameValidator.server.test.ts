@@ -11,20 +11,6 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
   customUnitApiService: { list: jest.fn() },
 }));
 
-it('uses the server library identity when browser storage has no matching custom unit', async () => {
-  jest
-    .mocked(customUnitApiService.list)
-    .mockResolvedValue([
-      { id: 'saved-on-server', chassis: 'Own', variant: 'OWN-1' },
-    ] as never);
-  await expect(
-    unitNameValidator.validateUnitName('Own', 'OWN-1'),
-  ).resolves.toMatchObject({
-    isCustomConflict: true,
-    conflictingUnitId: 'saved-on-server',
-  });
-});
-
 it('does not declare a name available when the library cannot be checked', async () => {
   jest
     .mocked(customUnitApiService.list)

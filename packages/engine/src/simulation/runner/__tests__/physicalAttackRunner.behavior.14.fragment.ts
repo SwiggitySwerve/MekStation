@@ -4,56 +4,26 @@
  */
 
 import {
-  Facing,
   GameEventType,
   GamePhase,
-  GameSide,
-  type IGameState,
   type IMinefieldChangedPayload,
-  MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import {
-  createUnit,
-  createState,
   scriptedD6Random,
   createDominoChargeGrid,
   runPhaseWithState,
   damageEventsFor,
   resolvedPayload,
   expectPendingPSR,
+  createDominoChargeState,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('queues represented terrain and building PSR fallout for domino displacement destinations', () => {
-  const baseState = createState();
-  const state: IGameState = {
-    ...baseState,
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false, tonnage: 55 },
-      ),
-    },
-  };
+  const state = createDominoChargeState({ tail: { tonnage: 55 } });
   const grid = createDominoChargeGrid();
   const hexes = new Map(grid.hexes);
   const rubbleHex = hexes.get('1,2');
@@ -159,10 +129,8 @@ it('queues represented terrain and building PSR fallout for domino displacement 
 });
 
 it('applies represented coordinate minefield fallout when domino displacement enters a state minefield', () => {
-  const baseState = createState();
   const mineCoord = { q: 1, r: 3 };
-  const state: IGameState = {
-    ...baseState,
+  const state = createDominoChargeState({
     minefields: {
       '1,3': {
         type: 'conventional',
@@ -171,29 +139,7 @@ it('applies represented coordinate minefield fallout when domino displacement en
         source: 'scenario',
       },
     },
-    units: {
-      ...baseState.units,
-      'player-1': {
-        ...baseState.units['player-1'],
-        facing: Facing.South,
-        movementThisTurn: MovementType.Run,
-        hexesMovedThisTurn: 5,
-        piloting: 0,
-      },
-      'domino-blocker': createUnit(
-        'domino-blocker',
-        GameSide.Opponent,
-        { q: 1, r: 1 },
-        { pilotConscious: false },
-      ),
-      'domino-tail': createUnit(
-        'domino-tail',
-        GameSide.Opponent,
-        { q: 1, r: 2 },
-        { pilotConscious: false },
-      ),
-    },
-  };
+  });
   const { events, result } = runPhaseWithState(
     'charge',
     state,

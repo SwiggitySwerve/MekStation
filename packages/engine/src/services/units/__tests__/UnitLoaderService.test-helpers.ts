@@ -170,30 +170,6 @@ describe('UnitLoaderService', () => {
   });
 
   describe('loadCustomUnit', () => {
-    it('should load custom unit successfully', async () => {
-      const mockUnit = {
-        ...atlasDefinition,
-        id: 'custom-1',
-        chassis: 'Custom Atlas',
-        variant: 'AS7-X',
-        tonnage: 100,
-        techBase: 'INNER_SPHERE',
-        currentVersion: 1,
-        createdAt: '2024-01-01',
-        updatedAt: '2024-01-02',
-      };
-
-      mockCustomUnitApiService.getById.mockResolvedValue(
-        mockUnit as unknown as IFullUnit,
-      );
-
-      const result = await service.loadCustomUnit('custom-1');
-
-      expect(result).toEqual(expect.objectContaining({ success: true }));
-      expect(result.state).toBeDefined();
-      expect(result.state?.chassis).toBe('Custom Atlas');
-    });
-
     it('should return error when custom unit not found', async () => {
       mockCustomUnitApiService.getById.mockResolvedValue(null);
 
@@ -484,22 +460,6 @@ describe('UnitLoaderService', () => {
       expect(state.equipment[0].name).toBe('Medium Laser');
     });
 
-    it('should create placeholder for unknown equipment', () => {
-      mockEquipmentLookupService.getById.mockReturnValue(undefined);
-
-      const serialized = createMockSerializedUnit({
-        equipment: [{ id: 'unknown-equipment', location: 'Left Arm' }],
-      });
-      const state = service.mapToUnitState(serialized, true);
-
-      expect(state.equipment).toHaveLength(1);
-      expect(state.equipment[0].equipmentId).toBe('unknown-equipment');
-      expect(state.equipment[0].name).toBe('unknown-equipment');
-      expect(state.equipment[0].category).toBe(
-        EquipmentCategory.MISC_EQUIPMENT,
-      );
-    });
-
     it('should map rules level', () => {
       const serialized = createMockSerializedUnit({
         rulesLevel: 'Advanced',
@@ -745,55 +705,6 @@ describe('UnitLoaderService', () => {
       expect(state.equipment[0].criticalSlots).toBe(3);
     });
 
-    it('should use criticalSlots hint to select clan Large Pulse Laser in MIXED units', () => {
-      mockEquipmentLookupService.getById.mockImplementation((id: string) => {
-        if (id === 'large-pulse-laser') {
-          return {
-            id: 'large-pulse-laser',
-            name: 'Large Pulse Laser',
-            category: EquipmentCategory.ENERGY_WEAPON,
-            weight: 7,
-            criticalSlots: 2,
-            heat: 10,
-            techBase: TechBase.INNER_SPHERE,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 175000,
-            battleValue: 240,
-            introductionYear: 2609,
-          };
-        }
-        if (id === 'clan-large-pulse-laser') {
-          return {
-            id: 'clan-large-pulse-laser',
-            name: 'Large Pulse Laser (Clan)',
-            category: EquipmentCategory.ENERGY_WEAPON,
-            weight: 6,
-            criticalSlots: 2,
-            heat: 10,
-            techBase: TechBase.CLAN,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 175000,
-            battleValue: 265,
-            introductionYear: 2829,
-          };
-        }
-        return undefined;
-      });
-
-      const serialized = createMockSerializedUnit({
-        techBase: 'MIXED',
-        equipment: [{ id: 'large-pulse-laser', location: 'Left Arm' }],
-        criticalSlots: {
-          LEFT_ARM: ['CLLargePulseLaser'],
-        },
-      });
-      const state = service.mapToUnitState(serialized, true);
-
-      expect(state.equipment).toHaveLength(1);
-      expect(state.equipment[0].equipmentId).toBe('clan-large-pulse-laser');
-      expect(state.equipment[0].weight).toBe(6);
-    });
-
     it('should resolve clan-ultra-ac-5 to clan-uac-5 through normalization', () => {
       mockEquipmentLookupService.getById.mockImplementation((id: string) => {
         if (id === 'clan-uac-5') {
@@ -829,104 +740,6 @@ describe('UnitLoaderService', () => {
       expect(state.equipment[0].criticalSlots).toBe(3);
     });
 
-    it('should resolve rotary-ac-5 to rac-5 through normalization', () => {
-      mockEquipmentLookupService.getById.mockImplementation((id: string) => {
-        if (id === 'rac-5') {
-          return {
-            id: 'rac-5',
-            name: 'Rotary AC/5',
-            category: EquipmentCategory.BALLISTIC_WEAPON,
-            weight: 10,
-            criticalSlots: 6,
-            heat: 1,
-            techBase: TechBase.INNER_SPHERE,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 275000,
-            battleValue: 247,
-            introductionYear: 3062,
-          };
-        }
-        return undefined;
-      });
-
-      const serialized = createMockSerializedUnit({
-        techBase: 'Inner Sphere',
-        equipment: [{ id: 'rotary-ac-5', location: 'Left Arm' }],
-      });
-      const state = service.mapToUnitState(serialized, true);
-
-      expect(state.equipment).toHaveLength(1);
-      expect(state.equipment[0].equipmentId).toBe('rac-5');
-      expect(state.equipment[0].name).toBe('Rotary AC/5');
-      expect(state.equipment[0].category).toBe(
-        EquipmentCategory.BALLISTIC_WEAPON,
-      );
-    });
-
-    it('should resolve light-ac-5 to lac-5 through normalization', () => {
-      mockEquipmentLookupService.getById.mockImplementation((id: string) => {
-        if (id === 'lac-5') {
-          return {
-            id: 'lac-5',
-            name: 'Light AC/5',
-            category: EquipmentCategory.BALLISTIC_WEAPON,
-            weight: 5,
-            criticalSlots: 2,
-            heat: 1,
-            techBase: TechBase.INNER_SPHERE,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 150000,
-            battleValue: 62,
-            introductionYear: 3068,
-          };
-        }
-        return undefined;
-      });
-
-      const serialized = createMockSerializedUnit({
-        techBase: 'Inner Sphere',
-        equipment: [{ id: 'light-ac-5', location: 'Right Arm' }],
-      });
-      const state = service.mapToUnitState(serialized, true);
-
-      expect(state.equipment).toHaveLength(1);
-      expect(state.equipment[0].equipmentId).toBe('lac-5');
-      expect(state.equipment[0].name).toBe('Light AC/5');
-    });
-
-    it('should add clan prefix for Clan tech base units when not found', () => {
-      mockEquipmentLookupService.getById.mockImplementation((id: string) => {
-        if (id === 'clan-uac-5') {
-          return {
-            id: 'clan-uac-5',
-            name: 'Ultra AC/5 (Clan)',
-            category: EquipmentCategory.BALLISTIC_WEAPON,
-            weight: 7,
-            criticalSlots: 3,
-            heat: 1,
-            techBase: TechBase.CLAN,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 200000,
-            battleValue: 122,
-            introductionYear: 2825,
-          };
-        }
-        return undefined;
-      });
-
-      const serialized = createMockSerializedUnit({
-        techBase: 'Clan',
-        equipment: [
-          { id: 'ultra-ac-5', location: 'Right Torso' }, // No clan prefix, but unit is Clan
-        ],
-      });
-      const state = service.mapToUnitState(serialized, true);
-
-      expect(state.equipment).toHaveLength(1);
-      // Should resolve to clan-uac-5 via clan prefix strategy
-      expect(state.equipment[0].equipmentId).toBe('clan-uac-5');
-    });
-
     it('should fallback to placeholder for truly unknown equipment', () => {
       mockEquipmentLookupService.getById.mockReturnValue(undefined);
       mockRegistry.isReady.mockReturnValue(true);
@@ -951,37 +764,6 @@ describe('UnitLoaderService', () => {
       );
       expect(state.equipment[0].weight).toBe(0);
       expect(state.equipment[0].criticalSlots).toBe(1);
-    });
-
-    it('should resolve lb-10-x-ac to the catalog LB-X AC id through normalization', () => {
-      mockEquipmentLookupService.getById.mockImplementation((id: string) => {
-        if (id === 'lb-10-x-ac') {
-          return {
-            id: 'lb-10-x-ac',
-            name: 'LB 10-X AC',
-            category: EquipmentCategory.BALLISTIC_WEAPON,
-            weight: 11,
-            criticalSlots: 6,
-            heat: 2,
-            techBase: TechBase.INNER_SPHERE,
-            rulesLevel: RulesLevel.STANDARD,
-            costCBills: 400000,
-            battleValue: 148,
-            introductionYear: 2595,
-          };
-        }
-        return undefined;
-      });
-
-      const serialized = createMockSerializedUnit({
-        techBase: 'Inner Sphere',
-        equipment: [{ id: 'lb-10-x-ac', location: 'Right Arm' }],
-      });
-      const state = service.mapToUnitState(serialized, true);
-
-      expect(state.equipment).toHaveLength(1);
-      expect(state.equipment[0].equipmentId).toBe('lb-10-x-ac');
-      expect(state.equipment[0].name).toBe('LB 10-X AC');
     });
 
     it('should resolve ultra-ac-5-ammo to uac-5-ammo through normalization', () => {

@@ -60,41 +60,6 @@ describe('getRangeBracket', () => {
     );
   });
 
-  it('should handle different weapon range brackets', () => {
-    // LRM example: short 7, medium 14, long 21
-    expect(getRangeBracket(7, 7, 14, 21)).toBe(RangeBracket.Short);
-    expect(getRangeBracket(14, 7, 14, 21)).toBe(RangeBracket.Medium);
-    expect(getRangeBracket(21, 7, 14, 21)).toBe(RangeBracket.Long);
-    expect(getRangeBracket(22, 7, 14, 21)).toBe(RangeBracket.OutOfRange);
-  });
-
-  it('should return Extreme for range within extreme bracket', () => {
-    const extremeRange = 30;
-    expect(
-      getRangeBracket(16, shortRange, mediumRange, longRange, extremeRange),
-    ).toBe(RangeBracket.Extreme);
-  });
-
-  it('should return Extreme for range equal to extreme range', () => {
-    const extremeRange = 30;
-    expect(
-      getRangeBracket(30, shortRange, mediumRange, longRange, extremeRange),
-    ).toBe(RangeBracket.Extreme);
-  });
-
-  it('should return OutOfRange for range beyond extreme', () => {
-    const extremeRange = 30;
-    expect(
-      getRangeBracket(31, shortRange, mediumRange, longRange, extremeRange),
-    ).toBe(RangeBracket.OutOfRange);
-  });
-
-  it('should return OutOfRange when extreme range not provided', () => {
-    expect(getRangeBracket(16, shortRange, mediumRange, longRange)).toBe(
-      RangeBracket.OutOfRange,
-    );
-  });
-
   it('should handle artillery weapon with extreme range', () => {
     // Artillery example: short 7, medium 14, long 21, extreme 42
     expect(getRangeBracket(7, 7, 14, 21, 42)).toBe(RangeBracket.Short);

@@ -13,10 +13,10 @@ import type { ICoopCampaignStoredToken } from '@/lib/campaign/coop/coopCampaignA
 
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
-  isCoopMissionMatchId,
   resolveCoopMissionEntry,
   type CoopMissionEntry,
 } from '@/lib/campaign/coop/coopMissionEntry';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 
 export interface ICoopMissionEntryPorts {

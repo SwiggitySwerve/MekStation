@@ -66,6 +66,8 @@ function hire(
 
 describe('campaignViewerVisibleEvents - the visibility set', () => {
   it('omits a fact the viewer is not admitted to', () => {
+    // Fail-closed must not mean "restricted viewers start from an empty
+    // campaign": the seq-0 ledger is shared by construction.
     const events = [
       snapshot(0, 500_000),
       hire(1, 'gm', 'pilot-gm-only'),
@@ -73,15 +75,6 @@ describe('campaignViewerVisibleEvents - the visibility set', () => {
     ];
     const visible = campaignViewerVisibleEvents(events, admitsPlayerOne);
     expect(visible.map((event) => event.sequence)).toEqual([0, 2]);
-  });
-
-  it('keeps the genesis baseline, which precedes every withhold', () => {
-    // Fail-closed must not mean "restricted viewers start from an empty
-    // campaign": the seq-0 ledger is shared by construction.
-    const events = [snapshot(0, 500_000), hire(1, 'gm', 'pilot-gm-only')];
-    const visible = campaignViewerVisibleEvents(events, admitsPlayerOne);
-    expect(visible).toHaveLength(1);
-    expect(visible[0]?.type).toBe('CampaignSnapshotPublished');
   });
 
   it('drops a re-baseline minted after something was withheld', () => {

@@ -1,7 +1,7 @@
 /**
  * Tab Switching Test Helpers
  *
- * Utilities for testing tab switching, URL synchronization, and sub-tab persistence.
+ * Utilities for testing tab switching and sub-tab persistence.
  * These helpers simplify creating multi-unit test scenarios and verifying state.
  */
 

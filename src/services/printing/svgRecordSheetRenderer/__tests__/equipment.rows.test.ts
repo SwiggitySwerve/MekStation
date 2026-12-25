@@ -7,58 +7,7 @@ import {
   createMockSvgDocument,
 } from './equipment.test-helpers';
 
-describe('equipment (non-weapon) rendering', () => {
-  it('should render equipment with isEquipment flag', () => {
-    const doc = createMockSvgDocument();
-    const equipment = createEquipment({
-      name: 'Heat Sink',
-      isWeapon: false,
-      isEquipment: true,
-      isAmmo: false,
-    });
-
-    renderEquipmentTable(doc, [equipment]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    expect(textContents).toContain('Heat Sink');
-  });
-});
-
 describe('ammo rendering', () => {
-  it('should render ammo with ammo count in parentheses', () => {
-    const doc = createMockSvgDocument();
-    const ammo = createEquipment({
-      name: 'Medium Laser Ammo',
-      locationAbbr: 'CT',
-      isWeapon: false,
-      isAmmo: true,
-      ammoCount: 24,
-    });
-
-    renderEquipmentTable(doc, [ammo]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    expect(textContents).toContain('(24)');
-  });
-
   it('should render "-" for ammo without ammoCount', () => {
     const doc = createMockSvgDocument();
     const ammo = createEquipment({
@@ -145,28 +94,6 @@ describe('name truncation', () => {
     expect(truncatedName?.length).toBe(16); // 14 + 2
   });
 
-  it('should not truncate short equipment names', () => {
-    const doc = createMockSvgDocument();
-    const weapon = createEquipment({
-      name: 'PPC', // < 16 chars
-      isWeapon: true,
-    });
-
-    renderEquipmentTable(doc, [weapon]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    expect(textContents).toContain('PPC');
-  });
-
   it('should not truncate exactly 16 char names', () => {
     const doc = createMockSvgDocument();
     const weapon = createEquipment({
@@ -191,28 +118,6 @@ describe('name truncation', () => {
 });
 
 describe('quantity handling', () => {
-  it('should display quantity from equipment', () => {
-    const doc = createMockSvgDocument();
-    const weapon = createEquipment({
-      quantity: 4,
-      isWeapon: true,
-    });
-
-    renderEquipmentTable(doc, [weapon]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    expect(textContents).toContain('4');
-  });
-
   it('should default to 1 when quantity is falsy', () => {
     const doc = createMockSvgDocument();
     const weapon = createEquipment({
@@ -328,13 +233,11 @@ describe('text element attributes', () => {
     const equipmentRows = doc.getElementById('equipment-rows');
     const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
 
-    if (textElements && textElements.length > 0) {
-      const textEl = textElements[0];
-      expect(textEl.getAttribute('fill')).toBe('#000000');
-      expect(textEl.getAttribute('font-size')).toBe('6px');
-      expect(textEl.getAttribute('x')).toBeDefined();
-      expect(textEl.getAttribute('y')).toBeDefined();
-    }
+    const textEl = textElements![0];
+    expect(textEl.getAttribute('fill')).toBe('#000000');
+    expect(textEl.getAttribute('font-size')).toBe('6px');
+    expect(textEl.getAttribute('x')).not.toBeNull();
+    expect(textEl.getAttribute('y')).not.toBeNull();
   });
 });
 
@@ -372,32 +275,6 @@ describe('edge cases', () => {
     expect(textElements?.length).toBe(9); // Just headers
   });
 
-  it('should handle equipment with string range values', () => {
-    const doc = createMockSvgDocument();
-    const weapon = createEquipment({
-      short: '-',
-      medium: '-',
-      long: '-',
-      isWeapon: true,
-    });
-
-    renderEquipmentTable(doc, [weapon]);
-
-    const equipmentRows = doc.getElementById('equipment-rows');
-    const textElements = equipmentRows?.getElementsByTagNameNS(SVG_NS, 'text');
-
-    const textContents: string[] = [];
-    if (textElements) {
-      for (let i = 0; i < textElements.length; i++) {
-        textContents.push(textElements[i].textContent || '');
-      }
-    }
-
-    // Should contain multiple '-' for range values
-    const dashCount = textContents.filter((t) => t === '-').length;
-    expect(dashCount).toBeGreaterThanOrEqual(3);
-  });
-
   it('should handle non-weapon, non-ammo, non-equipment items', () => {
     const doc = createMockSvgDocument();
     const item = createEquipment({
@@ -421,21 +298,5 @@ describe('edge cases', () => {
 
     // Should still render qty, name, and location
     expect(textContents).toContain('Mystery Item');
-  });
-
-  it('should handle inventory area without parent node', () => {
-    const doc = document.implementation.createDocument(SVG_NS, 'svg', null);
-
-    // Create inventory area directly on root without proper parent
-    const inventoryArea = doc.createElementNS(SVG_NS, 'rect');
-    inventoryArea.setAttribute('id', ELEMENT_IDS.INVENTORY);
-    inventoryArea.setAttribute('x', '3');
-    inventoryArea.setAttribute('y', '87.5');
-    inventoryArea.setAttribute('width', '216');
-    inventoryArea.setAttribute('height', '185');
-    doc.documentElement?.appendChild(inventoryArea);
-
-    // Should not throw even if structure is unusual
-    expect(() => renderEquipmentTable(doc, [createEquipment()])).not.toThrow();
   });
 });

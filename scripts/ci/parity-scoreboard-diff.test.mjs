@@ -6,7 +6,6 @@ import { test } from 'node:test';
 
 import {
   buildSnapshot,
-  compareRows,
   diffScoreboards,
   renderSummary,
 } from './parity-scoreboard-diff.mjs';
@@ -31,16 +30,6 @@ const snapshot = (value = 3) => ({
     },
   },
   rows: { 'delta-rows.jsonl': { old: '1', changed: 'before', same: 'same' } },
-});
-
-test('row comparison counts added, removed, changed and unchanged keys', () => {
-  assert.deepEqual(
-    compareRows(
-      { old: '1', changed: 'before', same: 'same' },
-      { added: '2', changed: 'after', same: 'same' },
-    ),
-    { added: 1, removed: 1, changed: 1, unchanged: 1 },
-  );
 });
 
 test('diff contains baseline identity, all family metrics and row changes', () => {

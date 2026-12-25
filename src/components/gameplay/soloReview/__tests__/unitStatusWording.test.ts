@@ -67,6 +67,6 @@ describe('unit status wording', () => {
   });
 
   it('says a unit with no recorded state was not recorded', () => {
-    expect(unitStatusLabel(undefined)).toBe('Not recorded');
+    expect(unitStatusLabel(undefined)).toBe('Not Recorded');
   });
 });

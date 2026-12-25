@@ -335,6 +335,7 @@ describe('Battle Armor editor-vs-source armor cap parity (BattleArmor.java:1592-
       expect(editorOver.errors[0]).toContain(
         `cap is ${expectedCap} armor points`,
       );
+      expect(editorOver.errors[0]).toContain('VAL-BA-ARMOR');
 
       // Source validator on real parsed BLK passes at exact cap and fails at cap + 1
       const atCapUnit = parseUnitWithArmor(code, expectedCap);

@@ -47,31 +47,19 @@ function makeEntry(
 
 describe('isTechSkill', () => {
   it('should return true for tech-mech skill', () => {
-    const skill = SKILL_CATALOG['tech-mech'];
-    if (skill) {
-      expect(isTechSkill(skill)).toBe(true);
-    }
+    expect(isTechSkill(SKILL_CATALOG['tech-mech'])).toBe(true);
   });
 
   it('should return true for tech-aero skill', () => {
-    const skill = SKILL_CATALOG['tech-aero'];
-    if (skill) {
-      expect(isTechSkill(skill)).toBe(true);
-    }
+    expect(isTechSkill(SKILL_CATALOG['tech-aero'])).toBe(true);
   });
 
   it('should return false for gunnery skill', () => {
-    const skill = SKILL_CATALOG['gunnery'];
-    if (skill) {
-      expect(isTechSkill(skill)).toBe(false);
-    }
+    expect(isTechSkill(SKILL_CATALOG['gunnery'])).toBe(false);
   });
 
   it('should return false for piloting skill', () => {
-    const skill = SKILL_CATALOG['piloting'];
-    if (skill) {
-      expect(isTechSkill(skill)).toBe(false);
-    }
+    expect(isTechSkill(SKILL_CATALOG['piloting'])).toBe(false);
   });
 });
 
@@ -135,20 +123,6 @@ describe('calculateTraitMultiplier', () => {
     // 1.0 - 0.2 - 0.1 = 0.7
     expect(calculateTraitMultiplier(entry, 'tech-mech')).toBeCloseTo(0.7);
   });
-
-  it('should floor multiplier at 0.1 when heavily discounted', () => {
-    // Fast Learner + Tech Empathy + additional discount scenario — ensure floor at 0.1
-    const entry = makeEntry({
-      traits: { fastLearner: true, techEmpathy: true },
-    });
-    const result = calculateTraitMultiplier(entry, 'tech-mech');
-    expect(result).toBeGreaterThanOrEqual(0.1);
-  });
-
-  it('should return 1.0 when traits is undefined', () => {
-    const entry = makeEntry({ traits: undefined });
-    expect(calculateTraitMultiplier(entry, 'gunnery')).toBe(1.0);
-  });
 });
 
 // =============================================================================
@@ -157,51 +131,33 @@ describe('calculateTraitMultiplier', () => {
 
 describe('getSkillImprovementCostWithTraits', () => {
   it('should apply Slow Learner +20% to base cost', () => {
-    const entryNoTraits = makeEntry();
-    const entrySlowLearner = makeEntry({ traits: { slowLearner: true } });
-    const baseCost = getSkillImprovementCostWithTraits(
+    const cost = getSkillImprovementCostWithTraits(
       'gunnery',
-      0,
-      entryNoTraits,
+      1,
+      makeEntry({ traits: { slowLearner: true } }),
     );
-    const withTrait = getSkillImprovementCostWithTraits(
-      'gunnery',
-      0,
-      entrySlowLearner,
-    );
-    expect(withTrait).toBe(Math.max(1, Math.round(baseCost * 1.2)));
+    // The catalog price of reaching level 2 is 8.
+    expect(cost).toBe(10);
   });
 
   it('should apply Fast Learner -20% to base cost', () => {
-    const entryNoTraits = makeEntry();
-    const entryFastLearner = makeEntry({ traits: { fastLearner: true } });
-    const baseCost = getSkillImprovementCostWithTraits(
+    const cost = getSkillImprovementCostWithTraits(
       'gunnery',
-      0,
-      entryNoTraits,
+      1,
+      makeEntry({ traits: { fastLearner: true } }),
     );
-    const withTrait = getSkillImprovementCostWithTraits(
-      'gunnery',
-      0,
-      entryFastLearner,
-    );
-    expect(withTrait).toBe(Math.max(1, Math.round(baseCost * 0.8)));
+    // The catalog price of reaching level 2 is 8.
+    expect(cost).toBe(6);
   });
 
   it('should apply Gremlins +10% to tech-mech skill', () => {
-    const entryNoTraits = makeEntry();
-    const entryGremlins = makeEntry({ traits: { gremlins: true } });
-    const baseCost = getSkillImprovementCostWithTraits(
+    const cost = getSkillImprovementCostWithTraits(
       'tech-mech',
-      0,
-      entryNoTraits,
+      4,
+      makeEntry({ traits: { gremlins: true } }),
     );
-    const withTrait = getSkillImprovementCostWithTraits(
-      'tech-mech',
-      0,
-      entryGremlins,
-    );
-    expect(withTrait).toBe(Math.max(1, Math.round(baseCost * 1.1)));
+    // The catalog price of reaching level 5 is 30.
+    expect(cost).toBe(33);
   });
 
   it('should return minimum cost of 1 even with heavy discounts', () => {

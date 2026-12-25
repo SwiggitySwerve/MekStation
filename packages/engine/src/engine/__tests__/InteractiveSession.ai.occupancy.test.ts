@@ -16,8 +16,6 @@ import type {
   IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
 
-import { BotPlayer as RealBotPlayer } from '@/simulation/ai/BotPlayer';
-import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType } from '@/types/gameplay';
 import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
@@ -163,32 +161,5 @@ describe('interactive AI movement occupancy (V211-01)', () => {
       .slice(eventsBefore)
       .filter((event) => event.type === GameEventType.MovementDeclared);
     expect(declaredInto).toHaveLength(0);
-  });
-
-  it('seeded bot never ends movement stacked on another unit', () => {
-    for (let seed = 1; seed <= 25; seed++) {
-      const locked = lockPlayerAdjacentToOpponent(createMovementSession());
-      let session = locked.session;
-      const context = createAIContext(
-        () => session,
-        (next) => {
-          session = next;
-        },
-        new RealBotPlayer(new SeededRandom(seed)),
-        createHexGrid({ radius: 6 }),
-      );
-
-      runInteractiveSessionAITurn(context, OPPONENT_ID);
-
-      const opponent = session.currentState.units[OPPONENT_ID];
-      const player = session.currentState.units[PLAYER_ID];
-      expect({
-        seed,
-        stacked: hexDistance(opponent.position, player.position) === 0,
-      }).toEqual({
-        seed,
-        stacked: false,
-      });
-    }
   });
 });

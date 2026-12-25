@@ -49,7 +49,7 @@ export function SoloBattleReplay({
       data-testid="solo-review-replay"
     >
       <h2 id={headingId} className="text-text-theme-primary font-semibold">
-        Battle replay
+        Battle Replay
       </h2>
       <p className="text-text-theme-muted mt-1 text-xs">
         Read-only. Each step shows the state recorded after that event.
@@ -112,7 +112,7 @@ function ReplayCursor({
     <>
       <div
         role="group"
-        aria-label="Replay controls"
+        aria-label="Replay Controls"
         className="mt-3 flex flex-wrap items-center gap-2"
       >
         <Button
@@ -120,34 +120,34 @@ function ReplayCursor({
           onClick={() => replay.jumpToIndex(0)}
           disabled={replay.isAtStart}
         >
-          First event
+          First Event
         </Button>
         <Button
           size="sm"
           onClick={replay.stepBackward}
           disabled={replay.isAtStart}
         >
-          Previous event
+          Previous Event
         </Button>
         <Button
           size="sm"
           onClick={replay.stepForward}
           disabled={replay.isAtEnd}
         >
-          Next event
+          Next Event
         </Button>
         <Button
           size="sm"
           onClick={() => replay.jumpToIndex(replay.totalEvents - 1)}
           disabled={replay.isAtEnd}
         >
-          Last event
+          Last Event
         </Button>
         <label
           htmlFor={turnId}
           className="text-text-theme-secondary ml-auto text-sm"
         >
-          Jump to turn
+          Jump to Turn
         </label>
         <div className="w-36">
           <Select
@@ -167,7 +167,7 @@ function ReplayCursor({
         htmlFor={sliderId}
         className="text-text-theme-secondary mt-3 block text-sm"
       >
-        Event position
+        Event Position
       </label>
       <input
         id={sliderId}
@@ -192,7 +192,7 @@ function ReplayCursor({
         <p className="text-text-theme-muted text-xs">{context}</p>
         {logRow && <BattleLogRow row={logRow} showRoll />}
       </div>
-      <ReviewTableViewport label="Recorded unit state table">
+      <ReviewTableViewport label="Recorded Unit State Table">
         <table
           className="w-full text-sm"
           data-testid="solo-review-replay-state"
@@ -245,7 +245,7 @@ function ReplayCursor({
                 <td className={cellClass}>{row.hex}</td>
                 <td className={cellClass}>{row.facing}</td>
                 <td className={`${cellClass} text-right`}>
-                  {row.heat ?? <NoValue label="No heat scale" />}
+                  {row.heat ?? <NoValue label="No Heat Scale" />}
                 </td>
                 <td className={`${cellClass} text-right`}>{row.armor}</td>
                 <td className={`${cellClass} text-right`}>{row.structure}</td>

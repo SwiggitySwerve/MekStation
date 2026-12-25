@@ -155,11 +155,4 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       true,
     );
   });
-
-  it('opens and changes a campaign saved without a fatigue option', () => {
-    const { access } = enroll(mode);
-    const source = readSoloSource(soloDatabase(), access);
-    expect(source.record.body.options.useFatigue ?? false).toBe(false);
-    expect(soloOperationDesk(access).options?.useFatigue).toBe(false);
-  });
 });

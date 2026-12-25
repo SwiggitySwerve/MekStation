@@ -60,8 +60,6 @@ if (typeof window !== 'undefined' && !isJestRuntime) {
 // Raw index shapes (matches the on-disk index.json format)
 // =============================================================================
 
-type RawIndexUnit = RawUnitIndexEntry;
-
 /**
  * Top-level shape of `public/data/units/battlemechs/index.json`.
  */
@@ -69,7 +67,7 @@ interface RawIndexFile {
   version: string;
   generatedAt: string;
   totalUnits: number;
-  units: RawIndexUnit[];
+  units: RawUnitIndexEntry[];
 }
 
 export interface NodeCanonicalUnitServiceOptions {

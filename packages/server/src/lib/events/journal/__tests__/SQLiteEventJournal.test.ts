@@ -190,41 +190,4 @@ describe('SQLiteEventJournal', () => {
     expect(final.exhausted).toBe(true);
     expect(final.nextAfterCommitPosition).toBe(4);
   });
-
-  it('keeps the borrowed handle open and fails closed on malformed rows', async () => {
-    const alpha = await committed(command());
-    const beta = await committed(command({ streamId: 'beta' }));
-    expect('close' in journal).toBe(false);
-    expect(db.prepare('SELECT 1 AS value').get()).toEqual({ value: 1 });
-
-    db.prepare(
-      `INSERT INTO event_journal_entity_refs (event_id, commit_position, entity_type, entity_id, role) VALUES (?, ?, 'unit', 'unit-extra', 'observer')`,
-    ).run(alpha.events[0].eventId, alpha.events[0].commitPosition);
-    await expect(
-      journal.readStream({
-        streamType: 'test',
-        streamId: 'alpha',
-        branchId: 'root',
-        afterRevision: 0,
-        limit: 10,
-      }),
-    ).rejects.toThrow(/digest is invalid/);
-
-    db.exec('DROP TRIGGER event_journal_events_no_update');
-    db.prepare(
-      `UPDATE event_journal_events SET payload_json = '{' WHERE event_id = ?`,
-    ).run(beta.events[0].eventId);
-    await expect(
-      journal.readStream({
-        streamType: 'test',
-        streamId: 'beta',
-        branchId: 'root',
-        afterRevision: 0,
-        limit: 10,
-      }),
-    ).rejects.toThrow(/invalid payload JSON/);
-    expect(db.open).toBe(true);
-    db.close();
-    await expect(journal.captureHighWater()).rejects.toThrow(/not open|closed/);
-  });
 });

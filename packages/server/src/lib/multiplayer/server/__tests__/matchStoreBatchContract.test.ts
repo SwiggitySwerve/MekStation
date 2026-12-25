@@ -437,9 +437,6 @@ describe.each(portStores)('%s optional capability ports', (_name, build) => {
   });
 
   it('requireBranch on an unknown branch throws EventHistoryBranchError unknown-branch', () => {
-    expect(() => build().requireBranch(STREAM, 'no-such-branch')).toThrow(
-      EventHistoryBranchError,
-    );
     try {
       build().requireBranch(STREAM, 'no-such-branch');
       throw new Error('expected EventHistoryBranchError');
@@ -450,9 +447,6 @@ describe.each(portStores)('%s optional capability ports', (_name, build) => {
   });
 
   it('createBranch honors the disabled production seam', () => {
-    expect(() => build().createBranch(sampleBranch())).toThrow(
-      EventHistoryBranchError,
-    );
     try {
       build().createBranch(sampleBranch());
       throw new Error('expected EventHistoryBranchError');

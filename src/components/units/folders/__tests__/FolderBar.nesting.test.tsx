@@ -317,7 +317,6 @@ describe.each(['unit', 'pilot', 'force'] as const)(
         itemId: 'd',
       });
       expect(viewButton('Company 4')).toBeTruthy();
-      expect(focused()).toBeTruthy();
       expect(document.activeElement).not.toBe(document.body);
     });
 

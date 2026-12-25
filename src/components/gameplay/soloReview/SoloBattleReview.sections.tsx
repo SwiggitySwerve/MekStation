@@ -59,7 +59,7 @@ export function pilotColumn(units: readonly (PilotOrCrewState | undefined)[]): {
   return {
     heading: pilotsOnly ? 'Pilot Wounds' : 'Pilot or Crew',
     cell: (people) => {
-      if (!people) return <NoValue label="No pilot" />;
+      if (!people) return <NoValue label="No Pilot" />;
       if (people.kind === 'crew') return people.text;
       if (pilotsOnly) return people.wounds;
       return people.wounds === 0 ? 'Unhurt' : plural(people.wounds, 'Wound');
@@ -89,9 +89,9 @@ export function UnitReportTable({
       data-testid="solo-review-units"
     >
       <h2 id={headingId} className="text-text-theme-primary font-semibold">
-        Unit results
+        Unit Results
       </h2>
-      <ReviewTableViewport label="Unit results table">
+      <ReviewTableViewport label="Unit Results Table">
         <table className="w-full text-sm">
           <thead className="text-text-theme-secondary text-xs">
             <tr>
@@ -145,7 +145,7 @@ export function UnitReportTable({
                   <td className={numeric}>
                     {state
                       ? people.cell(pilotOrCrewState(state))
-                      : 'Not recorded'}
+                      : 'Not Recorded'}
                   </td>
                   <td className={cellClass}>
                     <UnitEndSign
@@ -192,7 +192,7 @@ export function SettlementReceiptPanel({
       data-testid="solo-review-receipt"
     >
       <h2 id={headingId} className="text-text-theme-primary font-semibold">
-        Battle result applied
+        Battle Result Applied
       </h2>
       <dl className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-3">
         {entries.map(([label, value]) => (

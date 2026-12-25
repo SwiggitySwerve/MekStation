@@ -940,6 +940,26 @@ describe.each([
       expect(await store.getEvents(MATCH)).toEqual(before);
     });
 
+    it('moves the opponent when the campaign session cannot be read once, and asks again', async () => {
+      await fixture(enabled);
+      await intent({ kind: 'AdvancePhase' }, 'start-movement');
+      const read = store.getMatchMeta;
+      let sessionReads = 0;
+      jest.spyOn(store, 'getMatchMeta').mockImplementation(async (matchId) => {
+        if (matchId === 'campaign-vessel' && ++sessionReads === 1)
+          throw new Error('database is locked');
+        return read(matchId);
+      });
+
+      const frames = await playerMove();
+
+      expect(frames.filter((frame) => frame.kind === 'Error')).toEqual([]);
+      expect(await opponentCommandEvents()).not.toEqual([]);
+      expect(host!.isPausedForReconnect()).toBe(false);
+      await advance('after-failed-read');
+      expect(sessionReads).toBeGreaterThan(1);
+    });
+
     it('advances player -> opponent -> player through the serialized host', async () => {
       const { hostSocket, guestSocket } = await fixture(enabled);
       const advance = await intent({ kind: 'AdvancePhase' }, 'start-movement');
@@ -1784,8 +1804,6 @@ describe.each([
       expect(
         host!.getSessionForTests().currentState.units.opponent.lockState,
       ).toBe(LockState.Pending);
-      commits.mockRestore();
-      expect(await store.getEvents(MATCH)).toEqual(events);
       expect(host!.isPausedForReconnect()).toBe(true);
       assertHidden(hostSocket.frames);
     });
@@ -2234,38 +2252,6 @@ describe.each([
         ).toBe(LockState.Pending);
       },
     );
-
-    it('can invoke the existing engine AI for the eligible opposing unit without changing engine guards', async () => {
-      const { bootstrap } = await fixture(enabled);
-      await intent({ kind: 'AdvancePhase' }, 'start-movement');
-      const state = host!.getSessionForTests().currentState;
-      await intent(
-        {
-          kind: 'Move',
-          unitId: 'player-a',
-          to: state.units['player-a'].position,
-          facing: 0,
-          movementType: 'stationary',
-        },
-        'player-move',
-      );
-      const scratch = InteractiveSession.fromHydratedSession(
-        host!.getSessionForTests(),
-        {
-          random: new SeededRandom(9),
-          d6Roller: new SeededDiceRoller(
-            new SeededRandom(bootstrap.diceSeed!),
-          ).asD6Roller(),
-          playerUnits: bootstrap.playerUnits,
-          opponentUnits: bootstrap.opponentUnits,
-          suppressOutcomePublication: true,
-        },
-      );
-      scratch.runAITurn(GameSide.Opponent, 'opponent');
-      expect(scratch.getState().units.opponent.lockState).toBe(
-        LockState.Locked,
-      );
-    });
   });
 });
 

@@ -5,15 +5,11 @@
  * schema bridge). The unit corpus lives at `public/data/units/**` —
  * one unit per JSON file, no wrapping `items[]` array.
  *
- * Two modes:
- *   1. Per-unitType representative fixtures (BattleMech, Battle Armor,
- *      Infantry) — fast, deterministic; surfaces a clear single failure
- *      message when one type regresses.
- *   2. Full-corpus walk (every indexed unit of all seven families, ~9.8k
- *      files) — proves the contract holds under scale, and that the
- *      browser service's runtime shape guard accepts every bundled unit.
- *      The non-mech branches stay permissive (additionalProperties: true)
- *      so those types pass the universal id+unitType check.
+ * Walks the full corpus (every indexed unit of all seven families, ~9.8k
+ * files): proves the contract holds under scale, and that the browser
+ * service's runtime shape guard accepts every bundled unit. The non-mech
+ * branches stay permissive (additionalProperties: true) so those types pass
+ * the universal id+unitType check.
  *
  * `knownDriftIds` mirrors the weapon test pattern. PR-A2 closed the
  * 138 unit-corpus failures surfaced by an initial walk:
@@ -44,34 +40,10 @@ import { calculationScopeIssues } from '@/utils/serialization/calculationScope';
 const REPO_ROOT = process.cwd();
 const UNITS_ROOT = path.join(REPO_ROOT, 'public', 'data', 'units');
 
-function readUnit(relPath: string): unknown {
-  const fullPath = path.join(UNITS_ROOT, relPath);
-  const raw = fs.readFileSync(fullPath, 'utf-8');
-  return JSON.parse(raw);
-}
-
 function readSchema(): { properties: { unitType: { enum: string[] } } } {
   const file = 'public/data/equipment/_schema/unit-schema.json';
   return JSON.parse(fs.readFileSync(path.join(REPO_ROOT, file), 'utf-8'));
 }
-
-// One representative fixture per unitType present in the corpus today.
-// PR-A2 schema makes mech-rich fields conditional on unitType, so each
-// of these should parse cleanly.
-const REPRESENTATIVE_FIXTURES = [
-  {
-    label: 'BattleMech (Annihilator ANH-1G)',
-    relPath: 'battlemechs/3-succession-wars/advanced/Annihilator ANH-1G.json',
-  },
-  {
-    label: 'BATTLEARMOR (Clan Sylph Squad-5)',
-    relPath: 'battlearmor/clan-sylph-sqd5.json',
-  },
-  {
-    label: 'Infantry (Foot Rifle Platoon)',
-    relPath: 'infantry/foot-rifle-platoon.json',
-  },
-];
 
 const MOVEMENT_POINTS = [
   'walk',
@@ -121,22 +93,6 @@ function portableContractIssues(
 }
 
 describe('UnitContract round-trip', () => {
-  describe('Per-unitType representative fixtures', () => {
-    for (const fixture of REPRESENTATIVE_FIXTURES) {
-      it(`${fixture.label} parses through UnitContract`, () => {
-        const unit = readUnit(fixture.relPath);
-        const result = UnitContract.safeParse(unit);
-        if (!result.success) {
-          throw new Error(
-            `UnitContract.safeParse failed for ${fixture.relPath}:\n` +
-              JSON.stringify(result.error.issues.slice(0, 5), null, 2),
-          );
-        }
-        expect(result.success).toBe(true);
-      });
-    }
-  });
-
   describe('Full corpus walk (every indexed unit of every family)', () => {
     // Skip if the corpus is missing (e.g. shallow checkout); CI always
     // has it via the setup-node-and-install action's fetch-assets.

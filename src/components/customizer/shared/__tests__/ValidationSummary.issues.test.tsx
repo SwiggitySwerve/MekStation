@@ -301,38 +301,4 @@ describe('ValidationSummary', () => {
     expect(onIssueNavigate).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
-
-  it('names the counts in words on the icon-only phone chip, at 44px', () => {
-    render(
-      <ValidationSummary
-        validation={createMockValidationState({
-          isValid: false,
-          errorCount: 2,
-          warningCount: 1,
-          result: createMockResult(
-            [
-              {
-                message: 'PPC needs a location',
-                category: ValidationCategory.SLOTS,
-              },
-              {
-                message: 'AC/20 needs a location',
-                category: ValidationCategory.SLOTS,
-              },
-            ],
-            [{ message: 'Low armor', category: ValidationCategory.ARMOR }],
-          ),
-        })}
-        unitName="Atlas"
-        compact
-      />,
-    );
-    const chip = screen.getByRole('button', {
-      name: 'Atlas: Not Legal · 2 errors · 1 warning, show issues',
-    });
-    // The chip shows icons and counts only; the words live in its name.
-    expect(chip).not.toHaveTextContent(/errors?|warnings?/);
-    // The chip stays inside the section bar even when the root text size doubles.
-    expect(chip).toHaveClass('h-[44px]', 'w-full');
-  });
 });

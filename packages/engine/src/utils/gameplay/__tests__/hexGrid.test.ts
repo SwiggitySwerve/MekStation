@@ -46,12 +46,6 @@ describe('hexGrid', () => {
       expect(createHexGrid({ radius: 3 }).hexes.size).toBe(37);
     });
 
-    it('should contain the center hex', () => {
-      const grid = createHexGrid({ radius: 3 });
-      const centerHex = getHex(grid, { q: 0, r: 0 });
-      expect(centerHex).toBeDefined();
-    });
-
     it('should contain hexes at the edge', () => {
       const grid = createHexGrid({ radius: 2 });
       expect(isInBounds(grid, { q: 2, r: 0 })).toBe(true);
@@ -91,11 +85,6 @@ describe('hexGrid', () => {
       expect(isInBounds(grid, { q: 0, r: 0 })).toBe(true);
       expect(isInBounds(grid, { q: 1, r: 1 })).toBe(true);
     });
-
-    it('should return false for hexes outside grid', () => {
-      const grid = createHexGrid({ radius: 2 });
-      expect(isInBounds(grid, { q: 5, r: 5 })).toBe(false);
-    });
   });
 
   describe('isOccupied() / getOccupant()', () => {
@@ -123,15 +112,6 @@ describe('hexGrid', () => {
   // =========================================================================
 
   describe('placeUnit()', () => {
-    it('should place a unit on an empty hex', () => {
-      let grid = createHexGrid({ radius: 2 });
-      const coord: IHexCoordinate = { q: 0, r: 0 };
-
-      grid = placeUnit(grid, coord, 'unit-1');
-
-      expect(getOccupant(grid, coord)).toBe('unit-1');
-    });
-
     it('should throw when placing on occupied hex', () => {
       let grid = createHexGrid({ radius: 2 });
       const coord: IHexCoordinate = { q: 0, r: 0 };

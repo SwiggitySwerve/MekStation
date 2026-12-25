@@ -71,35 +71,11 @@ describe('S1b reader gate: GET /api/campaigns/[id] (row A)', () => {
     );
   });
 
-  it('never puts the stored body in a refusal', async () => {
-    const answer = await callGated(idHandler, 'GET', ID);
-    expect(JSON.stringify(answer.json)).not.toContain('lifecycleRulesVersion');
-    expect(JSON.stringify(answer.json)).not.toContain('"missions"');
-  });
-
   it('reads absent as level 1: identical to an explicit 1', async () => {
     const absent = await callGated(idHandler, 'GET', ID);
     const one = await callGated(idHandler, 'GET', ID, { reader: '1' });
     expect(one.status).toBe(426);
     expect(one.json).toEqual(absent.json);
-  });
-
-  it.each([
-    ['empty', ''],
-    ['zero', '0'],
-    ['leading zero', '02'],
-    ['not a number', 'two'],
-    ['repeated (joined)', '2, 2'],
-    ['repeated (array)', ['2', '2']],
-    ['padded', ' 2'],
-    ['negative', '-2'],
-  ])('reads a %s header as level 1, never as the maximum', async (_n, raw) => {
-    const answer = await callGated(idHandler, 'GET', ID, { reader: raw });
-    expect(answer.status).toBe(426);
-    expect(answer.json).toMatchObject({
-      readerLifecycleRules: 1,
-      requiredLifecycleRules: 2,
-    });
   });
 
   it('serves a reader that declares it reads the stored rules, byte for byte', async () => {

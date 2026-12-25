@@ -65,17 +65,6 @@ describe('assertRunStatesEqual', () => {
     expect(() => assertRunStatesEqual(a, b)).not.toThrow();
   });
 
-  it('throws naming the diverging field when balanceDeltaCents differs', () => {
-    const a = makeBaselineState();
-    const b: ComparableRunState = {
-      ...makeBaselineState(),
-      balanceDeltaCents: 4_999,
-    };
-    expect(() => assertRunStatesEqual(a, b)).toThrow(
-      /seam invariant "balanceDeltaCents" diverged/,
-    );
-  });
-
   it('throws naming the diverging field when xpCounters differs, and reports both sides’ values', () => {
     const a = makeBaselineState();
     const b: ComparableRunState = {
