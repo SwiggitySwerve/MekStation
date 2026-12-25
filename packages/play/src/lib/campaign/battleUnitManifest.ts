@@ -312,7 +312,7 @@ export function completeLaunchManifest(
   return { units: completed, complete };
 }
 
-/** The manifest with the crew besides the driver written on each vehicle. */
+/** The manifest with the crew besides the driver written on each unit with several seats. */
 export function withLaunchCrews(
   manifest: BattleUnitManifest,
   campaign: Pick<ICampaign, 'unitMaxStates'>,

@@ -87,6 +87,7 @@ import {
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { EncounterStatus } from '@/types/encounter';
 import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
@@ -297,6 +298,71 @@ describe('runFastForwardBattle', () => {
       .getAllEncounters()
       .filter(({ optionalRules }) => optionalRules.includes('quirks_off'));
     expect(fought).toHaveLength(1);
+  });
+
+  it('seats the named crew of a Tripod whose save does not name its seats', async () => {
+    const tripod = 'ares-ars-v1-zeus';
+    adaptUnitMock.mockImplementation(async (unitRef, options) => {
+      const side = options?.side ?? GameSide.Player;
+      const atlasSheet = makeAdaptedUnit('atlas-as7-d', side)!;
+      return unitRef === tripod
+        ? { ...atlasSheet, id: tripod, crewType: 'SUPERHEAVY_TRIPOD' }
+        : makeAdaptedUnit(unitRef, side);
+    });
+    const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
+    establishFastForwardCampaign(fixture.campaign);
+    const store = useCampaignStore();
+    store.getState().switchCampaign(fixture.campaign);
+    const report = await store.getState().advanceDay();
+    const after = report!.campaign as ICampaignWithBridgeState;
+    const scenarioId = after.bridgedScenarioIds![0];
+    const bridged = after.bridgedEncounters![scenarioId];
+    const { units, pilots } = useCampaignRosterStore.getState();
+    useCampaignRosterStore.setState({
+      units: units.map((unit) => ({
+        ...unit,
+        unitRef: tripod,
+        crewIds: [`gunner-${unit.unitId}`],
+      })),
+      pilots: [
+        ...pilots,
+        ...units.map((unit) => ({
+          ...pilots[0]!,
+          pilotId: `gunner-${unit.unitId}`,
+          assignedUnitId: unit.unitId,
+          statblockData: { name: 'Gunner', gunnery: 1, piloting: 7 },
+        })),
+      ],
+    });
+    const unitMaxStates = Object.fromEntries(
+      units.map(({ unitId }) => [
+        unitId,
+        {
+          unitId,
+          maxArmorPerLocation: {},
+          maxStructurePerLocation: {},
+          maxAmmoPerBin: {},
+          crewRole: CampaignPersonnelRole.PILOT,
+        },
+      ]),
+    );
+    store.getState().updateCampaign({ unitMaxStates });
+
+    const detail = await runFastForwardBattle({
+      scenarioId,
+      contractId: bridged.campaignMeta!.contractId,
+      encounterId: bridged.id,
+    });
+
+    const ours = detail!.session.units.filter(
+      ({ side }) => side === GameSide.Player,
+    );
+    expect(ours.length).toBeGreaterThan(0);
+    for (const { gunnery, crewSkills } of ours) {
+      expect(gunnery).toBe(1);
+      expect(crewSkills?.[1]).toEqual({ gunnery: 1, piloting: 7 });
+    }
+    expect(store.getState().campaign!.unitMaxStates).toEqual(unitMaxStates);
   });
 
   it('runs one bridged scenario end-to-end: real SQLite rows, W1-stamped derived seed, outcome lands in pendingBattleOutcomes via the store, and the NEXT advanceDay() applies pilot attribution through vault-shaped ids', async () => {

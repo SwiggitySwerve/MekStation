@@ -23,10 +23,10 @@ import { STRIKE_ALTITUDE } from './flightAttack';
 import {
   entryHexes,
   flyingAircraft,
-  isOffMap,
   planFlight,
   type IAircraftOrders,
 } from './flightState';
+import { isOffMap } from './flightStatus';
 import { fuelIsLow } from './fuel';
 
 /** The computer flies no faster over a ground map (AeroGroundPathFinder:70). */

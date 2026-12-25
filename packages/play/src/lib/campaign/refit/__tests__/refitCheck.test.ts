@@ -41,23 +41,18 @@ it('is harder for a bigger class, and not known for the classes of older saves',
   ]);
 });
 
-it('takes the best technician on duty, or the workshop without one', () => {
-  const [elite, green] = [
-    tech(MarketExperienceLevel.ELITE),
-    tech(MarketExperienceLevel.GREEN),
-  ];
-  const alone = (person: typeof elite) =>
-    refitTarget(campaign(), [person], 'atlas', 3);
-  expect(refitTarget(campaign(), [], 'atlas', 3)).toBe(10);
-  expect(alone(elite)).toBeLessThan(alone(green));
-  expect(refitTarget(campaign(), [green, elite], 'atlas', 3)).toBe(
-    alone(elite),
+it('takes the skill of its technician, or of the workshop without one', () => {
+  const target = (person?: ReturnType<typeof tech>) =>
+    refitTarget(campaign(), person, 'atlas', 3);
+  expect(target()).toBe(10);
+  expect(target(tech(MarketExperienceLevel.ELITE))).toBeLessThan(
+    target(tech(MarketExperienceLevel.GREEN)),
   );
 });
 
 it('counts the upkeep quirks unless the campaign plays without quirks', () => {
   const target = (quirk: string, off = false) =>
-    refitTarget(campaign([quirk], off), [], 'atlas', 3);
+    refitTarget(campaign([quirk], off), undefined, 'atlas', 3);
   expect(target('easy_maintain')).toBe(9);
   expect(target('difficult_maintain')).toBe(11);
   expect(target('difficult_maintain', true)).toBe(10);
@@ -73,7 +68,7 @@ it("adds the faction's era modifier when the option is on", () => {
         currentDate: new Date('3025-01-01'),
         options: { useEraMods },
       } as unknown as ICampaign,
-      [],
+      undefined,
       'atlas',
       3,
     );

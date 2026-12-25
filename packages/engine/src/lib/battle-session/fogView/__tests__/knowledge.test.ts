@@ -10,6 +10,7 @@ import {
   knowledgeAfter,
   NO_KNOWLEDGE,
   type FogKnowledge,
+  type SideKnowledge,
 } from '../knowledge';
 import { fogBattle, GRID } from './fogBattle.test-helpers';
 
@@ -210,6 +211,62 @@ describe('what a side knows of an enemy unit', () => {
           tell(NO_KNOWLEDGE, 'exact', { position: NORTH, hasRetreated: true }),
         ),
       ).toBeUndefined();
+    });
+  });
+
+  describe('that every other side of three knows', () => {
+    const C = 'red-1';
+    const HERE = { position: NORTH, facing: 0 } as const;
+    const THERE = { position: NORTH_TOO, facing: 0 } as const;
+    const contact = (
+      detail: FogDetail,
+      seen: boolean,
+      turn: number,
+      lastKnown?: IFogContact['lastKnown'],
+    ): IFogContact => ({
+      detail,
+      seen,
+      turn,
+      ...(lastKnown && { lastKnown }),
+    });
+    const now = contact('exact', true, 5, HERE);
+    const old = contact('contact', false, 2, THERE);
+    const watched = (one?: IFogContact, other?: IFogContact) => {
+      const known = (each?: IFogContact): SideKnowledge =>
+        each ? { [C]: each } : {};
+      return contactsOf(
+        {
+          [GameSide.Player]: known(one),
+          [GameSide.Opponent]: {},
+          [GameSide.Third]: known(other),
+        },
+        'watcher',
+      )[C];
+    };
+
+    it('is nothing while one of them has never found the unit', () => {
+      expect(watched(now)).toBeUndefined();
+      expect(watched(undefined, now)).toBeUndefined();
+    });
+
+    it('is the least of what they know of it', () => {
+      expect(watched(now, contact('identified', true, 5, HERE))).toEqual(
+        contact('identified', true, 5, HERE),
+      );
+      for (const both of [
+        watched(now, contact('identified', false, 2, HERE)),
+        watched(contact('identified', false, 2, HERE), now),
+      ])
+        expect(both).toEqual(contact('identified', false, 2, HERE));
+    });
+
+    it('has no place unless all of them hold the same one', () => {
+      const lost = contact('contact', false, 2);
+      expect(watched(now, old)).toEqual(lost);
+      expect(watched(old, now)).toEqual(lost);
+      expect(watched(old, contact('exact', false, 3))).toEqual(lost);
+      const wreck = { ...THERE, destroyed: true } as const;
+      expect(watched(old, contact('contact', false, 2, wreck))).toEqual(lost);
     });
   });
 

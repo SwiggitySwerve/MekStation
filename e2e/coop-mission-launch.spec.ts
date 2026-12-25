@@ -5,8 +5,7 @@
  * the battle counts on the campaign both of them see. The host then corrects it
  * after a second battle, which is lost, and the next launch is a new battle.
  * At the end the host corrects a damaged unit, the date and the money while the
- * guest looks on.
- * A second campaign's battle is settled without anyone playing it.
+ * guest looks on. A second campaign's battle is settled without anyone playing it.
  */
 import { expect, test, type Page } from '@playwright/test';
 

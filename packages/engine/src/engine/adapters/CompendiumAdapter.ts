@@ -44,6 +44,7 @@ import {
 import { withAddedGunRounds } from '@/utils/construction/infantry/addedGunRounds';
 import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { mekCrewType } from '@/utils/gameplay/crewFatigue';
+import { sharePending } from '@/utils/loadTogether';
 
 import type {
   CustomUnitDefinitionReader,
@@ -348,7 +349,10 @@ function adaptSmallUnit(
   const ammoState = {
     ...hydrateAmmoStateFromFullUnit(fullUnit),
     ...('battleArmorInit' in facts ? squadAmmoState(fullUnit, weapons) : {}),
-    ...oneShotAmmoState(weapons),
+    ...oneShotAmmoState(
+      weapons,
+      'battleArmorInit' in facts ? facts.battleArmorInit.squadSize : undefined,
+    ),
   };
   return {
     ...facts,
@@ -453,9 +457,10 @@ export function adaptCustomCombatDesign(
   };
 }
 
-function defaultReadCustom(id: string): Promise<unknown> {
-  return customUnitApiService.getById(id);
-}
+/** Units of one design loaded together read the saved design once. */
+const defaultReadCustom = sharePending((id: string) =>
+  customUnitApiService.getById(id),
+);
 
 /**
  * Single custom-boundary conversion into the catalog adapter view.

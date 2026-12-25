@@ -51,6 +51,7 @@ function runningMatch(
   const { roomCode: _roomCode, ...match } = lobby();
   return {
     ...match,
+    own: false,
     sides: [
       { players: ['Host One'], hasAi: false },
       { players: [], hasAi: true },
@@ -129,6 +130,20 @@ describe('MatchBrowser', () => {
       expect(screen.getByTestId('match-browser-empty')).toBeInTheDocument(),
     );
     expect(screen.queryByTestId('match-browser-error')).not.toBeInTheDocument();
+  });
+
+  it('leads a player back into their own running match', async () => {
+    global.fetch = fetchReturning(
+      [],
+      [runningMatch({ matchId: 'match-7', own: true })],
+    );
+    render(
+      <MatchBrowser wireToken="tok" onJoinLobby={jest.fn()} refreshMs={0} />,
+    );
+    expect(
+      await screen.findByRole('link', { name: /^Return to Host One vs AI/ }),
+    ).toHaveAttribute('href', '/multiplayer/lobby/match-7');
+    expect(screen.queryByRole('link', { name: /^Watch/ })).toBeNull();
   });
 
   it('offers a Watch link to the spectator page for each running match', async () => {

@@ -52,7 +52,7 @@ it.each([
 
 it('makes a refit and a maintenance check harder', () => {
   const [home, raid] = [campaign(), campaign(contract(OBJECTIVE_RAID))];
-  const refit = (at: ICampaign) => refitTarget(at, [], 'atlas', 3);
+  const refit = (at: ICampaign) => refitTarget(at, undefined, 'atlas', 3);
   expect(refit(raid)).toBe(refit(home) + 1);
 
   const check = (at: ICampaign) =>

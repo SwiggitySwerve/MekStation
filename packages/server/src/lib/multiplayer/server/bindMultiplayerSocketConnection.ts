@@ -8,6 +8,7 @@ import {
   intentHasForbiddenDiceField,
   type IClientMessage,
   type IErrorCode,
+  MATCH_LOAD_FAILED,
 } from '@/types/multiplayer/Protocol';
 
 import type { ServerMatchHost } from './ServerMatchHost';
@@ -37,6 +38,7 @@ type HostLike = Pick<
   | 'handleSessionJoin'
   | 'handleDeliveryAck'
   | 'handleIntent'
+  | 'noteHeartbeat'
   | 'noteInbound'
   | 'notePong'
   | 'releaseConnection'
@@ -141,7 +143,16 @@ export async function bindMultiplayerSocketConnection({
   socket.on('error', cleanupBoundSocket);
 
   const options = diceSeed != null ? { diceSeed } : {};
-  const host = await registry.getOrCreate(matchId, options);
+  let host: HostLike | null;
+  try {
+    host = await registry.getOrCreate(matchId, options);
+  } catch (error) {
+    // No Error frame: the page says itself that it tries again.
+    logger.error(`[mp-socket] could not load matchId=${matchId}`, error);
+    send(socket, closeFrame(matchId, 'INTERNAL_ERROR', MATCH_LOAD_FAILED));
+    socket.close(1011, MATCH_LOAD_FAILED);
+    return null;
+  }
   if (!host) {
     const refusal = refusalForMissingHost(registry, matchId);
     send(socket, intentRefusalMessage(matchId, refusal.code, refusal.reason));
@@ -314,6 +325,7 @@ async function dispatchEnvelope({
 }: IDispatchEnvelopeDeps): Promise<void> {
   switch (envelope.kind) {
     case 'Heartbeat':
+      host.noteHeartbeat(socket, envelope.ts);
       return;
     case 'DeliveryAck':
       // The receipt moves only the VERIFIED principal's own row - the

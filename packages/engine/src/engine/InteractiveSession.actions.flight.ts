@@ -6,7 +6,7 @@ import {
   flyAircraft,
   flyStraightOn,
 } from '@/utils/gameplay/aerospace/flightAction';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { lockMovement } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 

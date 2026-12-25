@@ -6,7 +6,6 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
-import { depthUnderSurface } from '@/utils/gameplay/movement/fallDrop';
 import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { weaponLocationByIdFromWeapons } from '@/utils/gameplay/weaponLocationById';
@@ -33,11 +32,6 @@ export function buildEnginePhysicalContext({
       hasTSM: unit.hasTSM ?? false,
       hasIndustrialTSM: unit.hasIndustrialTSM,
       hexesMoved: unit.hexesMovedThisTurn,
-      isUnderwater:
-        grid !== undefined &&
-        (depthUnderSurface(grid, unit.position) > 0 ||
-          (target !== undefined &&
-            depthUnderSurface(grid, target.position) > 0)),
       pilotAbilities: unit.abilities,
       unitQuirks: unit.unitQuirks,
       ...(target && {

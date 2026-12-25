@@ -8,7 +8,13 @@ import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { adaptInfantryConstruction } from '@/engine/adapters/CompendiumAdapter.smallUnits';
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+
+import { airDoom } from '@/engine/adapters/CompendiumAdapter.air';
+import {
+  adaptInfantryConstruction,
+  platoonTemperatures,
+} from '@/engine/adapters/CompendiumAdapter.smallUnits';
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { computeHeatAccounting } from '@/simulation/runner/phases/postCombatHeatAccounting';
 import {
@@ -17,7 +23,7 @@ import {
   type IGameSession,
   type IGameUnit,
 } from '@/types/gameplay';
-import { assertPlatoonCanFight } from '@/types/unit/CombatUnitFamily';
+import { airRefusal } from '@/types/unit/CombatUnitFamily';
 import { infantryTemperatureProtection } from '@/utils/construction/infantry/nativeArmorKits';
 
 import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '../environmentalModifiers';
@@ -30,11 +36,13 @@ import {
 } from '../gameSession';
 import { createInfantryCombatStateFromUnit } from '../infantry/state';
 
-function platoon(file: string) {
+function design(file: string): IFullUnit {
   const path = join(process.cwd(), 'public/data/units/infantry', file);
-  return adaptInfantryConstruction(JSON.parse(readFileSync(path, 'utf8')))
-    .infantryInit;
+  return JSON.parse(readFileSync(path, 'utf8')) as IFullUnit;
 }
+
+const platoon = (file: string) =>
+  adaptInfantryConstruction(design(file)).infantryInit;
 
 describe('a platoon in extreme temperatures', () => {
   it.each([
@@ -46,13 +54,15 @@ describe('a platoon in extreme temperatures', () => {
     ],
     ['a hostile environment suit', 'foot-platoon-laser-heavy-xct.json', 'both'],
   ])('%s', (_name, file, protection) => {
-    const init = platoon(file);
-
-    expect(init.temperatureProtection).toBe(protection);
-    expect(
-      gameUnitSchema.shape.infantryInit.unwrap().parse(init)
-        .temperatureProtection,
-    ).toBe(protection);
+    expect(platoonTemperatures(design(file))).toBe(protection);
+    const refused = (temperature: string) =>
+      airRefusal(airDoom(design(file)), { temperature });
+    expect(refused('normal')).toBeUndefined();
+    if (protection) expect(refused('extreme_heat')).toBeUndefined();
+    else {
+      expect(refused('extreme_heat')).toMatch(/^cannot fight in extreme heat:/);
+      expect(refused('extreme_cold')).toMatch(/^cannot fight in extreme cold:/);
+    }
   });
 
   it.each([
@@ -80,19 +90,16 @@ describe('a platoon in extreme temperatures', () => {
   });
 
   it.each([
-    ['extreme_heat', 'heat', true],
-    ['extreme_cold', 'heat', false],
-    ['extreme_cold', 'cold', true],
-    ['extreme_heat', 'cold', false],
-    ['extreme_heat', 'both', true],
-    ['extreme_cold', 'both', true],
-    ['extreme_heat', undefined, false],
-  ] as const)('in %s with %s protection', (temperature, protection, fights) => {
-    const launch = () =>
-      assertPlatoonCanFight('Rifles', temperature, protection);
-
-    if (fights) expect(launch).not.toThrow();
-    else expect(launch).toThrow(/cannot fight in extreme heat or cold/);
+    ['extreme_heat', { cold: true }, true],
+    ['extreme_cold', { cold: true }, false],
+    ['extreme_heat', { heat: true }, false],
+    ['extreme_cold', { heat: true }, true],
+  ] as const)('in %s with a doom in %j', (temperature, doom, fights) => {
+    const why = airRefusal(
+      { temperatureDoom: { ...doom, why: 'no gear' } },
+      { temperature },
+    );
+    expect(why === undefined).toBe(fights);
   });
 });
 

@@ -334,7 +334,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     expect(told(guest)).not.toMatch(/warhammer/i);
 
     await master.page.getByRole('button', { name: /Reveal Units/ }).click();
-    const row = master.page.getByTestId(`reveal-${MINE}`);
+    const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
     await expect(row).toContainText('Not Found');
     await row.locator('summary').click();
     await shot(master.page, 'reveal-1440');
@@ -371,6 +371,107 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
   } finally {
     await Promise.all(
       [master, guest].map(({ page }) => page.context().close()),
+    );
+    if (identities.length > 0)
+      await request.delete('/api/e2e/vault-identity', {
+        headers: HEADERS,
+        data: { ids: identities },
+      });
+  }
+});
+
+test('three sides hide from each other, and the game master tells one', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(240_000);
+  const master = await openSeat(browser);
+  const alpha = await openSeat(browser);
+  const bravo = await openSeat(browser);
+  const charlie = await openSeat(browser);
+  const players = [
+    { seat: alpha, slot: 'Alpha 1', id: MINE, design: 'Warhammer WHM-6R' },
+    { seat: bravo, slot: 'Bravo 1', id: THEIRS, design: 'BattleMaster BLR-1G' },
+    {
+      seat: charlie,
+      slot: 'Charlie 1',
+      id: 'side-3-1',
+      design: 'Archer ARC-2R',
+    },
+  ];
+  const nameOf = ({ design }: (typeof players)[number]) =>
+    new RegExp(design.split(' ')[0]!, 'i');
+  const identities: string[] = [];
+  const both = async (page: Page, name: string) => {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.screenshot({
+        animations: 'disabled',
+        path: info.outputPath(`${name}-${width}.png`),
+      });
+    }
+  };
+  try {
+    identities.push(await identity(request, 'Game Master'));
+    const roomCode = await hostMatch(master.page, 'Game Master', async () => {
+      await master.page.getByLabel('Team Size').selectOption('ffa-3');
+      await both(master.page, 'three-create');
+    });
+    // The first seat is the host's until they leave it.
+    for (const { seat, slot } of [players[1]!, players[2]!, players[0]!]) {
+      if (slot === 'Alpha 1')
+        await master.page.getByRole('button', { name: 'Leave Seat' }).click();
+      identities.push(await identity(request, `Player ${slot}`));
+      await joinMatch(seat.page, roomCode);
+      // Seats go to whoever connects first, so the next one waits.
+      await expect(
+        seat.page.getByRole('button', { name: `${slot} Unit: ` }),
+      ).toBeVisible({ timeout: 30_000 });
+    }
+    for (const { seat, slot, design } of players) {
+      await chooseUnit(seat.page, slot, design);
+      await ready(seat.page, slot.toLowerCase().replace(' ', '-'));
+    }
+    await master.page.getByRole('button', { name: 'Launch match' }).click();
+
+    for (const { seat, id } of players) {
+      await expect(unit(seat.page, id)).toBeVisible({ timeout: 30_000 });
+      await expect(unit(master.page, id)).toBeVisible({ timeout: 30_000 });
+      await expect(
+        seat.page.locator('[data-testid^="unit-token-"]'),
+      ).toHaveCount(1);
+    }
+    for (const player of players)
+      for (const other of players)
+        if (other !== player) {
+          expect(told(player.seat)).not.toMatch(nameOf(other));
+          expect(battle(player.seat)).not.toContain(other.id);
+        }
+    await both(charlie.page, 'three-start');
+
+    // Charlie is told of Alpha's unit. Bravo is not, nor is Alpha.
+    await master.page.getByRole('button', { name: /Reveal Units/ }).click();
+    const row = master.page.getByTestId(`reveal-side-3-${MINE}`);
+    await row.locator('summary').click();
+    await both(master.page, 'three-reveal');
+    await row.getByRole('button', { name: 'Rough Condition' }).click();
+    await expect(unit(charlie.page, MINE)).toBeVisible({ timeout: 15_000 });
+    expect(battle(charlie)).toMatch(/warhammer/i);
+    expect(told(bravo)).not.toMatch(/warhammer/i);
+    expect(battle(bravo)).not.toContain(MINE);
+    await expect(
+      master.page.getByTestId(`reveal-opponent-${MINE}`),
+    ).toContainText('Not Found');
+    const notice = charlie.page.getByTestId('reveal-notice');
+    await expect(notice).toContainText('shows you a unit: Warhammer');
+    await expect(bravo.page.getByTestId('reveal-notice')).toHaveCount(0);
+    await both(charlie.page, 'three-told');
+    await notice.getByRole('button', { name: 'Show on Map' }).click();
+    await expect(notice).toHaveCount(0);
+    await both(charlie.page, 'three-shown');
+  } finally {
+    await Promise.all(
+      [master, alpha, bravo, charlie].map(({ page }) => page.context().close()),
     );
     if (identities.length > 0)
       await request.delete('/api/e2e/vault-identity', {

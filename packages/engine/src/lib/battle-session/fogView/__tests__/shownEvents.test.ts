@@ -25,6 +25,7 @@ function audience({
   const owns = (id: string): boolean => id.startsWith('own-');
   return {
     audience: GameSide.Player,
+    sides: [GameSide.Player, GameSide.Opponent],
     owns,
     sees: (id) => owns(id) || id in seen,
     saw: (id) => owns(id) || before.includes(id),
@@ -122,6 +123,14 @@ describe('shownEvent over every event kind', () => {
         audience: 'watcher',
       }),
     ).toBeNull();
+  });
+
+  it('tells of a unit revealed to one side only that side', () => {
+    const told = { unitId: 'foe-lost', detail: 'contact' };
+    const to = (toSide: GameSide) =>
+      shown(GameEventType.UnitRevealed, { ...told, toSide });
+    expect(to(SIGHT.audience as GameSide)).toMatchObject(told);
+    expect(to(GameSide.Third)).toBeNull();
   });
 
   it.each(NAMES_NO_HIDDEN_UNIT)('%s names no hidden unit', (type) => {
@@ -658,6 +667,26 @@ describe('facts of the whole battle', () => {
     };
     const { opponentModifier, opponentTotal, rolls, ...mine } = roll;
     expect(shown(GameEventType.InitiativeRolled, roll)).toEqual(mine);
+  });
+
+  it('tells the last roll of each of three sides, and all of its own', () => {
+    const rolled = {
+      winner: 'side-3',
+      sideRolls: [
+        { side: 'player', rolls: [7, 4], modifier: 1 },
+        { side: 'opponent', rolls: [6, 9], modifier: 2 },
+        { side: 'side-3', rolls: [11], modifier: 0 },
+      ],
+    };
+    // An earlier roll was a tie, which gives the other modifier away.
+    expect(shown(GameEventType.InitiativeRolled, rolled)).toEqual({
+      winner: 'side-3',
+      sideRolls: [
+        { side: 'player', rolls: [7, 4], modifier: 1 },
+        { side: 'opponent', rolls: [9] },
+        { side: 'side-3', rolls: [11] },
+      ],
+    });
   });
 
   it('never tells of morale, which moves with unseen losses', () => {

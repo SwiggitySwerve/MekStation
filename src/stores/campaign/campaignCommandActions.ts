@@ -61,7 +61,7 @@ import {
   payForOrder,
   refundOrder,
 } from '@/lib/campaign/repair/orderPayment';
-import { unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
+import { forUnitOf, unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
@@ -204,6 +204,7 @@ export function addAcquisitionRequest(
       availability: params.availability,
       isConsumable: params.isConsumable,
       ...(price > 0 ? { price } : {}),
+      ...forUnitOf(campaign, partId),
     });
     result = { applied: true, requestId: request.id };
     return {

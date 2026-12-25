@@ -10,7 +10,7 @@ import {
   type IGameEvent,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { crewRoster, withCrewSeats } from '@/utils/gameplay/crewSeats';
+import { crewRoster, withCrewHit } from '@/utils/gameplay/crewSeats';
 import {
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
@@ -108,6 +108,7 @@ export function applyRunnerHeatPilotDamage(
         consciousnessCheckRequired: unit.pilotConscious,
         consciousnessCheckPassed: pilotConscious,
         knockedOutRoles: consciousnessCheck.knockedOutRoles,
+        pilotExtraHits: consciousnessCheck.pilotExtraHits,
         edgeReroll: consciousnessCheck.edgeReroll,
         edgeSuperseded: consciousnessCheck.edgeSuperseded,
         edgeTrigger: consciousnessCheck.edgeTrigger,
@@ -129,7 +130,7 @@ export function applyRunnerHeatPilotDamage(
   }
 
   return {
-    ...withCrewSeats(unit, consciousnessCheck.knockedOutRoles, 'unconscious'),
+    ...withCrewHit(unit, pilotWounds, consciousnessCheck.knockedOutRoles),
     pilotWounds,
     pilotConscious,
     edgePointsRemaining:

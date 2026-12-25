@@ -10,7 +10,10 @@ import type {
 } from '@/types/encounter';
 
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
-import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import {
+  battleSetup,
+  missionMapRadius,
+} from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
@@ -92,12 +95,14 @@ export type MissionGround =
 export function missionMap(
   battle: IContractBattle | undefined,
   ground?: MissionGround | null,
+  /** Units the players send; a large force gets a larger map. */
+  playerUnits = 0,
 ): IMapConfiguration {
   return {
     ...(battle
-      ? battleSetup(battle).mapConfig
+      ? battleSetup(battle, playerUnits).mapConfig
       : {
-          radius: 8,
+          radius: missionMapRadius(playerUnits),
           terrain: TerrainPreset.Clear,
           playerDeploymentZone: 'south',
           opponentDeploymentZone: 'north',
@@ -112,10 +117,11 @@ export function buildLaunchEncounter(
   missionId: string,
   battleId?: string | null,
   ground?: MissionGround | null,
+  playerUnits?: number,
 ): IEncounter {
   const mission = campaign.missions.get(missionId);
   const battle = battleToFight(mission, battleId);
-  const mapConfig = missionMap(battle, ground);
+  const mapConfig = missionMap(battle, ground, playerUnits);
   return {
     id: `enc-${missionId}`,
     name: mission?.name ?? `Mission ${missionId}`,

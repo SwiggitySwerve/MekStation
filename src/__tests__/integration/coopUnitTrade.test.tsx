@@ -714,7 +714,10 @@ describe('co-op unit trade', () => {
 
     expect(screen.queryByTestId('buy-unit-umo-1')).not.toBeInTheDocument();
     expect(screen.getByTestId(`owned-unit-${BOUGHT}`)).toBeInTheDocument();
-    expect(screen.getByTestId(`price-unit-${BOUGHT}`)).toBeDisabled();
+    // Selling is the host's: a guest is not offered the button.
+    expect(
+      screen.queryByTestId(`price-unit-${BOUGHT}`),
+    ).not.toBeInTheDocument();
     expect(live().finances.balance.amount).toBe(START - PRICE);
   });
 });

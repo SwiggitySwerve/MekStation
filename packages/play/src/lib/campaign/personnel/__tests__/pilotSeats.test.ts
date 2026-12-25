@@ -1,5 +1,6 @@
 import {
   joinCrew,
+  reseatCrew,
   seatPilot,
   unseatPilot,
   withoutGoneCrew,
@@ -102,4 +103,16 @@ it('takes the gone out of a crew and leaves a lone driver seated', () => {
     { unitId: 'tank', pilotId: 'ann' },
   ]);
   expect(withoutGoneCrew(roster, gone(['ann']))).toBe(roster);
+});
+
+it('gives the crew other seats, but seats nobody else', () => {
+  expect(reseatCrew(tank.units, 'tank', ['cy', 'bo', 'ann'])).toEqual([
+    { unitId: 'tank', pilotId: 'cy', crewIds: ['bo', 'ann'] },
+  ]);
+  for (const others of [
+    ['ann', 'bo'],
+    ['ann', 'bo', 'di'],
+    ['ann', 'ann', 'bo'],
+  ])
+    expect(reseatCrew(tank.units, 'tank', others)).toEqual(tank.units);
 });
