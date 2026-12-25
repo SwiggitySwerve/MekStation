@@ -84,8 +84,11 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
     bootstrap.gameUnits,
     bootstrap.playerUnits,
     bootstrap.opponentUnits,
-    undefined,
-    environmentalConditions?.atmosphere,
+    // A match of an extreme temperature keeps the platoons it was made with.
+    environmentalConditions && {
+      ...environmentalConditions,
+      temperature: 'normal',
+    },
   );
   const sourceRoller: IServerDiceRoller =
     bootstrap.diceSeed != null

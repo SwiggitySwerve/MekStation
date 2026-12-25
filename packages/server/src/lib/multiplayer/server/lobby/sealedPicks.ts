@@ -131,12 +131,10 @@ export async function assertPickAdmitted(
   { config }: IMatchMeta,
   { unitRef }: IUnitPick,
 ): Promise<void> {
-  const { temperature, atmosphere } = config.environmentalConditions ?? {};
   try {
     await admitMatchUnits(
       [{ unitId: unitRef, unitRef, side: 'player' }],
-      temperature,
-      atmosphere,
+      config.environmentalConditions,
     );
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;
@@ -233,10 +231,9 @@ export async function launchedUnits(
       }),
     };
   });
-  const { temperature, atmosphere } = config.environmentalConditions ?? {};
   try {
     return concealedRoster(
-      await admitMatchUnits(entries, temperature, atmosphere),
+      await admitMatchUnits(entries, config.environmentalConditions),
     );
   } catch (error) {
     if (!(error instanceof MatchUnitsRefusedError)) throw error;

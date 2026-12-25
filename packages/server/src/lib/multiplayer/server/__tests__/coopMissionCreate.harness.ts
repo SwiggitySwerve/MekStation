@@ -128,6 +128,7 @@ export async function openRouteFixture(
     ally?: boolean;
     /** The enemy is drawn from it; random without one. */
     campaignId?: string;
+    firstUnitRef?: string;
   } = {},
 ): Promise<{
   readonly root: string;
@@ -196,6 +197,7 @@ export async function openRouteFixture(
       options.campaignId ?? `p1a-${randomUUID()}`,
       {
         ally: options.ally,
+        firstUnitRef: options.firstUnitRef,
       },
     );
     const vessel = await post(vesselRequest(state), host);

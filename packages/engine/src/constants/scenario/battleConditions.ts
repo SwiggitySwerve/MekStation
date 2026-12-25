@@ -220,31 +220,44 @@ export function battleConditions(
     : conditions;
 }
 
+const labelOf = <T extends string>(
+  options: readonly IConditionOption<T>[],
+  chosen: T,
+) => options.find(({ value }) => value === chosen)?.label;
+
+/** What a planet's gravity and air have out of the ordinary; empty for none. */
+export function describePlanetConditions({
+  gravity = 1,
+  atmosphere = 'standard',
+  taint,
+}: Partial<
+  Pick<IEnvironmentalConditions, 'gravity' | 'atmosphere' | 'taint'>
+>): string {
+  return [
+    gravity !== 1 && `${gravity} G`,
+    atmosphere === 'thin'
+      ? 'Thin Air'
+      : atmosphere !== 'standard' && labelOf(ATMOSPHERE_OPTIONS, atmosphere),
+    taint && (taint === 'toxic' ? 'Toxic Air' : 'Tainted Air'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
 /** Everything out of the ordinary, or that nothing is. */
 export function describeBattleConditions(
   conditions: Partial<IEnvironmentalConditions> | undefined,
 ): string {
-  const { light, wind, gravity, atmosphere, temperature, ...weather } =
+  const { light, wind, gravity, atmosphere, taint, temperature, ...weather } =
     battleConditions(conditions ?? {});
-  const label = <T extends string>(
-    options: readonly IConditionOption<T>[],
-    chosen: T,
-  ) => options.find(({ value }) => value === chosen)?.label;
   const parts = [
-    label(LIGHT_OPTIONS, chosenLight(light)),
-    label(WEATHER_OPTIONS, chosenWeather(weather)),
-    ...(wind === 'none' ? [] : [label(WIND_OPTIONS, wind)]),
-    ...(gravity === 1 ? [] : [`${gravity} G`]),
-    ...(atmosphere === 'standard'
-      ? []
-      : [
-          atmosphere === 'thin'
-            ? 'Thin Air'
-            : label(ATMOSPHERE_OPTIONS, atmosphere),
-        ]),
+    labelOf(LIGHT_OPTIONS, chosenLight(light)),
+    labelOf(WEATHER_OPTIONS, chosenWeather(weather)),
+    ...(wind === 'none' ? [] : [labelOf(WIND_OPTIONS, wind)]),
+    describePlanetConditions({ gravity, atmosphere, taint }),
     ...(temperature === 'normal'
       ? []
-      : [label(TEMPERATURE_OPTIONS, temperature)]),
+      : [labelOf(TEMPERATURE_OPTIONS, temperature)]),
   ];
   return parts.filter(Boolean).join(', ');
 }
