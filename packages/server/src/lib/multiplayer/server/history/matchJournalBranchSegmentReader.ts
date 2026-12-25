@@ -13,8 +13,7 @@
  *
  * ANY BRANCH. Each segment is read under its own `branchId`: the live
  * path (`main` for a mirrored stream, `root` at genesis) and an
- * activated candidate alike. `journalBranchSegmentReader` refuses every
- * id but `root` and is deliberately not wrapped.
+ * activated candidate alike.
  *
  * STORED DIGESTS, NEVER RECHAINED. Every event carries the predecessor
  * digest the journal recorded when it was appended, so a window that

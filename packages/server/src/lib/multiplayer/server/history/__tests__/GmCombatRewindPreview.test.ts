@@ -27,7 +27,7 @@ import path from 'node:path';
 import type { IViewerProjectionProbe } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import type { IGmAuthorityContext } from '@/types/interventions';
 
-import { journalBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { deriveAndSealCandidateImpact } from '@/lib/events/journal/EventHistoryImpactDerivation';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
@@ -259,7 +259,7 @@ describe('previewGmCombatRewind', () => {
     return {
       db,
       branches: branches(),
-      reader: journalBranchSegmentReader<ProbePayload>(journal()),
+      reader: campaignBranchSegmentReader<ProbePayload>(journal()),
       priorHeadRevision: HEAD_REVISION,
       viewerIds: [...VIEWERS],
       probe: probe(),
@@ -378,7 +378,7 @@ describe('previewGmCombatRewind', () => {
     const sealed = await deriveAndSealCandidateImpact(
       db,
       branches(),
-      journalBranchSegmentReader<ProbePayload>(journal()),
+      campaignBranchSegmentReader<ProbePayload>(journal()),
       {
         stream: STREAM,
         candidateBranchId: 'candidate-1',

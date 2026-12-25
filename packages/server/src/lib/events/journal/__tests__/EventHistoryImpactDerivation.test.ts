@@ -7,8 +7,8 @@ import path from 'node:path';
 import type { EventHistoryBranchErrorCode } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IProjectableBranchEvent } from '@/lib/events/journal/EventHistoryCandidateVerification';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
-import { journalBranchSegmentReader } from '@/lib/events/journal/EventHistoryBranchResolver';
 import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
@@ -147,9 +147,9 @@ describe('deriveAndSealCandidateImpact', () => {
   }
 
   function reader(): ReturnType<
-    typeof journalBranchSegmentReader<ProbePayload>
+    typeof campaignBranchSegmentReader<ProbePayload>
   > {
-    return journalBranchSegmentReader(journal());
+    return campaignBranchSegmentReader(journal());
   }
 
   /** Four real events through the shipped writer, plus the genesis branch. */
