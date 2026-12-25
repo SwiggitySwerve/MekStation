@@ -150,6 +150,11 @@ describe('L0-10 Games list labels', () => {
     expect(screen.getByText('Reason:').parentElement?.textContent).toContain(
       'Your side has no units left',
     );
+    const signs = Array.from(
+      card.querySelectorAll('[data-icon-name]'),
+      (icon) => icon.getAttribute('data-icon-name'),
+    );
+    expect(signs).toEqual(['check-circle', 'clock', 'defeat', 'destroyed']);
   });
 });
 

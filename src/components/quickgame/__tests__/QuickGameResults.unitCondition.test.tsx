@@ -177,7 +177,7 @@ function row(name: string): HTMLElement {
 }
 
 function barValue(unitRow: HTMLElement, label: 'Armor' | 'Structure'): string {
-  const caption = within(unitRow).getByText(label);
+  const caption = within(unitRow).getByTitle(label);
   return caption.nextElementSibling?.textContent ?? '';
 }
 
