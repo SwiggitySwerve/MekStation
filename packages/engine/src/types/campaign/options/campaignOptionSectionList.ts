@@ -201,6 +201,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'rentedHospitalPrice', whenAbsent: 0, ...on.theatres },
       { key: 'rentedKitchenPrice', whenAbsent: 0, ...on.tires },
       { key: 'rentedGuardPrice', whenAbsent: 0, ...on.prisoners },
+      { key: 'rentedRepairBayPrice', whenAbsent: 0, about: ['units'] },
       { key: 'repaySalvageOverage' },
       { key: 'useClanSalvageClause', about: ['units'] },
       { key: 'useAtBScenarios' },

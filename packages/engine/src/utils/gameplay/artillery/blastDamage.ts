@@ -55,7 +55,7 @@ export interface IBlast {
 }
 
 /** Levels a unit fills in the hex: its feet and its top. */
-function levelsOf(
+export function levelsOf(
   unit: IUnitGameState,
   grid: IHexGrid,
   hex: IHex,
@@ -67,7 +67,7 @@ function levelsOf(
 }
 
 /** Whether the unit is there to be hit; an aircraft in flight is above it all. */
-function mayBeStruck(unit: IUnitGameState): boolean {
+export function mayBeStruck(unit: IUnitGameState): boolean {
   return (
     getUnitOperability(unit).onField &&
     !(unit.combatState?.kind === 'aero' && unitAltitudeLevels(unit) > 0)

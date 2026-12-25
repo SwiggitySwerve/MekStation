@@ -15,10 +15,12 @@ import React from 'react';
 import { ReplayFooter } from '@/components/audit/replay/GameReplayPage.footer';
 import { ReplayVisualization } from '@/components/audit/replay/GameReplayPage.visualization';
 import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
-import { useReplayDesignNames } from '@/components/audit/replay/useReplayDesignNames';
+import {
+  useNamedReplayMap,
+  useReplayDesignNames,
+} from '@/components/audit/replay/useReplayDesignNames';
 import { Card } from '@/components/ui';
 import {
-  useHexMapStateFromEvents,
   useReplayMovementAnimations,
   useSharedReplayPlayer,
 } from '@/hooks/replay';
@@ -68,10 +70,7 @@ export function QuickGameReplayPanel({
   // Pure projection — re-derives on every `currentSequence` tick. The
   // hook is memoized internally so the projection only re-walks the
   // event log when `currentSequence` actually changes.
-  const hexMapState = useHexMapStateFromEvents(
-    namedEvents,
-    replay.currentSequence,
-  );
+  const hexMapState = useNamedReplayMap(namedEvents, replay.currentSequence);
 
   // Per `add-replay-step-and-effect-animations` (tactical-map-interface
   // delta — "Replay Movement Step Animation Playback"): drive the

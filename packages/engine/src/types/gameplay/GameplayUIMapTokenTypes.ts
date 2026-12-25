@@ -215,6 +215,8 @@ export interface IUnitTokenBase {
   readonly unitId: string;
   /** Unit name for display */
   readonly name: string;
+  /** The design alone, where `name` also tells the pilot. */
+  readonly designName?: string;
   /** Side (for coloring) */
   readonly side: GameSide;
   /** The computer plays it for its side (`IGameUnit.playedBy`). */
@@ -271,7 +273,7 @@ export interface IUnitTokenBase {
    * value is the rules-backed reason, surfaced on inspection.
    */
   readonly attackInfeasibleReason?: string;
-  /** Is this unit destroyed? */
+  /** Is this unit a wreck: destroyed, or left by its pilot? */
   readonly isDestroyed: boolean;
   /**
    * Is this unit prone? Projected by the replay reducer

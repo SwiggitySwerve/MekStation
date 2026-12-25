@@ -50,6 +50,7 @@ import {
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
+import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -343,11 +344,10 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger', () =
     // 10.2(c) Units have combat state reflecting damage.
     // Per canonicalize-unit-combat-state PR-A: unitCombatStates is a
     // first-class ICampaign field and is read directly. The remaining
-    // cast covers fields (salvageReports, repairQueue, dailyBattleAudit,
+    // cast covers fields (repairQueue, dailyBattleAudit,
     // pendingFulfilledContractIds, processedFulfilledContractIds) that
     // are still not on ICampaign itself.
     const extended = updatedCampaign as typeof updatedCampaign & {
-      readonly salvageReports?: Record<string, unknown>;
       readonly repairQueue?: readonly { matchId: string; ticketId: string }[];
       readonly dailyBattleAudit?: readonly IDailyBattleAuditEntry[];
       readonly pendingFulfilledContractIds?: readonly string[];
@@ -359,11 +359,11 @@ describe('Phase 4 capstone — full campaign round-trip with audit ledger', () =
     expect(unitState?.currentStructurePerLocation['CT']).toBe(6);
     expect(unitState?.lastCombatOutcomeId).toBe(outcome.matchId);
 
-    // 10.2(d) Salvage inventory has a per-match report keyed by
+    // 10.2(d) Salvage inventory has a report for each match, by
     //         matchId. Even with no opponent kills the processor
     //         stamps an empty allocation so the UI can show "no
     //         salvage available".
-    expect(extended?.salvageReports?.[outcome.matchId]).toBeDefined();
+    expect(salvageReport(updatedCampaign!, outcome.matchId)).toBeDefined();
 
     // 10.2(e) Repair queue has expected tickets — at least one from
     //         the (CT armor 30→5, CT structure 15→6) damage diff.

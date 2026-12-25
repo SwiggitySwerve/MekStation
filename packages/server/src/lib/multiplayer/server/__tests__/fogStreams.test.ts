@@ -561,6 +561,7 @@ describe('who gets which stream', () => {
       {
         config: { mapRadius: 12, turnLimit: 12, fogOfWar },
         hostPlayerId,
+        playerIds: [BLUE],
         status,
         seats: [],
         sideAssignments: [...sideAssignments],
@@ -603,6 +604,7 @@ describe('who gets which stream', () => {
       {
         config: { mapRadius: 12, turnLimit: 12, fogOfWar: true },
         hostPlayerId: 'somebody',
+        playerIds: [BLUE],
         status: 'active',
         seats: [],
         sideAssignments: [plays('player'), plays('opponent')],
