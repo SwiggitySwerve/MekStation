@@ -295,7 +295,10 @@ export function CampaignNavigation({
 
   return (
     <div className="border-border-theme mb-6 border-b max-sm:mb-4 max-sm:border-0">
-      <CampaignSaveIndicator campaignId={campaignId} />
+      {/* Only the host saves; the card the badge opens is the host's too. */}
+      {coopSession?.mode !== 'guest' && (
+        <CampaignSaveIndicator campaignId={campaignId} />
+      )}
       <CoopSessionEndedWatcher coopSession={coopSession} />
       <PrivateActWatcher campaignId={campaignId} coopSession={coopSession} />
       {coopSession && (

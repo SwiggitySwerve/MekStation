@@ -1990,13 +1990,16 @@ function markDirtyAction(
   get: PersistenceGet,
 ): CampaignPersistenceStore['markDirty'] {
   return () => {
-    const liveId = readLiveCampaign()?.id ?? null;
+    const live = readLiveCampaign();
+    // A guest's copy changes with the host's and is never saved from here.
+    if (live?.coopSession?.mode === 'guest') return;
+    const liveId = live?.id ?? null;
     // Genuinely new pending work: a later discard may flush again.
     pendingFlushIssued = false;
     dispatchSaveEvent(set, { type: 'edited', liveCampaignId: liveId });
     clearAutoSaveTimer();
     retryCount = 0;
-    if (isCoopCampaign(readLiveCampaign())) {
+    if (isCoopCampaign(live)) {
       return;
     }
     armAutoSaveTimer(set, get);
