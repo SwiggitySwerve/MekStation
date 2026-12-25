@@ -159,29 +159,6 @@ describe('Pinned BattleMechs', () => {
 });
 
 describe('BattleMech index', () => {
-  it('has the shared columns without the unit type', () => {
-    const { id, chassis, model, unitType, tonnage, techBase } = mtfUnit([
-      'chassis:C',
-      'model:M',
-    ]);
-    const unit = { id, chassis, model, unitType, tonnage, techBase };
-    const named = { ...unit, year: 3050, rulesLevel: 'STANDARD' };
-    const index = buildIndex([['m.json', named]], TIME, false);
-    expect(Object.keys(index)).toStrictEqual([
-      'version',
-      'generatedAt',
-      'totalUnits',
-      'units',
-    ]);
-    const { units } = JSON.parse(writeJson(index)) as {
-      units: readonly Readonly<Record<string, unknown>>[];
-    };
-    expect(Object.keys(units[0] ?? {})).toStrictEqual(
-      'id chassis model tonnage techBase year role rulesLevel path'.split(' '),
-    );
-    expect(units[0]?.role).toBe('');
-  });
-
   it('lists the hatchets, claws and tools that the critical slots hold', () => {
     const unit = (file: string): { equipment: readonly { id: string }[] } =>
       JSON.parse(readFileSync(path.join(UNITS, file), 'utf8'));

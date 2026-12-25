@@ -27,10 +27,6 @@ import {
 import { SVG_NS } from './constants';
 import { esc } from './stringRendererPrimitives';
 
-// =============================================================================
-// Layout constants
-// =============================================================================
-
 /** Anchor coordinates for the block (bottom of pilot panel area). */
 const BLOCK_X = 360;
 const BLOCK_Y = 690;
@@ -42,10 +38,6 @@ const ENTRY_FONT_SIZE = 7;
 /** Approx. character width at the entry font size — used to truncate
  *  the headline + description so they don't bleed past the block edge. */
 const APPROX_CHAR_WIDTH = 3.5;
-
-// =============================================================================
-// Renderer
-// =============================================================================
 
 /**
  * Render the Special Abilities block into `svgDoc`. Skips entirely when
@@ -113,10 +105,6 @@ export function renderSPASection(
 
   root.appendChild(group);
 }
-
-// =============================================================================
-// String-builder variant
-// =============================================================================
 
 /** Layout constants for the string-builder variant — non-mech renderers
  *  build SVG as flat strings rather than via `Document` nodes. We anchor

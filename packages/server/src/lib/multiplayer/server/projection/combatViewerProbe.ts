@@ -37,8 +37,8 @@ import type {
 import {
   audiencesFor,
   audienceDigest,
-  type IShadowAudienceInput,
-} from '@/lib/multiplayer/server/journalAuthorityShadow';
+  type IMatchAudienceInput,
+} from '@/lib/multiplayer/server/projection/audienceDigest';
 
 export interface ICombatViewerProbeDeps {
   /**
@@ -48,15 +48,14 @@ export interface ICombatViewerProbeDeps {
    */
   readonly state: IGameState;
   /** Durable audience identities: GM, players, config, side assignments. */
-  readonly audience: IShadowAudienceInput;
+  readonly audience: IMatchAudienceInput;
 }
 
 /**
  * The combat probe.
  *
  * Viewer ids are the audience names `audiencesFor` mints - `'gm'` and
- * `'player:<playerId>'` - so the probe and the shadow comparison name
- * the same audiences rather than two parallel vocabularies.
+ * `'player:<playerId>'`.
  */
 export function combatViewerProbe(
   deps: ICombatViewerProbeDeps,

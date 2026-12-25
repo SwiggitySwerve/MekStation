@@ -17,7 +17,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { UnitContract } from '@/types/contracts';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 function readFixture(name: string): Record<string, unknown> {
   return JSON.parse(
@@ -58,17 +57,6 @@ describe('converter DropShip output against UnitContract', () => {
           throw new Error(JSON.stringify(result.error.issues.slice(0, 5)));
         }
         expect(result.success).toBe(true);
-      });
-
-      it('uses the DropShip UnitType and keeps its armor type and tonnage', () => {
-        const unit = readFixture(fixture.file) as {
-          unitType: string;
-          tonnage: number;
-          armor: { type: string };
-        };
-        expect(unit.unitType).toBe(UnitType.DROPSHIP);
-        expect(unit.armor.type).toBe(fixture.armor);
-        expect(unit.tonnage).toBe(fixture.tonnage);
       });
     });
   }

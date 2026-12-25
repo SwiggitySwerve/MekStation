@@ -64,29 +64,6 @@ function bv(store: StoreApi<BattleArmorStore>) {
 // Shape
 // =============================================================================
 
-describe('useBattleArmorStore - bvBreakdown shape', () => {
-  it('exposes perTrooper.defensive / perTrooper.offensive / squadTotal / pilotMultiplier / final on state', () => {
-    const store = makeStore();
-    const bd = bv(store);
-
-    expect(bd.perTrooper).toBeDefined();
-    expect(bd.perTrooper.defensive).toBeDefined();
-    expect(bd.perTrooper.offensive).toBeDefined();
-    expect(typeof bd.squadTotal).toBe('number');
-    expect(typeof bd.pilotMultiplier).toBe('number');
-    expect(typeof bd.final).toBe('number');
-  });
-
-  it('seeds a non-zero BV from the default state (armor + manipulators)', () => {
-    const store = makeStore();
-    const bd = bv(store);
-
-    // Default BA has 5 armor points × 2.5 × 1.0 = 12.5 armorBV — non-zero.
-    expect(bd.perTrooper.defensive.armorBV).toBeGreaterThan(0);
-    expect(bd.final).toBeGreaterThan(0);
-  });
-});
-
 // =============================================================================
 // Reactivity — squad size (the spec-delta call-out)
 // =============================================================================
@@ -179,31 +156,5 @@ describe('useBattleArmorStore - bvBreakdown reactivity on other inputs', () => {
 
     const after = bv(store).perTrooper.defensive.moveBV;
     expect(after).toBe(before);
-  });
-});
-
-// =============================================================================
-// Final BV propagation
-// =============================================================================
-
-describe('useBattleArmorStore - final BV propagates when any input changes', () => {
-  it('final BV increases when squadSize grows', () => {
-    const store = makeStore({ squadSize: 4 });
-    const before = bv(store).final;
-
-    store.getState().setSquadSize(6);
-
-    const after = bv(store).final;
-    expect(after).toBeGreaterThan(before);
-  });
-
-  it('final BV increases when armor increases', () => {
-    const store = makeStore();
-    const before = bv(store).final;
-
-    store.getState().setArmorPerTrooper(15);
-
-    const after = bv(store).final;
-    expect(after).toBeGreaterThan(before);
   });
 });

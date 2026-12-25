@@ -296,39 +296,8 @@ describe('ProtoMech mounted-equipment Java member masses', () => {
       expect(breakdown.mounted.weapons).toBeCloseTo(1.0, 12);
       expect(breakdown.mounted.miscEquipment).toBeCloseTo(0.5, 12);
       expect(breakdown.mounted.ammo).toBeCloseTo(0.2, 12);
-
-      // Equal-and-opposite drift #1: misclassifying CLLightTAG as miscEquipment
-      // shifts -0.5 out of weapons and +0.5 into miscEquipment, leaving the group total exact.
-      const driftedMisc = {
-        weapons: 0.5,
-        miscEquipment: 1.0,
-        ammo: 0.2,
-      };
-      expect(
-        driftedMisc.weapons + driftedMisc.miscEquipment + driftedMisc.ammo,
-      ).toBeCloseTo(groupedTotal, 12);
-      expect(breakdown.mounted.weapons! - driftedMisc.weapons).toBeCloseTo(
-        0.5,
-        12,
-      );
-      expect(
-        breakdown.mounted.miscEquipment! - driftedMisc.miscEquipment,
-      ).toBeCloseTo(-0.5, 12);
-
-      // Equal-and-opposite drift #2: -0.2 on weapons and +0.2 on ammo keeps total exact.
-      const driftedAmmo = {
-        weapons: 0.8,
-        miscEquipment: 0.5,
-        ammo: 0.4,
-      };
-      expect(
-        driftedAmmo.weapons + driftedAmmo.miscEquipment + driftedAmmo.ammo,
-      ).toBeCloseTo(groupedTotal, 12);
-      expect(breakdown.mounted.weapons! - driftedAmmo.weapons).toBeCloseTo(
-        0.2,
-        12,
-      );
-      expect(breakdown.mounted.ammo! - driftedAmmo.ammo).toBeCloseTo(-0.2, 12);
+      // Equal-and-opposite misclassification keeps the grouped total, so each
+      // bucket is pinned on its own above.
     });
   });
 

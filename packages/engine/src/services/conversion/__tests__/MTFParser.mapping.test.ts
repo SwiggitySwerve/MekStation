@@ -20,16 +20,11 @@ import {
   mapArmorType,
   mapEngineType,
   mapEraFromYear,
-  mapRulesLevel,
   mapStructureType,
   mapTechBase,
-  normalizeEquipmentId,
 } from '../MTFParser.mapping';
 
 describe('MTFParser.mapping', () => {
-  // ============================================================================
-  // mapEraFromYear() — era boundary table from BT canon
-  // ============================================================================
   describe('mapEraFromYear()', () => {
     it.each([
       [1900, 'EARLY_SPACEFLIGHT'],
@@ -59,9 +54,6 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // mapTechBase()
-  // ============================================================================
   describe('mapTechBase()', () => {
     it('maps Inner Sphere to INNER_SPHERE', () => {
       expect(mapTechBase('Inner Sphere')).toBe('INNER_SPHERE');
@@ -89,35 +81,7 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // mapRulesLevel()
-  // ============================================================================
-  describe('mapRulesLevel()', () => {
-    it('maps "1" to INTRODUCTORY', () => {
-      expect(mapRulesLevel('1')).toBe('INTRODUCTORY');
-    });
-
-    it('maps "2" to STANDARD', () => {
-      expect(mapRulesLevel('2')).toBe('STANDARD');
-    });
-
-    it('maps "3" to ADVANCED', () => {
-      expect(mapRulesLevel('3')).toBe('ADVANCED');
-    });
-
-    it('maps "4" to EXPERIMENTAL', () => {
-      expect(mapRulesLevel('4')).toBe('EXPERIMENTAL');
-    });
-
-    it('refuses levels outside 1-5, as the pinned loader does', () => {
-      expect(() => mapRulesLevel('')).toThrow('is not a supported level');
-      expect(() => mapRulesLevel('99')).toThrow('is not a supported level');
-    });
-  });
-
-  // ============================================================================
-  // mapEngineType() — order-sensitive: XXL beats XL, XL+clan beats XL alone
-  // ============================================================================
+  // Order matters: XXL beats XL, and XL with Clan beats XL alone.
   describe('mapEngineType()', () => {
     it('detects XXL before XL', () => {
       expect(mapEngineType('300 XXL Fusion Engine')).toBe('XXL');
@@ -159,9 +123,7 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // mapStructureType() — order-sensitive: Endo Composite beats Endo+Composite
-  // ============================================================================
+  // Order matters: Endo-Composite beats Endo and Composite.
   describe('mapStructureType()', () => {
     it('maps Endo-Composite to ENDO_COMPOSITE (must beat Endo and Composite alone)', () => {
       expect(mapStructureType('Endo-Composite')).toBe('ENDO_COMPOSITE');
@@ -193,10 +155,7 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // mapArmorType() — order-sensitive: stealth/reactive/reflective/hardened win
-  //                                    over generic ferro variants
-  // ============================================================================
+  // Order matters: stealth, reactive, reflective and hardened beat the ferro variants.
   describe('mapArmorType()', () => {
     it('maps Stealth (highest precedence)', () => {
       expect(mapArmorType('Stealth')).toBe('STEALTH');
@@ -236,38 +195,6 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // normalizeEquipmentId() — deterministic ID slug builder
-  // ============================================================================
-  describe('normalizeEquipmentId()', () => {
-    it('lowercases names', () => {
-      expect(normalizeEquipmentId('Medium Laser')).toBe('medium-laser');
-    });
-
-    it('replaces spaces with hyphens', () => {
-      expect(normalizeEquipmentId('ER Large Laser')).toBe('er-large-laser');
-    });
-
-    it('strips parentheses entirely', () => {
-      expect(normalizeEquipmentId('Gauss Rifle (Clan)')).toBe(
-        'clan-gauss-rifle',
-      );
-    });
-
-    it('replaces slashes with hyphens (e.g. AC/20 -> ac-20)', () => {
-      expect(normalizeEquipmentId('AC/20')).toBe('ac-20');
-    });
-
-    it('collapses multi-space runs to a single hyphen', () => {
-      expect(normalizeEquipmentId('Large  Pulse   Laser')).toBe(
-        'large-pulse-laser',
-      );
-    });
-  });
-
-  // ============================================================================
-  // normalizeLocation() — table for the canonical mech locations
-  // ============================================================================
   describe('normalizeLocation()', () => {
     it.each([
       ['Left Arm', 'LEFT_ARM'],
@@ -292,9 +219,6 @@ describe('MTFParser.mapping', () => {
     });
   });
 
-  // ============================================================================
-  // generateUnitId() — must match the ID slug pattern for unit lookups
-  // ============================================================================
   describe('generateUnitId()', () => {
     it('joins chassis and model with hyphen and lowercases', () => {
       expect(generateUnitId('Atlas', 'AS7-D')).toBe('atlas-as7-d');

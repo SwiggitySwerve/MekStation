@@ -199,7 +199,7 @@ describe('a game master time jump', () => {
       screen.getByTestId('gm-ledger-preview-time-effect'),
     ).toHaveTextContent('3025-01-20 -> 3025-03-06 (45 days)');
     expect(screen.getByTestId('gm-ledger-preview-costs')).toHaveTextContent(
-      '-',
+      /: -[\d,]+ C-bills/,
     );
     expect(
       screen.getByTestId('gm-ledger-preview-external-effects'),

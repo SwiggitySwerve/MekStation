@@ -48,17 +48,12 @@ export function isKilogramWeightDiagnostic(
 /** Format an upper weight limit for `expected` fields without erasing kg precision. */
 export function formatWeightExpectedLimit(
   limit: number,
-  options: {
-    readonly kilogramStandard: boolean;
-    readonly includeTonWord?: boolean;
-  },
+  options: { readonly kilogramStandard: boolean },
 ): string {
   if (options.kilogramStandard) {
     return `<= ${formatKilograms(limit)}`;
   }
-  return options.includeTonWord
-    ? `<= ${formatTonnage(limit)} tons`
-    : `<= ${formatTonnage(limit)}`;
+  return `<= ${formatTonnage(limit)} tons`;
 }
 
 /** Project overweight fields for `WeightOverflowValidation`. */

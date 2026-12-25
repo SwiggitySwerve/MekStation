@@ -36,10 +36,6 @@ function lookupMountedEquipmentEntry(mount: IFieldGunMountRef) {
   );
 }
 
-// ============================================================================
-// Approved field gun catalog
-// ============================================================================
-
 /**
  * Weapons approved for field gun deployment.
  * crewRequired follows TW table (heavier weapons need more crew).
@@ -139,10 +135,6 @@ export const FIELD_GUN_CATALOG: readonly IFieldGunCatalogEntry[] = [
     defaultAmmoRounds: 15,
   },
 ] as const;
-
-// ============================================================================
-// Lookup helpers
-// ============================================================================
 
 /**
  * Find a field gun catalog entry by equipment ID.

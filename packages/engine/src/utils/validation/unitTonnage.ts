@@ -10,8 +10,8 @@ export function nonPositiveTonnageErrors(tonnage: number): string[] {
 
 interface TonnageRangeOptions {
   readonly label: string;
-  readonly min?: number;
-  readonly max?: number;
+  readonly min: number;
+  readonly max: number;
   readonly minText?: string;
   readonly maxText?: string;
 }
@@ -28,31 +28,15 @@ export function pushTonnageRangeErrors(
   }: TonnageRangeOptions,
 ): void {
   if (!Number.isFinite(tonnage)) {
-    if (min !== undefined && max !== undefined) {
-      errors.push(
-        `${label} tonnage must be a finite number between ${minText} and ${maxText} tons`,
-      );
-    } else if (min !== undefined) {
-      errors.push(
-        `${label} tonnage must be a finite number of at least ${minText} tons`,
-      );
-    } else if (max !== undefined) {
-      errors.push(
-        `${label} tonnage must be a finite number not exceeding ${maxText} tons`,
-      );
-    } else {
-      errors.push(`${label} tonnage must be a finite number`);
-    }
+    errors.push(
+      `${label} tonnage must be a finite number between ${minText} and ${maxText} tons`,
+    );
     return;
   }
-  if (min === undefined && tonnage <= 0) {
-    errors.push(`${label} tonnage must be greater than 0`);
-    return;
-  }
-  if (min !== undefined && tonnage < min) {
+  if (tonnage < min) {
     errors.push(`${label} tonnage must be at least ${minText} tons`);
   }
-  if (max !== undefined && tonnage > max) {
+  if (tonnage > max) {
     errors.push(`${label} tonnage cannot exceed ${maxText} tons`);
   }
 }

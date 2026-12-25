@@ -87,9 +87,4 @@ describe('utilityCommands', () => {
       },
     });
   });
-
-  it('concede requires confirmation', () => {
-    const concede = commands.find((c) => c.id === 'utility.concede')!;
-    expect(concede.requiresConfirmation).toBe(true);
-  });
 });

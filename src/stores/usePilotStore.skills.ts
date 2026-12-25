@@ -7,7 +7,7 @@
  * `(set, get)` pair as the api slice so consumers can compose them as
  * thin pass-throughs.
  *
- * Mutations succeed only after their subsequent list reload succeeds.
+ * Each shows the pilot the server returns (`changePilot`).
  */
 
 import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
@@ -20,12 +20,13 @@ import {
 } from '@/types/pilot';
 
 import type {
+  PilotChangeResponse,
   PilotGetFn,
   PilotSetFn,
-  SuccessResponse,
 } from './usePilotStore.types';
 
-import { reloadPilotsAfterMutation } from './usePilotStore.api';
+import { jsonRequest } from './pilotAnswers';
+import { changePilot, sendPilotChange } from './usePilotStore.api';
 
 /** Wound count above which a pilot is automatically marked KIA. */
 const WOUNDS_FOR_KIA = 6;
@@ -33,61 +34,30 @@ const WOUNDS_FOR_KIA = 6;
 const WOUNDS_FOR_INJURED = 3;
 
 /**
- * Generic POST-with-success helper. The five "improve / wound / heal /
- * purchase" endpoints all share the same shape: hit a path, parse a
- * `{ success, error }` response, refresh pilots on success, surface
- * the error message on failure.
- */
-async function postWithSuccess(
-  path: string,
-  init: RequestInit,
-  errorFallback: string,
-  set: PilotSetFn,
-  get: PilotGetFn,
-): Promise<boolean> {
-  set({ error: null });
-
-  try {
-    const response = await fetch(path, init);
-    const data = (await response.json()) as SuccessResponse;
-
-    if (data.success) {
-      return await reloadPilotsAfterMutation(set, get);
-    }
-    set({ error: data.error || errorFallback });
-    return false;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : errorFallback;
-    set({ error: message });
-    return false;
-  }
-}
-
-/**
  * Spend experience on one step of a skill. `terms` are those of the campaign
  * the pilot serves in; without them the general price applies. A step that
  * costs C-bills goes through `trainForMoney` instead.
  */
-export function improveSkillLogic(
+export async function improveSkillLogic(
   skill: keyof IPilotSkills,
   pilotId: string,
   terms: CampaignSkillTerms | undefined,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
-  return postWithSuccess(
-    `/api/pilots/${pilotId}/improve-${skill}`,
-    terms
-      ? {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ campaign: terms }),
-        }
-      : { method: 'POST' },
+  const changed = await changePilot(
+    {
+      id: pilotId,
+      path: `/api/pilots/${pilotId}/improve-${skill}`,
+      init: terms
+        ? jsonRequest('POST', { campaign: terms })
+        : { method: 'POST' },
+    },
     `Failed to improve ${skill}`,
     set,
     get,
   );
+  return changed !== null;
 }
 
 /**
@@ -166,19 +136,18 @@ export async function healWoundsLogic(
   }
 }
 
-export function purchaseSPALogic(
+export async function purchaseSPALogic(
   pilotId: string,
   spaId: string,
   options: { designation?: IPilotAbilityDesignation } | undefined,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
-  return postWithSuccess(
-    `/api/pilots/${pilotId}/purchase-ability`,
+  const changed = await changePilot(
     {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
+      id: pilotId,
+      path: `/api/pilots/${pilotId}/purchase-ability`,
+      init: jsonRequest('POST', {
         spaId,
         designation: options?.designation,
       }),
@@ -187,23 +156,45 @@ export function purchaseSPALogic(
     set,
     get,
   );
+  return changed !== null;
 }
 
-export function removeSPALogic(
+export async function removeSPALogic(
   pilotId: string,
   spaId: string,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<boolean> {
-  return postWithSuccess(
-    `/api/pilots/${pilotId}/purchase-ability`,
+  const changed = await changePilot(
     {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ spaId }),
+      id: pilotId,
+      path: `/api/pilots/${pilotId}/purchase-ability`,
+      init: jsonRequest('DELETE', { spaId }),
     },
     'Failed to remove SPA',
     set,
     get,
   );
+  return changed !== null;
 }
+
+/**
+ * Have the server take a price from a pilot's experience. The caller tells a
+ * refusal and a lost answer (it throws) itself; the store's error is not set.
+ */
+export const payFromPilotLogic = (
+  id: string,
+  route: string,
+  request: object,
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<PilotChangeResponse> =>
+  sendPilotChange(
+    {
+      id,
+      path: `/api/pilots/${id}/${route}`,
+      init: jsonRequest('POST', request),
+    },
+    set,
+    get,
+  );

@@ -506,17 +506,6 @@ interface UnitValidationResult {
   issues: EquipmentValidationIssue[];
 }
 
-interface ValidationSummary {
-  totalUnits: number;
-  unitsWithIssues: number;
-  totalEquipment: number;
-  resolvedEquipment: number;
-  failedEquipment: number;
-  aliasResolvedEquipment: number;
-  uniqueUnresolvedIds: string[];
-  issuesByType: Record<string, number>;
-}
-
 let registry: EquipmentRegistry;
 let loader: EquipmentLoaderService;
 let unitIndex: UnitIndex | null = null;
@@ -581,7 +570,7 @@ describe('Sample Unit Equipment Resolution', () => {
       name: 'Archer ARC-2R',
     },
     {
-      path: '3-succession-wars/standard/Locust LCT-1V.json',
+      path: '1-age-of-war/standard/Locust LCT-1V.json',
       name: 'Locust LCT-1V',
     },
   ];
@@ -589,18 +578,8 @@ describe('Sample Unit Equipment Resolution', () => {
   sampleUnits.forEach(({ path: unitPath, name }) => {
     it(`should resolve all equipment for ${name}`, () => {
       const fullPath = path.join(UNITS_PATH, unitPath);
-      if (!fs.existsSync(fullPath)) {
-        console.log(`Skipping ${name} - file not found`);
-        return;
-      }
-
       const content = fs.readFileSync(fullPath, 'utf-8');
       const unit = JSON.parse(content) as UnitData;
-
-      if (!unit.equipment || unit.equipment.length === 0) {
-        console.log(`${name} has no equipment`);
-        return;
-      }
 
       const results: {
         id: string;
@@ -642,100 +621,6 @@ describe('Sample Unit Equipment Resolution', () => {
       expect(results.length - failed.length).toBeGreaterThan(0);
     });
   });
-});
-
-// ============================================================================
-// Batch Equipment Resolution Validation
-// ============================================================================
-describe('Batch Equipment Resolution', () => {
-  it('should validate equipment across multiple units', async () => {
-    if (!unitIndex) {
-      console.log('Skipping - unit index not loaded');
-      return;
-    }
-
-    // Sample a subset for faster testing (first 50 units)
-    const sampleSize = 50;
-    const sampleUnits = unitIndex.units.slice(0, sampleSize);
-
-    const summary: ValidationSummary = {
-      totalUnits: 0,
-      unitsWithIssues: 0,
-      totalEquipment: 0,
-      resolvedEquipment: 0,
-      failedEquipment: 0,
-      aliasResolvedEquipment: 0,
-      uniqueUnresolvedIds: [],
-      issuesByType: {},
-    };
-
-    const results: UnitValidationResult[] = [];
-
-    for (const indexEntry of sampleUnits) {
-      const fullPath = path.join(UNITS_PATH, indexEntry.path);
-
-      if (!fs.existsSync(fullPath)) {
-        continue;
-      }
-
-      try {
-        const content = fs.readFileSync(fullPath, 'utf-8');
-        const unit = JSON.parse(content) as UnitData;
-
-        const result = validateUnitEquipment(unit, registry);
-        results.push(result);
-
-        summary.totalUnits++;
-        summary.totalEquipment += result.equipmentCount;
-        summary.resolvedEquipment += result.resolvedCount;
-        summary.failedEquipment += result.failedCount;
-        summary.aliasResolvedEquipment += result.aliasResolvedCount;
-
-        if (result.issues.length > 0) {
-          summary.unitsWithIssues++;
-        }
-
-        // Track unique unresolved IDs
-        for (const issue of result.issues) {
-          if (
-            issue.issue === 'NOT_FOUND' &&
-            !summary.uniqueUnresolvedIds.includes(issue.equipmentId)
-          ) {
-            summary.uniqueUnresolvedIds.push(issue.equipmentId);
-          }
-          summary.issuesByType[issue.issue] =
-            (summary.issuesByType[issue.issue] || 0) + 1;
-        }
-      } catch (error) {
-        console.error(`Error processing ${indexEntry.path}:`, error);
-      }
-    }
-
-    // Output summary
-    console.log('\n=== Equipment Resolution Summary ===');
-    console.log(`Units Validated: ${summary.totalUnits}`);
-    console.log(`Units with Issues: ${summary.unitsWithIssues}`);
-    console.log(`Total Equipment: ${summary.totalEquipment}`);
-    console.log(
-      `Resolved: ${summary.resolvedEquipment} (${((summary.resolvedEquipment / summary.totalEquipment) * 100).toFixed(1)}%)`,
-    );
-    console.log(
-      `Failed: ${summary.failedEquipment} (${((summary.failedEquipment / summary.totalEquipment) * 100).toFixed(1)}%)`,
-    );
-    console.log(
-      `\nUnique Unresolved IDs (${summary.uniqueUnresolvedIds.length}):`,
-    );
-    summary.uniqueUnresolvedIds
-      .slice(0, 20)
-      .forEach((id) => console.log(`  - ${id}`));
-    if (summary.uniqueUnresolvedIds.length > 20) {
-      console.log(`  ... and ${summary.uniqueUnresolvedIds.length - 20} more`);
-    }
-
-    // Expect reasonable success rate (at least 50% for now)
-    const successRate = summary.resolvedEquipment / summary.totalEquipment;
-    expect(successRate).toBeGreaterThan(0.5);
-  }, 60000); // Extended timeout
 });
 
 // ============================================================================

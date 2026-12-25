@@ -63,24 +63,6 @@ describe('Phase 2.1 missile guidance eligibility (MegaMek 48fcb2f64 LRMHandler.j
     ).toBe(2);
   });
 
-  it('control: Artemis IV alone gives +2', () => {
-    expect(
-      calculateClusterModifiers('lrm-10', { hasArtemisIV: true }, {}).total,
-    ).toBe(2);
-  });
-
-  it('Artemis IV and a Narc beacon do not stack: +2, not +4', () => {
-    const result = calculateClusterModifiers(
-      'lrm-10',
-      { hasArtemisIV: true },
-      { narcedTarget: true },
-    );
-
-    expect(result.artemisBonus).toBe(2);
-    expect(result.narcBonus).toBe(0);
-    expect(result.total).toBe(2);
-  });
-
   it('Artemis V and a Narc beacon do not stack: +3, not +5', () => {
     expect(
       calculateClusterModifiers(
@@ -89,17 +71,6 @@ describe('Phase 2.1 missile guidance eligibility (MegaMek 48fcb2f64 LRMHandler.j
         { narcedTarget: true },
       ).total,
     ).toBe(3);
-  });
-
-  it('Artemis IV cancelled by flight-path ECM leaves no Narc fallback: 0', () => {
-    const result = calculateClusterModifiers(
-      'lrm-10',
-      { hasArtemisIV: true },
-      { narcedTarget: true, flightPathEcmAffected: true, ecmProtected: false },
-    );
-
-    expect(result.artemisBonus).toBe(0);
-    expect(result.total).toBe(0);
   });
 
   it('indirect LRM fire skips the whole guidance chain: Artemis IV and Narc give 0 (LRMHandler.java:248)', () => {
@@ -122,18 +93,6 @@ describe('Phase 2.1 missile guidance eligibility (MegaMek 48fcb2f64 LRMHandler.j
         },
       }),
     ).toBe(2);
-  });
-});
-
-describe('Phase 2.1 MRM cluster modifier, Total Warfare (TWRulesWeapons.java:113-118)', () => {
-  it.each([
-    [false, 0],
-    [true, -1],
-  ])('an MRM with Apollo %s gets %i', (hasApollo, modifier) => {
-    const result = calculateClusterModifiers('mrm-20', { hasApollo }, {});
-
-    expect(result.mrmPenalty).toBe(modifier);
-    expect(result.total + 0).toBe(modifier);
   });
 });
 

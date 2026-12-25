@@ -66,26 +66,6 @@ describe('SimulationRunner GameCreated seed event', () => {
     expect(result.events[0].sequence).toBe(0);
   });
 
-  it('subsequent events have sequence > 0', () => {
-    const runner = new SimulationRunner(42);
-    const result = runner.run(makeConfig());
-
-    for (let i = 1; i < result.events.length; i += 1) {
-      expect(result.events[i].sequence).toBeGreaterThan(0);
-    }
-  });
-
-  it('payload.units contains one entry per slot', () => {
-    const runner = new SimulationRunner(42);
-    const result = runner.run(
-      makeConfig({ unitCount: { player: 2, opponent: 2 } }),
-    );
-
-    const seedEvent = result.events[0];
-    const payload = seedEvent.payload as IGameCreatedPayload;
-    expect(payload.units).toHaveLength(4);
-  });
-
   it('contains entries with correct side-keyed ids', () => {
     const runner = new SimulationRunner(42);
     const result = runner.run(

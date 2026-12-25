@@ -603,11 +603,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         activePhysicalTargetId: null,
         playerSide: GameSide.Player,
         localFogPlayerId: GameSide.Player.toString(),
-        visibilityState: buildGameplayVisibilityState(
-          twSession.currentState,
-          null,
-          indirectGrid,
-        ),
+        visibilityState: buildGameplayVisibilityState(twSession, indirectGrid),
         fogContactMemory: new Map(),
         combatGrid: indirectGrid,
         unitWeapons,
@@ -628,8 +624,7 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
         playerSide: GameSide.Player,
         localFogPlayerId: GameSide.Player.toString(),
         visibilityState: buildGameplayVisibilityState(
-          tacOpsSession.currentState,
-          null,
+          tacOpsSession,
           indirectGrid,
         ),
         fogContactMemory: new Map(),

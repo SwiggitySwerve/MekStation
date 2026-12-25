@@ -6,6 +6,7 @@ import type {
   IGmPrivateMetadata,
   IGmPublicEffect,
 } from './GmInterventionAuthorityTypes';
+import type { IInterventionConflict } from './InterventionLedgerTypes';
 
 export type GmTimeCascadeInterventionDomain = 'time';
 
@@ -13,13 +14,6 @@ export type GmTimeCascadeCorrectionFamily = 'time-advance';
 
 export interface IGmTimeCascadeInterventionState extends ICampaignWithCommand {
   readonly timeCascadeEvents?: readonly IGmTimeCascadeProjectedEffect[];
-}
-
-export interface IGmTimeCascadeInterventionConflictInput {
-  readonly code: string;
-  readonly message: string;
-  readonly affectedRefs?: readonly string[];
-  readonly requiresManualTakeover?: boolean;
 }
 
 export interface IGmTimeCascadeExternalEffectProjection {
@@ -47,7 +41,7 @@ export interface IGmTimeCascadeInterventionCommandPayload {
   readonly privateMetadata: IGmPrivateMetadata;
   readonly publicSummary?: string;
   readonly visibleToPlayerIds?: readonly string[];
-  readonly conflicts?: readonly IGmTimeCascadeInterventionConflictInput[];
+  readonly conflicts?: readonly IInterventionConflict[];
 }
 
 export interface IGmTimeCascadeDaySummary {

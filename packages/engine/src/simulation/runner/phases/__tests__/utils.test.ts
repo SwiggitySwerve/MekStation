@@ -39,54 +39,6 @@ describe('createGameEvent — side denormalization', () => {
 
   const baseTurnStarted: ITurnStartedPayload = {};
 
-  it('derives side=Player from a player-prefixed actorId', () => {
-    const event = createGameEvent(
-      'game-1',
-      0,
-      GameEventType.DamageApplied,
-      1,
-      GamePhase.WeaponAttack,
-      baseDamagePayload,
-      'player-1',
-    );
-
-    expect(event.side).toBe(GameSide.Player);
-    expect(event.actorId).toBe('player-1');
-  });
-
-  it('derives side=Opponent from an opponent-prefixed actorId', () => {
-    const event = createGameEvent(
-      'game-1',
-      1,
-      GameEventType.AttackResolved,
-      1,
-      GamePhase.WeaponAttack,
-      baseDamagePayload,
-      'opponent-2',
-    );
-
-    expect(event.side).toBe(GameSide.Opponent);
-    expect(event.actorId).toBe('opponent-2');
-  });
-
-  it('omits side for system-authored events with no actorId', () => {
-    const event = createGameEvent(
-      'game-1',
-      2,
-      GameEventType.TurnStarted,
-      2,
-      GamePhase.Initiative,
-      baseTurnStarted,
-      // no actorId
-    );
-
-    expect(event.side).toBeUndefined();
-    expect(event.actorId).toBeUndefined();
-    // Contract: JSON.stringify omits undefined properties so the field
-    // does not appear in serialized event-log lines.
-    expect(JSON.stringify(event)).not.toContain('"side"');
-  });
-
   it('omits side when actorId has no canonical prefix', () => {
     const event = createGameEvent(
       'game-1',

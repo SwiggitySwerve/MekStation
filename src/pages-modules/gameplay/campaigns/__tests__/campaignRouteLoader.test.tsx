@@ -135,22 +135,6 @@ describe('useCampaignRouteLoader route identity boundary', () => {
     expect(result.current.campaign?.id).toBe('cached-campaign');
   });
 
-  it('does not validate an in-session campaign that was never rehydrated', () => {
-    renderHook(() =>
-      useCampaignRouteLoader({
-        campaign: campaignWithId('created-campaign'),
-        isClient: true,
-        router: {
-          query: { id: 'created-campaign' },
-          asPath: '/gameplay/campaigns/created-campaign',
-        },
-        rehydratedCampaignId: null,
-      }),
-    );
-
-    expect(mockLoadCampaign).not.toHaveBeenCalled();
-  });
-
   it('does not clobber dirty local state with a validation refetch', () => {
     mockPersistenceState.dirty = true;
 

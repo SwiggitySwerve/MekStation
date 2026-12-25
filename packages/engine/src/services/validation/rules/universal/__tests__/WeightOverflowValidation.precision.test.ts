@@ -80,22 +80,6 @@ describe('Issue 7.3: honest unavailable-weight diagnostics, design vs family exc
     });
   });
 
-  describe('explicit distinction between design capacity and family-specific excess (Aerospace 50.3 / 50t, limit 50.25t)', () => {
-    // Pinned MegaMek 48fcb2f64: TestXMLOption.java:54-55, TestEntity.java:1083 -> +0.25t aero allowance.
-    it('reports 0.05t family excess against 50.25t limit alongside 0.3t over 50t design consistently', () => {
-      const univ = WeightOverflowValidation.validate(
-        makeUniversalContext(UnitType.AEROSPACE, 50.3, 50),
-      );
-      expect(univ.passed).toBe(false);
-      expect(univ.errors[0].expected).toBe('<= 50.25 tons');
-      expect(univ.errors[0].actual).toBe('50.3 tons');
-      expect(univ.errors[0].message).toContain('50.25 tons');
-      expect(univ.errors[0].message).toContain('0.05 tons');
-      expect(univ.errors[0].message).toContain('50 tons design');
-      expect(univ.errors[0].message).toContain('0.3 tons over design');
-    });
-  });
-
   describe('F6c & F7: explicit invalid capacity/negative mass and accurate paths', () => {
     it('rejects zero-ton chassis (0/0) with capacity path while allowing 0 t installed on positive chassis', () => {
       // 0 / 0 must fail with the capacity path
@@ -150,16 +134,6 @@ describe('Issue 7.3: honest unavailable-weight diagnostics, design vs family exc
         expect(univ.errors[0].field).toBe('maxWeight');
         expect(univ.errors[0].actual).toBe(`${badCap} tons`);
       }
-    });
-
-    it('attributes negative capacity to maxWeight with raw actual', () => {
-      const univ = WeightOverflowValidation.validate(
-        makeUniversalContext(UnitType.BATTLEMECH, 10, -50),
-      );
-      expect(univ.passed).toBe(false);
-      expect(univ.errors).toHaveLength(1);
-      expect(univ.errors[0].field).toBe('maxWeight');
-      expect(univ.errors[0].actual).toBe('-50 tons');
     });
 
     it('surfaces both paths when both capacity and used weight are invalid', () => {

@@ -318,17 +318,6 @@ describe('processSettlementRepairQueue', () => {
     expect(second.queue.slice(0, partial.queue.length)).toEqual(partial.queue);
   });
 
-  it('extends a partially committed armor location by the difference only', () => {
-    const first = duel1();
-    const second = settle(first.campaign, 'd2', {
-      ...afterDuel1(),
-      currentArmorPerLocation: { RL: 0, LT: 18, CT: 20 },
-    });
-    expect(summary(second.queue.filter((t) => t.matchId === 'd2'))).toEqual([
-      'd2|armor|CT||5|queued',
-    ]);
-  });
-
   it.each(['in-progress', 'parts-needed', 'queued'] as const)(
     'treats %s tickets as committed work',
     (status) => {

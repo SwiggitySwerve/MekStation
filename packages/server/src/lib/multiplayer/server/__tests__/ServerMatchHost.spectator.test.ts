@@ -415,11 +415,7 @@ describe('ServerMatchHost spectator connection — design D5', () => {
       intentId: 'intent-host-1',
       intent: { kind: 'AdvancePhase' },
     });
-    // A participant intent is NOT rejected with spectator-cannot-act.
-    const rejectedAsSpectator = result.some(
-      (m) => m.kind === 'Error' && m.reason === 'spectator-cannot-act',
-    );
-    expect(rejectedAsSpectator).toBe(false);
+    expect(result.filter((m) => m.kind === 'Error')).toEqual([]);
   });
 });
 

@@ -236,12 +236,6 @@ describe('the BV input after armor and structure edits', () => {
     expect(cellsOf(edited, ARMOR_MARKER)).toEqual(cellsOf(state, ARMOR_MARKER));
   });
 
-  it('restores the markers when the type returns to its baseline', () => {
-    const state = load(RYOKEN);
-    const back = { ...state, armorType: state.armorType };
-    expect(cellsOf(back, ARMOR_MARKER)).toEqual(cellsOf(state, ARMOR_MARKER));
-  });
-
   it('scores an armor edit the same as the source without its markers', () => {
     const state = load(RYOKEN);
     const edited = { ...state, armorType: ArmorTypeEnum.STANDARD };

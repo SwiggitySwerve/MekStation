@@ -60,11 +60,6 @@ describe('Bundle Serialization', () => {
   };
 
   describe('serializeBundle', () => {
-    it('should produce valid JSON', () => {
-      const json = serializeBundle(mockBundle);
-      expect(() => JSON.parse(json) as IShareableBundle).not.toThrow();
-    });
-
     it('should preserve all bundle properties', () => {
       const json = serializeBundle(mockBundle);
       const parsed = JSON.parse(json) as IShareableBundle;

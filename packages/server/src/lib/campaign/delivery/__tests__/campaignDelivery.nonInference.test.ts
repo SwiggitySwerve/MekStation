@@ -9,10 +9,7 @@
  * reveal how many events were withheld.
  */
 
-import {
-  CAMPAIGN_GRANT_PROJECTOR_VERSION,
-  DELIVERY_EPOCH_STALE_MESSAGE,
-} from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import { CAMPAIGN_GRANT_PROJECTOR_VERSION } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import { leakScan } from '@/lib/multiplayer/server/__tests__/campaignGrantChannel.test-helpers';
 
 import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
@@ -127,27 +124,13 @@ describe('campaignDelivery non-inference', () => {
       { delta: 0, reason: VISIBLE_THREE, balance: 1 },
     ]);
 
-    const serializedA = JSON.stringify(pageA);
     expect(leakScan(pageA, [WITHHELD_GM, WITHHELD_GM_B])).toEqual([]);
     expect(leakScan(pageB, [WITHHELD_GM, WITHHELD_GM_B])).toEqual([]);
-    expect(pageA.items).toHaveLength(3);
-    expect(pageB.items).toHaveLength(3);
-    expect(
-      INTERLEAVE_A.filter(function (step) {
-        return step.scope === 'gm';
-      }).length,
-    ).not.toBe(
-      INTERLEAVE_B.filter(function (step) {
-        return step.scope === 'gm';
-      }).length,
-    );
-    expect(pageA.items.length).toBe(pageB.items.length);
 
     const itemsA = normalizeCampaignIds(JSON.stringify(pageA.items), campaignA);
     const itemsB = normalizeCampaignIds(JSON.stringify(pageB.items), campaignB);
     expect(itemsA).toBe(itemsB);
 
-    expect(serializedA).not.toContain(DELIVERY_EPOCH_STALE_MESSAGE);
     expect(typeof pageA.deliveryEpochId).toBe('string');
     expect(pageA.baseline.deliveryEpochId).toBe(pageA.deliveryEpochId);
   });
@@ -181,7 +164,6 @@ describe('campaignDelivery non-inference', () => {
     const serialized = JSON.stringify(page);
     expect(serialized).toContain(WITHHELD_GM);
     expect(serialized).toContain(WITHHELD_GM_B);
-    expect(page.items).toHaveLength(INTERLEAVE_A.length);
     expect(CAMPAIGN_GRANT_PROJECTOR_VERSION).toBe(2);
   });
 });

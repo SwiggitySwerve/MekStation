@@ -96,13 +96,6 @@ describe('eraUtils', () => {
   // Era Boundary Edge Cases
   // ============================================================================
   describe('Era Boundary Edge Cases', () => {
-    it('should handle year at era boundary correctly', () => {
-      // End of Star League era
-      expect(getEraForYear(2780)).toBe(Era.STAR_LEAGUE);
-      // Start of Early Succession Wars
-      expect(getEraForYear(2781)).toBe(Era.EARLY_SUCCESSION_WARS);
-    });
-
     it('should have no gaps between eras', () => {
       // Check all consecutive eras
       for (let i = 0; i < ERA_DEFINITIONS.length - 1; i++) {

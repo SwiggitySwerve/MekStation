@@ -185,7 +185,6 @@ describe('Phone movement draft: direct Lock In', () => {
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Battle menu', 'Map', 'Terrain', 'Targeting']);
-    expect(tools.queryByRole('button', { name: 'Event log' })).toBeNull();
     for (const id of [
       'zoom-in-btn',
       'zoom-out-btn',

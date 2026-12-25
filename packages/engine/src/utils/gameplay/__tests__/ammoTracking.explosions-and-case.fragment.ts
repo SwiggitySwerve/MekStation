@@ -1,5 +1,4 @@
 import type { IUnitGameState } from '@/types/gameplay';
-import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {

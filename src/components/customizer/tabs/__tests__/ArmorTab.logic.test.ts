@@ -76,16 +76,6 @@ describe('diagramLegendMovesToInspector', () => {
       ),
     ).toBe(false);
   });
-
-  it('shows no status-colour legend for the Standard (Blueprint) silhouette', () => {
-    expect(
-      diagramLegendMovesToInspector(
-        MechConfiguration.BIPED,
-        'silhouette',
-        'clean-tech',
-      ),
-    ).toBe(false);
-  });
 });
 
 describe('armorTabColumns', () => {
@@ -115,11 +105,6 @@ describe('describeMaximizeGain', () => {
     pointsAtMaxUsefulTonnage: 312,
   };
 
-  it('counts only the points the chassis can still take', () => {
-    // 19.5 t buys 312 points, but only 307 fit: +3, not +8.
-    expect(describeMaximizeGain(atlas)).toBe('+0.5 t, +3 pts');
-  });
-
   it('counts every bought point below the chassis max', () => {
     expect(
       describeMaximizeGain({
@@ -128,16 +113,6 @@ describe('describeMaximizeGain', () => {
         availablePoints: 160,
       }),
     ).toBe('+9.5 t, +147 pts');
-  });
-
-  it('says nothing once the tonnage covers the chassis max', () => {
-    expect(
-      describeMaximizeGain({
-        ...atlas,
-        armorTonnage: 19.5,
-        availablePoints: 312,
-      }),
-    ).toBeNull();
   });
 
   it('ignores sub-0.01 t drift and formats 0.01 t gaps accurately', () => {

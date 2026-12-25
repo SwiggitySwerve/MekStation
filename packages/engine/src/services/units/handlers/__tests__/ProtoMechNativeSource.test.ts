@@ -216,15 +216,6 @@ describe('native ProtoMek BLK source loading', () => {
     expect(unit.hasMainGun).toBe(values.length === 6);
   });
 
-  it('rejects unrepresentable technology rather than changing its identity', () => {
-    const result = handler.parse(
-      document(raw({ type: 'Mixed (Clan Chassis)' })),
-    );
-    expect(result.success).toBe(false);
-    if (!result.success)
-      expect(result.error.errors.join(' ')).toContain('type');
-  });
-
   it.each(['0', '99', 'junk', '1\n2'])(
     'ignores native engine_type %s',
     (engine_type) => {

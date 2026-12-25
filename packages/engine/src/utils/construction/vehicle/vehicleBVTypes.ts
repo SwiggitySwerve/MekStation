@@ -100,8 +100,6 @@ export interface VehicleBVInput {
   flankMP: number;
   /** Jump MP (0 for tracked/wheeled/naval/rail). */
   jumpMP?: number;
-  /** Legacy submarine depth MP override for offensive speed only. */
-  submarineMP?: number;
   /** Raw tonnage; half contributes to offensive BV before the speed factor. */
   tonnage: number;
   /** Total allocated armor points. */

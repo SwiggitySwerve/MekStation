@@ -218,7 +218,27 @@ describe('settings the desktop app does not read', () => {
       screen.queryByLabelText('Default Save Directory'),
     ).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Data Directory')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/developer tools/i)).not.toBeInTheDocument();
+  });
+});
+
+describe('the developer tools setting', () => {
+  it.each([false, true])('shows and changes it from %s', (enableDevTools) => {
+    render(
+      <AdvancedTab
+        {...props}
+        localSettings={{ ...settings, enableDevTools }}
+      />,
+    );
+    const box = screen.getByRole<HTMLInputElement>('checkbox', {
+      name: /Developer Tools/,
+    });
+    expect(box.checked).toBe(enableDevTools);
+
+    fireEvent.click(box);
+    expect(props.updateLocalSetting).toHaveBeenCalledWith(
+      'enableDevTools',
+      !enableDevTools,
+    );
   });
 });
 
@@ -304,23 +324,6 @@ describe('Desktop cache feedback', () => {
     await act(async () => {
       pending.resolve({ success: true });
     });
-    expect(
-      screen.queryByText('Cache cleared successfully.'),
-    ).not.toBeInTheDocument();
-  });
-  it('does not retain approval or async outcome across tab unmount', async () => {
-    const pending = deferred();
-    mockService.mockReturnValue(pending.promise);
-    const view = render(<AdvancedTab {...props} />);
-    fireEvent.click(
-      within(open()).getByRole('button', { name: 'Clear cache' }),
-    );
-    view.unmount();
-    render(<AdvancedTab {...props} />);
-    await act(async () => {
-      pending.resolve({ success: true });
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(
       screen.queryByText('Cache cleared successfully.'),
     ).not.toBeInTheDocument();

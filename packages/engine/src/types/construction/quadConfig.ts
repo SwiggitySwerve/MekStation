@@ -1,15 +1,15 @@
-import type { IMechConfigurationDefinition } from './MechConfigTypes';
+import type {
+  ILocationDefinition,
+  IMechConfigurationDefinition,
+} from './MechConfigTypes';
 
 import { createStandardTorsoLocationDefinitions } from './bipedConfig';
 import { createLocationDef, LEG_ACTUATORS } from './mechConfigHelpers';
 import { MechConfiguration, MechLocation } from './MechConfigTypes';
 
-export const QUAD_CONFIGURATION: IMechConfigurationDefinition = {
-  id: MechConfiguration.QUAD,
-  displayName: 'Quad',
-  description: 'Four-legged BattleMech without arms',
-  locations: [
-    ...createStandardTorsoLocationDefinitions(),
+/** The four legs that quad and QuadVee 'Mechs share. */
+export function createQuadLegDefinitions(): ILocationDefinition[] {
+  return [
     createLocationDef(
       MechLocation.FRONT_LEFT_LEG,
       'Front Left Leg',
@@ -48,6 +48,16 @@ export const QUAD_CONFIGURATION: IMechConfigurationDefinition = {
         transfersTo: MechLocation.RIGHT_TORSO,
       },
     ),
+  ];
+}
+
+export const QUAD_CONFIGURATION: IMechConfigurationDefinition = {
+  id: MechConfiguration.QUAD,
+  displayName: 'Quad',
+  description: 'Four-legged BattleMech without arms',
+  locations: [
+    ...createStandardTorsoLocationDefinitions(),
+    ...createQuadLegDefinitions(),
   ],
   mountingRules: [],
   prohibitedEquipment: [],

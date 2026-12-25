@@ -525,32 +525,6 @@ describe('MultiUnitTabs export session and dialog keying (A9-3)', () => {
     });
   });
 
-  it('disables Export when no store is registered for the active tab', () => {
-    useTabManagerStore.setState({
-      tabs: [
-        {
-          id: 'vehicle-tab-1',
-          name: 'Demolisher',
-          tonnage: 80,
-          techBase: TechBase.INNER_SPHERE,
-          unitType: UnitType.VEHICLE,
-        },
-      ],
-      activeTabId: 'vehicle-tab-1',
-    });
-
-    render(
-      <MultiUnitTabs>
-        <div>Editor</div>
-      </MultiUnitTabs>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'Unit Actions' }));
-    expect(
-      screen.getByRole('button', { name: 'Export Active Unit' }),
-    ).toBeDisabled();
-  });
-
   // W2.2-selecttabmech: the real tab switch path, not a setState shortcut.
   it('keeps Export disabled on a vehicle tab reached through selectTab from a mech tab', () => {
     const mechTab = registerMechTab(

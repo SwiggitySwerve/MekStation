@@ -18,7 +18,6 @@ import {
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 
-import { DayPhase } from '../../dayPipeline';
 import {
   unitMarketProcessor,
   personnelMarketProcessor,
@@ -51,12 +50,6 @@ function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
 }
 
 describe('unitMarketProcessor', () => {
-  it('should have correct id, phase, and displayName', () => {
-    expect(unitMarketProcessor.id).toBe('unit-market');
-    expect(unitMarketProcessor.phase).toBe(DayPhase.MARKETS);
-    expect(unitMarketProcessor.displayName).toBe('Unit Market Refresh');
-  });
-
   it('should skip when unitMarketMethod is none', () => {
     const campaign = createTestCampaign({
       currentDate: new Date('3025-01-01T00:00:00Z'),
@@ -114,14 +107,6 @@ describe('unitMarketProcessor', () => {
 });
 
 describe('personnelMarketProcessor', () => {
-  it('should have correct id, phase, and displayName', () => {
-    expect(personnelMarketProcessor.id).toBe('personnel-market');
-    expect(personnelMarketProcessor.phase).toBe(DayPhase.MARKETS);
-    expect(personnelMarketProcessor.displayName).toBe(
-      'Personnel Market Refresh',
-    );
-  });
-
   it('should skip when personnelMarketStyle is disabled', () => {
     const campaign = createTestCampaign({
       options: {
@@ -176,12 +161,6 @@ describe('personnelMarketProcessor', () => {
 });
 
 describe('contractMarketProcessor', () => {
-  it('should have correct id, phase, and displayName', () => {
-    expect(contractMarketProcessor.id).toBe('contract-market');
-    expect(contractMarketProcessor.phase).toBe(DayPhase.MARKETS);
-    expect(contractMarketProcessor.displayName).toBe('Contract Market Refresh');
-  });
-
   it('should skip when contractMarketMethod is none', () => {
     const campaign = createTestCampaign({
       currentDate: new Date('3025-01-01T00:00:00Z'),

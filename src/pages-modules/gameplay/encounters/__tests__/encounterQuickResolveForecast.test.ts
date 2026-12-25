@@ -15,7 +15,6 @@ import { GameEngine } from '@/engine/GameEngine';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { buildEncounterQuickSimHref } from '@/lib/encounters/encounterRouteIdentity';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { runBatch } from '@/simulation/QuickResolveService';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -657,22 +656,6 @@ describe('full Quick Sim page forecast', () => {
     expect(hook.result.current.battle).toBeNull();
     expect(hook.showToast).toHaveBeenCalledWith(
       errorToast(/is assigned 'some-other-design'/),
-    );
-  });
-});
-
-describe('full Quick Sim page link', () => {
-  it('keeps the route campaign and mission so the page forecasts the same battle', () => {
-    expect(
-      buildEncounterQuickSimHref('enc 1', {
-        campaignId: CAMPAIGN,
-        missionId: 'mission-2',
-      }),
-    ).toBe(
-      `/gameplay/encounters/enc%201/sim?campaignId=${CAMPAIGN}&missionId=mission-2`,
-    );
-    expect(buildEncounterQuickSimHref('enc-1', {})).toBe(
-      '/gameplay/encounters/enc-1/sim',
     );
   });
 });

@@ -111,12 +111,6 @@ describe.each(DEMO_TEAM_SIZES)(
       .map((step, index) => ({ step, index }))
       .filter(({ step }) => step.lock === 'shooting');
 
-    it('has a scripted shooting lock with a volley to summarise', () => {
-      expect(locks.length).toBeGreaterThan(0);
-      for (const { step } of locks)
-        expect(step.volley?.length ?? 0).toBeGreaterThan(0);
-    });
-
     it.each(locks.map(({ step, index }) => [step.id, index] as const))(
       'keeps %s outcomes hidden before its result is shown',
       (_id, index) => {

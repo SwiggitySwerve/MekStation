@@ -98,7 +98,6 @@ export const WeightOverflowValidation: IUnitValidationRuleDefinition = {
             expected: Number.isFinite(limit)
               ? formatWeightExpectedLimit(limit, {
                   kilogramStandard,
-                  includeTonWord: true,
                 })
               : reason === 'negative'
                 ? '>= 0 tons'

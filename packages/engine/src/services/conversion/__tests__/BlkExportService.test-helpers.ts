@@ -302,7 +302,3 @@ export const createMockProtoMechState = (
   lastModifiedAt: Date.now(),
   ...overrides,
 });
-
-// ============================================================================
-// export() - Main Export Function
-// ============================================================================

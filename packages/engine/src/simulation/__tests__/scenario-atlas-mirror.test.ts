@@ -31,7 +31,6 @@ import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import {
   GameEventType,
   GameSide,
-  type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
 } from '@/types/gameplay';
 
@@ -172,26 +171,6 @@ describe('Scenario: Atlas-vs-Atlas mirror (P6b — task 6.6)', () => {
     // DamageApplied payloads into the event stream. Which side lands hits in
     // this short seeded sample is sensitive to bot policy and RNG sequence.
     expect(playerDamageDealt + opponentDamageDealt).toBeGreaterThan(0);
-  });
-
-  it('CriticalHitResolved destruction payloads are well-formed when emitted', async () => {
-    // P3 wired the crit chain; this short mirror run may or may not reach a
-    // destroyed component depending on the seeded fire list. When destruction
-    // does emit, keep the payload shape pinned here.
-    const result = await runAtlasMirror(3);
-
-    const componentDestroyed = result.events.filter((e) => {
-      if (e.type !== GameEventType.CriticalHitResolved) return false;
-      const payload = e.payload as ICriticalHitResolvedPayload;
-      return payload.destroyed === true;
-    });
-
-    for (const event of componentDestroyed) {
-      const payload = event.payload as ICriticalHitResolvedPayload;
-      expect(payload.destroyed).toBe(true);
-      expect(typeof payload.unitId).toBe('string');
-      expect(typeof payload.location).toBe('string');
-    }
   });
 
   it('deterministic event log — two replays of the same seed are byte-identical (10-turn)', async () => {

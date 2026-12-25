@@ -159,13 +159,7 @@ export function isPavementRoadBonusSurfaceFeature(
   feature: ITerrainFeature,
   movementType: UnitMovementType,
 ): boolean {
-  if (
-    feature.type === TerrainType.Bridge ||
-    feature.type === TerrainType.Pavement ||
-    isPavedRoadFeature(feature)
-  ) {
-    return true;
-  }
+  if (isPavementSurfaceFeature(feature)) return true;
   if (feature.type !== TerrainType.Road) return false;
   if (feature.level === ROAD_LEVEL_DIRT) return movementType === 'hover';
   if (feature.level === ROAD_LEVEL_GRAVEL) {
@@ -212,15 +206,11 @@ export function paysElevationCost(movementType: UnitMovementType): boolean {
   );
 }
 
-function hasGroundElevationLimit(movementType: UnitMovementType): boolean {
-  return paysElevationCost(movementType);
-}
-
 export function maxElevationChangeForMovementType(
   movementType: UnitMovementType,
   context: Pick<IMovementCostContext, 'movementTerrainProfile'> = {},
 ): number | null {
-  if (!hasGroundElevationLimit(movementType)) return null;
+  if (!paysElevationCost(movementType)) return null;
   if (context.movementTerrainProfile === 'infantry') return 1;
   if (
     movementType === 'tracked' ||

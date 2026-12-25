@@ -9,6 +9,7 @@ import path from 'node:path';
 
 import { hashState } from '@/utils/events/hashUtils';
 
+import { openStoreCopies } from '../../__tests__/storeCopies';
 import { inventorySqliteDatabase } from '../../sqlite';
 import { encodeSqliteTuple } from '../../sqlite/sqliteCanonical';
 import { inventorySqliteLinks } from '../inventorySqliteLinks';
@@ -29,7 +30,6 @@ import {
   DESIGN,
   HOSTED_MATCH,
   type ILinkStorePaths,
-  openCopies,
   ORDINARY_MATCH,
   SAVE_DIGEST,
   SECRET_BODIES,
@@ -51,7 +51,7 @@ afterAll(() => {
 
 function inventoryOf(mutate: { campaign?: string; matches?: string } = {}) {
   const dir = mkdtempSync(path.join(root, `case-${(caseIndex += 1)}-`));
-  const copies = openCopies(paths, dir, mutate);
+  const copies = openStoreCopies(paths, dir, mutate);
   try {
     return inventorySqliteLinks({
       campaign: copies.campaign,
@@ -321,7 +321,7 @@ describe('inventorySqliteLinks on a consistent pair of stores', () => {
 
   it('addresses rows exactly as the raw copy inventory does', () => {
     const dir = mkdtempSync(path.join(root, 'raw-'));
-    const copies = openCopies(paths, dir);
+    const copies = openStoreCopies(paths, dir);
     try {
       const raw = {
         [SqliteLinkStore.Campaign]: inventorySqliteDatabase(copies.campaign),
@@ -1114,7 +1114,7 @@ describe('inventorySqliteLinks checks Phase 5 rule evidence', () => {
 describe('inventorySqliteLinks handle boundary', () => {
   it('refuses any statement SQLite does not report as read-only', () => {
     const dir = mkdtempSync(path.join(root, 'guard-'));
-    const copies = openCopies(paths, dir);
+    const copies = openStoreCopies(paths, dir);
     const writable = new Database(copies.campaign.name);
     try {
       expect(() =>
@@ -1129,7 +1129,7 @@ describe('inventorySqliteLinks handle boundary', () => {
 
   it('marks cross-store links unchecked when the match store is not supplied', () => {
     const dir = mkdtempSync(path.join(root, 'one-'));
-    const copies = openCopies(paths, dir);
+    const copies = openStoreCopies(paths, dir);
     try {
       const inventory = inventorySqliteLinks({ campaign: copies.campaign });
       expect(inventory.stores).toEqual([SqliteLinkStore.Campaign]);
@@ -1151,7 +1151,7 @@ describe('inventorySqliteLinks handle boundary', () => {
 
   it('refuses one handle for both stores and writes nothing', () => {
     const dir = mkdtempSync(path.join(root, 'same-'));
-    const copies = openCopies(paths, dir);
+    const copies = openStoreCopies(paths, dir);
     try {
       expect(() =>
         inventorySqliteLinks({

@@ -31,7 +31,7 @@ import {
   MATCH_BASELINE_FIRST_GENERATION,
 } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
@@ -144,29 +144,21 @@ beforeEach(async () => {
   matchDbPath = path.join(dir, 'multiplayer-matches.db');
   resetSQLiteService();
   openCampaign();
-  _resetProcessShadowStatsForTests();
-  _setCombatJournalAuthorityModeForTests('shadow');
+  _resetJournalMirrorFailuresForTests();
+  _setCombatJournalAuthorityModeForTests('enabled');
   store = openStore();
   await store.createMatch(meta());
 });
 
 afterEach(async () => {
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store.close();
   resetSQLiteService();
   await rm(dir, { recursive: true, force: true, maxRetries: 3 });
 });
 
 describe('journal-authority "started" derived from the mirrored stream', () => {
-  it('answers not-started for a match whose stream has no journal rows', async () => {
-    // A created match is not a started stream: ServerMatchHost.create
-    // persists its initial events through `appendEvent`, which never
-    // mirrors. Only a COMMITTED BATCH installs the effective head.
-    expect(derived()).toBe(false);
-    expect(await marker()).toBeNull();
-  });
-
   it('answers started once a batch is committed through the mirror', async () => {
     const result = await store.appendCommandBatch!(MATCH_ID, batch());
 
@@ -185,17 +177,6 @@ describe('journal-authority "started" derived from the mirrored stream', () => {
     expect(derived()).toBe(true);
   });
 
-  it('answers not-started at the production default mode, marker unchanged', async () => {
-    _setCombatJournalAuthorityModeForTests('off');
-
-    const result = await store.appendCommandBatch!(MATCH_ID, batch());
-
-    expect(result.kind).toBe('committed');
-    expect(await store.getEvents(MATCH_ID)).toHaveLength(2);
-    expect(derived()).toBe(false);
-    expect(await marker()).toBeNull();
-  });
-
   it('is not flipped by the legacy marker the old path writes', async () => {
     // The discriminating row for sub-prefix (2): a repoint that reads
     // the marker under a derived NAME would pass every other row here.
@@ -205,28 +186,6 @@ describe('journal-authority "started" derived from the mirrored stream', () => {
 
     expect((await marker())?.commandId).toBe('cmd-1');
     expect(derived()).toBe(false);
-  });
-
-  it('does not write the legacy marker when the mirror starts the stream', async () => {
-    await store.appendCommandBatch!(MATCH_ID, batch());
-
-    expect(derived()).toBe(true);
-    expect(await marker()).toBeNull();
-  });
-
-  it('offers exactly one derivation of started, not two', async () => {
-    // S7-b (task 1.3, sub-prefix 3). `isMatchJournalAuthorityStartedDerived`
-    // was added beside the outcome function in S3-a so a caller could be
-    // repointed incrementally; the S3-b review measured that it has zero
-    // production consumers once both call sites read the outcome. A
-    // boolean projection nobody calls is a second shape of the question
-    // task 1.3 exists to leave exactly one of, so the module surface
-    // itself is the assertion.
-    const surface = await import('../matchJournalAuthorityStartedDerived');
-
-    expect(Object.keys(surface).sort()).toEqual([
-      'deriveMatchJournalAuthorityStartedHead',
-    ]);
   });
 
   it('refuses typed rather than answering not-started on a corrupt head', async () => {

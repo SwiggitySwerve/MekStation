@@ -10,7 +10,19 @@ export class BlkProjectionError extends Error {
 
 export type RawTags = Readonly<Record<string, string | string[]>>;
 
-export const CONTRACT_MAX_ENGINE_RATING = 1000;
+const CONTRACT_MAX_ENGINE_RATING = 1000;
+
+/** Whether a BLK engine rating is within the unit contract's bounds. */
+export function isContractEngineRating(
+  rating: number | undefined,
+): rating is number {
+  return (
+    rating !== undefined &&
+    Number.isFinite(rating) &&
+    rating >= 0 &&
+    rating <= CONTRACT_MAX_ENGINE_RATING
+  );
+}
 
 export function findRawTag(
   rawTags: RawTags,

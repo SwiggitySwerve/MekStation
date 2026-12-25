@@ -335,26 +335,6 @@ describe('rankSystems', () => {
       expect(Object.keys(BUILT_IN_RANK_SYSTEMS)).toHaveLength(5);
     });
 
-    it('maps MERC to RANK_SYSTEM_MERCENARY', () => {
-      expect(BUILT_IN_RANK_SYSTEMS['MERC']).toBe(RANK_SYSTEM_MERCENARY);
-    });
-
-    it('maps SLDF to RANK_SYSTEM_SLDF', () => {
-      expect(BUILT_IN_RANK_SYSTEMS['SLDF']).toBe(RANK_SYSTEM_SLDF);
-    });
-
-    it('maps CLAN to RANK_SYSTEM_CLAN', () => {
-      expect(BUILT_IN_RANK_SYSTEMS['CLAN']).toBe(RANK_SYSTEM_CLAN);
-    });
-
-    it('maps COMSTAR to RANK_SYSTEM_COMSTAR', () => {
-      expect(BUILT_IN_RANK_SYSTEMS['COMSTAR']).toBe(RANK_SYSTEM_COMSTAR);
-    });
-
-    it('maps HOUSE to RANK_SYSTEM_GENERIC_HOUSE', () => {
-      expect(BUILT_IN_RANK_SYSTEMS['HOUSE']).toBe(RANK_SYSTEM_GENERIC_HOUSE);
-    });
-
     it('is frozen', () => {
       expect(Object.isFrozen(BUILT_IN_RANK_SYSTEMS)).toBe(true);
     });

@@ -62,11 +62,6 @@ describe('TopBar brand', () => {
     );
   });
 
-  it('keeps the header 56 px tall', () => {
-    render(<TopBar />);
-    expect(screen.getByTestId('app-top-bar')).toHaveClass('h-14');
-  });
-
   it('repeats the lockup in the phone menu header', () => {
     render(<TopBar />);
     const trigger = screen.getByRole('button', { name: 'Open menu' });

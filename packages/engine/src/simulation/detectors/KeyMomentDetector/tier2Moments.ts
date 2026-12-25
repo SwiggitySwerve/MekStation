@@ -17,6 +17,7 @@ import {
   type DetectorTrackingState,
   type MomentFactory,
   FOCUS_FIRE_THRESHOLD,
+  OVERKILL_MULTIPLIER,
   getUnitName,
 } from './types';
 
@@ -177,7 +178,6 @@ export function processDamageApplied(
   }
 
   // 18. Overkill - damage significantly exceeds what the location could absorb
-  const OVERKILL_MULTIPLIER = 2;
   if (preDamageStructure > 0) {
     const damageToStructure = Math.max(0, payload.damage - preDamageArmor);
     if (damageToStructure > OVERKILL_MULTIPLIER * preDamageStructure) {

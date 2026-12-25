@@ -302,9 +302,18 @@ export class SQLiteService {
 
 let _sqliteConfig: Partial<IDatabaseConfig> | undefined;
 
+// Closed when the process exits, so that a stopped app leaves one whole file
+// and no write-ahead log beside it.
 const sqliteServiceFactory = createSingleton(
-  (): SQLiteService => new SQLiteService(_sqliteConfig),
-  (instance) => instance.close(),
+  (): SQLiteService => {
+    const service = new SQLiteService(_sqliteConfig);
+    process.once('exit', service.close);
+    return service;
+  },
+  (instance) => {
+    process.off('exit', instance.close);
+    instance.close();
+  },
 );
 
 /**

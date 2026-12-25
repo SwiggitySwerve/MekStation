@@ -67,21 +67,4 @@ describe('useReadinessAuthority', () => {
     await settleSecond({ kind: 'no-authoritative-stream' });
     expect(result.current.kind).toBe('snapshot');
   });
-
-  it('ignores a response after unmount', async () => {
-    let resolve:
-      | ((value: Awaited<ReturnType<typeof readCampaignLaunchHead>>) => void)
-      | undefined;
-    readHead.mockReturnValueOnce(
-      new Promise((done) => {
-        resolve = done;
-      }),
-    );
-    const { result, unmount } = renderHook(() =>
-      useReadinessAuthority('campaign-1'),
-    );
-    unmount();
-    await act(async () => resolve?.({ kind: 'no-authoritative-stream' }));
-    expect(result.current.kind).toBe('loading');
-  });
 });

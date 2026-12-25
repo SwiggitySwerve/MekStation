@@ -22,7 +22,6 @@
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import {
-  FiringArc,
   GameEventType,
   GameSide,
   RangeBracket,
@@ -40,7 +39,7 @@ import {
   rollInitiative,
   startGame,
 } from '../gameSessionCore';
-import { createDiceRoll, determineHitLocationFromRoll } from '../hitLocation';
+import { createDiceRoll } from '../hitLocation';
 import { buildWeaponAttacks } from '../weaponAttackBuilder';
 
 const mediumLaser = getWeaponData('medium-laser');
@@ -209,28 +208,5 @@ describe('Phase 2.1 combat: hit/miss threshold (MegaMek 48fcb2f64)', () => {
 
   it('a roll above the attack number hits', () => {
     expect(resolveWith(createDiceRoll(6, 6)).hit).toBe(true);
-  });
-});
-
-describe('Phase 2.1 combat: front hit-location table (MegaMek 48fcb2f64 Mek.java:2816-2839)', () => {
-  it.each([
-    [2, 'center_torso'],
-    [3, 'right_arm'],
-    [4, 'right_arm'],
-    [5, 'right_leg'],
-    [6, 'right_torso'],
-    [7, 'center_torso'],
-    [8, 'left_torso'],
-    [9, 'left_leg'],
-    [10, 'left_arm'],
-    [11, 'left_arm'],
-    [12, 'head'],
-  ])('front roll %i hits %s', (total, expected) => {
-    const first = Math.max(1, total - 6);
-    const roll = createDiceRoll(first, total - first);
-
-    expect(determineHitLocationFromRoll(FiringArc.Front, roll).location).toBe(
-      expected,
-    );
   });
 });

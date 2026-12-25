@@ -87,7 +87,7 @@
  * arm below names the match it belongs to, so these rows can arm several
  * faults across several tests without one landing on another's session.
  *
- * @tags @failure @E2E-61 @E2E-62 @E2E-63 @E2E-66 @E2E-70
+ * @tags @failure @E2E-13 @E2E-61 @E2E-62 @E2E-63 @E2E-66 @E2E-70
  */
 
 import { expect, test, type Page } from '@playwright/test';
@@ -609,7 +609,7 @@ test.describe('GM two-player failure pack', () => {
     'append-outbox-insert',
     'append-head-update',
   ] as const) {
-    test(`E2E-63 a scoped fault at ${kind} leaves no partial batch @failure @E2E-63`, async ({
+    test(`E2E-63 a scoped fault at ${kind} leaves no partial batch @failure @E2E-13 @E2E-63`, async ({
       browser,
       request,
     }) => {

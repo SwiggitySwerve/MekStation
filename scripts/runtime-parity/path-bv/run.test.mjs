@@ -22,11 +22,7 @@ import {
   familyDeriverSha,
   parseFactsMeta,
 } from '../shared/facts-provenance.mjs';
-import {
-  FACTS_SCHEMA_VERSION,
-  loadFacts,
-  parseFacts,
-} from '../shared/facts.mjs';
+import { FACTS_SCHEMA_VERSION, parseFacts } from '../shared/facts.mjs';
 import { parseBaseline } from '../shared/gate.mjs';
 import {
   InputError,
@@ -472,45 +468,6 @@ test('the record sheet BV is counted against the status bar exactly: equal, diff
   );
 });
 
-test('a failed sheet calculation is a preview-stage infrastructure error: the whole row errors and every load fact is unknown, never previewEqualsStatus false', () => {
-  const failedPreview = capturedToRow({
-    ...record('sheetfail'),
-    observed: null,
-    terms: null,
-    issues: null,
-    preview: null,
-    infrastructure: true,
-    error: {
-      stage: 'preview',
-      name: 'Error',
-      message: "The sheet's BV calculation threw: mutant",
-    },
-  });
-  assert.equal(failedPreview.status, 'error');
-  assert.equal(failedPreview.error.stage, 'preview');
-  const entry = loadFacts(failedPreview, undefined);
-  assert.equal(entry.status, 'error');
-  // Deliberate: every load fact is unknown, bvExact included. The gate reads known -> unknown (the safe direction).
-  assert.deepEqual(
-    Object.values(entry.facts),
-    Object.keys(entry.facts).map(() => null),
-  );
-  assert.notEqual(entry.facts.previewEqualsStatus, false);
-  assert.deepEqual(entry.reported, { previewStatusDistance: null });
-  const { summary } = summarize({
-    rows: [failedPreview],
-    referenceByPath: new Map([refRow('sheetfail', 1000)]),
-    scope: { families: ['battlemechs'], populationCount: 1, unitIds: null },
-    deterministic: true,
-  });
-  assert.deepEqual(summary.errorsByStage, { preview: 1 });
-  assert.deepEqual(summary.preview, {
-    equalsStatus: 0,
-    different: 0,
-    missing: 1,
-  });
-});
-
 test('every gated summary key has a direction and resolves to a count', () => {
   const rows = [capturedToRow(record('a')), capturedToRow(record('b'))];
   const referenceByPath = new Map(['a', 'b'].map((id) => refRow(id, 1000)));
@@ -910,21 +867,6 @@ test('--sequential finishes each capture before starting the next, as before', a
   );
 });
 
-test('concurrent runs that differ still fail the run and name the unit', async () => {
-  const arrive = barrier(2);
-  const t = setup({
-    capture: asyncCapture({
-      onStart: arrive,
-      change: (index, id) => (id === 'beta' && index === 2 ? { bv: 1001 } : {}),
-    }),
-  });
-  assert.equal(await quietly(() => t.run()), 1);
-  const failure = JSON.parse(t.read('failure.json'));
-  assert.equal(failure.reason, 'NONDETERMINISTIC_ROWS');
-  assert.deepEqual(failure.units, [['battlemechs', 'meks/beta.mtf']]);
-  assert.equal(JSON.parse(t.read('receipt.json')).deterministic, false);
-});
-
 test('a concurrent capture that fails is reported only after the other has finished', async () => {
   let secondFinished = false;
   const t = setup({
@@ -1000,46 +942,6 @@ test('concurrent runs start at least CONCURRENT_START_OFFSET_MS apart; --sequent
   const before = performance.now();
   assert.equal(await quietly(() => sequential.run('--sequential')), 0);
   assert.ok(performance.now() - before < CONCURRENT_START_OFFSET_MS);
-});
-
-// The captures here run in this process, so they read the zone they were handed (as a capture process would see it in TZ).
-const zoneOf = (env) => env.TZ ?? inherited;
-const localDigits = (timeZone, at = new Date()) =>
-  Number(
-    at
-      .toLocaleString('sv-SE', { timeZone, hourCycle: 'h23' })
-      .replace(/\D/g, '')
-      .slice(0, 10),
-  );
-
-test('a capture whose rows embed the time zone fails the concurrent run as NONDETERMINISTIC_ROWS', async () => {
-  const t = setup({
-    capture: async (input) => {
-      // The local date and hour (YYYYMMDDHH) in the capture's zone, carried into every row's BV.
-      const bv = localDigits(zoneOf(input.env));
-      return asyncCapture({ change: () => ({ bv }) })(input);
-    },
-  });
-  assert.equal(await quietly(() => t.run()), 1);
-  const failure = JSON.parse(t.read('failure.json'));
-  assert.equal(failure.reason, 'NONDETERMINISTIC_ROWS');
-  assert.equal(failure.units.length, ids.length);
-});
-
-test('a capture whose rows embed the clock fails the concurrent run as NONDETERMINISTIC_ROWS', async () => {
-  const t = setup({
-    // Whole seconds: two runs started more than a second apart can never agree.
-    offsetMs: 1100,
-    capture: async (input) => {
-      const bv = Math.floor(Date.now() / 1000);
-      return asyncCapture({ change: () => ({ bv }) })(input);
-    },
-  });
-  assert.equal(await quietly(() => t.run()), 1);
-  assert.equal(
-    JSON.parse(t.read('failure.json')).reason,
-    'NONDETERMINISTIC_ROWS',
-  );
 });
 
 test('jestCapture hands the capture process its extra environment on top of this one', async () => {

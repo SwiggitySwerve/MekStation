@@ -285,11 +285,8 @@ describe('Phase 2 F3 live UI visibility rules parity (items 3 & 4)', () => {
           },
         };
         const fogContactMemory = new Map<string, IFogContactObservation>();
-        // Exercise the legacy 3-arg visibilityState call too so token projection
-        // stays aligned with config.optionalRules even for direct callers.
         const legacyVisibilityState = buildGameplayVisibilityState(
-          session.currentState,
-          session.sideOwners,
+          session,
           grid,
         );
         const tokens = buildGameplayTokenProjection({

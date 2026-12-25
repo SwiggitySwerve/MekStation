@@ -313,14 +313,15 @@ function ecmOrders({
   return order === mode ? [] : [{ kind: 'UnitOrder', order }];
 }
 
-/** The flip and the mounts' turns the chosen shots were planned with. */
-export function plannedTurnOrders(
+/** The flip, the mounts' turns and the rounds the shots were planned with. */
+export function plannedShotOrders(
   attack: IAttackEvent | null,
 ): readonly (GearOrder & { readonly kind: 'SwitchEquipment' })[] {
-  const { flipArms, turnMounts = [] } = attack?.payload ?? {};
+  const { ammoFeeds = [], flipArms, turnMounts = [] } = attack?.payload ?? {};
   return [
     ...(flipArms ? [{ weaponId: ARM_FLIP_ORDER_ID, on: true }] : []),
     ...turnMounts,
+    ...ammoFeeds.map((weaponId) => ({ weaponId, on: true })),
   ].map((order) => ({ kind: 'SwitchEquipment', ...order }));
 }
 
@@ -351,6 +352,6 @@ export function chooseGearOrders(
     ...ecmOrders(situation),
     ...vibrobladeOrders(situation),
     ...shieldOrders(situation),
-    ...plannedTurnOrders(situation.attack),
+    ...plannedShotOrders(situation.attack),
   ];
 }

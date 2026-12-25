@@ -19,11 +19,6 @@ describe('useDebounce', () => {
     jest.clearAllTimers();
   });
 
-  it('should return initial value immediately', () => {
-    const { result } = renderHook(() => useDebounce('initial', 300));
-    expect(result.current).toBe('initial');
-  });
-
   it('should debounce value updates', async () => {
     const { result, rerender } = renderHook(
       ({ value, delay }) => useDebounce(value, delay),

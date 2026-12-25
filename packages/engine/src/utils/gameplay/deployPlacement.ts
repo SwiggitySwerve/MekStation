@@ -161,22 +161,14 @@ function usualPlacements(
   const candidates = hexesInRange(center, radius);
   return preferred.map((placement) => {
     if (onBoard(placement)) return placement;
-    // hexesInRange has a stable axial order, including ties for nearest.
-    let best: IHexCoordinate | undefined;
-    let distance = Infinity;
-    for (const candidate of candidates) {
-      if (
-        candidate.r * placement.position.r <= 0 ||
-        occupied.has(coordToKey(candidate))
-      )
-        continue;
-      const next = hexDistance(candidate, placement.position);
-      if (next < distance) {
-        best = candidate;
-        distance = next;
-      }
-    }
-    if (!best) throw new Error('Force does not fit its deployment zone');
+    const best = nearestHex(
+      candidates,
+      placement.position,
+      (candidate) =>
+        candidate.r * placement.position.r > 0 &&
+        !occupied.has(coordToKey(candidate)),
+    );
+    if (!best) throw new Error(NO_ROOM);
     occupied.add(coordToKey(best));
     return { ...placement, position: best };
   });

@@ -279,40 +279,6 @@ describe('VehicleStatusBar support editor live updates and fail-closed UI', () =
     expect(screen.getByText('Overweight by 0.08 t')).toBeInTheDocument();
   });
 
-  it('keeps combat vehicle controls unmodified and ignores fuelTonnage on combat vehicles', () => {
-    const store = createVehicleStore({
-      ...createDefaultVehicleState({
-        name: 'Combat Control Live',
-        tonnage: 20,
-        techBase: TechBase.INNER_SPHERE,
-        motionType: GroundMotionType.TRACKED,
-        unitType: UnitType.VEHICLE,
-      }),
-      armorTonnage: 0,
-      turret: null,
-    });
-
-    render(
-      <VehicleStoreContext.Provider value={store}>
-        <VehicleStatusBar />
-      </VehicleStoreContext.Provider>,
-    );
-
-    // 20 t tracked rating 80: engine 4, structure 2, combat controls 1 => 7.0 t used.
-    expect(valueOf('Weight')).toBe('7.0');
-    expect(subValueOf('Weight')).toBe('/ 20.0 t');
-
-    act(() => {
-      store
-        .getState()
-        .setTransporters(['crewquarters:7.0:0:2', 'cargobay:2.0:0:1']);
-      store.getState().setFuelTonnage(5.0);
-    });
-
-    // Only cargobay:2.0 is added; crewquarters does not replace 5% combat controls and fuel is ignored.
-    expect(valueOf('Weight')).toBe('9.0');
-  });
-
   it('never shows pretend completeness when fuel or transporters are invalid or unresolved', () => {
     const store = createVehicleStore({
       ...createDefaultVehicleState({

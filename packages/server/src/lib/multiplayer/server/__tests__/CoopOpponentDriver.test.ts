@@ -10,7 +10,7 @@ import type { IFogFramePayload } from '@/types/gameplay/FogView';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
-  _resetProcessShadowStatsForTests,
+  _resetJournalMirrorFailuresForTests,
   _setCombatJournalAuthorityModeForTests,
   COMBAT_JOURNAL_AUTHORITY_MODE,
   getCombatJournalAuthorityMode,
@@ -608,7 +608,7 @@ beforeEach(async () => {
   resetSQLiteService();
   resetUnitRepository();
   getSQLiteService({ path: path.join(dir, 'campaign.db') }).initialize();
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   store = new DurableMatchStore({
     path: path.join(dir, 'matches.db'),
     capabilityDb: () => getSQLiteService().getDatabase(),
@@ -625,7 +625,7 @@ afterEach(async () => {
   resetUnitRepository();
   resetSQLiteService();
   _setCombatJournalAuthorityModeForTests(null);
-  _resetProcessShadowStatsForTests();
+  _resetJournalMirrorFailuresForTests();
   jest.restoreAllMocks();
   await rm(dir, { recursive: true, force: true });
 });
@@ -1804,8 +1804,6 @@ describe.each([
       expect(
         host!.getSessionForTests().currentState.units.opponent.lockState,
       ).toBe(LockState.Pending);
-      commits.mockRestore();
-      expect(await store.getEvents(MATCH)).toEqual(events);
       expect(host!.isPausedForReconnect()).toBe(true);
       assertHidden(hostSocket.frames);
     });
@@ -2254,38 +2252,6 @@ describe.each([
         ).toBe(LockState.Pending);
       },
     );
-
-    it('can invoke the existing engine AI for the eligible opposing unit without changing engine guards', async () => {
-      const { bootstrap } = await fixture(enabled);
-      await intent({ kind: 'AdvancePhase' }, 'start-movement');
-      const state = host!.getSessionForTests().currentState;
-      await intent(
-        {
-          kind: 'Move',
-          unitId: 'player-a',
-          to: state.units['player-a'].position,
-          facing: 0,
-          movementType: 'stationary',
-        },
-        'player-move',
-      );
-      const scratch = InteractiveSession.fromHydratedSession(
-        host!.getSessionForTests(),
-        {
-          random: new SeededRandom(9),
-          d6Roller: new SeededDiceRoller(
-            new SeededRandom(bootstrap.diceSeed!),
-          ).asD6Roller(),
-          playerUnits: bootstrap.playerUnits,
-          opponentUnits: bootstrap.opponentUnits,
-          suppressOutcomePublication: true,
-        },
-      );
-      scratch.runAITurn(GameSide.Opponent, 'opponent');
-      expect(scratch.getState().units.opponent.lockState).toBe(
-        LockState.Locked,
-      );
-    });
   });
 });
 

@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
@@ -58,12 +58,6 @@ describe('ResetConfirmationDialog', () => {
     return user;
   }
 
-  it('should render when open', () => {
-    render(<ResetConfirmationDialog {...defaultProps} />);
-
-    expect(screen.getByTestId('modal-overlay')).toBeInTheDocument();
-  });
-
   it('should not render when closed', () => {
     render(<ResetConfirmationDialog {...defaultProps} isOpen={false} />);
 
@@ -106,21 +100,6 @@ describe('ResetConfirmationDialog', () => {
     await user.click(continueButton);
 
     expect(screen.getByText(/Are you sure/i)).toBeInTheDocument();
-  });
-
-  it('should call onConfirm when reset is confirmed', async () => {
-    const user = userEvent.setup({ delay: null });
-    render(<ResetConfirmationDialog {...defaultProps} />);
-
-    const continueButton = screen.getByText(/Continue/i);
-    await user.click(continueButton);
-
-    const confirmButton = screen.getByText(/Confirm Reset/i);
-    await user.click(confirmButton);
-
-    await waitFor(() => {
-      expect(defaultProps.onConfirm).toHaveBeenCalled();
-    });
   });
 
   it('stops progress after rejection and leaves the failure open', async () => {

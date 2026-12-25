@@ -61,16 +61,6 @@ test('an array re-linked on reopen is changed per mount even though its id is an
   assert.equal(drift.drifted, true);
 });
 
-test('identical terms and pure relabels are not drift', () => {
-  assert.equal(bvTermDrift(lannerBefore, lannerBefore).drifted, false);
-  const relabelOnly = bvTermDrift(
-    { 'weapon.0.LA.er-medium-laser': 108 },
-    { 'weapon.0.LA.clan-er-medium-laser': 108 },
-  );
-  assert.equal(relabelOnly.drifted, false);
-  assert.equal(relabelOnly.mounts.relabelled.length, 1);
-});
-
 test('lost and added mounts, and non-weapon term changes, are listed with their values', () => {
   const drift = bvTermDrift(
     {

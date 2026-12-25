@@ -22,50 +22,27 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 
-import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { IPlayerTokenScope } from '@/types/multiplayer/Player';
-import type { IVaultIdentity } from '@/types/vault';
 
-import { importCampaignBaseline } from '@/lib/campaign/authority/campaignAuthorityMigration';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import commandsHandler from '@/pages/api/campaigns/[id]/commands';
-import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import { postCommand } from './campaignJournalEffectsFixture';
+import { seedRow } from './campaignLifecycleGateFixture';
+import {
+  type IHolder,
+  mintHolder,
+  seedJournalCampaign,
+  storedCampaign,
+} from './campaignRouteFixture';
 
 const CAMPAIGN_ID = 'campaign-command-route';
 const NOW = '3025-01-03T00:00:00.000Z';
-
-/** One self-issued bearer token plus the principal it names. */
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-async function mintHolder(scope?: IPlayerTokenScope): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: 'identity-command-route',
-    displayName: 'Command Route',
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: '2026-08-23T00:00:00.000Z',
-  };
-  const token = await issuePlayerToken(identity, scope ? { scope } : undefined);
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
 
 /** Binds one durable seat on the campaign's co-op session. */
 function seat(participantId: string, role: 'gm' | 'player'): void {
@@ -89,15 +66,9 @@ function storeCampaignRow(
   matchId?: string,
   bodyPatch: Partial<SerializedCampaign['body']> = {},
 ): void {
-  const base = buildSerializedCampaign(
-    { ...buildPopulatedCampaign(), id: CAMPAIGN_ID },
-    'device-test',
-    1,
-  );
+  const base = storedCampaign(CAMPAIGN_ID);
   const record: SerializedCampaign = {
     ...base,
-    instanceId: 'local-host',
-    authority: { role: 'source' },
     body: {
       ...base.body,
       ...bodyPatch,
@@ -106,16 +77,7 @@ function storeCampaignRow(
         : {}),
     },
   };
-  getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `INSERT OR REPLACE INTO campaigns
-         (id, version, schema_version, name, faction_id, campaign_date,
-          balance, origin_device_id, saved_at, payload)
-       VALUES (?, 1, 2, ?, 'mercenary', '3025-01-01T00:00:00.000Z',
-               0, 'device-test', '2026-08-23T00:00:00.000Z', ?)`,
-    )
-    .run(CAMPAIGN_ID, CAMPAIGN_ID, JSON.stringify(record));
+  seedRow(record);
 }
 
 function spend(amount: number, intentId = 'intent-route'): ICampaignIntent {
@@ -127,40 +89,8 @@ function spend(amount: number, intentId = 'intent-route'): ICampaignIntent {
   } as unknown as ICampaignIntent;
 }
 
-async function post(
-  body: Body,
-  wire?: string,
-): Promise<{ status: number; json: Record<string, unknown> }> {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method: 'POST' as RequestMethod,
-    query: { id: CAMPAIGN_ID },
-    body,
-    ...(wire ? { headers: { authorization: `Bearer ${wire}` } } : {}),
-  });
-  await commandsHandler(req, res);
-  return {
-    status: res._getStatusCode(),
-    json: res._getJSONData() as Record<string, unknown>,
-  };
-}
-
-/** Seeds a journal-authority campaign with a real starting balance. */
-async function seedJournalCampaign(): Promise<void> {
-  const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
-    getSQLiteService().getDatabase(),
-    () => NOW,
-  );
-  const imported = await importCampaignBaseline(journal, {
-    campaignId: CAMPAIGN_ID,
-    state: { ...createEmptyCampaignState(CAMPAIGN_ID), balance: 1_000_000 },
-    sourceSnapshotRevision: 1,
-    importedAt: NOW,
-  });
-  if (imported.kind !== 'imported') throw new Error(imported.kind);
-  // Parity is not what this suite is about; put the campaign straight on
-  // journal authority so the pipeline is reachable.
-  writeCampaignMigrationMarker({ ...imported.marker, state: 'journal' });
-}
+const post = (body: Body, wire?: string) =>
+  postCommand(CAMPAIGN_ID, body, wire);
 
 describe('campaign commands route', () => {
   let caller: IHolder;
@@ -168,9 +98,9 @@ describe('campaign commands route', () => {
   beforeEach(async () => {
     resetSQLiteService();
     getSQLiteService({ path: ':memory:' }).initialize();
-    await seedJournalCampaign();
+    await seedJournalCampaign(CAMPAIGN_ID, NOW);
     storeCampaignRow();
-    caller = await mintHolder();
+    caller = await mintHolder('command-route');
     seat(caller.playerId, 'player');
   });
 
@@ -222,7 +152,7 @@ describe('campaign commands route', () => {
   });
 
   it('refuses a verified caller who holds no seat on this campaign', async () => {
-    const outsider = await mintHolder();
+    const outsider = await mintHolder('command-route');
     const result = await post(
       { intent: spend(1_000), commandId: 'cmd-outsider' },
       outsider.wire,
@@ -233,7 +163,7 @@ describe('campaign commands route', () => {
   });
 
   it('accepts a seated GM as readily as a seated player', async () => {
-    const gm = await mintHolder();
+    const gm = await mintHolder('command-route');
     seat(gm.playerId, 'gm');
     const result = await post(
       { intent: spend(1_000), commandId: 'cmd-gm' },
@@ -267,13 +197,11 @@ describe('campaign commands route', () => {
     // The campaign advertises its session; a token minted for a
     // different one must not satisfy the check by naming that one.
     storeCampaignRow(COOP_MATCH_ID);
-    const right = await mintHolder({
-      kind: 'campaign-session',
-      id: COOP_MATCH_ID,
+    const right = await mintHolder('command-route', {
+      scope: { kind: 'campaign-session', id: COOP_MATCH_ID },
     });
-    const wrong = await mintHolder({
-      kind: 'campaign-session',
-      id: 'match-somewhere-else',
+    const wrong = await mintHolder('command-route', {
+      scope: { kind: 'campaign-session', id: 'match-somewhere-else' },
     });
     seat(right.playerId, 'player');
     seat(wrong.playerId, 'player');
@@ -360,7 +288,8 @@ describe('campaign commands route', () => {
   it.each(['gm', 'player'] as const)(
     'refuses SetHouseRules from a %s seat without committing',
     async (role) => {
-      const holder = role === 'player' ? caller : await mintHolder();
+      const holder =
+        role === 'player' ? caller : await mintHolder('command-route');
       if (role === 'gm') seat(holder.playerId, 'gm');
 
       const result = await post(

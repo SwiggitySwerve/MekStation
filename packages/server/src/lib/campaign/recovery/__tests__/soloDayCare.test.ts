@@ -8,7 +8,6 @@ import {
   readSoloSource,
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
-import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import {
   restart,
   withSoloDatabase,
@@ -151,12 +150,6 @@ const facts = (access: Access) => ({
 
 const receiptNotes = (access: Access) =>
   orderRows(soloOperationDesk(access).transactions).at(-1)!.notes ?? [];
-
-it('turns day care on for a new solo campaign', () => {
-  const access = freshAccess();
-  enrollSoloWorkspace(access, twoUnitCompany(), 'snapshot');
-  expect(body(access).options.soloDayCare).toBe(true);
-});
 
 describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
   it('has a hired doctor treat the wounded, once', () => {

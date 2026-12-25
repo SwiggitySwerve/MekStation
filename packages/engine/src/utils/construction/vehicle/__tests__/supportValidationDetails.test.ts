@@ -1,6 +1,6 @@
 /**
- * Narrow tests for support-vehicle validation metadata (F8a) and small-support
- * turret minimum checking (F4d turret check only) in `vehicleValidation.ts`.
+ * Narrow tests for support-vehicle validation metadata and small-support
+ * turret minimum checking in `vehicleValidation.ts`.
  *
  * Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`
  * `48fcb2f64a1b3f2d575707ce5653dad64927b587`):
@@ -62,7 +62,7 @@ function makeSupportInput(
   };
 }
 
-describe('F8a: support vehicle computedWeights delegate to shared support owners', () => {
+describe('support vehicle computedWeights delegate to shared support owners', () => {
   it('reports support structure from computeSupportStructureWeight across tech ratings, sizes, and chassis mods', () => {
     // 10 t Wheeled Medium SV, omitted structuralTechRating -> owner default Tech D (1.0): 10 * 0.15 = 1.5 t (not combat 1.0 t).
     const techD = validateVehicleConstruction(makeSupportInput());
@@ -247,7 +247,7 @@ describe('F8a: support vehicle computedWeights delegate to shared support owners
   });
 });
 
-describe('F4d turret minimum check: small support (< 5 t) uses native kg rule before overall 0.01 t comparison', () => {
+describe('turret minimum check: small support (< 5 t) uses native kg rule before overall 0.01 t comparison', () => {
   function smallSupportTurretInput(
     overrides: Partial<VehicleValidationInput> = {},
   ): VehicleValidationInput {

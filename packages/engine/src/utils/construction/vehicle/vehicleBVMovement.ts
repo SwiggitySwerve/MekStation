@@ -108,14 +108,7 @@ export function calculateVehicleSpeedFactor(input: VehicleBVInput): number {
     input.motionType === GroundMotionType.RAIL ||
     input.motionType === GroundMotionType.MAGLEV;
   // CombatVehicleBVCalculator.java:147-163: trains use cruise; original zero run uses one.
-  const mp =
-    input.cruiseMP === 0
-      ? 1
-      : train
-        ? walkMP
-        : input.motionType === GroundMotionType.SUBMARINE
-          ? (input.submarineMP ?? runMP)
-          : runMP;
+  const mp = input.cruiseMP === 0 ? 1 : train ? walkMP : runMP;
   // Reuse shared mech formula — vehicles never get a UMU; jump contributes as mp + round(jump/2).
   return calculateOffensiveSpeedFactor(mp, jumpMP, 0);
 }

@@ -533,7 +533,7 @@ export function verifyCatalogUnit(
       );
       check('primaryWeapon', data.primaryWeapon.name, state.primaryWeapon);
       check('fieldGunCount', data.fieldGun?.count ?? 0, state.fieldGuns.length);
-      // Catalog field guns carry no range facts yet (row 2.3.34): an unknown
+      // Catalog field guns carry no range facts yet: an unknown
       // range prints '-', never a false 0.
       if (data.fieldGun) {
         const texts = bindInfantry(data).texts;
@@ -845,9 +845,7 @@ function checkEquipment(
 /**
  * Registers the whole-family record-sheet parity test for one family. The six
  * per-family catalogRecordSheets.<family>.test.ts files call this so each
- * family is its own Jest file (and snapshot file); the describe/test names are
- * identical to the former single catalogRecordSheets.test.ts, so the committed
- * snapshot entries carry over unchanged.
+ * family is its own Jest file (and snapshot file).
  *
  * `part`/`parts` split one family's index into `parts` interleaved slices
  * (index % parts === part, as in realCatalog.consumer.support) so the largest

@@ -14,7 +14,7 @@ export {
   calculatePathMovementCost,
 } from './calculations';
 export type { IMovementCostContext } from './calculations';
-export { movementModeForPath, movementModeForRange } from './mode';
+export { movementModeForPath } from './mode';
 export {
   resolveRuntimeMovementCapability,
   runtimeUnitHeightForMovement,

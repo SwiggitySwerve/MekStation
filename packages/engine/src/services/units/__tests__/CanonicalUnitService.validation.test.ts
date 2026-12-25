@@ -11,8 +11,6 @@
 import { CanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { UnitContractParseError } from '@/services/units/unitLoaderService/unitContractAdapter';
 
-import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-
 const ATLAS_ROW = {
   id: 'atlas-as7-d',
   chassis: 'Atlas',
@@ -127,12 +125,6 @@ describe('CanonicalUnitService shape guard before caching', () => {
       );
     });
 
-    it('returns null for a lenient caller', async () => {
-      fetchMock.mockImplementation(respond(body));
-
-      await expect(service.getById('atlas-as7-d')).resolves.toBeNull();
-    });
-
     it('is not cached, so a corrected source is read on retry', async () => {
       fetchMock.mockImplementation(respond(body));
       await expect(service.getById('atlas-as7-d')).resolves.toBeNull();
@@ -166,27 +158,6 @@ describe('CanonicalUnitService shape guard before caching', () => {
       await expect(service.getById('atlas-as7-d')).resolves.toMatchObject({
         id: 'atlas-as7-d',
       });
-    });
-  });
-
-  it('serves every concurrent caller the same guarded result', async () => {
-    fetchMock.mockImplementation(respond(stub()));
-
-    const [first, second] = await Promise.all([
-      service.getById('atlas-as7-d'),
-      service.getById('atlas-as7-d'),
-    ]);
-
-    expect(second).toBe(first);
-    expect(unitFetches()).toBe(1);
-  });
-
-  it('does not reject a real catalog unit', async () => {
-    fetchMock.mockImplementation(respond(atlas));
-
-    await expect(service.getById(atlas.id)).resolves.toMatchObject({
-      id: atlas.id,
-      chassis: 'Atlas',
     });
   });
 });

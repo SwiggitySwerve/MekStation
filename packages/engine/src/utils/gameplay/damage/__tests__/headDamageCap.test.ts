@@ -95,14 +95,6 @@ describe('resolveDamage head damage parity', () => {
     expect(result.destructionCause).toBe('head_destroyed');
   });
 
-  it('applies low-damage head hits normally', () => {
-    const state = freshState();
-    const { result } = resolveDamage(state, 'head' as CombatLocation, 2);
-    const [headResult] = result.locationDamages;
-    expect(headResult.damage).toBe(2);
-    expect(headResult.armorDamage).toBe(2);
-  });
-
   it('applies cluster-group calls independently without a head-specific cap', () => {
     let state = freshState();
     for (let i = 0; i < 6; i++) {

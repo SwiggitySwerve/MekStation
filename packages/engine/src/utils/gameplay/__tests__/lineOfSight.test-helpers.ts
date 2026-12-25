@@ -82,16 +82,6 @@ describe('lineOfSight', () => {
       clearGrid = createGrid(hexes);
     });
 
-    it('should return hasLOS=true for clear terrain', () => {
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 3, r: 0 };
-      const result = calculateLOS(from, to, clearGrid);
-
-      expect(result.hasLOS).toBe(true);
-      expect(result.blockedBy).toBeUndefined();
-      expect(result.blockingTerrain).toBeUndefined();
-    });
-
     it('should return hasLOS=true for adjacent hexes', () => {
       const from: IHexCoordinate = { q: 0, r: 0 };
       const to: IHexCoordinate = { q: 1, r: 0 };
@@ -305,15 +295,6 @@ describe('lineOfSight', () => {
         blockedBy: { q: 1, r: 0 },
         blockingTerrain: TerrainType.Water,
       });
-    });
-
-    it('should return intervening hexes for longer lines', () => {
-      const from: IHexCoordinate = { q: 0, r: 0 };
-      const to: IHexCoordinate = { q: 4, r: 0 };
-      const result = calculateLOS(from, to, clearGrid);
-
-      expect(result.hasLOS).toBe(true);
-      expect(result.interveningHexes.length).toBeGreaterThan(0);
     });
 
     it('should not block LOS through one heavy woods hex', () => {

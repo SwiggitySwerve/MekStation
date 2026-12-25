@@ -10,7 +10,7 @@ import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { GameEventType } from '@/types/gameplay';
-import { normalizeLocation } from '@/utils/gameplay/criticalHitResolution/manifest';
+import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { type D6Roller, roll2d6 } from '@/utils/gameplay/diceTypes';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import { applyEvent } from '@/utils/gameplay/gameState';
@@ -97,7 +97,7 @@ export function applyRunnerCombatLog(
 function onTorsoSlots(event: IGameEvent): IGameEvent {
   if (event.type !== GameEventType.CriticalHitResolved) return event;
   const payload = event.payload as ICriticalHitResolvedPayload;
-  const location = normalizeLocation(payload.location as CombatLocation);
+  const location = getFrontCombatLocation(payload.location as CombatLocation);
   return { ...event, payload: { ...payload, location } };
 }
 

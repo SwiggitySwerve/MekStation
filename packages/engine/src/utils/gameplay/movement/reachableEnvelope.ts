@@ -20,7 +20,7 @@ import {
 } from './calculations';
 import { pilotMovementFacts } from './costContext';
 import { GroundSearchCache } from './groundSearchCache';
-import { movementModeForRange } from './mode';
+import { movementModeForPath } from './mode';
 import { movementReserve } from './movementReserve';
 import { movingOnRefusal } from './movingOnAfterFall';
 import { compareRangeHexes } from './rangeHexProjection';
@@ -101,7 +101,7 @@ function reachableCandidateRange(input: {
   readonly ruleOptions: IMovementProjectionRuleOptions;
   readonly mp: number;
 }): number {
-  const projectionMovementMode = movementModeForRange(
+  const projectionMovementMode = movementModeForPath(
     input.mpType,
     input.capability,
   );

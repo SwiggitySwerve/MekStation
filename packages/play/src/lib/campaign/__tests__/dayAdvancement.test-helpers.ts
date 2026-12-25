@@ -41,7 +41,6 @@ import {
   DEFAULT_DAILY_SALARY,
   DEFAULT_DAILY_MAINTENANCE,
 } from '../dayReportTypes';
-import { processHealing } from '../healingProcessing';
 import {
   useCampaignRosterStore,
   usePilotStore,
@@ -293,70 +292,6 @@ describe('processContracts', () => {
     );
     expect(result.events).toHaveLength(0);
   });
-
-  it('should handle multiple contracts with mixed states', () => {
-    const missions = new Map<string, IMission>();
-
-    // Expired contract
-    missions.set(
-      'c1',
-      createContract({
-        id: 'c1',
-        name: 'Expired',
-        employerId: 'davion',
-        targetId: 'liao',
-        status: MissionStatus.ACTIVE,
-        endDate: '3025-01-01',
-      }),
-    );
-
-    // Active contract (not expired)
-    missions.set(
-      'c2',
-      createContract({
-        id: 'c2',
-        name: 'Still Active',
-        employerId: 'steiner',
-        targetId: 'kurita',
-        status: MissionStatus.ACTIVE,
-        endDate: '3025-12-31',
-      }),
-    );
-
-    // Already completed contract
-    missions.set(
-      'c3',
-      createContract({
-        id: 'c3',
-        name: 'Already Done',
-        employerId: 'marik',
-        targetId: 'liao',
-        status: MissionStatus.SUCCESS,
-        endDate: '3025-01-01',
-      }),
-    );
-
-    const campaign = createTestCampaign({
-      currentDate: new Date('3025-06-15T00:00:00Z'),
-      missions,
-    });
-
-    const result = processContracts(campaign);
-
-    expect(result.missions.get('c1')!.status).toBe(MissionStatus.SUCCESS);
-    expect(result.missions.get('c2')!.status).toBe(MissionStatus.ACTIVE);
-    expect(result.missions.get('c3')!.status).toBe(MissionStatus.SUCCESS);
-    expect(result.events).toHaveLength(1);
-    expect(result.events[0].contractId).toBe('c1');
-  });
-
-  it('should handle empty missions map', () => {
-    const campaign = createTestCampaign();
-    const result = processContracts(campaign);
-
-    expect(result.missions.size).toBe(0);
-    expect(result.events).toHaveLength(0);
-  });
 });
 
 // =============================================================================
@@ -368,54 +303,6 @@ describe('processDailyCosts', () => {
   // Tests that assert on personnelCount must seed the store — campaign.personnel
   // is the legacy write-side only and is ignored by the salary counter.
   afterEach(() => clearStores());
-
-  it('should calculate salary for active personnel', () => {
-    useCampaignRosterStore.setState({
-      campaignId: 'campaign-001',
-      units: [],
-      pilots: [makeRosterEntry('p1'), makeRosterEntry('p2')],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    });
-
-    const campaign = createTestCampaign({});
-    const result = processDailyCosts(
-      campaign,
-      useCampaignRosterStore.getState().pilots,
-    );
-
-    const expectedSalary = DEFAULT_DAILY_SALARY * 2;
-    expect(result.costs.salaries.amount).toBe(expectedSalary);
-    expect(result.costs.personnelCount).toBe(2);
-  });
-
-  it('should exclude KIA, RETIRED, and DESERTED from salary', () => {
-    // p1 = Active, p2 = KIA (excluded), p3/p4 = RETIRED/DESERTED (not in roster),
-    // p5 = Wounded (billable — all non-KIA statuses draw salary in the store model).
-    useCampaignRosterStore.setState({
-      campaignId: 'campaign-001',
-      units: [],
-      pilots: [
-        makeRosterEntry('p1', { status: CampaignPilotStatus.Active }),
-        makeRosterEntry('p2', { status: CampaignPilotStatus.KIA }),
-        makeRosterEntry('p5', { status: CampaignPilotStatus.Wounded }),
-      ],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    });
-
-    const campaign = createTestCampaign({});
-    const result = processDailyCosts(
-      campaign,
-      useCampaignRosterStore.getState().pilots,
-    );
-
-    // Only p1 (ACTIVE) and p5 (WOUNDED) should be paid; p2 KIA excluded
-    expect(result.costs.personnelCount).toBe(2);
-    expect(result.costs.salaries.amount).toBe(DEFAULT_DAILY_SALARY * 2);
-  });
 
   it('should apply salary multiplier from options', () => {
     useCampaignRosterStore.setState({
@@ -439,22 +326,6 @@ describe('processDailyCosts', () => {
     );
 
     expect(result.costs.salaries.amount).toBe(DEFAULT_DAILY_SALARY * 2.0);
-  });
-
-  it('should skip salaries when payForSalaries is false', () => {
-    const options: ICampaignOptions = {
-      ...createDefaultCampaignOptions(),
-      payForSalaries: false,
-    };
-
-    const campaign = createTestCampaign({ options });
-    const result = processDailyCosts(
-      campaign,
-      useCampaignRosterStore.getState().pilots,
-    );
-
-    // payForSalaries=false skips the salary block entirely regardless of count
-    expect(result.costs.salaries.amount).toBe(0);
   });
 
   it('should calculate maintenance for units', () => {

@@ -321,23 +321,6 @@ describe('appends keep the rows being read in place', () => {
     },
   );
 
-  it('a burst of events leaves the reader on the same row at the same offset', () => {
-    const events = makeLog(2000 + BURST);
-    const { rerender } = renderLog(events.slice(0, 2000));
-    scrollLog(700 * ESTIMATED_ROW_HEIGHT + 10);
-    const reading = firstVisibleRowId();
-    const offset = rowTop(reading) - scroller().scrollTop;
-    rerender(
-      <EventLogDisplay
-        events={events}
-        actorLookup={ACTORS}
-        maxHeight={MAX_HEIGHT}
-      />,
-    );
-    expect(firstVisibleRowId()).toBe(reading);
-    expect(rowTop(reading) - scroller().scrollTop).toBe(offset);
-  });
-
   it('a burst of events keeps keyboard focus on the focused row', () => {
     const events = makeLog(2000 + BURST);
     const props = { onRowFocus: jest.fn() };

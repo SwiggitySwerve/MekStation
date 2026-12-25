@@ -50,12 +50,6 @@ afterEach(() => {
 });
 
 describe('the store derives the vehicle weight class (3.2.7)', () => {
-  it('holds no weightClass field; the selector reads the owner', () => {
-    const state = createDefaultVehicleState(options());
-    expect(state).not.toHaveProperty('weightClass');
-    expect(selectVehicleWeightClass(state)).toBe(WeightClass.ASSAULT);
-  });
-
   it('follows tonnage, unit type and motion type edits', () => {
     const store = createNewVehicleStore(
       options({

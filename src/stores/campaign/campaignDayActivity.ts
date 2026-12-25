@@ -115,8 +115,9 @@ export function emitBattleActivityEntries(
   campaign: ICampaign,
   events: readonly IDayEvent[],
 ): void {
+  const entries: IActivityLogEntry[] = [];
   const append = (entry: IActivityLogEntry) =>
-    write({
+    entries.push({
       ...entry,
       campaignId: campaign.id,
       campaignDate: campaign.currentDate.toISOString().slice(0, 10),
@@ -139,6 +140,7 @@ export function emitBattleActivityEntries(
     useCampaignRosterStore.getState().units,
     causeOf,
   );
+  write(...entries);
 }
 
 function emitDailyCostEntry(

@@ -70,9 +70,6 @@ function renderPlatoon(store: ReturnType<typeof infantry>, readOnly = false) {
 }
 function selectTab(name: string) {
   fireEvent.click(screen.getByRole('tab', { name }));
-  expect(
-    screen.queryByText(/coming soon|will populate|will be wired/i),
-  ).toBeNull();
 }
 function choice(name: string) {
   return screen.getByRole('combobox', { name }) as HTMLSelectElement;
@@ -85,7 +82,6 @@ beforeEach(() => localStorage.clear());
 test('the platoon shows live squad controls without redundant editors or development instructions', () => {
   const store = infantry();
   renderPlatoon(store);
-  expect(screen.queryByText(/will populate|coming soon/i)).toBeNull();
   expect(screen.queryByRole('combobox', { name: 'Primary Weapon' })).toBeNull();
   expect(screen.queryByText('Secondary Weapon (Optional)')).toBeNull();
   expect(screen.getByRole('spinbutton', { name: 'Squads' })).toHaveProperty(

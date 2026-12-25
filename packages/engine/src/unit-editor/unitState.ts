@@ -1,7 +1,6 @@
 import type { IMechBVContext } from '@/services/construction/editableMechProjection';
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
-import type { IEquipmentItem } from '@/types/equipment';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { IMechCrewSeat } from '@/types/pilot/MechCrewSeats';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
@@ -53,10 +52,7 @@ import { calculateEngineRating } from '@/utils/construction/engineCalculations';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { generateUUID } from '@/utils/uuid';
 
-import type {
-  AddEquipmentAtLocationResult,
-  UnitEquipmentActions,
-} from './unitEquipmentTypes';
+import type { UnitEquipmentActions } from './unitEquipmentTypes';
 import type { ILibrarySaveReceipt } from './unitSaveState';
 
 import { MECH_DESIGN_YEAR } from './unitTemplates';
@@ -324,7 +320,7 @@ export interface UnitState {
 /**
  * Actions available on a unit store
  */
-export interface UnitActions {
+export interface UnitActions extends UnitEquipmentActions {
   // Identity
   setName: (name: string) => void;
   setChassis: (chassis: string) => void;
@@ -404,23 +400,6 @@ export interface UnitActions {
   autoAllocateArmor: () => void;
   maximizeArmor: () => void;
   clearAllArmor: () => void;
-
-  // Equipment
-  addEquipment: (item: IEquipmentItem) => string;
-  addEquipmentAtLocation: (
-    item: IEquipmentItem,
-    location: MechLocation,
-  ) => AddEquipmentAtLocationResult;
-  removeEquipment: (instanceId: string) => void;
-  updateEquipmentLocation: UnitEquipmentActions['updateEquipmentLocation'];
-  bulkUpdateEquipmentLocations: UnitEquipmentActions['bulkUpdateEquipmentLocations'];
-  clearEquipmentLocation: (instanceId: string) => void;
-  setEquipmentRearMounted: (instanceId: string, isRearMounted: boolean) => void;
-  linkAmmo: (
-    weaponInstanceId: string,
-    ammoInstanceId: string | undefined,
-  ) => void;
-  clearAllEquipment: () => void;
 
   // Metadata
   markModified: (modified?: boolean) => void;

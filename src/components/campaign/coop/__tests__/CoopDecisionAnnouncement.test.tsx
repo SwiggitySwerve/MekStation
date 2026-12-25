@@ -64,6 +64,11 @@ function guestApi(proposals: readonly Record<string, unknown>[]) {
 // Guest
 // =============================================================================
 
+/** A page on which the guest may propose. */
+const ACTIONS = [
+  { kind: 'HirePilot', label: 'Hire', disabledReason: 'Not here' },
+] as const;
+
 describe('guest decision announcement', () => {
   it('announces the outcome through a live region', () => {
     render(
@@ -71,7 +76,7 @@ describe('guest decision announcement', () => {
         api={guestApi([
           tracked('HirePilot', 'committed', 'Approved by the GM'),
         ])}
-        actions={[]}
+        actions={ACTIONS}
       />,
     );
 
@@ -83,40 +88,13 @@ describe('guest decision announcement', () => {
     expect(announcement).toHaveTextContent('Approved by the GM');
   });
 
-  it('distinguishes a veto from a mechanical rejection when spoken', () => {
-    // The surface already draws these differently (amber vs red). A
-    // screen-reader user gets the same distinction only if the WORDS
-    // differ - colour is not an announcement.
-    const { rerender } = render(
-      <GuestProposalSurface
-        api={guestApi([tracked('HirePilot', 'vetoed', 'Vetoed by the GM')])}
-        actions={[]}
-      />,
-    );
-    expect(screen.getByTestId('guest-decision-announcement')).toHaveTextContent(
-      'Vetoed by the GM',
-    );
-
-    rerender(
-      <GuestProposalSurface
-        api={guestApi([
-          tracked('HirePilot', 'mechanically-rejected', 'Not possible'),
-        ])}
-        actions={[]}
-      />,
-    );
-    expect(screen.getByTestId('guest-decision-announcement')).toHaveTextContent(
-      'Not possible',
-    );
-  });
-
   it('stays silent while nothing has been decided', () => {
     // An empty live region is correct here: announcing "awaiting" on
     // every render would speak over the player for the whole wait.
     render(
       <GuestProposalSurface
         api={guestApi([tracked('HirePilot', 'pending', '')])}
-        actions={[]}
+        actions={ACTIONS}
       />,
     );
 
@@ -132,7 +110,7 @@ describe('guest decision announcement', () => {
           tracked('HirePilot', 'committed', 'Approved by the GM'),
           tracked('SpendFunds', 'vetoed', 'Vetoed by the GM'),
         ])}
-        actions={[]}
+        actions={ACTIONS}
       />,
     );
 

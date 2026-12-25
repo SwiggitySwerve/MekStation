@@ -62,9 +62,13 @@ export function getDefaultMatchStore(): IMatchStore {
   const registry = getGlobalMatchStoreRegistry();
   let store = registry[MATCH_STORE_SINGLETON_KEY];
   if (!store) {
-    store = shouldUseDurableStore()
-      ? new DurableMatchStore()
-      : new InMemoryMatchStore();
+    if (shouldUseDurableStore()) {
+      const durable = new DurableMatchStore();
+      process.once('exit', durable.close);
+      store = durable;
+    } else {
+      store = new InMemoryMatchStore();
+    }
     registry[MATCH_STORE_SINGLETON_KEY] = store;
   }
   return store;
