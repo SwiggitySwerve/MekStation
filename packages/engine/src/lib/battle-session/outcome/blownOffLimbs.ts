@@ -53,7 +53,7 @@ export function blownOffLimbs({
     }),
   );
   const off = new Map<string, Map<string, IBlownOffLimb>>();
-  /** The slots hit since the unit last took damage, which is what cost it. */
+  /** The slots hit since the unit last took damage. */
   const hits = new Map<string, { location: string; sequence: number }[]>();
   /** The location has these points now, so it is on the unit or destroyed. */
   const set = (unitId: string, location: string, points: IPoints): void => {
@@ -90,7 +90,8 @@ export function blownOffLimbs({
       const left = limb && held.get(loss.unitId)?.get(limb);
       if (limb && left && left.structure > 0) {
         const limbs = off.get(loss.unitId) ?? new Map<string, IBlownOffLimb>();
-        const slotHits = (hits.get(loss.unitId) ?? [])
+        // An arm that goes with its side torso has none of its slots hit.
+        const slotHits = (loss.blownOff ? (hits.get(loss.unitId) ?? []) : [])
           .filter(({ location }) => location === limb)
           .map(({ sequence: at }) => at);
         off.set(loss.unitId, limbs.set(limb, { ...left, slotHits }));
