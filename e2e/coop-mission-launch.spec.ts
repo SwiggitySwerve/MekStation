@@ -310,7 +310,7 @@ test('a guest learns of a hidden enemy only when the game master reveals it', as
     const setting = host.getByTestId('coop-mission-hidden');
     await setting.locator('summary').click();
     await setting.getByRole('combobox').selectOption('identified');
-    await expect(setting).toContainText('cannot be corrected or rewound');
+    await expect(setting).toContainText('cannot be rewound');
     await setting.scrollIntoViewIfNeeded();
     await both(host, 'launch');
 

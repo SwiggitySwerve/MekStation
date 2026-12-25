@@ -250,7 +250,7 @@ export const MOVEMENT_RULES = {
       retreatEdge: 'contact',
       turn: 'contact',
     } satisfies Record<keyof IUnitRetreatedPayload, Field>),
-    leaves: true,
+    leaves: () => true,
   } as IRule,
   [GameEventType.StealthArmorSwitched]: orderRule({
     unitId: 'owner',
