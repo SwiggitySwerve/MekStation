@@ -46,6 +46,7 @@ describe('machine idle process boundary', () => {
     ['Next start', row(10, 'node node_modules/next/dist/bin/next start')],
     ['Next image', row(10, 'next-server (v16.0.0)', 'next-server')],
     ['standalone server', server],
+    ['npm start', row(10, 'node scripts/next/start-standalone.mjs')],
     ['repository server', row(10, 'node server.js')],
     [
       'absolute repository server',

@@ -20,6 +20,8 @@ const nativeOutputs = nativeModules.map(({ name, runtimeBinding }) => {
 export const deploymentTraceExcludes = [
   // Never trace a previous desktop build or its caches back into the image.
   './desktop/{dist,release,release-test,.tmp,.electron-cache,.electron-native-cache}{,/**/*}',
+  // Saves of whoever builds here; Next traced their `-wal` files into the image.
+  './{data,simulation-reports}{,/**/*}',
   // Hydration owns the complete public copy; avoid tracing it for every route.
   './public/**/*',
   '**/*.nft.json',
