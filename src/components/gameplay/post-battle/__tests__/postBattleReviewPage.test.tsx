@@ -13,6 +13,7 @@ import React from 'react';
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
 import PostBattleReviewPage from '@/pages/gameplay/games/[id]/review';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -529,5 +530,104 @@ describe('PostBattleReviewPage — salvage and repairs before the day advances',
       "the host's campaign decides",
     );
     expect(usePilotStore.getState().pilots).toEqual([]);
+  });
+});
+
+describe('PostBattleReviewPage — while the browser storage is full', () => {
+  let saveDown: boolean;
+  let record: { version: number; body: Record<string, unknown> } | null;
+
+  beforeEach(() => {
+    localStorage.clear();
+    useCampaignPersistenceStore.getState().reset();
+    resetCampaignStore();
+    routerPush.mockReset();
+    saveDown = false;
+    record = null;
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => {
+      const answer = (status: number, body: unknown) =>
+        ({
+          ok: status < 300,
+          status,
+          json: async () => JSON.parse(JSON.stringify(body)),
+        }) as Response;
+      if (!String(url).startsWith('/api/campaigns/')) return answer(404, {});
+      if (saveDown) throw new TypeError('network down');
+      if (init?.method !== 'PUT')
+        return record ? answer(200, record) : answer(404, {});
+      const { envelope } = JSON.parse(String(init.body));
+      record = { ...envelope, version: (record?.version ?? 0) + 1 };
+      return answer(200, record);
+    });
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    useCampaignPersistenceStore.getState().reset();
+  });
+
+  const fillStorage = (): jest.SpyInstance =>
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('exceeded the quota', 'QuotaExceededError');
+    });
+
+  async function savedCampaignWithResult() {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Review Full', 'mercenary');
+    store.getState().enqueueOutcome(makeOutcome());
+    await useCampaignPersistenceStore.getState().saveCampaign();
+    return store;
+  }
+
+  it('applies the outcome once the server has it', async () => {
+    await savedCampaignWithResult();
+    fillStorage();
+    render(<PostBattleReviewPage />);
+
+    fireEvent.click(screen.getByTestId('apply-outcome-cta'));
+
+    await waitFor(() => expect(routerPush).toHaveBeenCalledTimes(1));
+    expect(record?.body.processedBattleIds).toEqual(['match-001']);
+  });
+
+  it('says why nothing was applied and what to do, then applies it once', async () => {
+    const store = await savedCampaignWithResult();
+    const before = store.getState().campaign;
+    const full = fillStorage();
+    saveDown = true;
+    render(<PostBattleReviewPage />);
+
+    fireEvent.click(screen.getByTestId('apply-outcome-cta'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /outcome was not applied.*storage is full.*network down.*Nothing was changed.*make room/,
+    );
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(store.getState().campaign).toBe(before);
+    expect(store.getState().reviewReady('match-001')).toBe(true);
+
+    full.mockRestore();
+    saveDown = false;
+    fireEvent.click(screen.getByTestId('retry-application-cta'));
+    await waitFor(() => expect(routerPush).toHaveBeenCalledTimes(1));
+    expect(store.getState().processedBattleIds).toEqual(['match-001']);
+  });
+
+  it('asks the server for a result this browser does not have', async () => {
+    await savedCampaignWithResult();
+    // The browser's copy is from before the battle.
+    const stored = JSON.parse(localStorage.getItem('campaign-store')!);
+    stored.state.campaign.pendingBattleOutcomes = [];
+    stored.state.cachedCampaignKey.revision -= 1;
+    localStorage.setItem('campaign-store', JSON.stringify(stored));
+    const kept = localStorage.getItem('campaign-store')!;
+    useCampaignPersistenceStore.getState().reset();
+    resetCampaignStore();
+    localStorage.setItem('campaign-store', kept);
+    useCampaignStore();
+    fillStorage();
+
+    render(<PostBattleReviewPage />);
+
+    expect(await screen.findByTestId('apply-outcome-cta')).toBeEnabled();
   });
 });

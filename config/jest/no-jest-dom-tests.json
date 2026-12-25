@@ -4604,6 +4604,7 @@
   "src/stores/__tests__/victory-spec-coverage.test.ts",
   "src/stores/campaign/__tests__/activityCausedBy.test.ts",
   "src/stores/campaign/__tests__/appliedOnMigration.test.ts",
+  "src/stores/campaign/__tests__/battleResultFullStorage.test.ts",
   "src/stores/campaign/__tests__/campaignBattleUnitManifests.test.ts",
   "src/stores/campaign/__tests__/campaignBayActions.test.ts",
   "src/stores/campaign/__tests__/campaignBaySelectors.test.ts",
