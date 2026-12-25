@@ -58,6 +58,12 @@ const AERO_FIELDS = {
     fieldLabel: 'Armor Tonnage',
     selector: '[data-testid="aerospace-armor-tonnage-input"]',
   },
+  equipment: {
+    tabId: 'equipment',
+    tabLabel: 'Equipment',
+    fieldLabel: 'Mounted equipment',
+    selector: '[data-testid^="aerospace-equipment-remove-"]',
+  },
 } as const satisfies Record<string, IFamilyBuildField>;
 
 const ROUTES: Readonly<
@@ -104,6 +110,11 @@ const ROUTES: Readonly<
     field: AERO_FIELDS.crew,
     category: ValidationCategory.CONSTRUCTION,
     suggestion: 'Adjust crew or quarters.',
+  },
+  'VAL-AERO-NETWORK': {
+    field: AERO_FIELDS.equipment,
+    category: ValidationCategory.EQUIPMENT,
+    suggestion: 'Remove one of the C3 systems.',
   },
 };
 
