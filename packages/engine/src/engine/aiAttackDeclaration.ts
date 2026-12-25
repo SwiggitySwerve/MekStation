@@ -4,7 +4,7 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
-import { plannedTurnOrders } from '@/simulation/ai/AISwitchedGear';
+import { plannedShotOrders } from '@/simulation/ai/AISwitchedGear';
 import { selectPrimaryWeaponAttackTargetId } from '@/utils/gameplay/attackTargets';
 import { equipmentSwitchedEvent } from '@/utils/gameplay/equipmentSwitch';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
@@ -115,8 +115,8 @@ export function declareAuthoritativeAIAttack(input: {
     );
   const session = sessionWithOptionalRules(input.session, optionalRules);
   const { secondaryFacing, frontTurretFacing } = attackEvent.payload;
-  // A battle that gives no gear orders of its own has turned nothing yet.
-  const held = plannedTurnOrders(attackEvent).reduce((log, order) => {
+  // A battle that gives no gear orders of its own has turned and loaded nothing yet.
+  const held = plannedShotOrders(attackEvent).reduce((log, order) => {
     const event = equipmentSwitchedEvent(
       log,
       attackerId,

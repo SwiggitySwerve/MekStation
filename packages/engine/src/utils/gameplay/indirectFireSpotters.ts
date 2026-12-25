@@ -240,14 +240,7 @@ export function extractTargetIndirectBeaconStatus(
   gameState: IGameState,
   targetUnitId: string | undefined,
 ): IRepresentedTargetBeaconStatus {
-  if (!targetUnitId) {
-    return {
-      narcMarkedByTeams: [],
-      inarcMarkedByTeams: [],
-      tagDesignated: false,
-    };
-  }
-  const targetUnit = gameState.units[targetUnitId];
+  const targetUnit = targetUnitId ? gameState.units[targetUnitId] : undefined;
   if (!targetUnit) {
     return {
       narcMarkedByTeams: [],

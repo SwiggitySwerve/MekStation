@@ -30,6 +30,8 @@ import React, {
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
+import { usePastEvents } from './effects/pastEvents';
+
 export interface DamageFloaterEntry {
   /** Unique id for React key reconciliation */
   readonly id: string;
@@ -49,7 +51,7 @@ export interface DamageFloaterProps {
   /**
    * Ordered list of damage entries to animate. New entries are
    * detected by id (set difference) and animated; entries that
-   * already animated are not replayed.
+   * already animated, or were past when this mounted, are not replayed.
    */
   entries: readonly DamageFloaterEntry[];
   /** The unit carries a name tag above it, so start below the unit instead. */
@@ -106,7 +108,9 @@ export function DamageFloater({
   const reducedMotion = usePrefersReducedMotion();
   const playhead = useContext(DamagePlayheadContext);
   const [floaters, setFloaters] = useState<readonly ActiveFloater[]>([]);
-  const seen = useRef(new Set<string>());
+  const isPast = usePastEvents();
+  // Null until the first run, which takes over the hits already drawn.
+  const seen = useRef<ReadonlySet<string> | null>(null);
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
 
   useEffect(() => {
@@ -121,7 +125,10 @@ export function DamageFloater({
       playhead === null
         ? entries
         : entries.filter((entry) => entry.id === playhead);
-    const fresh = eligible.filter((entry) => !seen.current.has(entry.id));
+    const before = seen.current;
+    const fresh = eligible.filter(({ id }) =>
+      before ? !before.has(id) : !isPast(id),
+    );
     // Forget hits the playhead moved off, so reaching them again shows them.
     seen.current = new Set(eligible.map((entry) => entry.id));
 
@@ -142,15 +149,16 @@ export function DamageFloater({
         );
       }, index * STAGGER_MS),
     );
-  }, [entries, playhead]);
+  }, [entries, isPast, playhead]);
 
   useEffect(
     () => () => {
       timers.current.forEach(clearTimeout);
       timers.current.clear();
-      seen.current.clear();
+      seen.current = null;
     },
-    [],
+    // Another battle on the same map starts over.
+    [isPast],
   );
 
   // A rewind can undo a hit whose number is still up.

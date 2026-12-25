@@ -22,7 +22,6 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 
-import { isComponentAllowedForTechMode } from './techBaseValidation.compatibility';
 import {
   filterArmorTypes,
   filterCockpitTypes,
@@ -53,7 +52,6 @@ export interface ComponentValidator<T> {
   getValidTypes: (techBase: TechBase) => T[];
   isValid: (value: T, techBase: TechBase) => boolean;
   getDefault: (techBase: TechBase) => T;
-  fallbackDefault: T;
 }
 
 /**
@@ -66,12 +64,9 @@ function createValidator<T>(
   return {
     getValidTypes: filterFn,
     isValid: (value: T, techBase: TechBase) =>
-      isComponentAllowedForTechMode(undefined, techBase, (side) =>
-        filterFn(side).includes(value),
-      ),
+      filterFn(techBase).includes(value),
     getDefault: (techBase: TechBase) =>
       filterFn(techBase)[0] ?? fallbackDefault,
-    fallbackDefault,
   };
 }
 

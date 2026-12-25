@@ -20,8 +20,8 @@
  * `journal` for the same reason a seeded production match would. No
  * hand-built consult, no stubbed head.
  *
- * Fixture modes are explicit: seed in shadow, then exercise the recovery
- * door with mirroring off. The shipped default does not select either.
+ * Fixture modes are explicit: seed with the journal enabled, then exercise
+ * the recovery door with mirroring off.
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -139,7 +139,7 @@ async function seedJournalPathMatch(
 ): Promise<void> {
   await store!.createMatch(META);
   for (const event of events) await store!.appendEvent(MATCH_ID, event);
-  _setCombatJournalAuthorityModeForTests('shadow');
+  _setCombatJournalAuthorityModeForTests('enabled');
   await store!.seedJournalFromInitialEvents!(MATCH_ID, events);
   _setCombatJournalAuthorityModeForTests('off');
 }

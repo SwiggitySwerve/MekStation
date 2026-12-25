@@ -67,7 +67,6 @@ interface IToHitProjectionInput {
   readonly distance: number;
   readonly weapons: readonly IWeaponStatus[];
   readonly targetPartialCover: boolean;
-  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
   readonly targetAirborneTerrainFeatures?: readonly ITerrainFeature[];
   readonly targetTerrainModifier?: IToHitModifierDetail | null;
   readonly interveningTerrainEffects?: readonly ILOSInterveningTerrainEffect[];
@@ -286,7 +285,6 @@ function calculateProjectionToHit(
         ),
   });
   const resolvedTargetTerrainFeatures =
-    input.targetTerrainFeatures ??
     input.targetAirborneTerrainFeatures ??
     terrainFeaturesAt(input.grid, targetUnit.position);
   const targetState = buildWeaponAttackTargetToHitState(
@@ -392,9 +390,7 @@ export function deriveToHitProjection(
       attackerUnit,
       targetUnit,
       targetTerrainModifier,
-      targetTerrainFeatures:
-        input.targetTerrainFeatures ??
-        terrainFeaturesAt(input.grid, targetUnit.position),
+      targetTerrainFeatures: terrainFeaturesAt(input.grid, targetUnit.position),
       interveningTerrainEffects,
       environmentalConditions: input.environmentalConditions,
       weapon: weapons[0],

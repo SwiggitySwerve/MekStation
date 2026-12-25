@@ -192,6 +192,35 @@ describe.each(['snapshot', 'journal'] as const)('%s solo authority', (mode) => {
     expect(executeSoloCampaignCommand(access, edit).selection.revision).toBe(2);
   });
 
+  it('refuses its owner once the saved campaign is a copy of another host', () => {
+    const { access, edit } = prepare();
+    const source = record(id);
+    const setAuthority = (authority: unknown) =>
+      database()
+        .prepare('UPDATE campaigns SET payload=? WHERE id=?')
+        .run(JSON.stringify({ ...source, authority }), id);
+    // Complete, so it reads as a real replica and reaches the source check.
+    setAuthority({
+      role: 'replica',
+      sourceInstanceId: 'another-host',
+      grantId: 'grant-1',
+      scopes: ['campaign'],
+    });
+    const copy = record(id);
+    expect(copy.authority.role).toBe('replica');
+    const refusal = 'Unresolved solo campaign authority';
+    expect(() => readSoloRules(access)).toThrow(refusal);
+    expect(() => executeSoloCampaignCommand(access, edit)).toThrow(refusal);
+    expect(record(id)).toEqual(copy);
+
+    // Nothing but the role stood in the way.
+    setAuthority(source.authority);
+    expect(executeSoloCampaignCommand(access, edit).selection).toEqual({
+      ...off,
+      revision: 2,
+    });
+  });
+
   it('refuses a corrupt authority marker and a missing credential binding', () => {
     const { access, edit } = prepare();
     database()

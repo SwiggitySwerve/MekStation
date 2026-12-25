@@ -88,7 +88,7 @@ export async function admitMatchIntent(
         diagnostic: 'intent-identity-conflict',
       };
     }
-    if (!host.journalAuthority?.enabled) {
+    if (!host.journalAuthority) {
       return {
         kind: 'refused',
         code: 'DUPLICATE_INTENT',
@@ -103,7 +103,7 @@ export async function admitMatchIntent(
   )
     return stale;
   if (
-    host.journalAuthority?.enabled &&
+    host.journalAuthority &&
     (serverCommandPrefix.test(id) ||
       host.store.journalCommandIdTaken?.(host.matchId, id))
   ) {

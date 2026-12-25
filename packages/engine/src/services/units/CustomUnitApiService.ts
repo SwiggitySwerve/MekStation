@@ -83,50 +83,6 @@ export interface IVersionWithData {
 }
 
 /**
- * Custom Unit API Service interface
- */
-export interface ICustomUnitApiService {
-  // CRUD
-  list(): Promise<readonly ICustomUnitIndexEntry[]>;
-  getById(id: string): Promise<IFullUnit | null>;
-  create(
-    unit: IFullUnit,
-    chassis: string,
-    variant: string,
-    notes?: string,
-  ): Promise<ISaveResult>;
-  save(
-    id: string,
-    unit: IFullUnit,
-    notes?: string,
-    baseVersion?: number,
-  ): Promise<ISaveResult>;
-  delete(id: string): Promise<IUnitOperationResult>;
-
-  // Clone naming
-  suggestCloneName(
-    chassis: string,
-    variant: string,
-  ): Promise<ICloneNameSuggestion>;
-
-  // Version management
-  getVersionHistory(id: string): Promise<readonly IVersionMetadata[]>;
-  getVersion(id: string, version: number): Promise<IVersionWithData | null>;
-  revert(
-    id: string,
-    targetVersion: number,
-    notes?: string,
-    baseVersion?: number,
-  ): Promise<IUnitOperationResult>;
-
-  // Export/Import
-  exportUnit(id: string): Promise<ISerializedUnitEnvelope | null>;
-  importUnit(
-    data: ISerializedUnitEnvelope | Record<string, unknown>,
-  ): Promise<ISaveResult>;
-}
-
-/**
  * API base URL
  */
 const API_BASE = '/api/units';
@@ -134,7 +90,7 @@ const API_BASE = '/api/units';
 /**
  * Custom Unit API Service implementation
  */
-export class CustomUnitApiService implements ICustomUnitApiService {
+export class CustomUnitApiService {
   /**
    * List all custom units
    */

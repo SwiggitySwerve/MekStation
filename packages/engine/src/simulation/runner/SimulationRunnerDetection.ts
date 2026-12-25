@@ -75,12 +75,15 @@ export function convertAnomaliesToViolations(
   }));
 }
 
-/** The key-moment context; anti-missile systems are never fired as weapons. */
+/**
+ * The key-moment context, from the state the battle opened with; anti-missile
+ * systems are never fired as weapons.
+ */
 export function buildKeyMomentBattleState(
-  state: IGameState,
+  openingState: IGameState,
   weaponsByUnit: ReadonlyMap<string, readonly IWeapon[]>,
 ): KeyMomentBattleState {
-  const units = Object.values(state.units).map((unit) => ({
+  const units = Object.values(openingState.units).map((unit) => ({
     id: unit.id,
     name: unit.id,
     side: unit.side,

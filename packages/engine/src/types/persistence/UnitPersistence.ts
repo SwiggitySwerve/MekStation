@@ -74,12 +74,10 @@ export interface IVersionRecord extends IVersionEntry {
 /**
  * Version metadata for listing
  */
-export interface IVersionMetadata {
-  readonly version: number;
-  readonly savedAt: string;
-  readonly notes: string | null;
-  readonly revertSource: number | null;
-}
+export type IVersionMetadata = Pick<
+  IVersionEntry,
+  'version' | 'savedAt' | 'notes' | 'revertSource'
+>;
 
 /**
  * Create unit request

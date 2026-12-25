@@ -99,7 +99,7 @@ function fakeFullUnit(id: string, unitType = 'BattleMech'): IFullUnit {
   };
 }
 
-describe('prewarmCatalogBV public report and cache boundaries', () => {
+describe('prewarmCatalogBV public report boundaries', () => {
   afterEach(() => {
     jest
       .mocked(calculateUnitBV)
@@ -113,13 +113,13 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
       .mocked(service.getById)
       .mockRejectedValue(new Error('Missing required BV fact: movement'));
     await expect(
-      prewarmCatalogBV([fixtureEntry('invalid-design')], service, 'test', {
+      prewarmCatalogBV([fixtureEntry('invalid-design')], service, {
         bvReportPath: 'does-not-exist.json',
       }),
     ).rejects.toThrow(/movement/);
   });
 
-  it('reads fresh report values even when index version and count are unchanged', async () => {
+  it('reads the report again on every call', async () => {
     const root = tempRoot();
     const service = unusedCatalogService();
     const first = fixtureEntry('fixture-alpha');
@@ -128,34 +128,28 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
 
     try {
       const reportPath = path.join(root, 'fixture-report.json');
-      const cachePath = path.join(root, 'fixture-cache.json');
 
       writeReport(reportPath, [
         { unitId: first.id, calculatedBV: 101 },
         { unitId: second.id, calculatedBV: 202 },
       ]);
-      const initial = await prewarmCatalogBV(catalog, service, 'catalog-v1', {
+      const initial = await prewarmCatalogBV(catalog, service, {
         bvReportPath: reportPath,
-        cacheFilePath: cachePath,
       });
 
-      expect(initial.fromCache).toBe(false);
       expect(initial.source).toBe('report');
       expect(initial.catalog.map((entry) => entry.bv)).toEqual([101, 202]);
-      expect(fs.existsSync(cachePath)).toBe(false);
 
       writeReport(reportPath, [
         { unitId: first.id, calculatedBV: 303 },
         { unitId: second.id, calculatedBV: 404 },
       ]);
-      const cacheHit = await prewarmCatalogBV(catalog, service, 'catalog-v1', {
+      const reread = await prewarmCatalogBV(catalog, service, {
         bvReportPath: reportPath,
-        cacheFilePath: cachePath,
       });
 
-      expect(cacheHit.fromCache).toBe(false);
-      expect(cacheHit.source).toBe('report');
-      expect(cacheHit.catalog.map((entry) => entry.bv)).toEqual([303, 404]);
+      expect(reread.source).toBe('report');
+      expect(reread.catalog.map((entry) => entry.bv)).toEqual([303, 404]);
 
       expect(service.getById).not.toHaveBeenCalled();
     } finally {
@@ -179,14 +173,13 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
 
     const cwdSpy = jest.spyOn(process, 'cwd').mockReturnValue(root);
     try {
-      const automatic = await prewarmCatalogBV([entry!], service, '1.0.0');
-      expect(automatic.fromCache).toBe(false);
+      const automatic = await prewarmCatalogBV([entry!], service);
       expect(automatic.source).toBe('fallback');
       expect(automatic.populated).toBe(1);
       expect(automatic.skipped).toBe(0);
       expect(automatic.catalog[0].bv).toBe(1897);
 
-      const blankOverride = await prewarmCatalogBV([entry!], service, '1.0.0', {
+      const blankOverride = await prewarmCatalogBV([entry!], service, {
         bvReportPath: '   ',
       });
       expect(blankOverride.source).toBe('fallback');
@@ -230,7 +223,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
     const result = await prewarmCatalogBV(
       [mechTomahawk!, aeroTomahawk!, sampleVehicle!],
       service,
-      '1.0.0',
     );
 
     expect(result.source).toBe('fallback');
@@ -268,7 +260,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
       const bareResult = await prewarmCatalogBV(
         [mechTomahawk, aeroTomahawk],
         service,
-        '1.0.0',
         { bvReportPath: bareReportPath },
       );
 
@@ -285,7 +276,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
       const qualifiedResult = await prewarmCatalogBV(
         [mechTomahawk, aeroTomahawk],
         service,
-        '1.0.0',
         { bvReportPath: qualifiedReportPath },
       );
 
@@ -300,7 +290,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
       const familyFieldResult = await prewarmCatalogBV(
         [mechTomahawk, aeroTomahawk],
         service,
-        '1.0.0',
         { bvReportPath: familyFieldReportPath },
       );
 
@@ -328,7 +317,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
     const result = await prewarmCatalogBV(
       [qualifiedIdEntry, inferredFamilyEntry],
       service,
-      'test',
     );
 
     expect(result.catalog.map((u) => u.bv)).toEqual([420, 420]);
@@ -351,7 +339,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
       const fromReport = await prewarmCatalogBV(
         [fixtureEntry('zero-carcass')],
         reportService,
-        'test',
         { bvReportPath: reportPath },
       );
 
@@ -365,7 +352,7 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
         .mocked(liveService.getById)
         .mockResolvedValue(fakeFullUnit('zero-live'));
       const entry = fixtureEntry('zero-live');
-      const fromLive = await prewarmCatalogBV([entry, entry], liveService, '1');
+      const fromLive = await prewarmCatalogBV([entry, entry], liveService);
 
       expect(fromLive.source).toBe('fallback');
       expect(fromLive.populated).toBe(2);
@@ -388,7 +375,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
       const missingResult = await prewarmCatalogBV(
         [staleMissingEntry],
         missingService,
-        'test',
       );
 
       expect(missingResult.source).toBe('fallback');
@@ -413,7 +399,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
           fixtureEntry('constructor'),
         ],
         missingService,
-        'test',
         { bvReportPath: badReportPath },
       );
 
@@ -440,7 +425,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
           fixtureEntry('inf-unit'),
         ],
         invalidLiveService,
-        'test',
       );
 
       expect(invalidLive.populated).toBe(0);
@@ -463,7 +447,7 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
 
     const inputs = [fixtureEntry('u1'), fixtureEntry('u2'), fixtureEntry('u3')];
     const progressCalls: Array<[number, number]> = [];
-    const result = await prewarmCatalogBV(inputs, service, 'test', {
+    const result = await prewarmCatalogBV(inputs, service, {
       progressEveryN: 2,
       onProgress: (processed, total) => {
         progressCalls.push([processed, total]);
@@ -513,7 +497,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
       const withReport = await prewarmCatalogBV(
         [mechShared, vehicleShared, aliasMech],
         service,
-        'test',
         { bvReportPath: `  ${reportPath}  ` },
       );
 
@@ -524,7 +507,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
       const liveOnly = await prewarmCatalogBV(
         [mechShared, vehicleShared],
         service,
-        'test',
       );
       expect(liveOnly.source).toBe('fallback');
       expect(liveOnly.catalog.map((e) => e.bv)).toEqual([1111, 2222]);

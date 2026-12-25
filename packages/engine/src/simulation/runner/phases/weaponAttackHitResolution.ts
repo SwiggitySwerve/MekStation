@@ -714,30 +714,27 @@ function appendWeaponHitResolvedEvent(
     events: options.events,
     gameId: options.gameId,
     turn: options.turn,
-    payload: buildWeaponHitResolvedPayload(options),
+    payload: {
+      attackerId: options.unitId,
+      targetId: options.targetId,
+      weaponId: options.weaponId,
+      roll: options.attackRoll,
+      toHitNumber: options.toHitNumber,
+      hit: true,
+      location: options.location,
+      damage: options.damage,
+      heat: options.heat,
+      attackerArc: options.firingArc,
+      ...optionalAttackResolvedField('targetHeat', options.targetHeat),
+      ...optionalAttackResolvedField('ammoBinId', options.impBinId),
+      ...optionalAttackResolvedField(
+        'projectileCount',
+        options.projectileCount,
+      ),
+      ...buildWeaponHitEdgePayload(options.hitLocationResult),
+    },
     actorId: options.unitId,
   });
-}
-
-function buildWeaponHitResolvedPayload(
-  options: IAppendWeaponHitResolvedEventInput,
-): IAttackResolvedPayload {
-  return {
-    attackerId: options.unitId,
-    targetId: options.targetId,
-    weaponId: options.weaponId,
-    roll: options.attackRoll,
-    toHitNumber: options.toHitNumber,
-    hit: true,
-    location: options.location,
-    damage: options.damage,
-    heat: options.heat,
-    attackerArc: options.firingArc,
-    ...optionalAttackResolvedField('targetHeat', options.targetHeat),
-    ...optionalAttackResolvedField('ammoBinId', options.impBinId),
-    ...optionalAttackResolvedField('projectileCount', options.projectileCount),
-    ...buildWeaponHitEdgePayload(options.hitLocationResult),
-  };
 }
 
 function buildWeaponHitEdgePayload(

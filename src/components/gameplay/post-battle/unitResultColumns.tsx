@@ -12,10 +12,6 @@ function SideName({ side }: { readonly side: GameSide }): React.ReactElement {
 
 type UnitResultColumn = DataColumn<IPostBattleReport['units'][number]>;
 
-/** Narrow cells and 12 px text on a phone, so that no column is cut off. */
-export const UNIT_RESULT_TABLE_CLASS =
-  'max-sm:text-xs max-sm:[&_:is(td,th)]:px-1';
-
 /** What every unit results table starts with. */
 export const UNIT_RESULT_COLUMNS: readonly UnitResultColumn[] = [
   {
@@ -23,6 +19,7 @@ export const UNIT_RESULT_COLUMNS: readonly UnitResultColumn[] = [
     header: 'Unit',
     cell: (unit) => recordedUnitName(unit.designation),
     className: 'font-medium',
+    rowHeader: true,
   },
   {
     key: 'side',
@@ -40,8 +37,6 @@ export const UNIT_RESULT_COLUMNS: readonly UnitResultColumn[] = [
     header: 'Damage Taken',
     cell: (unit) => unit.damageReceived,
     numeric: true,
-    // A phone has no room for it. Damage and Losses below shows it.
-    className: 'max-sm:hidden',
   },
   { key: 'kills', header: 'Kills', cell: (unit) => unit.kills, numeric: true },
 ];

@@ -40,10 +40,6 @@ import {
 import { battleArmorBVMovement } from './movement';
 import { toBAWeightClass } from './weightClass';
 
-// -----------------------------------------------------------------------------
-// Enum mapping: personnel-facing -> construction-facing
-// -----------------------------------------------------------------------------
-
 /** Preserve claw adaptation identity; only vibro/magnetic claws add anti-Mek BV. */
 function toBAManipulator(m: ManipulatorType): BAManipulator {
   switch (m) {
@@ -58,10 +54,6 @@ function toBAManipulator(m: ManipulatorType): BAManipulator {
       return BAManipulator.NONE;
   }
 }
-
-// -----------------------------------------------------------------------------
-// Public adapter
-// -----------------------------------------------------------------------------
 
 /**
  * Build a `IBattleArmorBVInput` from a `BattleArmorState` snapshot.

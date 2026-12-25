@@ -505,7 +505,7 @@ describe('DELETE /api/multiplayer/history/:id', () => {
 
   it('removes every row and the replay, and the next start is clean', async () => {
     // Mirrored to the event journal, so there is something there to keep.
-    _setCombatJournalAuthorityModeForTests('shadow');
+    _setCombatJournalAuthorityModeForTests('enabled');
     await fight('battle');
     await fight('kept');
     const file = await saveReplay('battle');

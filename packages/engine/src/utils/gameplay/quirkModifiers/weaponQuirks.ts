@@ -6,9 +6,7 @@ import type { IToHitModifierDetail } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
 
-import { WEAPON_QUIRK_IDS } from './catalog';
-
-const NATIVE_IMPROVED_COOLING_ID = 'imp_cooling';
+import { hasQuirk, WEAPON_QUIRK_IDS } from './catalog';
 
 /**
  * Accurate weapon: -1 to-hit.
@@ -91,10 +89,7 @@ export function getWeaponCoolingHeatModifier(
 ): number {
   // MegaMek 48fcb2f64 WeaponMounted.java:167-178 uses independent checks.
   let heat = baseHeat;
-  if (
-    weaponQuirks.includes(WEAPON_QUIRK_IDS.IMPROVED_COOLING) ||
-    weaponQuirks.includes(NATIVE_IMPROVED_COOLING_ID)
-  ) {
+  if (hasQuirk(weaponQuirks, WEAPON_QUIRK_IDS.IMPROVED_COOLING)) {
     heat = Math.max(1, heat - 1);
   }
   if (weaponQuirks.includes(WEAPON_QUIRK_IDS.POOR_COOLING)) heat += 1;

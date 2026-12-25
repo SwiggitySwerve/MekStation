@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import { exportInfantry } from '@/services/conversion/BlkExportServiceCore.exporters';
+import { exportInfantryUnit } from '@/services/conversion/BlkExportInfantry';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { createInfantryHandler } from '@/services/units/handlers/InfantryUnitHandler';
 import { UnitContract } from '@/types/contracts';
@@ -51,7 +51,7 @@ export const identity = (state: InfantryState) => ({
   era: Era.DARK_AGE,
 });
 export function inspected(state: InfantryState) {
-  const exported = exportInfantry(state);
+  const exported = exportInfantryUnit(state);
   if (!exported.success || !exported.content)
     throw new Error(JSON.stringify(exported));
   const document = new BlkParserService().parse(exported.content);

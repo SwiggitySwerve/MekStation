@@ -38,6 +38,7 @@ import { type D6Roller, defaultD6Roller } from './diceTypes';
 import {
   applyMotiveDamageToState,
   computeEffectiveMP,
+  createMotiveDamageState,
   motiveRollModifierForMotionType,
   rollMotiveDamage,
 } from './motiveDamage';
@@ -320,17 +321,7 @@ export function createVehicleCombatState(params: {
     armor: { ...params.armor },
     structure: { ...params.structure },
     destroyedLocations: [],
-    motive: {
-      originalCruiseMP: params.originalCruiseMP,
-      penaltyMP: 0,
-      immobilized: false,
-      sinking: false,
-      turretLocked: false,
-      engineHits: 0,
-      driverHits: 0,
-      commanderHits: 0,
-      crewStunnedPhases: 0,
-    },
+    motive: createMotiveDamageState(params.originalCruiseMP),
     turretLock: { primaryLocked: false, secondaryLocked: false },
     turretType: params.turretType,
     altitude: params.altitude,

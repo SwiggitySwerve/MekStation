@@ -86,12 +86,7 @@ it.each(['battlemechs', 'vehicles', 'aerospace', 'battlearmor', 'protomechs'])(
       );
       if (!type) throw new Error(`Unknown unit type: ${file}`);
       if (!offered.has(type)) {
-        const candidates = service
-          .getBrowserEquipment(type)
-          .filter(
-            (item) =>
-              type !== UnitType.PROTOMECH || isProtoMechCatalogEquipment(item),
-          );
+        const candidates = service.getBrowserEquipment(type);
         offered.set(
           type,
           new Set(

@@ -1,14 +1,11 @@
 import type { IMovementRangeHex, IUnitGameState } from '@/types/gameplay';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
+import { normalizeNonNegativeInteger } from './altitudeControlAccounting';
+
 export interface IPendingConversionMovementCost {
   readonly stepCount: number;
   readonly mpCost: number;
-}
-
-function normalizeNonNegativeInteger(value: number | undefined): number {
-  if (value === undefined || !Number.isFinite(value)) return 0;
-  return Math.max(0, Math.floor(value));
 }
 
 export function pendingConversionMovementCost(

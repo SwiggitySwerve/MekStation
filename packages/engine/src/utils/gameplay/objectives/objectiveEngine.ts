@@ -33,16 +33,6 @@ export function gameSideToObjectiveSide(side: GameSide): ObjectiveSide {
 }
 
 /**
- * Maps an `ObjectiveSide` back onto a `GameSide`. Returns `null` for
- * the `neutral` controller (no winning side).
- */
-function objectiveSideToGameSide(side: ObjectiveSide): GameSide | null {
-  if (side === 'player') return GameSide.Player;
-  if (side === 'opponent') return GameSide.Opponent;
-  return null;
-}
-
-/**
  * True when a unit still occupies a hex for control purposes — it must
  * be alive and not yet withdrawn from the battlefield. A destroyed or
  * retreated unit no longer projects control onto its hex.
@@ -155,9 +145,8 @@ export function advanceObjectiveControl(
   if (contested) {
     nextProgress = 0;
   } else if (controlChanged) {
-    // Control just flipped — the new holder starts a fresh count, but
-    // only counts if it currently occupies the hex this turn.
-    nextProgress = player > 0 || opponent > 0 ? 1 : 0;
+    // Control just flipped — the new holder starts a fresh count.
+    nextProgress = 1;
   } else if (afterControl.controlSide === 'neutral') {
     nextProgress = 0;
   } else {
@@ -234,12 +223,9 @@ function evaluateCapture(
   );
   if (!attackerHoldsAll) return null;
 
-  const winning = objectiveSideToGameSide(ATTACKER_SIDE);
-  if (winning === null) return null;
-
   return {
     decided: true,
-    winningSide: winning,
+    winningSide: GameSide.Player,
     reason: 'objective',
     objectiveType: ScenarioObjectiveType.Capture,
   };
@@ -261,11 +247,9 @@ function evaluateDefend(
     (m) => m.controlSide === ATTACKER_SIDE,
   );
   if (attackerHoldsAll) {
-    const winning = objectiveSideToGameSide(ATTACKER_SIDE);
-    if (winning === null) return null;
     return {
       decided: true,
-      winningSide: winning,
+      winningSide: GameSide.Player,
       reason: 'objective',
       objectiveType: ScenarioObjectiveType.Defend,
     };
@@ -277,11 +261,9 @@ function evaluateDefend(
       (m) => m.controlSide === DEFENDER_SIDE,
     );
     if (defenderHoldsAny) {
-      const winning = objectiveSideToGameSide(DEFENDER_SIDE);
-      if (winning === null) return null;
       return {
         decided: true,
-        winningSide: winning,
+        winningSide: GameSide.Opponent,
         reason: 'objective',
         objectiveType: ScenarioObjectiveType.Defend,
       };
@@ -308,12 +290,9 @@ function evaluateBreakthrough(
   // a single objective hex is the common case.
   const requiredUnits = Math.max(1, ...markers.map((m) => m.holdTurnsRequired));
 
-  const attackerGameSide = objectiveSideToGameSide(ATTACKER_SIDE);
-  if (attackerGameSide === null) return null;
-
   let reached = 0;
   for (const unit of Object.values(state.units)) {
-    if (unit.side !== attackerGameSide) continue;
+    if (unit.side !== GameSide.Player) continue;
     if (!unitOccupiesHexes(unit)) continue;
     if (exitHexKeys.has(coordToKey(unit.position))) reached += 1;
   }
@@ -322,7 +301,7 @@ function evaluateBreakthrough(
 
   return {
     decided: true,
-    winningSide: attackerGameSide,
+    winningSide: GameSide.Player,
     reason: 'objective',
     objectiveType: ScenarioObjectiveType.Breakthrough,
   };
