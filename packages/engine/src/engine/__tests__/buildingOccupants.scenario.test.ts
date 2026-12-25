@@ -402,6 +402,19 @@ describe('the computer against infantry in a building', () => {
     expectReplay(battle);
   });
 
+  it('leaves out the kick where its guns alone bring the building down', () => {
+    const battle = catalogBattle(ATLAS, 1, PLATOON);
+    build(battle, [at(battle, 'target').position], 1, 15);
+    battle.session.runAITurn(GameSide.Player);
+    const [order] = payloads<{ weaponAttacks: { weaponId: string }[] }>(
+      battle,
+      GameEventType.HexAttackDeclared,
+    );
+    const ids = order.weaponAttacks.map(({ weaponId }) => weaponId);
+    expect(ids.length).toBeGreaterThan(1);
+    expect(ids.filter(isStrikeId)).toEqual([]);
+  });
+
   it.each([
     ['its torso', ATLAS, Facing.Southeast],
     ['its turret', 'vehicles/Manticore Heavy Tank', Facing.South],

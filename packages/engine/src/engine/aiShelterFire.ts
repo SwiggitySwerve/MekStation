@@ -256,6 +256,8 @@ function fireAt(
     preview.range,
     board.hexes.get(coordToKey(hex)),
   );
+  /** What each weapon takes off the building on average. */
+  const wear = new Map<string, number>();
   const worthwhile = preview.weapons.flatMap(
     ({ weaponId, weaponName, shot }) => {
       const weapon = weapons.find(({ id }) => id === weaponId);
@@ -287,6 +289,7 @@ function fireAt(
         shot.toHitNumber ?? 0,
         hasGunneryAptitude(unit.abilities),
       );
+      wear.set(weaponId, blow.damage * odds);
       return harm * odds > 0
         ? [{ ...weapon, damage: harm * odds, heat: shot.heat }]
         : [];
@@ -295,7 +298,16 @@ function fireAt(
   const fired =
     botPlayer.withinHeat?.(aimed, ofBestGroup(aimed, worthwhile)) ?? [];
   const guns = fired.map(({ id }) => id);
-  const strike = strikeAt(choice, log, unit.id, board, hex, inside, guns);
+  // A building its own guns bring down is gone before the melee phase.
+  const factor = standingBuildingOf(
+    board.hexes.get(coordToKey(hex))?.terrain,
+  )?.constructionFactor;
+  const falls =
+    factor !== undefined &&
+    guns.reduce((sum, id) => sum + (wear.get(id) ?? 0), 0) >= factor;
+  const strike = falls
+    ? { weaponIds: [], worth: 0 }
+    : strikeAt(choice, log, unit.id, board, hex, inside, guns);
   return {
     weaponIds: [...guns, ...strike.weaponIds],
     worth: fired.reduce((sum, { damage }) => sum + damage, strike.worth),
