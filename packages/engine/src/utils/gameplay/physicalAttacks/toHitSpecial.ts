@@ -13,6 +13,7 @@ import {
   WRECKING_BALL_TO_HIT_MODIFIER,
 } from './constants';
 import { getGrappleAttackToHitModifiers } from './grappleEligibility';
+import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
 import {
   canBrushOffPhysical,
   canBreakGrapplePhysical,
@@ -124,16 +125,31 @@ export function calculateGrappleToHit(
     };
   }
 
-  const actuators = input.componentDamage.actuators;
+  return grappleToHitNumber(input);
+}
+
+/**
+ * The number a grapple needs, legal or not: a chain whip's grapple asks no
+ * legality (GrappleAttackAction.java:93-200). Each arm's actuators count for
+ * that arm alone.
+ */
+export function grappleToHitNumber(
+  input: IPhysicalAttackInput,
+): IPhysicalToHitResult {
+  const works = (arm: 'left' | 'right', actuator: ActuatorType): boolean =>
+    !selectedArmActuatorDown(
+      { ...input, arm, limb: arm === 'left' ? 'leftArm' : 'rightArm' },
+      actuator,
+    );
   const grappleModifiers = getGrappleAttackToHitModifiers({
     grappleSide: selectedGrappleSide(input),
     attackerIsMek: attackerIsMekForGrapple(input),
-    leftUpperArmWorking: !actuators[ActuatorType.UPPER_ARM],
-    leftLowerArmWorking: !actuators[ActuatorType.LOWER_ARM],
-    leftHandWorking: !actuators[ActuatorType.HAND],
-    rightUpperArmWorking: !actuators[ActuatorType.UPPER_ARM],
-    rightLowerArmWorking: !actuators[ActuatorType.LOWER_ARM],
-    rightHandWorking: !actuators[ActuatorType.HAND],
+    leftUpperArmWorking: works('left', ActuatorType.UPPER_ARM),
+    leftLowerArmWorking: works('left', ActuatorType.LOWER_ARM),
+    leftHandWorking: works('left', ActuatorType.HAND),
+    rightUpperArmWorking: works('right', ActuatorType.UPPER_ARM),
+    rightLowerArmWorking: works('right', ActuatorType.LOWER_ARM),
+    rightHandWorking: works('right', ActuatorType.HAND),
     leftArmAesFunctional: input.leftArmAesFunctional,
     rightArmAesFunctional: input.rightArmAesFunctional,
     attackerHasActiveTsm: attackerHasActiveTsm(input),

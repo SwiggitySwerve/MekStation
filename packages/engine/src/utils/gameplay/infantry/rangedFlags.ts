@@ -1,13 +1,15 @@
 /**
- * Close-range traits absent from the equipment catalog. Each citation is
+ * Infantry weapon traits absent from the equipment catalog. Each citation is
  * pinned to MegaMek 48fcb2f64a1b. Compute.java:1317,1836-1865 tests the
- * flags and crew size. The damage-cap modifier is computed independently.
+ * close-range flags and crew size; InfantryWeaponHandler.java:270-275 reads
+ * F_INF_NONPENETRATING. The damage-cap modifier is computed independently.
  */
 interface IInfantryFireTraits {
   readonly pointBlank?: true;
   readonly encumbered?: true;
   readonly burst?: true;
   readonly tag?: true;
+  readonly nonPenetrating?: true;
 }
 
 const traits: Readonly<Record<string, IInfantryFireTraits>> = {
@@ -48,11 +50,17 @@ const traits: Readonly<Record<string, IInfantryFireTraits>> = {
   'machine-gun-portable-registry': { encumbered: true, burst: true }, // InfantrySupportMGPortableWeapon.java:73,74
   'machine-gun-semi-portable-registry': { encumbered: true, burst: true }, // InfantrySupportMGSemiPortableWeapon.java:73,74,75
   'machine-gun-support-registry': { encumbered: true, burst: true }, // InfantrySupportMGSupportWeapon.java:73,75
+  'ceres-arms-crowdbuster-registry': { nonPenetrating: true }, // InfantryShotgunCeresCrowdbusterWeapon.java:72
+  'needler-pistol-registry': { nonPenetrating: true }, // InfantryPistolNeedlerPistolWeapon.java:71
+  'needler-rifle-m-g-flechette-registry': { nonPenetrating: true }, // InfantryRifleMGFlechetteNeedlerWeapon.java:66
+  'needler-rifle-registry': { nonPenetrating: true }, // InfantryRifleNeedlerWeapon.java:71
+  'needler-rifle-shredder-heavy-registry': { nonPenetrating: true }, // InfantryRifleShredderHeavyNeedlerWeapon.java:73
   'needler-support-firedrake-registry': { encumbered: true }, // InfantrySupportFiredrakeNeedlerWeapon.java:78
   'particle-cannon-semi-portable-registry': { encumbered: true }, // InfantrySupportSemiPortablePPCWeapon.java:76
   'particle-cannon-support-registry': { encumbered: true }, // InfantrySupportHeavyPPCWeapon.java:76
   'plasma-rifle-man-portable-registry': { encumbered: true }, // InfantrySupportPortablePlasmaWeapon.java:74,79
-  'stunstick-registry': { pointBlank: true }, // InfantryArchaicStunstickWeapon.java:72
+  'sonic-stunner-registry': { nonPenetrating: true }, // InfantryPistolSonicStunnerWeapon.java:72
+  'stunstick-registry': { pointBlank: true, nonPenetrating: true }, // InfantryArchaicStunstickWeapon.java:72
   'support-laser-er-heavy-clan-registry': { encumbered: true }, // InfantrySupportClanERHeavyLaserWeapon.java:76
   'support-laser-er-is-registry': { encumbered: true }, // InfantrySupportERLaserWeapon.java:76
   'support-laser-er-semi-portable-registry': { encumbered: true }, // InfantrySupportClanSemiPortableERLaserWeapon.java:76
@@ -61,6 +69,7 @@ const traits: Readonly<Record<string, IInfantryFireTraits>> = {
   'support-laser-semi-portable-registry': { encumbered: true }, // InfantrySupportSemiPortableLaserWeapon.java:75
   'support-ppc-snub-nose-registry': { encumbered: true }, // InfantrySupportSnubNoseSupportPPCWeapon.java:69
   'support-pulse-laser-registry': { encumbered: true, burst: true }, // InfantrySupportPulseLaserWeapon.java:73,76
+  'tranq-gun-registry': { nonPenetrating: true }, // InfantryPistolTranqGunWeapon.java:71
   'wire-guided-missile-launcher-registry': { encumbered: true }, // InfantrySupportWireGuidedMissileWeapon.java:69
 };
 

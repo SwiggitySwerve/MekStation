@@ -95,8 +95,14 @@ function platoonMovement(
   }
 
   if (vtol) return { walkMP: jumpMP, jumpMP: 0, movementMode: 'vtol' };
+  const wings = support ? { support: true as const } : {};
   if (submarine) {
-    return { walkMP: umu, jumpMP: 0, movementMode: 'submarine' };
+    return {
+      walkMP: umu,
+      jumpMP: 0,
+      movementMode: 'submarine',
+      traits: { wings },
+    };
   }
   const movementMode =
     motion === 'umu'
@@ -108,7 +114,7 @@ function platoonMovement(
     walkMP: walk,
     jumpMP,
     movementMode,
-    ...footTraits(motion, artillery),
+    traits: { ...footTraits(motion, artillery), wings },
   };
 }
 
@@ -120,15 +126,13 @@ function platoonMovement(
 function footTraits(
   motion: string,
   artillery: boolean,
-): Pick<IInfantryMovementPoints, 'traits'> {
+): IInfantryMovementTraits {
   if (motion !== 'foot' && motion !== 'jump') return {};
   const legs = motion === 'foot';
   return {
-    traits: {
-      ...(legs && { legs: true }),
-      abilityMP: legs ? ['pl_masc', 'foot_cav'] : ['foot_cav'],
-      ...(artillery && { maxWalkMP: 1 }),
-    },
+    ...(legs && { legs: true }),
+    abilityMP: legs ? ['pl_masc', 'foot_cav'] : ['foot_cav'],
+    ...(artillery && { maxWalkMP: 1 }),
   };
 }
 
@@ -144,6 +148,7 @@ function beastMovement(motive: string): IInfantryMovementPoints | undefined {
   const traits: IInfantryMovementTraits = {
     ...(mount.movementMode === 'INF_LEG' && { legs: true }),
     mount: beastMountLimits(mount),
+    ...(mount.movementMode !== 'VTOL' && { wings: {} }),
   };
   if (swims && mount.secondaryGroundMP > 0) {
     return {

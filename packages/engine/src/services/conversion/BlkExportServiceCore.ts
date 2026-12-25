@@ -37,6 +37,7 @@ import {
 } from '@/services/core/createSingleton';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
+import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import type {
   ExportableBlkUnit,
@@ -58,12 +59,13 @@ export type { ExportableBlkUnit } from './BlkExportServiceCore.types';
 
 /**
  * The quirks an exported unit has. An infantry, battle armor or ProtoMech editor
- * holds its file's quirks in `librarySource`; the other units hold their own.
+ * holds its own once edited and else its file's in `librarySource`; the other
+ * units hold their own.
  */
 function exportedQuirks(unit: ExportableBlkUnit): ICarriedQuirks {
   if (!('librarySource' in unit)) return unit as ICarriedQuirks;
   return mountedSourceQuirks(
-    unit.librarySource,
+    smallUnitQuirks(unit),
     'fieldGuns' in unit ? unit.fieldGuns : unit.equipment,
   );
 }

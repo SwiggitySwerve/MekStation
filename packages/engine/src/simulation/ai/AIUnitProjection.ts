@@ -7,6 +7,7 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
+import { chainWhipPartnerId } from '@/utils/gameplay/chainWhipHold';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
   iNarcHaywireModifier,
@@ -33,6 +34,7 @@ import {
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit/stateHydration';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { canBurn } from '@/utils/gameplay/unitsInFire';
 import { frontTurretFacingOf } from '@/utils/gameplay/vehicleFiringArc';
 import { turretMayTurn } from '@/utils/gameplay/vehicleTurretLifecycle';
 import {
@@ -119,8 +121,10 @@ export function projectAIUnit(
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
   const haywire = iNarcHaywireModifier(unit);
 
+  const gripPartner = chainWhipPartnerId(unit);
   return {
     unitId: unit.id,
+    ...(gripPartner !== undefined && { chainWhipPartnerId: gripPartner }),
     ...(nativeDamageTargetBlockedReason(unit) && {
       nativeDamageUnavailable: true,
     }),
@@ -192,6 +196,7 @@ export function projectAIUnit(
       ? { destroyedLocations: [...unit.destroyedLocations] }
       : {}),
     unitType: unit.unitType,
+    ...(canBurn(unit) ? { canBurn: true as const } : {}),
     ...(unit.combatState?.kind !== undefined
       ? { combatStateKind: unit.combatState.kind }
       : {}),

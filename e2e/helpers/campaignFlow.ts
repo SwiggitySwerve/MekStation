@@ -127,7 +127,7 @@ export async function createCampaignViaWizard(
       await page.getByTestId('add-pilot-btn').click();
     }
 
-    const unitPilotSelects = page.locator('select');
+    const unitPilotSelects = page.getByLabel(/^Assign pilot to /);
     await expect(unitPilotSelects).toHaveCount(rosterSize);
     for (let index = 0; index < rosterSize; index += 1) {
       await unitPilotSelects.nth(index).selectOption({ index: index + 1 });

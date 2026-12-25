@@ -134,6 +134,7 @@ export interface ICampaignOptions
   readonly unrepairablePartsValueMultiplier?: number;
   readonly cancelledOrderRefundMultiplier?: number;
   readonly allowInnerSpherePurchases?: boolean;
+  readonly publishedRefitsOnly?: boolean;
   readonly clanAcquisitionPenalty?: number;
   readonly innerSphereAcquisitionPenalty?: number;
   readonly maxAcquisitions?: number;
@@ -162,6 +163,15 @@ export interface ICampaignOptions
   readonly contractBattleLossMultiplier?: number;
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
+  readonly repaySalvageOverage?: boolean;
+  readonly useClanSalvageClause?: boolean;
+  /** A running contract makes parts harder or easier to find. */
+  readonly restrictPartsByMission?: boolean;
+  readonly personnelMarketApplicantMultiplier?: number;
+  /** Absent means on, as every offer's length has always been rolled. */
+  readonly variableContractLength?: boolean;
+  /** Light years around the company that contract sides are drawn from. */
+  readonly contractSearchRadius?: number;
   /** Who looks for parts; 'nobody' rolls at fixed odds, as older saves do. */
   readonly partSearchSkill?:
     | 'anyTech'
@@ -172,13 +182,21 @@ export interface ICampaignOptions
   readonly partSearchWaitDays?: number;
   readonly compatibleAmmunition?: boolean;
   readonly noExtinctParts?: boolean;
+  readonly variableTechLevel?: boolean;
   readonly partSearchJumps?: number;
   readonly noClanTradeWithOthers?: boolean;
   readonly reportEveryPlanetSearched?: boolean;
   readonly holdDeliveriesInTransit?: boolean;
   readonly techniciansMaintainInfantry?: boolean;
+  /** Cheaper refits, and maintenance, on planets with a hiring hall. */
+  readonly usePlanetaryCostReductions?: boolean;
+  readonly planetaryCostReductionsOnContract?: boolean;
+  readonly planetaryCostReductionsForMaintenance?: boolean;
+  /** The extra time of a maintenance check, 1 for none to 4. */
+  readonly defaultMaintenanceTime?: number;
   readonly maintenanceCheckModifier?: number;
   readonly maintenanceByQuality?: boolean;
+  readonly useEraMods?: boolean;
   readonly gentleMaintenanceDamage?: boolean;
   readonly logMaintenance?: boolean;
   readonly qualityNamesReversed?: boolean;
@@ -206,6 +224,7 @@ export interface ICampaignOptions
   readonly contractPayBySaleValue?: boolean;
   readonly contractPayDiminishing?: boolean;
   readonly contractPayWithoutInfantry?: boolean;
+  readonly contractPayByUnitType?: boolean;
   readonly battleLossPaysSaleValue?: boolean;
   readonly standingChangesHousing?: boolean;
   readonly standingChangesUnitMarket?: boolean;
@@ -218,6 +237,8 @@ export interface ICampaignOptions
   readonly playWithoutQuirks?: boolean;
   /** Set to let weapons call their shots High, Low, Left or Right. */
   readonly calledShots?: boolean;
+  /** Shots can set woods and buildings on fire. */
+  readonly startingFires?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
   /** The other Core house rules (see `coreRules.ts`), each off unless set. */

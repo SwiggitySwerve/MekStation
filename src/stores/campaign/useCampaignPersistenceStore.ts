@@ -58,7 +58,10 @@ import type {
 } from './campaignSaveState';
 
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
-import { matchesFlushedCopy } from './campaignFlushedCopy';
+import {
+  isSameCampaignContent,
+  matchesFlushedCopy,
+} from './campaignFlushedCopy';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
 import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
@@ -769,6 +772,10 @@ async function putLiveCampaign(
   });
   if (response.status === 409) {
     const { record, conflict } = readConflictBody(await response.json());
+    // Another window saved this very change first: nothing is left to choose.
+    if (record?.body && isSameCampaignContent(envelope.body, record.body)) {
+      return { status: 'saved', record };
+    }
     return { status: 'conflict', conflictServerRecord: record, conflict };
   }
   // 426/422 are the contract-rules reader gate (S1b): a typed refusal that
@@ -868,6 +875,45 @@ function rollbackCoopCampaign(
   dispatchSaveEvent(set, { type: 'coop-rollback-settled' });
 }
 
+/**
+ * A refused write's row can be an earlier write of ours whose answer never
+ * arrived. When the marker proves it, adopt the row's version, leave the copy
+ * dirty and return true; the caller writes again.
+ */
+function adoptOwnRefusingRow(
+  set: PersistenceSet,
+  campaignId: string,
+  refusedBy: SerializedCampaign,
+): boolean {
+  const marker = readPendingWrite();
+  if (!marker || refusedBy.campaignId !== marker.campaignId) return false;
+  const record = migrateClientRecord(refusedBy);
+  const live = readLiveCampaign();
+  const decision = decidePendingWrite({
+    marker,
+    liveCampaignId: live?.id ?? null,
+    liveIsCoop: isCoopCampaign(live),
+    cachedInstanceId: readCachedCampaignKey()?.instanceId ?? null,
+    record,
+    digestOf: () => storedEnvelopeDigest(record),
+    // Never adopt as clean: the refused write is still owed.
+    editedBeforeLoad: true,
+    localCopyMatchesFlush: () => false,
+  });
+  if (decision.kind !== 'keep-local' || !decision.viaFlush) return false;
+  // A flush against this base is decided too: it was this row or it lost.
+  issuedFlush = null;
+  writeCachedCampaignKey(record);
+  dispatchSaveEvent(set, {
+    type: 'pending-write-adopted',
+    campaignId,
+    editSeq: marker.editSeq,
+    record,
+    campaign: deserializeCampaignRecord(record),
+  });
+  return true;
+}
+
 function notifyFailedSave(message: string): void {
   toast({
     message,
@@ -896,7 +942,8 @@ function performSave(
 /**
  * One write of the live campaign at `baseVersion` (after any published load
  * lands). A saved answer is adopted unless a read already adopted a newer
- * row for this campaign; a refusal records the conflict and rolls a co-op
+ * row for this campaign. A refusal by an earlier write of ours is followed by
+ * one more write at its version; any other refusal records the conflict and rolls a co-op
  * campaign back to the server record with a toast; a failure records the
  * error and rolls a co-op campaign back to its last persisted copy.
  */
@@ -904,6 +951,7 @@ async function runSave(
   set: PersistenceSet,
   get: PersistenceGet,
   baseVersionOverride?: number,
+  mayResend = true,
 ): Promise<CampaignPersistenceSaveResult> {
   // A load in flight is about to replace `baseVersion`; writing before it
   // lands sends a version the server has already superseded.
@@ -981,9 +1029,17 @@ async function runSave(
       return { status: 'saved', record: attempt.record };
     }
 
+    if (
+      mayResend &&
+      generation === loadGeneration &&
+      adoptOwnRefusingRow(set, campaignId, attempt.conflictServerRecord)
+    ) {
+      return runSave(set, get, undefined, false);
+    }
+
     noteEditsRefused(campaignId);
 
-    // ONE ATTEMPT. This used to re-`PUT` the same envelope at the version
+    // ONE ATTEMPT against a row not proven ours. This used to re-`PUT` the same envelope at the version
     // the server just reported, which is not a retry - the compare-and-swap
     // was never the thing that failed. It was an overwrite: the second
     // write carried a body derived from a state that predates whatever the

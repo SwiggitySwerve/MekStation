@@ -12,9 +12,12 @@ import {
   type IGameEvent,
   type IGameState,
   type IPhysicalDisplacement,
+  type IPhysicalAttackResolvedPayload,
   type IPhysicalDominoStepOutDecisionPayload,
 } from '@/types/gameplay';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
+import { createPhysicalAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
+import { applyEvent } from '@/utils/gameplay/gameState';
 
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
 
@@ -123,6 +126,23 @@ export function emitPhysicalAttackResolvedEvent(options: {
       attackerId,
     ),
   );
+}
+
+/** Record a chain whip's grapple or keep roll, and fold it into the state. */
+export function emitChainWhipRoll(
+  events: IGameEvent[],
+  gameId: string,
+  state: IGameState,
+  payload: IPhysicalAttackResolvedPayload,
+): IGameState {
+  const event = createPhysicalAttackResolvedEvent({
+    gameId,
+    sequence: events.length,
+    turn: state.turn,
+    ...payload,
+  });
+  events.push(event);
+  return applyEvent(state, event);
 }
 
 function markUnitDestroyed(state: IGameState, unitId: string): IGameState {

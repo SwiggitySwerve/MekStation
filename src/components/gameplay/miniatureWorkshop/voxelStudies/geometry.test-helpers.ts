@@ -48,6 +48,13 @@ export const getBox = (
   return bounds(part);
 };
 
+// Looked up once: Jest's test environments make each global read dear.
+const { max, min } = Math;
+
+/** Length that two boxes share along an axis; negative when they lie apart. */
+const sharedOn = (a: IPartBounds, b: IPartBounds, axis: number): number =>
+  min(a.high[axis], b.high[axis]) - max(a.low[axis], b.low[axis]);
+
 /** Connected components for axis-aligned voxel runs. Positive contact on
  * two axes joins faces. Contact on a single edge cannot hold a part up. */
 export function joinedGeometry(
@@ -65,10 +72,15 @@ export function joinedGeometry(
   for (const a of joined) {
     for (const b of boxes) {
       if (a === b) continue;
-      const contact = a.low.map(
-        (lo, i) => Math.min(a.high[i], b.high[i]) - Math.max(lo, b.low[i]),
-      );
-      if (contact.some((d) => d < -tolerance)) continue;
+      // Most pairs lie apart on the first axis or two, and a detailed model
+      // has many pairs: look at one axis at a time.
+      const x = sharedOn(a, b, 0);
+      if (x < -tolerance) continue;
+      const y = sharedOn(a, b, 1);
+      if (y < -tolerance) continue;
+      const z = sharedOn(a, b, 2);
+      if (z < -tolerance) continue;
+      const contact = [x, y, z];
       const sharedAxes = contact.filter((d) => d > tolerance).length;
       if (sharedAxes === 3) overlaps.push(a.part.id + ' / ' + b.part.id);
       if (sharedAxes !== 2) continue;

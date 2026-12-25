@@ -12,6 +12,7 @@ import {
 import { chooseAIShakeOffOrder } from '@/engine/aiShakeOffSwarm';
 import {
   buildEnemyAIUnits,
+  chooseInteractiveAntiMekOrder,
   chooseInteractiveGearOrders,
   chooseInteractiveWeaponAttack,
 } from '@/engine/InteractiveSession.ai';
@@ -122,6 +123,8 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     const proposal = chooseInteractiveWeaponAttack(context, unit, {
       canTwist: composed,
     });
+    const antiMek = chooseInteractiveAntiMekOrder(context, unit, proposal);
+    if (antiMek) return { kind: 'Physical', attackerId: unitId, ...antiMek };
     // One order to a step; the shots are chosen anew after each.
     const order = chooseInteractiveGearOrders(context, unit, proposal).find(
       (gear) => giveGearOrder(session, unitId, gear) !== session,
@@ -131,6 +134,10 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
     const modesByWeaponId = weaponFireModesOf(proposal.payload);
     const aimedLocation = proposal.payload.aimedLocations?.[targetId];
+    // The computer calls a direction, never the bare cost of one.
+    const calledShots = proposal.payload.calledShots as
+      | Extract<CampaignAction, { kind: 'Attack' }>['calledShots']
+      | undefined;
     return {
       kind: 'Attack',
       attackerId: unitId,
@@ -140,6 +147,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
         ? { modesByWeaponId }
         : {}),
       ...(composed && aimedLocation ? { aimedLocation } : {}),
+      ...(composed && calledShots ? { calledShots } : {}),
       ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     };
   }

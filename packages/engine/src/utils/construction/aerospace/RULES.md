@@ -40,6 +40,16 @@ For example, a bad mount leaves the calculated drive mass visible.
   callers. Aerospace engines that would need the fission minimum in
   Engine.java:428-430 currently report an unavailable result.
 
+## Minimum crew and officers
+
+`sourceCrew.ts` owns the gunner count, the minimum crew and the officer count of
+small craft above 25 tons, DropShips, JumpShips, WarShips and stations
+(`Compute.java:7517-7519,7547-7566`; `TestEntity.java:456-482`;
+`TestSmallCraft.java:311-332,775-794`;
+`TestAdvancedAerospace.java:322-348,868-882`). Crew means the stated crew less
+bay personnel. Published small craft JSON keeps no officer or gunner counts, so
+only BLK sources and capital definitions are checked.
+
 ## Native armor codes, targeting computers and live BV armor
 
 Source BV resolves numeric armor codes through `getNativeArmorName`, the

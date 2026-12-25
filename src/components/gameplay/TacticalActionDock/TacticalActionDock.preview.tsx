@@ -195,7 +195,7 @@ function PhysicalAttackCommandPreview({
       ) : null}
       <div className="text-text-theme-secondary mt-1">
         {attackTypeLabel(preview.attackType, preview.limb ?? undefined)}
-        {!needsNoRoll(preview.attackType) && (
+        {!needsNoRoll(preview.attackType, preview.toHit) && (
           <>
             {' '}
             -{' '}

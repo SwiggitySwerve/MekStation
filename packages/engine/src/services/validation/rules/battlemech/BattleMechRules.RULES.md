@@ -53,14 +53,22 @@ rounded up (Shadow Hawk SHD-X1/X2 require 9 t conversion and 55 t total).
 
 Campaign refit does not consume these construction selections.
 
-## Introductory ammunition legality
+## Introductory tech level legality
 
-`BattleMechAmmoTechLevel` owns the ammunition rules-level check for Introductory
-BattleMechs and OmniMechs. It compares each mounted ammunition definition's
-rules level with the unit's level through the existing enum comparison owner.
-Each illegal bin produces an error naming its ammunition. Non-ammunition,
-missing definitions and non-Introductory units are outside this rule's scope.
-Source loading remains independent of construction validity.
+`BattleMechAmmoTechLevel` owns two checks on Introductory BattleMechs and
+OmniMechs. It compares each mounted ammunition definition's rules level with the
+unit's level through the existing enum comparison owner, and each illegal bin
+produces an error naming its ammunition. On an Inner Sphere design that is not
+mixed technology it also refuses Clan equipment, through
+`utils/construction/mixedTechnology.ts`. Missing definitions and
+non-Introductory units are outside this rule's scope. Source loading remains
+independent of construction validity.
+
+That file owns the refusal for vehicles and aerospace craft too. At Standard and
+above MegaMek accepts the other side's equipment on a design that is not mixed,
+unless the declared level fails to cover the design for another reason
+(`TestEntity.java:1248-1303`); that whole tech-level check is not ported here.
+Engines, armor and other systems of the other side are not checked.
 
 Pinned MegaMek `48fcb2f64`: `TestMek.java:766` calls
 `TestEntity.hasIllegalTechLevels`; `TestEntity.java:1271-1286` compares ammunition's
