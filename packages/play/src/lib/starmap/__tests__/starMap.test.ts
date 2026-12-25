@@ -137,6 +137,18 @@ describe('the star map', () => {
     });
     expect(starMap().planetOn('alpha-coronis', in3025)).toEqual({});
   });
+
+  it('knows the air of a planet, and names none that is standard', () => {
+    const airOn = (id: string) => {
+      const { pressure, taint } = starMap().planetOn(id, in3025);
+      return [pressure, taint];
+    };
+    expect(airOn('dark-nebula')).toEqual(['vacuum', undefined]);
+    expect(airOn('aalzorg')).toEqual(['thin', undefined]);
+    expect(airOn('bremen-hl')).toEqual([undefined, 'toxic_poison']);
+    expect(airOn('altair')).toEqual([undefined, 'tainted_poison']);
+    expect(airOn('terra')).toEqual([undefined, undefined]);
+  });
 });
 
 describe('a route', () => {
