@@ -6,18 +6,21 @@ import { AppIcon } from './AppIcon';
 export function LoadingState({
   message = 'Loading...',
   fullPage = false,
+  inline = false,
   'data-testid': testId,
 }: {
   message?: string;
   /** Fill the window instead of standing in its place on the page. */
   fullPage?: boolean;
+  /** One line under the button that started it. */
+  inline?: boolean;
   'data-testid'?: string;
 }): React.ReactElement {
   return (
     <div
       role="status"
       data-testid={testId}
-      className={`text-text-theme-secondary flex items-center justify-center gap-3 text-sm ${fullPage ? 'bg-surface-deep min-h-screen' : 'py-8'}`}
+      className={`text-text-theme-secondary flex items-center gap-3 text-sm ${inline ? '' : 'justify-center'} ${fullPage ? 'bg-surface-deep min-h-screen' : inline ? '' : 'py-8'}`}
     >
       <AppIcon
         name="loader"
