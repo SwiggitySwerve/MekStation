@@ -3,8 +3,8 @@
  *
  * Pure function that walks the session event log and derives the
  * after-action report (per-unit damage dealt/received, kills, heat
- * problems, MVP nomination). Schema is versioned so Phase 3 campaign
- * integration can extend it without losing stored Phase 1 records.
+ * problems, MVP nomination). Schema is versioned so it can be extended
+ * without losing stored records.
  */
 
 import type {
@@ -51,7 +51,7 @@ export interface IUnitReport {
   readonly damageReceived: number;
   readonly kills: number;
   /**
-   * Per add-victory-and-post-battle-summary design D3: count of
+   * Count of
    * ShutdownCheck events for this unit during the match. Each
    * shutdown check fires when post-event heat required an
    * avoid-shutdown PSR (or a forced shutdown).
@@ -59,7 +59,7 @@ export interface IUnitReport {
   readonly heatProblems: number;
   /** Count of physical attacks declared by this unit. */
   readonly physicalAttacks: number;
-  /** XP integration is Phase 3 -- placeholder flag for the UI. */
+  /** Placeholder flag for the UI: always true. */
   readonly xpPending: true;
 }
 
@@ -82,7 +82,7 @@ export interface IPostBattleReport {
 }
 
 /**
- * Per task 8 + design D6: MVP picker with deterministic tie-break.
+ * MVP picker with deterministic tie-break.
  * Final tie-break is lexicographic unitId so duplicate-chassis sides
  * (two Atlas AS7-D) pick a stable winner regardless of input order.
  */

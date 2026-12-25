@@ -1,5 +1,5 @@
 /**
- * Durable readers for the campaign progression gate (umbrella 17.3).
+ * Durable readers for the campaign progression gate.
  *
  * SPLIT OUT OF `CampaignProgressionGate.ts` DELIBERATELY. That module is
  * value-imported by `CampaignSyncSession`, which the client bundle

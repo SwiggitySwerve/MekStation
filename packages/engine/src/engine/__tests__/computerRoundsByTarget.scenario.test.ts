@@ -24,6 +24,7 @@ const CHAMPION = 'battlemechs/2-star-league/advanced/Champion CHP-1N';
 const KOSHI = 'battlemechs/5-civil-war/standard/Koshi Z';
 const ELEMENTALS = 'battlearmor/Elemental Battle Armor [AP Gauss](Sqd5)';
 const PLATOON = 'infantry/foot-ballistic-rifle-hastati-v';
+const PROTOMECH = 'protomechs/Basilisk 2';
 const TANK = 'vehicles/Mars Assault Vehicle (ATM)';
 
 /** The unit with other ammunition in its slots, by slot and its number. */
@@ -152,6 +153,7 @@ describe("the missiles of a computer's SRM launcher", () => {
     ['a vehicle', TANK],
     ['infantry', PLATOON],
     ['battle armor', ELEMENTALS],
+    ['a ProtoMech', PROTOMECH],
   ])('are infernos at %s', (_, enemy) => {
     expect(fired(catalogBattle(enemy, 3, both))).toEqual(['inferno']);
   });

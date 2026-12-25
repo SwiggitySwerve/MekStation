@@ -131,13 +131,12 @@ export class ScenarioGenerator {
   }
 
   /**
-   * Build the hex grid. When the simulation config supplies a `mapPreset`
-   * (`add-procedural-map-variety`), terrain is generated procedurally with
-   * the preset's feature directives overlaid on base biome generation, so
-   * the map carries clustered woods, buildings, roads, and pavement. Terrain
-   * is seeded from `config.seed`, keeping the map a deterministic function of
-   * the simulation seed. Without a preset the legacy weighted-table terrain
-   * is used unchanged.
+   * Build the hex grid. When the simulation config supplies a `mapPreset`,
+   * terrain is generated procedurally with the preset's feature directives
+   * overlaid on base biome generation, so the map carries clustered woods,
+   * buildings, roads, and pavement. Terrain is seeded from `config.seed`,
+   * keeping the map a deterministic function of the simulation seed. Without a
+   * preset the legacy weighted-table terrain is used unchanged.
    */
   private generateMap(
     radius: number,

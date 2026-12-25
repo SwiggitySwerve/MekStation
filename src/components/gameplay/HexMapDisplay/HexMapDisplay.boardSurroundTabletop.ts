@@ -75,6 +75,7 @@ export const TABLETOP_STANDING_TERRAIN: ReadonlySet<TerrainType> = new Set([
   TerrainType.Building,
   TerrainType.LightWoods,
   TerrainType.HeavyWoods,
+  TerrainType.Jungle,
   TerrainType.Rough,
   TerrainType.Rubble,
 ]);

@@ -7,9 +7,7 @@ import { hexDistance as axialHexDistance } from '@/utils/gameplay/hexMath';
  * Uses flat-top hexagon orientation.
  */
 
-// =============================================================================
 // Hex Dimensions
-// =============================================================================
 
 /**
  * Base hex size in pixels (distance from center to vertex).
@@ -31,9 +29,7 @@ export const HEX_HEIGHT = Math.sqrt(3) * HEX_SIZE;
 /** A mech token's sprite: 80% of the hex diameter, in world units. */
 export const MECH_SPRITE_DIAMETER = HEX_SIZE * 2 * 0.8;
 
-// =============================================================================
 // Hex Colors
-// =============================================================================
 
 /**
  * Color palette for hex map rendering.
@@ -48,9 +44,8 @@ export const HEX_COLORS = {
   hexHover: '#e2e8f0',
   /** Selected hex */
   hexSelected: '#bfdbfe',
-  /** Reachable movement range (legacy uniform color; per
-   *  add-movement-phase-ui task 3.2-3.4 use the per-type colors below
-   *  when movement type is known). */
+  /** Reachable movement range (legacy uniform color; use the per-type
+   *  colors below when movement type is known). */
   movementRange: '#67e8f9',
   /** Walk-range tile (cyan per MegaMek movement phase reference) */
   movementRangeWalk: '#67e8f9',
@@ -83,9 +78,7 @@ export const HEX_COLORS = {
   destroyedToken: '#6b7280',
 } satisfies Record<string, string>;
 
-// =============================================================================
 // Hex Math Utilities
-// =============================================================================
 
 /**
  * Convert axial hex coordinates to pixel position.

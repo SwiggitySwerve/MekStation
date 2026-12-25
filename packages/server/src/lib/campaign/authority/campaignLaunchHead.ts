@@ -1,5 +1,5 @@
 /**
- * The head a campaign launch is allowed to name (umbrella task 10.3).
+ * The head a campaign launch is allowed to name.
  *
  * `validateExpectedBranchHead` is built around a client that names the
  * branch, revision and generation it believes is current. Nothing told a
@@ -21,7 +21,7 @@
  * of the other two would compile, pass a naive test, and compare two
  * unrelated counters forever.
  *
- * THE RULE (owner decision OD-launch-head-gate). The head is the
+ * THE RULE. The head is the
  * journal's effective head: the branch and revision
  * `readEffectiveStreamHead` reads - the seam the correction lease
  * compares against - with the effective head's generation.

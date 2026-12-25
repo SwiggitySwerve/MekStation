@@ -131,6 +131,8 @@ export interface IWeaponAttackData {
   readonly landsTurn?: number;
   /** An artillery round that follows a TAG mark. */
   readonly homing?: true;
+  /** The enemy it follows if several are marked; otherwise the nearest. */
+  readonly homingTargetId?: string;
   /** Modifier details for a per-weapon target number. */
   readonly modifiers?: readonly IToHitModifier[];
   /** Friendly Nemesis-podded units these missiles go for first, in order. */
@@ -523,9 +525,7 @@ export interface IToHitModifier {
   readonly description?: string;
 }
 
-// =============================================================================
 // Extended Combat Event Payloads
-// =============================================================================
 
 export interface ICriticalHitResolvedPayload {
   readonly unitId: string;

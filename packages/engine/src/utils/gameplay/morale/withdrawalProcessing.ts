@@ -11,13 +11,12 @@
  *     for every eligible unit when the scenario rule is on.
  *   - `applyWithdrawalEdgeExits` — emits `UnitRetreated` for any
  *     withdrawing OR retreating unit that has reached its target edge.
- *     This generalizes the previously bot-only edge check (design D6).
+ *     This generalizes the previously bot-only edge check.
  *   - `declarePlayerWithdrawal` — the player-facing withdrawal action.
  *
  * Each function is pure with respect to the session: it returns the
  * next `IGameSession`. They reuse the existing `appendEvent` +
- * `hasReachedEdge` machinery — no parallel retreat code path
- * (design D6).
+ * `hasReachedEdge` machinery — no parallel retreat code path.
  */
 
 import type { GameSide, IGameSession, IUnitGameState } from '@/types/gameplay';
@@ -141,7 +140,7 @@ export function applyForcedWithdrawalCheck<Log extends ICombatLog>(
  * (`hasRetreated`) is skipped, and `applyUnitRetreated` short-circuits
  * on re-entry. A destroyed unit never retreats: if `UnitDestroyed`
  * fired first, `destroyed` is true and this function skips it (the
- * first-event-wins discriminator, design D7).
+ * first-event-wins discriminator).
  */
 export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
   session: Log,
@@ -248,7 +247,7 @@ export function applyMissionExits<Log extends ICombatLog>(session: Log): Log {
 }
 
 /**
- * Per `add-combat-morale-and-withdrawal`: run the in-battle morale pass
+ * Run the in-battle morale pass
  * and the withdrawal-processing chain at the end of a phase. Order
  * matters:
  *
@@ -263,7 +262,7 @@ export function applyMissionExits<Log extends ICombatLog>(session: Log): Log {
  *
  * The forced-withdrawal edge resolver heads each unit toward its
  * nearest map edge via the existing `RetreatAI.resolveEdge` 'nearest'
- * logic — the same edge resolution the bot uses (design D6).
+ * logic — the same edge resolution the bot uses.
  */
 export function runMoraleAndWithdrawalPass<Log extends ICombatLog>(
   session: Log,

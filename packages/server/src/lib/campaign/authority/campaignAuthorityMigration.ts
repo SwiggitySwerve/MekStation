@@ -1,6 +1,5 @@
 /**
- * Campaign authority migration machinery (design-campaign-authority-and-sync
- * task 5.2 — absorbed adopt PR 2; design D10, imported intact).
+ * Campaign authority migration machinery.
  *
  * One durable migration state per campaign — `legacy | shadowing | journal |
  * blocked` — carried by a cutover marker that records the imported source
@@ -11,7 +10,7 @@
  * marker store service, and every illegal move returns a typed result
  * instead of mutating.
  *
- * Rollback law (D10): snapshot-authority rollback is permitted only while
+ * Rollback law: snapshot-authority rollback is permitted only while
  * the journal head still equals the imported baseline and no
  * journal-authority command has committed; afterwards the campaign uses a
  * compatible journal reader or enters a truthful `blocked` state — never a
@@ -68,7 +67,7 @@ let memoizedFingerprint: string | null = null;
  * The deterministic fingerprint of the campaign baseline schema pipeline —
  * the identity every cutover marker and materialized snapshot binds. A
  * schema or transition registration change changes it, which is exactly
- * what invalidates stale materializations (D10).
+ * what invalidates stale materializations.
  */
 export function campaignSchemaPipelineFingerprint(): string {
   if (memoizedFingerprint === null) {
@@ -102,7 +101,7 @@ export function createLegacyMarker(campaignId: string): ICampaignCutoverMarker {
   return { ...baseMarker(campaignId), state: 'legacy', importedBaseline: null };
 }
 
-/** Marker for a journal-native campaign created after cutover (5.7). */
+/** Marker for a journal-native campaign created after cutover. */
 export function createJournalNativeMarker(
   campaignId: string,
 ): ICampaignCutoverMarker {

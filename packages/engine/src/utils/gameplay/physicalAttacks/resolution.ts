@@ -281,6 +281,7 @@ export function resolvePhysicalAttack(
     targetPSR: false,
     attackerPSR: missConsequences.attackerPSR,
     attackerPSRModifier: missConsequences.attackerPSRModifier,
+    ...(missConsequences.attackerGripPSR ? { attackerGripPSR: true } : {}),
     hitLocation: selfDamageLocation,
     targetDisplaced: false,
   };

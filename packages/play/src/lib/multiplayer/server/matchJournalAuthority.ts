@@ -1,5 +1,5 @@
 /**
- * Combat journal-authority types and consume-apply seam (task 2.3).
+ * Combat journal-authority types and consume-apply seam.
  */
 
 import type { IAdaptedUnit } from '@/engine/types';
@@ -74,7 +74,7 @@ export function _resetJournalMirrorFailuresForTests(): void {
 }
 
 /**
- * Host-side recovery contract for the journal-authority path (task 2.4).
+ * Host-side recovery contract for the journal-authority path.
  * Wire translation stays 2.3's STORE_FAILURE / INTERNAL_ERROR frames;
  * 3.x and 4.x consume this union, not a new protocol enum.
  */
@@ -103,7 +103,7 @@ export interface IJournalAuthorityPathResult {
   readonly recovery: JournalAuthorityRecovery | null;
 }
 
-/** Complete head tuple recorded with the one-time started fact (D4). */
+/** Complete head tuple recorded with the one-time started fact. */
 export interface IMatchJournalAuthorityHead {
   readonly streamType: 'match';
   readonly streamId: string;

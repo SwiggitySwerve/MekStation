@@ -3,8 +3,7 @@
  *
  * Gathers the day's enumerated morale signals, evaluates at most one
  * morale state transition (`evaluateMoraleTransition`), applies it to the
- * campaign, and emits a day event when morale changes
- * (`add-campaign-refit-and-prestige` design D9).
+ * campaign, and emits a day event when morale changes.
  *
  * Phase: EVENTS — the "random events, faction standing" block. It runs
  * after the battle-effects block and daily costs so the day's victory /

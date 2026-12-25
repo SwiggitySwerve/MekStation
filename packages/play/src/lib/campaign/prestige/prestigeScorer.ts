@@ -3,7 +3,7 @@
  *
  * Pure functions, no IO. `adjustPrestige` raises a unit's bounded prestige
  * score on victories and notable performance and lowers it on heavy damage
- * and crew loss (design D7). The score is clamped to
+ * and crew loss. The score is clamped to
  * `[PRESTIGE_MIN, PRESTIGE_MAX]` so it can never escape its bounds.
  *
  * `deriveUnitPrestigeSignal` distils an `IUnitCombatDelta` (the per-unit

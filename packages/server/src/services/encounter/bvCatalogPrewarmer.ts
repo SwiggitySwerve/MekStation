@@ -48,10 +48,6 @@ import {
 } from '@/services/units/catalogBVReport';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
-// =============================================================================
-// Public API
-// =============================================================================
-
 export interface PrewarmOptions {
   /** Explicit BV report path override; automatic prewarming never reads disk reports. */
   readonly bvReportPath?: string;
@@ -154,10 +150,6 @@ export async function prewarmCatalogBV(
     source: getPrewarmSource(reportHits, fallbackHits),
   };
 }
-
-// =============================================================================
-// Internals
-// =============================================================================
 
 /**
  * Compute BV through the shared owner using a family-qualified definition.

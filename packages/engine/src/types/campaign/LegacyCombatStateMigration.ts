@@ -1,11 +1,11 @@
 /**
- * Legacy session-keyed combat-state migration (T1).
+ * Legacy session-keyed combat-state migration.
  *
  * Saves written before the launch manifest existed hold `unitCombatStates`
  * entries under session unit ids (`player-1-atlas-as7-d`). Legacy damage is
- * never attributed to a roster unit (owner ruling PARITY-PLAN §186.4): the
- * migration removes each player entry from the payload, keeps the original
- * in a quarantine record OUTSIDE the campaign payload, and flags it.
+ * never attributed to a roster unit (owner ruling): the migration removes each
+ * player entry from the payload, keeps the original in a quarantine record
+ * OUTSIDE the campaign payload, and flags it.
  */
 
 import type { IUnitCombatDelta } from '../combat/CombatOutcome';

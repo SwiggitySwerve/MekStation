@@ -33,7 +33,7 @@ export interface ISimulationConfig {
   readonly mapRadius: number;
 
   /**
-   * Per `add-scenario-objective-engine`: optional scenario objective
+   * Optional scenario objective
    * type. When set to `capture` / `defend` / `breakthrough`,
    * `ScenarioGenerator` places objective hexes deterministically from
    * the seed. Omitted / `destroy` → markerless destruction scenario.
@@ -57,7 +57,7 @@ export interface ISimulationConfig {
   readonly forceRetreat?: boolean;
 
   /**
-   * Per `add-procedural-map-variety`: optional map preset. When supplied,
+   * Optional map preset. When supplied,
    * `ScenarioGenerator` overlays the preset's feature directives on base
    * biome generation so the hex grid carries clustered woods, buildings,
    * roads, and pavement. Terrain placement is seeded from `seed`, so the

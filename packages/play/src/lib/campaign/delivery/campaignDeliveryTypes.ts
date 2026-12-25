@@ -1,5 +1,5 @@
 /**
- * Per-grant campaign delivery types (design D4, task 3.2).
+ * Per-grant campaign delivery types.
  *
  * The privacy-owned delivery epoch is the sequence authority. This
  * module never mints a campaign-specific allocator or raw-journal

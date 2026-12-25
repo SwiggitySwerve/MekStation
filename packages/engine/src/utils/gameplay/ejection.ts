@@ -23,6 +23,7 @@ import {
   resolvePilotConsciousnessCheck,
 } from './damage';
 import { defaultD6Roller, roll2d6, type D6Roller } from './diceTypes';
+import { foliageLevel } from './foliage';
 import { createPilotHitEvent, createUnitEjectedEvent } from './gameEvents';
 import { hexNeighbor } from './hexMath';
 import { maximumBuildingHeight } from './lineOfSight.terrain';
@@ -90,6 +91,8 @@ function landingModifier(
   if (has(TerrainType.Rough) || has(TerrainType.Rubble)) return 0;
   if (has(TerrainType.LightWoods)) return 2;
   if (has(TerrainType.HeavyWoods)) return 3;
+  const jungle = features.find(({ type }) => type === TerrainType.Jungle);
+  if (jungle) return 2 * foliageLevel(jungle) + 1;
   // Clear ground, and equally a pilot who lands off the board.
   return maximumBuildingHeight(features) || -2;
 }
