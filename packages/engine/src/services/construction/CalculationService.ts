@@ -10,7 +10,9 @@ import {
 } from '@/services/core/createSingleton';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
+import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { calculateJumpHeat } from '@/utils/construction/battleValueHeatTracking';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
@@ -160,7 +162,15 @@ export class CalculationService implements ICalculationService {
     const jumpMP = extractJumpMP(mech);
 
     const runningHeat = 2;
-    const jumpingHeat = jumpMP;
+    const fitted = (id: string): boolean =>
+      mech.equipment.some((eq) => eq.equipmentId.toLowerCase().includes(id));
+    const hasPrototypeIJJ = fitted('prototype-improved-jump-jet');
+    const jumpingHeat = calculateJumpHeat({
+      jumpMP,
+      engineType: mapEngineType(mech.engineType, mech.techBase),
+      hasPrototypeIJJ,
+      hasImprovedJJ: !hasPrototypeIJJ && fitted('improved-jump-jet'),
+    });
     const movementHeat = Math.max(runningHeat, jumpingHeat);
 
     const alphaStrikeHeat = weaponHeat;

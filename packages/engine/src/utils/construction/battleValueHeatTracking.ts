@@ -52,8 +52,20 @@ function heatSorter(
   return b.bv - a.bv;
 }
 
-function usesXXLHeatProfile(config: OffensiveBVConfig): boolean {
-  return config.isXXLEngine || isXXLEngineType(config.engineType);
+type JumpHeatFacts = Pick<
+  OffensiveBVConfig,
+  | 'jumpMP'
+  | 'jumpHeatMP'
+  | 'engineType'
+  | 'isXXLEngine'
+  | 'hasImprovedJJ'
+  | 'hasPrototypeIJJ'
+>;
+
+function usesXXLHeatProfile(
+  config: Pick<OffensiveBVConfig, 'isXXLEngine' | 'engineType'>,
+): boolean {
+  return (config.isXXLEngine ?? false) || isXXLEngineType(config.engineType);
 }
 
 function calculateRunningHeat(config: OffensiveBVConfig): number {
@@ -61,7 +73,8 @@ function calculateRunningHeat(config: OffensiveBVConfig): number {
   return usesXXLHeatProfile(config) ? 6 : 2;
 }
 
-function calculateJumpHeat(config: OffensiveBVConfig): number {
+/** Heat of a jump with these jets and engine; no jump MP, no heat. */
+export function calculateJumpHeat(config: JumpHeatFacts): number {
   const jumpHeatMP = config.jumpHeatMP ?? config.jumpMP;
   if (jumpHeatMP <= 0) return 0;
 
