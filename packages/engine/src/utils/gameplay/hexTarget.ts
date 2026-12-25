@@ -194,11 +194,13 @@ export function hexTargetToHit(input: {
   readonly minRange?: number;
   readonly weaponId?: string;
   readonly interveningTerrain: readonly IToHitModifier[];
+  /** What a strafing run adds. It hits no building without a roll. */
+  readonly flight?: IToHitModifier;
 }): {
   readonly toHitNumber: number;
   readonly modifiers: readonly IToHitModifier[];
 } {
-  if (isAdjacentBuilding(input.kind, input.range, input.hex)) {
+  if (!input.flight && isAdjacentBuilding(input.kind, input.range, input.hex)) {
     return {
       toHitNumber: 2,
       modifiers: [
@@ -234,6 +236,7 @@ export function hexTargetToHit(input: {
       description,
     })),
     ...(ownTerrain ? [ownTerrain] : []),
+    ...(input.flight ? [input.flight] : []),
     ...input.interveningTerrain,
   ];
   return { toHitNumber: rangedTargetNumber(modifiers), modifiers };

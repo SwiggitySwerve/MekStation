@@ -131,6 +131,17 @@ export function unitsPassing(
   return moved ? placed(units, ...moved) : units;
 }
 
+/** The units with the aircraft shown where it reaches a hex it strafes. */
+export function unitsOverHex(
+  units: Units,
+  attackerId: string,
+  hex: IHexCoordinate,
+): Units {
+  const attacker = units[attackerId];
+  const place = attacker && strikePlace(attacker, hex);
+  return place ? placed(units, attackerId, place) : units;
+}
+
 /** Run `act` with the two units shown where they pass, then put them back. */
 export function throughFlight(
   state: IGameState,
