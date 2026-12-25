@@ -29,7 +29,6 @@ import {
   type PriceTech,
 } from '@/types/campaign/options/priceGroups';
 import { RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
-import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBV/catalogData';
 import {
   getEquipmentDependencyRevision,
   loadAmmunitionCatalog,
@@ -39,6 +38,7 @@ import {
   getAmmunitionEntry,
   getEquipmentEntry,
 } from '@/utils/construction/equipmentBV/resolution';
+import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
 import { looseRoundsId, partIdFor } from '../partIdentity';
 import { unitPartOrder } from '../repair/supplyPrice';

@@ -125,18 +125,17 @@ export function renderSPASection(
 /** Layout constants for the string-builder variant — non-mech renderers
  *  build SVG as flat strings rather than via `Document` nodes. We anchor
  *  the block to a configurable origin so each per-type renderer can drop
- *  it into whatever empty real-estate the sheet has left. Defaults match
- *  the MegaMek pilot-panel coordinates in `renderSPASection`. */
+ *  it into whatever empty real-estate the sheet has left. */
 const STRING_VARIANT_FONT_FAMILY =
   'Eurostile, "Century Gothic", "Trebuchet MS", Arial, sans-serif';
 
 export interface IBuildSPASectionStringOptions {
-  /** Top-left X coordinate of the block. Defaults to {@link BLOCK_X}. */
-  readonly x?: number;
-  /** Top-left Y coordinate of the block. Defaults to {@link BLOCK_Y}. */
-  readonly y?: number;
-  /** Block width — drives single-line truncation. Defaults to {@link BLOCK_WIDTH}. */
-  readonly width?: number;
+  /** Top-left X coordinate of the block. */
+  readonly x: number;
+  /** Top-left Y coordinate of the block. */
+  readonly y: number;
+  /** Block width — drives single-line truncation. */
+  readonly width: number;
 }
 
 /**
@@ -150,13 +149,9 @@ export interface IBuildSPASectionStringOptions {
  */
 export function buildSPASectionString(
   block: ISPASectionData,
-  options: IBuildSPASectionStringOptions = {},
+  { x, y, width }: IBuildSPASectionStringOptions,
 ): string {
   if (!block.hasContent) return '';
-
-  const x = options.x ?? BLOCK_X;
-  const y = options.y ?? BLOCK_Y;
-  const width = options.width ?? BLOCK_WIDTH;
 
   const printable = block.entries.slice(0, MAX_PRINTABLE_SPA_ENTRIES);
   const overflow = block.entries.length - printable.length;

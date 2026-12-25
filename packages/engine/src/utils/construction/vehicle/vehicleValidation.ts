@@ -340,9 +340,7 @@ export function validateVehicleConstruction(
   warnings.push(...engineResult.warnings);
 
   // ── VAL-VEHICLE-TURRET (eligibility & weight rule) ────────────────────
-  errors.push(
-    ...validateTurretEligibility(turretType, motionType, tonnage).errors,
-  );
+  errors.push(...validateTurretEligibility(turretType, motionType).errors);
   const primaryMechanism = resolveTurretMechanism(
     turretType,
     input.turretEquipmentWeight,

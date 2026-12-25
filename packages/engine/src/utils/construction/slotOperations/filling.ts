@@ -160,13 +160,6 @@ function fillSingleLocations(
   return unhittableIndex;
 }
 
-function collectUnassigned(
-  unhittables: readonly IMountedEquipmentInstance[],
-  startIndex: number,
-): string[] {
-  return unhittables.slice(startIndex).map((eq) => eq.instanceId);
-}
-
 export function fillUnhittableSlots(
   equipment: readonly IMountedEquipmentInstance[],
   engineType: EngineType,
@@ -204,7 +197,7 @@ export function fillUnhittableSlots(
     availableByLocation,
     assignments,
   );
-  const unassigned = collectUnassigned(unhittables, filledIndex);
+  const unassigned = unhittables.slice(filledIndex).map((eq) => eq.instanceId);
 
   return { assignments, unassigned };
 }

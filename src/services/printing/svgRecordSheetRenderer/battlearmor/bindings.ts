@@ -145,7 +145,7 @@ export function computeBattleArmorPipCounts(
   const troopers: BattleArmorTrooperPips[] = [];
   // The template exposes pips_0..pips_5 — 6 trooper columns. A squad
   // never exceeds 6 troopers; clamp defensively.
-  const limit = Math.min(data.troopers.length, 6);
+  const limit = Math.min(data.troopers.length, BATTLEARMOR_MAX_TROOPERS);
   for (let column = 0; column < limit; column++) {
     const trooper = data.troopers[column];
     troopers.push({

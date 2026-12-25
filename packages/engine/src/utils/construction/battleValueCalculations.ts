@@ -158,7 +158,6 @@ export type {
 export {
   calculateProtoMechBV,
   calculateProtoPointBV,
-  calculateProtoSpeedFactor,
   getProtoChassisMultiplier,
 } from './protomech/protoMechBV';
 export type {
