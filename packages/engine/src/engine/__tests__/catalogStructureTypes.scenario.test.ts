@@ -25,6 +25,8 @@ const everywhere = (type: string) => ({
 it.each([
   ['6-dark-age/advanced/Hunchback HBK-7R', everywhere('reinforced')],
   ['4-clan-invasion/standard/Zeus-X ZEU-X', everywhere('composite')],
+  // A quad; its front legs are the arms of a battle.
+  ['6-dark-age/standard/Antlion LK-3D', everywhere('reinforced')],
   ['2-star-league/standard/Atlas AS7-D', undefined],
 ])('%s', (file, expected) => {
   expect(structureOf(`battlemechs/${file}`)).toEqual(expected);
