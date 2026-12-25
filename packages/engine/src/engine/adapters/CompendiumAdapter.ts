@@ -51,6 +51,7 @@ import type {
 } from '../types';
 
 import { tryAdaptAerospaceUnit } from './CompendiumAdapter.aerospace';
+import { airDoom } from './CompendiumAdapter.air';
 import {
   applyInitialDamageToArmor,
   extractArmor,
@@ -81,7 +82,6 @@ import {
   isRepresentedUnitType,
   mekChassisIdentityFromUnitData,
 } from './CompendiumAdapter.unitIdentity';
-import { vacuumDoom } from './CompendiumAdapter.vacuum';
 import {
   adaptVehicleConstruction,
   isVehicleDefinition,
@@ -146,9 +146,7 @@ export function adaptUnitFromData(
   fullUnit: IFullUnit,
   options: IAdaptUnitOptions = {},
 ): IAdaptedUnit {
-  const adapted = adaptConstruction(fullUnit, options);
-  const doom = vacuumDoom(fullUnit);
-  return doom ? { ...adapted, vacuumDoom: doom } : adapted;
+  return { ...adaptConstruction(fullUnit, options), ...airDoom(fullUnit) };
 }
 
 function adaptConstruction(

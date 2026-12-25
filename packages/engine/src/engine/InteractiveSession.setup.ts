@@ -15,6 +15,7 @@
 
 import type { IWeapon } from '@/simulation/ai/types';
 import type { VehicleArmorLocation } from '@/types/gameplay';
+import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
@@ -26,7 +27,7 @@ import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   assertPlatoonCanFight,
-  assertSurvivesVacuum,
+  assertSurvivesAir,
 } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { getWeaponBV } from '@/utils/construction/battleValueWeapons';
@@ -106,8 +107,7 @@ export function gameUnitsWithAdaptedCombatSeeds(
   gameUnits: readonly IGameUnit[],
   playerUnits: readonly IAdaptedUnit[],
   opponentUnits: readonly IAdaptedUnit[],
-  temperature?: string,
-  atmosphere?: string,
+  conditions?: Partial<IEnvironmentalConditions>,
 ): readonly IGameUnit[] {
   const adaptedByUnit = new Map(
     [...playerUnits, ...opponentUnits].map((unit) => [unit.id, unit]),
@@ -117,11 +117,15 @@ export function gameUnitsWithAdaptedCombatSeeds(
     const adapted = adaptedByUnit.get(unit.id);
     if (!adapted) return unit;
 
-    assertSurvivesVacuum(unit.name, adapted.vacuumDoom, atmosphere);
+    assertSurvivesAir(unit.name, adapted, conditions);
     if (adapted.infantryInit) {
       const { temperatureProtection } =
         unit.infantryInit ?? adapted.infantryInit;
-      assertPlatoonCanFight(unit.name, temperature, temperatureProtection);
+      assertPlatoonCanFight(
+        unit.name,
+        conditions?.temperature,
+        temperatureProtection,
+      );
     }
     const patch = adaptedCombatSeedPatch(unit, adapted);
     return patch ? { ...unit, ...patch } : unit;

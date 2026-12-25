@@ -364,8 +364,7 @@ async function handler(
       units = body.unitBootstrap
         ? await admitMatchUnits(
             body.unitBootstrap,
-            body.config.environmentalConditions?.temperature,
-            body.config.environmentalConditions?.atmosphere,
+            body.config.environmentalConditions,
           )
         : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
     // Only after admission, so a refusal names the id the client sent.
