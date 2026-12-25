@@ -228,6 +228,7 @@ describe('authorized viewer contract', () => {
     const second = await resolver.resolve(principal, 'session-1');
     expect(second).toBe(first);
     expect(resolver.lookups).toBe(1);
+    await expect(resolver.isCurrent(first)).resolves.toBe(true);
 
     // Membership changes: ownership shrinks, revision bumps.
     source.set({
@@ -235,6 +236,7 @@ describe('authorized viewer contract', () => {
       ownedForceIds: [],
       membershipRevision: 4,
     });
+    await expect(resolver.isCurrent(first)).resolves.toBe(false);
     const third = await resolver.resolve(principal, 'session-1');
     expect(third).not.toBe(first);
     expect(third.membershipRevision).toBe(4);
@@ -247,5 +249,14 @@ describe('authorized viewer contract', () => {
       resolver.resolve(principal, 'session-1'),
     );
     expect(revoked.code).toBe('no-active-membership');
+    await expect(resolver.isCurrent(third)).resolves.toBe(false);
+  });
+
+  it('isCurrent refuses forged viewers outright', async () => {
+    const source = new FakeMembershipSource();
+    source.set(HUMAN_ROW);
+    const resolver = new AuthorizedViewerResolver(source);
+    const forged = { ...HUMAN_ROW, kind: 'viewer' } as never;
+    await expect(resolver.isCurrent(forged)).resolves.toBe(false);
   });
 });

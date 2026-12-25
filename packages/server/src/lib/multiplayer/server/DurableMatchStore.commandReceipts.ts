@@ -71,6 +71,10 @@ function missingReceiptColumns(db: Database.Database) {
   });
 }
 
+export function needsCommandReceiptMigration(db: Database.Database): boolean {
+  return missingReceiptColumns(db).length > 0;
+}
+
 /** Upgrade each missing nullable column independently on live and archived receipts. */
 export function migrateCommandReceiptIdentity(db: Database.Database): void {
   for (const { table, name } of missingReceiptColumns(db)) {

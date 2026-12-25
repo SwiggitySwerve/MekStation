@@ -30,6 +30,7 @@ import {
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import {
+  matchStoreNeedsSupersessionMigrate,
   migrateMatchStoreSupersession,
   RECEIPTS_SUPERSEDED_TABLE,
 } from '../DurableMatchStore.supersede';
@@ -363,7 +364,9 @@ describe('DurableMatchStore request fingerprint persistence', () => {
       raw.exec(
         `ALTER TABLE ${RECEIPTS_SUPERSEDED_TABLE} DROP COLUMN intent_fingerprint`,
       );
+      expect(matchStoreNeedsSupersessionMigrate(raw)).toBe(true);
       migrateMatchStoreSupersession(raw);
+      expect(matchStoreNeedsSupersessionMigrate(raw)).toBe(false);
       expect(columns(RECEIPTS_SUPERSEDED_TABLE)).toContain(
         'intent_fingerprint',
       );
