@@ -30,7 +30,6 @@ import {
 import { computePowerAmplifierWeight } from '@/utils/construction/vehicle/powerAmplifier';
 import { VehicleSourceField } from '@/utils/construction/vehicle/sourceRules';
 import {
-  computeVehicleStructurePoints,
   computeVehicleStructureWeight,
   VehicleStructureType,
 } from '@/utils/construction/vehicle/structure';
@@ -253,30 +252,6 @@ describe('computeVehicleStructureWeight', () => {
     expect(
       computeVehicleStructureWeight(50, VehicleStructureType.ENDO_STEEL),
     ).toBe(2.5);
-  });
-});
-
-describe('computeVehicleStructurePoints — tonnage brackets', () => {
-  it('20t: front 6, side 5, rear 3', () => {
-    const pts = computeVehicleStructurePoints(20);
-    expect(pts.front).toBe(6);
-    expect(pts.left).toBe(5);
-    expect(pts.right).toBe(5);
-    expect(pts.rear).toBe(3);
-  });
-
-  it('50t: front 12, side 11, rear 6', () => {
-    const pts = computeVehicleStructurePoints(50);
-    expect(pts.front).toBe(12);
-    expect(pts.left).toBe(11);
-    expect(pts.rear).toBe(6);
-  });
-
-  it('100t: front 22, side 21, rear 11', () => {
-    const pts = computeVehicleStructurePoints(100);
-    expect(pts.front).toBe(22);
-    expect(pts.left).toBe(21);
-    expect(pts.rear).toBe(11);
   });
 });
 

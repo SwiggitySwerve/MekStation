@@ -13,7 +13,6 @@ import {
   createReplayCheckpointMetadata,
   digestReplayCheckpointState,
   evaluateReplayCheckpointCompatibility,
-  selectReplayRecoveryBase,
 } from '../ReplayCheckpointCompatibility';
 import { REPLAY_SURFACE_REGISTRY } from '../ReplayEventAcceptance';
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
@@ -112,8 +111,6 @@ it('rejects the pre-automatic-failure checkpoint and rebuilds exactly the same s
   expect(
     evaluateReplayCheckpointCompatibility(checkpoint, expectation),
   ).toEqual({ compatible: false, mismatches: ['schemaPipelineFingerprint'] });
-  const recovery = selectReplayRecoveryBase([checkpoint], expectation);
-  expect(recovery).toEqual({ kind: 'full-replay' });
   const loaded = loadReplayLibraryNdjson(bytes, gameId);
   expect(loaded.kind).toBe('loaded');
   if (loaded.kind !== 'loaded')

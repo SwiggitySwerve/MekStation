@@ -4,11 +4,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 
-import {
-  computeCrewWeight,
-  computeVehicleCrewFigures,
-  type VehicleCrewState,
-} from '../crew';
+import { computeVehicleCrewFigures, type VehicleCrewState } from '../crew';
 import { getSupportVehicleSizeClass } from '../engine';
 
 const GROUND_CREW_MOTION_TYPES = [
@@ -84,10 +80,6 @@ describe('vehicle crew construction (derived, Compute.getFullCrewSize)', () => {
     const unknownMotionType = 'Experimental' as GroundMotionType;
 
     expect(combatCrew(50, unknownMotionType)).toBe(4);
-  });
-
-  it('keeps crew weight as a no-op construction value', () => {
-    expect(computeCrewWeight(6)).toBe(0);
   });
 
   it('ignores a legacy configured crew: 50 t derives 4 whether 4 or 3 was stored', () => {

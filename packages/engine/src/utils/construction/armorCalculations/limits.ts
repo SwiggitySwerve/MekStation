@@ -163,31 +163,3 @@ export function getMaxTotalArmor(
   }
   return total;
 }
-
-export function validateLocationArmor(
-  tonnage: number,
-  location: string,
-  front: number,
-  rear: number = 0,
-  options?: IBattleMechArmorLimitOptions,
-): { isValid: boolean; errors: string[] } {
-  const errors: string[] = [];
-  const maxArmor = getMaxArmorForLocation(tonnage, location, options);
-  const total = front + rear;
-  if (total > maxArmor) {
-    errors.push(`${location} armor (${total}) exceeds maximum (${maxArmor})`);
-  }
-  if (front < 0) {
-    errors.push(`${location} front armor cannot be negative`);
-  }
-  if (rear < 0) {
-    errors.push(`${location} rear armor cannot be negative`);
-  }
-  const normalizedLocation = location.toLowerCase();
-  if (normalizedLocation.includes('torso') && rear > 0) {
-    // Rear armor is allowed for torso locations
-  } else if (rear > 0) {
-    errors.push(`${location} does not support rear armor`);
-  }
-  return { isValid: errors.length === 0, errors };
-}

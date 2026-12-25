@@ -6,7 +6,6 @@
 import { logger } from '@/utils/logger';
 
 import {
-  Faction,
   getRAT,
   type IRATEntry,
   selectUnitsFromRAT,
@@ -390,36 +389,6 @@ export class OpForGeneratorService {
       piloting,
     };
   }
-}
-
-// =============================================================================
-// Default Configuration
-// =============================================================================
-
-/**
- * Default OpFor generator configuration.
- */
-export function getDefaultOpForConfig(
-  playerBV: number,
-  faction?: string,
-  era?: string,
-): IOpForGeneratorConfig {
-  return {
-    playerBV,
-    difficultyMultiplier: 1.0,
-    faction: faction || Faction.PIRATES,
-    era: era || Era.CLAN_INVASION,
-    unitTypeMix: {
-      [UnitTypeCategory.BattleMech]: 100,
-    },
-    skillLevel: OpForSkillLevel.Regular,
-    skillVariance: DEFAULT_SKILL_VARIANCE,
-    minLanceSize: 4,
-    maxLanceSize: 12,
-    bvFloor: 0.85,
-    bvCeiling: 1.15,
-    allowCombinedArms: false,
-  };
 }
 
 // =============================================================================

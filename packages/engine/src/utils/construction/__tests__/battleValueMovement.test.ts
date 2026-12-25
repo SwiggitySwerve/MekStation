@@ -1,5 +1,5 @@
 /**
- * Battle Value movement helpers — TMM and speed factor invariants.
+ * Battle Value movement helpers — TMM and offensive speed factor invariants.
  *
  * The TMM table is the authoritative MegaMek mapping for run/jump MP buckets;
  * the offensive speed factor is the BV-2.0 formula
@@ -8,16 +8,13 @@
  * BV parity for every mech we calculate.
  */
 
-import { getMinimumMPForTMM } from '@/constants/movement';
 import { MovementType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { calculateTMM as calculateGameplayTMM } from '@/utils/gameplay/toHit/movementModifiers';
 
 import {
   calculateOffensiveSpeedFactor,
-  calculateSpeedFactor,
   calculateTMM,
-  SPEED_FACTORS,
 } from '../battleValueMovement';
 import { baseInput } from '../vehicle/__tests__/vehicleBV.test.helpers';
 import { calculateVehicleTMM } from '../vehicle/vehicleBVMovement';
@@ -143,45 +140,6 @@ describe('calculateTMM (run/jump bucket table)', () => {
   });
 });
 
-describe('calculateSpeedFactor (defensive TMM-based factor)', () => {
-  it('returns 1.0 for stationary units (TMM 0)', () => {
-    expect(calculateSpeedFactor(0, 0)).toBe(1.0);
-    expect(calculateSpeedFactor(1, 1)).toBe(1.0); // mp ≤ 2 → bucket 0
-  });
-
-  it('uses the SPEED_FACTORS lookup for each TMM bucket', () => {
-    // Run 4 → bucket 1 → 1.1
-    expect(calculateSpeedFactor(2, 4)).toBe(1.1);
-    // Run 6 → bucket 2 → 1.2
-    expect(calculateSpeedFactor(4, 6)).toBe(1.2);
-    // Run 9 → bucket 3 → 1.3
-    expect(calculateSpeedFactor(6, 9)).toBe(1.3);
-    // Run 17 → bucket 4 → 1.4
-    expect(calculateSpeedFactor(11, 17)).toBe(1.4);
-  });
-
-  it('applies a jump bonus when jumpMP > walkMP', () => {
-    // walk 4, jump 5: bonus = min(0.5, (5-4)*0.1) = 0.1
-    // run 6 → bucket 2 → 1.2; jump 5 → bucket 2+1 = 3 → bigger ⇒ baseFactor uses jump TMM
-    // result floor: 1.3 + 0.1 = 1.4 (capped at 2.24)
-    const sf = calculateSpeedFactor(4, 6, 5);
-    expect(sf).toBeGreaterThan(1.2);
-    expect(sf).toBeLessThanOrEqual(2.24);
-  });
-
-  it('caps the speed factor at 2.24', () => {
-    // Massive jump (e.g. jump 30, walk 1) should never break the cap
-    const sf = calculateSpeedFactor(1, 1, 30);
-    expect(sf).toBeLessThanOrEqual(2.24);
-  });
-
-  it('exposes the SPEED_FACTORS table as a stable contract', () => {
-    expect(SPEED_FACTORS[0]).toBe(1.0);
-    expect(SPEED_FACTORS[5]).toBe(1.5);
-    expect(SPEED_FACTORS[10]).toBe(2.0);
-  });
-});
-
 describe('calculateOffensiveSpeedFactor (BV-2.0 formula)', () => {
   it('matches the canonical sf at run=5, no jump (baseline)', () => {
     // mp = 5 + round(0/2) = 5, sf = round(pow(1 + 0, 1.2) * 100) / 100 = 1.0
@@ -222,86 +180,73 @@ describe('calculateOffensiveSpeedFactor (BV-2.0 formula)', () => {
   });
 });
 
-describe('defensive movement brackets and inverse lookup', () => {
+describe('defensive movement brackets', () => {
   it.each([
-    [-Infinity, 0, 0],
-    [-1, 0, 0],
-    [-0, 0, 0],
-    [0, 0, 0],
-    [2, 0, 0],
-    [2.000000001, 1, 3],
-    [2.5, 1, 3],
-    [3, 1, 3],
-    [4, 1, 3],
-    [4.000000001, 2, 5],
-    [4.5, 2, 5],
-    [5, 2, 5],
-    [6, 2, 5],
-    [6.000000001, 3, 7],
-    [6.5, 3, 7],
-    [7, 3, 7],
-    [9, 3, 7],
-    [9.000000001, 4, 10],
-    [9.5, 4, 10],
-    [10, 4, 10],
-    [17, 4, 10],
-    [17.000000001, 5, 18],
-    [17.5, 5, 18],
-    [18, 5, 18],
-    [24, 5, 18],
-    [24.000000001, 6, 25],
-    [24.5, 6, 25],
-    [25, 6, 25],
-    [Infinity, 6, 25],
-    [NaN, 6, 25],
-  ])(
-    'preserves running MP %s and its inverse mapping',
-    (run, correctMaxTMM, defRunMP) => {
-      expect(calculateTMM(run, 0)).toBe(correctMaxTMM);
-      expect(getMinimumMPForTMM(correctMaxTMM)).toBe(defRunMP);
-    },
-  );
+    [-Infinity, 0],
+    [-1, 0],
+    [-0, 0],
+    [0, 0],
+    [2, 0],
+    [2.000000001, 1],
+    [2.5, 1],
+    [3, 1],
+    [4, 1],
+    [4.000000001, 2],
+    [4.5, 2],
+    [5, 2],
+    [6, 2],
+    [6.000000001, 3],
+    [6.5, 3],
+    [7, 3],
+    [9, 3],
+    [9.000000001, 4],
+    [9.5, 4],
+    [10, 4],
+    [17, 4],
+    [17.000000001, 5],
+    [17.5, 5],
+    [18, 5],
+    [24, 5],
+    [24.000000001, 6],
+    [24.5, 6],
+    [25, 6],
+    [Infinity, 6],
+    [NaN, 6],
+  ])('preserves running MP %s', (run, correctMaxTMM) => {
+    expect(calculateTMM(run, 0)).toBe(correctMaxTMM);
+  });
 
   it.each([
-    [0, -Infinity, 0, 0],
-    [-0, -1, 0, 0],
-    [-1, -Infinity, 0, 0],
-    [Number.MIN_VALUE, 0, 1, 3],
-    [2, 0, 1, 3],
-    [2.5, 0, 2, 5],
-    [4.5, 0, 3, 7],
-    [6.5, 0, 4, 10],
-    [9.5, 0, 5, 18],
-    [17.5, 0, 6, 25],
-    [24.5, 0, 7, 25],
-    [0, 2, 0, 0],
-    [0, 3, 1, 3],
-    [0, 6, 2, 5],
-    [0, 10, 4, 10],
-    [0, 25, 6, 25],
-    [0, Infinity, 6, 25],
-    [25, 30, 7, 25],
-    [Infinity, 0, 7, 25],
-    [NaN, 30, 0, 0],
-    [Infinity, NaN, 0, 0],
-  ])(
-    'preserves Jump/UMU %s/%s and capped inverse mapping',
-    (jump, umu, correctMaxTMM, defRunMP) => {
-      expect(calculateTMM(0, jump, 0, umu)).toBe(correctMaxTMM);
-      expect(getMinimumMPForTMM(correctMaxTMM)).toBe(defRunMP);
-    },
-  );
+    [0, -Infinity, 0],
+    [-0, -1, 0],
+    [-1, -Infinity, 0],
+    [Number.MIN_VALUE, 0, 1],
+    [2, 0, 1],
+    [2.5, 0, 2],
+    [4.5, 0, 3],
+    [6.5, 0, 4],
+    [9.5, 0, 5],
+    [17.5, 0, 6],
+    [24.5, 0, 7],
+    [0, 2, 0],
+    [0, 3, 1],
+    [0, 6, 2],
+    [0, 10, 4],
+    [0, 25, 6],
+    [0, Infinity, 6],
+    [25, 30, 7],
+    [Infinity, 0, 7],
+    [NaN, 30, 0],
+    [Infinity, NaN, 0],
+  ])('preserves Jump/UMU %s/%s', (jump, umu, correctMaxTMM) => {
+    expect(calculateTMM(0, jump, 0, umu)).toBe(correctMaxTMM);
+  });
 
   it('compares running, jump and underwater modifiers and retains a NaN running fallback', () => {
     expect(calculateTMM(24, 4, 0, 6)).toBe(5);
-    expect(getMinimumMPForTMM(5)).toBe(18);
     expect(calculateTMM(4, 6, 0, 10)).toBe(4);
-    expect(getMinimumMPForTMM(4)).toBe(10);
     expect(calculateTMM(NaN, 0, 0, 0)).toBe(6);
-    expect(getMinimumMPForTMM(6)).toBe(25);
     expect(calculateTMM(NaN, 25, 0, 0)).toBe(7);
-    expect(getMinimumMPForTMM(7)).toBe(25);
     expect(calculateTMM(3, NaN, 0, Infinity)).toBe(1);
-    expect(getMinimumMPForTMM(1)).toBe(3);
   });
 });

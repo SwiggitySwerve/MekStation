@@ -10,7 +10,6 @@ import { getCatalogHeatNeutralWeaponHeat } from '@/utils/construction/vehicle/su
 import {
   computeProtoWeight,
   computeProtoWeightBreakdown,
-  getProtoMinimumWeight,
   getProtoMountWeight,
 } from '../weight';
 import oracle from './fixtures/weight-java.json';
@@ -41,7 +40,7 @@ describe('pinned ProtoMech component mass', () => {
       total: reference.total,
       missingEquipment: [],
     });
-    expect(getProtoMinimumWeight(unit)).toBe(reference.total);
+    expect(computeProtoWeightBreakdown(unit).minimum).toBe(reference.total);
   });
 
   it.each(oracle.rows)('matches every component for $path', (reference) => {
@@ -120,7 +119,9 @@ describe('pinned ProtoMech component mass', () => {
       total: null,
       missingEquipment: ['unknown-mass'],
     });
-    expect(getProtoMinimumWeight(unknown)).toBeLessThanOrEqual(reference.total);
+    expect(computeProtoWeightBreakdown(unknown).minimum).toBeLessThanOrEqual(
+      reference.total,
+    );
   });
 
   it('uses the exported heat adapter for ammunition-fed lasers and plasma', () => {
