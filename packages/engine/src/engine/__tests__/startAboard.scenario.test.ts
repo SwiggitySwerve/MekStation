@@ -9,7 +9,8 @@ import type {
 } from '@/types/gameplay';
 
 import { redactNonOwnerGameCreatedUnit } from '@/lib/multiplayer/server/fogOfWarUnitRedaction';
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { SeededRandom } from '@/simulation/core';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { DEFAULT_HOUSE_RULES_DRAFT } from '@/types/gameplay/HouseRules';
 import { arrivalHexes } from '@/utils/gameplay/arrivalHex';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
@@ -18,8 +19,11 @@ import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 import { startCarriersFor } from '@/utils/gameplay/transport/startAboard';
+import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
 import { createLiveBattleEngine } from '../createLiveBattleEngine';
+import { createMinimalGrid } from '../GameEngine.helpers';
+import { InteractiveSession } from '../InteractiveSession';
 import { gameUnitsWithAdaptedCombatSeeds } from '../InteractiveSession.setup';
 import { adapted, pilot } from './catalogBattle';
 import { expectReloads } from './expectReloads';
@@ -28,6 +32,7 @@ const APC = 'vehicles/Heavy Tracked APC';
 const VTOL = 'vehicles/Karnov UR Transport';
 const PLATOON = 'infantry/clan-foot-point-rifle';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const AWESOME = 'battlemechs/2-star-league/standard/Awesome AWS-8Q';
 
 type Entry = readonly [file: string, unit?: Partial<IGameUnit>];
 type Roster = Readonly<Record<string, Entry>>;
@@ -191,6 +196,90 @@ it('offers a unit only the vehicles that the battle will take it in', () => {
   expect(startCarriersFor(units, 'next')).toEqual(['spare']);
   expect(startCarriersFor(units, 'men')).toEqual(['apc', 'spare']);
   expect(startCarriersFor(units, 'spare')).toEqual([]);
+});
+
+it('counts in the strength its side opens with, as on the map', () => {
+  const options = {
+    turnLimit: 8,
+    optionalRules: [TURN_LIMIT_BY_DAMAGE],
+  };
+  const points = (roster: Roster) =>
+    open(roster, options).currentState.pointsAtOpening;
+  const onFoot = points({ ...ABOARD, men: [PLATOON] });
+  expect(onFoot?.men).toBeGreaterThan(0);
+  expect(points(ABOARD)).toEqual(onFoot);
+});
+
+describe('a vehicle lost on turn 1', () => {
+  /** Three PPCs take the APC from the front; then this die for the platoon. */
+  function lostOnTurnOne(escape: number): IGameSession {
+    const { player, opponent, entries } = rosterOf({
+      ...ABOARD,
+      foe: [AWESOME],
+    });
+    const dice: number[] = [];
+    const battle = new InteractiveSession(
+      20,
+      0,
+      new SeededRandom(7),
+      createMinimalGrid(20),
+      player,
+      opponent,
+      entries,
+      {},
+      () => dice.shift() ?? 3,
+      [],
+      ['elimination'],
+      7,
+    );
+    while (battle.getSession().currentState.phase !== GamePhase.WeaponAttack)
+      battle.advancePhase();
+    const ppcs = opponent[0].weapons.filter(({ name }) => /ppc/i.test(name));
+    battle.applyAttack(
+      'foe',
+      'apc',
+      ppcs.map(({ id }) => id),
+    );
+    const HIT_FRONT = [6, 6, 3, 4];
+    dice.push(...ppcs.flatMap(() => HIT_FRONT), escape);
+    battle.advancePhase();
+    return battle.getSession();
+  }
+  const events = (session: IGameSession, type: GameEventType) =>
+    session.events
+      .filter((event) => event.type === type)
+      .map(({ payload }) => payload);
+
+  // Out on 1 to 4, as from any wreck (TWGameManager.java:24255-24258).
+  it('lets those who started aboard out on 4 or less', () => {
+    const session = lostOnTurnOne(4);
+    const { units, passengers: left, turn } = session.currentState;
+    expect(turn).toBe(1);
+    expect(units.apc.destroyed).toBe(true);
+    expect(events(session, GameEventType.UnitGotOff)).toEqual([
+      expect.objectContaining({ unitId: 'men', escapeRoll: 4 }),
+    ]);
+    expect(units.men).toMatchObject({
+      destroyed: false,
+      position: units.apc.position,
+    });
+    expect(left).toBeUndefined();
+    expectReloads(session);
+  });
+
+  it('takes them with it on 5 or more', () => {
+    const session = lostOnTurnOne(5);
+    const { units, passengers: left, turn } = session.currentState;
+    expect(turn).toBe(1);
+    expect(events(session, GameEventType.UnitGotOff)).toEqual([]);
+    expect(events(session, GameEventType.UnitDestroyed)).toEqual([
+      expect.objectContaining({ unitId: 'apc' }),
+      expect.objectContaining({ unitId: 'men' }),
+    ]);
+    expect(units.men.destroyed).toBe(true);
+    expect(left).toBeUndefined();
+    expectReloads(session);
+  });
 });
 
 /** Two computer sides fight it out. */

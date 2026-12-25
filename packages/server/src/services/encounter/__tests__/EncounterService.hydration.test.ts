@@ -22,7 +22,12 @@ import {
   type IEncounter,
   TerrainPreset,
 } from '@/types/encounter';
-import { type IForce, ForceType, ForceStatus } from '@/types/force';
+import {
+  type IForce,
+  ForcePosition,
+  ForceStatus,
+  ForceType,
+} from '@/types/force';
 import { logger } from '@/utils/logger';
 
 const mockEncounters = new Map<string, IEncounter>();
@@ -54,6 +59,7 @@ import {
   getEncounterService,
   resetEncounterService,
 } from '@/services/encounter/EncounterService';
+import { calculateStats } from '@/services/forces/ForceRepository.helpers';
 
 function makeEncounter(overrides: Partial<IEncounter> = {}): IEncounter {
   return {
@@ -137,6 +143,45 @@ describe('EncounterService.hydrateEncounter — orphaned reference repair', () =
       unitCount: 4,
     });
     expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  // The enemy's size is worked out from these two numbers.
+  it('counts a unit that starts aboard another in Battle Value and size', () => {
+    const values = { platoon: 80, carrier: 250, mek: 1500 };
+    const assignments = Object.keys(values).map((unitId, index) => ({
+      id: `slot-${unitId}`,
+      pilotId: null,
+      unitId,
+      position: ForcePosition.Member,
+      slot: index + 1,
+    }));
+    mockForces.set('force-good', {
+      ...makeForce('force-good', 'Alpha Lance'),
+      assignments,
+      stats: calculateStats(assignments, {}, (unitId) => ({
+        bv: values[unitId as keyof typeof values],
+        tonnage: 10,
+      })),
+    });
+    const encounter = makeEncounter({
+      id: 'enc-aboard',
+      playerForce: {
+        forceId: 'force-good',
+        forceName: '',
+        totalBV: 0,
+        unitCount: 0,
+      },
+    });
+    const { mapConfig } = encounter;
+    for (const aboard of [undefined, { 'slot-platoon': 'slot-carrier' }]) {
+      mockEncounters.set('enc-aboard', {
+        ...encounter,
+        mapConfig: { ...mapConfig, ...(aboard && { aboard }) },
+      });
+      const read = getEncounterService().getEncounter('enc-aboard');
+      expect(read?.mapConfig.aboard).toEqual(aboard);
+      expect(read?.playerForce).toMatchObject({ totalBV: 1830, unitCount: 3 });
+    }
   });
 
   it('replaces an orphaned playerForce with null and warns once', () => {
