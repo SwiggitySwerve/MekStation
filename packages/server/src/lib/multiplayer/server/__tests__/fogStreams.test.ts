@@ -425,6 +425,129 @@ describe('somebody who is given another stream', () => {
     const back = delivered(await join(host, EYES));
     expect(changesOf(back)).toEqual(blueFrames(21));
   });
+
+  /** RED's seat goes to the watcher, and RED watches instead. */
+  const swapSeats = async (store: InMemoryMatchStore) => {
+    const { seats, sideAssignments } = await store.getMatchMeta(MATCH);
+    const other = (id: string) => (id === RED ? EYES : id === EYES ? RED : id);
+    await store.updateMatchMeta(MATCH, {
+      seats: seats!.map((seat) =>
+        seat.occupant
+          ? {
+              ...seat,
+              occupant: {
+                playerId: other(seat.occupant.playerId),
+                displayName: other(seat.occupant.playerId),
+              },
+            }
+          : seat,
+      ),
+      sideAssignments: sideAssignments.map((each) => ({
+        ...each,
+        playerId: other(each.playerId),
+      })),
+    });
+  };
+  const eyesFrames = (until: number) =>
+    framesFor('watcher', RECORD.slice(0, until)).flatMap((frame) =>
+      frame ? [frame.changes] : [],
+    );
+  const redFrames = (until: number) =>
+    framesFor(GameSide.Opponent, RECORD.slice(0, until)).flatMap((frame) =>
+      frame ? [frame.changes] : [],
+    );
+  const generationOf = ({ sent }: IRecordedSocket) =>
+    sent
+      .map((text) => JSON.parse(text) as { streamGeneration?: string })
+      .findLast(({ streamGeneration }) => streamGeneration)?.streamGeneration;
+
+  it('leaves no tab of the old holder on their stream', async () => {
+    const store = await storeWith(RECORD.slice(0, 60));
+    const host = await hostOf(store);
+    const tabs = [await join(host, RED), await join(host, RED)];
+    const eyes = await join(host, EYES);
+    await swapSeats(store);
+    await publish(host, store, RECORD[60]!);
+    for (const tab of tabs)
+      expect(changesOf(kept(tab))).toEqual(eyesFrames(61));
+    expect(changesOf(kept(eyes))).toEqual(redFrames(61));
+  });
+
+  it('sends nothing more to an old holder who left the match', async () => {
+    const store = await storeWith(RECORD.slice(0, 60));
+    const host = await hostOf(store);
+    const tabs = [await join(host, RED), await join(host, RED)];
+    const { seats, sideAssignments } = await store.getMatchMeta(MATCH);
+    await store.updateMatchMeta(MATCH, {
+      playerIds: [BLUE],
+      seats: seats!.map((seat) =>
+        seat.occupant?.playerId === RED
+          ? { ...seat, kind: 'ai', occupant: null }
+          : seat,
+      ),
+      sideAssignments: sideAssignments.filter((each) => each.playerId !== RED),
+    });
+    const before = tabs.map((tab) => tab.sent.length);
+    for (const event of RECORD.slice(60, 70)) await publish(host, store, event);
+    expect(tabs.map((tab) => tab.sent.length)).toEqual(before);
+  });
+
+  it('restarts the other tabs when one of them joins first', async () => {
+    const store = await storeWith(RECORD.slice(0, 60));
+    const host = await hostOf(store);
+    const old = await join(host, RED);
+    await swapSeats(store);
+    await join(host, RED);
+    expect(changesOf(kept(old))).toEqual(eyesFrames(60));
+    await publish(host, store, RECORD[60]!);
+    expect(changesOf(kept(old))).toEqual(eyesFrames(61));
+  });
+
+  it('restarts a tab that was away while the seat changed hands', async () => {
+    const store = await storeWith(RECORD.slice(0, 60));
+    const host = await hostOf(store);
+    const inside = host as unknown as {
+      journalAuthorityEnabled: boolean;
+      session: InteractiveSession;
+    };
+    // As in the running app: only then does a tab name the stream it holds.
+    inside.journalAuthorityEnabled = true;
+    await join(host, RED);
+    const away = await join(host, RED);
+    host.detachSocket(away);
+    await swapSeats(store);
+    inside.session.appendEvent(RECORD[60]!);
+    await publish(host, store, RECORD[60]!);
+
+    // It asks to go on from the last thing it holds: frames of the old side.
+    const back = socket();
+    await host.handleSessionJoin(
+      back,
+      RED,
+      undefined,
+      MATCH,
+      0,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+      generationOf(away),
+    );
+    expect(back.sent.join('\n')).toContain('"replacesStream":true');
+    expect(changesOf(delivered(back))).toEqual(eyesFrames(61));
+
+    // One fresh start, not one at every return: it now names the new stream.
+    host.detachSocket(back);
+    const again = socket();
+    await host.handleSessionJoin(
+      again,
+      RED,
+      undefined,
+      MATCH,
+      delivered(back).at(-1)!.deliverySequence,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+      generationOf(back),
+    );
+    expect(again.sent.join('\n')).not.toContain('"replacesStream":true');
+    expect(delivered(again)).toEqual([]);
+  });
 });
 
 describe('a host who runs the battle without a side', () => {
