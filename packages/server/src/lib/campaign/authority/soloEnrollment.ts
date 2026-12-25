@@ -23,6 +23,7 @@ import {
 } from '@/engine/adapters/adaptAssignedDesign';
 import { createCampaignRootForce } from '@/lib/campaign/campaignRootForce';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
+import { openSoloUnitMarket } from '@/lib/campaign/markets/soloUnitMarket';
 import {
   designFacts,
   unitMaxStateFromAdapted,
@@ -74,9 +75,12 @@ interface IEnrolledDesign {
   readonly maxState: IUnitMaxState;
 }
 
-/** Resolve the design exactly as the save will pin it, or throw. */
-function enrollDesign(
-  unit: SoloEnrollmentUnit,
+/**
+ * Resolve the design exactly as the save will pin it, or throw. A unit bought
+ * from the market states no tonnage.
+ */
+export function enrollDesign(
+  unit: Omit<SoloEnrollmentUnit, 'tonnage'> & { readonly tonnage?: number },
   pilotId: string,
 ): IEnrolledDesign {
   const unitSource = unit.unitSource ?? 'canonical';
@@ -133,8 +137,12 @@ function enrollDesign(
   }
   // A platoon's file states no tons; they are what its men and guns weigh.
   const tonnage =
-    design.tonnage || (maxState.newPrice?.upkeep?.tons ?? unit.tonnage);
-  if (design.tonnage !== undefined && design.tonnage !== unit.tonnage)
+    design.tonnage || (maxState.newPrice?.upkeep?.tons ?? unit.tonnage ?? 0);
+  if (
+    unit.tonnage !== undefined &&
+    design.tonnage !== undefined &&
+    design.tonnage !== unit.tonnage
+  )
     throw new SoloEnrollmentError(
       `"${unit.name}" does not match the tonnage of ${unitRef}.`,
     );
@@ -245,10 +253,9 @@ export function buildSoloEnrollment(
     enrollment.homeFaction ?? enrollment.campaignType,
     {
       ...applyPreset(enrollment.selectedPreset, enrollment.campaignType),
-      // The Solo desk has no unit market.
-      unitMarketMethod: 'none',
       soloDailyCosts: true,
       soloDayChecks: true,
+      soloDayCare: true,
     },
     enrollment.campaignType,
     campaignDateFrom(enrollment.startDate ?? DEFAULT_CAMPAIGN_START),
@@ -265,13 +272,15 @@ export function buildSoloEnrollment(
   const unitMaxStates = Object.fromEntries(
     designs.map(({ maxState }) => [maxState.unitId, maxState]),
   );
-  const campaign = initializePersonnelMarket({
-    ...created,
-    id,
-    ...(description ? { description } : {}),
-    forces: new Map([[force.id, force]]),
-    unitMaxStates,
-  });
+  const campaign = openSoloUnitMarket(
+    initializePersonnelMarket({
+      ...created,
+      id,
+      ...(description ? { description } : {}),
+      forces: new Map([[force.id, force]]),
+      unitMaxStates,
+    }),
+  );
   const hireDate = created.currentDate.toISOString();
   const hostInstanceId = getOrCreateHostInstanceId(db);
   const envelope = buildSerializedCampaign(

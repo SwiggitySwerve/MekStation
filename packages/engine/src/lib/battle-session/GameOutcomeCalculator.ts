@@ -24,7 +24,7 @@ import {
 import { damageCreditsByEvent } from '@/utils/gameplay/combatStatistics';
 import { criticalHitEventCount } from '@/utils/gameplay/criticalHitEventCount';
 import { deriveState } from '@/utils/gameplay/gameState';
-import { missionResult } from '@/utils/gameplay/objectives/battleMissionText';
+import { missionResult } from '@/utils/gameplay/objectives/missionResult';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import {
   hasReachedTurnLimit,

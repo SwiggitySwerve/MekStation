@@ -91,7 +91,8 @@ export interface IInfantryCombatState {
   readonly mountainTroops?: true;
   /** Extreme temperatures do not slow it. */
   readonly xct?: true;
-  readonly motion?: 'umu';
+  /** How the platoon moves when it does not go on the ground. */
+  readonly motion?: 'umu' | 'hover' | 'vtol';
   /** The platoon's damage per trooper; without it the platoon cannot swarm. */
   readonly damagePerTrooper?: number;
   /** The unit the platoon is attached to, while it swarms one. */
@@ -108,6 +109,15 @@ const MECHANIZED_MOTION: ReadonlySet<SquadMotionType> = new Set([
   SquadMotionType.HOVER,
   SquadMotionType.VTOL,
 ]);
+
+/** The motions a battle rule asks for. */
+const SPECIAL_MOTION: Partial<
+  Record<SquadMotionType, IInfantryCombatState['motion']>
+> = {
+  [SquadMotionType.UMU]: 'umu',
+  [SquadMotionType.HOVER]: 'hover',
+  [SquadMotionType.VTOL]: 'vtol',
+};
 
 // ============================================================================
 // State construction
@@ -129,7 +139,7 @@ interface ICreateInfantryCombatStateParams {
   readonly cannotLegAttack?: true;
   readonly cannotSwarm?: true;
   readonly mountainTroops?: true;
-  readonly motion?: 'umu';
+  readonly motion?: 'umu' | 'hover' | 'vtol';
   readonly damagePerTrooper?: number;
 }
 
@@ -194,7 +204,7 @@ export function createInfantryCombatStateFromUnit(
     cannotLegAttack: unit.canLegAttack ? undefined : true,
     cannotSwarm: unit.cannotSwarm,
     mountainTroops: unit.isMountainTroops ? true : undefined,
-    motion: unit.motionType === SquadMotionType.UMU ? 'umu' : undefined,
+    motion: SPECIAL_MOTION[unit.motionType],
     damagePerTrooper: unit.damagePerTrooper,
     fieldGunCrew: crew,
     fieldGunAmmo: ammo,

@@ -11,6 +11,8 @@ import { refitDifficulty, refitTarget, rollRefitCheck } from '../refitCheck';
 
 const campaign = (quirks: string[] = [], playWithoutQuirks = false) =>
   ({
+    currentDate: new Date('3025-06-15T00:00:00Z'),
+    missions: new Map(),
     options: { playWithoutQuirks },
     unitMaxStates: { atlas: { maintenanceQuirks: quirks } },
   }) as unknown as ICampaign;

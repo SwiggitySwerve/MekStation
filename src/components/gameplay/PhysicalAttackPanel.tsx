@@ -313,6 +313,7 @@ export function PhysicalAttackPanel({
   const showZweihanderToggle = showZweihanderToggleFor(
     physicalAttackPlan.attackType,
     selected?.state.abilities,
+    physicalAttackPlan.limb,
   );
 
   // ---------------------------------------------------------------------------
@@ -430,6 +431,7 @@ export function PhysicalAttackPanel({
   const preview = forecastInput && targetState && (
     <PhysicalAttackPreview
       attackInput={forecastInput}
+      limb={physicalAttackPlan.limb}
       targetName={forecastTargetName(
         meleeTargets,
         physicalAttackPlan.targetUnitId,

@@ -17,8 +17,9 @@ import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { hexDistance, keyToCoord } from '@/utils/gameplay/hexMath';
 
 import { battleMissionOpening } from '../battleMission';
-import { missionResult, missionStanding } from '../battleMissionText';
+import { missionStanding } from '../battleMissionText';
 import { battleGoal } from '../crippleVictory';
+import { missionResult } from '../missionResult';
 import { evaluateObjectiveOutcome } from '../objectiveEngine';
 import { runObjectiveControlPass } from '../objectiveEvents';
 

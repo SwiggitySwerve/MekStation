@@ -20,10 +20,10 @@ import type { BattleResult } from '@/types/gameplay/BattleResult';
 
 import { GameEventType } from '@/types/gameplay';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
-import { missionResult } from '@/utils/gameplay/objectives/battleMissionText';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
-import { recordedCustomVictory } from '@/utils/gameplay/objectives/customVictory';
-import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
+import { recordedCustomVictory } from '@/utils/gameplay/objectives/customCondition';
+import { missionResult } from '@/utils/gameplay/objectives/missionResult';
+import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 
 import { strikesNobody } from './chainWhipHold';
 import { projectUnitPerformances } from './combatStatistics';

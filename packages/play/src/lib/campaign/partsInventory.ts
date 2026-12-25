@@ -46,14 +46,15 @@ export function countFitting(
 /**
  * Takes what fills `quantity` of `partId` out of `counts` and returns how many
  * are still short. With `compatibleAmmo` (the campaign option), ammunition the
- * bin's own stock does not cover comes from other stored ammunition that fits.
+ * bin's own stock does not cover comes from other stored ammunition that fits;
+ * with `'same'` (a refit, `refitStores.ts`) only the same kind from any bin.
  * This is the one place that decides what stores can fill a need.
  */
 export function takeFromCounts(
   counts: Map<string, number>,
   partId: string,
   quantity: number,
-  compatibleAmmo = false,
+  compatibleAmmo: boolean | 'same' = false,
 ): number {
   let short = quantity;
   for (const id of fittingIds(partId, counts.keys())) {
@@ -62,7 +63,9 @@ export function takeFromCounts(
     counts.set(id, (counts.get(id) ?? 0) - taken);
     short -= taken;
   }
-  return compatibleAmmo ? takeCompatibleAmmo(counts, partId, short) : short;
+  return compatibleAmmo
+    ? takeCompatibleAmmo(counts, partId, short, compatibleAmmo !== 'same')
+    : short;
 }
 
 /**
@@ -158,7 +161,7 @@ export function hasRequiredParts(
 export function consumeRequiredParts(
   inventory: IPartsInventory | undefined,
   requirements: readonly IRepairPartRequirement[],
-  compatibleAmmo = false,
+  compatibleAmmo: boolean | 'same' = false,
 ): IPartsInventory {
   let next: IPartsInventory = [...(inventory ?? [])];
   for (const requirement of requirements) {

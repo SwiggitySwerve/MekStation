@@ -35,7 +35,7 @@ export interface ILegAttackFacts extends IAntiMekFacts {
   readonly myomerBooster: boolean;
   /** Too heavy, or without the hands for it. */
   readonly cannotClimb?: boolean;
-  readonly motion?: 'vtol' | 'umu';
+  readonly motion?: 'vtol' | 'umu' | 'hover';
   /** From the recorded altitude; absent when none is recorded. */
   readonly flying?: boolean;
   readonly targetHasTracks: boolean;

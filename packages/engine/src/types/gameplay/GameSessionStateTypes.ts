@@ -1035,6 +1035,8 @@ export interface IDemolitionCharge {
   readonly hex: IHexCoordinate;
   readonly side: GameSide;
   readonly damage: number;
+  /** Who set it this weapon phase, until that phase's losses are counted. */
+  readonly setBy?: { readonly unitId: string; readonly turns: number };
   /** The unit that gave the order; it explodes at the end of the turn. */
   readonly setOffBy?: string;
 }

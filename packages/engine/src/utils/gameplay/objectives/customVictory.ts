@@ -7,12 +7,7 @@
  * MekStation ends the battle at once, not at the end of the turn. Elimination
  * and the turn limit end these battles as they end any other.
  */
-import type {
-  DuelSide,
-  IGameConfig,
-  IGameSession,
-  IGameState,
-} from '@/types/gameplay';
+import type { DuelSide, IGameSession, IGameState } from '@/types/gameplay';
 
 import { GameSide, GameStatus } from '@/types/gameplay';
 
@@ -22,31 +17,6 @@ import { endGame } from '../gameSessionCore';
 import { appendEvent } from '../gameSessionEvents';
 
 export type VictoryWinner = DuelSide | 'draw';
-
-/** How a battle opening records the condition, in `config.victoryConditions`. */
-export function customVictoryToken(description?: string): string {
-  return description ? `custom:${description}` : 'custom';
-}
-
-/** The recorded condition, or undefined when the opening has none. */
-export function recordedCustomVictory(
-  conditions: IGameConfig['victoryConditions'] | undefined,
-): IGameState['customVictory'] {
-  const token = conditions?.find(
-    (each) => each === 'custom' || each.startsWith('custom:'),
-  );
-  if (token === undefined) return undefined;
-  const description = token.slice('custom:'.length);
-  return description ? { description } : {};
-}
-
-/** What the opening adds to the battle's first state. */
-export function seedCustomVictory(
-  conditions: IGameConfig['victoryConditions'] | undefined,
-): Pick<IGameState, 'customVictory'> {
-  const customVictory = recordedCustomVictory(conditions);
-  return customVictory ? { customVictory } : {};
-}
 
 /** What the battle's screen says the objective is. */
 export function customVictoryGoal({

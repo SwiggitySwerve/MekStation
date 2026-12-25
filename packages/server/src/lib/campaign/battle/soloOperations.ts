@@ -2,6 +2,8 @@
  * One authenticated read of the campaign desk. No private save, raw command,
  * opponent record, credential, or draft selection is part of the response.
  */
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type {
   ISoloOperationDesk,
@@ -87,6 +89,28 @@ function operationStatus(
   }
 }
 
+/** The saved offers, less those expired or bought, and the units on the way. */
+function unitMarketOf(
+  body: SerializedCampaignBody,
+): Pick<ISoloOperationDesk, 'unitMarket'> {
+  const campaign: ICampaignWithCommand = deserializeCampaignBody(body);
+  const { unitMarket: offers, unitDeliveries: onTheWay = [] } = campaign;
+  if (!offers && !onTheWay.length) return {};
+  const { payForUnits, instantUnitMarketDelivery, qualityNamesReversed } =
+    campaign.options;
+  return {
+    unitMarket: {
+      offers: offers ?? [],
+      onTheWay,
+      options: {
+        payForUnits,
+        instantUnitMarketDelivery,
+        qualityNamesReversed,
+      },
+    },
+  };
+}
+
 export function soloOperationDesk(
   access: ISoloCampaignAccess,
 ): ISoloOperationDesk {
@@ -161,6 +185,7 @@ export function soloOperationDesk(
           }),
         ...(betweenSoloMissions(body, !!stage) && {
           hiring: soloPersonnelMarket(deserializeCampaignBody(body)),
+          ...unitMarketOf(body),
         }),
         transactions: body.finances.transactions,
         salvage: body.salvageReports ?? {},

@@ -1,6 +1,6 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -68,7 +68,7 @@ export interface IGameplayActionPayload {
   readonly unitId?: string;
   readonly targetUnitId?: string;
   readonly attackType?: PhysicalAttackType;
-  readonly limb?: PhysicalAttackLimb;
+  readonly limb?: PhysicalOrderLimb;
   readonly weaponId?: string;
   readonly on?: boolean;
   readonly order?: UnitOrder;

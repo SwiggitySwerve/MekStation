@@ -59,9 +59,9 @@ import {
   minefieldSettingSchema,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
-import { customVictoryToken } from '@/utils/gameplay/objectives/customVictory';
+import { customVictoryToken } from '@/utils/gameplay/objectives/customCondition';
 import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
-import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
+import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
 import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
 import { logger } from '@/utils/logger';
 
