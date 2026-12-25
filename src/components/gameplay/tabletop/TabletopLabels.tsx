@@ -459,6 +459,3 @@ export function TabletopLabels({
     </TabletopFootprintsContext.Provider>
   );
 }
-
-export { TabletopHeadingTag } from './TabletopLabels.headingTag';
-export type { ITabletopHeadingTagProps } from './TabletopLabels.headingTag';

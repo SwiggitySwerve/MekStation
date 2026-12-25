@@ -262,7 +262,6 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
 
 interface OptionRowProps {
   option: IPhysicalAttackOption;
-  index: number;
   onRowHover: (option: IPhysicalAttackOption) => void;
   onRowLeave: () => void;
   onDeclare: (option: IPhysicalAttackOption) => void;
@@ -274,7 +273,6 @@ interface OptionRowProps {
 
 function PhysicalAttackOptionRow({
   option,
-  index,
   onRowHover,
   onRowLeave,
   onDeclare,
@@ -314,7 +312,6 @@ function PhysicalAttackOptionRow({
 
   return (
     <li
-      key={optionRowKey(option, index)}
       tabIndex={isEligible ? 0 : -1}
       role="group"
       aria-label={optionAriaLabel(option, isEligible, reasonTooltip)}
@@ -402,7 +399,6 @@ export function PhysicalAttackOptionList({
         <PhysicalAttackOptionRow
           key={optionRowKey(option, index)}
           option={option}
-          index={index}
           onRowHover={onRowHover}
           onRowLeave={onRowLeave}
           onDeclare={onDeclare}

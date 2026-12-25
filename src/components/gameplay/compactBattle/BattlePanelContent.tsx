@@ -69,7 +69,6 @@ export function BattlePanelContent({
   const quick = movement && !panels.movementTool;
   const detail = movement && !quick;
   const holding = moveStep === 'plot-or-stay';
-  const mapId = React.useId();
   const moreId = React.useId();
   const moreLabel = quick ? 'More movement options' : 'Back to movement';
   const recordId = focusedId ?? active ?? view.selectedUnitId;
@@ -164,7 +163,6 @@ export function BattlePanelContent({
               view={view}
               allies={allies}
               focusedId={focusedId}
-              compact
               onFocus={controls.view3d.active ? inspect : focusUnit}
             />
             {view.phoneLayout &&
@@ -282,7 +280,7 @@ export function BattlePanelContent({
               ))}
           </ShellSlot>
         </div>
-        <div hidden={panel !== 'map'} id={mapId} className={mapStyles.tools}>
+        <div hidden={panel !== 'map'} className={mapStyles.tools}>
           <div ref={panels.setMap} />
           {surface.mapSection === 'View' && !controls.view3d.active && (
             <button

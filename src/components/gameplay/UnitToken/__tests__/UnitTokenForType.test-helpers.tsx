@@ -124,7 +124,6 @@ function flushRafFrame(timestamp: number): void {
 export {
   Facing,
   GameEventType,
-  GamePhase,
   GameSide,
   MovementType,
   React,
@@ -137,7 +136,6 @@ export {
   installRafMock,
   makeEvent,
   makeToken,
-  rafCallbacks,
   render,
   renderInSvg,
   screen,

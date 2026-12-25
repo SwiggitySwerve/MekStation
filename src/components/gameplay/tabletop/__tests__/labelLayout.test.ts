@@ -10,7 +10,7 @@ import {
   LABEL_PLATE_NORMAL,
   LabelDetail,
   LabelSlot,
-  layoutTabletopLabels,
+  layoutTabletopScene,
   rectsOverlap,
   type ILabelLayoutItem,
   type ILabelModelBounds,
@@ -18,6 +18,10 @@ import {
   type ILabelPlateMetrics,
   type ILabelRect,
 } from '../labelLayout';
+
+const layoutTabletopLabels = (
+  ...args: Parameters<typeof layoutTabletopScene>
+): ILabelPlacement[] => layoutTabletopScene(...args).placements;
 
 /** Measured light scout (Wasp) silhouette incl. keyline, world units. */
 const SCOUT: ILabelModelBounds = { top: -47.4, bottom: 13, halfWidth: 22 };

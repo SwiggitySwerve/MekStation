@@ -71,21 +71,15 @@ export {
 export {
   chipSize,
   DEFAULT_LABEL_MODEL_BOUNDS,
-  estimateTextWidth,
-  LABEL_HEADROOM_PX,
   LABEL_MIN_FONT_PX,
-  LABEL_MIN_WELL_PX,
   LABEL_NAME_MIN_SCALE,
   LABEL_PLATE_COMPACT,
   LABEL_PLATE_NORMAL,
-  LABEL_VIEWPORT_INSET_PX,
-  plateWidth,
 } from './labelMetrics';
 export {
   LabelDetail,
   LabelSlot,
   type ILabelLayoutItem,
-  type ILabelLayoutMetrics,
   type ILabelModelBounds,
   type ILabelPlacement,
   type ILabelPlateMetrics,
@@ -93,17 +87,6 @@ export {
   type ILabelRect,
   type LabelTextMeasure,
 } from './labelTypes';
-
-/**
- * Place every item's tag. Returned in paint order: lowest priority first so
- * selected, active and target tags paint on top.
- */
-export function layoutTabletopLabels(
-  items: readonly ILabelLayoutItem[],
-  metrics: ILabelLayoutMetrics,
-): ILabelPlacement[] {
-  return layoutTabletopScene(items, metrics).placements;
-}
 
 /** Foreground annotations use the same measured silhouettes as the plates. */
 export function layoutTabletopScene(

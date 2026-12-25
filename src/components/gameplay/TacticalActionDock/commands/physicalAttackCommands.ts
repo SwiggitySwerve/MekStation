@@ -301,12 +301,7 @@ const PhysicalDeathFromAboveCommand: ITacticalCommand = {
   undoable: false,
   targetsEnemy: true,
   availability(ctx) {
-    const base = requireProjectedPhysicalAttack(ctx, ['dfa']);
-    if (!base.available) return base;
-    // DFA requires jump-jet capacity. Until the context carries unit
-    // capabilities, the engine refuses non-jumping units. Wave 7.3+
-    // upgrades this to a `disabledReason: "No jump jets equipped."`
-    return { available: true };
+    return requireProjectedPhysicalAttack(ctx, ['dfa']);
   },
   commit() {
     return { actionId: 'physical-attack', payload: { attackType: 'dfa' } };

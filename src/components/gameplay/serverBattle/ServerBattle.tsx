@@ -265,7 +265,6 @@ function ProjectedBattle({
             : advanceLabel(state),
           disabled: !allowed || (opponent && !onOpponent),
           disabledReason: gate.available ? undefined : gate.reason,
-          blockerReasons: [],
           onAdvance: () => {
             if (!allowed) return;
             if (opponent) onOpponent?.();
