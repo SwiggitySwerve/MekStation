@@ -112,6 +112,7 @@ function seedSalary(id: string): void {
   };
   useCampaignRosterStore.setState({ campaignId: id, pilots: [entry] });
   usePilotStore.setState({
+    vaultLoaded: true,
     pilots: [
       {
         id: entry.pilotId,

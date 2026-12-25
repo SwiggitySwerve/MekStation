@@ -31,6 +31,7 @@ import { Era } from '@/types/temporal/Era';
 import { calculateEngine } from '@/utils/construction/constructionRules/components';
 import { getFixedSlotIndices } from '@/utils/construction/slotOperations';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
+import { isFrameSlotId } from '@/utils/equipment/frameSlots';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -202,7 +203,9 @@ describe('XXL engine side-torso slots', () => {
       ...state,
       bvContext: undefined,
       equipment: state.equipment
-        .filter((item) => !rest.includes(item))
+        .filter(
+          (item) => !rest.includes(item) || isFrameSlotId(item.equipmentId),
+        )
         .map((item) =>
           item === first
             ? {

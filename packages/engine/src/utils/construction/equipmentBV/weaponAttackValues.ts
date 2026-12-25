@@ -3,6 +3,8 @@
  * extreme range in aerospace combat (MegaMek 48fcb2f64 WeaponType shortAV to
  * extAV). Capital weapons keep theirs in the capital facts.
  */
+import type { AirReach } from '@/types/gameplay/CombatWeaponTypes';
+
 import type { BVWeaponLinkType } from './resolution';
 
 import { currentEquipmentId } from './sourceLookupAliases';
@@ -35,6 +37,23 @@ const byId: ReadonlyMap<string, IWeaponAttackValues> = new Map(
     ];
   }),
 );
+
+const BRACKETS = [
+  'short',
+  'medium',
+  'long',
+  'extreme',
+] as const satisfies readonly AirReach[];
+
+/**
+ * The last bracket a weapon has an attack value in; the first for a launcher of
+ * short- and long-range missiles, undefined for a weapon without any value.
+ */
+export function weaponAttackValueBracket(id: string): AirReach | undefined {
+  const facts = byId.get(currentEquipmentId(id) ?? id);
+  if (facts?.munitions === 'mml') return 'short';
+  return facts && BRACKETS[facts.values.findLastIndex((value) => value > 0)];
+}
 
 /**
  * The attack values of `count` standard-scale weapons of one kind fired as a

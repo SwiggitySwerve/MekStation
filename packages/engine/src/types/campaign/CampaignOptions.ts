@@ -200,6 +200,8 @@ export interface ICampaignOptions
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
   readonly useNonNegotiableTerms?: boolean;
+  /** The company's reputation pays for raises when bargaining. */
+  readonly reputationInBargaining?: boolean;
   readonly repaySalvageOverage?: boolean;
   readonly useClanSalvageClause?: boolean;
   /** A running contract makes parts harder or easier to find. */
@@ -304,6 +306,11 @@ export interface ICampaignOptions
   /** Set to let ECM suites, communications and consoles make ghost targets. */
   readonly ghostTargets?: boolean;
   readonly useAtBScenarios?: boolean;
+  /**
+   * Units from outside the battle's company arrive on a later turn
+   * (`missionArrivals.ts`). Absent in older saves, where all start on the map.
+   */
+  readonly reinforcementsArriveLater?: boolean;
   readonly difficultyMultiplier?: number;
 
   readonly maxUnitsPerLance: number;

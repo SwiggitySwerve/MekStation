@@ -38,7 +38,8 @@ damage does. MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   and a limb whose weapons fire count as against a unit, so a standing 'Mech
   cannot punch a one-story building.
 - A strike is ordered with the unit's fire at the building and lands in the
-  melee phase. It is the unit's one melee attack of the turn. MegaMek orders it
+  melee phase. It is the unit's one melee attack of the turn: none can be
+  ordered after an early melee attack or a dodge. MegaMek orders it
   in the melee phase; here that phase opens only for units next to an enemy.
 
 - The weapons left may shoot at other targets; the first one shot at is the
@@ -50,10 +51,16 @@ With Starting Fires a hex can also be lit: [hexFire.RULES.md](hexFire.RULES.md).
 What the building does for the units inside it, and to them:
 [buildingOccupants.RULES.md](buildingOccupants.RULES.md).
 
-Limits. No charge or death from above at a building; the computer strikes
-none. No magma clearing, building armour or
-damage scaling, or fuel tanks. Ice breaks under shots and blasts, and under a
-unit that moves or lands on it (`gameSessionIceStep.ts`). Hot guns
+- No charge or death from above at a building: MegaMek refuses every target that
+  is not a unit (`ChargeAttackAction.java:127`, `DfaAttackAction.java:241`).
+- The computer strikes a building next door for the infantry in it, with its
+  shots at that building or alone (`PhysicalCalculator.java:319-322`,
+  `aiShelterFire.ts`), but not where its own shots should bring it down first.
+
+Limits. The computer strikes no building while an enemy stands next door in the
+open, where MegaMek takes the blow that does more. No magma clearing, building armour or
+damage scaling, or fuel tanks. Ice breaks under shots and blasts, and under a unit
+that moves or lands on it (`gameSessionIceStep.ts`). Hot guns
 melt it: [hexFire.RULES.md](hexFire.RULES.md). Ultra heavy woods do not exist here, but
 ultra heavy jungle does (`foliage.ts`). A shot at a
 hex has no chosen fire mode: an MML that sees the hex picks its own rounds, and

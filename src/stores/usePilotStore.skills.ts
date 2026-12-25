@@ -14,6 +14,7 @@ import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillU
 
 import { canTransitionPilotStatus } from '@/services/pilots/pilotStatus';
 import {
+  type IPilot,
   type IPilotAbilityDesignation,
   type IPilotSkills,
   PilotStatus,
@@ -52,6 +53,9 @@ export async function improveSkillLogic(
       init: terms
         ? jsonRequest('POST', { campaign: terms })
         : { method: 'POST' },
+      // A step makes the rating lower.
+      stored: (now, before) =>
+        !!now && !!before && now.skills[skill] < before.skills[skill],
     },
     `Failed to improve ${skill}`,
     set,
@@ -136,6 +140,9 @@ export async function healWoundsLogic(
   }
 }
 
+const hasAbility = (pilot: IPilot | null, spaId: string): boolean =>
+  !!pilot?.abilities.some(({ abilityId }) => abilityId === spaId);
+
 export async function purchaseSPALogic(
   pilotId: string,
   spaId: string,
@@ -151,6 +158,7 @@ export async function purchaseSPALogic(
         spaId,
         designation: options?.designation,
       }),
+      stored: (now) => hasAbility(now, spaId),
     },
     'Failed to purchase SPA',
     set,
@@ -170,6 +178,7 @@ export async function removeSPALogic(
       id: pilotId,
       path: `/api/pilots/${pilotId}/purchase-ability`,
       init: jsonRequest('DELETE', { spaId }),
+      stored: (now) => now !== null && !hasAbility(now, spaId),
     },
     'Failed to remove SPA',
     set,
@@ -179,13 +188,14 @@ export async function removeSPALogic(
 }
 
 /**
- * Have the server take a price from a pilot's experience. The caller tells a
- * refusal and a lost answer (it throws) itself; the store's error is not set.
+ * Have the server take `cost` from a pilot's experience. The caller tells a
+ * refusal itself; the store's error is set only while the server is silent.
  */
 export const payFromPilotLogic = (
   id: string,
   route: string,
   request: object,
+  cost: number,
   set: PilotSetFn,
   get: PilotGetFn,
 ): Promise<PilotChangeResponse> =>
@@ -194,6 +204,9 @@ export const payFromPilotLogic = (
       id,
       path: `/api/pilots/${id}/${route}`,
       init: jsonRequest('POST', request),
+      stored: (now, before) =>
+        before?.career !== undefined &&
+        now?.career?.xp === before.career.xp - cost,
     },
     set,
     get,

@@ -44,17 +44,20 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
 import {
+  allBombs,
   bombCount,
   bombLoad,
   bombsOf,
-  carriedBombs,
+  loadAboard,
 } from '@/utils/gameplay/aerospace/bombs';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
+import { isPodRound } from '@/utils/gameplay/aerospace/podWeapons';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { pilotHits } from '@/utils/gameplay/crewSeats';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+import { battleUnit } from '@/utils/gameplay/gameState/reinforcementState';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
@@ -322,21 +325,20 @@ function bombsLoaded({
     events.flatMap(({ type, payload }) => {
       if (type !== GameEventType.MovementDeclared) return [];
       const { unitId, flight } = payload as IMovementDeclaredPayload;
-      return flight?.bombs && counted.has(unitId)
-        ? [[unitId, flight.bombs] as const]
-        : [];
+      const bombs = allBombs(flight ?? {});
+      return bombs && counted.has(unitId) ? [[unitId, bombs] as const] : [];
     }),
   );
 }
 
-/** Bombs taken aboard that are not back; a lost aircraft brings none. */
+/** Bombs and pods taken aboard that are not back; a lost aircraft brings none. */
 function bombsUsed(
   loaded: IBombLoad | undefined,
   state: IUnitGameState | undefined,
 ): IBombLoad | undefined {
   if (!loaded) return undefined;
   const lost = state?.destroyed === true || state?.hasEjected === true;
-  const back = lost ? undefined : carriedBombs(state);
+  const back = lost ? undefined : loadAboard(state);
   const used = bombLoad((type) => bombsOf(loaded, type) - bombsOf(back, type));
   return bombCount(used) > 0 ? used : undefined;
 }
@@ -347,6 +349,7 @@ function unitToDelta(
   state: IUnitGameState | undefined,
   criticalHits: readonly CarriedCriticalHit[] | undefined,
   loaded: IBombLoad | undefined,
+  neverArrived: boolean,
 ): IUnitCombatDelta {
   const used = bombsUsed(loaded, state);
   // Defensive default when a unit is in `IGameSession.units` but has no
@@ -357,8 +360,9 @@ function unitToDelta(
   const ammoState = usableAmmo(state) ?? {};
   const exitReason = state ? getUnitExitReason(state) : null;
   const ammoRemaining: Record<string, number> = {};
+  // A pod goes back to the stores (`bombsUsed`), not to the unit's own bins.
   for (const [binId, slot] of Object.entries(ammoState)) {
-    ammoRemaining[binId] = slot.remainingRounds;
+    if (!isPodRound(slot)) ammoRemaining[binId] = slot.remainingRounds;
   }
 
   return {
@@ -386,6 +390,7 @@ function unitToDelta(
     // Omitted for a unit that stayed so outcomes without exits keep
     // their persisted bytes.
     ...(exitReason !== null ? { exitReason } : {}),
+    ...(neverArrived && { neverArrived }),
     finalStatus: state
       ? computeUnitFinalStatus(state, unit)
       : UnitFinalStatus.Intact,
@@ -404,6 +409,7 @@ function unitToDelta(
     ...(unit.campaignCondition && {
       openingCondition: unit.campaignCondition,
     }),
+    ...(unit.playedBy && { playedBy: unit.playedBy }),
     ...(criticalHits && { criticalHits }),
     ...(used && { bombsUsed: used }),
     heatEnd: state?.heat ?? 0,
@@ -429,9 +435,10 @@ export function deriveUnitCombatDeltas(
   return session.units.map((unit) =>
     unitToDelta(
       unit,
-      session.currentState.units[unit.id],
+      battleUnit(session.currentState, unit.id),
       criticalHits.get(unit.id),
       loaded.get(unit.id),
+      unit.id in (session.currentState.reinforcements ?? {}),
     ),
   );
 }

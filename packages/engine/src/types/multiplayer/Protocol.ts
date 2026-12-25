@@ -224,6 +224,10 @@ export const UnitOrderIntentSchema = z.object({
   order: z.enum([...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS]),
   /** With `detonate`: how many troopers go; all if absent. */
   troopers: z.number().int().positive().optional(),
+  /** With `detonate-charges`: the one that explodes; all if absent. */
+  charge: z
+    .object({ hex: orderHex, damage: z.number().int().positive() })
+    .optional(),
 });
 
 /** The flight orders of an aircraft in the air (`IAircraftOrders`). */
@@ -255,6 +259,7 @@ export const FlyIntentSchema = z.object({
         .optional(),
       leaveForGood: z.literal(true).optional(),
       bombs: bombLoad.strict().optional(),
+      bayBombs: bombLoad.strict().optional(),
     })
     .strict(),
 });
@@ -1087,6 +1092,8 @@ export const LobbyUpdatedSchema = z.object({
   seats: z.array(MatchSeatSchema),
   status: z.enum(MATCH_STATUSES),
   hostPlayerId: z.string().min(1),
+  /** Who hosted first. Absent while the host role has never moved. */
+  firstHostPlayerId: z.string().min(1).optional(),
   /** What the host set up. Absent after the launch and from older servers. */
   match: z
     .object({

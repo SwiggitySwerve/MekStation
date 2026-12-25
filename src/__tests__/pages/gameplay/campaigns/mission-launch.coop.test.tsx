@@ -847,8 +847,10 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     const setting = () => screen.getByLabelText('Hidden Information');
     await open();
     expect(setting()).toHaveValue('');
+    // The fold's title already says it, so the list has a name for screen readers only.
+    expect(screen.getAllByText(/Hidden Information/)).toHaveLength(1);
     expect(screen.getByTestId('coop-mission-hidden')).toHaveTextContent(
-      /it cannot be corrected or rewound/,
+      /it cannot be rewound/,
     );
     fireEvent.change(setting(), { target: { value: pick } });
     // A reload keeps the choice.
@@ -2092,7 +2094,10 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
       ),
     );
     expect(mockLoadPersistedCampaign).toHaveBeenCalledTimes(1);
-    expect(mockLoadPersistedCampaign).toHaveBeenCalledWith(CAMPAIGN);
+    expect(mockLoadPersistedCampaign).toHaveBeenCalledWith(
+      CAMPAIGN,
+      expect.any(AbortSignal),
+    );
     view.rerender(<CoopMissionLaunchPage />);
     fireEvent.click(screen.getByTestId('participation-deploy'));
     expect(

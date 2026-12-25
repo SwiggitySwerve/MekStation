@@ -163,6 +163,26 @@ describe('EncounterRepository', () => {
       });
     });
 
+    it('keeps when late units arrive, until they are taken away', () => {
+      const { id } = repository.createEncounter({ name: 'Late' });
+      const store = (arrivals: Record<string, number> | null) => {
+        repository.updateEncounter(id!, { mapConfig: { arrivals } });
+        return repository.getEncounterById(id!)?.mapConfig;
+      };
+      expect(store({ 'slot-1': 4 })).toMatchObject({
+        radius: 6,
+        arrivals: { 'slot-1': 4 },
+      });
+      repository.updateEncounter(id!, { mapConfig: { radius: 9 } });
+      expect(repository.getEncounterById(id!)?.mapConfig).toMatchObject({
+        radius: 9,
+        arrivals: { 'slot-1': 4 },
+      });
+      expect(store({})).not.toHaveProperty('arrivals');
+      expect(store({ 'slot-1': 4 })).toHaveProperty('arrivals');
+      expect(store(null)).not.toHaveProperty('arrivals');
+    });
+
     it('should use template defaults when template is specified', () => {
       const result = repository.createEncounter({
         name: 'Duel Encounter',

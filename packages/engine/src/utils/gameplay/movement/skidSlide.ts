@@ -45,8 +45,10 @@ export interface ISlideObstacle {
 export interface ISlideInput {
   readonly grid: IHexGrid;
   readonly mode: MovementTravelMode;
-  /** A 'Mech on its feet takes skid damage for every hex it slides. */
+  /** A 'Mech on its feet. */
   readonly isMek: boolean;
+  /** Skid damage for every hex it slides; a 'Mech takes it when left out. */
+  readonly isHurt?: boolean;
   readonly tonnage: number;
   /** What a building it runs into takes: the damage of its charge. */
   readonly wallDamage: number;
@@ -318,7 +320,7 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     }
   }
   // Half the falling damage for every hex slid (processSkid :5466-5495).
-  if (isMek && slid > 0) {
+  if ((input.isHurt ?? isMek) && slid > 0) {
     consequences.push({
       type: 'skid_damage',
       groups: groupsOfFive(

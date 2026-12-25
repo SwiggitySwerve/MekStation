@@ -248,8 +248,8 @@ describe('grounded DropShip deployment footprints (producer 4 sequenced turns)',
       readBattleDeployment(openingOf(launch(airborne, 8))).placements,
     ).toEqual(deployPlacementsFor(airborne, 8));
     expect(
-      readBattleDeployment(openingOf(launch(singles, 2))).placements,
-    ).toEqual(deployPlacementsFor(singles, 2));
+      readBattleDeployment(openingOf(launch(singles, 7))).placements,
+    ).toEqual(deployPlacementsFor(singles, 7));
   });
 
   it('fits narrow maps or refuses with the deployment-zone error', () => {

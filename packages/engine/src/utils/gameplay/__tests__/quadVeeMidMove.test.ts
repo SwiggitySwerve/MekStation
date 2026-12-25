@@ -194,6 +194,26 @@ describe('a QuadVee that converts this turn', () => {
 
     expect(m1(moved)).toMatchObject({ prone: true, conversionMode: 'mek' });
   });
+
+  it.each([
+    // It is still on its tracks until the move is over.
+    ['back to its legs', 'tracked', 'mek', 0],
+    // Two hexes at half of 8 points, in groups of five.
+    ['to its tracks', 'mek', 'tracked', 2],
+  ] as const)(
+    'falls and slides while it changes %s',
+    (_name, from, to, groups) => {
+      const { moved } = run(battle(from, to), 'pavement');
+
+      const all = types(moved);
+      expect(all).toContain(GameEventType.UnitFell);
+      expect(stops(moved).map(({ cause }) => cause)).toContain('skid');
+      const slid = all.lastIndexOf(GameEventType.MovementInterrupted);
+      expect(
+        all.slice(slid).filter((type) => type === GameEventType.DamageApplied),
+      ).toHaveLength(groups);
+    },
+  );
 });
 
 describe('a QuadVee on its tracks', () => {
