@@ -32,6 +32,7 @@ import { useQuickGameStore } from '@/stores/useQuickGameStore';
 import { withWeaponsAboard } from '@/stores/weaponStatus';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 function useGameplayBindings() {
@@ -126,7 +127,11 @@ export default function GameSessionPage(): React.ReactElement {
   const unitWeapons = useMemo(
     () =>
       session
-        ? withWeaponsAboard(listedWeapons, session.currentState.units)
+        ? withWeaponsAboard(
+            listedWeapons,
+            session.currentState.units,
+            createRecoveredGridFromSession(session),
+          )
         : listedWeapons,
     [listedWeapons, session],
   );

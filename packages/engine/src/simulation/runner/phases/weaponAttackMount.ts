@@ -214,6 +214,7 @@ export function declareWeaponAttackMount(options: {
     rangeBracket: context.rangeBracket,
     firingArc: context.firingArc,
     targetPartialCover: context.targetPartialCover,
+    onlyLegs: context.onlyLegs,
     aimedLocation: context.aimedLocation,
     calledShotDirection: context.calledShotDirection,
     damageableCoverProvider: context.damageableCoverProvider,

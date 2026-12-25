@@ -237,6 +237,7 @@ export function buildWeaponAttack(
     longRange: wData.longRange,
     extremeRange: wData.extremeRange,
     ...(wData.inFlight ? { inFlight: true } : {}),
+    ...(wData.underWater ? { underWater: wData.underWater } : {}),
     isCluster: false,
     isTorpedo: wData.isTorpedo,
     ...calledShotOf(options?.calledShots?.[weaponId]),

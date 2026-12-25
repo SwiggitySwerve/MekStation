@@ -207,8 +207,10 @@ function weaponRangeOptionForStatus({
   );
   const inRange = rangeBracket !== RangeBracket.OutOfRange && !sensorBlock;
   const readinessBlockedReason = weaponReadinessBlockedReason(weapon);
+  // No other range helps a gun that is silent under water.
+  const silent = weapon.underWater === 'silent';
   const environmentInvalidState =
-    inRange && inArc
+    silent || (inRange && inArc)
       ? representedWaterAttackInvalidStateForWeapon({
           grid,
           attackerPosition,
@@ -248,6 +250,7 @@ function weaponRangeOptionForStatus({
         ? zeroRangeAttackDetails(attackerPosition, targetPosition)
         : (sensorBlock ??
           weaponOptionBlockedReason({
+            silent,
             inRange,
             inArc,
             environmentInvalidDetails: environmentInvalidState?.details,
@@ -272,6 +275,7 @@ function weaponReadinessBlockedReason(
 }
 
 function weaponOptionBlockedReason({
+  silent,
   inRange,
   inArc,
   environmentInvalidDetails,
@@ -279,6 +283,7 @@ function weaponOptionBlockedReason({
   ruleBlockedReason,
   targetArc,
 }: {
+  readonly silent: boolean;
   readonly inRange: boolean;
   readonly inArc: boolean;
   readonly environmentInvalidDetails?: string;
@@ -286,6 +291,7 @@ function weaponOptionBlockedReason({
   readonly ruleBlockedReason?: string;
   readonly targetArc: ReturnType<typeof determineArc>['arc'] | null;
 }): string | undefined {
+  if (silent) return environmentInvalidDetails;
   if (!inRange) return 'out of range';
   if (!inArc)
     return targetArc

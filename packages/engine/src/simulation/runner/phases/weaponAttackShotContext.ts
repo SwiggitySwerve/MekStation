@@ -41,6 +41,7 @@ import {
   buildWeaponAttackTargetToHitState,
 } from '@/utils/gameplay/toHit';
 import { impossibleRangeModifier } from '@/utils/gameplay/toHit/rangeModifiers';
+import { reachesOnlyLegs } from '@/utils/gameplay/underwaterAttacks';
 import {
   requestedWeaponFireMode,
   resolveWeaponFireMode,
@@ -98,6 +99,7 @@ export function buildWeaponAttackShotContext(options: {
       >;
       readonly firingArc: ReturnType<typeof calculateFiringArc>;
       readonly targetPartialCover: boolean;
+      readonly onlyLegs: boolean;
       readonly aimedLocation: AimedLocation | undefined;
       readonly calledShotDirection: CalledShot | undefined;
       readonly damageableCoverProvider: ILOSDamageableCoverProvider | undefined;
@@ -359,6 +361,14 @@ export function buildWeaponAttackShotContext(options: {
     aimedLocation,
     calledShotDirection,
     targetPartialCover,
+    onlyLegs:
+      options.grid !== undefined &&
+      reachesOnlyLegs(
+        options.grid,
+        options.baseWeapon,
+        options.attackerNow,
+        options.targetNow,
+      ),
     damageableCoverProvider: targetPartialCover
       ? resolveTargetDamageableCoverProvider({
           grid: options.grid,

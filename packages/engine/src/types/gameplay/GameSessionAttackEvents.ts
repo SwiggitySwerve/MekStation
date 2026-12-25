@@ -113,6 +113,8 @@ export interface IWeaponAttackData {
   readonly calledShotDirection?: import('./CombatLocationTypes').CalledShot;
   readonly guidance?: import('./CombatAttackTypes').IWeaponAttack['guidance'];
   readonly mode?: import('./IndirectFireInterfaces').WeaponFireMode;
+  /** The shot reaches only the legs of a 'Mech standing in the water. */
+  readonly onlyLegs?: true;
   /** The location the shot was aimed at. */
   readonly aimedLocation?: import('./CombatLocationTypes').AimedLocation;
   /** Weapon ID */

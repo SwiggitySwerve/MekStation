@@ -1361,6 +1361,8 @@
   "packages/engine/src/engine/__tests__/sequencedInteractive.test.ts": 1200,
   "packages/engine/src/engine/__tests__/sixSideVehicleBattle.scenario.test.ts": 1420,
   "packages/engine/src/engine/__tests__/slideIntoBuilding.scenario.test.ts": 1500,
+  "packages/engine/src/engine/__tests__/underwaterFire.scenario.test.ts": 6000,
+  "packages/engine/src/engine/__tests__/underwaterFire.simulator.test.ts": 5000,
   "packages/engine/src/engine/__tests__/unitInWater.scenario.test.ts": 6000,
   "packages/engine/src/engine/__tests__/vehicleCrewStun.test.ts": 1440,
   "packages/engine/src/utils/equipment/__tests__/unhittableSlots.test.ts": 1000,

@@ -123,6 +123,7 @@ export function weaponStatusForAttack(
     damage: weapon.damage,
     ranges: weaponRangeProfile(weapon),
     ...(weapon.inFlight ? { inFlight: true } : {}),
+    ...(weapon.underWater ? { underWater: weapon.underWater } : {}),
     isTorpedo: weapon.isTorpedo,
     // Audit B-1 (W1.1): carry the called-shot election into the committed
     // projection so its hydrated attacker state matches declareAttack's and

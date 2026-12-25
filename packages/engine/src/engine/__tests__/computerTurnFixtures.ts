@@ -39,6 +39,7 @@ export function battle(
     mover = { q: 0, r: 4 },
     moverHeat = 0,
     optionalRules = [] as readonly string[],
+    mapRadius = RADIUS,
   } = {},
 ): IGameSession {
   const units = [TARGET, MOVER].map((id) => ({
@@ -53,7 +54,7 @@ export function battle(
   let session = startGame(
     createGameSession(
       {
-        mapRadius: RADIUS,
+        mapRadius,
         turnLimit: 30,
         victoryConditions: ['elimination'],
         optionalRules: [...optionalRules],
