@@ -89,7 +89,7 @@ describe('Prototype and Poor Workmanship on ranged critical rolls', () => {
         buildDefaultComponentDamageState(),
         roller,
         1,
-        { criticalHitModifier: getCriticalRollQuirkModifier(quirks) },
+        { target: { unitQuirks: quirks, armor: {} } },
       );
       expect(result.hits).toHaveLength(1);
       expect(roller).toHaveBeenCalledTimes(2);

@@ -23,6 +23,7 @@ import { ENGINE_DESTRUCTION_THRESHOLD } from '../criticalHitResolution/constants
 import { isHeadHit } from '../hitLocation';
 import { checkUnitDestruction } from './destruction';
 import { loseSideTorsoEngineSlots } from './engineLoss';
+import { criticalRollTargetOf } from './helpers';
 import { resolveNeuralFeedback } from './neuralFeedback';
 import { applyPilotDamage } from './pilot';
 import { armorNegatedHit } from './specialArmor';
@@ -243,6 +244,7 @@ function resolveCriticalHitOutcomeForLocation(options: {
       turn: initialState.turn,
       unitId: initialState.unitId,
       criticalHitModifier: ctx.criticalHitModifier,
+      target: criticalRollTargetOf(currentState),
       optionalRules: ctx.optionalRules,
       gyroType: ctx.gyroType,
     },

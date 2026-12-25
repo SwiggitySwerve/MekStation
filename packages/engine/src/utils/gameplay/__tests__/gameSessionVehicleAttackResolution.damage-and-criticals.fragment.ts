@@ -139,16 +139,22 @@ describe('resolveAttack vehicle target dispatch', () => {
     ).toBe(1);
   });
 
-  // TWGameManager.java:23254-23259; nothing on a roll of 5, the driver on 6.
+  const ablative = {
+    armorTypeByLocation: {
+      [VehicleLocation.FRONT]: 'Anti-Penetrative Ablation',
+    },
+  };
+  // TWGameManager.java:23254-23264; nothing on a roll of 5, the driver on 6.
   it.each([
-    [['prototype'], 2],
-    [['poor_work'], 1],
-    [['prototype', 'poor_work'], 3],
-  ])('adds the quirks %j to the critical roll', (unitQuirks, bonus) => {
+    [{ unitQuirks: ['prototype'] }, 2],
+    [{ unitQuirks: ['poor_work'] }, 1],
+    [{ unitQuirks: ['prototype', 'poor_work'] }, 3],
+    [ablative, -2],
+  ])('the struck vehicle changes its critical roll: %j', (own, bonus) => {
     const criticals = (total: number) => {
       const session = createGameSession(config(), [
         mechUnit('attacker'),
-        { ...vehicleUnit(), unitQuirks },
+        { ...vehicleUnit(), ...own },
       ]);
       return resolveAttack(
         session,

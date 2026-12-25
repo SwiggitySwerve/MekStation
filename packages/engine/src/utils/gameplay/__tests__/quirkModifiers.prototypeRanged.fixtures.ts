@@ -72,6 +72,7 @@ export function prototypeSession(
   quirks: readonly string[],
   options: {
     readonly armor?: number;
+    readonly armorType?: string;
     readonly unitType?: UnitType;
     readonly attackerQuirks?: readonly string[];
   } = {},
@@ -95,6 +96,9 @@ export function prototypeSession(
         unitType: options.unitType,
         unitQuirks: quirks,
         armorByLocation: { center_torso: options.armor ?? 0 },
+        ...(options.armorType
+          ? { armorTypeByLocation: { center_torso: options.armorType } }
+          : {}),
         structureByLocation: { center_torso: 31 },
         criticalSlotManifest: prototypeManifest(),
       }),

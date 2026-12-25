@@ -1,0 +1,27 @@
+import type { ArmorTypeByLocation } from '../damage/specialArmor';
+
+import { getCriticalRollQuirkModifier } from '../quirkModifiers/defensiveQuirks';
+
+/** What a critical roll reads off the unit it strikes. */
+export interface ICriticalRollTarget {
+  readonly unitQuirks?: readonly string[];
+  /** The armor each location has left; a torso's rear has a key of its own. */
+  readonly armor: Readonly<Partial<Record<string, number>>>;
+  readonly armorTypeByLocation?: ArmorTypeByLocation;
+}
+
+/**
+ * What the struck unit itself adds to a critical roll, whatever caused the
+ * roll: its quirks, and -2 while the location still has Anti-Penetrative
+ * Ablation armor. MegaMek 48fcb2f64 TWGameManager.java:23254-23264, the head of
+ * `criticalEntity`.
+ */
+export function criticalRollModifier(
+  target: ICriticalRollTarget,
+  location: string,
+): number {
+  const type = target.armorTypeByLocation?.[location] ?? '';
+  const ablates =
+    (target.armor[location] ?? 0) > 0 && /^anti[^a-z]?penetrative/i.test(type);
+  return getCriticalRollQuirkModifier(target.unitQuirks) + (ablates ? -2 : 0);
+}

@@ -4,6 +4,7 @@ export {
   applyInternalDamageWithTransfer,
 } from './location';
 export { takeOffLocation } from './finalize';
+export { criticalRollTargetOf } from './helpers';
 export {
   applyPilotDamage,
   consciousnessTargetForHits,

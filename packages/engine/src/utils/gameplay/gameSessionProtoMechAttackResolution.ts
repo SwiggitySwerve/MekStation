@@ -35,6 +35,7 @@ import type {
   INativeHitEventWriter,
 } from './nativeAttackHitEvents';
 
+import { criticalRollModifier } from './criticalHitResolution/criticalRollModifier';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { resolvePilotConsciousnessCheck } from './damage/pilot';
 import { infernoTriples, isInfernoShot } from './damage/targetHeat';
@@ -63,7 +64,6 @@ import {
   protoMechLiveProtection,
 } from './protomech/liveProtection';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
-import { getCriticalRollQuirkModifier } from './quirkModifiers/defensiveQuirks';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 
 /** `componentType` of non-Head ProtoMech system criticals. */
@@ -297,7 +297,7 @@ function resolveCriticals(
     hits: protoCriticalHitCount(
       roll.total +
         (input.glancingModifier ?? 0) +
-        getCriticalRollQuirkModifier(input.targetState.unitQuirks),
+        criticalRollModifier(input.targetState, location),
     ),
     critsHit: live.critsHit[location] ?? 0,
     pilotDamageTaken: pilotDamageTaken(live, location),

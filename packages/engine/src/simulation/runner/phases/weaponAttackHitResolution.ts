@@ -31,6 +31,7 @@ import {
 import { humanTroCriticalModifier } from '@/utils/gameplay/criticalHitResolution/humanTro';
 import {
   armorNegatedHit,
+  criticalRollTargetOf,
   hardenedCriticalModifier,
   phaseDamageOf,
   resolveDamage,
@@ -47,10 +48,7 @@ import {
   determineCalledHitLocation,
   determineHitLocation,
 } from '@/utils/gameplay/hitLocation';
-import {
-  getCriticalRollQuirkModifier,
-  resolveLowProfileGlancingHit,
-} from '@/utils/gameplay/quirkModifiers';
+import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 import { entryAt } from '@/utils/indexed';
 
@@ -394,8 +392,7 @@ export function resolveWeaponHit(options: {
     targetBefore.componentDamage ?? buildDefaultComponentDamageState();
   const criticalHitModifier =
     lowProfileCriticalHitModifier +
-    humanTroCriticalModifier(currentState.units[unitId], targetBefore) +
-    getCriticalRollQuirkModifier(targetBefore.unitQuirks);
+    humanTroCriticalModifier(currentState.units[unitId], targetBefore);
   const damageStateWithCtx = {
     ...damageState,
     turn: currentState.turn,
@@ -463,6 +460,8 @@ export function resolveWeaponHit(options: {
         turn: currentState.turn,
         unitId: targetId,
         criticalHitModifier: criticalHitModifier + modifier,
+        target: criticalRollTargetOf(damageStateAfterCriticals),
+        struckLocation: firstHit?.location as CombatLocation | undefined,
         optionalRules,
         gyroType: targetBefore.gyroType,
       },

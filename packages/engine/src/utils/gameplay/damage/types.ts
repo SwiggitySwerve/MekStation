@@ -49,6 +49,7 @@ export interface IUnitDamageState {
   readonly destroyedLocations: readonly CombatLocation[];
   /** Armor type per location; absent locations have standard armor. */
   readonly armorTypeByLocation?: ArmorTypeByLocation;
+  readonly unitQuirks?: readonly string[];
   /** Points the Cowl quirk can still stop of a hit on the head. */
   readonly cowlArmor?: number;
   readonly pilotWounds: number;

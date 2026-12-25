@@ -24,6 +24,7 @@ import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 import type { IStruckVehicle } from './vehicleAirborneCrash';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
+import { criticalRollModifier } from './criticalHitResolution/criticalRollModifier';
 import { selectSlotFromLocation } from './criticalHitResolution/selection';
 import {
   armorNegatedHit,
@@ -42,7 +43,6 @@ import { dumpingBinsHit } from './gameState/ammoDump';
 import { applyCriticalHitToUnit } from './gameState/damageResolution';
 import { holdsCharge } from './gameState/switchedEquipmentState';
 import { hasQuirk, UNIT_QUIRK_IDS } from './quirkModifiers/catalog';
-import { getCriticalRollQuirkModifier } from './quirkModifiers/defensiveQuirks';
 import { vehicleCriticalAvailabilityContext } from './vehicleCriticalAvailability';
 import {
   applyVehicleCritEffect,
@@ -213,7 +213,7 @@ function resolveOneVehicleCritical(
     rollModifier:
       roundModifier +
       hardenedCriticalModifier(hit, unit.armorTypeByLocation) +
-      getCriticalRollQuirkModifier(unit.unitQuirks) +
+      criticalRollModifier({ ...unit, armor: state.armor }, input.location) +
       (input.rollBonus ?? 0),
     location: input.location,
     motionType: state.motionType,

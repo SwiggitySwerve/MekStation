@@ -3,13 +3,14 @@ import type {
   CombatLocation,
   CriticalSlotManifest,
   IComponentDamageState,
-  ICriticalEdgeOptions,
   ICriticalHitApplicationResult,
   ICriticalResolutionResult,
+  ICriticalRollOptions,
   ICriticalSlotEntry,
 } from './types';
 
 import { PILOT_DEATH_WOUND_THRESHOLD } from '../damage/constants';
+import { criticalRollModifier } from './criticalRollModifier';
 import { applyCriticalHitEffect } from './effects';
 import {
   applyCriticalResultToState,
@@ -30,7 +31,7 @@ type ResolveCriticalHitsArgs = [
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
   forceCrits?: number,
-  edgeOptions?: ICriticalEdgeOptions,
+  edgeOptions?: ICriticalRollOptions,
 ];
 
 type ProcessTacArgs = [
@@ -39,7 +40,7 @@ type ProcessTacArgs = [
   manifest: CriticalSlotManifest,
   componentDamage: IComponentDamageState,
   diceRoller: D6Roller,
-  edgeOptions?: ICriticalEdgeOptions,
+  edgeOptions?: ICriticalRollOptions,
 ];
 
 interface ICriticalHitsResolutionInput {
@@ -49,7 +50,7 @@ interface ICriticalHitsResolutionInput {
   readonly componentDamage: IComponentDamageState;
   readonly diceRoller: D6Roller;
   readonly forceCrits?: number;
-  readonly edgeOptions: ICriticalEdgeOptions;
+  readonly edgeOptions: ICriticalRollOptions;
 }
 
 interface ICriticalHitDetermination {
@@ -133,7 +134,7 @@ function createCriticalHitsInput(
     componentDamage,
     diceRoller,
     forceCrits,
-    edgeOptions = {},
+    edgeOptions = { target: { armor: {} } },
   ] = args;
 
   return {
@@ -158,10 +159,15 @@ function determineCriticalHits(
     };
   }
 
+  const {
+    criticalHitModifier = 0,
+    struckLocation = input.location,
+    target,
+  } = input.edgeOptions;
   const determination = rollCriticalHits(
     input.location,
     input.diceRoller,
-    input.edgeOptions.criticalHitModifier,
+    criticalHitModifier + criticalRollModifier(target, struckLocation),
   );
   return { ...determination, critCount: determination.criticalHits };
 }

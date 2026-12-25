@@ -59,10 +59,7 @@ import {
   hasNativeHitTable,
   resolveNativeAttackHitEvents,
 } from './nativeAttackHitEvents';
-import {
-  getCriticalRollQuirkModifier,
-  resolveLowProfileGlancingHit,
-} from './quirkModifiers';
+import { resolveLowProfileGlancingHit } from './quirkModifiers';
 import { effectiveSessionGrid } from './sessionTerrain';
 import { smallUnitDamageGroups } from './smallUnitFire';
 import { getPilotClusterModifier } from './specialWeaponMechanics';
@@ -583,8 +580,7 @@ function applyHitGroup(
         humanTroCriticalModifier(
           currentSession.currentState.units[input.attackerId],
           targetForCritical,
-        ) +
-        getCriticalRollQuirkModifier(targetForCritical.unitQuirks),
+        ),
       optionalRules: currentSession.config.optionalRules,
       gyroType: targetForCritical.gyroType,
     };

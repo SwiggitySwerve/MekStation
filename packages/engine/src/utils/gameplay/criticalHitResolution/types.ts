@@ -12,6 +12,8 @@ import type {
   IUnitDestroyedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import type { ICriticalRollTarget } from './criticalRollModifier';
+
 export type CriticalSlotComponentType =
   | 'engine'
   | 'gyro'
@@ -87,6 +89,14 @@ export interface ICriticalEdgeOptions {
   readonly criticalHitModifier?: number;
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
+}
+
+/** The options of a whole critical roll. It needs the unit it strikes, so that
+ * no cause of a critical can leave out what that unit adds. */
+export interface ICriticalRollOptions extends ICriticalEdgeOptions {
+  readonly target: ICriticalRollTarget;
+  /** The armor struck, where that is not the front of the roll's location. */
+  readonly struckLocation?: CombatLocation;
 }
 
 export interface ICriticalResolutionResult {
