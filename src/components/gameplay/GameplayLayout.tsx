@@ -19,7 +19,7 @@ import {
   buildPhysicalAttackOptionsByTargetId,
   deriveValidPhysicalTargetIds,
 } from '@/lib/battle-session/planning/physicalAttackOptions';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useMovementAnimations } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import {
@@ -154,8 +154,8 @@ export function GameplayLayout({
     hoverMpCost,
     hoverUnreachable,
   } = useGameplayLayoutHover(gmTools ? undefined : resolveMovementHover);
-  const activeAnimations = useAnimationQueue((state) => state.active);
-  const queuedAnimations = useAnimationQueue((state) => state.queue);
+  const activeAnimations = useMovementAnimations('active');
+  const queuedAnimations = useMovementAnimations('queue');
   const activeTargetId = useGameplaySelector(
     (state) => state.attackPlan.targetUnitId,
   );
