@@ -186,5 +186,8 @@
   },
   "mulId": 498,
   "role": "Skirmisher",
-  "source": "RG16"
+  "source": "RG16",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
+  "clanName": "Ebon Jaguar"
 }

@@ -198,5 +198,8 @@
   },
   "mulId": 6571,
   "role": "Skirmisher",
-  "source": "TR:3145:Merc,TR:DA"
+  "source": "TR:3145:Merc,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
+  "clanName": "Savage Wolf"
 }

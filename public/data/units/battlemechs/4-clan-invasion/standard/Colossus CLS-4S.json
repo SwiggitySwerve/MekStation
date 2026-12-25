@@ -70,6 +70,16 @@
     {
       "id": "lb-20-x-ac",
       "location": "LEFT_TORSO"
+    },
+    {
+      "id": "smallshield",
+      "location": "LEFT_ARM",
+      "slots": [5, 6, 7]
+    },
+    {
+      "id": "smallshield",
+      "location": "RIGHT_ARM",
+      "slots": [5, 6, 7]
     }
   ],
   "criticalSlots": {

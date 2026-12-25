@@ -1866,6 +1866,7 @@
   "packages/engine/src/utils/terrain/__tests__/elevationShading.test.ts",
   "packages/engine/src/utils/terrain/__tests__/terrainVisualMap.test.ts",
   "packages/engine/src/utils/unit/__tests__/mekUnitTypeTokens.test.ts",
+  "packages/engine/src/utils/unit/__tests__/unitNameIncludes.test.ts",
   "packages/engine/src/utils/unit/__tests__/unitTechLabel.test.ts",
   "packages/engine/src/utils/validation/__tests__/UnitCategoryMapper.test.ts",
   "packages/engine/src/utils/validation/__tests__/armorValidationUtils.test.ts",
