@@ -1721,6 +1721,7 @@ export class ServerMatchHost {
       connected: (playerId) =>
         this.lifecycle.snapshotConnectedSince().has(playerId),
       crewConnected: () => this.unitControl.crewConnected(),
+      onlyComputersFight: () => this.unitControl.onlyComputersFight(),
       halt: () => {
         this.opponentFaulted = true;
         this.broadcastPauseState();

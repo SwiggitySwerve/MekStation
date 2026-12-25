@@ -302,6 +302,14 @@ export class ServerMatchHostUnitControl {
     return this.commanders().every((playerId) => connected.has(playerId));
   }
 
+  /**
+   * Whether every player of a hosted match is out of the battle, so that only
+   * the computer still has units in it.
+   */
+  onlyComputersFight(): boolean {
+    return Boolean(this.crew?.slots) && this.commanders().length === 0;
+  }
+
   /** Commanders whose time ran out and for whom nobody can stand in yet. */
   unattended(): readonly string[] {
     const connected = this.host.connectedSince();

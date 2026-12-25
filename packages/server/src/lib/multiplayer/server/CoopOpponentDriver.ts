@@ -165,6 +165,8 @@ export async function driveCoopOpponent(input: {
   readonly connected: (playerId: string) => boolean;
   /** Whether every player who commands a unit is here; null if unknown. */
   readonly crewConnected: () => boolean | null;
+  /** Whether no player has a unit left, so that nobody ends the phases. */
+  readonly onlyComputersFight: () => boolean;
   readonly bindCampaign: (sessionId: string) => Promise<void>;
   readonly halt: () => void;
 }): Promise<readonly IServerMessage[]> {
@@ -189,21 +191,28 @@ export async function driveCoopOpponent(input: {
     const ready = () =>
       input.current() &&
       (input.crewConnected() ?? forces.participants.every(input.connected));
-    // No timers and no phase-loop: at most this phase's remaining units.
+    // At most this phase's remaining units: a player ends the phase. Once only
+    // computers fight, the server ends it too, up to the end of the battle.
     for (
       let left = initial.session.getSession().units.length;
-      left > 0 && ready();
+      ready();
       left -= 1
     ) {
       const ctx = input.context();
       if (ctx.closed || ctx.isPaused || ctx.rollbackBlockReason) break;
+      const playsOn =
+        ctx.session.getSession().currentState.status === GameStatus.Active &&
+        input.onlyComputersFight();
+      if (left <= 0 && !playsOn) break;
+      // A whole battle in one go: let other matches and requests in between.
+      if (playsOn) await new Promise((resolve) => setTimeout(resolve, 0));
       const activation = serverActivation(ctx.session.getSession(), forces);
       const unitId = activation?.unitId ?? null;
       // Release 4 waits on the initiative winner's order choice before any
       // unit is active; an automated side's pending choice is the server's work.
       const winner = pendingInitiativeWinner(ctx.session.getSession());
       const pickingSide = winner && forces.sides.has(winner) ? winner : null;
-      if (activation === null && !pickingSide) break;
+      if (activation === null && !pickingSide && !playsOn) break;
       const head = acceptedHead(ctx);
       const identity = JSON.stringify([ctx.matchId, ...head, unitId]);
       const digest = createHash('sha256').update(identity).digest('hex');
@@ -242,6 +251,8 @@ export async function driveCoopOpponent(input: {
                 );
               } else if (activation !== null) {
                 scratch.runAITurn(activation.side, activation.unitId);
+              } else {
+                scratch.advancePhase();
               }
               assertOpponentDecisionComplete(
                 scratch.getSession(),
