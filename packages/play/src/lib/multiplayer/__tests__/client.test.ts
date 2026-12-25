@@ -22,6 +22,7 @@ import {
 import {
   HEARTBEAT_INTERVAL_MS,
   HEARTBEAT_TIMEOUT_MS,
+  MATCH_LOAD_FAILED,
   RECONNECT_INITIAL_MS,
   RECONNECT_MAX_MS,
   REPLAY_CHUNK_SIZE,
@@ -2448,6 +2449,32 @@ describe('multiplayer client', () => {
     jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
     expect(f.socketsCreated).toBe(2);
     expect(closes).toEqual([null]);
+    client.close();
+  });
+
+  it('says that the match could not be loaded until a try succeeds', () => {
+    const f = makeMockSocketFactory();
+    const client = connect(
+      'ws://localhost/x',
+      'm1',
+      { playerId: 'p1', token: 'tok' },
+      { socketFactory: f.factory },
+    );
+    f.lastSocket().fireOpen();
+    f.lastSocket().inject({
+      kind: 'Close',
+      matchId: 'm1',
+      ts: nowIsoForTest(),
+      code: 'INTERNAL_ERROR',
+      reason: MATCH_LOAD_FAILED,
+    });
+    expect(client.lifecycle().loadFailed).toBe(true);
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    f.lastSocket().fireOpen();
+    expect(client.lifecycle().loadFailed).toBe(true);
+    finishReplay(f);
+    expect(client.isReady()).toBe(true);
+    expect(client.lifecycle().loadFailed).toBe(false);
     client.close();
   });
 

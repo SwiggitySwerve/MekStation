@@ -35,6 +35,7 @@ const TOKEN_INTERACTION_FLAGS: ReadonlySet<string> = new Set([
   'isActiveTarget',
   'isSecondaryTarget',
   'attackInfeasibleReason',
+  'plannedTorso',
   'isActiveUnit',
 ]);
 

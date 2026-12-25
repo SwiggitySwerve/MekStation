@@ -31,7 +31,7 @@ import {
   getSomeLikeItHotHeatPenaltyReduction,
 } from '../spaModifiers';
 import { aggregateModifiers } from './aggregation';
-import { createBaseModifier } from './baseModifier';
+import { createBaseModifier, shotBaseModifier } from './baseModifier';
 import { RANGE_MODIFIERS } from './constants';
 import {
   calculateProneModifier,
@@ -193,7 +193,7 @@ function collectBaseAndRangeModifiers({
   const longArm =
     range > 0 ? longArmRangeModifier(attacker, weapon, range) : undefined;
   const modifiers = [
-    createBaseModifier(attacker.gunnery),
+    shotBaseModifier(attacker.gunnery, weapon),
     longArm === undefined
       ? bracketModifier
       : { ...bracketModifier, value: longArm },

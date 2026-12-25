@@ -2,9 +2,17 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type {
+  IGameCreatedPayload,
+  IGameEvent,
+  IGameSession,
+} from '@/types/gameplay';
+import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
-import { fogBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
+import {
+  fogBattle,
+  severalSidedBattle,
+} from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { GameEventType } from '@/types/gameplay';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
@@ -12,27 +20,37 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
 
-const [created, ...rest] = fogBattle();
-const OPENING: readonly IGameEvent[] = [
-  {
-    ...created!,
-    payload: {
-      ...created!.payload,
-      config: {
-        ...(created!.payload as { readonly config: object }).config,
-        fogOfWar: true,
-      },
-    } as IGameEvent['payload'],
-  },
-  rest[0]!,
-];
+/** The first two events, of a match that hides information. */
+function hiddenOpening([
+  created,
+  ...rest
+]: readonly IGameEvent[]): readonly IGameEvent[] {
+  const { config } = created!.payload as IGameCreatedPayload;
+  return [
+    {
+      ...created!,
+      payload: {
+        ...created!.payload,
+        config: { ...config, fogOfWar: true },
+      } as IGameEvent['payload'],
+    },
+    rest[0]!,
+  ];
+}
+
+const OPENING = hiddenOpening(fogBattle());
+const [created] = OPENING;
 
 const sessionOf = (events: readonly IGameEvent[]): IGameSession =>
-  hydrateGameSessionFromEvents(created!.gameId, events);
+  hydrateGameSessionFromEvents(events[0]!.gameId, events);
 
 function board(
   events: readonly IGameEvent[],
-  { playerId = 'master', status = 'ready' as 'ready' | 'paused' } = {},
+  {
+    playerId = 'master',
+    status = 'ready' as 'ready' | 'paused',
+    layout = '2v2' as TeamLayout,
+  } = {},
 ) {
   const onRevealUnit = jest.fn();
   const session = sessionOf(events);
@@ -40,7 +58,7 @@ function board(
     <NetworkedGameSurface
       mirrorSession={session}
       mirrorEvents={session.events}
-      seats={defaultSeats('2v2')}
+      seats={defaultSeats(layout)}
       playerId={playerId}
       hostPlayerId="master"
       status={status}
@@ -60,7 +78,10 @@ function board(
 const openPanel = () =>
   fireEvent.click(screen.getByRole('button', { name: /Reveal Units/ }));
 
-const row = (unitId: string) => within(screen.getByTestId(`reveal-${unitId}`));
+const row = (
+  unitId: string,
+  learner = unitId === 'red-1' ? 'player' : 'opponent',
+) => within(screen.getByTestId(`reveal-${learner}-${unitId}`));
 
 describe('the board of the game master', () => {
   it('hides nothing', () => {
@@ -78,7 +99,9 @@ describe('the board of the game master', () => {
     fireEvent.click(
       row('red-1').getByRole('button', { name: 'Rough Condition' }),
     );
-    expect(onRevealUnit.mock.calls).toEqual([['red-1', 'identified']]);
+    expect(onRevealUnit.mock.calls).toEqual([
+      ['red-1', 'identified', 'player'],
+    ]);
   });
 
   it('offers only what is still news to the side', () => {
@@ -103,5 +126,23 @@ describe('the board of the game master', () => {
     ).toEqual(['Position', 'Everything']);
     // The unit's own side is not the one that learned something.
     expect(row('blue-1').getByText('Not Found')).toBeInTheDocument();
+  });
+
+  it('tells one side of three, each with a list of its own', () => {
+    const { element, onRevealUnit } = board(
+      hiddenOpening(severalSidedBattle(3)),
+      {
+        layout: 'ffa-3',
+      },
+    );
+    render(element);
+    openPanel();
+    for (const name of ['Alpha', 'Bravo', 'Charlie'])
+      expect(screen.getByText(`What ${name} Knows`)).toBeInTheDocument();
+    expect(row('red-1', 'side-3').getByText('Not Found')).toBeInTheDocument();
+    fireEvent.click(
+      row('red-1', 'side-3').getByRole('button', { name: 'Position' }),
+    );
+    expect(onRevealUnit.mock.calls).toEqual([['red-1', 'contact', 'side-3']]);
   });
 });

@@ -101,6 +101,8 @@ it('applies represented EMP minefield shutdown without conventional mine damage'
     operation: 'remove',
     hex: target,
     reason: 'movement_detonation',
+    // Everybody sees a field go off, so the event names it.
+    minefield: expect.objectContaining({ type: 'emp' }),
     sourceUnitId: 'player-1',
   });
   const replayed = events.reduce(
