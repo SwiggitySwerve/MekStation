@@ -106,9 +106,8 @@ export interface IProjectCampaignStreamPage {
 }
 
 /**
- * Cursor named a foreign or moved epoch. Mirrors projectWithCursor:
- * the caller receives a fresh baseline and no items; no sequence
- * assignment runs.
+ * Cursor named a foreign or moved epoch. The caller receives a fresh
+ * baseline and no items; no sequence assignment runs.
  */
 export interface IProjectCampaignStreamStaleEpoch {
   readonly kind: 'stale-epoch';

@@ -18,16 +18,11 @@ import {
   addRuleDiagnostic,
 } from '../ruleResults';
 
-const ERA_AVAILABILITY_ERA_CATEGORY = ValidationCategory.ERA;
-
-/**
- * VAL-UNIV-011: Era Availability
- */
 export const EraAvailability: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-011',
   name: 'Era Availability',
   description: 'Unit must be available in campaign year',
-  category: ERA_AVAILABILITY_ERA_CATEGORY,
+  category: ValidationCategory.ERA,
   applicableUnitTypes: 'ALL',
   priority: 11,
 

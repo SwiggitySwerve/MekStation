@@ -234,11 +234,6 @@ function deriveLobbyMutation(
     );
   }
   const handler = LOBBY_INTENT_HANDLERS[intent.kind as LobbyIntent['kind']];
-  if (!handler) {
-    throw new LobbyStateError(
-      `Unhandled lobby intent: ${(intent as { kind: string }).kind}`,
-    );
-  }
   const mutation = handler(
     ctx,
     meta.seats ?? [],

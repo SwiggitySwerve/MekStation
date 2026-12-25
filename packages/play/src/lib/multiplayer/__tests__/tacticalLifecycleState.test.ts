@@ -1,3 +1,5 @@
+import type { IClientLifecycleState } from '@/lib/multiplayer/client';
+
 import {
   GameEventType,
   GamePhase,
@@ -9,7 +11,6 @@ import {
   deriveTacticalLifecyclePosture,
   deriveTacticalWireFacts,
   projectionSignalFromServerError,
-  type IClientLifecycleState,
   type TacticalLifecycleProjectionSignal,
 } from '../tacticalLifecycleState';
 

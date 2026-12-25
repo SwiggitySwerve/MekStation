@@ -37,7 +37,6 @@ import {
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { HumanActionAuthorizationError } from '@/lib/multiplayer/server/authorization/HumanActionAuthorizationGate';
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
-import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
   projectViewerHistoryLineage,
@@ -107,7 +106,7 @@ function historyProofAudienceDefinition(): IViewerAudienceProjectorDefinition {
 
 /**
  * Builds the production service graph over a CALLER-SUPPLIED membership
- * source. Audit, private records, and delivery epochs share the API
+ * source. Audit and private records share the API
  * SQLite handle; projection reads the same handle through the journal.
  *
  * The membership source is a parameter rather than a constant because
@@ -138,9 +137,6 @@ export function createViewerHistoryServiceOver(
       // sealed choices the live wire withholds from the same host.
       seatMembership: new MatchSeatMembershipSource(getDefaultMatchStore()),
     }),
-    epochStore: new SQLiteDeliveryEpochStore(db, () =>
-      new Date().toISOString(),
-    ),
     auditRepo: new SQLiteActionAuditRepository(db),
     privateRepo: new SQLitePrivateRecordRepository(db),
   });

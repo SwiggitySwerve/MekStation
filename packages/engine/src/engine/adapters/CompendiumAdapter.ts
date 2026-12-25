@@ -56,7 +56,7 @@ import {
   extractArmor,
   recordedArmorTypes,
 } from './CompendiumAdapter.armor';
-import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
+import { quadVeeConversionModeFromUnitData } from './CompendiumAdapter.conversionModes';
 import {
   mekEquipment,
   unitEquipment,
@@ -199,9 +199,9 @@ function adaptConstruction(
   // A QuadVee is a four-legged 'Mech in both modes (BTObject.isQuadMek).
   const isQuad = chassisIdentity === 'quad' || chassisIdentity === 'quadvee';
   const isTripod = chassisIdentity === 'tripod';
-  const explicitConversionMode =
+  const conversionMode =
     chassisIdentity === 'quadvee'
-      ? (explicitQuadVeeConversionModeFromUnitData(unitData) ?? 'mek')
+      ? quadVeeConversionModeFromUnitData(unitData)
       : undefined;
   const tonnage = (unitData.tonnage as number) ?? 50;
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
@@ -277,9 +277,7 @@ function adaptConstruction(
     ...unitEquipment(fullUnit),
     ...(chassisIdentity ? mekEquipment(fullUnit, criticalSlotManifest) : {}),
     ...(vehicle ? vehicleOrFighterEquipment(fullUnit, weapons) : {}),
-    ...(explicitConversionMode !== undefined
-      ? { conversionMode: explicitConversionMode }
-      : {}),
+    ...(conversionMode !== undefined ? { conversionMode } : {}),
     ...(vehicle ? { vehicleInit: vehicle.vehicleInit, bv: vehicle.bv } : {}),
     ...(pods.length > 0 ? { vehiclePods: pods } : {}),
     side,
