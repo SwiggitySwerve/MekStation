@@ -6,7 +6,7 @@ import type {
 
 import { hasActiveCommander, hasActiveTechOfficer } from './crewSeats';
 import {
-  resolveECMStatus,
+  isECMDisrupted,
   electronicWarfareFromUnits,
   hasWorkingECM,
 } from './electronicWarfare';
@@ -125,9 +125,7 @@ function hasTcpEcmPenalty(
   state: IGameState,
 ): boolean {
   const ew = electronicWarfareFromUnits(state.units);
-  const status = resolveECMStatus(unit.position, unit.side, unit.id, ew);
-
-  return status.ecmDisrupted && !hasWorkingECM(unit);
+  return isECMDisrupted(unit.position, unit.side, ew) && !hasWorkingECM(unit);
 }
 
 export function calculateTripleCoreProcessorInitiativeBonus(

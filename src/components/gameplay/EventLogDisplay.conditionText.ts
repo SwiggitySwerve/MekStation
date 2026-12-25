@@ -350,8 +350,7 @@ function equipmentOrderText(
   if (p.weaponId && isSearchlightOrder(p.weaponId))
     return `${name(p.unitId)} ${searchlightOrderText(p.weaponId, p.on, name)}`;
   const ghost = ghostTargetOrder(p.weaponId);
-  if (ghost)
-    return `${name(p.unitId)} ${ghostTargetOrderText(ghost.targetId, name)}`;
+  if (ghost) return `${name(p.unitId)} ${ghostTargetOrderText(ghost, name)}`;
   const gear = ghostTargetSwitch(p.weaponId);
   if (gear !== undefined)
     return `${name(p.unitId)} switches ghost targets ${p.on ? 'on' : 'off'} from next turn (${GHOST_TARGET_GEAR_NAME[gear] ?? gear})`;
