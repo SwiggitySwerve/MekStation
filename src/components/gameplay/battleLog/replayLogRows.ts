@@ -42,6 +42,7 @@ import {
 import {
   IMPROVISED_CLUB_NAMES,
   physicalAttackTypeLabel,
+  SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -105,6 +106,18 @@ export interface IReplayLogRow {
   /** The full sentence for the opened event. */
   readonly sentence: string;
 }
+
+/** Melee attacks made with something held, plus grapples: the row's icon. The
+ * other blows are named by their opening word. */
+const MELEE_SIGNS: Readonly<Partial<Record<string, AppIconName>>> = {
+  ...Object.fromEntries(
+    [...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES, 'club'].map((type) => [
+      type,
+      'weapon' as const,
+    ]),
+  ),
+  'break-grapple': 'grapple',
+};
 
 export const turnLabel = (turn: number): string =>
   turn === 0 ? 'Deployment' : `Turn ${turn}`;
@@ -260,6 +273,7 @@ function rowParts(
         const keeps = melee.chainWhipGrapple.check === 'hold';
         return {
           icon: melee.hit ? 'attack' : 'miss',
+          sign: 'grapple',
           actor: unit(melee.attackerId),
           text: keeps ? 'Chain whip grip' : 'Chain whip grapple',
           target: unit(melee.targetId),
@@ -274,6 +288,7 @@ function rowParts(
       );
       return {
         icon: melee.hit ? 'attack' : 'miss',
+        sign: MELEE_SIGNS[melee.attackType],
         actor: unit(melee.attackerId),
         text: swarms ? 'Swarm' : kind.charAt(0).toUpperCase() + kind.slice(1),
         target: unit(melee.targetId),

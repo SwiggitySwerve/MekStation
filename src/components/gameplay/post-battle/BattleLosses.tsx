@@ -5,6 +5,9 @@
  */
 import { useId, useMemo } from 'react';
 
+import { type AppIconName } from '@/components/ui/AppIcon';
+import { LogSign } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 import {
   GameEventType,
   type IDamageAppliedPayload,
@@ -53,16 +56,30 @@ const hasStoredCounts = (
   unit.damageReceived !== undefined &&
   unit.kills !== undefined;
 
-function lossText(
-  kill: IKillCredit,
-  names: ReadonlyMap<string, string>,
-): string {
+function LossText({
+  kill,
+  names,
+}: {
+  readonly kill: IKillCredit;
+  readonly names: ReadonlyMap<string, string>;
+}): React.ReactElement {
   if (kill.killerId !== undefined)
-    return `Destroyed by ${names.get(kill.killerId) ?? kill.killerId}`;
-  return kill.cause
-    ? `Destroyed. Killer unknown (${humanCause(kill.cause)}).`
-    : 'Destroyed. Killer unknown.';
+    return (
+      <>
+        <KindSign kind="destroyed" word="Destroyed by" />{' '}
+        {names.get(kill.killerId) ?? kill.killerId}
+      </>
+    );
+  return (
+    <>
+      <KindSign kind="destroyed" word="Destroyed." /> Killer unknown
+      {kill.cause ? ` (${humanCause(kill.cause)})` : ''}.
+    </>
+  );
 }
+
+/** One number of a unit's losses: its icon, what it counts, and the colour. */
+type Figure = readonly [AppIconName, string, number | undefined, string];
 
 /**
  * Troopers each platoon and squad lost, by unit id: the strength a
@@ -143,40 +160,53 @@ export function BattleLosses({
           const loss = view.losses.get(unitId);
           const heat = view.heat.get(unitId);
           const troopers = view.troopers.get(unitId);
-          const figures = [
+          const figures: readonly Figure[] = [
             [
+              'impact',
               'Damage Taken',
               view.performances.get(unitId)?.damageReceived ?? 0,
               'text-red-400',
             ],
             ...(troopers === undefined
-              ? [
-                  ['Armor Lost', loss?.armorLost, 'text-cyan-400'] as const,
+              ? ([
+                  ['shield', 'Armor Lost', loss?.armorLost, 'text-cyan-400'],
                   [
+                    'structure',
                     'Structure Lost',
                     loss?.structureLost,
                     'text-amber-400',
-                  ] as const,
-                ]
-              : [['Troopers Lost', troopers, 'text-red-400'] as const]),
-            ['Excess Damage', loss?.excessDamage, 'text-violet-300'],
+                  ],
+                ] as const)
+              : ([
+                  ['pilot', 'Troopers Lost', troopers, 'text-red-400'],
+                ] as const)),
+            [
+              'overkill',
+              'Excess Damage',
+              loss?.excessDamage,
+              'text-violet-300',
+            ],
             ...(heat
-              ? [['Heat From Hits', heat, 'text-orange-400'] as const]
+              ? ([
+                  ['flame', 'Heat From Hits', heat, 'text-orange-400'],
+                ] as const)
               : []),
-          ] as const;
+          ];
           return (
             <li key={unitId} aria-label={designation} className="py-3">
               <p className="text-text-theme-primary text-sm font-medium">
                 {designation}
               </p>
               {kill && (
-                <p className="text-xs text-red-400">{lossText(kill, names)}</p>
+                <p className="text-xs text-red-400">
+                  <LossText kill={kill} names={names} />
+                </p>
               )}
               <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
-                {figures.map(([label, value, tone]) => (
+                {figures.map(([icon, label, value, tone]) => (
                   <div key={label}>
                     <dt className="text-text-theme-secondary text-xs">
-                      {label}
+                      <LogSign icon={icon} word={label} title={label} />
                     </dt>
                     <dd
                       className={

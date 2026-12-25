@@ -62,7 +62,7 @@ it.each<[GameEventType, unknown, string]>([
   [
     T.EquipmentSwitched,
     { ...unit, weaponId: 'searchlight', on: false },
-    '<power> Atlas Searchlight off',
+    '<equipment> Atlas Searchlight <unavailable>',
   ],
   [
     T.EquipmentSwitched,
@@ -137,7 +137,7 @@ it.each<[GameEventType, unknown, string]>([
       targetKind: 'building',
       weaponAttacks: [{ weaponId: 'lrm-15' }],
     },
-    '<swords> Atlas Aimed 1 weapon → Building 4,-1',
+    '<to-hit> Atlas 1 weapon → Building 4,-1',
   ],
   [
     T.HexAttackResolved,
@@ -167,50 +167,38 @@ it.each<[GameEventType, unknown, string]>([
   [
     T.UnitOrderGiven,
     { ...unit, order: 'eccm' },
-    '<sensors> Atlas ECCM next turn',
+    '<sensors> Atlas ECCM <skip-forward>',
   ],
   [
     T.UnitOrderGiven,
     { ...unit, order: 'ecm-off' },
-    '<sensors> Atlas ECM off next turn',
+    '<sensors> Atlas ECM <unavailable> <skip-forward>',
   ],
   [
     T.UnitOrderGiven,
     { ...unit, order: 'target-long' },
-    '<range> Atlas Long range next turn',
+    '<range> Atlas Long range <skip-forward>',
   ],
-  [
-    T.UnitOrderGiven,
-    { ...unit, order: 'shut-down' },
-    '<power> Atlas Shut down',
-  ],
-  [
-    T.UnitOrderGiven,
-    { ...unit, order: 'start-up' },
-    '<power> Atlas Started up',
-  ],
-  [
-    T.UnitOrderGiven,
-    { ...unit, order: 'dodge' },
-    '<shield> Atlas Dodging <to-hit>+2',
-  ],
+  [T.UnitOrderGiven, { ...unit, order: 'shut-down' }, '<power> Atlas'],
+  [T.UnitOrderGiven, { ...unit, order: 'start-up' }, '<power> Atlas'],
+  [T.UnitOrderGiven, { ...unit, order: 'dodge' }, '<shield> Atlas <to-hit>+2'],
   [T.UnitOrderGiven, { ...unit, order: 'clear-jam' }, '<jam> Atlas clearing'],
   [T.C3NetworkChosen, { ...unit, peerId: 'o1' }, '<link> Atlas C3 → Locust'],
   [T.C3NetworkChosen, { ...unit, peerId: null }, '<unlink> Atlas C3'],
   [
     T.StealthArmorSwitched,
     { ...unit, on: true },
-    '<power> Atlas Stealth armor on next turn',
+    '<equipment> Atlas Stealth armor <power> <skip-forward>',
   ],
   [
     T.EquipmentSwitched,
     { ...unit, on: true },
-    '<power> Atlas Blue Shield on next turn',
+    '<equipment> Atlas Blue Shield <power> <skip-forward>',
   ],
   [
     T.EquipmentSwitched,
     { ...unit, on: false, weaponId: 'vibroblade:left_arm' },
-    '<power> Atlas Vibroblade off',
+    '<equipment> Atlas Vibroblade <unavailable>',
   ],
   [
     T.DesignatorMarkerApplied,
@@ -226,7 +214,7 @@ it.each<[GameEventType, unknown, string]>([
       podType: 'ecm',
       fromNextTurn: true,
     },
-    '<sensors> Atlas iNarc ECM pod → Locust next turn',
+    '<sensors> Atlas iNarc ECM pod → Locust <skip-forward>',
   ],
   [
     T.CoolingFlawChecked,
@@ -285,7 +273,7 @@ it('tells when an artillery shell in the air lands', () => {
       T.ArtilleryFired,
       { attackerId: 'atlas', weaponName: 'Arrow IV', landsTurn: 5 },
     ]),
-  ).toMatch(/Arrow IV.*Lands Turn 5/);
+  ).toMatch(/Arrow IV <landed> Turn 5/);
 });
 
 it('keeps the plain label for an event a viewer may not read in full', () => {
@@ -297,7 +285,10 @@ it('keeps the plain label for an event a viewer may not read in full', () => {
     T.DesignatorMarkerApplied,
     T.EmpMinefieldEffectApplied,
     T.CoolingFlawChecked,
-    T.StealthArmorSwitched,
   ])
     expect(seen([type, {}])).toMatch(/^<\w+> [A-Z][\w -]+$/);
+  // This one still words a sentence from an empty record.
+  expect(seen([T.StealthArmorSwitched, {}])).toBe(
+    '<info> Stealth armor <unavailable> from <skip-forward>',
+  );
 });

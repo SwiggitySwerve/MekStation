@@ -13,7 +13,12 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
+import { campaignLogLine } from '@/components/campaign/campaignLogLine';
+import { CampaignLogWords } from '@/components/campaign/CampaignLogRow';
+import { type AppIconName } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { LogRow } from '@/components/ui/Log';
+import { LOG_KINDS, type LogKind } from '@/components/ui/LogKind';
 import { Notice } from '@/components/ui/Notice';
 
 export interface IGmTacticalCommandPreviewRequest {
@@ -202,6 +207,48 @@ export function GmInterventionConfirmationPanel({
   );
 }
 
+/** The icon for what a correction changed; `kind` is what that icon says. */
+function correctionSign({
+  family,
+  summary,
+  changedStateRefs,
+}: IGmPublicEffect): {
+  readonly icon: AppIconName;
+  readonly word: string;
+  readonly className?: string;
+  readonly kind?: LogKind;
+} {
+  const changed = (field: string): boolean =>
+    changedStateRefs.some((ref) => ref.endsWith(`:${field}`));
+  switch (family) {
+    case 'damage-critical':
+      return { ...LOG_KINDS.damaged, word: 'Damage', kind: 'damaged' };
+    case 'heat-ammo':
+      return changed('heat')
+        ? { icon: 'flame', word: 'Heat', className: 'text-orange-400' }
+        : { icon: 'ammo', word: 'Ammunition' };
+    case 'reposition-facing':
+      return changed('position')
+        ? { icon: 'movement', word: 'Movement' }
+        : { icon: 'turn', word: 'Facing' };
+    case 'turn-order':
+      if (/\bnext phase\b/.test(summary))
+        return { icon: 'step-forward', word: 'Phase' };
+      return /^GM rolled /.test(summary)
+        ? { ...LOG_KINDS.roll, kind: 'roll' }
+        : { icon: 'first', word: 'Initiative' };
+    case 'lifecycle':
+      if (/ as rescued\.$/.test(summary))
+        return { ...LOG_KINDS.rescued, kind: 'rescued' };
+      break;
+    case 'objective-state':
+      return { ...LOG_KINDS.objective, word: 'Objective', kind: 'objective' };
+    case 'attack-resolution':
+      return { ...LOG_KINDS.roll, kind: 'roll' };
+  }
+  return { ...LOG_KINDS.gameMaster, kind: 'gameMaster' };
+}
+
 export function GmInterventionPlayerLog({
   records,
 }: {
@@ -215,11 +262,26 @@ export function GmInterventionPlayerLog({
       className="text-text-theme-secondary max-w-sm text-xs"
       data-testid="gm-intervention-player-log"
     >
-      {records.map((record) => (
-        <article key={record.id} data-gm-log-record-id={record.id}>
-          <span>{record.publicEffect.summary}</span>
-        </article>
-      ))}
+      {records.map(({ id, publicEffect }) => {
+        const { summary } = publicEffect;
+        const sign = correctionSign(publicEffect);
+        return (
+          <LogRow
+            key={id}
+            icon={sign.icon}
+            iconClassName={sign.className}
+            iconTitle={sign.word}
+            title={summary}
+            text={
+              <CampaignLogWords
+                parts={campaignLogLine('technical', summary).parts}
+                rowKind={sign.kind ?? 'gameMaster'}
+              />
+            }
+            data-gm-log-record-id={id}
+          />
+        );
+      })}
     </section>
   );
 }

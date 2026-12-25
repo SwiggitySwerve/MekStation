@@ -7,6 +7,7 @@ import { useRouter } from 'next/router';
 import { useCallback, useId, useState } from 'react';
 
 import { guidedBattleLink } from '@/components/common/gameplayNavItems';
+import { battleEndKind } from '@/components/gameplay/post-battle/battleResultBanner';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import {
   PageLayout,
@@ -20,6 +21,8 @@ import {
   Notice,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LogSign } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
@@ -64,21 +67,30 @@ function GameCard({
           )}
         </h2>
         <Badge variant="info" size="sm">
-          Completed
+          <LogSign icon="check-circle" word="Completed" title="Completed" />
         </Badge>
       </div>
-      <div className="text-text-theme-secondary mb-4 space-y-1 text-sm">
-        {[
-          ['Turn:', game.turn],
-          ['Result:', game.resultLabel],
-          ['Reason:', game.reasonLabel],
-        ].map(([label, value]) => (
-          <p key={label}>
-            <span className="text-text-theme-primary font-medium">{label}</span>{' '}
-            {value}
-          </p>
-        ))}
-      </div>
+      <p className="text-text-theme-secondary mb-4 flex flex-wrap items-center gap-x-4 text-sm">
+        <span>
+          <KindSign kind="turns" word="Turn:" /> {game.turn}
+        </span>{' '}
+        <span>
+          <span className="sr-only">Result:</span>{' '}
+          <KindSign kind={game.result ?? 'draw'} word={game.resultLabel} />
+        </span>{' '}
+        <span>
+          <span className="sr-only">Reason:</span>{' '}
+          <KindSign
+            kind={battleEndKind(
+              game.reasonLabel,
+              game.reason,
+              game.result ?? 'draw',
+            )}
+            word=""
+          />{' '}
+          {game.reasonLabel}
+        </span>
+      </p>
       <div
         className="border-border-theme-subtle relative z-10 mt-auto flex flex-wrap gap-2 self-start border-t pt-3"
         data-testid={`game-actions-${game.id}`}

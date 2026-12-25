@@ -21,6 +21,7 @@ import React from 'react';
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
+import { KindSign } from '@/components/ui/LogKind';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { pct } from './QuickSimResultPanel.summary';
@@ -101,13 +102,17 @@ function CasualtyColumn({
       <h4 className="text-text-theme-primary text-sm font-semibold">{title}</h4>
       <div className="text-text-theme-secondary grid grid-cols-2 gap-2 text-xs">
         <div className="flex flex-col">
-          <span className="text-text-theme-muted">Mech Destroyed</span>
+          <span>
+            <KindSign kind="destroyed" word="Mech Destroyed" />
+          </span>
           <span className="text-text-theme-primary text-base font-semibold">
             {pct(destroyedFreq)}
           </span>
         </div>
         <div className="flex flex-col">
-          <span className="text-text-theme-muted">Heat Shutdown</span>
+          <span>
+            <KindSign kind="shutdown" word="Heat Shutdown" />
+          </span>
           <span className="text-text-theme-primary text-base font-semibold">
             {pct(shutdownFreq)}
           </span>

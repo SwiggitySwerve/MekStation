@@ -217,8 +217,8 @@ describe('a game master time jump', () => {
     expect(shown).toContain(live().finances.balance.format());
     const playerLog = within(screen.getByTestId('gm-ledger-player-log'));
     expect(
-      playerLog.getByText(/Campaign time corrected by 45 days/),
-    ).toBeInTheDocument();
+      playerLog.getByTitle(/Campaign time corrected by 45 days/),
+    ).toHaveTextContent(/Campaign time corrected by 45 days/);
     expect(playerLog.queryByText(/Mira Holt|Table ruling/)).toBeNull();
   });
 

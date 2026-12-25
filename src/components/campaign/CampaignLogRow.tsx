@@ -27,7 +27,8 @@ export function CampaignLogWords({
   rowKind,
 }: {
   readonly parts: readonly ICampaignLogPart[];
-  readonly rowKind: LogKind;
+  /** Left out where the line has no icon of its own. */
+  readonly rowKind?: LogKind;
 }): React.ReactElement {
   // The icon says "Contract", so what is left starts the sentence. After any
   // other word stands a name, which keeps its own letters.

@@ -14,25 +14,32 @@ import type {
   IPlayerCommandResult,
 } from '@/types/command-screen/CommandScreenTypes';
 
+import { LogRow } from '@/components/ui/Log';
+import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { COMMAND_PATH_LABELS } from '@/lib/command-screen/commandAuthorityProjection';
 import { GamePhase } from '@/types/gameplay/GameSessionInterfaces';
 
 /** Older results stay in the match log; the live feed shows only the latest. */
 export const MAX_VISIBLE_COMMAND_RESULTS = 5;
 
-const RESULT_STATUS_LABELS: Readonly<Record<CommandCommitStatus, string>> = {
-  committed: 'Applied',
-  rejected: 'Rejected',
-  drift: 'Out of date',
-  'manual-required': 'Needs manual resolution',
+const RESULT_STATUS_SIGNS: Readonly<
+  Record<CommandCommitStatus, { kind: LogKind; word: string }>
+> = {
+  committed: { kind: 'passed', word: 'Applied' },
+  rejected: { kind: 'failed', word: 'Rejected' },
+  drift: { kind: 'timeUp', word: 'Out of date' },
+  'manual-required': { kind: 'byHand', word: 'Needs manual resolution' },
 };
 
-const RESULT_STATUS_TONE: Readonly<Record<CommandCommitStatus, string>> = {
-  committed: 'text-emerald-300',
-  rejected: 'text-rose-300',
-  drift: 'text-amber-300',
-  'manual-required': 'text-amber-300',
-};
+/** A command's outcome as its icon; an unknown status shows as it is. */
+function StatusSign({
+  status,
+}: {
+  readonly status: CommandCommitStatus;
+}): React.ReactElement {
+  if (!Object.hasOwn(RESULT_STATUS_SIGNS, status)) return <>{status}</>;
+  return <KindSign {...RESULT_STATUS_SIGNS[status]} />;
+}
 
 export function NetworkedCommandResultFeed({
   results,
@@ -50,21 +57,17 @@ export function NetworkedCommandResultFeed({
       <ul
         data-testid="network-command-result-feed"
         aria-label="Command results"
-        className="space-y-1"
       >
         {visible.map((entry, index) => (
           <li
             key={`${entry.result.commandId}-${entry.result.previewId ?? hiddenCount + index}`}
             data-testid="network-command-result-entry"
             data-status={entry.result.status}
-            className="flex items-baseline justify-between gap-2 px-1 py-0.5"
           >
-            <span className="font-medium">{entry.publicSummary}</span>
-            <span
-              className={`shrink-0 ${RESULT_STATUS_TONE[entry.result.status] ?? 'text-text-theme-secondary'}`}
-            >
-              {RESULT_STATUS_LABELS[entry.result.status] ?? entry.result.status}
-            </span>
+            <LogRow
+              text={entry.publicSummary}
+              result={<StatusSign status={entry.result.status} />}
+            />
           </li>
         ))}
       </ul>

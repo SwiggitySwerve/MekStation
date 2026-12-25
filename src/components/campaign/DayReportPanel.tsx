@@ -17,6 +17,8 @@ import {
 } from '@/lib/campaign/dayReportTypes';
 import { Money } from '@/types/campaign/Money';
 
+import { campaignLogLine } from './campaignLogLine';
+import { CampaignLogWords, useReadableMessage } from './CampaignLogRow';
 import { TurnoverReportPanel } from './TurnoverReportPanel';
 
 interface DayReportPanelProps {
@@ -84,6 +86,7 @@ function Sentences({
   readonly kind: LogKind;
   readonly sentences: readonly string[];
 }): React.ReactElement {
+  const readable = useReadableMessage();
   return (
     <>
       {sentences.map((sentence, index) => (
@@ -92,7 +95,10 @@ function Sentences({
           kind={kind}
           text={
             <span>
-              <LogMoney text={sentence} />
+              <CampaignLogWords
+                parts={campaignLogLine('personnel', readable(sentence)).parts}
+                rowKind={kind}
+              />
             </span>
           }
         />
