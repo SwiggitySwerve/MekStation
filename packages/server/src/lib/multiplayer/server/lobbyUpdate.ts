@@ -9,6 +9,7 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { hiddenInformationSummary } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
+import { terrainSummary } from '@/utils/gameplay/terrainSummary';
 
 import { disconnectedSlots } from './lobby/lobbyPresence';
 import { pickedSlots, picksUnitsInLobby } from './lobby/sealedPicks';
@@ -27,6 +28,7 @@ function matchSetup(
     mapRadius: config.mapRadius,
     goal: battleGoal(currentState, config.turnLimit).label,
     rules: [
+      terrainSummary(config.terrain),
       config.customObjective || undefined,
       ...changedRuleLabels(config.optionalRules),
       minefieldSummary(config.minefields),

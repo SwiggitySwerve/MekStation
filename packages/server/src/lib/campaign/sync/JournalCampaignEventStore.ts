@@ -432,11 +432,6 @@ async function appendControlledCampaignBatch(
   return { kind: 'integrity-conflict' };
 }
 
-export {
-  appendCampaignCombatOutcomeBatch,
-  _setFailReceiptInsertForTests,
-} from './campaignCombatOutcomeInbox';
-
 /**
  * `ICampaignEventStore` over the shared journal. Single-event appends are
  * one-event command batches (commandId = the deterministic event id), so

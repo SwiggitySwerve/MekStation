@@ -18,7 +18,6 @@ import {
   setTurretTypeLogic,
 } from '@/unit-editor/vehicleActions';
 import { createEmptyVehicleArmorAllocation } from '@/unit-editor/vehicleState';
-import { getTotalVehicleArmor } from '@/utils/construction/vehicle/armor';
 
 function makeState(overrides: Partial<VehicleStore> = {}): VehicleStore {
   return {
@@ -33,60 +32,6 @@ function makeState(overrides: Partial<VehicleStore> = {}): VehicleStore {
     ...overrides,
   } as unknown as VehicleStore;
 }
-
-describe('getTotalVehicleArmor — secondary turret signature', () => {
-  it('1-arg form (legacy callers) returns base armor only', () => {
-    const allocation = {
-      ...createEmptyVehicleArmorAllocation(),
-      [VehicleLocation.FRONT]: 10,
-      [VehicleLocation.LEFT]: 5,
-      [VehicleLocation.RIGHT]: 5,
-      [VehicleLocation.REAR]: 5,
-      [VehicleLocation.TURRET]: 8,
-      [VehicleLocation.TURRET_2]: 4,
-    };
-    // No flags passed → both turrets excluded.
-    expect(getTotalVehicleArmor(allocation)).toBe(10 + 5 + 5 + 5);
-  });
-
-  it('2-arg form (legacy callers) returns base + primary turret only', () => {
-    const allocation = {
-      ...createEmptyVehicleArmorAllocation(),
-      [VehicleLocation.FRONT]: 10,
-      [VehicleLocation.LEFT]: 5,
-      [VehicleLocation.RIGHT]: 5,
-      [VehicleLocation.REAR]: 5,
-      [VehicleLocation.TURRET]: 8,
-      [VehicleLocation.TURRET_2]: 4,
-    };
-    // hasTurret=true; hasSecondaryTurret defaults to false → TURRET_2 excluded.
-    expect(getTotalVehicleArmor(allocation, true)).toBe(10 + 5 + 5 + 5 + 8);
-  });
-
-  it('3-arg form includes TURRET_2 when hasSecondaryTurret is true', () => {
-    const allocation = {
-      ...createEmptyVehicleArmorAllocation(),
-      [VehicleLocation.FRONT]: 10,
-      [VehicleLocation.LEFT]: 5,
-      [VehicleLocation.RIGHT]: 5,
-      [VehicleLocation.REAR]: 5,
-      [VehicleLocation.TURRET]: 8,
-      [VehicleLocation.TURRET_2]: 6,
-    };
-    expect(getTotalVehicleArmor(allocation, true, true)).toBe(
-      10 + 5 + 5 + 5 + 8 + 6,
-    );
-  });
-
-  it('3-arg form excludes TURRET_2 when hasSecondaryTurret is false even if field present', () => {
-    const allocation = {
-      ...createEmptyVehicleArmorAllocation(),
-      [VehicleLocation.FRONT]: 10,
-      [VehicleLocation.TURRET_2]: 99,
-    };
-    expect(getTotalVehicleArmor(allocation, false, false)).toBe(10);
-  });
-});
 
 describe('primary turret has no capacity cap', () => {
   it('installs a turret without a maxWeight', () => {

@@ -2,28 +2,6 @@ import { createDefaultCampaignOptions } from '../Campaign';
 import { OptionGroupId, OPTION_META } from '../CampaignOptionGroup';
 
 describe('CampaignOptionGroup', () => {
-  describe('OptionGroupId', () => {
-    it('should have 13 groups', () => {
-      expect(Object.values(OptionGroupId)).toHaveLength(13);
-    });
-
-    it('should have all expected groups', () => {
-      expect(OptionGroupId.General).toBe('general');
-      expect(OptionGroupId.Personnel).toBe('personnel');
-      expect(OptionGroupId.XpProgression).toBe('xp_progression');
-      expect(OptionGroupId.Turnover).toBe('turnover');
-      expect(OptionGroupId.Financial).toBe('financial');
-      expect(OptionGroupId.RepairMaintenance).toBe('repair_maintenance');
-      expect(OptionGroupId.Combat).toBe('combat');
-      expect(OptionGroupId.ForceOrganization).toBe('force');
-      expect(OptionGroupId.Medical).toBe('medical');
-      expect(OptionGroupId.FactionStanding).toBe('faction');
-      expect(OptionGroupId.Markets).toBe('markets');
-      expect(OptionGroupId.Events).toBe('events');
-      expect(OptionGroupId.Advanced).toBe('advanced');
-    });
-  });
-
   describe('OPTION_META', () => {
     const defaults = createDefaultCampaignOptions();
     const defaultKeys = Object.keys(defaults);

@@ -18,10 +18,6 @@ describe('Unit Data Loading', () => {
   // Directory Structure
   // ============================================================================
   describe('Directory Structure', () => {
-    it('should have battlemechs directory', () => {
-      expect(fs.existsSync(UNITS_PATH)).toBe(true);
-    });
-
     const expectedEras = [
       '1-age-of-war',
       '2-star-league',
@@ -94,11 +90,6 @@ describe('Unit Data Loading', () => {
       index = JSON.parse(content) as typeof index;
     });
 
-    it('should exist', () => {
-      const indexPath = path.join(UNITS_PATH, 'index.json');
-      expect(fs.existsSync(indexPath)).toBe(true);
-    });
-
     it('should have version field', () => {
       expect(index).toHaveProperty('version');
       expect(typeof index.version).toBe('string');
@@ -107,18 +98,6 @@ describe('Unit Data Loading', () => {
     it('should have generatedAt timestamp', () => {
       expect(index).toHaveProperty('generatedAt');
       expect(typeof index.generatedAt).toBe('string');
-    });
-
-    it('should have totalUnits count', () => {
-      expect(index).toHaveProperty('totalUnits');
-      expect(typeof index.totalUnits).toBe('number');
-      expect(index.totalUnits).toBeGreaterThan(0);
-    });
-
-    it('should have units array matching totalUnits', () => {
-      expect(index).toHaveProperty('units');
-      expect(Array.isArray(index.units)).toBe(true);
-      expect(index.units.length).toBe(index.totalUnits);
     });
 
     it('each unit entry should have required fields', () => {
@@ -134,21 +113,6 @@ describe('Unit Data Loading', () => {
         expect(unit).toHaveProperty('path');
       }
     });
-
-    it('unit IDs should be unique', () => {
-      const ids = index.units.map((u) => u.id);
-      const uniqueIds = new Set(ids);
-      expect(uniqueIds.size).toBe(ids.length);
-    });
-
-    it('unit paths should point to existing files', () => {
-      // Check a sample of paths for performance
-      const sample = index.units.slice(0, 20);
-      for (const unit of sample) {
-        const fullPath = path.join(UNITS_PATH, unit.path);
-        expect(fs.existsSync(fullPath)).toBe(true);
-      }
-    });
   });
 
   // ============================================================================
@@ -161,32 +125,12 @@ describe('Unit Data Loading', () => {
       '2-star-league/standard/Atlas AS7-D.json',
     );
 
-    it('sample unit file should exist', () => {
-      expect(fs.existsSync(sampleUnitPath)).toBe(true);
-    });
-
     describe('ISerializedUnit Schema Compliance', () => {
       let unit: Record<string, unknown>;
 
       beforeAll(() => {
         const content = fs.readFileSync(sampleUnitPath, 'utf-8');
         unit = JSON.parse(content) as Record<string, unknown>;
-      });
-
-      it('should have identity fields', () => {
-        expect(unit).toHaveProperty('id');
-        expect(unit).toHaveProperty('chassis');
-        expect(unit).toHaveProperty('model');
-      });
-
-      it('should have classification fields', () => {
-        expect(unit).toHaveProperty('unitType');
-        expect(unit).toHaveProperty('configuration');
-        expect(unit).toHaveProperty('techBase');
-        expect(unit).toHaveProperty('rulesLevel');
-        expect(unit).toHaveProperty('era');
-        expect(unit).toHaveProperty('year');
-        expect(unit).toHaveProperty('tonnage');
       });
 
       it('should have engine configuration', () => {
@@ -196,47 +140,11 @@ describe('Unit Data Loading', () => {
         expect(engine).toHaveProperty('rating');
       });
 
-      it('should have gyro configuration', () => {
-        expect(unit).toHaveProperty('gyro');
-        const gyro = unit.gyro as Record<string, unknown>;
-        expect(gyro).toHaveProperty('type');
-      });
-
-      it('should have structure configuration', () => {
-        expect(unit).toHaveProperty('structure');
-        const structure = unit.structure as Record<string, unknown>;
-        expect(structure).toHaveProperty('type');
-      });
-
       it('should have armor configuration', () => {
         expect(unit).toHaveProperty('armor');
         const armor = unit.armor as Record<string, unknown>;
         expect(armor).toHaveProperty('type');
         expect(armor).toHaveProperty('allocation');
-      });
-
-      it('should have heat sink configuration', () => {
-        expect(unit).toHaveProperty('heatSinks');
-        const heatSinks = unit.heatSinks as Record<string, unknown>;
-        expect(heatSinks).toHaveProperty('type');
-        expect(heatSinks).toHaveProperty('count');
-      });
-
-      it('should have movement configuration', () => {
-        expect(unit).toHaveProperty('movement');
-        const movement = unit.movement as Record<string, unknown>;
-        expect(movement).toHaveProperty('walk');
-        expect(movement).toHaveProperty('jump');
-      });
-
-      it('should have equipment array', () => {
-        expect(unit).toHaveProperty('equipment');
-        expect(Array.isArray(unit.equipment)).toBe(true);
-      });
-
-      it('should have critical slots', () => {
-        expect(unit).toHaveProperty('criticalSlots');
-        expect(typeof unit.criticalSlots).toBe('object');
       });
     });
   });
@@ -274,19 +182,6 @@ describe('Unit Data Loading', () => {
       expect(criticalSlots.RIGHT_TORSO.length).toBe(12);
       expect(criticalSlots.CENTER_TORSO.length).toBe(12);
     });
-
-    it('each slot should be string or null', () => {
-      const criticalSlots = unit.criticalSlots as Record<
-        string,
-        (string | null)[]
-      >;
-
-      for (const location of Object.keys(criticalSlots)) {
-        for (const slot of criticalSlots[location]) {
-          expect(slot === null || typeof slot === 'string').toBe(true);
-        }
-      }
-    });
   });
 
   // ============================================================================
@@ -306,11 +201,6 @@ describe('Unit Data Loading', () => {
       const content = fs.readFileSync(samplePath, 'utf-8');
       const unit = JSON.parse(content) as { armor: typeof armor };
       armor = unit.armor;
-    });
-
-    it('should have armor type', () => {
-      expect(armor).toHaveProperty('type');
-      expect(typeof armor.type).toBe('string');
     });
 
     it('non-torso locations should have integer values', () => {

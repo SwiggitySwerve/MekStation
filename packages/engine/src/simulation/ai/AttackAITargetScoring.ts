@@ -1,6 +1,7 @@
 import type { IAIStructureState, IAIUnitState } from './types';
 
 import {
+  clamp01,
   estimateAIAttackToHit,
   type IAITargetEstimateOptions,
 } from './AITargetToHitEstimate';
@@ -126,9 +127,4 @@ export function structuralExposure(
   // Average the two signals — a target that is both stripped and internally
   // damaged is maximally exposed.
   return clamp01((strippedFraction + internalDamageFraction) / 2);
-}
-
-function clamp01(n: number): number {
-  if (Number.isNaN(n)) return 0;
-  return Math.max(0, Math.min(1, n));
 }

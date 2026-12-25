@@ -12,6 +12,7 @@
 
 import type Database from 'better-sqlite3';
 
+import { isNonempty } from '@/lib/events/audit/actionAuditGuards';
 import {
   isPrivateRetentionPolicy,
   PrivateRecordError,
@@ -37,7 +38,6 @@ import {
   assertPrivateRecordCreate,
   generateOpaqueRef,
   hydrateAccessAuditRow,
-  isNonempty,
   isUniqueViolation,
   parseStoredKind,
   parseStoredPayloadState,

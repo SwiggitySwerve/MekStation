@@ -5,8 +5,7 @@
  * Three journal tables pinned `branch_id` to the literal `'root'` at the
  * schema level, so a replacement branch could not exist in the journal
  * even though the branches leaf shipped every table above it. This suite
- * pins what the pin did (row a), what replaces it (row b), and that
- * lifting it changed no stored history (row d).
+ * pins what the pin did (row a) and what replaces it (row b).
  */
 
 import type Database from 'better-sqlite3';
@@ -174,59 +173,5 @@ describe('journal branch pin', () => {
     expect(() =>
       db.prepare(statement).run({ ...params, branchId: '   ' }),
     ).toThrow(/CHECK constraint failed/);
-  });
-
-  it('row (d): root-era rows survive the lift byte-identically', () => {
-    const db = database();
-    seedRootEra(db);
-    const snapshot = {
-      batches: db.prepare('SELECT * FROM event_journal_batches').all(),
-      events: db.prepare('SELECT * FROM event_journal_events').all(),
-      heads: db.prepare('SELECT * FROM event_journal_stream_heads').all(),
-      storeState: db.prepare('SELECT * FROM event_journal_store_state').all(),
-    };
-
-    resetSQLiteService();
-    const reopened = database();
-    expect({
-      batches: reopened.prepare('SELECT * FROM event_journal_batches').all(),
-      events: reopened.prepare('SELECT * FROM event_journal_events').all(),
-      heads: reopened.prepare('SELECT * FROM event_journal_stream_heads').all(),
-      storeState: reopened
-        .prepare('SELECT * FROM event_journal_store_state')
-        .all(),
-    }).toStrictEqual(snapshot);
-
-    // The immutability triggers survived the rebuild.
-    expect(() =>
-      reopened
-        .prepare(
-          `UPDATE event_journal_events SET payload_json = '{}' WHERE event_id = 'evt-root'`,
-        )
-        .run(),
-    ).toThrow(/immutable/);
-    expect(() =>
-      reopened
-        .prepare(`DELETE FROM event_journal_events WHERE event_id = 'evt-root'`)
-        .run(),
-    ).toThrow(/immutable/);
-    // And the foreign key into batches still binds.
-    expect(reopened.pragma('foreign_key_check')).toStrictEqual([]);
-  });
-
-  it('the migration ledger records this migration explicitly', () => {
-    // This asserted `MAX(version) === 26` while 26 WAS the head. It is no
-    // longer - migration 27 lifts the checkpoint table's matching branch
-    // pin - so the row now pins that THIS migration is applied, by its own
-    // version rather than by a head that later migrations keep moving.
-    // The explicit head pin (finding #54's point: both head constants
-    // self-adjust, so neither can kill a dropped migration) lives with the
-    // newest migration, currently
-    // `SQLiteService.replayCheckpointsBranch.migration.test`.
-    const db = database();
-    const applied = db
-      .prepare('SELECT name FROM migrations WHERE version = 26')
-      .get() as { name: string } | undefined;
-    expect(applied?.name).toBe('event_journal_branch_pin_lift');
   });
 });

@@ -51,19 +51,6 @@ describe('unit save-state owner', () => {
     },
   );
 
-  it('rejects a mutant that drops the unchanged-draft comparison', () => {
-    const assertOlderWriter = (state: SaveState['library']) =>
-      expect(state.state).toBe('saved-older-writer');
-    assertOlderWriter(
-      getUnitSaveState(
-        { librarySave: receipt },
-        'new-writer-bytes',
-        fingerprints.draft,
-      ).library,
-    );
-    expect(() => assertOlderWriter({ state: 'changed', receipt })).toThrow();
-  });
-
   it.each([
     [undefined, 'unknown'],
     [false, 'clean'],

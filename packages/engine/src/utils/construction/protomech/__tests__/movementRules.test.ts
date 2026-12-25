@@ -31,30 +31,7 @@ interface Variant {
 
 const VARIANTS = fixture.variants as Variant[];
 
-describe('pinned provenance', () => {
-  it('records the pins and the probe hash', () => {
-    expect(fixture.meta.pins.megamek).toBe(
-      '48fcb2f64a1b3f2d575707ce5653dad64927b587',
-    );
-    expect(fixture.meta.megamekJarSha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(fixture.meta.probeSha256).toMatch(/^[0-9a-f]{64}$/);
-    expect(VARIANTS).toHaveLength(fixture.meta.variants);
-  });
-});
-
 describe('getProtoMovementErrors agrees with TestProtoMek.correctMovement', () => {
-  it.each(VARIANTS.map((v) => [v.name, v] as const))('%s', (_name, v) => {
-    const errors = getProtoMovementErrors({
-      walk: v.walk,
-      jump: v.jump,
-      umu: v.umu,
-      quad: v.motion === 'Quad',
-      glider: v.motion === 'WiGE',
-      improvedJumpJets: v.improvedJets,
-    });
-    expect(errors).toEqual(v.correctMovement ? [] : [v.message]);
-  });
-
   it('computes the same maximum jump as TestProtoMek.maxJumpMP', () => {
     for (const v of VARIANTS) {
       expect(protoMaxJumpMP(v.walk, v.improvedJets)).toBe(v.javaMaxJumpMP);

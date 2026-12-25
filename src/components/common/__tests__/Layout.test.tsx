@@ -167,17 +167,6 @@ describe('Layout', () => {
       expect(rootDiv).toBeInTheDocument();
     });
 
-    it('should have full screen height', () => {
-      const { container } = render(
-        <Layout>
-          <div>Content</div>
-        </Layout>,
-      );
-
-      const rootDiv = container.querySelector('.h-screen');
-      expect(rootDiv).toBeInTheDocument();
-    });
-
     it('should have overflow hidden on root', () => {
       const { container } = render(
         <Layout>

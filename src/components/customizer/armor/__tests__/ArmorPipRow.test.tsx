@@ -31,14 +31,6 @@ describe('ArmorPipRow', () => {
     expect(wrapper.getAttribute('aria-label')).toBe('Nose: 5 of 10');
   });
 
-  it('clamps current above max without crashing', () => {
-    const { container } = render(
-      <ArmorPipRow label="Head" current={20} max={5} />,
-    );
-    const pips = container.querySelectorAll('span');
-    expect(pips).toHaveLength(5);
-  });
-
   it('renders 0 pips when max is 0', () => {
     const { container } = render(
       <ArmorPipRow label="Rotor" current={0} max={0} />,

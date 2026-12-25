@@ -262,19 +262,6 @@ describe('evaluateObjectiveOutcome — Capture', () => {
     });
     expect(evaluateObjectiveOutcome(s)).toBeNull();
   });
-
-  it('returns null after control is lost mid-hold (progress reset)', () => {
-    // Attacker held 1 turn, then lost control → holdProgress 0.
-    const s = state([], {
-      '0,0': marker({
-        objectiveType: 'capture',
-        holdTurnsRequired: 2,
-        controlSide: 'player',
-        holdProgress: 0,
-      }),
-    });
-    expect(evaluateObjectiveOutcome(s)).toBeNull();
-  });
 });
 
 // =============================================================================

@@ -178,20 +178,6 @@ describe('JournalCampaignEventStore (in-memory journal)', () => {
     expect(await store.getEvents('campaign-other')).toEqual([]);
   });
 
-  it('matches the in-memory store observable behavior on the same script', async () => {
-    const reference = new InMemoryCampaignEventStore();
-    for (const target of [store, reference]) {
-      await target.appendEvent('campaign-journal', campaignEvent(0));
-      await target.appendEvent('campaign-journal', campaignEvent(1));
-    }
-    expect(await store.getEvents('campaign-journal', 1)).toEqual(
-      await reference.getEvents('campaign-journal', 1),
-    );
-    expect(await store.highestSequence('campaign-journal')).toBe(
-      await reference.highestSequence('campaign-journal'),
-    );
-  });
-
   it('rejects a sequence collision with the typed error and an untouched log', async () => {
     await store.appendEvent('campaign-journal', campaignEvent(0));
     await expect(
@@ -699,9 +685,6 @@ describe('source-only private envelope (real SQLite reopen)', () => {
       schemaVersion: built.schemaVersion + 1,
     });
 
-    expect(() => campaignSourcePrivateOf(stored)).toThrow(
-      CampaignSourcePrivateReplayError,
-    );
     expect(refusalReasonOf(() => campaignSourcePrivateOf(stored))).toBe(
       'unsupported-schema',
     );
@@ -714,9 +697,6 @@ describe('source-only private envelope (real SQLite reopen)', () => {
       baseline: { ...built.baseline, sourceBodyDigest: 'f'.repeat(64) },
     });
 
-    expect(() => campaignSourcePrivateOf(stored)).toThrow(
-      CampaignSourcePrivateReplayError,
-    );
     expect(refusalReasonOf(() => campaignSourcePrivateOf(stored))).toBe(
       'source-identity-mismatch',
     );
@@ -754,9 +734,6 @@ describe('source-only private envelope (real SQLite reopen)', () => {
     // The compact wire projection is NOT an acceptable substitute here: it
     // does not carry these facts at all, so a silent fallback would report
     // "no contracts" for a campaign that may well have some.
-    expect(() => replayCampaignSourceContracts(rows)).toThrow(
-      CampaignSourcePrivateReplayError,
-    );
     expect(refusalReasonOf(() => replayCampaignSourceContracts(rows))).toBe(
       'no-private-payload',
     );

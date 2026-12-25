@@ -9,7 +9,6 @@ import {
   deserializeCampaignBody,
   serializeCampaign as serializeCampaignBody,
 } from '@/lib/campaign/persistence/serializeCampaign';
-import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 
 import { mergeBattleOutcomeState } from './campaignBattleOutcomeState';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -81,23 +80,6 @@ export function deserializeCampaign(
     unitCombatStates: serialized.unitCombatStates ?? {},
   });
   return { ...campaign, reviewedBattleIds } as ICampaign;
-}
-export function persistCampaignRecord(
-  campaign: ICampaign,
-  pendingBattleOutcomes: readonly ICombatOutcome[],
-  processedBattleIds: readonly string[],
-  reviewedBattleIds: Record<string, number>,
-): void {
-  const serialized = serializeCampaign(
-    campaign,
-    pendingBattleOutcomes,
-    processedBattleIds,
-    reviewedBattleIds,
-  );
-  lifecycleAwareStorage.setItem(
-    `campaign-${campaign.id}`,
-    JSON.stringify({ state: serialized }),
-  );
 }
 export function emitPendingOutcomeAddedEvent(
   campaign: ICampaign | null,

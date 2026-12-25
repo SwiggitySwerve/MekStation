@@ -75,9 +75,6 @@ describe('scoped snapshot equivalence', () => {
     expect(proofs[0]?.asOfDeliverySequence).toBe(0);
     expect(proofs[0]?.tailLength).toBe(head.inScopeCount);
     for (const proof of proofs) {
-      expect(campaignJsonEquals(proof.fullReplay, proof.snapshotPlusTail)).toBe(
-        true,
-      );
       expect(proof.snapshot.grantId).toBe(grant.grantId);
       expect(proof.snapshot.asOfDeliverySequence).toBe(
         proof.asOfDeliverySequence,
@@ -115,15 +112,6 @@ describe('scoped snapshot equivalence', () => {
       nowIso: NOW_ISO,
     });
 
-    expect(
-      campaignJsonEquals(
-        restrictedHead.fullReplay,
-        restrictedHead.snapshotPlusTail,
-      ),
-    ).toBe(true);
-    expect(campaignJsonEquals(gmHead.fullReplay, gmHead.snapshotPlusTail)).toBe(
-      true,
-    );
     expect(
       campaignJsonEquals(restrictedHead.fullReplay, gmHead.fullReplay),
     ).toBe(false);

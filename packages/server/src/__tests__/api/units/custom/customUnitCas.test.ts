@@ -4,30 +4,20 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import fs from 'fs';
 import { createMocks } from 'node-mocks-http';
-import path from 'path';
 
 import handler from '@/pages/api/units/custom/[id]';
 import revertHandler from '@/pages/api/units/custom/[id]/revert/[version]';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
 import { UnitErrorCode } from '@/types/persistence/UnitPersistence';
 
-const TEST_DB_PATH = './data/test-custom-unit-cas.db';
+import { closeTestDb, openTestDb } from '../../databaseRoutes.test-helpers';
 
-function removeTestDb(): void {
-  for (const suffix of ['', '-wal', '-shm']) {
-    const file = `${TEST_DB_PATH}${suffix}`;
-    if (fs.existsSync(file)) fs.unlinkSync(file);
-  }
-}
+const TEST_DB_PATH = './data/test-custom-unit-cas.db';
 
 function createUnit(armor: number): string {
   const created = getUnitRepository().create({
@@ -72,17 +62,13 @@ async function put(id: string, body: Record<string, unknown>) {
 }
 
 beforeEach(() => {
-  removeTestDb();
-  fs.mkdirSync(path.dirname(TEST_DB_PATH), { recursive: true });
-  resetSQLiteService();
   resetUnitRepository();
-  getSQLiteService({ path: TEST_DB_PATH }).initialize();
+  openTestDb(TEST_DB_PATH);
 });
 
 afterEach(() => {
-  resetSQLiteService();
   resetUnitRepository();
-  removeTestDb();
+  closeTestDb(TEST_DB_PATH);
 });
 
 describe('UnitRepository.update baseVersion CAS', () => {

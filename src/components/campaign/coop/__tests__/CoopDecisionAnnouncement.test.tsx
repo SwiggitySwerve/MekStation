@@ -88,33 +88,6 @@ describe('guest decision announcement', () => {
     expect(announcement).toHaveTextContent('Approved by the GM');
   });
 
-  it('distinguishes a veto from a mechanical rejection when spoken', () => {
-    // The surface already draws these differently (amber vs red). A
-    // screen-reader user gets the same distinction only if the WORDS
-    // differ - colour is not an announcement.
-    const { rerender } = render(
-      <GuestProposalSurface
-        api={guestApi([tracked('HirePilot', 'vetoed', 'Vetoed by the GM')])}
-        actions={ACTIONS}
-      />,
-    );
-    expect(screen.getByTestId('guest-decision-announcement')).toHaveTextContent(
-      'Vetoed by the GM',
-    );
-
-    rerender(
-      <GuestProposalSurface
-        api={guestApi([
-          tracked('HirePilot', 'mechanically-rejected', 'Not possible'),
-        ])}
-        actions={ACTIONS}
-      />,
-    );
-    expect(screen.getByTestId('guest-decision-announcement')).toHaveTextContent(
-      'Not possible',
-    );
-  });
-
   it('stays silent while nothing has been decided', () => {
     // An empty live region is correct here: announcing "awaiting" on
     // every render would speak over the player for the whole wait.

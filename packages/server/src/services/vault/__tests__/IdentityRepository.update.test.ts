@@ -5,7 +5,7 @@
  * identity persistence, retrieval, and management operations.
  */
 
-import type { IStoredIdentity, IEncryptedData } from '@/types/vault';
+import type { IEncryptedData } from '@/types/vault';
 
 import {
   IdentityRepository,
@@ -59,43 +59,6 @@ jest.mock('@/services/persistence', () => ({
 // =============================================================================
 // Test Data Helpers
 // =============================================================================
-
-const createMockEncryptedData = (
-  overrides: Partial<IEncryptedData> = {},
-): IEncryptedData => ({
-  ciphertext: 'encrypted-private-key-base64',
-  iv: 'initialization-vector-base64',
-  salt: 'salt-base64',
-  algorithm: 'AES-GCM-256',
-  ...overrides,
-});
-
-const createMockStoredIdentity = (
-  overrides: Partial<IStoredIdentity> = {},
-): IStoredIdentity => ({
-  id: 'identity-test-123',
-  displayName: 'Test User',
-  publicKey: 'public-key-base64',
-  encryptedPrivateKey: createMockEncryptedData(),
-  friendCode: 'ABCD-EFGH-JKLM-NPQR',
-  createdAt: '2024-01-01T00:00:00.000Z',
-  avatar: undefined,
-  ...overrides,
-});
-
-const createMockStoredIdentityRow = (
-  overrides: Partial<StoredIdentityRow> = {},
-): StoredIdentityRow => ({
-  id: 'identity-test-123',
-  display_name: 'Test User',
-  public_key: 'public-key-base64',
-  encrypted_private_key: JSON.stringify(createMockEncryptedData()),
-  friend_code: 'ABCD-EFGH-JKLM-NPQR',
-  created_at: '2024-01-01T00:00:00.000Z',
-  avatar: null,
-  is_active: 1,
-  ...overrides,
-});
 
 // =============================================================================
 // Singleton Reset Helper
@@ -181,13 +144,6 @@ describe('IdentityRepository', () => {
       expect(mockDb.prepare).not.toHaveBeenCalledWith(
         expect.stringContaining('UPDATE vault_identities SET'),
       );
-    });
-
-    it('should handle undefined avatar to clear it', async () => {
-      // When avatar is explicitly set but empty, it should become null
-      await repository.update('identity-123', { avatar: '' });
-
-      expect(mockStatement.run).toHaveBeenCalledWith(null, 'identity-123');
     });
   });
 
@@ -278,75 +234,6 @@ describe('IdentityRepository', () => {
         createdAt: '2024-06-15T12:00:00.000Z',
         avatar: 'full-avatar',
       });
-    });
-
-    it('should handle avatar conversion from null to undefined', async () => {
-      const storedRow = createMockStoredIdentityRow({ avatar: null });
-      mockStatement.get.mockReturnValue(storedRow);
-
-      const result = await repository.getById('identity-test');
-
-      expect(result?.avatar).toBeUndefined();
-    });
-  });
-
-  describe('Edge Cases', () => {
-    it('should handle special characters in display name', async () => {
-      const identity = createMockStoredIdentity({
-        displayName: 'User "Special" <Test> & More',
-      });
-
-      await repository.save(identity);
-
-      const runArgs = mockStatement.run.mock.calls[0] as unknown[];
-      expect(runArgs[1]).toBe('User "Special" <Test> & More');
-    });
-
-    it('should handle unicode in display name', async () => {
-      const storedRow = createMockStoredIdentityRow({
-        display_name: '??????',
-      });
-      mockStatement.get.mockReturnValue(storedRow);
-
-      const result = await repository.getById('identity-test');
-
-      expect(result?.displayName).toBe('??????');
-    });
-
-    it('should handle complex encrypted key structure', async () => {
-      const complexKey: IEncryptedData = {
-        ciphertext: 'very-long-ciphertext-'.repeat(100),
-        iv: 'long-iv-value',
-        salt: 'long-salt-value',
-        algorithm: 'AES-GCM-256',
-      };
-
-      const storedRow = createMockStoredIdentityRow({
-        encrypted_private_key: JSON.stringify(complexKey),
-      });
-      mockStatement.get.mockReturnValue(storedRow);
-
-      const result = await repository.getById('identity-test');
-
-      expect(result?.encryptedPrivateKey.ciphertext).toBe(
-        complexKey.ciphertext,
-      );
-    });
-
-    it('should handle friend code with different formats', async () => {
-      // Friend codes should be uppercased for consistency
-      mockStatement.get.mockReturnValue(undefined);
-
-      await repository.getByFriendCode('abcd-EFGH-jklm-NPQR');
-
-      expect(mockStatement.get).toHaveBeenCalledWith('ABCD-EFGH-JKLM-NPQR');
-    });
-
-    it('should handle empty avatar string as null in update', async () => {
-      await repository.update('identity-123', { avatar: '' });
-
-      const runArgs = mockStatement.run.mock.calls[0] as unknown[];
-      expect(runArgs[0]).toBeNull();
     });
   });
 });

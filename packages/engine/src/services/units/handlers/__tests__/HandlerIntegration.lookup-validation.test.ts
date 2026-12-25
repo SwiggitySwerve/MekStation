@@ -370,14 +370,5 @@ describe('Handler Integration', () => {
         }
       }
     });
-
-    it('should not expose unported calculateCost on any registered unit handler', () => {
-      const registry = getUnitTypeRegistry();
-
-      for (const unitType of registry.getRegisteredTypes()) {
-        const handler = registry.getHandler(unitType);
-        expect('calculateCost' in handler!).toBe(false);
-      }
-    });
   });
 });

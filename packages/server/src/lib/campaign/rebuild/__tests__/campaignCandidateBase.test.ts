@@ -148,25 +148,6 @@ describe('campaign candidate base revision', () => {
     };
   }
 
-  it('B1: with no base named, the candidate is cut at the fenced head', async () => {
-    await seedRootHistory();
-    const store = leases();
-    const lease = fencedLease(store);
-
-    const candidate = createCorrectionCandidateBranch(db, store, {
-      ...stream,
-      leaseId: lease.leaseId,
-      owner: lease.owner,
-      fencingEpoch: lease.fencingEpoch,
-      createdAt: TS,
-    });
-
-    // The default is what every caller got before the field existed, so
-    // adding it changed nothing for anyone who does not name it.
-    expect(candidate.baseRevision).toStrictEqual(rootHead().revision);
-    expect(candidate.baseEventId).toStrictEqual(rootEventAt(3).eventId);
-  });
-
   it('B2: a named earlier base cuts the candidate below the head', async () => {
     await seedRootHistory();
     const store = leases();

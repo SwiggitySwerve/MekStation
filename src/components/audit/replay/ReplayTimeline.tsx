@@ -140,7 +140,7 @@ export function ReplayTimeline({
           onLostPointerCapture={endScrub}
           onKeyDown={onScrubKey}
           role="slider"
-          aria-label="Timeline scrubber"
+          aria-label="Timeline Scrubber"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress * 100)}

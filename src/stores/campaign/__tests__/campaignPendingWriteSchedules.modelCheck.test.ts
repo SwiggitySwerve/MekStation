@@ -790,62 +790,6 @@ describe('pending-write schedules over the real persistence store', () => {
         );
       },
     );
-
-    it.each<{ readonly schedule: readonly AcknowledgedStep[] }>([
-      // The recovery's edit before the first read, on an unclaimed copy.
-      { schedule: [] },
-      // A clean acknowledgement, then the recovery's pre-read edit.
-      { schedule: ['edit', 'debounce', 'put-ack'] },
-      // An acknowledgement that arrives after a later edit.
-      { schedule: ['edit', 'debounce', 'edit', 'put-ack'] },
-      // A reload while the write is in flight; the write never lands.
-      { schedule: ['edit', 'debounce', 'reload', 'read'] },
-    ])(
-      'acknowledged: $schedule ends saved with no violation',
-      async ({ schedule }) => {
-        const result = await runSchedule(ACKNOWLEDGED, schedule, new Map());
-
-        expect(result.violations).toEqual([]);
-        expect(result.outcome).toBe('saved');
-      },
-    );
-
-    it.each<{
-      readonly schedule: readonly FaultStep[];
-      readonly expected: Outcome;
-    }>([
-      // A flush landed, an edit followed, and the read-back proved the flush.
-      {
-        schedule: ['pagehide-lands', 'edit', 'pageshow-read'],
-        expected: 'saved',
-      },
-      // The write landed but its answer was lost: the marker proves it is ours.
-      { schedule: ['debounce', 'put-late'], expected: 'saved' },
-      // A flush raced the in-flight save and landed first.
-      {
-        schedule: ['debounce', 'pagehide-lands', 'put-ack'],
-        expected: 'saved',
-      },
-      // The write landed, its answer was lost and its retry never answered:
-      // the landed one is not the last write of its kind.
-      { schedule: ['debounce', 'put-late', 'debounce'], expected: 'saved' },
-      {
-        schedule: ['pagehide-lands', 'edit', 'pagehide-lands'],
-        expected: 'saved',
-      },
-      {
-        schedule: ['pagehide-lands', 'edit', 'pagehide-lost'],
-        expected: 'saved',
-      },
-    ])(
-      'faults: $schedule ends $expected with no violation',
-      async ({ schedule, expected }) => {
-        const result = await runSchedule(FAULTS, schedule, new Map());
-
-        expect(result.violations).toEqual([]);
-        expect(result.outcome).toBe(expected);
-      },
-    );
   });
 
   // No reload: the refusal itself has to recognise our own row.

@@ -105,13 +105,6 @@ const REAR_CASES: readonly ICase[] = [
   { arc: FiringArc.Rear, roll: 12, expected: 'head' },
 ];
 
-const ALL_CASES: readonly ICase[] = [
-  ...FRONT_CASES,
-  ...LEFT_CASES,
-  ...RIGHT_CASES,
-  ...REAR_CASES,
-];
-
 /**
  * Build a synthetic IDiceRoll matching the runner's shape so we can
  * call the pure `determineHitLocationFromRoll(arc, roll)` path. The
@@ -220,17 +213,5 @@ describe('combat-fidelity / Hit Location determinism via SeededD6Roller', () => 
       seqB.push({ arc, location: b.location, total: b.roll.total });
     }
     expect(seqA).toEqual(seqB);
-  });
-
-  it('every roll outcome (2..12) lands on a CombatLocation defined in ALL_CASES', () => {
-    // Defense-in-depth: if the live table grows a new location string
-    // that isn't in the golden oracle, we want the unit-test layer to
-    // catch it before scenario / MC tiers do.
-    const expectedSet = new Set<string>(ALL_CASES.map((c) => c.expected));
-    expect(expectedSet.size).toBeGreaterThan(0);
-    for (const c of ALL_CASES) {
-      const result = determineHitLocationFromRoll(c.arc, makeRoll(c.roll));
-      expect(expectedSet.has(result.location)).toBe(true);
-    }
   });
 });

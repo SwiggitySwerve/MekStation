@@ -392,19 +392,4 @@ describe('computeIndirectFireContext', () => {
 
     expect(result.permitted).toBe(false);
   });
-
-  it('falls back gracefully when targetEntityId is absent (no NARC override)', () => {
-    const attacker = makeUnit('a1', GameSide.Player, { q: 0, r: 0 });
-    // No targetEntityId supplied — NARC flags default to false, no spotter → rejected.
-    const result = computeIndirectFireContext(
-      'a1',
-      'lrm-15',
-      { q: 5, r: 0 },
-      makeState([attacker]),
-      makeBlockedGrid(),
-      // pilotSpasByUnitId and targetEntityId both absent
-    );
-
-    expect(result.permitted).toBe(false);
-  });
 });

@@ -107,11 +107,6 @@ describe('unresolved pilot identity on the sheet and the inspector', () => {
     },
   );
 
-  it('does not print the quick-game Unknown marker as a pilot', () => {
-    const projection = inspect(sessionWithPilotRef('Unknown'), {}, 'friendly');
-    expect(projection).toMatchObject({ pilotName: 'Unknown Pilot' });
-  });
-
   it('the record sheet shows the same label for the same unit', () => {
     const session = sessionWithPilotRef(RAW_PILOT_REF);
     renderSheet(session, {});

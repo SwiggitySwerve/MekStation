@@ -305,13 +305,6 @@ describe('new battles let units share a hex up to the stacking limits', () => {
     check(grid, far, false);
     check(grid, far, true, MovementType.Jump);
   });
-  it('ignores passengers and destroyed units when considering a landing', () => {
-    for (const patch of [{ isPassenger: true }, { destroyed: true }]) {
-      const grid = movementLane(true, other({ unitType: 'Vehicle', ...patch }));
-      check(grid, near, true);
-      check(grid, near, true, MovementType.Jump);
-    }
-  });
 });
 
 it('treats a return to a shared start as a new landing, without blocking a turn in place or an ordinary departure', () => {

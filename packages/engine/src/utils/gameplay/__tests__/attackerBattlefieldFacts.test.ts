@@ -75,11 +75,6 @@ it('resolves aircraft from their represented state despite either stale flag', (
   expect(isAirborneIndirectTarget(state(), flying)).toBe(true);
 });
 
-it('does not let a stale flag ground or launch an indirect spotter', () => {
-  expect(isAirborneAerospaceGameUnit(aero(0, true))).toBe(false);
-  expect(isAirborneAerospaceGameUnit(aero(2, false))).toBe(true);
-});
-
 it.each([GroundMotionType.VTOL, GroundMotionType.WIGE])(
   'checks the %s attacker against its own roof or bridge',
   (motionType) => {

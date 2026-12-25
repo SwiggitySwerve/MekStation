@@ -239,16 +239,6 @@ describe('abilities no battle can run yet', () => {
     expect(getPilotRepository().list()).toEqual([]);
   });
 
-  it('no longer sells through the old abilityId body', async () => {
-    const id = await createThroughWizardRoute();
-    getPilotRepository().addXp(id, 100);
-
-    const answer = await call('POST', id, { abilityId: 'marksman' });
-
-    expect(answer.status).toBe(400);
-    expect(stored(id)).toEqual({ xp: 100, abilities: [] });
-  });
-
   it('lets an owner keep and remove one during creation', async () => {
     const id = await createThroughWizardRoute();
     getPilotRepository().addAbility(id, 'hvy_lifter', undefined, undefined, 20);

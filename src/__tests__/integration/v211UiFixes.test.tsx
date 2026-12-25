@@ -145,7 +145,7 @@ describe('L0-10 Games list labels', () => {
     expect(card.textContent).not.toContain('Player:');
     expect(card.textContent).not.toContain('Winner: opponent');
     expect(screen.getByText('Result:').parentElement?.textContent).toContain(
-      'Opponent victory',
+      'Opponent Victory',
     );
     expect(screen.getByText('Reason:').parentElement?.textContent).toContain(
       'Your side has no units left',

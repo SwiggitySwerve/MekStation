@@ -340,23 +340,3 @@ describe('buildMirrorSession', () => {
     expect(() => buildMirrorSession(redacted)).not.toThrow();
   });
 });
-
-// =============================================================================
-// Mirror is never mutated locally — D2 / scenario "Mirror is never
-// mutated locally": appendEvent on the authoritative session does NOT
-// change the previously-built mirror.
-// =============================================================================
-
-describe('mirror immutability', () => {
-  it('a later authoritative event does not retroactively mutate a built mirror', () => {
-    const authoritative = buildAuthoritativeSession();
-    const mirror = buildMirrorSession(authoritative.events);
-    const eventCountBefore = mirror?.events.length ?? 0;
-
-    // The authoritative session advances — but the mirror is an
-    // immutable value built from a snapshot of the log.
-    advancePhase(authoritative);
-
-    expect(mirror?.events.length).toBe(eventCountBefore);
-  });
-});

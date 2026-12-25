@@ -13,19 +13,17 @@ import {
 describe.each([
   {
     kind: 'pilot' as const,
-    one: 'pilot',
     many: 'pilots',
     all: 'All Pilots',
     region: 'Pilot Folders',
   },
   {
     kind: 'force' as const,
-    one: 'force',
     many: 'forces',
     all: 'All Forces',
     region: 'Force Folders',
   },
-])('FolderBar for $many', ({ kind, many, one, all, region }) => {
+])('FolderBar for $many', ({ kind, many, all, region }) => {
   const shownIds = jest.fn();
 
   async function renderBar(ticked: string[] = []) {
@@ -128,6 +126,5 @@ describe.each([
     expect(
       screen.getByText(`Make a folder to group the selected ${many}.`),
     ).toBeTruthy();
-    expect(one).toBe(kind);
   });
 });

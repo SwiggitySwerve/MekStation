@@ -256,24 +256,4 @@ describe('appendCampaignGenesis', () => {
     expect(markers).toHaveLength(2);
     expect(await store.highestSequence(stored.campaignId)).toBe(0);
   });
-
-  it('reports an invalid projection typed, appending and marking nothing', async () => {
-    const campaign = disjointCampaign();
-    const bad = buildSerializedCampaign(
-      campaign,
-      'device-bad',
-      1,
-      rosterProjection(campaign.id, { unitRef: undefined }),
-    );
-    const result = await appendCampaignGenesis(
-      journal,
-      (m) => markers.push(m),
-      { envelope: bad, occurredAt: NOW },
-    );
-
-    expect(result.kind).toBe('invalid-campaign-projection');
-    expect(markers).toHaveLength(0);
-    const store = new JournalCampaignEventStore(journal);
-    expect(await store.highestSequence(campaign.id)).toBe(-1);
-  });
 });

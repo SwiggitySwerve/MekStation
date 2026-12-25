@@ -19,6 +19,7 @@ import {
 import { buildHostGameUnitFromAdapted } from '@/lib/multiplayer/server/matchHostBootstrapSeeds';
 import ChooseUnitsPage from '@/pages/multiplayer/create';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
 import { IPilot, PilotStatus } from '@/types/pilot';
 
@@ -244,6 +245,15 @@ describe('Choose Units', () => {
     expect(body.config.optionalRules).toBeUndefined();
     expect(body.config.environmentalConditions).toBeUndefined();
     expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01');
+  });
+
+  it('sends the chosen terrain with the match, and says so', async () => {
+    await open({ terrain: TerrainPreset.HeavyWoods });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
+      'Heavy Woods Terrain',
+    );
+    const body = await create();
+    expect(body.config.terrain).toBe('heavy_woods');
   });
 
   it('sends the chosen minefields with the match, and says so', async () => {

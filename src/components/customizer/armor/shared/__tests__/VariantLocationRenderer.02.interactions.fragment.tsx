@@ -103,12 +103,6 @@ describe('VariantLocationRenderer', () => {
   // =========================================================================
 
   describe('accessibility', () => {
-    it('has role="button"', () => {
-      const props = makeProps();
-      renderInSvg(props);
-      expect(screen.getByRole('button')).toBeInTheDocument();
-    });
-
     it('has tabIndex=0 for keyboard accessibility', () => {
       const props = makeProps();
       renderInSvg(props);

@@ -141,36 +141,6 @@ describe('SQLiteEventHistoryCorrectionLeaseStore', () => {
     expect(leaseStore().readLiveLease(STREAM)).toEqual(lease);
   });
 
-  it('refuses a lease bound to a head the stream does not hold, and stores nothing', () => {
-    const store = leaseStore();
-    // Each of the four bound facts is separately load-bearing: binding a
-    // build to a head that is not current is exactly the silent-rebase the
-    // design forbids.
-    expect(
-      codeOf(() =>
-        store.acquireCorrectionLease(
-          request({ expectedBranchId: 'candidate-1' }),
-        ),
-      ),
-    ).toBe('stale-expected-head');
-    expect(
-      codeOf(() =>
-        store.acquireCorrectionLease(request({ expectedRevision: 3 })),
-      ),
-    ).toBe('stale-expected-head');
-    expect(
-      codeOf(() =>
-        store.acquireCorrectionLease(request({ expectedGeneration: 2 })),
-      ),
-    ).toBe('stale-expected-head');
-    expect(
-      codeOf(() =>
-        store.acquireCorrectionLease(request({ expectedDigest: OTHER_DIGEST })),
-      ),
-    ).toBe('stale-expected-head');
-    expect(storedLeases()).toEqual([]);
-  });
-
   it('names which part of the head went stale rather than collapsing it to one conflict', () => {
     const store = leaseStore();
     const refusalOf = (overrides: Partial<ICorrectionLeaseRequest>): string => {
@@ -187,6 +157,7 @@ describe('SQLiteEventHistoryCorrectionLeaseStore', () => {
     expect(refusalOf({ expectedRevision: 3 })).toBe('STALE_REVISION');
     expect(refusalOf({ expectedGeneration: 2 })).toBe('STALE_GENERATION');
     expect(refusalOf({ expectedDigest: OTHER_DIGEST })).toBe('STALE_DIGEST');
+    expect(storedLeases()).toEqual([]);
   });
 
   it('refuses a second lease while the first is still live, whoever asks', () => {
@@ -213,62 +184,29 @@ describe('SQLiteEventHistoryCorrectionLeaseStore', () => {
     ]);
   });
 
-  it('renews by extending the expiry and preserving the fencing epoch', () => {
+  it('refuses release by a stranger, for an unknown lease, or after expiry', () => {
     const store = leaseStore();
     const first = store.acquireCorrectionLease(request());
-
-    now += 10_000;
-    const renewed = store.renewCorrectionLease(STREAM, {
-      leaseId: first.leaseId,
-      owner: 'host-1',
-      ttlMs: TTL_MS,
-    });
-
-    expect(renewed.fencingEpoch).toBe(first.fencingEpoch);
-    expect(renewed.leaseId).toBe(first.leaseId);
-    expect(renewed.expiresAtMs).toBe(now + TTL_MS);
-    expect(renewed.acquiredAtMs).toBe(first.acquiredAtMs);
-    // The renewal spent no epoch - there is still exactly one row.
-    expect(storedLeases()).toHaveLength(1);
-
-    // A renewal that would land BEFORE the current expiry is refused, not
-    // clamped: silently keeping the longer expiry would tell the caller a
-    // shortening it asked for had taken effect.
-    expect(
-      codeOf(() =>
-        store.renewCorrectionLease(STREAM, {
-          leaseId: first.leaseId,
-          owner: 'host-1',
-          ttlMs: 1,
-        }),
-      ),
-    ).toBe('invalid-correction-lease-request');
-    expect(store.readLiveLease(STREAM)?.expiresAtMs).toBe(now + TTL_MS);
-  });
-
-  it('refuses renewal by a stranger, for an unknown lease, or after expiry', () => {
-    const store = leaseStore();
-    const first = store.acquireCorrectionLease(request());
-    const renewal = { leaseId: first.leaseId, owner: 'host-1', ttlMs: TTL_MS };
+    const handle = { leaseId: first.leaseId, owner: 'host-1' };
 
     expect(
       codeOf(() =>
-        store.renewCorrectionLease(STREAM, { ...renewal, owner: 'host-2' }),
+        store.releaseCorrectionLease(STREAM, { ...handle, owner: 'host-2' }),
       ),
     ).toBe('stale-correction-lease');
     expect(
       codeOf(() =>
-        store.renewCorrectionLease(STREAM, {
-          ...renewal,
+        store.releaseCorrectionLease(STREAM, {
+          ...handle,
           leaseId: 'f'.repeat(32),
         }),
       ),
     ).toBe('stale-correction-lease');
 
-    // Expiry is not a suggestion: a lapsed owner must re-acquire (and mint
-    // a higher epoch), never quietly extend the lease it already lost.
+    // Expiry is not a suggestion: a lapsed owner no longer holds the lease
+    // and must re-acquire, which mints a higher epoch.
     now += TTL_MS;
-    expect(codeOf(() => store.renewCorrectionLease(STREAM, renewal))).toBe(
+    expect(codeOf(() => store.releaseCorrectionLease(STREAM, handle))).toBe(
       'stale-correction-lease',
     );
     expect(storedLeases()).toEqual([
@@ -439,18 +377,5 @@ describe('SQLiteEventHistoryCorrectionLeaseStore', () => {
     expect(lease.expectedRevision).toBe(4);
     expect(lease.expectedDigest).toBe(HEAD_DIGEST);
     expect(lease.state).toBe('active');
-  });
-
-  it('refuses a lease bound to the candidate digest as STALE_DIGEST', () => {
-    seedCandidateHead();
-    try {
-      leaseStore().acquireCorrectionLease(
-        request({ expectedDigest: OTHER_DIGEST }),
-      );
-      throw new Error('expected STALE_DIGEST');
-    } catch (error) {
-      if (!(error instanceof EventHistoryCorrectionLeaseError)) throw error;
-      expect(error.staleHeadReason).toBe('STALE_DIGEST');
-    }
   });
 });

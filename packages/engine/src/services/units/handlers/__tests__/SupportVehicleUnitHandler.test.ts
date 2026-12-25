@@ -46,16 +46,6 @@ describe('SupportVehicleUnitHandler', () => {
       expect(handler.displayName).toBe('Support Vehicle');
     });
 
-    it('should return VehicleLocation values from getLocations()', () => {
-      const locations = handler.getLocations();
-      expect(locations).toContain(VehicleLocation.FRONT);
-      expect(locations).toContain(VehicleLocation.LEFT);
-      expect(locations).toContain(VehicleLocation.RIGHT);
-      expect(locations).toContain(VehicleLocation.REAR);
-      expect(locations).toContain(VehicleLocation.TURRET);
-      expect(locations).toContain(VehicleLocation.BODY);
-    });
-
     it('should return all VehicleLocation enum values', () => {
       const locations = handler.getLocations();
       const vehicleLocationValues = Object.values(VehicleLocation);

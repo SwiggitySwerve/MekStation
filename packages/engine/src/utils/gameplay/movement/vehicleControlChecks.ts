@@ -115,14 +115,15 @@ export function withVehicleControlChecks(
     control,
   }));
   const vehicle = drivenVehicle(input.unit);
-  // Backing over a level is a driving roll like the others.
+  // Backing over a level and breaking a wall are driving rolls like the others.
   const driven = planned.map((entry): IPlannedMovementTerrainEffect => {
     const { effect, step } = entry;
     if (
       !vehicle ||
       !step.from ||
       effect.kind !== 'psr' ||
-      effect.psr.reasonCode !== PSRTrigger.BackwardLevelChange
+      (effect.psr.reasonCode !== PSRTrigger.BackwardLevelChange &&
+        effect.psr.reasonCode !== PSRTrigger.EnteringBuilding)
     ) {
       return entry;
     }

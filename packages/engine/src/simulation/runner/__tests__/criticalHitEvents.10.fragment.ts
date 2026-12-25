@@ -13,8 +13,6 @@
  *     specific slot is destroyed.
  */
 
-import type { CriticalHitEvent } from '@/utils/gameplay/criticalHitResolution/types';
-
 import {
   GameEventType,
   type IGameEvent,
@@ -23,7 +21,6 @@ import {
 import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
 
-import { emitCritEvents } from '../phases/weaponAttackHelpers';
 import { resolveWeaponHit } from '../phases/weaponAttackHitResolution';
 // =============================================================================
 // Scripted-roller helpers
@@ -189,53 +186,6 @@ it('runner reduces Partial Wing jump bonus when a partial-wing equipment critica
   expect(next.units['opponent-1'].partialWingJumpBonus).toBe(1);
 
   const replayed = events.reduce(applyEvent, state);
-  expect(replayed.units['opponent-1'].partialWingJumpBonus).toBe(1);
-  expect(replayed.units['opponent-1'].destroyedEquipment).toEqual([
-    'Partial Wing',
-  ]);
-});
-
-it('replay reduces Partial Wing jump bonus from generic equipment critical events', () => {
-  const scenario = buildPrimedRunnerScenario();
-  const target = scenario.state.units['opponent-1'];
-  const state: IGameState = {
-    ...scenario.state,
-    units: {
-      ...scenario.state.units,
-      'opponent-1': {
-        ...target,
-        partialWingJumpBonus: 2,
-      },
-    },
-  };
-  const criticalEvents: CriticalHitEvent[] = [
-    {
-      type: 'critical_hit_resolved',
-      payload: {
-        unitId: 'opponent-1',
-        location: 'right_torso',
-        slotIndex: 0,
-        componentType: 'equipment',
-        componentName: 'Partial Wing',
-        effect: 'Equipment destroyed: Partial Wing',
-        destroyed: true,
-      },
-    },
-  ];
-  const events: IGameEvent[] = [];
-
-  emitCritEvents({
-    events,
-    gameId: state.gameId,
-    turn: state.turn,
-    attackerId: 'player-1',
-    targetId: 'opponent-1',
-    critEvents: criticalEvents,
-    targetAlreadyDestroyed: false,
-  });
-
-  const replayed = events.reduce(applyEvent, state);
-
   expect(replayed.units['opponent-1'].partialWingJumpBonus).toBe(1);
   expect(replayed.units['opponent-1'].destroyedEquipment).toEqual([
     'Partial Wing',

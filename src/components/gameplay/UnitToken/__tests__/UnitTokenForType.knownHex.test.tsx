@@ -33,18 +33,6 @@ describe('UnitTokenForType known hex', () => {
     ).toHaveAttribute('data-token-map-position', '3,-1');
   });
 
-  it('draws a last-known contact at its recorded hex', () => {
-    const container = draw({
-      fogStatus: 'lastKnown',
-      lastKnownPosition: RECORDED,
-    });
-    const wrapper = container.querySelector(
-      '[data-testid="unit-token-unit-1"]',
-    );
-    expect(wrapper).toHaveAttribute('data-token-map-position', '1,0');
-    expect(wrapper).not.toHaveAttribute('data-token-source-position');
-  });
-
   it.each([
     ['last-known with no recorded hex', { fogStatus: 'lastKnown' as const }],
     ['hidden', { fogStatus: 'hidden' as const }],

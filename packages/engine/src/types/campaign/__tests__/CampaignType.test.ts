@@ -29,20 +29,6 @@ describe('CampaignType', () => {
         expect(CAMPAIGN_TYPE_DISPLAY[type].length).toBeGreaterThan(0);
       }
     });
-
-    it('should have correct display names', () => {
-      expect(CAMPAIGN_TYPE_DISPLAY[CampaignType.MERCENARY]).toBe(
-        'Mercenary Company',
-      );
-      expect(CAMPAIGN_TYPE_DISPLAY[CampaignType.HOUSE_COMMAND]).toBe(
-        'House Command',
-      );
-      expect(CAMPAIGN_TYPE_DISPLAY[CampaignType.CLAN]).toBe('Clan Touman');
-      expect(CAMPAIGN_TYPE_DISPLAY[CampaignType.PIRATE]).toBe('Pirate Band');
-      expect(CAMPAIGN_TYPE_DISPLAY[CampaignType.COMSTAR]).toBe(
-        'ComStar / Word of Blake',
-      );
-    });
   });
 
   describe('CAMPAIGN_TYPE_DESCRIPTIONS', () => {

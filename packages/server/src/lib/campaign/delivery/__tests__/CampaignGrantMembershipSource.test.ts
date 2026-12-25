@@ -163,20 +163,14 @@ describe('CampaignGrantMembershipSource', () => {
     expect(viewer.campaignSessionId).toBe(CAMPAIGN_ID);
 
     harness.grantStore.revokeGrant(grant.grantId, REVOKED_AT);
-    await expect(
-      resolver.resolve(mintVerifiedPrincipal(PARTICIPANT_PLAYER), CAMPAIGN_ID),
-    ).rejects.toBeInstanceOf(AuthorizedViewerError);
-    try {
-      await resolver.resolve(
-        mintVerifiedPrincipal(PARTICIPANT_PLAYER),
-        CAMPAIGN_ID,
-      );
-    } catch (error) {
-      expect(error).toBeInstanceOf(AuthorizedViewerError);
-      if (error instanceof AuthorizedViewerError) {
-        expect(error.code).toBe('no-active-membership');
-      }
-    }
+    const refusal = resolver.resolve(
+      mintVerifiedPrincipal(PARTICIPANT_PLAYER),
+      CAMPAIGN_ID,
+    );
+    await expect(refusal).rejects.toBeInstanceOf(AuthorizedViewerError);
+    await expect(refusal).rejects.toMatchObject({
+      code: 'no-active-membership',
+    });
   });
 
   it('surfaces MembershipSourceUnavailableError from a broken grant store', async () => {

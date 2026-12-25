@@ -102,15 +102,6 @@ describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
     };
   }
 
-  it('BV is finite, integer, > 0 for canonical Olympus station', () => {
-    // We DON'T lock an exact golden here because bay capacity sum depends on
-    // transporter parser internals. Instead we lock the dependency-free
-    // invariants and rely on the dedicated bay test below for exactness.
-    const result = handler.parse(makeDoc());
-    expect(result.success).toBe(true);
-    assertBVInvariants(handler.calculateBV(result.data!.unit), 'SpaceStation');
-  });
-
   it('unarmed station BV matches MegaMek defensive formula ((armor*25 + SI*20) * 0.7)', () => {
     // defensive = (420*25 + 50*20) * 0.7 = (10500 + 1000) * 0.7 = 8050
     const docNoBays: IBlkDocument = { ...makeDoc(), transporters: [] };

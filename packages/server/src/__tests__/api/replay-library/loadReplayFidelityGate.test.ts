@@ -9,7 +9,7 @@
  * a real production event that the strict replay pipeline accepts.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest } from 'next';
 
 import { promises as fs, readFileSync } from 'node:fs';
 import os from 'node:os';
@@ -19,6 +19,8 @@ import handler from '@/pages/api/replay-library/[source]/[gameId]';
 import { REPLAY_FIDELITY_RELOAD_REASON } from '@/types/gameplay/ReplayFidelityVersion';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { enableTestMode } from '@/utils/logger';
+
+import { createMockResponse } from '../nextApiMocks';
 
 const REPO_ROOT = process.cwd();
 const createdLine = readFileSync(
@@ -35,21 +37,6 @@ function createdEvent(stamp: Record<string, unknown>): Record<string, unknown> {
     ...event,
     payload: { ...stamp, ...(event.payload as Record<string, unknown>) },
   };
-}
-
-interface MockResponse extends NextApiResponse {
-  status: jest.Mock;
-  json: jest.Mock;
-  setHeader: jest.Mock;
-}
-
-function response(): MockResponse {
-  const res: Partial<MockResponse> = {
-    status: jest.fn().mockReturnThis(),
-    json: jest.fn().mockReturnThis(),
-    setHeader: jest.fn().mockReturnThis(),
-  };
-  return res as MockResponse;
 }
 
 describe('GET /api/replay-library/[source]/[gameId] replay-fidelity reader gate (row 2.1.7)', () => {
@@ -83,7 +70,7 @@ describe('GET /api/replay-library/[source]/[gameId] replay-fidelity reader gate 
       `${JSON.stringify(opening)}\n`,
       'utf8',
     );
-    const res = response();
+    const res = createMockResponse();
     await handler(
       {
         method: 'GET',

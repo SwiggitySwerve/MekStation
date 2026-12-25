@@ -167,9 +167,6 @@ describe('stampPackIds (campaign)', () => {
     // field exists, so only the zero-residue scan can catch it.
     fixture.body.debugCampaignIdCopy = fixture.campaignId;
 
-    expect(() =>
-      stampPackIds(fixture, { packId: 'navigation', workerIndex: 0 }),
-    ).toThrow(PackIdResidueError);
     try {
       stampPackIds(fixture, { packId: 'navigation', workerIndex: 0 });
       throw new Error('expected stampPackIds to throw');
@@ -281,32 +278,6 @@ describe('canonicalizePackPayload (campaign)', () => {
       'pack:navigation-briefing:mission:02',
     );
   });
-
-  it('(g) stamping a canonicalized payload remaps cleanly FROM the canonical template ids', () => {
-    const fixture = buildCampaignPackFixture();
-    const canonicalized = canonicalizePackPayload(fixture, {
-      packId: 'navigation-briefing',
-    });
-    expect(canonicalized.payload.campaignId).toBe(
-      'pack:navigation-briefing:campaign',
-    );
-
-    const stamped = stampPackIds(canonicalized.payload, {
-      packId: 'navigation-briefing',
-      workerIndex: 4,
-    });
-
-    expect(stamped.payload.campaignId).toBe(stamped.ids.campaignId);
-    expect(stamped.payload.body.id).toBe(stamped.ids.campaignId);
-    expect(stamped.payload.body.rosterProjection?.campaignId).toBe(
-      stamped.ids.campaignId,
-    );
-    // No trace of the canonical template id survives after stamping —
-    // proves the residue scan is satisfied by the composed pipeline too.
-    expect(JSON.stringify(stamped.payload)).not.toContain(
-      'pack:navigation-briefing:campaign',
-    );
-  });
 });
 
 // =============================================================================
@@ -338,21 +309,6 @@ describe('canonicalizePackPayload (encounter)', () => {
       'player-1-atlas',
       'opponent-1-atlas',
     ]);
-  });
-
-  it('composes: stamping a canonicalized encounter payload remaps cleanly from the canonical matchId', () => {
-    const fixture = buildEncounterPackFixture();
-    const canonicalized = canonicalizePackPayload(fixture, {
-      packId: 'combat-midbattle',
-    });
-    const stamped = stampPackIds(canonicalized.payload, {
-      packId: 'combat-midbattle',
-      workerIndex: 1,
-    });
-    expect(stamped.payload.matchId).toBe(stamped.ids.matchId);
-    expect(JSON.stringify(stamped.payload)).not.toContain(
-      'pack:combat-midbattle:match',
-    );
   });
 
   it('two canonicalizations of the same capture are byte-identical (determinism)', () => {

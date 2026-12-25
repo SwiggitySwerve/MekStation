@@ -2,10 +2,8 @@
  * Battle armor and platoons swarm a ground vehicle, and its driver shakes them
  * off (MegaMek 48fcb2f64).
  */
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
-import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
-import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
 import {
   Facing,
   GameEventType,
@@ -23,14 +21,13 @@ import {
 } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
-import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { appendEvent } from '@/utils/gameplay/gameSession';
-import { deriveState } from '@/utils/gameplay/gameState';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks';
 
 import { chooseAntiMekOrder } from '../aiLegAttack';
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { expectReloads } from './expectReloads';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const TANK = 'vehicles/Manticore Heavy Tank';
@@ -87,26 +84,6 @@ function shakeOff(
   return session(battle);
 }
 
-/** The battle's events read back as a saved log and folded again. */
-function expectReloads(battle: ICatalogBattle): void {
-  const { id, events, currentState } = session(battle);
-  const stored = events.map(
-    (event) =>
-      JSON.parse(
-        JSON.stringify(prepareEventForSerialization(event)),
-      ) as IGameEvent,
-  );
-  expect(deriveState(id, stored)).toEqual(currentState);
-  for (const event of stored) {
-    expect(() =>
-      acceptAttributedReplayEvent(
-        bindLegacyJsonImage('match-log-idb', 2, event),
-        'match-log-idb',
-      ),
-    ).not.toThrow();
-  }
-}
-
 // Compute.java:6139 (vehicles), 5984-5987 (airborne).
 it('may swarm a vehicle on the ground, not one in the air', () => {
   const swarm = {
@@ -161,7 +138,7 @@ it('hits a side of the vehicle every turn and rolls a critical', () => {
   expect(since(log, from, GameEventType.CriticalHitResolved)).toMatchObject({
     unitId: 'target',
   });
-  expectReloads(battle);
+  expectReloads(session(battle));
 });
 
 // MovePathHandler.java:1457-1540, ShakeOffSwarmersStep.java:60-64.
@@ -187,7 +164,7 @@ it('is shaken off by a flank move, a point to each trooper', () => {
       .slice(from)
       .filter(({ type }) => type === GameEventType.DamageApplied),
   ).toHaveLength(5);
-  expectReloads(battle);
+  expectReloads(session(battle));
 });
 
 it('holds on through a failed roll', () => {
@@ -338,5 +315,5 @@ it('takes a platoon on its back in groups of 2', () => {
     .events.slice(from)
     .filter(({ type }) => type === GameEventType.SwarmDamage);
   expect(hits).toHaveLength(Math.ceil(total / 2));
-  expectReloads(battle);
+  expectReloads(session(battle));
 });

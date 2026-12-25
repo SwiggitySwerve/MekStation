@@ -194,12 +194,10 @@ describe('runAttackPhase ammo + pilot events (Phase 4)', () => {
     // The crit-resolver path emits its own pilot_hit on cockpit hits; this
     // test asserts the head-hit branch fires PilotHit independently.
     //
-    // Strategy: strip the head armor + structure to 1, fire AC/20.
-    // Most seed branches will roll non-head locations; we sweep until
-    // a head hit lands.
+    // Strategy: strip the head armor, leave 5 head structure, fire AC/20 and
+    // sweep seeds until a head hit lands.
     const scenario = buildAmmoCookoffScenario();
-    // Force a head-only target: zero out everything else and put 9
-    // structure on head. A head hit applies one wound to the pilot.
+    // A head hit applies one wound to the pilot.
     const target = scenario.state.units['opponent-1'];
     scenario.state.units['opponent-1'] = {
       ...target,
@@ -233,21 +231,17 @@ describe('runAttackPhase ammo + pilot events (Phase 4)', () => {
         break;
       }
     }
-    if (foundPilotHit) {
-      const ph = seenEvents.find(
-        (e) =>
-          e.type === GameEventType.PilotHit &&
-          (e.payload as IPilotHitPayload).unitId === 'opponent-1' &&
-          (e.payload as IPilotHitPayload).source === 'head_hit',
-      );
-      const payload = ph!.payload as IPilotHitPayload;
-      expect(payload.unitId).toBe('opponent-1');
-      expect(payload.source).toBe('head_hit');
-      expect(payload.wounds).toBeGreaterThan(0);
-      expect(payload.totalWounds).toBeGreaterThan(0);
-    }
-    // Vacuous-pass branch: across 500 seeds the head-hit roll didn't
-    // land — that's still a valid scenario. The assertion contract
-    // is "IF a head hit lands, PilotHit emits with the right shape".
+    expect(foundPilotHit).toBe(true);
+    const ph = seenEvents.find(
+      (e) =>
+        e.type === GameEventType.PilotHit &&
+        (e.payload as IPilotHitPayload).unitId === 'opponent-1' &&
+        (e.payload as IPilotHitPayload).source === 'head_hit',
+    );
+    const payload = ph!.payload as IPilotHitPayload;
+    expect(payload.unitId).toBe('opponent-1');
+    expect(payload.source).toBe('head_hit');
+    expect(payload.wounds).toBeGreaterThan(0);
+    expect(payload.totalWounds).toBeGreaterThan(0);
   });
 });

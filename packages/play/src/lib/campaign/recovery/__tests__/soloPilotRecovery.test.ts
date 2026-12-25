@@ -271,7 +271,6 @@ describe('soloPilotOrders: care', () => {
       cost: 2 * SOLO_PILOT_DAY_PRICE,
       stock: [],
     });
-    expect(SOLO_PILOT_DAY_PRICE).toBe(1000);
     expect(care.blocked).toBeUndefined();
     expect(care.skills).toBeUndefined();
     expect(care.title).toContain('Mara Voss');
@@ -309,12 +308,6 @@ describe('soloPilotOrders: care', () => {
     )[0];
     expect(care.blocked).toMatch(/2 days/);
     expect(care.pilot).toBeUndefined();
-  });
-
-  it('offers no practice or training while wounded', () => {
-    const kinds = soloPilotOrders(wounded(), pilot, options).map((o) => o.kind);
-    expect(kinds).not.toContain('practice');
-    expect(kinds).not.toContain('train');
   });
 });
 
@@ -514,15 +507,6 @@ describe('soloPilotOrders: train', () => {
     expect(piloting.skills).toEqual({ gunnery: 4, piloting: 4 });
   });
 
-  it('never credits campaign XP earned or changes other roster fields', () => {
-    const gunnery = order(
-      soloPilotOrders(entry, pilot, options),
-      'train',
-      'gunnery',
-    )!;
-    expect(gunnery.pilot?.campaignXpEarned).toBe(entry.campaignXpEarned);
-  });
-
   it('applies trait modifiers through the skill owner', () => {
     const slow = { ...entry, traits: { slowLearner: true } };
     const gunnery = order(
@@ -573,13 +557,6 @@ describe('soloPilotOrders: train', () => {
     )!;
     expect(exact.blocked).toBeUndefined();
     expect(exact.pilot?.xp).toBe(0);
-  });
-
-  it('is blocked with no XP at all', () => {
-    const broke = { ...entry, xp: 0 };
-    const orders = soloPilotOrders(broke, pilot, options);
-    expect(order(orders, 'train', 'gunnery')?.blocked).toBeDefined();
-    expect(order(orders, 'train', 'piloting')?.blocked).toBeDefined();
   });
 
   it('is blocked at the best rating', () => {

@@ -1,6 +1,9 @@
 import type { MovementUnitHeightProfile } from '@/types/gameplay/HexGridInterfaces';
 
-import { INFANTRY_SAMPLE_MOUNTS } from '@/utils/construction/infantry/infantryMounts';
+import {
+  findInfantrySampleMountByName,
+  parseInfantryMount,
+} from '@/utils/construction/infantry/infantryMounts';
 import { isLamUnitType, isMekUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import {
@@ -81,14 +84,6 @@ const MEGAMEK_INFANTRY_BEAST_SIZE_HEIGHT: Readonly<Record<string, number>> = {
   verylarge: 1,
   monstrous: 1,
 };
-
-const SAMPLE_INFANTRY_MOUNT_SIZE: ReadonlyMap<string | undefined, string> =
-  new Map(
-    INFANTRY_SAMPLE_MOUNTS.map((mount) => [
-      normalizedKey(mount.name),
-      mount.size,
-    ]),
-  );
 
 export function unitHeightFromUnitData(
   unitData: Record<string, unknown>,
@@ -278,20 +273,10 @@ function infantryMountHeightFromString(value: unknown): number | undefined {
     return undefined;
   }
 
-  const customSize = value.match(/^Beast:Custom:[^,]*,([^,]+)/i)?.[1];
-  if (customSize) {
-    return infantryMountHeightFromSizeValue(customSize);
-  }
-
-  const withoutPrefix = value.trim().replace(/^Beast:/i, '');
-  const sampleSize = SAMPLE_INFANTRY_MOUNT_SIZE.get(
-    normalizedKey(withoutPrefix),
-  );
-  if (sampleSize) {
-    return infantryMountHeightFromSizeValue(sampleSize);
-  }
-
-  return infantryMountHeightFromSizeValue(value);
+  const mount =
+    parseInfantryMount(value) ??
+    findInfantrySampleMountByName(value.replace(/^\s*Beast:/i, ''));
+  return infantryMountHeightFromSizeValue(mount?.size ?? value);
 }
 
 function infantryMountHeightFromSizeValue(value: unknown): number | undefined {

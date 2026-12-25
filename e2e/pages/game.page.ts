@@ -155,7 +155,7 @@ export class GameReplayReadPage extends BasePage {
    */
   currentEvent(): Locator {
     return this.page
-      .getByRole('region', { name: 'Current event', exact: true })
+      .getByRole('region', { name: 'Current Event', exact: true })
       .getByTestId('replay-current-event');
   }
 
@@ -167,7 +167,7 @@ export class GameReplayReadPage extends BasePage {
   async cursorView(): Promise<IReplayCursorView> {
     return this.page.evaluate(() => {
       const scrubber = document.querySelector(
-        '[role="slider"][aria-label="Timeline scrubber"]',
+        '[role="slider"][aria-label="Timeline Scrubber"]',
       );
       const stage = document.querySelector(
         '[data-testid="replay-current-stage"]',
