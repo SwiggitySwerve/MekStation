@@ -10,6 +10,23 @@ import { CreateMatchForm } from '../CreateMatchForm';
 
 expect.extend(toHaveNoViolations);
 
+let offline = false;
+jest.mock('@/components/gameplay/DeploymentZonePreview', () => ({
+  get DeploymentZonePreview() {
+    if (offline) throw new Error('offline');
+    return jest.requireActual<object>(
+      '@/components/gameplay/DeploymentZonePreview',
+    )['DeploymentZonePreview' as never];
+  },
+}));
+
+/** Open the fold of the map board, as a click on its line does. */
+function openMapBoard(): void {
+  const fold = screen.getByText(/^Map Board/).closest('details')!;
+  fold.open = true;
+  fireEvent(fold, new Event('toggle'));
+}
+
 const BOARD = {
   name: 'Lakes',
   radius: 5,
@@ -82,14 +99,35 @@ describe('CreateMatchForm', () => {
     expect(screen.getByLabelText('Map Radius')).toBeDisabled();
   });
 
-  it('draws the map it would play on, and none for a radius out of range', () => {
+  // First, because a drawing that has arrived is kept.
+  it('says when the map drawing did not arrive, and gets it on Retry', async () => {
+    offline = true;
+    renderForm({ mapRadius: 6 });
+    openMapBoard();
+    expect(
+      await screen.findByText('The map preview could not be loaded.'),
+    ).toBeInTheDocument();
+    offline = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(/^Radius 6 /)).toBeInTheDocument();
+  });
+
+  it('draws the map it would play on once it is opened, and none for a radius out of range', async () => {
     const { unmount } = renderForm({ mapRadius: 6 });
-    expect(screen.getByText(/^Radius 6 /)).toBeInTheDocument();
+    expect(screen.queryByText('Map Preview')).toBeNull();
+    openMapBoard();
+    expect(await screen.findByText(/^Radius 6 /)).toBeInTheDocument();
     unmount();
     const withBoard = renderForm({ mapRadius: 6, board: BOARD });
-    expect(screen.getByText(/^Radius 5 /)).toBeInTheDocument();
-    withBoard.unmount();
-    renderForm({ mapRadius: 600 });
+    openMapBoard();
+    expect(await screen.findByText(/^Radius 5 /)).toBeInTheDocument();
+    withBoard.rerender(
+      <CreateMatchForm
+        draft={{ ...NEW_MATCH_DRAFT, mapRadius: 600 }}
+        onChange={jest.fn()}
+        onSubmit={jest.fn()}
+      />,
+    );
     expect(screen.queryByText('Map Preview')).toBeNull();
   });
 

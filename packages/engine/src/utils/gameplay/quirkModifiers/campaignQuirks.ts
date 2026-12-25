@@ -19,7 +19,7 @@ import {
   CORE_SEATBELT,
   CORE_WATER,
 } from '../coreRules';
-import { GHOST_TARGETS } from '../electronicWarfare/ghostTargets';
+import { GHOST_TARGETS } from '../electronicWarfare/ghostTargetsId';
 import { ECM_LINE_ENDS_ONLY } from '../electronicWarfare/lineRule';
 import { PROBES_SEE_THROUGH_WOODS } from '../electronicWarfare/probeWoodsRule';
 import { START_FIRES } from '../hexFireId';

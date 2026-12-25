@@ -25,10 +25,9 @@ import {
   intactECMSuites,
   isStealthArmorActive,
 } from './fromUnits';
+import { GHOST_TARGETS } from './ghostTargetsId';
 import { probeRange } from './probe';
 import { isLineUnderAngelECM, isLineUnderECM } from './status';
-
-export const GHOST_TARGETS = 'ghost_targets';
 
 /** What the opening adds to the battle's first state when the rule is on. */
 export function seedGhostTargetsRule(

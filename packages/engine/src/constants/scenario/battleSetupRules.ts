@@ -13,7 +13,7 @@ import {
   CORE_SEATBELT,
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
-import { GHOST_TARGETS } from '@/utils/gameplay/electronicWarfare/ghostTargets';
+import { GHOST_TARGETS } from '@/utils/gameplay/electronicWarfare/ghostTargetsId';
 import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { PROBES_SEE_THROUGH_WOODS } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
