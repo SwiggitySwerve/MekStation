@@ -13,6 +13,7 @@ import type { calculateFiringArc } from './firingArc';
 
 import { isApolloGuided } from './apolloGuidance';
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
+import { shelterSessionBlows } from './buildingShelter';
 import {
   clusterRackSize,
   projectileDamageGroups,
@@ -24,7 +25,7 @@ import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
 import { weaponHitKind } from './damage/specialArmor';
-import { hitEffect } from './damage/targetHeat';
+import { hitEffect, infernoMissileGroups } from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { createAttackResolvedEvent } from './gameEvents';
@@ -51,7 +52,10 @@ import { holdsCharge, ppcHitDamage } from './gameState/switchedEquipmentState';
 import { mergeHitGroupEvents } from './hitGroups';
 import { isDropShipUnit } from './lineOfSight.terrain';
 import { missileHitModifier, missileShotContext } from './missileGuidance';
-import { resolveNativeAttackHitEvents } from './nativeAttackHitEvents';
+import {
+  hasNativeHitTable,
+  resolveNativeAttackHitEvents,
+} from './nativeAttackHitEvents';
 import {
   getPrototypeCriticalHitModifier,
   resolveLowProfileGlancingHit,
@@ -283,18 +287,72 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       damageGroups: selectedAMSResult?.missileDestroyed
         ? []
         : rackSize
-          ? projectileDamageGroups({
-              weaponId: input.weaponId,
-              weaponName: input.weaponName,
-              perProjectile: weaponDamage / rackSize,
-              landedDamage: damage,
-              optionalRules: currentSession.config.optionalRules,
-            })
+          ? infernoMissileGroups(
+              resolvedWeaponData,
+              projectileDamageGroups({
+                weaponId: input.weaponId,
+                weaponName: input.weaponName,
+                perProjectile: weaponDamage / rackSize,
+                landedDamage: damage,
+                optionalRules: currentSession.config.optionalRules,
+              }),
+            )
           : [damage],
       isClusterRack: rackSize !== undefined,
       isIndirectFire,
     },
   };
+}
+
+/**
+ * Lower a hit by what the building around the target takes, and record the
+ * building's loss. Undefined when no building shields the target.
+ */
+function shelterWeaponHit(
+  session: IGameSession,
+  input: IResolveWeaponHitInput,
+  damage: number,
+): { session: IGameSession; damage: number } | undefined {
+  if (!(damage > 0)) return undefined;
+  const sheltered = shelterSessionBlows(
+    session,
+    input.grid,
+    session.currentState.phase,
+    {
+      targetId: input.targetId,
+      attackerId: input.attackerId,
+      damages: [damage],
+    },
+  );
+  const [left = damage] = sheltered.damages;
+  if (left === damage) return undefined;
+  return { damage: left, session: sheltered.session };
+}
+
+/** A hit on a unit that does not use 'Mech locations, stopped by its building. */
+function appendStoppedHit(
+  session: IGameSession,
+  input: IResolveWeaponHitInput,
+  weaponData: IWeaponAttackData,
+): IGameSession {
+  return appendEvent(
+    session,
+    createAttackResolvedEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: input.turn,
+      attackerId: input.attackerId,
+      targetId: input.targetId,
+      weaponId: input.weaponId,
+      roll: input.attackRollTotal,
+      toHitNumber: input.weaponToHitNumber,
+      hit: true,
+      damage: 0,
+      heat: weaponData.heat,
+      attackerArc: input.arcString,
+      ammoBinId: input.ammoBinIdForResolved,
+    }),
+  );
 }
 
 /**
@@ -352,11 +410,20 @@ function applyHitGroup(
   laterHit = false,
 ): IGameSession {
   let currentSession = input.session;
-  const {
-    weaponData: resolvedWeaponData,
-    isClusterRack,
-    isIndirectFire,
-  } = prepared;
+  const { isClusterRack, isIndirectFire } = prepared;
+  let { weaponData: resolvedWeaponData } = prepared;
+  // A building takes its part of a hit on a unit inside it, before that unit's
+  // own damage. The 'Mech path does it once cover has had its say.
+  const sheltered =
+    hasNativeHitTable(input.targetState) && resolvedWeaponData.mode !== 'Heat'
+      ? shelterWeaponHit(currentSession, input, resolvedWeaponData.damage)
+      : undefined;
+  if (sheltered) {
+    currentSession = sheltered.session;
+    if (sheltered.damage === 0)
+      return appendStoppedHit(currentSession, input, resolvedWeaponData);
+    resolvedWeaponData = { ...resolvedWeaponData, damage: sheltered.damage };
+  }
   const nativeEvents = resolveNativeAttackHitEvents({
     gameId: currentSession.id,
     history: currentSession.events,
@@ -441,8 +508,13 @@ function applyHitGroup(
     );
   }
   const location = hitLocationResult.location;
+  const shelter =
+    resolvedWeaponData.mode === 'Heat'
+      ? undefined
+      : shelterWeaponHit(currentSession, input, glancing.damage);
+  if (shelter) currentSession = shelter.session;
   const { damage, targetHeat } = hitEffect(
-    { ...resolvedWeaponData, damage: glancing.damage },
+    { ...resolvedWeaponData, damage: shelter?.damage ?? glancing.damage },
     input.targetState,
     location,
     d6RollerFromDice(input.diceRoller),
@@ -470,6 +542,9 @@ function applyHitGroup(
       edge: edgePayload,
     }),
   );
+
+  // The building stopped all of it: nothing is struck, though heat still lands.
+  if (shelter?.damage === 0) return currentSession;
 
   // Before the hit's own damage (TWDamageManager.java:950-960).
   currentSession = appendDumpingAmmoExplosions({

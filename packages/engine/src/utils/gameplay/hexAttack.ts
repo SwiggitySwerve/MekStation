@@ -20,7 +20,14 @@ import { consumeShotAmmo } from './ammoTracking';
 import { firesWithoutAmmo } from './ammoTracking';
 import { isInfernoBin } from './ammoTracking/state';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
-import { getLiveWeaponLegality } from './attackLegality';
+import {
+  declaredWeaponIdsForTurn,
+  getLiveWeaponLegality,
+} from './attackLegality';
+import {
+  primaryFireTargetThisTurn,
+  secondaryTargetForPosition,
+} from './attackTargets';
 import { lbxAmmunition } from './autocannonModes';
 import {
   buildingStrikes,
@@ -80,6 +87,8 @@ export interface IHexAttackOrder {
   readonly targetKind: HexTargetKind;
   /** Weapons, and at most one melee attack (`buildingStrikes`). */
   readonly weaponIds: readonly string[];
+  /** The unit's other weapons still get a target of their own. */
+  readonly keepsFiring?: true;
 }
 
 /** One weapon against the hex: a shot with its to-hit, or why it has none. */
@@ -231,6 +240,8 @@ function weaponBlockedReason(
   const { attackerId, grid, hex, session, targetKind, unitWeapons } = context;
   const unit = session.currentState.units[attackerId];
   if (!unit) return 'This unit cannot fire';
+  if (declaredWeaponIdsForTurn(session, attackerId).includes(weapon.weaponId))
+    return 'Already declared this turn';
   const identity = { id: weapon.weaponId, name: weapon.weaponName };
   const ams = amsAsWeaponBlockedReason(weapon.weaponId, weapon.weaponName);
   if (ams) return ams;
@@ -324,9 +335,10 @@ export function previewHexAttack(
           attackerId,
           hex,
           tonnage: context.tonnage,
-          firedWeaponIds: (context.chosenWeaponIds ?? []).filter(
-            (id) => !isStrikeId(id),
-          ),
+          firedWeaponIds: [
+            ...declaredWeaponIdsForTurn(session, attackerId),
+            ...(context.chosenWeaponIds ?? []),
+          ].filter((id) => !isStrikeId(id)),
           unitWeapons,
         })
       : [];
@@ -348,11 +360,19 @@ export function previewHexAttack(
   );
   const proneFire = {
     optionalRules: session.config.optionalRules,
-    declaredWeaponIds: context.chosenWeaponIds?.filter(
-      (id) => !reasons.get(id),
-    ),
+    declaredWeaponIds: [
+      ...declaredWeaponIdsForTurn(session, attackerId),
+      ...(context.chosenWeaponIds ?? []).filter((id) => !reasons.get(id)),
+    ],
     roster: unitWeapons,
   };
+  // A second target costs as much when it is a hex (Compute.java:2648-2785).
+  const secondary = secondaryTargetForPosition(
+    attackerArcContextFromUnitState(attackerId, unit),
+    hex,
+    coordToKey(hex),
+    primaryFireTargetThisTurn(session, attackerId),
+  );
   const tile = grid.hexes.get(coordToKey(hex));
   const features = terrainFeaturesFromString(tile?.terrain ?? '');
   const lightingModifier = ignitionModifier(
@@ -394,7 +414,7 @@ export function previewHexAttack(
         location: weapon.location,
       },
       coordToKey(hex),
-      undefined,
+      secondary,
       {
         volley: [weapon],
         terrainFeatures: airborneTerrainFeaturesFromSession(
@@ -444,8 +464,11 @@ export function previewHexAttack(
 }
 
 /**
- * Declare the unit's fire at a hex and lock it: it fires at nothing else this
- * turn. A strike among it waits for the melee phase. A weapon that cannot make the shot refuses the whole order.
+ * Declare the unit's fire at a hex. It ends the unit's fire unless the order
+ * `keepsFiring`; then the hex is its first target and the weapons left may
+ * shoot at others. A weapon that cannot make the shot refuses the whole order.
+ * A melee strike waits for the melee phase, ends the unit's fire, and refuses to
+ * be ordered together with `keepsFiring`: its limb must not fire afterwards.
  */
 export function declareHexAttack(
   session: IGameSession,
@@ -476,7 +499,7 @@ export function declareHexAttack(
     preview.blocked ||
     !weaponIds.length ||
     new Set(weaponIds).size !== weaponIds.length ||
-    weaponIds.filter(isStrikeId).length > 1 ||
+    weaponIds.filter(isStrikeId).length > (order.keepsFiring ? 0 : 1) ||
     accepted.length !== weaponIds.length
   )
     throw new GameplayActionRefused(
@@ -499,5 +522,5 @@ export function declareHexAttack(
       weaponAttacks: accepted,
     },
   });
-  return lockAttack(declared, attackerId);
+  return order.keepsFiring ? declared : lockAttack(declared, attackerId);
 }

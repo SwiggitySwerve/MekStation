@@ -28,7 +28,7 @@ import { resolveAircraftExplosionPilotDamage } from './ammoTracking/pilotDamage'
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { resolvePilotConsciousnessCheck } from './damage/pilot';
 import { weaponHitKind } from './damage/specialArmor';
-import { hitEffect } from './damage/targetHeat';
+import { hitEffect, isInfernoShot } from './damage/targetHeat';
 import {
   createAttackResolvedEvent,
   createComponentDestroyedEvent,
@@ -36,6 +36,7 @@ import {
   createDamageAppliedEvent,
   createPilotHitEvent,
 } from './gameEvents';
+import { isDropShipUnit } from './lineOfSight.terrain';
 
 export function emitAerospaceAttackHit(
   input: INativeAttackHit,
@@ -68,8 +69,11 @@ export function emitAerospaceAttackHit(
   if (!hit) throw new TypeError('Aerospace dispatch returned no hit location');
   // The unit keeps its armor and armor types by arc key, `leftWing`.
   const arcKey = arcArmorKey(hit.arc as Parameters<typeof arcArmorKey>[0]);
+  // Large craft ignore infernos (TWGameManager.java:7690-7695).
+  const ignored =
+    isDropShipUnit(input.targetState) && isInfernoShot(input.weaponData);
   const { damage, targetHeat } = hitEffect(
-    input.weaponData,
+    ignored ? { ...input.weaponData, damage: 0 } : input.weaponData,
     input.targetState,
     arcKey,
     diceRoller,
@@ -93,6 +97,7 @@ export function emitAerospaceAttackHit(
       ammoBinId: input.ammoBinId ?? null,
     }),
   );
+  if (ignored) return undefined;
   return emitAerospaceDamage(
     {
       unitId: input.targetId,

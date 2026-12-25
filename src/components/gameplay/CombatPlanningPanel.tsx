@@ -35,7 +35,6 @@ import {
   createMovementPlan,
   isMovementPlanReady,
   movementPlanMetrics,
-  selectedWeaponModesForUnit,
 } from '@/lib/battle-session/planning/combatPlan';
 import {
   useGameplaySelector,
@@ -100,7 +99,6 @@ export function CombatPlanningPanel({
   const session = useGameplaySelector((s) => s.session);
   const plannedMovement = useGameplaySelector((s) => s.plannedMovement);
   const attackPlan = useGameplaySelector((s) => s.attackPlan);
-  const weaponModesByUnitId = useGameplaySelector((s) => s.weaponModesByUnitId);
   const setPlannedMovement = useGameplaySelector((s) => s.setPlannedMovement);
   const clearPlannedMovement = useGameplaySelector(
     (s) => s.clearPlannedMovement,
@@ -112,11 +110,6 @@ export function CombatPlanningPanel({
   // The orphan we're now wiring in — projects { id, unit, state } in
   // one shot for the currently selected unit.
   const selected = useSelectedUnit();
-
-  const selectedWeaponModes = selectedWeaponModesForUnit(
-    weaponModesByUnitId,
-    selected,
-  );
 
   const phase = session?.currentState.phase;
 
@@ -199,7 +192,6 @@ export function CombatPlanningPanel({
         className={className}
         onIntentChange={onPhysicalAttackIntentChange}
         selected={selected}
-        selectedWeaponModes={selectedWeaponModes}
         weapons={weapons}
       />
     );

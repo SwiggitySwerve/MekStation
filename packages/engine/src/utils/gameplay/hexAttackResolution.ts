@@ -19,6 +19,7 @@ import { isApolloGuided } from './apolloGuidance';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
 import { resolveBomb } from './bombAttack';
+import { harmInfantryInBuilding } from './buildingCollapse';
 import { isStrikeId } from './buildingStrikeOrder';
 import {
   clusterRackSize,
@@ -102,7 +103,10 @@ function hexShotDamage(input: {
             hasArtemisV: guidance === 'artemis-v',
             hasApollo: isApolloGuided(attacker, weaponId),
           },
-          { ammoBinId: input.ammoBinId },
+          {
+            ammoBinId: input.ammoBinId,
+            munition: attacker.ammoState?.[input.ammoBinId ?? '']?.munition,
+          },
           getPilotClusterModifier({
             abilities: attacker.abilities,
             designatedClusterWeaponType: attacker.designatedClusterWeaponType,
@@ -279,6 +283,15 @@ function resolveHexShot(
         ),
       )
     : session;
+  // An attack on the building, not one to light it, reaches the infantry inside
+  // (WeaponHandler.java:1897-1922). Infernos burn them by their own rules,
+  // which do not exist here.
+  if (targetKind === 'building' && damage > 0 && !inferno && board)
+    session = harmInfantryInBuilding(
+      session,
+      { hex, attackerId, damage, weaponId, weaponName, board },
+      d6,
+    );
   return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }
 

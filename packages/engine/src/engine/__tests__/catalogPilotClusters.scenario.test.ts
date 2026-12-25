@@ -12,12 +12,8 @@ import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeapon
 import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
 import { GameEventType } from '@/types/gameplay';
 import { rateOfFireHits } from '@/utils/gameplay/clusterWeapons/autocannonFire';
+import { clusterHitStats } from '@/utils/gameplay/damage/expectedDamage';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
-import {
-  buildWeaponAttackAttackerToHitState,
-  buildWeaponAttackTargetToHitState,
-} from '@/utils/gameplay/toHit';
-import { previewAttackOutcome } from '@/utils/gameplay/toHit/preview';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
@@ -177,21 +173,9 @@ describe('pilot cluster abilities elsewhere', () => {
     },
   );
 
-  it('counts the ability in the damage preview', () => {
-    const mean = (pilot: object) => {
-      const { battle, weapon } = lrm20(7, pilot);
-      const { units } = battle.session.getSession().currentState;
-      return previewAttackOutcome({
-        attacker: buildWeaponAttackAttackerToHitState(
-          units.attacker,
-          4,
-          weapon,
-        ),
-        target: buildWeaponAttackTargetToHitState(units.target, false),
-        weapon,
-        range: 7,
-      }).clusterHitsMean;
-    };
+  it('counts the ability in the mean cluster hits', () => {
+    const { weapon } = lrm20(7);
+    const mean = (pilot: object) => clusterHitStats(weapon, 7, pilot).mean;
 
     expect(mean({ abilities: ['cluster_master'] })).toBeGreaterThan(mean({}));
     expect(mean(sandblaster)).toBeGreaterThan(

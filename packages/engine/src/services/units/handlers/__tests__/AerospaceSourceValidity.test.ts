@@ -102,21 +102,26 @@ it('charges no fighter SI mass above the derived default (Thrush Maximillian)', 
     aerospaceSourceWeight(fighter),
   );
 });
+/** These hulls are under their minimum crew, which `sourceCrew.test.ts`
+ * covers; here only the officer and quarters rules are under test. */
+const officerAndQuarterErrors = (source: Source): string[] =>
+  validateAerospaceSource(source).filter((e) => !/crew and only has/.test(e));
+
 it('rounds officers up after deducting bay personnel', () => {
   expect(
-    validateAerospaceSource(
+    officerAndQuarterErrors(
       ship({ crew: 8, transporters: ['asfbay:1:1:1', 'crewquarters:42:0:2'] }),
     ),
   ).toEqual([]);
   expect(
-    validateAerospaceSource(
+    officerAndQuarterErrors(
       ship({ crew: 7, transporters: ['crewquarters:49:0:1'] }),
     ),
   ).toContain('Requires at least 2 officers');
 });
 it('counts passengers, marines and battle armor but floors each quarters bay separately', () => {
   expect(
-    validateAerospaceSource(
+    officerAndQuarterErrors(
       ship({
         passengers: 1,
         marines: 1,

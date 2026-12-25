@@ -28,6 +28,7 @@ import {
   battleArmorPatchAffectsSuitMass,
   deriveBattleArmorSuitMassFromState,
 } from '@/utils/construction/battlearmor/suitMass';
+import { createSmallUnitQuirkActions } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   createBattleArmorCoreActions,
@@ -97,6 +98,7 @@ export function createBattleArmorStore(
           ...seededInitial,
 
           ...createUnitIdentityActions<BattleArmorStore>(set),
+          ...createSmallUnitQuirkActions<BattleArmorStore>(set),
           ...createBattleArmorCoreActions(set),
           ...createBattleArmorEquipmentActions(set),
 

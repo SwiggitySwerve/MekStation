@@ -72,7 +72,7 @@ function threat(hit: IIncomingMissileHit): number {
   const rack = missileRackSize(hit.weaponId, hit.weaponName);
   if (rack === undefined) return hit.damage;
   const { mean } = clusterHitStats(
-    { id: hit.weaponId, name: hit.weaponName, damage: hit.damage },
+    { id: hit.weaponId, name: hit.weaponName },
     hit.range,
   );
   return (hit.damage * mean) / rack;

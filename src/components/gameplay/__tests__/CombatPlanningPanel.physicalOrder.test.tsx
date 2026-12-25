@@ -20,7 +20,7 @@ import {
 } from '@/types/gameplay';
 
 import { PhysicalAttackPlanningSection } from '../CombatPlanningPanel.sections';
-import { lrm10 } from './addWhatIfToHitPreview.smoke.test-helpers';
+import { lrm10 } from './lrm10.fixtures';
 
 function unitState(
   id: string,
@@ -97,7 +97,6 @@ function renderSection(selected: ISelectedUnitProjection): void {
         selectedWeapons: [],
         weaponModeError: null,
       }}
-      selectedWeaponModes={{}}
       weapons={[lrm10]}
     />,
   );

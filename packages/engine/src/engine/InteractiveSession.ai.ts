@@ -37,6 +37,7 @@ import {
   canActInPhysicalAttack,
   lockPhysicalAttack,
 } from '@/utils/gameplay/gameSessionCore';
+import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -58,6 +59,7 @@ import {
   declareAIAntiMekOrder,
   declareAIPhysicalAttack,
 } from './aiPhysicalAttack';
+import { chooseShelterFire } from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 
@@ -209,10 +211,25 @@ type AttackChoiceContext = Pick<
 export function chooseInteractiveWeaponAttack(
   context: AttackChoiceContext,
   unit: IUnitGameState,
-  { canTwist = true }: { readonly canTwist?: boolean } = {},
+  options: { readonly canTwist?: boolean } = {},
 ): IAttackEvent | null {
   // A charging unit has no weapon fire (`physicalAttacks/chargeAndFire.ts`).
   if (unit.madeMovementAttackThisTurn) return null;
+  const { shooter, enemies } = shooterAndEnemies(context, unit, options);
+  return context.botPlayer.playAttackPhase(
+    shooter,
+    enemies,
+    undefined,
+    context.grid,
+  );
+}
+
+/** The computer's view of its unit and of the enemies it may shoot at. */
+function shooterAndEnemies(
+  context: AttackChoiceContext,
+  unit: IUnitGameState,
+  { canTwist = true }: { readonly canTwist?: boolean } = {},
+): { readonly shooter: IAIUnitState; readonly enemies: IAIUnitState[] } {
   const { session, mayTarget } = sessionFireChoice(
     context.getSession(),
     unit.id,
@@ -237,12 +254,7 @@ export function chooseInteractiveWeaponAttack(
     environmentalConditions: session.config.environmentalConditions,
     optionalRules: session.config.optionalRules,
   });
-  return context.botPlayer.playAttackPhase(
-    shooter,
-    enemies,
-    undefined,
-    context.grid,
-  );
+  return { shooter, enemies };
 }
 
 /**
@@ -346,6 +358,21 @@ function runInteractiveSessionWeaponAI(
     );
     if (antiMek) {
       setSession(lockAttack(antiMek, unitId));
+      continue;
+    }
+    const shelling = refreshedUnit.madeMovementAttackThisTurn
+      ? undefined
+      : chooseShelterFire({
+          ...shooterAndEnemies(context, refreshedUnit),
+          session,
+          grid: context.grid,
+          unit: refreshedUnit,
+          weapons,
+          botPlayer: context.botPlayer,
+          attack: volley,
+        });
+    if (shelling) {
+      setSession(declareHexAttack(session, shelling, weapons, context.grid));
       continue;
     }
     const atkEvt = volley;

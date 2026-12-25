@@ -307,6 +307,8 @@ export const HexAttackIntentSchema = z.object({
   hex: orderHex.strict(),
   targetKind: z.enum(['woods', 'building', 'ignite']),
   weaponIds: z.array(z.string().min(1)).min(1),
+  /** The unit's other weapons still get a target of their own. */
+  keepsFiring: z.literal(true).optional(),
 });
 
 /** Fire energy weapons at everyone in hexes the aircraft flew over in a line. */

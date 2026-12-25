@@ -15,6 +15,7 @@ import {
   CreateInfantryOptions,
 } from '@/unit-editor/infantryState';
 import { logger } from '@/utils/logger';
+import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   createInfantryStore,
@@ -90,6 +91,7 @@ export function duplicateInfantry(
   const mergedState: InfantryState = {
     ...newState,
     ...pickUnitTechBaseIdentity(sourceState),
+    ...smallUnitQuirks(sourceState),
     primaryWeapon: sourceState.primaryWeapon,
     primaryWeaponId: sourceState.primaryWeaponId,
     secondaryWeapon: sourceState.secondaryWeapon,

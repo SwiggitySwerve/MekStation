@@ -29,6 +29,7 @@ import {
 import { formatUnitReference } from '@/types/unit/UnitIndex';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { withBattleFuel } from '@/utils/gameplay/aerospace/fuel';
+import { isAntiArmorBin } from '@/utils/gameplay/antiArmorMissiles';
 import { isArmorPiercingBin } from '@/utils/gameplay/armorPiercing';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
@@ -198,8 +199,10 @@ export function tryResolveNativeRunnerHit(
     targetId: options.targetId,
     weaponId: options.weaponId,
     weaponData,
-    // An armor-piercing round rolls its own critical, so the hit must know it.
-    ...(isArmorPiercingBin(options.roundBin) && {
+    // Armor-piercing and anti-armor rounds do their own thing to the target,
+    // so the hit must know which bin they came from.
+    ...((isArmorPiercingBin(options.roundBin) ||
+      isAntiArmorBin(options.roundBin)) && {
       ammoBinId: options.roundBin?.binId,
     }),
     targetState,

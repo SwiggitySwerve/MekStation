@@ -3,15 +3,12 @@
  * until the player edits them. A weapon's quirks sit on its mount, so they
  * follow the weapon when it moves, and a save re-keys them from where the
  * mount then is, as MegaMekLab does (MegaMek Mek.java:5241-5247,
- * Entity.java:19096-19110). A vehicle or aircraft editor holds its file's
- * lists: unit quirks are edited, weapon quirks are only carried to the save.
+ * Entity.java:19096-19110). Vehicle and aircraft mounts carry theirs the same
+ * way; `carriedWeaponQuirks` owns how those are keyed.
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
-import type {
-  ICarriedQuirks,
-  IUnitQuirkActions,
-} from '@/types/unit/CarriedQuirks';
+import type { ICarriedQuirks } from '@/types/unit/CarriedQuirks';
 import type { UnitState } from '@/unit-editor/unitState';
 
 import { mapLocation } from '@/services/conversion/LocationMappings';
@@ -23,7 +20,6 @@ import {
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
-import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { nativeQuirkId } from '@/utils/gameplay/quirkModifiers/catalog';
@@ -38,6 +34,9 @@ type QuirkState = Pick<
 >;
 type UnitQuirkList = Pick<UnitState, 'quirks' | 'bvContext'>;
 
+type INamedMount = Pick<IMountedEquipmentInstance, 'equipmentId' | 'name'> &
+  Partial<Pick<IMountedEquipmentInstance, 'category'>>;
+
 /**
  * Whether `name`, as a unit file spells a weapon, is this mount. The name owns
  * its side, independent of any unit or mount mode: a CL-prefixed or
@@ -45,7 +44,7 @@ type UnitQuirkList = Pick<UnitState, 'quirks' | 'bvContext'>;
  * MegaMek also requires a weapon or club (Entity.java:17284-17287); the
  * catalog's categories cannot express that, so only ammunition is excluded.
  */
-function isWeapon(name: string, mount: IMountedEquipmentInstance): boolean {
+function isWeapon(name: string, mount: INamedMount): boolean {
   const clan = getTechHintFromToken(name) === 'clan';
   return (
     mount.category !== EquipmentCategory.AMMUNITION &&
@@ -192,7 +191,7 @@ export function mountedSourceQuirks(
 }
 
 /** The name a unit file gives a mount, checked against the reader above. */
-function weaponToken(mount: IMountedEquipmentInstance): string {
+export function weaponToken(mount: INamedMount): string {
   const compact = mount.name.replace(/\s+/g, '');
   const names = [
     mountedCriticalName(mount.name, mount.equipmentId, true),
@@ -255,24 +254,6 @@ export function removeUnitQuirk(
   const source = state.bvContext?.source as ISourceQuirks | undefined;
   // An emptied list must still overrule a file that has quirks.
   return { quirks: left.length > 0 || source?.quirks ? left : undefined };
-}
-
-/** The unit quirk edits of the vehicle and aircraft stores. */
-export function createUnitQuirkActions<TState extends UnitQuirkList>(
-  set: (partial: (state: TState) => Partial<TState>) => void,
-): IUnitQuirkActions {
-  return {
-    addQuirk: (catalogId) =>
-      set(
-        (state) =>
-          modifiedPatch(addUnitQuirk(state, catalogId)) as Partial<TState>,
-      ),
-    removeQuirk: (index) =>
-      set(
-        (state) =>
-          modifiedPatch(removeUnitQuirk(state, index)) as Partial<TState>,
-      ),
-  };
 }
 
 export function addWeaponQuirk(

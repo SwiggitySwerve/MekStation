@@ -15,15 +15,26 @@ export function bindCapital(data: ICapitalRecordSheetData): {
     const value = data.heatByArc.find((a) => a.arc === arc)?.heat;
     return value === undefined ? 'N/A' : String(value);
   };
+  // PrintDropship.getRecordSheetTitle names the hull shape of a DropShip.
+  const hull = data.shipType === 'DropShip' ? `${data.motionType} ` : '';
+  const collars =
+    data.transport.find((r) => r.label === 'Docking Collar')?.count ?? 0;
+  const role = data.header.role ?? '';
   const texts: Record<string, string> = {
-    title: `${data.shipType.toUpperCase()} RECORD SHEET`,
+    title: `${hull}${data.shipType.toUpperCase()} RECORD SHEET`,
     type: data.header.unitName,
     unitType: data.shipType.toUpperCase(),
     fluffName: '',
-    tonnage: String(data.header.tonnage),
+    tonnage: data.header.tonnage.toLocaleString('en-US'),
     techBase: data.header.techBase,
-    rulesLevel: data.header.rulesLevel,
-    role: data.header.role ?? '',
+    // PrintEntity.formatRulesLevel: only the first letter is a capital.
+    rulesLevel:
+      data.header.rulesLevel.charAt(0) +
+      data.header.rulesLevel.slice(1).toLowerCase(),
+    role,
+    // PrintEntity hides the Role label of a unit without a role.
+    labelRole: role ? 'Role:' : '',
+    lblBattleArmor: data.sheet.clan ? 'Elementals:' : 'BattleArmor:',
     bv:
       data.bv.scope === 'complete'
         ? `${data.bv.total.toLocaleString('en-US')} (complete)`
@@ -54,22 +65,25 @@ export function bindCapital(data: ICapitalRecordSheetData): {
     lifeBoatsEscapePods: `Life Boats/Escape Pods: ${row('Lifeboats')}/${row('Escape Pods')}`,
     textKFDrive: String(data.integrity.kf ?? 'N/A'),
     textSail: String(data.integrity.sail ?? 'N/A'),
-    textDockingCollars: String(
-      data.transport.find((r) => r.label === 'Docking Collar')?.count ?? 0,
-    ),
-    gunnerySkill0: '4',
-    pilotingSkill0: '5',
+    textDockingCollars: String(collars),
+    // No crew is assigned to a printed capital ship: the lines stay blank.
+    gunnerySkill0: '',
+    pilotingSkill0: '',
   };
   const pips: PipFill[] = data.armor.map((a) => ({
     groupId: `armorPips${a.code}`,
     count: a.points,
     className: 'capital-armor-pip',
   }));
-  for (const a of data.armor) texts[`textArmor_${a.code}`] = `(${a.points})`;
+  // PrintAero.writeArmorStructureTextFields: "threshold ( armor )".
+  for (const a of data.armor)
+    texts[`textArmor_${a.code}`] =
+      `${data.sheet.thresholds[a.arc]} ( ${a.points} )`;
   for (const [groupId, count] of [
     ['siPips', data.structuralIntegrity],
     ['kfPips', data.integrity.kf],
     ['sailPips', data.integrity.sail],
+    ['dcPips', data.shipType === 'DropShip' ? undefined : collars],
   ] as const)
     if (count !== undefined)
       pips.push({ groupId, count, className: 'capital-structure-pip' });

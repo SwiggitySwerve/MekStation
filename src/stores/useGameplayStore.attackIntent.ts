@@ -227,11 +227,15 @@ export function commitAntiMekOrderLogic(
   }
 }
 
-/** Give an order to fire that is no volley, and release the unit. */
+/**
+ * Give an order to fire that is no volley. The unit is released unless it
+ * keeps firing: then it stays selected and starts a new draft.
+ */
 export function commitFireLogic(
   get: GetFn,
   set: SetFn,
   fire: (battle: NonNullable<ReturnType<GetFn>['interactiveSession']>) => void,
+  keepsFiring = false,
 ): void {
   const { interactiveSession, session } = get();
   if (!interactiveSession) return;
@@ -247,5 +251,12 @@ export function commitFireLogic(
     return;
   }
   fire(interactiveSession);
-  finishCommit(interactiveSession, set);
+  if (!keepsFiring) {
+    finishCommit(interactiveSession, set);
+    return;
+  }
+  set({
+    session: interactiveSession.getSession(),
+    attackIntent: INITIAL_ATTACK_INTENT_STATE,
+  });
 }
