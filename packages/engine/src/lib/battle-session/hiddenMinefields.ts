@@ -107,8 +107,9 @@ function findFor(
 
 /**
  * A change of the minefields as the reader may hold it, or undefined when the
- * reader is told nothing: not even that something happened. A field in any
- * other change than a find goes without the names of the sides that found it.
+ * reader is told nothing: not even that something happened. Of a field that is
+ * still hidden, such as one a shell clears, only those who know it are told
+ * (TWGameManager.java:8609-8614).
  */
 export function minefieldChangeFor(
   payload: IMinefieldChangedPayload,
@@ -116,9 +117,10 @@ export function minefieldChangeFor(
 ): IMinefieldChangedPayload | undefined {
   if (payload.operation === 'detect') return findFor(payload, reader);
   const { minefield } = payload;
-  if (!minefield?.detectedBySides) return payload;
-  const { detectedBySides: _finders, ...plain } = minefield;
-  return { ...payload, minefield: minefieldFor(minefield, reader) ?? plain };
+  if (!minefield) return payload;
+  const known = minefieldFor(minefield, reader);
+  if (known === minefield) return payload;
+  return known && { ...payload, minefield: known };
 }
 
 /** The event with `minefieldChangeFor`; every other event unchanged. */

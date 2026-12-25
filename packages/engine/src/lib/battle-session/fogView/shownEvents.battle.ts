@@ -79,17 +79,16 @@ const changeFor = ({ payload, audience }: ICut) =>
   minefieldChangeFor(payload as unknown as IMinefieldChangedPayload, audience);
 
 /**
- * A find is told to the side that made it. Any other change is told when it
- * carries a field the audience knows of. Without any field there is no telling
- * whether it was hidden, so only the unit that acted on it hears of that.
+ * A change of one field is told as `minefieldChangeFor` says. Without any field
+ * there is no telling whether it was hidden, so only the unit that acted on it
+ * hears of that.
  */
 const minefieldRule: IRule = {
   roles: { source: 'sourceUnitId' },
   when: (cut) => {
     const { operation, minefield, minefields } = cut.payload;
-    if (operation === 'detect') return changeFor(cut) !== undefined;
-    if (minefield !== undefined)
-      return knownField(minefield, cut) !== undefined;
+    if (operation === 'detect' || minefield !== undefined)
+      return changeFor(cut) !== undefined;
     if (knownFields(minefields, cut) !== undefined) return true;
     return cut.reads('source', 'owner');
   },

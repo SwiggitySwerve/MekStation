@@ -4,7 +4,11 @@ import type { IAdaptedUnit } from '@/engine/types';
  * names a field before it goes off.
  */
 import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
-import type { IGameEvent, IGameState } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IGameState,
+  IMinefieldChangedPayload,
+} from '@/types/gameplay';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
@@ -255,7 +259,7 @@ describe('hidden minefields on the hosted wire', () => {
     expect(viewAfter(GameSide.Player)).toContain(HIDDEN);
   });
 
-  it('tells of a find only the player whose side made it', async () => {
+  it('tells of a find, and of a shell clearing it, only the side that made it', async () => {
     const { host, store, session } = await minedHost();
     const sockets = { 'player-one': socket(), 'player-two': socket() };
     const joinAs = (to: IMatchSocket, id: string) => {
@@ -271,26 +275,29 @@ describe('hidden minefields on the hosted wire', () => {
     };
     for (const [id, to] of Object.entries(sockets)) await joinAs(to, id);
     const before = sockets['player-one'].sent.length;
-    const find = createMinefieldChangedEvent(
-      MATCH_ID,
-      session.getSession().events.length,
-      1,
-      GamePhase.Movement,
-      {
-        operation: 'detect',
-        hex: { q: 3, r: -2 },
-        minefield: { ...FIELD, hidden: true },
-        detectingSide: GameSide.Opponent,
-        reason: 'detection',
-      },
-    );
-    session.appendEvent(find);
-    await store.appendEvent(MATCH_ID, find);
-    await host['broadcastEvent']({
-      kind: 'Event',
-      matchId: MATCH_ID,
-      ts: find.timestamp,
-      event: find,
+    const happens = async (payload: IMinefieldChangedPayload) => {
+      const event = createMinefieldChangedEvent(
+        MATCH_ID,
+        session.getSession().events.length,
+        1,
+        GamePhase.Movement,
+        payload,
+      );
+      session.appendEvent(event);
+      await store.appendEvent(MATCH_ID, event);
+      await host['broadcastEvent']({
+        kind: 'Event',
+        matchId: MATCH_ID,
+        ts: event.timestamp,
+        event,
+      });
+    };
+    await happens({
+      operation: 'detect',
+      hex: { q: 3, r: -2 },
+      minefield: { ...FIELD, hidden: true },
+      detectingSide: GameSide.Opponent,
+      reason: 'detection',
     });
 
     expect(sockets['player-one'].sent).toHaveLength(before);
@@ -304,6 +311,22 @@ describe('hidden minefields on the hosted wire', () => {
     expect(names(again['player-one'].sent)).not.toMatch(/detect|3,-2/);
     // Both peers of the other channel hear each answer.
     expect(await reconnect(host)).not.toMatch(/detect|3,-2/);
+
+    await happens({
+      operation: 'remove',
+      hex: { q: 3, r: -2 },
+      minefield: session.getSession().currentState.minefields![HIDDEN],
+      reason: 'clearing',
+      sourceUnitId: 'unit-one',
+    });
+    expect(sockets['player-one'].sent).toHaveLength(before);
+    expect(
+      Object.keys(fold(received(sockets['player-two'].sent)).minefields ?? {}),
+    ).toEqual([KNOWN]);
+    const later = socket();
+    await joinAs(later, 'player-one');
+    expect(names(later.sent)).not.toContain('clearing');
+    expect(await reconnect(host)).not.toContain('clearing');
   });
 
   it('shows a field the client never heard of once it goes off', async () => {
