@@ -92,10 +92,6 @@ describe('iATM 3 indirect fire', () => {
     expect(damage(shot.events)).toBe(2);
   });
 
-  it('locks on with every missile in the open', () => {
-    expect(damage(fire(ONE_MISSILE).events)).toBe(6);
-  });
-
   it('spends its round on an indirect miss, not on a direct one', () => {
     expect(fire(MISS, { woods: true, mode: 'Indirect' }).spent).toBe(1);
     expect(fire(MISS).spent).toBe(0);

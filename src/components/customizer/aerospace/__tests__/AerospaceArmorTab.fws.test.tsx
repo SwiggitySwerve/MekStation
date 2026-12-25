@@ -721,28 +721,6 @@ describe('AerospaceArmorTab FWS controls & delegated real figures', () => {
 });
 
 describe('FixedWingSupportFields independent Armor Tech Rating and honest BAR', () => {
-  it('renders independent Armor Tech Rating (A-F) without touching Structural or Engine tech ratings', () => {
-    const { store } = renderFwsArmorTab(
-      { id: 'fws-fields-atr', tonnage: 40 },
-      {
-        usesBarArmor: true,
-        barRating: 5,
-        structuralTechRating: 2,
-        engineTechRating: 4,
-        armorTechRating: undefined,
-      },
-    );
-
-    const atr = screen.getByRole('combobox', { name: 'Armor Tech Rating' });
-    expect(atr).toBeEnabled();
-    expect(atr).toHaveValue('');
-
-    fireEvent.change(atr, { target: { value: '3' } });
-    expect(store.getState().armorTechRating).toBe(3);
-    expect(store.getState().structuralTechRating).toBe(2);
-    expect(store.getState().engineTechRating).toBe(4);
-  });
-
   it('shows honest BAR material/protection state on split BAR, non-BAR, and Patchwork FWS', () => {
     // Split BAR material vs protection
     const split = renderFwsFields(

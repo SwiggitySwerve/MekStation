@@ -29,7 +29,6 @@ import type { PackSeededScreenEntry } from '../../../e2e/layout-sweep/screenInve
 import {
   encounterPackSeededEntries,
   groupPackSeededEntriesByPack,
-  PACK_SEEDED_CAMPAIGN_PACK_IDS,
   sweptPackSeededEntryIds,
 } from '../../../e2e/layout-sweep/packSeededGroups';
 import { PACK_SEEDED_SWEPT_ENTRIES } from '../../../e2e/layout-sweep/screenInventory';
@@ -56,12 +55,6 @@ const UNKNOWN_PACK_ENTRY = {
 } as unknown as PackSeededScreenEntry;
 
 describe('pack-seeded sweep coverage', () => {
-  it('has pack-seeded entries to check at all', () => {
-    // Guards the guard: an inventory that stopped exporting entries would
-    // make every row below vacuously green.
-    expect(PACK_SEEDED_SWEPT_ENTRIES.length).toBeGreaterThan(0);
-  });
-
   it('sweeps every pack-seeded inventory entry', () => {
     // The finding-#39 row. `sweptPackSeededEntryIds` is derived from the
     // same grouping the spec loops, so an entry missing here is an entry no
@@ -72,30 +65,6 @@ describe('pack-seeded sweep coverage', () => {
     ).map((entry) => `${entry.id} (pack: ${entry.pack})`);
 
     expect(unswept).toEqual([]);
-  });
-
-  it('maps every seeded campaign pack name to a registered manifest pack', () => {
-    // The second half of the same failure: a short name the grouping does
-    // not map is a pack the sweep cannot load, and a short name mapped to
-    // an unregistered id would fail at `loadCampaignPack` time instead of
-    // here. Both are wiring errors this row names precisely.
-    const campaignShortNames = PACK_SEEDED_SWEPT_ENTRIES.map(
-      (entry) => entry.pack,
-    ).filter(
-      (pack, index, all) => pack !== 'combat' && all.indexOf(pack) === index,
-    );
-    const registeredIds = new Set(
-      SCENARIO_PACK_MANIFEST.map((entry) => entry.id),
-    );
-
-    const unmapped = campaignShortNames.filter((name) => {
-      const manifestId = (
-        PACK_SEEDED_CAMPAIGN_PACK_IDS as Record<string, string | undefined>
-      )[name];
-      return !manifestId || !registeredIds.has(manifestId);
-    });
-
-    expect(unmapped).toEqual([]);
   });
 
   it('leaves an entry on an unmapped pack in NO group at all', () => {

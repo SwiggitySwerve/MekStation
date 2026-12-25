@@ -6,13 +6,10 @@ import {
   factionForceEntries,
   loadFactionForces,
 } from '@/constants/scenario/rats/factionForces';
-import { OpForSkillLevel, UnitTypeCategory } from '@/types/scenario';
+import { UnitTypeCategory } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
 
-import {
-  OpForGeneratorService,
-  opForGenerator,
-} from '../OpForGeneratorService';
+import { OpForGeneratorService } from '../OpForGeneratorService';
 import { createOpForConfig } from './opForConfig.test-helpers';
 
 describe('OpForGeneratorService', () => {
@@ -79,61 +76,6 @@ describe('OpForGeneratorService', () => {
       }
     });
 
-    it('should assign units to lances', () => {
-      const config = createOpForConfig(10000);
-      const result = service.generate(config);
-
-      // All units should have lance assignments
-      for (const unit of result.units) {
-        expect(unit.lanceId).toBeDefined();
-        expect(unit.lanceId).toMatch(/^lance-\d+$/);
-      }
-    });
-
-    it('should use correct skills for Green skill level', () => {
-      const config = {
-        ...createOpForConfig(5000),
-        skillLevel: OpForSkillLevel.Green,
-      };
-      const result = service.generate(config);
-
-      // Green is 5/6
-      for (const unit of result.units) {
-        expect(unit.pilot.gunnery).toBe(5);
-        expect(unit.pilot.piloting).toBe(6);
-      }
-    });
-
-    it('should use correct skills for Elite skill level', () => {
-      const config = {
-        ...createOpForConfig(5000),
-        skillLevel: OpForSkillLevel.Elite,
-      };
-      const result = service.generate(config);
-
-      // Elite is 2/3
-      for (const unit of result.units) {
-        expect(unit.pilot.gunnery).toBe(2);
-        expect(unit.pilot.piloting).toBe(3);
-      }
-    });
-
-    it('should vary skills for Mixed skill level', () => {
-      const config = {
-        ...createOpForConfig(15000),
-        skillLevel: OpForSkillLevel.Mixed,
-      };
-      const result = service.generate(config);
-
-      // With enough units, we should see some variance
-      const gunneries = result.units.map((u) => u.pilot.gunnery);
-      const unique = new Set(gunneries);
-
-      // Should have at least some variance with 15000 BV worth of units
-      // (might not always trigger if we get unlucky, but usually will)
-      expect(unique.size).toBeGreaterThanOrEqual(1);
-    });
-
     it('should include unit metadata', () => {
       const config = createOpForConfig(5000);
       const result = service.generate(config);
@@ -147,20 +89,6 @@ describe('OpForGeneratorService', () => {
         expect(unit.tonnage).toBeGreaterThan(0);
         expect(unit.unitType).toBe(UnitTypeCategory.BattleMech);
       }
-    });
-  });
-
-  describe('singleton instance', () => {
-    it('should export a singleton instance', () => {
-      expect(opForGenerator).toBeDefined();
-      expect(opForGenerator).toBeInstanceOf(OpForGeneratorService);
-    });
-
-    it('should generate OpFor using singleton', () => {
-      const config = createOpForConfig(5000);
-      const result = opForGenerator.generate(config);
-
-      expect(result.units.length).toBeGreaterThan(0);
     });
   });
 

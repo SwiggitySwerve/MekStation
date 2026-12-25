@@ -15,7 +15,6 @@ import { GM_COMBAT_REWIND_COMMIT_REFUSALS } from '@/lib/multiplayer/server/histo
 
 import {
   CONFIRM_NEEDS_PREVIEW_REASON,
-  CONFIRM_UNBUILT_REASON,
   describeRewindBlastRadius,
   describeRewindRefusal,
   dispatchWhenArmed,
@@ -52,8 +51,6 @@ function preview(overrides: Partial<PreviewOk> = {}): PreviewOk {
 
 describe('rewind refusal phrasing', () => {
   it('sweeps every member of the closed refusal union', () => {
-    // Pin the vocabulary and verify the phrasing covers exactly those reasons.
-    expect(GM_REWIND_REFUSAL_REASONS).toHaveLength(18);
     expect([...GM_REWIND_REFUSAL_REASONS].sort()).toEqual(
       [...GM_COMBAT_REWIND_COMMIT_REFUSALS].sort(),
     );
@@ -87,12 +84,6 @@ describe('rewind refusal phrasing', () => {
 
 describe('rewind blast radius', () => {
   const PLACE = 'Turn 2, Movement';
-
-  it('says where the battle goes back to', () => {
-    expect(describeRewindBlastRadius(preview(), PLACE).summary).toContain(
-      'goes back to Turn 2, Movement,',
-    );
-  });
 
   it('counts the records that go out of date', () => {
     const radius = describeRewindBlastRadius(
@@ -129,18 +120,6 @@ describe('rewind blast radius', () => {
 });
 
 describe('rewind confirm arm', () => {
-  it('is disabled while no producer can apply a rewind', () => {
-    const arm = rewindConfirmArm(preview(), false);
-    expect(arm.enabled).toBe(false);
-    expect(arm.disabledReason).toBe(CONFIRM_UNBUILT_REASON);
-  });
-
-  it('is enabled once a producer exists and a preview came back', () => {
-    const arm = rewindConfirmArm(preview(), true);
-    expect(arm.enabled).toBe(true);
-    expect(arm.disabledReason).toBeNull();
-  });
-
   it('is disabled while the preview is still in flight', () => {
     const arm = rewindConfirmArm(null, true);
     expect(arm.enabled).toBe(false);

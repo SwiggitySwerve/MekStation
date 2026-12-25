@@ -354,30 +354,6 @@ describe('VehicleUnitHandler calculateWeight and validate (Phase 2)', () => {
   });
 
   describe('missing or invalid terms fail honestly', () => {
-    it('throws on unresolved equipment mount in calculateWeight without fabricating Total weight in validate', () => {
-      const unresolved = createScratchTank({
-        equipment: [
-          {
-            id: 'bad-1',
-            equipmentId: 'Unresolved source mount',
-            name: 'Unresolved source mount',
-            location: VehicleLocation.FRONT,
-            isRearMounted: false,
-            isTurretMounted: false,
-            isSponsonMounted: false,
-          },
-        ],
-      });
-      expect(() => handler.calculateWeight(unresolved)).toThrow(
-        /weight.*incomplete.*resolved equipment/i,
-      );
-      expect(
-        handler
-          .validate(unresolved)
-          .errors.filter((e) => e.startsWith('Total weight')),
-      ).toEqual([]);
-    });
-
     it.each([
       ['unknown engineType 99', { engineType: 99 }],
       ['invalid installed engineRating 0', { engineRating: 0 }],

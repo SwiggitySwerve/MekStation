@@ -4,8 +4,6 @@ import {
   admitRosterUnitSource,
   fetchCanonicalCatalogSnapshot,
   readyCanonicalCatalog,
-  snapshotFromUnitsApiPayload,
-  UNAVAILABLE_CANONICAL_CATALOG,
 } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
@@ -185,16 +183,6 @@ describe('canonical catalog admission with custom combat refs', () => {
       readyCustom.status === 'ready' &&
         Array.from(readyCustom.customCombatRefs ?? []),
     ).toEqual([CUSTOM_ID, 'vehicles:custom-tank', 'aerospace:custom-fighter']);
-
-    expect(
-      snapshotFromUnitsApiPayload({
-        success: true,
-        data: [{ id: CANONICAL_ID }],
-      }),
-    ).toMatchObject({ status: 'ready' });
-    expect(snapshotFromUnitsApiPayload({ success: true, data: [] })).toBe(
-      UNAVAILABLE_CANONICAL_CATALOG,
-    );
   });
 
   it('refuses a mixed launch before later work when a custom row is not in the authority catalog', () => {

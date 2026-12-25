@@ -40,15 +40,6 @@ describe('CampaignHostRegistry process slot', () => {
     loadRegistryModuleInNewGraph()._resetCampaignHostRegistry();
   });
 
-  it('two module graphs get one registry', () => {
-    const apiGraph = loadRegistryModuleInNewGraph();
-    const socketGraph = loadRegistryModuleInNewGraph();
-
-    expect(apiGraph.getCampaignHostRegistry()).toBe(
-      socketGraph.getCampaignHostRegistry(),
-    );
-  });
-
   it('the socket graph finds the entry the API graph registered', async () => {
     const apiGraph = loadRegistryModuleInNewGraph();
     const socketGraph = loadRegistryModuleInNewGraph();

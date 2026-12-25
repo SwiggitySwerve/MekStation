@@ -23,6 +23,14 @@ construction factor (CF) does any of this.
   falls on everyone in its hex: CF before, times floors above the unit, divided
   by 10 and rounded up; doubled for battle armor and mechanized infantry,
   tripled for other infantry (`BuildingCollapseHandler.java:309-478`).
+- A 'Mech or vehicle that walks or drives into a building hex breaks through its
+  wall and rolls (`movement/buildingWalls.ts`, `Entity.java:9703-9885`): 0, 1, 2
+  or 5 more for light, medium, heavy and hardened, and more the further it has
+  come. If it fails, it takes a tenth of the CF, rounded up, and moves on.
+- Failed or not, the building loses a tenth of the unit's weight in tons, rounded
+  up, and the infantry inside is harmed (`gameSessionBuildingEntry.ts`,
+  `TWGameManager.java:28570-28700`). A ProtoMech does 1 point and rolls nothing.
+  Infantry uses the door. A building left with nothing falls on the unit at once.
 
 Limits. The board records no building armor and no hangar, fortress or gun
 emplacement, so no armor and no damage scaling (`IBuilding.java:304-321`,
@@ -37,3 +45,5 @@ battle and a quick simulation the computer shoots at the building instead when
 that costs the infantry inside more than its best volley costs anyone
 (`aiShelterFire.ts`); it does not turn its torso for that shot, nor count a
 collapse. Campaign battles and the simulation runner have no shots at a hex.
+A unit pushed into a building breaks no wall (`TWGameManager.java:9751-9771`),
+and the computer does not weigh the roll when it picks its way.

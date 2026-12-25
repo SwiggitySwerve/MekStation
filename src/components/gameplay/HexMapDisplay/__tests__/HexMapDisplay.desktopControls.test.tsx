@@ -158,6 +158,7 @@ describe('Edge map view controls without a battle surface', () => {
         'data-desktop-controls-layout',
         layout,
       );
+      expect(screen.getByTestId('zoom-controls')).toHaveClass(layout);
       expect(stripButtons().map((b) => b.dataset.testid)).toEqual([
         ...STRIP_ORDER,
       ]);
@@ -387,27 +388,10 @@ describe('Edge map view controls without a battle surface', () => {
     },
   );
 
-  it('uses a compact top-right row when the map is too short for the strip', () => {
-    const spy = jest
-      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
-      .mockReturnValue(200);
-    try {
-      renderControls();
-      const root = screen.getByTestId('zoom-controls');
-      expect(root).toHaveAttribute('data-desktop-controls-layout', 'row');
-      expect(root).toHaveClass('row');
-      expect(stripButtons().map((b) => b.dataset.testid)).toEqual([
-        ...STRIP_ORDER,
-      ]);
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
   it.each([
     [0, 'strip'],
-    [559, 'row'],
-    [560, 'strip'],
+    [211, 'row'],
+    [212, 'strip'],
     [900, 'strip'],
   ] as const)('lays out a %ipx map as a %s', (height, layout) => {
     expect(desktopControlsLayout(height)).toBe(layout);
@@ -467,11 +451,11 @@ describe('Edge map view controls without a battle surface', () => {
           // The camera keeps its own height-based orientation either way.
           expect(group).toHaveAttribute(
             'data-camera-layout',
-            desktopControlsLayout(height, false),
+            desktopControlsLayout(height),
           );
           expect(screen.getByTestId('zoom-controls')).toHaveAttribute(
             'data-desktop-controls-layout',
-            desktopControlsLayout(height, false),
+            desktopControlsLayout(height),
           );
         } finally {
           spy.mockRestore();
@@ -838,66 +822,4 @@ describe('Desktop map view control sizes', () => {
         .map(([key, ...rest]) => [key, rest.join(':')]),
     );
   }
-
-  it('is a 44-48px strip of 44px targets', () => {
-    const strip = rule('.strip');
-    const width = Number.parseInt(strip.width, 10);
-    expect(width).toBeGreaterThanOrEqual(44);
-    expect(width).toBeLessThanOrEqual(48);
-    expect(strip['flex-direction']).toBe('column');
-    const button = rule('.strip button');
-    expect(button.width).toBe('44px');
-    expect(button.height).toBe('44px');
-    expect(button['min-height']).toBe('44px');
-    expect(button['min-width']).toBe('44px');
-    expect(rule('.flyout button')['min-height']).toBe('44px');
-  });
-
-  it('sits on a translucent surface that brightens on hover', () => {
-    const strip = rule('.strip');
-    expect(strip.background).toBe(
-      'color-mix(in srgb, var(--tactical-surface) 56%, transparent)',
-    );
-    expect(strip['backdrop-filter']).toMatch(/^blur\([1-4]px\)$/);
-    expect(rule('.strip:hover,\n.strip:focus-within').background).toMatch(
-      /var\(--tactical-surface\) (7|8|9)\d%/,
-    );
-    // Resting buttons carry no fill of their own.
-    expect(rule('.strip button').background).toBe('transparent');
-  });
-
-  it('opens flyouts leftwards in a scrolling region above the controls', () => {
-    const flyout = rule('.flyout');
-    expect(flyout.position).toBe('absolute');
-    expect(flyout.right).toMatch(/^calc\(100% \+ \d+px\)$/);
-    expect(flyout['overflow-y']).toBe('auto');
-    expect(flyout['max-height']).toContain('var(--map-controls-room');
-    expect(Number(rule('.cluster')['z-index'])).toBeGreaterThan(10);
-  });
-
-  it('lays the compact row out as one 48px row', () => {
-    const row = rule('.row');
-    expect(row['flex-direction']).toBe('row');
-    expect(row.height).toBe('48px');
-    expect(row.width).toBe('auto');
-    expect(rule('.row ~ .flyout').top).toMatch(/^calc\(100% \+ \d+px\)$/);
-  });
-
-  it('names the view choices inside the View flyout', () => {
-    const tabletopName = rule(
-      ".flyout [data-testid='projection-tabletop'] > span",
-    );
-    expect(tabletopName.position).toBe('static');
-    expect(tabletopName.clip).toBe('auto');
-    expect(
-      rule(
-        ".flyout [data-testid='projection-toggle'][data-map-projection-target-mode='isometric2d']::after",
-      ).content,
-    ).toBe("'2.5D'");
-    expect(
-      rule(
-        ".flyout [data-testid='projection-toggle'][data-map-projection-target-mode='topDown']::after",
-      ).content,
-    ).toBe("'2D'");
-  });
 });

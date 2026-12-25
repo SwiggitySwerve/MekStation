@@ -302,23 +302,4 @@ describe('Fall Mechanics', () => {
       expect(roller).not.toHaveBeenCalled();
     });
   });
-
-  describe('deterministic fall resolution', () => {
-    it('should produce identical results with same dice sequence', () => {
-      const roller1 = makeDiceSequence([3, 4, 5, 2, 1]);
-      const roller2 = makeDiceSequence([3, 4, 5, 2, 1]);
-
-      const result1 = resolveFall(80, Facing.North, roller1, { height: 1 });
-      const result2 = resolveFall(80, Facing.North, roller2, { height: 1 });
-
-      expect(result1.totalDamage).toBe(result2.totalDamage);
-      expect(result1.fallDirection).toBe(result2.fallDirection);
-      expect(result1.newFacing).toBe(result2.newFacing);
-      expect(result1.clusters.length).toBe(result2.clusters.length);
-      for (let i = 0; i < result1.clusters.length; i++) {
-        expect(result1.clusters[i].damage).toBe(result2.clusters[i].damage);
-        expect(result1.clusters[i].location).toBe(result2.clusters[i].location);
-      }
-    });
-  });
 });

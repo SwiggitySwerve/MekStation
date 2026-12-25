@@ -30,6 +30,7 @@ async function waitForStoreReady(page: Page): Promise<void> {
       };
       return win.__ZUSTAND_STORES__?.campaign !== undefined;
     },
+    undefined,
     { timeout: 10000 },
   );
 }
@@ -248,9 +249,7 @@ test.describe('Campaign Detail Page @campaign', () => {
     // DailyBattleAuditFeed on the dashboard (CampaignDashboardPage.tsx:228),
     // which "returns null when the ledger is empty so the dashboard layout
     // doesn't show an empty card" (DailyBattleAuditFeed.tsx:26-33). A fresh
-    // campaign has no audit entries, so the contract here is ABSENCE; the
-    // populated-feed path is covered store-side by campaign-round-trip's
-    // dailyBattleAudit assertions.
+    // campaign has no audit entries, so the contract here is ABSENCE.
     await expect(page.getByTestId('campaign-dashboard')).toBeVisible();
     await expect(page.getByTestId('daily-battle-audit-feed')).toHaveCount(0);
   });

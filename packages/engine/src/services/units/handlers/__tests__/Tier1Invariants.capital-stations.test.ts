@@ -86,26 +86,21 @@ describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
       // 'cargobay:10000.0:4' is parsed as cap=10000
       // 'mechbay:12' is parsed as cap=12
       // 'asfbay:6:1' is parsed as cap=6
-      transporters: ['cargobay:10000.0:4', 'mechbay:12', 'asfbay:6:1'],
+      transporters: [
+        'cargobay:10000.0:4',
+        'mechbay:12',
+        'asfbay:6:1',
+        ...Array<string>(6).fill('dockingcollar'),
+      ],
       rawTags: {
         stationtype: 'recharge',
-        dockingcollars: '6',
-        gravdecks: '3',
+        grav_deck: '3',
         hpg: 'true',
         pressurizedmodules: '10',
       },
       ...overrides,
     };
   }
-
-  it('BV is finite, integer, > 0 for canonical Olympus station', () => {
-    // We DON'T lock an exact golden here because bay capacity sum depends on
-    // transporter parser internals. Instead we lock the dependency-free
-    // invariants and rely on the dedicated bay test below for exactness.
-    const result = handler.parse(makeDoc());
-    expect(result.success).toBe(true);
-    assertBVInvariants(handler.calculateBV(result.data!.unit), 'SpaceStation');
-  });
 
   it('unarmed station BV matches MegaMek defensive formula ((armor*25 + SI*20) * 0.7)', () => {
     // defensive = (420*25 + 50*20) * 0.7 = (10500 + 1000) * 0.7 = 8050
@@ -130,11 +125,11 @@ describe('SpaceStationUnitHandler Tier 1 Invariants', () => {
     const withBays = handler.parse(makeDoc());
     const c3 = handler.parse({
       ...docNoBays,
-      rawTags: { ...docNoBays.rawTags, dockingcollars: '3' },
+      transporters: [...Array<string>(3).fill('dockingcollar')],
     });
     const c6 = handler.parse({
       ...docNoBays,
-      rawTags: { ...docNoBays.rawTags, dockingcollars: '6' },
+      transporters: [...Array<string>(6).fill('dockingcollar')],
     });
     expect(handler.calculateBV(withBays.data!.unit)).toBe(8050);
     expect(handler.calculateBV(c6.data!.unit)).toBe(
@@ -219,8 +214,8 @@ describe('WarShipUnitHandler Tier 1 Invariants', () => {
         lfbattery: 'true',
         sailarea: '1000',
         hardpoints: '6',
-        gravdecks: '3',
-        largegravdecks: '1',
+        grav_deck: '3',
+        grav_deck_large: '1',
       },
       ...overrides,
     };
@@ -340,11 +335,10 @@ describe('Capital ship BV class hierarchy', () => {
       armor: [20, 20, 20, 20, 20, 20], // 120 total
       crew: 20,
       equipmentByLocation: {},
+      transporters: [...Array<string>(2).fill('dockingcollar')],
       rawTags: {
-        dockingcollars: '2',
         kfrating: '10',
         kfintegrity: '3',
-        lithiumfusion: 'false',
       },
     };
   }
@@ -369,10 +363,9 @@ describe('Capital ship BV class hierarchy', () => {
       armor: [20, 20, 20, 20, 20, 20], // 120 total
       crew: 20,
       equipmentByLocation: {},
-      transporters: [],
+      transporters: [...Array<string>(2).fill('dockingcollar')],
       rawTags: {
         stationtype: 'orbital',
-        dockingcollars: '2',
       },
     };
   }

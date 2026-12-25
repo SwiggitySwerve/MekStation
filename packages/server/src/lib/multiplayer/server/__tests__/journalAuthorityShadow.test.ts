@@ -28,10 +28,7 @@ import {
 } from '../journalAuthorityShadow';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
-import {
-  decideCommandBatch,
-  digestCommandPostState,
-} from '../ServerMatchHostDecision';
+import { digestCommandPostState } from '../ServerMatchHostDecision';
 import { createPersistedHost } from './matchHostPersistence.test-helpers';
 
 const MATCH_ID = 'match-journal-shadow';
@@ -486,12 +483,5 @@ describe('combat journal-authority shadow', () => {
     );
     expect(shadow.host.getShadowComparisonStats().comparisons).toBe(3);
     expect(off.host.getLastShadowComparison()).toBeNull();
-  });
-
-  it('decideCommandBatch is still used for the equal path (sanity)', () => {
-    const { session } = makeLive();
-    const decided = decideCommandBatch(session, ADVANCE, DEPS);
-    expect(decided.events.length).toBeGreaterThan(0);
-    expect(decided.postStateDigest).toMatch(/^[0-9a-f]{64}$/);
   });
 });

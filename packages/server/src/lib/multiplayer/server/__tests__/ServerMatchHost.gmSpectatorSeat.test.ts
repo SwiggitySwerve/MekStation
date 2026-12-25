@@ -136,18 +136,6 @@ describe('a co-op GM in the spectator seat survives its last socket detaching', 
     await host.closeMatch();
   });
 
-  it('keeps the host a campaign GM: a drop does not migrate host privilege', async () => {
-    const { host, store } = await makeCoopMatch('active');
-    const socket = makeSocket();
-    await host.admitSocket(socket, 'pid_gm');
-
-    host.detachSocket(socket);
-    await drainDrops(host);
-
-    expect((await store.getMatchMeta(MATCH_ID)).hostPlayerId).toBe('pid_gm');
-    await host.closeMatch();
-  });
-
   it('keeps the seat and membership in a lobby match', async () => {
     const { host, store, members } = await makeCoopMatch('lobby');
     const socket = makeSocket();

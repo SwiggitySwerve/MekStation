@@ -26,7 +26,6 @@ import {
   buildSwarmEntry,
 } from './backfill-scan.builders';
 import { replayLibraryRoot } from './libraryRoot';
-export type { IDerivedBaseFields, IFileSummary } from './backfill-scan.types';
 export interface IScanReplayDirectoryOptions {
   readonly cwd?: string;
 }
@@ -105,9 +104,9 @@ async function buildPartitionEntry(
   const baseFields = await deriveBaseFields(filePath, summary, relativePath);
   switch (source) {
     case ReplaySource.Swarm:
-      return buildSwarmEntry(gameId, baseFields, summary);
+      return buildSwarmEntry(gameId, baseFields);
     case ReplaySource.Quick:
-      return buildQuickEntry(gameId, baseFields, summary);
+      return buildQuickEntry(gameId, baseFields);
     case ReplaySource.Encounter:
       return buildEncounterEntry(gameId, baseFields, summary);
     case ReplaySource.PvP:

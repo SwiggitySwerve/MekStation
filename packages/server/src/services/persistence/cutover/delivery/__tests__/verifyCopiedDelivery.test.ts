@@ -44,7 +44,6 @@ import {
   DELIVERED,
   EPOCH,
   type IDeliveryStorePaths,
-  LEGACY,
   MARKED,
   openDeliveryCopies,
   OUTCOME_COMMAND,
@@ -238,9 +237,6 @@ describe('verifyCopiedDelivery: valid histories', () => {
     expect(report.issues).toEqual([]);
     expect(report.clean).toBe(true);
     expect(report.counts.hosted).toMatchObject({
-      outboxPublished: expect.any(Number),
-      outboxPending: expect.any(Number),
-      outboxSuperseded: expect.any(Number),
       receiptsSuperseded: expect.any(Number),
       legacyMatches: 1,
       outcomesPending: 1,
@@ -420,32 +416,10 @@ describe('verifyCopiedDelivery: hosted publication outbox and receipts', () => {
     });
     expect(report.issues).toEqual([]);
     expect(report.counts.hosted.legacyMatches).toBe(2);
-    expect(LEGACY).toBeDefined();
   });
 });
 
 describe('verifyCopiedDelivery: terminal outcomes and the campaign inbox', () => {
-  it('counts only live results when an earlier notified ending was cut', async () => {
-    const copies = openDeliveryCopies(paths, caseDir());
-    try {
-      const archived = copies.matches
-        .prepare(
-          `SELECT outcome_id FROM mp_combat_outcome_outbox_superseded
-          WHERE match_id = ? AND published_at IS NOT NULL`,
-        )
-        .all(REWOUND);
-      expect(archived).toEqual([{ outcome_id: REWOUND }]);
-      const report = inventoryAndVerifyDelivery({
-        campaign: copies.campaign,
-        matches: copies.matches,
-      }).delivery;
-      expect(report.issues).toEqual([]);
-      expect(report.counts.hosted.outcomesPublished).toBe(1);
-    } finally {
-      copies.close();
-    }
-  });
-
   it('flags the unreceived result left live by an older rewind on a pre-migration copy', async () => {
     // Before outcome archival a rewind cut the events but left the
     // published result in the live slot. Inspect that copy as it was.

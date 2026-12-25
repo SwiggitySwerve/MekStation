@@ -17,6 +17,8 @@ import {
   formatTacticalProjectionSourceReferences,
 } from '@/utils/gameplay/tacticalMapProjection';
 
+import { hasLegacyAttackRangeSource } from './HexCell.overlayModel';
+
 function formatProjectionStatusLabel(
   status: TacticalMapHexProjectionStatus | undefined,
   combatStatus: TacticalMapCombatProjectionStatus | undefined,
@@ -42,18 +44,6 @@ function formatProjectionStatusLabel(
     default:
       return null;
   }
-}
-
-function hasLegacyAttackRangeSource(
-  sourceReferences:
-    | readonly ITacticalMapProjectionSourceReference[]
-    | undefined,
-): boolean {
-  return (
-    sourceReferences?.some(
-      (reference) => reference.channel === 'legacy-attack-range',
-    ) ?? false
-  );
 }
 
 function formatProjectionStatusTitle({

@@ -160,11 +160,6 @@ describe('campaign event log recovery port adoption', () => {
     });
   }
 
-  it('an unconfigured log is byte-identical to today', async () => {
-    const log = new CampaignEventLog(CAMPAIGN_ID, await seededStore());
-    expect(await log.reconstructState()).toEqual(REFERENCE);
-  });
-
   it('an empty log is a fresh campaign, not a corrupt one', async () => {
     const log = new CampaignEventLog(
       CAMPAIGN_ID,

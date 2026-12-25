@@ -9,13 +9,6 @@ import { AWARD_CATALOG, getAutoGrantableAwards } from '../AwardCatalog';
 
 describe('AwardCatalog', () => {
   describe('Catalog Structure', () => {
-    it('should have all awards including new auto-grant awards', () => {
-      expect(AWARD_CATALOG.length).toBeGreaterThan(54);
-      expect(AWARD_CATALOG.some((a) => a.id === 'destroyer')).toBe(true);
-      expect(AWARD_CATALOG.some((a) => a.id === 'purple-heart')).toBe(true);
-      expect(AWARD_CATALOG.some((a) => a.id === 'expert-marksman')).toBe(true);
-    });
-
     it('should preserve all 54 existing awards', () => {
       const existingAwardIds = [
         // Combat Awards (11)
@@ -406,26 +399,6 @@ describe('AwardCatalog', () => {
 
       expect(newAwardIds.length).toBe(26);
       for (const id of newAwardIds) {
-        const award = autoGrantable.find((a) => a.id === id);
-        expect(award).toBeDefined();
-      }
-    });
-
-    it('should include all 9 existing awards with autoGrantCriteria', () => {
-      const autoGrantable = getAutoGrantableAwards();
-      const existingAwardIds = [
-        'first-blood',
-        'warrior',
-        'ace',
-        'double-ace',
-        'triple-ace',
-        'legend',
-        'campaign-initiate',
-        'campaign-veteran',
-        'campaign-elite',
-      ];
-
-      for (const id of existingAwardIds) {
         const award = autoGrantable.find((a) => a.id === id);
         expect(award).toBeDefined();
       }

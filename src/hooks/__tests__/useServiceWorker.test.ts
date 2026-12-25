@@ -272,18 +272,6 @@ describe('useServiceWorker', () => {
     });
   });
 
-  describe('Hook Interface', () => {
-    it('should provide all required state', async () => {
-      const { result } = await mountServiceWorker();
-
-      // State properties
-      expect(result.current).toHaveProperty('isSupported', expect.any(Boolean));
-      expect(result.current).toHaveProperty('isInstalled', expect.any(Boolean));
-      expect(result.current).toHaveProperty('isWaiting', expect.any(Boolean));
-      expect(result.current).toHaveProperty('registration', expect.anything());
-    });
-  });
-
   describe('Controller Detection', () => {
     it('should set up controllerchange event listener', async () => {
       await mountServiceWorker();

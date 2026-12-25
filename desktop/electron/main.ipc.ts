@@ -1,6 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
-import * as fs from 'fs/promises';
-import * as path from 'path';
+import { BrowserWindow, ipcMain } from 'electron';
 
 import type { DataImport } from './main.import';
 
@@ -19,11 +17,9 @@ import {
   RECENT_FILES_IPC_CHANNELS,
   SETTINGS_IPC_CHANNELS,
 } from '../types/BaseTypes';
-import { resolveWithinSandbox } from './pathSandbox';
 
 interface IMainIpcContext {
   readonly checkForUpdates: () => Promise<void>;
-  readonly developmentMode: boolean;
   readonly exportData: (
     browserData: unknown,
     owner: BrowserWindow | null,
@@ -38,7 +34,6 @@ interface IMainIpcContext {
     window: BrowserWindow | null,
     commands: readonly PageMenuCommand[],
   ) => void;
-  readonly userDataPath: string;
 }
 
 /** The window whose page sent a message; that is the one it acts on. */
@@ -62,17 +57,13 @@ function isRecentFileParams(value: unknown): value is IAddRecentFileParams {
 
 export function setupIpcHandlers({
   checkForUpdates,
-  developmentMode,
   exportData,
   dataImport,
   getRecentFilesService,
   getSettingsService,
   setPageCommands,
-  userDataPath,
 }: IMainIpcContext): void {
   console.log('Setting up IPC handlers...');
-
-  const dataRoots = [path.join(userDataPath, 'data')];
 
   ipcMain.handle(SETTINGS_IPC_CHANNELS.GET, () => {
     return getSettingsService()?.getAll() ?? null;
@@ -96,13 +87,6 @@ export function setupIpcHandlers({
     }
     return await settingsService.reset();
   });
-
-  ipcMain.handle(
-    SETTINGS_IPC_CHANNELS.GET_VALUE,
-    (_event, key: keyof IDesktopSettings) => {
-      return getSettingsService()?.get(key) ?? null;
-    },
-  );
 
   ipcMain.handle(RECENT_FILES_IPC_CHANNELS.LIST, () => {
     return getRecentFilesService()?.list() ?? [];
@@ -139,17 +123,6 @@ export function setupIpcHandlers({
     },
   );
 
-  ipcMain.handle(RECENT_FILES_IPC_CHANNELS.CLEAR, async () => {
-    const recentFilesService = getRecentFilesService();
-    if (!recentFilesService) {
-      return {
-        success: false,
-        error: 'Recent files service not initialized',
-      };
-    }
-    return await recentFilesService.clear();
-  });
-
   ipcMain.handle(
     MENU_IPC_CHANNELS.SET_PAGE_COMMANDS,
     (event, commands: unknown) => {
@@ -162,96 +135,6 @@ export function setupIpcHandlers({
       );
     },
   );
-
-  ipcMain.handle(
-    'save-file',
-    async (event, defaultPath: string, filters: Electron.FileFilter[]) => {
-      const window = senderWindow(event);
-      if (!window) return { canceled: true };
-      return await dialog.showSaveDialog(window, {
-        defaultPath,
-        filters,
-      });
-    },
-  );
-
-  ipcMain.handle('open-file', async (event, filters: Electron.FileFilter[]) => {
-    const window = senderWindow(event);
-    if (!window) return { canceled: true, filePaths: [] };
-    return await dialog.showOpenDialog(window, {
-      filters,
-      properties: ['openFile'],
-    });
-  });
-
-  ipcMain.handle('read-file', async (_event, filePath: string) => {
-    try {
-      const safePath = await resolveWithinSandbox(filePath, dataRoots, {
-        targetMustExist: true,
-      });
-      const data = await fs.readFile(safePath, 'utf-8');
-      return { success: true, data };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : 'Failed to read file',
-      };
-    }
-  });
-
-  ipcMain.handle(
-    'write-file',
-    async (_event, filePath: string, data: unknown) => {
-      try {
-        // Text only: the settings are stored compressed, so a page that could
-        // write bytes could replace them unchecked.
-        if (typeof data !== 'string')
-          throw new Error('Only text can be written');
-        const safePath = await resolveWithinSandbox(filePath, dataRoots);
-        await fs.writeFile(safePath, data, 'utf-8');
-        return { success: true };
-      } catch (error) {
-        return {
-          success: false,
-          error:
-            error instanceof Error ? error.message : 'Failed to write file',
-        };
-      }
-    },
-  );
-
-  ipcMain.handle('select-directory', async (event) => {
-    const window = senderWindow(event);
-    if (!window) return { canceled: true, filePaths: [] };
-    return await dialog.showOpenDialog(window, {
-      properties: ['openDirectory', 'createDirectory'],
-    });
-  });
-
-  ipcMain.handle('get-app-info', () => ({
-    version: app.getVersion(),
-    platform: process.platform,
-    userDataPath,
-    developmentMode,
-  }));
-
-  ipcMain.handle('minimize-window', (event) => {
-    senderWindow(event)?.minimize();
-  });
-
-  ipcMain.handle('maximize-window', (event) => {
-    const window = senderWindow(event);
-    if (!window) return;
-    if (window.isMaximized()) {
-      window.unmaximize();
-    } else {
-      window.maximize();
-    }
-  });
-
-  ipcMain.handle('close-window', (event) => {
-    senderWindow(event)?.close();
-  });
 
   ipcMain.handle('service-call', async (event, method: string) => {
     try {

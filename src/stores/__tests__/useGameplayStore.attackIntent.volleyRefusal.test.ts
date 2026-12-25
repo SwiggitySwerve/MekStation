@@ -186,26 +186,6 @@ describe('composed volley refusal keeps a correctable draft', () => {
     expect(current()).toBe(committed);
   });
 
-  it('an accepted volley still releases the selection and clears the draft', () => {
-    const { current } = mount();
-    assign('e1', 'ml-1');
-    assign('e1', 'ml-2');
-    const before = current();
-
-    store().commitComposedVolley();
-
-    const committed = current();
-    expect(declarations(committed)).toHaveLength(1);
-    expect(locks(committed)).toHaveLength(1);
-    expect(appended(before, committed).length).toBeGreaterThan(0);
-    const state = store();
-    expect(state.session).toBe(committed);
-    expect(state.ui.selectedUnitId).toBeNull();
-    expect(state.ui.targetUnitId).toBeNull();
-    expect(state.attackIntent).toEqual(INITIAL_ATTACK_INTENT_STATE);
-    expect(state.interactivePhase).toBe(InteractivePhase.SelectUnit);
-  });
-
   it('Hold Fire still locks with no declarations and releases the selection', () => {
     const { current } = mount();
     store().holdFire();

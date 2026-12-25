@@ -194,7 +194,6 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, (a) => a));
     }
-    expect(result.proved).toBe(true);
     expect(result.statesExplored).toBe(9);
   });
 
@@ -387,7 +386,6 @@ describe('ServerMatchSocketLifecycle & ReconnectLifecycle exhaustive BFS model c
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, (a) => a));
     }
-    expect(result.proved).toBe(true);
     expect(result.statesExplored).toBeGreaterThan(10);
   });
 });

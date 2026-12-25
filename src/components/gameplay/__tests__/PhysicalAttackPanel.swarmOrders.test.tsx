@@ -4,8 +4,6 @@
  */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import React from 'react';
 
 import type {
@@ -124,15 +122,4 @@ it('lists the orders the same way in a hosted turn and in the dock', () => {
   );
   expect(document.body).not.toHaveTextContent(/dmg|Damage|TN ?0/);
   expect(document.body).toHaveTextContent(/TN ?7/);
-});
-
-// jsdom lays nothing out, so the rule that keeps the sentence short is read.
-it("keeps the dock's sentence at its own height in the battle panel", () => {
-  const css = readFileSync(
-    join(__dirname, '../compactBattle/CompactBattle.module.css'),
-    'utf8',
-  );
-  expect(css).toMatch(
-    /\.orderBody \[data-testid='tactical-action-dock-instruction'\] \{\s*flex: none;/,
-  );
 });

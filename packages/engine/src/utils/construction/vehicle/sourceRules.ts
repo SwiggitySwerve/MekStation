@@ -12,6 +12,7 @@ import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
 import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { c3NetworkErrors } from '@/utils/equipment/c3Equipment';
 import {
   nonPositiveTonnageErrors,
   pushTonnageRangeErrors,
@@ -121,15 +122,16 @@ export function getVehicleSourceIssues(
   );
   if (errors.length > 0) return { errors, warnings: [] };
   const result = familyRules(unit, validationYear);
+  const equipment = unit.equipment.map((mount) => mount.equipmentId);
   result.errors.push(
-    ...issues(
-      VehicleSourceField.EQUIPMENT,
-      mixedTechnologyErrors({
+    ...issues(VehicleSourceField.EQUIPMENT, [
+      ...mixedTechnologyErrors({
         rulesLevel: unit.rulesLevel,
         ...resolveVehicleTechSide(unit),
-        equipment: unit.equipment.map((mount) => mount.equipmentId),
+        equipment,
       }),
-    ),
+      ...c3NetworkErrors(equipment),
+    ]),
   );
   return result;
 }

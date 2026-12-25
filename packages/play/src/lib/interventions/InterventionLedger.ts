@@ -7,6 +7,8 @@ import type {
   InterventionDomain,
 } from '@/types/interventions';
 
+import { freezeOptionalRefs, freezeRefs } from './ActionLedger';
+
 const unsupportedReason = (domain: InterventionDomain): string =>
   `No intervention ledger implementer registered for domain "${domain}".`;
 
@@ -117,14 +119,4 @@ function freezeInterventionRecord(
     supersedes: freezeOptionalRefs(record.supersedes),
     subjectIds: freezeOptionalRefs(record.subjectIds),
   });
-}
-
-function freezeRefs(refs: readonly string[]): readonly string[] {
-  return Object.freeze([...refs]);
-}
-
-function freezeOptionalRefs(
-  refs?: readonly string[],
-): readonly string[] | undefined {
-  return refs ? freezeRefs(refs) : undefined;
 }

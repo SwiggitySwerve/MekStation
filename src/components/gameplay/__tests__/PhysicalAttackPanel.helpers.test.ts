@@ -136,14 +136,9 @@ const LIST_MATCHES_UNION: Equals<
   (typeof ALL_REASON_CODES)[number],
   PhysicalAttackInvalidReason
 > = true;
+void LIST_MATCHES_UNION;
 
 describe('PhysicalAttackPanel.helpers REASON_COPY', () => {
-  it('mirrors the full PhysicalAttackInvalidReason union', () => {
-    // The real check is the compile-time Equals type above; this keeps the
-    // constant referenced so lint cannot flag it as unused.
-    expect(LIST_MATCHES_UNION).toBe(true);
-  });
-
   it('provides non-empty copy for every validator reason code', () => {
     // Audit A-11: the merge left ~60 codes without copy, so blocked physical
     // attacks rendered blank reasons in the panel, dock commands, and
@@ -153,13 +148,5 @@ describe('PhysicalAttackPanel.helpers REASON_COPY', () => {
       return typeof copy !== 'string' || copy.trim().length === 0;
     });
     expect(blankCodes).toEqual([]);
-  });
-
-  it('contains no keys outside the validator union', () => {
-    // Guards against stale copy rows lingering after a reason code is
-    // removed from the validator union.
-    const known = new Set<string>(ALL_REASON_CODES);
-    const staleKeys = Object.keys(REASON_COPY).filter((key) => !known.has(key));
-    expect(staleKeys).toEqual([]);
   });
 });

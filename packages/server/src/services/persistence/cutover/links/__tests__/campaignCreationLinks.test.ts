@@ -47,6 +47,7 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
+import { copyDatabase, openStoreCopies } from '../../__tests__/storeCopies';
 import { rehearseCutover } from '../../rehearsal/rehearseCutover';
 import { inventorySqliteLinks } from '../inventorySqliteLinks';
 import {
@@ -54,7 +55,7 @@ import {
   SqliteLinkKind,
   SqliteLinkStatus,
 } from '../sqliteLinkTypes';
-import { type ILinkStorePaths, openCopies } from './linkStores';
+import { type ILinkStorePaths } from './linkStores';
 
 const CAMPAIGN = 'coop-created';
 /** A mission and the forces `seedCoopCampaign` puts in the envelope. */
@@ -137,7 +138,7 @@ function inventoryOf(
   from: ILinkStorePaths = paths,
 ): ISqliteLinkInventory {
   const dir = mkdtempSync(path.join(root, `case-${(caseIndex += 1)}-`));
-  const copies = openCopies(from, dir, mutate);
+  const copies = openStoreCopies(from, dir, mutate);
   try {
     return inventorySqliteLinks({
       campaign: copies.campaign,
@@ -184,17 +185,8 @@ async function rehearse(mutate: Mutation = {}) {
   mkdirSync(copies);
   const campaign = path.join(copies, 'campaign.db');
   const matches = path.join(copies, 'matches.db');
-  copyFileSync(paths.campaignPath, campaign);
-  copyFileSync(paths.matchPath, matches);
-  for (const [file, sql] of [
-    [campaign, mutate.campaign],
-    [matches, mutate.matches],
-  ] as const) {
-    if (!sql) continue;
-    const writable = new Database(file);
-    writable.exec(sql);
-    writable.close();
-  }
+  copyDatabase(paths.campaignPath, campaign, mutate.campaign);
+  copyDatabase(paths.matchPath, matches, mutate.matches);
   const { report } = await rehearseCutover({
     copiesOnly: true,
     writersStopped: true,

@@ -15,17 +15,6 @@ describe('useCustomizerStore', () => {
     });
   });
 
-  describe('Initial State', () => {
-    it('should have default auto-mode settings', () => {
-      const { result } = renderHook(() => useCustomizerStore());
-      expect(result.current.autoModeSettings).toEqual({
-        autoFillUnhittables: false,
-        autoCompact: false,
-        autoSort: false,
-      });
-    });
-  });
-
   describe('Auto-Mode Settings', () => {
     it('should toggle autoFillUnhittables', () => {
       const { result } = renderHook(() => useCustomizerStore());

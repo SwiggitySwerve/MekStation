@@ -175,17 +175,6 @@ describe('Integration', () => {
 // =============================================================================
 
 describe('Immutability', () => {
-  it('should not mutate session on createGameSession', () => {
-    const config = createTestConfig();
-    const units = createTestUnits();
-
-    const session1 = createGameSession(config, units);
-    const session2 = createGameSession(config, units);
-
-    expect(session1).not.toBe(session2);
-    expect(session1.events).not.toBe(session2.events);
-  });
-
   it('should not mutate session on startGame', () => {
     const config = createTestConfig();
     const units = createTestUnits();

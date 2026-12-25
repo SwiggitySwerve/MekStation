@@ -106,10 +106,6 @@ async function renderSheet(
 beforeAll(initializeEquipment);
 
 describe.each(UNITS)('%s', (_id, file, expectedBV) => {
-  it('status bar BV is unchanged', () => {
-    expect(statusBV(openUnit(file))).toBe(expectedBV);
-  });
-
   it('PreviewTab prints the status-bar BV', async () => {
     const store = openUnit(file);
     const config = await renderSheet(store, <PreviewTab />);

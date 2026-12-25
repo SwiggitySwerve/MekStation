@@ -193,7 +193,7 @@ describe('desktop data import', () => {
       canceled: false,
       filePaths: [path.join(mine, 'import-backups', backups[0])],
     });
-    (await confirmAndRestart()).finishPageData(null);
+    await (await confirmAndRestart()).finishPageData(null);
     expect(units(mine)).toEqual([{ id: 'locust' }]);
   });
 

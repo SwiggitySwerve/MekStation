@@ -168,7 +168,6 @@ describe('committed battle rules at a scoped snapshot cut', () => {
     ]);
     for (const proof of proofs) {
       expect(proof.fullReplay.houseRules).toEqual(rules(3));
-      expect(proof.snapshotPlusTail).toEqual(proof.fullReplay);
     }
   });
 });

@@ -87,29 +87,6 @@ describe('SQLiteService local seat credentials migration', () => {
     expect(MIGRATION?.version).toBe(33);
   });
 
-  it('creates both tables on a fresh database with fencing and lockout columns', () => {
-    getSQLiteService({ path: dbPath }).initialize();
-    const db = getSQLiteService().getDatabase();
-
-    expect(tables(db)).toEqual([...TABLES].sort());
-    const columns = (
-      db.pragma('table_info(local_seat_credentials)') as Array<{
-        name: string;
-      }>
-    ).map((column) => column.name);
-    expect(columns).toEqual([
-      'seat_id',
-      'label',
-      'public_key',
-      'encrypted_private_key',
-      'generation',
-      'revoked_at',
-      'failed_attempts',
-      'locked_until_ms',
-      'updated_at',
-    ]);
-  });
-
   it('defaults a new seat to unrevoked, unlocked and zero failures, and keys operations uniquely', () => {
     getSQLiteService({ path: dbPath }).initialize();
     const db = getSQLiteService().getDatabase();

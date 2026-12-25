@@ -1,7 +1,7 @@
-import type { IForceOperationResult } from '@/services/forces/ForceRepository';
+import type { IForceOperationResult } from '@/services/forces/ForceRepository.types';
 import type { IForce } from '@/types/force';
 
-import { findAssignmentForce } from '@/services/forces/ForceService.utils';
+import { getForceRepository } from '@/services/forces/ForceRepository';
 import { logger } from '@/utils/logger';
 
 export type ForceChangeResponse = IForceOperationResult & {
@@ -17,7 +17,7 @@ export function withChangedForces(
   try {
     const forces = new Map<string, IForce>();
     for (const assignmentId of assignmentIds) {
-      const force = findAssignmentForce(assignmentId);
+      const force = getForceRepository().getForceByAssignmentId(assignmentId);
       if (force) forces.set(force.id, force);
     }
     return { ...result, forces: [...forces.values()] };

@@ -13,7 +13,7 @@ import { GameSide } from '@/types/gameplay';
 
 import type { HexMapDisplayProps } from './HexMapDisplay.types';
 
-import { useBattleSurface, BattleOutlet } from '../compactBattle/BattleSurface';
+import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { isTokenVisibleToViewer } from '../fogVisibility';
 import sightStyles from '../overlays/LineOfSightArea.module.css';
 import { BOARD_SURROUND_BACKDROP } from './HexMapDisplay.boardSurroundLayer';
@@ -154,6 +154,18 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
     props.mission,
   );
 
+  // Stamped on both the container and the projection layer.
+  const frameAttributes = {
+    'data-tactical-projection-frame-source': tacticalProjectionFrameSource,
+    'data-tactical-projection-frame-hex-count': tacticalProjectionFrameHexCount,
+    'data-tactical-projection-missing-hexes':
+      tacticalProjectionMissingHexKeys.length > 0
+        ? tacticalProjectionMissingHexKeys.join('|')
+        : undefined,
+    'data-tactical-projection-coverage-status':
+      tacticalProjectionMissingHexKeys.length > 0 ? 'partial' : 'complete',
+  };
+
   return (
     <BoardProjectionProvider
       interaction={interaction}
@@ -166,18 +178,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
         data-testid="hex-map-container"
         data-screen-shake-active={screenShake.isShaking ? 'true' : undefined}
         data-screen-shake-transform={screenShake.transform}
-        data-tactical-projection-frame-source={tacticalProjectionFrameSource}
-        data-tactical-projection-frame-hex-count={
-          tacticalProjectionFrameHexCount
-        }
-        data-tactical-projection-missing-hexes={
-          tacticalProjectionMissingHexKeys.length > 0
-            ? tacticalProjectionMissingHexKeys.join('|')
-            : undefined
-        }
-        data-tactical-projection-coverage-status={
-          tacticalProjectionMissingHexKeys.length > 0 ? 'partial' : 'complete'
-        }
+        {...frameAttributes}
         // The surround paints to the horizon; this dark backdrop only shows
         // before the first measure, never a pale blank band.
         style={{
@@ -248,22 +249,7 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
               data-testid="map-projection-layer"
               data-projection-mode={interaction.projectionMode}
               data-isometric-rotation-step={interaction.isometricRotationStep}
-              data-tactical-projection-frame-source={
-                tacticalProjectionFrameSource
-              }
-              data-tactical-projection-frame-hex-count={
-                tacticalProjectionFrameHexCount
-              }
-              data-tactical-projection-missing-hexes={
-                tacticalProjectionMissingHexKeys.length > 0
-                  ? tacticalProjectionMissingHexKeys.join('|')
-                  : undefined
-              }
-              data-tactical-projection-coverage-status={
-                tacticalProjectionMissingHexKeys.length > 0
-                  ? 'partial'
-                  : 'complete'
-              }
+              {...frameAttributes}
               transform={projectionTransform}
             >
               <MapSurround
@@ -347,9 +333,6 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
                   combatProjectionValidTargetUnitIds={
                     combatProjectionValidTargetUnitIds
                   }
-                  isometricOcclusionInfoByUnit={
-                    isometricTerrainOcclusionInfoByUnit
-                  }
                   tacticalMapProjectionLookup={tacticalMapProjectionLookup}
                 />
               )}
@@ -405,8 +388,6 @@ function HexMapBoard(props: HexMapDisplayProps): React.ReactElement {
             hoverTerrainInfo={hoverTerrainInfo}
             hoverProjectionInfo={hoverProjectionInfo}
             hoverIsometricOccluderInfo={hoverIsometricOccluderInfo}
-            mpLegend={mpLegend}
-            onMovementModeSelect={onMovementModeSelect}
           />
         )}
         <MapLegends

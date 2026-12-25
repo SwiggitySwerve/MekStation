@@ -113,11 +113,6 @@ function renderSpectator(
 }
 
 describe('NetworkedGameSurface — spectator mode', () => {
-  it('renders the mirror session board', () => {
-    renderSpectator();
-    expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument();
-  });
-
   it('shows a spectator why the match is paused', () => {
     renderSpectator({
       reason: 'opponent-fault',

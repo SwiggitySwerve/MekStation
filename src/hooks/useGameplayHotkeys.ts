@@ -69,7 +69,7 @@ type GameplayHotkeyHandler = (
   context: GameplayHotkeyContext,
 ) => boolean;
 
-const PAN_DIRECTION_BY_KEY: Readonly<Record<string, PanDirection>> = {
+export const PAN_DIRECTION_BY_KEY: Readonly<Record<string, PanDirection>> = {
   w: 'up',
   W: 'up',
   ArrowUp: 'up',
@@ -85,14 +85,14 @@ const PAN_DIRECTION_BY_KEY: Readonly<Record<string, PanDirection>> = {
   ArrowRight: 'right',
 };
 
-const ZOOM_BY_KEY: Readonly<Record<string, 'in' | 'out'>> = {
+export const ZOOM_BY_KEY: Readonly<Record<string, 'in' | 'out'>> = {
   '+': 'in',
   '=': 'in',
   '-': 'out',
   _: 'out',
 };
 
-const TOGGLE_BY_KEY: Readonly<
+export const TOGGLE_BY_KEY: Readonly<
   Record<string, (context: GameplayHotkeyContext) => void>
 > = {
   m: (context) => context.onToggleMinimap(),

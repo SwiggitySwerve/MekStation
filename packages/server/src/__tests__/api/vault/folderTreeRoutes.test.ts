@@ -2,50 +2,23 @@
  * Folders inside folders, through the folder routes against a real SQLite
  * database: making, moving, refused moves and deleting.
  */
-import type { NextApiRequest, NextApiResponse } from 'next';
-
-import fs from 'fs';
-import { createMocks, type RequestMethod } from 'node-mocks-http';
-import path from 'path';
 
 import foldersHandler from '@/pages/api/vault/folders';
 import folderHandler from '@/pages/api/vault/folders/[id]';
 import itemsHandler from '@/pages/api/vault/folders/[id]/items';
 import shareHandler from '@/pages/api/vault/folders/[id]/share';
 import bulkHandler from '@/pages/api/vault/permissions/bulk';
-import {
-  getSQLiteService,
-  resetSQLiteService,
-} from '@/services/persistence/SQLiteService';
 import { getPermissionService } from '@/services/vault/PermissionService';
 import { getVaultService } from '@/services/vault/VaultService';
 
+import {
+  call,
+  closeTestDb,
+  itemIds,
+  openTestDb,
+} from '../databaseRoutes.test-helpers';
+
 const TEST_DB_PATH = './data/test-folder-tree-routes.db';
-
-function removeTestDb(): void {
-  for (const suffix of ['', '-wal', '-shm']) {
-    const file = `${TEST_DB_PATH}${suffix}`;
-    if (fs.existsSync(file)) fs.unlinkSync(file);
-  }
-}
-
-async function call(
-  handler: (req: NextApiRequest, res: NextApiResponse) => unknown,
-  method: RequestMethod,
-  query: Record<string, string> = {},
-  body?: Record<string, unknown>,
-) {
-  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-    method,
-    query,
-    body,
-  });
-  await handler(req, res);
-  return {
-    status: res._getStatusCode(),
-    body: JSON.parse(res._getData() as string) as Record<string, unknown>,
-  };
-}
 
 async function make(name: string, parentId?: string): Promise<string> {
   const made = await call(
@@ -69,26 +42,15 @@ async function parentOf(id: string): Promise<unknown> {
   return (got.body.folder as { parentId: unknown }).parentId;
 }
 
-async function itemIds(id: string): Promise<string[]> {
-  const listed = await call(itemsHandler, 'GET', { id });
-  return (listed.body.items as Array<{ itemId: string }>).map(
-    (item) => item.itemId,
-  );
-}
-
 const folderCount = async (): Promise<number> =>
   (await call(foldersHandler, 'GET')).body.total as number;
 
 beforeAll(() => {
-  removeTestDb();
-  fs.mkdirSync(path.dirname(TEST_DB_PATH), { recursive: true });
-  resetSQLiteService();
-  getSQLiteService({ path: TEST_DB_PATH }).initialize();
+  openTestDb(TEST_DB_PATH);
 });
 
 afterAll(() => {
-  resetSQLiteService();
-  removeTestDb();
+  closeTestDb(TEST_DB_PATH);
 });
 
 describe('folders inside folders', () => {

@@ -29,13 +29,6 @@ import {
 import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sourceArmor';
 import { getSupportArmorBarRating } from '@/utils/construction/vehicle/armor';
 
-/** Single-owner patchwork check shared across aerospace armor actions. */
-function isPatchworkAerospaceArmor(
-  state: Pick<AerospaceStore, 'armorType' | 'armorTypeByArc'>,
-): boolean {
-  return isFwsArmorStatePatchwork(state);
-}
-
 /**
  * Resolve patchwork fighter armor tonnage through the single pinned-Java owner
  * (`projectAerospaceEditorMassDocument` -> `resolveAerospaceSourceArmor`,
@@ -64,7 +57,7 @@ function resolvePatchworkAerospaceArmorTonnage(
 function resolveUniformAerospaceMaxArmorTonnage(
   state: AerospaceStore,
 ): number | undefined {
-  if (isPatchworkAerospaceArmor(state)) return undefined;
+  if (isFwsArmorStatePatchwork(state)) return undefined;
   if (state.aerospaceSubType === AerospaceSubType.SMALL_CRAFT) {
     // DSStructureTab.java:355-363: SmallCraft max armor tonnage depends on SI/motionType, not armorType.
     return undefined;
@@ -88,7 +81,7 @@ function resolveUniformAerospaceMaxArmorTonnage(
 function createAutoAllocatedAerospaceArmorPatch(
   state: AerospaceStore,
 ): Partial<AerospaceStore> {
-  if (isPatchworkAerospaceArmor(state)) {
+  if (isFwsArmorStatePatchwork(state)) {
     return state;
   }
   if (state.isFixedWingSupport) {
@@ -232,7 +225,7 @@ export function createAerospaceArmorActions(
     setArmorTonnage: (tonnage) => {
       if (!Number.isFinite(tonnage)) return;
       set((state) => {
-        if (isPatchworkAerospaceArmor(state)) return state;
+        if (isFwsArmorStatePatchwork(state)) return state;
         return modifiedPatch({ armorTonnage: Math.max(0, tonnage) || 0 });
       });
     },
@@ -243,7 +236,7 @@ export function createAerospaceArmorActions(
           ...state.armorAllocation,
           [arc]: Math.max(0, points),
         };
-        const patchworkTonnage = isPatchworkAerospaceArmor(state)
+        const patchworkTonnage = isFwsArmorStatePatchwork(state)
           ? resolvePatchworkAerospaceArmorTonnage(state, armorAllocation)
           : undefined;
         return modifiedPatch({
@@ -261,7 +254,7 @@ export function createAerospaceArmorActions(
         const armorAllocation = createEmptyAerospaceArmorAllocation();
         return modifiedPatch({
           armorAllocation,
-          ...(isPatchworkAerospaceArmor(state)
+          ...(isFwsArmorStatePatchwork(state)
             ? {
                 armorTonnage:
                   resolvePatchworkAerospaceArmorTonnage(

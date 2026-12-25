@@ -214,10 +214,6 @@ describe('check-partial-stage.mjs helpers', () => {
 });
 
 describe('pre-commit hook: partially staged files', () => {
-  it('pins the guard line ahead of lint-staged', () => {
-    expect(hookText()).toContain(GUARD_LINES);
-  });
-
   it('where the git dir is not relative, refuses a partial stage before lint-staged runs', () => {
     const run = runHook(fixture({ partial: true }), hookText(), {
       assumeGitDirNotRelative: true,

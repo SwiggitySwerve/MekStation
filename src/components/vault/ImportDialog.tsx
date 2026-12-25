@@ -4,9 +4,13 @@
  * Dialog for importing bundles with preview, conflict resolution, and results.
  */
 
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 
-import type { IImportConflict, IImportHandlers } from '@/types/vault';
+import type {
+  IImportConflict,
+  IImportHandlers,
+  IImportResult,
+} from '@/types/vault';
 
 import { Button, Dialog, Notice } from '@/components/ui';
 import { useVaultImport } from '@/hooks/useVaultImport';
@@ -56,41 +60,45 @@ export function ImportDialog<T>({
     reset,
   } = useVaultImport();
 
-  const handleImport = useCallback(async () => {
-    const importResult = await importFile<T>(handlers);
-    if (importResult.success) {
-      onImportComplete?.(importResult.data.importedCount);
-    }
-  }, [importFile, handlers, onImportComplete]);
+  // A parent may close the dialog without its buttons, so each closing clears it.
+  useEffect(() => {
+    if (!isOpen) reset();
+  }, [isOpen, reset]);
 
-  const handleResolveConflicts = useCallback(
-    async (resolutions: IImportConflict[]) => {
-      const importResult = await resolveConflicts<T>(resolutions, handlers);
-      if (importResult.success) {
+  // A result that still lists conflicts is a question, not a finished import.
+  const reportImport = useCallback(
+    (importResult: IImportResult) => {
+      if (importResult.success && !importResult.data.conflicts?.length) {
         onImportComplete?.(importResult.data.importedCount);
       }
     },
-    [resolveConflicts, handlers, onImportComplete],
+    [onImportComplete],
   );
 
-  const handleClose = useCallback(() => {
-    reset();
-    onClose();
-  }, [reset, onClose]);
+  const handleImport = useCallback(async () => {
+    reportImport(await importFile<T>(handlers));
+  }, [importFile, handlers, reportImport]);
+
+  const handleResolveConflicts = useCallback(
+    async (resolutions: IImportConflict[]) => {
+      reportImport(await resolveConflicts<T>(resolutions, handlers));
+    },
+    [resolveConflicts, handlers, reportImport],
+  );
 
   // Only the buttons close it, never Escape or the backdrop.
   return (
     <Dialog
       isOpen={isOpen}
-      onClose={handleClose}
+      onClose={onClose}
       preventClose
       hideCloseButton
       title="Import Bundle"
       footer={
         step === 'idle' || step === 'preview' ? (
-          <Button onClick={handleClose}>Cancel</Button>
+          <Button onClick={onClose}>Cancel</Button>
         ) : step === 'complete' ? (
-          <Button variant="primary" onClick={handleClose}>
+          <Button variant="primary" onClick={onClose}>
             Done
           </Button>
         ) : undefined

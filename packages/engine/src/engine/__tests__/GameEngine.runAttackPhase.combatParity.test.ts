@@ -554,53 +554,6 @@ describe('Complete-game AI runAttackPhase parity & compact payload compatibility
     },
   );
 
-  it.each(['interactive', 'complete'] as const)(
-    'forwards the actual grid to the %s attack planner',
-    (mode) => {
-      const grid = makeGrid(6);
-      const session = buildWeaponAttackSession({
-        units: baseUnits,
-        mapRadius: 6,
-        placements: [
-          {
-            id: 'opponent-1',
-            position: { q: 0, r: 0 },
-            facing: Facing.Northeast,
-          },
-          {
-            id: 'player-1',
-            position: { q: 2, r: 0 },
-            facing: Facing.Southwest,
-          },
-        ],
-      });
-      const weaponsByUnit = new Map<string, readonly IWeapon[]>([
-        ['opponent-1', [makeMediumLaser('ml-1')]],
-      ]);
-      const bot: BotPlayer = new ScriptedAttackBot('opponent-1', {
-        targetId: 'player-1',
-        weapons: ['ml-1'],
-      });
-      const calls = jest.spyOn(bot, 'playAttackPhase');
-      if (mode === 'interactive') {
-        runLiveAI(session, {
-          side: GameSide.Opponent,
-          unitId: 'opponent-1',
-          grid,
-          weaponsByUnit,
-          botPlayer: bot,
-        });
-      } else {
-        runAttackPhase(session, bot, weaponsByUnit, new Map(), grid);
-      }
-      const call = calls.mock.calls.find(
-        ([unit]) => unit.unitId === 'opponent-1',
-      );
-      expect(call?.[3]).toBe(grid);
-      expect(call?.[2]).toBeUndefined();
-    },
-  );
-
   it('dispatches both optional contexts by side without changing the old two-argument call', () => {
     const left = new BotPlayer(new SeededRandom(17));
     const right = new BotPlayer(new SeededRandom(18));

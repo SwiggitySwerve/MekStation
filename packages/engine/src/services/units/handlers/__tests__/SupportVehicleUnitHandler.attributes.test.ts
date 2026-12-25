@@ -107,6 +107,14 @@ describe('SupportVehicleUnitHandler', () => {
       expect(result.data?.unit?.engineTechRating).toBe(expected);
     });
 
+    it('keeps armor tech rating A from the armortechrating tag', () => {
+      const result = handler.parse(
+        createMockBlkDocument({ rawTags: { armortechrating: '0' } }),
+      );
+
+      expect(result.data?.unit?.armorTechRating).toBe(0);
+    });
+
     it('should default tech ratings to 5', () => {
       const doc = createMockBlkDocument({
         rawTags: {},

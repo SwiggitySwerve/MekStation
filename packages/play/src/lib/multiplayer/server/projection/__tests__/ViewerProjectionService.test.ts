@@ -520,9 +520,6 @@ describe('viewer projection service', function () {
       expect(existing.message).toBe('Authorization refused');
       expect(absent.message).toBe('Authorization refused');
       expect(JSON.stringify(existing)).toBe(JSON.stringify(absent));
-      expect(JSON.stringify(existing.toJSON())).toBe(
-        JSON.stringify(absent.toJSON()),
-      );
       expect(journal.readStreamCalls).toBe(0);
     });
   });
@@ -645,11 +642,9 @@ describe('viewer projection service', function () {
         commandId: 'cmd-fail-boom',
       });
       const viewer = await resolveViewer(PLAYER_ROW);
-      let captured: IViewerSafeProjection | undefined;
-      const error = await expectProjectionError(async function () {
-        captured = await service.project(viewer, requestFor(SESSION_ID));
+      const error = await expectProjectionError(function () {
+        return service.project(viewer, requestFor(SESSION_ID));
       });
-      expect(captured).toBeUndefined();
       expect(error.code).toBe('projection-failed');
       expect(error.message).toBe(VIEWER_PROJECTION_MESSAGES.projectionFailed);
       const errorJson = JSON.stringify(error);
@@ -680,11 +675,9 @@ describe('viewer projection service', function () {
         commandId: 'cmd-fail-undecided',
       });
       const viewer = await resolveViewer(PLAYER_ROW);
-      let captured: IViewerSafeProjection | undefined;
-      const error = await expectProjectionError(async function () {
-        captured = await service.project(viewer, requestFor(SESSION_ID));
+      const error = await expectProjectionError(function () {
+        return service.project(viewer, requestFor(SESSION_ID));
       });
-      expect(captured).toBeUndefined();
       expect(error.code).toBe('projection-failed');
       const errorJson = JSON.stringify(error);
       expect(errorJson).not.toContain('UNDECIDED-PAYLOAD-FRAGMENT');

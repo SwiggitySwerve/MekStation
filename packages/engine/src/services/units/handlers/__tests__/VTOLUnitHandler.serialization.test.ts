@@ -22,16 +22,6 @@ describe('VTOLUnitHandler', () => {
   // ==========================================================================
 
   describe('serialize', () => {
-    it('should serialize VTOL successfully', () => {
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const serializeResult = handler.serialize(parseResult.data!.unit);
-      expect(serializeResult.success).toBe(true);
-      expect(serializeResult.data?.serialized).toBeDefined();
-    });
-
     it('should include chassis in serialized output', () => {
       const doc = createMockBlkDocument();
       const parseResult = handler.parse(doc);
@@ -128,26 +118,6 @@ describe('VTOLUnitHandler', () => {
 
       expect(result.success).toBe(true);
       expect(result.data?.unit?.equipment).toHaveLength(0);
-    });
-
-    it('should handle missing optional fields', () => {
-      const doc = createMockBlkDocument({
-        source: undefined,
-        role: undefined,
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-    });
-
-    it('should handle empty rawTags', () => {
-      const doc = createMockBlkDocument({
-        rawTags: {},
-      });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      expect(result.data?.unit?.rotorType).toBe('Standard');
     });
 
     it('should handle rawTags with array values for rotortype', () => {

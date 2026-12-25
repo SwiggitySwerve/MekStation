@@ -27,14 +27,12 @@ export interface AttackEffectsLayerProps {
   readonly events: readonly IGameEvent[];
   readonly tokens: readonly IUnitToken[];
   readonly mapId: string;
-  readonly testId?: string;
 }
 
 export function AttackEffectsLayer({
   events,
   tokens,
   mapId,
-  testId = 'attack-effects-layer',
 }: AttackEffectsLayerProps): React.ReactElement {
   const reducedMotion = usePrefersReducedMotion();
   // Tabletop endpoints sit on the lifted centre; legacy modes keep hexToPixel.
@@ -133,7 +131,7 @@ export function AttackEffectsLayer({
     <g
       pointerEvents="none"
       style={{ pointerEvents: 'none' }}
-      data-testid={testId}
+      data-testid="attack-effects-layer"
       data-map-id={mapId}
     >
       <AttackEffectStyles />

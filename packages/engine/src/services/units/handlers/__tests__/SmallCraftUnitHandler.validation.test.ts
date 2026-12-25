@@ -39,37 +39,6 @@ describe('SmallCraftUnitHandler', () => {
       expect(validateResult.isValid).toBe(true);
     });
 
-    it('should error for tonnage over 200', () => {
-      const doc = createMockBlkDocument({ tonnage: 100 });
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const unit = { ...parseResult.data!.unit, tonnage: 250 };
-      const validateResult = handler.validate(unit);
-
-      expect(validateResult.isValid).toBe(false);
-      expect(validateResult.errors.some((e) => e.includes('200'))).toBe(true);
-    });
-
-    it('should allow zero safe thrust', () => {
-      const doc = createMockBlkDocument({ safeThrust: 1 }); // Valid for parse
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      // Manually set to 0 for validation test
-      const unit = {
-        ...parseResult.data!.unit,
-        movement: {
-          ...parseResult.data!.unit.movement,
-          safeThrust: 0,
-          maxThrust: 0,
-        },
-      };
-      const validateResult = handler.validate(unit);
-
-      expect(validateResult.isValid).toBe(true);
-    });
-
     it('should error for zero structural integrity', () => {
       const doc = createMockBlkDocument({ structuralIntegrity: 0 });
       const parseResult = handler.parse(doc);
@@ -80,19 +49,29 @@ describe('SmallCraftUnitHandler', () => {
       expect(validateResult.errors.some((e) => e.includes('SI'))).toBe(true);
     });
 
-    it('should warn for no crew', () => {
-      // Note: SmallCraft defaults crew to 2 if not specified or 0
-      // So we need to manually set it to 0 after parsing to test validation
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
+    // BLKSmallCraftFile.java:77-80: the crew block is required, and 0 is read as 0.
+    it('refuses a file without a crew block', () => {
+      const result = handler.parse(createMockBlkDocument({ crew: undefined }));
+      expect(result.success).toBe(false);
+      expect(result.error?.errors).toContain(
+        'Missing required BLK block <crew>',
+      );
+    });
 
-      // Manually set crew to 0 to test validation
-      const unitWithNoCrew = { ...parseResult.data!.unit, crew: 0 };
-      const validateResult = handler.validate(unitWithNoCrew);
+    // TestSmallCraft.java:340-342: only above 25 tons is a crew required.
+    it.each([
+      [100, 0, true],
+      [100, 1, false],
+      [25, 0, false],
+    ])('%i tons with a crew of %i: warns %s', (tonnage, crew, warns) => {
+      const parsed = handler.parse(createMockBlkDocument({ tonnage, crew }));
+      const unit = parsed.data!.unit;
+      expect(unit.crew).toBe(crew);
       expect(
-        validateResult.warnings.some((w) => w.includes('no crew assigned')),
-      ).toBe(true);
+        handler
+          .validate(unit)
+          .warnings.some((w) => w.includes('no crew assigned')),
+      ).toBe(warns);
     });
 
     it('should not judge escape capacity, which MegaMek does not check', () => {

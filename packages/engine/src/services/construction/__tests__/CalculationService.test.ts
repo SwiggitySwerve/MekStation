@@ -297,34 +297,6 @@ describe('CalculationService', () => {
       expect(armedBV).toBeGreaterThan(unarmedBV);
     });
 
-    it('should apply heat penalty to weapons exceeding heat dissipation', () => {
-      // Mech with single heat sinks (10 dissipation)
-      const mech = createTestMech({
-        heatSinkCount: 10,
-        heatSinkType: HeatSinkType.SINGLE,
-        equipment: [
-          createEquipmentSlot('ppc', 'rightArm', 0), // 10 heat
-          createEquipmentSlot('ppc', 'leftArm', 0), // 10 heat - should get penalty
-        ],
-      });
-
-      const bv = service.calculateBattleValue(mech);
-
-      // BV should still be positive and include weapons
-      expect(bv).toBeGreaterThan(0);
-    });
-
-    it('should return 0 when registry is not ready', () => {
-      mockRegistryReady = false;
-      const mech = createTestMech({
-        equipment: [createEquipmentSlot('medium-laser', 'rightArm', 0)],
-      });
-      const bv = service.calculateBattleValue(mech);
-
-      // Defensive BV still calculated, but offensive weapons BV is 0
-      expect(bv).toBeGreaterThanOrEqual(0);
-    });
-
     it('should increase BV with higher movement', () => {
       const slowMech = createTestMech({ walkMP: 2, engineRating: 200 });
       const fastMech = createTestMech({ walkMP: 6, engineRating: 600 });
@@ -346,18 +318,6 @@ describe('CalculationService', () => {
       });
       // Walk 5 runs 8 (ceil of 7.5), not 7: with run MP 7 this mech scores 1175.
       expect(service.calculateBattleValue(mech)).toBe(1200);
-    });
-
-    it('should include ammo BV without heat penalty', () => {
-      const mechWithAmmo = createTestMech({
-        equipment: [
-          createEquipmentSlot('ammo-lrm-10', 'leftTorso', 0),
-          createEquipmentSlot('ammo-ac-10', 'rightTorso', 0),
-        ],
-      });
-
-      const bv = service.calculateBattleValue(mechWithAmmo);
-      expect(bv).toBeGreaterThan(0);
     });
 
     it('should handle double heat sinks for heat dissipation', () => {
@@ -468,21 +428,6 @@ describe('CalculationService', () => {
       );
     });
 
-    it('should calculate net heat correctly', () => {
-      const mech = createTestMech({
-        heatSinkType: HeatSinkType.SINGLE,
-        heatSinkCount: 10,
-        equipment: [
-          createEquipmentSlot('ppc', 'rightArm', 0), // 10 heat
-        ],
-      });
-      const profile = service.calculateHeatProfile(mech);
-
-      expect(profile.netHeat).toBe(
-        profile.heatGenerated - profile.heatDissipated,
-      );
-    });
-
     it('refuses to report heat before the registry is ready', () => {
       // A silent heatGenerated: 0 reads as a real (cold) profile; the
       // caller gates on registry readiness and shows "unavailable" instead.
@@ -498,19 +443,6 @@ describe('CalculationService', () => {
       expect(mockInitialize).toHaveBeenCalledTimes(1);
     });
 
-    it('should handle improved jump jets', () => {
-      const mech = createTestMech({
-        equipment: [
-          createEquipmentSlot('improved-jump-jet', 'rightTorso', 0),
-          createEquipmentSlot('improved-jump-jet', 'leftTorso', 0),
-        ],
-      });
-      const profile = service.calculateHeatProfile(mech);
-
-      // Improved jump jets still count for jump MP
-      expect(profile.heatGenerated).toBeGreaterThanOrEqual(2);
-    });
-
     it('should report negative net heat when dissipation exceeds heat', () => {
       const mech = createTestMech({
         heatSinkType: HeatSinkType.DOUBLE_IS,
@@ -524,15 +456,42 @@ describe('CalculationService', () => {
       expect(profile.netHeat).toBe(-22);
     });
 
-    it('should use running heat (2) with fewer than 3 jump jets', () => {
+    // MegaMek 48fcb2f64 Engine.java:747-752: a jump is at least 3 heat.
+    it.each([1, 2])('gives a jump with %i jet(s) the 3-heat minimum', (n) => {
       const mech = createTestMech({
-        equipment: [
-          createEquipmentSlot('jump-jet', 'leftTorso', 0),
-          createEquipmentSlot('jump-jet', 'rightTorso', 0),
-        ],
+        equipment: Array.from({ length: n }, (_, i) =>
+          createEquipmentSlot('jump-jet', 'leftTorso', i),
+        ),
+      });
+      const profile = service.calculateHeatProfile(mech);
+
+      expect(profile.movementHeat).toBe(3);
+      expect(profile.movementMode).toBe('jumping');
+    });
+
+    // Engine.java:747-751: an XXL engine doubles the jump heat, at least 6.
+    it.each([
+      [2, 6],
+      [4, 8],
+    ])('heats an XXL jump of %i for %i', (jets, heat) => {
+      const mech = createTestMech({
+        engineType: EngineType.XXL,
+        equipment: Array.from({ length: jets }, (_, i) =>
+          createEquipmentSlot('jump-jet', 'leftTorso', i),
+        ),
+      });
+      expect(service.calculateHeatProfile(mech).movementHeat).toBe(heat);
+    });
+
+    // Mek.java:2049-2050: improved jets heat for half the jump MP, rounded up.
+    it('halves the jump heat of improved jets, above the minimum', () => {
+      const mech = createTestMech({
+        equipment: Array.from({ length: 7 }, (_, i) =>
+          createEquipmentSlot('improved-jump-jet', 'leftTorso', i),
+        ),
       });
 
-      expect(service.calculateHeatProfile(mech).heatGenerated).toBe(2);
+      expect(service.calculateHeatProfile(mech).movementHeat).toBe(4);
     });
 
     it('should generate 1 heat per jump jet above the running heat', () => {

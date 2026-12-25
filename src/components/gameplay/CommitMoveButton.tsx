@@ -42,8 +42,6 @@ export interface CommitMoveButtonProps {
   jumpHexes?: number;
   /** Callback to fire when the player commits */
   onCommit: () => void;
-  /** Optional className */
-  className?: string;
 }
 
 export function CommitMoveButton({
@@ -59,7 +57,6 @@ export function CommitMoveButton({
   elevationCost,
   jumpHexes,
   onCommit,
-  className = '',
 }: CommitMoveButtonProps): React.ReactElement {
   const buttonClasses = ready
     ? 'cursor-pointer bg-accent text-on-accent hover:bg-accent-hover focus:ring-accent'
@@ -73,7 +70,7 @@ export function CommitMoveButton({
 
   return (
     <div
-      className={`flex flex-col gap-2 ${className}`}
+      className="flex flex-col gap-2"
       data-testid="commit-move-button-wrapper"
     >
       <MovementHeatPreview

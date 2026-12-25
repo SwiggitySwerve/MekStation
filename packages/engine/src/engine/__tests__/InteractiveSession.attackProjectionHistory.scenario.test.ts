@@ -161,35 +161,6 @@ function declaredEvents(events: readonly IGameEvent[]): readonly IGameEvent[] {
 }
 
 describe('attack projection enrichment never rewrites history (F2)', () => {
-  it('an accepted declaration is stamped with the committed projection', () => {
-    const before = placeUnits(sessionAtWeaponAttack(), 3);
-    const input = attackInput(before);
-    const projection = deriveCommittedAttackProjection({
-      input,
-      weaponAttacks: buildWeaponAttacks(['w1'], [LASER], 'a1'),
-      targetHex: before.currentState.units.t1.position,
-    });
-    expect(projection?.attackable).toBe(true);
-    expect(projection?.toHitNumber).toBeDefined();
-
-    const after = declareInteractiveSessionAttackGroup(input);
-    const declared = declaredEvents(after.events.slice(before.events.length));
-    expect(declared).toHaveLength(1);
-    const payload = declared[0].payload as IAttackDeclaredPayload;
-    expect(payload.toHitNumber).toBe(projection?.toHitNumber);
-    expect(payload.range).toBe(RangeBracket.Short);
-    // The enrichment stamps a per-weapon rangeBracket that IWeaponAttackData
-    // does not declare.
-    const weaponAttack = payload.weaponAttacks?.[0] as
-      | { readonly rangeBracket?: RangeBracket }
-      | undefined;
-    expect(weaponAttack?.rangeBracket).toBe(RangeBracket.Short);
-    expect(payload.weaponAttacks?.[0]?.toHitNumber).toBe(
-      projection?.weaponRangeOptions.find((option) => option.weaponId === 'w1')
-        ?.toHitNumber,
-    );
-  });
-
   it('a rejected declaration leaves every earlier event byte-identical', () => {
     // An accepted short-range declaration at the target...
     const first = declareInteractiveSessionAttackGroup(

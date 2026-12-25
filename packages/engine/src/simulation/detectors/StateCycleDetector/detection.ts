@@ -126,6 +126,11 @@ export class StateCycleDetector {
       state,
     );
 
+    // No matching turn behind this one, so any earlier cycle is over.
+    if (cycleCount === 0) {
+      state.anomalyTriggered = false;
+    }
+
     if (this.shouldCreateCycleAnomaly(cycleCount, state, threshold)) {
       const anomaly = this.createAnomaly(
         event,

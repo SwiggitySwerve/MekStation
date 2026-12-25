@@ -88,7 +88,6 @@ export function useGameplayLayoutControls({
     () => setHelpOpen((visible) => !visible),
     [],
   );
-  const handleEscape = useCallback(() => setHelpOpen(false), []);
   const handleCloseHelp = useCallback(() => setHelpOpen(false), []);
 
   const handleTokenClick = useCallback(
@@ -148,7 +147,7 @@ export function useGameplayLayoutControls({
     onToggleArcs: toggleArcs,
     onToggleLOS: toggleLOS,
     onToggleHelp: handleToggleHelp,
-    onEscape: handleEscape,
+    onEscape: handleCloseHelp,
     modalOpen: helpOpen,
     enabled: mapInteraction !== null,
     boardHotkeysEnabled: svgBoardVisible,

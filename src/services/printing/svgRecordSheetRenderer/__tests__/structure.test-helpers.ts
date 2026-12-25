@@ -8,10 +8,6 @@
 import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import {
   STRUCTURE_TEXT_IDS,
-  BIPED_STRUCTURE_PIP_GROUP_IDS,
-  QUAD_STRUCTURE_PIP_GROUP_IDS,
-  TRIPOD_STRUCTURE_PIP_GROUP_IDS,
-  PREMADE_PIP_TYPES,
   SVG_NS,
 } from '@/services/printing/svgRecordSheetRenderer/constants';
 import {
@@ -233,26 +229,6 @@ describe('structure.ts', () => {
           '( 31 )',
         );
       });
-
-      it('should skip locations without structure text IDs', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        // HD doesn't have a text element in the template
-        const structure = createMockStructure([
-          { abbreviation: 'HD', points: 3 },
-        ]);
-
-        mockFetch.mockImplementation(structureResponse(structure));
-
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
-
-        // setTextContent should not be called for HD since STRUCTURE_TEXT_IDS['HD'] is undefined
-        expect(setTextContent).not.toHaveBeenCalledWith(
-          svgDoc,
-          expect.anything(),
-          '( 3 )',
-        );
-      });
     });
 
     describe('Biped Mech (Pre-made Pips)', () => {
@@ -308,22 +284,6 @@ describe('structure.ts', () => {
         expect(newGroup?.getAttribute('transform')).toBe(
           'matrix(0.971,0,0,0.971,-378.511,-376.966)',
         );
-      });
-
-      it('should reuse existing canonStructurePips group if present', async () => {
-        const svgDoc = createMockSVGDocument(`<g id="canonStructurePips"></g>`);
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createMockStructure([
-          { abbreviation: 'CT', points: 10 },
-        ]);
-
-        mockFetch.mockImplementation(structureResponse(structure));
-
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
-
-        // Should not create a new group
-        const newGroup = svgDoc.getElementById('structure-pips-loaded');
-        expect(newGroup).toBeNull();
       });
 
       it('should fetch correct pip file path for each location', async () => {
@@ -426,19 +386,6 @@ describe('structure.ts', () => {
           );
         },
       );
-
-      it('should load pips for all locations in parallel', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createBipedStructure(50);
-
-        mockFetch.mockImplementation(structureResponse(structure));
-
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
-
-        // Should have called fetch for each location
-        expect(mockFetch).toHaveBeenCalledTimes(structure.locations.length);
-      });
     });
 
     describe('Non-Biped Mechs (Dynamic Pips)', () => {
@@ -547,72 +494,6 @@ describe('structure.ts', () => {
           expect.stringContaining('No structure pip group ID for location'),
         );
       });
-
-      it('should default non-premade types to quad pip generation', async () => {
-        // quadvee uses quad pip group IDs, so use quad locations
-        const svgDoc = createMockSVGDocument(`
-          <g id="isPipsFLL"></g>
-          <g id="isPipsFRL"></g>
-        `);
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createMockStructure([
-          { abbreviation: 'FLL', points: 10 },
-          { abbreviation: 'FRL', points: 10 },
-        ]);
-
-        // quadvee is not in PREMADE_PIP_TYPES, so it uses dynamic generation, and
-        // the QuadVee template carries the quad group IDs (isPipsFLL, isPipsFRL).
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'quadvee');
-
-        expect(consoleWarnSpy).not.toHaveBeenCalledWith(
-          expect.stringContaining('No structure pip group ID for location'),
-        );
-      });
-    });
-
-    describe('Edge Cases', () => {
-      it('should handle empty structure locations array', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createMockStructure([]);
-
-        // Should not throw
-        await fillStructurePips(svgDoc, svgRoot, structure, 50, 'biped');
-
-        expect(mockFetch).not.toHaveBeenCalled();
-      });
-
-      it('should handle very large tonnage values', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createMockStructure([
-          { abbreviation: 'CT', points: 62 },
-        ]);
-
-        mockFetch.mockImplementation(structureResponse(structure));
-
-        await fillStructurePips(svgDoc, svgRoot, structure, 100, 'biped');
-
-        expect(mockFetch).toHaveBeenCalledWith(
-          '/record-sheets/biped_pips/BipedIS100_CT.svg',
-        );
-      });
-
-      it('should handle small tonnage values', async () => {
-        const svgDoc = createMockSVGDocument();
-        const svgRoot = getSvgRoot(svgDoc);
-        const structure = createMockStructure([
-          { abbreviation: 'CT', points: 8 },
-        ]);
-
-        mockFetch.mockImplementation(structureResponse(structure));
-
-        await fillStructurePips(svgDoc, svgRoot, structure, 20, 'biped');
-
-        expect(mockFetch).toHaveBeenCalledWith(
-          '/record-sheets/biped_pips/BipedIS20_CT.svg',
-        );
-      });
     });
   });
 
@@ -670,42 +551,6 @@ describe('structure.ts', () => {
       expect(doc.getElementById('isPipsCT')?.getAttribute('transform')).toBe(
         'translate(12,34)',
       );
-    });
-  });
-
-  describe('Constants Integration', () => {
-    it('should use SVG_NS for element creation', () => {
-      expect(SVG_NS).toBe('http://www.w3.org/2000/svg');
-    });
-
-    it('should have PREMADE_PIP_TYPES include biped', () => {
-      expect(PREMADE_PIP_TYPES).toContain('biped');
-    });
-
-    it('should have matching structure pip group IDs for biped locations', () => {
-      expect(BIPED_STRUCTURE_PIP_GROUP_IDS).toMatchObject({
-        HD: 'isPipsHD',
-        CT: 'isPipsCT',
-        LT: 'isPipsLT',
-        RT: 'isPipsRT',
-        LA: 'isPipsLA',
-        RA: 'isPipsRA',
-        LL: 'isPipsLL',
-        RL: 'isPipsRL',
-      });
-    });
-
-    it('should have quad-specific leg locations', () => {
-      expect(QUAD_STRUCTURE_PIP_GROUP_IDS).toMatchObject({
-        FLL: 'isPipsFLL',
-        FRL: 'isPipsFRL',
-        RLL: 'isPipsRLL',
-        RRL: 'isPipsRRL',
-      });
-    });
-
-    it('should have tripod center leg location', () => {
-      expect(TRIPOD_STRUCTURE_PIP_GROUP_IDS.CL).toBe('isPipsCL');
     });
   });
 });

@@ -120,14 +120,14 @@ export function useMovementTween(
         return;
       }
 
-      frameId = scheduleAnimationFrame(tick);
+      frameId = window.requestAnimationFrame(tick);
     };
 
-    frameId = scheduleAnimationFrame(tick);
+    frameId = window.requestAnimationFrame(tick);
 
     return () => {
       cancelled = true;
-      if (frameId !== null) cancelScheduledAnimationFrame(frameId);
+      if (frameId !== null) window.cancelAnimationFrame(frameId);
     };
   }, [
     completionKey,
@@ -334,22 +334,4 @@ function movementFramesEqual(
     a.reducedMotion === b.reducedMotion &&
     a.mode === b.mode
   );
-}
-
-function scheduleAnimationFrame(callback: FrameRequestCallback): number {
-  if (typeof window !== 'undefined' && window.requestAnimationFrame) {
-    return window.requestAnimationFrame(callback);
-  }
-
-  const frameId = globalThis.setTimeout(() => callback(performance.now()), 16);
-  return typeof frameId === 'number' ? frameId : Number(frameId);
-}
-
-function cancelScheduledAnimationFrame(frameId: number): void {
-  if (typeof window !== 'undefined' && window.cancelAnimationFrame) {
-    window.cancelAnimationFrame(frameId);
-    return;
-  }
-
-  globalThis.clearTimeout(frameId);
 }

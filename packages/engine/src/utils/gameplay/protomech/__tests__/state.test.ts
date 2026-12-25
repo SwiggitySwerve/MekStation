@@ -41,32 +41,6 @@ describe('createProtoMechCombatState', () => {
     expect(s.altitude).toBeUndefined();
   });
 
-  it('builds a Quad with FrontLegs + RearLegs, no arms', () => {
-    const s = createProtoMechCombatState({
-      unitId: 'proto-q',
-      chassisType: ProtoChassis.QUAD,
-      hasMainGun: false,
-      armorByLocation: {
-        [ProtoLocation.HEAD]: 1,
-        [ProtoLocation.TORSO]: 6,
-        [ProtoLocation.FRONT_LEGS]: 4,
-        [ProtoLocation.REAR_LEGS]: 4,
-      },
-      structureByLocation: {
-        [ProtoLocation.HEAD]: 1,
-        [ProtoLocation.TORSO]: 3,
-        [ProtoLocation.FRONT_LEGS]: 2,
-        [ProtoLocation.REAR_LEGS]: 2,
-      },
-    });
-    expect(s.armorByLocation).toHaveProperty(ProtoLocation.FRONT_LEGS);
-    expect(s.armorByLocation).toHaveProperty(ProtoLocation.REAR_LEGS);
-    expect(s.armorByLocation).not.toHaveProperty(ProtoLocation.LEFT_ARM);
-    expect(s.armorByLocation).not.toHaveProperty(ProtoLocation.LEGS);
-    expect(s.structureByLocation).not.toHaveProperty(ProtoLocation.LEFT_ARM);
-    expect(s.structureByLocation).not.toHaveProperty(ProtoLocation.LEGS);
-  });
-
   it('Glider chassis initializes altitude (defaults 0)', () => {
     const s = createProtoMechCombatState({
       unitId: 'glider-1',

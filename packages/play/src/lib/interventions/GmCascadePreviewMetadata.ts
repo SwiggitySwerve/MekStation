@@ -5,6 +5,8 @@ import type {
 
 import { formatCBills } from '@/types/campaign/Money';
 
+import { isRecord, readString } from './gmInterventionHelpers';
+
 export function buildPreviewMetadata(
   preview: IInterventionLedgerPreview,
   previewId: string,
@@ -27,7 +29,7 @@ export function buildPreviewMetadata(
       preview.afterSummary ?? firstSummary(events, summarizeAfterEvent),
     resultingStateSummary:
       preview.resultingStateSummary ??
-      publicSummary(preview.publicEffect) ??
+      readString(preview.publicEffect, 'summary') ??
       preview.reason,
     redactionPolicy:
       preview.redactionPolicy ??
@@ -52,12 +54,6 @@ function changedStateRefs(publicEffect: unknown): readonly string[] {
   return Array.isArray(maybeRefs)
     ? maybeRefs.filter((ref): ref is string => typeof ref === 'string')
     : [];
-}
-
-function publicSummary(publicEffect: unknown): string | undefined {
-  return isRecord(publicEffect)
-    ? readString(publicEffect, 'summary')
-    : undefined;
 }
 
 function firstSummary(
@@ -183,12 +179,6 @@ function readRecord(
   return isRecord(entry) ? entry : undefined;
 }
 
-function readString(value: unknown, key: string): string | undefined {
-  if (!isRecord(value)) return undefined;
-  const entry = value[key];
-  return typeof entry === 'string' ? entry : undefined;
-}
-
 function readNumber(value: unknown, key: string): number | undefined {
   if (!isRecord(value)) return undefined;
   const entry = value[key];
@@ -201,10 +191,6 @@ function readBoolean(value: unknown, key: string): boolean | undefined {
   if (!isRecord(value)) return undefined;
   const entry = value[key];
   return typeof entry === 'boolean' ? entry : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }
 
 function uniqueRefs(refs: readonly string[]): readonly string[] {

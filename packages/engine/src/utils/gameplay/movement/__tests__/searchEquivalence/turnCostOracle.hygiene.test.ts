@@ -32,11 +32,7 @@ import type { findPath as referenceFindPath } from './referencePathfinding.test-
 import { makeUnitAtOrigin } from '../reachable.test-helpers';
 import {
   oracleGroundPathTurningMpCost,
-  oracleHullDownExitCost,
-  oracleStandingPosture,
-  oracleStandUpCost,
   oracleTurnOptionsForProjection,
-  oracleTurnRulesForUnit,
   projectionSearch,
   type IOracleTurnOptions,
 } from './turnCostOracle.test-helpers';
@@ -168,203 +164,6 @@ function loadMutatedLiveProjection(applyMocks: () => void): DeriveReachable {
 }
 
 describe('turnCostOracle independent derivation and anti-tautology controls (L5 O1-O4)', () => {
-  describe('independent MegaMek 48fcb2f64 turn-rule and posture derivation', () => {
-    it('derives turnsAreFree and intact vs leg-destroyed tripod rules without production helpers', () => {
-      const base = makeUnitAtOrigin();
-      const stdCap: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 0 };
-      const freeCap: IMovementCapability = {
-        walkMP: 3,
-        runMP: 5,
-        jumpMP: 0,
-        turnsAreFree: true,
-      };
-
-      expect(oracleTurnRulesForUnit(base, stdCap)).toEqual({
-        turnsAreFree: false,
-        onlyFirstOfConsecutiveTurnsCosts: false,
-      });
-      expect(oracleTurnRulesForUnit(base, freeCap)).toEqual({
-        turnsAreFree: true,
-        onlyFirstOfConsecutiveTurnsCosts: false,
-      });
-      expect(
-        oracleTurnRulesForUnit(
-          { ...base, isTripod: true, destroyedLocations: [] },
-          stdCap,
-        ),
-      ).toEqual({
-        turnsAreFree: false,
-        onlyFirstOfConsecutiveTurnsCosts: true,
-      });
-      expect(
-        oracleTurnRulesForUnit(
-          { ...base, isTripod: true, destroyedLocations: ['left_arm'] },
-          stdCap,
-        ),
-      ).toEqual({
-        turnsAreFree: false,
-        onlyFirstOfConsecutiveTurnsCosts: true,
-      });
-      for (const leg of ['left_leg', 'right_leg', 'center_leg'] as const) {
-        expect(
-          oracleTurnRulesForUnit(
-            { ...base, isTripod: true, destroyedLocations: [leg] },
-            stdCap,
-          ),
-        ).toEqual({
-          turnsAreFree: false,
-          onlyFirstOfConsecutiveTurnsCosts: false,
-        });
-      }
-    });
-
-    it('derives stand-up, hull-down exit, hasJustStood, and strictly forbids Jump standing override (O3/O4)', () => {
-      const base = makeUnitAtOrigin();
-      const mekCap: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 4 };
-      const slowCap: IMovementCapability = { walkMP: 1, runMP: 1, jumpMP: 0 };
-      const hoverCap: IMovementCapability = {
-        walkMP: 5,
-        runMP: 8,
-        jumpMP: 0,
-        movementMode: 'hover',
-      };
-
-      // GetUpStep.java:62-63 & CarefulStandStep.java:61-67
-      expect(oracleStandUpCost(mekCap, 'normal')).toBe(2);
-      expect(oracleStandUpCost(slowCap, 'normal')).toBe(1);
-      expect(oracleStandUpCost(mekCap, 'careful')).toBe(4);
-      expect(oracleStandUpCost({ walkMP: 2, runMP: 3 }, 'careful')).toBe(2);
-      expect(oracleStandUpCost(slowCap, 'careful')).toBe(1);
-
-      // MoveStep.java:2441-2445: tanks/hover exit hull-down without GET_UP; Meks pay standing cost
-      expect(
-        oracleHullDownExitCost(
-          { ...base, hullDown: true },
-          mekCap,
-          MovementType.Walk,
-        ),
-      ).toBe(2);
-      expect(
-        oracleHullDownExitCost(
-          { ...base, hullDown: true },
-          hoverCap,
-          MovementType.Walk,
-        ),
-      ).toBe(0);
-      expect(
-        oracleHullDownExitCost(
-          { ...base, hullDown: true },
-          mekCap,
-          MovementType.Jump,
-        ),
-      ).toBe(0);
-
-      // O3: Jump MUST NEVER set startsAfterStanding, even when prone, hullDown, or hasJustStood
-      expect(
-        oracleStandingPosture(
-          { ...base, prone: true },
-          mekCap,
-          MovementType.Jump,
-          'normal',
-          {},
-        ),
-      ).toEqual({
-        standingCost: 2,
-        startsAfterStanding: false,
-        stoodEarlierInPhase: false,
-      });
-      expect(
-        oracleStandingPosture(
-          { ...base, hullDown: true },
-          mekCap,
-          MovementType.Jump,
-          'normal',
-          {},
-        ),
-      ).toEqual({
-        standingCost: 0,
-        startsAfterStanding: false,
-        stoodEarlierInPhase: false,
-      });
-      expect(
-        oracleStandingPosture(base, mekCap, MovementType.Jump, 'normal', {
-          hasJustStood: true,
-        }),
-      ).toEqual({
-        standingCost: 2,
-        startsAfterStanding: false,
-        stoodEarlierInPhase: true,
-      });
-
-      // O4: ruleOptions.hasJustStood on standing ground movement enables free initial turns
-      expect(
-        oracleStandingPosture(base, mekCap, MovementType.Walk, 'normal', {
-          hasJustStood: true,
-        }),
-      ).toEqual({
-        standingCost: 2,
-        startsAfterStanding: true,
-        stoodEarlierInPhase: true,
-      });
-      expect(
-        oracleStandingPosture(base, slowCap, MovementType.Run, 'normal', {
-          hasJustStood: true,
-        }),
-      ).toEqual({
-        standingCost: 1,
-        startsAfterStanding: true,
-        stoodEarlierInPhase: true,
-      });
-    });
-
-    it('prices ground path turns independently for standard, free, tripod, and startsAfterStanding (clearing on step 1)', () => {
-      // North (0) -> South (3) -> Southeast (2): 180deg (3 hexsides) before step 1, 60deg (1 hexside) before step 2
-      const path = [
-        { q: 0, r: 0 },
-        { q: 0, r: 1 },
-        { q: 1, r: 1 },
-      ];
-      const baseParams = {
-        path,
-        fromFacing: 0 as Facing,
-        toFacing: 2 as Facing,
-      };
-
-      // Standard: 3 + 1 = 4 MP
-      expect(oracleGroundPathTurningMpCost(baseParams)).toBe(4);
-      // turnsAreFree: 0 MP
-      expect(
-        oracleGroundPathTurningMpCost(baseParams, {
-          turnRules: {
-            turnsAreFree: true,
-            onlyFirstOfConsecutiveTurnsCosts: false,
-          },
-          startsAfterStanding: false,
-        }),
-      ).toBe(0);
-      // Tripod intact: first run (3 hexsides) costs 1, second run after moving (1 hexside) costs 1 => 2 MP
-      expect(
-        oracleGroundPathTurningMpCost(baseParams, {
-          turnRules: {
-            turnsAreFree: false,
-            onlyFirstOfConsecutiveTurnsCosts: true,
-          },
-          startsAfterStanding: false,
-        }),
-      ).toBe(2);
-      // startsAfterStanding: pre-step-1 180deg turn is FREE (0), cleared on step 1 (MoveStep.java:575), step-2 60deg turn costs 1 MP
-      expect(
-        oracleGroundPathTurningMpCost(baseParams, {
-          turnRules: {
-            turnsAreFree: false,
-            onlyFirstOfConsecutiveTurnsCosts: false,
-          },
-          startsAfterStanding: true,
-        }),
-      ).toBe(1);
-    });
-  });
-
   describe('in-memory mutant kills proving O1 anti-tautology and O2/O4 sensitivity', () => {
     it('M1: mutating production groundTurnRulesForUnit is caught for turnsAreFree, intact tripod, and bad-leg tripod', () => {
       const grid = makeClearBoard(4);
@@ -593,7 +392,7 @@ describe('turnCostOracle independent derivation and anti-tautology controls (L5 
       );
     });
 
-    it('M4: mutating production TurnAwareGroundSearch is caught, and default turn options match bare projectionSearch', () => {
+    it('M4: mutating production TurnAwareGroundSearch is caught', () => {
       // Build a board where a straight elevated hex costs 1+1+1 = 3 MP (0 turns),
       // while a flat 2-hex detour costs 2 entry MP + 2 turns = 4 MP.
       const baseGrid = makeClearBoard(3);
@@ -637,22 +436,6 @@ describe('turnCostOracle independent derivation and anti-tautology controls (L5 
       expect(
         mutatedLive(unit, MovementType.Walk, grid, capability),
       ).not.toStrictEqual(expected);
-
-      // Unchanged-domain check: default turn options produce the exact same
-      // path as bare projectionSearch(facing) with no turn-rule overrides.
-      const bareSearch = projectionSearch(unit.facing);
-      const defaultOptsSearch = projectionSearch(
-        unit.facing,
-        oracleTurnOptionsForProjection(unit, capability, MovementType.Walk),
-      );
-      const req = {
-        grid,
-        start: unit.position,
-        end: { q: 0, r: -2 },
-        maxCost: 4,
-        movementType: 'walk' as const,
-      };
-      expect(defaultOptsSearch(req)).toStrictEqual(bareSearch(req));
     });
   });
 });

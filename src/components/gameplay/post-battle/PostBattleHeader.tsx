@@ -52,7 +52,7 @@ function endReasonLabel(reason: CombatEndReason, result: BattleResult): string {
     case CombatEndReason.Withdrawal:
       return 'Withdrawal';
     case CombatEndReason.Aborted:
-      return 'Battle aborted';
+      return 'Battle Aborted';
   }
 }
 

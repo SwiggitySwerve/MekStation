@@ -27,7 +27,10 @@ import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { withPowerReverse } from '@/utils/gameplay/movement/backwardMove';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  createRecoveredGridFromSession,
+  hexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
@@ -59,7 +62,6 @@ import {
   passAction,
   previewMoveOrder,
   reachableDestinations,
-  soloBattleGrid,
 } from './soloBattleBoard.model';
 import {
   MovementControls,
@@ -213,9 +215,8 @@ function LegacySoloBoard({
   onAction,
   onOpponent,
   onSimulate,
-}: ISoloBattleBoardProps): React.ReactElement | null {
-  const { phase, units, status } = session.currentState;
-  const isActive = status === GameStatus.Active;
+}: ISoloBattleBoardProps): React.ReactElement {
+  const { phase, units } = session.currentState;
   const { playerIds, movementByUnit, tonnageByUnit } = useMemo(
     () => projectSoloRoster(playerAdapted),
     [playerAdapted],
@@ -231,7 +232,11 @@ function LegacySoloBoard({
   const [inspected, setInspected] = useState<string | null>(null);
   const board = useArrivalScroll();
 
-  const grid = useMemo(() => soloBattleGrid(session), [session]);
+  // The board the server recorded, including terrain changes so far.
+  const grid = useMemo(
+    () => createRecoveredGridFromSession(session),
+    [session],
+  );
   const hexTerrain = useMemo(() => hexTerrainFromGrid(grid), [grid]);
   const names = useMemo(
     () => unitNames(session, tonnageByUnit),
@@ -244,7 +249,7 @@ function LegacySoloBoard({
 
   const destinations = useMemo(
     () =>
-      isActive && playerUnitId && phase === GamePhase.Movement
+      playerUnitId && phase === GamePhase.Movement
         ? reachableDestinations(
             session,
             movementByUnit,
@@ -255,7 +260,6 @@ function LegacySoloBoard({
           )
         : [],
     [
-      isActive,
       playerUnitId,
       phase,
       session,
@@ -267,7 +271,6 @@ function LegacySoloBoard({
   );
   /** Only the active local mover, and only while its orders are open. */
   const moverId =
-    isActive &&
     playerUnitId &&
     phase === GamePhase.Movement &&
     !pendingInitiativeWinner(session)
@@ -283,15 +286,11 @@ function LegacySoloBoard({
     [session.id, session.events.length, phase, activeUnitId, setFlightOrders],
   );
   const targets = useMemo(
-    () =>
-      isActive && playerUnitId
-        ? enemyTargets(session, playerUnitId, playerIds)
-        : [],
-    [isActive, playerUnitId, session, playerIds],
+    () => (playerUnitId ? enemyTargets(session, playerUnitId, playerIds) : []),
+    [playerUnitId, session, playerIds],
   );
   const physicalByTarget = useMemo(
     () =>
-      isActive &&
       playerUnitId &&
       hasPhysicalOrders(phase, session.currentState.units[playerUnitId])
         ? physicalOptionsByTarget(
@@ -303,13 +302,13 @@ function LegacySoloBoard({
             movement?.jumpMP,
           )
         : {},
-    [isActive, playerUnitId, phase, session, tonnageByUnit, grid, movement],
+    [playerUnitId, phase, session, tonnageByUnit, grid, movement],
   );
   const physicalTargets = targets.filter(
     (target) => legalPhysicalOptions(physicalByTarget[target.unitId]).length,
   );
   const weaponPhase = Boolean(
-    isActive && adapted && attacker && phase === GamePhase.WeaponAttack,
+    adapted && attacker && phase === GamePhase.WeaponAttack,
   );
   const weapons = useMemo(
     () =>
@@ -364,8 +363,6 @@ function LegacySoloBoard({
     if (phase === GamePhase.WeaponAttack) aimWeapons(unitId);
     if (phase === GamePhase.PhysicalAttack) aimPhysical(unitId);
   };
-
-  if (!isActive) return null;
 
   const inspectedUnitId =
     (inspected && units[inspected] ? inspected : null) ??
@@ -423,7 +420,7 @@ function LegacySoloBoard({
     if (phase === GamePhase.Movement && movement && attacker)
       return (
         <MovementControls
-          movement={attacker ? withPowerReverse(attacker, movement) : movement}
+          movement={withPowerReverse(attacker, movement)}
           unit={attacker}
           movementType={plan.movementType}
           backward={plan.backward}

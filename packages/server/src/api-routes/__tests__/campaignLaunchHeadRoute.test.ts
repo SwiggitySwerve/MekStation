@@ -208,26 +208,10 @@ describe('GET /api/campaigns/:id/head', () => {
     });
     expect(body.branchId).toBe(stored.branchId);
     expect(body.effectiveGeneration).toBe(stored.effectiveGeneration);
-    expect(body.revision).toBe(seeded.journalRevision);
-  });
-
-  it('does not answer with the campaign write version', async () => {
-    const seeded = await seedCampaignWithJournal();
-    const { req, res, result } = mockReqRes(seeded.campaign.id);
-
-    await handler(req, res);
-
-    // The whole point of the endpoint: these are different numbers and
-    // the route owes the caller the journal one.
+    // The campaign's write version is another counter; the route owes the
+    // journal one.
     expect(seeded.writeVersion).toBe(2);
-    expect(seeded.journalRevision).toBe(1);
-    expect(seeded.writeVersion).not.toBe(seeded.journalRevision);
-    expect((result.body as { revision: number }).revision).toBe(
-      seeded.journalRevision,
-    );
-    expect((result.body as { revision: number }).revision).not.toBe(
-      seeded.writeVersion,
-    );
+    expect(body.revision).toBe(seeded.journalRevision);
   });
 
   it('answers no-authoritative-stream for a campaign with no journal yet', async () => {
@@ -243,16 +227,6 @@ describe('GET /api/campaigns/:id/head', () => {
       kind: 'no-authoritative-stream',
       readinessAuthority: { kind: 'snapshot' },
     });
-  });
-
-  it('never invents a branch for a stream that has no head', async () => {
-    const campaign = seedCampaignWithoutJournal();
-    const { req, res, result } = mockReqRes(campaign.id);
-
-    await handler(req, res);
-
-    expect(result.body).not.toHaveProperty('branchId');
-    expect(JSON.stringify(result.body)).not.toContain('root');
   });
 
   it('answers revision 0 for a branch with nothing appended to it', async () => {

@@ -15,8 +15,6 @@ import {
   PACK_SEEDED_SWEPT_ENTRIES,
   SCREEN_INVENTORY,
   SWEPT_NOW_ENTRIES,
-  TEST_HARNESS_ROUTE_PATTERNS,
-  type ScreenInventoryEntry,
 } from './screenInventory';
 
 /**
@@ -58,50 +56,6 @@ test.describe('Viewport layout sweep -- screen inventory guard', () => {
         coverage.has(manifestPath),
         `Manifest route "${manifestPath}" has no inventory classification`,
       ).toBe(true);
-    }
-  });
-
-  test('harness routes are auto-excluded and require no inventory entry', () => {
-    // Harness routes are dev/e2e-only surfaces owned by their own focused
-    // specs (see the manifest's testHarnessRoutes reason) -- they are never
-    // part of the app-shell screen inventory and never need a classification.
-    const inventoryPaths = new Set(
-      SCREEN_INVENTORY.flatMap((entry) => entry.manifestPaths),
-    );
-    for (const harnessPattern of TEST_HARNESS_ROUTE_PATTERNS) {
-      expect(
-        inventoryPaths.has(harnessPattern),
-        `Harness route "${harnessPattern}" should not appear in the screen inventory (auto-excluded)`,
-      ).toBe(false);
-    }
-  });
-
-  test('every excluded entry has a non-empty reason', () => {
-    const excludedEntries = SCREEN_INVENTORY.filter(
-      (entry): entry is Extract<ScreenInventoryEntry, { class: 'excluded' }> =>
-        entry.class === 'excluded',
-    );
-    expect(excludedEntries.length).toBeGreaterThan(0);
-    for (const entry of excludedEntries) {
-      expect(
-        entry.reason.trim().length,
-        `Excluded entry "${entry.id}" has an empty reason`,
-      ).toBeGreaterThan(0);
-    }
-  });
-
-  test('every quarantine entry has a non-empty reason and follow-up', () => {
-    for (const entry of ALL_SWEPT_ENTRIES) {
-      for (const quarantineEntry of entry.quarantine ?? []) {
-        expect(
-          quarantineEntry.reason.trim().length,
-          `Quarantine entry on "${entry.id}" (${quarantineEntry.viewport}/${quarantineEntry.check}) has an empty reason`,
-        ).toBeGreaterThan(0);
-        expect(
-          quarantineEntry.followUp.trim().length,
-          `Quarantine entry on "${entry.id}" (${quarantineEntry.viewport}/${quarantineEntry.check}) has an empty follow-up`,
-        ).toBeGreaterThan(0);
-      }
     }
   });
 

@@ -29,14 +29,6 @@ import {
 import { weaponTypeFromMountId } from './weaponAttackHelpers';
 
 /**
- * Canonical `UnitDestroyed` cause taxonomy. Extracted as a named alias
- * so the resolution phase and its helpers share one definition instead
- * of repeating the shared union at every call site (it appears in
- * both `emitCritEvents` and `applyCritAmmoExplosions` today).
- */
-export type DestructionCause = UnitDestroyedCause;
-
-/**
  * The shape returned by `resolveDamage`. Aliased via `ReturnType` so the
  * extracted helpers can accept a fully-typed damage result without
  * importing the resolver's internal `IResolveDamageResult` interface.
@@ -391,7 +383,7 @@ export function emitUnitDestroyedEvent(options: {
   targetIsDestroyed: boolean;
   damageResult: DamageResolution;
   critUnitDestroyed: boolean;
-  critDestructionCause: DestructionCause | undefined;
+  critDestructionCause: UnitDestroyedCause | undefined;
 }): void {
   const {
     events,
@@ -408,7 +400,7 @@ export function emitUnitDestroyedEvent(options: {
 
   if (targetIsDestroyed && !targetWasDestroyed) {
     const fallbackCause = damageResult.result.destructionCause ?? 'damage';
-    const cause: DestructionCause =
+    const cause: UnitDestroyedCause =
       critUnitDestroyed && critDestructionCause
         ? critDestructionCause
         : fallbackCause;

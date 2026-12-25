@@ -17,11 +17,15 @@ import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
   EXTENDED_CAPITAL_WEAPON_TERMS,
+  buildCapitalCrewConfiguration,
   parseCapitalArmorByArc,
   parseCapitalEquipment,
+  parseCapitalTransportBays,
   parseCapitalVesselBasics,
 } from './capitalShipHandlerShared';
 import {
+  getRawTagBoolean,
+  getRawTagString,
   type UnitFieldParseMessages,
   type UnitValidationMessages,
   combineCommonUnitFields,
@@ -32,11 +36,8 @@ import { validateWarShip } from './WarShipUnitHandler.calculations';
 import {
   parseKFDriveType,
   parseGravityDecks,
-  parseCrewConfiguration,
-  parseTransportBays,
   parseQuarters,
-  getStringFromRaw,
-  getBooleanFromRaw,
+  WARSHIP_TRANSPORT_BAY_RULES,
   getNumericFromRaw,
 } from './WarShipUnitHandler.helpers';
 
@@ -73,9 +74,9 @@ export class WarShipUnitHandler extends AbstractUnitTypeHandler<IWarShip> {
     const armorByArc = parseCapitalArmorByArc(basics.armor, errors);
 
     // K-F Drive
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const kfDriveType = parseKFDriveType(rawTags);
-    const hasLFBattery = getBooleanFromRaw(rawTags, 'lfbattery') ?? false;
+    const hasLFBattery = getRawTagBoolean(rawTags, 'lfbattery');
 
     // Jump capability
     const sailArea = getNumericFromRaw(rawTags, 'sailarea') || 0;
@@ -86,10 +87,13 @@ export class WarShipUnitHandler extends AbstractUnitTypeHandler<IWarShip> {
     const gravityDecks = parseGravityDecks(rawTags);
 
     // Crew configuration
-    const crewConfiguration = parseCrewConfiguration(document);
+    const crewConfiguration = buildCapitalCrewConfiguration(document, 4);
 
     // Transport bays
-    const transportBays = parseTransportBays(document);
+    const transportBays = parseCapitalTransportBays(
+      document,
+      WARSHIP_TRANSPORT_BAY_RULES,
+    );
 
     // Crew quarters
     const quarters = parseQuarters(document);
@@ -105,8 +109,8 @@ export class WarShipUnitHandler extends AbstractUnitTypeHandler<IWarShip> {
     const lifeBoats = document.lifeBoat || 0;
 
     // HPG
-    const hasHPG = getBooleanFromRaw(rawTags, 'hpg') ?? false;
-    const hpgClass = getStringFromRaw(rawTags, 'hpgclass');
+    const hasHPG = getRawTagBoolean(rawTags, 'hpg');
+    const hpgClass = getRawTagString(rawTags, 'hpgclass');
 
     return {
       unitType: UnitType.WARSHIP,

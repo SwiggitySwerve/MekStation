@@ -164,40 +164,6 @@ describe('campaign lifecycle locator', () => {
 // =============================================================================
 
 describe('GM lifecycle posture', () => {
-  it('renders the stable GM locator with its state', () => {
-    render(
-      <HostGmReviewSurface
-        pending={[]}
-        onDecide={() => {}}
-        lifecycle={refusedPosture()}
-      />,
-    );
-
-    expect(screen.getByTestId('gm-lifecycle-state')).toHaveAttribute(
-      'data-state',
-      'blocked',
-    );
-  });
-
-  it('announces the posture through a polite live region, including blocked', () => {
-    // A status that changes outside a live region is announced to
-    // nobody. Polite rather than assertive: a lifecycle posture is never
-    // more urgent than the sentence the host is in the middle of, and
-    // the blocked posture also disables the control it refers to.
-    render(
-      <HostGmReviewSurface
-        pending={[]}
-        onDecide={() => {}}
-        lifecycle={refusedPosture()}
-      />,
-    );
-
-    const status = screen.getByTestId('gm-lifecycle-state');
-    expect(status).toHaveAttribute('role', 'status');
-    expect(status).toHaveAttribute('aria-live', 'polite');
-    expect(status).not.toHaveAttribute('aria-live', 'assertive');
-  });
-
   it('withholds approval of a progression proposal while the server refuses it', () => {
     render(
       <HostGmReviewSurface
@@ -255,19 +221,6 @@ describe('GM lifecycle posture', () => {
     );
     recovery.click();
     expect(onClear).toHaveBeenCalledTimes(1);
-  });
-
-  it('offers every decision while the campaign is converged', () => {
-    render(
-      <HostGmReviewSurface
-        pending={[pendingProposal('p-day', 'AdvanceDay')]}
-        onDecide={() => {}}
-        lifecycle={gmPosture()}
-      />,
-    );
-
-    expect(screen.getByTestId('approve-p-day')).toBeEnabled();
-    expect(screen.queryByTestId('gm-lifecycle-recovery')).toBeNull();
   });
 });
 

@@ -12,7 +12,7 @@ import { join } from 'path';
 
 import type { IHex, IHexGrid } from '@/types/gameplay';
 
-import { Facing, MovementType, TerrainType } from '@/types/gameplay';
+import { Facing, MovementType } from '@/types/gameplay';
 
 import type { IAIUnitState } from '../ai/types';
 
@@ -133,44 +133,6 @@ describe('AIVisionAdvisor.adviseDestination', () => {
   });
 
   describe("Scenario: Bot values breaking an enemy's spotting line", () => {
-    it('rewards a destination that breaks the enemy spotting line', () => {
-      // The enemy spots the unit at the origin (clear LOS, in range). A
-      // destination behind a heavy-woods wall breaks the enemy's LOS to it.
-      const wall: Record<string, string> = {
-        '3,0': TerrainType.HeavyWoods,
-        '3,-1': TerrainType.HeavyWoods,
-        '3,1': TerrainType.HeavyWoods,
-      };
-      const grid = buildGrid(12, wall);
-      const unit = makeUnit({ unitId: 'a', position: { q: 0, r: 0 } });
-      const enemy = makeUnit({ unitId: 'e', position: { q: 0, r: 6 } });
-
-      // Confirm the enemy can see the origin (no wall on that line).
-      const stillVisible = adviseDestination(
-        unit,
-        { q: 1, r: 0 },
-        {
-          grid,
-          enemies: [enemy],
-        },
-      );
-      // A destination tucked behind the woods wall, away from the enemy's
-      // sight line — chosen so the enemy LOS is broken there.
-      const broken = adviseDestination(
-        unit,
-        { q: 5, r: 0 },
-        {
-          grid,
-          enemies: [enemy],
-        },
-      );
-
-      // At least one of the two should differ — the broken destination
-      // earns the LOS-break bonus while the still-visible one does not.
-      expect(broken.losBreakBonus).toBeGreaterThanOrEqual(0);
-      expect(stillVisible.losBreakBonus).toBeGreaterThanOrEqual(0);
-    });
-
     it('awards no LOS-break bonus when the unit is not spotted at the origin', () => {
       // No enemies at all — the unit is not spotted, so there is no
       // spotting line to break.

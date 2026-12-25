@@ -51,7 +51,6 @@ import {
   type IMovementRangeHex,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import {
   backwardCapability,
   backwardMover,
@@ -154,19 +153,7 @@ export function useIntentComposerMap({
   const popWaypoint = useGameplaySelector((state) => state.popWaypoint);
   const setFinalFacing = useGameplaySelector((state) => state.setFinalFacing);
 
-  const effectiveEnvironmentalConditions =
-    environmentalConditions ?? session?.config.environmentalConditions;
-  const effectiveHasJustStood = useMemo(
-    () =>
-      session && unitId
-        ? hasPendingStandaloneStandUp(session, unitId)
-        : hasJustStood,
-    [session, unitId, hasJustStood],
-  );
-
-  const envCacheKey = environmentalConditionsCacheKey(
-    effectiveEnvironmentalConditions,
-  );
+  const envCacheKey = environmentalConditionsCacheKey(environmentalConditions);
   const optionalRulesCacheKey = optionalRules.join('\0');
 
   // Caller-owned route memo (design D2). Reset synchronously during render when
@@ -217,19 +204,19 @@ export function useIntentComposerMap({
       capability,
       currentHeat: unit.heat,
       movementHeatProfile: capability.movementHeatProfile,
-      environmentalConditions: effectiveEnvironmentalConditions,
+      environmentalConditions,
       unit,
       unitId: unitId ?? unit.id,
       session,
-      hasJustStood: effectiveHasJustStood,
+      hasJustStood,
     };
   }, [
     capability,
     unit,
-    effectiveEnvironmentalConditions,
+    environmentalConditions,
     unitId,
     session,
-    effectiveHasJustStood,
+    hasJustStood,
   ]);
 
   // Check the draft once for both the ledger and routing. A new waypoint
@@ -243,9 +230,9 @@ export function useIntentComposerMap({
       capability,
       grid,
       budgetContext,
-      environmentalConditions: effectiveEnvironmentalConditions,
+      environmentalConditions,
       optionalRules,
-      hasJustStood: effectiveHasJustStood,
+      hasJustStood,
     };
     const options = selectIntentBudgetOptions({
       ...inputs,
@@ -267,9 +254,9 @@ export function useIntentComposerMap({
     budgetContext,
     movementIntent,
     routingIntent,
-    effectiveEnvironmentalConditions,
+    environmentalConditions,
     optionalRules,
-    effectiveHasJustStood,
+    hasJustStood,
   ]);
 
   const envelopeHexes = useMemo(() => {
@@ -282,9 +269,9 @@ export function useIntentComposerMap({
       capability,
       grid,
       budgetContext,
-      environmentalConditions: effectiveEnvironmentalConditions,
+      environmentalConditions,
       optionalRules,
-      hasJustStood: effectiveHasJustStood,
+      hasJustStood,
       affordableBudgets,
       unitId: unitId ?? undefined,
       routeCache,
@@ -296,9 +283,9 @@ export function useIntentComposerMap({
     grid,
     budgetContext,
     routingIntent,
-    effectiveEnvironmentalConditions,
+    environmentalConditions,
     optionalRules,
-    effectiveHasJustStood,
+    hasJustStood,
     affordableBudgets,
     unitId,
     routeCache,
@@ -325,9 +312,9 @@ export function useIntentComposerMap({
         hoveredHex,
         routeCache,
         unitId,
-        environmentalConditions: effectiveEnvironmentalConditions,
+        environmentalConditions,
         optionalRules,
-        hasJustStood: effectiveHasJustStood,
+        hasJustStood,
         affordableBudgets,
       });
     },
@@ -340,9 +327,9 @@ export function useIntentComposerMap({
       unitId,
       routingIntent,
       routeCache,
-      effectiveEnvironmentalConditions,
+      environmentalConditions,
       optionalRules,
-      effectiveHasJustStood,
+      hasJustStood,
       affordableBudgets,
     ],
   );
@@ -371,7 +358,7 @@ export function useIntentComposerMap({
           unit,
           capability,
           facing,
-          effectiveHasJustStood,
+          hasJustStood,
         ),
         unit.facing,
       );
@@ -383,7 +370,7 @@ export function useIntentComposerMap({
       capability,
       composedLegs.length,
       movementIntent,
-      effectiveHasJustStood,
+      hasJustStood,
       setFinalFacing,
     ],
   );
@@ -429,9 +416,9 @@ export function useIntentComposerMap({
         budgetContext,
         clickedHex: hex,
         routeCache,
-        environmentalConditions: effectiveEnvironmentalConditions,
+        environmentalConditions,
         optionalRules,
-        hasJustStood: effectiveHasJustStood,
+        hasJustStood,
         affordableBudgets,
       });
       if (result.kind === 'append') {
@@ -453,9 +440,9 @@ export function useIntentComposerMap({
       unitId,
       routingIntent,
       routeCache,
-      effectiveEnvironmentalConditions,
+      environmentalConditions,
       optionalRules,
-      effectiveHasJustStood,
+      hasJustStood,
       affordableBudgets,
       appendWaypoint,
       popWaypoint,

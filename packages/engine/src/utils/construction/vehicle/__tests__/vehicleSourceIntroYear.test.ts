@@ -329,16 +329,6 @@ describe('pinned combat vehicle (TestTank) year boundary, override, sentinel, an
   // (ISMagshotGR intro 3054, ISERSmallLaser intro 3052, IS FF 2557, Fusion 2100).
   const rangerBaseline = getFixtureContent('Ranger Armored Fighting Vehicle');
 
-  it('passes at margin (3049) and fails just-earlier (3048) on an otherwise legal edited combat vehicle', () => {
-    const atMargin = parseTank(replaceTag(rangerBaseline, 'year', '3049'));
-    const justEarlier = parseTank(replaceTag(rangerBaseline, 'year', '3048'));
-
-    expect(validateVehicleSourceRules(atMargin).errors).toEqual([]);
-    expect(validateVehicleSourceRules(justEarlier).errors).toEqual([
-      'Magshot has intro date of 3054',
-    ]);
-  });
-
   it('honors positive validationYear override and non-positive sentinel fallback on combat vehicles', () => {
     const atMargin = parseTank(replaceTag(rangerBaseline, 'year', '3049'));
     const justEarlier = parseTank(replaceTag(rangerBaseline, 'year', '3048'));

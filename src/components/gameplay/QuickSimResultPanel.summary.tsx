@@ -122,4 +122,4 @@ function WinProbabilityBar({
   );
 }
 
-export { pct, buildHeadline, WinProbabilityBar };
+export { pct, buildHeadline, buildBarAriaLabel, WinProbabilityBar };

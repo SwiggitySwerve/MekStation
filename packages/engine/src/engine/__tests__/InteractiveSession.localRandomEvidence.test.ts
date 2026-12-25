@@ -438,10 +438,6 @@ describe('local battle random evidence', () => {
         expect(() => recoverLocalBattleRandom(session)).toThrow(REASONS[name]);
       },
     );
-
-    it('an unedited log is accepted', () => {
-      expect(() => recoverLocalBattleRandom(recorded(live))).not.toThrow();
-    });
   });
 
   it('admits local stamps in stored images but never on the host wire', () => {

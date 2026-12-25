@@ -16,7 +16,10 @@ import {
   type IGameEvent,
   type IGameState,
 } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  TerrainType,
+  type ITerrainFeature,
+} from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
@@ -29,13 +32,19 @@ const START = { q: 0, r: 0 };
 const MIDDLE = { q: 0, r: -1 };
 const END = { q: 0, r: -2 };
 
-/** Walk two hexes north through water, with another unit at `bystander`. */
-function walk(die: number, bystander = { q: 4, r: 0 }) {
+const WATER = { type: TerrainType.Water, level: 1 };
+
+/** Walk two hexes north through `feature`, another unit at `bystander`. */
+function walk(
+  die: number,
+  bystander = { q: 4, r: 0 },
+  feature: ITerrainFeature = WATER,
+) {
   const grid = createHexGrid({ radius: 6 });
   const wet = grid.hexes.get(coordToKey(MIDDLE))!;
   grid.hexes.set(coordToKey(MIDDLE), {
     ...wet,
-    terrain: JSON.stringify([{ type: TerrainType.Water, level: 1 }]),
+    terrain: JSON.stringify([feature]),
   });
   const unit = (id: string, side: GameSide, at: typeof START) => ({
     ...createMinimalUnitState(id, side, at),
@@ -103,6 +112,31 @@ describe('a movement check the simulator rolls where it is met', () => {
     expect(types).not.toContain(GameEventType.MovementInterrupted);
     expect(next.units.mover.position).toEqual(END);
     expect(next.units.mover.prone).toBeFalsy();
+  });
+});
+
+describe('a wall the simulator breaks through', () => {
+  const house = {
+    type: TerrainType.Building,
+    level: 2,
+    constructionFactor: 40,
+  };
+
+  it('hurts the unit that fails its roll and the building, and stops nobody', () => {
+    const { next, types } = walk(1, undefined, house);
+
+    expect(types).toContain(GameEventType.DamageApplied);
+    expect(types).toContain(GameEventType.TerrainChanged);
+    expect(types).not.toContain(GameEventType.MovementInterrupted);
+    expect(next.units.mover.position).toEqual(END);
+    expect(next.units.mover.pendingPSRs ?? []).toEqual([]);
+  });
+
+  it('hurts only the building when the roll is made', () => {
+    const { types } = walk(6, undefined, house);
+
+    expect(types).not.toContain(GameEventType.DamageApplied);
+    expect(types).toContain(GameEventType.TerrainChanged);
   });
 });
 

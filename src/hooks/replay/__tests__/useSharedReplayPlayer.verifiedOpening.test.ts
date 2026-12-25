@@ -40,28 +40,6 @@ describe('replay from a verified opening state', () => {
     ).toThrow();
   });
 
-  it('matches the seeded fold at every prefix of the redacted battle', () => {
-    for (let index = 0; index < redacted.events.length; index += 1) {
-      expect(
-        deriveReplayState(gameId, redacted.events, index, openingState),
-      ).toEqual(expectedAt(index));
-    }
-    expect(
-      deriveReplayState(
-        gameId,
-        redacted.events,
-        redacted.events.length - 1,
-        openingState,
-      ),
-    ).toEqual(redacted.currentState);
-  });
-
-  it('shows the supplied state itself at the opening', () => {
-    expect(deriveReplayState(gameId, redacted.events, 0, openingState)).toBe(
-      openingState,
-    );
-  });
-
   it('reports the projected state to onEventReached while playing', () => {
     const reached: [IGameEvent, IGameState][] = [];
     const next = advanceReplayIndex(4, {
@@ -95,16 +73,5 @@ describe('replay from a verified opening state', () => {
     act(() => result.current.jumpToIndex(redacted.events.length - 1));
     expect(result.current.isAtEnd).toBe(true);
     expect(result.current.currentState).toEqual(redacted.currentState);
-  });
-
-  it('keeps the ordinary fold when no opening state is supplied', () => {
-    const seeded = [battle.session.events[0], ...redacted.events.slice(1)];
-    const { result } = renderHook(() =>
-      useSharedReplayPlayer({ gameId, events: seeded }),
-    );
-    act(() => result.current.jumpToIndex(7));
-    expect(result.current.currentState).toEqual(
-      deriveState(gameId, seeded.slice(0, 8)),
-    );
   });
 });

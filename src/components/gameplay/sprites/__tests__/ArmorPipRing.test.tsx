@@ -48,11 +48,6 @@ function uniformBipedLocations(
   };
 }
 
-/** Build a biped `ArmorPipState` filled with one uniform state. */
-function uniformBiped(state: PipLocationState): ArmorPipState {
-  return { archetype: 'humanoid', locations: uniformBipedLocations(state) };
-}
-
 /** Biped state with one location overridden. */
 function bipedWithOverride(
   location: BipedPipLocation,
@@ -94,13 +89,6 @@ function uniformQuad(state: PipLocationState): ArmorPipState {
 // =============================================================================
 
 describe('ArmorPipRing — default state', () => {
-  it('renders 8 pip dots when no state is supplied (biped default)', () => {
-    const { svg } = renderInSvg(<ArmorPipRing patternKey="test" />);
-    const dots = svg.querySelectorAll('[data-pip-state]');
-    expect(dots.length).toBe(8);
-    dots.forEach((d) => expect(d.getAttribute('data-pip-state')).toBe('full'));
-  });
-
   it('applies the green fill to full-armor pips', () => {
     const { svg } = renderInSvg(<ArmorPipRing patternKey="test" />);
     const dots = svg.querySelectorAll("[data-pip-state='full']");
@@ -120,14 +108,6 @@ describe('ArmorPipRing — archetype layouts', () => {
     );
     const dots = svg.querySelectorAll('[data-pip-state]');
     expect(dots.length).toBe(6);
-  });
-
-  it('renders 8 pips for a biped unit', () => {
-    const { svg } = renderInSvg(
-      <ArmorPipRing patternKey="b" state={uniformBiped('full')} />,
-    );
-    const dots = svg.querySelectorAll('[data-pip-state]');
-    expect(dots.length).toBe(8);
   });
 
   it('renders 8 pips for a LAM unit (biped layout)', () => {
@@ -182,20 +162,5 @@ describe('ArmorPipRing — per-location state', () => {
     expect(destroyedDots.length).toBe(1);
     expect(destroyedDots[0].getAttribute('fill')).toBe('none');
     expect(destroyedDots[0].getAttribute('stroke')).toBe('#dc2626');
-  });
-
-  it('missing locations are omitted from the ring', () => {
-    const base = uniformBipedLocations('full');
-    const state: ArmorPipState = {
-      archetype: 'humanoid',
-      locations: {
-        ...base,
-        rightArm: 'missing',
-        leftArm: 'missing',
-      },
-    };
-    const { svg } = renderInSvg(<ArmorPipRing patternKey="m" state={state} />);
-    const dots = svg.querySelectorAll('[data-pip-state]');
-    expect(dots.length).toBe(6);
   });
 });

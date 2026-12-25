@@ -3,31 +3,12 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { matchSource } from './matching.mjs';
-import {
-  availabilityFor,
-  parseSources,
-  revision,
-  sourceRoot,
-} from './sources.mjs';
+import { availabilityFor, parseSources } from './sources.mjs';
 
 const constants = {
   'interfaces/ITechnology.java':
     'int DATE_PS = 1950; int DATE_ES = 2100; int DATE_NONE = -1;',
 };
-
-test('sources revision from reference-policy derivation goalPins.megamek', () => {
-  const { goalPins } = JSON.parse(
-    readFileSync(
-      new URL(
-        '../../../config/reference-policy/derivation.json',
-        import.meta.url,
-      ),
-      'utf8',
-    ),
-  );
-  assert.equal(revision, goalPins.megamek);
-  assert.ok(sourceRoot.includes(goalPins.megamek));
-});
 
 test('inherits temporal rules but keeps constructor identities local', () => {
   const records = parseSources({

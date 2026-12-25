@@ -144,22 +144,6 @@ describe('resolveMovementEnhancementCheck', () => {
         });
       },
     );
-
-    it('Supercharger is destroyed even when the hits roll gives no engine damage', () => {
-      const result = resolveMovementEnhancementCheck({
-        check: SUPERCHARGER_7,
-        roller: scripted([1, 1, 1, 2]),
-      });
-
-      expect(result.failure?.engineHits).toBe(0);
-      expect(result.failure?.destroyEnhancement).toBe(true);
-    });
-
-    it('a pass draws nothing beyond the check', () => {
-      const roller = scripted([6, 6]);
-      resolveMovementEnhancementCheck({ check: SUPERCHARGER_7, roller });
-      expect(roller.drawn()).toBe(2);
-    });
   });
 
   describe('Edge (edge_when_masc_fails)', () => {

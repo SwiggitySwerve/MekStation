@@ -1,11 +1,7 @@
 /**
  * Recovery wording reads quote figures as sent and never derives new ones.
  */
-import {
-  groupRecoveryQuotes,
-  recoveryActionLabel,
-  stockLine,
-} from '../soloRecoveryModel';
+import { groupRecoveryQuotes, recoveryActionLabel } from '../soloRecoveryModel';
 import { careQuote, restQuote, serviceQuote } from './soloRecoveryFixture';
 
 describe('soloRecoveryModel', () => {
@@ -35,11 +31,5 @@ describe('soloRecoveryModel', () => {
     expect(recoveryActionLabel({ ...restQuote, days: 0 })).toBe(
       'Confirm order',
     );
-  });
-
-  it('shows the quoted purchase cost without recomputing it', () => {
-    expect(
-      stockLine({ partId: 'x', available: 1, use: 1, buy: 3, cost: 7 }),
-    ).toBe('Use 1 of 1 on hand · Buy 3 · 7 C-bills');
   });
 });

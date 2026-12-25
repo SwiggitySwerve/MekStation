@@ -68,67 +68,31 @@ jest.mock('ws', () => {
 
 import type { CampaignEventScope } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { IVaultIdentity } from '@/types/vault';
 
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { resetReplicaSyncRegistryForTests } from '@/lib/campaign/replica/campaignReplicaSyncRegistry';
-import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import syncHandler from '@/pages/api/campaigns/[id]/replica-sync';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
+
+import { seedRow } from './campaignLifecycleGateFixture';
+import {
+  type IHolder,
+  mintHolder,
+  storedCampaign,
+} from './campaignRouteFixture';
 
 const CAMPAIGN_ID = 'campaign-replica-sync';
 const GRANT_ID = 'grant-upstream';
 const PARTICIPANT_ID = 'participant-guest';
-
-interface IHolder {
-  readonly playerId: string;
-  readonly wire: string;
-}
-
-async function mintHolder(): Promise<IHolder> {
-  const keys = await generateKeyPair();
-  const identity: IVaultIdentity = {
-    id: 'identity-replica-sync',
-    displayName: 'Replica Sync',
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: '2026-08-23T00:00:00.000Z',
-  };
-  const token = await issuePlayerToken(identity);
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
 
 /** Stores a campaign row with the given D2 authority. */
 function storeCampaign(
   campaignId: string,
   authority: SerializedCampaign['authority'],
 ): void {
-  const record: SerializedCampaign = {
-    ...buildSerializedCampaign(
-      { ...buildPopulatedCampaign(), id: campaignId },
-      'device-test',
-      1,
-    ),
-    instanceId: 'local-host',
-    authority,
-  };
-  getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `INSERT OR REPLACE INTO campaigns
-         (id, version, schema_version, name, faction_id, campaign_date,
-          balance, origin_device_id, saved_at, payload)
-       VALUES (?, 1, 2, ?, 'mercenary', '3025-01-01T00:00:00.000Z',
-               0, 'device-test', '2026-08-23T00:00:00.000Z', ?)`,
-    )
-    .run(campaignId, campaignId, JSON.stringify(record));
+  seedRow(storedCampaign(campaignId, authority));
 }
 
 const replicaAuthority = {
@@ -196,7 +160,7 @@ describe('replica sync route', () => {
     resetSQLiteService();
     getSQLiteService({ path: ':memory:' }).initialize();
     resetReplicaSyncRegistryForTests();
-    caller = await mintHolder();
+    caller = await mintHolder('replica-sync');
   });
 
   afterEach(() => {

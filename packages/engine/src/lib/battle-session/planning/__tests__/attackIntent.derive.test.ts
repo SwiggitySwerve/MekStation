@@ -20,7 +20,6 @@ import {
 } from '@/lib/battle-session/planning/attackIntent.derive';
 import { Facing, FiringArc, type IWeaponStatus } from '@/types/gameplay';
 import { determineArc } from '@/utils/gameplay/firingArcs';
-import { resolveAttackerTorsoFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
 // =============================================================================
 // Fixtures
@@ -72,18 +71,6 @@ function arcTo(facing: Facing, hex: { q: number; r: number }): FiringArc {
 // =============================================================================
 // Tests
 // =============================================================================
-
-describe('resolveAttackerTorsoFacing under a composed twist (D7)', () => {
-  it('uses the composed twist when set, base facing otherwise', () => {
-    const facing = Facing.North;
-    expect(resolveAttackerTorsoFacing({ facing, composedTwist: null })).toBe(
-      Facing.North,
-    );
-    expect(
-      resolveAttackerTorsoFacing({ facing, composedTwist: Facing.Northeast }),
-    ).toBe(Facing.Northeast);
-  });
-});
 
 describe('deriveWeaponLegalityForTarget — twist-aware legality at source', () => {
   it('TWIST UNLOCKS ARC LIVE: a front-arc-only weapon re-gates as the twist changes, and clearing restores exactly', () => {

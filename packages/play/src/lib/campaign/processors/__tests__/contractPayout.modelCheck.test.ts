@@ -495,7 +495,6 @@ describe('contract payout exhaustive model check', () => {
     if (!result.proved) {
       throw new Error(formatModelCheckFailure(result, formatAction));
     }
-    expect(result.proved).toBe(true);
     expect(result).toMatchObject({
       statesExplored: 224,
       transitionsExplored: 2176,

@@ -117,6 +117,7 @@ describe('isometric scene wrapper under fog', () => {
     expect(wrapper?.getAttribute('aria-label')).toContain(
       'visibility lastKnown',
     );
+    expect(wrapper?.getAttribute('aria-label')).toContain('map position -1,2');
   });
 
   it.each([
@@ -142,7 +143,6 @@ describe('formatIsometricSceneTokenLabel under fog', () => {
     const label = formatIsometricSceneTokenLabel({
       token: aero({ fogStatus: 'lastKnown', lastKnownPosition: GHOST_HEX }),
       displayPosition: GHOST_HEX,
-      occlusionInfo: undefined,
       foregroundBoost: false,
       combatProjectionValidTarget: undefined,
     });

@@ -83,18 +83,6 @@ afterEach(() => {
 });
 
 describe('award UI reads IPilot.awards from the pilot vault', () => {
-  it('AwardGrid shows a vault award as earned and counts it', () => {
-    seedVault([FIRST_BLOOD]);
-
-    render(<AwardGrid pilotId={PILOT_ID} />);
-
-    expect(screen.getByText('First Blood')).toBeTruthy();
-    const visible = AWARD_CATALOG.filter(
-      (award) => !award.secret || award.id === 'first-blood',
-    ).length;
-    expect(screen.getByText(`1 of ${visible} earned`)).toBeTruthy();
-  });
-
   it('AwardGrid shows nothing earned for a pilot with no vault awards', () => {
     seedVault([]);
 
@@ -253,5 +241,38 @@ describe('award progress derives from the vault battle records (T10)', () => {
     expect(screen.getByText('Career Progress')).toBeTruthy();
     expect(screen.getByText('67% complete')).toBeTruthy();
     expect(screen.getByText('2 / 3')).toBeTruthy();
+  });
+});
+
+// Years of service are granted from the campaign's hire date, which the vault
+// pilot does not carry, so no count of games stands in for them.
+describe('years-of-service awards', () => {
+  const fiveYears = getAwardById('five-year-service')!;
+
+  it('are left out of the career progress list', () => {
+    seedVault([], recordsWithKills(5));
+
+    render(
+      <AwardProgress pilotId={PILOT_ID} maxItems={AWARD_CATALOG.length} />,
+    );
+
+    expect(screen.queryByText('Five Years of Service')).toBeNull();
+    expect(screen.queryByText('Decade of Service')).toBeNull();
+  });
+
+  it('show no progress bar in the detail modal', () => {
+    seedVault([], recordsWithKills(5));
+
+    render(
+      <AwardDetailModal
+        award={fiveYears}
+        pilotId={PILOT_ID}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('5 years of service')).toBeTruthy();
+    expect(screen.queryByText('Career Progress')).toBeNull();
+    expect(screen.queryByText(/% complete/)).toBeNull();
   });
 });

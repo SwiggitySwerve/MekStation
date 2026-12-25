@@ -66,6 +66,8 @@ function posture(
 
 describe('guest command gate', () => {
   it('offers the control once the replica is converged', () => {
+    // The banner shows even when all is well: one that appears only on
+    // trouble teaches a player that its absence means nothing in particular.
     render(
       <GuestProposalSurface
         api={idleApi()}
@@ -115,20 +117,6 @@ describe('guest command gate', () => {
       'data-sync-state',
       'catching-up',
     );
-  });
-
-  it('shows the banner even when everything is fine', () => {
-    // A banner that appears only on trouble teaches a player that its
-    // absence means nothing in particular.
-    render(
-      <GuestProposalSurface
-        api={idleApi()}
-        actions={[ACTION]}
-        syncPosture={posture()}
-      />,
-    );
-
-    expect(screen.getByTestId('campaign-sync-state')).toBeInTheDocument();
   });
 
   it('distinguishes an in-flight action from a stale view', () => {

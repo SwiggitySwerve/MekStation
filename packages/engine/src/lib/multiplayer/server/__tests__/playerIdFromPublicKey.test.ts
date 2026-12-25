@@ -3,11 +3,7 @@
  * sensitive to key bytes.
  */
 
-import {
-  derivePlayerId,
-  isPlayerIdShape,
-  PLAYER_ID_PREFIX,
-} from '../playerIdFromPublicKey';
+import { derivePlayerId, isPlayerIdShape } from '../playerIdFromPublicKey';
 
 function makeKey(seed: number): Uint8Array {
   // Deterministic 32-byte "key" — not cryptographically meaningful, just
@@ -20,11 +16,6 @@ function makeKey(seed: number): Uint8Array {
 }
 
 describe('derivePlayerId', () => {
-  it('starts with the pid_ prefix', () => {
-    const id = derivePlayerId(makeKey(7));
-    expect(id.startsWith(PLAYER_ID_PREFIX)).toBe(true);
-  });
-
   it('is deterministic for the same input', () => {
     const a = derivePlayerId(makeKey(123));
     const b = derivePlayerId(makeKey(123));

@@ -39,7 +39,7 @@ import {
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 
-import { buildCommandPreviewInputs } from '../GameplayLayout.commandPreview';
+import { buildLayoutPreviewInputs } from './GameplayLayout.commandPreview.test-helpers';
 
 // Ship centred at (2,1): footprint holds (2,0) and (3,0) on the (0,0)->(4,0) line.
 const POSITIONS = {
@@ -171,7 +171,7 @@ function forecastToHit(session: IGameSession, view: ShipView) {
 }
 
 function previewLosState(session: IGameSession, view: ShipView) {
-  return buildCommandPreviewInputs({
+  return buildLayoutPreviewInputs({
     currentState: session.currentState,
     events: session.events,
     selectedUnitId: 'attacker',

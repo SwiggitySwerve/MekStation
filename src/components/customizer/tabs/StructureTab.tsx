@@ -389,7 +389,7 @@ export function StructureTab({
               Structure, Systems &amp; Armor:
             </span>
             {/* "66.0 / 100.0 t", the ratio format of the header stat strip. */}
-            <span className="tabular-nums">
+            <span className="whitespace-nowrap tabular-nums">
               <span className="text-text-theme-primary text-lg font-bold">
                 {formatTonnage(calculations.totalStructuralWeight, 1)}
               </span>

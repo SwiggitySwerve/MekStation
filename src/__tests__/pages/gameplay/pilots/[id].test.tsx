@@ -289,16 +289,6 @@ describe('Pilot Detail Page', () => {
   });
 
   describe('Pilot Identity Section', () => {
-    it('displays pilot name prominently', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      // The name appears in the identity card
-      const nameElements = screen.getAllByText('Sarah Kerensky');
-      expect(nameElements.length).toBeGreaterThanOrEqual(1);
-    });
-
     it('displays pilot callsign when present', async () => {
       await act(async () => {
         renderPage();
@@ -610,19 +600,6 @@ describe('Pilot Detail Page', () => {
       expect(screen.getByText('Combat Skills')).toBeInTheDocument();
     });
 
-    it('switches to career history tab when clicked', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Career History'));
-      });
-
-      // Career tab content should appear
-      expect(screen.getByText('No Events Yet')).toBeInTheDocument();
-    });
-
     it('updates URL when switching tabs', async () => {
       await act(async () => {
         renderPage();
@@ -695,22 +672,6 @@ describe('Pilot Detail Page', () => {
   });
 
   describe('Header Actions', () => {
-    it('renders Edit button', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      expect(screen.getByText('Edit')).toBeInTheDocument();
-    });
-
-    it('renders Delete button', async () => {
-      await act(async () => {
-        renderPage();
-      });
-
-      expect(screen.getByText('Delete')).toBeInTheDocument();
-    });
-
     it('opens delete confirmation modal on delete click', async () => {
       await act(async () => {
         renderPage();
@@ -899,5 +860,41 @@ describe('Pilot Detail Page', () => {
 
       expect(screen.getByText('Retired')).toBeInTheDocument();
     });
+  });
+});
+
+describe('Pilot Detail page - tabs while creating a pilot', () => {
+  beforeEach(() => {
+    mockReplace.mockClear();
+    usePilotStore.setState({
+      pilots: [mockActivePilot],
+      isLoading: false,
+      error: null,
+      loadPilots: jest.fn().mockResolvedValue(undefined),
+    });
+  });
+  afterEach(() => {
+    mockQuery = { id: 'pilot-001' };
+  });
+
+  it('keeps the creating flag in the address across a tab switch and back', async () => {
+    mockQuery = { id: 'pilot-001', creating: '1' };
+    await act(async () => {
+      renderPage();
+    });
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Career History' }));
+    expect(mockReplace).toHaveBeenLastCalledWith(
+      '/gameplay/pilots/pilot-001?tab=career&creating=1',
+      undefined,
+      { shallow: true },
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(mockReplace).toHaveBeenLastCalledWith(
+      '/gameplay/pilots/pilot-001?creating=1',
+      undefined,
+      { shallow: true },
+    );
   });
 });

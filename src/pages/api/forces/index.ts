@@ -7,7 +7,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IForceOperationResult } from '@/services/forces/ForceRepository';
+import type { IForceOperationResult } from '@/services/forces/ForceRepository.types';
 import type { IForce, ICreateForceRequest } from '@/types/force';
 
 import {

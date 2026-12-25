@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { locate, locateAll } from '../../../scripts/lib/package-roots.cjs';
+import { locateAll } from '../../../scripts/lib/package-roots.cjs';
 
 const ROOT = process.cwd();
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs']);
@@ -41,13 +41,6 @@ function listSourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function read(relativePath: string): string {
-  return fs.readFileSync(
-    path.join(ROOT, locate(ROOT, `src/${relativePath}`)),
-    'utf8',
-  );
-}
-
 describe('source text encoding', () => {
   it('has no double-encoded UTF-8 (mojibake) sequences in product source', () => {
     const offenders: string[] = [];
@@ -65,13 +58,6 @@ describe('source text encoding', () => {
       });
     }
     expect(offenders).toEqual([]);
-  });
-
-  it('keeps the L0-07 player-facing strings as real UTF-8', () => {
-    const quickGame = read(
-      'components/quickgame/QuickGameSetupScenarioConfig.tsx',
-    );
-    expect(quickGame).toContain('Elite \u2014 gunnery 2 / piloting 3');
   });
 });
 

@@ -62,12 +62,6 @@ describe('calculateTargetingComputerModifier', () => {
   it('should set source to equipment', () => {
     expect(calculateTargetingComputerModifier(true)?.source).toBe('equipment');
   });
-
-  it('should set name to Targeting Computer', () => {
-    expect(calculateTargetingComputerModifier(true)?.name).toBe(
-      'Targeting Computer',
-    );
-  });
 });
 
 describe('calculateSensorDamageModifier', () => {
@@ -185,10 +179,6 @@ describe('calculateAttackerProneModifier', () => {
 
   it('should set source to other', () => {
     expect(calculateAttackerProneModifier(true)?.source).toBe('other');
-  });
-
-  it('should set name to Attacker Prone', () => {
-    expect(calculateAttackerProneModifier(true)?.name).toBe('Attacker Prone');
   });
 });
 

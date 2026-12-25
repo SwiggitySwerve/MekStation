@@ -138,6 +138,7 @@ describe('desktop main behavior dispatch', () => {
 
     handleSettingsChange({
       event,
+      menuManager: null,
       recentFilesService: recentFilesService as never,
       sendToRenderer,
       settingsService: null,
@@ -160,6 +161,7 @@ describe('desktop main behavior dispatch', () => {
 
     handleSettingsChange({
       event,
+      menuManager: null,
       recentFilesService: null,
       sendToRenderer,
       settingsService: null,

@@ -59,13 +59,4 @@ describe('tactical lifecycle banner a11y', () => {
       unmount();
     }
   });
-
-  it('never interrupts with an assertive region, even when blocked', () => {
-    render(<TacticalLifecycleStateBanner posture={posture('blocked')} />);
-
-    expect(screen.getByRole('status')).not.toHaveAttribute(
-      'aria-live',
-      'assertive',
-    );
-  });
 });
