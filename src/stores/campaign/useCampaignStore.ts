@@ -28,8 +28,12 @@ import {
 import type { CampaignStore } from './useCampaignStore.types';
 
 import { hydrateCampaignBattleState } from './campaignBattleOutcomeState';
+import { resetResultKeeping } from './campaignResultKeeping';
 import { registerCampaignStoreAccessor } from './campaignStoreAccessor';
-import { campaignWindowStorage } from './campaignWindowCopies';
+import {
+  campaignWindowStorage,
+  clearStoredClaim,
+} from './campaignWindowCopies';
 import { createCampaignStoreActions } from './useCampaignStore.actions';
 import {
   enqueueCampaignOutcome,
@@ -85,7 +89,10 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
         },
         pendingWrite: null,
         setPendingWrite: (marker) => {
-          writeIfRoom(() => set({ pendingWrite: marker }));
+          const written = writeIfRoom(() => set({ pendingWrite: marker }));
+          const { campaign } = get();
+          if (!written && marker === null && campaign)
+            clearStoredClaim(campaign.id);
         },
         pendingBattleOutcomes: [],
         processedBattleIds: [],
@@ -210,6 +217,7 @@ export function resetCampaignStore(): void {
     busUnsubscribe = null;
   }
   campaignStoreInstance = null;
+  resetResultKeeping();
 }
 
 registerCampaignStoreAccessor(useCampaignStore);

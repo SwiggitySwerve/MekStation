@@ -6,6 +6,8 @@
  */
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { noteServerRoster } from '@/stores/campaign/storedRosterCopy';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore as getCampaignStore,
@@ -16,6 +18,7 @@ import { createMission } from '@/types/campaign/Mission';
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
 const KEY = 'campaign-store';
+const ROSTER_KEY = 'campaign-roster-store';
 const write = Storage.prototype.setItem;
 
 /** Notes every key written; one named in `refused` is refused for want of room. */
@@ -171,4 +174,34 @@ it('writes the missions only when one changed or a write was refused', () => {
   writes.refused.clear();
   add(renamed);
   expect(stored()).toEqual([['m1', expect.objectContaining({ name: 'Two' })]]);
+});
+
+it('writes that the stored roster is behind, and that it is not any more, although nothing else changed', () => {
+  const { store } = storedCampaign();
+  const { id } = store.getState().campaign!;
+  const { count, refused } = watchWrites();
+  const initRoster = () => useCampaignRosterStore.getState().initRoster(id);
+  const lag = () => JSON.parse(localStorage.getItem(KEY)!).state.rosterLag;
+
+  refused.add(ROSTER_KEY);
+  expect(initRoster).toThrow();
+  store.setState({});
+  expect(lag()).toBe('page');
+
+  // The next page keeps it: what is stored beside the campaign is still old.
+  resetCampaignStore();
+  const reopened = getCampaignStore();
+  reopened.setState({});
+  expect(lag()).toBe('page');
+
+  // This page then shows and stores the server's roster.
+  noteServerRoster();
+  refused.clear();
+  initRoster();
+  reopened.setState({});
+  expect(lag()).toBeUndefined();
+
+  const before = count(KEY);
+  reopened.setState({});
+  expect(count(KEY)).toBe(before);
 });

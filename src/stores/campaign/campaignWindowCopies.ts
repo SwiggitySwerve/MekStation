@@ -17,9 +17,19 @@ import type { PersistStorage, StateStorage } from 'zustand/middleware';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import { changedStateStorage } from '@/stores/utils/changedStateStorage';
-import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
+import {
+  clientSafeStorage,
+  writeIfRoom,
+} from '@/stores/utils/clientSafeStorage';
 import { lifecycleAwareStorage } from '@/stores/utils/lifecycleAwareStorage';
 import { logger } from '@/utils/logger';
+
+import {
+  noteReadRosterLag,
+  noteRosterWrite,
+  rosterCopyLag,
+  type RosterCopyLag,
+} from './storedRosterCopy';
 
 const WRITER_KEY = 'open-campaign-writer';
 const UNSAVED_COPY_PREFIX = 'unsaved-campaign-';
@@ -46,6 +56,8 @@ interface IUnsavedCopy {
 interface IPersistedCampaign {
   readonly campaign?: { readonly id: string } | null;
   readonly pendingWrite?: { readonly campaignId: string } | null;
+  /** See storedRosterCopy; absent when the stored roster is up to date. */
+  readonly rosterLag?: RosterCopyLag;
 }
 
 const newId = (): string => Math.random().toString(36).slice(2);
@@ -133,9 +145,10 @@ function dropOwnUnsavedCopy(campaignId: string): void {
 }
 
 /**
- * The campaign store's storage: `changedStateStorage`, with writers noted. The
- * writer is noted on every `set`, also when the campaign needs no write: that
- * is where a storage that takes nothing more shows before a day starts.
+ * The campaign store's storage: `changedStateStorage`, with writers noted and
+ * with what the campaign says of the roster stored beside it. The writer is
+ * noted on every `set`, also when the campaign needs no write: that is where a
+ * storage that takes nothing more shows.
  */
 export function campaignWindowStorage<S extends IPersistedCampaign>():
   | PersistStorage<S>
@@ -144,10 +157,24 @@ export function campaignWindowStorage<S extends IPersistedCampaign>():
   return (
     storage && {
       ...storage,
+      getItem: (name) => {
+        const stored = storage.getItem(name);
+        if (!(stored instanceof Promise))
+          noteReadRosterLag(stored?.state.rosterLag);
+        return stored;
+      },
       setItem: (name, value) => {
         if (typeof window === 'undefined') return;
         keepUnsavedCopy(value.state.campaign?.id ?? null);
-        void storage.setItem(name, value);
+        // The lag is no store field. The new object it makes is always written,
+        // and so is the first one without it.
+        const rosterLag = rosterCopyLag();
+        void storage.setItem(
+          name,
+          rosterLag
+            ? { ...value, state: { ...value.state, rosterLag } }
+            : value,
+        );
         noteCampaignWrite(value.state);
       },
     }
@@ -163,7 +190,13 @@ export const rosterWindowStorage: StateStorage = {
       JSON.parse(value) as { state?: { campaignId?: string | null } }
     ).state?.campaignId;
     keepUnsavedCopy(campaignId ?? null);
-    clientSafeStorage.setItem(name, value);
+    try {
+      clientSafeStorage.setItem(name, value);
+    } catch (error) {
+      noteRosterWrite(false);
+      throw error;
+    }
+    noteRosterWrite(true);
     const writer = read<IWriter>(WRITER_KEY);
     if (writer && writer.rosterWindow !== thisWindow) {
       write(WRITER_KEY, { ...writer, rosterWindow: thisWindow });
@@ -205,6 +238,33 @@ export function restoreUnsavedCopy(
   forgetUnsavedCopy(campaignId);
   rehydrate();
   return true;
+}
+
+/**
+ * The open campaign owes the server nothing any more, but does not fit in the
+ * browser storage, which still holds an older copy of it that says it does.
+ * Takes that claim out of the older copy, so that the next page opens the
+ * server's campaign instead of asking which of the two to keep. Only for a copy
+ * this window wrote or started from: its edits are in the open campaign.
+ */
+export function clearStoredClaim(campaignId: string): void {
+  const writer = read<IWriter>(WRITER_KEY);
+  if (!writer || !isOwn(writer) || writer.campaignId !== campaignId) return;
+  const raw = lifecycleAwareStorage.getItem(CAMPAIGN_STORE_PERSIST_NAME) as
+    | string
+    | null;
+  const copy = JSON.parse(raw ?? 'null') as {
+    state?: IPersistedCampaign;
+  } | null;
+  if (!copy?.state?.pendingWrite || copy.state.campaign?.id !== campaignId)
+    return;
+  writeIfRoom(() => {
+    lifecycleAwareStorage.setItem(
+      CAMPAIGN_STORE_PERSIST_NAME,
+      JSON.stringify({ ...copy, state: { ...copy.state, pendingWrite: null } }),
+    );
+    write(WRITER_KEY, { ...writer, unsaved: false });
+  });
 }
 
 /** Deletes the copy put aside for a campaign. */
