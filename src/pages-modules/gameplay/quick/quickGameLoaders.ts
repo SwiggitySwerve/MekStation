@@ -12,11 +12,14 @@ export const loadResults = () =>
 export const loadPlay = () => import('./QuickGamePlay');
 
 /**
- * Fetches every later stage, so their steps do not wait. The setup comes
- * first and alone: a player who starts at once is waiting for it. A failed
- * fetch is tried again when its stage opens.
+ * Fetches every later stage, so their steps do not wait. On a slow link the
+ * order counts, because files asked for together share it: first the setup
+ * alone, which a player who starts at once is waiting for, then the engine, the
+ * results and last the battle screen, the largest, which an auto-resolved
+ * battle only passes through. A failed fetch is tried again when its stage
+ * opens.
  */
 export async function preloadQuickGame(): Promise<void> {
   await Promise.allSettled([loadScreens()]);
-  await Promise.allSettled([loadBattle(), loadPlay(), loadResults()]);
+  await Promise.allSettled([loadBattle(), loadResults(), loadPlay()]);
 }

@@ -10,7 +10,10 @@ import { useEffect, useRef, useState } from 'react';
 import { HeatSign } from '@/components/gameplay/HeatSign';
 import { Badge, Button, Card, LoadingState, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
-import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
+import {
+  gameSessionHref,
+  navigateToGameSession,
+} from '@/lib/battle-session/tacticalNavigation';
 import GameSessionPage from '@/pages/gameplay/games/[id]';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
@@ -155,6 +158,14 @@ export function QuickGamePlay(): React.ReactElement {
     reconcileTacticalCompletion,
   ]);
 
+  // A player who leaves while the files load is not brought back.
+  useEffect(
+    () => () => {
+      requestedRoute.current = null;
+    },
+    [],
+  );
+
   useEffect(() => {
     if (
       game?.status !== GameStatus.Active ||
@@ -178,16 +189,22 @@ export function QuickGamePlay(): React.ReactElement {
       requestedRoute.current = null;
       setFailedRoute(request.target);
     };
-    try {
-      const result = navigateToGameSession(tacticalSessionId, router, {
-        spectator: tacticalSpectator,
-      });
-      void Promise.resolve(result).then((navigated) => {
-        if (navigated === false) markFailed();
-      }, markFailed);
-    } catch {
-      markFailed();
-    }
+    const open = async () => {
+      const options = { spectator: tacticalSpectator };
+      // The page's files first: a route change that lasts longer than a few
+      // seconds turns into a full page load, which starts over.
+      await Promise.resolve(
+        router.prefetch(gameSessionHref(tacticalSessionId, options)),
+      ).catch(() => undefined);
+      if (requestedRoute.current !== request) return;
+      const navigated = await navigateToGameSession(
+        tacticalSessionId,
+        router,
+        options,
+      );
+      if (navigated === false) markFailed();
+    };
+    open().catch(markFailed);
   }, [
     failedRoute,
     game?.status,

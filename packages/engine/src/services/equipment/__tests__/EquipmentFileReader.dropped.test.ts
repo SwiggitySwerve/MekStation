@@ -18,6 +18,11 @@ describe('readJsonFile when the browser drops a request', () => {
       items: [1],
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Background data must not go ahead of the code of the page on screen.
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      '/data/a.json',
+      expect.objectContaining({ priority: 'low' }),
+    );
   });
 
   it('does not ask again once the page is going away', async () => {

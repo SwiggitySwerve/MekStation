@@ -60,7 +60,13 @@ export async function readJsonFile<T>(
   }
 
   try {
-    const response = await fetchDataFile(`${basePath}/${filePath}`, signal);
+    // A browser asks for fetched files ahead of a page's on-demand code. These
+    // are some 40 small ones that every page reads in the background, and on a
+    // slow link they held up the screen the player had opened.
+    const response = await fetchDataFile(`${basePath}/${filePath}`, {
+      signal,
+      priority: 'low',
+    });
     if (response.ok) {
       return (await response.json()) as T;
     }

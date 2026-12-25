@@ -26,11 +26,13 @@ const mockNavigateToGameSession = navigateToGameSession as jest.MockedFunction<
   typeof navigateToGameSession
 >;
 const mockRouterPush = jest.fn();
+const mockRouterPrefetch = jest.fn();
 let mockRouterAsPath = '/gameplay/quick';
 
 jest.mock('next/router', () => ({
   useRouter: () => ({
     push: mockRouterPush,
+    prefetch: mockRouterPrefetch,
     pathname: '/gameplay/quick',
     asPath: mockRouterAsPath,
     query: {},
@@ -119,6 +121,9 @@ function activeSession(id: string, matchId?: string): IGameSession {
   };
 }
 
+/** Lets the wait for the battle page's files end. */
+const settle = () => act(async () => {});
+
 describe('QuickGamePlay live tactical session guard', () => {
   beforeEach(() => {
     mockStartBattle.mockClear();
@@ -131,6 +136,7 @@ describe('QuickGamePlay live tactical session guard', () => {
       .mockImplementation(async (id) => activeSession(id));
     mockNavigateToGameSession.mockClear();
     mockRouterPush.mockReset().mockResolvedValue(true);
+    mockRouterPrefetch.mockReset().mockResolvedValue(undefined);
     mockRouterAsPath = '/gameplay/quick';
     mockQuickGameState.isLoading = false;
     mockQuickGameState.error = null;
@@ -238,18 +244,20 @@ describe('QuickGamePlay live tactical session guard', () => {
     });
   });
 
-  it('requests the same tactical route only once across rerenders', () => {
+  it('requests the same tactical route only once across rerenders', async () => {
     mockGameplayState.session = activeSession('interactive-session');
     mockGameplayState.interactiveSession = { id: 'interactive-session' };
 
     const { rerender } = render(<QuickGamePlay />);
     rerender(<QuickGamePlay />);
     rerender(<QuickGamePlay />);
+    await settle();
 
     expect(mockNavigateToGameSession).toHaveBeenCalledTimes(1);
 
     mockGameplayState.session = activeSession('next-session');
     rerender(<QuickGamePlay />);
+    await settle();
     expect(mockNavigateToGameSession).toHaveBeenCalledTimes(2);
     expect(mockNavigateToGameSession).toHaveBeenLastCalledWith(
       'next-session',
@@ -258,12 +266,14 @@ describe('QuickGamePlay live tactical session guard', () => {
     );
   });
 
-  it('does not push again after reaching a tactical session route', () => {
+  it('does not push again after reaching a tactical session route', async () => {
     mockGameplayState.session = activeSession('interactive-session');
     mockGameplayState.interactiveSession = { id: 'interactive-session' };
     const { rerender } = render(<QuickGamePlay />);
+    await settle();
     mockRouterAsPath = '/gameplay/games/interactive-session';
     rerender(<QuickGamePlay />);
+    await settle();
 
     expect(mockNavigateToGameSession).toHaveBeenCalledTimes(1);
   });
@@ -304,6 +314,7 @@ describe('QuickGamePlay live tactical session guard', () => {
       const { rerender } = render(<QuickGamePlay />);
       rerender(<QuickGamePlay />);
       rerender(<QuickGamePlay />);
+      await settle();
       expect(mockRouterPush).toHaveBeenCalledTimes(1);
 
       await act(async () => {
@@ -329,6 +340,44 @@ describe('QuickGamePlay live tactical session guard', () => {
     },
   );
 
+  it.each(['fetched', 'failed'] as const)(
+    'changes the route only once its page is %s',
+    async (outcome) => {
+      let end!: () => void;
+      mockRouterPrefetch.mockImplementationOnce(
+        () =>
+          new Promise<void>((yes, no) => {
+            end = outcome === 'fetched' ? yes : () => no(new Error('offline'));
+          }),
+      );
+      mockGameplayState.session = activeSession('interactive-session');
+      mockGameplayState.interactiveSession = { id: 'interactive-session' };
+      render(<QuickGamePlay />);
+      await settle();
+      expect(mockRouterPrefetch).toHaveBeenCalledWith(
+        '/gameplay/games/interactive-session',
+      );
+      expect(mockRouterPush).not.toHaveBeenCalled();
+      await act(async () => end());
+      expect(mockRouterPush).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('does not bring back a player who left while the page was fetched', async () => {
+    let end!: () => void;
+    mockRouterPrefetch.mockImplementationOnce(
+      () =>
+        new Promise<void>((yes) => {
+          end = yes;
+        }),
+    );
+    mockGameplayState.session = activeSession('interactive-session');
+    mockGameplayState.interactiveSession = { id: 'interactive-session' };
+    render(<QuickGamePlay />).unmount();
+    await act(async () => end());
+    expect(mockRouterPush).not.toHaveBeenCalled();
+  });
+
   it('retains the duplicate guard after deferred navigation succeeds', async () => {
     let resolve!: (value: boolean) => void;
     mockRouterPush.mockImplementationOnce(
@@ -341,6 +390,7 @@ describe('QuickGamePlay live tactical session guard', () => {
     mockGameplayState.interactiveSession = { id: 'interactive-session' };
     const { rerender } = render(<QuickGamePlay />);
     rerender(<QuickGamePlay />);
+    await settle();
     expect(mockRouterPush).toHaveBeenCalledTimes(1);
     await act(async () => resolve(true));
     rerender(<QuickGamePlay />);
@@ -360,8 +410,10 @@ describe('QuickGamePlay live tactical session guard', () => {
     mockGameplayState.session = activeSession('old-session');
     mockGameplayState.interactiveSession = { id: 'old-session' };
     const { rerender } = render(<QuickGamePlay />);
+    await settle();
     mockGameplayState.session = activeSession('new-session');
     rerender(<QuickGamePlay />);
+    await settle();
     expect(mockRouterPush).toHaveBeenCalledTimes(2);
     await act(async () => resolve(false));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

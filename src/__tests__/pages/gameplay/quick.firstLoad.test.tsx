@@ -118,6 +118,30 @@ describe('Quick Game first load', () => {
     expect(storedGameId()).toBeUndefined();
   });
 
+  it('fetches the engine, then the results, and the large battle screen last', async () => {
+    const Page = loadPage();
+    render(<Page />);
+    await settle();
+    expect(mockLoaded.slice(-3)).toEqual(['battle', 'results', 'play']);
+  });
+
+  it('needs one Try Again for a battle that lost its screen and its engine', async () => {
+    storeGame(QuickGameStep.Playing);
+    mockOffline = ['play'];
+    const Page = loadPage();
+    render(<Page />);
+    await screen.findByRole('alert');
+    const { useQuickGameStore } = jest.requireMock(
+      '@/stores/useQuickGameStore',
+    ) as typeof import('@/stores/useQuickGameStore');
+    const startBattle = jest.fn(async () => {});
+    act(() => useQuickGameStore.setState({ error: 'No engine', startBattle }));
+    mockOffline = [];
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByText('Battle screen')).toBeInTheDocument();
+    expect(startBattle).toHaveBeenCalledTimes(1);
+  });
+
   it('starts one game when the button is pressed before its screen arrived', async () => {
     const Page = loadPage();
     render(<Page />);

@@ -23,6 +23,19 @@ import { QuickGameStep } from '@/types/quickgame';
 
 import { loadPlay, loadResults, preloadQuickGame } from './quickGameLoaders';
 
+/** Whether a battle is being resolved without the player, straight to its results. */
+function isAutoResolving(): boolean {
+  const { game } = useQuickGameStore.getState();
+  return game?.step === QuickGameStep.Playing && !game.activeTacticalSession;
+}
+
+/** Tries the battle's screen again, and the battle itself if that failed too. */
+function retryPlay(retry?: () => void): void {
+  const { error, startBattle } = useQuickGameStore.getState();
+  if (error && isAutoResolving()) void startBattle();
+  retry?.();
+}
+
 const QuickGamePlay = dynamic(
   () => loadPlay().then((module) => module.QuickGamePlay),
   {
@@ -31,7 +44,7 @@ const QuickGamePlay = dynamic(
         fullPage
         message="Loading battle..."
         error={error}
-        retry={retry}
+        retry={() => retryPlay(retry)}
       />
     ),
   },
