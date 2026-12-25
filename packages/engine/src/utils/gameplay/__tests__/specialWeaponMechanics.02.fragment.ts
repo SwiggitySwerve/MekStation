@@ -1,7 +1,7 @@
 import type { WeaponCategory } from '@/types/gameplay';
 
-import { FiringArc, GameSide } from '@/types/gameplay';
-import { type IWeaponAttack, IDiceRoll } from '@/types/gameplay';
+import { FiringArc } from '@/types/gameplay';
+import { type IWeaponAttack } from '@/types/gameplay';
 
 import {
   resolveLBXSlug,
@@ -12,32 +12,8 @@ import {
   getPrototypeArtemisIVBonus,
   getArtemisVBonus,
   getNarcBonus,
-  isTargetTAGDesignated,
-  getMRMClusterModifier,
-  getLowProfileClusterModifier,
-  getSandblasterClusterModifier,
   calculateClusterModifiers,
-  verifyStreakBehavior,
-  resolveModifiedClusterHits,
-  isUltraAC,
-  isRotaryAC,
-  isLBXAC,
-  isMissileWeapon,
-  isMRM,
-  isNarcCompatibleMissileWeapon,
-  isStreakSRM,
-  isAMS,
-  isTAG,
-  isNarc,
-  isSemiGuidedLRM,
   getLBXClusterToHitModifier,
-  buildINarcPodBrushOffTargetOptions,
-  iNarcPodDisplayName,
-  iNarcPodBrushOffTargetId,
-  iNarcPodTargetKey,
-  isEquivalentINarcPod,
-  removeEquivalentINarcPod,
-  uniqueINarcPodTargets,
   type DiceRoller,
   type ITargetStatusFlags,
   type IWeaponEquipmentFlags,

@@ -2,11 +2,7 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { resolveSpecialProjectileHit } from '@/simulation/runner/phases/weaponAttackFiringModeProjectiles';
 
-import {
-  CLUSTER_HIT_TABLE,
-  getNearestClusterSize,
-  lookupClusterHits,
-} from '../clusterWeapons';
+import { getNearestClusterSize, lookupClusterHits } from '../clusterWeapons';
 import { lookupClusterHitsFloor as getClusterHits } from '../clusterWeapons/hitTable';
 import { lookupClusterHits as resolutionLookup } from '../clusterWeapons/resolution';
 import { expectedClusterHits } from '../damage/expectedDamage';

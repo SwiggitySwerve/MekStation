@@ -1,5 +1,3 @@
-import { IHexCoordinate } from '@/types/gameplay';
-
 import {
   isInECMBubble,
   getFriendlyECMSources,
@@ -8,18 +6,10 @@ import {
   calculateECCMCountering,
   resolveECMStatus,
   isAttackECMProtected,
-  calculateStealthArmorModifier,
   getECMProtectedFlag,
-  createEmptyEWState,
   createEWState,
-  addECMSuite,
-  addActiveProbe,
   ECM_RADIUS,
-  STEALTH_ARMOR_MODIFIERS,
-  resolveC3ECMDisruption,
   type IECMSuite,
-  type IActiveProbe,
-  IElectronicWarfareState,
 } from '../electronicWarfare';
 
 function makeECM(
@@ -28,17 +18,6 @@ function makeECM(
   return {
     type: 'guardian',
     mode: 'ecm',
-    operational: true,
-    position: { q: 0, r: 0 },
-    ...overrides,
-  };
-}
-
-function makeProbe(
-  overrides: Partial<IActiveProbe> & Pick<IActiveProbe, 'entityId' | 'teamId'>,
-): IActiveProbe {
-  return {
-    type: 'beagle',
     operational: true,
     position: { q: 0, r: 0 },
     ...overrides,
@@ -337,7 +316,3 @@ describe('ECCM Countering', () => {
     expect(ecmProtected).toBe(false);
   });
 });
-
-// =============================================================================
-// 14.4: Stealth Armor
-// =============================================================================

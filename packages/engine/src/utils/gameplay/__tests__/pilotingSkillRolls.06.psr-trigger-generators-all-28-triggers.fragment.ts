@@ -1,26 +1,12 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type {
-  IComponentDamageState,
-  IPendingPSR,
-  IUnitGameState,
-} from './pilotingSkillRolls.test-helpers';
+import type { IPendingPSR } from './pilotingSkillRolls.test-helpers';
 
 import {
-  ActuatorType,
-  DEFAULT_COMP_DAMAGE,
-  Facing,
-  GameSide,
-  LockState,
-  MovementType,
   PSRTrigger,
-  UNIT_QUIRK_IDS,
-  calculatePSRModifiers,
-  checkPhaseDamagePSR,
   createBuildingCollapsePSR,
   createChargeMissPSR,
   createChargedPSR,
-  createDFAAttackerPSR,
   createDFAMissPSR,
   createDFATargetPSR,
   createDamagePSR,
@@ -46,16 +32,9 @@ import {
   createShutdownPSR,
   createSkiddingPSR,
   createStandingUpPSR,
-  createStandUpAttempt,
   createSuperchargerFailurePSR,
   createSwampBogDownPSR,
   createUpperLegActuatorPSR,
-  getMASCOrSuperchargerFailureTargetNumber,
-  isGyroDestroyed,
-  isLegLocation,
-  makeDiceSequence,
-  resolveAllPSRs,
-  resolvePSR,
 } from './pilotingSkillRolls.test-helpers';
 
 describe('Piloting Skill Rolls', () => {
