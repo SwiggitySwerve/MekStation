@@ -10,7 +10,6 @@ import { determineArc } from '@/utils/gameplay/firingArcs';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import {
   classifyFiringArc,
-  createFiringArcClassifier,
   firingArcToUiArc,
   type UiFiringArc,
 } from '@/utils/overlays/arcClassifier';
@@ -88,15 +87,17 @@ describe('arcClassifier', () => {
     ).toBe('out-of-arc');
   });
 
-  it('creates a reusable classifier scoped to one unit and option set', () => {
-    const classifier = createFiringArcClassifier(unit(Facing.North), {
+  it('applies a hex-list map and excludes the origin on request', () => {
+    const options = {
       mapHexes: AXIAL_DIRECTION_DELTAS,
       includeOrigin: false,
       maxRange: 1,
-    });
+    };
+    const north = unit(Facing.North);
 
-    expect(classifier({ q: 0, r: -1 })).toBe('front');
-    expect(classifier({ q: 0, r: -1 })).toBe('front');
-    expect(classifier({ q: 0, r: 0 })).toBe('out-of-arc');
+    expect(classifyFiringArc(north, { q: 0, r: -1 }, options)).toBe('front');
+    expect(classifyFiringArc(north, { q: 0, r: 0 }, options)).toBe(
+      'out-of-arc',
+    );
   });
 });

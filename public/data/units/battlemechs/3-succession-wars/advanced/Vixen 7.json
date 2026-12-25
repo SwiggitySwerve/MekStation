@@ -194,6 +194,7 @@
   "mulId": 7541,
   "role": "Striker",
   "source": "RG07,RGv1",
+  "clanName": "Incubus",
   "weaponQuirks": {
     "RA:4:CLUltraAC2": ["jettison_capable"]
   }

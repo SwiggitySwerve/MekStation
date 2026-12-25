@@ -47,7 +47,7 @@ import {
   hasWorkingMASC,
   hasWorkingSupercharger,
 } from './movement/movementBoosterState';
-import { getMaxMP } from './movement/movementCapability';
+import { calculateRunMP, getMaxMP } from './movement/movementCapability';
 import { isSuperchargerName } from './movement/movementEnhancementFailure';
 import {
   boosterMPFigures,
@@ -62,6 +62,7 @@ import {
   createMASCFailurePSR,
   createSuperchargerFailurePSR,
 } from './pilotingSkillRolls';
+import { appendPilotDamage } from './unitFall';
 
 /** A move about to be made, with the MP its route costs. */
 interface IBoostedMove {
@@ -120,6 +121,22 @@ export function movementBoosterPsr(
 }
 
 /**
+ * Whether a ProtoMech runs farther than it could without its myomer booster.
+ * Its pilot is then wounded on a 2 of 2d6; the ProtoMech still moves
+ * (MovePathHandler.java:1301-1320, ProtoMek.java:454-481).
+ */
+function strainsMyomerBooster(move: IBoostedMove): boolean {
+  const { capability, unit } = move;
+  return (
+    unit.combatState?.kind === 'proto' &&
+    unit.combatState.state.hasMyomerBooster === true &&
+    capability !== undefined &&
+    move.movementType === MovementType.Run &&
+    move.mpUsed > calculateRunMP(getMaxMP(capability, MovementType.Walk))
+  );
+}
+
+/**
  * Roll the checks a move owes and append what they do. `mayMove` is false
  * after a failure: nothing was declared, and the unit may plot again.
  */
@@ -128,6 +145,15 @@ export function appendMovementBoosterChecks<Log extends ICombatLog>(
   move: IBoostedMove,
   d6Roller: () => D6Roller | undefined,
 ): { readonly session: Log; readonly mayMove: boolean } {
+  if (strainsMyomerBooster(move)) {
+    const roller = d6Roller() ?? defaultD6Roller;
+    if (roller() + roller() > 2) return { session, mayMove: true };
+    const strained = { session, unitId: move.unit.id, d6Roller: roller };
+    return {
+      session: appendPilotDamage(strained, 1, 'myomer_booster') as Log,
+      mayMove: true,
+    };
+  }
   const checks = movementBoosterChecks(move);
   if (checks.length === 0) return { session, mayMove: true };
 

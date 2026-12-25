@@ -66,13 +66,13 @@ describe('ProtoMech supplied pilot SPAs', () => {
 describe('record sheet line for an ability no battle reads', () => {
   it('says so instead of describing an effect, and keeps old abilities', () => {
     const { entries } = buildSPASection([
-      { abilityId: 'golden_goose', acquiredDate: '2026-01-01' },
+      { abilityId: 'hvy_lifter', acquiredDate: '2026-01-01' },
       { abilityId: 'marksman', acquiredDate: '2026-01-01' },
     ]);
 
     expect(entries.map((e) => [e.headline, e.truncatedDescription])).toEqual([
-      ['Golden Goose', 'No effect in battle yet'],
       ['Marksman', 'No effect in battle'],
+      ['Heavy Lifter', 'No effect in battle yet'],
     ]);
   });
 });

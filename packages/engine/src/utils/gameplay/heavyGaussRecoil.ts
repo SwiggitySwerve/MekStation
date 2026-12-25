@@ -9,6 +9,7 @@ import type {
   IPendingPSR,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GamePhase, MovementType } from '@/types/gameplay';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
@@ -50,11 +51,9 @@ export function heavyGaussRecoilPsr(
 }
 
 /** Records the piloting roll a heavy Gauss rifle's recoil asks of its firer. */
-export function queueHeavyGaussRecoil(
-  session: IGameSession,
-  attackerId: string,
-  weaponName: string,
-): IGameSession {
+export function queueHeavyGaussRecoil<
+  Log extends ICombatLog & Partial<Pick<IGameSession, 'units'>>,
+>(session: Log, attackerId: string, weaponName: string): Log {
   const attacker = entryAt(session.currentState.units, attackerId);
   const psr = heavyGaussRecoilPsr(attacker, weaponName);
   if (!psr) return session;
@@ -69,7 +68,7 @@ export function queueHeavyGaussRecoil(
       psr.reason,
       psr.additionalModifier,
       psr.reasonCode ?? psr.triggerSource,
-      session.units.find((unit) => unit.id === attackerId)?.piloting,
+      session.units?.find((unit) => unit.id === attackerId)?.piloting,
       psr.reasonCode,
     ),
   );

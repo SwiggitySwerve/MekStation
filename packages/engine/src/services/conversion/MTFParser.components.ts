@@ -5,11 +5,8 @@ import type {
 
 import { entryAt, itemAt } from '@/utils/indexed';
 
-import {
-  MTF_LOCATION_CODES,
-  mapArmorType,
-  mapStructureType,
-} from './MTFParser.mapping';
+import { MTF_LOCATION_CODES } from './MTFLocations';
+import { mapArmorType, mapStructureType } from './MTFParser.mapping';
 import {
   findMtfLine,
   javaTrim,

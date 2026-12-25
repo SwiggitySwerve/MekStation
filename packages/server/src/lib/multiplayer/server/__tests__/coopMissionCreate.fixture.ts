@@ -18,7 +18,10 @@ import {
   authoritativeStateFromSerializedCampaign,
 } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { sharedCampaignRules } from '@/lib/campaign/authority/sharedCampaignRules';
-import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
+import {
+  missionBattleTerms,
+  selectBattleOpponents,
+} from '@/lib/campaign/encounter/battleOpponents';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -26,6 +29,7 @@ import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { bindCampaignSessionParticipant } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import { fieldedBattleValue } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -39,24 +43,32 @@ import { canonicalTokenPayload } from '../auth';
 
 export const FIXTURE_AT = '2026-09-27T00:00:00.000Z';
 
+/** The enemy of the default fixture's mission against the units that deploy. */
 export function expectedOpponents(
   campaignId: string,
   missionId: string,
-  count: number,
+  playerRefs: readonly string[] = ['atlas-as7-d', 'marauder-mad-3r'],
 ): readonly {
   readonly unitId: string;
   readonly unitRef: string;
   readonly side: 'opponent';
 }[] {
-  return selectOpponentUnits({ count, seed: `${campaignId}:${missionId}` }).map(
-    (unit, index) => ({
-      unitId: `coop-opponent:${createHash('sha256')
-        .update(JSON.stringify([campaignId, missionId, index]))
-        .digest('hex')}`,
-      unitRef: unit.unitRef,
-      side: 'opponent' as const,
-    }),
-  );
+  const { missions, currentDate } = buildPopulatedCampaign();
+  return selectBattleOpponents({
+    battle: missionBattleTerms(missionId, missions.get(missionId), currentDate),
+    playerBV: fieldedBattleValue(
+      campaignId,
+      playerRefs.map((unitRef) => ({ unitRef })),
+    ),
+    playerUnits: playerRefs.length,
+    seed: `${campaignId}:${missionId}`,
+  }).map((unit, index) => ({
+    unitId: `coop-opponent:${createHash('sha256')
+      .update(JSON.stringify([campaignId, missionId, index]))
+      .digest('hex')}`,
+    unitRef: unit.unitRef,
+    side: 'opponent' as const,
+  }));
 }
 
 export function archiveRouteFixture(root: string): void {

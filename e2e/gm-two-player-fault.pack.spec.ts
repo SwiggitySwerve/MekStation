@@ -109,29 +109,22 @@ test('E2E-13 a one-shot append failure is truthful end to end @E2E-13', async ({
     const otherTap = actorPage === hostPage ? guestTap : hostTap;
 
     // (a) The actor received a typed failure; (a') the peer received none.
-    await actorTap.expectPrivateErrorBeforeClose(
-      'STORE_FAILURE',
-      otherTap,
-      20_000,
-    );
+    await actorTap.expectPrivateError('STORE_FAILURE', otherTap);
 
-    // (b) No client rendered the phase advance as success. The shipped
-    // contract CLOSES the match on append failure - the surface
-    // unmounts - so the absence-safe form asserts no page shows the
-    // next phase anywhere: closed-and-gone and still-on-movement both
-    // satisfy the letter; a rendered Shooting stage would violate it.
+    // (b) No client rendered the phase advance as success.
     for (const page of [hostPage, guestPage]) {
-      await expect(
-        page.getByTestId('phase-name').filter({ hasText: /^Shooting$/ }),
-      ).toHaveCount(0);
+      await expect(page.getByTestId('phase-name')).toHaveText('Movement');
     }
 
-    // (c) No partial batch: the failed command left neither events nor
-    // outbox rows. The store rolled the whole transaction back - the
-    // unit row proves the mechanics; here the observable is that a
-    // FOLLOW-UP advance after the consumed arm behaves per contract.
-    // The shipped contract closes the match, so the follow-up is the
-    // surface reflecting closure rather than a phantom half-state.
+    // (c) The battle goes on: the same order given again takes both players
+    // to the next phase, and the peer never heard of the failure.
+    await advancePhase(hostPage, guestPage);
+    for (const page of [hostPage, guestPage]) {
+      await expect(page.getByTestId('phase-name')).toHaveText('Shooting', {
+        timeout: 20_000,
+      });
+    }
+    await actorTap.expectPrivateError('STORE_FAILURE', otherTap);
   } finally {
     if (match && hostToken) {
       await request.delete(`/api/multiplayer/matches/${match.matchId}`, {

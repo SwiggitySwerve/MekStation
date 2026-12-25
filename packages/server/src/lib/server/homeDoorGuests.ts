@@ -1,14 +1,17 @@
 /**
  * Who may come through the home door: the code the host reads out, the wrong
- * tries allowed, and the guest players with their sessions. All of it lives in
- * memory and is gone when the door closes.
+ * tries allowed, and the guest players with their sessions. These live in
+ * memory and are gone when the door closes. The guest identities are kept in
+ * the guest book of the game, so a friend who shows their old session with the
+ * new code is the same player again.
  *
- * A guest is a new identity with its own key pair, made here. It is never this
- * computer's owner, and its token is scoped to the one battle.
+ * A guest is an identity with its own key pair, made here. It is never this
+ * computer's owner.
  */
 
 import {
   createHash,
+  createPrivateKey,
   generateKeyPairSync,
   randomBytes,
   randomInt,
@@ -17,12 +20,15 @@ import {
   type KeyObject,
 } from 'node:crypto';
 
+import type { IHomeGuestBook } from '@/lib/multiplayer/server/IMatchStore';
+
 import { canonicalTokenPayload } from '@/lib/multiplayer/server/auth';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import {
   encodeTokenForWire,
   type IPlayerToken,
+  type IPlayerTokenScope,
 } from '@/types/multiplayer/Player';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -31,6 +37,8 @@ const TRIES_PER_ADDRESS = 5;
 const TRIES_IN_ALL = 20;
 const MAX_SESSIONS = 8;
 const TOKEN_TTL_MS = 6 * 60 * 60 * 1000;
+/** How long a pass opens the door; it is used at once by the page that asked. */
+const PASS_TTL_MS = 60 * 1000;
 
 export interface IDoorGuest {
   readonly playerId: string;
@@ -48,20 +56,54 @@ export interface IDoorGuests {
   readonly code: string;
   /** Judge a typed code; spaces, hyphens and lower case are forgiven. */
   tryCode(typed: string, address: string): CodeVerdict;
-  /** A new guest and its session secret, or null when the door is full. */
+  /**
+   * Let a guest in under a new session secret, or null when the door is full.
+   * Call only after the code was right. A kept session of this game brings
+   * back its player; any other guest is new.
+   */
   admit(
     displayName: string,
+    returningSession?: string,
   ): Promise<{ session: string; guest: IDoorGuest } | null>;
   guestOf(session: string | undefined): IDoorGuest | undefined;
+  /** A secret that opens this session once, in the guest's own browser. */
+  pass(session: string): string;
+  /** The session of a pass that is fresh and was not used before. */
+  redeem(pass: string): string | undefined;
   all(): IDoorGuest[];
-  /** The wire token the socket takes, for this guest and battle only. */
+  /** The wire token of this guest, bound to `scope` when one is given. */
   token(
     guest: IDoorGuest,
-    matchId: string,
+    scope: IPlayerTokenScope | undefined,
   ): { token: string; expiresAt: string };
 }
 
-export function createDoorGuests(): IDoorGuests {
+export interface IDoorGuestsOptions {
+  /** The game the door is open for. */
+  readonly matchId: string;
+  readonly book: IHomeGuestBook;
+}
+
+/** The keys and player id of a guest who has not been here before. */
+function newIdentity() {
+  const keys = generateKeyPairSync('ed25519');
+  // The raw public key is the end of its DER form.
+  const raw = keys.publicKey
+    .export({ type: 'spki', format: 'der' })
+    .subarray(-32);
+  return {
+    playerId: derivePlayerId(new Uint8Array(raw)),
+    publicKey: raw.toString('base64'),
+    privateKey: keys.privateKey
+      .export({ type: 'pkcs8', format: 'pem' })
+      .toString(),
+  };
+}
+
+export function createDoorGuests({
+  matchId,
+  book,
+}: IDoorGuestsOptions): IDoorGuests {
   const code = Array.from(
     { length: CODE_LENGTH },
     () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)],
@@ -70,6 +112,8 @@ export function createDoorGuests(): IDoorGuests {
   const wrongByAddress = new Map<string, number>();
   let wrongInAll = 0;
   const sessions = new Map<string, IDoorGuest>();
+  /** One pass for each session: a newer one replaces it. */
+  const passes = new Map<string, { digest: Buffer; until: number }>();
 
   return {
     code,
@@ -84,27 +128,41 @@ export function createDoorGuests(): IDoorGuests {
       return wrongInAll >= TRIES_IN_ALL ? 'close-door' : 'wrong';
     },
 
-    async admit(displayName) {
-      if (sessions.size >= MAX_SESSIONS) return null;
-      const keys = generateKeyPairSync('ed25519');
-      // The raw public key is the end of its DER form.
-      const raw = keys.publicKey
-        .export({ type: 'spki', format: 'der' })
-        .subarray(-32);
-      const guest: IDoorGuest = {
-        playerId: derivePlayerId(new Uint8Array(raw)),
-        displayName,
-        publicKey: raw.toString('base64'),
-        privateKey: keys.privateKey,
-      };
+    async admit(displayName, returningSession) {
+      const kept =
+        returningSession === undefined
+          ? undefined
+          : book.find(matchId, digest(returningSession).toString('hex'));
+      // Somebody already inside takes the place of their earlier session.
+      const earlier = Array.from(sessions).find(
+        ([, inside]) => inside.playerId === kept?.playerId,
+      )?.[0];
+      if (earlier === undefined && sessions.size >= MAX_SESSIONS) return null;
+      const { playerId, publicKey, privateKey } = kept ?? newIdentity();
       const session = randomBytes(32).toString('base64url');
-      sessions.set(session, guest);
-      // The match host names the seat from this store.
-      await getDefaultPlayerStore().getOrCreatePlayer({
-        playerId: guest.playerId,
-        publicKey: guest.publicKey,
+      book.keep(matchId, {
+        playerId,
         displayName,
+        publicKey,
+        privateKey,
+        sessionDigest: digest(session).toString('hex'),
       });
+      const guest: IDoorGuest = {
+        playerId,
+        displayName,
+        publicKey,
+        privateKey: createPrivateKey(privateKey),
+      };
+      if (earlier !== undefined) {
+        sessions.delete(earlier);
+        passes.delete(earlier);
+      }
+      sessions.set(session, guest);
+      // The match host names the seat from this store, which keeps the first
+      // name it was given until the profile is updated.
+      const players = getDefaultPlayerStore();
+      await players.getOrCreatePlayer({ playerId, publicKey, displayName });
+      await players.updateProfile(playerId, { displayName });
       return { session, guest };
     },
 
@@ -112,15 +170,34 @@ export function createDoorGuests(): IDoorGuests {
       return session === undefined ? undefined : sessions.get(session);
     },
 
+    pass(session) {
+      const pass = randomBytes(32).toString('base64url');
+      passes.set(session, {
+        digest: digest(pass),
+        until: Date.now() + PASS_TTL_MS,
+      });
+      return pass;
+    },
+
+    redeem(pass) {
+      const given = digest(pass);
+      const [session, held] =
+        Array.from(passes).find(([, { digest: kept }]) =>
+          timingSafeEqual(kept, given),
+        ) ?? [];
+      if (session === undefined || !held) return undefined;
+      passes.delete(session);
+      return held.until >= Date.now() ? session : undefined;
+    },
+
     all() {
       return Array.from(sessions.values());
     },
 
-    token(guest, matchId) {
+    token(guest, scope) {
       const nowMs = Date.now();
       const issuedAt = new Date(nowMs).toISOString();
       const expiresAt = new Date(nowMs + TOKEN_TTL_MS).toISOString();
-      const scope = { kind: 'match', id: matchId } as const;
       const { playerId, publicKey, privateKey } = guest;
       const payload = canonicalTokenPayload({
         playerId,

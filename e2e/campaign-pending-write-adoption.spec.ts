@@ -20,11 +20,14 @@
  *   Faulted: the original SW-blocked cases route the campaign PUT through
  *     `injectFault`. The landed-flush cases route the campaign GET through it:
  *     aborted (a read that fails) or held (a read that cannot race the flush).
- *     The warm-worker cases take the context offline only
- *     while discarding to about:blank; the application then loads online.
- *     Offline affects that old context's network, not only its campaign PUT.
- *     No response is fabricated. Server assertions use the independent API
- *     request fixture, outside the browser context's offline emulation.
+ *     A write lost while its document goes away is lost at the connection:
+ *     every page here reaches the server through a loopback relay, which is
+ *     cut while discarding to about:blank; the application then loads online.
+ *     Since Playwright 1.66 neither `context.route` nor `context.setOffline`
+ *     stops a keepalive request of a closing document.
+ *     The cut affects all of the old document's network, not only its campaign
+ *     PUT. No response is fabricated. Server assertions use the independent API
+ *     request fixture, which does not go through the relay.
  *
  * Reds on a build without the fix: the fault-injected catch-up (the reloaded
  * document says Saved and sends nothing) and S3 (the stale tab drops its day,
@@ -40,7 +43,7 @@
 
 import {
   expect,
-  test,
+  test as base,
   type APIRequestContext,
   type Browser,
   type BrowserContext,
@@ -63,6 +66,7 @@ import {
   waitForCleanCampaign,
   type SweepWindow,
 } from './helpers/campaignUnload';
+import { startLoopbackRelay } from './helpers/loopbackRelay';
 import {
   captureCampaignPuts,
   compareCampaignPutRecord,
@@ -72,6 +76,47 @@ import {
   type CampaignRecord,
 } from './helpers/unloadFlushEvidence';
 import { WARM_PROBE_PATH } from './helpers/unloadObservation';
+
+type Link = Awaited<ReturnType<typeof startLoopbackRelay>>;
+
+/** Pages use the relay; `request` talks to the server itself, cut or not. */
+const test = base.extend<{ link: Link }>({
+  link: async ({}, provide, info) => {
+    const link = await startLoopbackRelay(info.project.use.baseURL ?? '');
+    try {
+      await provide(link);
+    } finally {
+      await link.close();
+    }
+  },
+  baseURL: async ({ link }, provide) => provide(link.origin),
+  request: async ({ playwright }, provide, info) => {
+    const api = await playwright.request.newContext({
+      baseURL: info.project.use.baseURL,
+    });
+    try {
+      await provide(api);
+    } finally {
+      await api.dispose();
+    }
+  },
+});
+
+/**
+ * Discard the document with its connection cut, so its unload write is lost.
+ * about:blank needs no network and cannot boot a cached application copy. The
+ * connection stays cut for the caller to read the server's row.
+ */
+async function discardWhileCutOff(page: Page, link: Link): Promise<void> {
+  const refusedBefore = link.refused();
+  link.setOffline(true);
+  await page.goto('about:blank');
+  await expect
+    .poll(() => link.refused(), {
+      message: 'premise: the closing document must have tried to send',
+    })
+    .toBeGreaterThan(refusedBefore);
+}
 
 // The original four cases isolate adoption from service-worker behavior.
 // The nested warm-worker group explicitly overrides this setting.
@@ -329,6 +374,7 @@ test('a write the network dropped is pushed by the reloaded document, with no fu
   page,
   context,
   request,
+  link,
 }) => {
   const campaignId = await seedSavedCampaign(page, 'Pending Write Catch-up');
   const before = await serverRecord(request, campaignId);
@@ -348,15 +394,12 @@ test('a write the network dropped is pushed by the reloaded document, with no fu
     before.version,
   );
 
-  // Reload while the fault is still on, so nothing of the first document's can
-  // reach the server (its unload flush is dropped too). The new document's push
-  // is due 2 s after it adopts the copy, so switching to `hold` the moment the
-  // load event fires is well inside that window.
-  await page.reload();
+  // Nothing of the first document's can reach the server: its unload flush is
+  // lost too. The next document loads online and its push is held.
+  await discardWhileCutOff(page, link);
   fault.mode = 'hold';
-  await expect(page.getByTestId('campaign-save-status-card')).toBeVisible({
-    timeout: 20_000,
-  });
+  link.setOffline(false);
+  await openDashboard(page, campaignId);
   expect(
     (await serverRecord(request, campaignId)).version,
     'premise: the first document must not have written',
@@ -639,6 +682,7 @@ test.describe('browser cases standing in for engines without static routing', ()
       page,
       context,
       request,
+      link,
     }, testInfo) => {
       await openControlledHome(page);
       await captureCampaignPuts(page);
@@ -705,10 +749,8 @@ test.describe('browser cases standing in for engines without static routing', ()
         });
         expect(await readCapturedPuts(page)).toHaveLength(0);
 
-        // Isolate the network loss to the old document's discard. about:blank
-        // needs no network and cannot boot an offline/cached application copy.
-        await context.setOffline(true);
-        await page.goto('about:blank');
+        // Isolate the network loss to the old document's discard.
+        await discardWhileCutOff(page, link);
         const afterLostUnload = await serverRecord(request, campaignId);
         expect(afterLostUnload).toEqual(before);
         expect(putResponses).toEqual([]);
@@ -719,7 +761,7 @@ test.describe('browser cases standing in for engines without static routing', ()
 
         // Only the next online application document can adopt and save. No
         // further edit, routing fault, held PUT, or offline reload is involved.
-        await context.setOffline(false);
+        link.setOffline(false);
         await openDashboard(page, campaignId);
         const lost = (await readCapturedPuts(page))[0];
         expect(lost).toBeDefined();
@@ -810,7 +852,6 @@ test.describe('browser cases standing in for engines without static routing', ()
           contentType: 'application/json',
         });
       } finally {
-        await context.setOffline(false);
         await page.close();
         const deleted = await request.delete(`/api/campaigns/${campaignId}`);
         expect(deleted.ok()).toBe(true);

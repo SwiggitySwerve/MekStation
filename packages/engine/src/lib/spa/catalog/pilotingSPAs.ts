@@ -17,7 +17,6 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   }),
   piloting({
     id: 'cross_country',
-    missingSystem: 'vehicle_terrain',
     displayName: 'Cross-Country',
     description:
       'Combat vehicles may enter terrain normally barred to them, usually at double cost.',

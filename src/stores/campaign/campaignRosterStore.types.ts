@@ -105,6 +105,9 @@ export interface CampaignRosterActions {
   /** Seat a pilot in a unit; they leave any unit they had. */
   assignPilot: (unitId: string, pilotId: string) => void;
 
+  /** Add a person to a vehicle's crew; they leave any unit they had. */
+  joinCrew: (unitId: string, pilotId: string) => void;
+
   /** Take a pilot out of their unit. */
   unassignPilot: (pilotId: string) => void;
 

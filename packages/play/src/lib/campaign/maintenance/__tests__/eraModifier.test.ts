@@ -30,7 +30,9 @@ it('counts a House Command as the four Houses, unless it names Capellan', () => 
   expect([2500, 3025, 3060].map((year) => modifier(house, year))).toEqual([
     0, 2, 0,
   ]);
-  expect(
-    [2500, 3025, 3060].map((year) => modifier(house, year, 'liao')),
-  ).toEqual([1, 2, 1]);
+  // The wizard and the Options page write the name with a capital.
+  for (const name of ['liao', 'Liao'])
+    expect(
+      [2500, 3025, 3060].map((year) => modifier(house, year, name)),
+    ).toEqual([1, 2, 1]);
 });

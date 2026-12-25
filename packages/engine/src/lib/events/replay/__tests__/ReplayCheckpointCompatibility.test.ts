@@ -19,7 +19,6 @@ import {
   digestReplayCheckpointState,
   evaluateReplayCheckpointCompatibility,
   evaluateReplayTailContinuity,
-  selectReplayRecoveryBase,
 } from '../ReplayCheckpointCompatibility';
 import { ReplaySchemaRegistry } from '../ReplaySchemaRegistry';
 
@@ -194,60 +193,6 @@ describe('checkpoint compatibility core', () => {
       contiguous: false,
       expectedRevision: 42,
       foundRevision: 41,
-    });
-  });
-
-  it('recovery-base selection picks the newest compatible checkpoint', () => {
-    const older = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      revision: 20,
-      sourceTailDigest: 'tail-digest-20',
-      stateDigest: 'state-digest-20',
-    });
-    const stale = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      revision: 60,
-      schemaPipelineFingerprint: 'fp-stale',
-    });
-    const decision = selectReplayRecoveryBase(
-      [older, stale, baseMetadata()],
-      baseExpectation(),
-    );
-    expect(decision.kind).toBe('checkpoint');
-    if (decision.kind === 'checkpoint') {
-      expect(decision.checkpoint.revision).toBe(41);
-      expect(decision.digestsVerified).toBe(false);
-    }
-  });
-
-  it('excludes checkpoints past the requested head via throughRevision', () => {
-    const ahead = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      revision: 90,
-    });
-    const decision = selectReplayRecoveryBase(
-      [ahead, baseMetadata()],
-      baseExpectation(),
-      50,
-    );
-    expect(decision.kind).toBe('checkpoint');
-    if (decision.kind === 'checkpoint')
-      expect(decision.checkpoint.revision).toBe(41);
-    expect(selectReplayRecoveryBase([ahead], baseExpectation(), 50)).toEqual({
-      kind: 'full-replay',
-    });
-  });
-
-  it('falls back to full replay when no checkpoint is compatible', () => {
-    const stale = createReplayCheckpointMetadata({
-      ...baseMetadata(),
-      schemaPipelineFingerprint: 'fp-stale',
-    });
-    expect(selectReplayRecoveryBase([stale], baseExpectation())).toEqual({
-      kind: 'full-replay',
-    });
-    expect(selectReplayRecoveryBase([], baseExpectation())).toEqual({
-      kind: 'full-replay',
     });
   });
 

@@ -35,6 +35,18 @@ export function isSameHexTurnItem(item: IIntentItem): item is LocomotionItem {
   return item.kind === 'locomotion' && item.legs.length === 0;
 }
 
+/**
+ * The draft turns a prone unit in its hex without getting it up: its only
+ * move is then a same-hex turn (`movement/proneTurn.ts`).
+ */
+export function turnsWhileProne(state: IMovementIntentState): boolean {
+  return state.items.some(isProneTurnItem);
+}
+
+export function isProneTurnItem(item: IIntentItem): boolean {
+  return item.kind === 'posture' && item.action === 'TURN_PRONE';
+}
+
 /** The drafted same-hex turn, if the composition holds one. */
 export function selectSameHexTurn(
   state: IMovementIntentState,
@@ -168,6 +180,8 @@ export interface IComposedMovementDeclaration {
   readonly backward?: true;
   /** Path indexes walked backwards when the legs mix the two directions. */
   readonly backwardHexes?: readonly number[];
+  /** A prone unit turns in its hex and does not get up. */
+  readonly stayProne?: true;
 }
 
 /** The draft's path indexes that belong to a leg walked backwards. */
@@ -266,6 +280,7 @@ export function plannedMovementDeclaration(
     (item): item is LocomotionItem => item.kind === 'locomotion',
   );
   const hasPosture = state.items.some((item) => item.kind === 'posture');
+  const stays = turnsWhileProne(state) ? { stayProne: true as const } : {};
 
   if (locomotion && locomotion.legs.length === 0) {
     if (
@@ -279,6 +294,7 @@ export function plannedMovementDeclaration(
       facing: locomotion.finalFacing,
       movementType: lockedMode,
       path: [startHex],
+      ...stays,
     };
   }
 
@@ -290,6 +306,7 @@ export function plannedMovementDeclaration(
       facing: startFacing,
       movementType: hasPosture ? lockedMode : MovementType.Stationary,
       path: [startHex],
+      ...stays,
     };
   }
 

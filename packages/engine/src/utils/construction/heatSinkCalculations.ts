@@ -115,49 +115,6 @@ export function calculateExternalHeatSinkSlots(
 }
 
 /**
- * Validate heat sink configuration
- *
- * @param totalHeatSinks - Total number of heat sinks
- * @param heatSinkType - Type of heat sinks
- * @param engineRating - Engine rating
- * @param engineType - Engine type
- * @returns Validation result
- */
-export function validateHeatSinks(
-  totalHeatSinks: number,
-  heatSinkType: HeatSinkType,
-  engineRating: number,
-  engineType: EngineType,
-): { isValid: boolean; errors: string[]; warnings: string[] } {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-
-  const minimumError = heatSinkMinimumError(totalHeatSinks, engineType);
-  if (minimumError) {
-    errors.push(minimumError);
-  }
-
-  // Check heat sink type definition exists
-  const definition = getHeatSinkDefinition(heatSinkType);
-  if (!definition) {
-    errors.push(`Unknown heat sink type: ${heatSinkType}`);
-  }
-
-  // Check integral capacity
-  const integrated = calculateIntegralHeatSinks(engineRating, engineType);
-  if (totalHeatSinks > integrated) {
-    const external = totalHeatSinks - integrated;
-    if (external > 20) {
-      warnings.push(
-        `Large number of external heat sinks (${external}) may be inefficient`,
-      );
-    }
-  }
-
-  return { isValid: errors.length === 0, errors, warnings };
-}
-
-/**
  * Get heat sink configuration summary
  *
  * @param totalHeatSinks - Total number of heat sinks

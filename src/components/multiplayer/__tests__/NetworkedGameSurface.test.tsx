@@ -168,9 +168,6 @@ interface IRenderOptions {
   readonly closedInfo?: { code?: string; reason?: string } | null;
   readonly onSendGameIntent?: jest.Mock;
   readonly hostPlayerId?: string | null;
-  readonly onPreviewHostGmCorrection?: jest.Mock;
-  readonly onApproveHostGmCorrection?: jest.Mock;
-  readonly canApproveHostGmCorrection?: boolean;
   readonly clientLifecycle?: IClientLifecycleState;
 }
 
@@ -196,9 +193,6 @@ function renderSurface(opts: IRenderOptions = {}) {
       intentError={opts.intentError ?? null}
       onClearIntentError={onClearIntentError}
       onSendGameIntent={onSendGameIntent}
-      onPreviewHostGmCorrection={opts.onPreviewHostGmCorrection}
-      onApproveHostGmCorrection={opts.onApproveHostGmCorrection}
-      canApproveHostGmCorrection={opts.canApproveHostGmCorrection}
       clientLifecycle={opts.clientLifecycle}
     />,
   );
@@ -308,23 +302,8 @@ describe('NetworkedGameSurface — turn-ownership gate', () => {
 // =============================================================================
 
 describe('NetworkedGameSurface — command authority projection', () => {
-  it('shows host GM authority controls for the match host', async () => {
-    const onPreviewHostGmCorrection = jest.fn(async () => ({
-      kind: 'preview' as const,
-      matchId: 'match-fixture',
-      targetRevision: 0,
-      priorHead: { branchId: 'root', revision: 0, effectiveGeneration: 0 },
-      changedViewerIds: [],
-      entries: [],
-    }));
-    const onApproveHostGmCorrection = jest.fn();
-    renderSurface({
-      playerId: 'pid_host',
-      hostPlayerId: 'pid_host',
-      onPreviewHostGmCorrection,
-      onApproveHostGmCorrection,
-      canApproveHostGmCorrection: true,
-    });
+  it('shows host GM authority controls for the match host', () => {
+    renderSurface({ playerId: 'pid_host', hostPlayerId: 'pid_host' });
 
     expect(
       screen.getByTestId('network-command-authority-summary'),
@@ -333,18 +312,8 @@ describe('NetworkedGameSurface — command authority projection', () => {
       screen.getByTestId('network-command-authority-private'),
     ).toHaveTextContent('GM-private');
     expect(
-      screen.getByTestId('networked-host-gm-controls'),
+      screen.getByTestId('networked-gm-rewind-controls'),
     ).toBeInTheDocument();
-
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('networked-gm-preview-btn'));
-    });
-    const approve = screen.getByTestId('networked-gm-approve-btn');
-    fireEvent.click(approve);
-    await waitFor(() => expect(approve).toBeEnabled());
-
-    expect(onPreviewHostGmCorrection).toHaveBeenCalledTimes(1);
-    expect(onApproveHostGmCorrection).toHaveBeenCalledTimes(1);
   });
 
   it('shows guest validated intent authority without GM controls', () => {
@@ -360,7 +329,7 @@ describe('NetworkedGameSurface — command authority projection', () => {
       screen.getByTestId('network-command-authority-public-only'),
     ).toHaveTextContent('Public results');
     expect(
-      screen.queryByTestId('networked-host-gm-controls'),
+      screen.queryByTestId('networked-gm-rewind-controls'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('GM-private')).not.toBeInTheDocument();
   });

@@ -58,6 +58,16 @@
     {
       "id": "er-small-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_TORSO",
+      "slots": [5]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_TORSO",
+      "slots": [6]
     }
   ],
   "criticalSlots": {

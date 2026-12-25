@@ -22,6 +22,7 @@ import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/eleva
 import { frontLegsFired } from '@/utils/gameplay/physicalAttacks/kickLeg';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
+import { hasMagneticClaws } from '@/utils/gameplay/physicalAttacks/unitState';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
@@ -172,6 +173,7 @@ export function buildPhysicalAttackInput(options: {
       attackerWaterDepth: physicalAttackWaterDepth(grid, unit),
       targetWaterDepth: physicalAttackWaterDepth(grid, target),
       targetTonnage: target.tonnage ?? DEFAULT_TONNAGE,
+      defenderHasMagneticClaws: hasMagneticClaws(target),
       targetEvading: target.isEvading,
       targetEvasionBonus: target.evasionBonus,
       targetMovementComplete: true,

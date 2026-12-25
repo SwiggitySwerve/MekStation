@@ -144,8 +144,22 @@ describe('desktop main window security boundaries', () => {
 
     handler?.({ url: 'file:///C:/Users/example/secrets.txt' });
     handler?.({ url: 'javascript:alert(document.cookie)' });
+    for (const address of [
+      'http://192.168.1.20:3816/',
+      'http://192.168.1.20:3816/door/enter?pass=a&b=c',
+      'http://192.168.1.20:80/door/enter?pass=abc',
+      'http://8.8.8.8:3816/door/enter?pass=abc',
+      'http://192.168.1.20.evil.example:3816/door/enter?pass=abc',
+      'http://192.168.1.20:3816@evil.example/door/enter?pass=abc',
+    ])
+      handler?.({ url: address });
 
     expect(mockOpenExternal).toHaveBeenCalledTimes(1);
+
+    // A friend's game at home, entered with the one-time pass.
+    const game = 'http://192.168.1.20:3816/door/enter?pass=abc_DEF-1';
+    handler?.({ url: game });
+    expect(mockOpenExternal).toHaveBeenLastCalledWith(game);
   });
 
   it('allows only a blank popup, for printing, with the same limits', async () => {

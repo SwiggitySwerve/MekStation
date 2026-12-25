@@ -95,5 +95,4 @@ export {
   allocateProtoArmor,
   computeProtoArmorLimits,
   getProtoArmorErrors,
-  getProtoArmorMaxByTonnage,
 } from './armor';

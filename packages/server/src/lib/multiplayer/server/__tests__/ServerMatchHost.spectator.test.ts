@@ -38,6 +38,7 @@ import {
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { raceMetaWrites } from './matchMetaRace.test-helpers';
+import { recordOnHost } from './viewerHead.test-helpers';
 
 interface IRecordedSend {
   parsed: IServerMessage;
@@ -585,6 +586,7 @@ async function publish(
   event: IGameEvent,
 ): Promise<void> {
   await store.appendEvent('match-spectator', event);
+  recordOnHost(host, event);
   await broadcast(host, event);
 }
 
@@ -671,6 +673,7 @@ describe('B10 current seats govern, not a snapshot', () => {
     const kind = SEALED_CASES[1]!;
     const declaration = sealedEvent(kind, 'opp-0', await nextSeq(host, store));
     await store.appendEvent(matchId, declaration);
+    recordOnHost(host, declaration);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_watcher');
     await host.handleSessionJoin(

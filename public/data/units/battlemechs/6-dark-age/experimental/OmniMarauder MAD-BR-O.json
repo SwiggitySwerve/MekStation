@@ -195,5 +195,7 @@
   "componentTechBases": {
     "chassis": "INNER_SPHERE",
     "engine": "CLAN"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 12
 }

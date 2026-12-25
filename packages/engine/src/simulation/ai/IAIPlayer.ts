@@ -21,7 +21,7 @@ import type {
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
@@ -50,7 +50,7 @@ export type {
 /** One way to attack hand to hand; no limb for a charge and the like. */
 export interface IPhysicalAttackOrder {
   readonly attackType: PhysicalAttackType;
-  readonly limb?: PhysicalAttackLimb;
+  readonly limb?: PhysicalOrderLimb;
   /** Swing with both hands (Zweihander). */
   readonly twoHandedZweihander?: boolean;
 }

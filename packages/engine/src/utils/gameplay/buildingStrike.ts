@@ -36,6 +36,7 @@ import {
 } from './gameSessionPhysicalWeaponUsage';
 import { coordToKey, hexDistance } from './hexMath';
 import { maximumBuildingHeight } from './lineOfSight.terrain';
+import { limbsOfOrder } from './physicalAttacks/bothArms';
 import { isPhysicalWeaponAttack } from './physicalAttacks/carriedWeapons';
 import { elevationContextOf } from './physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from './physicalAttacks/eligibility';
@@ -43,7 +44,7 @@ import { legacyOrMekUnitType } from './physicalAttacks/restrictionValidationShar
 import {
   physicalAttackTypeLabel,
   type IPhysicalAttackOption,
-  type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from './physicalAttacks/types';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -64,7 +65,7 @@ const BUILDING_DICE: Partial<Record<PhysicalAttackType, number>> = {
   'wrecking-ball': 4,
 };
 
-const LIMB_NAMES: Readonly<Record<PhysicalAttackLimb, string>> = {
+const LIMB_NAMES: Readonly<Record<PhysicalOrderLimb, string>> = {
   leftArm: 'Left Arm',
   rightArm: 'Right Arm',
   leftLeg: 'Left Leg',
@@ -72,7 +73,17 @@ const LIMB_NAMES: Readonly<Record<PhysicalAttackLimb, string>> = {
   leftTorso: 'Left Torso',
   rightTorso: 'Right Torso',
   centerTorso: 'Center Torso',
+  bothArms: 'Both Arms',
 };
+
+const strikeId = (type: PhysicalAttackType, limb?: PhysicalOrderLimb) =>
+  `${STRIKE_PREFIX}${type}:${limb ?? ''}`;
+
+/** The blows of an ordered strike: a punch with both arms lands arm by arm. */
+const blowsOfStrike = (id: string): readonly string[] =>
+  id === strikeId('punch', 'bothArms')
+    ? limbsOfOrder('bothArms').map((arm) => strikeId('punch', arm))
+    : [id];
 
 /** One way to strike the building; `reasons` say why it cannot be used. */
 export interface IBuildingStrike {
@@ -101,7 +112,7 @@ function strikeOf({
         ? 'Kick'
         : physicalAttackTypeLabel(attackType);
   return {
-    id: `${STRIKE_PREFIX}${attackType}:${limb ?? ''}`,
+    id: strikeId(attackType, limb),
     name: limb ? `${label} (${LIMB_NAMES[limb]})` : label,
     damage: damage.targetDamage,
     extraDice: BUILDING_DICE[attackType] ?? 0,
@@ -135,7 +146,8 @@ function buildingAsTarget(
 
 /** What a 'Mech can do in melee to the building in `hex`; empty for others. */
 export function buildingStrikes(input: {
-  readonly session: Pick<IGameSession, 'currentState' | 'units' | 'config'>;
+  readonly session: Pick<IGameSession, 'currentState' | 'config'> &
+    Partial<Pick<IGameSession, 'units'>>;
   readonly grid: IHexGrid;
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
@@ -147,7 +159,7 @@ export function buildingStrikes(input: {
   const { attackerId, grid, hex, session, tonnage } = input;
   const attacker = session.currentState.units[attackerId];
   const tile = grid.hexes.get(coordToKey(hex));
-  const roster = session.units.find(({ id }) => id === attackerId);
+  const roster = session.units?.find(({ id }) => id === attackerId);
   const height = tile
     ? maximumBuildingHeight(terrainFeaturesFromString(tile.terrain))
     : 0;
@@ -307,15 +319,17 @@ export function resolveBuildingStrikes(
       const strike = declared.weaponAttacks.find(({ weaponId }) =>
         isStrikeId(weaponId),
       );
-      return strike
-        ? resolveStrike(
-            board,
+      return (strike ? blowsOfStrike(strike.weaponId) : []).reduce(
+        (struck, id) =>
+          resolveStrike(
+            struck,
             declared,
-            strike.weaponId,
+            id,
             contexts.get(declared.attackerId)?.attackerTonnage,
             diceRoller,
             grid,
-          )
-        : board;
+          ),
+        board,
+      );
     }, session);
 }

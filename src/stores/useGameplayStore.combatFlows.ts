@@ -14,6 +14,7 @@ export { getAttackPlanFor } from './useGameplayStore.combatFlowSelectors';
 export {
   applyRuntimeMovementStateForSelectedUnitLogic,
   clearPlannedMovementLogic,
+  commitFlightLogic,
   commitPlannedMovementLogic,
   enterHullDownActiveUnitLogic,
   goProneActiveUnitLogic,

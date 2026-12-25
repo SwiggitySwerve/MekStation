@@ -13,6 +13,7 @@ import {
   type calculateToHit,
 } from '@/utils/gameplay/toHit';
 import { rangedTargetNumber } from '@/utils/gameplay/toHit/aggregation';
+import { probeWoodsRelief } from '@/utils/gameplay/toHit/probeRelief';
 import {
   applySemiGuidedTag,
   type ISemiGuidedTagToHitContext,
@@ -41,18 +42,25 @@ export function buildWeaponAttackModifierPayload(options: {
   readonly attacker: IGameState['units'][string];
   readonly target: IGameState['units'][string];
   readonly semiGuidedTagContext?: ISemiGuidedTagToHitContext;
+  /** The battle the shot is fired in; without one no probe relief applies. */
+  readonly currentState?: IGameState;
+  readonly manifestsByUnit?: Parameters<
+    typeof probeWoodsRelief
+  >[0]['manifestsByUnit'];
 }): {
   readonly toHitNumber: number;
   readonly modifiers: ReturnType<typeof modifiersToPayload>;
 } {
   const {
     attacker,
+    currentState,
     environmentalConditions,
     grid,
     iNarcHaywireModifier,
     iNarcHomingModifier,
     indirectFirePenalty,
     lineOfSight,
+    manifestsByUnit,
     narcPodModifier,
     semiGuidedTagContext,
     target,
@@ -99,11 +107,24 @@ export function buildWeaponAttackModifierPayload(options: {
       ? lineOfSight.losResult.interveningTerrainEffects
       : [],
   });
+  const probeRelief =
+    currentState &&
+    probeWoodsRelief({
+      state: currentState,
+      attackerId: attacker.id,
+      targetId: target.id,
+      interveningEffects: lineOfSight.losResult?.hasLOS
+        ? lineOfSight.losResult.interveningTerrainEffects
+        : [],
+      targetTerrain: terrainFeaturesAt(grid, targetPosition),
+      manifestsByUnit,
+    });
   const finalDeclaredModifiers = [
     ...iNarcAdjustedModifiers,
     ...(targetTerrainModifier ? [targetTerrainModifier] : []),
     ...(interveningTerrainModifier ? [interveningTerrainModifier] : []),
     ...(imagingModifier ? modifiersToPayload([imagingModifier]) : []),
+    ...(probeRelief ? modifiersToPayload([probeRelief]) : []),
   ];
   const environmentalModifiers = buildEnvironmentalAttackModifiers({
     environmentalConditions,

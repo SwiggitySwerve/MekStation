@@ -101,7 +101,9 @@ export function PersonnelSidePanel({
     return (
       <>
         <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
-        <LeadershipSkill pilotId={pilotId} />
+        <div className="mt-4">
+          <LeadershipSkill pilotId={pilotId} />
+        </div>
       </>
     );
   };

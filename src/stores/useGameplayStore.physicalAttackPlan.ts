@@ -5,7 +5,7 @@ import type { IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedO
 import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import type {
   IPhysicalAttackInput,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -25,7 +25,7 @@ export interface IPhysicalAttackPlanState {
   setPhysicalAttackTarget: (unitId: string | null) => void;
   setPhysicalAttackType: (
     attackType: PhysicalAttackType | null,
-    limb?: PhysicalAttackLimb | null,
+    limb?: PhysicalOrderLimb | null,
   ) => void;
   /**
    * Stages a dock command or hotkey: target and attack in one step. The panel
@@ -35,7 +35,7 @@ export interface IPhysicalAttackPlanState {
   stagePhysicalAttackCommand: (
     targetUnitId: string | null,
     attackType: PhysicalAttackType,
-    limb?: PhysicalAttackLimb | null,
+    limb?: PhysicalOrderLimb | null,
   ) => void;
   setPhysicalAttackTwoHandedZweihander: (enabled: boolean) => void;
   setPhysicalAttackINarcPod: (
@@ -102,9 +102,10 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
           ...basePlan,
           attackType,
           limb,
-          twoHandedZweihander: isZweihanderPhysicalAttackType(attackType)
-            ? state.physicalAttackPlan.twoHandedZweihander
-            : false,
+          twoHandedZweihander:
+            limb !== 'bothArms' &&
+            isZweihanderPhysicalAttackType(attackType) &&
+            state.physicalAttackPlan.twoHandedZweihander,
         };
         if (attackType === 'brush-off' && selectedINarcPod !== undefined) {
           return {
@@ -125,9 +126,10 @@ export const usePhysicalAttackPlanStore = create<IPhysicalAttackPlanState>(
           targetUnitId,
           attackType,
           limb,
-          twoHandedZweihander: isZweihanderPhysicalAttackType(attackType)
-            ? state.physicalAttackPlan.twoHandedZweihander
-            : false,
+          twoHandedZweihander:
+            limb !== 'bothArms' &&
+            isZweihanderPhysicalAttackType(attackType) &&
+            state.physicalAttackPlan.twoHandedZweihander,
         };
         if (attackType === 'brush-off' && selectedINarcPod !== undefined) {
           return {
@@ -288,7 +290,7 @@ export function classifyPhysicalCommit(
 
 function explicitWeaponsFiredFromArmForCommit(
   attackType: PhysicalAttackType,
-  limb: PhysicalAttackLimb | null,
+  limb: PhysicalOrderLimb | null,
   args: ICommitPhysicalAttackArgs,
 ): readonly string[] | undefined {
   if (

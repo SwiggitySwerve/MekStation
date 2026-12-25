@@ -1046,13 +1046,14 @@ describe('Phase 2 UI consumer wiring: optionalRules & environmentalConditions pa
     });
 
     it('aligns AttackIntentComposer with committed F3 vehicle horizontal cover and weapon.category SPA', () => {
-      // Attacker (0,0) elev 0 -> Target vehicle (2,0) elev 0 behind elev-1 hill at (1,0).
+      // Attacker (0,0) elev 0 -> Target vehicle (2,0) elev 1 behind an elev-1
+      // hill at (1,0), which reaches the vehicle's top.
       // Vehicle target is ineligible for Mek horizontal partial cover.
       // Attacker has Gunnery Specialist ('specialist') for Energy (-1 Energy, +1 non-Energy).
       const coverGrid = makeBaseGrid([
         makeHex(0, 0, TerrainType.Clear, 0),
         makeHex(1, 0, TerrainType.Clear, 1),
-        makeHex(2, 0, TerrainType.Clear, 0),
+        makeHex(2, 0, TerrainType.Clear, 1),
       ]);
       const session = buildWeaponAttackSession({
         optionalRules: [],

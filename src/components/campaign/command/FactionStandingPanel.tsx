@@ -8,8 +8,8 @@ import React from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import { factionName } from '@/components/campaign/factionName';
 import { buttonClasses, EmptyState } from '@/components/ui';
+import { factionName } from '@/lib/campaign/factionName';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { getBarracksCostMultiplier } from '@/lib/campaign/factionStanding/standingEffects';
 import {

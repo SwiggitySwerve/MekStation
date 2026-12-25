@@ -2,6 +2,8 @@
  * One authenticated read of the campaign desk. No private save, raw command,
  * opponent record, credential, or draft selection is part of the response.
  */
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type {
   ISoloOperationDesk,
@@ -10,10 +12,7 @@ import type {
 
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { betweenSoloMissions } from '@/lib/campaign/authority/soloRoster';
-import {
-  soloContracts,
-  describeSoloOffer,
-} from '@/lib/campaign/battle/soloOffers';
+import { describeSoloOffer } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
 import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
@@ -30,12 +29,12 @@ import { isContract } from '@/types/campaign/Mission';
 import { GameStatus } from '@/types/gameplay';
 
 import { soloDatabase } from '../authority/soloAuthority';
-import { soloCrewRoster, soloCrewTrade } from '../authority/soloCrewTrade';
+import { soloCrewRoster, soloSeats } from '../authority/soloCrewTrade';
 import { soloOptionsOf } from '../authority/soloOptions';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
-import { matchReviewedLaunch } from './soloOperationReview';
+import { matchReviewedLaunch, vaultSoloContracts } from './soloOperationReview';
 export {
   prepareSoloOperation,
   launchSoloOperation,
@@ -88,6 +87,28 @@ function operationStatus(
           : 'The saved deployment could not be verified. Reload the campaign or cancel this deployment.',
     };
   }
+}
+
+/** The saved offers, less those expired or bought, and the units on the way. */
+function unitMarketOf(
+  body: SerializedCampaignBody,
+): Pick<ISoloOperationDesk, 'unitMarket'> {
+  const campaign: ICampaignWithCommand = deserializeCampaignBody(body);
+  const { unitMarket: offers, unitDeliveries: onTheWay = [] } = campaign;
+  if (!offers && !onTheWay.length) return {};
+  const { payForUnits, instantUnitMarketDelivery, qualityNamesReversed } =
+    campaign.options;
+  return {
+    unitMarket: {
+      offers: offers ?? [],
+      onTheWay,
+      options: {
+        payForUnits,
+        instantUnitMarketDelivery,
+        qualityNamesReversed,
+      },
+    },
+  };
 }
 
 export function soloOperationDesk(
@@ -154,7 +175,7 @@ export function soloOperationDesk(
           }),
           condition: body.unitCombatStates[unit.unitId],
           limits: body.unitMaxStates?.[unit.unitId],
-          crewRole: soloCrewTrade(db, campaignId, body, unit),
+          ...soloSeats(db, campaignId, body, unit),
         })),
         repairs: body.repairQueue?.filter(isActiveRepairTicket) ?? [],
         ...(rules &&
@@ -164,13 +185,16 @@ export function soloOperationDesk(
           }),
         ...(betweenSoloMissions(body, !!stage) && {
           hiring: soloPersonnelMarket(deserializeCampaignBody(body)),
+          ...unitMarketOf(body),
         }),
         transactions: body.finances.transactions,
         salvage: body.salvageReports ?? {},
         receipts,
         operation,
         offers:
-          operation || !rules ? [] : soloContracts(body).map(describeSoloOffer),
+          operation || !rules
+            ? []
+            : vaultSoloContracts(body).map(describeSoloOffer),
       };
     })
     .deferred();

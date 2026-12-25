@@ -4,6 +4,7 @@ import type {
   MovementPavementRoadBonusProfile,
   MovementTerrainProfile,
   IMovementWaterCapability,
+  IUnitGameState,
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
@@ -13,6 +14,11 @@ import {
 } from '@/utils/gameplay/environmentalModifiers';
 import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
+
+import {
+  vehicleTerrainFacts,
+  type IVehicleTerrainFacts,
+} from './vehicleTerrain';
 
 /**
  * Explicit typed unit/chassis facts for single-step forward lateral shift
@@ -40,6 +46,8 @@ export interface IMovementCostContext {
   readonly backward?: true;
   /** That backward move may go up or down one level. */
   readonly backwardLevels?: true;
+  /** A flying squad that has landed: ground terrain may stop it. */
+  readonly landedInfantry?: true;
   /** The most infantry pays to walk its first hex, whatever is in it. */
   readonly firstHexMaxMP?: number;
   readonly declaredMovementType?: MovementType;
@@ -53,6 +61,10 @@ export interface IMovementCostContext {
   readonly animalMimicGait?: boolean;
   /** What the mover's Environmental Specialist was taken for. */
   readonly environmentalSpecialty?: string;
+  /** The mover's searchlight is on. */
+  readonly searchlightOn?: true;
+  /** Set for a tracked, wheeled or hover vehicle (`vehicleTerrain.ts`). */
+  readonly vehicleTerrain?: IVehicleTerrainFacts;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
   /** What a platoon's motion and beast change about terrain. */
@@ -70,14 +82,22 @@ export function pilotMovementFacts(unit: {
   readonly isQuad?: boolean;
   readonly unitQuirks?: readonly string[];
   readonly designatedEnvironment?: string;
+  readonly unitType?: string;
+  readonly motionType?: string;
+  readonly tonnage?: number;
+  readonly terrainGear?: IUnitGameState['terrainGear'];
 }): Pick<
   IMovementCostContext,
-  'pilotAbilities' | 'animalMimicGait' | 'environmentalSpecialty'
+  | 'pilotAbilities'
+  | 'animalMimicGait'
+  | 'environmentalSpecialty'
+  | 'vehicleTerrain'
 > {
   const specialty = environmentalSpecialtyOf(
     unit.abilities ?? [],
     unit.designatedEnvironment,
   );
+  const vehicleTerrain = vehicleTerrainFacts(unit);
   return {
     pilotAbilities: unit.abilities,
     ...(hasSPA(unit.abilities ?? [], 'animal_mimic') &&
@@ -85,6 +105,7 @@ export function pilotMovementFacts(unit: {
       ? { animalMimicGait: true }
       : {}),
     ...(specialty ? { environmentalSpecialty: specialty } : {}),
+    ...(vehicleTerrain ? { vehicleTerrain } : {}),
   };
 }
 
@@ -97,6 +118,7 @@ type MovementStepContextDefaults = Pick<
   | 'lateralShiftUnit'
   | 'optionalRules'
   | 'pilotAbilities'
+  | 'vehicleTerrain'
 >;
 
 /**
@@ -106,7 +128,7 @@ type MovementStepContextDefaults = Pick<
 export function isMinimalGroundMover(capability: IMovementCapability): boolean {
   return (
     capability.movementTerrainProfile === 'infantry' &&
-    capability.walkMP === 0 &&
+    walkMPInConditions(capability) === 0 &&
     (capability.movementMode ?? 'walk') === 'walk'
   );
 }
@@ -125,6 +147,26 @@ export function walkMPInConditions(
 }
 
 /**
+ * The walking MP of a platoon or squad, which may always walk one hex;
+ * undefined for any other unit. Artillery platoons pay for turns, and
+ * mechanized ones have no infantry terrain profile, so no one of these marks
+ * every platoon and squad.
+ */
+export function infantryWalkMP(
+  capability: IMovementCapability,
+): number | undefined {
+  const infantry =
+    capability.turnsAreFree === true ||
+    capability.movementTerrainProfile === 'infantry' ||
+    capability.pavementRoadBonusProfile === 'tacops_infantry';
+  if (!infantry) return undefined;
+  return (
+    landBudgetFor(MovementType.Walk, capability).landBudget ??
+    walkMPInConditions(capability)
+  );
+}
+
+/**
  * Infantry may always walk one hex it may enter, even when that costs more MP
  * than it has. The step takes all its walking MP, so it goes no further
  * (MegaMek 48fcb2f64, MoveStep.java:2481-2494, 2580, 3295).
@@ -133,16 +175,8 @@ function firstHexMaxMP(
   movementType: MovementType,
   capability: IMovementCapability,
 ): Pick<IMovementCostContext, 'firstHexMaxMP'> {
-  // Artillery platoons pay for turns, and mechanized ones have no infantry
-  // terrain profile, so no one of these marks every platoon and squad.
-  const infantry =
-    capability.turnsAreFree === true ||
-    capability.movementTerrainProfile === 'infantry' ||
-    capability.pavementRoadBonusProfile === 'tacops_infantry';
-  if (!infantry || movementType !== MovementType.Walk) return {};
-  const budget =
-    landBudgetFor(movementType, capability).landBudget ??
-    walkMPInConditions(capability);
+  const budget = infantryWalkMP(capability);
+  if (budget === undefined || movementType !== MovementType.Walk) return {};
   return { firstHexMaxMP: Math.max(1, budget) };
 }
 
@@ -165,6 +199,8 @@ export function movementCostContextForCapability(
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
     ...(capability.backwardLevels ? { backwardLevels: true } : {}),
+    ...(capability.searchlightOn ? { searchlightOn: true } : {}),
+    ...(capability.landed ? { landedInfantry: true } : {}),
     ...firstHexMaxMP(movementType, capability),
     ...landBudgetFor(movementType, capability),
     ...(stepContext.isFirstStep !== undefined
@@ -190,6 +226,9 @@ export function movementCostContextForCapability(
       : {}),
     ...(stepContext.environmentalSpecialty !== undefined
       ? { environmentalSpecialty: stepContext.environmentalSpecialty }
+      : {}),
+    ...(stepContext.vehicleTerrain !== undefined
+      ? { vehicleTerrain: stepContext.vehicleTerrain }
       : {}),
     ...(stepContext.lateralShiftUnit !== undefined
       ? { lateralShiftUnit: stepContext.lateralShiftUnit }
@@ -232,6 +271,8 @@ export function resolveMovementCostContextForCapability(
     environmentalSpecialty:
       movementContext?.environmentalSpecialty ??
       fallbackStepContext?.environmentalSpecialty,
+    vehicleTerrain:
+      movementContext?.vehicleTerrain ?? fallbackStepContext?.vehicleTerrain,
     lateralShiftUnit:
       movementContext?.lateralShiftUnit ??
       fallbackStepContext?.lateralShiftUnit,

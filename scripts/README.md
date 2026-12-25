@@ -40,15 +40,15 @@ Run a script from the repository root. Most have a command in [`package.json`](.
 
 ## Tests and checks
 
-| Folder         | What it does                                                                    | Commands                                      |
-| -------------- | ------------------------------------------------------------------------------- | --------------------------------------------- |
-| `ci/`          | Decides what GitHub runs for a change, and runs it                              | `check:static`                                |
-| `qc/`          | Checks on the code: package borders, one owner per rule, repeatable battles     | `verify:qc` and the `qc:` commands            |
-| `jest/`        | Runs unit tests by package and remembers results                                | `test:*`                                      |
-| `playwright/`  | Runs browser tests and divides them between machines                            | `test:e2e`                                    |
-| `e2e/`         | Prepares data and servers for browser tests                                     |                                               |
-| `maintenance/` | Draws the app icons                                                             | `node scripts/maintenance/generate-icons.mjs` |
-| `lib/`         | Code that several of these folders and the commit hook share                    |                                               |
-| `__tests__/`   | Tests of the build, checks and workflows. Other tests sit beside what they test |                                               |
+| Folder         | What it does                                                                    | Commands                                               |
+| -------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| `ci/`          | Decides what GitHub runs for a change, and runs it                              | `check:static`                                         |
+| `qc/`          | Checks on the code: package borders, one owner per rule, repeatable battles     | `verify:qc` and the `qc:` commands                     |
+| `jest/`        | Runs unit tests by package and remembers results                                | `test:*`                                               |
+| `playwright/`  | Runs browser tests and divides them between machines                            | `test:e2e`                                             |
+| `e2e/`         | Prepares data and servers for browser tests                                     |                                                        |
+| `maintenance/` | Installs the packages of a new worktree; draws the app icons                    | `setup`, `node scripts/maintenance/generate-icons.mjs` |
+| `lib/`         | Code that several of these folders and the commit hook share                    |                                                        |
+| `__tests__/`   | Tests of the build, checks and workflows. Other tests sit beside what they test |                                                        |
 
 A new script goes in the folder for its purpose, not in `scripts/` itself. Delete a one-off tool once its work is merged.

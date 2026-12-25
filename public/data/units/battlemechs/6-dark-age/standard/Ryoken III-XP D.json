@@ -78,6 +78,12 @@
     {
       "id": "er-micro-laser",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "lance",
+      "location": "RIGHT_ARM",
+      "slots": [7, 8, 9],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -197,5 +203,8 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 11,
+  "clanName": "Skinwalker"
 }

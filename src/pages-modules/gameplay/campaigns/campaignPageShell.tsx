@@ -18,6 +18,7 @@ import {
   Notice,
   PageLayout,
 } from '@/components/ui';
+import { useCampaignHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import {
   isLifecycleRefusalCode,
   LIFECYCLE_UNSUPPORTED_CODE,
@@ -404,6 +405,7 @@ export function CampaignPageFrame({
   children,
   coopRouteId,
 }: CampaignPageFrameProps): React.ReactElement {
+  useCampaignHostConnection(coopRouteId ? null : campaign);
   return (
     <PageLayout
       title={title}

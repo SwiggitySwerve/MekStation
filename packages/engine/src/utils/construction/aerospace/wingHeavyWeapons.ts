@@ -31,12 +31,8 @@
  */
 
 import { formatTonnage } from '@/utils/physical/tonnage';
-import { isValidWeight } from '@/utils/physical/weightUtils';
 import { isPositiveTonnage } from '@/utils/validation/unitTonnage';
-import {
-  assessWeightCap,
-  isOverWeightCap,
-} from '@/utils/validation/unitWeight';
+import { assessWeightCap } from '@/utils/validation/unitWeight';
 
 import type { AerospaceValidationError } from './validationRules.types';
 
@@ -102,25 +98,6 @@ export function maxHeavyWeaponTonsPerWing(
   if (subType === AerospaceSubType.SMALL_CRAFT) return 0;
   if (!isPositiveTonnage(tonnage)) return Number.NaN;
   return Math.floor(tonnage / 10);
-}
-
-/**
- * Return true if a wing arc has room for an additional `addedTons` of heavy
- * weaponry given an existing load already on that wing.
- */
-export function canMountHeavyOnWing(
-  arc: AerospaceArc,
-  existingHeavyTonsOnArc: number,
-  addedTons: number,
-  tonnage: number,
-  subType: AerospaceSubType,
-): boolean {
-  if (!CAPPED_WING_ARCS.has(arc)) return true;
-  if (!isValidWeight(existingHeavyTonsOnArc) || !isValidWeight(addedTons)) {
-    return false;
-  }
-  const cap = maxHeavyWeaponTonsPerWing(tonnage, subType);
-  return !isOverWeightCap(existingHeavyTonsOnArc + addedTons, cap);
 }
 
 // ============================================================================

@@ -26,12 +26,15 @@ import {
 } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
   AimedLocation,
   CalledShot,
 } from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
@@ -94,13 +97,14 @@ import {
   clearAttackComposerState,
   commitComposedVolleyLogic,
   commitAntiMekOrderLogic,
-  commitHexAttackLogic,
+  commitFireLogic,
   holdFireLogic,
 } from './useGameplayStore.attackIntent';
 import {
   clearAttackPlanLogic,
   clearPlannedMovementLogic,
   commitAttackLogic,
+  commitFlightLogic,
   commitPlannedMovementLogic,
   enterHullDownActiveUnitLogic,
   getAttackPlanFor,
@@ -218,6 +222,8 @@ interface GameplayState {
    * ledger totals) are NOT stored; selectors compute them live.
    */
   attackIntent: IAttackIntentState;
+  /** The orders being drafted for an aircraft in flight; null until edited. */
+  flightOrders: IAircraftOrders | null;
 }
 
 interface GameplayActions {
@@ -379,6 +385,13 @@ interface GameplayActions {
   hexAttackTonnage: (unitId: string) => number | undefined;
   /** Declare the unit's fire at a hex. */
   commitHexAttack: (order: IHexAttackOrder) => void;
+  /** Fly a strafing run with the aircraft's energy weapons. */
+  commitStrafe: (order: IStrafeOrder) => void;
+  /** Drop an aircraft's bombs on hexes it flew over. */
+  commitBombing: (order: IBombOrder) => void;
+  setFlightOrders: (orders: IAircraftOrders | null) => void;
+  /** Fly an aircraft by `orders`; null passes, which flies it straight on. */
+  commitFlight: (unitId: string, orders: IAircraftOrders | null) => void;
 }
 
 type GameplayStore = GameplayState & GameplayActions;
@@ -417,6 +430,7 @@ const initialState: GameplayState = {
   },
   movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
   attackIntent: INITIAL_ATTACK_INTENT_STATE,
+  flightOrders: null,
 };
 
 /** Discard local drafts without changing the session or selected unit. */
@@ -426,6 +440,7 @@ function clearedComposerState(
   return {
     ...clearAttackComposerState(state.ui),
     movementIntent: resetCompositionReducer(),
+    flightOrders: null,
     plannedMovement: null,
     validMovementHexes: [],
   };
@@ -703,7 +718,8 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     set((state) => ({
       movementIntent: setBackwardReducer(state.movementIntent, backward),
     })),
-  resetComposition: () => set({ movementIntent: resetCompositionReducer() }),
+  resetComposition: () =>
+    set({ movementIntent: resetCompositionReducer(), flightOrders: null }),
   lockIn: (mode) =>
     set((state) => ({
       movementIntent: lockInReducer(state.movementIntent, mode),
@@ -747,6 +763,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         path: declaration.path,
         backward: declaration.backward,
         backwardHexes: declaration.backwardHexes,
+        stayProne: declaration.stayProne,
       },
     });
     if (commitPlannedMovementLogic(get, set, order)) {
@@ -814,7 +831,22 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     get().interactiveSession?.getUnitWeapons(unitId) ?? [],
   hexAttackTonnage: (unitId) =>
     get().interactiveSession?.getUnitTonnage(unitId),
-  commitHexAttack: (order) => commitHexAttackLogic(get, set, order),
+  commitHexAttack: (order) =>
+    commitFireLogic(
+      get,
+      set,
+      (battle) => battle.applyHexAttack(order),
+      order.keepsFiring,
+    ),
+  commitStrafe: (order) =>
+    commitFireLogic(get, set, (battle) => battle.strafe(order)),
+  commitBombing: (order) =>
+    commitFireLogic(get, set, (battle) => battle.bomb(order)),
+  setFlightOrders: (flightOrders) => set({ flightOrders }),
+  commitFlight: (unitId, orders) => {
+    if (commitFlightLogic(get, set, unitId, orders))
+      set({ flightOrders: null });
+  },
 });
 
 export const useGameplayStore = create<GameplayStore>(gameplayStateCreator);

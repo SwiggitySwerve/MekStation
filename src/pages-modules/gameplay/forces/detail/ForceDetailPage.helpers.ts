@@ -159,6 +159,7 @@ export function buildAvailableUnits(
       ...(unit.unitType ? { unitType: unit.unitType } : {}),
       name: unit.name,
       chassis: unit.chassis,
+      ...(unit.clanName ? { clanName: unit.clanName } : {}),
       model: unit.variant,
       tonnage: unit.tonnage,
       ...(bv !== undefined ? { bv } : {}),

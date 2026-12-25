@@ -40,6 +40,7 @@ export function shortestRotation(from: Facing, to: Facing): number {
  *   `megamek/src/megamek/common/moves/TurnStep.java:76-79`
  * - Intact TripodMek consecutive turns (only first turn costs 1 MP):
  *   `megamek/src/megamek/common/moves/TurnStep.java:90-96`
+ * - One hexside for a ProtoMech without legs: `MoveStep.java:2288-2296`
  */
 export function turnRunMpCost(
   rotation: number,
@@ -50,6 +51,7 @@ export function turnRunMpCost(
   if (turnRules?.onlyFirstOfConsecutiveTurnsCosts === true) {
     return Math.min(hexsides, 1);
   }
+  if (turnRules?.firstTurnIsFree === true) return Math.max(0, hexsides - 1);
   return hexsides;
 }
 
@@ -64,4 +66,14 @@ export function groundTurnMpCost(
   turnRules?: IGroundTurnRules,
 ): number {
   return turnRunMpCost(shortestRotation(fromFacing, toFacing), turnRules);
+}
+
+/** Whether this turn on the way into a move of one hex costs no MP. */
+export function turnsFreeIntoOnlyHex(
+  fromFacing: Facing,
+  toFacing: Facing,
+  turnRules: IGroundTurnRules | undefined,
+): boolean {
+  const hexsides = Math.abs(shortestRotation(fromFacing, toFacing));
+  return hexsides <= (turnRules?.freeHexsidesBeforeOnlyHex ?? 0);
 }

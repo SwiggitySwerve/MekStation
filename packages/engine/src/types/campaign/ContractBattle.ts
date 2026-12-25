@@ -10,6 +10,11 @@ export interface IContractBattle {
   /** The faction on the other side. */
   readonly enemy: string;
   readonly scenarioType: string;
+  /**
+   * Whether the player attacks. Absent on battles offered before missions were
+   * fought; those keep the goal they were offered with.
+   */
+  readonly isAttacker?: boolean;
   readonly conditions: IScenarioConditions;
   /** Enemy Battle Value as a percentage of the units the player sends. */
   readonly strengthPercent: number;

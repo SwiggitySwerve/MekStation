@@ -25,6 +25,10 @@ import {
 } from '../tabletop/TabletopScenery';
 import { TabletopTileDefs } from '../tabletop/TabletopTile';
 import {
+  backwardMarkKeepouts,
+  type IMovementTrace,
+} from '../turnSequence/movementTraceModel';
+import {
   BoardSurroundLayer,
   type BoardSurroundLayerProps,
 } from './HexMapDisplay.boardSurroundLayer';
@@ -67,6 +71,7 @@ export function MapHeadingPlates({
   tokens,
   moving,
   waypoints,
+  traces,
   targetUnitId,
   movementLookup,
   controlInsets,
@@ -78,6 +83,7 @@ export function MapHeadingPlates({
   readonly moving: ReadonlyMap<string, unknown>;
   readonly controlInsets?: readonly ViewportFrame[];
   readonly waypoints?: WaypointLayerProps;
+  readonly traces?: readonly IMovementTrace[];
   readonly targetUnitId?: string | null;
   /** The cells' projection frame; its cost chips are keep-outs when compact. */
   readonly movementLookup?: ReadonlyMap<string, ILabelMovementSource>;
@@ -110,8 +116,14 @@ export function MapHeadingPlates({
   // Use the same turn and leg prices for both the route total and unit names.
   const reserved = useMemo(() => {
     const route = waypointKeepouts(waypoints, projection, scale);
-    return route ? [...route, ...controls] : controls;
-  }, [waypoints, projection, scale, controls]);
+    const marks =
+      traces && projection
+        ? backwardMarkKeepouts(traces, projection, scale)
+        : [];
+    return route || marks.length
+      ? [...(route ?? []), ...marks, ...controls]
+      : controls;
+  }, [waypoints, traces, projection, scale, controls]);
   const tip = useMemo(() => {
     const last = waypoints?.legs.at(-1);
     if (!last || !waypoints || !showTipBadge(waypoints)) return undefined;

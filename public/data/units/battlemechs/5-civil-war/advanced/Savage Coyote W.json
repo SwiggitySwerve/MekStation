@@ -206,5 +206,7 @@
   },
   "mulId": 5706,
   "role": "Sniper",
-  "source": "TR:J"
+  "source": "TR:J",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

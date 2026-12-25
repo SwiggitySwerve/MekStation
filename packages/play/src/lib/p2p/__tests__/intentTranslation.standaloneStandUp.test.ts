@@ -42,6 +42,7 @@ import {
 } from '@/types/gameplay';
 import { roll2d6, type DiceRoller } from '@/utils/gameplay/diceTypes';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
+import { equipmentSwitchedEvent } from '@/utils/gameplay/equipmentSwitch';
 import {
   createMovementDeclaredEvent,
   createMovementLockedEvent,
@@ -188,6 +189,12 @@ function movementSessionWithGuest(options?: {
     session = appendEvent(session, build(session));
   }
   return session;
+}
+
+function searchlightOff(session: IGameSession): IGameEvent {
+  const off = equipmentSwitchedEvent(session, 'guest-0', false, 'searchlight');
+  if (!off) throw new Error('No searchlight order');
+  return off;
 }
 
 function stoodEventFor(session: IGameSession): IGameEvent {
@@ -713,8 +720,10 @@ describe('F2 P2P translateDeclareMovement standalone stand-up & environmental pa
 
     // Moonless night (standard pilot): Walk 1 clear hex charges 3 MP (1 + 2), 2 clear hexes rejected.
     const night = createEnvironmentalConditions({ light: 'moonless' });
+    // With its searchlight on, the unit would pay nothing for a moonless night.
     const nightSession = movementSessionWithGuest({
       environmentalConditions: night,
+      eventBuilders: [searchlightOff],
     });
     const nightWalk1 = translateIntentToEvents(
       buildDeclareMovementIntent(GUEST_PEER, {
@@ -759,6 +768,7 @@ describe('F2 P2P translateDeclareMovement standalone stand-up & environmental pa
     const nightwalkerSession = movementSessionWithGuest({
       environmentalConditions: night,
       guestAbilities: ['tm_nightwalker'],
+      eventBuilders: [searchlightOff],
     });
     const nightwalkerRun = translateIntentToEvents(
       buildDeclareMovementIntent(GUEST_PEER, {

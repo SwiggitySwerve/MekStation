@@ -8,6 +8,7 @@ import { EventEmitter } from 'node:events';
 import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { rulesFingerprint } from '@/constants/appVersion';
 import { adapted, pilot } from '@/engine/__tests__/catalogBattle';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalAttackOptions';
@@ -32,6 +33,7 @@ import type { IMatchSocket } from '../ServerMatchSocketTypes';
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf, quotingHead } from './viewerHead.test-helpers';
 
 const HOST = 'pid_host';
 const GUEST = 'pid_guest';
@@ -65,6 +67,7 @@ class WireSocket extends EventEmitter implements IMatchSocket {
         kind: 'DeliveryAck',
         matchId: MATCH,
         ts: new Date().toISOString(),
+        streamGeneration: headOf(this.sent).streamGeneration,
         deliverySequence: Math.max(0, ...read),
       }),
     );
@@ -176,6 +179,7 @@ it.each([
           playerId,
           token: playerId,
           replayFidelityReaderMaxVersion: REPLAY_FIDELITY_READER_MAX_VERSION,
+          rulesFingerprint: rulesFingerprint(),
         }),
       );
     }
@@ -195,16 +199,22 @@ it.each([
       if (!wire) throw new Error(`No wire form of ${intent.type}`);
       sent += 1;
       clock += 1000;
-      sockets.get(playerId)?.emit(
+      const socket = sockets.get(playerId)!;
+      socket.emit(
         'message',
-        JSON.stringify({
-          kind: 'Intent',
-          matchId: MATCH,
-          ts: new Date().toISOString(),
-          playerId,
-          intent: wire,
-          intentId: `intent-${sent}`,
-        }),
+        JSON.stringify(
+          quotingHead(
+            {
+              kind: 'Intent',
+              matchId: MATCH,
+              ts: new Date().toISOString(),
+              playerId,
+              intent: wire,
+              intentId: `intent-${sent}`,
+            },
+            socket.sent,
+          ),
+        ),
       );
       await flush();
       sockets.forEach((socket) => socket.ack());

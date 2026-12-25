@@ -62,6 +62,11 @@
     {
       "id": "tag",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "smallvibroblade",
+      "location": "RIGHT_ARM",
+      "slots": [4]
     }
   ],
   "criticalSlots": {

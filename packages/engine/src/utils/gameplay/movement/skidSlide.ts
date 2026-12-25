@@ -8,6 +8,7 @@ import type { Facing, IHex, IHexCoordinate, IHexGrid } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
 
+import type { pilotMovementFacts } from './costContext';
 import type { UnitMovementType } from './types';
 
 import { type D6Roller, roll2d6 } from '../diceTypes';
@@ -19,6 +20,7 @@ import {
   terrainLevelFromFeatures,
 } from './terrainFeatureQueries';
 import { isPavementSurfaceFeature } from './terrainRules';
+import { vehicleBarringFeature } from './vehicleTerrain';
 
 /** A unit that may be in the way. */
 export interface ISlideObstacle {
@@ -37,6 +39,8 @@ export interface ISlideInput {
   /** A 'Mech takes skid damage for every hex it slides. */
   readonly isMek: boolean;
   readonly tonnage: number;
+  /** What the vehicle and its driver change about prohibited terrain. */
+  readonly driver?: ReturnType<typeof pilotMovementFacts>;
   /** Flotation hull or fully amphibious: water does not wreck it. */
   readonly amphibious?: boolean;
   /** Height above the start hex of a flying VTOL or WiGE; 0 on the ground. */
@@ -55,7 +59,7 @@ export interface ISlideInput {
 }
 
 export type SlideConsequence =
-  /** The next hex is off the map; the unit stops at the edge. */
+  /** The next hex is off the map; the unit leaves the battle. */
   | { readonly type: 'board_edge'; readonly hex: IHexCoordinate }
   /** Ran into a rise: damage in groups on the side facing it, and a stop. */
   | {
@@ -165,10 +169,18 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     const coord = hexNeighbor(current.coord, direction);
     const next = grid.hexes.get(coordToKey(coord));
     if (!next) {
+      // push_off_board is on by default (GameOptions.java:85): the unit is
+      // gone, so nothing after this happens (TWGameManager.java:4749-4783).
       consequences.push({ type: 'board_edge', hex: coord });
-      break;
+      return { entered, end: current.coord, consequences };
     }
-    const cost = getMovementStepCostBreakdown(grid, coord, mode);
+    const cost = getMovementStepCostBreakdown(
+      grid,
+      coord,
+      mode,
+      undefined,
+      isMek ? {} : input.driver,
+    );
     remaining -= 1 + (Number.isFinite(cost.terrainCost) ? cost.terrainCost : 0);
 
     if (flying) {
@@ -217,7 +229,12 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     const wet =
       !skims && footing(grid, next.coord, next.elevation) < next.elevation;
     const sinks = wet && input.amphibious !== true;
-    if (!isMek && !alongRoad && (sinks || barsVehicle(next, mode))) {
+    if (
+      !isMek &&
+      !alongRoad &&
+      (sinks ||
+        vehicleBarringFeature(featuresOf(next), mode, input.driver ?? {}))
+    ) {
       consequences.push({
         type: 'prohibited_terrain',
         hex: coord,
@@ -254,32 +271,6 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     });
   }
   return { entered, end, consequences };
-}
-
-/**
- * The ground a tracked, wheeled or hover vehicle cannot be on, water apart
- * (Tank.isLocationProhibited, Tank.java:838-933; a road opens all but rough
- * under tracks).
- */
-function barsVehicle(hex: IHex, mode: UnitMovementType): boolean {
-  const features = featuresOf(hex);
-  const level = (type: TerrainType) =>
-    terrainLevelFromFeatures(features, type) ?? 0;
-  const woods = Math.max(
-    level(TerrainType.HeavyWoods) > 0 ? 2 : 0,
-    level(TerrainType.LightWoods) > 0 ? 1 : 0,
-  );
-  const rough = level(TerrainType.Rough);
-  const rubble = level(TerrainType.Rubble);
-  const road = level(TerrainType.Road) > 0;
-  if (mode === 'tracked') {
-    return rough > 1 || (!road && (woods > 1 || rubble > 5));
-  }
-  if (road) return false;
-  if (mode === 'wheeled') {
-    return woods > 0 || rough > 0 || rubble > 0 || level(TerrainType.Snow) > 1;
-  }
-  return mode === 'hover' && (woods > 0 || rough > 1 || rubble > 5);
 }
 
 function isAt(other: ISlideObstacle, hex: IHexCoordinate): boolean {

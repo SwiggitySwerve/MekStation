@@ -222,5 +222,8 @@
   },
   "mulId": 7589,
   "role": "Striker",
-  "source": "BoT"
+  "source": "BoT",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8,
+  "clanName": "Adder"
 }

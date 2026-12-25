@@ -9,6 +9,7 @@ import type {
   JumpJetAttackSelectedLeg,
   PhysicalAttackINarcPodSelection,
   PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalTargetObjectType,
   ThrashAttackBlockingTerrain,
 } from './physicalAttacks';
@@ -174,6 +175,12 @@ export interface IPhysicalAttackContext {
   readonly centerTorsoSensorHits?: number;
   readonly defenderHasMagneticClaws?: boolean;
 }
+
+/** The bag of an order, which may name both arms (`bothArms.ts`). */
+export type IPhysicalAttackOrderContext = Omit<
+  IPhysicalAttackContext,
+  'limb'
+> & { readonly limb?: PhysicalOrderLimb };
 
 type ArmSide = 'left' | 'right';
 type LegSide = 'left' | 'right';

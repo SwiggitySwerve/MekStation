@@ -78,6 +78,16 @@
     {
       "id": "streak-lrm-20",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "smallshield",
+      "location": "LEFT_ARM",
+      "slots": [6, 7, 8]
+    },
+    {
+      "id": "smallshield",
+      "location": "RIGHT_ARM",
+      "slots": [9, 10, 11]
     }
   ],
   "criticalSlots": {
