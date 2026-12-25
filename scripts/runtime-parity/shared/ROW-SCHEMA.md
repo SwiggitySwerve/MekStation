@@ -75,7 +75,7 @@ An `ok` row's block is family-shaped: the two sections below are the `battlemech
   only `id` is exempt). s is the committed source, d1 what the save dialog's writer
   (`serializeCustomLibraryState`) wrote, d2 the same writer on the reopened unit, and v the loaded view:
   - `documentLosses[]` (L1, `{path, change: lost|changed}`): source leaves d1 lost or changed. Before this comparison only, `document-names.ts` gives
-    the era and the armor locations of both documents the loader's names, because the catalog writes `LEFT_ARM` and the save `Left Arm`. Keys only d1 has are allowed;
+    the era, a blank model and the armor locations of both documents the loader's names, because the catalog writes `Unknown` and `LEFT_ARM` where the save writes a blank and `Left Arm`. Keys only d1 has are allowed;
     `criticalSlots` and `equipment` are left to the cell and mount fields above.
   - `saveDrift[]` (L2, `{path, change: lost|changed|added}`): every leaf where d2 differs from d1.
   - `viewDrift[]` (L3, the same shape): every leaf where the reopened view's `getEditorDraftFingerprint` differs from v's.
