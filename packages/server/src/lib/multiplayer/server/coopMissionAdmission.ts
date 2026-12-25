@@ -401,6 +401,22 @@ export function admitCoopMission(
   const battle = openBattles(stored).find(
     ({ id }) => id === body.config?.scenarioId,
   );
+  let playerBV: number;
+  try {
+    playerBV = fieldedBattleValue(
+      mission.campaignId,
+      playerUnits.map(({ unitId, unitRef }) => ({
+        rosterUnitId: unitId,
+        unitRef,
+        libraryVersion: pins.versions.get(unitId),
+      })),
+    );
+  } catch (error) {
+    throw unitRefusal({
+      reason: 'unit-ref',
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
   const opponents = selectBattleOpponents({
     battle:
       battle ??
@@ -409,13 +425,7 @@ export function admitCoopMission(
         stored,
         campaign.record.body.currentDate,
       ),
-    playerBV: fieldedBattleValue(
-      mission.campaignId,
-      playerUnits.map(({ unitId, unitRef }) => ({
-        rosterUnitId: unitId,
-        unitRef,
-      })),
-    ),
+    playerBV,
     playerUnits: owners.size,
     seed: battle
       ? mission.campaignId

@@ -12,8 +12,10 @@
 import assert from 'node:assert/strict';
 
 import { pinCoopCustomRevisions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
+import { fieldedBattleValue } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getUnitRepository } from '@/services/units/UnitRepository';
+import { GameSide } from '@/types/gameplay';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
@@ -264,6 +266,38 @@ describe('co-op mission launch of pinned custom revisions', () => {
       expect(fixture.census()).toEqual(before);
     },
   );
+
+  it('sizes the enemy to saved designs the campaign holds no copy of', async () => {
+    fixture = await openFixture((designId) => ({
+      host: [
+        { unitId: 'unit-v1', unitRef: designId, sourceVersion: 1 },
+        { unitId: 'unit-v2', unitRef: designId, sourceVersion: 2 },
+      ],
+      guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
+    }));
+    const { campaignId, designId } = fixture;
+    unbindAssignment(campaignId, 'unit-v1');
+    unbindAssignment(campaignId, 'unit-v2');
+    const response = await post(fixture.request, fixture.host);
+    assert.equal(response.status, 201, JSON.stringify(response.body));
+    const { matchId } = CreatedSchema.parse(response.body);
+
+    const enemies = [
+      ...(await launchedUnits(fixture.store, matchId)).values(),
+    ].filter(({ side }) => side === GameSide.Opponent);
+    const sent = fieldedBattleValue(campaignId, [
+      { unitRef: designId, libraryVersion: 1 },
+      { unitRef: designId, libraryVersion: 2 },
+      { unitRef: 'marauder-mad-3r' },
+    ]);
+    const met = fieldedBattleValue(
+      campaignId,
+      enemies.map(({ unitRef }) => ({ unitRef })),
+    );
+    // The two Atlases alone, about 1,900 each, outweigh what the guest sends.
+    expect(met).toBeGreaterThan(3600);
+    expect(Math.abs(met - sent)).toBeLessThan(sent * 0.15);
+  });
 
   it('refuses a version supplied in the client bootstrap', async () => {
     fixture = await openFixture((designId) => ({
