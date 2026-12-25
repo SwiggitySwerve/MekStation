@@ -676,7 +676,8 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     await expect(heading).toHaveAttribute('data-unit-ref', savedId);
     await expect(heading).toHaveText(savedName);
     await expect(row).toHaveText(/70 tons/);
-    await expect(row).toHaveText(/BV: unavailable/);
+    // The value shows once the saved design has loaded; until then it says "unavailable".
+    await expect(row).toHaveText(/BV: [\d,]+ \(available\)/);
     const instanceId = (await row.getAttribute('data-testid'))?.replace(
       'mech-bay-row-',
       '',

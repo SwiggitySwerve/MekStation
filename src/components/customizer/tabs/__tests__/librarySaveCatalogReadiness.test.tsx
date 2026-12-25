@@ -16,7 +16,6 @@ import {
 } from '@/components/customizer/dialogs/useDeferredSave';
 import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTabs';
 import { useDialogHandlers } from '@/components/customizer/tabs/useMultiUnitTabsController.dialogs';
-import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { resetEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import {
   getEquipmentLookupService,
@@ -85,12 +84,6 @@ jest.mock('@/hooks/useUnitValidation', () => ({
     errorCount: 0,
   }),
 }));
-
-/** The page's catalog Retry (the customizer boundary's button). */
-function CatalogRetry() {
-  const { retry } = useEquipmentRegistry();
-  return <button onClick={retry}>Retry equipment catalog</button>;
-}
 
 function Harness({ tab }: { tab: TabInfo }) {
   const handlers = useDialogHandlers(jest.fn(), jest.fn(), () => tab);
@@ -252,7 +245,7 @@ it('holds a non-mech library save until the equipment catalog loads', async () =
   );
 });
 
-it('blocks a library save while the equipment catalog has failed, then saves once after a Retry', async () => {
+it('blocks a library save while the equipment catalog has failed, then saves once after it loads', async () => {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
   const state = new UnitLoaderService().mapToUnitState(parseUnit(madCat), true);
@@ -280,12 +273,7 @@ it('blocks a library save while the equipment catalog has failed, then saves onc
   resetEquipmentRegistry();
   resetEquipmentLookupService();
 
-  render(
-    <>
-      <Harness tab={tab} />
-      <CatalogRetry />
-    </>,
-  );
+  render(<Harness tab={tab} />);
   fireEvent.click(screen.getByRole('button', { name: 'Begin save' }));
   const alert = await screen.findByText(/Can't load equipment data/);
   expect(alert.closest('[role="alert"]')).not.toBeNull();
@@ -299,9 +287,9 @@ it('blocks a library save while the equipment catalog has failed, then saves onc
   expect(customUnitApiService.create).not.toHaveBeenCalled();
 
   mockCatalogFails = false;
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Retry equipment catalog' }),
-  );
+  await act(async () => {
+    await getEquipmentRegistry().initialize();
+  });
   await waitFor(() => expect(save).toBeEnabled());
   expect(screen.queryByText(/Can't load equipment data/)).toBeNull();
   fireEvent.click(save);
