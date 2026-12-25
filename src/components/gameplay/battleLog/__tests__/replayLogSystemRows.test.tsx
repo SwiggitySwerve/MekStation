@@ -69,6 +69,12 @@ it.each<[GameEventType, unknown, string]>([
     { ...unit, weaponId: 'light:o1', on: true, litUnitIds: ['o1'] },
     '<eye> Atlas Searchlight → Locust',
   ],
+  // The lighter is out of sight, and a second unit stood in its beam.
+  [
+    T.EquipmentSwitched,
+    { weaponId: 'light:p1', on: true, litUnitIds: ['p1', 'o1'] },
+    '<eye> Unseen unit Searchlight → Atlas + Locust',
+  ],
   [
     T.EquipmentSwitched,
     { ...unit, on: true, weaponId: 'ghost:ecm:o1' },

@@ -171,7 +171,7 @@ function missText({
 
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
-  { weaponId, on }: IEquipmentSwitchedPayload,
+  { unitId, weaponId, on, litUnitIds }: IEquipmentSwitchedPayload,
   unit: (id: unknown) => IReplayLogUnit | undefined,
   actor?: IReplayLogUnit,
 ): SystemRow | undefined {
@@ -182,6 +182,20 @@ function switchedRow(
     text: `${device} ${on ? 'on' : 'off'}`,
     result,
   });
+  // Under fog the lighter may be missing; the units it lit are then our own.
+  if (!unitId) {
+    const [first, ...others] = (litUnitIds ?? []).map(unit);
+    return {
+      icon: 'status',
+      sign: 'eye',
+      actor: { name: 'Unseen unit' },
+      text: 'Searchlight',
+      target: first,
+      ...(others.length > 0
+        ? { result: `+ ${others.map((lit) => lit?.name).join(', ')}` }
+        : {}),
+    };
+  }
   if (weaponId === undefined) return row('Blue Shield', NEXT_TURN);
   if (weaponId === SEARCHLIGHT_ORDER_ID) return row('Searchlight');
   const litId = lightUpTargetOf(weaponId);
