@@ -20,6 +20,7 @@ import {
   type CriticalSlotManifest,
   type ICriticalResolutionResult,
 } from '@/utils/gameplay/criticalHitResolution';
+import { lostThisPhase } from '@/utils/gameplay/criticalHitResolution/phaseLosses';
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 import { physicalCriticalLocationEvents } from '@/utils/gameplay/gameSessionPhysicalCriticals';
 import { applyEvent } from '@/utils/gameplay/gameState';
@@ -247,6 +248,14 @@ export function applyPhysicalCriticalHits(options: {
         optionalRules: options.optionalRules,
         pilotAbilities: unitBefore.abilities,
         edgePointsRemaining: unitBefore.edgePointsRemaining,
+        armor: unitBefore.armor,
+        destroyedLocations: unitBefore.destroyedLocations,
+        lostThisPhase: lostThisPhase(
+          options.events,
+          options.unitId,
+          currentState.turn,
+          GamePhase.PhysicalAttack,
+        ),
         turn: currentState.turn,
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
