@@ -198,5 +198,8 @@
   },
   "mulId": 6283,
   "role": "Missile Boat",
-  "source": "TR:3145:C,TR:DA"
+  "source": "TR:3145:C,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
+  "clanName": "Grand Summoner"
 }

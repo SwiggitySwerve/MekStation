@@ -16,7 +16,9 @@
  *   which yields between chunks to keep the Node event loop responsive.
  * - A built server first reads the values this same code worked out during the
  *   build (`storeBattleValues.ts`). Its catalog files never change, and a unit
- *   without a stored value is still calculated.
+ *   without a stored value is still calculated. `npm run start:server` reads the
+ *   same values. The development server does not: its code and catalog change
+ *   while it runs, and stored values would then be wrong without a sign.
  * - Preserves explicit custom `bvReportPath` callers while retiring automatic
  *   `scripts/data-migration/megamek-bv-cache.json` reads.
  */
@@ -69,7 +71,7 @@ export interface NodeCatalogBVEnricherOptions {
   readonly chunkSize?: number;
   readonly calculateBV?: UnitBVCalculator;
   readonly yieldChunk?: ChunkYielder;
-  /** The values stored by the build; the file exists only in a built server. */
+  /** The values stored for this code and catalog; the file may not exist. */
   readonly storedValuesPath?: string;
 }
 

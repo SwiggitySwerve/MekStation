@@ -67,3 +67,26 @@ it('launches recorded pilots and recruits with their own skills, also on a retry
   expect(retry.status).toBeLessThan(300);
   expect(CreatedSchema.parse(retry.body).matchId).toBe(matchId);
 });
+
+it("sends a vehicle out with the average of its crew's skills", async () => {
+  fixture = await openRevisionFixture(() => ({
+    host: [
+      {
+        unitId: 'unit-tank',
+        unitRef: 'vehicles:manticore-heavy-tank',
+        recruit: { gunnery: 5, piloting: 5 },
+        crew: [
+          { gunnery: 2, piloting: 4 },
+          { gunnery: 2, piloting: 3 },
+        ],
+      },
+    ],
+    guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
+  }));
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const tank = (await launchedUnits(fixture.store, matchId)).get('unit-tank');
+  expect([tank?.gunnery, tank?.piloting]).toEqual([3, 4]);
+});

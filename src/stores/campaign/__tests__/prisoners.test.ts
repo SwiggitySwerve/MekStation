@@ -13,7 +13,10 @@ import {
   serializeCampaign as serializeBody,
 } from '@/lib/campaign/persistence/serializeCampaign';
 import { applyPreset } from '@/lib/campaign/presetService';
-import { prisonerCapacity } from '@/lib/campaign/prisoners/capacity';
+import {
+  prisonerCapacity,
+  prisonerWounds,
+} from '@/lib/campaign/prisoners/capacity';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
@@ -321,6 +324,90 @@ it('takes a bondsman into service once their weeks are over', () => {
   ]);
 });
 
+it('recruits a wounded prisoner with the wounds they still have', () => {
+  hold(held(1, { id: 'hurt', willingToDefect: true, wounds: 2 }));
+  // Nine days of rest heal one wound and two days of the next.
+  state().updateCampaign({
+    currentDate: new Date('3025-01-10T00:00:00.000Z'),
+  });
+  expect(recruitPrisoner('hurt')).toEqual({ applied: true });
+  expect(useCampaignRosterStore.getState().pilots[0]).toMatchObject({
+    status: CampaignPilotStatus.Wounded,
+    wounds: 1,
+    recoveryTime: 5,
+    injuries: [expect.objectContaining({ daysToHeal: 5, permanent: false })],
+  });
+});
+
+/** A doctor of ours with one bed, whose checks succeed on any roll. */
+function hireDoctor(medicineSkill = 2): void {
+  enlist(CampaignPersonnelRole.DOCTOR, 1);
+  useCampaignRosterStore
+    .getState()
+    .applyPilotPatches(new Map([['hired-Doctor-active-0', { medicineSkill }]]));
+  state().updateCampaign({
+    options: { ...campaign().options, maxPatientsPerDoctor: 1 },
+  });
+}
+const woundsLeft = () =>
+  prisoners().map((one) =>
+    prisonerWounds(one, campaign().options, campaign().currentDate),
+  );
+
+it('has a doctor treat one prisoner per free bed, bondsmen first', () => {
+  hold([
+    ...held(1, { id: 'plain', wounds: 2 }),
+    ...held(1, {
+      id: 'bound',
+      faction: 'Wolf',
+      wounds: 2,
+      bondsmanFrom: '3025-01-01',
+    }),
+  ]);
+  hireDoctor();
+  state().advanceDay();
+  expect(woundsLeft()).toEqual([2, 1]);
+  // The next wound starts its week again from the day worked, 1 January.
+  expect(prisoners()[1]).toMatchObject({
+    wounds: 1,
+    treatedOn: '3025-01-01',
+  });
+  expect(prisoners()[0].treatedOn).toBeUndefined();
+});
+
+it('treats the company own wounded before any prisoner', () => {
+  hold(held(1, { id: 'plain', wounds: 1 }));
+  hireDoctor();
+  enlist(CampaignPersonnelRole.PILOT, 1, CampaignPilotStatus.Wounded);
+  useCampaignRosterStore.getState().applyPilotPatches(
+    new Map([
+      [
+        'hired-Pilot-wounded-0',
+        {
+          wounds: 1,
+          recoveryTime: 60,
+          injuries: [
+            {
+              id: 'lost-arm',
+              type: 'Broken Arm',
+              location: 'Left Arm',
+              severity: 1,
+              daysToHeal: 60,
+              permanent: false,
+              acquired: campaign().currentDate,
+            },
+          ],
+        },
+      ],
+    ]),
+  );
+  state().updateCampaign({
+    options: { ...campaign().options, healingWaitingPeriod: 30 },
+  });
+  state().advanceDay();
+  expect(prisoners()[0].treatedOn).toBeUndefined();
+});
+
 it('offers a monthly ransom, pays it once and lets it lapse', () => {
   hold(held(12));
   const offer = () => campaign().prisonerRansomOffer;
@@ -449,6 +536,43 @@ it('loses some of our pilots to the enemy in a lost battle, once', () => {
   );
   fight('match-1', losses, GameSide.Opponent);
   expect(captives()).toEqual(first);
+});
+
+it('records what became of those who never come back', () => {
+  const taken = () => {
+    fight('match-1', ourLosses(), GameSide.Opponent);
+    return pilots().filter(
+      ({ status }) => status !== CampaignPilotStatus.Active,
+    );
+  };
+  const plain = taken().map(({ pilotId }) => pilotId);
+  sign();
+  const losses = ourLosses();
+  // Clan warriors held by a House perform bondsref on a 1 on a d6.
+  useCampaignRosterStore
+    .getState()
+    .applyPilotPatches(
+      new Map(
+        pilots().map(({ pilotId }) => [pilotId, { originFaction: 'Wolf' }]),
+      ),
+    );
+  fight('match-1', losses, GameSide.Opponent);
+  const lost = pilots().filter(({ departureReason }) => departureReason);
+  expect(lost.length).toBeGreaterThan(0);
+  expect(lost[0]).toMatchObject({
+    status: CampaignPilotStatus.KIA,
+    departureReason: 'performed bondsref',
+  });
+  // The same people are taken as before; the lost are not held for ransom.
+  expect(
+    [
+      ...captives().map(({ pilotId }) => pilotId),
+      ...lost.map(({ pilotId }) => pilotId),
+    ].sort(),
+  ).toEqual([...plain].sort());
+  expect(captives()).not.toContainEqual(
+    expect.objectContaining({ pilotId: lost[0].pilotId }),
+  );
 });
 
 it('loses nobody in a won battle, or with the capture switch off', () => {

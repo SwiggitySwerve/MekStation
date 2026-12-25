@@ -207,5 +207,8 @@
   },
   "mulId": 7739,
   "role": "Scout",
-  "source": "RG11"
+  "source": "RG11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 6,
+  "clanName": "Ion Sparrow"
 }

@@ -49,6 +49,13 @@ export interface IInjury {
   /** Days remaining until healed (0 = healed) */
   readonly daysToHeal: number;
 
+  /**
+   * The days it needed when it happened, under Advanced and Alternate Medical.
+   * Fighting can put an injury back to this, and a delay under Alternate is
+   * never longer. Absent on Standard and older injuries.
+   */
+  readonly originalDays?: number;
+
   /** Whether this injury is permanent (cannot heal naturally) */
   readonly permanent: boolean;
 

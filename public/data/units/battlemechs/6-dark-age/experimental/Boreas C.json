@@ -165,5 +165,7 @@
   },
   "mulId": 7354,
   "role": "Skirmisher",
-  "source": "XTR:RotS 2,TR:3150"
+  "source": "XTR:RotS 2,TR:3150",
+  "isOmni": true,
+  "baseChassisHeatSinks": 9
 }

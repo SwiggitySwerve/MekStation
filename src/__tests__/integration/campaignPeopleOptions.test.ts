@@ -89,11 +89,13 @@ it('offers what the campaign reads, and the fatigue rate only with fatigue', () 
   expect(shown()).toContain('fatigueRate');
 });
 
-it('offers the Standard and Advanced medical systems and refuses the unfinished one', () => {
+it('offers all three medical systems', () => {
   expect(shown()).toContain('tougherHealing');
   expect(
-    changeCampaignOption('medicalSystem', MedicalSystem.ALTERNATE).applied,
-  ).toBe(false);
+    changeCampaignOption('medicalSystem', MedicalSystem.ALTERNATE),
+  ).toEqual({ applied: true });
+  expect(live().options.medicalSystem).toBe(MedicalSystem.ALTERNATE);
+  expect(shown()).not.toContain('permanentInjuries');
   expect(changeCampaignOption('medicalSystem', MedicalSystem.ADVANCED)).toEqual(
     { applied: true },
   );
@@ -111,9 +113,21 @@ it('gives a wound a week, or under Advanced Medical the time of its injury', () 
   changeCampaignOption('medicalSystem', MedicalSystem.ADVANCED);
   const advanced = afterBattle(2);
   const days = advanced.injuries!.map(({ daysToHeal }) => daysToHeal);
-  // The shortest injury takes 12 days, less a fifth at most.
-  expect(Math.min(...days)).toBeGreaterThanOrEqual(10);
+  // Injuries come from where the hits land, each with its own time.
+  expect(advanced.injuries!.every(({ originalDays }) => originalDays)).toBe(
+    true,
+  );
   expect(advanced.recoveryTime).toBe(Math.max(...days));
+});
+
+it('gives each hit an Alternate injury, rest lasting as long as the longest', () => {
+  changeCampaignOption('medicalSystem', MedicalSystem.ALTERNATE);
+  const patch = afterBattle(2);
+  expect(patch.injuries!.length).toBeGreaterThanOrEqual(2);
+  expect(patch.status).toBe(CampaignPilotStatus.Wounded);
+  expect(patch.recoveryTime).toBe(
+    Math.max(...patch.injuries!.map(({ daysToHeal }) => daysToHeal)),
+  );
 });
 
 it('tires people in battle only while fatigue is on', () => {

@@ -221,6 +221,19 @@ describe('NodeCanonicalUnitService — index and unit loading (Task 2.7)', () =>
     }
   });
 
+  it('leaves the model blank where the catalog file says "Unknown"', async () => {
+    const index = await service.getIndex();
+    expect(index.filter((entry) => entry.variant === 'Unknown')).toEqual([]);
+    expect(index.find((entry) => entry.id === 'bruin-unknown')).toMatchObject({
+      name: 'Bruin',
+      variant: '',
+    });
+    expect(await service.getById('bruin-unknown')).toMatchObject({
+      chassis: 'Bruin',
+      model: '',
+    });
+  });
+
   it('adaptUnitFromData runs on a Node-loaded IFullUnit without error (Task 2.7 Test 3)', async () => {
     // Task 2.7 optional spot-check — proves Node end-to-end path.
     // adaptUnitFromData is the synchronous workhorse in CompendiumAdapter:465

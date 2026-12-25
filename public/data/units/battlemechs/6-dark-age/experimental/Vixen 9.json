@@ -196,5 +196,6 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "clanName": "Incubus"
 }
