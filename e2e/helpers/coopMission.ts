@@ -149,6 +149,13 @@ export async function pickForces(
   if ((await hostHq.getAttribute('aria-pressed')) !== 'true')
     await hostHq.click();
   await expect(deploy).toHaveAttribute('aria-pressed', 'true');
+  // Deploy takes the first free force. In a later mission the host is already
+  // in Command HQ, so that can be the main force.
+  const ownForce = guest.getByTestId('mission-force-own');
+  const second = await ownForce
+    .locator('option', { hasText: 'Second Lance' })
+    .getAttribute('value');
+  await ownForce.selectOption(second);
   await expect(hostHq).toHaveAttribute('aria-pressed', 'true');
   await expect(guestForce).toHaveText(/Second Lance/);
 }
