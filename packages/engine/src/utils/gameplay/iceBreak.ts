@@ -51,6 +51,34 @@ function fallsIn(unit: IUnitGameState): boolean {
   );
 }
 
+/** Whether `unit`, on the surface of `hex`, goes under now that the ice is gone. */
+export function sinksIn(
+  unit: IUnitGameState,
+  board: IHexGrid | undefined,
+  hex: IHexCoordinate,
+): boolean {
+  // A ProtoMech is too light for the fall to hurt it.
+  return (
+    opensWater(board, hex) &&
+    fallsIn(unit) &&
+    unit.combatState?.kind !== 'proto'
+  );
+}
+
+/** Whether a unit at ground level in `hex` has nothing but water below it. */
+function opensWater(
+  board: IHexGrid | undefined,
+  hex: IHexCoordinate,
+): board is IHexGrid {
+  return (
+    board !== undefined &&
+    fallWaterDepth(board, hex) > 0 &&
+    !terrainFeaturesAt(board, hex).some(
+      ({ type }) => type === TerrainType.Bridge,
+    )
+  );
+}
+
 /** Drop what stood on the ice of `hex`, now that the ice is gone. */
 export function dropThroughIce<Log extends ICombatLog>(
   log: Log,
@@ -58,17 +86,12 @@ export function dropThroughIce<Log extends ICombatLog>(
   { d6Roller, grid }: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
 ): Log {
   const board = effectiveSessionGrid(log, grid);
-  const depth = board ? fallWaterDepth(board, hex) : 0;
-  const bridged = terrainFeaturesAt(board, hex).some(
-    ({ type }) => type === TerrainType.Bridge,
-  );
-  if (!board || depth === 0 || bridged) return log;
+  if (!opensWater(board, hex)) return log;
   let next = log;
   for (const { id, position } of Object.values(log.currentState.units)) {
     const unit = next.currentState.units[id];
-    if (!unit || !hexEquals(position, hex) || !fallsIn(unit)) continue;
-    // A ProtoMech is too light for the fall to hurt it.
-    if (unit.combatState?.kind === 'proto') continue;
+    if (!unit || !hexEquals(position, hex) || !sinksIn(unit, board, hex))
+      continue;
     if (unit.combatState) {
       const { phase, turn } = next.currentState;
       next = appendUnitDestroyedEvent(next, {
@@ -88,7 +111,7 @@ export function dropThroughIce<Log extends ICombatLog>(
           optionalRules: next.config.optionalRules,
           d6Roller,
         },
-        depth,
+        fallWaterDepth(board, hex),
       ),
       grid: board,
     }).reduce(appendEvent, next);

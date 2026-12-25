@@ -85,7 +85,13 @@ after them.
 - With the advanced probe rule the unit searches for hidden mines from every hex
   it enters, before the mines of that hex. A find does not stop it either: it
   walks on and acts again (`:4042`, `:1888`), with the cause `probe`. MegaMek
-  also gives that turn after a jump; here a jump ends the unit's movement.
+  also gives that turn after a jump, and then counts the whole turn as a walk or
+  run, so the heat and the to-hit penalty of the jump are gone. Decided on 25
+  December 2026: that is a side effect, not a rule, so here a jump ends the
+  unit's movement.
+- An EMP mine makes no hovercraft or WiGE skid. MegaMek adds the roll
+  (`EMPMineEffectResolver.java:321-351`), but `resolveControl` returns at once
+  for every vehicle (`TWGameManager.java:18636-18643`), so it is never made.
 - A jump meets only the mine it lands on, and its rolls wait.
 - The extreme gravity roll is owed once the unit is in its last hex, even if it
   falls there (`:4022`). A blast in that hex rolls it at once, before the rolls
@@ -111,7 +117,12 @@ callers pass the unit's motive mode when they know it.
 The rules follow MegaMek 48fcb2f64: a water roll for every step into a water
 hex (`Entity.checkWaterMove`, no exit roll), `+1` for ultra-rubble (rubble
 level above 5), and ice as reckless movement (`Entity.checkRecklessMove`): one
-roll per non-jump step taken in an ice hex. There is no running-through-rough
+roll per non-jump step taken in an ice hex. Ice over water may also break under
+any unit but infantry (`iceStep.ts`, `../gameSessionIceStep.ts`): on a 6 for a
+step, after the mines of that hex, and on 4 or more for a jump that lands on it.
+When it holds under a jump, a 'Mech rolls to keep its feet, 4 harder for the
+ice, and if it falls the ice breaks on a 6 (`MovePathHandler.java:1580-1612`,
+`:4193-4225`). The order forecast shows only the piloting roll. There is no running-through-rough
 roll. `planDisplacementTerrainPSRs` is the single producer for a unit forced
 into a hex (domino today): bog-down and water entry only
 (`TWGameManager.java:9694-9971`), with no movement-step stamp.

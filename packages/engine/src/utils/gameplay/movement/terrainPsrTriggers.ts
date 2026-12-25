@@ -16,6 +16,7 @@ import {
 import {
   createBackwardLevelPSR,
   createEnteringWaterPSR,
+  createIceLandingPSR,
   createIcePSR,
   createRubblePSR,
   createSwampBogDownPSR,
@@ -29,6 +30,7 @@ import {
 import { levelsBetween } from './backwardMove';
 import { wallOf, type IWallMover } from './buildingWalls';
 import { fallDropBetween } from './fallDrop';
+import { strainsIce } from './iceStep';
 import {
   isQuadVeeVehicleFallBlocked,
   normalizedConversionMode,
@@ -74,11 +76,13 @@ type ICanFallOptions = IQuadVeeFallBlockOptions;
  * later resolution; `stuck` marks a BattleMech that jumped into bog-down
  * terrain, which sticks without a roll; `wall` a building's wall that a
  * ProtoMech breaks through without a roll; `roof` one that gives way under a
- * jump, without a roll too.
+ * jump, without a roll too; `ice` some over water that may break under the unit,
+ * with the roll a landing on it needs.
  */
 export type MovementTerrainEffect =
   | { readonly kind: 'psr'; readonly psr: IPendingPSR }
   | { readonly kind: 'wall' }
+  | { readonly kind: 'ice'; readonly landing?: IPendingPSR }
   | {
       readonly kind: 'roof';
       readonly reason: string;
@@ -218,6 +222,20 @@ export function planMovementTerrainEffectSteps(
       freeWaterEntry: isFreeWaterEntry(options.optionalRules, movementType),
     })) {
       effects.push({ effect: { kind: 'psr', psr }, step });
+    }
+    const entered = terrainFeaturesFromTag(
+      step.terrainEntered ?? terrainAt(grid, step.to),
+    );
+    if (strainsIce(step.kind, entered, unit, movementMode)) {
+      effects.push({
+        effect: {
+          kind: 'ice',
+          ...(step.kind === 'jump' && unitCanFall
+            ? { landing: createIceLandingPSR(unitId, step.index) }
+            : {}),
+        },
+        step,
+      });
     }
     if (overloadsRoof(grid, step, unit)) {
       effects.push({

@@ -43,6 +43,7 @@ import {
   physicalAttacksSpent,
 } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
+import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
@@ -194,20 +195,20 @@ function runInteractiveSessionMovementAI(
       context.movementByUnit,
       session.currentState,
     );
-    setSession(
-      executeAuthoritativeAIMovement({
-        session,
-        grid: occupiedGrid,
-        movementByUnit: context.movementByUnit,
-        unitId,
-        unit: refreshedUnit,
-        capability: cap,
-        botPlayer: context.botPlayer,
-        weaponsByUnit: context.weaponsByUnit,
-        gunneryByUnit: context.gunneryByUnit,
-        d6Roller: context.d6Roller,
-      }),
-    );
+    const moved = executeAuthoritativeAIMovement({
+      session,
+      grid: occupiedGrid,
+      movementByUnit: context.movementByUnit,
+      unitId,
+      unit: refreshedUnit,
+      capability: cap,
+      botPlayer: context.botPlayer,
+      weaponsByUnit: context.weaponsByUnit,
+      gunneryByUnit: context.gunneryByUnit,
+      d6Roller: context.d6Roller,
+    });
+    applyChangedSessionTerrain(context.grid, session, moved);
+    setSession(moved);
     emitUnitRetreatedIfNeeded(context, unitId);
   }
 }
