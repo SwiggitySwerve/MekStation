@@ -13,17 +13,12 @@ import {
 
 import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 
-const INTRODUCTION_YEAR_VALID_ERA_CATEGORY = ValidationCategory.ERA;
-
-/**
- * VAL-UNIV-006: Introduction Year Valid
- */
 export const IntroductionYearValid: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-006',
   name: 'Introduction Year Valid',
   description:
     'Introduction year must be within BattleTech timeline (2005-3250)',
-  category: INTRODUCTION_YEAR_VALID_ERA_CATEGORY,
+  category: ValidationCategory.ERA,
   applicableUnitTypes: 'ALL',
   priority: 6,
 
@@ -35,7 +30,6 @@ export const IntroductionYearValid: IUnitValidationRuleDefinition = {
     const MAX_YEAR = 3250;
 
     if (
-      typeof unit.introductionYear !== 'number' ||
       !Number.isInteger(unit.introductionYear) ||
       unit.introductionYear < MIN_YEAR ||
       unit.introductionYear > MAX_YEAR
