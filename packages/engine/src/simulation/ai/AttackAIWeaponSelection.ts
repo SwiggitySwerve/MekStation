@@ -1,6 +1,7 @@
 import type { IHexGrid } from '@/types/gameplay';
 
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
+import { popUpMineTargetBlockedReason } from '@/utils/gameplay/battlearmor/popUpMines';
 import {
   hullDownLegWeaponBlockedReason,
   hullDownVehicleFrontWeaponBlockedReason,
@@ -112,9 +113,12 @@ export function createWeaponPlanningLegalityCheck(
   const sensors = attacker.estimatedShotContext?.attackerState ?? attacker;
   const restricted = hasDestroyedProtoSensors(sensors);
   const { distance, targetFootprint } = geometry;
+  // The projection carries the kind of unit only here for all but aircraft.
+  const targetUnit = target.estimatedShotContext?.unit ?? target;
 
   return (weapon: IWeapon): boolean => {
     if (target.nativeDamageUnavailable) return false;
+    if (popUpMineTargetBlockedReason(targetUnit, weapon)) return false;
     if (
       restricted &&
       protoSensorRangeBlocked(

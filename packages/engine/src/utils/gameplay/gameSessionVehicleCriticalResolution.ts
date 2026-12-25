@@ -71,6 +71,8 @@ interface IVehicleCriticalDispatchInput {
   readonly rollBonus?: number;
   /** The bin the hit's round came from. */
   readonly roundBin?: IAmmoSlotState;
+  /** Of the roll a pop-up mine adds; undefined for other weapons. */
+  readonly mineModifier?: number;
 }
 
 /** For criticals that no location roll of a blow led to. */
@@ -93,7 +95,8 @@ interface IVehicleCriticalDispatchResult {
 /**
  * The modifier of each critical roll of one hit: one for a through-armor result
  * of the location table, one for reaching the structure and one for an
- * armor-piercing round that did not, so a hit can roll twice (MegaMek
+ * armor-piercing round that did not or for a pop-up mine, so a hit can roll
+ * twice (MegaMek
  * 48fcb2f64 TWDamageManager.java:273-283, :1763, :1777, :3153-3186).
  */
 function criticalRolls(input: IVehicleCriticalDispatchInput): number[] {
@@ -106,6 +109,13 @@ function criticalRolls(input: IVehicleCriticalDispatchInput): number[] {
     ...(throughArmor ? [0] : []),
     ...(hit.structureExposed ? [0] : []),
   ];
+  // Every roll of a hit already counts the hardened armor that stopped it.
+  if (input.mineModifier !== undefined)
+    return [
+      ...rolls,
+      input.mineModifier -
+        hardenedCriticalModifier(hit, input.targetState.armorTypeByLocation),
+    ];
   const armorPiercing = armorPiercingCriticalModifier(
     input.roundBin,
     {

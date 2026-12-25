@@ -31,6 +31,7 @@ import {
   type IAerospaceCombatState,
 } from './aerospace/state';
 import { resolveAircraftExplosionPilotDamage } from './ammoTracking/pilotDamage';
+import { isPopUpMineLauncher } from './battlearmor/popUpMines';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { resolvePilotConsciousnessCheck } from './damage/pilot';
 import { tracksHeat } from './damage/plasmaCannon';
@@ -167,13 +168,17 @@ export function emitAerospaceAttackHit(
     left: AerospaceAttackDirection.SIDE_LEFT,
     right: AerospaceAttackDirection.SIDE_RIGHT,
   }[input.attackDirection];
-  const hit =
-    groundedHit ??
-    dispatchHitLocation({
-      target,
-      direction,
-      options: { diceRoller },
-    });
+  // A mine strikes the nose. The critical MegaMek adds there strikes what an
+  // earlier hit left it, which no battle here records, so none is rolled.
+  const mine = isPopUpMineLauncher(input.weaponId, input.weaponData.weaponName);
+  const hit = mine
+    ? { arc: AerospaceArc.NOSE }
+    : (groundedHit ??
+      dispatchHitLocation({
+        target,
+        direction,
+        options: { diceRoller },
+      }));
   if (!hit) throw new TypeError('Aerospace dispatch returned no hit location');
   // The unit keeps its armor and armor types by arc key, `leftWing`.
   const arcKey = arcArmorKey(hit.arc as Parameters<typeof arcArmorKey>[0]);
@@ -203,7 +208,9 @@ export function emitAerospaceAttackHit(
             input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
           ),
       luckyHit: input.attackRollTotal === 12 && !input.laterHit,
-      location: { direction: hit.direction, total: hit.roll.total },
+      ...('roll' in hit && {
+        location: { direction: hit.direction, total: hit.roll.total },
+      }),
       criticalModifier: input.glancingModifier,
       unit: input.targetState,
       grid: input.grid,

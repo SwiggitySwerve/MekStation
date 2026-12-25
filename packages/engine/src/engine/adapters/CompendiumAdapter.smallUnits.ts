@@ -37,6 +37,10 @@ import {
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import {
+  isPopUpMineLauncher,
+  POP_UP_MINE_DAMAGE,
+} from '@/utils/gameplay/battlearmor/popUpMines';
 import { closeCombatFacts } from '@/utils/gameplay/infantry/closeCombat';
 import { infantryDamagePerTrooper } from '@/utils/gameplay/infantry/platoonFire';
 import { infantryFireTraits } from '@/utils/gameplay/infantry/rangedFlags';
@@ -586,6 +590,15 @@ export function adaptBattleArmorConstruction(
       equipment.push({
         id: item.id,
         ...location,
+        // The catalog knows no figure for the damage of a mine.
+        ...(isPopUpMineLauncher(item.id) && {
+          line: {
+            damage: POP_UP_MINE_DAMAGE,
+            shortRange: 0,
+            mediumRange: 0,
+            longRange: 0,
+          },
+        }),
         fire: {
           carriedBy,
           ...(missileFacts(data.name) ?? {
