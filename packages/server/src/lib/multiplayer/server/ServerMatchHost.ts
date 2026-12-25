@@ -1669,6 +1669,15 @@ export class ServerMatchHost {
     return queued;
   }
 
+  /** Resolves when no command is queued, those queued meanwhile included. */
+  whenIdle = async (): Promise<void> => {
+    let last: Promise<unknown>;
+    do {
+      last = this.intentChain;
+      await last;
+    } while (last !== this.intentChain);
+  };
+
   private unsentRetry?: ReturnType<typeof setTimeout>;
   private unsentAttempts = 0;
 
