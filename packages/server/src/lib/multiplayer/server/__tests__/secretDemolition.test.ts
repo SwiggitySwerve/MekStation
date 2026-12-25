@@ -46,9 +46,14 @@ let clock: number;
 
 /**
  * `guest` has the platoon in the depot, `host` an Atlas. `gm` plays no side: in
- * a match with seats from a watcher's seat, else as a member without a side. The journal holds the battle only with `authority`.
+ * a match with seats from a watcher's seat, else as a member without a side. The
+ * journal holds the battle only with `authority`. `host` names who hosts it.
  */
-async function open(seated: boolean, authority = false): Promise<void> {
+async function open(
+  seated: boolean,
+  authority = false,
+  host = 'gm',
+): Promise<void> {
   resetCanonicalUnitService();
   global.fetch = publicCatalogFetch();
   battle = await CrewBattle.open({
@@ -57,6 +62,7 @@ async function open(seated: boolean, authority = false): Promise<void> {
     separateGm: true,
     meta: (meta) => ({
       ...meta,
+      hostPlayerId: host,
       seats: seated
         ? [
             ...(meta.seats ?? []),
@@ -282,7 +288,7 @@ it('tells everyone of the charges when the battle ends, and copies its record in
 });
 
 it('tells a player who was away of the charges when they come back after the end', async () => {
-  await open(true);
+  await open(true, false, 'guest');
   await nextWeaponPhase();
   await order('lay-charges');
   const { frames } = battle.sockets.get('host')!;
@@ -290,9 +296,9 @@ it('tells a player who was away of the charges when they come back after the end
     frame.kind === 'Event' ? [frame.deliverySequence ?? -1] : [],
   );
   await battle.drop('host');
-  expect(refusals(await battle.order('gm', { kind: 'ForfeitMatch' }))).toEqual(
-    [],
-  );
+  expect(
+    refusals(await battle.order('guest', { kind: 'ForfeitMatch' })),
+  ).toEqual([]);
 
   const socket = crewSocket();
   await battle.host.admitSocket(socket, 'host');
