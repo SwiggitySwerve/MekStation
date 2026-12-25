@@ -225,13 +225,17 @@ const labelOf = <T extends string>(
   chosen: T,
 ) => options.find(({ value }) => value === chosen)?.label;
 
-/** What a planet's gravity and air have out of the ordinary; empty for none. */
+/** What a planet's gravity, air and temperature have out of the ordinary; empty for none. */
 export function describePlanetConditions({
   gravity = 1,
   atmosphere = 'standard',
   taint,
+  temperature = 'normal',
 }: Partial<
-  Pick<IEnvironmentalConditions, 'gravity' | 'atmosphere' | 'taint'>
+  Pick<
+    IEnvironmentalConditions,
+    'gravity' | 'atmosphere' | 'taint' | 'temperature'
+  >
 >): string {
   return [
     gravity !== 1 && `${gravity} G`,
@@ -239,6 +243,7 @@ export function describePlanetConditions({
       ? 'Thin Air'
       : atmosphere !== 'standard' && labelOf(ATMOSPHERE_OPTIONS, atmosphere),
     taint && (taint === 'toxic' ? 'Toxic Air' : 'Tainted Air'),
+    temperature !== 'normal' && labelOf(TEMPERATURE_OPTIONS, temperature),
   ]
     .filter(Boolean)
     .join(', ');
@@ -254,10 +259,7 @@ export function describeBattleConditions(
     labelOf(LIGHT_OPTIONS, chosenLight(light)),
     labelOf(WEATHER_OPTIONS, chosenWeather(weather)),
     ...(wind === 'none' ? [] : [labelOf(WIND_OPTIONS, wind)]),
-    describePlanetConditions({ gravity, atmosphere, taint }),
-    ...(temperature === 'normal'
-      ? []
-      : [labelOf(TEMPERATURE_OPTIONS, temperature)]),
+    describePlanetConditions({ gravity, atmosphere, taint, temperature }),
   ];
   return parts.filter(Boolean).join(', ');
 }

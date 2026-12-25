@@ -19,6 +19,7 @@ import { battleConditions } from '@/constants/scenario/battleConditions';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
+import { ORDINARY_PLANET } from '../soloDeploymentModel';
 import { SoloDeploymentPanel } from '../SoloDeploymentPanel';
 
 // The designs come from the catalog, which this page test does not read.
@@ -329,12 +330,17 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
 
   it('takes gravity and air from the planet of the chosen contract', async () => {
     const user = userEvent.setup();
-    const toxic = { gravity: 0.7, atmosphere: 'thin', taint: 'toxic' } as const;
+    const toxic = {
+      gravity: 0.7,
+      atmosphere: 'thin',
+      taint: 'toxic',
+      temperature: 'extreme_heat',
+    } as const;
     const { onPrepare } = renderPanel(
       desk(null, {
         offers: [
           { ...offers[0]!, planet: toxic },
-          { ...offers[1]!, planet: { gravity: 1, atmosphere: 'standard' } },
+          { ...offers[1]!, planet: ORDINARY_PLANET },
         ],
       }),
     );
@@ -344,10 +350,13 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
     expect(barred).not.toBeChecked();
     expect(barred).toHaveAccessibleDescription(/Cannot fight in toxic air/);
     expect(
-      screen.getByText('From the planet: 0.7 G, Thin Air, Toxic Air'),
+      screen.getByText(
+        'From the planet: 0.7 G, Thin Air, Toxic Air, Extreme Heat',
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText('Gravity (G)')).toBeNull();
     expect(screen.queryByLabelText('Air Pressure')).toBeNull();
+    expect(screen.queryByLabelText('Temperature')).toBeNull();
 
     await user.click(screen.getByRole('checkbox', { name: /Locust/ }));
     await user.click(screen.getByRole('button', { name: 'Review Deployment' }));

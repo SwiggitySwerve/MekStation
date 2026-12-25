@@ -82,10 +82,10 @@ export interface ISoloOffer {
   readonly employer: string;
   readonly target: string;
   readonly system: string;
-  /** Gravity and air a new battle there takes; absent once it is prepared. */
+  /** Gravity, air and temperature a new battle there takes; absent once it is prepared. */
   readonly planet?: Pick<
     IEnvironmentalConditions,
-    'gravity' | 'atmosphere' | 'taint'
+    'gravity' | 'atmosphere' | 'taint' | 'temperature'
   >;
   readonly victory: number;
   readonly draw: number;

@@ -74,9 +74,9 @@ export function mayOfferContractBattle(campaign: ICampaign): boolean {
 }
 
 /**
- * Gravity and air of the planet a contract is fought on, as MekHQ e7adc2c6f
- * sets them (AtBDynamicScenarioFactory.java:2135, Planet.java:656): 1 G and
- * standard air where nobody recorded them. Gravity stays within what a battle
+ * Gravity, air and extreme temperature of the planet a contract is fought on,
+ * as MekHQ e7adc2c6f sets them (AtBDynamicScenarioFactory.java:2135-2142,
+ * Planet.java:641-678): 1 G and standard air where nobody recorded them. Gravity stays within what a battle
  * can be set up with, very high pressure counts as high, and air that only
  * burns is left out because it harms nothing a battle here has. Needs the star
  * map (loadStarMap).
@@ -84,9 +84,14 @@ export function mayOfferContractBattle(campaign: ICampaign): boolean {
 export function contractPlanetConditions(
   { systemId }: Pick<IContract, 'systemId'>,
   date: Date,
-): Pick<IScenarioConditions, 'gravity' | 'atmosphere' | 'taint'> {
+): Pick<
+  IScenarioConditions,
+  'gravity' | 'atmosphere' | 'taint' | 'temperature'
+> {
   const id = starMap().resolveId(systemId);
-  const { gravity, pressure, taint } = id ? starMap().planetOn(id, date) : {};
+  const { gravity, pressure, taint, temperature } = id
+    ? starMap().planetOn(id, date)
+    : {};
   return {
     gravity: Math.min(
       GRAVITY_RANGE.max,
@@ -97,6 +102,7 @@ export function contractPlanetConditions(
       !taint.endsWith('_flame') && {
         taint: taint.startsWith('toxic') ? 'toxic' : 'tainted',
       }),
+    ...(temperature !== undefined && { temperature }),
   };
 }
 
@@ -106,12 +112,11 @@ export function contractPlanetConditions(
  * Creates a complete set of environmental conditions for a scenario.
  *
  * - Light, weather and wind: by MekHQ's odds (above)
- * - Gravity and air: the planet's (`contractPlanetConditions`)
- * - Temperature: random value between -30 and +50 Celsius
+ * - Gravity, air and temperature: the planet's (`contractPlanetConditions`)
  *
  * @param random - Random number generator function (0 to 1)
- * @param planet - Gravity and air of the planet the battle is on
- * @returns Complete scenario conditions with all fields populated
+ * @param planet - Gravity, air and temperature of the planet the battle is on
+ * @returns The scenario's conditions
  *
  * @example
  * const conditions = generateRandomConditions(Math.random, {
@@ -126,15 +131,10 @@ export function generateRandomConditions(
   const light = drawFrom(LIGHT_ODDS, random);
   const weather = drawFrom(WEATHER_ODDS, random);
 
-  // Generate temperature (-30 to +50 range)
-  const tempRange = 50 - -30;
-  const temperature = Math.floor(random() * tempRange - 30);
-
   return {
     light,
     weather,
     wind: drawFrom(WIND_ODDS, random),
-    temperature,
     ...planet,
   };
 }

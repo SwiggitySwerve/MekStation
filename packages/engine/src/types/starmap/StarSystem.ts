@@ -59,6 +59,8 @@ export interface IPlanetFacts {
   readonly pressure?: PlanetPressure;
   /** Absent in breathable air and when the source does not say. */
   readonly taint?: PlanetTaint;
+  /** In °C. Absent unless extreme (`extremeTemperature`). */
+  readonly temperature?: number;
   /** Absent when nobody has rated the planet. */
   readonly ratings?: IPlanetaryRatings;
 }

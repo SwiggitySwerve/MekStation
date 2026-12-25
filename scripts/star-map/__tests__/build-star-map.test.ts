@@ -194,6 +194,7 @@ it('copies places, gravity, faction names by year and the notice', () => {
 });
 
 describe('the air of the main planet', () => {
+  const MILD = { temperature: -30 };
   const airOf = (planet: object, event?: object) => {
     const world = system('A');
     return build({
@@ -209,25 +210,37 @@ describe('the air of the main planet', () => {
   };
 
   it.each([
-    ['is left out when nobody recorded it', {}, undefined],
+    // As cold as MekHQ takes a planet without a temperature (Planet.java:82).
+    ['is deadly cold when nobody recorded it', {}, ['standard', 0, -100]],
     [
       'is left out when standard and breathable',
       {
         pressure: { source: 'x', value: 'STANDARD' },
         atmosphere: 'BREATHABLE',
+        temperature: { source: 'x', value: 50 },
       },
       undefined,
     ],
-    ['holds the pressure', { pressure: 'VERY_HIGH' }, ['very_high']],
-    ['reads the older name of thin air', { pressure: 'LOW' }, ['thin']],
+    ['holds the pressure', { ...MILD, pressure: 'VERY_HIGH' }, ['very_high']],
+    [
+      'reads the older name of thin air',
+      { ...MILD, pressure: 'LOW' },
+      ['thin'],
+    ],
+    ['holds extreme heat', { temperature: 51 }, ['standard', 0, 51]],
+    [
+      'holds extreme cold beside poison',
+      { atmosphere: 'TAINTED_POISON', temperature: -31 },
+      ['standard', 'tainted_poison', -31],
+    ],
     [
       'counts no air as no poison',
-      { pressure: 'VACUUM', atmosphere: 'NONE' },
+      { ...MILD, pressure: 'VACUUM', atmosphere: 'NONE' },
       ['vacuum'],
     ],
     [
       'holds the poison beside standard pressure',
-      { atmosphere: { source: 'x', value: 'TOXIC_POISON' } },
+      { ...MILD, atmosphere: { source: 'x', value: 'TOXIC_POISON' } },
       ['standard', 'toxic_poison'],
     ],
   ])('%s', (_, planet, air) => expect(airOf(planet)).toEqual(air));
@@ -236,6 +249,7 @@ describe('the air of the main planet', () => {
     expect(() => airOf({ pressure: 'SOUP' })).toThrow('Unknown pressure SOUP');
     expect(() => airOf({ atmosphere: 'SOUP' })).toThrow('Unknown air SOUP');
     expect(() => airOf({}, { pressure: 'THIN' })).toThrow('changes by date');
+    expect(() => airOf({}, { temperature: 60 })).toThrow('changes by date');
   });
 });
 

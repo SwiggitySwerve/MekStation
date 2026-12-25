@@ -25,10 +25,7 @@ import type {
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  assertPlatoonCanFight,
-  assertSurvivesAir,
-} from '@/types/unit/CombatUnitFamily';
+import { assertSurvivesAir } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { getWeaponBV } from '@/utils/construction/battleValueWeapons';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
@@ -118,15 +115,6 @@ export function gameUnitsWithAdaptedCombatSeeds(
     if (!adapted) return unit;
 
     assertSurvivesAir(unit.name, adapted, conditions);
-    if (adapted.infantryInit) {
-      const { temperatureProtection } =
-        unit.infantryInit ?? adapted.infantryInit;
-      assertPlatoonCanFight(
-        unit.name,
-        conditions?.temperature,
-        temperatureProtection,
-      );
-    }
     const patch = adaptedCombatSeedPatch(unit, adapted);
     return patch ? { ...unit, ...patch } : unit;
   });

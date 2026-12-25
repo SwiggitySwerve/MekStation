@@ -33,6 +33,7 @@ import { specializationBitFor } from '@/utils/construction/infantry/libraryMappi
 import {
   infantryTemperatureProtection,
   kitAir,
+  type TemperatureProtection,
 } from '@/utils/construction/infantry/nativeArmorKits';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
@@ -278,6 +279,21 @@ export function platoonSurvivesAir(fullUnit: IFullUnit): AirTaint | undefined {
     : undefined;
 }
 
+/** The extreme temperatures a platoon can fight in; undefined for neither. */
+export function platoonTemperatures(
+  fullUnit: IFullUnit,
+): TemperatureProtection | undefined {
+  const { definition, state } = readPlatoon(fullUnit);
+  const { armorKit, effectiveArmorFlags } =
+    resolveEffectiveInfantryFacts(state);
+  const { motionType } = infantrySource.parse(definition);
+  return infantryTemperatureProtection(
+    armorKit,
+    effectiveArmorFlags.includes('spacesuit'),
+    !state.beastMount && MECHANIZED_MOTION.has(motionType.toUpperCase()),
+  );
+}
+
 /**
  * A platoon's construction record, its one small arms line and its field guns.
  *
@@ -376,12 +392,6 @@ export function adaptInfantryConstruction(
       });
   }
 
-  const temperatureProtection = infantryTemperatureProtection(
-    effective.armorKit,
-    effective.effectiveArmorFlags.includes('spacesuit'),
-    !mount && MECHANIZED_MOTION.has(source.motionType.toUpperCase()),
-  );
-
   const build = {
     motion: source.motionType,
     encumberingArmor: state.armorFlags?.includes('encumberingarmor') === true,
@@ -427,7 +437,6 @@ export function adaptInfantryConstruction(
     ...(effective.effectiveArmorFlags.includes('spacesuit') && {
       sealedSuits: true,
     }),
-    ...(temperatureProtection && { temperatureProtection }),
     ...(source.equipment?.some(({ id }) => id === 'demolition-charge') && {
       demolitionCharges: true as const,
     }),

@@ -108,7 +108,33 @@ export interface IAirDoom {
   readonly vacuumDoom?: string;
   /** In air at least this bad. */
   readonly taintDoom?: { readonly from: AirTaint; readonly why: string };
+  /** In extreme heat or cold, or in both. */
+  readonly temperatureDoom?: {
+    readonly heat?: true;
+    readonly cold?: true;
+    readonly why: string;
+  };
 }
+
+/** The battle's air as far as a unit may die in it. */
+export interface IBattleAir {
+  readonly atmosphere?: string;
+  readonly taint?: AirTaint;
+  readonly temperature?: string;
+}
+
+const extremeOf = ({ temperature }: IBattleAir): 'heat' | 'cold' | undefined =>
+  temperature === 'extreme_heat'
+    ? 'heat'
+    : temperature === 'extreme_cold'
+      ? 'cold'
+      : undefined;
+
+/** Whether some unit would die in this air. */
+export const isHarmfulAir = (air: IBattleAir): boolean =>
+  air.taint !== undefined ||
+  isAirless(air.atmosphere) ||
+  extremeOf(air) !== undefined;
 
 /**
  * Why a unit cannot fight in this air, or undefined when it can (MegaMek
@@ -116,16 +142,17 @@ export interface IAirDoom {
  * the end of the first turn; here it is not sent.
  */
 export function airRefusal(
-  { vacuumDoom, taintDoom }: IAirDoom,
-  {
-    atmosphere,
-    taint,
-  }: { readonly atmosphere?: string; readonly taint?: AirTaint } = {},
+  { vacuumDoom, taintDoom, temperatureDoom }: IAirDoom,
+  air: IBattleAir = {},
 ): string | undefined {
+  const { atmosphere, taint } = air;
+  const extreme = extremeOf(air);
   if (vacuumDoom && isAirless(atmosphere))
     return `cannot fight in vacuum or trace air: ${vacuumDoom}`;
   if (taintDoom && (taint === 'toxic' || taint === taintDoom.from))
     return `cannot fight in ${taint} air: ${taintDoom.why}`;
+  if (extreme && temperatureDoom?.[extreme])
+    return `cannot fight in extreme ${extreme}: ${temperatureDoom.why}`;
   return undefined;
 }
 
@@ -133,30 +160,11 @@ export function airRefusal(
 export function assertSurvivesAir(
   name: string,
   doom: IAirDoom,
-  air?: Parameters<typeof airRefusal>[1],
+  air?: IBattleAir,
 ): void {
   const why = airRefusal(doom, air);
   if (why)
     throw new UnsupportedBattleUnitError(
       `${name} ${why}. Choose another unit${isAirless(air?.atmosphere) ? ', or thicker air' : ''}.`,
     );
-}
-
-/**
- * Refuses an infantry platoon in a battle of extreme heat or cold: MegaMek
- * dooms conventional infantry there unless its kit or sealed hull withstands
- * that temperature (48fcb2f64 PlanetaryConditions.java:642,
- * ConvInfantry.java:1209-1227).
- */
-export function assertPlatoonCanFight(
-  name: string,
-  temperature?: string,
-  protection?: 'heat' | 'cold' | 'both',
-): void {
-  if (temperature === undefined || temperature === 'normal') return;
-  const needed = temperature === 'extreme_heat' ? 'heat' : 'cold';
-  if (protection === 'both' || protection === needed) return;
-  throw new UnsupportedBattleUnitError(
-    `${name} is an infantry platoon without protective gear, so it cannot fight in extreme heat or cold. Choose another unit, or a normal temperature.`,
-  );
 }

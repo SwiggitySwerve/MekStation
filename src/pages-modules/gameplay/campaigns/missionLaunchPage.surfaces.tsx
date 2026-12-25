@@ -84,7 +84,7 @@ function NobodyCanFight({
 }): React.ReactElement {
   return (
     <Notice tone="warning" data-testid="launch-nobody-can-fight">
-      None of your units can fight in this battle&apos;s air.{' '}
+      None of your units can fight in the air of this battle.{' '}
       {campaign.coopSession?.mode === 'guest' ? (
         'The host can decline the battle.'
       ) : (

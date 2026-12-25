@@ -8,12 +8,16 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 
-import { airRefusal, isAirless } from '@/types/unit/CombatUnitFamily';
+import { airRefusal, isHarmfulAir } from '@/types/unit/CombatUnitFamily';
 
 import { battleSetup } from '../encounter/buildEncounterFromScenario';
 import { readUnitDesign } from '../maxState/readUnitDesign';
 
-export type BattleAir = Pick<IEnvironmentalConditions, 'atmosphere' | 'taint'>;
+/** Its temperature included. */
+export type BattleAir = Pick<
+  IEnvironmentalConditions,
+  'atmosphere' | 'taint' | 'temperature'
+>;
 
 /** The battle's air when some unit could die in it. */
 export const harmfulBattleAir = (
@@ -28,9 +32,9 @@ export const NO_AIR_REFUSALS: AirRefusals = new Map();
 
 /** The air when some unit could die in it. */
 export function harmfulAir(air: BattleAir | undefined): BattleAir | undefined {
-  return air && (air.taint || isAirless(air.atmosphere))
-    ? { atmosphere: air.atmosphere, taint: air.taint }
-    : undefined;
+  if (!air || !isHarmfulAir(air)) return undefined;
+  const { atmosphere, taint, temperature } = air;
+  return { atmosphere, taint, temperature };
 }
 
 /** The air a design cannot fight in; the rule comes with the battle engine. */
