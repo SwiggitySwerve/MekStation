@@ -35,10 +35,11 @@ import {
   carriedBombs,
   type IBombDrop,
 } from '@/utils/gameplay/aerospace/bombs';
-import { planBombing } from '@/utils/gameplay/bombAttack';
+import { bombNeeds, planBombing } from '@/utils/gameplay/bombAttack';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { BoardOrder } from './BoardOrder';
 import { BOMB_EFFECTS, BOMB_LABELS } from './bombTexts';
@@ -92,6 +93,8 @@ function BombDialog({
   )?.hex;
   const nameOf = (id: string) =>
     session.units.find((unit) => unit.id === id)?.name ?? 'Unknown Unit';
+  const chance = (needed: number) =>
+    `${Math.max(2, needed)}+ (${getTwoD6HitProbability(needed, hasGunneryAptitude(own?.abilities))}%)`;
   const change = (at: number, patch: Partial<IBombDrop>) =>
     setDrops(
       drops.map((drop, index) => (index === at ? { ...drop, ...patch } : drop)),
@@ -214,8 +217,11 @@ function BombDialog({
           <p className="text-text-theme-secondary text-sm">
             {plan.toHitNumber > 12
               ? 'Cannot hit the hex'
-              : `Each bomb to hit ${Math.max(2, plan.toHitNumber)}+ (${getTwoD6HitProbability(plan.toHitNumber, hasGunneryAptitude(own?.abilities))}%)`}
-            . {bombing === 'dive-bomb' && 'The dive costs 2 altitude. '}A bomb
+              : `Each bomb to hit ${chance(plan.toHitNumber)}`}
+            .{' '}
+            {chosen.includes('laserGuided') &&
+              `Laser-guided ${chance(bombNeeds('laserGuided', plan.toHitNumber, true))} when TAG marks an enemy there this turn. `}
+            {bombing === 'dive-bomb' && 'The dive costs 2 altitude. '}A bomb
             that misses drifts to another hex.
           </p>
         ) : (
@@ -242,7 +248,9 @@ export function BombOrder({
   const carried = carriedBombs(own);
   const targets = useMemo(
     () =>
-      session && grid && own && carried ? bombTargets(session, grid, own) : [],
+      session && grid && own && carried
+        ? bombTargets(viewerKnownSessionUnits(session, grid, own.side), own)
+        : [],
     [session, grid, own, carried],
   );
   if (!session || !attackerId || !carried || targets.length === 0) return null;

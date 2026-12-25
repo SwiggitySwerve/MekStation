@@ -23,6 +23,7 @@ export enum PSRTrigger {
   // Component damage triggers
   HipActuatorDestroyed = 'hip_actuator_destroyed',
   GyroHit = 'gyro_hit',
+  /** Only in battles recorded before engine hits stopped asking for a roll. */
   EngineHit = 'engine_hit',
   UpperLegActuatorHit = 'upper_leg_actuator_hit',
   LowerLegActuatorHit = 'lower_leg_actuator_hit',

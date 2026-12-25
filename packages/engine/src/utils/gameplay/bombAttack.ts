@@ -32,6 +32,7 @@ import {
   BOMBS,
   bombingBlockedReason,
   bombsOf,
+  type BombType,
   type IBombDrop,
 } from './aerospace/bombs';
 import { dropInferno } from './aerospace/infernoBomb';
@@ -46,9 +47,10 @@ import {
 } from './gameSessionActivation';
 import { appendEvent, lockAttack } from './gameSessionCore';
 import { isAirborneGameUnit } from './groundToGround';
-import { cannotFireReason } from './hexAttack';
+import { cannotFireReason, type IHexFireLog } from './hexAttack';
 import { coordToKey, hexEquals } from './hexMath';
 import { computeHexTargetTerrainChange } from './hexTarget';
+import { isFuelTankFeature } from './lineOfSight.terrain';
 import { layThunderMines } from './minefields/thunderMines';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
 import { splitPhysicalDamageIntoClusters } from './physicalAttacks';
@@ -67,7 +69,17 @@ import { parseWaterDepth } from './waterDepth';
 const GOLDEN_GOOSE_DRIFT = 2;
 
 /** Off the number of a laser-guided bomb dropped on a marked unit. */
-export const LASER_GUIDED_BONUS = 2;
+const LASER_GUIDED_BONUS = 2;
+
+/** What the bomb needs on 2d6; `marked` when TAG marks an enemy in the hex. */
+export const bombNeeds = (
+  type: BombType,
+  toHitNumber: number,
+  marked: boolean,
+): number =>
+  type === 'laserGuided' && marked
+    ? toHitNumber - LASER_GUIDED_BONUS
+    : toHitNumber;
 
 /**
  * Whether the other side has a unit in the hex that TAG marked this turn; TAG
@@ -107,7 +119,7 @@ export type BombingPlan =
  * 243-252). A hex to bomb does not count as immobile (HexTarget.java:139-141).
  */
 function bombingToHit(
-  session: IGameSession,
+  session: IHexFireLog,
   attacker: IUnitGameState,
   gunnery: number,
   bombing: BombingKind,
@@ -168,12 +180,14 @@ function bombingToHit(
 
 /** What the run would be declared as, or why it cannot be flown. */
 export function planBombing(
-  session: IGameSession,
+  session: IHexFireLog,
   { attackerId, bombing, drops }: IBombOrder,
 ): BombingPlan {
   const refused = (reason: string): BombingPlan => ({ ok: false, reason });
   const attacker = session.currentState.units[attackerId];
-  const gunnery = session.units.find(({ id }) => id === attackerId)?.gunnery;
+  const gunnery =
+    session.units?.find(({ id }) => id === attackerId)?.gunnery ??
+    attacker?.gunnery;
   const idle = cannotFireReason(session, attackerId);
   if (idle || !attacker || gunnery === undefined)
     return refused(idle ?? 'This unit cannot fire');
@@ -207,9 +221,17 @@ export function declareBombing(
   order: IBombOrder,
 ): IGameSession {
   assertActiveUnit(session, order.attackerId);
+  return lockAttack(appendBombing(session, order), order.attackerId);
+}
+
+/** Add a checked run to a log, one declaration for each hex. */
+export function appendBombing<Log extends IHexFireLog>(
+  session: Log,
+  order: IBombOrder,
+): Log {
   const plan = planBombing(session, order);
   if (!plan.ok) throw new GameplayActionRefused(plan.reason);
-  const declared = plan.declarations.reduce(
+  return plan.declarations.reduce(
     (board, payload) =>
       appendEvent(board, {
         ...createEventBase(
@@ -224,7 +246,6 @@ export function declareBombing(
       }),
     session,
   );
-  return lockAttack(declared, order.attackerId);
 }
 
 const terrainAt = (grid: IHexGrid, hex: IHexCoordinate) =>
@@ -245,12 +266,12 @@ function levelsOf(
   return { low, high: low + height };
 }
 
-/** Everyone on the ground in a hex, friends too. */
-const unitsOnGround = (
+/** Everyone still in the battle who is on or just over the hex. */
+function unitsIn(
   { currentState }: ICombatLog,
   hex: IHexCoordinate,
-): readonly IUnitGameState[] =>
-  Object.values(currentState.units).filter(
+): readonly IUnitGameState[] {
+  return Object.values(currentState.units).filter(
     (unit) =>
       hexEquals(unit.position, hex) &&
       !unit.destroyed &&
@@ -258,18 +279,42 @@ const unitsOnGround = (
       !unit.hasEjected &&
       !isAirborneGameUnit(unit),
   );
+}
 
-/** Everyone in a hex the blast reaches, each of them once. */
+/**
+ * The level the bomb goes off at: the ground or, in a building's hex, the
+ * level of the first enemy no more than one above the roof
+ * (TWGameManager.java:32355-32371).
+ */
+function impactLevel(
+  session: ICombatLog,
+  sourceId: string,
+  hex: IHexCoordinate,
+  grid: IHexGrid,
+): number | undefined {
+  const roof = terrainAt(grid, hex).find(
+    (it) => it.type === TerrainType.Building && !isFuelTankFeature(it),
+  )?.level;
+  if (roof === undefined) return undefined;
+  const side = session.currentState.units[sourceId]?.side;
+  const ground = grid.hexes.get(coordToKey(hex))?.elevation ?? 0;
+  const above = unitsIn(session, hex)
+    .filter((unit) => unit.side !== side)
+    .map((unit) => targetHeights(unit).elevation)
+    .find((elevation) => elevation <= roof + 1);
+  return ground + (above ?? 0);
+}
+
+/** Everyone in a hex the blast reaches, friends too, each of them once. */
 function reachedUnits(
   session: ICombatLog,
   { hex, level }: IBlastCell,
   grid: IHexGrid,
   struck: ReadonlySet<string>,
 ): readonly IUnitGameState[] {
-  return unitsOnGround(session, hex).filter((unit) => {
-    if (struck.has(unit.id)) return false;
+  return unitsIn(session, hex).filter((unit) => {
     const { low, high } = levelsOf(unit, grid);
-    return low <= level && level <= high;
+    return !struck.has(unit.id) && low <= level && level <= high;
   });
 }
 
@@ -281,7 +326,7 @@ function reachedUnits(
 function explode<Log extends ICombatLog>(
   start: Log,
   sourceId: string,
-  type: (typeof BOMB_TYPES)[number],
+  type: BombType,
   center: IHexCoordinate,
   grid: IHexGrid,
   diceRoller: DiceRoller,
@@ -290,7 +335,8 @@ function explode<Log extends ICombatLog>(
   const struck = new Set<string>();
   let session = start;
   const board = () => effectiveSessionGrid(session, grid) ?? grid;
-  for (const place of bombBlast(type, center, board())) {
+  const from = impactLevel(session, sourceId, center, board());
+  for (const place of bombBlast(type, center, board(), from)) {
     const { hex, level, damage, toBuilding } = place;
     const ground = board().hexes.get(coordToKey(hex));
     if (!ground) continue;
@@ -369,9 +415,11 @@ export function resolveBomb<Log extends ICombatLog>(
     diceRoller,
     hasGunneryAptitude(attacker.abilities),
   ).total;
-  const guided = type === 'laserGuided' && isMarked(start, hex, attacker.side);
-  const toHitNumber =
-    (shot.toHitNumber ?? 0) - (guided ? LASER_GUIDED_BONUS : 0);
+  const toHitNumber = bombNeeds(
+    type,
+    shot.toHitNumber ?? 0,
+    isMarked(start, hex, attacker.side),
+  );
   const hit = roll >= toHitNumber;
   const flight =
     attacker.combatState?.kind === 'aero'
@@ -424,7 +472,7 @@ export function resolveBomb<Log extends ICombatLog>(
       session,
       attackerId,
       landed,
-      unitsOnGround(session, landed),
+      unitsIn(session, landed),
       grid,
       diceRoller,
     );

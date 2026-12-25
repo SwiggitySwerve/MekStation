@@ -19,8 +19,12 @@ import { createAttackResolvedEvent } from '../gameEvents';
 import { firingArcToString } from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionCore';
 import { lightInfernoBomb } from '../hexFire';
+import { coordToKey } from '../hexMath';
 import { resolveNativeAttackHitEvents } from '../nativeAttackHitEvents';
 import { determinePhysicalHitLocation } from '../physicalAttacks';
+import { isAirborneVTOLOrWiGEForPhysicalAttack } from '../physicalAttacks/unitState';
+import { effectiveSessionGrid } from '../sessionTerrain';
+import { terrainFeaturesFromString } from '../terrainEncoding';
 import { BOMBS } from './bombs';
 import { strikePlace } from './flightAttack';
 
@@ -121,7 +125,7 @@ function burnUnit<Log extends ICombatLog>(
   }, log);
 }
 
-/** The bomb goes off in `hex` over `units`, everyone on the ground there. */
+/** The bomb goes off in `hex`; of `units` it misses those flying over it. */
 export function dropInferno<Log extends ICombatLog>(
   log: Log,
   sourceId: string,
@@ -130,8 +134,16 @@ export function dropInferno<Log extends ICombatLog>(
   grid: IHexGrid,
   diceRoller: DiceRoller,
 ): Log {
-  return units.reduce(
-    (next, { id }) => burnUnit(next, sourceId, id, grid, diceRoller),
-    lightInfernoBomb(log, hex, sourceId, grid),
+  const features = terrainFeaturesFromString(
+    effectiveSessionGrid(log, grid)?.hexes.get(coordToKey(hex))?.terrain ?? '',
   );
+  return units
+    .filter(
+      (unit) =>
+        !isAirborneVTOLOrWiGEForPhysicalAttack(unit, undefined, features),
+    )
+    .reduce(
+      (next, { id }) => burnUnit(next, sourceId, id, grid, diceRoller),
+      lightInfernoBomb(log, hex, sourceId, grid),
+    );
 }

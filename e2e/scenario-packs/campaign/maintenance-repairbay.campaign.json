@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "campaignId": "pack:maintenance-repairbay:campaign",
-  "savedAt": "2026-12-25T13:18:06.153Z",
-  "originDeviceId": "175d9cdd-72a8-46e5-a0e5-cda6d49be4c8",
+  "savedAt": "2026-12-25T14:47:21.602Z",
+  "originDeviceId": "bb809499-63c6-4fd0-9ae3-c7db7ca68769",
   "version": 1,
   "body": {
     "id": "pack:maintenance-repairbay:campaign",
@@ -140,8 +140,8 @@
           },
           "salvageRights": "None",
           "commandRights": "House",
-          "createdAt": "2026-12-25T13:18:00.268Z",
-          "updatedAt": "2026-12-25T13:18:06.078Z",
+          "createdAt": "2026-12-25T14:47:15.357Z",
+          "updatedAt": "2026-12-25T14:47:21.512Z",
           "battles": [
             {
               "id": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
@@ -252,7 +252,7 @@
           "description": "Daily salaries for 8 personnel"
         },
         {
-          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-25T13:18:06.078Z",
+          "id": "tx-contract-close-fast-forward-fixture-contract-2026-12-25T14:47:21.512Z",
           "type": "income",
           "amount": 0,
           "date": "3025-06-14T00:00:00.000Z",
@@ -316,6 +316,7 @@
       "healingWaitingPeriod": 1,
       "medicalSystem": "standard",
       "tougherHealing": true,
+      "useToughness": false,
       "maxPatientsPerDoctor": 25,
       "doctorsUseAdministration": false,
       "useMASHTheatres": false,
@@ -575,11 +576,12 @@
       "automaticAwards": false,
       "awardVeterancyAbilities": false,
       "useHRStrain": false,
+      "useFactionModifiers": true,
       "useAtBScenarios": true
     },
     "campaignType": "mercenary",
     "createdAt": "3025-06-13T00:00:00.000Z",
-    "updatedAt": "2026-12-25T13:18:06.141Z",
+    "updatedAt": "2026-12-25T14:47:21.584Z",
     "unitCombatStates": {
       "ff-roster-unit-1": {
         "unitId": "ff-roster-unit-1",
@@ -603,7 +605,7 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-25T13:18:06.078Z"
+        "lastUpdated": "2026-12-25T14:47:21.512Z"
       },
       "ff-roster-unit-2": {
         "unitId": "ff-roster-unit-2",
@@ -654,7 +656,7 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-25T13:18:06.080Z"
+        "lastUpdated": "2026-12-25T14:47:21.515Z"
       },
       "ff-roster-unit-3": {
         "unitId": "ff-roster-unit-3",
@@ -695,24 +697,23 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-25T13:18:06.080Z"
+        "lastUpdated": "2026-12-25T14:47:21.517Z"
       },
       "ff-roster-unit-5": {
         "unitId": "ff-roster-unit-5",
         "currentArmorPerLocation": {
           "head": 9,
-          "center_torso": 25,
-          "left_torso": 7,
-          "right_torso": 0,
-          "center_torso_rear": 0,
-          "right_torso_rear": 0,
-          "left_torso_rear": 2
+          "center_torso": 22,
+          "left_torso": 12,
+          "right_torso": 22,
+          "center_torso_rear": 5,
+          "right_torso_rear": 0
         },
         "currentStructurePerLocation": {
           "head": 3,
           "center_torso": 31,
           "left_torso": 21,
-          "right_torso": 10
+          "right_torso": 8
         },
         "destroyedLocations": [],
         "destroyedComponents": [
@@ -723,14 +724,6 @@
             "name": "Engine",
             "destroyedAt": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-5",
             "hits": [
-              {
-                "location": "right_torso",
-                "slotIndex": 1,
-                "componentType": "engine",
-                "componentName": "Engine",
-                "effect": "Engine hit - +5 heat/turn",
-                "destroyed": true
-              },
               {
                 "location": "right_torso",
                 "slotIndex": 1,
@@ -762,7 +755,7 @@
         "ammoRemaining": {},
         "combatReady": false,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-25T13:18:06.081Z",
+        "lastUpdated": "2026-12-25T14:47:21.517Z",
         "leftOnField": true
       },
       "ff-roster-unit-7": {
@@ -785,7 +778,7 @@
         "ammoRemaining": {},
         "combatReady": true,
         "lastCombatOutcomeId": null,
-        "lastUpdated": "2026-12-25T13:18:06.082Z"
+        "lastUpdated": "2026-12-25T14:47:21.518Z"
       }
     },
     "unitMaxStates": {
@@ -1544,7 +1537,7 @@
                   "ammoRemaining": {},
                   "combatReady": false,
                   "lastCombatOutcomeId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-3",
-                  "lastUpdated": "2026-12-25T13:18:03.974Z"
+                  "lastUpdated": "2026-12-25T14:47:19.745Z"
                 }
               },
               "unitId": "opponent-1-phoenix-hawk-pxh-1",
@@ -1630,7 +1623,7 @@
                   "ammoRemaining": {},
                   "combatReady": false,
                   "lastCombatOutcomeId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-3",
-                  "lastUpdated": "2026-12-25T13:18:03.974Z"
+                  "lastUpdated": "2026-12-25T14:47:19.745Z"
                 }
               },
               "unitId": "opponent-1-phoenix-hawk-pxh-1",
@@ -1749,7 +1742,7 @@
                   "ammoRemaining": {},
                   "combatReady": false,
                   "lastCombatOutcomeId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-7",
-                  "lastUpdated": "2026-12-25T13:18:06.030Z"
+                  "lastUpdated": "2026-12-25T14:47:21.460Z"
                 }
               },
               "unitId": "opponent-1-phoenix-hawk-pxh-1",
@@ -1834,7 +1827,7 @@
                   "ammoRemaining": {},
                   "combatReady": false,
                   "lastCombatOutcomeId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-7",
-                  "lastUpdated": "2026-12-25T13:18:06.030Z"
+                  "lastUpdated": "2026-12-25T14:47:21.460Z"
                 }
               },
               "unitId": "opponent-1-phoenix-hawk-pxh-1",
@@ -1948,7 +1941,7 @@
                 "ammoRemaining": {},
                 "combatReady": false,
                 "lastCombatOutcomeId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-3",
-                "lastUpdated": "2026-12-25T13:18:03.974Z"
+                "lastUpdated": "2026-12-25T14:47:19.745Z"
               }
             },
             "unitId": "opponent-1-phoenix-hawk-pxh-1",
@@ -2043,7 +2036,7 @@
                 "ammoRemaining": {},
                 "combatReady": false,
                 "lastCombatOutcomeId": "match-scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-7",
-                "lastUpdated": "2026-12-25T13:18:06.030Z"
+                "lastUpdated": "2026-12-25T14:47:21.460Z"
               }
             },
             "unitId": "opponent-1-phoenix-hawk-pxh-1",
@@ -2141,7 +2134,7 @@
             "delta": -1,
             "scoreAfter": 49,
             "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-25T13:18:06.078Z"
+            "appliedAt": "2026-12-25T14:47:21.512Z"
           }
         ]
       },
@@ -2154,7 +2147,7 @@
             "delta": -1,
             "scoreAfter": 49,
             "reason": "Defeat, survived intact",
-            "appliedAt": "2026-12-25T13:18:06.080Z"
+            "appliedAt": "2026-12-25T14:47:21.515Z"
           }
         ]
       },
@@ -2167,7 +2160,7 @@
             "delta": 12,
             "scoreAfter": 62,
             "reason": "Victory, survived intact",
-            "appliedAt": "2026-12-25T13:18:06.080Z"
+            "appliedAt": "2026-12-25T14:47:21.517Z"
           }
         ]
       },
@@ -2180,7 +2173,7 @@
             "delta": -17,
             "scoreAfter": 33,
             "reason": "Defeat, destroyed",
-            "appliedAt": "2026-12-25T13:18:06.081Z"
+            "appliedAt": "2026-12-25T14:47:21.517Z"
           }
         ]
       },
@@ -2193,7 +2186,7 @@
             "delta": 12,
             "scoreAfter": 62,
             "reason": "Victory, survived intact",
-            "appliedAt": "2026-12-25T13:18:06.082Z"
+            "appliedAt": "2026-12-25T14:47:21.518Z"
           }
         ]
       }
@@ -2240,7 +2233,7 @@
       "offeredOn": "3025-06-14"
     }
   },
-  "instanceId": "175d9cdd-72a8-46e5-a0e5-cda6d49be4c8",
+  "instanceId": "bb809499-63c6-4fd0-9ae3-c7db7ca68769",
   "authority": {
     "role": "source"
   }

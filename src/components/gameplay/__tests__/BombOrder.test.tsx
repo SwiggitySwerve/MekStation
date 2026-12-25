@@ -93,7 +93,9 @@ it('bombs several hexes from level flight and names a friend below', () => {
 it('offers each type aboard and says what it does', () => {
   const live = show(4, { he: 0, cluster: 0, laserGuided: 2 });
   open();
-  expect(screen.getByText(/2 less to hit when TAG marks/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/Laser-guided 4\+ \(92%\) when TAG marks an enemy/),
+  ).toBeInTheDocument();
   expect(screen.queryByText('HE Bombs')).not.toBeInTheDocument();
   fireEvent.click(
     screen.getByRole('button', { name: 'Increase Laser-Guided Bombs' }),

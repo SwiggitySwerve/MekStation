@@ -62,7 +62,7 @@ it('Scenario: structure damage with crit roll 8 produces 1 critical hit entry', 
   expect(result.criticalHits[0].slot.destroyed).toBe(true);
 });
 
-it('Scenario: engine critical emits an engine-hit PSR trigger', () => {
+it('Scenario: an engine critical asks for no piloting roll', () => {
   const roller = scriptedRoller([4, 4, 1]);
   const state = buildPrimedDamageState({ location: 'center_torso' });
   const stateWithCtx: IUnitDamageState = {
@@ -81,16 +81,11 @@ it('Scenario: engine critical emits an engine-hit PSR trigger', () => {
     roller,
   );
 
-  expect(criticalEvents).toContainEqual(
-    expect.objectContaining({
-      type: 'psr_triggered',
-      payload: expect.objectContaining({
-        unitId: 'opponent-1',
-        reasonCode: PSRTrigger.EngineHit,
-        triggerSource: PSRTrigger.EngineHit,
-      }),
-    }),
-  );
+  // MegaMek 48fcb2f64 TWGameManager.java:21040-21063 counts the hit, and only
+  // the third one or an explosion does more.
+  expect(criticalEvents?.map(({ type }) => type)).toEqual([
+    'critical_hit_resolved',
+  ]);
 });
 
 it('Scenario: structure damage with crit roll 7 produces 0 critical hits', () => {

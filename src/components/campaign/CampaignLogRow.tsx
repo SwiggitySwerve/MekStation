@@ -19,6 +19,47 @@ import { withWholeCBills } from '@/types/campaign/Money';
 import { campaignLogLine, type ICampaignLogPart } from './campaignLogLine';
 
 /**
+ * Standard words of a message as their icon, and the short word seen beside
+ * it. When that word is one of the stored ones, it is seen in its place, so
+ * nothing is said twice. The rest is only read out.
+ */
+function StandardWords({
+  text,
+  shown,
+  kind,
+}: {
+  readonly text: string;
+  readonly shown?: string;
+  /** Left out where the row's own icon is this one. */
+  readonly kind?: LogKind;
+}): React.ReactElement {
+  const [, word, mark] = /^(.*?)( ·|:)?$/.exec(shown ?? '') ?? [];
+  const at = word ? text.toLowerCase().indexOf(word) : -1;
+  const stored = at >= 0;
+  return (
+    <>
+      {kind ? (
+        <KindSign kind={kind} word={stored ? '' : text} title={text} />
+      ) : (
+        !stored && <span className="sr-only">{text}</span>
+      )}
+      {stored ? (
+        <span className={kind && 'ml-1'}>
+          {at > 0 && <span className="sr-only">{text.slice(0, at)}</span>}
+          {text.slice(at, at + word.length)}
+          {at + word.length < text.length && (
+            <span className="sr-only">{text.slice(at + word.length)}</span>
+          )}
+          {mark && <span aria-hidden="true">{mark}</span>}
+        </span>
+      ) : (
+        shown && <span aria-hidden="true"> {shown}</span>
+      )}
+    </>
+  );
+}
+
+/**
  * A campaign message with an icon for every standard word. What the icon of
  * its row says already is only read out.
  */
@@ -27,7 +68,8 @@ export function CampaignLogWords({
   rowKind,
 }: {
   readonly parts: readonly ICampaignLogPart[];
-  readonly rowKind: LogKind;
+  /** Left out where the line has no icon of its own. */
+  readonly rowKind?: LogKind;
 }): React.ReactElement {
   // The icon says "Contract", so what is left starts the sentence. After any
   // other word stands a name, which keeps its own letters.
@@ -37,8 +79,8 @@ export function CampaignLogWords({
       : -1;
   return (
     <>
-      {parts.map(({ text, kind }, index) => {
-        if (!kind)
+      {parts.map(({ text, kind, shown }, index) => {
+        if (!kind && shown === undefined)
           return (
             <LogMoney
               key={index}
@@ -49,17 +91,25 @@ export function CampaignLogWords({
               }
             />
           );
-        if (kind === rowKind)
+        if (!kind)
           return (
-            <span key={index} className="sr-only">
-              {text}
-            </span>
+            <React.Fragment key={index}>
+              <span className="sr-only">{text}</span>
+              {shown}
+              {text.endsWith(' ') && ' '}
+            </React.Fragment>
           );
+        const before = parts[index - 1]?.text ?? '(';
+        const after = parts[index + 1]?.text ?? '.';
         return (
           <React.Fragment key={index}>
-            {text.startsWith(' ') && ' '}
-            <KindSign kind={kind} word={text.trim()} />
-            {text.endsWith(' ') && ' '}
+            {!/[(\s]$/.test(before) && ' '}
+            <StandardWords
+              text={text.trim()}
+              shown={shown}
+              kind={kind === rowKind ? undefined : kind}
+            />
+            {!/^[\s.,:;)]/.test(after) && ' '}
           </React.Fragment>
         );
       })}
@@ -99,6 +149,7 @@ export function CampaignLogRow({
               <LogSign
                 icon={outcome === 'done' ? 'check' : 'close'}
                 word=""
+                title={outcome === 'done' ? 'Done' : 'Failed'}
                 className={
                   outcome === 'done' ? 'text-emerald-400' : 'text-red-400'
                 }

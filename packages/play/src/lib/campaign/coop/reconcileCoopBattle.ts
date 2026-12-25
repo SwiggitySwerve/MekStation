@@ -33,6 +33,10 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import { isSalvageFor } from '@/lib/battle-session/outcome/deltaExitReason';
+import {
+  squadWreckIsLost,
+  type SalvageDiceCampaign,
+} from '@/lib/campaign/salvage/salvageEngine';
 import { UnitFinalStatus } from '@/types/combat/CombatOutcome';
 
 /**
@@ -189,20 +193,20 @@ async function walkReconciliationDoors(
  * OpFor is not on the campaign roster.
  *
  * @param outcome - the resolved co-op combat outcome
- * @param campaignId - the shared campaign id
+ * @param campaign - the shared campaign, whose seed decides which wiped-out
+ *   squads left a wreck, the same as when its salvage is settled
  * @param playerSide - the `GameSide` both co-op forces fought on
  * @param missionPayout - net C-bill mission payout (caller-supplied)
  * @param designations - unit id → display designation lookup
  */
 export function deriveCoopBattleConsequences(input: {
   readonly outcome: ICombatOutcome;
-  readonly campaignId: string;
+  readonly campaign: SalvageDiceCampaign;
   readonly playerSide: GameSide;
   readonly missionPayout: number;
   readonly designations: Readonly<Record<string, string>>;
 }): ICoopBattleConsequences {
-  const { outcome, campaignId, playerSide, missionPayout, designations } =
-    input;
+  const { outcome, campaign, playerSide, missionPayout, designations } = input;
 
   // Roster changes — every player-side unit that took damage or was
   // destroyed. An intact unit produces no change event.
@@ -226,13 +230,16 @@ export function deriveCoopBattleConsequences(input: {
             ? 'destroyed'
             : 'damaged',
       });
-    } else if (isSalvageFor(playerSide, outcome, delta)) {
+    } else if (
+      isSalvageFor(playerSide, outcome, delta) &&
+      !squadWreckIsLost(delta, outcome.matchId, campaign)
+    ) {
       salvageValue += PER_WRECK_SALVAGE;
     }
   }
 
   return {
-    campaignId,
+    campaignId: campaign.id,
     matchId: outcome.matchId,
     outcomeVersion: outcome.version,
     fundsDelta: missionPayout,

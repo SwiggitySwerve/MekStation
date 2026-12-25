@@ -1,6 +1,6 @@
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { isUnknownMinefield } from '@/lib/battle-session/hiddenMinefields';
+import { clearedInTheOpen } from '@/lib/battle-session/hiddenMinefields';
 /**
  * Battle-log sentences for everything outside the move, shoot, damage and
  * heat cycle: explosions, stand-ups, shutdowns, vehicles, infantry,
@@ -286,6 +286,11 @@ export function gmCorrectionText(
         ? `Attack${by}: ${p.damage} damage to ${humanLocation(p.location)}`
         : `Attack${by} corrected`;
     }
+    case 'equipment':
+      // Hidden information can cut which piece it was.
+      return p.componentName && p.location
+        ? `${p.componentName}, ${humanLocation(p.location)}: hit taken back`
+        : 'Critical hit taken back';
   }
 }
 
@@ -590,10 +595,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
         : p.reason === 'detection' && p.minefield?.revealed && p.hex
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
-          : p.reason === 'clearing' &&
-              p.minefield &&
-              !isUnknownMinefield(p.minefield) &&
-              p.hex
+          : clearedInTheOpen(p) && p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
             : p.reason === 'laid' && p.hex
               ? `Mines laid at ${p.hex.q},${p.hex.r}, strength ${p.minefield?.density}`

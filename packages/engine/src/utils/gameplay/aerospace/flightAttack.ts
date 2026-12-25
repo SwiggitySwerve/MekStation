@@ -131,6 +131,17 @@ export function unitsPassing(
   return moved ? placed(units, ...moved) : units;
 }
 
+/** The units with the aircraft shown where it reaches a hex it strafes. */
+export function unitsOverHex(
+  units: Units,
+  attackerId: string,
+  hex: IHexCoordinate,
+): Units {
+  const attacker = units[attackerId];
+  const place = attacker && strikePlace(attacker, hex);
+  return place ? placed(units, attackerId, place) : units;
+}
+
 /** Run `act` with the two units shown where they pass, then put them back. */
 export function throughFlight(
   state: IGameState,
@@ -429,7 +440,7 @@ export function afterStrike<T extends Pick<IUnitGameState, 'combatState'>>(
   };
 }
 
-/** The units after a whole weapon phase in which `shots` were declared. */
+/** The units after a weapon phase with these `shots` and any bombing. */
 export function afterStrikes(
   units: Units,
   shots: readonly { readonly attackerId: string; readonly targetId: string }[],
@@ -439,9 +450,7 @@ export function afterStrikes(
       withStrike(board, attackerId, targetId),
     units,
   );
-  return struck === units
-    ? units
-    : Object.fromEntries(
-        Object.entries(struck).map(([id, unit]) => [id, afterStrike(unit)]),
-      );
+  return Object.fromEntries(
+    Object.entries(struck).map(([id, unit]) => [id, afterStrike(unit)]),
+  );
 }
