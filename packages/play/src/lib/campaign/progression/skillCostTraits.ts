@@ -61,17 +61,14 @@ export function isTechSkill(skillType: ISkillType): boolean {
  *
  * The final multiplier is floored at 0.1 (10% minimum cost).
  *
- * NPC rule: if pilot === null, return 1.0 (no trait modifiers apply).
+ * Traits count for support staff too, who have no vault pilot (pilot === null).
  *
  * @param entry - The roster entry whose traits to evaluate
- * @param pilot - The vault pilot (null for NPCs — returns 1.0)
+ * @param pilot - The vault pilot (null for support staff; not read)
  * @param skillId - The skill ID to check (used to determine if tech skill)
  * @returns The trait multiplier (1.0 = no modifier, >1.0 = increased cost, <1.0 = decreased cost)
  *
  * @example
- * // NPC (null pilot)
- * calculateTraitMultiplier(entry, null, 'gunnery'); // 1.0
- *
  * // Entry with no traits
  * calculateTraitMultiplier(entry, pilot, 'gunnery'); // 1.0
  *
@@ -125,7 +122,8 @@ export function calculateTraitMultiplier(
 /**
  * Gets the base skill improvement cost from the skill catalog.
  *
- * Uses the skill's cost array where costs[N] is the XP cost to advance from level N to N+1.
+ * Uses the skill's cost array, where costs[N] is the XP price of reaching level N
+ * (MekHQ Skill.getCostToImprove reads the level reached).
  * If the skill is not found or the level is out of range, returns a default formula.
  *
  * @param skillId - The skill ID
@@ -147,9 +145,9 @@ function getSkillImprovementCost(
   }
 
   // Use the skill's cost array
-  // costs[N] = XP cost to advance from level N to N+1
-  if (currentLevel >= 0 && currentLevel < skillType.costs.length) {
-    return itemAt(skillType.costs, currentLevel);
+  const reached = currentLevel + 1;
+  if (reached >= 1 && reached < skillType.costs.length) {
+    return itemAt(skillType.costs, reached);
   }
 
   // Fallback for levels beyond the cost array
@@ -167,23 +165,21 @@ function getSkillImprovementCost(
  * finalCost = Math.max(1, Math.round(baseCost * traitMultiplier))
  * ```
  *
- * NPC rule: if pilot === null, returns base cost with no trait modifiers.
- *
  * @param skillId - The skill ID to improve
  * @param currentLevel - The current skill level (0-10)
  * @param entry - The roster entry
- * @param pilot - The vault pilot (null for NPCs — no trait modifiers applied)
+ * @param pilot - The vault pilot (null for support staff)
  * @param options - Campaign options
  * @returns The XP cost to improve the skill (minimum 1)
  *
  * @example
- * // Base cost is 20 XP, entry has Slow Learner (+20%)
+ * // Reaching level 2 costs 8 XP, entry has Slow Learner (+20%)
  * getSkillImprovementCostWithTraits('gunnery', 1, entry, pilot, options);
- * // Returns: Math.round(20 * 1.2) = 24
+ * // Returns: Math.round(8 * 1.2) = 10
  *
- * // Base cost is 5 XP, entry has Fast Learner (-20%)
+ * // Reaching level 1 costs 8 XP, entry has Fast Learner (-20%)
  * getSkillImprovementCostWithTraits('gunnery', 0, entry, pilot, options);
- * // Returns: Math.max(1, Math.round(5 * 0.8)) = 4
+ * // Returns: Math.max(1, Math.round(8 * 0.8)) = 6
  */
 export function getSkillImprovementCostWithTraits(
   skillId: string,

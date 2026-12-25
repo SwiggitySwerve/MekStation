@@ -261,11 +261,10 @@ describe('calculateTraitMultiplier', () => {
 // =============================================================================
 
 describe('getSkillImprovementCostWithTraits', () => {
-  it('should return base cost for NPC (null pilot)', () => {
+  it('counts the traits of support staff, who have no vault pilot', () => {
     const entry = makeEntry({ traits: { slowLearner: true } });
     const options = makeOptions();
-    // NPC: no trait modifiers applied (pilot === null)
-    const baseCost = getSkillImprovementCostWithTraits(
+    const slowCost = getSkillImprovementCostWithTraits(
       'gunnery',
       0,
       entry,
@@ -279,8 +278,8 @@ describe('getSkillImprovementCostWithTraits', () => {
       null,
       options,
     );
-    // Both should be same (no traits applied for null pilot)
-    expect(baseCost).toBe(normalCost);
+    expect(slowCost).toBe(Math.round(normalCost * 1.2));
+    expect(slowCost).toBeGreaterThan(normalCost);
   });
 
   it('should apply Slow Learner +20% to base cost', () => {
@@ -363,6 +362,24 @@ describe('getSkillImprovementCostWithTraits', () => {
       options,
     );
     expect(cost).toBeGreaterThanOrEqual(1);
+  });
+
+  // MekHQ Skill.getCostToImprove reads the price of the level reached.
+  it.each([
+    [0, 8],
+    [2, 12],
+    [3, 16],
+    [9, 120],
+  ])('prices the gunnery step from level %i at %i XP', (level, cost) => {
+    expect(
+      getSkillImprovementCostWithTraits(
+        'gunnery',
+        level,
+        makeEntry(),
+        makePilot(),
+        makeOptions(),
+      ),
+    ).toBe(cost);
   });
 
   it('should increase cost at higher skill levels', () => {
