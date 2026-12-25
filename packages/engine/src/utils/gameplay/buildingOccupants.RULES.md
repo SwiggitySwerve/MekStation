@@ -19,6 +19,10 @@ construction factor (CF) does any of this.
   50, 25 and 0 percent for light, medium, heavy and hardened
   (`IBuilding.java:349-371`, `BuildingOccupantDamageHandler.java:88-200`). The
   class is that of the CF the building started the battle with.
+- Inferno missiles that hit the building burn everyone in its hex
+  (`buildingInfernos.ts`, `InfernoBuildingHexResolver.java`): each unit rolls a
+  die for each missile and is struck on a 5 or 6. For conventional infantry
+  inside, the share above is taken of the missiles that struck, rounded.
 - A building that is gone at the end of a phase, shot down or burned down,
   falls on everyone in its hex: CF before, times floors above the unit, divided
   by 10 and rounded up; doubled for battle armor and mechanized infantry,
@@ -69,7 +73,8 @@ is checked only when a unit jumps or skids onto it, against its own weight:
 others on the roof do not count, a roof weakened later holds, and so does one a
 vehicle is forced to land on. Shoved
 infantry uses the door too. Fuel tanks do none of this.
-Inferno rounds do not reach infantry inside. The damage a forecast shows and the
+Everyone in the hex counts as on the ground floor for infernos too, so one on
+the roof is struck as well, and partial cover keeps none of them off a 'Mech. The damage a forecast shows and the
 computer counts is what the building lets through (`shelterAbsorption`), with
 ATM salvos in groups of five; the computer does not weigh it when it moves, and
 neither does Princess (`BasicPathRanker.java:595-600`). In

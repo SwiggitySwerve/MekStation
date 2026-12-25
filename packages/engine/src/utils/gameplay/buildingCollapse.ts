@@ -17,10 +17,10 @@ import { FiringArc, GameEventType } from '@/types/gameplay';
 import type { D6Roller } from './diceTypes';
 
 import {
-  builtClass,
   firedThroughOneBuilding,
   floorOf,
   isInside,
+  shareReachingInside,
   standingBuildingOf,
 } from './buildingShelter';
 import { struckInGroupsEvents } from './fallOnUnit';
@@ -39,12 +39,6 @@ import { getUnitLifecycle } from './unitOperability';
 
 /** Battle armor and 'Mechs and vehicles take such damage five points at a time. */
 const GROUP = 5;
-
-/**
- * The share of an attack on a building that reaches the infantry inside: light,
- * medium, heavy, hardened (IBuilding.java:349-371).
- */
-const SHARE_REACHING_INSIDE = [0.75, 0.5, 0.25, 0];
 
 function groupsOf(damage: number, size: number): number[] {
   const groups: number[] = [];
@@ -149,11 +143,10 @@ function groupsReaching(
     firedThroughOneBuilding(scene, attacker, hex)
   )
     return [];
-  const fraction =
-    SHARE_REACHING_INSIDE[
-      builtClass(log.events, hex, building.constructionFactor) - 1
-    ] ?? 0;
-  const share = Math.round(attack.damage * fraction);
+  const share = Math.round(
+    attack.damage *
+      shareReachingInside(log.events, hex, building.constructionFactor),
+  );
   const combat = unit.combatState;
   if (combat?.kind === 'squad')
     return combat.state.swarmingUnitId ? [] : groupsOf(share, GROUP);
