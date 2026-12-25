@@ -13,7 +13,9 @@ import {
   GameSide,
   type IGameEvent,
   type IGameSession,
+  type IHexAttackDeclaredPayload,
 } from '@/types/gameplay';
+import { isIndirectOrder } from '@/utils/gameplay/artillery/indirectFire';
 
 /** Whether this audience may see the unit whose movement lock is given. */
 export type SealedLockAudience = (lock: IGameEvent) => boolean;
@@ -57,6 +59,24 @@ export function isMatchWireSealedDeclaration(
   return (
     typeof event.type === 'string' &&
     MATCH_WIRE_SEALED_DECLARATION_TYPES.has(event.type as GameEventType)
+  );
+}
+
+/**
+ * An order for artillery that lands on a later turn. Only its side ever sees
+ * the order; the others learn the hex when the shell comes down, as MegaMek's
+ * incoming marks are for the own team (ArtilleryWeaponDistantFireHandler.java:149-180).
+ */
+export function isSecretFireMission({
+  type,
+  payload,
+}: {
+  readonly type: string;
+  readonly payload: unknown;
+}): boolean {
+  return (
+    type === GameEventType.HexAttackDeclared &&
+    isIndirectOrder(payload as IHexAttackDeclaredPayload)
   );
 }
 
@@ -110,7 +130,11 @@ export function createSealedChoiceReveal(
     canSeeFinalized?: SealedFinalizedAudience,
   ): boolean => {
     const declaration = readWireEvent(event);
-    if (declaration === null || !isMatchWireSealedDeclaration(declaration)) {
+    if (
+      declaration === null ||
+      !isMatchWireSealedDeclaration(declaration) ||
+      isSecretFireMission(declaration)
+    ) {
       return false;
     }
     const declarationPhase = phaseForDeclaration(declaration);
@@ -172,7 +196,8 @@ export function sealedDeclarationsRevealedBy(
       event.sequence < revealEvent.sequence &&
       event.turn === revealEvent.turn &&
       event.phase === finalizedPhase &&
-      isMatchWireSealedDeclaration(event),
+      isMatchWireSealedDeclaration(event) &&
+      !isSecretFireMission(event),
   );
 }
 

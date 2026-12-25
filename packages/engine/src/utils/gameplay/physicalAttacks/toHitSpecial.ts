@@ -13,7 +13,10 @@ import {
   WRECKING_BALL_TO_HIT_MODIFIER,
 } from './constants';
 import { getGrappleAttackToHitModifiers } from './grappleEligibility';
-import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
+import {
+  armActuatorDown,
+  selectedArmActuatorDown,
+} from './restrictionLimbValidationHelpers';
 import {
   canBrushOffPhysical,
   canBreakGrapplePhysical,
@@ -60,17 +63,16 @@ export function calculateBrushOffToHit(
     };
   }
 
-  const actuators = input.componentDamage.actuators;
   const brushOffModifiers = getBrushOffAttackToHitModifiers({
-    upperArmWorking: !actuators[ActuatorType.UPPER_ARM],
+    upperArmWorking: !selectedArmActuatorDown(input, ActuatorType.UPPER_ARM),
     lowerArmWorking:
       input.lowerArmActuatorPresent === false
         ? false
-        : !actuators[ActuatorType.LOWER_ARM],
+        : !selectedArmActuatorDown(input, ActuatorType.LOWER_ARM),
     armAesFunctional: input.armAesFunctional,
     hasClaws: selectedBrushOffArmHasClaw(input),
     handActuatorPresent: input.handActuatorPresent,
-    handWorking: !actuators[ActuatorType.HAND],
+    handWorking: !selectedArmActuatorDown(input, ActuatorType.HAND),
     torsoMountedCockpit: input.torsoMountedCockpit,
     headSensorHits: input.headSensorHits,
     centerTorsoSensorHits: input.centerTorsoSensorHits,
@@ -197,18 +199,37 @@ export function calculateBreakGrappleToHit(
     };
   }
 
-  const actuators = input.componentDamage.actuators;
   const breakGrappleModifiers = getBreakGrappleAttackToHitModifiers({
     originalGrappleAttacker: input.attackerIsGrappleAttacker,
     attackerIsMek: attackerIsMekForGrapple(input),
-    leftShoulderWorking: !actuators[ActuatorType.SHOULDER],
-    leftUpperArmWorking: !actuators[ActuatorType.UPPER_ARM],
-    leftLowerArmWorking: !actuators[ActuatorType.LOWER_ARM],
-    leftHandWorking: !actuators[ActuatorType.HAND],
-    rightShoulderWorking: !actuators[ActuatorType.SHOULDER],
-    rightUpperArmWorking: !actuators[ActuatorType.UPPER_ARM],
-    rightLowerArmWorking: !actuators[ActuatorType.LOWER_ARM],
-    rightHandWorking: !actuators[ActuatorType.HAND],
+    leftShoulderWorking: !armActuatorDown(input, 'left', ActuatorType.SHOULDER),
+    leftUpperArmWorking: !armActuatorDown(
+      input,
+      'left',
+      ActuatorType.UPPER_ARM,
+    ),
+    leftLowerArmWorking: !armActuatorDown(
+      input,
+      'left',
+      ActuatorType.LOWER_ARM,
+    ),
+    leftHandWorking: !armActuatorDown(input, 'left', ActuatorType.HAND),
+    rightShoulderWorking: !armActuatorDown(
+      input,
+      'right',
+      ActuatorType.SHOULDER,
+    ),
+    rightUpperArmWorking: !armActuatorDown(
+      input,
+      'right',
+      ActuatorType.UPPER_ARM,
+    ),
+    rightLowerArmWorking: !armActuatorDown(
+      input,
+      'right',
+      ActuatorType.LOWER_ARM,
+    ),
+    rightHandWorking: !armActuatorDown(input, 'right', ActuatorType.HAND),
     bothArmAesFunctional:
       input.leftArmAesFunctional === true &&
       input.rightArmAesFunctional === true,

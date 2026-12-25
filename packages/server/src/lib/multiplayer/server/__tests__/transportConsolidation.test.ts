@@ -5,6 +5,10 @@
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   type IGameEvent,
@@ -89,6 +93,13 @@ async function makeActiveHost(store: DurableMatchStore, matchId: string) {
 }
 
 describe('M2 — Transport Consolidation (DP1)', () => {
+  // A journaled battle keeps its event journal beside the match store.
+  beforeEach(() => {
+    resetSQLiteService();
+    getSQLiteService({ path: ':memory:' }).initialize();
+  });
+  afterEach(() => resetSQLiteService());
+
   it('runs a networked match over the server WebSocket with no y-webrtc dependency', async () => {
     const store = new DurableMatchStore({ path: ':memory:' });
     const matchId = 'dp1-server-transport';

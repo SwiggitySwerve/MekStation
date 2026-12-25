@@ -15,24 +15,21 @@
  *
  * Side derivation:
  *   - The local player's side comes from the lobby seat assignment —
- *     the seat the local `playerId` occupies. The networked 1v1 maps
- *     the first lobby side (`Alpha`) to `GameSide.Player` and the
- *     second (`Bravo`) to `GameSide.Opponent`, matching the order the
- *     server bootstraps `playerUnits` / `opponentUnits`.
+ *     the seat the local `playerId` occupies (`battleSidesOfSeats`).
  *   - The active side comes from the mirror's `IGameState`: in the
  *     alternating Movement / WeaponAttack / PhysicalAttack phases the
  *     engine identifies the next eligible unit with an unfinished action.
  *     Eligibility changes cannot move a numeric cursor past a pending actor.
  */
 
-import type { IMatchSeat } from '@/types/multiplayer/Lobby';
-
+import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 import {
   GamePhase,
   GameSide,
   GameStatus,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSession';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
@@ -59,24 +56,17 @@ const INTENT_PHASES: ReadonlySet<GamePhase> = new Set([
  * the seats snapshot has not arrived yet) — the surface treats a `null`
  * side as "no controls" so a smuggled intent is impossible from the UI.
  *
- * The mapping is positional: the side that sorts first by `slotId`
- * (`alpha-1` < `bravo-1`) is `GameSide.Player`, the next is
- * `GameSide.Opponent`. This matches the server's bootstrap order where
- * the Alpha seat's units become `playerUnits`.
+ * The server assigns the sides by the same `battleSidesOfSeats`.
  */
 export function localSideFromSeats(
   seats: readonly IMatchSeat[],
   playerId: string | null | undefined,
 ): GameSide | null {
   if (!playerId) return null;
-  const ownSeat = seats.find((seat) => seat.occupant?.playerId === playerId);
+  const playing = seats.filter(isPlayingSeat);
+  const ownSeat = playing.find((seat) => seat.occupant?.playerId === playerId);
   if (!ownSeat) return null;
-  const sideNames = Array.from(new Set(seats.map((seat) => seat.side))).sort(
-    (left, right) => left.localeCompare(right),
-  );
-  const index = sideNames.indexOf(ownSeat.side);
-  if (index < 0) return null;
-  return index === 0 ? GameSide.Player : GameSide.Opponent;
+  return battleSidesOfSeats(playing).get(ownSeat.side) ?? null;
 }
 
 // =============================================================================
@@ -98,6 +88,8 @@ export function activeSideFromSession(
   const state = session.currentState;
   if (state.status !== GameStatus.Active) return null;
   if (!INTENT_PHASES.has(state.phase)) return pendingInitiativeWinner(session);
+  // A view names the side also when the acting unit may not be known.
+  if (state.fogView) return state.fogView.activeSide;
   const activeUnitId = getActivePhaseUnitId(session);
   if (!activeUnitId) return null;
   return (

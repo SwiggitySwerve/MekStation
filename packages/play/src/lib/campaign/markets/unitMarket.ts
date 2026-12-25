@@ -309,7 +309,7 @@ export function unitOfferPrice(
  * for units (MekHQ e7adc2c6f ForceQuartermaster.java:703).
  */
 export function unitOfferCharge(
-  { options }: Pick<ICampaign, 'options'>,
+  { options }: { readonly options: Pick<ICampaign['options'], 'payForUnits'> },
   offer: Pick<IUnitMarketOffer, 'baseCost' | 'pricePercent'>,
 ): number {
   return options.payForUnits === false ? 0 : unitOfferPrice(offer);

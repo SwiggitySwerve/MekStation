@@ -10,7 +10,8 @@
 
 import type { UnitRailStatus } from './TacticalTurnRail.types';
 
-export type ForceTone = 'allied' | 'opposing' | 'unassigned';
+/** `side` is a third side or later: its colour comes from `--side-color`. */
+export type ForceTone = 'allied' | 'opposing' | 'unassigned' | 'side';
 
 export const RAIL_SURFACE_CLASS = 'bg-tactical-surface text-tactical-text';
 
@@ -25,6 +26,7 @@ export const FORCE_LABEL_CLASS: Record<ForceTone, string> = {
   allied: 'text-tactical-allied',
   opposing: 'text-tactical-opposing',
   unassigned: 'text-tactical-text-secondary',
+  side: 'text-(--side-color)',
 };
 
 /** Leading rule on the force header and each chip. */
@@ -32,6 +34,7 @@ export const FORCE_RULE_CLASS: Record<ForceTone, string> = {
   allied: 'border-l-tactical-allied',
   opposing: 'border-l-tactical-opposing',
   unassigned: 'border-l-tactical-text-muted',
+  side: 'border-l-(--side-color)',
 };
 
 /**
@@ -56,6 +59,7 @@ export const FORCE_FILL_CLASS: Record<ForceTone, string> = {
   allied: 'bg-tactical-allied/20 border-tactical-allied/45',
   opposing: 'bg-tactical-opposing/20 border-tactical-opposing/45',
   unassigned: 'bg-tactical-text-secondary/15 border-tactical-text-secondary/45',
+  side: 'bg-(--side-color)/20 border-(--side-color)/45',
 };
 
 /** The live active unit: stronger fill plus an inset force ring. */
@@ -66,12 +70,14 @@ export const FORCE_ACTIVE_CLASS: Record<ForceTone, string> = {
     'bg-tactical-opposing/35 border-tactical-opposing ring-1 ring-inset ring-tactical-opposing',
   unassigned:
     'bg-tactical-text-secondary/30 border-tactical-text-secondary ring-1 ring-inset ring-tactical-text-secondary',
+  side: 'bg-(--side-color)/35 border-(--side-color) ring-1 ring-inset ring-(--side-color)',
 };
 
 export const FORCE_DOT_CLASS: Record<ForceTone, string> = {
   allied: 'bg-tactical-allied',
   opposing: 'bg-tactical-opposing',
   unassigned: 'bg-tactical-text-secondary',
+  side: 'bg-(--side-color)',
 };
 
 /**

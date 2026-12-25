@@ -47,6 +47,7 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
   DayPhase,
+  getDayEventsSoFar,
   isMonday,
 } from '@/lib/campaign/dayPipeline';
 import { formatScenarioType } from '@/lib/campaign/encounter/buildEncounterFromScenario';
@@ -118,6 +119,8 @@ function deriveCombatTeamsFromForces(
  * standard force with units is on the front line. A force the player sent to a
  * contract (`ICombatTeam.contractId`) meets only that contract's enemy until
  * the contract is over; every other force meets the enemy of every contract.
+ * A force stood down for fatigue earlier the same day meets none
+ * (`fatigue/fatigueProcessor.ts`).
  *
  * @param campaign - The campaign (contains combat teams / forces)
  * @param contract - The contract to get teams for
@@ -128,6 +131,9 @@ export function getCombatTeamsForContract(
   contract: IContract,
 ): readonly ICombatTeam[] {
   const running = new Set(selectActiveContracts(campaign).map(({ id }) => id));
+  const stoodDown = new Set(
+    getDayEventsSoFar(campaign).map(({ data }) => data?.standDownForceId),
+  );
   const assigned = (campaign.combatTeams ?? []).filter(({ forceId }) => {
     const force = campaign.forces.get(forceId);
     return (
@@ -140,10 +146,11 @@ export function getCombatTeamsForContract(
       ({ forceId }) => !assigned.some((team) => team.forceId === forceId),
     ),
   ].filter(
-    ({ contractId }) =>
-      contractId === undefined ||
-      contractId === contract.id ||
-      !running.has(contractId),
+    ({ forceId, contractId }) =>
+      !stoodDown.has(forceId) &&
+      (contractId === undefined ||
+        contractId === contract.id ||
+        !running.has(contractId)),
   );
 }
 
@@ -356,6 +363,7 @@ function runScenarioGeneration(
         role: team.role,
         enemy: contract.targetId,
         scenarioType: scenarioResult.scenarioType,
+        isAttacker: scenarioResult.isAttacker,
         conditions,
         // `playerBV` is a stand-in, so only its share of the enemy is kept.
         // The launch applies that share to the units the player sends.

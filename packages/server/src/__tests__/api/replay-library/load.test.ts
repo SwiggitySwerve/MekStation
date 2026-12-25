@@ -255,7 +255,7 @@ describe('GET /api/replay-library/[source]/[gameId]', () => {
 
     await handler(req, res);
 
-    expect(res.setHeader).toHaveBeenCalledWith('Allow', ['GET']);
+    expect(res.setHeader).toHaveBeenCalledWith('Allow', ['GET', 'DELETE']);
     expect(res.status).toHaveBeenCalledWith(405);
   });
 

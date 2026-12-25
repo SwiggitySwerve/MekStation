@@ -117,6 +117,11 @@ export interface TacticalActionDockProps {
    */
   readonly attackComposer?: IAttackComposerContext;
   /**
+   * The orders of an aircraft in flight. It stands where the movement composer
+   * stands, which is inactive for such a unit.
+   */
+  readonly flightOrders?: React.ReactNode;
+  /**
    * A surface-level availability override (umbrella 19.2). When it refuses,
    * EVERY command is refused with its reason instead of being asked whether
    * it is individually available.
@@ -157,6 +162,7 @@ export function TacticalActionDock({
   gmIntervention,
   intentComposer,
   attackComposer,
+  flightOrders,
   commandGate,
   className = '',
 }: TacticalActionDockProps): React.ReactElement {
@@ -285,7 +291,7 @@ export function TacticalActionDock({
     plan.orders.length + plan.locked.length + plan.risky.length > 0;
   const instruction =
     plan.gateRefusal ??
-    (composerActive
+    (composerActive || flightOrders
       ? undefined
       : (infoText ??
         describeDockInstruction({
@@ -360,7 +366,8 @@ export function TacticalActionDock({
     setGmPreviewState(null);
   }, [gmIntervention, gmPreviewState]);
 
-  const anyComposer = composerActive || attackComposerIsActive;
+  const anyComposer =
+    composerActive || attackComposerIsActive || Boolean(flightOrders);
   return (
     <div
       className={`${DOCK_SURFACE} flex flex-shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-1.5 ${
@@ -379,6 +386,7 @@ export function TacticalActionDock({
         // keeps facing/phase/utility (and the Evade posture) as orders.
         <MovementIntentComposer context={intentComposer} />
       )}
+      {flightOrders}
       {attackComposer?.active && !onBoardShooter && (
         // Single Attack Authority (D9): the composer is the sole weapon-
         // attack declaration surface during the weapon-attack phase.

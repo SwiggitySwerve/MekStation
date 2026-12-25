@@ -2,6 +2,7 @@ import type { EligibilityBaseInput } from './eligibilityBaseInput';
 import type { IEligibilityContext } from './eligibilityContext';
 import type { IPhysicalAttackInput, IPhysicalAttackOption } from './types';
 
+import { bothArmsOption } from './bothArms';
 import { carriedPhysicalWeapons, isTorsoLimb } from './carriedWeapons';
 import { canClub, canFindClub } from './clubs';
 import { buildOption } from './eligibilityOptionFactory';
@@ -13,6 +14,7 @@ import {
   canDFA,
   canGrapplePhysical,
   canKick,
+  canFrenzy,
   canLegAttack,
   canStopSwarm,
   canSwarmAttack,
@@ -268,6 +270,11 @@ export function buildEligibilityAttackOptions(options: {
       return buildOption(attackType, input, canGasAttack(input));
     });
 
+  if (baseInput.frenzy) {
+    const input: IPhysicalAttackInput = { ...baseInput, attackType: 'frenzy' };
+    return [buildOption('frenzy', input, canFrenzy(input))];
+  }
+
   if (baseInput.legAttack) {
     const legAttackInput: IPhysicalAttackInput = {
       ...baseInput,
@@ -293,8 +300,7 @@ export function buildEligibilityAttackOptions(options: {
     ];
   }
 
-  // Per spec scenario "Fully-intact mech returns punch + kick options":
-  // emit one punch row per arm.
+  // A punch with both arms when both may strike, then one row per arm.
   const leftPunchInput: IPhysicalAttackInput = {
     ...baseInput,
     attackType: 'punch',
@@ -303,8 +309,11 @@ export function buildEligibilityAttackOptions(options: {
     weaponsFiredFromArm: context.weaponsFiredFromLeftArm,
   };
   const leftPunchRestriction = canPunch(leftPunchInput);
-  attackOptions.push(
-    buildOption('punch', leftPunchInput, leftPunchRestriction, 'leftArm'),
+  const leftPunch = buildOption(
+    'punch',
+    leftPunchInput,
+    leftPunchRestriction,
+    'leftArm',
   );
 
   const rightPunchInput: IPhysicalAttackInput = {
@@ -315,9 +324,11 @@ export function buildEligibilityAttackOptions(options: {
     weaponsFiredFromArm: context.weaponsFiredFromRightArm,
   };
   const rightPunchRestriction = canPunch(rightPunchInput);
-  attackOptions.push(
+  const punches = [
+    leftPunch,
     buildOption('punch', rightPunchInput, rightPunchRestriction, 'rightArm'),
-  );
+  ];
+  attackOptions.push(...bothArmsOption(punches), ...punches);
 
   // Kick × 2 legs.
   const leftKickInput: IPhysicalAttackInput = {

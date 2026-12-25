@@ -1,7 +1,8 @@
 /**
- * The events for each thing a slide ran into (`planSlide`). The board edge, a
- * building and a unit in a flyer's way only stop the unit in front of them.
+ * The events for each thing a slide ran into (`planSlide`). A building and a
+ * unit in a flyer's way only stop the unit in front of them.
  */
+import { resolveEdge } from '@/simulation/ai/RetreatAI';
 import {
   type Facing,
   FiringArc,
@@ -18,6 +19,7 @@ import type { ISlideBattle } from './gameSessionSlideBattle';
 import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
+  createUnitRetreatedEvent,
   createUnitStuckEvent,
 } from './gameEvents';
 import { buildUnitDestroyedEventOnce } from './gameSessionAttackResolutionHelpers';
@@ -71,6 +73,8 @@ export function applyConsequence(
   const self = () => session.currentState.units[unitId]!;
 
   switch (consequence.type) {
+    case 'board_edge':
+      return appendPushedOff(session, unitId);
     case 'higher_ground':
       return strike(
         session,
@@ -157,9 +161,35 @@ export function applyConsequence(
       });
     }
     default:
-      // The board edge, a building and a unit in a flyer's way only stop it.
+      // A building and a unit in a flyer's way only stop it.
       return session;
   }
+}
+
+/**
+ * A unit that slid off the board. MegaMek counts it with the units that
+ * retreated, not with the destroyed (Game.java:2288-2294), so it leaves as one.
+ */
+function appendPushedOff(session: IGameSession, unitId: string): IGameSession {
+  const unit = session.currentState.units[unitId]!;
+  const edge = resolveEdge(
+    { retreatEdge: 'nearest' },
+    unit.position,
+    session.config.mapRadius,
+  );
+  return unit.destroyed || !edge
+    ? session
+    : appendEvent(
+        session,
+        createUnitRetreatedEvent(
+          session.id,
+          session.events.length,
+          session.currentState.turn,
+          GamePhase.Movement,
+          unitId,
+          edge,
+        ),
+      );
 }
 
 function appendSlideFall(

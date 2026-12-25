@@ -129,8 +129,8 @@ export function getTwoD6HitProbability(
   return TWO_D6_HIT_PROBABILITY[targetNumber] ?? 0;
 }
 
-/** Keep the picker and the forecast on the same direct bracket and C3 decision. */
-export function forecastWeaponRange(
+/** A weapon's direct range bracket, and the bracket after C3 and sensor limits. */
+function forecastWeaponRange(
   attacker: IAttackerState | null | undefined,
   profile: IWeaponRangeProfile,
   distance: number,

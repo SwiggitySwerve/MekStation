@@ -269,13 +269,6 @@ export function deriveFieldGunCrewCount(weaponId: string): number | undefined {
 }
 
 /**
- * Return the deployed weapon tonnage for reference/transport displays.
- */
-export function getDeployedFieldGunTonnage(weaponId: string): number {
-  return findFieldGunById(weaponId)?.tonnage ?? 0;
-}
-
-/**
  * Field guns do not consume unit construction tonnage.
  *
  * The deployed weapon tonnage is still present in FIELD_GUN_CATALOG for

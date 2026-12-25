@@ -46,7 +46,7 @@ export function declareWeaponAttackMount(options: {
   readonly unitId: string;
   readonly weaponId: string;
   readonly attackEvent: IAttackEvent;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly hydratedWeapons?: readonly IWeapon[];
   readonly weaponLookup: ReadonlyMap<string, IWeapon>;
   readonly seenDeclaredWeaponIds?: ReadonlySet<string>;
@@ -68,7 +68,7 @@ export function declareWeaponAttackMount(options: {
     gameId: options.gameId,
     unitId: options.unitId,
     targetId,
-    primaryTargetId: options.primaryTargetId,
+    firedTargetIds: options.firedTargetIds,
     declaredWeaponIds: [options.weaponId],
   });
   if (!targetValidation.permitted) {
@@ -247,7 +247,7 @@ export function declareWeaponAttackMount(options: {
     const context = buildWeaponAttackShotContext({
       ...options,
       events: [...options.events],
-      primaryTargetId: id,
+      firedTargetIds: [id],
       attackerNow,
       targetNow: unit,
       targetId: id,

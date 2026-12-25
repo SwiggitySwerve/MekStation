@@ -31,6 +31,8 @@ export {
   calculateInterveningTerrainModifier,
   calculateTargetTerrainModifier,
   calculateTargetTerrainModifierFromHex,
+  targetHeights,
+  targetTopHeight,
   getTerrainToHitModifier,
 } from './environmentModifiers';
 export { calculateTargetingComputerModifier } from './equipmentModifiers';
@@ -67,10 +69,3 @@ export {
   TWO_D6_HIT_PROBABILITY,
   type IForecastInput,
 } from './forecast';
-
-export {
-  critProbability,
-  previewAttackOutcome,
-  ZERO_PREVIEW,
-  type IAttackPreview,
-} from './preview';

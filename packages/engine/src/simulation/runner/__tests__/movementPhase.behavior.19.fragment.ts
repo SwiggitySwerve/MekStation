@@ -15,7 +15,10 @@ import {
   createMinimalGrid,
   createMinimalUnitState,
 } from '../SimulationRunnerSupport';
-import { ScriptedGoPronePlayer } from './movementPhase.behavior.test-helpers';
+import {
+  fixedRandom,
+  ScriptedGoPronePlayer,
+} from './movementPhase.behavior.test-helpers';
 
 it('commits scripted voluntary go-prone as a same-hex movement step', () => {
   const unit = createMinimalUnitState('player-1', GameSide.Player, {
@@ -72,11 +75,12 @@ it('commits scripted voluntary go-prone as a same-hex movement step', () => {
   expect(next.units['player-1'].prone).toBe(true);
 });
 
-it('detaches swarming infantry when a BattleMech commits voluntary go-prone', () => {
-  const host = createMinimalUnitState('player-1', GameSide.Player, {
-    q: 0,
-    r: 0,
-  });
+it("throws swarming infantry off when the 'Mech drops prone on them", () => {
+  const host = {
+    ...createMinimalUnitState('player-1', GameSide.Player, { q: 0, r: 0 }),
+    piloting: 5,
+    swarmedByUnitId: 'opponent-1',
+  };
   const swarmer = {
     ...createMinimalUnitState('opponent-1', GameSide.Opponent, {
       q: 0,
@@ -124,6 +128,7 @@ it('detaches swarming infantry when a BattleMech commits voluntary go-prone', ()
     violations,
     events,
     gameId: state.gameId,
+    random: fixedRandom(0.6),
   });
   const movementPayload = events.find(
     (event) => event.type === GameEventType.MovementDeclared,
@@ -142,8 +147,8 @@ it('detaches swarming infantry when a BattleMech commits voluntary go-prone', ()
   expect(dismountPayload).toEqual({
     unitId: 'opponent-1',
     targetUnitId: 'player-1',
-    cause: 'go_prone_dislodgement',
-    dismountDamage: 0,
+    cause: 'host_fell',
+    dismountDamage: expect.any(Number),
   });
   expect(next.units['player-1'].prone).toBe(true);
   expect(next.units['opponent-1'].isSwarming).toBe(false);

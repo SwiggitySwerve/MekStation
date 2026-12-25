@@ -123,16 +123,6 @@ export function mekChassisIdentityFromUnitData(
   return primaryType.length > 0 ? 'biped' : undefined;
 }
 
-/**
- * True only for inherent non-converting QuadMeks (`QuadMek`, not `QuadVee`,
- * not Quad ProtoMech, not Quad BattleArmor). QuadVees have a moving conversion
- * state (`CONV_MODE_MEK` / `CONV_MODE_VEHICLE`) guarded via `unitHeightProfile`
- * and runtime conversion state instead of an unguarded inherent `isQuad` flag.
- */
-export function isQuadMekUnitData(unitData: Record<string, unknown>): boolean {
-  return mekChassisIdentityFromUnitData(unitData) === 'quad';
-}
-
 export function isQuadVeeUnitData(unitData: Record<string, unknown>): boolean {
   return mekChassisIdentityFromUnitData(unitData) === 'quadvee';
 }

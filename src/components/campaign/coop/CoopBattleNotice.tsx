@@ -32,7 +32,7 @@ export function CoopBattleNotice({
     return (
       <Notice
         tone="warning"
-        className="mt-3"
+        className="mb-3"
         title="Battle Without a Result"
         data-testid={`coop-battle-${missionId}`}
       >
@@ -49,14 +49,14 @@ export function CoopBattleNotice({
     return (
       <Notice
         tone="info"
-        className="mt-3"
+        className="mb-3"
         title="Battle in Progress"
         data-testid={`coop-battle-${missionId}`}
         action={
           encounterId || isHost ? (
             <Link
               prefetch={false}
-              className={buttonClasses('primary')}
+              className={`${buttonClasses('primary')} max-sm:w-full`}
               href={href}
               data-testid={`coop-battle-open-${missionId}`}
             >
@@ -91,7 +91,7 @@ export function CoopBattleNotice({
   return (
     <Notice
       tone={error ? 'error' : 'warning'}
-      className="mt-3"
+      className="mb-3"
       title="Battle Result Pending"
       data-testid={`coop-battle-${missionId}`}
       action={

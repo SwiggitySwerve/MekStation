@@ -20,6 +20,7 @@ export type { IBattleModifier, IMapPreset } from './ScenarioEnvironment';
 export type {
   IGeneratedScenario,
   IScenarioGeneratorConfig,
+  IScenarioReinforcements,
 } from './ScenarioGeneration';
 
 export type {

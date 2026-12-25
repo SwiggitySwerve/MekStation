@@ -99,12 +99,14 @@ const ammoOf = (partId: string): string | undefined => {
  * goes first, then compatible ammunition converted by rack size and rounded
  * down (ForceQuartermaster.java:309-343, 451-471). Only the source rounds the
  * conversion uses are taken; rounds converted past the need go back under
- * `partId` (java:338-341).
+ * `partId` (java:338-341). With `otherKinds` false only the same ammunition is
+ * taken, so nothing is converted.
  */
 export function takeCompatibleAmmo(
   counts: Map<string, number>,
   partId: string,
   quantity: number,
+  otherKinds = true,
 ): number {
   const wanted = ammoOf(partId);
   if (wanted === undefined || quantity <= 0) return quantity;
@@ -119,7 +121,7 @@ export function takeCompatibleAmmo(
     if (held === undefined) continue;
     const from = ammoKind(held);
     if (held === wanted) sameRack.push(id);
-    else if (kind && from && compatible(from, kind)) {
+    else if (otherKinds && kind && from && compatible(from, kind)) {
       if (from.rack === kind.rack) sameRack.push(id);
       else
         otherRacks.set(from.rack, [...(otherRacks.get(from.rack) ?? []), id]);

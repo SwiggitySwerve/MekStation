@@ -202,5 +202,8 @@
   },
   "mulId": 1929,
   "role": "Striker",
-  "source": "TR:CI"
+  "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
+  "clanName": "Hellbringer"
 }

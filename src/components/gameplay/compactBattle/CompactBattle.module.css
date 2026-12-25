@@ -58,7 +58,8 @@
     ~ .controls .systems:not([hidden]) > :nth-child(2)
   ) {
   --systems-space: calc(
-    96px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+    96px + var(--refusal-space, 0px) - var(--beside-space, 0px) -
+      var(--shelf-space, 0px)
   );
 }
 .controls:has(.systems:not([hidden]) > :nth-child(3)),
@@ -67,7 +68,8 @@
     ~ .controls .systems:not([hidden]) > :nth-child(3)
   ) {
   --systems-space: calc(
-    144px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+    144px + var(--refusal-space, 0px) - var(--beside-space, 0px) -
+      var(--shelf-space, 0px)
   );
 }
 .controls:has(.systems:not([hidden]) > :nth-child(4)),
@@ -76,7 +78,8 @@
     ~ .controls .systems:not([hidden]) > :nth-child(4)
   ) {
   --systems-space: calc(
-    192px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+    192px + var(--refusal-space, 0px) - var(--beside-space, 0px) -
+      var(--shelf-space, 0px)
   );
 }
 .controls:has(.systems:not([hidden]) > :nth-child(5)),
@@ -85,7 +88,8 @@
     ~ .controls .systems:not([hidden]) > :nth-child(5)
   ) {
   --systems-space: calc(
-    240px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+    240px + var(--refusal-space, 0px) - var(--beside-space, 0px) -
+      var(--shelf-space, 0px)
   );
 }
 /* An order that is refused has its reason on a line of its own. */
@@ -852,8 +856,9 @@ section.panel[data-battle-panel='orders'] {
   justify-content: center;
   gap: 6px;
 }
-/* A small screen has no height for one more row: Request Spot stands as its
-   icon beside the first order, unless its refusal has to be read. */
+/* A small screen has no height for one more row: Request Spot, unless its
+   refusal has to be read, and the closed dump orders stand as icons beside the
+   first order. */
 @media (max-width: 479px), (max-height: 539px) {
   .controls:has(
     .systems
@@ -869,17 +874,30 @@ section.panel[data-battle-panel='orders'] {
     ) {
     --beside-space: 48px;
   }
+  .battle:has(.systems > details:nth-child(n + 2):not([open])) {
+    --shelf-space: 48px;
+  }
   .systems:has(
     > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
-  ) {
+  ),
+  .systems:has(> details:nth-child(n + 2):not([open])) {
     display: grid;
-    grid-template-columns: auto auto;
+    grid-template-columns: auto auto auto;
     justify-content: start;
     justify-items: start;
   }
   .systems
     > :nth-child(n + 2):has([data-command-id='utility.request-spot']:enabled) {
     grid-area: 1 / 2;
+  }
+  .systems > details:nth-child(n + 2):not([open]) {
+    grid-area: 1 / 3;
+  }
+  .systems > details:nth-child(n + 2)[open] {
+    grid-column: 1 / -1;
+  }
+  .systems > details:nth-child(n + 2):not([open]) > summary [data-order-words] {
+    display: none;
   }
   .controls
     .systems
@@ -901,6 +919,10 @@ section.panel[data-battle-panel='orders'] {
   .systems:has(
       > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
     )
+    > :not(details)
+    [data-order-words],
+  .systems:has(> details:nth-child(n + 2):not([open]))
+    > :not(details)
     [data-order-words] {
     display: none;
   }

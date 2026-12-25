@@ -269,7 +269,9 @@ function partSaleRefusal(
 /**
  * A part ordered today was paid at its price. The options and repairs may have
  * changed in the same save, so the lower of the two prices is enough. Orders
- * of a day that has passed since depend on that day and are not judged.
+ * of a day that has passed since depend on that day and are not judged. Nor is
+ * a refit's order, which the refit's price paid for; one that no longer names
+ * its refit counts as new.
  */
 function orderRefusal(
   start: ICampaignWithCommand,
@@ -278,9 +280,13 @@ function orderRefusal(
   added: readonly SerializedTransaction[],
 ): string | undefined {
   if (stored.currentDate !== incoming.currentDate) return undefined;
-  const known = new Set(stored.shoppingList?.items.map(({ id }) => id));
+  const known = new Set(
+    stored.shoppingList?.items
+      .filter(({ refitOrderId }) => !refitOrderId)
+      .map(({ id }) => id),
+  );
   const orders = (incoming.shoppingList?.items ?? []).filter(
-    ({ id }) => !known.has(id),
+    ({ id, refitOrderId }) => !refitOrderId && !known.has(id),
   );
   if (orders.length === 0) return undefined;
   const after = {

@@ -1,15 +1,11 @@
 /**
- * B14-0 fog containment at the combat host boundary.
+ * What the combat host lets out of a match with hidden information.
  *
- * Until a per-viewer reveal projection exists, fog-on (or unknown-config)
- * matches refuse private battle state to every audience before any
- * baseline, event or replay byte, with the fixed fog-projection-unavailable
- * reason and WS 1008. Membership is verified first; fog-off delivery,
- * including two same-side players plus a non-playing GM, is unchanged.
+ * Members are served their side's frames. A configuration that is unknown or
+ * unreadable says nothing about what is hidden, so no byte of the record is
+ * sent. The channel between two devices has no frames and stays closed.
+ * Membership is verified first.
  */
-
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 
 import type {
   IEventMessage,
@@ -19,9 +15,11 @@ import type {
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { connect, type IClientWebSocket } from '@/lib/multiplayer/client';
 import {
-  matchLacksRevealProjection,
-  noPerViewerRevealProjection,
+  hidesInformation,
+  peerChannelRefusal,
+  recordIsClosed,
   refuseFogSocket,
+  socketRefusal,
 } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
@@ -35,60 +33,13 @@ import {
   type IGameEvent,
   type IGameUnit,
 } from '@/types/gameplay';
+import { FOG_FRAME_TYPE } from '@/types/gameplay/FogView';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats, type IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import {
-  locateAll,
-  srcPath,
-} from '../../../../../../../scripts/lib/package-roots.cjs';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-
-/**
- * The legacy-filter availability seam, byte for byte (B14-0A/B14-0B). Only
- * these 16 suites may carry it; each must (CF-B14B-1). The FOG chain shrinks
- * this list when a real per-viewer reveal projection lands (CF-B14B-3).
- */
-// Spelled through JEST so this file is not itself read as a seam.
-const JEST = 'jest';
-const CANONICAL_SEAM = [
-  '// B14 seam: this suite pins the existing per-viewer fog filter beneath the',
-  '// B14 refusal. Production has no per-viewer reveal projection and refuses.',
-  `${JEST}.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({`,
-  `  ...${JEST}.requireActual<`,
-  "    typeof import('@/lib/multiplayer/server/fogMatchAdmission')",
-  "  >('@/lib/multiplayer/server/fogMatchAdmission'),",
-  '  noPerViewerRevealProjection: () => false,',
-  '  matchLacksRevealProjection: async () => false,',
-  '}));',
-].join('\n');
-const B14_SEAM_ALLOWLIST = [
-  'packages/server/src/lib/multiplayer/server/__tests__/CoopOpponentDriver.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/customCombatRecovery.recoveryDelivery.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/customConstructionTransport.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.fogOfWarIntegration.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/viewerFrameRawNegativeSweep.test.ts',
-  'src/__tests__/integration/ServerMatchHost.rewindLiveReplay.test.ts',
-  'src/__tests__/integration/clientAgainstFogServer.integration.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/viewerFrameAuthorityFieldLeak.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/viewerSequenceConcealmentLeak.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/matchmaking.integration.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/viewerDeliverySequence.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.spectator.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/fogViewerSequenceSparsity.test.ts',
-  // P9 fog-join equivalence; uses the required seam byte-exact.
-  'packages/server/src/lib/multiplayer/server/__tests__/fogJoinReplayFold.equivalence.test.ts',
-  // Version-4 per-unit movement reveal through a fog-on host.
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.v4FogMovementReveal.test.ts',
-] as const;
-/** Test files that may name the capability module at all. */
-const B14_CAPABILITY_REFERENCES = [
-  ...B14_SEAM_ALLOWLIST,
-  'packages/server/src/lib/multiplayer/server/__tests__/b14FogContainment.test.ts',
-  'packages/server/src/api-routes/__tests__/matchHistoryFog.test.ts',
-];
+import { recordOnHost } from './viewerHead.test-helpers';
 
 function sealedDeclaration(
   type: GameEventType.MovementDeclared | GameEventType.AttackDeclared,
@@ -292,7 +243,57 @@ function broadcast(host: ServerMatchHost, event: IGameEvent): Promise<void> {
   });
 }
 
-describe('B14-0 fog containment', () => {
+/** The events a socket was sent, live or replayed. */
+function eventsSent(socket: { sent: IRecordedSend[] }): IGameEvent[] {
+  return socket.sent.flatMap(({ parsed }) =>
+    parsed.kind === 'ReplayChunk'
+      ? (parsed.events as readonly IGameEvent[])
+      : parsed.kind === 'Event'
+        ? [parsed.event as IGameEvent]
+        : [],
+  );
+}
+
+/** The stored match loses its configuration, so nobody knows what it hides. */
+function loseConfig(store: InMemoryMatchStore): void {
+  const original = store.getMatchMeta.bind(store);
+  jest.spyOn(store, 'getMatchMeta').mockImplementation(async (id) => ({
+    ...(await original(id)),
+    config: undefined as never,
+  }));
+}
+
+/**
+ * Design and pilot of the side a member does not play. The units start in
+ * sight of each other, so their ids travel as unidentified contacts.
+ */
+const HOST_UNITS = /player-scout-pilot|"(name|unitRef)":"player-scout"/;
+const OPP_UNITS = /opp-\d-pilot|"(name|unitRef)":"opp-/;
+const OTHER_SIDE: Readonly<Record<string, readonly RegExp[]>> = {
+  pid_host: [OPP_UNITS],
+  pid_opp: [HOST_UNITS],
+  pid_watcher: [HOST_UNITS, OPP_UNITS],
+};
+
+/** Frames only, and nothing of a unit the member has not found. */
+function expectOwnFrames(
+  socket: { sent: IRecordedSend[]; closes: unknown[][] },
+  player: string,
+): void {
+  const events = eventsSent(socket);
+  expect(events.length).toBeGreaterThan(0);
+  expect(new Set(events.map((event) => event.type as string))).toEqual(
+    new Set([FOG_FRAME_TYPE]),
+  );
+  const wire = JSON.stringify(socket.sent);
+  for (const secret of OTHER_SIDE[player]!) expect(wire).not.toMatch(secret);
+  // The same words do arrive for the side that owns them.
+  if (player === 'pid_host') expect(wire).toMatch(HOST_UNITS);
+  if (player === 'pid_opp') expect(wire).toMatch(OPP_UNITS);
+  expect(socket.closes).toEqual([]);
+}
+
+describe('fog containment at the combat host', () => {
   it('legacy stale peer metadata cannot reveal fog policy to a non-member', async () => {
     const { host } = await makeHostWithSpectator(true);
     const channel = {
@@ -320,7 +321,8 @@ describe('B14-0 fog containment', () => {
     expect(channel.broadcastReplayStream).not.toHaveBeenCalled();
   });
   it('detaches and closes even if terminal refusal send fails', async () => {
-    const { host } = await makeHostWithSpectator(true);
+    const { host, store } = await makeHostWithSpectator(true);
+    loseConfig(store);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_host');
     const send = jest.spyOn(sock, 'send').mockImplementation(() => {
@@ -335,20 +337,23 @@ describe('B14-0 fog containment', () => {
   });
   afterEach(() => jest.restoreAllMocks());
   it.each(['pid_host', 'pid_opp', 'pid_watcher'])(
-    'refuses fog admission for %s before bytes',
+    'admits %s to a fog match and sends only what that member may know',
     async (player) => {
       const { host } = await makeHostWithSpectator(true);
       const sock = makeSocket();
-      expect(await host.admitSocket(sock, player)).toBeNull();
-      expect(sock.sent.map((s) => s.parsed.kind)).toEqual(['Close']);
-      expect(JSON.stringify(sock.sent)).toContain('fog-projection-unavailable');
-      expect(sock.closes).toEqual([[1008, 'fog-projection-unavailable']]);
-      expect(JSON.stringify(sock.sent)).not.toMatch(
-        /opp-\d|player-scout|gunnery|piloting|unitRef|pilotRef|digest|"q"|"r"/,
+      expect(await host.admitSocket(sock, player)).not.toBeNull();
+      await host.handleSessionJoin(
+        sock,
+        player,
+        undefined,
+        undefined,
+        undefined,
+        REPLAY_FIDELITY_READER_MAX_VERSION,
       );
+      expectOwnFrames(sock, player);
     },
   );
-  it('refuses fog admission for same-side players', async () => {
+  it('sends two players of one side the same frames', async () => {
     const { host, store, matchId } = await makeHostWithSpectator(true);
     await store.updateMatchMeta(matchId, {
       sideAssignments: [
@@ -356,12 +361,15 @@ describe('B14-0 fog containment', () => {
         { playerId: 'pid_opp', side: 'player' },
       ],
     } as never);
+    const seen: IGameEvent[][] = [];
     for (const id of ['pid_host', 'pid_opp']) {
       const sock = makeSocket();
-      expect(await host.admitSocket(sock, id)).toBeNull();
-      expect(sock.sent.map((s) => s.parsed.kind)).toEqual(['Close']);
-      expect(sock.closes).toEqual([[1008, 'fog-projection-unavailable']]);
+      expect(await host.admitSocket(sock, id)).not.toBeNull();
+      await host.sendReplay(sock, 0, id);
+      expectOwnFrames(sock, 'pid_host');
+      seen.push(eventsSent(sock));
     }
+    expect(seen[1]).toEqual(seen[0]);
   });
   it('classifies an unreadable live config as infrastructure: 1011, no delivery', async () => {
     const { host, store } = await makeHostWithSpectator(false);
@@ -457,106 +465,37 @@ describe('B14-0 fog containment', () => {
       [{ matchId: 'match-spectator', reason: 'Match in progress' }],
     ]);
   });
-  it('reports projection availability as false and refusals by kind', async () => {
+  it('says which matches hide information, and who is refused for it', async () => {
     const meta = (config: unknown) => ({
       getMatchMeta: async () => ({ config }) as never,
     });
-    await expect(
-      matchLacksRevealProjection(meta({ fogOfWar: false }), 'm'),
-    ).resolves.toBe(false);
-    await expect(matchLacksRevealProjection(meta({}), 'm')).resolves.toBe(
-      false,
-    );
-    await expect(
-      matchLacksRevealProjection(meta({ fogOfWar: true }), 'm'),
-    ).resolves.toBe('policy');
-    await expect(
-      matchLacksRevealProjection(meta(undefined), 'm'),
-    ).resolves.toBe('policy');
-    await expect(
-      matchLacksRevealProjection(
-        {
-          getMatchMeta: async () => {
-            throw new Error('down');
-          },
-        },
-        'm',
-      ),
-    ).resolves.toBe('unavailable');
-  });
-  it('pins the byte-exact seam in exactly the 16 registered suites and nowhere else', () => {
-    const repo = process.cwd();
-    const tests = new Map<string, string>();
-    const walk = (dir: string, inTests: boolean): void => {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (entry.name === 'node_modules') continue;
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          walk(full, inTests || entry.name === '__tests__');
-        } else if (
-          /\.[cm]?[jt]sx?$/.test(entry.name) &&
-          (inTests || /\.(test|spec)\./.test(entry.name))
-        ) {
-          tests.set(
-            srcPath(path.relative(repo, full).split(path.sep).join('/')),
-            readFileSync(full, 'utf8').replace(/\r\n/g, '\n'),
-          );
-        }
-      }
+    const down = {
+      getMatchMeta: async () => {
+        throw new Error('down');
+      },
     };
-    // Every Jest root (jest.config.js roots), not only src (review F8/R4).
-    for (const root of [...locateAll(repo, 'src'), 'scripts']) {
-      walk(path.join(repo, root), false);
+    const rows = [
+      [{ fogOfWar: false }, false, false, false],
+      [{}, false, false, false],
+      [{ fogOfWar: true }, true, false, 'policy'],
+      [undefined, true, 'policy', 'policy'],
+    ] as const;
+    for (const [config, hides, socket, peer] of rows) {
+      expect(hidesInformation(config as never)).toBe(hides);
+      await expect(socketRefusal(meta(config), 'm')).resolves.toBe(socket);
+      await expect(peerChannelRefusal(meta(config), 'm')).resolves.toBe(peer);
     }
-    for (const file of B14_SEAM_ALLOWLIST) {
-      const text = tests.get(srcPath(file)) ?? '';
-      expect([file, text.split(CANONICAL_SEAM).length - 1]).toEqual([file, 1]);
-      expect(text.replace(CANONICAL_SEAM, '')).not.toContain(
-        'fogMatchAdmission',
-      );
-    }
-    const naming = [...tests]
-      .filter(([, text]) => text.includes('fogMatchAdmission'))
-      .map(([file]) => file)
-      .sort();
-    expect(naming).toEqual([...B14_CAPABILITY_REFERENCES].map(srcPath).sort());
-    // A computed module path (R9) or an export spy would evade the above.
-    const computed =
-      /jest\.(?:mock|doMock|unstable_mockModule|setMock)\((?:(?=\s*[^\s'"])|\s*(?:'[^'\n]*'|"[^"\n]*")\s*(?![\s,)]))/;
-    const spied =
-      /jest\.spyOn\([^)]*['"](?:noPerViewerRevealProjection|matchLacksRevealProjection|refuseFogSocket)['"]/;
+    await expect(socketRefusal(down, 'm')).resolves.toBe('unavailable');
+    await expect(peerChannelRefusal(down, 'm')).resolves.toBe('unavailable');
+    // The full record opens only when the battle is over.
+    const fog = { mapRadius: 4, turnLimit: 5, fogOfWar: true };
+    expect(recordIsClosed({ config: fog, status: 'lobby' })).toBe(true);
+    expect(recordIsClosed({ config: fog, status: 'active' })).toBe(true);
+    expect(recordIsClosed({ config: fog, status: 'completed' })).toBe(false);
     expect(
-      [...tests].filter(([, t]) => computed.test(t) || spied.test(t)),
-    ).toEqual([]);
-    for (const file of [
-      'jest.config.js',
-      'jest.setup.js',
-      'jest.setup.a11y.ts',
-    ]) {
-      expect(readFileSync(path.join(repo, file), 'utf8')).not.toContain(
-        'fogMatchAdmission',
-      );
-    }
-  });
-  it('runs against the real capability module, whose shape the seams match', async () => {
-    const actual = jest.requireActual<
-      typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-    >('../fogMatchAdmission');
-    expect(jest.isMockFunction(noPerViewerRevealProjection)).toBe(false);
-    expect(jest.isMockFunction(matchLacksRevealProjection)).toBe(false);
-    expect(jest.isMockFunction(refuseFogSocket)).toBe(false);
-    expect(noPerViewerRevealProjection).toBe(
-      actual.noPerViewerRevealProjection,
-    );
-    expect(matchLacksRevealProjection).toBe(actual.matchLacksRevealProjection);
-    expect(refuseFogSocket).toBe(actual.refuseFogSocket);
-    // The seam overrides type-check against the real exports.
-    const seamPredicate: typeof noPerViewerRevealProjection = () => false;
-    const seamDecision: typeof matchLacksRevealProjection = async () => false;
-    expect(seamPredicate(undefined)).toBe(false);
-    await expect(
-      seamDecision({ getMatchMeta: async () => ({}) as never }, 'm'),
-    ).resolves.toBe(false);
+      recordIsClosed({ config: undefined as never, status: 'completed' }),
+    ).toBe(true);
+    expect(recordIsClosed(undefined)).toBe(true);
   });
   it('lets the client retry an unreadable config but not a policy refusal', () => {
     jest.useFakeTimers();
@@ -615,6 +554,7 @@ describe('B14-0 fog containment', () => {
       60,
     );
     await store.appendEvent(matchId, declaration);
+    recordOnHost(host, declaration);
     const original = store.getMatchMeta.bind(store);
     let calls = 0;
     const read = jest
@@ -645,31 +585,46 @@ describe('B14-0 fog containment', () => {
     expect(replayedIds(opponent)).not.toContain(declaration.id);
     expect(opponent.sent.map((row) => row.parsed.kind)).toContain('ReplayEnd');
   });
-  it('CF-S-3: no fog-on audience receives a declaration, revealed or not', async () => {
+  it('CF-S-3: nobody but its owner is told of a sealed declaration', async () => {
     const { host, store, matchId } = await makeHostWithSpectator(true);
     const declaration = sealedDeclaration(
       GameEventType.AttackDeclared,
       'player-scout',
-      61,
+      host.highestSeq() + 1,
     );
     await store.appendEvent(matchId, declaration);
-    for (const viewer of ['pid_opp', 'pid_watcher']) {
+    recordOnHost(host, declaration);
+    for (const viewer of ['pid_host', 'pid_opp', 'pid_watcher']) {
       const live = makeSocket();
       host.attachSocket(live, viewer);
       await broadcast(host, declaration);
       const replay = makeSocket();
       await host.sendReplay(replay, 0, viewer);
       for (const socket of [live, replay]) {
-        expect(socket.sent.map((row) => row.parsed.kind)).toEqual(['Close']);
-        expect(JSON.stringify(socket.sent)).not.toMatch(
-          /sealed-weapon-mark|player-scout|evt-sealed/,
-        );
+        const wire = JSON.stringify(socket.sent);
+        expect(wire).not.toContain('evt-sealed');
+        // The owner is told: the same words would show a leak to the others.
+        if (viewer === 'pid_host') expect(wire).toContain('sealed-weapon-mark');
+        else expect(wire).not.toMatch(/sealed-weapon-mark|player-scout-pilot/);
       }
     }
   });
-  it('refuses fog-on join and replay before any event read', async () => {
-    for (const mode of ['join', 'replay', 'raw'] as const) {
+  const unknownOrUnreadable = [
+    ['join', 'unknown'],
+    ['replay', 'unknown'],
+    ['raw', 'unknown'],
+    ['raw', 'unreadable'],
+  ] as const;
+  it.each(unknownOrUnreadable)(
+    'refuses %s on an %s config before any event read',
+    async (mode, config) => {
+      // 'raw' is sendReplay without a player (CF-S-9).
       const { host, store } = await makeHostWithSpectator(true);
+      if (config === 'unknown') loseConfig(store);
+      else
+        jest
+          .spyOn(store, 'getMatchMeta')
+          .mockRejectedValue(new Error('private-config-secret'));
       const reads = jest.spyOn(store, 'getEvents');
       const socket = makeSocket();
       host.attachSocket(socket, 'pid_host');
@@ -688,10 +643,16 @@ describe('B14-0 fog containment', () => {
           0,
           mode === 'raw' ? undefined : 'pid_host',
         );
-      expect(socket.sent.map((row) => row.parsed.kind)).toEqual(['Close']);
-      expect([mode, reads.mock.calls.length]).toEqual([mode, 0]);
-    }
-  });
+      expect(socket.closes).toEqual([
+        config === 'unknown'
+          ? [1008, 'fog-projection-unavailable']
+          : [1011, 'match configuration unavailable'],
+      ]);
+      expect(socket.sent).toHaveLength(1);
+      expect(eventsSent(socket)).toEqual([]);
+      expect(reads).not.toHaveBeenCalled();
+    },
+  );
   it('gives a non-member generic auth, physically closes 1008', async () => {
     const { host } = await makeHostWithSpectator(true);
     const sock = makeSocket();
@@ -800,9 +761,8 @@ describe('B14-0 fog containment', () => {
       guard.mockRestore();
     }
   });
-  // 'raw' = the historical no-playerId sendReplay hook (CF-S-9, review F4).
-  it.each(['join', 'replay', 'raw'])(
-    'blocks fog %s including attached socket',
+  it.each(['join', 'replay'])(
+    'serves fog %s frames to an attached socket',
     async (mode) => {
       const { host } = await makeHostWithSpectator(true);
       const sock = makeSocket();
@@ -816,16 +776,15 @@ describe('B14-0 fog containment', () => {
           undefined,
           REPLAY_FIDELITY_READER_MAX_VERSION,
         );
-      else
-        await host.sendReplay(sock, 0, mode === 'raw' ? undefined : 'pid_host');
-      expect(sock.sent.map((s) => s.parsed.kind)).toEqual(['Close']);
-      expect(sock.closes).toEqual([[1008, 'fog-projection-unavailable']]);
+      else await host.sendReplay(sock, 0, 'pid_host');
+      expectOwnFrames(sock, 'pid_host');
     },
   );
   it.each(['join', 'replay'])(
     'detaches a refused %s socket server-side even before transport close',
     async (mode) => {
-      const { host } = await makeHostWithSpectator(true);
+      const { host, store } = await makeHostWithSpectator(true);
+      loseConfig(store);
       const sock = makeSocket();
       // A transport whose close has not completed still reports OPEN.
       Object.defineProperty(sock, 'readyState', { get: () => 1 });
@@ -846,7 +805,8 @@ describe('B14-0 fog containment', () => {
     },
   );
   it('stops a pre-existing live socket and detaches it', async () => {
-    const { host } = await makeHostWithSpectator(true);
+    const { host, store } = await makeHostWithSpectator(true);
+    loseConfig(store);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_host');
     await broadcast(host, publicPhaseEvent(55));
@@ -855,7 +815,7 @@ describe('B14-0 fog containment', () => {
     await broadcast(host, publicPhaseEvent(56));
     expect(sock.sent).toHaveLength(1);
   });
-  it('rejects the legacy reconnect callback before replay', async () => {
+  it('keeps the peer-to-peer reconnect channel closed before replay', async () => {
     const { host } = await makeHostWithSpectator(true);
     const channel = {
       broadcastReplayStream: jest.fn(),

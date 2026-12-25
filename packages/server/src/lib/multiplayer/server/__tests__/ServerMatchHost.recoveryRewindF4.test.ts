@@ -299,13 +299,19 @@ describe('F4 authoritative multiplayer recovery, divergence rebuild, and rewind 
       }
 
       await store.createMatch(meta);
-      const committedBatch = await store.appendCommandBatch(matchId, {
-        commandId: 'opening-f4',
-        actorId: 'host',
-        expectedRevision: 0,
-        events: stored,
-      });
-      expect(committedBatch.kind).toBe('committed');
+      // Two orders, the first ending at the rewind target.
+      for (const [commandId, first, events] of [
+        ['opening-f4', 0, prefix],
+        ['opening-f4-rest', targetRevision, stored.slice(targetRevision)],
+      ] as const) {
+        const committedBatch = await store.appendCommandBatch(matchId, {
+          commandId,
+          actorId: 'host',
+          expectedRevision: first,
+          events,
+        });
+        expect(committedBatch.kind).toBe('committed');
+      }
 
       const db = getSQLiteService().getDatabase();
       const branches = new SQLiteEventHistoryBranchStore(db);

@@ -1,6 +1,7 @@
 /**
  * The five contract multipliers: each changes its own term of a new offer,
- * once, and an offer already made keeps what it had.
+ * once. Repair support then follows the option of today; travel and pay keep
+ * what the offer had.
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { IContractTermSteps } from '@/types/campaign/contracts/contractTerms';
@@ -121,7 +122,15 @@ describe('contract pay multipliers', () => {
   describe('on market offers', () => {
     beforeAll(loadStarMap);
 
-    const offers = (options: Partial<ICampaignOptions>) =>
+    it('locks no term where the campaign turned that off', () => {
+      // The same draws lock every term with the option on.
+      const locked = (options: Partial<ICampaignOptions>) =>
+        offers(options, () => 0).terms!.locked;
+      expect(locked({})).toHaveLength(5);
+      expect(locked({ useNonNegotiableTerms: false })).toBeUndefined();
+    });
+
+    const offers = (options: Partial<ICampaignOptions>, random = () => 0.5) =>
       generateAtBContracts(
         {
           options: {
@@ -138,16 +147,18 @@ describe('contract pay multipliers', () => {
         1,
         0,
         0,
-        () => 0.5,
+        random,
         () => 'contract-1',
       )[0];
 
-    it('pays repairs and travel by what was saved on the signed offer', () => {
-      const shares = (options: Partial<ICampaignOptions>) => {
+    it('pays repairs by the option of today and travel by the offer', () => {
+      const shares = (
+        options: Partial<ICampaignOptions>,
+        today: Partial<ICampaignOptions> = {},
+      ) => {
         const contract = offers(options);
-        // The options of today stay at their defaults.
         const campaign = {
-          options: createDefaultCampaignOptions(),
+          options: { ...createDefaultCampaignOptions(), ...today },
           currentDate: new Date('3025-01-02T00:00:00.000Z'),
           missions: new Map([
             [contract.id, { ...contract, status: MissionStatus.ACTIVE }],
@@ -162,15 +173,17 @@ describe('contract pay multipliers', () => {
       const [support, transport] = shares({});
       expect(support).toBeGreaterThan(0);
       expect(transport).toBeGreaterThan(0);
-      expect(
-        shares({
-          contractSupportMultiplier: 0.5,
-          contractTransportMultiplier: 0,
-        }),
-      ).toEqual([support / 2, 0]);
+      const changed = {
+        contractSupportMultiplier: 0.5,
+        contractTransportMultiplier: 0,
+      };
+      // Signed at 1, the option changed since.
+      expect(shares({}, changed)).toEqual([support / 2, transport]);
+      // Signed at the changed options, both back at 1 since.
+      expect(shares(changed)).toEqual([support, 0]);
     });
 
-    it('takes the options once and keeps them on the offer', () => {
+    it('takes pay and salvage once and keeps them on the offer', () => {
       const before = offers({});
       const after = offers({
         contractBasePayMultiplier: 2,
@@ -181,8 +194,7 @@ describe('contract pay multipliers', () => {
         before.paymentTerms.basePayment.amount * 2,
       );
       expect(after.salvagePercent).toBe(Math.round(before.salvagePercent! / 2));
-      // Bargaining works from the saved terms: nothing is multiplied again,
-      // and the option is not read.
+      // Bargaining works from the saved terms: nothing is multiplied again.
       const again = contractFieldsFromTerms(after.terms!);
       expect(again.paymentTerms).toEqual(after.paymentTerms);
       expect(again.salvagePercent).toBe(after.salvagePercent);

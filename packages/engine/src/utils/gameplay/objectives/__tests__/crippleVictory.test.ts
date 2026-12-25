@@ -78,6 +78,26 @@ describe('the Cripple victory condition', () => {
     expect(evaluateObjectiveOutcome(state)?.objectiveType).not.toBe('cripple');
   });
 
+  it('counts units still on their way as fit', () => {
+    const state = change(opened(), ['opponent-4', 'opponent-5'], {
+      destroyed: true,
+    });
+    const waiting = (count: number): IGameState => ({
+      ...state,
+      reinforcements: Object.fromEntries(
+        Array.from({ length: count }, (_, index) => [
+          `late-${index}`,
+          { turn: 3, unit: { ...state.units['opponent-4'], destroyed: false } },
+        ]),
+      ),
+    });
+    expect(evaluateObjectiveOutcome(waiting(3))).toBeNull();
+    expect(evaluateObjectiveOutcome(waiting(2))).toMatchObject({
+      winningSide: Player,
+      objectiveType: 'cripple',
+    });
+  });
+
   it('counts a unit that deployed crippled only once it is off the field', () => {
     const hurt: IGameState = {
       ...change(opened(), ['opponent-4'], CRIPPLED),

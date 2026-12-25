@@ -7,8 +7,8 @@ import { CampaignType } from './CampaignType';
 export const DEFAULT_CAMPAIGN_START = '3025-01-01';
 
 /**
- * The first year with all four stock designs of the creation page (the Atlas
- * is from 2755). The star map begins in 2750.
+ * The first year of the creation page's Atlas; the page lists only the designs
+ * that exist on the chosen date. The star map begins in 2750.
  */
 const FIRST_YEAR = 2755;
 /** The last year in which the star map's data records a change. */

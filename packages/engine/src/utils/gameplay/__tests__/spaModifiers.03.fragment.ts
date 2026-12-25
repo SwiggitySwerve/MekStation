@@ -57,7 +57,7 @@ import { calculateToHit } from '../toHit';
 describe('spaModifiers', () => {
   describe('Edge Trigger System', () => {
     it('defines all MegaMek Edge trigger types', () => {
-      expect(Object.keys(EDGE_TRIGGERS)).toHaveLength(13);
+      expect(Object.keys(EDGE_TRIGGERS)).toHaveLength(14);
     });
 
     it('includes all required trigger types', () => {
@@ -69,6 +69,7 @@ describe('spaModifiers', () => {
         'edge_when_masc_fails',
         'edge_when_uac_jams_or_malfunctions',
         'edge_when_risc_fail',
+        'edge_when_eject_fails',
         'edge_when_aero_alt_loss',
         'edge_when_aero_explosion',
         'edge_when_aero_ko',
@@ -90,17 +91,16 @@ describe('spaModifiers', () => {
         'edge_when_masc_fails',
         'edge_when_uac_jams_or_malfunctions',
         'edge_when_risc_fail',
+        'edge_when_eject_fails',
       ]);
-      // The knock-out roll exists for every unit; the other aircraft rolls
-      // do not.
       expect(BATTLE_EDGE_TRIGGERS).toEqual([
         ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
         'edge_when_aero_ko',
-      ]);
-      expect(OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS).toEqual([
         'edge_when_aero_alt_loss',
         'edge_when_aero_explosion',
         'edge_when_aero_lucky_crit',
+      ]);
+      expect(OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS).toEqual([
         'edge_when_aero_nuke_crit',
         'edge_when_aero_unit_cargo_lost',
       ]);
@@ -139,7 +139,7 @@ describe('spaModifiers', () => {
         ]),
       ).toBe(2);
       expect(
-        deriveEdgePointCountFromPilotAbilities(['edge_when_aero_alt_loss']),
+        deriveEdgePointCountFromPilotAbilities(['edge_when_aero_nuke_crit']),
       ).toBeUndefined();
     });
 

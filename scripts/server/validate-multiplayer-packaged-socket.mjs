@@ -20,6 +20,7 @@ import {
 } from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
 import { locate } from '../lib/package-roots.cjs';
 import { REPLAY_READER_VERSION } from '../lib/replay-reader-version.mjs';
+import { rulesFingerprintOf } from '../next/build-identity.mjs';
 
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -441,6 +442,7 @@ async function openAndJoin(wsUrl, wireToken, playerId, matchId, getOutput) {
         token: wireToken,
         lastSeq: 0,
         replayFidelityReaderMaxVersion: REPLAY_READER_VERSION,
+        rulesFingerprint: rulesFingerprintOf(repoRoot),
       }),
       (error) => {
         clientTrace.push(

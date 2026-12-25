@@ -15,10 +15,12 @@ import { type D6Roller, roll2d6 } from '@/utils/gameplay/diceTypes';
 import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import {
   hasQuirk,
   UNIT_QUIRK_IDS,
 } from '@/utils/gameplay/quirkModifiers/catalog';
+import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import { type IUnitFall, unitFallEvents } from '@/utils/gameplay/unitFall';
 import { entryAt } from '@/utils/indexed';
 
@@ -147,5 +149,33 @@ export function checkRunnerCooling(
     checkFlawedCooling(log, () => roll2d6(d6Roller)).events.slice(
       log.events.length,
     ),
+  );
+}
+
+/**
+ * The rolls a phase's end calls for on the lights its hits reached, by the rule
+ * of a player's battle. `since` is where the hits not yet rolled for start.
+ */
+export function checkRunnerSearchlights(
+  state: IGameState,
+  context: IRunnerFallContext,
+  d6Roller: D6Roller,
+  since: number,
+): IGameState {
+  return applyRunnerCombatLog(state, context, Object.keys(state.units), (log) =>
+    checkSearchlights(log, () => roll2d6(d6Roller), since).events.slice(
+      log.events.length,
+    ),
+  );
+}
+
+/** The end of movement: active probes look for hidden mines, as in a player's battle. */
+export function searchRunnerMines(
+  state: IGameState,
+  context: IRunnerFallContext,
+  d6Roller: D6Roller,
+): IGameState {
+  return applyRunnerCombatLog(state, context, Object.keys(state.units), (log) =>
+    searchForMines(log, d6Roller).events.slice(log.events.length),
   );
 }

@@ -26,6 +26,24 @@ export function isTrooperLocation(location: string): boolean {
   );
 }
 
+/** Where a platoon or squad has troopers left, with the points there. */
+export function livingTrooperLocations(
+  structure: Readonly<Record<string, number>>,
+): readonly (readonly [string, number])[] {
+  return Object.entries(structure).filter(
+    ([location, points]) => points > 0 && isTrooperLocation(location),
+  );
+}
+
+/** How many troopers a structure record of a platoon or squad has left. */
+export function livingTroopers(
+  structure: Readonly<Record<string, number>>,
+): number {
+  return (
+    structure[PLATOON_LOCATION] ?? livingTrooperLocations(structure).length
+  );
+}
+
 /** A platoon or trooper in words, or undefined for any other location. */
 export function trooperLocationName(location: string): string | undefined {
   if (location === PLATOON_LOCATION) return 'Troopers';

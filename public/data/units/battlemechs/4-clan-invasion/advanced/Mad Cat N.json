@@ -206,5 +206,8 @@
   },
   "mulId": 7516,
   "role": "Brawler",
-  "source": "RG05"
+  "source": "RG05",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
+  "clanName": "Timber Wolf"
 }

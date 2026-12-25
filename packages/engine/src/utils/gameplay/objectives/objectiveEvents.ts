@@ -9,16 +9,18 @@ import type {
   IObjectiveCapturedPayload,
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
+  IVictoryPointsScoredPayload,
 } from '@/types/gameplay';
 import type {
   IObjectiveMarker,
   ObjectiveSide,
 } from '@/types/scenario/ScenarioInterfaces';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { entryAt } from '@/utils/indexed';
 
+import { pointsThisTurn } from './battleMission';
 import { advanceObjectiveControl } from './objectiveEngine';
 
 interface IObjectiveLifecycleEventInput {
@@ -265,6 +267,24 @@ export function runObjectiveControlPass(
           phase,
         ),
       );
+    }
+  }
+
+  if (state.mission?.kind === 'control_points') {
+    for (const side of [GameSide.Player, GameSide.Opponent] as const) {
+      const points = pointsThisTurn(nextObjectives, side);
+      if (points === 0) continue;
+      const payload: IVictoryPointsScoredPayload = { side, points, turn };
+      events.push({
+        ...createEventBase(
+          gameId,
+          sequence++,
+          GameEventType.VictoryPointsScored,
+          turn,
+          phase,
+        ),
+        payload,
+      });
     }
   }
 

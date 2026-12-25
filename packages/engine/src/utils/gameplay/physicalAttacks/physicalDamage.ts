@@ -30,6 +30,7 @@ import {
   calculateWreckingBallDamage,
   type ToolAttackType,
 } from './damage';
+import { calculateFrenzyDamage } from './frenzy';
 import { gasAttackDamage } from './gasAttack';
 import { calculateLegAttackHitDamage } from './legAttack';
 import { selectPhysicalHitTable } from './physicalHitTable';
@@ -70,7 +71,6 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
     noDamageResult(input, {
       targetDamage: calculateKickDamage(input),
       targetPSR: true,
-      hitTable: 'kick',
     }),
   charge: (input) =>
     noDamageResult(input, {
@@ -125,6 +125,8 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
   'toxin-gas': (input) =>
     noDamageResult(input, { targetDamage: gasAttackDamage(input) }),
   'pheromone-gas': noDamageResult,
+  frenzy: (input) =>
+    noDamageResult(input, { targetDamage: calculateFrenzyDamage(input) }),
   hatchet: (input) =>
     noDamageResult(input, {
       targetDamage: calculateHatchetDamage(input),

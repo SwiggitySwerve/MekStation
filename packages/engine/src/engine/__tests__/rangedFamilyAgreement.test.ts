@@ -45,6 +45,8 @@ import {
   SAMPLE_BA_INIT,
   SAMPLE_VEHICLE_INIT,
 } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { calculateToHit } from '@/utils/gameplay/toHit/calculate';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -345,11 +347,14 @@ describe.each(['interactive', 'gridless', 'complete', 'runner'] as const)(
   (path) => {
     // MegaMek 48fcb2f64, ComputeTargetToHitMods.java:313-319,
     // SmallCraft.java:157-160, Dropship.java:149-152, IAero.java:945-979.
+    // In flight: +1 nose-on (ComputeTargetToHitMods.java:348-369) and a range
+    // of 2 hexes + 2 x altitude (Compute.java:2018-2065); at altitude 2 that
+    // is 6, medium: 4 + 2 + 1 = 7.
     it.each([
       { state: 'grounded', altitude: 0, expected: 3 },
-      { state: 'landing', altitude: 0, expected: 4 },
-      { state: 'taking-off', altitude: 0, expected: 4 },
-      { state: 'airborne', altitude: 2, expected: 5 },
+      { state: 'landing', altitude: 0, expected: 5 },
+      { state: 'taking-off', altitude: 0, expected: 5 },
+      { state: 'airborne', altitude: 2, expected: 7 },
     ] as const)(
       'applies the Small Craft modifier only on the ground ($state at $altitude)',
       ({ state, altitude, expected }) => {
@@ -505,7 +510,8 @@ describe.each(['interactive', 'gridless', 'complete', 'runner'] as const)(
         unit: airborneFighter,
         movement: MovementType.Run,
         distance: 6,
-        expected: 5,
+        // No target movement: 4 + 2 (range 2 + 2x2 = 6) + 1 nose-on.
+        expected: 7,
       },
       {
         who: 'landed fighter',
@@ -570,7 +576,7 @@ describe.each(['interactive', 'gridless', 'complete', 'runner'] as const)(
     );
     it('charges aerospace pilot hits separately from the local Mech default', () => {
       const initial = battle(airborneFighter);
-      const session = appendEvent(
+      const wounded = appendEvent(
         initial,
         createPilotHitEvent({
           gameId: initial.id,
@@ -584,13 +590,56 @@ describe.each(['interactive', 'gridless', 'complete', 'runner'] as const)(
           consciousnessCheckRequired: false,
         }),
       );
-      expect(session.currentState.units.p1.pilotWounds).toBe(2);
+      expect(wounded.currentState.units.p1.pilotWounds).toBe(2);
+      // A fighter fires only at what it flew over: here e1 at (0,-2), heading
+      // north (ComputeToHitIsImpossible.java:940-1110).
+      const fighter = wounded.currentState.units.p1;
+      if (fighter.combatState?.kind !== 'aero')
+        throw new Error('Not a fighter');
+      const track = [0, -1, -2, -3].map((r) => ({ q: 0, r }));
+      const flown: typeof wounded = {
+        ...wounded,
+        currentState: {
+          ...wounded.currentState,
+          units: {
+            ...wounded.currentState.units,
+            p1: {
+              ...fighter,
+              position: { q: 0, r: -3 },
+              combatState: {
+                kind: 'aero',
+                state: {
+                  ...fighter.combatState.state,
+                  flight: {
+                    path: track,
+                    facings: track.map(() => Facing.North),
+                    straightHexes: 3,
+                    thrust: 0,
+                    thrustInOneHex: 0,
+                    descent: 0,
+                  },
+                },
+              },
+            },
+          },
+        },
+      };
+      stampFoldRevision(flown.currentState, flown.events);
+      // The runner shows a striking fighter short of its target before it
+      // declares; the other paths do that themselves.
+      const session =
+        path === 'runner' ? sessionFireChoice(flown, 'p1').session : flown;
       const result = declaredBy(path, session, laser);
-      expect(result.toHitNumber).toBe(6);
+      // 4 gunnery + 2 pilot hits + 2 strike
+      // (ComputeAeroAttackerToHitMods.java:225-290); range 1 is short.
+      expect(result.toHitNumber).toBe(8);
       expect(result.modifiers).toContainEqual(
         expect.objectContaining({ name: 'Aerospace Pilot Hits', value: 2 }),
       );
-      expect(forecast(session)).toBe(6);
+      expect(result.modifiers).toContainEqual(
+        expect.objectContaining({ name: 'Attack from the air', value: 2 }),
+      );
+      expect(forecast(session)).toBe(8);
     });
     it.each(['env_specialist', undefined])(
       'uses pilot SPAs in heavy rain (%s)',
@@ -799,11 +848,14 @@ it.each(['taking-off', 'landing', 'grounded'] as const)(
       targetHex: session.currentState.units.e1.position,
     });
     const penalty = airborneState === 'grounded' ? 3 : 0;
+    // In flight the target is also shot at nose-on: +1 (MegaMek 48fcb2f64,
+    // ComputeTargetToHitMods.java:348-369).
+    const expected = airborneState === 'grounded' ? 7 : 5;
     expect(projected?.minimumRangePenalty ?? 0).toBe(penalty);
     expect(projected?.weaponRangeOptions[0]?.minimumRangePenalty ?? 0).toBe(
       penalty,
     );
-    expect(projected?.toHitNumber).toBe(4 + penalty);
-    expect(forecast(session, weapon)).toBe(4 + penalty);
+    expect(projected?.toHitNumber).toBe(expected);
+    expect(forecast(session, weapon)).toBe(expected);
   },
 );

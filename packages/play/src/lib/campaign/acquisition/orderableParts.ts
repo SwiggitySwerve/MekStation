@@ -346,10 +346,13 @@ export function savedOrderRefusal(
     stored.shoppingList?.items.map(({ id, partId }) => [id, partId]),
   );
   for (const order of incoming.shoppingList?.items ?? []) {
-    const { id, partId, status, splitFrom } = order;
+    const { id, partId, status, splitFrom, refitOrderId } = order;
     // Units found for a stored order are part of it, not a new one.
     const found = splitFrom !== undefined && known.get(splitFrom) === partId;
-    if (known.has(id) || found || status === 'delivered') continue;
+    // A refit's parts were admitted with it (`refitPartLimits`), and what
+    // arrives for it never enters stores.
+    if (known.has(id) || found || status === 'delivered' || refitOrderId)
+      continue;
     const refusal = partOrderRefusal(incoming, partId);
     if (refusal && partOrderRefusal(stored, partId))
       return `${refusal} Cancel the order on the Acquisitions page or change the option`;

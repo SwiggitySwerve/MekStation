@@ -181,5 +181,7 @@
   },
   "mulId": 7879,
   "role": "Striker",
-  "source": "OTP:HC"
+  "source": "OTP:HC",
+  "isOmni": true,
+  "baseChassisHeatSinks": 6
 }

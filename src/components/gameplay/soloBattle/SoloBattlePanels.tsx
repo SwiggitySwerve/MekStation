@@ -14,7 +14,6 @@ import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
-import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import type { SoloActivationOwner } from './soloBattleBoard.model';
@@ -23,6 +22,7 @@ import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmatio
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 import { pilotOrCrewState } from '../recordSheetLiveFacts';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
+import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import { turnInstruction, turnStage } from '../turnSequence/turnPresentation';
 
 export { panelClass } from '../soloUnitDisplay';
@@ -44,7 +44,11 @@ export function BattleStatus({
   readonly activeName: string | null;
 }): React.ReactElement {
   const { turn, phase } = session.currentState;
-  const goal = battleGoal(session.currentState, session.config.turnLimit);
+  const goal = shownBattleGoal(
+    session.currentState,
+    session.config.turnLimit,
+    GameSide.Player,
+  );
   return (
     <div className={`rounded-xl border p-4 ${OWNER_TONE[owner]}`}>
       <h2 className="text-text-theme-primary text-lg font-semibold">
@@ -58,6 +62,9 @@ export function BattleStatus({
         data-testid="battle-goal"
       >
         <strong className="text-text-theme-primary">{goal.label}.</strong>{' '}
+        {goal.standing && (
+          <span data-testid="battle-standing">{goal.standing}. </span>
+        )}
         {goal.detail}
       </p>
       <p
@@ -110,7 +117,7 @@ function conditionFlags(unit: IUnitGameState): string[] {
     unit.destroyed && 'Destroyed',
     unit.prone && 'Prone',
     unit.shutdown && 'Shut down',
-    !unit.pilotConscious && 'Pilot unconscious',
+    !unit.pilotConscious && `${unit.crewType ? 'Crew' : 'Pilot'} unconscious`,
     unit.isWithdrawing && 'Withdrawing',
     ...unitSystemStatus(unit),
   ].filter((flag): flag is string => typeof flag === 'string');

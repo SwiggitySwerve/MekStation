@@ -309,6 +309,8 @@ export function useBattlePanels(
       turning,
       toggleTurning: () => {
         if (panel && panel !== 'orders') close(false);
+        // Orders come back at the speeds, not at the group left open.
+        setMovementTool(null);
         setTurning(!turning);
       },
       commit,

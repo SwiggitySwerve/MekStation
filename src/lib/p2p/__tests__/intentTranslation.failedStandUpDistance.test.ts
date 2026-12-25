@@ -539,6 +539,7 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
       advancePhase: () => broadcastNew(() => source.advancePhase()),
       stand: (unitId) => broadcastNew(() => source.attemptStandUp(unitId)),
       goProne: (unitId) => broadcastNew(() => source.goProne(unitId)),
+      changeAltitude: () => undefined,
       activateMovementEnhancement: (unitId, enhancement) =>
         broadcastNew(() =>
           source.activateMovementEnhancement(unitId, enhancement),

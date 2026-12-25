@@ -6,6 +6,7 @@ import type {
   IPilotDamageResult,
 } from '@/types/gameplay';
 import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
+import type { IUnitGameState } from '@/types/gameplay/GameSessionStateTypes';
 import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 
 import type {
@@ -50,6 +51,8 @@ export interface IUnitDamageState {
   readonly cowlArmor?: number;
   readonly pilotWounds: number;
   readonly pilotConscious: boolean;
+  readonly crewType?: IUnitGameState['crewType'];
+  readonly crewSeats?: IUnitGameState['crewSeats'];
   /** False when the pilot's neural interface is switched off. */
   readonly neuralInterfaceActive?: boolean;
   readonly pilotAbilities?: readonly string[];
@@ -142,4 +145,5 @@ export type PilotDamageSource =
   | 'fall'
   | 'physical_attack'
   | 'heat'
-  | 'neural_feedback';
+  | 'neural_feedback'
+  | 'myomer_booster';

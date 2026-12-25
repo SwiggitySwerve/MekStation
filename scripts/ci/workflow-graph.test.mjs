@@ -176,7 +176,11 @@ test('the Guard only reports a missing aggregator, from one trusted script, on c
   });
   assert.deepEqual(Object.keys(guard.jobs), ['guard']);
   const job = guard.jobs.guard;
-  assert.equal(job.if, undefined);
+  // The conclusions the script acts on (runGuard). Any other run gets no runner.
+  assert.equal(
+    job.if,
+    "github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'",
+  );
   const [checkout, report, ...rest] = job.steps;
   assert.deepEqual(rest, []);
   // main's script, never the pull request's, runs with the write token.

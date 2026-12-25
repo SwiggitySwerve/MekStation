@@ -3,10 +3,10 @@
  *
  * Per-unit combat state for ProtoMechs, kept separate from construction
  * `IProtoMechUnit`. It is the `proto` combat-state envelope seeded from
- * `protoMechInit`. Weapon damage does not update it: live armor, structure,
- * destroyed locations and pilot wounds are reduced onto the unit state from
- * events, and criticals are counted from the event log
- * (`../gameSessionProtoMechAttackResolution.ts`).
+ * `protoMechInit`. Live armor, structure, destroyed locations and pilot wounds
+ * are reduced onto the unit state from events; this envelope holds only what
+ * the unit state has no place for: criticals and wing hits
+ * (`../gameState/protoMechCombatStateUpdates.ts`).
  */
 
 import {
@@ -58,6 +58,19 @@ export interface IProtoMechCombatState {
   readonly structureByLocation: ProtoLocationSlotMap;
   /** Locations whose structure has reached 0. */
   readonly destroyedLocations: readonly ProtoLocation[];
+  /** Criticals recorded per location. Read them with `protoCriticals`. */
+  readonly critsHit?: ProtoLocationSlotMap;
+  /** Near misses on a glider, each of which costs it 1 MP. */
+  readonly wingHits?: number;
+  /**
+   * The torso's hittable equipment in the order of the unit file, by weapon id
+   * or by equipment name: what a torso critical may destroy
+   * (`ProtoMek.java:216-229`).
+   */
+  readonly torsoMounts?: readonly string[];
+  readonly hasMyomerBooster?: true;
+  readonly hasPartialWing?: true;
+  readonly meleeSystem?: 'standard' | 'quad';
   /** Seed only; live wounds are the unit state's `pilotWounds`. */
   readonly pilotWounded: boolean;
   /** Seed only; ProtoMechs have no engine critical at pinned MegaMek. */
@@ -135,6 +148,10 @@ interface ICreateProtoCombatStateParams {
   readonly structureByLocation: ProtoLocationSlotMap;
   /** Initial altitude (Glider chassis only). Defaults to 0 (grounded). */
   readonly altitude?: number;
+  readonly torsoMounts?: readonly string[];
+  readonly hasMyomerBooster?: true;
+  readonly hasPartialWing?: true;
+  readonly meleeSystem?: 'standard' | 'quad';
 }
 
 /**
@@ -164,5 +181,9 @@ export function createProtoMechCombatState(
         ? (params.altitude ?? 0)
         : undefined,
     destroyed: false,
+    ...(params.torsoMounts?.length ? { torsoMounts: params.torsoMounts } : {}),
+    ...(params.hasMyomerBooster ? { hasMyomerBooster: true } : {}),
+    ...(params.hasPartialWing ? { hasPartialWing: true } : {}),
+    ...(params.meleeSystem ? { meleeSystem: params.meleeSystem } : {}),
   };
 }

@@ -4,7 +4,8 @@ import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
-import { swarmDamage, swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
@@ -18,13 +19,15 @@ import { buildEnginePhysicalContext } from './InteractiveSession.physicalAttackC
 const CRITICAL_ROLL_WORTH = 4;
 
 /**
- * What infantry and battle armor may do in the melee phase; undefined for any
- * other unit, which may choose among its own. Their attacks on a 'Mech belong
- * to the weapon phase.
+ * The melee attacks of a ProtoMech, and what infantry and battle armor may do
+ * in the melee phase; undefined for any other unit, which may choose among its
+ * own. The attacks of infantry and battle armor on a 'Mech belong to the weapon
+ * phase.
  */
 export function smallUnitMeleeTypes(
   unit: IUnitGameState,
 ): readonly PhysicalAttackType[] | undefined {
+  if (unit.combatState?.kind === 'proto') return ['frenzy'];
   return isSmallUnit(unit) ? gasAttackTypes(unit.abilities) : undefined;
 }
 

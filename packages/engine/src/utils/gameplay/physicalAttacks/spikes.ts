@@ -10,6 +10,7 @@ import type {
 } from '../criticalHitResolution/types';
 
 import { isPhysicalWeaponAttack, slotKey } from './carriedWeapons';
+import { PHYSICAL_CLUSTER_SIZE } from './constants';
 import {
   type IPhysicalAttackInput,
   type IPhysicalDamageResult,
@@ -96,16 +97,17 @@ export interface ISpikedBlow {
 }
 
 /**
- * The damage as a preview shows it: with what a punch, kick or hand weapon does
- * to a location of the hit table that has working spikes, when the target has
- * one. A charge or death from above is reduced a cluster at a time and gets no
- * figure.
+ * The damage as a preview shows it: with what a blow does to a location of the
+ * hit table that has working spikes, when the target has one. A charge or death
+ * from above is reduced a cluster at a time, so it says what is left of a
+ * cluster.
  */
 export function withDamageOnSpikes(
   input: IPhysicalAttackInput,
   damage: IPhysicalDamageResult,
 ): IPhysicalDamageResult {
   const { attackType, limb, targetCriticalSlots } = input;
+  const inClusters = attackType === 'charge' || attackType === 'dfa';
   const oneBlow =
     attackType === 'punch' ||
     attackType === 'kick' ||
@@ -116,16 +118,24 @@ export function withDamageOnSpikes(
         at.endsWith('leg') === (damage.hitTable === 'kick')) &&
       workingSpikeSlots(targetCriticalSlots, at).length > 0,
   );
-  if (!oneBlow || !location) return damage;
+  if ((!oneBlow && !inClusters) || !location || damage.targetDamage <= 0)
+    return damage;
+  const struck = inClusters
+    ? Math.min(damage.targetDamage, PHYSICAL_CLUSTER_SIZE)
+    : damage.targetDamage;
   const blow = spikedBlow({
     attackType,
     limb,
     location,
-    damage: damage.targetDamage,
+    damage: struck,
     wearer: targetCriticalSlots,
     striker: input.attackerCriticalSlots,
   });
-  return { ...damage, damageOnSpikes: blow.damage };
+  return {
+    ...damage,
+    damageOnSpikes: blow.damage,
+    ...(inClusters && { spikesPerCluster: struck }),
+  };
 }
 
 /**

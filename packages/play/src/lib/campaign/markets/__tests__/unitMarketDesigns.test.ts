@@ -4,14 +4,6 @@ import path from 'node:path';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
-import {
-  CW_CLAN_INVASION_RAT,
-  FS_CLAN_INVASION_RAT,
-} from '@/constants/scenario/rats/clanInvasionRats';
-import {
-  DC_SUCCESSION_WARS_RAT,
-  LC_SUCCESSION_WARS_RAT,
-} from '@/constants/scenario/rats/successionWarsRats';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { unitPriceTech } from '@/lib/finances/equipmentPrice';
 import {
@@ -118,14 +110,3 @@ it.each(UNIT_MARKET_DESIGNS.filter((one) => one.kind in CREW_TRADES))(
     expect(() => adaptUnitFromData(file as unknown as IFullUnit)).not.toThrow();
   },
 );
-
-it('has a row for every design a faction table names', () => {
-  const rows = new Set(UNIT_MARKET_DESIGNS.map(({ id }) => id));
-  const named = [
-    LC_SUCCESSION_WARS_RAT,
-    DC_SUCCESSION_WARS_RAT,
-    CW_CLAN_INVASION_RAT,
-    FS_CLAN_INVASION_RAT,
-  ].flatMap((table) => table.entries.map((entry) => entry.sourceUnitId));
-  expect(named.filter((id) => !rows.has(id))).toEqual([]);
-});

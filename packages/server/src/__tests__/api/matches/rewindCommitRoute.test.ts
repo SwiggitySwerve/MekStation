@@ -148,7 +148,7 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
     await seedMatch(MATCH_ID);
   });
 
-  /** Create the match and commit its four events as one command batch. */
+  /** Create the match and commit its four events as two orders of two. */
   async function seedMatch(matchId: string): Promise<void> {
     await store.createMatch(
       activeMeta({
@@ -156,13 +156,17 @@ describe('POST /api/matches/[id]/rewind-commit', () => {
         config: { mapRadius: 4, turnLimit: 5 },
       }),
     );
-    const committed = await store.appendCommandBatch(matchId, {
-      commandId: `seed-${matchId}`,
-      actorId: host.playerId,
-      expectedRevision: 0,
-      events: [0, 1, 2, 3].map((sequence) => gameEvent(sequence, matchId)),
-    });
-    expect(committed.kind).toBe('committed');
+    for (const first of [0, 2]) {
+      const committed = await store.appendCommandBatch(matchId, {
+        commandId: `seed-${matchId}-${first}`,
+        actorId: host.playerId,
+        expectedRevision: first,
+        events: [first, first + 1].map((sequence) =>
+          gameEvent(sequence, matchId),
+        ),
+      });
+      expect(committed.kind).toBe('committed');
+    }
     expect(liveHead(matchId)).toMatchObject({
       branchId: MATCH_BASELINE_BRANCH_ID,
       revision: HEAD_REVISION,

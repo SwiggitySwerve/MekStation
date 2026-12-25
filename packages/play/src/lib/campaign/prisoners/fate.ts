@@ -15,10 +15,8 @@ import {
 
 import type { RandomFn } from '../utils/campaignRng';
 
-import {
-  CLAN_EMPLOYERS,
-  MERCENARY_EMPLOYERS,
-} from '../contracts/contractMarketConstants';
+import { isClanFaction } from '../../starmap/factionNames';
+import { MERCENARY_EMPLOYERS } from '../contracts/contractMarketConstants';
 
 /** 1 in 100 to change sides (CapturePrisoners.java:99). */
 const DEFECTION_CHANCE = 100;
@@ -45,9 +43,6 @@ const COMBINE = 'Kurita';
 
 const die = (random: RandomFn): number => Math.floor(random() * 6) + 1;
 
-export const isClanFaction = (faction: string): boolean =>
-  CLAN_EMPLOYERS.includes(faction);
-
 export const isMercenaryFaction = (faction: string): boolean =>
   MERCENARY_EMPLOYERS.includes(faction) || /^merc/i.test(faction);
 
@@ -62,6 +57,15 @@ export function capturingForce(
     Object.values(CampaignType).find((type) => type === campaign.factionId) ??
     campaign.campaignType
   );
+}
+
+/** What kind of force a faction named by a contract or a person's origin is. */
+export function factionKind(faction: string): CampaignType {
+  if (isClanFaction(faction)) return CampaignType.CLAN;
+  if (isMercenaryFaction(faction)) return CampaignType.MERCENARY;
+  if (/pirate/i.test(faction)) return CampaignType.PIRATE;
+  if (/comstar|word of blake/i.test(faction)) return CampaignType.COMSTAR;
+  return CampaignType.HOUSE_COMMAND;
 }
 
 /** The sides of the die on which one face means this prisoner would change sides. */

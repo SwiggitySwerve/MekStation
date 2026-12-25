@@ -44,6 +44,8 @@ export interface IModifierImplementation {
   readonly conditions?: Partial<IEnvironmentalConditions>;
   /** Hidden minefields this modifier lays between the two forces. */
   readonly minefields?: { readonly count: number; readonly density: number };
+  /** Rules this modifier adds to the battle's `config.optionalRules`. */
+  readonly optionalRules?: readonly string[];
 }
 
 /**

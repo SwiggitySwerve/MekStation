@@ -183,6 +183,8 @@
   "mulId": 7716,
   "role": "Brawler",
   "source": "RG09",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "weaponQuirks": {
     "CT:8:ISERPPC": ["em_interference"]
   }

@@ -4,6 +4,7 @@ import {
   type IHexCoordinate,
   type IHexGrid,
   type IPendingPSR,
+  type IUnitGameState,
   type MovementConversionMode,
   type MovementMotiveMode,
   type MovementUnitHeightProfile,
@@ -12,7 +13,6 @@ import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   createBackwardLevelPSR,
   createBuildingCollapsePSR,
@@ -27,7 +27,8 @@ import {
   normalizedKey,
 } from '@/utils/unit/mekUnitTypeTokens';
 
-import { fallDropBetween, footing } from './fallDrop';
+import { levelsBetween } from './backwardMove';
+import { fallDropBetween } from './fallDrop';
 import {
   isQuadVeeVehicleFallBlocked,
   normalizedConversionMode,
@@ -66,6 +67,8 @@ export interface ITerrainPsrMover {
   readonly pendingConversionMpCost?: number;
   /** How the unit moved this turn; a forced move into water reads it. */
   readonly movementThisTurn?: MovementType;
+  /** Tells a vehicle, which rolls to drive backwards over a level. */
+  readonly combatState?: IUnitGameState['combatState'];
 }
 
 type ICanFallOptions = IQuadVeeFallBlockOptions;
@@ -102,13 +105,12 @@ export interface IMovementTerrainPlanOptions {
   readonly convertingNow?: boolean;
   /**
    * Producer 4 (sequenced-turn battles) skid rules, documented on
-   * `planSkiddingPSRs`: one check per hex turned in, no check for rotations
-   * made right after standing up, and a paved road or bridge counts as
-   * pavement. Producers 1-3 and the standalone runner leave it off and keep
-   * their recorded behavior.
+   * `planSkiddingPSRs`: one check per hex turned in, and a paved road or
+   * bridge counts as pavement. Producers 1-3 and the standalone runner leave
+   * it off and check each turn step on pavement or ice.
    */
   readonly sequencedTurnSkids?: boolean;
-  /** The move began by standing up; read only with `sequencedTurnSkids`. */
+  /** The move began by standing up, so its first turns never skid. */
   readonly startsAfterStanding?: boolean;
   readonly steps: readonly TerrainBearingMovementStep[];
   readonly optionalRules?: readonly string[];
@@ -125,6 +127,8 @@ type TerrainPsrContext = {
   readonly unitTonnage?: number;
   readonly unitType?: string;
   readonly canFall: boolean;
+  /** A vehicle that is not a VTOL. */
+  readonly drives?: boolean;
   readonly canSkid: boolean;
   readonly movementMode?: MovementMotiveMode;
   readonly enteredFeatures: readonly ITerrainFeature[];
@@ -200,6 +204,7 @@ export function planMovementTerrainEffectSteps(
       unitTonnage: unit?.tonnage,
       unitType: unit?.unitType,
       canFall: unitCanFall,
+      drives: unit?.combatState?.kind === 'vehicle' && movementMode !== 'vtol',
       canSkid: unitCanSkid,
       movementMode,
       sequencedTurnSkids: options.sequencedTurnSkids,
@@ -236,9 +241,8 @@ function terrainPSRsForStep(
 /**
  * Terrain PSRs for a unit forced into `to` by a displacement (push, charge,
  * DFA, domino). MegaMek 48fcb2f64 `TWGameManager.doEntityDisplacement`
- * limits the terrain outcomes to building collapse (L9771), the bog-down
- * check (L9824, L10047-L10069) and the water check (L9851-L9866), in that
- * order. There is no rubble, ice or exiting-water roll, and the bog-down check
+ * limits the terrain outcomes to the bog-down check (L9824, L10047-L10069)
+ * and the water check (L9851-L9866), in that order. There is no rubble, ice or exiting-water roll, and the bog-down check
  * does not look at the hex the unit left. The PSRs carry no `movement-step`
  * stamp.
  */
@@ -275,11 +279,7 @@ export function planDisplacementTerrainPSRs(options: {
     enteredFeatures: terrainFeaturesFromTag(terrainAt(grid, to)),
     fromFeatures: [],
   };
-  return [
-    ...buildingCollapsePSRs(context),
-    ...swampBogDownPSRs(context),
-    ...waterEntryPSRs(context),
-  ];
+  return [...swampBogDownPSRs(context), ...waterEntryPSRs(context)];
 }
 
 function terrainPsrContext(options: TerrainPsrStepInput): TerrainPsrContext {
@@ -324,22 +324,21 @@ function waterEntryPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
 
 /**
  * A backward step to another level rolls (only the optional rule lets one be
- * taken). MegaMek drops a failed roll in the lower hex with no height
- * (MovePathHandler.java:4642-4652), so no fall drop is attached.
+ * taken): a 'Mech to stay up, a vehicle to drive (MovePathHandler.java:
+ * 4629-4673); infantry and ProtoMechs roll nothing. MegaMek drops a 'Mech that
+ * fails in the lower hex with no height, so no fall drop is attached.
  */
 function backwardLevelPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
-  const { grid, step } = context;
+  const { grid, step, movementMode } = context;
   if (
-    !context.canFall ||
+    !(context.canFall || context.drives) ||
     !step.direction?.includes('backward') ||
     !step.from ||
     !step.to
   ) {
     return [];
   }
-  const level = (at: IHexCoordinate): number =>
-    footing(grid, at, grid.hexes.get(coordToKey(at))?.elevation ?? 0);
-  return level(step.from) === level(step.to)
+  return levelsBetween(grid, step.from, step.to, movementMode) === 0
     ? []
     : [createBackwardLevelPSR(context.unitId, context.stepIndex)];
 }
@@ -440,10 +439,15 @@ function shouldQueueSwampBogDownPSR(context: TerrainPsrContext): boolean {
   );
 }
 
+/**
+ * A 'Mech that lands from a jump on a roof that cannot carry it. The load on
+ * the ground floor brings nothing down (BuildingCollapseHandler.java:205-215),
+ * so walking into a building, or being pushed into one, rolls nothing here.
+ */
 function buildingCollapsePSRs(
   context: TerrainPsrContext,
 ): readonly IPendingPSR[] {
-  if (context.step.kind === 'turn') return [];
+  if (context.step.kind !== 'jump') return [];
   if (!isBattleMechLikeUnitType(context.unitType)) return [];
   if (
     !hasOverloadedBuildingFeature(context.enteredFeatures, context.unitTonnage)

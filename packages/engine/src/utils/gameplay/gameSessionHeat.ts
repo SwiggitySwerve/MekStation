@@ -62,7 +62,7 @@ export function resolveHeatPhase(
   for (const unitId of unitIds) {
     const unitState = entryAt(currentSession.currentState.units, unitId);
     const unit = currentSession.units.find((entry) => entry.id === unitId);
-    if (!unit || unitState.destroyed) {
+    if (!unit || unitState.destroyed || unitState.hasEjected) {
       continue;
     }
 

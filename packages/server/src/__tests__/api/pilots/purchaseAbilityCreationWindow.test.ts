@@ -216,17 +216,17 @@ describe('abilities no battle can run yet', () => {
     const id = await createThroughWizardRoute();
     getPilotRepository().addXp(id, 100);
 
-    const answer = await call('POST', id, { spaId: 'golden_goose' });
+    const answer = await call('POST', id, { spaId: 'hvy_lifter' });
 
     expect(answer.status).toBe(400);
     expect(answer.error).toBe(
-      'Golden Goose cannot be taken yet: the game has no bombing.',
+      'Heavy Lifter cannot be taken yet: the game has no lifting or carrying of objects.',
     );
     expect(stored(id)).toEqual({ xp: 100, abilities: [] });
   });
 
   it.each([
-    ['golden_goose', /no bombing/],
+    ['hvy_lifter', /no lifting/],
     ['marksman', /removed from the game/],
   ])('refuses a new pilot created with %s', async (abilityId, reason) => {
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
@@ -260,16 +260,10 @@ describe('abilities no battle can run yet', () => {
 
   it('lets an owner keep and remove one during creation', async () => {
     const id = await createThroughWizardRoute();
-    getPilotRepository().addAbility(
-      id,
-      'golden_goose',
-      undefined,
-      undefined,
-      20,
-    );
-    expect(stored(id).abilities).toEqual(['golden_goose']);
+    getPilotRepository().addAbility(id, 'hvy_lifter', undefined, undefined, 20);
+    expect(stored(id).abilities).toEqual(['hvy_lifter']);
 
-    expect((await call('DELETE', id, { spaId: 'golden_goose' })).status).toBe(
+    expect((await call('DELETE', id, { spaId: 'hvy_lifter' })).status).toBe(
       200,
     );
     expect(stored(id)).toEqual({ xp: 20, abilities: [] });

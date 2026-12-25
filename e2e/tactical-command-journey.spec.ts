@@ -1577,7 +1577,17 @@ async function readHistoryTurn(page: Page) {
       turn: session.currentState.turn,
       phase: session.currentState.phase,
       players: session.units.filter((u) => u.side === 'player').length,
-      events: session.events.length,
+      // The log keeps back where the enemy's artillery will land.
+      events: session.events.filter(
+        ({ type, payload }) =>
+          type !== 'hex_attack_declared' ||
+          !('weaponAttacks' in payload) ||
+          session.units.find(({ id }) => id === payload.attackerId)?.side ===
+            'player' ||
+          !payload.weaponAttacks?.some(
+            (shot) => 'landsTurn' in shot && shot.landsTurn !== undefined,
+          ),
+      ).length,
       initiativeTurns: session.events
         .filter((e) => e.type === 'initiative_rolled')
         .map((e) => e.turn),

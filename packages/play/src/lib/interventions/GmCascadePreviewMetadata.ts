@@ -122,12 +122,12 @@ function summarizeTicket(
   value: Record<string, unknown> | undefined,
 ): string | undefined {
   if (!ticketId) return undefined;
-  if (!value) return `Repair ticket ${ticketId}: missing`;
+  if (!value) return 'No repair';
   const status = readString(value, 'status') ?? 'unknown';
   const remainingHours = readNumber(value, 'remainingHours');
   const suffix =
     remainingHours === undefined ? '' : `, ${remainingHours}h remaining`;
-  return `Repair ticket ${ticketId}: ${status}${suffix}`;
+  return `Repair ${status.replaceAll('-', ' ')}${suffix}`;
 }
 
 function summarizeProcessed(
@@ -135,10 +135,10 @@ function summarizeProcessed(
   value: Record<string, unknown> | undefined,
 ): string | undefined {
   if (!matchId) return undefined;
-  if (!value) return `Salvage allocation ${matchId}: missing`;
-  return `Salvage allocation ${matchId}: processed=${String(
-    readBoolean(value, 'processed') ?? false,
-  )}`;
+  if (!value) return 'No salvage';
+  return readBoolean(value, 'processed')
+    ? 'Salvage handled'
+    : 'Salvage not handled yet';
 }
 
 function summarizeUnitState(
@@ -149,8 +149,10 @@ function summarizeUnitState(
   const combatState = readRecord(value, 'combatState');
   const ready = readBoolean(combatState, 'combatReady');
   return ready === undefined
-    ? `Unit ${unitId}: state checked`
-    : `Unit ${unitId}: combatReady=${String(ready)}`;
+    ? 'Unit checked'
+    : ready
+      ? 'Unit ready'
+      : 'Unit not ready';
 }
 
 function summarizeSessionUnit(

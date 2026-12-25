@@ -8,7 +8,10 @@ import {
   hexTargetKinds,
   hexTargetToHit,
 } from '../hexTarget';
-import { terrainFeaturesFromString } from '../terrainEncoding';
+import {
+  terrainFeaturesFromString,
+  terrainStringFromFeatures,
+} from '../terrainEncoding';
 
 const hexOf = (terrain: string) => ({
   coord: { q: 0, r: 0 },
@@ -89,7 +92,9 @@ describe('hex targets', () => {
       )[0]?.constructionFactor,
     ).toBe(25);
     expect(change(building(40), 'building', 40)).toMatchObject({
-      terrain: TerrainType.Clear,
+      terrain: terrainStringFromFeatures([
+        { type: TerrainType.Rubble, level: 1 },
+      ]),
       reason: 'weapons_fire',
     });
   });

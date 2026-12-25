@@ -11,7 +11,6 @@ import { parse } from 'yaml';
 import {
   CI_SUITES,
   NIGHTLY_DURATIONS,
-  NIGHTLY_GREP_INVERT,
   SNAPSHOT_ARGS,
   assertSameTests,
   assertShardNotEmpty,
@@ -455,7 +454,7 @@ test('committed ci-durations.json preserves file-level data weights', () => {
   );
 });
 
-for (const count of [4, 6, 8])
+for (const count of [3, 4, 6, 8])
   test(`${count} PR shards partition the census and balance across per-test suites`, () => {
     for (const { tests, timing } of [
       seededPrCensus(),
@@ -581,13 +580,11 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
   const suites = suitesForDataSpecs(['e2e/zz-data.spec.ts']);
   // The expressions run-ci-e2e.mjs used inline before the suite-set planner.
   // Since the PR data path ran a screenshot spec against missing baselines (#3448),
-  // every PR listing and run also carries the snapshot rule Nightly uses, and
-  // leaves out the journal-armed privacy rows a PR shard cannot arm.
+  // every PR listing and run also carries the snapshot rule Nightly uses. No
+  // title filter is passed, so every row of a selected file runs.
   const legacyCensus = [
     ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
     '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
   ];
   const legacyTask = (suite, list) => [
     ...suite.files.map((f) => `e2e/${f}`),
@@ -596,8 +593,6 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
     `--workers=${suite.workers}`,
     ...suite.options,
     '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
     `--output=test-results/${suite.name}`,
   ];
   assert.deepEqual(prCensusArgs(suites), legacyCensus);
@@ -618,8 +613,6 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       '--project=chromium',
       '--workers=4',
       '--ignore-snapshots',
-      '--grep-invert',
-      '@E2E-19|@E2E-25',
       '--output=test-results/library-smoke',
     ],
   );
@@ -634,8 +627,6 @@ test('PR invocations keep their exact Playwright argv and planner input', () => 
       '--project=chromium',
       '--workers=1',
       '--ignore-snapshots',
-      '--grep-invert',
-      '@E2E-19|@E2E-25',
       '--output=test-results/data',
     ],
   );
@@ -682,19 +673,12 @@ test('the Nightly suite lists each census file once, sorted, on one worker', () 
       files: ['a.spec.ts', 'b.spec.ts', 'nested/c.spec.ts'],
     },
   ]);
-  assert.deepEqual(nightlyCensusArgs(), [
-    '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
-  ]);
-  assert.equal(NIGHTLY_GREP_INVERT, '@E2E-19|@E2E-25');
+  assert.deepEqual(nightlyCensusArgs(), ['--ignore-snapshots']);
   assert.deepEqual(nightlyTaskArgs(nightlySuites(tests)[0], 'n.txt'), [
     '--test-list=n.txt',
     '--project=chromium',
     '--workers=1',
     '--ignore-snapshots',
-    '--grep-invert',
-    '@E2E-19|@E2E-25',
     '--output=test-results/nightly',
   ]);
 });
@@ -914,7 +898,7 @@ test('test.fail() rows record their expected failure; census-skipped rows weigh 
     /No first-attempt/,
   );
   // A test the census lists as skipped and the seed cannot time weighs 0 and
-  // is not unknown; an unweighted runnable test still takes the largest.
+  // is not unknown; an unweighted runnable test takes the average.
   const tests = [
     ['a.spec.ts', 'passed'],
     ['b.spec.ts', 'skipped'],
@@ -933,6 +917,27 @@ test('test.fail() rows record their expected failure; census-skipped rows weigh 
   assert.deepEqual(
     plan.shards.map(({ milliseconds }) => milliseconds),
     [5000, 5000, 0],
+  );
+});
+
+test('one slow test does not make every new test heavy', () => {
+  const tests = ['new-1', 'new-2', 'new-3', 'quick', 'slow'].map((name) => {
+    const row = { file: `${name}.spec.ts`, titles: [], project: 'chromium' };
+    return { ...row, key: testDescription(row) };
+  });
+  const plan = planSuiteShards(
+    tests,
+    {
+      version: 1,
+      milliseconds: { [tests[3].key]: 2000, [tests[4].key]: 100_000 },
+    },
+    2,
+    nightlySuites(tests),
+  );
+  assert.equal(plan.unknown, 3);
+  assert.equal(
+    plan.shards.reduce((sum, { milliseconds }) => sum + milliseconds, 0),
+    102_000 + 3 * 51_000,
   );
 });
 
@@ -963,7 +968,7 @@ test('the plan names its unweighted tests and warns about them, skipped rows exc
   assert.equal(plan.unknown, 2);
   assert.equal(
     unknownWeightWarning(plan, 'w.json'),
-    '::warning title=Unknown E2E weights::2 tests have no weight in w.json and weigh the largest recorded one:' +
+    '::warning title=Unknown E2E weights::2 tests have no weight in w.json and weigh the average recorded one:' +
       '%0A[chromium] › b.spec.ts › 100%25 case%0A[chromium] › d.spec.ts › 100%25 case',
   );
   // A long list names the first `limit` keys and counts the rest.
@@ -983,7 +988,7 @@ test('the plan names its unweighted tests and warns about them, skipped rows exc
   );
   assert.equal(
     unknownWeightWarning(one, 'w.json'),
-    '::warning title=Unknown E2E weights::1 test has no weight in w.json and weighs the largest recorded one:' +
+    '::warning title=Unknown E2E weights::1 test has no weight in w.json and weighs the average recorded one:' +
       '%0A[chromium] › b.spec.ts › 100%25 case',
   );
   // Fully weighed (the skipped row needs no weight): no warning.
@@ -1055,28 +1060,27 @@ const nightlyJobs = () =>
       'utf8',
     ),
   ).jobs;
-const ARMED_STEP = 'Run journal-armed privacy rows (E2E-19, E2E-25)';
-
-test('NIGHTLY_GREP_INVERT is the armed step --grep, and the armed rows run once', () => {
-  const jobs = nightlyJobs();
-  const armed = jobs['e2e-full-shard'].steps.filter(
-    ({ name }) => name === ARMED_STEP,
+test('no Nightly step or suite argv filters by title, so every row runs in a shard', () => {
+  const steps = Object.values(nightlyJobs()).flatMap(({ steps = [] }) => steps);
+  assert.deepEqual(
+    steps.filter(({ run = '' }) => run.includes('--grep')),
+    [],
   );
-  assert.equal(armed.length, 1);
-  assert.equal(/--grep "([^"]+)"/.exec(armed[0].run)?.[1], NIGHTLY_GREP_INVERT);
-  assert.ok(armed[0].run.includes('e2e/gm-two-player-privacy.pack.spec.ts'));
-  assert.equal(
-    armed[0].env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-    'enabled',
+  // No step runs the privacy pack on its own beside the shards.
+  assert.deepEqual(
+    steps.filter(({ run = '' }) => run.includes('gm-two-player-privacy')),
+    [],
   );
-  // One matrix leg only, and no other step anywhere runs the armed rows.
-  assert.equal(armed[0].if, '${{ !cancelled() && matrix.shard == 1 }}');
-  const steps = Object.values(jobs).flatMap(({ steps = [] }) => steps);
-  assert.equal(
-    steps.filter(({ run = '' }) =>
-      run.includes(`--grep "${NIGHTLY_GREP_INVERT}"`),
-    ).length,
-    1,
+  const suites = suitesForDataSpecs([]);
+  const argv = [
+    nightlyCensusArgs(),
+    nightlyTaskArgs(nightlySuites(census())[0], 'n.txt'),
+    prCensusArgs(suites),
+    ...suites.map((suite) => prTaskArgs(suite, 'list.txt')),
+  ].flat();
+  assert.deepEqual(
+    argv.filter((arg) => arg.startsWith('--grep')),
+    [],
   );
 });
 

@@ -3,6 +3,7 @@
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
+import type { IBattleMission } from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
@@ -65,6 +66,11 @@ export interface IGameCreatedPayload {
    * phase. The automatic runner sets this; older logs do not carry it.
    */
   readonly directResolution?: true;
+  /**
+   * A battle fought in the dark that plays searchlights (`searchlights.ts`).
+   * A battle recorded before them does not carry it.
+   */
+  readonly searchlights?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */
@@ -101,6 +107,8 @@ export interface IGameCreatedPayload {
    * only scenarios — an absent map behaves identically to today.
    */
   readonly objectives?: Record<string, IObjectiveMarker>;
+  /** What the battle is fought over; absent when it is only the enemy force. */
+  readonly mission?: IBattleMission;
   /**
    * Represented carryable ground objects present at scenario/session start.
    * Omitted for scenarios without object-carry state.
@@ -173,6 +181,14 @@ export interface IPhaseChangedPayload {
   readonly sweptINarcPods?: readonly string[];
 }
 
+/** One side's initiative in a free-for-all battle. */
+export interface ISideInitiativeRoll {
+  readonly side: GameSide;
+  /** 2d6 results: the first roll, then one for every tie it was part of. */
+  readonly rolls: readonly number[];
+  readonly modifier: number;
+}
+
 /**
  * Initiative rolled event payload.
  */
@@ -204,6 +220,8 @@ export interface IInitiativeRolledPayload {
   readonly winner: GameSide;
   /** Did the winner choose to move first? */
   readonly movesFirst: GameSide;
+  /** Free-for-all battles only: every side's rolls, in seat order. */
+  readonly sideRolls?: readonly ISideInitiativeRoll[];
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): every individual
    * d6 the server consumed to produce this event, in consumption order
@@ -227,4 +245,6 @@ export interface IInitiativeOrderSetPayload {
   readonly firstMover: GameSide;
   /** Side that acts second in alternating phases. */
   readonly secondMover: GameSide;
+  /** Free-for-all battles only: every side, first to act first. */
+  readonly order?: readonly GameSide[];
 }

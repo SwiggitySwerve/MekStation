@@ -1,14 +1,14 @@
 /** Which faction's row a campaign reads, and where the eras change. */
 import { CampaignType } from '@/types/campaign/CampaignType';
 
-import { eraMaintenanceModifier } from '../eraModifier';
+import { eraCheckModifier } from '../eraModifier';
 
 const modifier = (
   campaignType: CampaignType,
   year: number,
   factionId: string = campaignType,
 ) =>
-  eraMaintenanceModifier(
+  eraCheckModifier(
     { campaignType, factionId, options: { useEraMods: true } as never },
     new Date(`${year}-06-01T00:00:00.000Z`),
   );
@@ -30,7 +30,9 @@ it('counts a House Command as the four Houses, unless it names Capellan', () => 
   expect([2500, 3025, 3060].map((year) => modifier(house, year))).toEqual([
     0, 2, 0,
   ]);
-  expect(
-    [2500, 3025, 3060].map((year) => modifier(house, year, 'liao')),
-  ).toEqual([1, 2, 1]);
+  // The wizard and the Options page write the name with a capital.
+  for (const name of ['liao', 'Liao'])
+    expect(
+      [2500, 3025, 3060].map((year) => modifier(house, year, name)),
+    ).toEqual([1, 2, 1]);
 });

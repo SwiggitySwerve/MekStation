@@ -11,6 +11,7 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createBattleArmorCombatState } from '@/utils/gameplay/battlearmor/state';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import {
   canDeclareGroundRoute,
@@ -218,5 +219,36 @@ describe('large support vehicle pass-through', () => {
     expect(
       movementStackingDecision({ unit: large }, [{ unit: above }]),
     ).toMatchObject({ canPassGround: false, canLeaveStart: false });
+  });
+});
+
+// Compute.java:649-659: a flying squad is one level above the ground.
+describe('stacking and a squad that flies or has landed', () => {
+  const squad = (altitude: number): IUnitGameState =>
+    unitState({
+      id: 'squad',
+      side: GameSide.Opponent,
+      position: MIDDLE,
+      unitType: UnitType.BATTLE_ARMOR,
+      combatState: {
+        kind: 'squad',
+        state: {
+          ...createBattleArmorCombatState({
+            unitId: 'squad',
+            squadSize: 4,
+            armorPointsPerTrooper: 3,
+          }),
+          altitude,
+        },
+      },
+    });
+
+  it.each([
+    ['flying', 1, true],
+    ['landed', 0, false],
+  ])('a hovercraft and a %s enemy squad', (_name, altitude, passes) => {
+    expect(
+      decisionAt('clear', hover, squad(altitude), ALTERNATING),
+    ).toMatchObject({ canPassGround: passes });
   });
 });

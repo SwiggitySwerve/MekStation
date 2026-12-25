@@ -122,7 +122,7 @@ it('rejects scripted go-prone for explicit non-Mek units', () => {
   expect(next.units['player-1'].prone).toBe(false);
 });
 
-it('resolves a successful stand-up PSR before committing prone movement', () => {
+it('records a successful stand-up in place of the planned movement', () => {
   const target = { q: 1, r: 0 };
 
   const { next, events } = runScriptedMove(
@@ -144,9 +144,14 @@ it('resolves a successful stand-up PSR before committing prone movement', () => 
   const stood = events.find((event) => event.type === GameEventType.UnitStood)
     ?.payload as IUnitStoodPayload | undefined;
 
+  // The try is the unit's order; the planned move to another hex is not.
   expect(
-    events.some((event) => event.type === GameEventType.MovementDeclared),
-  ).toBe(false);
+    events
+      .filter((event) => event.type === GameEventType.MovementDeclared)
+      .map((event) => event.payload),
+  ).toMatchObject([
+    { from: { q: 0, r: 0 }, to: { q: 0, r: 0 }, standUpSucceeded: true },
+  ]);
   expect(triggered).toMatchObject({
     unitId: 'player-1',
     reasonCode: PSRTrigger.StandingUp,
