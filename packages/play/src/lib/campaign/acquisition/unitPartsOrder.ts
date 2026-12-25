@@ -1,15 +1,20 @@
 /** All the parts one unit's open repairs still lack, as a single order. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { companyPartPrice } from '../contracts/employerSupport';
+import {
+  companyPartPrice,
+  repairSupportShare,
+} from '../contracts/employerSupport';
 import { type IPartNeed, unitPartsNeeded } from '../repair/partsNeeded';
 import { unitPartOrder } from '../repair/supplyPrice';
 import { partOrderRefusal } from './orderableParts';
 
 export interface IUnitPartsOrder {
   readonly parts: readonly IPartNeed[];
-  /** C-bills for all of `parts`. */
+  /** C-bills the company pays for all of `parts`. */
   readonly price: number;
+  /** The share of the full price the employer pays, 0 to 1. */
+  readonly employerShare: number;
   /** The names of missing parts this campaign may not order. */
   readonly barred: readonly string[];
 }
@@ -39,6 +44,7 @@ export function unitPartsOrder(
         sum + companyPartPrice(campaign, partId, quantity),
       0,
     ),
+    employerShare: repairSupportShare(campaign),
     barred: missing.filter(isBarred).map(({ partName }) => partName),
   };
 }

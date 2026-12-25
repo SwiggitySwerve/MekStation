@@ -10,7 +10,7 @@ interface CampaignRowProps {
   readonly children?: React.ReactNode;
   /** Badges and buttons at the right edge; below the text on a phone. */
   readonly actions?: React.ReactNode;
-  /** One short button stays beside the name on a phone too. */
+  /** Short actions stay beside the name on a phone too. */
   readonly inline?: boolean;
   /** One below the heading the row stands under. */
   readonly level?: 3 | 4 | 5;
@@ -41,7 +41,7 @@ export function CampaignRow({
       onClick={onSelect}
       className={`bg-surface-raised/40 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-3 py-2 ${onSelect ? 'hover:bg-surface-raised cursor-pointer' : ''} ${selected ? 'ring-accent ring-2 ring-inset' : ''} ${className}`}
     >
-      <div className={`min-w-0 flex-1 ${inline ? 'basis-32' : 'basis-60'}`}>
+      <div className={`min-w-0 flex-1 ${inline ? 'basis-24' : 'basis-60'}`}>
         <Heading className="text-text-theme-primary text-sm font-semibold [overflow-wrap:anywhere]">
           {onSelect ? (
             // The click reaches the row, which opens the entry once.

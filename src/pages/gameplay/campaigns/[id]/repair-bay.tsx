@@ -13,7 +13,10 @@ import { RepairBay } from '@/components/campaign/bays/RepairBay';
 import { Notice } from '@/components/ui';
 import { unitPartsOrder } from '@/lib/campaign/acquisition/unitPartsOrder';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
-import { ticketsFilledFromStores } from '@/lib/campaign/repair/partsNeeded';
+import {
+  ticketsFilledFromStores,
+  ticketsOnOrder,
+} from '@/lib/campaign/repair/partsNeeded';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
 import { orderUnitParts } from '@/stores/campaign/unitPartsOrderActions';
@@ -75,6 +78,12 @@ export default function RepairBayPage(): React.ReactElement {
           inStores={ticketsFilledFromStores(
             campaign.repairQueue,
             campaign.partsInventory,
+            campaign.options.compatibleAmmunition,
+          )}
+          onOrder={ticketsOnOrder(
+            campaign.repairQueue,
+            campaign.partsInventory,
+            campaign.shoppingList,
             campaign.options.compatibleAmmunition,
           )}
           hoursLeft={

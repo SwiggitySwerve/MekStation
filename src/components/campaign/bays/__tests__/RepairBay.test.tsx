@@ -10,6 +10,7 @@ import React from 'react';
 
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { projectRepairBay } from '@/lib/campaign/inventory/projectCampaignInventory';
 
 import {
@@ -177,6 +178,7 @@ describe('RepairBay', () => {
         },
       ],
       price: 300_000,
+      employerShare: 0.6,
       barred: [],
     };
 
@@ -211,14 +213,43 @@ describe('RepairBay', () => {
       const button = screen.getByRole('button', {
         name: 'Order Missing Parts',
       });
-      expect(button).toHaveAccessibleDescription('300,000 C-bills');
+      expect(button).toHaveAccessibleDescription(
+        /^300,000 C-bills\s*Employer pays 60%$/,
+      );
       fireEvent.click(button);
       expect(onOrderParts).toHaveBeenCalledWith('unit-atlas');
       rerender(show(299_999));
       expect(button).toBeDisabled();
       expect(button).toHaveAccessibleDescription(/not enough funds/);
-      rerender(show(1, () => ({ parts: [], price: 0, barred: [] })));
-      expect(screen.getByText('All missing parts are on order.')).toBeVisible();
+    });
+
+    it('says what is on order and when it arrives', () => {
+      render(
+        <RepairBay
+          units={[]}
+          repairBay={bay}
+          onOrder={
+            new Map([
+              ['arm', '3025-03-20T00:00:00.000Z'],
+              ['ac', '3025-03-14T00:00:00.000Z'],
+            ])
+          }
+          onReorder={jest.fn()}
+        />,
+      );
+      const day = (date: string) => formatCampaignDate(new Date(date));
+      const gun = screen.getByTestId('repair-ticket-ac');
+      expect(gun).toHaveTextContent(`Arrives ${day('3025-03-14')}`);
+      expect(gun).toHaveTextContent('On Order');
+      expect(gun).not.toHaveTextContent('Parts Needed');
+      expect(screen.getByTestId('repair-ticket-leg')).toHaveTextContent(
+        'Parts Needed',
+      );
+      expect(
+        screen.getByTestId('repair-unit-group-unit-atlas'),
+      ).toHaveTextContent(
+        `1 without parts2 on order, next ${day('3025-03-14')}`,
+      );
     });
   });
 
@@ -297,6 +328,6 @@ describe('RepairBay', () => {
     expect(summary).toHaveTextContent('Atlas');
     expect(summary).toHaveTextContent('3 tickets');
     expect(summary).toHaveTextContent('36h');
-    expect(summary).toHaveTextContent('1 waiting for parts');
+    expect(summary).toHaveTextContent('1 without parts');
   });
 });

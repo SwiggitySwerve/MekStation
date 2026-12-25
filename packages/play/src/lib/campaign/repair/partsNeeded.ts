@@ -1,5 +1,8 @@
 /** Parts that open repair tickets still need after stores and open orders. */
-import type { IShoppingList } from '@/types/campaign/acquisition/acquisitionTypes';
+import type {
+  IAcquisitionRequest,
+  IShoppingList,
+} from '@/types/campaign/acquisition/acquisitionTypes';
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';
 import type {
   IRepairPartRequirement,
@@ -81,15 +84,21 @@ export function needsBesideSpares(
   );
 }
 
+/** The orders that will bring parts to stores; a refit's part is spoken for. */
+const comingToStores = (
+  orders: IShoppingList | undefined,
+): readonly IAcquisitionRequest[] =>
+  (orders?.items ?? []).filter(
+    ({ status, refitOrderId }) => status !== 'delivered' && !refitOrderId,
+  );
+
 /** How many of each part stores hold or an open order will bring. */
 function storedAndOrdered(
   inventory: IPartsInventory | undefined,
   orders: IShoppingList | undefined,
 ): Map<string, number> {
   const covered = new Map(countParts(inventory));
-  for (const order of orders?.items ?? []) {
-    // A refit's part is spoken for.
-    if (order.status === 'delivered' || order.refitOrderId) continue;
+  for (const order of comingToStores(orders)) {
     const partId = partIdFor(order.partId);
     covered.set(partId, (covered.get(partId) ?? 0) + order.quantity);
   }
@@ -186,4 +195,46 @@ export function ticketsFilledFromStores(
     filled.add(ticket.ticketId);
   }
   return filled;
+}
+
+/**
+ * The open tickets that stores cannot fill and open orders will, each with the
+ * day its last part arrives, or undefined while no supplier has been found.
+ * Parts go to the tickets in work order, as they will when they are here.
+ */
+export function ticketsOnOrder(
+  queue: readonly IRepairTicket[] | undefined,
+  inventory: IPartsInventory | undefined,
+  orders: IShoppingList | undefined,
+  compatibleAmmo = false,
+): ReadonlyMap<string, string | undefined> {
+  const coming = comingToStores(orders);
+  const known = ticketsFilledFromStores(queue, inventory, compatibleAmmo);
+  const waiting = new Map<string, string | undefined>();
+  const days = new Set(
+    coming.flatMap(({ deliveryDate }) => deliveryDate ?? []),
+  );
+  for (const day of [...Array.from(days).sort(), undefined]) {
+    const here = coming
+      .filter(
+        ({ deliveryDate }) =>
+          !day || (deliveryDate !== undefined && deliveryDate <= day),
+      )
+      .map(({ id, partId, partName: name, quantity }) => ({
+        inventoryId: id,
+        partId,
+        partName: name,
+        quantity,
+        source: 'acquisition' as const,
+        acquiredAt: day ?? '',
+      }));
+    const filled = ticketsFilledFromStores(
+      queue,
+      [...(inventory ?? []), ...here],
+      compatibleAmmo,
+    );
+    for (const id of Array.from(filled))
+      if (!known.has(id) && !waiting.has(id)) waiting.set(id, day);
+  }
+  return waiting;
 }
