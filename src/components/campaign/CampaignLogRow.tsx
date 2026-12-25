@@ -43,18 +43,17 @@ function StandardWords({
       ) : (
         !stored && <span className="sr-only">{text}</span>
       )}
-      {kind && shown && ' '}
       {stored ? (
-        <>
+        <span className={kind && 'ml-1'}>
           {at > 0 && <span className="sr-only">{text.slice(0, at)}</span>}
           {text.slice(at, at + word.length)}
           {at + word.length < text.length && (
             <span className="sr-only">{text.slice(at + word.length)}</span>
           )}
           {mark && <span aria-hidden="true">{mark}</span>}
-        </>
+        </span>
       ) : (
-        shown && <span aria-hidden="true">{shown}</span>
+        shown && <span aria-hidden="true"> {shown}</span>
       )}
     </>
   );
@@ -104,13 +103,13 @@ export function CampaignLogWords({
         const after = parts[index + 1]?.text ?? '.';
         return (
           <React.Fragment key={index}>
-            {!before.endsWith('(') && ' '}
+            {!/[(\s]$/.test(before) && ' '}
             <StandardWords
               text={text.trim()}
               shown={shown}
               kind={kind === rowKind ? undefined : kind}
             />
-            {!/^[.,:;)]/.test(after) && ' '}
+            {!/^[\s.,:;)]/.test(after) && ' '}
           </React.Fragment>
         );
       })}

@@ -45,3 +45,14 @@ it.each([
   const letters = (text: string) => text.replace(/[\s.,:;]/g, '');
   expect(letters(read.textContent ?? '')).toContain(letters(message));
 });
+
+it('leaves the stored sentence whole around a word that is seen', () => {
+  render(
+    <CampaignLogRow
+      entry={{ category: 'technical', message: 'Rook set ready by the GM.' }}
+    />,
+  );
+  expect(screen.getByTitle('Rook set ready by the GM.').textContent).toContain(
+    'Rook set ready by the GM.',
+  );
+});
