@@ -4,7 +4,7 @@
  * our own importer finds the same item under that name.
  */
 
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { mapFamilyState } from '@/services/units/unitLoaderService/unitLoader';
