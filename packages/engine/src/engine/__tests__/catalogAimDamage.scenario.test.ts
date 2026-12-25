@@ -11,14 +11,6 @@ import type {
 import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { GameEventType } from '@/types/gameplay';
-import {
-  buildWeaponAttackAttackerToHitState,
-  buildWeaponAttackTargetToHitState,
-} from '@/utils/gameplay/toHit';
-import {
-  buildToHitForecast,
-  weaponToForecastInput,
-} from '@/utils/gameplay/toHit/forecast';
 
 import { toAIUnitState } from '../GameEngine.helpers';
 import {
@@ -26,6 +18,7 @@ import {
   catalogUnitFiles,
   readCatalogUnit,
 } from './catalogBattle';
+import { composerPreview } from './composerPreview';
 import { loseSystem } from './damagedUnit';
 
 const files = ['battlemechs', 'vehicles'].flatMap(catalogUnitFiles);
@@ -56,12 +49,7 @@ function damagedShot(name: string, mount: string, hits: readonly Hit[]) {
   const { units } = battle.session.getSession().currentState;
   const attacker = units[battle.attacker.id];
   const target = units[battle.target.id];
-  const [preview] = buildToHitForecast(
-    buildWeaponAttackAttackerToHitState(attacker, 4, weapon),
-    buildWeaponAttackTargetToHitState(target, false),
-    [weaponToForecastInput(weapon)],
-    3,
-  );
+  const preview = composerPreview(battle, weapon);
   const computer = estimateAIAttackToHit(
     toAIUnitState(attacker, battle.attacker.weapons, 4),
     toAIUnitState(target, battle.target.weapons, 4),
@@ -81,7 +69,7 @@ function damagedShot(name: string, mount: string, hits: readonly Hit[]) {
       answer?.type === GameEventType.AttackDeclared
         ? (answer.payload as IAttackDeclaredPayload).toHitNumber
         : (answer?.payload as IAttackInvalidPayload).details,
-    preview: preview.hitProbability === 0 ? 'impossible' : preview.finalToHit,
+    preview: preview.toHit,
     computer: computer.impossible ? 'impossible' : computer.finalToHit,
   };
 }
