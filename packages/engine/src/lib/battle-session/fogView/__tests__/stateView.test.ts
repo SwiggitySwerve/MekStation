@@ -203,7 +203,10 @@ describe('what lies on the map', () => {
   const demolitionCharges = [GameSide.Player, GameSide.Opponent].map(
     (side) => ({ hex: { q: 1, r: 1 }, side, damage: 10 }),
   );
-  const state = (audience: GameSide | 'watcher', limbs: object = limbsInHex) =>
+  const state = (
+    audience: GameSide | 'watcher',
+    limbs: Readonly<Record<string, number>> = limbsInHex,
+  ) =>
     buildFogView({
       opening,
       session: {
