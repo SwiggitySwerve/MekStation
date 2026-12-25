@@ -20,7 +20,7 @@ import {
 const root = new URL('../', import.meta.url);
 const catalog = new URL('../public/data/equipment/official/', root);
 const output = new URL(
-  '../packages/play/src/lib/campaign/acquisition/partTechnology.json',
+  '../packages/engine/src/utils/construction/partTechnology.json',
   root,
 );
 /** TechAdvancement.java:95: an approximate year is this much kinder. */

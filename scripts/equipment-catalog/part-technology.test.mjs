@@ -45,7 +45,7 @@ test('the committed table is of the pinned revision and rates every part', () =>
   const table = JSON.parse(
     readFileSync(
       new URL(
-        '../../packages/play/src/lib/campaign/acquisition/partTechnology.json',
+        '../../packages/engine/src/utils/construction/partTechnology.json',
         import.meta.url,
       ),
       'utf8',
