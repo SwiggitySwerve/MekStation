@@ -178,7 +178,11 @@ export default function AcquisitionsPage(): React.ReactElement {
           }
           nextSearchOf={(request) =>
             campaign.options.useAcquisitionSystem
-              ? nextSearchDate(request, campaign.options.partSearchWaitDays)
+              ? nextSearchDate(
+                  request,
+                  campaign.currentDate,
+                  campaign.options.partSearchWaitDays,
+                )
               : undefined
           }
         />

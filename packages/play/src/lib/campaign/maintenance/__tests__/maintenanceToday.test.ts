@@ -57,7 +57,7 @@ function charged(campaign: ICampaign): number {
   expect(
     selectDailyCostProjection(campaign, [], new Map()).perDay.find(
       ({ id }) => id === 'maintenance',
-    )?.amount,
+    )?.amount ?? 0,
   ).toBe(maintenance.amount);
   expect(maintenanceToday(campaign).costOf(['unit'], 1)).toBe(
     maintenance.amount,

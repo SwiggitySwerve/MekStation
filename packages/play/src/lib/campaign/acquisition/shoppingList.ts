@@ -72,14 +72,18 @@ export function createAcquisitionRequest(
 /** A wait of 0 days means the next day, not twice on one day. */
 const searchWait = (days: number): number => Math.max(1, days);
 
-/** The day an order that was not found is searched for again. */
+/**
+ * The day an order that was not found is searched for again: `today` when its
+ * day has passed without anyone getting to it.
+ */
 export function nextSearchDate(
   { lastAttemptDate }: Pick<IAcquisitionRequest, 'lastAttemptDate'>,
+  today: Date,
   waitDays: number = ACQUISITION_RETRY_WAIT_DAYS,
 ): Date | undefined {
-  return lastAttemptDate
-    ? addCampaignDays(new Date(lastAttemptDate), searchWait(waitDays))
-    : undefined;
+  if (!lastAttemptDate) return undefined;
+  const due = addCampaignDays(new Date(lastAttemptDate), searchWait(waitDays));
+  return due < today ? today : due;
 }
 
 export function canAttemptAcquisition(
