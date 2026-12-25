@@ -490,6 +490,9 @@ export interface IUnitGameState {
     /** It found hidden mines on its way. */
     readonly probe?: true;
   };
+  /** Its cut-short move did not earn the road bonus, so no later one this turn
+   * gets it (`movement/roadBonus.ts`). */
+  readonly roadBonusLost?: true;
   /**
    * MP the unit's movement spent this turn and the turn before. Kept only for
    * a unit with the Poor Performance quirk.
