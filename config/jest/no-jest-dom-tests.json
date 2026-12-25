@@ -884,6 +884,7 @@
   "packages/engine/src/simulation/__tests__/simulation.test.ts",
   "packages/engine/src/simulation/__tests__/simulationDeployment.test.ts",
   "packages/engine/src/simulation/__tests__/simulationRunner.test.ts",
+  "packages/engine/src/simulation/__tests__/swarm-pilot-skills-batch.test.ts",
   "packages/engine/src/simulation/__tests__/swarm-pilot-skills.test.ts",
   "packages/engine/src/simulation/__tests__/swarm-smoke.test.ts",
   "packages/engine/src/simulation/__tests__/swarm-throughput.test.ts",

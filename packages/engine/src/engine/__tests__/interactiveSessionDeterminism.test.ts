@@ -77,10 +77,8 @@ import { createMinimalGrid } from '../GameEngine.helpers';
 
 const DEFAULT_MAP_RADIUS = 6;
 const DEFAULT_TURN_LIMIT = 8;
-// 6 phases/turn * TURN_LIMIT, plus generous headroom (matches the ratio
-// used by `interactiveSessionRecoveryDeterminism.test.ts`'s
-// `CONTINUATION_SAFETY_BOUND`) so a legitimately slow-to-resolve battle
-// isn't mistaken for a hung driver.
+// 6 phases/turn * TURN_LIMIT, plus generous headroom so a legitimately
+// slow-to-resolve battle isn't mistaken for a hung driver.
 const DEFAULT_SAFETY_BOUND = 100;
 
 const HEAT_MAP_RADIUS = 6;
@@ -201,8 +199,7 @@ function createFireGrid(radius: number): IHexGrid {
  * Drive a fresh spectator-mode interactive session (bot AI on both
  * sides) to completion, bounded by `safetyBound` phase-advances so a
  * genuinely hung driver fails loudly instead of timing out the whole
- * suite. Mirrors `interactiveSessionRecoveryDeterminism.test.ts`'s
- * driver.
+ * suite.
  */
 function driveSpectatorSessionToCompletion(
   session: InteractiveSession,
@@ -236,11 +233,7 @@ function driveSpectatorSessionToCompletion(
  * phase, type, actorId, visibility, side, and every roll-bearing payload
  * — stays in scope, matching R3's "generated-id fields ONLY" scope; this
  * is a peer of the already-stripped event `id`, not a new category.
- * `interactiveSessionRecoveryDeterminism.test.ts` (task 2.3) does not
- * need this extra field because it recovers ONE persisted session twice
- * — same `session.id`/`gameId` both times — so its narrower normalizer
- * was correct for that seam; this fixture's two-independent-sessions
- * shape needs the broader one.
+ * Two independent sessions differ in it.
  */
 function normalizeEventsForComparison(
   events: readonly IGameEvent[],

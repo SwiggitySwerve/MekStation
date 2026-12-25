@@ -346,7 +346,7 @@ test('pre-install Guard tests run without the repository dependency installation
     );
     assert.match(
       result.stdout,
-      /ok \d+ - a run without the aggregator job is reported as failed/,
+      /ok \d+ - only the exact required check name counts/,
     );
   } finally {
     fs.rmSync(fixture, { recursive: true, force: true });
