@@ -183,9 +183,13 @@ describe('a tired crew in battle', () => {
     expect(status(12)).toEqual(['Crew Fatigued: +1 piloting and to hit']);
   });
 
-  it('counts the rounds of a late unit from its arrival', () => {
+  /** The rounds of 5, 7, 8, 12 and 13 in which a unit arriving on 5 is tired. */
+  const tiredRounds = (fromArrival?: true): number[] => {
     const waiting = weaponPhase(
-      battle({ crewFatigue: { points: 9 }, arrivesOnTurn: 5 }),
+      battle({
+        crewFatigue: { points: 9, ...(fromArrival && { fromArrival }) },
+        arrivesOnTurn: 5,
+      }),
       5,
     );
     const arrived = appendEvent(waiting, {
@@ -200,14 +204,20 @@ describe('a tired crew in battle', () => {
         turn: 5,
       },
     });
-    const status = (turn: number) =>
+    return [5, 7, 8, 12, 13].filter((turn) =>
       unitSystemStatus(
         weaponPhase(arrived, turn).currentState.units.player,
-      ).filter((line) => line.startsWith('Crew Fatigued'));
+      ).some((line) => line.startsWith('Crew Fatigued')),
+    );
+  };
+
+  it('counts the rounds of a late unit from its arrival', () => {
     // The round it arrives in does not count, so round 13 is its eighth.
-    expect(status(5)).toEqual([]);
-    expect(status(12)).toEqual([]);
-    expect(status(13)).toEqual(['Crew Fatigued: +1 piloting']);
+    expect(tiredRounds(true)).toEqual([13]);
+  });
+
+  it('goes on counting from round 1 in a battle recorded without the mark', () => {
+    expect(tiredRounds()).toEqual([8, 12, 13]);
   });
 
   it('never tires a crew without the number', () => {
