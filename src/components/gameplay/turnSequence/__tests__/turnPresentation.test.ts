@@ -190,7 +190,7 @@ describe('turnStage', () => {
     [GamePhase.WeaponAttack, 'Shooting'],
     [GamePhase.PhysicalAttack, 'Melee'],
     [GamePhase.Heat, 'Heat'],
-    [GamePhase.End, 'End of turn'],
+    [GamePhase.End, 'End of Turn'],
   ])('names %s as %s on the turn strip', (phase, name) => {
     expect(turnStage(state(phase, [], { turnEvents: [] }))).toBe(name);
   });
@@ -314,6 +314,7 @@ describe('while units name their ghost targets', () => {
       activeUnitId: 'u0',
       available: true,
       advance: undefined,
+      commandedBy: () => undefined,
       onPass: () => {},
       hasMeleeOption: () => false,
       isHidden: () => false,

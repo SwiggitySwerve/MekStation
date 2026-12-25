@@ -501,8 +501,8 @@ export function buildLedgerModel(
   }
   const projectedHeat = Math.max(
     0,
-    // Movement heat is already included in the runtime unit heat.
     (context.unit?.heat ?? 0) +
+      context.movementHeat +
       standing +
       totals.weaponHeat -
       combatComputerCooling(

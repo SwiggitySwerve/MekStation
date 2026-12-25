@@ -63,13 +63,14 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { closedToGmCorrections } from '@/utils/gameplay/gmCorrectionRules';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { ICommandRejectionAuditPort } from './audit/CommandRejectionAudit';
 import type { MatchViewerHead } from './matchViewerHead';
 
-import { leadsFoggedMatch } from './fogFrames';
+import { hostsAsWatcher, leadsFoggedMatch } from './fogFrames';
 import { awaitsLaunch } from './lobby/lobbyPresence';
 import { markMatchCompleted } from './matchCompletion';
 import { admitMatchIntent } from './matchIntentIdentity';
@@ -618,7 +619,8 @@ async function refuseUnauthorizedCommand(
  * Refuses a command the caller may not give: an order for a unit someone
  * else commands, a concession or result claim for a side they do not play on,
  * a ruling by anyone but the host, and a phase advance from a caller who
- * commands no unit. Only the host corrects the battle, on either side. A
+ * commands no unit. Only the host corrects the battle, on either side, also a
+ * host who only watches. A
  * mission is conceded only by
  * its host; elsewhere not while a teammate still fights. Before the launch
  * every battle command is refused.
@@ -646,7 +648,7 @@ async function refuseForeignUnitCommand(
   if (verifiedPrincipalId === SERVER_INTERNAL_INTENT_CALLER) return null;
   const { intent } = envelope;
   const session = ctx.session.getSession();
-  const { units } = session.currentState;
+  const units = battleUnits(session.currentState);
   const refuse = (diagnostic: string, shown?: string) =>
     // Match unknown-unit and engine refusals: ownership must not reveal a hidden unit's existence.
     rejectCommand(ctx, envelope, viewer, 'INVALID_INTENT', diagnostic, shown);
@@ -656,8 +658,12 @@ async function refuseForeignUnitCommand(
   if (intent.kind === 'GmCorrection') {
     if (verifiedPrincipalId !== meta.hostPlayerId)
       return refuse('not-host', 'Only the host can correct the battle.');
+    // Refusals name hidden things, so with hidden information only a host who
+    // holds no side at this moment may ask.
     const closed = closedToGmCorrections(session);
-    return closed ? refuse('hidden-information', closed) : null;
+    return closed && !leadsFoggedMatch(meta, verifiedPrincipalId)
+      ? refuse('hidden-information', closed)
+      : null;
   }
   if (intent.kind === 'RevealUnit')
     return leadsFoggedMatch(meta, verifiedPrincipalId)
@@ -665,7 +671,11 @@ async function refuseForeignUnitCommand(
       : refuse('not-game-master');
 
   const actorUnitId = readActorUnitId(intent);
-  const unitSide = actorUnitId === null ? undefined : units[actorUnitId]?.side;
+  // A unit still on its way takes no other order.
+  const orderable =
+    intent.kind === 'ChooseArrivalHex' ? units : session.currentState.units;
+  const unitSide =
+    actorUnitId === null ? undefined : orderable[actorUnitId]?.side;
   if (actorUnitId !== null && unitSide === undefined)
     return refuse('unit-unavailable');
   if (
@@ -738,12 +748,27 @@ async function refuseForeignUnitCommand(
   }
 
   if (coopCampaign || actorUnitId === null) return null;
-  const allowed =
-    mayCommandUnit(owners, units, actorUnitId, verifiedPrincipalId) ??
-    (!coopMission &&
-      (callerSides.length === 0 ||
-        (unitSide !== undefined && callerSides.includes(unitSide))));
-  return allowed ? null : refuse('unit-not-owned');
+  const mayOrder = (unitId: string): boolean => {
+    const side = units[unitId]?.side;
+    return (
+      mayCommandUnit(owners, units, unitId, verifiedPrincipalId) ??
+      (!coopMission &&
+        (callerSides.length === 0 ||
+          (side !== undefined && callerSides.includes(side))))
+    );
+  };
+  // Getting on is an order to the infantry too: each player commands only
+  // their own units, or those they stand in for. MegaMek differs, any unit of
+  // the side gets on (MoveStep.java:3876, Entity.java:10103). Getting off is
+  // the vehicle's alone: a teammate's platoon that a stand-in took aboard must
+  // get out.
+  const boarding =
+    intent.kind === 'Move' && intent.cargo?.kind === 'load'
+      ? intent.cargo.unitIds
+      : [];
+  return [actorUnitId, ...boarding].every(mayOrder)
+    ? null
+    : refuse('unit-not-owned');
 }
 
 /** Whether a person plays the other side, and so can agree to a claim. */
@@ -762,7 +787,8 @@ function otherSideCanAnswer(
 
 /**
  * Reject an intent that originates from a
- * `kind: 'spectator'` seat, except that a game master may reveal a unit.
+ * `kind: 'spectator'` seat, except that a host who watches may reveal a unit
+ * and correct the battle.
  * Returns the broadcast `Error` list when the
  * envelope's `playerId` occupies a spectator seat, or `null` when the
  * player is a participant (or seat metadata is unavailable, in which
@@ -777,19 +803,21 @@ async function rejectSpectatorIntent(
   envelope: IIntent,
 ): Promise<readonly IServerMessage[] | null> {
   let seats: readonly IMatchSeat[];
-  let mayReveal: boolean;
+  let mayRule: boolean;
   try {
     const meta = await ctx.store.getMatchMeta(ctx.matchId);
     seats = meta.seats ?? [];
-    mayReveal =
-      envelope.intent.kind === 'RevealUnit' &&
-      leadsFoggedMatch(meta, envelope.playerId);
+    // Whether it may be done in this battle is asked with the order's kind.
+    mayRule =
+      (envelope.intent.kind === 'RevealUnit' ||
+        envelope.intent.kind === 'GmCorrection') &&
+      hostsAsWatcher(meta, envelope.playerId);
   } catch {
     // No seat metadata — cannot classify the player. Fall through to
     // the normal intent path rather than blocking a legitimate intent.
     return null;
   }
-  if (!isSpectatorPlayer(seats, envelope.playerId) || mayReveal) {
+  if (!isSpectatorPlayer(seats, envelope.playerId) || mayRule) {
     return null;
   }
   const err = errorMessage(

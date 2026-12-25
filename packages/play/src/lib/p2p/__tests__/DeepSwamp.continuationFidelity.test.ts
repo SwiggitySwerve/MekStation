@@ -135,6 +135,23 @@ const swampWalkHexes = swampWalkPath
   );
 
 let hexesMovedMappings = 0;
+/**
+ * The old writer added the walk's heat with the walk. A new battle adds it in
+ * the Heat phase (MegaMek 48fcb2f64 HeatResolver.java:503).
+ */
+const swampWalkHeated = old.session.events.findIndex(
+  (event) =>
+    event.type === GameEventType.HeatGenerated &&
+    event.turn === swampWalk.turn &&
+    event.actorId === swampWalk.actorId,
+);
+function mapWalkHeatWaits(wanted: IGameState, eventCount: number): void {
+  if (eventCount <= swampWalkIndex || eventCount > swampWalkHeated) return;
+  const walker = wanted.units[swampWalkPayload.unitId];
+  expect(walker.heat).toBe(swampWalkPayload.heatGenerated);
+  Reflect.set(walker, 'heat', 0);
+}
+
 function mapInteractiveHexesMoved(
   state: IGameState,
   eventCount: number,
@@ -239,6 +256,8 @@ const launchFacts: Record<string, Partial<IGameUnit>> = {
 // A fact the design lacks is left out now. The old writer stored `undefined`.
 const omittedFacts = [
   'isQuad',
+  // Nothing ever set it, and nothing writes it any more.
+  'isPassenger',
   'weaponQuirks',
   'initiativeEquipment',
   'c3Equipment',
@@ -549,19 +568,23 @@ it('preserves all four interactive swamp draws and replays every later turn', as
         deserialize(serialize(expectedRules.values)),
       );
       // A new battle loses both armor arcs with a torso, counts a melee hit once
-      // in its phase and meets mines on the way; the old log had none of these.
+      // in its phase, meets mines on the way and adds a move's heat in the Heat
+      // phase; the old log had none of these.
       expect(mapped.state).not.toHaveProperty('wholeTorsoLoss');
       expect(mapped.state).not.toHaveProperty('meleeDamageOnce');
       expect(mapped.state).not.toHaveProperty('minesMetOnTheWay');
+      expect(mapped.state).not.toHaveProperty('movementHeatWaits');
       Reflect.set(mapped.state, 'wholeTorsoLoss', true);
       Reflect.set(mapped.state, 'meleeDamageOnce', true);
       Reflect.set(mapped.state, 'minesMetOnTheWay', true);
+      Reflect.set(mapped.state, 'movementHeatWaits', true);
       expect(mapped.count).toBe(journalPendingCount(expected.eventsAfter));
       const wanted = mapInteractiveHexesMoved(
         mapped.state,
         expected.eventsAfter,
       );
       if (ahead) mapBogDownRolledOnTheWalk(wanted, session.getState());
+      mapWalkHeatWaits(wanted, expected.eventsAfter);
       expect(
         isDeepStrictEqual(wanted, deserialize(serialize(session.getState()))),
       ).toBe(true);
@@ -682,7 +705,7 @@ it('preserves all four interactive swamp draws and replays every later turn', as
           : source.phase,
     };
   });
-  // Only the producer stamp, its verified rule selection, the torso, melee and mine rules and
+  // Only the producer stamp, its verified rule selection, the torso, melee, mine and heat rules and
   // the units' construction facts are new.
   const stripped = JSON.parse(JSON.stringify(events)) as typeof events;
   const opening = stripped[0].payload as IGameCreatedPayload;
@@ -691,10 +714,12 @@ it('preserves all four interactive swamp draws and replays every later turn', as
   expect(opening.wholeTorsoLoss).toBe(true);
   expect(opening.meleeDamageOnce).toBe(true);
   expect(opening.minesMetOnTheWay).toBe(true);
+  expect(opening.movementHeatWaits).toBe(true);
   Reflect.deleteProperty(opening, 'replayFidelityVersion');
   Reflect.deleteProperty(opening, 'wholeTorsoLoss');
   Reflect.deleteProperty(opening, 'meleeDamageOnce');
   Reflect.deleteProperty(opening, 'minesMetOnTheWay');
+  Reflect.deleteProperty(opening, 'movementHeatWaits');
   Reflect.deleteProperty(opening.config, 'houseRules');
   for (const unit of opening.units) {
     expect(unit).toMatchObject(launchFacts[unit.id]);

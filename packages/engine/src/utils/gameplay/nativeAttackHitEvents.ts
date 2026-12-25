@@ -25,14 +25,12 @@ import {
 import { groundedDropshipTarget } from './aerospace/groundedDropshipTarget';
 import { calledFacing } from './calledShots';
 import { type D6Roller, type DiceRoller, roll2d6 } from './diceTypes';
+import { firingArcToString } from './firingArc';
 import {
   emitAerospaceAttackHit,
   emitAerospaceDamage,
 } from './gameSessionAerospaceAttackResolution';
-import {
-  buildUnitDestroyedEventOnce,
-  firingArcToString,
-} from './gameSessionAttackResolutionHelpers';
+import { buildUnitDestroyedEventOnce } from './gameSessionAttackResolutionHelpers';
 import { emitProtoMechAttackHit } from './gameSessionProtoMechAttackResolution';
 import {
   emitPlatoonAttackHit,
@@ -67,6 +65,8 @@ export interface INativeAttackHit {
   readonly physical?: boolean;
   /** A gas cloud, which open ground does not double on a platoon. */
   readonly gas?: boolean;
+  /** Inside a vehicle: no open ground, but the air counts. */
+  readonly aboard?: boolean;
   /**
    * A blast, which harms a platoon twice as much and every trooper of a squad.
    * It finds a platoon in the open always, or as the ground has it.
@@ -263,6 +263,7 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly grid?: IHexGrid;
   readonly lance?: boolean;
   readonly gas?: boolean;
+  readonly aboard?: boolean;
   readonly fromFront?: boolean;
   readonly areaEffect?: INativeAttackHit['areaEffect'];
   readonly destroysRotor?: boolean;

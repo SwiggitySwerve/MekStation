@@ -1,6 +1,6 @@
 import { GamePhase, type IUnitGameState } from '@/types/gameplay';
 
-import { aircraftSitsOut } from './aerospace/flightState';
+import { aircraftSitsOut } from './aerospace/flightStatus';
 import { swarmSitsOutPhase } from './battlearmor/swarm';
 import { chainWhipSitsOutPhase } from './chainWhipHold';
 import { demolitionSitsOutPhase } from './demolitionState';
@@ -18,7 +18,8 @@ export type UnitExitReason = 'ejected' | 'retreated';
  * - `onField`: still in the fight (not destroyed, retreated or ejected).
  *   Targeting and side-survival checks use this.
  * - `crewActive`: on the field with a pilot who is not unconscious.
- * - `canAct`: crew active and the unit is not shut down. Action queues use this.
+ * - `canAct`: crew active, not shut down and not off its host this turn
+ *   (Entity.java:2297). Action queues use this.
  */
 interface IUnitOperability {
   readonly exitReason: UnitExitReason | null;
@@ -93,7 +94,7 @@ export function getUnitOperability(unit: IUnitGameState): IUnitOperability {
     exitReason: standing.kind === 'exited' ? standing.reason : null,
     onField,
     crewActive,
-    canAct: crewActive && !shutdown,
+    canAct: crewActive && !shutdown && !unit.cameOffHost,
   };
 }
 
@@ -114,6 +115,7 @@ export function isPhaseActivationEligible(
     !unit.hasRetreated &&
     !unit.hasEjected &&
     unit.pilotConscious &&
+    !unit.cameOffHost &&
     // Clearing a jam takes the unit's fire and its physical attack
     // (TWRulesWeapons.java:55, TWRulesGame.java:72-77).
     !(

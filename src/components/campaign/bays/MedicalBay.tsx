@@ -1,7 +1,7 @@
 /**
  * Medical Bay
  *
- * The injured-pilot list (CP2a — `add-campaign-bay-ui`, design D4).
+ * The injured-pilot list.
  * Renders `ICampaignInventory.medicalBay` — each injured pilot's injury
  * level, days-to-recover, and recovery status.
  *
@@ -18,6 +18,7 @@ import type { IMedicalBayItem } from '@/types/campaign/CampaignInventory';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, buttonClasses, EmptyState } from '@/components/ui';
 
 const INJURY_VARIANT = {
@@ -100,7 +101,7 @@ export interface MedicalBayProps {
 
 /**
  * The Medical Bay page body — the injured-pilot list. Renders an empty
- * state when no pilots are injured (design D7 — empty, not error). A
+ * state when no pilots are injured (empty, not an error). A
  * recovery-copy note makes clear healing happens on day advancement.
  */
 export function MedicalBay({
@@ -145,9 +146,13 @@ export function MedicalBay({
       title="Patients"
       data-testid="medical-bay-list"
       note={
-        <p data-testid="medical-bay-recovery-note">
-          {healing} Advance the day to progress recovery.
-        </p>
+        <>
+          <p data-testid="medical-bay-recovery-note">
+            {healing}
+            <HostOnly> Advance the day to progress recovery.</HostOnly>
+          </p>
+          <HostOnly to="choose doctors and order surgery" />
+        </>
       }
     >
       <ul className="space-y-2">

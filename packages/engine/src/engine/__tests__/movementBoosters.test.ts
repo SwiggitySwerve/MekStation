@@ -34,6 +34,8 @@ import { InteractiveSession } from '../InteractiveSession';
 const MECHS = 'battlemechs/';
 /** Walk 8, MASC. */
 const MERCURY = `${MECHS}2-star-league/advanced/Mercury MCY-99.json`;
+/** MASC, and Endo Steel in the last two slots of each leg. */
+const HERMES = `${MECHS}2-star-league/advanced/Hermes HER-1Sb.json`;
 /** Walk 5, Supercharger. */
 const HACHIWARA = `${MECHS}4-clan-invasion/standard/Hachiwara HCA-3T.json`;
 /** Walk 5, both. */
@@ -289,6 +291,16 @@ it('hurts both legs when MASC fails, and lets the unit plot again', () => {
   const second = move(session, 12);
   expect(checks(second)).toEqual([]);
   expect(moved(second)).toBe(true);
+});
+
+it('hurts a working part of each leg, never its Endo Steel', () => {
+  // In each leg the first pair finds Endo Steel and the next one an actuator.
+  const session = battle(HERMES, [1, 1, 1, 5, 1, 1, 1, 6, 1, 2]);
+  session.activateMovementEnhancement('p', 'MASC');
+  const { walkMP } = session.getMovementCapability('p')!;
+  expect(
+    criticals(move(session, walkMP * 2)).map((hit) => hit.componentName),
+  ).toEqual(['Hip', 'Upper Leg Actuator']);
 });
 
 it('destroys a Supercharger that fails, with the engine hits it rolled', () => {

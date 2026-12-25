@@ -9,7 +9,10 @@ import type {
   IGameUnit,
   IUnitGameState,
 } from '@/types/gameplay';
-import type { IUnitArrivedPayload } from '@/types/gameplay/GameSessionStatusEvents';
+import type {
+  IArrivalHexChosenPayload,
+  IUnitArrivedPayload,
+} from '@/types/gameplay/GameSessionStatusEvents';
 
 /** Splits the opening's units into those on the board and those still coming. */
 export function holdReinforcements(
@@ -34,6 +37,32 @@ export function holdReinforcements(
   };
 }
 
+type Roster = Pick<IGameState, 'units' | 'reinforcements' | 'passengers'>;
+
+/** A unit of the battle: on the board, aboard another or still on its way. */
+export const battleUnit = (
+  { units, reinforcements, passengers }: Roster,
+  unitId: string,
+): IUnitGameState | undefined =>
+  units[unitId] ?? passengers?.[unitId]?.unit ?? reinforcements?.[unitId]?.unit;
+
+/** Every unit of the battle, also those aboard another and on their way. */
+export function battleUnits({
+  units,
+  reinforcements,
+  passengers,
+}: Roster): IGameState['units'] {
+  if (!reinforcements && !passengers) return units;
+  return {
+    ...units,
+    ...Object.fromEntries(
+      Object.entries({ ...passengers, ...reinforcements }).map(
+        ([id, { unit }]) => [id, unit],
+      ),
+    ),
+  };
+}
+
 /**
  * Whether a side still has units coming. It is not beaten until they have
  * fought: MegaMek counts undeployed units as alive (`Game.java:777-789`).
@@ -47,7 +76,28 @@ export function hasReinforcementsComing(
   );
 }
 
-/** Puts an arriving unit on the board as it was held. */
+/** Keeps the hex with the unit until it arrives; null forgets it. */
+export function applyArrivalHexChosen(
+  state: IGameState,
+  { unitId, hex }: IArrivalHexChosenPayload,
+): IGameState {
+  const held = state.reinforcements?.[unitId];
+  if (!held) return state;
+  const { hex: _former, ...rest } = held;
+  return {
+    ...state,
+    reinforcements: {
+      ...state.reinforcements,
+      [unitId]: hex ? { ...rest, hex } : rest,
+    },
+  };
+}
+
+/**
+ * Puts an arriving unit on the board as it was held. With `fromArrival` its
+ * crew's fatigue counts from the next round: MegaMek counts at the start of a
+ * round, and only units on the map (Entity.java:8224).
+ */
 export function applyUnitArrived(
   state: IGameState,
   { unitId, position, facing }: IUnitArrivedPayload,
@@ -56,9 +106,18 @@ export function applyUnitArrived(
   if (!held) return state;
   const { [unitId]: _arrived, ...waiting } = state.reinforcements ?? {};
   const { reinforcements: _held, ...rest } = state;
+  const { crewFatigue } = held.unit;
+  const unit: IUnitGameState = {
+    ...held.unit,
+    ...(crewFatigue?.fromArrival && {
+      crewFatigue: { ...crewFatigue, round: 0 },
+    }),
+    position,
+    facing,
+  };
   return {
     ...rest,
-    units: { ...state.units, [unitId]: { ...held.unit, position, facing } },
+    units: { ...state.units, [unitId]: unit },
     ...(Object.keys(waiting).length > 0 ? { reinforcements: waiting } : {}),
   };
 }

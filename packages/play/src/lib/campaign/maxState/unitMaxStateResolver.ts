@@ -26,9 +26,15 @@ import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 
 import { adaptAssignedConstruction } from '@/engine/adapters/adaptAssignedDesign';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import {
+  lacksSeats,
+  rememberSeats,
+  withSeatsAsSaved,
+} from '@/lib/campaign/personnel/knownSeats';
 import { isVehicleTrade } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   designCrewSize,
+  designSeats,
   loadCrewCatalog,
 } from '@/lib/campaign/personnel/vehicleCrewSize';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
@@ -47,7 +53,13 @@ import { logger } from '@/utils/logger';
 
 import { mountedPartsOf } from '../maintenance/maintenanceParts';
 import { crewTradeOf } from '../personnel/crewTrade';
+import { rememberSpares, sparesOf, withSparesAsSaved } from './knownSpares';
 import { readUnitDesign } from './readUnitDesign';
+import {
+  lacksSplitWeapons,
+  rememberSplitWeapons,
+  sameSplitWeapons,
+} from './splitWeapons';
 import { facilitiesOf, lacksFacilities } from './unitFacilities';
 import { unitNewPrice } from './unitNewPrice';
 
@@ -129,6 +141,8 @@ export function unitMaxStateFromAdapted(
     | 'newPrice'
     | 'crewRole'
     | 'crewSize'
+    | 'mechCrew'
+    | 'vesselCrew'
     | 'fieldKitchens'
     | 'mashTheatres'
   > = {},
@@ -143,7 +157,7 @@ export function unitMaxStateFromAdapted(
       ? vehicleInit.originalCruiseMP
       : undefined;
   const safeThrust = aerospaceInit?.safeThrust;
-  return {
+  const limits: IUnitMaxState = {
     unitId,
     ...provenance,
     ...(quirks.length > 0 ? { maintenanceQuirks: quirks } : {}),
@@ -155,6 +169,8 @@ export function unitMaxStateFromAdapted(
     maxAmmoPerBin,
     ...(mountedParts.length > 0 ? { mountedParts } : {}),
   };
+  rememberSplitWeapons(limits, adapted);
+  return limits;
 }
 
 /** What the campaign reads from the raw design next to its limits. */
@@ -162,15 +178,24 @@ export function designFacts(
   design: unknown,
 ): Pick<
   IUnitMaxState,
-  'newPrice' | 'crewRole' | 'crewSize' | 'fieldKitchens' | 'mashTheatres'
+  | 'newPrice'
+  | 'crewRole'
+  | 'crewSize'
+  | 'mechCrew'
+  | 'vesselCrew'
+  | 'fieldKitchens'
+  | 'mashTheatres'
 > {
   const newPrice = unitNewPrice(design);
   const crewRole = crewTradeOf(design);
   const crewSize = designCrewSize(design);
+  const { mechCrew, vesselCrew } = designSeats(design);
   return {
     ...(newPrice && { newPrice }),
     ...(crewRole && { crewRole }),
     ...(crewSize && { crewSize }),
+    ...(mechCrew !== undefined && { mechCrew }),
+    ...(vesselCrew !== undefined && { vesselCrew }),
     ...facilitiesOf(design, crewRole),
   };
 }
@@ -272,6 +297,10 @@ async function withMissingFacts(
   limits: IUnitMaxState,
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<IUnitMaxState | null> {
+  if (lacksSplitWeapons(limits)) {
+    const read = await resolveUnitMaxState(unit, readCustom);
+    if (read) sameSplitWeapons(read, limits);
+  }
   const { unitRef, sourceVersion } = unit;
   const saved = limits.newPrice;
   const mech = saved?.priceGroup?.startsWith('mech');
@@ -286,12 +315,26 @@ async function withMissingFacts(
   const uncounted =
     isVehicleTrade(limits.crewRole) && limits.crewSize === undefined;
   const unfed = lacksFacilities(limits);
-  if (!unitRef || (priced && limits.crewRole && !uncounted && !unfed && !still))
-    return null;
+  const whole = priced && limits.crewRole && !uncounted && !unfed && !still;
+  // The server cannot read an unlinked custom design, so none is seated here.
+  const seatsUnread = unit.unitSource !== 'custom' && lacksSeats(limits);
+  const sparesUnread = mech && !sparesOf(limits);
+  if (!unitRef || (whole && !seatsUnread && !sparesUnread)) return null;
   try {
     const design = await readUnitDesign({ unitRef, sourceVersion }, readCustom);
     await loadCrewCatalog(design);
-    const { newPrice, crewRole, crewSize, ...facilities } = designFacts(design);
+    const {
+      newPrice,
+      crewRole,
+      crewSize,
+      mechCrew,
+      vesselCrew,
+      ...facilities
+    } = designFacts(design);
+    const seats = unit.unitSource === 'custom' ? {} : { mechCrew, vesselCrew };
+    rememberSeats(limits, seats);
+    rememberSpares(limits, newPrice?.spares);
+    if (whole) return null;
     const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
       newPrice ?? {};
     // Nothing new to add when neither can be read from the design.
@@ -319,16 +362,20 @@ async function withMissingFacts(
     const counted =
       lacksFacilities({ ...limits, crewRole: limits.crewRole ?? trade }) &&
       Object.keys(facilities).length > 0;
-    return price || trade || size || counted || movement
-      ? {
-          ...limits,
-          ...movement,
-          ...(price && { newPrice: price }),
-          ...(trade && { crewRole: trade }),
-          ...(size && { crewSize: size }),
-          ...(counted && facilities),
-        }
-      : null;
+    if (!price && !trade && !size && !counted && !movement) return null;
+    const next: IUnitMaxState = {
+      ...limits,
+      ...movement,
+      ...(price && { newPrice: price }),
+      ...(trade && { crewRole: trade }),
+      ...(size && { crewSize: size }),
+      ...(counted && facilities),
+    };
+    // Under what is written, so after everything a save does not get is gone.
+    const written = withSparesAsSaved(limits, next);
+    rememberSpares(written, newPrice?.spares);
+    rememberSeats(written, seats);
+    return written;
   } catch (error) {
     logger.warn('Could not read the price and trade of a campaign unit', {
       unitRef,
@@ -458,10 +505,15 @@ async function nextAssignedLimits(
     return resolveUnitMaxState(unit);
   }
   if (answer.kind === 'bound') {
-    const next = await limitsFromAssignedCopy(unit, answer);
+    const read = await limitsFromAssignedCopy(unit, answer);
+    if (!read || !limits) return read;
+    const spares = read.newPrice?.spares;
+    const next = withSeatsAsSaved(limits, withSparesAsSaved(limits, read));
+    // Under what is written: without the seats, which are gone only now.
+    rememberSpares(next, spares);
+    rememberSeats(limits, read);
     // Equal values need no write: a write on load moves the campaign head.
-    return next &&
-      limits &&
+    const same =
       limits.unitId === unit.unitId &&
       (!limits.assignedCopy ||
         (matchesAssignedMaxima(unit, limits) &&
@@ -473,6 +525,8 @@ async function nextAssignedLimits(
       next.crewRole === limits.crewRole &&
       // A size the catalog cannot give now keeps the one already saved.
       (next.crewSize === undefined || next.crewSize === limits.crewSize) &&
+      next.mechCrew === limits.mechCrew &&
+      JSON.stringify(next.vesselCrew) === JSON.stringify(limits.vesselCrew) &&
       next.fieldKitchens === limits.fieldKitchens &&
       next.mashTheatres === limits.mashTheatres &&
       // Limits saved with fewer mounted items, or none, take them on this load.
@@ -487,9 +541,11 @@ async function nextAssignedLimits(
       next.newPrice?.upkeep?.industrial ===
         limits.newPrice?.upkeep?.industrial &&
       next.newPrice?.upkeep?.infantryMotion ===
-        limits.newPrice?.upkeep?.infantryMotion
-      ? KEEP
-      : next;
+        limits.newPrice?.upkeep?.infantryMotion;
+    if (!same) return next;
+    rememberSpares(limits, spares);
+    sameSplitWeapons(read, limits);
+    return KEEP;
   }
   logger.warn('Assigned design refused; repair limits withheld', {
     unitId: unit.unitId,

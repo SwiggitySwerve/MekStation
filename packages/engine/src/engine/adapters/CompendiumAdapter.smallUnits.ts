@@ -8,6 +8,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAmmoSlotState, IGameUnit } from '@/types/gameplay';
 import type { AirTaint } from '@/types/gameplay/EnvironmentalConditions';
+import type { ITransportMass } from '@/types/gameplay/GameSessionStateTypes';
 import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
@@ -25,6 +26,7 @@ import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sour
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
+import { computeInfantryCarryingWeightFromState } from '@/utils/construction/infantry/carryingWeight';
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
@@ -33,6 +35,7 @@ import { specializationBitFor } from '@/utils/construction/infantry/libraryMappi
 import {
   infantryTemperatureProtection,
   kitAir,
+  type TemperatureProtection,
 } from '@/utils/construction/infantry/nativeArmorKits';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
 import { BOMBS } from '@/utils/gameplay/aerospace/bombs';
@@ -82,6 +85,7 @@ interface ISmallUnitConstruction {
   /** Weapons of the definition a battle cannot mount: unknown or unfireable. */
   readonly unresolvedWeapons: readonly string[];
   readonly bv: number;
+  readonly transportMass?: ITransportMass;
   /** The implants and prosthetics a platoon's troopers are built with, as
    * pilot abilities (BLKInfantryFile.java:264-271). */
   readonly abilities?: readonly string[];
@@ -284,6 +288,39 @@ export function platoonSurvivesAir(fullUnit: IFullUnit): AirTaint | undefined {
     : undefined;
 }
 
+/** The extreme temperatures a platoon can fight in; undefined for neither. */
+export function platoonTemperatures(
+  fullUnit: IFullUnit,
+): TemperatureProtection | undefined {
+  const { definition, state } = readPlatoon(fullUnit);
+  const { armorKit, effectiveArmorFlags } =
+    resolveEffectiveInfantryFacts(state);
+  const { motionType } = infantrySource.parse(definition);
+  return infantryTemperatureProtection(
+    armorKit,
+    effectiveArmorFlags.includes('spacesuit'),
+    !state.beastMount && MECHANIZED_MOTION.has(motionType.toUpperCase()),
+  );
+}
+
+/** What decides whether a platoon lives where there is no air. */
+export function platoonWithoutAir(fullUnit: IFullUnit): {
+  readonly sealedSuits: boolean;
+  /** On rotors or wings. */
+  readonly flies: boolean;
+} {
+  const { definition, state } = readPlatoon(fullUnit);
+  const { motionType } = infantrySource.parse(definition);
+  const mount = state.beastMount && parseInfantryMount(state.beastMount);
+  return {
+    sealedSuits:
+      resolveEffectiveInfantryFacts(state).effectiveArmorFlags.includes(
+        'spacesuit',
+      ),
+    flies: /vtol/i.test((mount && mount.movementMode) || motionType),
+  };
+}
+
 /**
  * A platoon's construction record, its one small arms line and its field guns.
  *
@@ -382,12 +419,6 @@ export function adaptInfantryConstruction(
       });
   }
 
-  const temperatureProtection = infantryTemperatureProtection(
-    effective.armorKit,
-    effective.effectiveArmorFlags.includes('spacesuit'),
-    !mount && MECHANIZED_MOTION.has(source.motionType.toUpperCase()),
-  );
-
   const build = {
     motion: source.motionType,
     encumberingArmor: state.armorFlags?.includes('encumberingarmor') === true,
@@ -433,7 +464,6 @@ export function adaptInfantryConstruction(
     ...(effective.effectiveArmorFlags.includes('spacesuit') && {
       sealedSuits: true,
     }),
-    ...(temperatureProtection && { temperatureProtection }),
     ...(source.equipment?.some(({ id }) => id === 'demolition-charge') && {
       demolitionCharges: true as const,
     }),
@@ -466,9 +496,12 @@ export function adaptInfantryConstruction(
       specializationBitFor(InfantrySpecialization.XCT) && { isXct: true }),
   };
 
+  const mass = computeInfantryCarryingWeightFromState(state);
+
   return {
     unitType: UnitType.INFANTRY,
     infantryInit,
+    ...(mass.available && { transportMass: mass.transport }),
     armor: { [PLATOON_LOCATION]: 0 },
     structure: { [PLATOON_LOCATION]: troopers },
     equipment,
@@ -684,6 +717,13 @@ export function adaptBattleArmorConstruction(
   return {
     unitType: UnitType.BATTLE_ARMOR,
     battleArmorInit,
+    // A ton for each trooper it was built with (BattleArmor.java:1392-1398);
+    // in an infantry bay by how it moves (PlatoonType.java:73-80).
+    transportMass: {
+      perTrooper: 0,
+      fixed: source.squadSize,
+      cubicle: load.motion === 'vtol' ? 8 : load.motion === 'jump' ? 6 : 5,
+    },
     armor: perTrooper(source.armorPerTrooper),
     structure: perTrooper(1),
     equipment,

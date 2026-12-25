@@ -65,6 +65,15 @@ function loadFailed(matchId: string, cause?: unknown): Error {
   return new Error('The match could not be loaded', { cause });
 }
 
+/** Whether a match could not be loaded because its stored JSON is broken. */
+export function isUnreadableRecord(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.cause instanceof Error &&
+    error.cause.name === 'SyntaxError'
+  );
+}
+
 /** How long a battle stays in memory with nobody connected to it. */
 export const IDLE_BATTLE_MS = 30 * 60 * 1000;
 

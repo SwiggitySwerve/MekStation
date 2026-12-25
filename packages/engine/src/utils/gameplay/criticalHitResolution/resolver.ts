@@ -16,9 +16,10 @@ import {
   applyCriticalResultToState,
   createResolutionResult,
   createResolutionState,
+  criticalHitLocation,
   getSlotsForLocation,
   type ICriticalResolutionState,
-  isSlotCriticalEffectCandidate,
+  isSlotIntact,
   markLocationSlotsDestroyed,
   markResolvedSlotDestroyed,
 } from './resolverState';
@@ -74,7 +75,17 @@ export function resolveCriticalHits(
     return resolveDestroyedHead(input, state);
   }
 
-  resolveSelectedCriticalHits(input, state, determination.critCount);
+  const location = criticalHitLocation(
+    input.manifest,
+    input.location,
+    input.edgeOptions,
+  );
+  if (location)
+    resolveSelectedCriticalHits(
+      { ...input, location },
+      state,
+      determination.critCount,
+    );
   return createResolutionResult(state, {
     locationBlownOff: false,
     headDestroyed: false,
@@ -183,7 +194,7 @@ function resolveBlownOffLocation(
     input.location,
   );
 
-  for (const slot of slots.filter(isSlotCriticalEffectCandidate)) {
+  for (const slot of slots.filter(isSlotIntact)) {
     const result = applyCriticalHitEffect(
       slot,
       input.unitId,
@@ -279,16 +290,19 @@ function hasOtherCockpitSeat(
   manifest: CriticalSlotManifest,
   location: CombatLocation,
   hit: ICriticalSlotEntry,
+  crewSeats: ICriticalRollOptions['crewSeats'],
 ): boolean {
   return (
     location === 'head' &&
     hit.componentType === 'cockpit' &&
-    (manifest.head ?? []).some(
-      (slot) =>
-        slot.componentType === 'cockpit' &&
-        slot.slotIndex !== hit.slotIndex &&
-        !slot.destroyed,
-    )
+    (manifest.head ?? [])
+      .filter((slot) => slot.componentType === 'cockpit')
+      .some(
+        (slot, seat) =>
+          slot.slotIndex !== hit.slotIndex &&
+          !slot.destroyed &&
+          crewSeats?.[seat] !== 'dead',
+      )
   );
 }
 
@@ -313,6 +327,7 @@ function resolveSelectedCriticalSlot(
         state.currentManifest,
         input.location,
         slot,
+        input.edgeOptions.crewSeats,
       ),
     },
   );

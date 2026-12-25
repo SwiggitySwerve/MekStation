@@ -99,6 +99,10 @@ export function isCampaignRequest(
   return (
     path === own ||
     path === `${own}/head` ||
+    // Who is in the session, so the guest reads who picked which force.
+    path === `/api/multiplayer/matches/${campaign.matchId}/participants` ||
+    // The battles running now; the route itself asks whether they are a member.
+    path === `/api/multiplayer/matches/${campaign.matchId}/battles` ||
     path === '/api/units/custom/combat-catalog' ||
     encounter.test(path) ||
     (match !== undefined && isCoopMissionMatchId(match))

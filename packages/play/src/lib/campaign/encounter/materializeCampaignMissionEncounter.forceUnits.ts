@@ -1,14 +1,19 @@
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
+import { type MissionArrivals, NO_ARRIVALS } from './missionArrivals';
+
 export interface AssignedForceUnit {
   readonly unitRef: string;
   readonly pilotRef?: string;
   /** The campaign roster unit this is (T1); absent for OpFor units. */
   readonly rosterUnitId?: string;
+  /** The turn it arrives; absent, it starts on the map. */
+  readonly arrivesOnTurn?: number;
 }
 
 export function rosterUnitsToForceUnits(
   rosterUnits: readonly IRosterUnitProjection[],
+  arrivals: MissionArrivals = NO_ARRIVALS,
 ): readonly AssignedForceUnit[] {
   return rosterUnits.map((unit) => {
     if (!unit.unitRef) {
@@ -16,10 +21,12 @@ export function rosterUnitsToForceUnits(
         `Roster unit ${unit.unitName} has no canonical unitRef; cannot launch.`,
       );
     }
+    const late = arrivals.get(unit.unitId);
     return {
       unitRef: unit.unitRef,
       pilotRef: unit.pilotId,
       rosterUnitId: unit.unitId,
+      ...(late && { arrivesOnTurn: late.turn }),
     };
   });
 }

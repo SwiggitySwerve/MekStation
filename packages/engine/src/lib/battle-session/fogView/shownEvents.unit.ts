@@ -31,7 +31,10 @@ import type {
   ITransferDamagePayload,
   ITrooperKilledPayload,
   ITurretLockedPayload,
+  IArrivalHexChosenPayload,
   IUnitArrivedPayload,
+  IUnitBoardedPayload,
+  IUnitGotOffPayload,
   IUnitDestroyedPayload,
   IUnitEjectedPayload,
   IUnitFellPayload,
@@ -49,6 +52,7 @@ import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 import { displacements } from './shownEvents.movement';
 import {
   COMMAND_DICE,
+  orderRule,
   subjectRule,
   partyRule,
   unitRule,
@@ -99,12 +103,38 @@ export const UNIT_RULES = {
       killerUnitId: { killer: 'contact' },
     } satisfies Record<keyof IUnitDestroyedPayload, Field>,
   ),
+  [GameEventType.ArrivalHexChosen]: orderRule({
+    unitId: 'owner',
+    hex: 'owner',
+    taken: 'owner',
+  } satisfies Record<keyof IArrivalHexChosenPayload, Field>),
   [GameEventType.UnitArrived]: unitRule({
     unitId: 'contact',
     position: 'contact',
     facing: 'contact',
     turn: 'contact',
   } satisfies Record<keyof IUnitArrivedPayload, Field>),
+  [GameEventType.UnitBoarded]: partyRule(
+    { unit: 'unitId', carrier: 'carrierId' },
+    {
+      unitId: { unit: 'contact' },
+      carrierId: { carrier: 'contact' },
+      room: { unit: 'exact' },
+      space: { unit: 'exact' },
+      turn: { unit: 'contact' },
+    } satisfies Record<keyof IUnitBoardedPayload, Field>,
+  ),
+  [GameEventType.UnitGotOff]: partyRule(
+    { unit: 'unitId', carrier: 'carrierId' },
+    {
+      unitId: { unit: 'contact' },
+      carrierId: { carrier: 'contact' },
+      position: { unit: 'contact' },
+      facing: { unit: 'contact' },
+      turn: { unit: 'contact' },
+      escapeRoll: { unit: 'exact' },
+    } satisfies Record<keyof IUnitGotOffPayload, Field>,
+  ),
   [GameEventType.UnitEjected]: unitRule({
     unitId: 'contact',
     turn: 'contact',
@@ -244,6 +274,7 @@ export const UNIT_RULES = {
       edgePointsRemaining: 'exact',
       rolls: COMMAND_DICE,
       knockedOutRoles: 'exact',
+      pilotExtraHits: 'exact',
     } satisfies Record<keyof IPilotHitPayload, Field>,
     'exact',
   ),
@@ -303,6 +334,7 @@ export const UNIT_RULES = {
       linkedCriticalWeaponId: 'exact',
       linkedCriticalWeaponName: 'exact',
       explosionDamage: 'exact',
+      cargoDamage: 'exact',
       effect: 'exact',
       destroyed: 'exact',
       clearableTurretJam: 'exact',

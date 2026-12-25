@@ -6,6 +6,7 @@ import type { IRefitOrder } from '@/types/campaign/Refit';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { refitClassLabel } from '@/lib/campaign/refit/refitClass';
 import {
   getConflictingRefitUnitIds,
@@ -18,6 +19,8 @@ interface RefitOrdersPanelProps {
   readonly orders: readonly IRefitOrder[];
   /** Each roster unit's name, by unit id. */
   readonly unitNames?: ReadonlyMap<string, string>;
+  /** The name of each running order's technician, by order id. */
+  readonly technicianNames?: ReadonlyMap<string, string>;
   readonly readOnly?: boolean;
   /** The ordered parts an order waits for before work. */
   readonly waitFor?: (orderId: string) => IRefitWait | undefined;
@@ -56,6 +59,7 @@ function whatComesBack(
 export function RefitOrdersPanel({
   orders,
   unitNames,
+  technicianNames,
   readOnly = false,
   waitFor,
   refundOf,
@@ -132,6 +136,7 @@ export function RefitOrdersPanel({
         <ul className="space-y-2">
           {openOrders.map((order) => {
             const wait = waitFor?.(order.id);
+            const technician = technicianNames?.get(order.id);
             return (
               <CampaignRow
                 key={order.id}
@@ -149,6 +154,7 @@ export function RefitOrdersPanel({
                           : 'In Progress'}
                     </span>
                     <span>{refitClassLabel(order.refitClass)}</span>
+                    {technician && <span>Technician: {technician}</span>}
                     <CampaignFact icon="clock" word="Time">
                       {order.hoursCompleted}/{order.estimatedHours}h
                     </CampaignFact>
@@ -192,7 +198,7 @@ export function RefitOrdersPanel({
                   <p className="text-text-theme-primary mt-1 text-sm">
                     Waiting for {wait.parts.join(', ')}.{' '}
                     {wait.arrivesOn
-                      ? `Everything arrives by ${wait.arrivesOn.slice(0, 10)}.`
+                      ? `Everything arrives by ${formatCampaignDate(wait.arrivesOn)}.`
                       : 'Not all of it has been found yet.'}
                   </p>
                 )}

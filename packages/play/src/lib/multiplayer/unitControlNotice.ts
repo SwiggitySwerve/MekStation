@@ -11,6 +11,7 @@ import type {
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 
 import { playerLabel } from './playerLabel';
 import { fieldCommands, type UnitOwners } from './unitCommand';
@@ -67,7 +68,8 @@ export function unitControlNotices({
   hostPlayerId,
   unitName,
 }: IUnitControlNoticeInput): readonly string[] {
-  const { units, turn, phase } = session.currentState;
+  const { turn, phase } = session.currentState;
+  const units = battleUnits(session.currentState);
   const returned = new Set(
     session.events
       .filter(

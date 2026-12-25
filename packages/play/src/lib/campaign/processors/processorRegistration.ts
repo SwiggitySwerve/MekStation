@@ -13,13 +13,15 @@ import { contractProcessor } from './contractProcessor';
 import { createDailyCostsProcessor } from './dailyCostsProcessor';
 import { factionStandingProcessor } from './factionStandingProcessor';
 import { createFinancialProcessor } from './financialProcessor';
+import { financialYearProcessor } from './financialYearProcessor';
 import { createHealingProcessor } from './healingProcessor';
 import { createInventoryProjectionProcessor } from './inventoryProjectionProcessor';
 import { createLapsedCommanderProcessor } from './lapsedCommanderProcessor';
 import {
   createContractMarketProcessor,
+  createUnitMarketProcessor,
+  crewOf,
   personnelMarketProcessor,
-  unitMarketProcessor,
 } from './marketProcessors';
 import { moraleProcessor } from './moraleProcessor';
 import { createPostBattleProcessor } from './postBattleProcessor';
@@ -83,6 +85,8 @@ export function builtinProcessors(
     contractEventsProcessor,
     createServiceProcessor(stores),
     createProfitShareProcessor(stores),
+    // Before the day's own charges, which belong to the next year.
+    financialYearProcessor,
     createDailyCostsProcessor(stores),
     // Per audit finding D-2 (2026-06-09): the role-based financial
     // processor (phase FINANCES, same as dailyCosts) was shipped and
@@ -116,7 +120,7 @@ export function builtinProcessors(
     // with no dependency on the day's other EVENTS processors.
     createVocationalTrainingProcessor(stores),
     createRandomEventsProcessor(stores),
-    unitMarketProcessor,
+    createUnitMarketProcessor(() => crewOf(stores)),
     personnelMarketProcessor,
     createContractMarketProcessor(stores),
     // Scenario generation (phase EVENTS)

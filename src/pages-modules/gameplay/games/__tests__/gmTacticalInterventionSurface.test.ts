@@ -298,7 +298,7 @@ describe('gmTacticalInterventionSurface', () => {
         }),
       ).toMatchObject({
         status: 'blocked',
-        reason: 'Damage can be corrected only on BattleMechs and vehicles.',
+        reason: 'Select a unit that has armor or troopers.',
         conflicts: [],
       });
     });

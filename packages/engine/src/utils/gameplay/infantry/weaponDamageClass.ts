@@ -6,9 +6,9 @@
  * (WeaponType.java:819, pinned 48fcb2f64). Here it is read from the weapon's
  * name, so the rules below are matched against catalog names.
  *
- * Ammunition that changes the class or the damage (flechette, fragmentation,
- * inferno) is not handled: a battle's ammo bins carry no munition of those
- * kinds, so none can be fired.
+ * Ammunition is not read here. Infernos have their own rule
+ * (`gameSessionSmallUnitResolution.ts`); a flechette or fragmentation round of a
+ * gun or launcher counts as a standard one.
  */
 
 import { weaponTypeText } from '../weaponTypeText';
@@ -125,9 +125,9 @@ const RULES: ReadonlyArray<readonly [RegExp, InfantryDamageClass]> = [
   [/^plasma cannon$/, InfantryDamageClass.PlasmaCannon],
 
   // MissileWeapon.java:70 and MekMortarWeapon.java:74, which covers rocket
-  // launchers, torpedoes, Narc and Thunderbolts too.
+  // launchers, torpedoes, Narc, Thunderbolts and air-to-air missiles too.
   [
-    /(lrm|srm|mrm|mml|atm|lrt|srt) ?\d*\b|\brl ?\d+\b|rocket ?launcher|thunderbolt|\bi?narc\b|mech mortar|fusillade|c3 remote sensor/,
+    /(lrm|srm|mrm|mml|atm|lrt|srt) ?\d*\b|\brl ?\d+\b|rocket ?launcher|thunderbolt|\bair to air\b|\bi?narc\b|mech mortar|fusillade|c3 remote sensor/,
     InfantryDamageClass.ClusterMissile,
   ],
 

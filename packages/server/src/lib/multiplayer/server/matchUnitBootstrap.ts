@@ -51,6 +51,7 @@ import {
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { battleSides, isFreeForAll } from '@/utils/gameplay/battleSides';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import {
   facingMiddle,
   freeForAllPlacements,
@@ -174,7 +175,7 @@ async function adaptBootstrapUnit(
     adaptedWithRuntimeId,
     optionalRules,
   );
-  // With campaign fatigue on, an opponent is a rested crew that tires too.
+  // With campaign fatigue on, an opponent or ally is a rested crew that tires too.
   const tired: IGameUnit = fatigue
     ? {
         ...gameUnit,
@@ -192,18 +193,23 @@ async function adaptBootstrapUnit(
           name: record.name,
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
           ...record.skills,
+          ...(record.crewSkills && { crewSkills: record.crewSkills }),
           ...record.pilotAbilities,
           ...(record.pilotToughness && {
             pilotToughness: record.pilotToughness,
           }),
           campaignCondition: battleCondition(adaptedWithRuntimeId, record),
         }
-      : { ...tired, name: entry.name ?? opponentName(entry, gameUnit) },
+      : {
+          ...tired,
+          name: entry.name ?? designName(entry, gameUnit),
+          ...(entry.playedBy && { playedBy: entry.playedBy }),
+        },
   };
 }
 
-/** A co-op mission's opponents are stored without a name. */
-function opponentName(
+/** A co-op mission's opponents and allies are stored without a name. */
+function designName(
   entry: IMatchUnitBootstrapEntry,
   { name }: IGameUnit,
 ): string {
@@ -297,12 +303,17 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
-  const { mapRadius, terrain, board } = meta.config;
-  const grid = createEncounterGrid({ radius: mapRadius, terrain, board });
+  const { mapRadius, terrain, board, mission } = meta.config;
+  const grid = createEncounterGrid({
+    radius: mapRadius,
+    terrain,
+    board,
+    mission,
+  });
   const sides = adapted.map(({ gameUnit }) => gameUnit);
   const deployRow = meta.config.fogOfWar
     ? hiddenDeployRow(mapRadius, battleSides(sides).length)
-    : undefined;
+    : convoyDeployRow(mission, mapRadius);
   // The simulation seed above is public and the same in every match, so the
   // fields take a private one, like the dice. They are drawn once: recovery
   // reads them from the stored opening.
@@ -321,8 +332,7 @@ export async function buildMatchHostBootstrapFromMeta(
     : undefined;
 
   // Each condition the match carries is its own token; a battle has them all.
-  const { crippleThreshold, forceRetreat, customObjective, mission } =
-    meta.config;
+  const { crippleThreshold, forceRetreat, customObjective } = meta.config;
   const victoryConditions = [
     ...(crippleThreshold !== undefined
       ? [crippleVictoryToken(crippleThreshold)]

@@ -20,6 +20,7 @@ import {
   type ICatalogBattle,
   type ICatalogBattleSetting,
 } from './catalogBattle';
+import { tubeCarrier } from './tubeCarrier';
 
 /** One Arrow IV launcher with standard and homing rounds. */
 const ATLAS_C3 = 'battlemechs/3-succession-wars/experimental/Atlas C 3';
@@ -78,7 +79,11 @@ function tagAndResolve(battle: ICatalogBattle, dice: readonly number[]) {
 }
 
 /** TAG marks the unit, by no gun of these battles. */
-function tagMark(log: IGameSession, targetId: string): IGameEvent {
+function tagMark(
+  log: IGameSession,
+  targetId: string,
+  attackerId = 'friend',
+): IGameEvent {
   const { turn } = log.currentState;
   return {
     ...createEventBase(
@@ -87,10 +92,10 @@ function tagMark(log: IGameSession, targetId: string): IGameEvent {
       GameEventType.DesignatorMarkerApplied,
       turn,
       GamePhase.WeaponAttack,
-      'friend',
+      attackerId,
     ),
     payload: {
-      attackerId: 'friend',
+      attackerId,
       targetId,
       weaponId: 'tag',
       marker: 'tag',
@@ -225,6 +230,32 @@ describe('homing Arrow IV', () => {
     },
   );
 
+  // ArtilleryWeaponDistantHomingHandler.java:387-392.
+  it.each([
+    ['ignores the mark of another side', ['foe'], {}],
+    [
+      'follows a mark that its own side adds to it',
+      ['foe', 'friend'],
+      { targetId: 'target' },
+    ],
+  ])('%s', (_, taggers, homing) => {
+    const battle = near({ foe: ATLAS });
+    const { session } = battle;
+    order(battle, unit(battle).position, true);
+    for (const tagger of taggers)
+      session.appendEvent(tagMark(session.getSession(), 'target', tagger));
+    battle.load([6, 6]);
+    const from = session.getSession().events.length;
+    session.advancePhase();
+    expect(shots(session.getSession().events.slice(from))).toEqual([
+      expect.objectContaining({ homing }),
+    ]);
+    session.advancePhase();
+    session.advancePhase();
+    session.advancePhase();
+    expect(unit(battle).taggedBy).toBeUndefined();
+  });
+
   it('refuses to follow a friend or a stranger', () => {
     for (const id of ['friend', 'attacker', 'nobody']) {
       const battle = near();
@@ -278,5 +309,52 @@ describe('homing Arrow IV', () => {
     expect(session.getSession().currentState.phase).not.toBe(
       GamePhase.WeaponAttack,
     );
+  });
+});
+
+// ArtilleryWeaponDistantHomingHandler.java: 10 less than the standard shell.
+describe.each([
+  ['Long Tom', 15],
+  ['Sniper', 10],
+  ['Thumper', 5],
+] as const)('a Copperhead round of the %s', (gun, damage) => {
+  const carrier = tubeCarrier(gun, 'Copperhead');
+  const battle = (setting: ICatalogBattleSetting = {}) =>
+    catalogBattle(carrier, 10, undefined, [], { friend: TAGGER, ...setting });
+
+  it(`follows the mark and does ${damage}, others in the hex take 5`, () => {
+    const fight = battle({ foe: ATLAS });
+    const aimed = unit(fight, 'foe').position;
+    order(fight, aimed, true);
+    const events = tagAndResolve(fight, [6, 6, 2, 2, 3, 4]);
+    const [drawn] = of<IAmmoConsumedPayload>(
+      events,
+      GameEventType.AmmoConsumed,
+    );
+    expect(drawn.binId).toMatch(/copperhead/i);
+    expect(shots(events)).toEqual([
+      expect.objectContaining({
+        hit: true,
+        toHitNumber: 4,
+        homing: { targetId: 'target' },
+        damage,
+      }),
+    ]);
+    expect(damageTo(events, 'target')).toBe(damage);
+    expect(damageTo(events, 'foe')).toBe(5);
+  });
+
+  it('is not drawn by a standard order, which keeps its damage', () => {
+    const fight = battle();
+    const { position } = unit(fight);
+    const shot = options(fight, position, undefined).find((one) => one.shot);
+    expect(shot?.shot?.damage).toBe(damage + 10);
+    order(fight, position);
+    const { events } = fight.fire([], []);
+    const [drawn] = of<IAmmoConsumedPayload>(
+      events,
+      GameEventType.AmmoConsumed,
+    );
+    expect(drawn.binId).not.toMatch(/copperhead/i);
   });
 });

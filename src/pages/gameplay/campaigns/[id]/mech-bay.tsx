@@ -21,8 +21,10 @@ import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssigne
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { refitWait } from '@/lib/campaign/refit/refitDelivery';
+import { refitTechnicians } from '@/lib/campaign/refit/refitTechnicians';
 import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { RentBaysButton } from '@/pages-modules/gameplay/campaigns/RentBaysButton';
 import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
 import { cancelCampaignRefitOrder } from '@/stores/campaign/campaignRefitActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
@@ -91,9 +93,9 @@ export default function MechBayPage(): React.ReactElement {
     state.getActiveMission(),
   );
   const loadStatus = CampaignShell.useCampaignLoadStatus();
-  const [canonicalUnitIndex, setCanonicalUnitIndex] = useState<
-    readonly IUnitIndexEntry[]
-  >([]);
+  // Undefined until the catalog is read.
+  const [canonicalUnitIndex, setCanonicalUnitIndex] =
+    useState<readonly IUnitIndexEntry[]>();
   const [savedDesigns, setSavedDesigns] = useState<
     readonly { id: string; tonnage: number }[]
   >([]);
@@ -186,7 +188,7 @@ export default function MechBayPage(): React.ReactElement {
     units,
     unitConfigurations: campaign.unitConfigurations,
     unitMaxStates: campaign.unitMaxStates,
-    canonicalIndex: canonicalUnitIndex,
+    canonicalIndex: canonicalUnitIndex ?? [],
     savedDesigns,
     customBattleValues,
   });
@@ -222,6 +224,7 @@ export default function MechBayPage(): React.ReactElement {
             unitBattleValueById={unitBattleValueById}
             unresolvedUnitIds={unresolvedUnitIds}
             customBvAvailableIds={customBvAvailableIds}
+            loadingValues={canonicalUnitIndex === undefined}
             maintenanceByUnitId={
               campaign.options.checkMaintenance
                 ? (campaign.unitMaintenance ?? {})
@@ -248,11 +251,22 @@ export default function MechBayPage(): React.ReactElement {
           />
         </>
       )}
+      <div className="mt-4 flex justify-end empty:hidden">
+        <RentBaysButton units={units} />
+      </div>
       <RefitOrdersPanel
         key={campaign.id}
         waitFor={(orderId) => refitWait(campaign, orderId)}
         orders={campaign.refitOrders ?? []}
         unitNames={new Map(units.map((u) => [u.unitId, u.unitName]))}
+        technicianNames={
+          new Map(
+            Array.from(
+              refitTechnicians(campaign.refitOrders ?? [], pilots),
+              ([orderId, { pilotName }]) => [orderId, pilotName],
+            ),
+          )
+        }
         readOnly={campaign.coopSession?.mode === 'guest'}
         refundOf={(paid) => orderRefund(campaign, paid)}
         onCancel={async (orderId) => {

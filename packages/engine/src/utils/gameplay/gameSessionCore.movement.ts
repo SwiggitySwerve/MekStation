@@ -70,6 +70,9 @@ export const declareMovement: DeclareMovement = (...args) => {
   if (swarmHostId(unit) !== undefined) {
     throw new Error('A swarming squad moves only with its host');
   }
+  if (unit.cameOffHost) {
+    throw new Error('Infantry that came off its host does nothing more');
+  }
   const working = demolitionBlockedReason(unit);
   if (working) throw new Error(working);
   const { movementByUnit, grid, ...eventOptions } = options ?? {};

@@ -7,15 +7,15 @@ import {
   getActiveHeatEffects,
 } from '@/constants/heat';
 
+import { HeatToCome } from './HeatToCome';
 import { SHEET_NUMBER, SHEET_TONE } from './RecordSheetPanels.styles';
 
 /**
- * Per `add-interactive-combat-core-ui` § 6.2: the heat bar labels the
- * four canonical to-hit threshold breakpoints (8 = +1, 13 = +2, 17 =
- * +3, 24 = +4) as inline tick marks so the player can see "how close
- * am I to the next penalty" at a glance. Values are pulled from
- * `HEAT_THRESHOLDS` so they stay in sync with the combat engine's
- * canonical table rather than drifting into a local literal.
+ * The heat bar labels the four canonical to-hit threshold breakpoints (8 = +1,
+ * 13 = +2, 17 = +3, 24 = +4) as inline tick marks so the player can see "how
+ * close am I to the next penalty" at a glance. Values are pulled from
+ * `HEAT_THRESHOLDS` so they stay in sync with the combat engine's canonical
+ * table rather than drifting into a local literal.
  */
 const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
   readonly value: number;
@@ -33,11 +33,14 @@ const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
 
 export function SimpleHeatDisplay({
   heat,
+  toCome = 0,
   heatSinks,
   lifeSupportHits,
   slowed,
 }: {
   heat: number;
+  /** Heat made this turn that the Heat phase still has to add. */
+  toCome?: number;
   heatSinks: number;
   lifeSupportHits: number;
   /** Whether heat slows this unit. */
@@ -51,7 +54,7 @@ export function SimpleHeatDisplay({
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           {/*
-            Relative wrapper so the § 6.2 threshold tick marks can be
+            Relative wrapper so the threshold tick marks can be
             absolute-positioned on top of the bar without disturbing
             the fill layout. The track is the accessible meter; the
             tick marks and labels below it are decorative scale.
@@ -123,6 +126,11 @@ export function SimpleHeatDisplay({
             {heat}
           </span>
           <span className={`text-xs ${SHEET_TONE.muted}`}>/{MAX_HEAT}</span>
+          {toCome > 0 && (
+            <div className="mt-1">
+              <HeatToCome amount={toCome} className={SHEET_TONE.orange} />
+            </div>
+          )}
         </div>
       </div>
       <div

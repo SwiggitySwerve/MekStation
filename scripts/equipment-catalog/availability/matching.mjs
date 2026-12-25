@@ -73,12 +73,66 @@ const aliases = {
   'clan-mech-mortar-2': 'CLMekMortar2',
   'clan-mech-mortar-4': 'CLMekMortar4',
   bacompactnarc: 'CLBACompactNarc',
-  // Legacy catalog IDs correspond to the unofficial, non-BA constructors.
-  rl1: 'ISRL1',
-  rl2: 'ISRL2',
-  rl3: 'ISRL3',
-  rl4: 'ISRL4',
+  // Only battle armor mounts these records; MegaMek's ISRL1-4 are unofficial.
+  rl1: 'ISBARL1',
+  rl2: 'ISBARL2',
+  rl3: 'ISBARL3',
+  rl4: 'ISBARL4',
+  baheavymg: 'CLBAMGHeavy',
+  'clan-lrm-1': 'CLLRM1',
+  'alamomissile-ammo-registry': 'createAlamoBomb',
+  'isarrowivclusterammo-registry': 'CLUSTER_MUNITION_MUTATOR',
+  'isarrowivhomingammo-registry': 'HOMING_MUNITION_MUTATOR',
+  'clarrowivhomingammo-registry': 'CLAN_HOMING_MUNITION_MUTATOR',
+  'arrow-iv-smoke-ammo': 'SMOKE_MUNITION_MUTATOR_FOR_ARROW',
+  'clan-arrow-iv-smoke-ammo': 'CLAN_SMOKE_MUNITION_MUTATOR_FOR_ARROW_IV',
 };
+for (const kind of ['smoke', 'cluster', 'flechette', 'copperhead', 'fascam'])
+  for (const gun of ['long-tom', 'sniper', 'thumper'])
+    aliases[`${kind}-${gun}-ammo`] =
+      `${kind.toUpperCase()}_ARTY_MUNITION_MUTATOR`;
+for (const size of [1, 2, 4, 8])
+  aliases[`is-ammo-sg-mortar-${size}`] = 'SEMI_GUIDED_MORTAR_MUNITION_MUTATOR';
+
+/**
+ * Special rounds have no factory of their own: a mutator makes each from the
+ * plain round and brings the dates (AmmoType.java:16414-16626).
+ */
+const roundMutators = [
+  [/-semi-guided$/, 'SEMI_GUIDED_MUNITION_MUTATOR'],
+  [/-ax$/, 'ACID_MUNITION_MUTATOR'],
+  [/^ammo-lrm-\d+-fragmentation$/, 'FRAGMENTATION_MUNITION_MUTATOR_FOR_LRM'],
+  [/^ammo-lrm-\d+-swarm$/, 'SWARM_MUNITION_MUTATOR'],
+  [/^ammo-lrm-\d+-thunder$/, 'THUNDER_MUNITION_MUTATOR'],
+  [/^ammo-srm-\d+-fragmentation$/, 'FRAGMENTATION_MUNITION_MUTATOR'],
+  [/^ammo-srm-\d+-inferno$/, 'INFERNO_MUNITION_MUTATOR'],
+  [/^ammo-srm-\d+-tandem-charge$/, 'TANDEM_CHARGE_MUNITION_MUTATOR'],
+  [
+    /^clan-ammo-[ls]rm-\d+-fragmentation$/,
+    'CLAN_FRAGMENTATION_MUNITION_MUTATOR',
+  ],
+  [/^clan-ammo-lrm-\d+-swarm$/, 'CLAN_SWARM_MUNITION_MUTATOR'],
+  [/^clan-ammo-lrm-\d+-thunder$/, 'CLAN_THUNDER_ADV_MUNITION_MUTATOR'],
+  [/^clan-ammo-srm-\d+-inferno$/, 'CLAN_INFERNO_MUNITION_MUTATOR'],
+  [
+    /^clan-ammo-srm-\d+-tandem-charge$/,
+    'CLAN_TANDEM_CHARGE_MUNITION_MUTATOR_UNOFFICIAL',
+  ],
+  [
+    /^clan-.*-clan-artemis-v-capable-registry$/,
+    'CLAN_ARTEMIS_V_CAPABLE_MUNITION_MUTATOR_FOR_MISSILE_AND_TORPEDO',
+  ],
+  [
+    /^clan-ammo-lrm-.*-artemis-capable-registry$/,
+    'CLAN_ARTEMIS_CAPABLE_MUNITION_MUTATOR_FOR_LRM',
+  ],
+  [
+    /^clan-ammo-srm-.*-artemis-capable-registry$/,
+    'CLAN_ARTEMIS_CAPABLE_MUNITION_MUTATOR_FOR_SRM',
+  ],
+  [/^is.*-artemis-capable-registry$/, 'ARTEMIS_CAPABLE_MUNITION_MUTATOR'],
+  [/^is.*-narc-capable-registry$/, 'NARC_CAPABLE_MUNITION_MUTATOR'],
+];
 
 export function matchSource(item, file, records) {
   const kind = file.startsWith('ammunition/')
@@ -90,7 +144,12 @@ export function matchSource(item, file, records) {
     (record) =>
       record.kind === kind || (kind === 'misc' && record.kind === 'weapon'),
   );
-  const alias = aliases[`${file}:${item.id}`] ?? aliases[item.id];
+  const alias =
+    aliases[`${file}:${item.id}`] ??
+    aliases[item.id] ??
+    (kind === 'ammunition'
+      ? roundMutators.find(([ids]) => ids.test(item.id))?.[1]
+      : undefined);
   if (alias) {
     const source = records.find((record) => record.key === alias);
     if (!source) throw new Error(`Missing explicit source ${alias}`);

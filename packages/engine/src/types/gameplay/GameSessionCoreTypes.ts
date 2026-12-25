@@ -204,8 +204,14 @@ export enum GameEventType {
    * `MovementDeclared` event that placed the unit on the edge hex.
    */
   UnitRetreated = 'unit_retreated',
+  /** Where a unit still on its way is to arrive. */
+  ArrivalHexChosen = 'arrival_hex_chosen',
   /** A reinforcement came onto the board. */
   UnitArrived = 'unit_arrived',
+  /** A platoon or squad went aboard a carrier. */
+  UnitBoarded = 'unit_boarded',
+  /** A unit aboard is back on the board. */
+  UnitGotOff = 'unit_got_off',
   /**
    * Fired when a pilot ejects from a unit. The unit leaves active combat
    * immediately without being marked destroyed and without mutating
@@ -449,6 +455,7 @@ export const GAME_INTENT_TYPES = [
   'giveUnitOrder',
   'fly',
   'chooseC3Network',
+  'chooseArrivalHex',
   'declareAttack',
   'declareHexAttack',
   'strafe',

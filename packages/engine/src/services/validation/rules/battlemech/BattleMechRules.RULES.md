@@ -28,6 +28,11 @@ Unknown definitions have no available date to test. No chassis exceptions
 or changes to catalog dates belong in this rule. In a campaign refit the
 campaign's own part limits (`campaignPartLimits`) take its place.
 
+A design's own year only warns, so it never stops a save. MegaMek refuses such
+a design; three published ones have the message (Zeus-X ZEU-X, Cudgel CDG-1B,
+Cougar XR) and must save as a copy. The comparison with MegaMek counts it as a
+refusal (`captureMechValidity`). A campaign's part limits stay errors.
+
 `packages/engine/src/utils/validation/mechValidationProjection.ts` is the React-free owner of
 editor construction selections and the full `IValidatableUnit` projection.
 `getMechConstructionSelections` retains configuration, FrankenMek section data,
@@ -59,7 +64,7 @@ Campaign refit does not consume these construction selections.
 OmniMechs. It compares each mounted ammunition definition's rules level with the
 unit's level through the existing enum comparison owner, and each illegal bin
 produces an error naming its ammunition. On an Inner Sphere design that is not
-mixed technology it also refuses Clan equipment, through
+mixed technology it also refuses Clan equipment and heat sinks, through
 `utils/construction/mixedTechnology.ts`. Missing definitions and
 non-Introductory units are outside this rule's scope. Source loading remains
 independent of construction validity.
@@ -68,7 +73,9 @@ That file owns the refusal for vehicles and aerospace craft too. At Standard and
 above MegaMek accepts the other side's equipment on a design that is not mixed,
 unless the declared level fails to cover the design for another reason
 (`TestEntity.java:1248-1303`); that whole tech-level check is not ported here.
-Engines, armor and other systems of the other side are not checked.
+A Clan engine, armor, structure, gyro or cockpit alone is accepted there too, as
+in MegaMek: such a part has no Inner Sphere date and so does not raise the
+design's lowest level (`CompositeTechLevel.java:237-269`; seen in 0.51.01.1).
 
 Pinned MegaMek `48fcb2f64`: `TestMek.java:766` calls
 `TestEntity.hasIllegalTechLevels`; `TestEntity.java:1271-1286` compares ammunition's
@@ -85,3 +92,10 @@ fighters, fixed-wing support and battle armor. Pinned MegaMek `48fcb2f64`
 C3i and each Nova CEWS counts, and masters count only beside one of those
 without a slave. ProtoMechs, infantry, small craft, DropShips and capital craft
 are exempt there.
+
+## Equipment of an IndustrialMech
+
+`needsIndustrialMech` (`packages/engine/src/utils/construction/industrialEquipment.ts`)
+owns which mounts only an IndustrialMech may carry (VAL-BM-020). The picker asks
+`mayAddToFrame` in the same file, which also keeps the cargo container off other
+'Mechs, although a design that carries one stays valid.

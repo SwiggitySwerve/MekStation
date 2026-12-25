@@ -66,16 +66,24 @@ export interface ITerrainFeature {
   /** For fuel tanks: stable object identity for future damageable cover routing */
   readonly fuelTankId?: string;
 
+  /** For fuel tanks: the strength of the explosion (MegaMek FUEL_TANK_MAGN) */
+  readonly fuelTankMagnitude?: number;
+
   /** Whether this terrain is currently on fire */
   readonly isOnFire?: boolean;
 
   /** For fire: lit this turn, so it neither heats nor spreads yet */
   readonly justLit?: true;
 
-  /** For smoke of a fire: the clouds over this hex, each with its own level */
+  /**
+   * For smoke of a fire or a shell: the clouds over this hex, each with its own
+   * level. The id starts with the turn it was made in.
+   */
   readonly smokeClouds?: readonly {
     readonly id: string;
     readonly level: number;
+    /** At the end of this turn it is gone; smoke of a fire has no such turn. */
+    readonly untilTurn?: number;
   }[];
 
   /** Whether water/ice is frozen */

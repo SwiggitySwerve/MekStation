@@ -1,3 +1,5 @@
+import type { z } from 'zod';
+
 import type { IFlak } from '@/utils/gameplay/artillery/flak';
 
 import type { IWeaponAttackData } from './GameSessionAttackEvents';
@@ -17,14 +19,55 @@ export type HexTargetKind =
   | 'artillery'
   | 'micro-bomb';
 
+/** Special rounds of the tube artillery an order may name; FASCAM lays mines. */
+export const ARTILLERY_ROUNDS = [
+  'fascam',
+  'smoke',
+  'cluster',
+  'flechette',
+] as const;
+export type ArtilleryRound = (typeof ARTILLERY_ROUNDS)[number];
+
+/** What a demolition charge goes off in, other than a building. */
+export type StructureKind = 'bridge' | 'fuel-tank';
+
 /** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
 export type BombingKind = 'dive-bomb' | 'altitude-bomb';
 
-/** High-explosive and cluster bombs. */
+/**
+ * Bombs by type, then the weapons carried in their place. Battles recorded
+ * before the later types hold the first two.
+ */
 export interface IBombLoad {
   readonly he: number;
   readonly cluster: number;
+  readonly laserGuided?: number;
+  readonly inferno?: number;
+  readonly thunder?: number;
+  readonly fuelAirSmall?: number;
+  readonly fuelAirLarge?: number;
+  readonly rocketPod?: number;
+  readonly tagPod?: number;
+  readonly airToAirArrow?: number;
+  readonly lightAirToAir?: number;
 }
+
+/** The shape of a stored or sent bomb load, with the check its counts take. */
+export const bombLoadShape = <Count extends z.ZodType<number>>(
+  count: Count,
+) => ({
+  he: count,
+  cluster: count,
+  laserGuided: count.optional(),
+  inferno: count.optional(),
+  thunder: count.optional(),
+  fuelAirSmall: count.optional(),
+  fuelAirLarge: count.optional(),
+  rocketPod: count.optional(),
+  tagPod: count.optional(),
+  airToAirArrow: count.optional(),
+  lightAirToAir: count.optional(),
+});
 
 /**
  * A unit's declared fire at a hex, with each weapon's target number. Of a
@@ -54,7 +97,7 @@ export interface IArtilleryFiredPayload {
 export interface IHexAttackResolvedPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind | BombingKind;
+  readonly targetKind: HexTargetKind | StructureKind | BombingKind;
   readonly weaponId: string;
   readonly weaponName: string;
   readonly roll: number;
@@ -72,6 +115,8 @@ export interface IHexAttackResolvedPayload {
   readonly firedTurn?: number;
   /** A homing round, with the unit marked by TAG that it followed, if any. */
   readonly homing?: { readonly targetId?: string };
+  /** The special round that was fired. */
+  readonly round?: ArtilleryRound;
   /** The shell bursts in the air: at whom and how high. */
   readonly flak?: IFlak;
   /** A friend watched the indirect shell land, so the next one is corrected. */

@@ -19,6 +19,7 @@
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
 import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
+import type { ICargoOrder } from '@/types/gameplay/CargoOrder';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 import type { IBombOrder } from '@/utils/gameplay/bombAttack';
@@ -32,6 +33,7 @@ import {
   type IGmCorrectionAppliedPayload,
   type MovementEnhancementActivationKind,
   type MovementStateOrder,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
@@ -44,6 +46,7 @@ import {
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
   FlyIntentSchema,
+  ArrivalHexIntentSchema,
   C3NetworkIntentSchema,
   DeclareResultIntentSchema,
   ChangeAltitudeIntentSchema,
@@ -73,6 +76,8 @@ export interface IDeclareMovementPayload {
   readonly backward?: boolean;
   readonly backwardHexes?: readonly number[];
   readonly shakeOffSwarm?: true;
+  /** Infantry that gets on or off the vehicle where the move ends. */
+  readonly cargo?: ICargoOrder;
   /** A prone unit turns in its hex and does not get up. */
   readonly stayProne?: true;
   readonly hullDownEntryAttempt?: boolean;
@@ -111,10 +116,9 @@ export interface ISwitchEquipmentPayload {
   readonly weaponId?: string;
 }
 
-export interface IUnitOrderPayload {
+export interface IUnitOrderPayload extends IUnitOrderChoice {
   readonly unitId: string;
   readonly order: UnitOrder | MovementStateOrder;
-  readonly troopers?: number;
 }
 
 export interface IFlyPayload {
@@ -125,6 +129,11 @@ export interface IFlyPayload {
 export interface IChooseC3NetworkPayload {
   readonly unitId: string;
   readonly peerId: string | null;
+}
+
+export interface IChooseArrivalHexPayload {
+  readonly unitId: string;
+  readonly hex: IHexCoordinate | null;
 }
 
 export interface ISwitchStealthArmorPayload {
@@ -272,6 +281,13 @@ export function chooseC3NetworkIntent(
   return { type: 'chooseC3Network', payload, authorPeerId };
 }
 
+export function chooseArrivalHexIntent(
+  authorPeerId: string,
+  payload: IChooseArrivalHexPayload,
+): IGameIntent {
+  return { type: 'chooseArrivalHex', payload, authorPeerId };
+}
+
 export function declareAttackIntent(
   authorPeerId: string,
   payload: IDeclareAttackPayload,
@@ -404,6 +420,7 @@ const SERVER_INTENT_MAPPERS: Partial<
   giveUnitOrder: parsedAs('UnitOrder', UnitOrderIntentSchema),
   fly: parsedAs('Fly', FlyIntentSchema),
   chooseC3Network: parsedAs('ChooseC3Network', C3NetworkIntentSchema),
+  chooseArrivalHex: parsedAs('ChooseArrivalHex', ArrivalHexIntentSchema),
   declareAttack: parsedAs('Attack', AttackIntentSchema),
   declareHexAttack: (payload) =>
     HexAttackIntentSchema.safeParse(payload).data ?? null,
@@ -468,6 +485,7 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
     ...(payload.shakeOffSwarm !== undefined
       ? { shakeOffSwarm: payload.shakeOffSwarm }
       : {}),
+    ...(payload.cargo !== undefined ? { cargo: payload.cargo } : {}),
     ...(payload.stayProne !== undefined
       ? { stayProne: payload.stayProne }
       : {}),

@@ -56,7 +56,10 @@ import {
   type IUnitDestroyedPayload,
   type IUnitEjectedPayload,
   type IUnitFellPayload,
+  type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
+  type IUnitBoardedPayload,
+  type IUnitGotOffPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
   type IUnitStuckPayload,
@@ -145,6 +148,11 @@ import {
   applyVictoryProposalChanged,
 } from './objectiveReducer';
 import {
+  applyUnitBoarded,
+  applyUnitGotOff,
+  reduceWithPassengers,
+} from './passengerState';
+import {
   applyInitiativeOrderSet,
   applyInitiativeRolled,
   applyPhaseChanged,
@@ -152,7 +160,7 @@ import {
   applyTurnStarted,
 } from './phaseManagement';
 import { applyRadicalHeatSinksChecked } from './radicalHeatSinks';
-import { applyUnitArrived } from './reinforcementState';
+import { applyArrivalHexChosen, applyUnitArrived } from './reinforcementState';
 import { applyStealthArmorSwitched } from './stealthArmorState';
 import {
   applyBlueShieldChecked,
@@ -342,8 +350,14 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.RetreatTriggered]: withPayload<IRetreatTriggeredPayload>(
     applyRetreatTriggered,
   ),
+  [GameEventType.ArrivalHexChosen]: withPayload<IArrivalHexChosenPayload>(
+    applyArrivalHexChosen,
+  ),
   [GameEventType.UnitArrived]:
     withPayload<IUnitArrivedPayload>(applyUnitArrived),
+  [GameEventType.UnitBoarded]:
+    withPayload<IUnitBoardedPayload>(applyUnitBoarded),
+  [GameEventType.UnitGotOff]: withPayload<IUnitGotOffPayload>(applyUnitGotOff),
   [GameEventType.UnitRetreated]:
     withPayload<IUnitRetreatedPayload>(applyUnitRetreated),
   [GameEventType.UnitEjected]:
@@ -399,6 +413,14 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
 };
 
 export function applyEvent(state: IGameState, event: IGameEvent): IGameState {
+  // These two move a unit between the board and its carrier themselves.
+  return event.type === GameEventType.UnitBoarded ||
+    event.type === GameEventType.UnitGotOff
+    ? reduceEvent(state, event)
+    : reduceWithPassengers(state, (all) => reduceEvent(all, event));
+}
+
+function reduceEvent(state: IGameState, event: IGameEvent): IGameState {
   const inPhase = state.directResolution
     ? applyStampedPhase(state, event.phase)
     : state;

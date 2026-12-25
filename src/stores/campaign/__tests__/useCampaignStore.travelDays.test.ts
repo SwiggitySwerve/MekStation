@@ -102,7 +102,7 @@ function company() {
       startingFunds: 1_000_000,
       taxFrequency: 'monthly',
       useLoanSystem: true,
-      useFoodAndHousing: true,
+      payForFood: true,
     },
     finances: {
       ...campaign.finances,
@@ -184,7 +184,7 @@ beforeAll(loadStarMap);
 describe('travel days are campaign days', () => {
   beforeEach(() => {
     localStorage.clear();
-    usePilotStore.setState({ pilots: [] });
+    usePilotStore.setState({ pilots: [], vaultLoaded: true });
     useCampaignRosterStore.getState().reset();
     registerBuiltinProcessors(campaignDayStores);
     // Every die shows its top face: nobody quits on pay day, and two

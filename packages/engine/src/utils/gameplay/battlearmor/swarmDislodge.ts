@@ -38,7 +38,7 @@ function livingTroopers(log: ICombatLog, squadId: string): string[] {
 }
 
 /** One hit on one trooper; what gets past his armor kills him. */
-function hitTrooper<Log extends ICombatLog>(
+export function hitTrooper<Log extends ICombatLog>(
   session: Log,
   squadId: string,
   location: string,
@@ -118,13 +118,16 @@ export function appendSwarmEnd<Log extends ICombatLog>(
 }
 
 /**
- * Points on a shaken-off platoon, not doubled for open ground
- * (TWGameManager.java:25140, SwarmShakeOffHandler.java).
+ * Points on a platoon, not doubled for open ground: one shaken off its host
+ * (TWGameManager.java:25140, SwarmShakeOffHandler.java), or one the air itself
+ * wears down, to which the air adds nothing more.
  */
-function hitPlatoon<Log extends ICombatLog>(
+export function hitPlatoon<Log extends ICombatLog>(
   session: Log,
   platoonId: string,
   points: number,
+  d6Roller: D6Roller,
+  byAir = false,
 ): Log {
   const unit = session.currentState.units[platoonId];
   if (unit?.combatState?.kind !== 'platoon') return session;
@@ -136,6 +139,7 @@ function hitPlatoon<Log extends ICombatLog>(
       inOpen: false,
       damageDivisor: unit.combatState.state.damageDivisor,
       areaEffect: false,
+      air: { unit, gas: byAir, d6Roller },
     }),
   );
   if (losses <= 0) return session;
@@ -223,7 +227,7 @@ function dislodge<Log extends ICombatLog>(
         : input.trooperDamage;
   let current = appendSwarmEnd(session, squadId, cause, damage, input.hostId);
   if (input.intoWater) return drown(current, squadId);
-  if (platoon) return hitPlatoon(current, squadId, damage);
+  if (platoon) return hitPlatoon(current, squadId, damage, input.d6Roller);
   for (const location of livingTroopers(current, squadId)) {
     current = hitTrooper(current, squadId, location, damage);
   }
@@ -338,7 +342,8 @@ export function dislodgeByFall<Log extends ICombatLog>(
   }
   const damage = rollDice(2, input.d6Roller);
   const current = appendSwarmEnd(session, squadId, 'host_fell', damage);
-  if (isPlatoon(current, squadId)) return hitPlatoon(current, squadId, damage);
+  if (isPlatoon(current, squadId))
+    return hitPlatoon(current, squadId, damage, input.d6Roller);
   const alive = livingTroopers(current, squadId);
   return alive.length === 0
     ? current

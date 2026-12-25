@@ -25,7 +25,10 @@ import type {
   IGameSession,
   IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+import type {
+  IndirectFireBasis,
+  WeaponFireMode,
+} from '@/types/gameplay/IndirectFireInterfaces';
 
 import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
@@ -33,7 +36,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
 import { isStrafing } from './aerospace/strafing';
-import { isSecondaryTarget } from './attackTargets';
+import { fireTargetsThisTurn, isSecondaryTarget } from './attackTargets';
 import { microBombTargetBlockedReason } from './battlearmor/microBombs';
 import { popUpMineTargetBlockedReason } from './battlearmor/popUpMines';
 import { swarmHostId } from './battlearmor/swarm';
@@ -60,8 +63,10 @@ import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import {
   indirectWithDirectLosBlockedReason,
   isIndirectFireCapable,
+  isMortar,
   needsIndirectAskedFor,
 } from './indirectFire';
+import { mineLayingBlockedReason } from './minefields/mineDispensers';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { isRearMountedWeapon, raisedShieldsCovering } from './shields';
@@ -73,7 +78,9 @@ type AttackerInoperableReason =
   | 'ejected'
   | 'pilot_unconscious'
   | 'shutdown'
-  | 'clearing_jam';
+  | 'clearing_jam'
+  | 'came_off_host'
+  | 'laying_mines';
 
 interface IAttackerOperabilityCheck {
   readonly canAttack: boolean;
@@ -175,6 +182,12 @@ export function checkAttackerOperability(
   attacker: IUnitGameState,
 ): IAttackerOperabilityCheck {
   if (getUnitOperability(attacker).canAct) {
+    if (mineLayingBlockedReason(attacker))
+      return {
+        canAttack: false,
+        inoperableReason: 'laying_mines',
+        details: `Attacker '${attackerId}' laid mines this turn and cannot declare attacks`,
+      };
     if (!attacker.clearingJams) return { canAttack: true };
     return {
       canAttack: false,
@@ -195,7 +208,9 @@ export function checkAttackerOperability(
         ? ['destroyed', 'is destroyed']
         : !lifecycle.crewConscious
           ? ['pilot_unconscious', 'has an unconscious pilot']
-          : ['shutdown', 'is shut down'];
+          : lifecycle.shutdown
+            ? ['shutdown', 'is shut down']
+            : ['came_off_host', 'came off its host this turn'];
   return {
     canAttack: false,
     inoperableReason,
@@ -594,6 +609,7 @@ function invalidTargetFailure(
 }
 
 export function evaluateAttackDeclaration(input: {
+  readonly volleyTargetIds?: readonly string[];
   readonly session: Pick<IGameSession, 'events' | 'currentState'>;
   readonly attackerId: string;
   readonly targetId: string;
@@ -635,9 +651,11 @@ export function evaluateAttackDeclaration(input: {
         input.targetId,
         strafes
           ? []
-          : [...declaredAttacksForTurn(input.session, input.attackerId)]
-              .filter((fire) => !landsLater(fire))
-              .map(({ targetId }) => targetId),
+          : fireTargetsThisTurn(
+              input.session,
+              input.attackerId,
+              input.volleyTargetIds,
+            ),
         primaryTargetLimit(input.attackerUnit),
       ),
     );
@@ -666,6 +684,7 @@ export function evaluateAttackDeclaration(input: {
 }
 
 export function evaluateInitialAttackLiveLegality(input: {
+  readonly volleyTargetIds?: readonly string[];
   readonly session: Pick<IGameSession, 'events' | 'currentState'>;
   readonly attackerId: string;
   readonly targetId: string;
@@ -772,15 +791,18 @@ export function indirectTrajectoryBlockedReason(
 
 /**
  * Whether a shot in this mode may go without a direct line. An MML or an
- * improved ATM must be told to (`needsIndirectAskedFor`).
+ * improved ATM must be told to (`needsIndirectAskedFor`). Without a spotter or
+ * a mark, basis 'blind', only a mortar may.
  */
 export function canWeaponFireIndirectly(
   weaponId: string,
   requestedMode?: WeaponFireMode,
   weaponName?: string,
+  basis?: IndirectFireBasis,
 ): boolean {
   return (
     isIndirectFireCapable(weaponId, weaponName) &&
+    (basis !== 'blind' || isMortar(weaponId, weaponName)) &&
     requestedMode !== 'Direct' &&
     (requestedMode === 'Indirect' ||
       !needsIndirectAskedFor(weaponId, weaponName))
@@ -793,6 +815,7 @@ export function firstBlockedDirectOnlyWeaponForIndirectShot<
 >(
   weapons: readonly T[],
   weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>,
+  basis?: IndirectFireBasis,
 ): T | undefined {
   return weapons.find(
     (weapon) =>
@@ -800,12 +823,14 @@ export function firstBlockedDirectOnlyWeaponForIndirectShot<
         weapon.weaponId,
         weaponModesByWeaponId?.[weapon.weaponId],
         weapon.weaponName,
+        basis,
       ),
   );
 }
 
 export function evaluateIndirectLosWeaponGate(input: {
   readonly indirectAllowed: boolean;
+  readonly basis?: IndirectFireBasis;
   readonly usableWeaponAttacks: readonly Pick<
     IWeaponAttack,
     'weaponId' | 'weaponName'
@@ -823,6 +848,7 @@ export function evaluateIndirectLosWeaponGate(input: {
   const blocked = firstBlockedDirectOnlyWeaponForIndirectShot(
     input.usableWeaponAttacks,
     input.weaponModesByWeaponId,
+    input.basis,
   );
   return blocked
     ? {

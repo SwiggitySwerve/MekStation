@@ -5,19 +5,25 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { Button, Input, Notice, Select } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { plural } from '@/utils/formatting/plural';
 
 import type {
   GmRecordFixType,
+  GmUnitCondition,
   IGmFixTarget,
 } from './GmCampaignBaseFixCommands';
 
 import {
   entryEffectCents,
   formatCents,
-  formatDate,
   formatSignedCents,
 } from './GmCampaignInterventionControlPlane.helpers';
+import {
+  conditionOf,
+  type ConditionDraft,
+  GmUnitConditionFields,
+} from './GmUnitConditionFields';
 
 type CorrectionType = 'funds' | 'time' | GmRecordFixType;
 
@@ -38,8 +44,14 @@ export type GmCorrectionRequest =
       readonly reason: string;
     }
   | {
-      readonly type: GmRecordFixType;
-      /** The repair ticket, salvage battle or unit the GM picked. */
+      readonly type: 'unit-condition';
+      readonly target: IGmFixTarget;
+      readonly condition: GmUnitCondition;
+      readonly reason: string;
+    }
+  | {
+      readonly type: 'repair' | 'salvage';
+      /** The repair ticket or salvage battle the GM picked. */
       readonly target: IGmFixTarget;
       readonly reason: string;
     };
@@ -53,7 +65,7 @@ const CORRECTION_OPTIONS: ReadonlyArray<{
   { value: 'funds', label: 'Funds Entry Reversal' },
   { value: 'repair', label: 'Repair Completion Fix' },
   { value: 'salvage', label: 'Salvage Allocation Fix' },
-  { value: 'unit-reload', label: 'Unit Reload Reconciliation' },
+  { value: 'unit-condition', label: 'Unit Condition Fix' },
   { value: 'time', label: 'Campaign Time Advance' },
 ];
 
@@ -69,9 +81,10 @@ const FIX_EFFECTS: Readonly<
     field: 'Salvage To Close',
     effect: 'Marks this salvage as handled. Nothing is added to your stores.',
   },
-  'unit-reload': {
-    field: 'Unit To Update',
-    effect: 'Marks the unit ready for battle. Its damage stays.',
+  'unit-condition': {
+    field: 'Unit To Correct',
+    effect:
+      'Structure at 0 destroys the location with its armor and equipment. Destroyed equipment and critical hits cannot be set here.',
   },
 };
 
@@ -96,7 +109,8 @@ interface GmCampaignInterventionActionsProps {
   readonly onPreview: (request: GmCorrectionRequest) => void;
   /** Called on every edit, so a preview of older inputs is dropped. */
   readonly onInputsChanged: () => void;
-  readonly onApprove: () => void;
+  /** Answers whether the correction was applied. */
+  readonly onApprove: () => Promise<boolean>;
 }
 
 export function GmCampaignInterventionActions({
@@ -142,6 +156,7 @@ export function GmCampaignInterventionActions({
   const [destinationId, setDestinationId] = useState('');
   const destination = systems.find(({ id }) => id === destinationId);
   const tripDays = destination && tripDaysTo(destination.id);
+  const [draft, setDraft] = useState<ConditionDraft>({});
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const reasonId = useId();
@@ -156,6 +171,11 @@ export function GmCampaignInterventionActions({
     apply();
     setError(null);
     onInputsChanged();
+  };
+
+  // What was typed is in the record once applied; it must not be asked again.
+  const handleApprove = async (): Promise<void> => {
+    if (await onApprove()) setDraft({});
   };
 
   // Check the inputs and hand one request to the preview, or say what is wrong.
@@ -202,6 +222,14 @@ export function GmCampaignInterventionActions({
         destinationSystemId: destination?.id,
         reason: why,
       });
+    } else if (correctionType === 'unit-condition') {
+      if (!target?.condition) return;
+      onPreview({
+        type: correctionType,
+        target,
+        condition: conditionOf(draft, target.condition),
+        reason: why,
+      });
     } else if (target) {
       onPreview({ type: correctionType, target, reason: why });
     }
@@ -238,7 +266,7 @@ export function GmCampaignInterventionActions({
               label="Entry To Reverse"
               options={entries.map((each) => ({
                 value: each.id,
-                label: `${formatDate(each.date.toISOString())} ${each.description} (${formatSignedCents(entryEffectCents(each))})`,
+                label: `${formatCampaignDate(each.date)} ${each.description} (${formatSignedCents(entryEffectCents(each))})`,
               }))}
               value={entry.id}
               onChange={(event) =>
@@ -280,13 +308,25 @@ export function GmCampaignInterventionActions({
                 label: note ? `${label} (${note})` : label,
               }))}
               value={target.id}
-              onChange={(event) => edit(() => setTargetId(event.target.value))}
+              onChange={(event) =>
+                edit(() => {
+                  setTargetId(event.target.value);
+                  setDraft({});
+                })
+              }
               data-testid="gm-ledger-target"
             />
           </div>
           <p className="text-text-theme-secondary w-full text-sm">
             {FIX_EFFECTS[fixType].effect}
           </p>
+          {target.condition ? (
+            <GmUnitConditionFields
+              condition={target.condition}
+              draft={draft}
+              onChange={(next) => edit(() => setDraft(next))}
+            />
+          ) : null}
         </>
       ) : null}
       {correctionType === 'time' ? (
@@ -365,7 +405,7 @@ export function GmCampaignInterventionActions({
         <Button
           type="button"
           variant={canApprove ? 'primary' : 'secondary'}
-          onClick={onApprove}
+          onClick={handleApprove}
           disabled={!canApprove}
           aria-describedby={canApprove ? undefined : reasonId}
           data-testid="gm-ledger-approve-btn"

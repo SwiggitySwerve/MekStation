@@ -20,7 +20,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { flyByComputer } from '@/utils/gameplay/aerospace/flightAction';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { shakeOffSwarmMpCost } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
@@ -114,7 +114,7 @@ export function runMovementUnitTurn(
     );
     const bombs = chooseAIBombs({ currentState }, unit);
     return applyRunnerCombatLog(currentState, options, unitId, (log) =>
-      flyByComputer(log, unitId, enemies, options.grid, bombs).events.slice(
+      flyByComputer(log, unitId, enemies, options, bombs).events.slice(
         log.events.length,
       ),
     );
@@ -173,12 +173,13 @@ export function runMovementUnitTurn(
     ) ?? capabilityContext.capability;
   if (
     unit.prone &&
-    (!canAttemptRunnerStandUp({
-      unit,
-      capability: validationCapability,
-      validationHeat: capabilityContext.validationHeat,
-      optionalRules,
-    }) ||
+    (planned?.payload.staysDown ||
+      !canAttemptRunnerStandUp({
+        unit,
+        capability: validationCapability,
+        validationHeat: capabilityContext.validationHeat,
+        optionalRules,
+      }) ||
       (unit.movingOnAfterFall &&
         !mayStandAfterFall(unit, validationCapability)))
   ) {
@@ -372,6 +373,7 @@ function shouldSkipMovementUnit(unit: MovementUnit): boolean {
     unit.shutdown ||
     !unit.pilotConscious ||
     isHeldByChainWhip(unit) ||
+    unit.cameOffHost === true ||
     // It moves with its host.
     swarmHostId(unit) !== undefined
   );

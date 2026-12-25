@@ -13,9 +13,7 @@ import type {
   IGmTimeCascadePublicEffect,
 } from '@/types/interventions';
 
-import { useStarMap } from '@/components/campaign/useStarMap';
 import { Button, Notice } from '@/components/ui';
-import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { ActionLedger } from '@/lib/interventions/ActionLedger';
 import { registerGmCampaignInterventionImplementers } from '@/lib/interventions/GmCampaignInterventionImplementer';
 import {
@@ -25,7 +23,7 @@ import {
 import { registerGmTimeCascadeInterventionImplementer } from '@/lib/interventions/GmTimeCascadeInterventionImplementer';
 import { projectTimeCascadeEffectsForRecord } from '@/lib/interventions/GmTimeCascadeProjection';
 import { InterventionLedger } from '@/lib/interventions/InterventionLedger';
-import { travelDaysTo } from '@/lib/starmap/starmapTravelPreview';
+import { travelDaysTo } from '@/lib/starmap/travelDays';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -57,8 +55,15 @@ import { GmCampaignLedgerStatusCards } from './GmCampaignLedgerStatusCards';
 import { GmPreviewPanel, type IGmPreviewBase } from './GmCampaignPreviewPanels';
 import { useGmControlPlane, viewGmControl } from './gmControlPlaneState';
 import { buildGmLedgerPreview } from './gmLedgerPreview';
+import { useTimeJumpReads, type ITimeJumpWait } from './useTimeJumpReads';
 
-/** A preview not on the screen: it waits for the star map, or it failed. */
+const READS: Readonly<Record<ITimeJumpWait['what'], string>> = {
+  'star map': 'star map',
+  pilots: 'pilots',
+  salvage: 'salvage of the last battle',
+};
+
+/** A preview not on the screen: it waits for what its days read, or it failed. */
 type MissingPreview =
   | { readonly kind: 'waiting'; readonly request: GmCorrectionRequest }
   | { readonly kind: 'failed'; readonly reason: string };
@@ -130,27 +135,17 @@ export function GmCampaignInterventionControlPlane({
     [persistedRows, sessionGmRows],
   );
   const rosterUnits = useCampaignRosterStore((state) => state.units);
-  const { map: starMap, retry: retryStarMap } = useStarMap();
-  const hasMap = typeof starMap === 'object';
+  const { starMap, wait, retry } = useTimeJumpReads(campaign);
   const here = campaign.currentSystemId ?? 'terra';
   const systems = useMemo(
     () =>
-      typeof starMap === 'object'
+      starMap
         ? starMap
             .systemsOn(campaign.currentDate)
             .filter(({ id }) => id !== here)
         : [],
     [starMap, campaign.currentDate, here],
   );
-  // A queued battle is applied on the next day and needs the pilot records;
-  // load them now so the preview applies it as the jump will.
-  useEffect(() => {
-    void loadPilotVaultFor(
-      campaign,
-      getCampaignStore().getState().pendingBattleOutcomes,
-      campaignDayStores,
-    );
-  }, [campaign]);
 
   // Balance and date the current preview was computed from; the panel shows
   // them as "before", also after the campaign has moved on.
@@ -176,6 +171,7 @@ export function GmCampaignInterventionControlPlane({
         balanceCents: campaign.finances.balance.centsValue,
         date: campaign.currentDate.toISOString(),
         transactions: campaign.finances.transactions,
+        unitMaxStates: campaign.unitMaxStates,
       });
       dispatch({ type: 'preview-generated', preview: next });
     } catch (error) {
@@ -185,19 +181,19 @@ export function GmCampaignInterventionControlPlane({
     }
   };
 
-  // The days of a time jump need the star map: its preview waits for it.
+  // A time jump's preview waits for everything its days read.
   const handlePreview = (request: GmCorrectionRequest): void => {
-    if (request.type !== 'time' || hasMap) {
+    if (request.type !== 'time' || !wait) {
       showPreview(request);
       return;
     }
     dispatch({ type: 'inputs-changed' });
     setMissing({ kind: 'waiting', request });
-    if (starMap === 'failed') retryStarMap();
+    if (wait.failed) retry();
   };
   // Runs after each render, so the preview is of the campaign as it is then.
   useEffect(() => {
-    if (hasMap && missing?.kind === 'waiting') showPreview(missing.request);
+    if (!wait && missing?.kind === 'waiting') showPreview(missing.request);
   });
 
   const refreshSessionRows = (): void =>
@@ -224,7 +220,8 @@ export function GmCampaignInterventionControlPlane({
    * (a duplicate or stale approve is refused here, before anything is
    * applied), `apply` makes the change, and only once it
    * applied does `record` run. A refusal, or a throw anywhere, is answered
-   * under the same token, so nothing escapes the click.
+   * under the same token, so nothing escapes the click. Answers whether the
+   * approval was applied.
    */
   const runApproval = async <TState extends GmCampaignUpdate>(
     token: number,
@@ -233,33 +230,35 @@ export function GmCampaignInterventionControlPlane({
       approved: IGmCascadePreparedApproval<TState>,
     ) => void | string | null | Promise<string | null | void>,
     record: (applied: IGmCascadePreparedApproval<TState>) => void,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     let prepared: GmCascadeApprovalPreparation<TState>;
     try {
       prepared = prepare();
     } catch (error) {
       dispatch({ type: 'approve-blocked', token, reason: messageOf(error) });
-      return;
+      return false;
     }
     if (prepared.status === 'blocked') {
       dispatch({ type: 'approve-blocked', token, reason: prepared.reason });
-      return;
+      return false;
     }
-    if (!dispatch({ type: 'approve-started', token })) return;
+    if (!dispatch({ type: 'approve-started', token })) return false;
     try {
       const refusal = await apply(prepared);
       if (typeof refusal === 'string') {
         dispatch({ type: 'approve-refused', token, reason: refusal });
-        return;
+        return false;
       }
       record(prepared);
       dispatch({ type: 'approve-applied', token });
+      return true;
     } catch (error) {
       dispatch({
         type: 'approve-failed',
         token,
         reason: messageOf(error),
       });
+      return false;
     }
   };
 
@@ -270,8 +269,10 @@ export function GmCampaignInterventionControlPlane({
    * without touching any ledger and run through `runApproval`; a time jump
    * is played by the campaign store, everything else is an update.
    */
-  const handleApprove = async (): Promise<void> => {
-    if (control.kind !== 'previewed' && control.kind !== 'refused') return;
+  const handleApprove = async (): Promise<boolean> => {
+    if (control.kind !== 'previewed' && control.kind !== 'refused') {
+      return false;
+    }
     const { token } = control;
     const approvedAt = now();
     const approval = {
@@ -279,7 +280,7 @@ export function GmCampaignInterventionControlPlane({
       interventionId: `${control.preview.interventionId}-${uniqueSuffix()}`,
     };
     if (approval.domain === 'time') {
-      await runApproval(
+      return runApproval(
         token,
         () =>
           prepareGmCascadeApproval<
@@ -305,10 +306,9 @@ export function GmCampaignInterventionControlPlane({
         },
         (prepared) => recordApplied(timeLedger, approval, prepared),
       );
-      return;
     }
 
-    await runApproval(
+    return runApproval(
       token,
       () =>
         prepareGmCascadeApproval<
@@ -342,7 +342,7 @@ export function GmCampaignInterventionControlPlane({
 
       <GmCampaignInterventionActions
         systems={systems}
-        tripDaysTo={(id) => (hasMap ? travelDaysTo(campaign, id) : undefined)}
+        tripDaysTo={(id) => (starMap ? travelDaysTo(campaign, id) : undefined)}
         transactions={campaign.finances.transactions}
         fixTargets={gmFixTargets(campaign, rosterUnits)}
         canGenerate={view.canGenerate}
@@ -360,27 +360,28 @@ export function GmCampaignInterventionControlPlane({
           The preview could not be made: {missing.reason}
         </Notice>
       ) : null}
-      {missing?.kind === 'waiting' ? (
-        starMap === 'failed' ? (
+      {missing?.kind === 'waiting' && wait ? (
+        wait.failed ? (
           <Notice
             data-testid="gm-ledger-preview-missing"
             action={
-              <Button variant="secondary" size="sm" onClick={retryStarMap}>
+              <Button variant="secondary" size="sm" onClick={retry}>
                 Try Again
               </Button>
             }
           >
-            The star map could not be loaded, and a time jump needs it. Check
-            the connection and try again.
+            The {READS[wait.what]} could not be loaded, and a time jump needs{' '}
+            {wait.what === 'pilots' ? 'them' : 'it'}. Check the connection and
+            try again.
           </Notice>
         ) : (
           <Notice tone="info" data-testid="gm-ledger-preview-missing">
-            Loading the star map. The preview follows by itself.
+            Loading the {READS[wait.what]}. The preview follows by itself.
           </Notice>
         )
       ) : null}
 
-      {preview ? (
+      {preview && !missing ? (
         <GmPreviewPanel
           preview={preview}
           base={previewBase}

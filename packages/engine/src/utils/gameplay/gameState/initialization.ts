@@ -14,7 +14,7 @@ import {
 
 import { startingArmorForCaseII } from '../ammoTracking/caseProtection';
 import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
-import { skillsAtWork } from '../crewSeats';
+import { openingHits, skillsAtWork } from '../crewSeats';
 import { buildCombatStateForUnit } from './combatStateInitialization';
 import { constructionFacts } from './constructionFields';
 import { DEFAULT_BATTLE_MORALE } from './unitExitState';
@@ -61,10 +61,10 @@ export function createInitialUnitState(
     hasMASC: false,
     hasSupercharger: false,
     ...constructionFacts(unit),
+    ...(unit.airSeal && { airSeal: unit.airSeal }),
     ...(unit.crewFatigue && { crewFatigue: unit.crewFatigue }),
     motionType: unit.motionType,
     armsFlipped: unit.armsFlipped,
-    isPassenger: unit.isPassenger,
     isSwarming: unit.isSwarming,
     isMakingDFA: unit.isMakingDFA,
     isMakingDisplacementAttack: unit.isMakingDisplacementAttack,
@@ -143,7 +143,7 @@ export function createInitialUnitState(
     destroyedLocations: [],
     destroyedEquipment: [],
     ammo: {},
-    pilotWounds: condition?.pilotWounds ?? 0,
+    ...openingHits(unit),
     pilotToughness: unit.pilotToughness,
     pilotConscious: true,
     destroyed: false,

@@ -6,6 +6,8 @@
 
 import { itemAt } from '@/utils/indexed';
 
+const TUBE_ROUND = '(?:smoke|cluster|flechette|copperhead|fascam)';
+
 const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^(?:ac|autocannon)(\d+)primitive/, 'AC_PRIMITIVE:$1'],
   [/^lb(\d+)x(?:ac|cluster)thb$/, 'AC_LBX_THB:$1'],
@@ -22,7 +24,10 @@ const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^enhancedlrm(\d+)/, 'NLRM:$1'],
   [/^(?:improved|imp)lrm(\d+)/, 'LRM_IMP:$1'],
   [/^(?:improved|imp)srm(\d+)/, 'SRM_IMP:$1'],
-  [/^(?:mechmortar|scmortar|mortar)(\d+)/, 'MEK_MORTAR:$1'],
+  [
+    /^(?:mechmortar|scmortar|sgmortar|semiguidedmortar|mortar)(\d+)/,
+    'MEK_MORTAR:$1',
+  ],
   [/^protomechac(\d+)/, 'PAC:$1'],
   [
     /^(?:hypervelocityautocannon|hypervelocityac|hvac)(\d+)/,
@@ -31,6 +36,10 @@ const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^(?:hyperassaultgaussrifle|hag)(\d+)/, 'HAG:$1'],
   [/^thunderbolt(\d+)/, 'TBOLT_$1:1'],
   [/^cruisemissile(\d+)/, 'CRUISE_MISSILE:$1'],
+  // A tube's special round has its munition in front of the gun's name.
+  [new RegExp(`^${TUBE_ROUND}longtom`), 'LONG_TOM:25'],
+  [new RegExp(`^${TUBE_ROUND}sniper`), 'SNIPER:20'],
+  [new RegExp(`^${TUBE_ROUND}thumper`), 'THUMPER:15'],
   [/^longtomcannon/, 'LONG_TOM_CANNON:20'],
   [/^longtom/, 'LONG_TOM:25'],
   [/^snipercannon/, 'SNIPER_CANNON:10'],
@@ -75,7 +84,7 @@ export function nativeAmmoBVKey(
 export function ammoTypeAndRack(id: string): string | undefined {
   const token = itemAt(id.toLowerCase().split(':'), 0)
     .replace(/ammo|pods|[^a-z0-9]/g, '')
-    .replace(/^(?:clan|is|cl)/, '');
+    .replace(/^(?:clan|is|cl(?!uster))/, '');
   for (const [pattern, replacement] of NATIVE_AMMO_GROUP_PATTERNS) {
     const match = token.match(pattern);
     if (match) return replacement.replace('$1', match[1] ?? '');

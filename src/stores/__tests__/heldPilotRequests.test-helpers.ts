@@ -13,11 +13,12 @@ import { createMocks, type RequestMethod } from 'node-mocks-http';
 import type { IPilot } from '@/types/pilot';
 
 import pilotByIdHandler from '@/pages/api/pilots/[id]';
+import buyEdgeHandler from '@/pages/api/pilots/[id]/buy-edge';
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
 import improvePilotingHandler from '@/pages/api/pilots/[id]/improve-piloting';
 import learnTradeHandler from '@/pages/api/pilots/[id]/learn-trade';
 import purchaseAbilityHandler from '@/pages/api/pilots/[id]/purchase-ability';
-import trainLeadershipHandler from '@/pages/api/pilots/[id]/train-leadership';
+import trainCommandSkillHandler from '@/pages/api/pilots/[id]/train-command-skill';
 import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import pilotsHandler from '@/pages/api/pilots/index';
 import { getPilotRepository } from '@/services/pilots';
@@ -25,11 +26,12 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
 
 const ACTIONS: Readonly<Record<string, NextApiHandler | undefined>> = {
+  'buy-edge': buyEdgeHandler,
   'improve-gunnery': improveGunneryHandler,
   'improve-piloting': improvePilotingHandler,
   'learn-trade': learnTradeHandler,
   'purchase-ability': purchaseAbilityHandler,
-  'train-leadership': trainLeadershipHandler,
+  'train-command-skill': trainCommandSkillHandler,
 };
 
 export function createVaultPilot(name: string): string {

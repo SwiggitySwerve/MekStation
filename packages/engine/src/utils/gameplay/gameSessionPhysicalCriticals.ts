@@ -8,6 +8,7 @@ import type { D6Roller } from './diceTypes';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
 import { resolveCriticalHits } from './criticalHitResolution';
+import { lostThisPhase } from './criticalHitResolution/phaseLosses';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -95,12 +96,21 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
         optionalRules: current.config.optionalRules,
         pilotAbilities: unit.abilities,
         edgePointsRemaining: unit.edgePointsRemaining,
+        armor: unit.armor,
+        destroyedLocations: unit.destroyedLocations,
+        lostThisPhase: lostThisPhase(
+          current.events,
+          options.unitId,
+          current.currentState.turn,
+          phase,
+        ),
         turn: current.currentState.turn,
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
         target: unit,
         struckLocation: options.struckLocation,
         gyroType: unit.gyroType,
+        crewSeats: unit.crewSeats,
       },
     );
     current = emitCriticalEvents(

@@ -90,9 +90,24 @@ const MUTATIONS: Readonly<
     (p) => (p['total'] = 3),
     (p) => (p['side'] = 'neutral'),
   ],
+  arrival_hex_chosen: [
+    (p) => delete p['hex'],
+    (p) => (p['turn'] = 4),
+    (p) => (p['taken'] = false),
+  ],
   unit_arrived: [
     (p) => delete p['position'],
     (p) => (p['edge'] = 'north'),
+    (p) => (p['facing'] = 'south'),
+  ],
+  unit_boarded: [
+    (p) => delete p['carrierId'],
+    (p) => (p['position'] = { q: 0, r: 0 }),
+    (p) => (p['room'] = -1),
+  ],
+  unit_got_off: [
+    (p) => delete p['position'],
+    (p) => (p['room'] = 0),
     (p) => (p['facing'] = 'south'),
   ],
   victory_proposal_changed: [

@@ -27,6 +27,7 @@
 
 import {
   gateReplaySurfaceHistory,
+  type CheckedRecords,
   type IReplaySurfaceBlockedEvent,
   type IReplaySurfaceReport,
 } from '@/lib/events/replay/ReplaySurfaceGate';
@@ -141,6 +142,12 @@ function fogMirrorResult(stream: IFogViewStream): MirrorSessionGateResult {
 }
 
 /**
+ * The events this page has checked: a new one arrives several times per order,
+ * and the log before it is the same objects.
+ */
+const CHECKED: CheckedRecords = new WeakMap();
+
+/**
  * Live catch-up through the registered replay pipeline: the ordered
  * broadcast/replay stream is gated as `match-broadcast` object-backed history -
  * legacy attribution over each event's JSON image, composed baseline schemas,
@@ -171,6 +178,7 @@ export function buildMirrorSessionGated(
     streamId,
     formatId: 'match-broadcast',
     formatVersion: 1,
+    checked: CHECKED,
   });
   if (gated.kind === 'blocked')
     return {

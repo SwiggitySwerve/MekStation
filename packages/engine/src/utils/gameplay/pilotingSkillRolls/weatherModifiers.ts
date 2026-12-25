@@ -74,25 +74,34 @@ function penalizes({ precipitation, wind }: IPilotingWeather): boolean {
 /**
  * Each unit knows the weather that changes its rolls, and the gravity, air,
  * wind and temperature that change its MP. Returns the same units when nothing
- * does, so those battles keep the state they had.
+ * does, so those battles keep the state they had. How bad the air is counts
+ * only where the battle's opening says it gets in through a hole.
  */
 export function withBattleConditions(
   units: Record<string, IUnitGameState>,
   conditions: IEnvironmentalConditions | undefined,
+  badAirGetsIn?: boolean,
 ): Record<string, IUnitGameState> {
   if (!conditions) return units;
   const { gravity, precipitation, wind } = conditions;
   const { atmosphere = 'standard', temperature = 'normal' } = conditions;
+  const { taint, taintKind } = conditions;
+  const harsh = {
+    atmosphere,
+    temperature,
+    ...(taintKind && { taintKind }),
+    ...(badAirGetsIn && taint && { taint }),
+  };
   const facts = {
     ...(penalizes(conditions)
       ? { pilotingWeather: { precipitation, wind } }
       : {}),
     ...(gravity !== 1 ? { gravity } : {}),
-    ...(atmosphere !== 'standard' || temperature !== 'normal'
-      ? { airConditions: { atmosphere, temperature } }
+    ...(atmosphere !== 'standard' || temperature !== 'normal' || taintKind
+      ? { airConditions: harsh }
       : {}),
     ...(wind !== 'none'
-      ? { airConditions: { atmosphere, temperature, wind, precipitation } }
+      ? { airConditions: { ...harsh, wind, precipitation } }
       : {}),
   };
   if (Object.keys(facts).length === 0) return units;

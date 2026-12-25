@@ -21,11 +21,7 @@ import type {
   InvalidatedCampaignArtifactRefusal,
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type {
-  ISalvageAllocation,
-  ISalvageCandidate,
-  ISalvageReport,
-} from '@/types/campaign/Salvage';
+import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { recordTransaction } from '@/lib/finances/FinanceService';
@@ -47,10 +43,10 @@ import { DayPhase } from '../dayPipeline';
 import { employerKeepsClanSalvage } from '../salvage/clanSalvageClause';
 import {
   computeSalvage,
-  summarizeAllocation,
   type SalvageNewPrices,
   type UnitMetadataLookup,
 } from '../salvage/salvageEngine';
+import { storedAllocation } from '../salvage/storedSalvage';
 import { wreckFacts } from '../salvage/wreckDesigns';
 
 /**
@@ -65,6 +61,24 @@ export interface ISalvageCampaignExtensions {
 
 export type ICampaignWithSalvageState = ICampaignWithBattleState &
   ISalvageCampaignExtensions;
+
+/**
+ * The battles whose salvage the next day works out: those `queued`, and those
+ * applied on their review page since the last day.
+ */
+export function outcomesAwaitingSalvage(
+  campaign: ICampaign,
+  queued: readonly ICombatOutcome[],
+): readonly ICombatOutcome[] {
+  const { recentlyAppliedOutcomes = [], salvageReportedBattleIds = [] } =
+    campaign as ICampaignWithSalvageState;
+  return [
+    ...queued,
+    ...recentlyAppliedOutcomes.filter(
+      ({ matchId }) => !salvageReportedBattleIds.includes(matchId),
+    ),
+  ];
+}
 
 /** Per-outcome summary so tests + UI can introspect what happened. */
 export interface ISalvageProcessed {
@@ -180,29 +194,18 @@ function processOutcome(
   // persisted so the UI can show "no salvage available" instead of
   // having to detect a missing record.
   const persistedAllocation: ISalvageAllocation = {
-    ...allocation,
-    pool: {
-      ...allocation.pool,
-      candidates: withoutRecovery(allocation.pool.candidates),
-    },
+    ...storedAllocation(allocation),
     processed: true,
   };
-
-  const report = toReport(persistedAllocation);
 
   const nextAllocations: Record<string, ISalvageAllocation> = {
     ...(campaign.salvageAllocations ?? {}),
     [outcome.matchId]: persistedAllocation,
   };
-  const nextReports: Record<string, ISalvageReport> = {
-    ...(campaign.salvageReports ?? {}),
-    [outcome.matchId]: report,
-  };
 
   const updatedCampaign: ICampaignWithSalvageState = {
     ...campaign,
     salvageAllocations: nextAllocations,
-    salvageReports: nextReports,
     salvageReportedBattleIds: [...reported, outcome.matchId],
     finances: payExchangedSalvage(campaign, persistedAllocation),
     updatedAt: new Date().toISOString(),
@@ -255,33 +258,6 @@ function payExchangedSalvage(
       amount: new Money(exchangePaid),
       date: currentDate,
       description: 'Share of the salvage, paid in cash by the employer',
-    }),
-  };
-}
-
-/**
- * The candidates without the wrecks' combat records. A record is large, and
- * only an award's is read (`salvageUnitEnrollment.ts`), so the campaign stores
- * it there and nowhere else. Older saves also hold it in the pool and report.
- */
-function withoutRecovery(
-  candidates: readonly ISalvageCandidate[],
-): readonly ISalvageCandidate[] {
-  return candidates.map(({ recovery: _record, ...candidate }) => candidate);
-}
-
-/** Turn an allocation into the persisted UI-facing report shape. */
-function toReport(allocation: ISalvageAllocation): ISalvageReport {
-  const summary = summarizeAllocation(allocation);
-  return {
-    matchId: summary.matchId,
-    contractId: summary.contractId,
-    candidates: withoutRecovery(summary.candidates),
-    totalValueEmployer: summary.totalValueEmployer,
-    totalValueMercenary: summary.totalValueMercenary,
-    hostileTerritoryPenalty: summary.hostileTerritoryPenalty,
-    ...(summary.exchangePaid !== undefined && {
-      exchangePaid: summary.exchangePaid,
     }),
   };
 }

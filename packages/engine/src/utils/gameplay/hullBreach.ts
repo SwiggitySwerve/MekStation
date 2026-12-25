@@ -2,9 +2,10 @@
  * Air too thin to breathe (trace atmosphere and vacuum), as MegaMek 48fcb2f64
  * plays it under Total Warfare: a hit can breach a 'Mech's or vehicle's
  * location, a hit life support wounds the pilot and battle armor takes double
- * damage. Player, hosted and computer battles all resolve it here. ProtoMeks
- * only get a report (TWGameManager.java:23923) and battle armor is infantry, so
- * neither is breached.
+ * damage. Caustic or poisonous air gets at the crew through a hole in a vehicle
+ * or a 'Mech's head, and at a trooper through a damaged suit. Player, hosted and
+ * computer battles all resolve it here. ProtoMeks only get a report
+ * (TWGameManager.java:23923).
  */
 import {
   GameEventType,
@@ -13,8 +14,11 @@ import {
   type IGameSession,
   type ICriticalHitResolvedPayload,
   type ILocationBreachedPayload,
+  type IPilotHitPayload,
   type IUnitGameState,
+  type VehicleArmorLocation,
 } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type {
   CriticalHitEvent,
@@ -22,7 +26,10 @@ import type {
 } from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
 
+import { hitTrooper } from './battlearmor/swarmDislodge';
+import { burnedAgain } from './causticAir';
 import { buildDefaultComponentDamageState } from './componentDamage';
+import { crewRoster } from './crewSeats';
 import { applyActuatorHit } from './criticalHitResolution/actuatorEffects';
 import { ENGINE_DESTRUCTION_THRESHOLD } from './criticalHitResolution/constants';
 import {
@@ -42,18 +49,59 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { emitVehicleCriticalEvents } from './gameSessionVehicleCriticalResolution';
+import { buildNativeDamageBatch } from './nativeAttackHitEvents';
 import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { airTooThin } from './thinAir';
 
 /** Whether this battle's hits can breach at all. */
 export function breachesHulls(session: IGameSession): boolean {
-  return airTooThin({ airConditions: session.config.environmentalConditions });
+  return (
+    airTooThin({ airConditions: session.config.environmentalConditions }) ||
+    Object.values(session.currentState.units).some(
+      ({ airConditions }) => airConditions?.taint,
+    )
+  );
+}
+
+/**
+ * What a hole at any location of a vehicle does to its crew in this air, if
+ * anything: getVehicleBreachEffect, TaintedAtmosphereRules.java. VTOLs are
+ * never breached (TWGameManager.java:23668).
+ */
+function crewHarm({
+  airConditions,
+  combatState,
+}: IUnitGameState): 'crew_killed' | 'crew_stunned' | undefined {
+  if (
+    combatState?.kind !== 'vehicle' ||
+    combatState.state.motionType === GroundMotionType.VTOL
+  )
+    return undefined;
+  if (airConditions?.taint === 'toxic') return 'crew_killed';
+  return airConditions?.taint && airConditions.taintKind === 'caustic'
+    ? 'crew_stunned'
+    : undefined;
+}
+
+/**
+ * Whether a hit there can breach (`airExposureStatus`, TWGameManager.java:8938).
+ * In toxic air that is only the head of a 'Mech.
+ */
+function canBreach(unit: IUnitGameState, location: string): boolean {
+  if (airTooThin(unit) || crewHarm(unit)) return true;
+  return (
+    !unit.combatState &&
+    location === 'head' &&
+    unit.airConditions?.taint === 'toxic'
+  );
 }
 
 /**
  * The breach checks owed for the events from `fromEvent` on: every location
  * that took damage, and a HarJel system hit by a critical (no roll,
- * TWGameManager.java:20916). Draws no dice unless the air is too thin.
+ * TWGameManager.java:20916). With them comes the second wound of a pilot hit in
+ * the cockpit. Draws no dice in air that does no harm there.
  */
 export function withHullBreaches(
   session: IGameSession,
@@ -79,6 +127,8 @@ export function withHullBreaches(
         isHarJelEquipment(hit as unknown as ICriticalSlotEntry)
       )
         next = breach(next, hit.unitId, baseLocation(hit.location));
+    } else if (event.type === GameEventType.PilotHit) {
+      next = burnedAgain(next, event.payload as IPilotHitPayload, d6Roller);
     }
   }
   return next;
@@ -93,13 +143,15 @@ function afterDamage(
   d6Roller: D6Roller,
 ): IGameSession {
   const unit = session.currentState.units[hit.unitId];
+  if (unit?.combatState?.kind === 'squad')
+    return afterSuitDamage(session, unit, hit, d6Roller);
   const vehicle = unit?.combatState?.kind === 'vehicle';
   if (
     !unit ||
     unit.destroyed ||
     hit.damage <= 0 ||
     hit.locationDestroyed ||
-    !airTooThin(unit) ||
+    !canBreach(unit, baseLocation(hit.location)) ||
     (unit.combatState && !vehicle)
   )
     return session;
@@ -152,6 +204,34 @@ function afterDamage(
         held: true,
       })
     : session;
+}
+
+/**
+ * Toxic air kills a trooper in a damaged suit on a 9, whatever armor is left,
+ * or on a 10 where the suit closes its own holes (`resolveBattleArmorSuitBreach`,
+ * TaintedAtmosphereHandler.java:172).
+ */
+function afterSuitDamage(
+  session: IGameSession,
+  unit: IUnitGameState,
+  { damage, location }: IDamageAppliedPayload,
+  d6Roller: D6Roller,
+): IGameSession {
+  if (
+    unit.airConditions?.taint !== 'toxic' ||
+    damage <= 0 ||
+    (unit.structure[location] ?? 0) <= 0
+  )
+    return session;
+  const target = unit.airSeal === 'harjel' ? 10 : 9;
+  const roll = roll2d6(d6Roller).total;
+  if (roll < target) return session;
+  return hitTrooper(
+    appendCheck(session, { unitId: unit.id, location, roll, target }),
+    unit.id,
+    location,
+    (unit.armor[location] ?? 0) + 1,
+  );
 }
 
 /** Record a breach, or a point of Edge that prevented one. */
@@ -222,7 +302,12 @@ function breach(
   const destroy = (cause: 'damage' | 'pilot_death' | 'engine_destroyed') =>
     appendUnitDestroyedEvent(next, { turn, phase, unitId, cause });
 
-  // A vehicle is lost with any breach.
+  const harm = airTooThin(unit) ? undefined : crewHarm(unit);
+  if (harm) {
+    next = harmCrew(next, unitId, location as VehicleArmorLocation, harm);
+    return harm === 'crew_killed' ? destroy('damage') : next;
+  }
+  // In thin air a vehicle is lost with any breach.
   if (unit.combatState || location === 'center_torso') return destroy('damage');
   if (location === 'head') return destroy('pilot_death');
   next = emitCriticalEvents(next, psrs, turn, unitId, { phase });
@@ -233,6 +318,36 @@ function breach(
   return engineHits >= ENGINE_DESTRUCTION_THRESHOLD
     ? destroy('engine_destroyed')
     : next;
+}
+
+/** The crew critical that harmful air brings (TaintedAtmosphereHandler.java). */
+export function harmCrew(
+  session: IGameSession,
+  unitId: string,
+  location: VehicleArmorLocation,
+  kind: 'crew_killed' | 'crew_stunned',
+): IGameSession {
+  const { turn, phase } = session.currentState;
+  return buildNativeDamageBatch(
+    {
+      gameId: session.id,
+      turn,
+      phase,
+      history: session.events,
+      targetId: unitId,
+      attackerId: unitId,
+    },
+    (output) => {
+      emitVehicleCriticalEvents(
+        output,
+        unitId,
+        location,
+        { dice: [0, 0], roll: 0, kind },
+        kind === 'crew_killed',
+      );
+      return undefined;
+    },
+  ).reduce((log, event) => appendEvent(log, { ...event, phase }), session);
 }
 
 /**
@@ -267,6 +382,7 @@ export function resolveSuffocation(
         turn: session.currentState.turn,
         unitId: unit.id,
         pilotConscious: unit.pilotConscious,
+        crew: crewRoster(unit),
       },
     );
     next = appendEvent(
@@ -285,6 +401,8 @@ export function resolveSuffocation(
           (check.conscious ?? true) &&
           total < PILOT_DEATH_WOUND_THRESHOLD,
         {
+          knockedOutRoles: check.knockedOutRoles,
+          pilotExtraHits: check.pilotExtraHits,
           edgePointsRemaining: check.edgePointsRemaining,
           edgeTrigger: check.edgeTrigger,
           edgeSuperseded: check.edgeSuperseded,

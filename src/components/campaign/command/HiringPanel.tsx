@@ -1,10 +1,9 @@
 /**
  * Hiring Panel
  *
- * The Personnel & Hiring surface (CP2b — `add-campaign-command-ui`,
- * design D2). Renders the current personnel-market candidate pool — one
- * row per candidate showing role, skills, hire cost (salary), and the
- * experience-level trait — with a hire action per candidate.
+ * The Personnel & Hiring surface. Renders the current personnel-market
+ * candidate pool — one row per candidate showing role, skills, hire cost
+ * (salary), and the experience-level trait — with a hire action per candidate.
  *
  * The panel owns NO mutation: the hire action is a callback the page
  * wires to `campaignCommandActions.hireCandidate`, which routes through
@@ -20,6 +19,7 @@ import { useStore } from 'zustand';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import { hiringPrice } from '@/lib/campaign/markets/offerLifecycle';
@@ -169,7 +169,7 @@ export interface HiringPanelProps {
 /**
  * The Personnel & Hiring panel: the personnel market under one heading per
  * kind of work, alike roles together. Renders an empty state when the market
- * has no candidates this cycle (design D7 — empty, not error).
+ * has no candidates this cycle (empty, not an error).
  */
 export function HiringPanel({
   candidates,
@@ -194,13 +194,15 @@ export function HiringPanel({
         title="Hiring Is Off"
         message="Nobody applies in this campaign until its Hiring Market option is on."
         action={
-          <Link
-            prefetch={false}
-            href={`${campaignHref}/options`}
-            className={buttonClasses('primary')}
-          >
-            Options
-          </Link>
+          <HostOnly>
+            <Link
+              prefetch={false}
+              href={`${campaignHref}/options`}
+              className={buttonClasses('primary')}
+            >
+              Options
+            </Link>
+          </HostOnly>
         }
         data-testid="command-empty"
       />
@@ -211,16 +213,23 @@ export function HiringPanel({
     return (
       <EmptyState
         title="No Candidates on the Market"
-        message="New recruits arrive as days pass. Advance the campaign to find them."
+        message={
+          <>
+            New recruits arrive as days pass.
+            <HostOnly> Advance the campaign to find them.</HostOnly>
+          </>
+        }
         action={
           campaignHref && (
-            <Link
-              prefetch={false}
-              href={campaignHref}
-              className={buttonClasses('primary')}
-            >
-              Go to the Dashboard
-            </Link>
+            <HostOnly>
+              <Link
+                prefetch={false}
+                href={campaignHref}
+                className={buttonClasses('primary')}
+              >
+                Go to the Dashboard
+              </Link>
+            </HostOnly>
           )
         }
         data-testid="command-empty"

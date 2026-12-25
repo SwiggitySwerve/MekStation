@@ -24,6 +24,7 @@ import { buildC3TargetingOptions } from './combatProjection.conditions';
 import { boardNarcPodModifiers, paysForSpotting } from './designatorMarkers';
 import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
+import { directMortarModifiers } from './indirectFire';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import {
   strictestApplicableMinimumRange,
@@ -65,6 +66,7 @@ function buildSemiGuidedTagContext(
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
     indirectFirePenalty: indirectFireResolution?.toHitPenalty ?? 0,
+    isBlindLob: indirectFireResolution?.basis === 'blind',
   };
 }
 
@@ -77,6 +79,7 @@ function buildBaseToHit(
   const flightModifier = flightAttackModifier(
     participants.attackerUnit,
     participants.targetUnit,
+    primaryWeapon?.weaponName,
   );
   const baseAttackerToHitState = buildWeaponAttackAttackerToHitState(
     participants.attackerUnit,
@@ -99,7 +102,11 @@ function buildBaseToHit(
           context.session.currentState,
           context.attackerId,
           context.targetId,
-          fireTargetsThisTurn(context.session, context.attackerId),
+          fireTargetsThisTurn(
+            context.session,
+            context.attackerId,
+            context.volleyTargetIds,
+          ),
         ),
     {
       volley: context.weapons,
@@ -124,6 +131,14 @@ function buildBaseToHit(
   );
   const shotModifiers = [
     ...(flightModifier ? [flightModifier] : []),
+    ...directMortarModifiers(
+      primaryWeapon && {
+        id: primaryWeapon.weaponId,
+        name: primaryWeapon.weaponName,
+      },
+      indirectFireResolution?.permitted === true &&
+        indirectFireResolution.isIndirect,
+    ),
     ...(primaryWeapon
       ? boardNarcPodModifiers(
           context.session.currentState.units,

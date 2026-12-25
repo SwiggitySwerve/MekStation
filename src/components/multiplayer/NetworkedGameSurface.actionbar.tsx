@@ -37,7 +37,7 @@ import {
 } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
@@ -93,7 +93,7 @@ export interface INetworkedActionBarProps {
   /** What a teammate's units mean for this player's orders. */
   readonly crew?: Pick<
     ICrewCommand,
-    'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
+    'commandedBy' | 'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
   >;
   /** The custom objective's claim control, shown with Concede. */
   readonly resultClaim?: React.ReactNode;
@@ -190,6 +190,7 @@ export function NetworkedActionBar({
     targetUnitId,
     onSendIntent,
     commandGate,
+    commandedBy: crew?.commandedBy,
     recoveryAction,
   });
 

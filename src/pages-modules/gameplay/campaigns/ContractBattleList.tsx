@@ -16,8 +16,9 @@ import {
 import { declineContractBattle } from '@/stores/campaign/contractBattleActions';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
+import { useUnfinishedBattles } from '../games/useUnfinishedBattles';
 import { battleFacts } from './missionContractDisplay';
-import { SettleBattleButton } from './SettleBattleButton';
+import { GIVES_UP_RUNNING, SettleBattleButton } from './SettleBattleButton';
 
 export function ContractBattleList({
   campaignId,
@@ -37,6 +38,9 @@ export function ContractBattleList({
   const [error, setError] = useState<string | null>(null);
   const [declining, setDeclining] = useState<string | null>(null);
   const battles = openBattles(contract);
+  const { battles: running } = useUnfinishedBattles({
+    encounterIds: battles.flatMap(({ encounterId }) => encounterId ?? []),
+  });
   if (battles.length === 0) return null;
   const guest = campaign?.coopSession?.mode === 'guest';
   const launchHref = `/gameplay/campaigns/${encodeURIComponent(
@@ -53,11 +57,14 @@ export function ContractBattleList({
         {battles.map((battle, index) => {
           const [name, ...facts] = battleFacts(
             battle,
-            campaign?.forces ?? new Map(),
+            campaign ?? { forces: new Map() },
           );
           // A fought battle offers only its result, which the settle button
           // links to.
           const fought = waitingResult(battle, outcomes) !== undefined;
+          const started = running?.find(
+            ({ encounterId }) => encounterId === battle.encounterId,
+          );
           return (
             <li
               key={battle.id}
@@ -77,14 +84,21 @@ export function ContractBattleList({
                     Decline
                   </Button>
                 )}
-                <SettleBattleButton contract={contract} battle={battle} />
+                <SettleBattleButton
+                  contract={contract}
+                  battle={battle}
+                  running={started !== undefined}
+                />
                 {!fought && (
                   <Link
                     prefetch={false}
                     className={buttonClasses(
                       next && index === 0 ? 'primary' : 'secondary',
                     )}
-                    href={`${launchHref}?battle=${encodeURIComponent(battle.id)}`}
+                    href={
+                      started?.href ??
+                      `${launchHref}?battle=${encodeURIComponent(battle.id)}`
+                    }
                     data-testid={
                       index === 0
                         ? `mission-launch-${contract.id}`
@@ -92,7 +106,7 @@ export function ContractBattleList({
                     }
                   >
                     <AppIcon name="swords" size="inline" />
-                    Fight
+                    {started ? 'Continue Battle' : 'Fight'}
                   </Link>
                 )}
               </div>
@@ -113,6 +127,14 @@ export function ContractBattleList({
           setDeclining(null);
         }}
       >
+        {running?.some(
+          ({ encounterId }) =>
+            encounterId &&
+            battles.some(
+              (battle) =>
+                battle.id === declining && battle.encounterId === encounterId,
+            ),
+        ) && `${GIVES_UP_RUNNING} `}
         {battles.some(
           (battle) => battle.id === declining && !refusalCounts(battle),
         )

@@ -215,8 +215,12 @@ export interface IUnitTokenBase {
   readonly unitId: string;
   /** Unit name for display */
   readonly name: string;
+  /** The design alone, where `name` also tells the pilot. */
+  readonly designName?: string;
   /** Side (for coloring) */
   readonly side: GameSide;
+  /** The computer plays it for its side (`IGameUnit.playedBy`). */
+  readonly playedBy?: 'computer';
   /** Current position */
   readonly position: IHexCoordinate;
   /** Last visible position for fog-of-war placeholder rendering. */
@@ -269,7 +273,7 @@ export interface IUnitTokenBase {
    * value is the rules-backed reason, surfaced on inspection.
    */
   readonly attackInfeasibleReason?: string;
-  /** Is this unit destroyed? */
+  /** Is this unit a wreck: destroyed, or left by its pilot? */
   readonly isDestroyed: boolean;
   /**
    * Is this unit prone? Projected by the replay reducer
@@ -326,6 +330,8 @@ export interface IVehicleToken extends IUnitTokenBase {
   readonly turretFacing?: Facing;
   /** Hex facing of a dual-turret vehicle's front turret. */
   readonly frontTurretFacing?: Facing;
+  /** How many units ride in it; absent when none does. */
+  readonly passengersAboard?: number;
   /**
    * Current altitude level for altitude-tracked vehicle motives such as VTOL
    * and WiGE. Undefined for ground-only vehicles or callers that have not

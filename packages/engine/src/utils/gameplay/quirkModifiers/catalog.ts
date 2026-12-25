@@ -75,6 +75,7 @@ export const UNIT_QUIRK_IDS = {
   // Vehicle quirks
   FRAGILE_FUEL: 'fragile_fuel',
   GAS_HOG: 'gas_hog',
+  INTERNAL_BOMB: 'internal_bomb',
   POWER_REVERSE: 'power_reverse',
 
   // Heat fault
@@ -110,7 +111,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['fast_reload', 'Fast Reload', true],
   ['fine_manipulators', 'Fine Manipulators', true],
   ['imp_com', 'Improved Communications', true],
-  ['internal_bomb', 'Internal Bomb Bay', true],
   ['nimble_jumper', 'Nimble Jumper', true],
   ['rumble_seat', 'Rumble Seat', true],
   ['trailer_hitch', 'Trailer Hitch', true],
@@ -769,6 +769,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     combatEffect:
       'A critical hit on a vehicle with a fuel engine may blow its tank',
     isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.INTERNAL_BOMB]: {
+    id: UNIT_QUIRK_IDS.INTERNAL_BOMB,
+    name: 'Internal Bomb Bay',
+    category: 'combat',
+    pipelines: ['movement', 'damage'],
+    combatEffect:
+      'Carries a bomb for each ton of cargo space without losing thrust, and drops 6 of them a turn',
+    isPositive: true,
   },
   [UNIT_QUIRK_IDS.GAS_HOG]: {
     id: UNIT_QUIRK_IDS.GAS_HOG,

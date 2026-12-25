@@ -8,38 +8,45 @@ import { useState } from 'react';
 
 import { Button, Notice } from '@/components/ui';
 import { scanLink } from '@/lib/multiplayer/homeDoorStatus';
-import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
+import { isAtHomeDoor } from '@/utils/browserPage';
 
 import { HomeNetworkSelect, homeAddress } from './HomeNetworkSelect';
 import { PictureCode } from './PictureCode';
 import { useHomeDoor } from './useHomeDoor';
 
 export interface IHomeDoorControlProps {
-  /** The lobby's room code. */
-  readonly room: string;
-  /** The viewer's own sign-in; only the host's is shown the control. */
+  readonly matchId: string;
+  /**
+   * The viewer's own sign-in. Only the host's is shown the control, and in a
+   * battle also the first host's.
+   */
   readonly auth: {
     readonly wireToken: string;
     readonly token: { readonly playerId: string };
   };
-  /** Once the battle runs: one row, and nothing while the door is shut. */
+  /** Once the battle runs, all of this is one row. */
   readonly session: {
     readonly lobbyState: {
       readonly hostPlayerId: string;
+      readonly firstHostPlayerId?: string;
       readonly status: string;
     } | null;
   };
+  /** A player of the running battle is not connected. */
+  readonly friendAway?: boolean;
 }
 
 export function HomeDoorPanel({
-  room,
+  matchId,
   auth,
   inBattle = false,
+  friendAway = false,
 }: {
-  readonly room: string;
+  readonly matchId: string;
   readonly auth: Pick<IHomeDoorControlProps['auth'], 'wireToken'>;
-  /** One row, and nothing while the door is shut. */
+  /** One row, and nothing while the door is shut and nobody is away. */
   readonly inBattle?: boolean;
+  readonly friendAway?: boolean;
 }): React.ReactElement | null {
   const { state, error, ask } = useHomeDoor();
   const [picked, setPicked] = useState('');
@@ -47,10 +54,10 @@ export function HomeDoorPanel({
   const { addresses, status } = state;
   // Open for designs only is shut as far as a game goes, and the address and
   // code of another game are of no use here.
-  const isOpen = status.open && status.roomCode === normalizeRoomCode(room);
-  const elsewhere = status.open && !isOpen && status.roomCode !== '';
+  const isOpen = status.open && status.matchId === matchId;
+  const elsewhere = status.open && !isOpen && status.matchId !== '';
   const designs = status.open ? status.designs.length : 0;
-  if (inBattle && !isOpen) {
+  if (inBattle && !isOpen && !friendAway) {
     // Nothing to offer here, but a door that closed itself still says why.
     return !status.open && status.closedBecause ? (
       <Notice tone="warning" className="shrink-0">
@@ -125,7 +132,15 @@ export function HomeDoorPanel({
           )}
         </div>
       ) : (
-        <div className="flex flex-wrap items-end gap-2">
+        <div
+          className={`flex flex-wrap gap-2 ${inBattle ? 'items-center' : 'items-end'}`}
+        >
+          {inBattle && (
+            <span>
+              A player is away. Friends on your home network need a new code to
+              come back.
+            </span>
+          )}
           {elsewhere && (
             <span className="basis-full">
               Your home network connection is still open for another game.
@@ -136,6 +151,7 @@ export function HomeDoorPanel({
             addresses={addresses}
             picked={picked}
             onPick={setPicked}
+            inRow={inBattle}
           />
           <Button
             disabled={address === ''}
@@ -146,11 +162,11 @@ export function HomeDoorPanel({
                   'Content-Type': 'application/json',
                   Authorization: `Bearer ${auth.wireToken}`,
                 },
-                body: JSON.stringify({ address, roomCode: room }),
+                body: JSON.stringify({ address, matchId }),
               })
             }
           >
-            Let a Friend Join
+            {inBattle ? 'Let Friends Back In' : 'Let a Friend Join'}
           </Button>
         </div>
       )}
@@ -162,12 +178,27 @@ export function HomeDoorPanel({
 }
 
 export function HomeDoorControl({
-  room,
+  matchId,
   auth,
   session,
+  friendAway,
 }: IHomeDoorControlProps): React.ReactElement | null {
   const lobby = session.lobbyState;
-  if (lobby?.hostPlayerId !== auth.token.playerId) return null;
+  if (!lobby) return null;
   const inBattle = lobby.status !== 'lobby';
-  return <HomeDoorPanel room={room} auth={auth} inBattle={inBattle} />;
+  // In a battle the host role can move to a friend, but not this computer's
+  // home network: it stays with whoever hosted first.
+  const { playerId } = auth.token;
+  const mayOpen =
+    lobby.hostPlayerId === playerId ||
+    (inBattle && lobby.firstHostPlayerId === playerId);
+  if (!mayOpen || isAtHomeDoor()) return null;
+  return (
+    <HomeDoorPanel
+      matchId={matchId}
+      auth={auth}
+      inBattle={inBattle}
+      friendAway={friendAway && lobby.status === 'active'}
+    />
+  );
 }

@@ -1,6 +1,5 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import type { UnitValidationState } from '@/hooks/useUnitValidation';
@@ -10,6 +9,7 @@ import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
@@ -22,10 +22,6 @@ import {
   quoteRefit,
   refitNeedsStarMap,
 } from '@/stores/campaign/campaignRefitActions';
-import {
-  useCampaignPersistenceStore,
-  type CampaignPersistenceSaveResult,
-} from '@/stores/campaign/useCampaignPersistenceStore';
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { formatCBills } from '@/types/campaign/Money';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
@@ -71,18 +67,20 @@ export function CampaignRefitCommandBar({
   const isModified = useUnitStore((state) => state.isModified);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
   // The price is quoted again once the map that may lower it has loaded.
   useStarMap(refitNeedsStarMap());
 
-  const targetConfiguration = useUnitStore(
-    useShallow(extractMechBuildConfigFromUnitState),
+  const edited = useUnitStore((state) => state);
+  // Not a store selector: the configuration holds a new list on every read, and
+  // a selector must return the same value for the same state.
+  const targetConfiguration = useMemo(
+    () => extractMechBuildConfigFromUnitState(edited),
+    [edited],
   );
   const validation = useMemo(
     () => validateConstruction(targetConfiguration),
     [targetConfiguration],
   );
-  const edited = useUnitStore((state) => state);
   const changes = useMemo(
     () =>
       session
@@ -110,10 +108,9 @@ export function CampaignRefitCommandBar({
   const published = usePublishedRefit(edited);
   const unpublished = work?.refitClass ? published.refusal : undefined;
   const canOrder = Boolean(work?.refitClass);
-  const quote =
-    work?.refitClass && pendingOrderId === null
-      ? quoteRefit(work, session?.route.unitId)
-      : null;
+  const quote = work?.refitClass
+    ? quoteRefit(work, session?.route.unitId)
+    : null;
   // A part limit has its own sentence in the price line.
   const editorErrors = (issues?.results ?? [])
     .flatMap(({ errors }) => errors)
@@ -134,12 +131,9 @@ export function CampaignRefitCommandBar({
         tab: validationTabFor(message),
         message,
       }));
-  const canSaveRefit =
-    (pendingOrderId !== null || (canOrder && isOrderable)) &&
-    !quote?.refusal &&
-    !isSaving;
+  const canSaveRefit = canOrder && isOrderable && !quote?.refusal && !isSaving;
 
-  // Single muted context string: campaign, plain campaign date (never raw ISO),
+  // Single muted context string: campaign, its date,
   // budget, rules level, and the refit constraint label. Shown truncated with a
   // title tooltip; the build-delta count is surfaced separately above it.
   const refitContextSummary = session
@@ -165,56 +159,40 @@ export function CampaignRefitCommandBar({
     setSaveError(null);
     setIsSaving(true);
     try {
-      let orderId = pendingOrderId;
-      if (!orderId) {
-        const latestTarget = extractMechBuildConfigFromUnitState(
-          store.getState(),
-        );
-        const latestValidation = validateConstruction(latestTarget);
-        if (!latestValidation.isValid) {
-          setSaveError(
-            'Resolve construction blockers before saving this refit.',
-          );
-          return;
-        }
-        const latest = describeRefitChanges(
-          session.currentConfiguration,
-          latestTarget,
-          session.openedDesign,
-          store.getState(),
-        );
-        if (latest.count === 0) {
-          setSaveError('Change something on this unit before saving an order.');
-          return;
-        }
-        if (latest.unplaced.length > 0) {
-          setSaveError(unplacedMessage(latest.unplaced));
-          return;
-        }
-        const result = await commitRefitOrder({
-          campaignId: session.route.campaignId,
-          unitId: session.route.unitId,
-          targetConfiguration: latestTarget,
-          work: refitWorkOf(session, store.getState()),
-          design: store.getState(),
-          saveDesign: () => saveRefitDesign(store.getState().id),
-        });
-        if (!result.applied || !result.order) {
-          setSaveError(
-            result.reason ?? 'Campaign refit order could not be saved.',
-          );
-          return;
-        }
-        orderId = result.order.id;
-        setPendingOrderId(orderId);
+      const latestTarget = extractMechBuildConfigFromUnitState(
+        store.getState(),
+      );
+      const latestValidation = validateConstruction(latestTarget);
+      if (!latestValidation.isValid) {
+        setSaveError('Resolve construction blockers before saving this refit.');
+        return;
       }
-      // Retry the same recorded order after a failed save; admission must not
-      // create a duplicate, and navigation requires a durable acknowledgement.
-      const durableSave = await useCampaignPersistenceStore
-        .getState()
-        .saveCampaign();
-      if (durableSave.status !== 'saved') {
-        setSaveError(refitSaveFailureMessage(durableSave));
+      const latest = describeRefitChanges(
+        session.currentConfiguration,
+        latestTarget,
+        session.openedDesign,
+        store.getState(),
+      );
+      if (latest.count === 0) {
+        setSaveError('Change something on this unit before saving an order.');
+        return;
+      }
+      if (latest.unplaced.length > 0) {
+        setSaveError(unplacedMessage(latest.unplaced));
+        return;
+      }
+      const result = await commitRefitOrder({
+        campaignId: session.route.campaignId,
+        unitId: session.route.unitId,
+        targetConfiguration: latestTarget,
+        work: refitWorkOf(session, store.getState()),
+        design: store.getState(),
+        saveDesign: () => saveRefitDesign(store.getState().id),
+      });
+      if (!result.applied || !result.order) {
+        setSaveError(
+          result.reason ?? 'Campaign refit order could not be saved.',
+        );
         return;
       }
       store.getState().markModified(false);
@@ -222,7 +200,7 @@ export function CampaignRefitCommandBar({
         router,
         buildCampaignCustomizerReturnHref(session.route, {
           status: 'saved',
-          refitOrderId: orderId,
+          refitOrderId: result.order.id,
         }),
       );
     } catch (error) {
@@ -232,7 +210,7 @@ export function CampaignRefitCommandBar({
     } finally {
       setIsSaving(false);
     }
-  }, [router, session, store, isSaving, pendingOrderId]);
+  }, [router, session, store, isSaving]);
 
   if (!session) return null;
 
@@ -429,7 +407,7 @@ export function CampaignRefitCommandBar({
           disabled={!canSaveRefit}
           data-testid="campaign-refit-save"
         >
-          {pendingOrderId ? 'Retry Save' : 'Save Refit Order'}
+          Save Refit Order
         </Button>
       </div>
     </section>
@@ -451,20 +429,6 @@ function unplacedMessage(names: readonly string[]): string {
     return many > 1 ? `${many} × ${name}` : name;
   });
   return `Place these items on the unit before ordering: ${items.join(', ')}.`;
-}
-
-function refitSaveFailureMessage(
-  result: Exclude<CampaignPersistenceSaveResult, { readonly status: 'saved' }>,
-): string {
-  if (result.status === 'error') return result.errorMessage;
-  if (result.status === 'conflict') {
-    return 'Campaign changed on another client. Resolve the save conflict before saving this refit.';
-  }
-  return 'Campaign save was skipped. Retry saving this refit.';
-}
-
-function formatCampaignDate(value: string): string {
-  return value.includes('T') ? value.slice(0, 10) : value;
 }
 
 function formatRefitConstraintLabel(value: string): string {

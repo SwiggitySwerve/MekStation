@@ -29,6 +29,7 @@ import {
   campaignBeforeBattle,
   canSpare,
 } from '@/lib/campaign/battle/battleCorrection';
+import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   dropBattleSaves,
@@ -77,14 +78,16 @@ function describeUnits(
       pilot.pilotName,
     ]),
   );
-  return outcome.unitDeltas.map((delta) => ({
+  // Nothing that happened to an employer's unit is on the campaign's record.
+  const listed = outcome.unitDeltas.filter(({ playedBy }) => !playedBy);
+  return listed.map((delta) => ({
     unitId: delta.unitId,
     name: names.get(delta.unitId) ?? delta.unitRef ?? delta.unitId,
     company: delta.side === GameSide.Player,
     destroyed: delta.destroyed,
     canSpare: canSpare(delta, outcome, saved),
     pilotName: pilots.get(delta.pilotRef ?? delta.unitId) ?? null,
-    pilotHits: delta.pilotState.wounds,
+    pilotHits: seatState(delta.pilotState, 0).wounds,
     pilotHitsBefore: delta.openingCondition?.pilotWounds ?? 0,
   }));
 }

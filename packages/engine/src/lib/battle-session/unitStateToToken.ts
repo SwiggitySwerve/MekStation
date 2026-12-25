@@ -300,6 +300,7 @@ export interface IUnitTokenInfo {
   /** The design alone when the full label also identifies a pilot. */
   readonly designName?: string;
   readonly side: GameSide;
+  readonly playedBy?: 'computer';
   readonly unitType?: string;
   /** Session unit tonnage, used when the state carries none. */
   readonly tonnage?: number;
@@ -351,7 +352,9 @@ export function unitStateToToken(
   const base: IUnitTokenBase = {
     unitId,
     name: unitInfo.name,
+    ...(unitInfo.designName ? { designName: unitInfo.designName } : {}),
     side: unitInfo.side,
+    ...(unitInfo.playedBy && { playedBy: unitInfo.playedBy }),
     position: state.position,
     facing: state.facing,
     ...torso,
@@ -367,7 +370,8 @@ export function unitStateToToken(
     isActiveTarget: flags.isActiveTarget ?? false,
     isSecondaryTarget: flags.isSecondaryTarget ?? false,
     attackInfeasibleReason: flags.attackInfeasibleReason,
-    isDestroyed: state.destroyed,
+    // An abandoned unit is a wreck; one out of sight does not give that away.
+    isDestroyed: state.destroyed || (state.hasEjected === true && !isHidden),
     ...(flags.isActiveUnit ? { isActiveUnit: true } : {}),
     // Posture is visible information; a hidden contact keeps none.
     ...(state.prone && !isHidden ? { isProne: true } : {}),
@@ -418,8 +422,14 @@ export function unitStateToToken(
           cs.state.motionType,
           cs.state.altitude,
         ),
-        // An observed-facing snapshot does not leak where a turret points now.
-        ...(fog.facing === undefined ? vehicleTurretFacings(state) : {}),
+        // An observed-facing snapshot does not leak where a turret points now,
+        // nor who got on or off since.
+        ...(fog.facing === undefined && {
+          ...vehicleTurretFacings(state),
+          ...(state.passengersAboard && {
+            passengersAboard: state.passengersAboard,
+          }),
+        }),
       };
     case 'platoon':
       return {

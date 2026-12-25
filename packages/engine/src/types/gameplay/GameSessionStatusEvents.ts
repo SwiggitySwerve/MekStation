@@ -402,12 +402,44 @@ export interface IUnitRetreatedPayload {
   readonly turn: number;
 }
 
+/** The hex a reinforcement is to arrive in; null leaves it to the rule. */
+export interface IArrivalHexChosenPayload {
+  readonly unitId: string;
+  readonly hex: IHexCoordinate | null;
+  /**
+   * The unit is due and could not take the hex, so the rule places it. Told
+   * here and not with the arrival, which others see too.
+   */
+  readonly taken?: true;
+}
+
 /** `UnitArrived` payload: a reinforcement stands on its side's edge. */
 export interface IUnitArrivedPayload {
   readonly unitId: string;
   readonly position: IHexCoordinate;
   readonly facing: Facing;
   readonly turn: number;
+}
+
+/** `UnitBoarded` payload: `room` is an index into the carrier's rooms. */
+export interface IUnitBoardedPayload {
+  readonly unitId: string;
+  readonly carrierId: string;
+  readonly room: number;
+  /** What it takes of that room for as long as it is aboard. */
+  readonly space: number;
+  readonly turn: number;
+}
+
+/** `UnitGotOff` payload: where the unit stands now. */
+export interface IUnitGotOffPayload {
+  readonly unitId: string;
+  readonly carrierId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly turn: number;
+  /** The die that let it out of its destroyed carrier; absent for an order. */
+  readonly escapeRoll?: number;
 }
 
 /**
@@ -652,6 +684,12 @@ export type IGmCorrectionAppliedPayload =
       readonly componentDamage: Partial<
         Pick<
           IComponentDamageState,
+          | 'engineHits'
+          | 'gyroHits'
+          | 'sensorHits'
+          | 'lifeSupport'
+          | 'actuators'
+          | 'actuatorsByLocation'
           | 'weaponsDestroyed'
           | 'heatSinksDestroyed'
           | 'jumpJetsDestroyed'
@@ -683,6 +721,11 @@ export type IGmCorrectionAppliedPayload =
         readonly location: string;
         readonly slotIndex: number;
       }[];
+      /**
+       * The piloting roll that the hit asked for and nobody made yet, by its
+       * place in `pendingPSRs`. It is not made any more.
+       */
+      readonly droppedRoll?: number;
     };
 
 /** `controllerPlayerId` of a unit whose seat was given to the computer. */
@@ -765,6 +808,7 @@ export interface IMinefieldChangedPayload {
   readonly detectingSide?: GameSide;
   readonly reason?:
     | 'scenario_setup'
+    | 'laid'
     | 'movement_detonation'
     | 'detection'
     | 'clearing'
@@ -1021,7 +1065,10 @@ export type GameEventPayload =
   | ICriticalHitPayload
   | IRetreatTriggeredPayload
   | IUnitRetreatedPayload
+  | IArrivalHexChosenPayload
   | IUnitArrivedPayload
+  | IUnitBoardedPayload
+  | IUnitGotOffPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload
   | IMotiveDamagedPayload

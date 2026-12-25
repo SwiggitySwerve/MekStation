@@ -238,9 +238,28 @@ it.each<[GameEventType, unknown, string]>([
     { ...unit, order: 'detonate', troopers: 3 },
     '<ammo-explosion> Atlas Implants detonate 3 <pilot>',
   ],
+  [
+    T.UnitOrderGiven,
+    {
+      ...unit,
+      order: 'detonate-charges',
+      charge: { hex: { q: 2, r: 5 }, damage: 40 },
+    },
+    '<ammo-explosion> Atlas Charges → Hex 2,5, 40 damage <clock>',
+  ],
   [T.UnitOrderGiven, { ...unit, order: 'clear-jam' }, '<jam> Atlas clearing'],
   [T.C3NetworkChosen, { ...unit, peerId: 'o1' }, '<link> Atlas C3 → Locust'],
   [T.C3NetworkChosen, { ...unit, peerId: null }, '<unlink> Atlas C3'],
+  [
+    T.ArrivalHexChosen,
+    { ...unit, hex: { q: 2, r: 5 } },
+    '<location> Atlas Arrives at 2,5',
+  ],
+  [
+    T.ArrivalHexChosen,
+    { ...unit, hex: null, taken: true },
+    '<location> Atlas Arrives at its edge Chosen hex not free',
+  ],
   [
     T.StealthArmorSwitched,
     { ...unit, on: true },
@@ -331,6 +350,17 @@ it('names the unit a homing round follows, or that none was marked', () => {
   expect(
     seen([T.HexAttackResolved, { ...round, hit: false, ...homing() }]),
   ).toMatch(/No TAG/);
+});
+
+it.each([
+  ['fascam', /Mines Laid/],
+  ['smoke', /Smoke Laid/],
+  ['flechette', /Flechettes/],
+])('says what a %s round laid', (round, laid) => {
+  const shot = { ...hexShot, targetKind: 'artillery', round };
+  expect(
+    seen([T.HexAttackResolved, { ...shot, hit: true, damage: 0 }]),
+  ).toMatch(laid);
 });
 
 it('tells when an artillery shell in the air lands', () => {

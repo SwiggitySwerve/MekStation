@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useId } from 'react';
 
 import type { IBatchResult } from '@/simulation/batchOutcome';
@@ -8,7 +9,13 @@ import { GenerateScenarioModal } from '@/components/gameplay/GenerateScenarioMod
 import { QuickResolveLauncher } from '@/components/gameplay/quickResolve/QuickResolveLauncher';
 import { QuickSimResultSummary } from '@/components/gameplay/QuickSimResultSummary';
 import { useToast } from '@/components/shared/Toast';
-import { Badge, Button, ConfirmDialog, Notice } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  buttonClasses,
+  ConfirmDialog,
+  Notice,
+} from '@/components/ui';
 import {
   EncounterActionsFooter,
   EncounterScenarioGeneratorSection,
@@ -52,6 +59,7 @@ export function findForceById(
 export function EncounterDetailHeaderActions({
   encounterStatus,
   gameSessionId,
+  battleHref,
   canLaunch,
   isPreparingBattle,
   isBattleLocked,
@@ -61,6 +69,8 @@ export function EncounterDetailHeaderActions({
 }: {
   readonly encounterStatus: EncounterStatus;
   readonly gameSessionId: string | undefined;
+  /** The running battle, when this browser holds one. */
+  readonly battleHref?: string;
   readonly canLaunch: boolean;
   readonly isPreparingBattle: boolean;
   readonly isBattleLocked: boolean;
@@ -85,16 +95,27 @@ export function EncounterDetailHeaderActions({
         gameSessionId={hasReplay ? gameSessionId : undefined}
       />
 
-      <Button
-        variant="secondary"
-        onClick={onCopy}
-        data-testid="copy-encounter-btn"
-      >
-        Copy Encounter
-      </Button>
+      {battleHref && (
+        <Link
+          prefetch={false}
+          href={battleHref}
+          className={buttonClasses('primary')}
+        >
+          Continue Battle
+        </Link>
+      )}
 
       {!isBattleLocked && (
         <>
+          <Button
+            variant="primary"
+            disabled={!canLaunch}
+            onClick={onLaunch}
+            aria-describedby={notReady ? reasonId : undefined}
+            data-testid="launch-encounter-btn"
+          >
+            Launch Battle
+          </Button>
           <Button
             variant="secondary"
             disabled={!canLaunch || isPreparingBattle}
@@ -105,21 +126,21 @@ export function EncounterDetailHeaderActions({
           >
             {isPreparingBattle ? 'Preparing...' : 'Quick Resolve'}
           </Button>
-          <Button
-            variant="primary"
-            disabled={!canLaunch}
-            onClick={onLaunch}
-            aria-describedby={notReady ? reasonId : undefined}
-            data-testid="launch-encounter-btn"
-          >
-            Launch Battle
-          </Button>
-          {notReady && (
-            <p id={reasonId} className="text-text-theme-secondary text-sm">
-              Finish the setup below first.
-            </p>
-          )}
         </>
+      )}
+
+      <Button
+        variant="secondary"
+        onClick={onCopy}
+        data-testid="copy-encounter-btn"
+      >
+        Copy Encounter
+      </Button>
+
+      {notReady && (
+        <p id={reasonId} className="text-text-theme-secondary text-sm">
+          Finish the setup below first.
+        </p>
       )}
     </div>
   );

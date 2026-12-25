@@ -43,7 +43,7 @@ import {
   type IGameSession,
   type IRetreatTriggeredPayload,
 } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -157,12 +157,13 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       };
     }
     if (!proposal) return pass;
-    const { to, facing, movementType, backward, avoidsBuildings } =
+    const { to, facing, movementType, backward, avoidsBuildings, avoidsIce } =
       proposal.payload;
-    // The shortest way would lead through a wall.
-    const { path } = avoidsBuildings
-      ? planAuthoritativeAIMovement({ ...turn, moveEvent: proposal })
-      : {};
+    // The shortest way would lead through a wall or over ice.
+    const { path } =
+      avoidsBuildings || avoidsIce
+        ? planAuthoritativeAIMovement({ ...turn, moveEvent: proposal })
+        : {};
     return {
       kind: 'Move',
       unitId,

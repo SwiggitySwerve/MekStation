@@ -9,6 +9,7 @@ import React from 'react';
 
 import type { IRefitOrder } from '@/types/campaign/Refit';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { RefitClass } from '@/types/campaign/Refit';
 
@@ -89,6 +90,23 @@ describe('RefitOrdersPanel', () => {
       />,
     );
     expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('names the technician of a refit that has one', () => {
+    render(
+      <RefitOrdersPanel
+        refundOf={(paid) => paid}
+        orders={[order, { ...order, id: 'second', unitId: 'unit-2' }]}
+        technicianNames={new Map([['first', 'Mara Voss']])}
+        onCancel={jest.fn()}
+      />,
+    );
+    expect(screen.getByTestId('refit-order-first')).toHaveTextContent(
+      'Technician: Mara Voss',
+    );
+    expect(screen.getByTestId('refit-order-second')).not.toHaveTextContent(
+      'Technician',
+    );
   });
 
   it('keeps a failed cancellation retryable and does not claim success', async () => {
@@ -232,5 +250,5 @@ it('says which parts an order waits for and when they arrive', () => {
   const row = screen.getByTestId('refit-order-first');
   expect(row).toHaveTextContent('Waiting For Parts');
   expect(row).toHaveTextContent('2 × PPC');
-  expect(row).toHaveTextContent('3025-03-01');
+  expect(row).toHaveTextContent(formatCampaignDate('3025-03-01'));
 });

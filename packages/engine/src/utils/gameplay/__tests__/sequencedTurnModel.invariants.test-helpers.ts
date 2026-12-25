@@ -193,8 +193,12 @@ export function rebuild(session: IGameSession, events = session.events) {
   );
 }
 
-function plain<T>(value: T): unknown {
-  return JSON.parse(JSON.stringify(value)) as unknown;
+/** Equal once serialized; the slower deep look only forgives key order. */
+function samePlainData(a: unknown, b: unknown): boolean {
+  const [left, right] = [JSON.stringify(a), JSON.stringify(b)];
+  return (
+    left === right || isDeepStrictEqual(JSON.parse(left), JSON.parse(right))
+  );
 }
 
 function phaseLabel(s: IGameSession): string {
@@ -219,7 +223,7 @@ function schedulerReading(s: IGameSession) {
 
 function rebuildMismatch(s: IGameSession): string | null {
   const cold = rebuild(s);
-  if (!isDeepStrictEqual(plain(cold.currentState), plain(s.currentState)))
+  if (!samePlainData(cold.currentState, s.currentState))
     return 'state differs after rebuilding from serialized events';
   const a = schedulerReading(cold);
   const b = schedulerReading(s);
@@ -411,10 +415,7 @@ function everyEventPrefix(
       slotsAlternate(prefix);
     if (failure) return `after event ${n}: ${failure}`;
     const live = checkpoints.get(n);
-    if (
-      live &&
-      !isDeepStrictEqual(plain(prefix.currentState), plain(live.currentState))
-    )
+    if (live && !samePlainData(prefix.currentState, live.currentState))
       return `after event ${n}: prefix rebuild differs from the command result`;
   }
   return null;

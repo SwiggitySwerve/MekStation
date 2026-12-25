@@ -19,8 +19,7 @@ import {
   buildPhysicalAttackOptionsByTargetId,
   deriveValidPhysicalTargetIds,
 } from '@/lib/battle-session/planning/physicalAttackOptions';
-import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useMovementAnimations } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import {
@@ -29,14 +28,12 @@ import {
   GameSide,
   type MovementType,
 } from '@/types/gameplay';
-import {
-  declaredAttacksForTurn,
-  declaredWeaponIdsForTurn,
-} from '@/utils/gameplay/attackLegality';
+import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { skillsInBattle } from '@/utils/gameplay/crewSeats';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
-import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -51,6 +48,7 @@ import type { GameplayLayoutProps } from './GameplayLayout.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { IMovementComposerContext } from './MovementIntentComposer';
 
+import { useArrivalPick } from './ArrivalOrders';
 import { useBattleAutomaticSteps } from './automaticSteps/useAutomaticSteps';
 import { useBattlePresentation } from './compactBattle/BattleLayoutToggle';
 import { fogContactFromToken } from './fogVisibility';
@@ -87,6 +85,7 @@ import {
   advanceLabel,
   attackPassReason,
 } from './turnSequence/turnPresentation';
+import { useNamedBattle } from './unitDesignNames';
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
@@ -97,7 +96,7 @@ const NO_TARGETS: readonly string[] = [];
  * Main gameplay layout with split view.
  */
 export function GameplayLayout({
-  session,
+  session: recorded,
   serverBattle,
   planningPanel,
   selectedUnitId: orderedUnitId,
@@ -127,6 +126,7 @@ export function GameplayLayout({
   commandGate,
   className = '',
 }: GameplayLayoutProps): React.ReactElement {
+  const session = useNamedBattle(recorded);
   const { currentState, config, units } = session;
   const { compact, phoneLayout, battleLayout } = useBattlePresentation(
     session.id,
@@ -155,8 +155,8 @@ export function GameplayLayout({
     hoverMpCost,
     hoverUnreachable,
   } = useGameplayLayoutHover(gmTools ? undefined : resolveMovementHover);
-  const activeAnimations = useAnimationQueue((state) => state.active);
-  const queuedAnimations = useAnimationQueue((state) => state.queue);
+  const activeAnimations = useMovementAnimations('active');
+  const queuedAnimations = useMovementAnimations('queue');
   const activeTargetId = useGameplaySelector(
     (state) => state.attackPlan.targetUnitId,
   );
@@ -177,6 +177,14 @@ export function GameplayLayout({
     : localPhysicalPlan;
   const phaseQueueProjection = usePhaseQueueProjection(session);
   const source = serverBattle?.source ?? interactiveSession;
+  const othersCommand = serverBattle?.commandedBy;
+  const commandedBy = useCallback(
+    (unitId: string) =>
+      isComputerPlayed(session, unitId)
+        ? 'The computer'
+        : othersCommand?.(unitId),
+    [session, othersCommand],
+  );
   const { layout, containerRef, startDragging, handleEventLogCollapsedChange } =
     useGameplayLayoutPanelState(currentState.phase);
   const [mapInteraction, setMapInteraction] =
@@ -600,6 +608,7 @@ export function GameplayLayout({
     available: commandGate?.available !== false && !serverBattle?.paused,
     advance,
     onOpponent: serverBattle?.onOpponent,
+    commandedBy,
     onPass: (unitId) => onAction('pass-activation', { unitId }),
     hasMeleeOption: (unitId) =>
       (unitId === actingUnitId
@@ -623,7 +632,17 @@ export function GameplayLayout({
         : null,
     onHexClick,
   });
+  const arrivalPick = useArrivalPick({
+    session,
+    grid: combatGrid,
+    side: shellMode === 'combat' ? playerSide : null,
+    open: commandGate?.available !== false && !serverBattle?.paused,
+    commandedBy,
+    onAction,
+    onHexClick: hexAttack.onHexClick,
+  });
   const controls = useGameplayLayoutControls({
+    arrival: arrivalPick.arrival,
     // A phone has no room for the minimap in the older layout either.
     compact: compact || phoneLayout,
     battleLayout,
@@ -631,7 +650,7 @@ export function GameplayLayout({
     selectedUnitId,
     mapInteraction,
     onUnitSelect: selectUnit,
-    onHexClick: hexAttack.onHexClick,
+    onHexClick: arrivalPick.onHexClick,
   });
 
   // Movement Intent Composer dock context (tactical-movement-intent-composer,
@@ -665,6 +684,8 @@ export function GameplayLayout({
       finalFacing: intentComposer?.finalFacing,
       choice: [pendingMode, setPendingMode],
       capability: selectedMovementCapability,
+      capabilityOf: (id) => source?.getMovementCapability?.(id) ?? null,
+      commandedBy: serverBattle?.commandedBy,
       unit: selectedUnitModel.selectedUnit,
       commandContext: actionContext,
       startHex: selectedUnitModel.selectedUnit?.position ?? null,
@@ -680,6 +701,8 @@ export function GameplayLayout({
       composerReach,
       intentComposer?.finalFacing,
       pendingMode,
+      source,
+      serverBattle?.commandedBy,
       selectedMovementCapability,
       selectedUnitModel.selectedUnit,
       actionContext,
@@ -717,16 +740,7 @@ export function GameplayLayout({
         attackerId && unit && sessionUnit
           ? recordSheetHeatDissipation(heatSinks[attackerId], sessionUnit, unit)
           : 0,
-      movementHeat: unit
-        ? computeMovementHeat(unit) +
-          standUpTryHeat(
-            session.events.filter(({ turn }) => turn === currentState.turn),
-            unit,
-          ) +
-          [...declaredAttacksForTurn(session, unit.id)]
-            .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
-            .reduce((sum, shot) => sum + shot.heat, 0)
-        : 0,
+      movementHeat: unit ? heatToCome(session, unit.id) : 0,
       viewerTokens: tokens,
       antiMekOptionsByTargetId: physicalAttackOptionsByTargetId,
     };
@@ -734,7 +748,6 @@ export function GameplayLayout({
     physicalAttackOptionsByTargetId,
     actionContext.activeUnitId,
     currentState.phase,
-    currentState.turn,
     isPlayerTurn,
     selectedUnitId,
     selectedUnitModel.selectedUnit,
@@ -758,6 +771,7 @@ export function GameplayLayout({
   const battleScreen = (
     <GameplayLayoutView
       serverBattle={serverBattle}
+      commandedBy={commandedBy}
       compact={compact}
       phoneLayout={phoneLayout}
       className={className}

@@ -54,11 +54,21 @@ export function whatIsKept(state: IQueuedResults): string {
 
 /** Why a battle is not fought: neither place could take its result. */
 export const battleNotFought = (reason: string): string =>
-  `The battle was not fought: this browser's storage is full, and the server did not take the campaign (${reason}), so the result could not be stored. ${MAKE_ROOM} Then try again.`;
+  `The battle was not fought: this browser's storage is full, and the server did not take the campaign (${reason}), so the result could not be stored. First apply the battle results that wait for review: they take the most room. ${MAKE_ROOM} Then try again.`;
 
 /** A battle that was fought, and whose result neither place took. */
 export const battleNotStored = (reason: string): string =>
   `The battle is over, but its result is not stored yet: this browser's storage is full, and the server did not take it (${reason}). ${MAKE_ROOM} Then try again: the same result is stored, and no second battle is fought.`;
+
+/** Tell the player that a contract battle was decided without this result. */
+export function toastResultNotCounted(): void {
+  toast({
+    message:
+      'This battle was already settled or declined, so this result does not count.',
+    variant: 'warning',
+    duration: 0,
+  });
+}
 
 /** Tell the player that the server alone has the applied outcome. */
 export function toastOutcomeOnServerOnly(): void {
@@ -76,7 +86,7 @@ export const outcomeNotApplied = (reason: string): string =>
 /** Tell the player that the server alone has the result of the battle. */
 export function toastResultOnServerOnly(): void {
   toast({
-    message: `The result of this battle is kept on the server, because this browser's storage is full. To make room: ${HOW_TO_MAKE_ROOM}`,
+    message: `The result of this battle is kept on the server, because this browser's storage is full. To make room, review and apply it. You can also make room ${HOW_TO_MAKE_ROOM}`,
     variant: 'warning',
     duration: 0,
   });

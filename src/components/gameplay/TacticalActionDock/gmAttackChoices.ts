@@ -60,9 +60,10 @@ export function ruledAttack(
 /** The names on the map, which tell two units of one design apart. */
 export function battleUnitNames(session: IGameSession): (id: string) => string {
   const units = deriveLabelNames(
-    session.units.map(({ id, name, side }) => ({
+    session.units.map(({ id, name, designName, side }) => ({
       unitId: id,
       name,
+      designName,
       side,
       designation: name,
     })),

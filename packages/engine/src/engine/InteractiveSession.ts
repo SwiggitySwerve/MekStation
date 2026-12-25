@@ -59,9 +59,11 @@ import {
   type MovementEnhancementActivationKind,
   type MovementStateOrder,
   type StandUpMode,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { flyStraightOn } from '@/utils/gameplay/aerospace/flightAction';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
+import { chooseArrivalHex } from '@/utils/gameplay/arrivalHex';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
@@ -87,6 +89,7 @@ import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { withHullBreaches } from '@/utils/gameplay/hullBreach';
+import { layMinesAfterMove } from '@/utils/gameplay/minefields/mineLaying';
 import {
   altitudeOrderPatch,
   checkedMovementStatePatch,
@@ -98,6 +101,7 @@ import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
+import { withPassengerLosses } from '@/utils/gameplay/transport/passengerLosses';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { mayOrderWeaponJamCleared } from '@/utils/gameplay/vehicleWeaponJam';
@@ -116,7 +120,10 @@ import {
   getInteractiveSessionMovementCapability,
   getInteractiveSessionUnitWeapons,
 } from './InteractiveSession.accessors';
-import { applyInteractiveSessionFlight } from './InteractiveSession.actions.flight';
+import {
+  applyInteractiveSessionFlight,
+  lockMovementOrFlyOn,
+} from './InteractiveSession.actions.flight';
 import {
   activateInteractiveSessionMovementEnhancement,
   applyInteractiveSessionAttackCommand,
@@ -369,6 +376,8 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
+    const armedNow = () =>
+      weaponsAboard(this.weaponsByUnit, this.session.currentState.units);
     const adoptSession = (session: IGameSession): void => {
       const previousSession = this.session;
       this.session = this.localRandom
@@ -386,7 +395,10 @@ export class InteractiveSession
     };
     return {
       gameConfig: this.gameConfig,
-      weaponsByUnit: this.weaponsByUnit,
+      // An aircraft takes weapons aboard as it takes off.
+      get weaponsByUnit() {
+        return armedNow();
+      },
       movementByUnit: this.movementByUnit,
       gunneryByUnit: this.gunneryByUnit,
       pilotingByUnit: this.pilotingByUnit,
@@ -399,18 +411,26 @@ export class InteractiveSession
       getSession: () => this.session,
       // Whatever a command or phase just did may have holed a location in thin
       // air; those rolls join the same commit. So do the rolls for ghost
-      // targets, once the last unit has named its own.
-      setSession: (session) =>
+      // targets, once the last unit has named its own, and what becomes of the
+      // passengers of a vehicle that was hit or lost.
+      setSession: (session) => {
+        const from = this.session.events.length;
+        const d6Roller = this.d6Roller ?? (() => this.random.nextInt(6) + 1);
         adoptSession(
           withGhostTargetRolls(
-            withHullBreaches(
-              session,
-              this.session.events.length,
-              this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+            withPassengerLosses(
+              withHullBreaches(session, from, d6Roller),
+              from,
+              {
+                grid: this.grid,
+                movementByUnit: this.movementByUnit,
+                d6Roller,
+              },
             ),
-            this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+            d6Roller,
           ),
-        ),
+        );
+      },
       adoptSession: (session) => adoptSession(session),
       outcomeJournal: this.outcomeJournal,
       getOutcomePublicationStorage: () => this.outcomePublicationStorage,
@@ -812,6 +832,7 @@ export class InteractiveSession
         unitId,
         orders,
         this.getGrid(),
+        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
       ),
     );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
@@ -873,7 +894,7 @@ export class InteractiveSession
   giveUnitOrder = (
     unitId: string,
     order: UnitOrder | MovementStateOrder,
-    troopers?: number,
+    choice?: IUnitOrderChoice,
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
@@ -890,7 +911,7 @@ export class InteractiveSession
           d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
           grid: this.grid,
         },
-        troopers,
+        choice,
       ),
     );
   };
@@ -919,6 +940,14 @@ export class InteractiveSession
     this.assertActiveForAction();
     this.runtimeContext.setSession(
       chooseC3Network(this.session, unitId, peerId),
+    );
+  };
+
+  /** Where a unit still on its way is to arrive (`arrivalHex`). */
+  chooseArrivalHex = (unitId: string, hex: IHexCoordinate | null): void => {
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(
+      chooseArrivalHex(this.session, this.grid, unitId, hex),
     );
   };
 
@@ -1143,12 +1172,24 @@ export class InteractiveSession
 
   passActivation = (unitId: string): void => {
     this.assertActiveForAction();
-    const { phase } = this.session.currentState;
-    const flown =
-      phase === GamePhase.Movement
-        ? flyStraightOn(this.session, unitId, this.getGrid())
-        : this.session;
-    this.runtimeContext.setSession(passPhaseActivation(flown, unitId));
+    if (this.session.currentState.phase !== GamePhase.Movement) {
+      this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
+      return;
+    }
+    assertActiveUnit(this.session, unitId);
+    this.runtimeContext.setSession(
+      layMinesAfterMove(
+        lockMovementOrFlyOn(
+          this.session,
+          unitId,
+          this.getGrid(),
+          this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+        ),
+        unitId,
+        this.getGrid(),
+      ),
+    );
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   /**

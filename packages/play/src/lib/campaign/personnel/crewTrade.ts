@@ -3,8 +3,8 @@
  * second role, as in MekHQ (`Person.canDrive` and `canGun`,
  * campaign/personnel/Person.java:7103-7201 at e7adc2c). Skills are not
  * checked, because this campaign keeps one gunnery and one piloting value for
- * every trade. Every seat of a vehicle asks for the same trade
- * (`vehicleCrew.ts`). A small craft or larger vessel has one seat, its
+ * every trade. Every seat of a unit asks for the same trade, except in a small
+ * craft (`seatTrade` in `vehicleCrew.ts`). A larger vessel has one seat, its
  * pilot's.
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -18,6 +18,16 @@ import {
 type Trades = Partial<
   Pick<ICampaignRosterEntry, 'primaryRole' | 'secondaryRole'>
 >;
+
+/** What a seat asks for: one trade, or any of several. */
+export type SeatTrade = Role | readonly Role[];
+
+const tradeList = (trade: SeatTrade): readonly Role[] =>
+  typeof trade === 'string' ? [trade] : trade;
+
+/** "Vessel Pilot or Vessel Gunner". */
+export const tradeWords = (trade: SeatTrade): string =>
+  tradeList(trade).join(' or ');
 
 const letters = (value: unknown): string =>
   String(value ?? '')
@@ -77,10 +87,15 @@ const primaryTrade = ({ primaryRole }: Trades): Role =>
  * Whether the person may take a seat that asks for `trade`. A unit whose
  * trade is not known takes anyone of a combat trade.
  */
-export function hasCrewTrade(person: Trades, trade: Role | undefined): boolean {
+export function hasCrewTrade(
+  person: Trades,
+  trade: SeatTrade | undefined,
+): boolean {
   const own = [primaryTrade(person), person.secondaryRole];
   return own.some((role) =>
-    trade ? role === trade : role !== undefined && isCombatRole(role),
+    role !== undefined && trade
+      ? tradeList(trade).includes(role)
+      : role !== undefined && isCombatRole(role),
   );
 }
 
@@ -113,21 +128,26 @@ export function withSeatTrades<
 export function crewTradeRefusal(
   person: Trades & { readonly pilotName: string },
   unitName: string,
-  trade: Role | undefined,
+  trade: SeatTrade | undefined,
 ): string | null {
   if (hasCrewTrade(person, trade)) return null;
-  const needs = trade ? `the trade ${trade}` : 'someone of a combat trade';
+  const needs = trade
+    ? `the trade ${tradeWords(trade)}`
+    : 'someone of a combat trade';
   return `${person.pilotName}'s trade is ${primaryTrade(person)}. ${unitName} needs ${needs}.`;
 }
 
 /** One line for the units a person cannot take, or null when there are none. */
 export function otherUnitsNote(
   person: Trades & { readonly pilotName: string },
-  units: readonly { readonly unitName: string; readonly trade?: Role }[],
+  units: readonly { readonly unitName: string; readonly trade?: SeatTrade }[],
 ): string | null {
   const others = units
     .filter(({ trade }) => !hasCrewTrade(person, trade))
-    .map((unit) => `${unit.unitName} (${unit.trade ?? 'a combat trade'})`);
+    .map(
+      ({ unitName, trade }) =>
+        `${unitName} (${trade ? tradeWords(trade) : 'a combat trade'})`,
+    );
   return others.length > 0
     ? `${person.pilotName}'s trade is ${primaryTrade(person)}. Units that need another trade: ${others.join(', ')}.`
     : null;
@@ -140,12 +160,12 @@ export function otherUnitsNote(
 export function otherTradesNote(
   people: readonly (Trades & { readonly pilotName: string })[],
   unitName: string,
-  trade: Role | undefined,
+  trade: SeatTrade | undefined,
 ): string | null {
   const others = people
     .filter((p) => !hasCrewTrade(p, trade) && hasCrewTrade(p, undefined))
     .map((p) => `${p.pilotName} (${primaryTrade(p)})`);
   return trade && others.length > 0
-    ? `${unitName} needs the trade ${trade}. Free, but of another trade: ${others.join(', ')}.`
+    ? `${unitName} needs the trade ${tradeWords(trade)}. Free, but of another trade: ${others.join(', ')}.`
     : null;
 }

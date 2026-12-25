@@ -79,6 +79,7 @@ export function getMovementModifiersFromEquipment(
 export enum JumpJetType {
   STANDARD = 'Standard',
   IMPROVED = 'Improved',
+  PROTOTYPE_IMPROVED = 'Prototype Improved',
   MECHANICAL = 'Mechanical Jump Boosters',
 }
 
@@ -98,6 +99,13 @@ export interface JumpJetDefinition {
   readonly introductionYear: number;
 }
 
+/** Tons of one standard jet by tonnage class (MiscType.java:867-890, 48fcb2f64). */
+const standardJetWeight = (tonnage: number): number => {
+  if (tonnage <= 55) return 0.5;
+  if (tonnage <= 85) return 1.0;
+  return 2.0;
+};
+
 /**
  * Jump jet definitions
  */
@@ -108,11 +116,7 @@ export const JUMP_JET_DEFINITIONS: readonly JumpJetDefinition[] = [
     techBase: TechBase.INNER_SPHERE,
     rulesLevel: RulesLevel.INTRODUCTORY,
     slotsPerJump: 1,
-    getWeight: (tonnage) => {
-      if (tonnage <= 55) return 0.5;
-      if (tonnage <= 85) return 1.0;
-      return 2.0;
-    },
+    getWeight: standardJetWeight,
     introductionYear: 2471,
   },
   {
@@ -121,12 +125,18 @@ export const JUMP_JET_DEFINITIONS: readonly JumpJetDefinition[] = [
     techBase: TechBase.INNER_SPHERE,
     rulesLevel: RulesLevel.STANDARD,
     slotsPerJump: 2,
-    getWeight: (tonnage) => {
-      if (tonnage <= 55) return 1.0;
-      if (tonnage <= 85) return 2.0;
-      return 4.0;
-    },
+    getWeight: (tonnage) => 2 * standardJetWeight(tonnage),
     introductionYear: 3069,
+  },
+  {
+    // MiscType.java:867-890,1954-1977 (48fcb2f64): the size of a standard jet.
+    type: JumpJetType.PROTOTYPE_IMPROVED,
+    name: 'Prototype Improved Jump Jet',
+    techBase: TechBase.INNER_SPHERE,
+    rulesLevel: RulesLevel.EXPERIMENTAL,
+    slotsPerJump: 1,
+    getWeight: standardJetWeight,
+    introductionYear: 3020,
   },
   {
     type: JumpJetType.MECHANICAL,
@@ -192,22 +202,22 @@ export function calculateJumpJetSlots(
   return jumpMP * definition.slotsPerJump;
 }
 
+/** Whether the jets may jump as far as the 'Mech runs, not only as it walks. */
+export const jumpsAsFarAsItRuns = (type: JumpJetType): boolean =>
+  type === JumpJetType.IMPROVED || type === JumpJetType.PROTOTYPE_IMPROVED;
+
 /**
- * Get maximum jump MP
+ * Get maximum jump MP (TestMek.java:140-154, 48fcb2f64)
  *
  * Standard: max = walkMP
- * Improved: max = runMP = ceil(walkMP × 1.5)
+ * Improved and prototype improved: max = runMP = ceil(walkMP × 1.5)
  *
  * @param walkMP - Walk movement points
  * @param jumpJetType - Type of jump jets
  * @returns Maximum jump MP
  */
 export function getMaxJumpMP(walkMP: number, jumpJetType: JumpJetType): number {
-  if (jumpJetType === JumpJetType.IMPROVED) {
-    // Improved jets can reach up to run MP
-    return calculateMechRunMP(walkMP);
-  }
-  return walkMP;
+  return jumpsAsFarAsItRuns(jumpJetType) ? calculateMechRunMP(walkMP) : walkMP;
 }
 
 /**

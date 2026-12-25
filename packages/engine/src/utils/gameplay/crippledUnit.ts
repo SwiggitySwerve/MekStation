@@ -131,16 +131,16 @@ function weaponStatus(
     id,
     location: unit.weaponLocationById?.[id],
   }));
+  const bins = unit.ammoState ?? {};
+  const asFought = withoutPassingBlocks(unit);
   return roster.map((weapon) => {
     const facts = entryAt(firepower, weapon.id);
-    const bins = unit.ammoState ?? {};
     // No bin at all is a gap in the unit's data (some mortars, fluid guns and
     // infantry missiles), not spent ammunition.
     const spent =
       facts.ammoType !== undefined &&
       hasBinFor(bins, [facts.ammoType], weapon.id) &&
       getTotalAmmo(bins, facts.ammoType, weapon.id) === 0;
-    const asFought = withoutPassingBlocks(unit);
     return {
       ...facts,
       works:
@@ -154,11 +154,12 @@ function hasLostEveryWeapon(unit: IUnitGameState): boolean {
   const weapons = Object.entries(unit.weaponLocationById ?? {}).map(
     ([id, location]) => ({ id, location }),
   );
+  const asFought = withoutPassingBlocks(unit);
   return (
     weapons.length > 0 &&
     weapons.every(
       (weapon) =>
-        !getLiveWeaponLegality(weapon, withoutPassingBlocks(unit), {
+        !getLiveWeaponLegality(weapon, asFought, {
           roster: weapons,
         }).legal,
     )
@@ -263,7 +264,23 @@ function isSquadCrippled({
   return troopers.filter(({ alive }) => alive).length < squadSize * 0.5;
 }
 
+/**
+ * The answer for each unit state already judged. A battle asks about the same
+ * state many times over; a unit state is never changed in place, so a changed
+ * unit is a new object and is judged again.
+ */
+const judged = new WeakMap<IUnitGameState, boolean>();
+
 export function isUnitCrippled(unit: IUnitGameState): boolean {
+  let crippled = judged.get(unit);
+  if (crippled === undefined) {
+    crippled = judgeCrippled(unit);
+    judged.set(unit, crippled);
+  }
+  return crippled;
+}
+
+function judgeCrippled(unit: IUnitGameState): boolean {
   const combat = unit.combatState;
   switch (combat?.kind) {
     case 'vehicle':

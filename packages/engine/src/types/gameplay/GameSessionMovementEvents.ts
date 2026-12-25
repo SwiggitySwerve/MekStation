@@ -37,6 +37,8 @@ export interface IFlownMove {
   readonly entered?: true;
   /** The bombs it was loaded with, on its first flight only. */
   readonly bombs?: IBombLoad;
+  /** Bombs loaded into its bomb bay before this first flight. */
+  readonly bayBombs?: IBombLoad;
 }
 
 /**
@@ -336,12 +338,15 @@ export const UNIT_ORDERS = [
   'lay-charges',
   'set-charges',
   'detonate-charges',
+  'lay-mines',
+  'lay-mines-after-move',
 ] as const;
 
 /**
  * An ECM suite's mode, the reactor's manual switch, a dodge, what Variable Range
  * Targeting is set to, clearing jammed Rotary autocannons, setting off
- * suicide implants, or laying, setting and exploding demolition charges.
+ * suicide implants, laying, setting and exploding demolition charges, or laying
+ * mines from a dispenser.
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
 
@@ -367,11 +372,26 @@ export function isMovementStateOrder(
   return MOVEMENT_STATE_ORDERS.some((each) => each === order);
 }
 
-export interface IUnitOrderGivenPayload {
-  readonly unitId: string;
-  readonly order: UnitOrder;
+/** What the player picks with an order that leaves a choice. */
+export interface IUnitOrderChoice {
   /** How many of a platoon or squad set their implants off; all if absent. */
   readonly troopers?: number;
+  /** The one charge `detonate-charges` sets off; all of the side if absent. */
+  readonly charge?: IChargeChoice;
+}
+
+export interface IUnitOrderGivenPayload extends IUnitOrderChoice {
+  readonly unitId: string;
+  readonly order: UnitOrder;
+}
+
+/**
+ * Which demolition charge is meant. Two of one size in a hex do the same, so
+ * either will do.
+ */
+export interface IChargeChoice {
+  readonly hex: IHexCoordinate;
+  readonly damage: number;
 }
 
 /** The unit links with `peerId`'s network, or leaves its own when null. */

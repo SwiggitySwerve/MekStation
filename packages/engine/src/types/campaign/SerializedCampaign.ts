@@ -59,6 +59,7 @@ import type {
 } from './Prisoner';
 import type { IUnitMaintenance } from './quality/IUnitQuality';
 import type { IRefitOrder } from './Refit';
+import type { IRentedBays } from './RentedBays';
 import type { IRepairTicket } from './RepairTicket';
 import type { IRosterUnitProjection } from './RosterUnitProjection';
 import type { ISalvageAllocation, ISalvageReport } from './Salvage';
@@ -259,6 +260,8 @@ export interface SerializedCampaignBody {
   readonly unitPrestige?: readonly IUnitPrestige[];
   /** How well each unit is kept, by unit id. */
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
+  /** Better repair sites rented for single units. */
+  readonly rentedBays?: IRentedBays;
   /** Wrecks the employer offers money for, until the player chooses. */
   readonly battleLossOffers?: readonly IBattleLossOffer[];
   /** Results the game master replaced after they had counted, oldest first. */
@@ -294,7 +297,7 @@ export interface SerializedCampaignBody {
    * Dashboard state derives from `campaign.missions` instead.
    */
   readonly activeContract?: ICampaignActiveContract;
-  /** Unit-market offers stored by unitMarketProcessor (audit D-7, W3.4). */
+  /** Unit-market offers stored by the `unit-market` day processor (audit D-7, W3.4). */
   readonly unitMarket?: readonly IUnitMarketOffer[];
   /** Bought units that have not arrived yet. */
   readonly unitDeliveries?: readonly IUnitDelivery[];

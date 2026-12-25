@@ -2,6 +2,9 @@
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectUnitsFromRAT } from '@/constants/scenario/rats';
+import { factionTitle } from '@/lib/campaign/contracts/contractSelection';
+import { largestEnemy } from '@/lib/campaign/coop/missionPlaces';
+import { factionName } from '@/lib/campaign/factionName';
 import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
 import { OPFOR_BV_TOLERANCE } from '@/services/generators/OpForGeneratorService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -11,9 +14,6 @@ import { stableStringHash } from './materializeCampaignMissionEncounter.forceUni
 
 /** Forces drawn before the one closest to the wanted strength is taken. */
 const DRAWS = 40;
-/** The enemy may outnumber the player by this many units, up to a company. */
-const EXTRA_UNITS = 2;
-const MAX_UNITS = 12;
 
 /**
  * The terms of a mission fought outside a contract battle: the faction it is
@@ -33,11 +33,26 @@ export function missionBattleTerms(
   };
 }
 
+/** How well equipped a mission's enemy is; undefined for an ordinary one. */
+export const enemyEquipmentOf = (
+  mission: IMission | undefined,
+): number | undefined =>
+  mission && isContract(mission) ? mission.enemyEquipment : undefined;
+
+/** The enemy force's name: its faction, "House Kurita", or pirates. */
+export function enemyForceName(enemy: string): string {
+  // Older contracts keep the faction in lower case.
+  const name = enemy === enemy.toLowerCase() ? factionName(enemy) : enemy;
+  return factionTitle(name) || 'Pirates';
+}
+
+/** Needs `loadStarMap`, and `loadRatedForces` for an enemy with a rating. */
 export function selectBattleOpponents({
   battle,
+  equipment,
   playerBV,
   playerUnits,
-  unitLimit = MAX_UNITS,
+  unitLimit = Infinity,
   seed,
   canFight = () => true,
 }: {
@@ -45,9 +60,11 @@ export function selectBattleOpponents({
     IContractBattle,
     'id' | 'enemy' | 'strengthPercent' | 'offeredOn'
   >;
+  /** `enemyEquipmentOf` the mission. */
+  readonly equipment: number | undefined;
   readonly playerBV: number;
   readonly playerUnits: number;
-  /** The most units the map can hold, where that is fewer than a company. */
+  /** The most units the map can hold, where that is known. */
   readonly unitLimit?: number;
   readonly seed: string;
   /** Whether a design can fight in this battle; others are never drawn. */
@@ -56,14 +73,14 @@ export function selectBattleOpponents({
   const target = (playerBV * battle.strengthPercent) / 100;
   const year = Number(battle.offeredOn.slice(0, 4));
   const fielded = (faction: string) =>
-    fieldedUnitTable(faction, year).entries.filter(({ sourceUnitId }) =>
-      canFight(sourceUnitId),
+    fieldedUnitTable(faction, year, equipment).entries.filter(
+      ({ sourceUnitId }) => canFight(sourceUnitId),
     );
   const table = { entries: fielded(battle.enemy) };
   const random = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
   const draws = Array.from({ length: DRAWS }, () =>
     selectUnitsFromRAT(table, target, {
-      maxUnits: Math.min(playerUnits + EXTRA_UNITS, MAX_UNITS, unitLimit),
+      maxUnits: Math.min(largestEnemy(playerUnits), unitLimit),
       bvTolerance: OPFOR_BV_TOLERANCE,
       randomFn: () => random.next(),
     }),

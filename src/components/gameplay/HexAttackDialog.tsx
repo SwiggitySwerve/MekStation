@@ -6,6 +6,7 @@
 import React, { useCallback, useState } from 'react';
 
 import type {
+  ArtilleryRound,
   HexTargetKind,
   IGameSession,
   IHexCoordinate,
@@ -19,16 +20,16 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
-import {
-  artilleryWeapon,
-  shellOfShot,
-} from '@/utils/gameplay/artillery/artilleryWeapons';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import { flakAt, flakTargets } from '@/utils/gameplay/artillery/flak';
+import { HOMING_RADIUS } from '@/utils/gameplay/artillery/homing';
 import {
+  blastOfShot,
   hasHomingRounds,
-  HOMING_RADIUS,
-} from '@/utils/gameplay/artillery/homing';
+  isHarmless,
+  specialRoundsAboard,
+} from '@/utils/gameplay/artillery/rounds';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { mayDropMicroBomb } from '@/utils/gameplay/battlearmor/microBombs';
 import { unitsUnderMicroBomb } from '@/utils/gameplay/bombAttack';
@@ -59,10 +60,15 @@ const KIND_LABEL: Record<HexTargetKind, string> = {
   ignite: 'Set on Fire',
 };
 
-const ROUND_OPTIONS = [
-  ['standard', 'Standard'],
-  ['homing', 'Homing'],
-] as const;
+type RoundChoice = 'standard' | 'homing' | ArtilleryRound;
+const ROUND_LABEL: Record<RoundChoice, string> = {
+  standard: 'Standard',
+  homing: 'Homing',
+  fascam: 'FASCAM Mines',
+  smoke: 'Smoke',
+  cluster: 'Cluster',
+  flechette: 'Flechette',
+};
 
 /** The answer that names no unit. */
 const NEAREST = '';
@@ -161,18 +167,26 @@ export function HexAttackDialog({
   const kinds = targetKinds(session, attackerId, unitWeapons, grid, hex);
   const [chosenKind, setChosenKind] = useState<HexTargetKind | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
-  const [wantsHoming, setWantsHoming] = useState(false);
+  const [chosenRound, setChosenRound] = useState<RoundChoice>('standard');
   const [chosenMark, setChosenMark] = useState(NEAREST);
   const [chosenFlyer, setChosenFlyer] = useState<string | null>(null);
   const [chosenStrike, setChosenStrike] = useState<string | null>(null);
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
-  const choosesRounds =
-    kind === 'artillery' &&
-    hasHomingRounds(session.currentState.units[attackerId]?.ammoState);
-  const homing = choosesRounds && wantsHoming;
+  const bins = session.currentState.units[attackerId]?.ammoState;
+  const rounds: readonly RoundChoice[] =
+    kind === 'artillery'
+      ? [
+          'standard',
+          ...(hasHomingRounds(bins) ? ['homing' as const] : []),
+          ...specialRoundsAboard(bins),
+        ]
+      : [];
+  const fired = rounds.includes(chosenRound) ? chosenRound : 'standard';
+  const homing = fired === 'homing';
+  const round = fired === 'homing' || fired === 'standard' ? undefined : fired;
   const flyers =
-    kind === 'artillery' && !homing
+    kind === 'artillery' && fired === 'standard'
       ? enemiesOverhead(session, grid, hex, attackerId)
       : [];
   // A unit in the air is the likelier target than the ground below it.
@@ -189,6 +203,7 @@ export function HexAttackDialog({
     hex,
     targetKind: kind,
     ...(homing && { homing }),
+    ...(round && { round }),
     ...(flakTargetId && { flakTargetId }),
     unitWeapons,
     chosenWeaponIds: unitWeapons
@@ -208,7 +223,10 @@ export function HexAttackDialog({
   const struck =
     kind === 'micro-bomb'
       ? unitsBombed(session, grid, hex, attackerId, weaponIds)
-      : kind === 'artillery' && !homing
+      : kind === 'artillery' &&
+          !homing &&
+          round !== 'flechette' &&
+          !(round && isHarmless(round))
         ? unitsStruck(session, grid, hex, preview, weaponIds, flakTargetId)
         : [];
   const indirect = preview.weapons.some(
@@ -233,6 +251,7 @@ export function HexAttackDialog({
       targetKind: kind,
       weaponIds: strike ? [...weaponIds, strike.id] : weaponIds,
       ...(homing && { homing }),
+      ...(round && { round }),
       ...(homing && chosenMark !== NEAREST && { homingTargetId: chosenMark }),
       ...(flakTargetId && { flakTargetId }),
       ...(keepsFiring && { keepsFiring }),
@@ -282,12 +301,12 @@ export function HexAttackDialog({
             onChoose={setChosenKind}
           />
         )}
-        {choosesRounds && (
+        {rounds.length > 1 && (
           <Choices
             label="Rounds"
-            options={ROUND_OPTIONS}
-            chosen={homing ? 'homing' : 'standard'}
-            onChoose={(each) => setWantsHoming(each === 'homing')}
+            options={rounds.map((each) => [each, ROUND_LABEL[each]] as const)}
+            chosen={fired}
+            onChoose={setChosenRound}
           />
         )}
         {flyers.length > 0 && (
@@ -406,7 +425,7 @@ export function HexAttackDialog({
         <p className="text-text-theme-secondary text-xs">
           {weaponIds.length || strike
             ? kind === 'artillery'
-              ? `Heat ${heat}. ${homing ? homingHint(indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : flakTargetId ? 'The shell bursts in the air and hits only units that fly at that height.' : 'A miss lands nearby.'} The other weapons may still fire.`
+              ? `Heat ${heat}. ${homing ? homingHint(indirect) : round === 'flechette' ? FLECHETTE_HINT : round && isHarmless(round) ? harmlessHint(round, indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : flakTargetId ? 'The shell bursts in the air and hits only units that fly at that height.' : 'A miss lands nearby.'} The other weapons may still fire.`
               : mayKeepFiring
                 ? `Heat ${heat}. ${ORDER_LABEL[kind].fire} ends this unit's fire. Keep Shooting lets its other weapons fire at a second target, at +1 or more.`
                 : `Heat ${heat}. This unit fires at nothing else this turn.`
@@ -420,6 +439,18 @@ export function HexAttackDialog({
 
 function homingHint(indirect: boolean): string {
   return `The round hits an enemy unit marked by TAG ${indirect ? 'in the turn it lands' : 'this turn'}, up to ${HOMING_RADIUS} hexes from this hex. Without a mark it does nothing.`;
+}
+
+/** The dice depend on the unit, so no list of damage can be shown. */
+const FLECHETTE_HINT =
+  'It hurts infantry, support vehicles with thin armor and the wheels and skirts of vehicles, and nothing else. A miss lands nearby.';
+
+function harmlessHint(round: ArtilleryRound, indirect: boolean): string {
+  const effect =
+    round === 'smoke'
+      ? 'covers the hex where it lands and the six around it in heavy smoke for three more turns'
+      : 'lays mines in the hex where it lands';
+  return `The shell ${effect} and hurts nobody. A miss lands nearby.${indirect ? ' It lands after everyone has moved.' : ''}`;
 }
 
 /** The enemies the player sees that a homing round at this hex could follow. */
@@ -489,7 +520,7 @@ function unitsStruck(
   for (const { weaponId, weaponName, shot } of preview.weapons) {
     const weapon = artilleryWeapon(weaponId, weaponName);
     if (!weapon || !shot || !weaponIds.includes(weaponId)) continue;
-    const shell = shellOfShot(weapon, shot.damage);
+    const shell = blastOfShot(weapon, shot.damage, shot.round);
     for (const { unitId, damage } of unitsInBlast(
       units,
       shell,

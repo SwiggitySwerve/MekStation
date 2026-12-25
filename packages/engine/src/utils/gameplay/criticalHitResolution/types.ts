@@ -10,6 +10,7 @@ import type {
   IPilotHitPayload,
   IPSRTriggeredPayload,
   IUnitDestroyedPayload,
+  IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import type { ICriticalRollTarget } from './criticalRollModifier';
@@ -87,8 +88,15 @@ export interface ICriticalEdgeOptions {
   readonly turn?: number;
   readonly unitId?: string;
   readonly criticalHitModifier?: number;
+  /** The armor each location has left; none when left out. */
+  readonly armor?: Readonly<Record<string, number>>;
+  readonly destroyedLocations?: readonly string[];
+  /** No location when left out. */
+  readonly lostThisPhase?: import('./phaseLosses').LostThisPhase;
   readonly optionalRules?: readonly string[];
   readonly secondaryEffects?: boolean;
+  /** The hit unit's crew; one may have died without a hit on the cockpit. */
+  readonly crewSeats?: IUnitGameState['crewSeats'];
 }
 
 /** The options of a whole critical roll. It needs the unit it strikes, so that

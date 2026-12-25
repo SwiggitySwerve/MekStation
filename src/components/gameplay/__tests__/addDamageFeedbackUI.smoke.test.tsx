@@ -37,6 +37,20 @@ describe('add-damage-feedback-ui — smoke test', () => {
     const resolveName = (id: string) =>
       ({ hbk: 'Hunchback', mad: 'Marauder' })[id] ?? id;
 
+    it('names no place for structure lost to hard flying', () => {
+      const strained: IDamageAppliedPayload = {
+        unitId: 'mad',
+        location: 'StructuralIntegrity',
+        damage: 1,
+        armorRemaining: 0,
+        structureRemaining: 4,
+        locationDestroyed: false,
+      };
+      expect(formatDamageEntry(strained, resolveName)).toBe(
+        'Marauder loses 1 structural integrity, 4 left',
+      );
+    });
+
     it('formats a normal hit', () => {
       const payload: IDamageAppliedPayload = {
         unitId: 'mad',

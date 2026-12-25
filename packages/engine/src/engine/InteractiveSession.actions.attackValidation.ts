@@ -3,6 +3,7 @@ import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { spheroidGunBlockedReason } from '@/utils/gameplay/aerospace/spheroidGuns';
 import { isStrafing } from '@/utils/gameplay/aerospace/strafing';
 import {
   canWeaponFireIndirectly,
@@ -82,6 +83,7 @@ export function initialAttackInvalidSession({
 
   const liveLegalityFailure = evaluateInitialAttackLiveLegality({
     session: input.session,
+    volleyTargetIds: input.volleyTargetIds,
     attackerId: input.attackerId,
     targetId: input.targetId,
     weaponIds: input.weaponIds,
@@ -216,6 +218,7 @@ export function noLineOfSightInvalidSession({
     indirectAllowed:
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
+    basis: indirectFireResolution?.basis,
     usableWeaponAttacks,
     weaponModesByWeaponId: input.weaponModesByWeaponId,
     losDetails,
@@ -333,6 +336,7 @@ export function classifyInteractiveAttackWeapons({
   const eligible = rangeAndArcWeaponAttacks.filter((weapon) => {
     const details =
       volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
+      spheroidGunBlockedReason(attackerUnit, targetUnit, weapon) ??
       indirectTrajectoryBlockedReason(
         attackerUnit,
         targetUnit,

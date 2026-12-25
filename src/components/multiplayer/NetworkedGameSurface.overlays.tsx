@@ -16,14 +16,21 @@ import type {
   IMatchClosedInfo,
   IMatchPausedInfo,
 } from '@/hooks/useMultiplayerSession';
+import type { MatchLoadFailure } from '@/lib/multiplayer/client';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { AppIcon, Button, IconButton, Notice } from '@/components/ui';
+import {
+  AppIcon,
+  Button,
+  IconButton,
+  Notice,
+  type NoticeTone,
+} from '@/components/ui';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
-import { MATCH_LOAD_FAILED_TEXT } from '@/lib/multiplayer/tacticalLifecycleState';
+import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
   fieldCommands,
   mayTakeOverSeat,
@@ -45,7 +52,7 @@ export function MatchLoadingState({
   onReconnect,
 }: {
   /** The server answered that it could not load the match. */
-  readonly loadFailed?: boolean;
+  readonly loadFailed?: MatchLoadFailure;
   /** Set while the server does not answer. */
   readonly onReconnect?: (() => void) | null;
 }): React.ReactElement {
@@ -64,7 +71,7 @@ export function MatchLoadingState({
       </h2>
       <p className="text-text-theme-secondary mt-1 text-xs">
         {loadFailed
-          ? MATCH_LOAD_FAILED_TEXT
+          ? MATCH_LOAD_FAILED_TEXTS[loadFailed]
           : onReconnect
             ? 'The server does not answer. Trying again...'
             : 'Rebuilding the board from the match event stream.'}
@@ -501,6 +508,12 @@ const REFUSAL_WORDS: Readonly<Record<string, string>> = {
     'The record of this battle is damaged, so it takes no more orders.',
 };
 
+/** A new host is news, orders dropped by a rewind a warning, the rest refusals. */
+function noticeTone(kind: IntentNoticeKind | undefined): NoticeTone {
+  if (kind === IntentNoticeKind.HostChanged) return 'info';
+  return kind === IntentNoticeKind.PendingOrdersCleared ? 'warning' : 'error';
+}
+
 /**
  * Non-fatal notification for a rejected intent (D3). The connection
  * stays open and the mirror is unchanged — this only tells the player
@@ -520,7 +533,7 @@ export function IntentErrorToast({
     // The board lies under this notice.
     <div className="bg-tactical-surface rounded-lg">
       <Notice
-        tone={informational ? 'warning' : 'error'}
+        tone={noticeTone(kind)}
         data-testid={
           informational ? 'intent-notice-toast' : 'intent-error-toast'
         }

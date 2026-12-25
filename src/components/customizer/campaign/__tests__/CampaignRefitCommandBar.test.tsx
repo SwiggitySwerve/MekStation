@@ -3,6 +3,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -14,6 +15,8 @@ import type { IUnitValidationResult } from '@/types/validation/UnitValidationInt
 import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { useUnitValidation } from '@/hooks/useUnitValidation';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import {
   buildCampaignEditorUnitState,
@@ -74,15 +77,6 @@ jest.mock('@/stores/campaign/campaignRefitActions', () => ({
   commitRefitOrder: jest.fn(),
   quoteRefit: jest.fn(),
   refitNeedsStarMap: () => false,
-}));
-
-const mockSaveCampaign = jest.fn();
-
-jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
-  hasUnsettledCampaignPersistence: () => false,
-  useCampaignPersistenceStore: {
-    getState: () => ({ saveCampaign: mockSaveCampaign }),
-  },
 }));
 
 const mockCommitRefitOrder = commitRefitOrder as jest.MockedFunction<
@@ -170,7 +164,6 @@ describe('CampaignRefitCommandBar', () => {
   beforeEach(() => {
     mockPush.mockReset();
     mockNavigateToCampaignCustomizerReturn.mockReset();
-    mockSaveCampaign.mockReset().mockResolvedValue({ status: 'saved' });
     jest.mocked(quoteRefit).mockReset().mockReturnValue({
       price: 85_000,
       fromStores: [],
@@ -229,7 +222,7 @@ describe('CampaignRefitCommandBar', () => {
       '1 change to this unit',
     );
     expect(screen.getByTestId('campaign-refit-context')).toHaveTextContent(
-      '3025-01-03',
+      formatCampaignDate('3025-01-03'),
     );
     expect(screen.getByTestId('campaign-refit-context')).toHaveTextContent(
       'Campaign refit limits',
@@ -249,7 +242,6 @@ describe('CampaignRefitCommandBar', () => {
         work: expect.objectContaining({ refitClass: RefitClass.C }),
       }),
     );
-    await waitFor(() => expect(mockSaveCampaign).toHaveBeenCalledTimes(1));
     await waitFor(() => {
       expect(mockNavigateToCampaignCustomizerReturn).toHaveBeenCalledWith(
         expect.objectContaining({ push: mockPush }),
@@ -258,49 +250,24 @@ describe('CampaignRefitCommandBar', () => {
     });
   });
 
-  it('stays in the customizer when the server refuses the refit save', async () => {
-    mockSaveCampaign.mockResolvedValue({
-      status: 'conflict',
-      conflictServerRecord: {},
-      conflict: null,
-    });
-    renderCommandBar({ changed: true });
-
-    fireEvent.click(screen.getByTestId('campaign-refit-save'));
-
-    expect(
-      await screen.findByTestId('campaign-refit-save-error'),
-    ).toHaveTextContent('Campaign changed on another client');
-    expect(mockNavigateToCampaignCustomizerReturn).not.toHaveBeenCalled();
-  });
-
-  it('retries persistence of the same order instead of committing a duplicate', async () => {
-    mockSaveCampaign.mockResolvedValueOnce({
-      status: 'error',
-      errorMessage: 'Save failed.',
-    });
-    renderCommandBar({ changed: true });
-    fireEvent.click(screen.getByTestId('campaign-refit-save'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Save failed.');
-    fireEvent.click(screen.getByTestId('campaign-refit-save'));
-    await waitFor(() =>
-      expect(mockNavigateToCampaignCustomizerReturn).toHaveBeenCalledTimes(1),
-    );
-    expect(mockCommitRefitOrder).toHaveBeenCalledTimes(1);
-    expect(mockSaveCampaign).toHaveBeenCalledTimes(2);
-  });
-
-  it('surfaces an open-order rejection without attempting a save', async () => {
-    mockCommitRefitOrder.mockResolvedValue({
+  it('stays in the customizer with the edit when the order is refused, and can order again', async () => {
+    mockCommitRefitOrder.mockResolvedValueOnce({
       applied: false,
-      reason: 'This unit already has an open refit order.',
+      reason: 'The refit was not paid for in full.',
     });
     renderCommandBar({ changed: true });
     fireEvent.click(screen.getByTestId('campaign-refit-save'));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'This unit already has an open refit order.',
+      'The refit was not paid for in full.',
     );
-    expect(mockSaveCampaign).not.toHaveBeenCalled();
+    expect(mockNavigateToCampaignCustomizerReturn).not.toHaveBeenCalled();
+    expect(screen.getByTestId('campaign-refit-change-count')).toHaveTextContent(
+      '1 change to this unit',
+    );
+    fireEvent.click(screen.getByTestId('campaign-refit-save'));
+    await waitFor(() =>
+      expect(mockNavigateToCampaignCustomizerReturn).toHaveBeenCalledTimes(1),
+    );
   });
 
   it.each([
@@ -424,6 +391,41 @@ describe('CampaignRefitCommandBar', () => {
     expect(screen.getByTestId('campaign-refit-save')).toBeDisabled();
     fireEvent.click(screen.getByText(`Critical Slots: ${message}`));
     expect(onTabChange).toHaveBeenCalledWith('criticals');
+  });
+
+  it('orders a target whose parts are newer than its year', async () => {
+    await getEquipmentRegistry().initialize();
+    const patch = {
+      year: 2500,
+      internalStructureType: InternalStructureType.ENDO_COMPOSITE,
+    };
+    const { store } = renderCommandBar({ changed: true, patch });
+    const { result: editor } = renderHook(
+      () => useUnitValidation({ debounceMs: 0 }).result,
+      {
+        wrapper: ({ children }) => (
+          <UnitStoreContext.Provider value={store}>
+            {children}
+          </UnitStoreContext.Provider>
+        ),
+      },
+    );
+    const years = editor.current?.results.find(
+      ({ ruleId }) => ruleId === 'VAL-BM-011',
+    );
+    expect(years?.warnings.map(({ message }) => message)).toContain(
+      'Endo-Composite exists from 3067, this design is from 2500',
+    );
+    cleanup();
+
+    renderCommandBar({
+      changed: true,
+      patch,
+      issues: { ...editor.current!, results: [years!] },
+    });
+    expect(screen.queryByText('Blocked Target')).toBeNull();
+    fireEvent.click(screen.getByTestId('campaign-refit-save'));
+    await waitFor(() => expect(mockCommitRefitOrder).toHaveBeenCalledTimes(1));
   });
 
   it('names the parts that come from stores', () => {

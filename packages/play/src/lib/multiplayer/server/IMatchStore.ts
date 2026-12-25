@@ -30,6 +30,7 @@ import type {
 } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type {
   IIntactMatchPart,
+  IMatchRecordHeader,
   IMatchRecordState,
   MatchRecordCheck,
 } from '@/lib/multiplayer/server/matchRecordTypes';
@@ -125,6 +126,8 @@ export interface IMatchUnitBootstrapEntry extends Omit<
 > {
   readonly unitId: string;
   readonly ownerPlayerId?: string;
+  /** The employer's unit in a co-op mission, which the server plays. */
+  readonly playedBy?: 'computer';
   readonly unitRef: string;
   readonly side: ISideAssignment['side'];
   readonly name?: string;
@@ -219,6 +222,20 @@ export interface IMatchMeta {
    */
   readonly coopSessionEndedAt?: string;
   /**
+   * Who hosted this match before the role first moved to somebody else.
+   * `claim` is there while they can still get it back: by returning to a
+   * seat they held when they lost it, `returnBy` (ISO) at the latest.
+   * Written by host migration; absent while the role never moved and on rows
+   * from before it existed.
+   */
+  readonly firstHost?: {
+    readonly playerId: string;
+    readonly claim?: {
+      readonly slotIds: readonly string[];
+      readonly returnBy: string;
+    };
+  };
+  /**
    * Compare-and-swap token for metadata writes. Every `updateMatchMeta`,
    * `updateMatchMetaIf` and `closeMatch` bumps it; an event append does not.
    * Absent on rows written before it existed, which read as 0 (see
@@ -254,6 +271,7 @@ export type IMatchMetaPatch = Partial<
     | 'unitBootstrap'
     | 'sealedPicks'
     | 'coopSessionEndedAt'
+    | 'firstHost'
   >
 > & {
   readonly roomCode?: string | null;
@@ -577,6 +595,8 @@ export interface IHomeGuestBook {
   find(matchId: string, sessionDigest: string): IKeptGuest | undefined;
   /** Adds a guest, or updates the one with the same player id. */
   keep(matchId: string, guest: IKeptGuest): void;
+  /** Whether the player joined this game through the home door. */
+  holds(matchId: string, playerId: string): boolean;
 }
 
 /**
@@ -791,6 +811,9 @@ export interface IMatchStore
 
   /** One page of the record, as the home door gives it to a friend's device. */
   matchRecordPage?(matchId: string, from: number): DoorRecordAnswer;
+
+  /** What the record says of the match and its players when it began. */
+  matchRecordHeader?(matchId: string): IMatchRecordHeader | null;
 
   /** The public key this computer signs its records with. */
   recordKey?(): string;

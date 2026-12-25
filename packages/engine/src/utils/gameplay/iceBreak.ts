@@ -29,6 +29,11 @@ import { unitFallEvents } from './unitFall';
 const STAYS_UP =
   /^(hover|wige|hydrofoil|naval|submarine|umu|scuba|biped[ _]swim|quad[ _]swim)$/i;
 
+/** Whether the unit stays on top of open water, or lives in it. */
+export function staysUpInWater(unit: IUnitGameState): boolean {
+  return STAYS_UP.test(unit.motionType ?? '') || isDrivingQuadVee(unit);
+}
+
 /** Whether the water takes the unit once the ice under it is gone. */
 function fallsIn(unit: IUnitGameState): boolean {
   const combat = unit.combatState;
@@ -46,9 +51,14 @@ function fallsIn(unit: IUnitGameState): boolean {
     (combat?.kind !== 'squad' && combat?.kind !== 'platoon'
       ? true
       : combat.state.swarmingUnitId === undefined) &&
-    !STAYS_UP.test(unit.motionType ?? '') &&
-    !isDrivingQuadVee(unit)
+    !staysUpInWater(unit)
   );
+}
+
+/** Whether open water takes the unit down and harms it. */
+export function sinksUnder(unit: IUnitGameState): boolean {
+  // A ProtoMech is too light for the fall to hurt it.
+  return fallsIn(unit) && unit.combatState?.kind !== 'proto';
 }
 
 /** Whether `unit`, on the surface of `hex`, goes under now that the ice is gone. */
@@ -57,12 +67,7 @@ export function sinksIn(
   board: IHexGrid | undefined,
   hex: IHexCoordinate,
 ): boolean {
-  // A ProtoMech is too light for the fall to hurt it.
-  return (
-    opensWater(board, hex) &&
-    fallsIn(unit) &&
-    unit.combatState?.kind !== 'proto'
-  );
+  return opensWater(board, hex) && sinksUnder(unit);
 }
 
 /** Whether a unit at ground level in `hex` has nothing but water below it. */

@@ -39,6 +39,12 @@ describe('campaignLogLine', () => {
     ],
     [
       'finances',
+      'Daily costs: 9 C-bills (salaries 3 C-bills, maintenance 2 C-bills, loans 3 C-bills, other bills 1 C-bills)',
+      'moneyOut',
+      '<date Day>9 C-bills (<salary>3 C-bills <maintenance>2 C-bills <loan>3 C-bills <finances other>1 C-bills)',
+    ],
+    [
+      'finances',
       'Travel fees: 5.00 C-bills',
       'moneyOut',
       '<travel>5.00 C-bills',
@@ -187,11 +193,22 @@ describe('campaignLogLine', () => {
       'Contract market refreshed with 5 contracts',
     ],
     ['Taxes (10% on profits)', 'tax', '<tax>10% on profits'],
+    ['Monthly food costs: 9 C-bills', 'food', '<date Month><food>9 C-bills'],
+    [
+      'Monthly overhead (5% of salary): 9 C-bills',
+      'overhead',
+      '<date Month ·><overhead>5% of salary: 9 C-bills',
+    ],
     ['Loan disbursement: 9 C-bills', 'moneyIn', '<loan>9 C-bills'],
     [
       'Acquisition successful: Rent Hired (2x)',
       'bought',
       '<bought>Rent Hired (2x)',
+    ],
+    [
+      'Acquisition successful: Laser (2x), arrives 3025-04-01. Ann rolled 8, needed 5.',
+      'bought',
+      '<bought>Laser (2x)<travel>3025-04-01. Ann rolled 8, needed 5.',
     ],
     ['Searched for Salvage Arm (1x)', 'search', '<search>Salvage Arm (1x)'],
     ['Delivery arrived: Jumped (1x)', 'delivered', '<delivered>Jumped (1x)'],
@@ -353,6 +370,16 @@ describe('campaignLogLine', () => {
       '<rent first month ·>2 × Kitchen',
     ],
     [
+      "First week's rent: 2 repair bays",
+      'rent',
+      '<rent first week ·>2 repair bays',
+    ],
+    [
+      'The rental of 2 repair bays has ended.',
+      'rent',
+      'The rental of 2 repair bays has ended.',
+    ],
+    [
       'Profit shares (30%): Final payment for contract Sold',
       'company',
       '<company profit shares>30%: Final payment for contract Sold',
@@ -412,6 +439,21 @@ describe('campaignLogLine', () => {
       'A unit was corrected by the GM.',
       'byHand',
       'A unit was<byHand corrected> by the GM',
+    ],
+    [
+      'Repair of Rex Rent - Armor - Left Arm cancelled by the GM.',
+      'repair',
+      '<repair>Rex Rent - Armor - Left Arm<cancelled cancelled> by the GM',
+    ],
+    [
+      'Repair of Rex Rent - Armor - Left Arm added by the GM.',
+      'repair',
+      '<repair>Rex Rent - Armor - Left Arm added by the GM',
+    ],
+    [
+      'Rex Rent corrected by the GM: set ready; Head Armor 9 to 0.',
+      'byHand',
+      'Rex Rent<byHand corrected by the GM:><passed ready>; Head Armor 9 to 0.',
     ],
     ['GM reversal of: Sold Rent', 'undone', '<undone>Sold Rent'],
     // What the days of a Solo order bring.

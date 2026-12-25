@@ -44,7 +44,10 @@ export type CombatMissionEventType =
   | GameEventType.EmpMinefieldEffectApplied
   | GameEventType.RetreatTriggered
   | GameEventType.UnitRetreated
+  | GameEventType.ArrivalHexChosen
   | GameEventType.UnitArrived
+  | GameEventType.UnitBoarded
+  | GameEventType.UnitGotOff
   | GameEventType.UnitEjected
   | GameEventType.ObjectiveCaptured
   | GameEventType.ObjectiveLost
@@ -206,6 +209,7 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       reason: z
         .enum([
           'scenario_setup',
+          'laid',
           'movement_detonation',
           'detection',
           'clearing',
@@ -246,12 +250,38 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       turn: finiteNumber,
     })
     .strict(),
+  [GameEventType.ArrivalHexChosen]: z
+    .object({
+      unitId: z.string(),
+      hex: hexCoordinateSchema.nullable(),
+      taken: z.literal(true).optional(),
+    })
+    .strict(),
   [GameEventType.UnitArrived]: z
     .object({
       unitId: z.string(),
       position: hexCoordinateSchema,
       facing: z.nativeEnum(Facing),
       turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.UnitBoarded]: z
+    .object({
+      unitId: z.string(),
+      carrierId: z.string(),
+      room: z.number().int().nonnegative(),
+      space: finiteNumber,
+      turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.UnitGotOff]: z
+    .object({
+      unitId: z.string(),
+      carrierId: z.string(),
+      position: hexCoordinateSchema,
+      facing: z.nativeEnum(Facing),
+      turn: finiteNumber,
+      escapeRoll: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.UnitEjected]: z

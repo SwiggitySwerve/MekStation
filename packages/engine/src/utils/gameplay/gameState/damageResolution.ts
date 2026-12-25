@@ -14,12 +14,15 @@ import {
   getFrontCombatLocation,
   torsoStructureMirror,
 } from '@/types/gameplay/CombatLocationHelpers';
-import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
+import {
+  isAerospaceHitArc,
+  STRUCTURE_ALONE,
+} from '@/types/unit/AerospaceArcTypes';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { applyDestroyedLocationPhysicalEquipmentState } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
 import { clearAttackLinks } from '../attackLinks';
-import { withCrewSeats, wokenPilot } from '../crewSeats';
+import { withCrewHit, wokenPilot, woundsAfterHit } from '../crewSeats';
 import { markCriticalSlotManifestEntryDestroyed } from '../criticalHitResolution/manifest';
 import { addCowlDamage } from '../damage/cowl';
 import { withMountJam } from '../directionalTorsoMounts';
@@ -59,7 +62,8 @@ export function applyDamageApplied(
     unit.combatState?.kind === 'aero' &&
     !aerospace &&
     payload.sourceUnitId !== undefined &&
-    isAerospaceHitArc(payload.location)
+    (isAerospaceHitArc(payload.location) ||
+      payload.location === STRUCTURE_ALONE)
   ) {
     return {
       ...state,
@@ -186,13 +190,14 @@ export function applyPilotHit(
     return state;
   }
 
-  const crew = withCrewSeats(unit, payload.knockedOutRoles, 'unconscious');
+  const pilotWounds = woundsAfterHit(unit, payload);
+  const crew = withCrewHit(unit, pilotWounds, payload.knockedOutRoles);
   // A crew goes by its seats: a critical may have killed one since the roll.
   const conscious =
     payload.consciousnessCheckRequired && !unit.crewType
       ? (payload.consciousnessCheckPassed ?? false)
       : crew.pilotConscious;
-  const pilotDead = payload.totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
+  const pilotDead = pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD;
 
   return clearAttackLinks(
     {
@@ -201,7 +206,7 @@ export function applyPilotHit(
         ...state.units,
         [payload.unitId]: {
           ...crew,
-          pilotWounds: payload.totalWounds,
+          pilotWounds,
           pilotConscious: pilotDead ? false : conscious,
           edgePointsRemaining:
             payload.edgePointsRemaining ?? unit.edgePointsRemaining,

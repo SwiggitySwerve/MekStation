@@ -30,7 +30,6 @@ describe('scenarioConditions', () => {
       expect(conditions.light).toBeDefined();
       expect(conditions.weather).toBeDefined();
       expect(conditions.gravity).toBeDefined();
-      expect(conditions.temperature).toBeDefined();
       expect(conditions.atmosphere).toBeDefined();
     });
 
@@ -54,7 +53,6 @@ describe('scenarioConditions', () => {
 
       expect(conditions.light).toBeDefined();
       expect(conditions.weather).toBeDefined();
-      expect(conditions.temperature).toBeGreaterThanOrEqual(-30);
       expect(conditions.atmosphere).toBeDefined();
     });
 
@@ -64,7 +62,6 @@ describe('scenarioConditions', () => {
 
       expect(conditions.light).toBeDefined();
       expect(conditions.weather).toBeDefined();
-      expect(conditions.temperature).toBeLessThanOrEqual(50);
       expect(conditions.atmosphere).toBeDefined();
     });
   });
@@ -92,12 +89,16 @@ describe('scenarioConditions', () => {
       ['Unknown System', { atmosphere: 'standard' }],
       ['Dark Nebula', { atmosphere: 'vacuum' }],
       ['Aalzorg', { atmosphere: 'thin' }],
-      ['Bremen (HL)', { taint: 'toxic' }],
-      ['Altair', { taint: 'tainted' }],
+      ['Bremen (HL)', { taint: 'toxic', taintKind: 'poison' }],
+      ['Altair', { taint: 'tainted', taintKind: 'poison', temperature: 57 }],
+      ['Hesperus II', { atmosphere: 'standard', temperature: 85 }],
     ])('has the air of %s', (systemId, air) => {
       const { gravity: _, ...found } = on(systemId);
       expect(found).toMatchObject(air);
       expect(found.taint).toBe('taint' in air ? air.taint : undefined);
+      expect(found.temperature).toBe(
+        'temperature' in air ? air.temperature : undefined,
+      );
     });
 
     it('puts the same air in the battle it offers', () => {

@@ -11,13 +11,11 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { GamePhase } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 
 import type { FlightExit, IAerospaceCombatState } from './state';
 
-import { isRepresentedAerospaceAirborne } from '../combatAirborne';
 import { isInBounds } from '../hexGrid';
 import { hexNeighbor } from '../hexMath';
 import { bombCount, loadBlockedReason, withBombs } from './bombs';
@@ -30,6 +28,7 @@ import {
   type IFlyingAircraft,
   type IFlightOrders,
 } from './flight';
+import { aeroState, isInFlight } from './flightStatus';
 import { fuelFor } from './fuel';
 import { effectiveSafeThrust } from './state';
 
@@ -41,58 +40,15 @@ export interface IAircraftOrders extends IFlightOrders {
   };
   /** Fly over the edge for good. By default an aircraft comes back. */
   readonly leaveForGood?: true;
-  /** The bombs to load it with; its first flight only. */
+  /** The bombs to load it with, and its bomb bay; its first flight only. */
   readonly bombs?: IBombLoad;
+  readonly bayBombs?: IBombLoad;
 }
 
 type Aircraft = Pick<
   IUnitGameState,
   'combatState' | 'destroyed' | 'pilotConscious' | 'shutdown'
 >;
-
-function aeroState(
-  unit: Pick<IUnitGameState, 'combatState'> | undefined,
-): IAerospaceCombatState | undefined {
-  return unit?.combatState?.kind === 'aero'
-    ? unit.combatState.state
-    : undefined;
-}
-
-/** The unit is an aircraft in the air, which moves by flight orders only. */
-export function isInFlight(
-  unit: Pick<IUnitGameState, 'combatState' | 'destroyed'> | undefined,
-): boolean {
-  return (
-    !!unit && !unit.destroyed && isRepresentedAerospaceAirborne(unit) === true
-  );
-}
-
-/** The aircraft flew off and is not over the map. */
-export function isOffMap(
-  unit: Pick<IUnitGameState, 'combatState'> | undefined,
-): boolean {
-  return aeroState(unit)?.offMap === true;
-}
-
-/**
- * An aircraft off the map does nothing until its move brings it back, and one
- * that is out of control, shut down or without a waking pilot cannot be
- * steered (IAero.isOutControlTotal, Aero.java:588-590).
- */
-export function aircraftSitsOut(
-  unit: Pick<IUnitGameState, 'combatState' | 'destroyed'>,
-  phase?: GamePhase,
-): boolean {
-  const state = aeroState(unit);
-  if (!state) return false;
-  if (state.offMap)
-    return !(phase === GamePhase.Movement && state.returning === true);
-  return (
-    phase === GamePhase.Movement &&
-    state.outOfControl === true &&
-    isInFlight(unit)
-  );
-}
 
 function flightKind(unit: IUnitGameState): FlightKind {
   if (aeroState(unit)?.spheroid) return 'spheroid';
@@ -153,10 +109,10 @@ export function planFlight(
   orders: IAircraftOrders,
   grid: IHexGrid,
 ): FlightResult {
-  const { bombs, entry } = orders;
-  const overload = bombs && loadBlockedReason(parked, bombs);
+  const { entry } = orders;
+  const overload = loadBlockedReason(parked, orders);
   if (overload) return refused(overload);
-  const unit = withBombs(parked, bombs);
+  const unit = withBombs(parked, orders);
   const state = aeroState(unit);
   if (!state || !isInFlight(unit)) return refused('Only an aircraft flies');
   if (unit.shutdown) return refused('It is shut down');
@@ -206,7 +162,7 @@ export function straightOnOrders(
 /** A flight as the move's event records it. */
 export function flightRecord(
   flight: IFlight,
-  { bombs, entry, leaveForGood }: IAircraftOrders,
+  { bombs, bayBombs, entry, leaveForGood }: IAircraftOrders,
 ): NonNullable<IMovementDeclaredPayload['flight']> {
   return {
     velocity: flight.velocity,
@@ -221,6 +177,7 @@ export function flightRecord(
       : {}),
     ...(entry ? { entered: true as const } : {}),
     ...(bombs && bombCount(bombs) > 0 ? { bombs } : {}),
+    ...(bayBombs && bombCount(bayBombs) > 0 ? { bayBombs } : {}),
   };
 }
 
@@ -244,6 +201,7 @@ export function flownCombatState(
         fuelRemaining: Math.max(0, state.fuelRemaining - (flight.fuel ?? 0)),
         ...(flight.entered ? { offMap: false, offMapReturnTurn: -1 } : {}),
         ...(flight.bombs ? { bombs: flight.bombs } : {}),
+        ...(flight.bayBombs ? { bayBombs: flight.bayBombs } : {}),
         flight: {
           path: payload.path ?? [unit.position],
           facings: flight.facings,

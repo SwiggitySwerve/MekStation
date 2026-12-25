@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { EquipmentCategory } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   createAmmoWeaponMatcher,
@@ -81,6 +81,10 @@ it.each([
   ['targeting-computer', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
   ['tsm', [BATTLEMECH]],
   ['supercharger', [BATTLEMECH, VEHICLE, SUPPORT_VEHICLE]],
+  // One Claw for both technologies (MiscType.java:3982-4010); `claws` is an
+  // older second record that only saved designs still have.
+  ['claw', [BATTLEMECH]],
+  ['claws', []],
   // Weapons: capital weapons and racks that only smaller or larger units carry.
   ['naval-ppc-light-registry', []],
   ['naval-autocannon-nac-10-registry', []],
@@ -123,19 +127,19 @@ it.each([
   expect(offeredTo(id, true)).toEqual(families);
 });
 
-// The catalog's own special rounds: no MegaMek name leads to these ids.
+// AmmoType.canAeroUse, AmmoType.java:2374.
 it.each([
   'ac-2-ap-ammo',
   'ac-5-ap-ammo',
   'ac-2-precision-ammo',
   'lb-2-x-ammo',
   'lb-5-x-ammo',
-  'lrm-fragmentation-ammo',
-  'lrm-swarm-ammo',
-  'lrm-thunder-ammo',
-  'srm-fragmentation-ammo',
-  'srm-inferno-ammo',
-  'srm-tandem-charge-ammo',
+  'ammo-lrm-5-fragmentation',
+  'clan-ammo-lrm-20-swarm',
+  'ammo-lrm-10-thunder',
+  'clan-ammo-srm-2-fragmentation',
+  'ammo-srm-6-inferno',
+  'ammo-srm-4-tandem-charge',
 ])('offers the special round %s to no aerospace unit', (id) => {
   expect(offeredTo(id, true)).toEqual([
     BATTLEMECH,
@@ -152,13 +156,43 @@ it.each([
   'atm-er-ammo',
   'atm-he-ammo',
   'lrm-ammo',
+  'lrm-fragmentation-ammo',
+  'lrm-swarm-ammo',
+  'lrm-thunder-ammo',
   'mrm-ammo',
   'srm-ammo',
+  'srm-fragmentation-ammo',
+  'srm-inferno-ammo',
+  'srm-tandem-charge-ammo',
   'streak-srm-ammo',
 ])('offers %s, which names no launcher size, to no unit', (id) => {
   expect(offeredTo(id, true)).toEqual([]);
   expect(getEquipmentLookupService().getById(id)?.id).toBe(id);
 });
+
+it.each(['long-tom', 'sniper', 'thumper'])(
+  'offers the Copperhead round of the %s to ground units only',
+  (gun) => {
+    const families = offeredTo(`copperhead-${gun}-ammo`, true);
+    expect(families).toContain(BATTLEMECH);
+    expect(families).toContain(VEHICLE);
+    expect(families).not.toContain(AEROSPACE);
+  },
+);
+
+it.each([1, 2, 4, 8])(
+  "offers both rounds of the 'Mech Mortar %d to BattleMechs and vehicles",
+  (size) => {
+    for (const round of [
+      `is-ammo-sg-mortar-${size}`,
+      `is-ammo-sc-mortar-${size}-registry`,
+      `clan-ammo-sc-mortar-${size}-registry`,
+    ])
+      expect(offeredTo(round, true)).toEqual(
+        expect.arrayContaining([BATTLEMECH, VEHICLE]),
+      );
+  },
+);
 
 // MegaMek has no such weapons, so a unit's file would lose them.
 it.each(['improved-small-laser', 'improved-medium-laser'])(
@@ -183,6 +217,10 @@ it.each([
   ['modulararmor', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
   ['artemisiv', [...GROUND, ...AERO]],
   ['harjel', GROUND],
+  [
+    'blue-shield-particle-field-damper',
+    [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER],
+  ],
   ['droneoperatingsystem', [...GROUND, AEROSPACE, CONVENTIONAL_FIGHTER]],
   ['bulldozer', [VEHICLE, SUPPORT_VEHICLE]],
   ['mast-mount', [VTOL, SUPPORT_VEHICLE]],
@@ -191,6 +229,7 @@ it.each([
   ['parafoil', [BATTLE_ARMOR]],
   ['camo-system-registry', [BATTLE_ARMOR]],
   ['is-ba-ecm-registry', [BATTLE_ARMOR]],
+  ['baisangelecmsuite-registry', [BATTLE_ARMOR]],
   ['angel-ecm', [BATTLEMECH, PROTOMECH, ...GROUND.slice(1), ...AERO]],
 ])('offers %s to every family that can mount it', (id, families) => {
   expect(offeredTo(id)).toEqual(families);
@@ -214,13 +253,9 @@ it.each([
 });
 
 it.each([
-  // The customizer cannot spread or size these on a 'Mech yet.
-  ['blue-shield-particle-field-damper', BATTLEMECH],
+  // The customizer cannot size these yet.
   ['liquid-storage', BATTLEMECH],
   ['extended-fuel-tank', VEHICLE],
-  // The suit weight would find another record by the name of these.
-  ['baisangelecmsuite-registry', BATTLE_ARMOR],
-  ['cl-ba-ecm-registry', BATTLE_ARMOR],
   // Its size cannot be set, and this round has no weight per shot.
   ['mission-equipment-storage', BATTLE_ARMOR],
   ['clan-torpedo-lrm5', BATTLE_ARMOR],
@@ -238,6 +273,29 @@ it('offers a weapon that the catalog also keeps as a misc record once', () => {
     EquipmentCategory.PHYSICAL_WEAPON,
   ]);
 });
+
+// AmmoType.java:17147-17156: one ammunition type per size for both tech bases.
+it.each([1, 2, 4, 8])(
+  "shows every round of its size to each 'Mech Mortar %d",
+  (size) => {
+    const items = getEquipmentLookupService().getAllEquipment();
+    const isRound = ({ category }: IEquipmentItem) =>
+      category === EquipmentCategory.AMMUNITION;
+    const ofSize = (pattern: RegExp) =>
+      items.map(({ id }) => id).filter((id) => pattern.test(id));
+    const rounds = ofSize(new RegExp(`-s[cg]-mortar-${size}(-registry)?$`));
+    expect(rounds).toHaveLength(3);
+    const guns = ofSize(new RegExp(`mech-mortar-${size}(-registry)?$`));
+    expect(guns.length).toBeGreaterThan(1);
+    for (const gun of guns) {
+      const fires = createAmmoWeaponMatcher([gun], items);
+      const fired = items
+        .filter((item) => isRound(item) && fires(item))
+        .map(({ id }) => id);
+      expect([gun, fired.sort()]).toEqual([gun, rounds.sort()]);
+    }
+  },
+);
 
 describe('battle armor rounds', () => {
   const offered = () =>

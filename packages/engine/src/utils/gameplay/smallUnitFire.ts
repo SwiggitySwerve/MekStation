@@ -17,7 +17,10 @@ import {
 } from './battlearmor/popUpMines';
 import { resolveSquadWeaponHits } from './battlearmor/squadFire';
 import { getSurvivingTroopers } from './battlearmor/state';
-import { machineGunArraySize } from './clusterWeapons/missileRack';
+import {
+  machineGunArraySize,
+  mechMortarShells,
+} from './clusterWeapons/missileRack';
 import { impDisabledTroopers } from './damage/improvedMagneticPulse';
 import { damageAtRange } from './damage/rangeDamage';
 import { sameHexFire } from './infantry/closeCombat';
@@ -33,7 +36,7 @@ import {
 
 type Combatant = Pick<
   IUnitGameState,
-  'combatState' | 'abilities' | 'impHits' | 'impHitsLastTurn'
+  'abilities' | 'airConditions' | 'combatState' | 'impHits' | 'impHitsLastTurn'
 >;
 
 interface ISmallUnitShot {
@@ -177,6 +180,7 @@ export function averageSmallUnitDamage(
           inOpen: absorption === 0,
           damageDivisor,
           areaEffect: false,
+          air: { unit: shot.target, d6Roller: () => 3.5 },
         }),
       0,
     ),
@@ -196,7 +200,8 @@ function pointsOnPlatoon(
     mode: clusterRound ? 'cluster' : shotsFired > 1 ? 'double' : undefined,
   });
   const points = platoonDamagePoints({
-    damage,
+    // A mortar counts its shells, not their damage (MekMortarHandler.java:121-128).
+    damage: mechMortarShells(weapon.id, weapon.name) ? damage / 2 : damage,
     damageClass,
     mechanized,
     attackerIsConventionalInfantry: false,

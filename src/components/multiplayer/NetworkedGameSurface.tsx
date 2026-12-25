@@ -50,6 +50,7 @@ import {
 } from '@/components/gameplay/turnSequence/turnPresentation';
 import { VolleyReview } from '@/components/gameplay/turnSequence/TurnReadout';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { Notice } from '@/components/ui';
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { useHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
@@ -328,7 +329,12 @@ function NetworkedBattle({
     spectator &&
     receivedSession?.config.fogOfWar === true &&
     !receivedSession.currentState.fogView;
-  const runsBattle = seesAll && hostPlayerId === playerId;
+  // A host who holds no side runs the battle: they may correct it, hidden
+  // information or not. The server asks again at every correction.
+  const runsBattle =
+    spectator &&
+    hostPlayerId === playerId &&
+    (seesAll || receivedSession?.config.fogOfWar !== true);
   const mirrorSession = useMemo(
     () =>
       seesAll && receivedSession
@@ -446,6 +452,7 @@ function NetworkedBattle({
   const recorded = useHexMapStateFromEvents(
     known ? NO_EVENTS : mirrorEvents,
     Infinity,
+    mirrorSession?.currentState,
   );
   const hexMapState = known ?? recorded;
   const commandResults = useMemo(
@@ -584,12 +591,17 @@ function NetworkedBattle({
   const paused = interactionPaused;
   const pauseNotice = paused ? pausedInfo : null;
   const isPlayerTurn = ownership.canAct;
+  // During a pause the overlay says who hosts, not the notice over the board.
+  const hostNews =
+    pauseNotice && intentError?.kind === IntentNoticeKind.HostChanged
+      ? intentError.reason
+      : undefined;
   const pauseOverlay = pauseNotice && (
     <MatchPauseOverlay info={pauseNotice} seats={seats}>
-      {intentError?.kind === IntentNoticeKind.HostChanged && (
-        <p role="status" className="mt-2 text-sm font-medium text-amber-200">
-          {intentError.reason}
-        </p>
+      {hostNews && (
+        <Notice tone="info" className="mt-2">
+          {hostNews}
+        </Notice>
       )}
       {hostPlayerId === playerId && (
         <AwaitedSeatActions
@@ -651,7 +663,7 @@ function NetworkedBattle({
     crew.gate === commandGate
       ? turnInstruction(state, localSide)
       : undefined;
-  const error = intentError && (
+  const error = intentError && !hostNews && (
     <IntentErrorToast
       kind={intentError.kind}
       code={intentError.code}
@@ -733,6 +745,8 @@ function NetworkedBattle({
       )}
     </>
   );
+  const playsAsHost =
+    authorityProjection.viewerRole === 'host-gm' && !spectator;
   const details = (
     <>
       {!roomHeader && (
@@ -744,32 +758,45 @@ function NetworkedBattle({
 
       {/* GM authority controls are gated by the PROJECTION's role, not by
             the raw player id - a spectator holding the host's id is still a
-            spectator - and the lobby route is their only mount. */}
-      {authorityProjection.viewerRole === 'host-gm' && !spectator && (
+            spectator, who may correct a value and nothing else. */}
+      {playsAsHost && (
         <>
           <NetworkedGmRewindControls rewind={rewind} paused={paused} />
           {!paused && results.ruling}
-          <NetworkedGmCorrection
-            session={mirrorSession}
-            unitNames={unitNames}
-            paused={paused || status !== 'ready'}
-            onCorrect={(corrections) =>
-              onSendGameIntent(gmCorrectionIntent(playerId, corrections))
-            }
-          />
         </>
+      )}
+      {(playsAsHost || (runsBattle && !completed)) && (
+        <NetworkedGmCorrection
+          session={mirrorSession}
+          unitNames={unitNames}
+          paused={paused || status !== 'ready'}
+          hidden={seesAll}
+          canRewind={playsAsHost && rewind.ask !== undefined}
+          onCorrect={(corrections) =>
+            onSendGameIntent(gmCorrectionIntent(playerId, corrections))
+          }
+        />
       )}
 
       <NetworkedCommandResultFeed results={commandResults} />
     </>
   );
+  const gate = networkedOrderAvailability(crew.gate, paused);
+  const revealPanel = seesAll &&
+    onRevealUnit &&
+    receivedSession &&
+    !completed && (
+      <GameMasterReveal
+        session={receivedSession}
+        sideNames={unitOwners ? MISSION_SIDE_NAMES : sideNamesOf(seats)}
+        disabled={!gate.available}
+        onReveal={onRevealUnit}
+      />
+    );
   if (playerSession && (localSide || sharedWatcher)) {
     const boardSide = localSide ?? GameSide.Player;
-    const gate = networkedOrderAvailability(crew.gate, paused);
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
-    const reveals =
-      seesAll && onRevealUnit && !completed ? receivedSession : null;
     return (
       <section
         data-testid="networked-game-surface"
@@ -792,9 +819,11 @@ function NetworkedBattle({
               )
             }
             detailsAction={
-              reveals && (
+              !completed &&
+              runsBattle && (
                 <>
-                  Reveal Units<small>Game Master</small>
+                  {revealPanel ? 'Reveal or Correct' : 'Correct a Value'}
+                  <small>Game Master</small>
                 </>
               )
             }
@@ -822,16 +851,7 @@ function NetworkedBattle({
                   </p>
                 )}
                 {!completed && !spectator && orders(undefined, true)}
-                {reveals && (
-                  <GameMasterReveal
-                    session={reveals}
-                    sideNames={sideNamesOf(seats)}
-                    disabled={!gate.available}
-                    onReveal={(unitId, detail, toSide) =>
-                      onRevealUnit?.(unitId, detail, toSide)
-                    }
-                  />
-                )}
+                {revealPanel}
                 {details}
               </aside>
             }
@@ -1010,6 +1030,7 @@ function NetworkedBattle({
           className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
         >
           {review}
+          {revealPanel}
           {details}
         </aside>
       </section>
@@ -1018,6 +1039,12 @@ function NetworkedBattle({
 }
 
 const NO_EVENTS: readonly IGameEvent[] = [];
+
+/** A mission has no lobby: the players are side by side against the computer. */
+const MISSION_SIDE_NAMES = {
+  [GameSide.Player]: 'Your Company',
+  [GameSide.Opponent]: 'The Enemy',
+};
 
 /** What the lobby calls the sides, for example Alpha and Bravo. */
 function sideNamesOf(

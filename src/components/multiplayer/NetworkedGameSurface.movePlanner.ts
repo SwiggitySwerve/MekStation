@@ -28,7 +28,7 @@ import {
   type NetworkedMovePreview,
 } from '@/lib/multiplayer/hostedMovementPlan';
 import { MovementType } from '@/types/gameplay';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 /**
  * Hosted v4 movement planning for the viewer's own active mover: contours,
  * the controlled mode and facing, and the pre-submit preview. Pure previews
@@ -180,6 +180,8 @@ export function useNetworkedMovePlanner({
           onFacingChange: (next: Facing) =>
             setState({ unitId: moverId, movementType, backward, facing: next }),
           capability: context?.capability,
+          capabilities,
+          mpCost: preview?.kind === 'accepted' ? preview.mpCost : undefined,
           optionalRules,
           blocked:
             preview?.kind === 'refused' && preview.blockedBy !== undefined,

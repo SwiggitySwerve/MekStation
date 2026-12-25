@@ -11,6 +11,7 @@ import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { CampaignType } from '@/types/campaign/CampaignType';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+import type { IGameUnit } from '@/types/gameplay';
 import type { IPilotSkills } from '@/types/pilot';
 
 import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
@@ -29,28 +30,31 @@ import {
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
+import { learnSeats } from '@/lib/campaign/battle/learnSeats';
 import {
   deployedAirRefusal,
   opponentCanFight,
 } from '@/lib/campaign/battle/opponentCanFight';
+import { unstartedContractRefusal } from '@/lib/campaign/contracts/contractArrival';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
-import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
+import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import {
+  enemyEquipmentOf,
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
-import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { battleToughness } from '@/lib/campaign/personnel/toughness';
 import {
   crewAtLaunch,
-  vehicleCrewSkills,
+  launchCrewSkills,
 } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   selectUnitReadiness,
   projectReadinessAuthority,
 } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { pinCoopCustomRevisions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -64,6 +68,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import {
   projectAssignedPilotAbilities,
@@ -91,8 +96,10 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   readonly pilotAbilities?: PilotAbilityProjection;
   /** Only in a campaign with fatigue on (`battleCrewFatigue`). */
   readonly fatiguePoints?: number;
-  /** A vehicle's crew besides its driver (`crewAtLaunch`). */
+  /** The crew besides the driver (`crewAtLaunch`). */
   readonly crewIds?: readonly string[];
+  /** Only for a 'Mech with somebody named besides its pilot. */
+  readonly crewSkills?: IGameUnit['crewSkills'];
   /** Only for a score other than 0 (`battleToughness`). */
   readonly pilotToughness?: number;
 };
@@ -238,12 +245,25 @@ export function admitCoopMission(
     throw new CoopMissionRefusal(409, 'COOP_MISSION_STALE_HEAD');
   }
   const campaign = readCampaign(mission.campaignId);
-  if (
-    campaign.kind !== 'ok' ||
-    !campaign.record.body.missions.some(([id]) => id === mission.missionId)
-  ) {
+  const stored =
+    campaign.kind === 'ok'
+      ? campaign.record.body.missions.find(
+          ([id]) => id === mission.missionId,
+        )?.[1]
+      : undefined;
+  if (campaign.kind !== 'ok' || !stored) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_UNKNOWN');
   }
+  const unstarted = unstartedContractRefusal(
+    stored,
+    new Date(campaign.record.body.currentDate),
+  );
+  if (unstarted)
+    throw new CoopMissionRefusal(
+      409,
+      'COOP_MISSION_CONTRACT_NOT_STARTED',
+      unstarted,
+    );
   if (
     battlePatchError(body.config) ||
     hasSoloBinding(getSQLiteService().getDatabase(), mission.campaignId)
@@ -391,22 +411,23 @@ export function admitCoopMission(
       people,
       undefined,
     );
-    // A crewed vehicle fights with its crew's skills.
-    const crewSkills = vehicleCrewSkills(
+    // A crewed unit fights with its crew's skills.
+    const { unitMaxStates } = campaign.record.body;
+    learnSeats(mission.campaignId, [unit], unitMaxStates);
+    const limits = unitMaxStates?.[unitId];
+    const crewSkills = launchCrewSkills(
       unit,
+      limits,
       people,
       (member) =>
         getPilotRepository().getById(member.pilotId)?.skills ??
         member.statblockData,
     );
-    const crewIds = crewAtLaunch(
-      unit,
-      campaign.record.body.unitMaxStates?.[unitId],
-      people,
-    );
+    const crewIds = crewAtLaunch(unit, limits, people);
     unitRecords.set(unitId, {
       ...(crewFatigue && { fatiguePoints: crewFatigue.points }),
       ...(crewIds && { crewIds }),
+      ...(crewSkills?.crewSkills && { crewSkills: crewSkills.crewSkills }),
       ...battleToughness(campaign.record.body, pilot?.pilotId),
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
@@ -414,7 +435,9 @@ export function admitCoopMission(
       bombs: storedBombs(campaign.record.body),
       pilotId: pilot?.pilotId,
       isCommander: pilot?.isCommander,
-      skills: crewSkills ?? (pilot && pilotSkills(pilot)),
+      skills: crewSkills
+        ? { gunnery: crewSkills.gunnery, piloting: crewSkills.piloting }
+        : pilot && pilotSkills(pilot),
       pilotAbilities:
         pilot && pilotAbilities(pilot, body.config?.optionalRules),
     });
@@ -453,9 +476,6 @@ export function admitCoopMission(
   }
   // A contract battle names itself; any other mission is drawn like one. The
   // enemy is sized to the deployed units.
-  const stored = campaign.record.body.missions.find(
-    ([id]) => id === mission.missionId,
-  )?.[1];
   const battle = openBattles(stored).find(
     ({ id }) => id === body.config?.scenarioId,
   );
@@ -478,7 +498,17 @@ export function admitCoopMission(
       );
     }
   }, 0);
-  const opponents = selectBattleOpponents({
+  const drawnFrom = battle
+    ? mission.campaignId
+    : [
+        mission.campaignId,
+        mission.missionId,
+        ...(battlesFought > 0 ? [battlesFought] : []),
+      ].join(':');
+  const { rngSeed } = campaign.record.body;
+  if (body.config?.fogOfWar && rngSeed === undefined)
+    throw new CoopMissionRefusal(409, 'COOP_MISSION_FOG_WITHOUT_SEED');
+  const enemies = selectBattleOpponents({
     battle:
       battle ??
       missionBattleTerms(
@@ -486,17 +516,17 @@ export function admitCoopMission(
         stored,
         campaign.record.body.currentDate,
       ),
+    equipment: enemyEquipmentOf(stored),
     playerBV,
     playerUnits: owners.size,
     canFight: opponentCanFight(body.config?.environmentalConditions),
-    seed: battle
-      ? mission.campaignId
-      : [
-          mission.campaignId,
-          mission.missionId,
-          ...(battlesFought > 0 ? [battlesFought] : []),
-        ].join(':'),
-  }).map(
+    // Whoever has the campaign can repeat an open mission's draw. A hidden one
+    // also takes the seed of the campaign's dice, which no guest is sent.
+    seed: body.config?.fogOfWar
+      ? `${drawnFrom}:${resolveCampaignSeed({ id: mission.campaignId, rngSeed })}`
+      : drawnFrom,
+  });
+  const opponents = [...enemies, ...convoyTrucksIn(battle)].map(
     (unit, index): IMatchUnitBootstrapEntry => ({
       unitId: `coop-opponent:${createHash('sha256')
         .update(JSON.stringify([mission.campaignId, mission.missionId, index]))
@@ -505,12 +535,23 @@ export function admitCoopMission(
       side: 'opponent',
     }),
   );
-  const unitBootstrap = [...playerUnits, ...opponents];
+  // The employer's units come from the saved battle, never from the request.
+  const allies = (battle?.allies ?? []).map(
+    ({ unitRef }, index): IMatchUnitBootstrapEntry => ({
+      unitId: `coop-ally:${createHash('sha256')
+        .update(JSON.stringify([mission.campaignId, battle?.id, index]))
+        .digest('hex')}`,
+      unitRef,
+      side: 'player',
+      playedBy: 'computer',
+    }),
+  );
+  const unitBootstrap = [...playerUnits, ...allies, ...opponents];
   if (unitBootstrap.length > COOP_MISSION_UNIT_LIMIT) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_ROSTER_LIMIT');
   }
   if (
-    opponents.some((unit) => state.rosterUnits[unit.unitId]) ||
+    [...allies, ...opponents].some((unit) => state.rosterUnits[unit.unitId]) ||
     new Set(unitBootstrap.map((unit) => unit.unitId)).size !==
       unitBootstrap.length
   ) {
@@ -540,6 +581,8 @@ export function coopUnitIdentity(unit: IMatchUnitBootstrapEntry): string {
     unit.gunnery,
     unit.piloting,
     unit.startHex ? [unit.startHex.q, unit.startHex.r] : null,
+    // Left out for the others, so a mission from before keeps its fingerprint.
+    ...(unit.playedBy ? [unit.playedBy] : []),
   ]);
 }
 
@@ -570,7 +613,9 @@ export function validatePersistedCoopRoster(
   body: CreateCoopMissionMatchBody,
   roster: readonly IMatchUnitBootstrapEntry[],
 ): void {
-  const players = roster.filter((unit) => unit.side === 'player');
+  const players = roster.filter(
+    (unit) => unit.side === 'player' && !unit.playedBy,
+  );
   const supplied = body.unitBootstrap.filter((unit) => unit.side === 'player');
   if (
     supplied.length !== players.length ||

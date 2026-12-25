@@ -23,16 +23,16 @@ import type { GameSide, IGameSession, IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { resolveEdge } from '@/simulation/ai/RetreatAI';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import {
   createForcedWithdrawalTriggeredEvent,
-  createUnitRetreatedEvent,
   createWithdrawalDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
+import { appendUnitRetreat } from '@/utils/gameplay/unitRetreat';
 
 import { missionExitEdge } from '../objectives/battleMission';
 import {
@@ -178,18 +178,7 @@ export function applyWithdrawalEdgeExits<Log extends ICombatLog>(
     ) {
       continue;
     }
-    const { turn, phase } = updated.currentState;
-    updated = appendEvent(
-      updated,
-      createUnitRetreatedEvent(
-        updated.id,
-        updated.events.length,
-        turn,
-        phase,
-        unitId,
-        unit.retreatTargetEdge,
-      ),
-    );
+    updated = appendUnitRetreat(updated, unitId, unit.retreatTargetEdge);
   }
   return updated;
 }
@@ -200,19 +189,12 @@ export function withdrawSide<Log extends ICombatLog>(
   side: GameSide,
 ): Log {
   let updated = session;
-  const { turn, phase, units } = session.currentState;
-  for (const [unitId, unit] of Object.entries(units)) {
+  for (const [unitId, unit] of Object.entries(session.currentState.units)) {
     if (unit.side !== side || !getUnitOperability(unit).onField) continue;
-    updated = appendEvent(
+    updated = appendUnitRetreat(
       updated,
-      createUnitRetreatedEvent(
-        updated.id,
-        updated.events.length,
-        turn,
-        phase,
-        unitId,
-        nearestEdge(updated, unit) ?? 'south',
-      ),
+      unitId,
+      nearestEdge(updated, unit) ?? 'south',
     );
   }
   return updated;

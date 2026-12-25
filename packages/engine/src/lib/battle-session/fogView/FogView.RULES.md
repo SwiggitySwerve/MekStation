@@ -17,12 +17,17 @@ Everything is an allow-list. A new field of a unit, of the state or of an
 event does not compile until somebody decides who may know it, and unknown
 data is left out at run time. The last step drops every value and key that is
 the id of a unit the audience has never had a contact for.
+A list of which the audience may see nothing is left out: an empty one would
+tell that the other side has entries.
 
 ## Rules
 
-- The members of a side share what any of them sees. Sight is the sight of
-  the battle rules (`utils/gameplay/visibility.ts`). Wrecks and units that
-  left the map see nothing.
+- The members of a side share what any of them sees, a unit the computer plays
+  for them included. Sight is the sight of the battle rules
+  (`utils/gameplay/visibility.ts`). Wrecks and units that left the map see
+  nothing.
+- The computer plays each unit on what its side sees now
+  (`viewerKnownSessionUnits`), on either side.
 - An enemy unit is first a **contact**: a place, a facing, how it moved and
   stands. It is **identified** (design, size, rough condition in quarters) and
   then known **exactly** (the record sheet), one step at each change of phase
@@ -30,6 +35,9 @@ the id of a unit the audience has never had a contact for.
   host may set `fogDetail`, the last step a match allows.
 - A unit out of sight keeps the mark where it was last seen, as it was then.
   When that hex comes into sight and the unit is not there, the mark goes.
+- Who sees a carrier sees who rides in it, as far as the carrier is known; how
+  much room each takes is for `exact`. Boarding or getting off out of sight
+  changes nothing: the old mark stays, and none appears.
 - Nothing that happens to a unit out of sight is told: not its moves, its
   damage, nor its destruction. A wreck is learned of by seeing it.
 - An aircraft in sight shows its speed, its altitude and its turns. Its thrust,
@@ -59,6 +67,12 @@ the id of a unit the audience has never had a contact for.
   event of the battle (`UnitRevealed`): the side that is told sees it at
   once, the owner and the watchers after the battle. What is told is kept like
   what was found, and a unit out of sight is marked as one last seen there.
+- A game master without a side may correct the battle, one who plays may not.
+  A correction of a unit is told to its owner and to whoever sees the unit
+  where the correction leaves it, with the new value only if they know that
+  much of the unit. A unit put out of sight is not said to have gone anywhere;
+  a rescue is seen by whoever saw the unit. Initiative and objectives are told
+  to everyone, as ever.
 - After the battle everything is shown to everyone.
 
 ## What stays visible

@@ -24,6 +24,7 @@ import {
 import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
 import { searchlightOpening } from '../searchlights';
 import { withStartHexes } from '../startHexes';
+import { badAirOpening } from '../thinAir';
 import { TORSO_LOSS_OPENING } from '../torsoLoss';
 import { createEventBase } from './base';
 
@@ -79,8 +80,10 @@ export function createGameCreatedEvent(
     config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
     ...searchlightOpening(input.config),
+    ...badAirOpening(input.config),
     ...TORSO_LOSS_OPENING,
     minesMetOnTheWay: true,
+    movementHeatWaits: true,
     ...(input.encounterMeta !== undefined
       ? { encounterMeta: input.encounterMeta }
       : {}),

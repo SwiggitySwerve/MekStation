@@ -17,6 +17,8 @@ type VehicleInit = NonNullable<IGameUnit['vehicleInit']>;
 const UNIT_FIELDS = {
   id: 'public',
   name: 'public',
+  // Display only: no recording holds it, and `name` tells it anyway.
+  designName: 'public',
   side: 'public',
   unitRef: 'public',
   pilotRef: 'public',
@@ -24,6 +26,7 @@ const UNIT_FIELDS = {
   piloting: 'public',
   crewSkills: 'public',
   arrivesOnTurn: 'public',
+  playedBy: 'public',
   // The usual start hexes are known to all, and so is the ground.
   startHex: 'public',
   pilotSpas: 'public',
@@ -40,10 +43,10 @@ const UNIT_FIELDS = {
   hasSearchlight: 'public',
   // It decides which hexes the vehicle may enter.
   terrainGear: 'public',
+  troopRooms: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',
-  isPassenger: 'public',
   isSwarming: 'public',
   isMakingDFA: 'public',
   isMakingDisplacementAttack: 'public',
@@ -71,6 +74,7 @@ const UNIT_FIELDS = {
 
   activeMASC: 'owner',
   activeProbes: 'owner',
+  mineDispensers: 'owner',
   activeSupercharger: 'owner',
   ammoConstruction: 'owner',
   apolloWeaponIds: 'owner',
@@ -98,6 +102,7 @@ const UNIT_FIELDS = {
   nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
   standsWithoutHeat: 'owner',
+  airSeal: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',
@@ -125,6 +130,7 @@ const UNIT_FIELDS = {
   superchargerFailureLevelIncreasedLastTurn: 'owner',
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
+  transportMass: 'owner',
   unitQuirks: 'owner',
   clanSensors: 'owner',
   commandsForce: 'owner',
@@ -142,6 +148,7 @@ const VEHICLE_FIELDS = {
   altitude: 'public',
   engineType: 'owner',
   armoredMotiveSystem: 'owner',
+  thinArmor: 'owner',
   criticalAvailability: 'owner',
   hasCase: 'owner',
 } as const satisfies Record<keyof VehicleInit, Audience>;

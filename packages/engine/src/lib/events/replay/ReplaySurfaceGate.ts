@@ -44,7 +44,10 @@ import {
   assertReplayProjectorCompleteness,
 } from './ReplayProjectorRegistry';
 import { classifyReplayFailure } from './ReplayQuarantineRegistry';
-import { UnsupportedReplayHistoryError } from './ReplaySchemaRegistry';
+import {
+  UnsupportedReplayHistoryError,
+  type ICurrentReplayPayload,
+} from './ReplaySchemaRegistry';
 
 export type ReplaySurfaceBlockReason =
   | 'reload-required'
@@ -170,6 +173,17 @@ export function buildReplaySurfaceReport(options: {
   });
 }
 
+/** What the gate made of a record, true only below the same opening. */
+interface ICheckedRecord {
+  readonly opening: IGameEvent | undefined;
+  readonly event: IGameEvent;
+  readonly current: ICurrentReplayPayload;
+  readonly canonicalText: string;
+}
+
+/** Kept by a caller that gates the same record objects again and again. */
+export type CheckedRecords = WeakMap<object, ICheckedRecord>;
+
 /**
  * Gates one object-backed stored history (cold recovery, snapshot
  * hydration) through the registered pipeline.
@@ -181,6 +195,8 @@ export function gateReplaySurfaceHistory(
     readonly streamId: string;
     readonly formatId: string;
     readonly formatVersion: number;
+    /** The records must not change after they were checked. */
+    readonly checked?: CheckedRecords;
   },
 ): ReplaySurfaceGateResult {
   const accepted: IGameEvent[] = [];
@@ -190,6 +206,16 @@ export function gateReplaySurfaceHistory(
 
   for (let index = 0; index < storedEvents.length; index += 1) {
     const stored = storedEvents[index];
+    const opening = accepted.find(
+      (event) => event.type === GameEventType.GameCreated,
+    );
+    const known = options.checked?.get(stored as object);
+    if (known && known.opening === opening) {
+      census = REPLAY_LIBRARY_CENSUS_PROJECTOR.project(census, known.current);
+      accepted.push(known.event);
+      canonicalEvents.push(known.canonicalText);
+      continue;
+    }
     const sequence =
       typeof (stored as { sequence?: unknown })?.sequence === 'number'
         ? (stored as { sequence: number }).sequence
@@ -229,11 +255,17 @@ export function gateReplaySurfaceHistory(
         attributed,
         options.formatId,
         undefined,
-        accepted.find((event) => event.type === GameEventType.GameCreated),
+        opening,
       );
       census = REPLAY_LIBRARY_CENSUS_PROJECTOR.project(census, upcast);
       accepted.push(envelope);
       canonicalEvents.push(attributed.canonicalText);
+      options.checked?.set(stored as object, {
+        opening,
+        event: envelope,
+        current: upcast,
+        canonicalText: attributed.canonicalText,
+      });
     } catch (error) {
       if (error instanceof ReplayFidelityVersionError) {
         blocked.push(

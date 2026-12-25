@@ -6,6 +6,7 @@ import {
   changeAltitudeIntent,
   clearTurretJamIntent,
   clearWeaponJamIntent,
+  chooseArrivalHexIntent,
   chooseC3NetworkIntent,
   concedeIntent,
   declareAttackIntent,
@@ -64,6 +65,10 @@ export function hostedBattleIntent(
       const { unitId, peerId } = order;
       return chooseC3NetworkIntent(peer, { unitId, peerId });
     }
+    case 'ChooseArrivalHex': {
+      const { unitId, hex } = order;
+      return chooseArrivalHexIntent(peer, { unitId, hex });
+    }
     case 'Fly': {
       const { unitId, orders } = order;
       return flyIntent(peer, { unitId, orders });
@@ -79,8 +84,13 @@ export function hostedBattleIntent(
       };
     }
     case 'UnitOrder': {
-      const { unitId, order: given, troopers } = order;
-      return unitOrderIntent(peer, { unitId, order: given, troopers });
+      const { unitId, order: given, troopers, charge } = order;
+      return unitOrderIntent(peer, {
+        unitId,
+        order: given,
+        troopers,
+        charge,
+      });
     }
     case 'ChangeAltitude': {
       const { unitId, direction } = order;

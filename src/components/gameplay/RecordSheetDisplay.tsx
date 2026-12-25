@@ -20,6 +20,7 @@ import {
   IWeaponStatus,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { shownHits } from '@/utils/gameplay/crewSeats';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
@@ -61,8 +62,8 @@ export interface RecordSheetDisplayProps {
   maxStructure: Record<string, number>;
   /** Weapons on this unit */
   weapons: readonly IWeaponStatus[];
-  /** Who this unit swarms or is swarmed by. */
-  swarmLines?: readonly string[];
+  /** Who this unit swarms, is swarmed by or carries. */
+  statusLines?: readonly string[];
   /** Pilot name */
   pilotName: string;
   /** Gunnery skill */
@@ -76,6 +77,8 @@ export interface RecordSheetDisplayProps {
    * to `heatSinks` for callers that only know the count.
    */
   heatDissipation?: number;
+  /** Heat made this turn that the Heat phase still has to add. */
+  heatToCome?: number;
   /**
    * Per `add-interactive-combat-core-ui` § 4.2: the side controlling
    * this unit, rendered as a colored badge in the header (blue =
@@ -161,13 +164,14 @@ export function RecordSheetDisplay({
   gunnery,
   piloting,
   heatSinks,
+  heatToCome,
   heatDissipation = heatSinks,
   side,
   spas,
   unitId,
   events,
   armorPerTrooper,
-  swarmLines = [],
+  statusLines = [],
   className = '',
 }: RecordSheetDisplayProps): React.ReactElement {
   // Per task 1.1 + 5.1: project the event stream down to the pieces
@@ -193,7 +197,7 @@ export function RecordSheetDisplay({
   const systems = [
     ...(state.shutdown ? ['Shut down'] : []),
     ...unitSystemStatus(state),
-    ...swarmLines,
+    ...statusLines,
   ];
 
   return (
@@ -243,7 +247,7 @@ export function RecordSheetDisplay({
               gunnery={gunnery}
               piloting={piloting}
               pilotHitCount={unitEvents.pilotHitCount}
-              wounds={state.pilotWounds}
+              wounds={shownHits(state)}
               conscious={state.pilotConscious}
               crew={crew}
               several={state.crewType !== undefined}
@@ -262,6 +266,7 @@ export function RecordSheetDisplay({
                 </SheetHeading>
                 <SimpleHeatDisplay
                   heat={state.heat}
+                  toCome={heatToCome}
                   heatSinks={heatDissipation}
                   lifeSupportHits={state.componentDamage?.lifeSupport ?? 0}
                   slowed={state.combatState?.kind !== 'aero'}

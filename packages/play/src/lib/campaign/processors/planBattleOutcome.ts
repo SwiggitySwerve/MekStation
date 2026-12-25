@@ -49,6 +49,7 @@ import { unappliedDeltaEffects } from '../unappliedDeltaEffects';
 import { applyContractClosure } from './contractClosure';
 import { applyOutcomeDeltas } from './postBattleProcessor.deltas';
 import { applyContractDelta, playerWon } from './postBattleProcessor.helpers';
+import { withDriversRolled } from './vehicleCrewFate';
 
 export interface IPostBattleCampaignExtensions {
   readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
@@ -78,7 +79,7 @@ export interface IPlanBattleOutcomeInput {
   readonly outcome: ICombatOutcome;
   /** The campaign's roster entries, which the pilot patches are computed from. */
   readonly roster: readonly ICampaignRosterEntry[];
-  /** The campaign's units, which name a vehicle's crew. */
+  /** The campaign's units, which name each crew. */
   readonly units?: readonly IRosterUnitProjection[];
   /** The vault pilots; a roster pilot without one earns no career record. */
   readonly pilots: readonly IPilot[];
@@ -135,13 +136,14 @@ const NO_EFFECTS: IBattleOutcomeEffects = {
 
 export function planBattleOutcome({
   campaign,
-  outcome,
+  outcome: fought,
   roster,
   units,
   pilots,
   nowIso,
   writesVault,
 }: IPlanBattleOutcomeInput): IBattleOutcomePlan {
+  const outcome = withDriversRolled(campaign, fought);
   if (isBattleOutcomeApplied(campaign, outcome.matchId)) {
     return {
       campaign,
@@ -159,6 +161,10 @@ export function planBattleOutcome({
       effects: NO_EFFECTS,
     };
   }
+  if (outcome.unreadableLog !== undefined)
+    throw new Error(
+      "The event log of this battle could not be read from this browser's storage, so the result was not counted. It still waits here.",
+    );
   const processed = campaign.processedBattleIds ?? [];
   const missions = new Map(campaign.missions);
   const unitStates: Record<string, IUnitCombatState> = {

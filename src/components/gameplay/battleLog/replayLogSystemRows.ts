@@ -1,6 +1,7 @@
 import type { AppIconName } from '@/components/ui/AppIcon';
 import type {
   IBlueShieldCheckedPayload,
+  IArrivalHexChosenPayload,
   IC3NetworkChosenPayload,
   ICoolingFlawCheckedPayload,
   IDesignatorMarkerAppliedPayload,
@@ -11,6 +12,7 @@ import type {
   IHexAttackDeclaredPayload,
   BombingKind,
   HexTargetKind,
+  StructureKind,
   IHexAttackResolvedPayload,
   IHexCoordinate,
   IMinefieldChangedPayload,
@@ -38,7 +40,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
-import { isBombing } from '@/utils/gameplay/aerospace/bombs';
+import { BOMBS, isBombing } from '@/utils/gameplay/aerospace/bombs';
 import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
@@ -114,6 +116,12 @@ const ORDER_ROWS: Readonly<
     text: 'Charges',
     result: 'end of turn',
   },
+  'lay-mines': { sign: 'mine', text: 'Laid mines', result: 'no fire' },
+  'lay-mines-after-move': {
+    sign: 'mine',
+    text: 'Mines after move',
+    result: 'order changed',
+  },
 };
 
 /** "1 trooper", "7 troopers". */
@@ -147,6 +155,11 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
   if ((isBombing(p.targetKind) || p.targetKind === 'micro-bomb') && !p.hit)
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return missText(p);
+  if (p.weaponId === BOMBS.inferno.weaponId) return '5 Infernos';
+  if (p.weaponId === BOMBS.thunder.weaponId || p.round === 'fascam')
+    return 'Mines Laid';
+  if (p.round === 'smoke') return 'Smoke Laid';
+  if (p.round === 'flechette') return 'Flechettes';
   const { ignitionNumber, ignitionRoll } = p;
   const lit =
     ignitionNumber !== undefined &&
@@ -160,13 +173,18 @@ const GROUND_NAME = {
   woods: 'Woods',
   ice: 'Ice',
   building: 'Building',
+  bridge: 'Bridge',
+  'fuel-tank': 'Fuel Tank',
   ignite: 'Hex',
   artillery: 'Hex',
   'micro-bomb': 'Hex',
   'dive-bomb': 'Hex',
   'altitude-bomb': 'Hex',
 };
-const ground = (kind: HexTargetKind | BombingKind, hex: IHexCoordinate) => ({
+const ground = (
+  kind: HexTargetKind | StructureKind | BombingKind,
+  hex: IHexCoordinate,
+) => ({
   name: `${GROUND_NAME[kind]} ${hex.q},${hex.r}`,
 });
 
@@ -355,7 +373,8 @@ function buildRow(
       };
     }
     case GameEventType.UnitOrderGiven: {
-      const { order, troopers } = event.payload as IUnitOrderGivenPayload;
+      const { order, troopers, charge } =
+        event.payload as IUnitOrderGivenPayload;
       const row = ORDER_ROWS[order];
       return (
         row && {
@@ -363,6 +382,11 @@ function buildRow(
           actor,
           ...row,
           ...(troopers && { result: trooperCount(troopers) }),
+          ...(charge && {
+            target: {
+              name: `Hex ${charge.hex.q},${charge.hex.r}, ${charge.damage} damage`,
+            },
+          }),
         }
       );
     }
@@ -374,6 +398,17 @@ function buildRow(
         actor,
         text: 'C3',
         target: unit(peerId),
+      };
+    }
+    case GameEventType.ArrivalHexChosen: {
+      const { hex, taken } = event.payload as Partial<IArrivalHexChosenPayload>;
+      if (hex === undefined) return undefined;
+      return {
+        icon: 'status',
+        sign: 'location',
+        actor,
+        text: hex ? `Arrives at ${hex.q},${hex.r}` : 'Arrives at its edge',
+        ...(taken && { result: 'Chosen hex not free' }),
       };
     }
     case GameEventType.StealthArmorSwitched: {

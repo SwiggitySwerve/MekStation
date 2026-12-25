@@ -15,10 +15,11 @@ import {
   type FogDetail,
   type IFogContact,
 } from '@/types/gameplay/FogView';
-import { isOffMap } from '@/utils/gameplay/aerospace/flightState';
+import { isOffMap } from '@/utils/gameplay/aerospace/flightStatus';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import {
   canPlayerSeeUnit,
+  visibleUnitsForPlayer,
   type VisibilityState,
 } from '@/utils/gameplay/visibility';
 
@@ -55,7 +56,7 @@ export function sideSeesHex(
   position: IHexCoordinate,
   state: VisibilityState,
 ): boolean {
-  const unit = state.units[unitId];
+  const unit = state.units[unitId] ?? state.passengers?.[unitId]?.unit;
   if (!unit) return false;
   const units = { ...state.units, [unitId]: { ...unit, position } };
   return canPlayerSeeUnit(side, unitId, asSeenBy(side, { ...state, units }));
@@ -90,13 +91,14 @@ function contactAfter(
   unitId: string,
   event: IGameEvent,
   state: VisibilityState,
+  inSight: ReadonlySet<string>,
   most: FogDetail,
   told: FogDetail | undefined,
 ): IFogContact | undefined {
   const unit = state.units[unitId];
   // A unit that left the map is not in sight, whatever hex it still names.
   const onMap = unit !== undefined && !isAway(unit);
-  const seen = onMap && canPlayerSeeUnit(side, unitId, asSeenBy(side, state));
+  const seen = onMap && inSight.has(unitId);
   if (seen || (onMap && told)) {
     const { position, facing } = unit;
     const grows =
@@ -128,6 +130,22 @@ function contactAfter(
 }
 
 /**
+ * Whoever sees a carrier sees who rides in it, as far as it knows the carrier
+ * (MegaMek 48fcb2f64 TWGameManager.java:25778-25806, 26094-26112). It has no
+ * place of its own then: a mark would show when it gets off out of sight. Of one
+ * in a carrier out of sight the side keeps what it knew.
+ */
+function passengerContact(
+  before: IFogContact | undefined,
+  carrier: IFogContact | undefined,
+  notSeen: () => IFogContact | undefined,
+): IFogContact | undefined {
+  if (!carrier?.seen) return notSeen();
+  const { detail, seen, turn } = carrier;
+  return { detail: further(before?.detail ?? 'contact', detail), seen, turn };
+}
+
+/**
  * Knowledge after `event`; `state` is the battle right after it and `most`
  * the last step the match allows. Watchers do not hear what the game master
  * `tells` one side, so their fold leaves it out.
@@ -139,22 +157,35 @@ export function knowledgeAfter(
   most: FogDetail = 'exact',
   tells = true,
 ): FogKnowledge {
-  const known = (side: GameSide): SideKnowledge =>
-    Object.fromEntries(
-      Object.values(state.units).flatMap((unit) => {
-        if (unit.side === side) return [];
-        const contact = contactAfter(
-          before[side]?.[unit.id],
-          side,
+  const known = (side: GameSide): SideKnowledge => {
+    const inSight = new Set(visibleUnitsForPlayer(side, asSeenBy(side, state)));
+    const contactWith = (unitId: string) =>
+      contactAfter(
+        before[side]?.[unitId],
+        side,
+        unitId,
+        event,
+        state,
+        inSight,
+        most,
+        tells ? toldBy(event, side, unitId) : undefined,
+      );
+    const contacts: Record<string, IFogContact> = {};
+    const add = (unitId: string, contact: IFogContact | undefined) => {
+      if (contact) contacts[unitId] = contact;
+    };
+    for (const unit of Object.values(state.units))
+      if (unit.side !== side) add(unit.id, contactWith(unit.id));
+    for (const { carrierId, unit } of Object.values(state.passengers ?? {}))
+      if (unit.side !== side)
+        add(
           unit.id,
-          event,
-          state,
-          most,
-          tells ? toldBy(event, side, unit.id) : undefined,
+          passengerContact(before[side]?.[unit.id], contacts[carrierId], () =>
+            contactWith(unit.id),
+          ),
         );
-        return contact ? [[unit.id, contact]] : [];
-      }),
-    );
+    return contacts;
+  };
   return Object.fromEntries(
     battleSides(state.units).map((side) => [side, known(side)]),
   );

@@ -100,6 +100,9 @@ export const MAP_ARTILLERY_PAINT = {
   edge: '#4c0519',
 } as const;
 
+/** Where the player's own reinforcements arrive. */
+export const MAP_ARRIVAL_PAINT = { fill: '#bef264', edge: '#365314' } as const;
+
 /** Places of units the player knows only from the game master. */
 export const MAP_TOLD_PAINT = { fill: '#c4b5fd', edge: '#2e1065' } as const;
 

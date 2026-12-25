@@ -23,7 +23,7 @@ import {
   coverNeeds,
 } from '../partsInventory';
 import { displayPartNames } from '../repair/partDisplayName';
-import { partsNeeded } from '../repair/partsNeeded';
+import { needsBesideSpares } from '../repair/partsNeeded';
 import { orderedPartPrice } from '../repair/supplyPrice';
 import { localMarketRefusal } from './offerLifecycle';
 
@@ -41,7 +41,10 @@ export function storedParts(campaign: ICampaign): readonly IStoredPart[] {
   const left = new Map(countParts(campaign.partsInventory));
   coverNeeds(
     left,
-    partsNeeded(campaign.repairQueue, [], undefined),
+    needsBesideSpares(campaign.repairQueue, left).map(({ part }) => ({
+      partId: partIdFor(part.partId),
+      quantity: part.quantity,
+    })),
     campaign.options.compatibleAmmunition,
   );
   const names = new Map(

@@ -73,7 +73,13 @@ it('drops the previous seat from both campaign rosters on a same-session handoff
     expect(Object.keys(map.unitWeapons)).toEqual([own]);
     expect(map.unitWeapons[own].length).toBeGreaterThan(0);
     expect(map.miniatureRoster).toEqual({
-      units: props.session.units,
+      // The map names contract units by their design once the catalog answers.
+      units: props.session.units.map((unit) =>
+        expect.objectContaining({
+          ...unit,
+          name: expect.stringContaining(unit.name),
+        }),
+      ),
       playerSide: side,
       fogOfWar: false,
       weapons: map.unitWeapons,

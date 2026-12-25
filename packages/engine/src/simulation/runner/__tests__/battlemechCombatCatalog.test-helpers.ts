@@ -138,6 +138,9 @@ const ABSENT_ROTARY_AC_10_20_WEAPON_IDS = [
 
 const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
   'battlemech-ammo-missing-compatible-weapon-refs': [
+    // Aircraft carry the bombs, the pods and the air-to-air missiles on bomb
+    // points; no weapon fires them.
+    'air-to-air-arrow',
     'ammo-lrm-10',
     'ammo-lrm-15',
     'ammo-lrm-20',
@@ -145,9 +148,16 @@ const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
     'ammo-srm-2',
     'ammo-srm-4',
     'ammo-srm-6',
-    // Aircraft drop these; no weapon fires them.
     'bomb-cluster',
+    'bomb-fuel-air-large',
+    'bomb-fuel-air-small',
     'bomb-he',
+    'bomb-inferno',
+    'bomb-laser-guided',
+    'bomb-thunder',
+    'light-air-to-air',
+    'rocket-pod',
+    'tag-pod',
   ],
   'unsupported-rotary-ac-10-20-ammo': ['rotaryac10', 'rotaryac20'],
   'duplicate-runtime-id': [
@@ -494,6 +504,73 @@ const EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS = [
   'enhancedlrm15-semi-guided',
   'enhancedlrm20-semi-guided',
   'enhancedlrm5-semi-guided',
+  // The rounds of one launcher size, and the Clan light machine gun bins.
+  'ammo-lrm-10-fragmentation',
+  'ammo-lrm-10-swarm',
+  'ammo-lrm-10-thunder',
+  'ammo-lrm-15-fragmentation',
+  'ammo-lrm-15-swarm',
+  'ammo-lrm-15-thunder',
+  'ammo-lrm-20-fragmentation',
+  'ammo-lrm-20-swarm',
+  'ammo-lrm-20-thunder',
+  'ammo-lrm-5-fragmentation',
+  'ammo-lrm-5-swarm',
+  'ammo-lrm-5-thunder',
+  'ammo-srm-2-fragmentation',
+  'ammo-srm-2-inferno',
+  'ammo-srm-2-tandem-charge',
+  'ammo-srm-4-fragmentation',
+  'ammo-srm-4-inferno',
+  'ammo-srm-4-tandem-charge',
+  'ammo-srm-6-fragmentation',
+  'ammo-srm-6-inferno',
+  'ammo-srm-6-tandem-charge',
+  'clan-ammo-lrm-10-fragmentation',
+  'clan-ammo-lrm-10-swarm',
+  'clan-ammo-lrm-10-thunder',
+  'clan-ammo-lrm-15-fragmentation',
+  'clan-ammo-lrm-15-swarm',
+  'clan-ammo-lrm-15-thunder',
+  'clan-ammo-lrm-20-fragmentation',
+  'clan-ammo-lrm-20-swarm',
+  'clan-ammo-lrm-20-thunder',
+  'clan-ammo-lrm-5-fragmentation',
+  'clan-ammo-lrm-5-swarm',
+  'clan-ammo-lrm-5-thunder',
+  'clan-ammo-srm-2-fragmentation',
+  'clan-ammo-srm-2-inferno',
+  'clan-ammo-srm-2-tandem-charge',
+  'clan-ammo-srm-4-fragmentation',
+  'clan-ammo-srm-4-inferno',
+  'clan-ammo-srm-4-tandem-charge',
+  'clan-ammo-srm-6-fragmentation',
+  'clan-ammo-srm-6-inferno',
+  'clan-ammo-srm-6-tandem-charge',
+  'clan-light-machine-gun-ammo-full',
+  'clan-light-machine-gun-ammo-half',
+  // The special artillery and mortar rounds.
+  'smoke-long-tom-ammo',
+  'smoke-sniper-ammo',
+  'smoke-thumper-ammo',
+  'cluster-long-tom-ammo',
+  'cluster-sniper-ammo',
+  'cluster-thumper-ammo',
+  'flechette-long-tom-ammo',
+  'flechette-sniper-ammo',
+  'flechette-thumper-ammo',
+  'copperhead-long-tom-ammo',
+  'copperhead-sniper-ammo',
+  'copperhead-thumper-ammo',
+  'fascam-long-tom-ammo',
+  'fascam-sniper-ammo',
+  'fascam-thumper-ammo',
+  'arrow-iv-smoke-ammo',
+  'clan-arrow-iv-smoke-ammo',
+  'is-ammo-sg-mortar-1',
+  'is-ammo-sg-mortar-2',
+  'is-ammo-sg-mortar-4',
+  'is-ammo-sg-mortar-8',
 ] satisfies readonly string[];
 
 const EXPECTED_STRING_DAMAGE_RESOLUTIONS = {
@@ -1274,7 +1351,9 @@ function ammoCompatibilityGapClass(
   }
   if (
     ammo.category === 'Artillery' ||
-    /\barrow|long tom|sniper|thumper/i.test(text)
+    // The air-to-air Arrow hangs on a bomb point; it is no artillery round.
+    (ammo.id !== 'air-to-air-arrow' &&
+      /\barrow|long tom|sniper|thumper/i.test(text))
   ) {
     return 'unsupported-artillery-ammo';
   }

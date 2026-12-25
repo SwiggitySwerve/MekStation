@@ -9,6 +9,7 @@ import {
   getTransferCombatLocation,
 } from '@/types/gameplay';
 
+import type { LostThisPhase } from '../criticalHitResolution/phaseLosses';
 import type { CriticalSlotManifest } from '../criticalHitResolution/types';
 import type { IResolveDamageResult, IUnitDamageState } from '../damage/types';
 import type { D6Roller } from '../diceTypes';
@@ -128,6 +129,7 @@ export function resolveExplosionDamage(options: {
   readonly optionalRules?: readonly string[];
   /** False for a blast that rolls no criticals of its own. */
   readonly rollCriticals?: boolean;
+  readonly lostThisPhase?: LostThisPhase;
 }): IResolveDamageResult {
   const { d6Roller, totalDamage, unit } = options;
   const location = getFrontCombatLocation(options.location as CombatLocation);
@@ -174,6 +176,7 @@ export function resolveExplosionDamage(options: {
           unit.componentDamage ?? buildDefaultComponentDamageState(),
         optionalRules: options.optionalRules,
         gyroType: unit.gyroType,
+        lostThisPhase: options.lostThisPhase,
       },
     },
     location,

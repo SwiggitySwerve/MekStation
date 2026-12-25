@@ -1,15 +1,22 @@
 /** What the player decides about weekly contract battles. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import { selectSignedContracts } from '@/lib/campaign/campaignCommandSelectors';
 import {
   ALREADY_FOUGHT,
+  declineBattle,
   openBattles,
-  refuseBattle,
+  orderBattle,
   waitingResult,
 } from '@/lib/campaign/contracts/contractBattles';
+import {
+  convoyInterdiction,
+  interdictionForces,
+} from '@/lib/campaign/contracts/convoyInterdiction';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { ForceRole } from '@/types/campaign/enums';
+import { isContract } from '@/types/campaign/Mission';
 import {
   CombatRole,
   type ICombatTeam,
@@ -58,7 +65,31 @@ export function declineContractBattle(
     return {
       missions: new Map(campaign.missions).set(
         contractId,
-        refuseBattle(contract, battleId, campaign.currentDate),
+        declineBattle(contract, battleId, campaign.currentDate),
+      ),
+    };
+  });
+}
+
+/** Sends a force after a convoy, where an engagement of its own is possible. */
+export async function orderConvoyInterdiction(
+  contractId: string,
+  forceId: string,
+): Promise<ICommandActionResult> {
+  await loadStarMap();
+  return applyHostChoice((campaign) => {
+    const contract = campaign.missions.get(contractId);
+    const force =
+      contract &&
+      isContract(contract) &&
+      interdictionForces(campaign, contract).find(
+        (team) => team.forceId === forceId,
+      );
+    if (!force) return 'This force cannot go after a convoy now.';
+    return {
+      missions: new Map(campaign.missions).set(
+        contractId,
+        orderBattle(contract, convoyInterdiction(campaign, contract, force)),
       ),
     };
   });
@@ -85,7 +116,7 @@ function assignForce(
     };
     if (
       change.contractId !== undefined &&
-      !selectActiveContracts(campaign).some(({ id }) => id === contractId)
+      !selectSignedContracts(campaign).some(({ id }) => id === contractId)
     )
       return 'That contract is no longer running.';
     return {

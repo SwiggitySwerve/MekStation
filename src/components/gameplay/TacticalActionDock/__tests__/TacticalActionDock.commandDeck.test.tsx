@@ -344,9 +344,14 @@ describe('TacticalActionDock command deck', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const panel = screen.getByTestId('tactical-action-dock-locked-panel');
     expect(panel).toBeVisible();
-    expect(
-      within(panel).getByTestId('command-disabled-reason-physical.punch'),
-    ).toBeVisible();
+    // One reason locks many orders, and stands over them once.
+    const reason = within(panel).getByRole('heading', {
+      name: 'Choose a target first.',
+    });
+    for (const name of ['Punch', 'Kick'])
+      expect(
+        within(reason.closest('section')!).getByText(name).closest('button'),
+      ).toHaveAccessibleDescription('Choose a target first.');
 
     fireEvent.keyDown(panel, { key: 'Escape' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -497,4 +502,31 @@ describe('GameplayActionDockSlot', () => {
     expect(screen.queryByTestId('command-btn-utility.concede')).toBeNull();
     expect(screen.getByTestId('concede-button')).toBeInTheDocument();
   });
+});
+
+it('says under the order that a LandAirMech in Fighter Mode only taxis', () => {
+  render(
+    <TacticalActionDock
+      shellMode="combat"
+      ctx={makeCtx({
+        phase: GamePhase.Movement,
+        activeUnitProne: false,
+        activeUnitConversionMode: 'airmek',
+        movementCapability: {
+          walkMP: 15,
+          runMP: 23,
+          jumpMP: 5,
+          unitHeight: 1,
+          unitHeightProfile: { kind: 'lam', standingHeight: 1 },
+        },
+      })}
+      onAction={jest.fn()}
+    />,
+  );
+  expect(
+    screen.getByRole('button', { name: 'Fighter Mode' }),
+  ).toHaveAccessibleDescription('Only taxis: it cannot take off yet');
+  expect(
+    screen.getByRole('button', { name: 'Mek Mode' }),
+  ).not.toHaveAccessibleDescription('Only taxis: it cannot take off yet');
 });

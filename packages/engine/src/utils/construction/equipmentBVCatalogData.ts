@@ -63,6 +63,11 @@ const WEAPON_LISTS: Readonly<Record<string, CatalogDataFile>> = {
 export const WEAPON_CATALOG_FILES: readonly CatalogDataFile[] =
   Object.values(WEAPON_LISTS);
 
+/** Melee weapons: official weapons that have no range, heat or ammunition. */
+export const PHYSICAL_WEAPON_IDS: ReadonlySet<string> = new Set(
+  weaponsPhysical.items.map(({ id }) => id),
+);
+
 const ELECTRONICS_LISTS: Readonly<Record<string, CatalogDataFile>> = {
   'electronics/ecm.json': electronicsEcm,
   'electronics/active-probe.json': electronicsActiveProbe,

@@ -54,6 +54,7 @@ function makeHost() {
     detachSocket: jest.fn(),
     handleSessionJoin: jest.fn().mockResolvedValue(undefined),
     handleIntent: jest.fn().mockResolvedValue([]),
+    noteHeartbeat: jest.fn(),
     noteInbound: jest.fn(),
     notePong: jest.fn(),
     releaseConnection: jest.fn(),
@@ -260,6 +261,10 @@ describe('bindMultiplayerSocketConnection', () => {
 
     socket.emit('pong', Buffer.from('3'));
     expect(host.notePong).toHaveBeenCalledWith(socket, Buffer.from('3'));
+    const ts = new Date().toISOString();
+    socket.inbound({ kind: 'Heartbeat', matchId: 'match-live', ts });
+    await flushAsyncHandlers();
+    expect(host.noteHeartbeat).toHaveBeenCalledWith(socket, ts);
     expect(host.noteInbound).toHaveBeenCalledWith(socket);
     expect(host.handleSessionJoin).toHaveBeenCalledWith(
       socket,

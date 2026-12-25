@@ -91,6 +91,10 @@ import {
   projectVehicleInternalType,
 } from '@/utils/construction/vehicle/vehicleContractProjection';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
+import {
+  frameSlotTemplate,
+  frameSlotToken,
+} from '@/utils/equipment/frameSlots';
 import { getEraForYear } from '@/utils/temporal/eraUtils';
 
 import { carriedDesignQuirks } from './carriedWeaponQuirks';
@@ -142,6 +146,7 @@ const HEAT_SINK_TYPE = {
 const JUMP_JET_TYPE = {
   [JumpJetType.STANDARD]: 'STANDARD',
   [JumpJetType.IMPROVED]: 'IMPROVED',
+  [JumpJetType.PROTOTYPE_IMPROVED]: 'PROTOTYPE_IMPROVED',
   [JumpJetType.MECHANICAL]: 'MECHANICAL',
 } as const satisfies Readonly<Record<JumpJetType, string>>;
 
@@ -261,7 +266,18 @@ function serializeEquipment(
     purpose === 'document'
       ? createSourceMountLinkWriter(equipment, idOf)
       : createLinkedAmmoWriter(equipment, idOf, idOf);
-  return equipment.map((item) => {
+  // A placed slot of the armor or structure type is its cell alone, as in every
+  // unit file. One without all its slots needs an entry. Fingerprints keep all
+  // entries, so a stored draft still matches its receipt.
+  const listed =
+    purpose === 'document'
+      ? equipment.filter(
+          (item) =>
+            (item.slots?.length ?? 0) <
+            (frameSlotTemplate(item.equipmentId)?.criticalSlots ?? Infinity),
+        )
+      : equipment;
+  return listed.map((item) => {
     const linkedAmmo = writeLink(item.linkedAmmoId);
     const isAmmo = item.category === EquipmentCategory.AMMUNITION;
     return {
@@ -349,6 +365,9 @@ function serializeCriticalSlots(
           const first = written.has(key) ? locationSlots[slot] : null;
           written.add(key);
           const token =
+            (purpose === 'document'
+              ? frameSlotToken(item.equipmentId)
+              : undefined) ??
             getMountedAmmoSourceToken(
               item,
               pairedSlotTexts(sourceSlots?.[slot] ?? '')[first ? 1 : 0],

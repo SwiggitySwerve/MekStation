@@ -41,6 +41,8 @@ type OverflowDecision = Extract<IPrisonerDecision, { kind: 'overflow' }>;
  * (FactionStandings.java:237,1510-1528, e7adc2c).
  */
 const REGARD_PER_EXECUTION = -0.1;
+/** Kept in the standing history; `companyReputation` finds executions by it. */
+export const EXECUTION_REASON = 'Prisoners of war executed';
 /** One intel breach roll covers this many freed, against a die of as many sides. */
 const BREACH_GROUP = 50;
 
@@ -157,8 +159,8 @@ function free(
  * Executes the drawn prisoners: on a 1 in 6 it backfires, temporary capacity
  * moves two points a victim, down if it did and up if not, and a d100 under the
  * number of victims means it was noticed (PrisonerEventManager.java:190-222).
- * There is no crime rating here, so only a noticed execution costs anything:
- * regard with each victim's faction. MekHQ moves regard either way and counts
+ * Only a noticed execution costs anything: regard with each victim's faction,
+ * and reputation (`companyReputation`). MekHQ moves regard either way and counts
  * everyone held (PrisonerEventManager.java:691-712).
  */
 function execute(
@@ -193,7 +195,7 @@ function execute(
         standings[faction] ?? createDefaultStanding(faction),
         REGARD_PER_EXECUTION *
           victims.filter((one) => one.faction === faction).length,
-        'Prisoners of war executed',
+        EXECUTION_REASON,
         campaign.currentDate,
         regardChangeMultiplier ?? 1,
       );

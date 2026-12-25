@@ -10,7 +10,7 @@ import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/type
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 import type { UnitStore } from '@/unit-editor/unitState';
 
-import { isSourceMarkerRemoved } from '@/services/construction/editableMechProjection';
+import { keptSourceCells } from '@/services/construction/editableMechProjection';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { getArmorSaveDiagnostics } from '@/services/units/unitLoaderService/armorSaveLoss';
@@ -19,6 +19,7 @@ import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { getEnhancementEquipmentId } from '@/utils/equipment/enhancementEquipmentUtils';
+import { frameSlotToken } from '@/utils/equipment/frameSlots';
 import { logger } from '@/utils/logger';
 
 type Source = Pick<UnitStore, 'sourceDefinition' | 'bvContext'>;
@@ -72,6 +73,23 @@ function missingRecoveredMyomer(
   );
 }
 
+// The same for Endo Steel, Ferro-Fibrous and the like (frameSlotRecovery.ts): a
+// fresh open places them, a draft from before that recovery can lack them.
+function missingFrameSlots(
+  loaded: LoadedDesign,
+  draft: Source & { readonly design: DraftDesign },
+): readonly IUnrecoveredCriticalSlot[] {
+  const held = new Set(
+    draft.design.equipment.map(({ equipmentId }) => equipmentId),
+  );
+  return loaded.equipment.flatMap(({ equipmentId, location, slots }) => {
+    const text = frameSlotToken(equipmentId);
+    return text && location && !held.has(equipmentId)
+      ? (slots ?? []).map((slot) => ({ location, slot, text }))
+      : [];
+  });
+}
+
 // Refreshing metadata cannot install a new source grid in an old draft.
 // A placement survives only when the draft's own writer knows about it.
 function legacyDiagnostics(
@@ -80,7 +98,10 @@ function legacyDiagnostics(
 ): RefreshedDiagnostics {
   const entries = loaded?.unrecoveredCriticalSlots;
   const myomer = loaded ? missingRecoveredMyomer(loaded, draft.design) : [];
-  const missing = loaded?.bvContext?.sourceOnlySlots?.filter(
+  const missing = [
+    ...(loaded?.bvContext?.sourceOnlySlots ?? []),
+    ...(loaded ? missingFrameSlots(loaded, draft) : []),
+  ].filter(
     (cell) =>
       !draft.bvContext?.sourceOnlySlots?.some(
         (kept) =>
@@ -92,10 +113,10 @@ function legacyDiagnostics(
   return {
     source: loaded?.bvContext?.source,
     entries:
-      entries && (missing?.length || myomer.length)
+      entries && (missing.length || myomer.length)
         ? [
             ...entries,
-            ...(missing ?? []).map(({ location, slot, text }) => ({
+            ...missing.map(({ location, slot, text }) => ({
               location,
               slot,
               text,
@@ -248,9 +269,12 @@ export function useUnitLoadDiagnostics(): {
       (entries === undefined || source === undefined) && isRefreshing,
     source,
     ...getArmorSaveDiagnostics(source, armorType, bvContext),
-    sourceOnlySlots: bvContext?.sourceOnlySlots?.filter(
-      (cell) =>
-        !isSourceMarkerRemoved(cell, bvContext.types, armorType, structureType),
-    ),
+    sourceOnlySlots:
+      bvContext?.sourceOnlySlots &&
+      keptSourceCells({
+        bvContext,
+        armorType,
+        internalStructureType: structureType,
+      }),
   };
 }

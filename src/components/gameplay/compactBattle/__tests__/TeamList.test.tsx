@@ -22,6 +22,7 @@ function view(
 ): TeamView {
   return {
     session: {
+      config: {},
       units: UNITS,
       currentState: {
         units: Object.fromEntries(UNITS.map(({ id, side }) => [id, { side }])),
@@ -65,6 +66,68 @@ describe('TeamList', () => {
     expect(buttons[1]).toHaveAccessibleName(
       'Focus on Atlas AS7-D · Atlas 2, Active',
     );
+  });
+
+  it('marks the unit the computer plays, beside its number', () => {
+    const { session, ...rest } = view();
+    const units = UNITS.map((unit) =>
+      unit.id === 'a2' ? { ...unit, playedBy: 'computer' } : unit,
+    );
+    render(
+      <TeamList
+        view={
+          { ...rest, session: { ...session, units } } as unknown as TeamView
+        }
+        allies={ALLIES}
+        focusedId={null}
+        onFocus={jest.fn()}
+      />,
+    );
+    const [own, ally] = screen.getAllByRole('button');
+    expect(own).not.toHaveTextContent('AI');
+    expect(ally).toHaveTextContent('Atlas 2 (AI)');
+    expect(ally).toHaveAccessibleName(
+      'Focus on Atlas AS7-D · Atlas 2, played by the computer, Active',
+    );
+  });
+
+  it('shows the pilot of a contract battle under the label', () => {
+    const { session, ...rest } = view();
+    render(
+      <TeamList
+        view={
+          {
+            ...rest,
+            session: {
+              ...session,
+              config: { contractId: 'contract-1' },
+              units: [
+                {
+                  id: 'a1',
+                  name: 'Atlas AS7-D (Ari Voss)',
+                  designName: 'Atlas AS7-D',
+                  side: 'player',
+                },
+                {
+                  id: 'w1',
+                  name: 'Dire Wolf Prime (Lena Kerensky)',
+                  designName: 'Dire Wolf Prime',
+                  side: 'player',
+                },
+              ],
+            },
+          } as unknown as TeamView
+        }
+        allies={ALLIES}
+        focusedId={null}
+        onFocus={jest.fn()}
+      />,
+    );
+    const [atlas, wolf] = screen.getAllByRole('button');
+    expect(within(atlas).getByText('Atlas')).toBeInTheDocument();
+    expect(within(atlas).getByText('Ari Voss')).toBeInTheDocument();
+    expect(within(wolf).getByText('Dire Wolf')).toBeInTheDocument();
+    expect(within(wolf).getByText('Lena Kerensky')).toBeInTheDocument();
   });
 
   it('shows active, acted and pending state as text', () => {

@@ -7,61 +7,35 @@ import Link from 'next/link';
 import React from 'react';
 
 import type { IUnitSaleQuote } from '@/lib/finances/unitSaleValue';
-import type {
-  IUnitDelivery,
-  IUnitMarketOffer,
-} from '@/types/campaign/markets/marketTypes';
+import type { IUnitDelivery } from '@/types/campaign/markets/marketTypes';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Button, buttonClasses, EmptyState } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { unitOfferPrice } from '@/lib/campaign/markets/unitMarket';
-import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
 import { formatCBills } from '@/types/campaign/Money';
-import {
-  getQualityDisplayName,
-  type PartQuality,
-} from '@/types/campaign/quality/PartQuality';
 
-const SELLER: Readonly<Record<UnitMarketType, string>> = {
-  [UnitMarketType.OPEN]: 'Open Market',
-  [UnitMarketType.EMPLOYER]: 'Employer',
-  [UnitMarketType.MERCENARY]: 'Mercenary Market',
-  [UnitMarketType.FACTORY]: 'Factory',
-  [UnitMarketType.BLACK_MARKET]: 'Black Market',
-  [UnitMarketType.CIVILIAN]: 'Civilian Market',
-};
-
-const quality = (grade: string, reversed?: boolean): string =>
-  getQualityDisplayName(grade as PartQuality, reversed);
+import { type IUnitOffersProps, quality, UnitOfferList } from './UnitOfferList';
 
 /** A unit the player asked the price of. */
 export interface IUnitSaleOffer extends IUnitSaleQuote {
   readonly unitId: string;
 }
 
-export interface UnitMarketPanelProps {
-  readonly offers: readonly IUnitMarketOffer[];
-  /** What buying an offer charges; its listed price without this. */
-  readonly priceOf?: (offer: IUnitMarketOffer) => number;
-  /** The day an offer bought now would arrive; none when it joins at once. */
-  readonly arrivalOf?: (offer: IUnitMarketOffer) => string | undefined;
+export interface UnitMarketPanelProps extends IUnitOffersProps {
   /** Bought units that have not arrived. */
   readonly onTheWay?: readonly IUnitDelivery[];
   /** False while the campaign's unit market is off. */
   readonly marketOpen: boolean;
-  readonly balance: number;
-  /** The campaign shows quality letters turned around. */
-  readonly qualityNamesReversed?: boolean;
   readonly units: readonly IRosterUnitProjection[];
   readonly sale: IUnitSaleOffer | null;
   /** True while a purchase, a valuation or a sale runs. */
   readonly busy: boolean;
-  readonly blockedReason?: string;
   /** Why this campaign sells no units. */
   readonly sellOffReason?: string;
-  readonly onBuy: (offerId: string) => void;
   readonly onAskPrice: (unitId: string) => void;
   readonly onSell: (sale: IUnitSaleOffer) => void;
   readonly onKeep: () => void;
@@ -70,96 +44,6 @@ export interface UnitMarketPanelProps {
 }
 
 const line = 'text-text-theme-secondary mt-1 text-xs';
-
-/** The offers, each with its price and a Buy button. */
-export function UnitOfferList({
-  offers,
-  priceOf = unitOfferPrice,
-  arrivalOf,
-  balance,
-  held,
-  blockedReason,
-  blockedReasonId = 'market-blocked-reason',
-  qualityNamesReversed,
-  onBuy,
-}: Pick<
-  UnitMarketPanelProps,
-  | 'offers'
-  | 'priceOf'
-  | 'arrivalOf'
-  | 'balance'
-  | 'blockedReason'
-  | 'qualityNamesReversed'
-  | 'onBuy'
-> & {
-  readonly held: boolean;
-  /** The element that says why nothing can be bought now. */
-  readonly blockedReasonId?: string;
-}): React.ReactElement {
-  return (
-    <ul className="space-y-2">
-      {offers.map((offer) => {
-        const price = priceOf(offer);
-        const short = price > 0 && price > balance;
-        const arrives = arrivalOf?.(offer);
-        const whyId = `buy-unit-why-${offer.id}`;
-        return (
-          <CampaignRow
-            key={offer.id}
-            title={offer.unitName}
-            data-testid={`unit-offer-${offer.id}`}
-            facts={
-              <>
-                <CampaignFact icon="players" word="Seller">
-                  {SELLER[offer.marketType]}
-                </CampaignFact>
-                <span>
-                  Quality: {quality(offer.quality, qualityNamesReversed)}
-                </span>
-                <CampaignFact icon="calendar" word="Until">
-                  {offer.expirationDate}
-                </CampaignFact>
-                {arrives ? <span>Arrives: {arrives}</span> : null}
-              </>
-            }
-            actions={
-              <>
-                <span className="text-right">
-                  <span className="text-text-theme-primary block text-sm font-semibold tabular-nums">
-                    {formatCBills(price)} ({offer.pricePercent}% of new)
-                  </span>
-                  {short && (
-                    <span id={whyId} className="block text-xs text-red-400">
-                      Not enough funds
-                    </span>
-                  )}
-                </span>
-                <Button
-                  disabled={held || short}
-                  title={blockedReason}
-                  aria-describedby={
-                    short ? whyId : blockedReason ? blockedReasonId : undefined
-                  }
-                  onClick={() => onBuy(offer.id)}
-                  data-testid={`buy-unit-${offer.id}`}
-                >
-                  Buy
-                </Button>
-              </>
-            }
-          >
-            {offer.marketType === UnitMarketType.BLACK_MARKET ? (
-              <p className="mt-1 text-xs text-amber-400">
-                Risk: the seller may cheat. One time in three no unit arrives,
-                and all or half of the price is lost.
-              </p>
-            ) : null}
-          </CampaignRow>
-        );
-      })}
-    </ul>
-  );
-}
 
 /** Bought units that have not arrived; nothing when there are none. */
 export function UnitDeliveryList({
@@ -180,7 +64,7 @@ export function UnitDeliveryList({
             data-testid={`unit-delivery-${delivery.unitId}`}
             facts={
               <CampaignFact icon="calendar" word="Arrives">
-                {delivery.arrivesOn}
+                {formatCampaignDate(delivery.arrivesOn)}
               </CampaignFact>
             }
           />
@@ -197,6 +81,7 @@ export function UnitSaleList({
   busy,
   blockedReason,
   refusalOf,
+  hostSells = false,
   qualityNamesReversed,
   onAskPrice,
   onSell,
@@ -217,6 +102,8 @@ export function UnitSaleList({
   >[];
   /** Why this unit cannot be sold, if it cannot. */
   readonly refusalOf: (unitId: string) => string | undefined;
+  /** In a shared campaign: a guest sees the units without the buttons. */
+  readonly hostSells?: boolean;
 }): React.ReactElement {
   const held = busy || !!blockedReason;
   return (
@@ -230,6 +117,47 @@ export function UnitSaleList({
           : blockedReason
             ? 'market-blocked-reason'
             : undefined;
+        const buttons = refusal ? (
+          <>
+            <span id={offId} className="text-text-theme-secondary text-xs">
+              {refusal}
+            </span>
+            <Button
+              variant="secondary"
+              disabled
+              aria-describedby={sellWhy}
+              data-testid={`price-unit-${unit.unitId}`}
+            >
+              Sell
+            </Button>
+          </>
+        ) : quote ? (
+          <>
+            <Button variant="ghost" disabled={busy} onClick={onKeep}>
+              Keep
+            </Button>
+            <Button
+              variant="danger"
+              disabled={held}
+              aria-describedby={sellWhy}
+              onClick={() => onSell(quote)}
+              data-testid={`sell-unit-${unit.unitId}`}
+            >
+              Sell For {formatCBills(quote.price)}
+            </Button>
+          </>
+        ) : (
+          <Button
+            variant="secondary"
+            disabled={held}
+            title={blockedReason}
+            aria-describedby={sellWhy}
+            onClick={() => onAskPrice(unit.unitId)}
+            data-testid={`price-unit-${unit.unitId}`}
+          >
+            Get Price
+          </Button>
+        );
         return (
           <CampaignRow
             key={unit.unitId}
@@ -240,52 +168,7 @@ export function UnitSaleList({
                 <span>{unit.chassisVariant}</span>
               )
             }
-            actions={
-              refusal ? (
-                <>
-                  <span
-                    id={offId}
-                    className="text-text-theme-secondary text-xs"
-                  >
-                    {refusal}
-                  </span>
-                  <Button
-                    variant="secondary"
-                    disabled
-                    aria-describedby={sellWhy}
-                    data-testid={`price-unit-${unit.unitId}`}
-                  >
-                    Sell
-                  </Button>
-                </>
-              ) : quote ? (
-                <>
-                  <Button variant="ghost" disabled={busy} onClick={onKeep}>
-                    Keep
-                  </Button>
-                  <Button
-                    variant="danger"
-                    disabled={held}
-                    aria-describedby={sellWhy}
-                    onClick={() => onSell(quote)}
-                    data-testid={`sell-unit-${unit.unitId}`}
-                  >
-                    Sell For {formatCBills(quote.price)}
-                  </Button>
-                </>
-              ) : (
-                <Button
-                  variant="secondary"
-                  disabled={held}
-                  title={blockedReason}
-                  aria-describedby={sellWhy}
-                  onClick={() => onAskPrice(unit.unitId)}
-                  data-testid={`price-unit-${unit.unitId}`}
-                >
-                  Get Price
-                </Button>
-              )
-            }
+            actions={hostSells ? <HostOnly>{buttons}</HostOnly> : buttons}
           >
             {quote ? (
               <div data-testid={`unit-price-${unit.unitId}`}>
@@ -342,19 +225,26 @@ export function UnitMarketPanel({
           <EmptyState
             title="Nothing For Sale"
             message={
-              marketOpen
-                ? 'New offers arrive on the first day of each month.'
-                : 'The unit market is off. Turn it on in Options.'
+              marketOpen ? (
+                'New offers arrive on the first day of each month.'
+              ) : (
+                <>
+                  The unit market is off.
+                  <HostOnly> Turn it on in Options.</HostOnly>
+                </>
+              )
             }
             action={
               campaignHref && (
-                <Link
-                  prefetch={false}
-                  href={marketOpen ? campaignHref : `${campaignHref}/options`}
-                  className={buttonClasses('secondary')}
-                >
-                  {marketOpen ? 'Go to the Dashboard' : 'Open Options'}
-                </Link>
+                <HostOnly>
+                  <Link
+                    prefetch={false}
+                    href={marketOpen ? campaignHref : `${campaignHref}/options`}
+                    className={buttonClasses('secondary')}
+                  >
+                    {marketOpen ? 'Go to the Dashboard' : 'Open Options'}
+                  </Link>
+                </HostOnly>
               )
             }
             data-testid="command-empty"
@@ -389,6 +279,7 @@ export function UnitMarketPanel({
             busy={busy}
             blockedReason={blockedReason}
             refusalOf={() => sellOffReason}
+            hostSells
             qualityNamesReversed={qualityNamesReversed}
             onAskPrice={onAskPrice}
             onSell={onSell}

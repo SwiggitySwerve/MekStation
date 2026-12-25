@@ -8,6 +8,7 @@ import {
   type IGameState,
   type IHexGrid,
   type IUnitGameState,
+  type IUnitOrderChoice,
   type OfferedUnitOrder,
   type UnitOrder,
 } from '@/types/gameplay';
@@ -15,20 +16,21 @@ import {
 import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
-import { isInFlight } from './aerospace/flightState';
+import { isInFlight } from './aerospace/flightStatus';
 import { clearableRotaryJams, mayWorkOnJam } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';
 import { crewLosses } from './crewSeats';
-import { mayOrderDemolition } from './demolitionCharges';
+import { chargesToSetOff, mayOrderDemolition } from './demolitionOrders';
 /**
  * The orders that change how a unit stands: an ECM suite's mode, the range its
  * Variable Range Targeting is set to, shutting down or starting up, dodging,
  * clearing a jam, setting off suicide implants and laying
- * demolition charges (`demolitionCharges.ts`). MegaMek 48fcb2f64a1b.
+ * demolition charges (`demolitionOrders.ts`). MegaMek 48fcb2f64a1b.
  */
 import {
   demolitionStatus,
+  isCharge,
   isDemolitionOrder,
   type DemolitionOrder,
 } from './demolitionState';
@@ -57,6 +59,13 @@ import {
   isDetonationOrder,
 } from './infantry/identity';
 import { livingTroopers, mostDetonating } from './infantry/smallUnitLocations';
+import {
+  afterMineLayingOrder,
+  isMineLayingOrder,
+  mayOrderMineLaying,
+  mineLayingStatus,
+} from './minefields/mineDispensers';
+import { layMinesByOrder } from './minefields/mineLaying';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
@@ -146,7 +155,8 @@ function mayOrderECMMode(
  * Shutting down and starting up are the unit's movement
  * (MovementDisplay.java:4172-4197); infantry has neither. In the air a VTOL
  * or WiGE vehicle that shuts down is forced to land, and an aircraft is out of
- * control; an AirMech cannot shut down there. A dodge takes the place of the unit's physical attack, in
+ * control; an AirMech cannot shut down there: MegaMek
+ * takes the order but has no rule for what follows (TWGameManager.java:19256-19265). A dodge takes the place of the unit's physical attack, in
  * either part of the physical phase.
  *
  * Clearing a jammed Rotary autocannon is ordered as the unit moves and takes
@@ -161,7 +171,7 @@ export function mayGiveUnitOrder(
   session: IGameSession,
   unitId: string | null | undefined,
   order: UnitOrder,
-  troopers?: number,
+  { troopers, charge }: IUnitOrderChoice = {},
 ): boolean {
   return (
     !!unitId &&
@@ -171,7 +181,12 @@ export function mayGiveUnitOrder(
       (order === 'detonate' &&
         Number.isInteger(troopers) &&
         troopers > 0 &&
-        troopers <= mostDetonating(session.currentState.units[unitId])))
+        troopers <= mostDetonating(session.currentState.units[unitId]))) &&
+    (charge === undefined ||
+      (order === 'detonate-charges' &&
+        chargesToSetOff(session, session.currentState.units[unitId]).some(
+          (each) => isCharge(each, charge),
+        )))
   );
 }
 
@@ -204,6 +219,8 @@ function mayOrderInActivation(
         (unit.pendingVariableRangeMode ?? unit.variableRangeMode ?? 'long')
     );
   if (isDemolitionOrder(order)) return mayOrderDemolition(log, unit, order);
+  if (isMineLayingOrder(order))
+    return mayOrderMineLaying(log.currentState, unit, order);
   switch (order) {
     case 'shut-down':
       return (
@@ -274,7 +291,7 @@ function orderEvent(
   sequence: number,
   unitId: string,
   order: UnitOrder,
-  troopers?: number,
+  { troopers, charge }: IUnitOrderChoice = {},
 ): IGameEvent {
   const { turn, phase } = currentState;
   return {
@@ -286,7 +303,12 @@ function orderEvent(
       phase,
       unitId,
     ),
-    payload: { unitId, order, ...(troopers !== undefined && { troopers }) },
+    payload: {
+      unitId,
+      order,
+      ...(troopers !== undefined && { troopers }),
+      ...(charge && { charge }),
+    },
   };
 }
 
@@ -306,18 +328,19 @@ export function ecmOrderEvent(
 
 /**
  * The session with the order recorded, or unchanged if it may not be given.
- * An order that takes effect next turn, clearing a jam and exploding charges leave the unit free
- * to act; the others also end the unit's activation. Shutting down a flying vehicle also forces it
- * down, which needs dice: without them it is not ordered.
+ * An order that takes effect next turn, clearing a jam, exploding charges and
+ * laying mines leave the unit free to act; the others also end the unit's
+ * activation. Shutting down a flying vehicle also forces it down, which needs
+ * dice: without them it is not ordered.
  */
 export function giveUnitOrder(
   session: IGameSession,
   unitId: string,
   order: UnitOrder,
   dice?: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
-  troopers?: number,
+  choice?: IUnitOrderChoice,
 ): IGameSession {
-  if (!mayGiveUnitOrder(session, unitId, order, troopers)) return session;
+  if (!mayGiveUnitOrder(session, unitId, order, choice)) return session;
   const unit = session.currentState.units[unitId];
   // A shut-down aircraft drifts out of control (gameSessionControlRolls.ts).
   const flying =
@@ -332,21 +355,24 @@ export function giveUnitOrder(
     return passPhaseActivation(
       appendEvent(
         session,
-        orderEvent(session, session.events.length, unitId, order, troopers),
+        orderEvent(session, session.events.length, unitId, order, choice),
       ),
       unitId,
     );
+  if (order === 'lay-mines')
+    return layMinesByOrder(session, unitId, dice?.grid);
   const acted =
     isECMOrder(order) ||
     isRangeOrder(order) ||
     order === 'clear-jam' ||
-    order === 'detonate-charges'
+    order === 'detonate-charges' ||
+    order === 'lay-mines-after-move'
       ? session
       : passPhaseActivation(session, unitId);
   // The activation passed above; the order keeps the phase it was given in.
   const ordered = appendEvent(
     acted,
-    orderEvent(session, acted.events.length, unitId, order),
+    orderEvent(session, acted.events.length, unitId, order, choice),
   );
   return flying && dice
     ? shutdownLandingEvents(ordered, unitId, dice).reduce(appendEvent, ordered)
@@ -408,6 +434,7 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   if (unit.clearingJams) lines.push('Clearing a Jam');
   const demolition = demolitionStatus(unit);
   if (demolition) lines.push(demolition);
+  lines.push(...mineLayingStatus(unit));
   if (hasPoorPerformance(unit)) {
     lines.push(
       `Poor Performance: spent ${unit.movementMpLastTurn ?? 0} MP last turn, and goes faster than a walk only after spending all its walking MP`,
@@ -435,6 +462,7 @@ export function unitAfterOrder(
         mode === (unit.variableRangeMode ?? 'long') ? undefined : mode,
     };
   }
+  if (isMineLayingOrder(order)) return afterMineLayingOrder(unit, order);
   switch (order) {
     case 'shut-down':
       return { ...unit, shutdown: true, manualShutdown: true };

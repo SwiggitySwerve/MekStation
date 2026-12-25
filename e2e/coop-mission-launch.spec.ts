@@ -3,13 +3,16 @@
  * a second force and changes it before the guest, the guest brings theirs, the host stays in Command HQ and
  * launches, reloads in mid-launch and resumes it, the guest takes the first turn, the host concedes from there, and
  * the battle counts on the campaign both of them see. The host then corrects it
- * after a second battle, which is lost, and the next launch is a new battle.
- * At the end the host corrects the date and the money while the guest looks on.
- * A second campaign's battle is settled without anyone playing it.
+ * after a second battle, fought on a board the host loaded and lost, and the next launch is a new battle.
+ * At the end the host corrects a damaged unit, the date and the money while the
+ * guest looks on. A second campaign's battle is settled without anyone playing it,
+ * and a third one's is fought with hidden information, beside a unit of the
+ * employer.
  */
 import { expect, test, type Page } from '@playwright/test';
 
 import {
+  chooseBoard,
   concede,
   cutLaunchShort,
   expectOnlyHostCanConcede,
@@ -18,6 +21,7 @@ import {
   startCoopMissionCampaign,
   takeFirstTurn,
 } from './helpers/coopMission';
+import { ALLY, offerBattleBesideAlly } from './helpers/employerBattle';
 
 /**
  * Renames a force as the host; no screen does it yet. Maintenance goes off as
@@ -85,8 +89,10 @@ async function changeForceBeforeGuest(
 }
 
 /**
- * The guest stays on the GM Ledger while the host moves the date by a month,
- * which pays the wages, and then takes part of one payment back.
+ * The guest stays on the GM Ledger while the host damages a unit, and in the
+ * Repair Bay while the host puts it right; then on the GM Ledger again while the
+ * host moves the date by a month, which pays the wages, and takes part of one
+ * payment back.
  */
 async function correctRecordsBeforeGuest(
   host: Page,
@@ -104,6 +110,27 @@ async function correctRecordsBeforeGuest(
       'Approved and applied to campaign state.',
     );
   };
+  await type.selectOption('unit-condition');
+  const unitId = await host.getByTestId('gm-ledger-target').inputValue();
+  const leg = host.getByLabel('Left Leg Structure');
+  const full = (await leg.getAttribute('title'))!.replace('of ', '');
+  await leg.fill('1');
+  await approve('Secret unit ruling');
+  await expect(log).toContainText(/corrected by the GM: .*Left Leg Structure/);
+  const ledger = new URL(guest.url()).pathname;
+  await guest.goto(
+    `/gameplay/campaigns/${campaignId}/repair-bay?unit=${unitId}`,
+  );
+  const repair = guest
+    .getByTestId(`repair-unit-group-${unitId}`)
+    .locator(
+      '[data-testid^="repair-ticket-"][data-testid*="structure"][data-testid$="left_leg"]',
+    );
+  await expect(repair.first()).toBeVisible();
+  await leg.fill(full);
+  await approve('Secret unit ruling');
+  await expect(repair).toHaveCount(0);
+  await guest.goto(ledger);
   await type.selectOption('time');
   await host.getByTestId('gm-ledger-days').fill('31');
   await approve('Secret date ruling');
@@ -113,13 +140,15 @@ async function correctRecordsBeforeGuest(
   await approve('Secret funds ruling');
   await expect(log).toContainText('1,234');
   // The reasons are the game master's own: not on the page, not in the record.
-  await expect(guest.getByText(/Secret (date|funds) ruling/)).toHaveCount(0);
+  await expect(guest.getByText(/Secret (unit|date|funds) ruling/)).toHaveCount(
+    0,
+  );
   const response = await guest.request.get(`/api/campaigns/${campaignId}`, {
-    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+    headers: { 'X-MekStation-Lifecycle-Rules': '3' },
   });
   const record = await response.text();
   expect(record).toContain('1,234');
-  expect(record).not.toMatch(/Secret (date|funds) ruling/);
+  expect(record).not.toMatch(/Secret (unit|date|funds) ruling/);
 }
 
 test('two players launch a co-op mission, fight it and see it counted', async ({
@@ -155,12 +184,33 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     await host.goto(missionsPath);
     await expect(host.getByText('0 / 1')).toBeVisible();
 
-    const fight = async (): Promise<string> => {
+    // The guest has a page open before there is a battle, and stays on it.
+    const fight = async (
+      waitsOn: 'missions' | 'launch',
+      board = false,
+    ): Promise<string> => {
       await pickForces(host, guest, launchPath);
+      if (board) await chooseBoard(host, guest);
+      if (waitsOn === 'missions') {
+        const list = guest.waitForResponse(/\/matches\/[^/]+\/battles$/);
+        await guest.goto(missionsPath);
+        expect(await (await list).json()).toEqual({ battles: [] });
+      }
       await launchAndWatch(host);
+      await expect(
+        guest.getByRole('link', { name: 'Open Battle' }),
+      ).toBeVisible();
       return host.url();
     };
-    const lost = await fight();
+    const asked = host.waitForRequest(
+      (sent) =>
+        sent.url().endsWith('/api/multiplayer/matches') &&
+        sent.method() === 'POST',
+    );
+    const lost = await fight('missions', true);
+    expect((await asked).postDataJSON()).toMatchObject({
+      config: { mapRadius: 8, board: { name: 'Long Pond' } },
+    });
     await concede(host);
     await expect(host.getByText('Opponent wins')).toBeVisible();
 
@@ -192,7 +242,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
 
     await host.goto(missionsPath);
     await expect(host.getByText('1 / 0')).toBeVisible();
-    expect(await fight()).not.toBe(lost);
+    expect(await fight('launch')).not.toBe(lost);
 
     // Last: a month of maintenance can break a 'Mech, which then stays home.
     await concede(host);
@@ -236,6 +286,139 @@ test('the host has the server settle a co-op battle, and it counts for both', as
     await expect(guest.getByText(/^(1 \/ 0|0 \/ 1)$/)).toBeVisible({
       timeout: 30_000,
     });
+    // It also tells the guest how the battle ended and how their unit came back.
+    const result = guest.getByTestId(/^last-battle-/);
+    await expect(
+      result.getByRole('heading', {
+        name: /^Last Battle: (Victory|Defeat|Draw) in Turn \d+$/,
+      }),
+    ).toBeVisible();
+    await expect(result.getByTestId(/^casualty-status-/)).toHaveCount(1);
+  } finally {
+    await Promise.all([host.context().close(), guest.context().close()]);
+  }
+});
+
+test('a guest learns of a hidden enemy only when the game master reveals it', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(180_000);
+  const host = await (await browser.newContext()).newPage();
+  const guest = await (await browser.newContext()).newPage();
+  const told: string[] = [];
+  guest.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => told.push(payload.toString())),
+  );
+  guest.on('response', (response) => {
+    if (/\/api\/(multiplayer|matches|encounters)\b/.test(response.url()))
+      response.text().then(
+        (text) => told.push(text),
+        // A page that moves on drops its answers.
+        () => undefined,
+      );
+  });
+  const both = async (page: Page, name: string) => {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await page.screenshot({
+        animations: 'disabled',
+        path: info.outputPath(`${name}-${width}.png`),
+      });
+    }
+  };
+  try {
+    const { campaignId, launchPath, missionsPath } =
+      await startCoopMissionCampaign(host, guest, request, 'Co-op Hidden');
+    await host.goto(`/gameplay/campaigns/${campaignId}/forces`);
+    await expect(host.getByLabel('New Force Name')).toBeVisible();
+    await offerBattleBesideAlly(host);
+    await pickForces(host, guest, launchPath);
+    await expect(guest.getByText(ALLY)).toBeVisible();
+    await expect(guest.getByTestId('coop-mission-hidden')).toHaveCount(0);
+    // Nobody sees far in heavy woods, so the sides start out of sight.
+    await host.getByTestId('coop-mission-ground').locator('summary').click();
+    await host.getByLabel('Terrain').selectOption('heavy_woods');
+    const setting = host.getByTestId('coop-mission-hidden');
+    await setting.locator('summary').click();
+    await setting.getByRole('combobox').selectOption('identified');
+    await expect(setting).toContainText('cannot be rewound');
+    await setting.scrollIntoViewIfNeeded();
+    await both(host, 'launch');
+
+    const launched = host.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/multiplayer/matches') &&
+        response.request().method() === 'POST',
+    );
+    await launchAndWatch(host);
+    const { meta } = (await (await launched).json()) as {
+      readonly meta: {
+        readonly unitBootstrap: readonly {
+          readonly unitId: string;
+          readonly unitRef: string;
+          readonly side: string;
+          readonly playedBy?: string;
+        }[];
+      };
+    };
+    const enemies = meta.unitBootstrap.filter(({ side }) => side !== 'player');
+    expect(enemies.length).toBeGreaterThan(0);
+    const token = (page: Page, id: string) =>
+      page.getByTestId(`unit-token-${id}`);
+    await guest.goto(missionsPath);
+    await takeFirstTurn(guest);
+    for (const { unitId } of enemies) {
+      await expect(token(host, unitId)).toBeVisible();
+      await expect(token(guest, unitId)).toHaveCount(0);
+    }
+    // The employer's 'Mech is on the players' side and hides nothing from them.
+    const ally = meta.unitBootstrap.find(({ playedBy }) => playedBy)!.unitId;
+    for (const page of [host, guest])
+      await expect(token(page, ally)).toBeVisible();
+    const own = meta.unitBootstrap
+      .filter(({ side }) => side === 'player')
+      .map(({ unitRef }) => unitRef);
+    const said = told.join('\n');
+    expect(said).toContain('fog_view_updated');
+    for (const { unitId, unitRef } of enemies) {
+      expect(said).not.toContain(`"${unitId}"`);
+      if (!own.includes(unitRef)) expect(said).not.toContain(unitRef);
+    }
+
+    const [{ unitId }] = enemies;
+    const row = host.getByTestId(`reveal-player-${unitId}`);
+    await row.locator('summary').click();
+    await both(host, 'reveal');
+    await row.getByRole('button', { name: 'Rough Condition' }).click();
+    await expect(token(guest, unitId)).toBeVisible({ timeout: 15_000 });
+    for (const other of enemies.slice(1))
+      await expect(token(guest, other.unitId)).toHaveCount(0);
+    await both(guest, 'revealed');
+
+    // A host who deploys nothing may also correct a value.
+    const form = host.getByTestId('networked-gm-correction');
+    if (!(await form.isVisible()))
+      await host.getByRole('button', { name: /Reveal or Correct/ }).click();
+    await form.getByText('Correct a Value').click();
+    await form.getByLabel('Correction').selectOption({ label: 'Heat or Ammo' });
+    await form.getByLabel('Unit', { exact: true }).selectOption(unitId);
+    await form.getByLabel('Heat', { exact: true }).fill('3');
+    await form.getByTestId('gm-correction-apply').click();
+    await expect(form.getByTestId('gm-correction-status')).toHaveText(
+      'Corrected. Each side is told only what it may know.',
+    );
+
+    // Both come back to the same picture, and the host ends the battle.
+    await Promise.all([host.reload(), guest.reload()]);
+    await expect(token(guest, unitId)).toBeVisible({ timeout: 30_000 });
+    await expect(token(guest, ally)).toBeVisible();
+    for (const each of enemies)
+      await expect(token(host, each.unitId)).toBeVisible({ timeout: 30_000 });
+    await concede(host);
+    await expect(guest.getByText('Opponent wins')).toBeVisible();
+    await host.goto(missionsPath);
+    await expect(host.getByText('0 / 1')).toBeVisible({ timeout: 30_000 });
   } finally {
     await Promise.all([host.context().close(), guest.context().close()]);
   }

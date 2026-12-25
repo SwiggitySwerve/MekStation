@@ -14,7 +14,7 @@ import { FiringArc, GameEventType, type GamePhase } from '@/types/gameplay';
 
 import { DAMAGE_PER_INFERNO_MISSILE } from '../damage/targetHeat';
 import { type D6Roller, roll2d6 } from '../diceTypes';
-import { firingArcToString } from '../gameSessionAttackResolutionHelpers';
+import { firingArcToString } from '../firingArc';
 import {
   emitMotiveDamage,
   emitVehicleInfernoHit,
@@ -124,19 +124,24 @@ export function vehicleMineInferno(
   ).map((event) => ({ ...event, phase }));
 }
 
-/**
- * The motive roll after a mine, with a side hit's modifier
- * (TWGameManager.java:8165-8171; `vehicleMotiveDamage` :31569-31642).
- */
+/** The motive roll after a mine, with a side hit's modifier (TWGameManager.java:8165-8171). */
 export function vehicleMineMotive(
   input: IVehicleMineInput,
+): readonly IGameEvent[] {
+  return vehicleMotiveEvents(input, MOTIVE_SIDE_MODIFIER.left);
+}
+
+/** A roll for a vehicle's motive system alone (`vehicleMotiveDamage`, :31569-31642). */
+export function vehicleMotiveEvents(
+  input: IVehicleMineInput,
+  motiveModifier: number,
 ): readonly IGameEvent[] {
   const { unit, phase } = input;
   if (unit.combatState?.kind !== 'vehicle') return [];
   const vehicle = unit.combatState.state;
   const roll = motiveRollFor(
     vehicle,
-    { motiveModifier: MOTIVE_SIDE_MODIFIER.left },
+    { motiveModifier },
     {
       diceRoller: input.d6Roller,
       armoredMotiveSystem: input.roster?.find((entry) => entry.id === unit.id)

@@ -6,6 +6,7 @@ import type { IContract } from '@/types/campaign/Mission';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
+  alliesLost,
   refusalCounts,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
@@ -18,6 +19,7 @@ import {
 import { RENTALS } from '@/lib/campaign/facilities/rentals';
 import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
+import { INTERDICTION } from '@/lib/quick-game/quickGameScenarios';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
 import {
@@ -26,6 +28,7 @@ import {
 } from '@/types/campaign/scenario/scenarioTypes';
 import { VictoryConditionType } from '@/types/encounter';
 import { titleWords } from '@/utils/formatting/titleWords';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
 export function formatContractSalvageShare(salvagePercent: number): string {
@@ -100,9 +103,11 @@ function battleGoalLabel(battle: IContractBattle): string {
         ? `${turnLimit} Turns`
         : type === VictoryConditionType.Cripple
           ? `Cripple ${threshold}%`
-          : mission
-            ? missionGoal({ units: {} }, mission, 'player').label
-            : 'Destroy All',
+          : mission?.kind === 'convoy'
+            ? INTERDICTION.summary
+            : mission
+              ? missionGoal({ units: {} }, mission, 'player').label
+              : 'Destroy All',
     )
     .join(' · ');
 }
@@ -110,23 +115,36 @@ function battleGoalLabel(battle: IContractBattle): string {
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
-  forces: ReadonlyMap<string, Pick<IForce, 'name'>>,
+  campaign: {
+    readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
+  },
   /** The words for the ground, where it is not simply the battle's own. */
   groundText = (own: string) => own,
 ): readonly { readonly label: string; readonly value: string }[] {
   const { terrain, conditions } = battleSetup(battle).mapConfig;
+  const allies = battle.allies ?? [];
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
   return [
     { label: 'Battle', value: formatScenarioType(battle.scenarioType) },
     {
       label: 'Met By',
-      value: [forces.get(battle.forceId)?.name, role]
+      value: [campaign.forces.get(battle.forceId)?.name, role]
         .filter(Boolean)
         .join(' · '),
     },
+    ...(allies.length > 0
+      ? [
+          {
+            label: 'Allies',
+            value: `${allies.map(({ name }) => name).join(' and ')}, played by the computer`,
+          },
+        ]
+      : []),
     {
       label: 'Enemy Strength',
-      value: `${battle.strengthPercent}% of the units you send`,
+      value: `${battle.strengthPercent}% of the units you send${
+        convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''
+      }`,
     },
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: groundText(titleWords(terrain)) },
@@ -137,7 +155,7 @@ export function battleFacts(
     },
     {
       label: 'Fight By',
-      value: formatCampaignDate(new Date(`${battle.dueOn}T00:00:00.000Z`)),
+      value: formatCampaignDate(battle.dueOn),
     },
   ];
 }
@@ -151,6 +169,7 @@ export function contractProgress(
     return [];
   const count = (result: string) =>
     lifecycle.results.filter((one) => one.result === result).length;
+  const lost = alliesLost(contract);
   const { settlement, installments } = lifecycle;
   const next = planInstallments(contract).find(
     ({ number, dueOn }) =>
@@ -170,6 +189,9 @@ export function contractProgress(
           },
         ]
       : []),
+    ...(lost > 0
+      ? [{ label: 'Employer’s Units Lost', value: String(lost) }]
+      : []),
     {
       label: 'Enemy Morale',
       value: MORALE_LABEL[contract.moraleLevel ?? AtBMoraleLevel.STALEMATE],
@@ -186,7 +208,7 @@ export function contractProgress(
           {
             label: 'Next Payment',
             value: next
-              ? `${Money.fromCents(next.amountCents).format()} on ${formatCampaignDate(new Date(next.dueOn))}`
+              ? `${Money.fromCents(next.amountCents).format()} on ${formatCampaignDate(next.dueOn)}`
               : 'The rest, when the contract ends',
           },
         ]),

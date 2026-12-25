@@ -6,12 +6,17 @@ import 'fake-indexeddb/auto';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
+import { CAMPAIGN_SAVE_MAX_BYTES } from '@/lib/campaign/persistence/campaignSaveLimit';
 import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import { applyOrTakeBack } from '@/stores/campaign/campaignApplyKeeping';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '@/stores/campaign/campaignPersistenceWiring';
+import {
+  RESULT_ROOM,
+  whyResultHasNoPlace,
+} from '@/stores/campaign/campaignResultKeeping';
 import { applyReviewedOutcome } from '@/stores/campaign/reviewedOutcome';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -140,6 +145,45 @@ function reload(): void {
   stored.forEach(([key, value]) => localStorage.setItem(key, value));
   getCampaignStore();
 }
+
+/**
+ * 3.1 million characters that packing leaves as long. The browser stores a
+ * waiting log packed, and this one still needs all of its room.
+ */
+const UNPACKABLE = (() => {
+  let state = 1;
+  const next = () => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state.toString(36).slice(-5).padStart(5, '0');
+  };
+  return Array.from({ length: 620_000 }, next).join('');
+})();
+
+/** The result of a battle of twelve, as large as the browser stored one. */
+function largeOutcome(matchId: string): ICombatOutcome {
+  const { report } = outcome;
+  const event = {
+    id: 'filler',
+    gameId: matchId,
+    sequence: 0,
+    timestamp: '',
+    type: 'filler',
+    turn: 1,
+    phase: 'end',
+    payload: { text: UNPACKABLE },
+  };
+  return {
+    ...outcome,
+    matchId,
+    report: {
+      ...report,
+      matchId,
+      log: [event] as unknown as typeof report.log,
+    },
+  };
+}
+const publishLarge = (matchId: string): boolean =>
+  publishCombatOutcome({ matchId, outcome: largeOutcome(matchId) });
 
 const publish = (): boolean =>
   publishCombatOutcome({ matchId: MATCH, outcome });
@@ -315,6 +359,95 @@ describe('a battle result offered while the browser storage is full', () => {
     await settled();
     expect(onServer()).toEqual([MATCH]);
     expect(publish()).toBe(true);
+  });
+});
+
+describe('battles of twelve units, whose results take 3.1 million characters', () => {
+  /** What a browser holds. */
+  const BROWSER = 5_200_000;
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 200));
+
+  it('are not fought while one waits and the server is away', async () => {
+    await openSavedCampaign();
+    limitStorage(BROWSER);
+    expect(await whyResultHasNoPlace()).toBeNull();
+    expect(publishLarge('first')).toBe(true);
+    await persistence().saveCampaign();
+
+    server.down = true;
+    expect(await whyResultHasNoPlace()).toMatch(
+      /was not fought.*network down.*First apply the battle results that wait for review/,
+    );
+
+    server.down = false;
+    expect(await campaignStore().retryOutcomeApplication('first')).toBe(true);
+    server.down = true;
+    expect(await whyResultHasNoPlace()).toBeNull();
+  });
+
+  it('keep both results when the second does not fit in the browser', async () => {
+    await openSavedCampaign();
+    limitStorage(BROWSER);
+    expect(publishLarge('first')).toBe(true);
+    expect(await whyResultHasNoPlace()).toBeNull();
+    expect(publishLarge('second')).toBe(false);
+    await settled();
+    expect(onServer()).toEqual(['first', 'second']);
+    expect(publishLarge('second')).toBe(true);
+  });
+
+  it.each([
+    [1_000_000, 'browser'],
+    [2_500_000, 'server'],
+  ])(
+    'keep the first result of a campaign of %i characters in the %s',
+    async (size, place) => {
+      await openSavedCampaign();
+      campaignStore().updateCampaign({ description: 'x'.repeat(size) });
+      await persistence().saveCampaign();
+      const stored = localStorage.getItem('campaign-store')!.length;
+      expect(stored).toBeGreaterThan(size);
+      limitStorage(BROWSER - stored);
+
+      expect(await whyResultHasNoPlace()).toBeNull();
+      expect(publishLarge('first')).toBe(place === 'browser');
+      await settled();
+      if (place === 'server') expect(onServer()).toEqual(['first']);
+      else expect(localStorage.getItem('campaign-store')).toContain('"first"');
+    },
+  );
+
+  it('are not fought when the server could not take another result', async () => {
+    const id = await openSavedCampaign();
+    limitStorage(100);
+    server.record = {
+      ...server.record!,
+      version: 3,
+      body: {
+        ...server.record!.body,
+        description: 'x'.repeat(CAMPAIGN_SAVE_MAX_BYTES - RESULT_ROOM),
+      },
+    };
+    await persistence().loadCampaign(id);
+    expect(await whyResultHasNoPlace()).toMatch(
+      /was not fought.*grown too large.*First apply the battle results/,
+    );
+  });
+
+  it('never keep a guest from a battle: the host keeps its result', async () => {
+    await openSavedCampaign();
+    getCampaignStore().setState(({ campaign }) => ({
+      campaign: {
+        ...campaign!,
+        coopSession: {
+          ...createHostCoopSession('ROOM13', 'match-room'),
+          mode: 'guest',
+        },
+      },
+    }));
+    limitStorage(100);
+    server.down = true;
+    expect(await whyResultHasNoPlace()).toBeNull();
   });
 });
 

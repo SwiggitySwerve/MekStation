@@ -31,6 +31,7 @@ import {
   rehydrateContractMarket,
   rehydrateMissionMap,
 } from './missionSerialization';
+import { unpackWaitingLogs } from './waitingLogs';
 
 // Finances (nested Money + Date)
 
@@ -183,6 +184,7 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     unitConfigurations: campaign.unitConfigurations,
     unitPrestige: campaign.unitPrestige,
     unitMaintenance: campaign.unitMaintenance,
+    rentedBays: campaign.rentedBays,
     battleLossOffers: campaign.battleLossOffers,
     battleCorrections: campaign.battleCorrections,
     moraleState: campaign.moraleState,
@@ -247,7 +249,7 @@ export function deserializeCampaignBody(
     unitMaxStates: body.unitMaxStates,
     salvageAllocations: body.salvageAllocations,
     salvageReports: body.salvageReports,
-    pendingBattleOutcomes: body.pendingBattleOutcomes,
+    pendingBattleOutcomes: unpackWaitingLogs(body.pendingBattleOutcomes),
     processedBattleIds: body.processedBattleIds,
     battleUnitManifests: body.battleUnitManifests,
     legacyCombatStateFlags: body.legacyCombatStateFlags,
@@ -278,6 +280,7 @@ export function deserializeCampaignBody(
     unitConfigurations: body.unitConfigurations,
     unitPrestige: body.unitPrestige,
     unitMaintenance: body.unitMaintenance,
+    rentedBays: body.rentedBays,
     battleLossOffers: body.battleLossOffers,
     battleCorrections: body.battleCorrections,
     moraleState: body.moraleState,

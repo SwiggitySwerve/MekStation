@@ -11,6 +11,7 @@ import {
   PageLayout,
   LoadingCards,
   Button,
+  buttonClasses,
   EmptyState,
   Notice,
   SearchField,
@@ -18,6 +19,8 @@ import {
 import { AppIcon } from '@/components/ui/AppIcon';
 import { pressedTint } from '@/components/units/pressedTint';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { draftFreeForAll } from '@/lib/multiplayer/client/matchDraft';
+import { useRunningBattles } from '@/pages-modules/gameplay/games/useUnfinishedBattles';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { EncounterStatus } from '@/types/encounter';
 import { getStatusLabel } from '@/utils/encounterStatus';
@@ -56,6 +59,7 @@ export default function EncountersListPage(): React.ReactElement {
   );
 
   const filteredEncounters = getFilteredEncounters();
+  const battles = useRunningBattles(filteredEncounters);
   const [isInitialized, setIsInitialized] = useState(false);
   // Local "seeding in progress" so we can disable the button while the
   // POST round-trip resolves. Tracked here rather than the store because
@@ -104,14 +108,25 @@ export default function EncountersListPage(): React.ReactElement {
       subtitle="Configure and launch battle scenarios"
       maxWidth="wide"
       headerContent={
-        <Button
-          variant={loadFailed ? 'secondary' : 'primary'}
-          onClick={handleCreateEncounter}
-          data-testid="create-encounter-btn"
-          leftIcon={<AppIcon name="add" size="inline" />}
-        >
-          New Encounter
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {/* An encounter has two sides; more of them are a match. */}
+          <Link
+            href="/multiplayer"
+            prefetch={false}
+            onClick={draftFreeForAll}
+            className={buttonClasses()}
+          >
+            New Free-for-All
+          </Link>
+          <Button
+            variant={loadFailed ? 'secondary' : 'primary'}
+            onClick={handleCreateEncounter}
+            data-testid="create-encounter-btn"
+            leftIcon={<AppIcon name="add" size="inline" />}
+          >
+            New Encounter
+          </Button>
+        </div>
       }
     >
       <div className="mb-2 flex flex-col gap-2 md:flex-row">
@@ -210,17 +225,14 @@ export default function EncountersListPage(): React.ReactElement {
           ) : (
             <div className={`grid grid-cols-1 gap-4 pb-20 ${GRID_COLUMNS}`}>
               {filteredEncounters.map((encounter) => (
-                <Link
-                  prefetch={false}
+                <EncounterCard
                   key={encounter.id}
+                  encounter={encounter}
                   href={buildEncounterDetailHref(encounter.id, {})}
-                  onClick={() => selectEncounter(encounter.id)}
-                >
-                  <EncounterCard
-                    encounter={encounter}
-                    rawForceIds={getEncounterRawForceIds(encounter.id)}
-                  />
-                </Link>
+                  onOpen={() => selectEncounter(encounter.id)}
+                  battleHref={battles.get(encounter.id)?.href}
+                  rawForceIds={getEncounterRawForceIds(encounter.id)}
+                />
               ))}
             </div>
           )}

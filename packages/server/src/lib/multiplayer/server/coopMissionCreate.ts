@@ -9,6 +9,7 @@ import type {
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 
+import { loadRatedForces } from '@/constants/scenario/rats/factionForces';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -29,7 +30,6 @@ import {
 } from './coopMissionAdmission';
 import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
 import { readCurrentCoopMission } from './coopMissionOutcome';
-import { hidesInformation } from './fogMatchAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 import {
@@ -76,12 +76,9 @@ export async function createCoopMissionMatch(
   if (actorId !== entry.hostPlayerId) {
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
   }
-  // Its units keep their campaign ids, which could name what is hidden.
-  if (hidesInformation(body.config)) {
-    throw new CoopMissionRefusal(400, 'COOP_MISSION_FOG_UNSUPPORTED');
-  }
-  // Admission draws the enemy from the tables that come with the map.
-  await loadStarMap();
+  // Admission draws the enemy from the tables that come with the map, or from
+  // those of its rating.
+  await Promise.all([loadStarMap(), loadRatedForces()]);
   const store = getDefaultMatchStore();
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
   const created = await entry.host.runBatchExclusive(async () => {

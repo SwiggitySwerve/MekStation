@@ -5,6 +5,7 @@
 import { expect, it } from '@jest/globals';
 
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { hexesInRange } from '@/utils/gameplay/hexMath';
 
 import platoon from '../../../../../../../public/data/units/infantry/foot-platoon-rifle.json';
@@ -40,12 +41,15 @@ function shotsAtBuildings(sequencedTurns: boolean) {
   };
 }
 
-it('shells buildings, with a turned torso when it helps', () => {
+it('shells buildings, with a turned torso when it helps, and kicks one next door', () => {
   const { end, shots } = shotsAtBuildings(true);
   expect(shots.length).toBeGreaterThan(0);
   expect(
     shots.some(({ secondaryFacing }) => secondaryFacing !== undefined),
   ).toBe(true);
+  expect(
+    shots.flatMap(({ weaponIds }) => weaponIds).filter(isStrikeId),
+  ).toEqual(['strike:kick:leftLeg']);
   expect(recoverNewBattle(end).session.currentState).toEqual(
     end.session.currentState,
   );

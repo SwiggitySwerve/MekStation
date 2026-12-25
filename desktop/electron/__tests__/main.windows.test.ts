@@ -74,7 +74,7 @@ jest.mock('electron', () => ({
   shell: { openExternal: mockOpenExternal },
 }));
 jest.mock('../main.import', () => ({
-  pendingPageData: () => mockPendingPageData(),
+  pendingPageDataFile: () => mockPendingPageData(),
   restartApp: jest.fn(),
   undoImport: jest.fn(),
 }));
@@ -224,7 +224,7 @@ describe('new window', () => {
   it('is refused while an import is replacing the data', async () => {
     const ctx = context();
     const first = await open(ctx);
-    mockPendingPageData.mockResolvedValueOnce('{}');
+    mockPendingPageData.mockResolvedValueOnce('/new-browser-data.json');
     expect(await openAppWindow(ctx)).toBeNull();
     expect(
       jest.requireMock('electron').dialog.showMessageBox,

@@ -187,7 +187,7 @@ export async function pickForces(
   if (ally) {
     // The same between the two guests: the ally takes what is left.
     await expect(ally.getByTestId('mission-forces')).toContainText(
-      ': Second Lance',
+      'Mission Guest: Second Lance',
     );
     await deploy(ally, 'Third Lance');
   }
@@ -196,6 +196,34 @@ export async function pickForces(
   await expect(hostHq).toHaveAttribute('aria-pressed', 'true');
   await expect(forceOf('Mission Guest')).toHaveText(/Second Lance/);
   if (ally) await expect(forceOf('Mission Ally')).toHaveText(/Third Lance/);
+}
+
+/**
+ * The host gives the mission a MegaMek board with a pond in the middle, and
+ * reloads. Both launch pages then name it.
+ */
+export async function chooseBoard(host: Page, guest: Page): Promise<void> {
+  const hexes = Array.from({ length: 16 * 17 }, (_, index) => {
+    const column = String((index % 16) + 1).padStart(2, '0');
+    const row = String(Math.floor(index / 16) + 1).padStart(2, '0');
+    const pond = column === '09' && Number(row) > 6 && Number(row) < 12;
+    return `hex ${column}${row} 0 "${pond ? 'water:1' : ''}" ""`;
+  });
+  const ground = host.getByTestId('coop-mission-ground');
+  await ground.locator('summary').click();
+  await host.getByTestId('map-board-input').setInputFiles({
+    name: 'Long Pond.board',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(['size 16 17', ...hexes, 'end'].join('\n')),
+  });
+  await expect(ground.getByTestId('legend-terrain-water')).toBeVisible();
+  await host.reload();
+  await host.getByRole('button', { name: /^remain in command hq/i }).click();
+  await expect(ground).toContainText('Ground · MegaMek Board Long Pond');
+  const named = guest.getByText('MegaMek Board Long Pond');
+  await expect(named).toBeVisible();
+  await guest.reload();
+  await expect(named).toBeVisible();
 }
 
 /**

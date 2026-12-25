@@ -241,12 +241,16 @@ function resolveCriticalHitOutcomeForLocation(options: {
     {
       pilotAbilities: initialState.pilotAbilities ?? [],
       edgePointsRemaining: currentState.edgePointsRemaining,
+      armor: currentState.armor,
+      destroyedLocations: currentState.destroyedLocations,
+      lostThisPhase: ctx.lostThisPhase,
       turn: initialState.turn,
       unitId: initialState.unitId,
       criticalHitModifier: ctx.criticalHitModifier,
       target: criticalRollTargetOf(currentState),
       optionalRules: ctx.optionalRules,
       gyroType: ctx.gyroType,
+      crewSeats: currentState.crewSeats,
     },
   );
 }
@@ -265,11 +269,15 @@ function applyCriticalHitEdgePointChange(
 }
 
 function mapCriticalHitResults(
-  location: CombatLocation,
+  struck: CombatLocation,
   outcome: CriticalHitResolutionOutcome,
 ): ICriticalHitResult[] {
+  // The hits may have passed inward to another location.
+  const landed = outcome.events.find(
+    (event) => event.type === 'critical_hit_resolved',
+  )?.payload.location as CombatLocation | undefined;
   return outcome.hits.map((hit) => ({
-    location,
+    location: landed ?? struck,
     severity: outcome.locationBlownOff
       ? CriticalSeverity.LimbBlownOff
       : CriticalSeverity.Standard,

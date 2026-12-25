@@ -248,6 +248,34 @@ export type PpcCapacitorCharge =
   | 'discharging'
   | 'fired';
 
+/** One place for infantry in a vehicle. */
+export interface ITroopRoom {
+  readonly kind: 'compartment' | 'infantryBay' | 'battleArmorBay';
+  /** Tons; squads in a battle armor bay. */
+  readonly space: number;
+}
+
+/** What a platoon or squad takes up aboard, in tons. */
+export interface ITransportMass {
+  readonly perTrooper: number;
+  /** Counted whatever the losses: ammunition, mounts, a whole squad. */
+  readonly fixed: number;
+  /** Each field gun, counted while its crew lives. */
+  readonly guns?: readonly number[];
+  /** Space in an infantry bay, which has quarters for a whole platoon. */
+  readonly cubicle: number;
+}
+
+/** A unit aboard another. */
+export interface IPassenger {
+  readonly carrierId: string;
+  /** Index into the carrier's `troopRooms`. */
+  readonly room: number;
+  /** What it takes of that room, by its strength when it went in. */
+  readonly space: number;
+  readonly unit: IUnitGameState;
+}
+
 export interface IUnitGameState {
   /** Unit ID */
   readonly id: string;
@@ -286,12 +314,6 @@ export interface IUnitGameState {
    * legacy fixtures without torso/arm posture state.
    */
   readonly armsFlipped?: boolean;
-  /**
-   * Whether this unit is currently transported as a passenger. Explicit true
-   * blocks source-backed physical targetability; undefined preserves legacy
-   * fixtures without transport state.
-   */
-  readonly isPassenger?: boolean;
   /**
    * Whether this unit is currently conducting a swarm attack against another
    * unit. Explicit true blocks source-backed physical targetability;
@@ -652,6 +674,13 @@ export interface IUnitGameState {
    */
   readonly ecmSuites?: readonly IECMSuiteMount[];
   readonly activeProbes?: readonly IActiveProbeMount[];
+  /** Mine dispensers built into the unit, with the loads each has left. */
+  readonly mineDispensers?: readonly IMineDispenser[];
+  /**
+   * This turn: ordered to lay mines after its move, or done laying them, which
+   * keeps it from firing.
+   */
+  readonly minelaying?: 'ordered' | 'laid';
   /** Armor remaining per location */
   readonly armor: Record<string, number>;
   /** Structure remaining per location */
@@ -681,8 +710,10 @@ export interface IUnitGameState {
   readonly destroyedEquipment: readonly string[];
   /** Ammo remaining per weapon */
   readonly ammo: Record<string, number>;
-  /** Pilot wounds */
+  /** Hits of the pilot, or of everybody in a crew (`crewSeats.ts`). */
   readonly pilotWounds: number;
+  /** Hits a pilot with a named crew brought in, on top of `pilotWounds`. */
+  readonly pilotExtraHits?: number;
   /**
    * Source-backed RPG Toughness numeric crew value for consciousness checks.
    * Undefined preserves default behavior when the RPG Toughness option was not
@@ -862,6 +893,11 @@ export interface IUnitGameState {
   };
   /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
   readonly sitsOutPhase?: GamePhase;
+  /**
+   * Infantry that came off a living host, or got off its carrier, this turn does
+   * nothing more in it (one mark in MegaMek too, Entity.java:10801, 10976).
+   */
+  readonly cameOffHost?: boolean;
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
@@ -884,6 +920,8 @@ export interface IUnitGameState {
   }[];
   /** Target is TAG-designated this turn */
   readonly tagDesignated?: boolean;
+  /** The sides whose TAG marks it this turn: see `isMarkedFor`. */
+  readonly taggedBy?: readonly GameSide[];
   /**
    * Lit for this phase by another unit's searchlight. A unit with its own
    * light on is lit too: read both through `isLit`.
@@ -896,6 +934,20 @@ export interface IUnitGameState {
    * amphibious one floats on water.
    */
   readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
+  /** Room for infantry inside the vehicle, in the order of its record. */
+  readonly troopRooms?: readonly ITroopRoom[];
+  /**
+   * How many units ride in it; absent for none. Counted from the state's
+   * `passengers` by their owner, `gameState/passengerState.ts`.
+   */
+  readonly passengersAboard?: number;
+  /** What a platoon or squad takes up aboard; absent: nobody can carry it. */
+  readonly transportMass?: ITransportMass;
+  /**
+   * Battle armor that closes its own holes, or a vehicle without sealing;
+   * recorded only in harmful air.
+   */
+  readonly airSeal?: 'harjel' | 'none';
   /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.
@@ -1044,6 +1096,12 @@ export type RepresentedMinefieldType =
   | 'emp'
   | 'inferno';
 
+/** One mine dispenser: where it is mounted and the loads left in it. */
+export interface IMineDispenser {
+  readonly location: string;
+  readonly loads: number;
+}
+
 export interface IRepresentedMinefieldState {
   /** Omitted preserves legacy represented conventional mine fixtures. */
   readonly type?: RepresentedMinefieldType;
@@ -1086,6 +1144,8 @@ export interface IGameState {
   readonly meleeDamageOnce?: true;
   /** From the opening; see `IGameCreatedPayload.minesMetOnTheWay`. */
   readonly minesMetOnTheWay?: true;
+  /** From the opening; see `IGameCreatedPayload.movementHeatWaits`. */
+  readonly movementHeatWaits?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
@@ -1132,12 +1192,25 @@ export interface IGameState {
     readonly crippledAtStart: readonly string[];
   };
   /**
-   * Units still on their way, as they will arrive, and the turn they are due.
+   * Units still on their way, as they will arrive, the turn they are due and
+   * the hex their side chose for them.
    * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
    */
   readonly reinforcements?: Readonly<
-    Record<string, { readonly turn: number; readonly unit: IUnitGameState }>
+    Record<
+      string,
+      {
+        readonly turn: number;
+        readonly unit: IUnitGameState;
+        readonly hex?: IHexCoordinate;
+      }
+    >
   >;
+  /**
+   * Units aboard another, as they went in; the position is the carrier's when
+   * it is needed. Absent when none is. Owner: `gameState/passengerState.ts`.
+   */
+  readonly passengers?: Readonly<Record<string, IPassenger>>;
   /** Victory points so far, in a battle for control points. */
   readonly victoryPoints?: Readonly<Record<MissionSide, number>>;
   /** Only in a fogged battle's view on a player's device. */

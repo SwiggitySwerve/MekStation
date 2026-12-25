@@ -147,8 +147,8 @@ export interface ISalvageCandidate {
   /** Source classification. */
   readonly source: SalvageCandidateSource;
   /**
-   * Whole-unit recovery only, and stored only in the awards. Older saves may
-   * have no recorded facts, or repeat them in the pool and the report.
+   * Whole-unit recovery only, and stored only in the company's award. Older
+   * saves may have no recorded facts, or repeat them elsewhere.
    */
   readonly recovery?: ISalvageUnitRecovery;
   /** Stable identifier for the unit this candidate came from. */
@@ -196,8 +196,14 @@ export interface ISalvagePool {
   readonly battleId: string;
   /** contractId the battle resolved (null for standalone skirmishes). */
   readonly contractId: string | null;
-  /** Every candidate aggregated from the outcome. */
+  /** Every candidate of the battle, or none while the awards hold them. */
   readonly candidates: readonly ISalvageCandidate[];
+  /**
+   * On battles whose salvage is stored once (`storedSalvage.ts`): where each
+   * candidate of the pool is, counting the company's award, then the
+   * employer's.
+   */
+  readonly order?: readonly number[];
   /** Sum of `recoveredValue` across all candidates. */
   readonly totalEstimatedValue: number;
   /** Whether the battle was fought in hostile territory. */
@@ -236,9 +242,8 @@ export interface ISalvageAllocation {
 // Report (UI / DTO)
 
 /**
- * UI-facing summary of a single battle's salvage. The processor persists
- * this alongside the full `ISalvageAllocation` so report screens can
- * render without re-deriving anything.
+ * UI-facing summary of a single battle's salvage. Older saves store it; for
+ * newer battles `salvageReport` in `storedSalvage.ts` builds it.
  */
 export interface ISalvageReport {
   readonly matchId: string;
