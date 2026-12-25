@@ -371,3 +371,12 @@ it.each([
     `${expected} t`,
   );
 });
+
+it.each([
+  ['lrm-thunder-ammo', 1],
+  ['lrm-swarm-ammo', 1],
+  ['lrm-fragmentation-ammo', 0],
+])('says of %s whether battles leave it unfired', (id, notes) => {
+  setup({ equipment: { ...laser, id } });
+  expect(screen.queryAllByText('Not Fired in Battles Yet')).toHaveLength(notes);
+});

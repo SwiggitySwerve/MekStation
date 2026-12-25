@@ -225,6 +225,12 @@ const ITEM_EXCLUSIONS = byId([
   ],
 ]);
 
+/** Rounds no launcher draws in a battle yet (docs/OPEN-WORK.md). */
+const UNFIRED_ROUNDS = idSet('lrm-swarm-ammo lrm-thunder-ammo');
+
+/** Whether the pickers say that this round does nothing in a battle yet. */
+export const isUnfiredRound = (id: string): boolean => UNFIRED_ROUNDS.has(id);
+
 function idSet(ids: string): ReadonlySet<string> {
   return new Set(ids.trim().split(/\s+/));
 }

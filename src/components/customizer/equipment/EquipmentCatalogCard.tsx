@@ -2,6 +2,7 @@ import React, { useId, useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Badge, TechBaseBadge } from '@/components/ui/Badge';
+import { isUnfiredRound } from '@/services/equipment/equipmentFamilyFit';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { wholeCBills } from '@/types/campaign/Money';
 import { IEquipmentItem } from '@/types/equipment';
@@ -83,6 +84,7 @@ export function EquipmentCatalogCard({
       loader.getElectronicsById(equipment.id)?.special ??
       loader.getMiscEquipmentById(equipment.id)?.special,
   });
+  const unfired = isUnfiredRound(equipment.id);
   const weightExcess = getCatalogWeightExcess(equipment, remainingWeight);
   const weightNote =
     weightExcess === null
@@ -159,7 +161,7 @@ export function EquipmentCatalogCard({
           <span className="min-w-0 flex-1">
             {/* The badge drops below a name that would otherwise be cut. */}
             <span
-              className={`${techTwin || troop ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
+              className={`${techTwin || troop || unfired ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
             >
               <span
                 className="min-w-0 py-0.5 text-base leading-5 font-semibold break-words text-inherit lg:truncate lg:py-0 lg:text-sm"
@@ -179,6 +181,13 @@ export function EquipmentCatalogCard({
                 <span className="shrink-0">
                   <Badge variant="slate" size="sm">
                     {troop}
+                  </Badge>
+                </span>
+              )}
+              {unfired && (
+                <span className="shrink-0">
+                  <Badge variant="slate" size="sm">
+                    Not Fired in Battles Yet
                   </Badge>
                 </span>
               )}
