@@ -56,6 +56,14 @@ function battle(
   terrain: readonly IHexTerrain[],
   ...players: readonly Partial<IGameUnit>[]
 ) {
+  return minedBattle(undefined, terrain, ...players);
+}
+
+function minedBattle(
+  minefields: IGameCreatedPayload['minefields'],
+  terrain: readonly IHexTerrain[],
+  ...players: readonly Partial<IGameUnit>[]
+) {
   const units = [...players, mek].map(
     (facts, index): IGameUnit => ({
       id: `u${index}`,
@@ -76,7 +84,7 @@ function battle(
       optionalRules: [],
     },
     units,
-    { hexTerrain: terrain },
+    { hexTerrain: terrain, minefields },
   );
 }
 
@@ -163,6 +171,19 @@ describe('an impossible start hex', () => {
       expect(lake.map(({ coordinate }) => coordinate)).not.toContainEqual(
         start,
       );
+  });
+
+  it('gives no hint of a hidden mine by the hex it chooses', () => {
+    const lake = [ground(FIRST, TerrainType.Water, 3)];
+    const start = startOf(battle(lake, mek));
+    const mined = minedBattle(
+      { [coordToKey(start)]: { damagePerLeg: 6, hidden: true } },
+      lake,
+      mek,
+    );
+    expect(startOf(mined)).toEqual(start);
+    // Starting there sets nothing off.
+    expect(mined.events).toHaveLength(1);
   });
 
   it('leaves a unit where it was when its half has no allowed hex', () => {

@@ -150,7 +150,9 @@ export function withStartHexes(
   });
   if (misplaced.length === 0) return units;
 
-  const taken = new Set(Object.keys(payload.minefields ?? {}));
+  // Mines do not count: to avoid a hidden one would show where it lies, and only
+  // a step into its hex sets it off (`minefields/mineEntry.ts`).
+  const taken = new Set<string>();
   const hold = (index: number, hex: IHexCoordinate) => {
     for (const cell of itemAt(facts, index).cells(hex))
       taken.add(coordToKey(cell));
