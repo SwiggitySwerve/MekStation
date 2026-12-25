@@ -51,6 +51,7 @@ import {
 } from '@/utils/gameplay/criticalHitResolution';
 import { resolveDamage } from '@/utils/gameplay/damage';
 import { applyEvent } from '@/utils/gameplay/gameState/gameStateReducer';
+import { TORSO_LOSS_OPENING } from '@/utils/gameplay/torsoLoss';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -200,6 +201,7 @@ it('CASE-contained ammo critical cookoffs vent through remaining torso structure
   const target = scenario.state.units['opponent-1'];
   const state: IGameState = {
     ...scenario.state,
+    ...TORSO_LOSS_OPENING,
     units: {
       ...scenario.state.units,
       'opponent-1': {
@@ -280,7 +282,7 @@ it('CASE-contained ammo critical cookoffs vent through remaining torso structure
     events.some((event) => event.type === GameEventType.TransferDamage),
   ).toBe(false);
   expect(next.units['opponent-1'].armor.right_torso).toBe(0);
-  expect(next.units['opponent-1'].armor.right_torso_rear).toBe(6);
+  expect(next.units['opponent-1'].armor.right_torso_rear).toBe(0);
   expect(next.units['opponent-1'].structure.right_torso).toBe(0);
   expect(next.units['opponent-1'].structure.center_torso).toBe(10);
 });

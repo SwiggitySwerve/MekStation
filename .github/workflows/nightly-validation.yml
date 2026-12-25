@@ -1,23 +1,11 @@
 name: Nightly Validation
 
 # ---------------------------------------------------------------
-# SCHEDULE SUSPENDED (Phase 1 CI overhaul):
-# The daily cron trigger is removed; this workflow remains runnable
-# manually via `workflow_dispatch`. Disposition of orphaned lanes:
-#   - Full E2E (`e2e-full`): manual/release + promote hermetic PR gates
-#   - Shared battle on the development server (`e2e-dev-server`): manual/release
-#   - Full statistical/perf proofs (`full-statistical-proofs`): manual/release
-#   - Coverage thresholds (`coverage`): manual/release
-#   - Docker image health (`docker-health`): manual/release
-#   - Runtime parity (`parity-runtime-plan`, `parity-runtime`): manual/release
-#   - Scenario-pack recapture: manual/release
-#   - Gallery miniature model tests (`gallery-model-tests`): manual/release
-# ---------------------------------------------------------------
 # Full-size enforcement lane (2026-06-09 audit, cluster E;
 # remediation tracker W4.4). The PR pipeline targets <5 minutes, so
 # PR lanes run shrunken smoke counts and targeted Playwright gates.
-# This workflow runs the proofs the PR pipeline cannot afford when
-# dispatched manually or for release signoff:
+# This workflow runs the proofs the PR pipeline cannot afford, once a
+# night on main and by hand on any branch:
 #   - E-2: perf budget assertions actually execute in CI
 #     (SIMULATION_PERF_ASSERTIONS=true overrides the shard exclusion)
 #   - E-4: statistical existence assertions engage at full batch sizes
@@ -29,11 +17,15 @@ name: Nightly Validation
 #   - A shared battle under `npm run dev`; every other lane that plays one
 #     runs the built server
 #
-# No detect-changes/paths-filter gating here: manual/release runs have
-# no diff to filter on and must always validate everything.
+# No detect-changes/paths-filter gating here: these runs have no diff to
+# filter on and must always validate everything.
 # ---------------------------------------------------------------
 
 on:
+  schedule:
+    # 23:17 in Denver in winter. GitHub starts this repository's scheduled
+    # runs up to about seven hours late, which is still early morning there.
+    - cron: '17 6 * * *'
   workflow_dispatch:
 
 env:
