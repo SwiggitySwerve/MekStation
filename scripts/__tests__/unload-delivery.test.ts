@@ -342,6 +342,8 @@ test.each([
   'flush-at-another-base',
   'save-at-another-base',
   'identical-save',
+  'save-after-the-flush',
+  'worker-write-like-the-flush',
   'missing-flush-receipt',
   'extra-writer',
   'later-uncaptured-version',
@@ -377,6 +379,14 @@ test.each([
       trial.puts[0].postData = trial.puts[1].postData;
       trial.puts[0].sinceEditMs = 2001;
       trial.contextWrites = context(trial.puts);
+      break;
+    case 'save-after-the-flush':
+      trial.puts.reverse();
+      trial.puts[1].sinceEditMs = 2002;
+      trial.contextWrites = context(trial.puts);
+      break;
+    case 'worker-write-like-the-flush':
+      trial.contextWrites[1].serviceWorker = 'http://localhost/sw.js';
       break;
     case 'missing-flush-receipt':
       trial.contextWrites.pop();
