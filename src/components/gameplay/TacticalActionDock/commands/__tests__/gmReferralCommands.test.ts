@@ -44,11 +44,8 @@ function makeCtx(
 describe('gmReferralCommands', () => {
   const commands = buildGmReferralCommands();
 
-  it('offers every correction a battle can carry out, and no other', () => {
-    const notYet = ['gm.correct-attack', 'gm.reload-unit', 'gm.grant-resource'];
-    expect(commands.map((c) => c.id)).toEqual(
-      GM_TACTICAL_COMMAND_IDS.filter((id) => !notYet.includes(id)),
-    );
+  it('offers every correction', () => {
+    expect(commands.map((c) => c.id)).toEqual([...GM_TACTICAL_COMMAND_IDS]);
   });
 
   it('all GM commands are in category gm', () => {

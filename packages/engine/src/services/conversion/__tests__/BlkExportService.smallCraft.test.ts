@@ -1,4 +1,4 @@
-import { getBlkExportService } from '@/services/conversion/BlkExportService';
+import { getBlkExportService } from '@/services/conversion/BlkExportServiceCore';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';

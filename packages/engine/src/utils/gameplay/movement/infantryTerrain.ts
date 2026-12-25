@@ -3,7 +3,7 @@
  * the 'infantry' terrain profile; mechanized ones are a tracked, wheeled or
  * hover mover with the infantry road-bonus profile.
  */
-import type { IHexCoordinate } from '@/types/gameplay';
+import type { IHexCoordinate, MovementTravelMode } from '@/types/gameplay';
 
 import {
   TerrainType,
@@ -11,14 +11,13 @@ import {
 } from '@/types/gameplay/TerrainTypes';
 
 import type { IMovementCostContext } from './costContext';
-import type { UnitMovementType } from './types';
 
 import { hasDirectionalCliffTopTowards } from './cliffTerrain';
 import { motiveBars } from './vehicleTerrain';
 
 /** Whether the mover is infantry that walks or jumps on its own terms. */
 function isFootBound(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): boolean {
   return (
@@ -31,7 +30,7 @@ function isFootBound(
 
 /** Whether the mover is a mechanized platoon that drives or hovers. */
 function isMechanized(
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): boolean {
   return (
@@ -49,7 +48,7 @@ function isMechanized(
  * 48fcb2f64, ConvInfantry.java:1861-1958, BattleArmor.java:1972).
  */
 export function infantryEntryBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: {
     readonly terrainFeatures: readonly ITerrainFeature[];
     readonly hasPavementSurfaceFeature: boolean;
@@ -84,7 +83,7 @@ export function infantryEntryBlockedReason(input: {
  */
 export function infantryFeatureCost(
   { type, level }: ITerrainFeature,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): number | undefined {
   const onFoot = isFootBound(movementType, context);
@@ -113,7 +112,7 @@ export function infantryFeatureCost(
  * flight (MegaMek 48fcb2f64, MoveStep.java:4032-4040).
  */
 export function infantryCliffBlockedReason(input: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly context: IMovementCostContext;
   readonly fromCoord: IHexCoordinate;
   readonly toCoord: IHexCoordinate;

@@ -7,7 +7,6 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 import type { ILOSInterveningTerrainEffect } from '@/utils/gameplay/lineOfSight';
-import type { IWeaponEquipmentFlags } from '@/utils/gameplay/specialWeaponMechanics';
 
 import type { ICombatLineOfSightContext } from './combatProjection.los';
 
@@ -74,7 +73,6 @@ export function deriveIndirectFireProjection({
   grid,
   optionalRules,
   losContext,
-  semiGuidedEquipment,
 }: {
   readonly attacker: IUnitToken;
   readonly attackingUnitIds?: ReadonlySet<string>;
@@ -86,7 +84,6 @@ export function deriveIndirectFireProjection({
   readonly grid: IHexGrid;
   readonly optionalRules?: readonly string[];
   readonly losContext?: ICombatLineOfSightContext;
-  readonly semiGuidedEquipment?: IWeaponEquipmentFlags;
 }): IIndirectFireProjection | undefined {
   if (!directLosBlocked || !combatState) return undefined;
 
@@ -107,7 +104,6 @@ export function deriveIndirectFireProjection({
     optionalRules,
     losContext,
     directLosBlocked: true,
-    semiGuidedEquipment,
   });
 
   if (!result.permitted || !result.isIndirect || !result.basis) {

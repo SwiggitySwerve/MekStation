@@ -8,7 +8,6 @@ export {
   canAdvancePhase,
   getPhaseActivationOrder,
   getActivePhaseUnitId,
-  roll2d6,
   rollInitiative,
   declareMovement,
   lockMovement,

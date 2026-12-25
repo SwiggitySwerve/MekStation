@@ -16,7 +16,7 @@
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { createAerospaceHandler } from '../../units/handlers/AerospaceUnitHandler';
-import { createConventionalFighterHandler } from '../../units/handlers/ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../../units/handlers/ConventionalFighterUnitHandler';
 import { BlkParserService } from '../BlkParserService';
 import { resolveAerospaceStructuralIntegrity } from '../BlkParserService.helpers';
 
@@ -200,7 +200,7 @@ describe('BLK aerospace structural integrity default', () => {
     });
 
     it('conventional fighter handler: an SI-less Boeing Jump Bomber is valid', () => {
-      const handler = createConventionalFighterHandler();
+      const handler = new ConventionalFighterUnitHandler();
       const result = handler.parse(
         parseDoc(
           blk({
@@ -219,7 +219,7 @@ describe('BLK aerospace structural integrity default', () => {
     });
 
     it('conventional fighter handler accepts FixedWingSupport with SI = walk MP', () => {
-      const handler = createConventionalFighterHandler();
+      const handler = new ConventionalFighterUnitHandler();
       const document = parseDoc(
         blk({
           unitType: 'FixedWingSupport',

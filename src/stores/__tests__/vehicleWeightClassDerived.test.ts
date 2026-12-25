@@ -13,12 +13,12 @@ import { Era } from '@/types/temporal/Era';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
-import { selectVehicleWeightClass } from '@/unit-editor/vehicleSelectors';
 import {
   createDefaultVehicleState,
   type CreateVehicleOptions,
   type VehicleState,
 } from '@/unit-editor/vehicleState';
+import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { createNewVehicleStore } from '../useVehicleStore';
@@ -41,6 +41,8 @@ const options = (extra: Partial<CreateVehicleOptions> = {}) => ({
   techBase: TechBase.INNER_SPHERE,
   ...extra,
 });
+const classOf = (state: VehicleState) =>
+  getVehicleWeightClass(state.tonnage, state.unitType, state.motionType);
 const savedClass = (state: VehicleState) =>
   serializeCustomVehicleState(state, identity).vehicleEditor.weightClass;
 
@@ -58,7 +60,7 @@ describe('the store derives the vehicle weight class (3.2.7)', () => {
         motionType: GroundMotionType.TRACKED,
       }),
     );
-    const cls = () => selectVehicleWeightClass(store.getState());
+    const cls = () => classOf(store.getState());
     expect(cls()).toBe(WeightClass.MEDIUM_SUPPORT);
     store.getState().setTonnage(60);
     expect(cls()).toBe(WeightClass.MEDIUM_SUPPORT);
@@ -82,7 +84,7 @@ describe('load ignores a saved vehicleEditor.weightClass (3.2.7)', () => {
     };
     const state = mapToVehicleState(stale);
     expect(state).not.toHaveProperty('weightClass');
-    expect(selectVehicleWeightClass(state)).toBe(WeightClass.ASSAULT);
+    expect(classOf(state)).toBe(WeightClass.ASSAULT);
     expect(savedClass(state)).toBe(WeightClass.ASSAULT);
   });
 
@@ -92,9 +94,7 @@ describe('load ignores a saved vehicleEditor.weightClass (3.2.7)', () => {
     clearAllVehicleStores(false); // keep the draft in storage
     const restored = hydrateOrCreateVehicle(ID, options({ tonnage: 20 }));
     expect(restored.getState().tonnage).toBe(80);
-    expect(selectVehicleWeightClass(restored.getState())).toBe(
-      WeightClass.ASSAULT,
-    );
+    expect(classOf(restored.getState())).toBe(WeightClass.ASSAULT);
     expect(savedClass(restored.getState())).toBe(WeightClass.ASSAULT);
   });
 });

@@ -9,8 +9,16 @@ import {
   calculateToHit,
 } from '@/utils/gameplay/toHit';
 
+import { SeededRandom } from '../../core/SeededRandom';
 import { runHeatPhase } from '../phases/postCombatHeat';
 import { resetTurnState } from '../SimulationRunnerState';
+
+/** A fresh event log and dice for one heat phase of the 'game-1' state. */
+const heatLog = () => ({
+  events: [],
+  gameId: 'game-1',
+  random: new SeededRandom(1),
+});
 
 describe('runner per-turn movement reset', () => {
   it.each([
@@ -46,6 +54,7 @@ describe('runner per-turn movement reset', () => {
       });
       const first = runHeatPhase({
         state: { ...stateWithUnit(unit), turn: 1, phase: GamePhase.Heat },
+        ...heatLog(),
       });
       const firstHeat = first.units[unit.id].heat;
       expect(firstHeat).toBeGreaterThan(0);
@@ -69,9 +78,9 @@ describe('runner per-turn movement reset', () => {
       expect(reset).not.toHaveProperty('pendingConversionMpCost');
       expect(reset).not.toHaveProperty('pendingAltitudeControlStepCount');
       expect(reset).not.toHaveProperty('pendingAltitudeControlMpCost');
-      expect(runHeatPhase({ state: second }).units[unit.id].heat).toBe(
-        firstHeat,
-      );
+      expect(
+        runHeatPhase({ state: second, ...heatLog() }).units[unit.id].heat,
+      ).toBe(firstHeat);
       expect(
         calculateToHit(
           buildWeaponAttackAttackerToHitState(reset, 4),

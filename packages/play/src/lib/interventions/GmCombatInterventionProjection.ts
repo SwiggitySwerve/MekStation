@@ -58,6 +58,7 @@ function applyGmCombatProjectedEffect(
         effect,
       );
     case 'damage-critical':
+    case 'attack-resolution':
       return appendGmCombatEvent(
         patchUnit(state, effect.unitId, damagePatch(state, effect)),
         effect,
@@ -74,11 +75,6 @@ function applyGmCombatProjectedEffect(
         patchUnit(state, effect.unitId, effect.after),
         effect,
       );
-    case 'attack-resolution':
-      return appendGmCombatEvent(
-        applyAttackResolutionEffect(state, effect),
-        effect,
-      );
     case 'objective-state':
       return appendGmCombatEvent(
         applyObjectiveStateEffect(state, effect),
@@ -92,7 +88,7 @@ function damagePatch(
   state: IGmCombatInterventionState,
   effect: Extract<
     IGmCombatProjectedEffect,
-    { readonly family: 'damage-critical' }
+    { readonly family: 'damage-critical' | 'attack-resolution' }
   >,
 ): Partial<IGmCombatInterventionUnitState> {
   const patch = definedObjectPatch(effect.after);
@@ -133,22 +129,6 @@ function applyTurnOrderEffect(
     ...(effect.after.activeUnitId !== undefined
       ? { activeUnitId: effect.after.activeUnitId }
       : {}),
-  };
-}
-
-function applyAttackResolutionEffect(
-  state: IGmCombatInterventionState,
-  effect: Extract<
-    IGmCombatProjectedEffect,
-    { readonly family: 'attack-resolution' }
-  >,
-): IGmCombatInterventionState {
-  return {
-    ...state,
-    attackResolutionCorrections: {
-      ...(state.attackResolutionCorrections ?? {}),
-      [effect.attackId]: effect.after,
-    },
   };
 }
 

@@ -26,6 +26,15 @@ import { logger } from '@/utils/logger';
  */
 export const MAX_BUFFERED_BYTES = 1_048_576;
 
+interface IBehind {
+  /** When it fell behind or last made progress. */
+  since: number;
+  /** The fewest bytes `stuckSince` has seen in its buffer. */
+  queued: number;
+  /** A catch-up is already on its way. */
+  catchingUp: boolean;
+}
+
 export class ServerMatchBroadcaster {
   /**
    * Live registry of attached sockets. The lifecycle collaborator owns
@@ -34,8 +43,17 @@ export class ServerMatchBroadcaster {
    */
   private readonly sockets = new Set<IMatchSocket>();
 
-  /** Connections whose outbound buffer passed `MAX_BUFFERED_BYTES`. */
-  private readonly behind = new Set<IMatchSocket>();
+  /** Connections that lack events: nothing live goes to them. */
+  private readonly behind = new Map<IMatchSocket, IBehind>();
+
+  /** Highest viewer delivery number handed to each connection. */
+  private readonly deliveredSeq = new Map<IMatchSocket, number>();
+
+  /** Numbered pings per connection: the last sent, the highest answered. */
+  private readonly pings = new Map<
+    IMatchSocket,
+    { sent: number; answered: number }
+  >();
 
   /**
    * Register a socket so subsequent `broadcast` calls reach it.
@@ -51,22 +69,95 @@ export class ServerMatchBroadcaster {
    */
   unregister = (socket: IMatchSocket): void => {
     this.sockets.delete(socket);
-    // Clear the side-table too. It is keyed by socket identity,
+    // Clear the side-tables too. They are keyed by socket identity,
     // and a detached socket never comes back - keeping its row would
     // leak one entry per connection for the life of the match.
     this.behind.delete(socket);
+    this.deliveredSeq.delete(socket);
+    this.pings.delete(socket);
   };
 
   /**
    * True once this connection's outbound buffer passed the cap. A
    * behind connection receives no further live frames: resuming
    * mid-stream would leave a HOLE in its event sequence, which is
-   * worse than a gap it knows about. The lifecycle reaps it on the
-   * next heartbeat tick, and the client reconnects and replays from
-   * its cursor.
+   * worse than a gap it knows about. Once its buffer has drained, the
+   * viewer's next receipt replays it from `deliveredCursor`. The
+   * lifecycle reaps one that never gets that far.
    */
   isBehind = (socket: IMatchSocket): boolean => {
     return this.behind.has(socket);
+  };
+
+  /**
+   * Since when a behind connection has made no progress: it fell behind, its
+   * queue was seen shorter than ever since, or it answered a ping. Undefined
+   * when not behind.
+   */
+  stuckSince = (socket: IMatchSocket): number | undefined => {
+    const state = this.behind.get(socket);
+    if (!state) return undefined;
+    const queued = socket.bufferedAmount ?? 0;
+    if (queued < state.queued) {
+      state.since = Date.now();
+      state.queued = queued;
+    }
+    return state.since;
+  };
+
+  /**
+   * An answer to the ping after a part of a replay: that part arrived. `ws`
+   * lowers `bufferedAmount` only once everything waiting is written, so on a
+   * slow link this is the only sign of progress. Only a ping that was sent
+   * and not answered yet counts, so made-up answers hold no connection open.
+   */
+  notePong = (socket: IMatchSocket, data: unknown): void => {
+    const pings = this.pings.get(socket);
+    const answer = Number(String(data));
+    if (!pings || !(answer > pings.answered && answer <= pings.sent)) return;
+    pings.answered = answer;
+    const state = this.behind.get(socket);
+    if (state) state.since = Date.now();
+  };
+
+  /**
+   * Claim the catch-up of a connection whose buffer has drained. `owed`: it
+   * lacks events even if it is not behind, because its viewer was isolated.
+   * True once per time: a client acknowledges every event on its own, and
+   * each of those receipts asks here. The connection is behind until
+   * `resume`, so nothing live overtakes what it lacks.
+   */
+  claimCatchUp = (socket: IMatchSocket, owed = false): boolean => {
+    if (owed) this.fallBehind(socket);
+    const state = this.behind.get(socket);
+    if (!state || state.catchingUp || isSaturated(socket)) return false;
+    state.catchingUp = true;
+    return true;
+  };
+
+  /** Whether a claimed catch-up still has to run. */
+  isCatchingUp = (socket: IMatchSocket): boolean => {
+    return this.behind.get(socket)?.catchingUp === true;
+  };
+
+  /**
+   * Live frames may follow again: a replay of what it lacks goes out now.
+   * True when that is a claimed catch-up.
+   */
+  resume = (socket: IMatchSocket): boolean => {
+    const claimed = this.isCatchingUp(socket);
+    this.behind.delete(socket);
+    return claimed;
+  };
+
+  /** This connection lacks events: nothing live until its catch-up. */
+  fallBehind = (socket: IMatchSocket): void => {
+    if (this.behind.has(socket)) return;
+    this.behind.set(socket, {
+      since: Date.now(),
+      queued: socket.bufferedAmount ?? 0,
+      catchingUp: false,
+    });
   };
 
   /**
@@ -88,10 +179,30 @@ export class ServerMatchBroadcaster {
   admitForSend = (socket: IMatchSocket): boolean => {
     if (this.behind.has(socket)) return false;
     if (isSaturated(socket)) {
-      this.behind.add(socket);
+      this.fallBehind(socket);
       return false;
     }
     return true;
+  };
+
+  /**
+   * The highest delivery number handed to this connection, live or in a
+   * replay - the cursor its catch-up resumes from. Undefined when no
+   * numbered event was handed to it yet.
+   */
+  deliveredCursor = (socket: IMatchSocket): number | undefined => {
+    return this.deliveredSeq.get(socket);
+  };
+
+  /** The numbers start again: until a replay, no connection holds any. */
+  forgetDelivered = (): void => {
+    this.deliveredSeq.clear();
+  };
+
+  /** A client joined with everything up to this delivery number. */
+  noteHeld = (socket: IMatchSocket, deliverySequence: number): void => {
+    if (this.sockets.has(socket))
+      this.deliveredSeq.set(socket, deliverySequence);
   };
 
   /**
@@ -122,6 +233,7 @@ export class ServerMatchBroadcaster {
       if (!this.admitForSend(socket)) return;
       try {
         socket.send(payload);
+        this.noteDelivered(socket, message);
       } catch {
         // Socket is dead — let the heartbeat / close handler clean up.
       }
@@ -146,6 +258,7 @@ export class ServerMatchBroadcaster {
       traceSendAttempt(message, socket, payload.length);
       if (process.env.MULTIPLAYER_SOCKET_TRACE !== '1') {
         socket.send(payload);
+        this.noteDelivered(socket, message);
         return;
       }
       const callbackSocket = socket as IMatchSocket & {
@@ -154,10 +267,32 @@ export class ServerMatchBroadcaster {
       callbackSocket.send(payload, (error?: Error) => {
         traceSendResult(message, socket, error);
       });
+      this.noteDelivered(socket, message);
     } catch (error) {
       traceSendFailure(message, socket, error, 'send');
     }
   };
+
+  /**
+   * Called AFTER a send that did not throw: the cursor is what this
+   * connection was given, not what we tried to give it. A replay that
+   * replaces the stream numbers it from the start again. A replay may
+   * carry a late reveal's high number first, so the highest one counts.
+   * A closed `ws` does not throw: nothing is kept for one that left.
+   */
+  private noteDelivered(socket: IMatchSocket, message: IServerMessage): void {
+    if (!this.sockets.has(socket)) return;
+    if (message.kind === 'ReplayStart' && message.replacesStream)
+      this.deliveredSeq.delete(socket);
+    for (const sequence of deliverySequencesOf(message))
+      if (sequence > (this.deliveredSeq.get(socket) ?? -1))
+        this.deliveredSeq.set(socket, sequence);
+    if (message.kind !== 'ReplayChunk' || !socket.ping) return;
+    const pings = this.pings.get(socket) ?? { sent: 0, answered: 0 };
+    pings.sent += 1;
+    this.pings.set(socket, pings);
+    socket.ping(String(pings.sent));
+  }
 }
 
 function traceSendAttempt(
@@ -210,7 +345,15 @@ function traceSendResult(
  * signal", which is read as healthy - inventing saturation for a socket
  * that cannot report it would disconnect every mock in the suite.
  */
-function isSaturated(socket: IMatchSocket): boolean {
+export function isSaturated(socket: IMatchSocket): boolean {
   const buffered = socket.bufferedAmount;
   return typeof buffered === 'number' && buffered > MAX_BUFFERED_BYTES;
+}
+
+/** The viewer delivery numbers a frame carries; none for other frames. */
+function deliverySequencesOf(message: IServerMessage): readonly number[] {
+  if (message.kind === 'ReplayChunk') return message.deliverySequences ?? [];
+  return message.kind === 'Event' && message.deliverySequence !== undefined
+    ? [message.deliverySequence]
+    : [];
 }

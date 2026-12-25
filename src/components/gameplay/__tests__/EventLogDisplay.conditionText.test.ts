@@ -157,6 +157,30 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   [
     GameEventType.GmCorrectionApplied,
     {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: true,
+      location: 'left_arm',
+      damage: 5,
+      changes: [],
+    },
+    'Attack: 5 damage to Left Arm (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'attack',
+      unitId: 'a',
+      attackSequence: 4,
+      hit: false,
+      changes: [],
+    },
+    'Attack: Miss (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
       family: 'objective',
       objectiveId: 'o',
       controlSide: 'neutral',

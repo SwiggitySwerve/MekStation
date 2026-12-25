@@ -8,7 +8,7 @@
  * leaving such a hex (MoveStep.java:4262-4285) since it never puts a unit
  * there, but deployment here may, so leaving stays allowed.
  */
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState, MovementTravelMode } from '@/types/gameplay';
 
 import {
   TerrainType,
@@ -19,7 +19,6 @@ import { hasQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import type { IMovementCostContext } from './costContext';
-import type { UnitMovementType } from './types';
 
 type GroundMotive = 'tracked' | 'wheeled' | 'hover';
 type VehicleMotive = GroundMotive | 'wige';
@@ -73,7 +72,7 @@ export function vehicleTerrainFacts(unit: {
  */
 export function motiveBars(
   { type, level }: ITerrainFeature,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
 ): boolean {
   const wheeled = movementType === 'wheeled';
   switch (type) {
@@ -116,7 +115,7 @@ function crossCountry({
  */
 export function vehicleBarringFeature(
   features: readonly ITerrainFeature[],
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: MoverContext,
 ): ITerrainFeature | undefined {
   const facts = context.vehicleTerrain;
@@ -178,7 +177,7 @@ export function vehicleEntryBlockedReason({
   terrain,
   context,
 }: {
-  readonly movementType: UnitMovementType;
+  readonly movementType: MovementTravelMode;
   readonly terrain: {
     readonly terrainFeatures: readonly ITerrainFeature[];
     readonly hasPavementSurfaceFeature: boolean;
@@ -209,7 +208,7 @@ export function vehicleEntryBlockedReason({
  */
 export function vehicleTerrainCostFactor(
   feature: ITerrainFeature,
-  movementType: UnitMovementType,
+  movementType: MovementTravelMode,
   context: IMovementCostContext,
 ): 1 | 2 {
   return isMotive(movementType) &&

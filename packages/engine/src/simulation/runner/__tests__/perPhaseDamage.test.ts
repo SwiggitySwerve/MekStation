@@ -52,7 +52,12 @@ function seeded() {
 
 describe('runner damageThisPhase is per phase (D1)', () => {
   it('starts the Heat phase at zero', () => {
-    const after = runHeatPhase({ state: seeded() });
+    const after = runHeatPhase({
+      state: seeded(),
+      events: [],
+      gameId: GAME_ID,
+      random: new SeededRandom(1),
+    });
     expect(after.units['player-1'].damageThisPhase).toBe(0);
   });
 

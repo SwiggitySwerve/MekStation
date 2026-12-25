@@ -31,7 +31,23 @@
       "battleValue": 7,
       "isExplosive": true,
       "introductionYear": 3058,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "mrm-20",
@@ -48,7 +64,23 @@
       "battleValue": 14,
       "isExplosive": true,
       "introductionYear": 3058,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "mrm-30",
@@ -65,7 +97,23 @@
       "battleValue": 21,
       "isExplosive": true,
       "introductionYear": 3058,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "mrm-40",
@@ -82,7 +130,23 @@
       "battleValue": 28,
       "isExplosive": true,
       "introductionYear": 3058,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
     },
     {
       "id": "mrm-1",
@@ -100,7 +164,8 @@
       "battleValue": 1,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "mrm-2",
@@ -118,7 +183,8 @@
       "battleValue": 2,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "mrm-3",
@@ -136,7 +202,8 @@
       "battleValue": 2,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "mrm-4",
@@ -154,7 +221,8 @@
       "battleValue": 3,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "mrm-5",
@@ -172,7 +240,8 @@
       "battleValue": 4,
       "isExplosive": true,
       "introductionYear": 3060,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     }
   ],
   "$schema": "../_schema/ammunition-schema.json"

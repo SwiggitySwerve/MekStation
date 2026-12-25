@@ -9,10 +9,7 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import {
-  ConventionalFighterUnitHandler,
-  createConventionalFighterHandler,
-} from '../ConventionalFighterUnitHandler';
+import { ConventionalFighterUnitHandler } from '../ConventionalFighterUnitHandler';
 // ============================================================================
 import { createMockBlkDocument } from './ConventionalFighterUnitHandler.test-helpers';
 
@@ -20,7 +17,7 @@ describe('ConventionalFighterUnitHandler', () => {
   let handler: ConventionalFighterUnitHandler;
 
   beforeEach(() => {
-    handler = createConventionalFighterHandler();
+    handler = new ConventionalFighterUnitHandler();
   });
 
   describe('serialization', () => {
@@ -113,23 +110,12 @@ describe('ConventionalFighterUnitHandler', () => {
   });
 
   // ============================================================================
-  // Factory Function Tests
+  // Instance Tests
   // ============================================================================
 
-  describe('createConventionalFighterHandler', () => {
-    it('should create a new handler instance', () => {
-      const newHandler = createConventionalFighterHandler();
-      expect(newHandler).toBeInstanceOf(ConventionalFighterUnitHandler);
-    });
-
-    it('should create independent instances', () => {
-      const handler1 = createConventionalFighterHandler();
-      const handler2 = createConventionalFighterHandler();
-      expect(handler1).not.toBe(handler2);
-    });
-
+  describe('new ConventionalFighterUnitHandler', () => {
     it('should have correct properties on created instance', () => {
-      const newHandler = createConventionalFighterHandler();
+      const newHandler = new ConventionalFighterUnitHandler();
       expect(newHandler.unitType).toBe(UnitType.CONVENTIONAL_FIGHTER);
       expect(newHandler.displayName).toBe('Conventional Fighter');
     });

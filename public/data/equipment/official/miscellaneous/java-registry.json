@@ -106,7 +106,8 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/miscGear/AntiMekGear.java: AntiMekGear",
         "Java variable cost: -2147483648"
-      ]
+      ],
+      "allowedUnitTypes": ["Infantry"]
     },
     {
       "id": "ba-magnetic-clamp-registry",
@@ -122,7 +123,8 @@
       "costCBills": 2500,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: BA-Magnetic Clamp"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "bacargolifter-registry",
@@ -156,7 +158,8 @@
       "costCBills": 750000,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: BAISAngelECMSuite"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "bamechanicaljumpbooster-registry",
@@ -225,7 +228,8 @@
       "costCBills": 50000,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: CL BA ECM"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "clarmoredmotivesystem-registry",
@@ -242,7 +246,8 @@
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: CLArmoredMotiveSystem",
         "Java variable weight: 1.401298464324817e-45",
         "Java variable cost: -2147483648"
-      ]
+      ],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "clbamyomerbooster-registry",
@@ -259,7 +264,8 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: CLBAMyomerBooster",
         "Java variable cost: -2147483648"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "climprovedsensors-registry",
@@ -275,7 +281,8 @@
       "costCBills": 200000,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: CLImprovedSensors"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "clmyomerbooster-registry",
@@ -328,7 +335,8 @@
       "costCBills": 0,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: Camo System"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "capellan-confederation-armor-kit-3050-registry",
@@ -661,6 +669,13 @@
       "costCBills": 1500000,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: EIInterface"
+      ],
+      "allowedUnitTypes": [
+        "Battle Armor",
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech"
       ]
     },
     {
@@ -797,7 +812,8 @@
       "costCBills": 5000,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: External Stores Hardpoint"
-      ]
+      ],
+      "allowedUnitTypes": ["Support Vehicle"]
     },
     {
       "id": "fed-suns-infantry-kit-3067-registry",
@@ -1013,7 +1029,8 @@
       "costCBills": 50000,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: IS BA ECM"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "is-ba-laser-reflective-reflec-glazed-registry",
@@ -1179,7 +1196,8 @@
       "costCBills": 7500,
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: ISBARemoteSensorDispenser"
-      ]
+      ],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "istargeting-computer-registry",
@@ -1756,7 +1774,8 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/MiscType.java: VehicleJumpJet",
         "Java variable weight: 1.401298464324817e-45"
-      ]
+      ],
+      "allowedUnitTypes": ["Vehicle", "VTOL", "Support Vehicle"]
     },
     {
       "id": "word-of-blake-infantry-kit-registry",
