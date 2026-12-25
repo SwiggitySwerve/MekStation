@@ -24,6 +24,7 @@ import { CampaignUnitUnavailableState } from '@/components/customizer/campaign/C
 import { useCampaignCustomizerRouting } from '@/components/customizer/campaign/useCampaignCustomizerRouting';
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 // Components
+import { holdOpenDrafts } from '@/components/customizer/shared/draftDiscard';
 import { MultiUnitTabs } from '@/components/customizer/tabs';
 // Hooks
 import { useAutoSaveIndicator } from '@/hooks/useAutoSaveIndicator';
@@ -336,6 +337,7 @@ export default function CustomizerWithRouter(): React.ReactElement {
   );
 
   useEffect(() => {
+    holdOpenDrafts();
     // `persist.rehydrate()` is async — only flip `isHydrated` once the
     // persisted tab state is actually restored. Flipping synchronously
     // (the old behavior) let the URL<->state sync effects below run against
