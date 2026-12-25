@@ -112,6 +112,14 @@ it('lists each name once per side and no infantry gear', () => {
   expect(names.join()).not.toMatch(/Infantry Kit|Parka|Chassis Mod|\[BA\]/);
 });
 
+it('sells gear and rounds of battle armor and ProtoMechs, not foot soldiers', () => {
+  const sold = ids({ limitByYear: false });
+  expect(sold).toEqual(
+    expect.arrayContaining(['parafoil', 'ammo-stores-0-ba-advanced-srm-1']),
+  );
+  expect(sold).not.toContain('antimekgear-registry');
+});
+
 describe('a campaign from before the limits counted', () => {
   // What every such save holds; nobody chose it.
   const old = campaign({

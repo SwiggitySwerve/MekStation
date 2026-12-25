@@ -163,7 +163,7 @@ describe('gmTacticalInterventionSurface', () => {
 
     expect(preview.status).toBe('ready');
     expect(preview.publicEffect?.summary).toContain('phase');
-    expect(preview.privateMetadata?.reason).toContain('phase correction');
+    expect(preview.privateMetadata?.reason).toContain('game master correction');
 
     act(() => {
       const approval = surface!.approve?.(preview);
@@ -474,86 +474,5 @@ describe('gmTacticalInterventionSurface', () => {
     expect(interactiveSession.advancePhase).toHaveBeenCalledTimes(1);
     expect(outsideEventLog).toEqual([]);
     expect(result.current?.playerLog).toHaveLength(1);
-  });
-
-  it.each([
-    'gm.correct-attack',
-    'gm.reload-unit',
-    'gm.grant-resource',
-  ] as const)(
-    'refuses %s even when its preview claims to be ready',
-    (commandId) => {
-      const session = createDemoSession();
-      const advancePhase = jest.fn();
-      const setSession = jest.fn();
-      const { interactiveSession, outsideEventLog } = eventBackedEngine({
-        advancePhase,
-        getSession: () => session,
-      });
-      const { result } = renderHook(() =>
-        useGmTacticalInterventionSurface({
-          enabled: true,
-          session,
-          interactiveSession,
-          setSession,
-        }),
-      );
-      const preview = result.current!.preview({
-        commandId,
-        command: makeCommand(commandId),
-        ctx: makeCtx(),
-      });
-      act(() => {
-        expect(
-          result.current!.approve?.({ ...preview, status: 'ready' }),
-        ).toEqual({
-          status: 'blocked',
-          appended: false,
-          reason: 'This tool does not work in a battle yet.',
-        });
-      });
-      expect(outsideEventLog).toEqual([]);
-      expect(advancePhase).not.toHaveBeenCalled();
-      expect(setSession).not.toHaveBeenCalled();
-      expect(result.current?.playerLog).toEqual([]);
-    },
-  );
-
-  it('returns explicit deferred approval for tactical resource grants without appending', () => {
-    const session = createDemoSession();
-    const setSession = jest.fn();
-    const { interactiveSession, outsideEventLog } = eventBackedEngine({
-      advancePhase: jest.fn(),
-      getSession: () => session,
-    });
-    const { result } = renderHook(() =>
-      useGmTacticalInterventionSurface({
-        enabled: true,
-        session,
-        interactiveSession,
-        setSession,
-      }),
-    );
-
-    const preview = result.current!.preview({
-      commandId: 'gm.grant-resource',
-      command: makeCommand('gm.grant-resource'),
-      ctx: makeCtx(),
-    });
-
-    expect(preview.status).toBe('deferred');
-
-    act(() => {
-      const approval = result.current!.approve?.(preview);
-      expect(approval).toMatchObject({
-        status: 'deferred',
-        appended: false,
-      });
-    });
-
-    expect(interactiveSession.advancePhase).not.toHaveBeenCalled();
-    expect(outsideEventLog).toEqual([]);
-    expect(setSession).not.toHaveBeenCalled();
-    expect(result.current?.playerLog).toHaveLength(0);
   });
 });

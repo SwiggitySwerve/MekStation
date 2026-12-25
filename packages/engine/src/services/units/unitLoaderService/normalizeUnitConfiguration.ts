@@ -11,7 +11,10 @@ import {
 } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import {
+  InternalStructureType,
+  mapSerializedStructureType,
+} from '@/types/construction/InternalStructureType';
 import {
   LAMMode,
   QuadVeeMode,
@@ -44,7 +47,6 @@ import { calculateArmorTonnage } from './armorCalculations';
 import {
   mapEngineType,
   mapGyroType,
-  mapStructureType,
   mapCockpitType,
   mapHeatSinkType,
   mapArmorType,
@@ -171,7 +173,7 @@ function deriveStructureType(
   techBase: TechBase,
 ): InternalStructureType {
   return serialized.structure?.type
-    ? mapStructureType(serialized.structure.type, techBase)
+    ? mapSerializedStructureType(serialized.structure.type, techBase)
     : InternalStructureType.STANDARD;
 }
 

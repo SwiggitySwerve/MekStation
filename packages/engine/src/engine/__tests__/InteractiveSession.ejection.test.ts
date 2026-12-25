@@ -133,7 +133,6 @@ describe('InteractiveSession.ejectUnit', () => {
     expect(after.armor).toEqual(before.armor);
     expect(after.structure).toEqual(before.structure);
     expect(session.getAvailableActions('unit-player')).toEqual({
-      validMoves: [],
       validTargets: [],
     });
     expect(

@@ -5,6 +5,7 @@ import type {
   IAttackResolvedPayload,
   CombatLocation,
   IAmmoSlotState,
+  FiringArc,
 } from '@/types/gameplay';
 import type {
   AimedLocation,
@@ -61,7 +62,7 @@ import {
   applyDumpingAmmoExplosions,
 } from './weaponAttackAmmoExplosions';
 import { shelterRunnerBlows } from './weaponAttackDamageableCover';
-import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
+import { emitCritEvents } from './weaponAttackHelpers';
 import {
   applyDamageThresholdPSR,
   consumeWeaponAmmo,
@@ -112,7 +113,7 @@ export function resolveWeaponHit(options: {
   mode?: WeaponFireMode;
   attackRoll: number;
   toHitNumber: number;
-  firingArc: 'front' | 'left' | 'right' | 'rear';
+  firingArc: FiringArc;
   /**
    * Whether the target is in partial cover. When true, a hit whose
    * hit-location roll lands on a leg is converted to a miss (Total Warfare
@@ -257,13 +258,8 @@ export function resolveWeaponHit(options: {
   };
   const hitLocationResult =
     called === 'high' || called === 'low'
-      ? determineCalledHitLocation(
-          called,
-          toFiringArc(firingArc),
-          d6Roller,
-          hitOptions,
-        )
-      : determineHitLocation(toFiringArc(firingArc), d6Roller, hitOptions);
+      ? determineCalledHitLocation(called, firingArc, d6Roller, hitOptions)
+      : determineHitLocation(firingArc, d6Roller, hitOptions);
   const location = hitLocationResult.location;
   currentState = applyHitLocationEdgePoints(
     currentState,
@@ -446,7 +442,6 @@ export function resolveWeaponHit(options: {
       manifestAfterCriticals,
       componentDamageAfterCriticals,
       d6Roller,
-      undefined,
       {
         pilotAbilities: targetBefore.abilities ?? [],
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,

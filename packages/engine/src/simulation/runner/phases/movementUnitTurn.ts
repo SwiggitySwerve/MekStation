@@ -25,6 +25,7 @@ import {
 } from '@/utils/gameplay/gameSessionProne';
 import { movementInvalidReasonFromValidation } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
+import { mayMoveOnAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
@@ -47,6 +48,7 @@ import {
 } from './movementCommit';
 import {
   canAttemptRunnerStandUp,
+  endRunnerMovingOn,
   resolveRunnerMovingOn,
   resolveRunnerStandUps,
 } from './movementStandUp';
@@ -125,14 +127,16 @@ export function runMovementUnitTurn(
     unit,
     movementCapabilitiesByUnit?.get(unitId),
   );
-  const shaken = shakeOffRunnerSwarm(
-    currentState,
-    { ...options, grid },
-    unitId,
-    capabilityContext.capability,
-    d6Roller,
-    movementCapabilitiesByUnit,
-  );
+  const shaken = unit.movingOnAfterFall
+    ? undefined
+    : shakeOffRunnerSwarm(
+        currentState,
+        { ...options, grid },
+        unitId,
+        capabilityContext.capability,
+        d6Roller,
+        movementCapabilitiesByUnit,
+      );
   if (shaken) return shaken;
   const aiUnit = toAIUnitState(unit, weaponsByUnit?.get(unitId));
   const opening = recordedOpening(events);
@@ -283,6 +287,18 @@ export function runMovementUnitTurn(
     d6Roller,
     manifestsByUnit: options.manifestsByUnit,
   });
+  // Still up after a mine or a sideslip it picks a move like any other, with
+  // the MP it has left, as the computer does in `aiMovementResolution.ts`.
+  const next = entryAt(moved.units, unitId);
+  if (
+    !next.prone &&
+    mayMoveOnAfterFall(next, validationCapability, optionalRules)
+  ) {
+    return endRunnerMovingOn(
+      runMovementUnitTurn({ ...options, currentState: moved }),
+      unitId,
+    );
+  }
   return resolveRunnerMovingOn(
     { ...options, currentState: moved, grid },
     validationCapability,

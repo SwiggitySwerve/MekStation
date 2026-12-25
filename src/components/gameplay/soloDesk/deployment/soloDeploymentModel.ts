@@ -8,14 +8,19 @@ import type {
   ISoloRosterUnit,
   SoloOperation,
 } from '@/types/campaign/SoloOperations';
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 
+import {
+  battleConditions,
+  describeBattleConditions,
+} from '@/constants/scenario/battleConditions';
 import { soloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { representativeUnitByRef } from '@/lib/campaign/wizard/representativeUnits';
 import {
   battleMissionNamed,
   BATTLE_MISSIONS,
 } from '@/lib/quick-game/quickGameScenarios';
-import { TerrainPreset } from '@/types/encounter';
+import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import {
   MAX_BATTLE_RADIUS,
   MAX_BATTLE_TURN_LIMIT,
@@ -97,15 +102,22 @@ export interface ISoloDeploymentDraft {
   readonly opponentRef: string;
   /** A Minefields select value; empty is None. */
   readonly minefields?: string;
-  /** A mission's name; empty is Destroy All Enemies. */
+  /** A mission's name or `CUSTOM_OBJECTIVE`; empty is Destroy All Enemies. */
   readonly objective?: string;
+  /** What the custom objective is. */
+  readonly customObjective?: string;
+  /** Only what the player chose; the rest is ordinary. */
+  readonly conditions?: Partial<IEnvironmentalConditions>;
 }
 
 const DESTROY_ALL = 'Destroy All Enemies';
+export const CUSTOM_OBJECTIVE = VictoryConditionType.Custom;
+const CUSTOM_LABEL = 'Custom Objective';
 
 export const OBJECTIVE_OPTIONS = [
   { value: '', label: DESTROY_ALL },
   ...BATTLE_MISSIONS.map(({ label }) => ({ value: label, label })),
+  { value: CUSTOM_OBJECTIVE, label: CUSTOM_LABEL },
 ];
 
 const missionOf = (objective: string | undefined) =>
@@ -113,14 +125,38 @@ const missionOf = (objective: string | undefined) =>
 
 /** How the chosen objective is won. */
 export function objectiveSummary(objective: string): string {
+  if (objective === CUSTOM_OBJECTIVE)
+    return 'You decide when it is met. The last side with a unit on the field and the turn limit still end the battle.';
   return (
     missionOf(objective)?.summary ??
     'The last side with a unit on the field wins.'
   );
 }
 
-export function objectiveLabel(mission: SoloOperation['mission']): string {
-  return battleMissionNamed(mission)?.label ?? DESTROY_ALL;
+export function objectiveLabel({
+  mission,
+  customObjective,
+}: Pick<SoloOperation, 'mission' | 'customObjective'>): string {
+  return customObjective
+    ? `${CUSTOM_LABEL}: ${customObjective}`
+    : (battleMissionNamed(mission)?.label ?? DESTROY_ALL);
+}
+
+/** Whether a custom objective was chosen but not described. */
+export function lacksObjective({
+  objective,
+  customObjective,
+}: Pick<ISoloDeploymentDraft, 'objective' | 'customObjective'>): boolean {
+  return objective === CUSTOM_OBJECTIVE && !customObjective?.trim();
+}
+
+/** The heading of the folded conditions, with what is chosen in them. */
+export function conditionsTitle(
+  conditions: Partial<IEnvironmentalConditions>,
+): string {
+  return Object.keys(conditions).length > 0
+    ? `Battle Conditions · ${describeBattleConditions(conditions)}`
+    : 'Battle Conditions';
 }
 
 export function radiusError(text: string): string | undefined {
@@ -157,11 +193,13 @@ export function prepareInput(
     draft.rosterUnitIds.length === 0 ||
     radiusError(draft.radius) ||
     turnLimitError(draft.turnLimit) ||
+    lacksObjective(draft) ||
     selectionError(draft.rosterUnitIds.length, draft.radius)
   )
     return undefined;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
   const mission = missionOf(draft.objective)?.mission;
+  const { conditions = {}, customObjective } = draft;
   return {
     offerId: draft.offerId,
     forceId: draft.forceId,
@@ -172,5 +210,11 @@ export function prepareInput(
     ...(draft.opponentRef ? { opponentRef: draft.opponentRef } : {}),
     ...(minefields ? { minefields } : {}),
     ...(mission ? { mission } : {}),
+    ...(draft.objective === CUSTOM_OBJECTIVE && customObjective
+      ? { customObjective: customObjective.trim() }
+      : {}),
+    ...(Object.keys(conditions).length > 0
+      ? { conditions: battleConditions(conditions) }
+      : {}),
   };
 }

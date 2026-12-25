@@ -18,7 +18,19 @@
       "introductionYear": 2576,
       "special": ["4 hex detection range", "Detects hidden units"],
       "extinctionYear": 2835,
-      "reintroductionYear": 3045
+      "reintroductionYear": 3045,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "bloodhound-active-probe",
@@ -36,6 +48,18 @@
         "8 hex detection range",
         "Detects hidden units",
         "Counters stealth"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
       ]
     },
     {
@@ -50,7 +74,20 @@
       "costCBills": 200000,
       "battleValue": 12,
       "introductionYear": 2832,
-      "special": ["5 hex detection range", "Detects hidden units"]
+      "special": ["5 hex detection range", "Detects hidden units"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "light-active-probe",
@@ -64,7 +101,20 @@
       "costCBills": 50000,
       "battleValue": 7,
       "introductionYear": 2900,
-      "special": ["3 hex detection range"]
+      "special": ["3 hex detection range"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "clan-light-active-probe",
@@ -77,7 +127,20 @@
       "costCBills": 50000,
       "battleValue": 7,
       "introductionYear": 2900,
-      "special": ["3 hex detection range"]
+      "special": ["3 hex detection range"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "active-probe-beagle",
@@ -93,7 +156,19 @@
       "introductionYear": 2576,
       "special": [],
       "extinctionYear": 2835,
-      "reintroductionYear": 3045
+      "reintroductionYear": 3045,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "active-probe-beagle-prototype",
@@ -108,7 +183,19 @@
       "battleValue": 10,
       "introductionYear": 2560,
       "special": [],
-      "extinctionYear": 2576
+      "extinctionYear": 2576,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "thbbloodhoundactiveprobe",
@@ -122,7 +209,19 @@
       "costCBills": 750000,
       "battleValue": 25,
       "introductionYear": 3058,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "active-probe",
@@ -136,7 +235,20 @@
       "costCBills": 200000,
       "battleValue": 12,
       "introductionYear": 2832,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "active-probe-light",
@@ -150,7 +262,8 @@
       "costCBills": 50000,
       "battleValue": 0,
       "introductionYear": 3050,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     },
     {
       "id": "improved-sensors",
@@ -164,7 +277,8 @@
       "costCBills": 35000,
       "battleValue": 0,
       "introductionYear": 3051,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": ["Battle Armor"]
     }
   ]
 }

@@ -15,6 +15,7 @@ import type {
 } from '@/types/interventions';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
+import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { GameEngine } from '@/engine/GameEngine';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyGmCombatProjectedEffects } from '@/lib/interventions/GmCombatInterventionProjection';
@@ -210,7 +211,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'GM correction of damage for Unit A.',
+      'Unit A · Left Arm: armor 4, structure 5',
     );
     expect(approve(value)).toMatchObject({
       family: 'damage',
@@ -270,7 +271,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     const value = preview('gm.set-heat-ammo', rounds(1));
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'GM correction of ammunition for Unit A: AC/20 Ammo, Left Torso, 1 round.',
+      'Unit A · Ammo: AC/20, Left Torso: 1 round',
     );
     expect(approve(value)).toMatchObject({
       family: 'ammo',
@@ -283,6 +284,49 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
       ...bin,
       remainingRounds: 1,
     });
+  });
+
+  it('sets heat and the rounds of a bin under one approval', () => {
+    const { engine, preview, approve } = mount();
+    const bin = engine.getState().units.a.ammoState![BIN];
+    const both = (heat: number, remainingRounds: number) => ({
+      family: 'heat-ammo' as const,
+      unitId: 'a',
+      heat,
+      ammoState: { [BIN]: { ...bin, remainingRounds } },
+    });
+    const recorded = () =>
+      engine
+        .getSession()
+        .events.filter(({ type }) => type === GameEventType.GmCorrectionApplied)
+        .map(({ payload }) => payload);
+    const value = preview('gm.set-heat-ammo', both(9, 2));
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Heat: 9 · Ammo: AC/20, Left Torso: 2 rounds',
+    );
+    approve(value);
+    const done = [
+      { family: 'heat', unitId: 'a', heat: 9 },
+      { family: 'ammo', unitId: 'a', binId: BIN, remainingRounds: 2 },
+    ];
+    expect(recorded()).toMatchObject(done);
+
+    // Either value alone can stop both, and neither is then recorded.
+    for (const wrong of [both(-1, 1), both(4, 6)])
+      expect(preview('gm.set-heat-ammo', wrong).status).toBe('blocked');
+    expect(recorded()).toMatchObject(done);
+
+    // One that stays as it is neither stops the other nor is recorded.
+    const heatOnly = preview('gm.set-heat-ammo', both(4, 2));
+    expect(heatOnly.publicEffect?.summary).toBe('Unit A · Heat: 4');
+    approve(heatOnly);
+    expect(recorded()).toMatchObject([
+      ...done,
+      { family: 'heat', unitId: 'a', heat: 4 },
+    ]);
+    expect(preview('gm.set-heat-ammo', both(4, 2)).reason).toBe(
+      'Enter a value that differs from the current one.',
+    );
   });
 
   it('starts a unit without heat at its first bin', () => {
@@ -339,7 +383,9 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     const { engine, preview, approve } = mount();
     const value = preview('gm.set-lifecycle');
     expect(value.status).toBe('ready');
-    expect(value.publicEffect?.summary).toBe('GM marked Unit A as rescued.');
+    expect(value.publicEffect?.summary).toBe(
+      'Unit A · Rescued from the battlefield',
+    );
     expect(approve(value)).toMatchObject({ family: 'rescue', unitId: 'a' });
     engine.advancePhase();
     expect(engine.getState().units.a).toMatchObject({
@@ -361,7 +407,7 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     });
     expect(value.status).toBe('ready');
     expect(value.publicEffect?.summary).toBe(
-      'GM correction of an objective marker.',
+      'Objective: Opponent holds it, 2 turns held',
     );
     expect(approve(value)).toMatchObject({
       family: 'objective',
@@ -373,6 +419,72 @@ describe('GM damage, initiative, rescue and objective corrections', () => {
     expect(engine.getState().objectives?.[OBJECTIVE.hexKey]).toMatchObject({
       controlSide: 'opponent',
       holdProgress: 2,
+    });
+  });
+
+  it('gives back what an attack took and records the ruling', () => {
+    const battle = liveBattle();
+    const attackSequence = battle.getSession().events.length;
+    const record = (type: GameEventType, payload: object) =>
+      recordEvent(
+        battle,
+        ({ id, currentState: { turn, phase } }, sequence) =>
+          ({
+            id: `${type}-${sequence}`,
+            gameId: id,
+            timestamp: '2026-12-25T00:00:00.000Z',
+            sequence,
+            turn,
+            phase,
+            type,
+            payload,
+          }) as IGameEvent,
+      );
+    record(GameEventType.AttackResolved, {
+      attackerId: 'b',
+      targetId: 'a',
+      weaponId: 'laser',
+      roll: 8,
+      toHitNumber: 7,
+      hit: true,
+      location: 'left_arm',
+      damage: 12,
+    });
+    record(GameEventType.DamageApplied, {
+      unitId: 'a',
+      location: 'left_arm',
+      damage: 12,
+      armorRemaining: 0,
+      structureRemaining: 6,
+      locationDestroyed: false,
+    });
+    const { engine, preview, approve } = mount(battle);
+    expect(preview('gm.correct-attack')).toMatchObject({
+      status: 'blocked',
+      reason: 'Change what the attack did. This is how it stands.',
+    });
+    const value = preview('gm.correct-attack', {
+      family: 'attack-resolution',
+      unitId: 'a',
+      attackerId: 'b',
+      attackSequence,
+      weaponId: 'laser',
+      hit: false,
+      changes: [{ location: 'left_arm', armor: 10, structure: 8 }],
+    });
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe('Unit A · Attack by Unit B: Miss');
+    expect(approve(value)).toMatchObject({ family: 'attack', hit: false });
+    engine.advancePhase();
+    expect(engine.getState().units.a.armor).toEqual(ARMOR);
+  });
+
+  it('says when no attack of this turn can be corrected', () => {
+    const { preview } = mount();
+    expect(preview('gm.correct-attack')).toMatchObject({
+      status: 'blocked',
+      reason: expect.stringMatching(/^No attack of this turn/),
+      conflicts: [],
     });
   });
 

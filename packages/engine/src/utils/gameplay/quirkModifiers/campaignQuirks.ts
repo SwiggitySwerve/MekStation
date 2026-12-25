@@ -32,7 +32,6 @@ import { PRONE_FIRE_ONE_ARM } from '../proneFireId';
 import { EDGE_OFF } from '../spaModifiers/edgeOff';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
-import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
 
 type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 
@@ -154,9 +153,6 @@ export function maintenanceQuirkModifiers(
     modifier,
   }));
 }
-
-/** How many ordinary maintenance cycles the unit goes between checks. */
-export const maintenanceCycleMultiplier = getRuggedMaintenanceMultiplier;
 
 export function saleQuirkModifiers(
   quirks: readonly string[],

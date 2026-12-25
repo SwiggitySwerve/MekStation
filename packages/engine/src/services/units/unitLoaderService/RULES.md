@@ -280,9 +280,9 @@ This module owns validated definition loading and editor-session admission.
 registry owns their accepted contract discriminators and available store mapper.
 
 - Canonical identity is `(family, id)`; omitted family means `battlemechs`.
-- `loadUnitDefinition(id)` and `loadUnitDefinition(family, id)` read canonical
-  definitions. A third source argument selects custom definitions. The existing
-  reader/reference overload remains available for import and validation callers.
+- `loadUnitDefinition(family, id)` reads canonical definitions. A third source
+  argument selects custom definitions. The existing reader/reference overload
+  remains available for import and validation callers.
 - The legacy reader/reference overload validates supplied data without looking
   up a catalog. An omitted family means `battlemechs`; every call checks the
   definition's discriminator against its family.

@@ -18,7 +18,19 @@
       "introductionYear": 2595,
       "special": ["6 hex ECM bubble", "Blocks enemy electronics"],
       "extinctionYear": 2845,
-      "reintroductionYear": 3045
+      "reintroductionYear": 3045,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "clan-ecm",
@@ -31,7 +43,20 @@
       "costCBills": 200000,
       "battleValue": 61,
       "introductionYear": 2825,
-      "special": ["6 hex ECM bubble", "Blocks enemy electronics"]
+      "special": ["6 hex ECM bubble", "Blocks enemy electronics"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "angel-ecm",
@@ -45,7 +70,20 @@
       "costCBills": 750000,
       "battleValue": 100,
       "introductionYear": 3057,
-      "special": ["6 hex ECM bubble", "Enhanced protection vs active probes"]
+      "special": ["6 hex ECM bubble", "Enhanced protection vs active probes"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "watchdog-cews",
@@ -59,7 +97,20 @@
       "costCBills": 500000,
       "battleValue": 68,
       "introductionYear": 3059,
-      "special": ["Combined ECM and Active Probe", "4 hex probe range"]
+      "special": ["Combined ECM and Active Probe", "4 hex probe range"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "guardianecmsuite",
@@ -75,7 +126,19 @@
       "introductionYear": 2597,
       "special": [],
       "extinctionYear": 2845,
-      "reintroductionYear": 3045
+      "reintroductionYear": 3045,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "guardianecmsuiteprototype",
@@ -90,7 +153,19 @@
       "battleValue": 61,
       "introductionYear": 2590,
       "special": [],
-      "extinctionYear": 2597
+      "extinctionYear": 2597,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "ecmsuite",
@@ -104,7 +179,20 @@
       "costCBills": 200000,
       "battleValue": 61,
       "introductionYear": 2825,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "thbangelecmsuite",
@@ -119,7 +207,19 @@
       "battleValue": 100,
       "introductionYear": 3057,
       "clanIntroductionYear": 3058,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "electronic-warfare-ew-equipment",
@@ -134,7 +234,19 @@
       "battleValue": 39,
       "introductionYear": 3015,
       "special": [],
-      "extinctionYear": 3046
+      "extinctionYear": 3046,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "watchdog-composite-electronic-warfare-system-cews",
@@ -148,7 +260,20 @@
       "costCBills": 500000,
       "battleValue": 68,
       "introductionYear": 3059,
-      "special": []
+      "special": [],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip"
+      ]
     },
     {
       "id": "nova-combined-electronic-warfare-system-cews",
@@ -163,7 +288,18 @@
       "battleValue": 68,
       "introductionYear": 3060,
       "special": [],
-      "extinctionYear": 3085
+      "extinctionYear": 3085,
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft"
+      ]
     }
   ]
 }
