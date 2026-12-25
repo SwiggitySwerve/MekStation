@@ -20,10 +20,12 @@
 
 import { z } from 'zod';
 
+import { bombLoadShape } from '@/types/gameplay/GameSessionHexAttackEvents';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import {
   AerospaceArc,
   isAerospaceHitArc,
+  STRUCTURE_ALONE,
 } from '@/types/unit/AerospaceArcTypes';
 
 import { hexCoordinateSchema } from './CombatLifecycleSharedSchemas';
@@ -90,8 +92,8 @@ export const aerospaceCombatStateSchema = z
     fuelRemaining: amount,
     fuelRate: z.union([z.literal(1), z.literal(0.5)]).optional(),
     bombCapacity: count.optional(),
-    bombStock: z.object({ he: count, cluster: count }).strict().optional(),
-    bombs: z.object({ he: count, cluster: count }).strict().optional(),
+    bombStock: z.object(bombLoadShape(count)).strict().optional(),
+    bombs: z.object(bombLoadShape(count)).strict().optional(),
     controlRollsFailed: count,
     outOfControl: z.boolean().optional(),
     thrustPenalty: count,
@@ -250,8 +252,10 @@ export function refineDamageAppliedAerospace(
       fail(['aerospaceEvents'], 'aerospaceEvents require aerospaceState');
     return;
   }
-  const arc = hitArcSchema.safeParse(payload.location);
-  if (!arc.success) fail(['location'], 'Aerospace hit needs an armored arc');
+  const struck =
+    payload.location === STRUCTURE_ALONE ||
+    hitArcSchema.safeParse(payload.location).success;
+  if (!struck) fail(['location'], 'Aerospace hit needs an armored arc');
   if (state.currentSI !== payload.structureRemaining)
     fail(['structureRemaining'], 'structureRemaining must equal currentSI');
   if (payload.locationDestroyed && !state.destroyed)

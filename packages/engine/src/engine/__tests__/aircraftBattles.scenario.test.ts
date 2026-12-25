@@ -64,6 +64,12 @@ function expectStoredAndRebuilt(session: IGameSession) {
 it.each([
   ['a dogfight', [STUKA], [STUKA], GameEventType.DamageApplied],
   [
+    'two spheroids and a fighter',
+    ['aerospace/NL-45 Gunboat'],
+    ['aerospace/DropShuttle K-1C', STUKA],
+    GameEventType.DamageApplied,
+  ],
+  [
     'bombers over a ground battle',
     [STUKA, ATLAS],
     ['aerospace/Torrent Heavy Bomber', ATLAS],

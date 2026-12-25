@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay';
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+import { bombCount } from './bombs';
 
 // Arc → armor map
 
@@ -245,11 +246,10 @@ export function effectiveSafeThrust(
     'armorByArc' | 'baseSafeThrust' | 'bombs' | 'engineHits' | 'thrustPenalty'
   >,
 ): number {
-  const { he, cluster } = state.bombs ?? { he: 0, cluster: 0 };
   return Math.max(
     0,
     thrustAfterEngineHits(state, state.baseSafeThrust) -
-      Math.ceil((he + cluster) / BOMBS_PER_THRUST) -
+      Math.ceil((state.bombs ? bombCount(state.bombs) : 0) / BOMBS_PER_THRUST) -
       state.thrustPenalty,
   );
 }

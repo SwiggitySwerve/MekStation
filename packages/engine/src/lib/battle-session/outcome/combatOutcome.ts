@@ -43,7 +43,12 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
-import { bombCount, carriedBombs } from '@/utils/gameplay/aerospace/bombs';
+import {
+  bombCount,
+  bombLoad,
+  bombsOf,
+  carriedBombs,
+} from '@/utils/gameplay/aerospace/bombs';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { pilotHits } from '@/utils/gameplay/crewSeats';
@@ -332,10 +337,7 @@ function bombsUsed(
   if (!loaded) return undefined;
   const lost = state?.destroyed === true || state?.hasEjected === true;
   const back = lost ? undefined : carriedBombs(state);
-  const used = {
-    he: loaded.he - (back?.he ?? 0),
-    cluster: loaded.cluster - (back?.cluster ?? 0),
-  };
+  const used = bombLoad((type) => bombsOf(loaded, type) - bombsOf(back, type));
   return bombCount(used) > 0 ? used : undefined;
 }
 
