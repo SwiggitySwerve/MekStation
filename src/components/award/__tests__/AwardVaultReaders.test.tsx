@@ -256,3 +256,37 @@ describe('award progress derives from the vault battle records (T10)', () => {
     expect(screen.getByText('2 / 3')).toBeTruthy();
   });
 });
+
+// Years of service are granted from the campaign's hire date, which the vault
+// pilot does not carry, so no count of games stands in for them.
+describe('years-of-service awards', () => {
+  const fiveYears = getAwardById('five-year-service')!;
+
+  it('are left out of the career progress list', () => {
+    seedVault([], recordsWithKills(5));
+
+    render(
+      <AwardProgress pilotId={PILOT_ID} maxItems={AWARD_CATALOG.length} />,
+    );
+
+    expect(screen.queryByText('Five Years of Service')).toBeNull();
+    expect(screen.queryByText('Decade of Service')).toBeNull();
+  });
+
+  it('show no progress bar in the detail modal', () => {
+    seedVault([], recordsWithKills(5));
+
+    render(
+      <AwardDetailModal
+        award={fiveYears}
+        pilotId={PILOT_ID}
+        isOpen
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('5 years of service')).toBeTruthy();
+    expect(screen.queryByText('Career Progress')).toBeNull();
+    expect(screen.queryByText(/% complete/)).toBeNull();
+  });
+});
