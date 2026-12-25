@@ -6,7 +6,7 @@ import type {
 
 import { normalizedKey } from '@/utils/unit/mekUnitTypeTokens';
 
-import { hasActiveCommander, hasActiveTechOfficer } from './crewSeats';
+import { hasActiveTechOfficer, hasCommanderForInitiative } from './crewSeats';
 import {
   isECMDisrupted,
   electronicWarfareFromUnits,
@@ -86,7 +86,7 @@ export function calculateCommandConsoleInitiativeBonus(
  */
 function unitCommandConsoleBonus(unit: IGameState['units'][string]): number {
   const commands = unit.crewType
-    ? hasActiveCommander(unit)
+    ? hasCommanderForInitiative(unit)
     : !unit.componentDamage?.cockpitHit;
   return !commands
     ? 0

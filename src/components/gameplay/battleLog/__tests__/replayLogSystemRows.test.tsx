@@ -235,6 +235,16 @@ it.each<[GameEventType, unknown, string]>([
   ],
   [
     T.EquipmentSwitched,
+    { ...unit, on: true, weaponId: 'crew-swap' },
+    '<swap> Atlas Crew seats <skip-forward>',
+  ],
+  [
+    T.EquipmentSwitched,
+    { ...unit, on: false, weaponId: 'crew-swap' },
+    '<swap> Atlas Crew seats stay',
+  ],
+  [
+    T.EquipmentSwitched,
     { ...unit, on: false, weaponId: 'vibroblade:left_arm' },
     '<equipment> Atlas Vibroblade <unavailable>',
   ],
