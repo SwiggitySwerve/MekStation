@@ -216,9 +216,7 @@ function WeaponRow({
         <button
           type="button"
           disabled={row.toggleDisabled}
-          onClick={() => {
-            if (!row.toggleDisabled) onToggleWeapon(row.weaponId);
-          }}
+          onClick={() => onToggleWeapon(row.weaponId)}
           data-testid={`weapon-toggle-${row.weaponId}`}
           data-weapon-blocked={isRuleBlocked(row) ? 'true' : undefined}
           aria-pressed={assigned}

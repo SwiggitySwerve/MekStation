@@ -10,11 +10,7 @@ import type { TerrainVisualKey } from '@/utils/terrain/terrainVisualMap';
 import { HEX_SIZE } from '@/constants/hexMap';
 
 import { hexPath } from '../HexMapDisplay/renderHelpers';
-import {
-  flatFillFor,
-  type TerrainArtStack,
-  type TerrainSymbolState,
-} from './TerrainArtLayer.model';
+import { flatFillFor, type TerrainArtStack } from './TerrainArtLayer.model';
 import {
   type ITerrainRelief,
   featureTextureSymbolId,
@@ -54,20 +50,11 @@ interface TerrainLayerCoordinates {
   readonly y: number;
 }
 
-interface TerrainFallbackGroupProps {
-  readonly hex: IHexCoordinate;
-  readonly pathD: string;
-  readonly fill: string;
-}
-
 interface TerrainBaseLayerProps extends TerrainLayerCoordinates {
   readonly stack: TerrainArtStack;
-  readonly symbolState: TerrainSymbolState;
   readonly firstFeature: ITerrainFeature | undefined;
   readonly pathD: string;
 }
-
-type TerrainSecondaryLayerProps = TerrainBaseLayerProps;
 
 interface TerrainContourLinesProps {
   readonly hex: IHexCoordinate;
@@ -78,28 +65,16 @@ function secondaryOpacity(key: TerrainVisualKey): number {
   return key.includes('woods') || key === 'rubble' ? SECONDARY_ART_OPACITY : 1;
 }
 
-export function TerrainFallbackGroup({
-  hex,
-  pathD,
-  fill,
-}: TerrainFallbackGroupProps): React.ReactElement {
-  return (
-    <g data-testid={`terrain-art-${hex.q}-${hex.r}`} data-fallback="true">
-      <path d={pathD} fill={fill} data-terrain-fallback="true" />
-    </g>
-  );
-}
-
+/** Base art, or a flat fill for a feature that has no drawn art. */
 export function TerrainBaseLayer({
   hex,
   x,
   y,
   stack,
-  symbolState,
   firstFeature,
   pathD,
 }: TerrainBaseLayerProps): React.ReactElement | null {
-  if (stack.base && !symbolState.useBaseFallback) {
+  if (stack.base) {
     return (
       <use
         href={`#${symbolIdForHex(stack.base, hex)}`}
@@ -113,7 +88,7 @@ export function TerrainBaseLayer({
     );
   }
 
-  if (!symbolState.useBaseFallback || !firstFeature) return null;
+  if (!firstFeature) return null;
   return (
     <path
       d={pathD}
@@ -129,33 +104,20 @@ export function TerrainSecondaryLayer({
   x,
   y,
   stack,
-  symbolState,
-  firstFeature,
-  pathD,
-}: TerrainSecondaryLayerProps): React.ReactElement | null {
-  if (stack.secondary && !symbolState.useSecondaryFallback) {
-    return (
-      <use
-        href={`#${symbolIdForHex(stack.secondary, hex)}`}
-        x={x - ART_HALF}
-        y={y - ART_HALF}
-        width={ART_SIZE}
-        height={ART_SIZE}
-        opacity={secondaryOpacity(stack.secondary)}
-        data-testid={`terrain-secondary-${hex.q}-${hex.r}`}
-        data-visual-key={stack.secondary}
-      />
-    );
-  }
-
-  if (!symbolState.useSecondaryFallback || !firstFeature) return null;
+}: TerrainLayerCoordinates & {
+  readonly stack: TerrainArtStack;
+}): React.ReactElement | null {
+  if (!stack.secondary) return null;
   return (
-    <path
-      d={pathD}
-      fill={flatFillFor(firstFeature) ?? '#78716c'}
-      opacity={0.5}
-      data-testid={`terrain-secondary-fallback-${hex.q}-${hex.r}`}
-      data-terrain-fallback="true"
+    <use
+      href={`#${symbolIdForHex(stack.secondary, hex)}`}
+      x={x - ART_HALF}
+      y={y - ART_HALF}
+      width={ART_SIZE}
+      height={ART_SIZE}
+      opacity={secondaryOpacity(stack.secondary)}
+      data-testid={`terrain-secondary-${hex.q}-${hex.r}`}
+      data-visual-key={stack.secondary}
     />
   );
 }

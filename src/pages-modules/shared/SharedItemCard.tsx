@@ -1,3 +1,5 @@
+import { useRouter } from 'next/router';
+
 import type { ViewMode } from '@/pages-modules/shared/pageHelpers';
 import type { ISharedItem } from '@/services/vault/sharedItems';
 
@@ -34,6 +36,7 @@ export function SharedItemCard({
   const typeDisplay = getTypeDisplay(item.type);
   const syncStatus = getSyncStatusDisplay(item.syncStatus);
   const path = sharedItemPath(item);
+  const router = useRouter();
 
   return (
     <Card variant="dark">
@@ -105,7 +108,7 @@ export function SharedItemCard({
               icon="eye"
               label="View item"
               onClick={() => {
-                window.location.href = path;
+                void router.push(path);
               }}
               disabled={isProcessing}
             />

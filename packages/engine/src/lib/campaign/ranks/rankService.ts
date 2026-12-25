@@ -224,7 +224,11 @@ function timeSince(startDate: Date, currentDate: string): TimeInRankResult {
     const prevMonth = new Date(
       Date.UTC(endDate.getUTCFullYear(), endDate.getUTCMonth(), 0),
     );
-    days += prevMonth.getUTCDate();
+    // A start day that month does not have counts from its last day, as
+    // java.time's Period does (MekHQ TimeInDisplayFormat), so never below 0.
+    days =
+      endDate.getUTCDate() +
+      Math.max(0, prevMonth.getUTCDate() - start.getUTCDate());
   }
 
   if (months < 0) {

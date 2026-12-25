@@ -120,7 +120,7 @@ const ruleSections: RuleSection[] = [
       {
         title: 'Heavy Ferro-Fibrous',
         content:
-          '24.32 points per ton. Requires 21 critical slots. Inner Sphere only.',
+          '19.84 points per ton. Requires 21 critical slots. Inner Sphere only.',
       },
     ],
   },
@@ -203,7 +203,7 @@ const ruleSections: RuleSection[] = [
       {
         title: 'MASC',
         content:
-          'Allows running at 2× walking speed for 1 turn. Weight = Rating ÷ 20 (IS) or Rating ÷ 25 (Clan).',
+          'Allows running at 2× walking speed for 1 turn. Weight = Tonnage ÷ 20 (IS) or Tonnage ÷ 25 (Clan), to the nearest ton, at least 1.',
       },
     ],
   },

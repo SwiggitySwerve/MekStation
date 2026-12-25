@@ -486,7 +486,7 @@ describe('QuickGameResults', () => {
 
       await user.click(screen.getByRole('tab', { name: 'Damage' }));
 
-      expect(screen.getByText('No damage dealt')).toBeInTheDocument();
+      expect(screen.getByText('No Damage Dealt')).toBeInTheDocument();
     });
   });
 

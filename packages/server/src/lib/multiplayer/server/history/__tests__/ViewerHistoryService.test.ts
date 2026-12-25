@@ -237,11 +237,6 @@ class ProbeAuditRepository implements IActionAuditRepository {
     throw new Error(PROBE_MESSAGE);
   }
 
-  public linkPublishedReceipt(): ActionAuditWriteResult {
-    this.calls.push('linkPublishedReceipt');
-    throw new Error(PROBE_MESSAGE);
-  }
-
   public readByCommandId(): IActionAuditRecord | null {
     this.calls.push('readByCommandId');
     throw new Error(PROBE_MESSAGE);
@@ -699,11 +694,15 @@ describe('ViewerHistoryService', function () {
       expect(audit.recordLifecycle(playerAccepted).kind).toBe('created');
       expect(audit.recordLifecycle(otherAccepted).kind).toBe('created');
       expect(audit.recordLifecycle(otherRejected).kind).toBe('created');
-      audit.linkPublishedReceipt(
-        'cmd-tl-player',
-        'receipt-player-1',
-        '2026-08-21T20:03:00.000Z',
-      );
+      // One row in the published state, which readers still accept.
+      database()
+        .prepare(
+          `UPDATE action_audit SET lifecycle_state = 'published',
+             published_receipt_id = 'receipt-player-1',
+             updated_at = '2026-08-21T20:03:00.000Z'
+           WHERE command_id = 'cmd-tl-player'`,
+        )
+        .run();
     }
 
     it('hides other principals and committed revisions from a player; gm sees both', async function () {

@@ -11,11 +11,13 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { crewRoster, withCrewSeats } from '@/utils/gameplay/crewSeats';
-import { resolvePilotConsciousnessCheck } from '@/utils/gameplay/damage';
+import {
+  PILOT_DEATH_WOUND_THRESHOLD,
+  resolvePilotConsciousnessCheck,
+} from '@/utils/gameplay/damage';
 import { lifeSupportHeat } from '@/utils/gameplay/quirkModifiers';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
-import { LETHAL_PILOT_WOUNDS } from '../SimulationRunnerConstants';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
 
 interface IApplyRunnerHeatPilotDamageOptions {
@@ -86,10 +88,11 @@ export function applyRunnerHeatPilotDamage(
     },
   );
   const pilotConscious =
-    pilotWounds < LETHAL_PILOT_WOUNDS &&
+    pilotWounds < PILOT_DEATH_WOUND_THRESHOLD &&
     unit.pilotConscious &&
     (consciousnessCheck.conscious ?? true);
-  const pilotKilled = pilotWounds >= LETHAL_PILOT_WOUNDS && !unit.destroyed;
+  const pilotKilled =
+    pilotWounds >= PILOT_DEATH_WOUND_THRESHOLD && !unit.destroyed;
 
   if (events && gameId) {
     events.push(

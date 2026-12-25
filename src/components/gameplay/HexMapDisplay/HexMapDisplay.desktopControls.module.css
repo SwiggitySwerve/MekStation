@@ -2,7 +2,7 @@
  * Desktop local play: the map view controls are a 48px strip of four 44px
  * targets (View, Layers, Zoom in, Zoom out) at the map's right edge, on a
  * translucent tactical surface so the board reads through it. Maps shorter
- * than 560px use the same four buttons as one 48px top-right row, leaving
+ * than 212px use the same four buttons as one 48px top-right row, leaving
  * the bottom right to the movement stack. View opens a flyout to
  * the strip's left (below the row) that scrolls inside the map.
  * These rules are unlayered, so they beat the shared buttons' layered

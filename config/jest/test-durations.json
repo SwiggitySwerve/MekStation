@@ -2530,7 +2530,6 @@
   "packages/engine/src/utils/construction/aerospace/__tests__/sourceValidation.allocation.test.ts": 1550,
   "packages/engine/src/utils/construction/aerospace/__tests__/sourceWeight.test.ts": 640,
   "packages/engine/src/utils/construction/aerospace/__tests__/weightClass.parity.test.ts": 550,
-  "packages/engine/src/utils/construction/aerospace/__tests__/wingHeavyWeapons.test.ts": 1800,
   "packages/engine/src/utils/construction/battlearmor/__tests__/armorSelection.integration.test.ts": 770,
   "packages/engine/src/utils/construction/battlearmor/__tests__/battleArmorBV.archetypes.test.ts": 1690,
   "packages/engine/src/utils/construction/battlearmor/__tests__/battleArmorBV.test.ts": 1240,

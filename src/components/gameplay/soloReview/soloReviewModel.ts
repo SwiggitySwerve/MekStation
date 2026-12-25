@@ -14,21 +14,25 @@ import {
   pilotOrCrewState,
   type PilotOrCrewState,
 } from '../recordSheetLiveFacts';
-import { remainingStructure, soloUnitPresentation } from '../soloUnitDisplay';
+import {
+  remainingStructure,
+  soloUnitPresentation,
+  type SoloUnitIdentity,
+} from '../soloUnitDisplay';
 import { UNIT_STATUS_LABEL, unitStatusKind } from './unitStatusWording';
 
 export function winnerLabel(winner: IPostBattleReport['winner']): string {
-  if (winner === 'draw') return 'No winner';
+  if (winner === 'draw') return 'No Winner';
   return sideLabel(winner);
 }
 
 export function sideLabel(side: GameSide): string {
-  return side === GameSide.Player ? 'Your force' : 'Opposing force';
+  return side === GameSide.Player ? 'Your Force' : 'Opposing Force';
 }
 
 /** The shared status ladder; a unit with no recorded state says so. */
 export function unitStatusLabel(state: IUnitGameState | undefined): string {
-  return state ? UNIT_STATUS_LABEL[unitStatusKind(state)] : 'Not recorded';
+  return state ? UNIT_STATUS_LABEL[unitStatusKind(state)] : 'Not Recorded';
 }
 
 export interface IReviewUnitRow {
@@ -45,11 +49,8 @@ export interface IReviewUnitRow {
   readonly status: string;
 }
 
-type ReviewRosterUnit = Pick<
-  IGameUnit,
-  'id' | 'name' | 'unitRef' | 'structureByLocation'
-> &
-  Partial<Pick<IGameUnit, 'tonnage' | 'customUnitDefinition'>>;
+type ReviewRosterUnit = SoloUnitIdentity &
+  Pick<IGameUnit, 'structureByLocation'>;
 
 /** Rows in roster order, read straight from one folded state. Units the
  * state does not hold yet are left out rather than guessed. */

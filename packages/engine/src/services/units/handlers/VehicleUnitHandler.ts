@@ -211,7 +211,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
     // Turret configuration
     const turret = getPrimaryVehicleTurretConfiguration(
       document,
-      this.getStringFromRaw(document.rawTags || {}, 'turrettype'),
+      this.getStringFromRaw(document.rawTags, 'turrettype'),
       layoutArmor,
     );
 
@@ -225,7 +225,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
     );
 
     // Parse raw tags for additional fields
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
     const hasEnvironmentalSealing = getBooleanFromRawTags(
       rawTags,
       'environmentalsealing',

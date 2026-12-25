@@ -30,6 +30,7 @@ import { isTokenVisibleToViewer } from '@/components/gameplay/fogVisibility';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import {
   canStartImmediately,
+  movementAnimationIdFor,
   useAnimationQueue,
   type TacticalAnimation,
 } from '@/stores/useAnimationQueue';
@@ -58,11 +59,6 @@ function visibilityByUnit(tokens: readonly IUnitToken[]): Map<string, boolean> {
   );
 }
 
-function liveMovementAnimationId(eventId: string): string {
-  // Same id the store's commit path uses, so a player commit is never queued twice.
-  return `movement-${eventId}`;
-}
-
 /**
  * For a move that stopped in mid-way, told after its declaration was already
  * animating: drops that tween and returns the declaration to redraw. A tween
@@ -77,7 +73,7 @@ function lateInterruption(
   const declared = declarationOf(events, event);
   if (!declared || fresh.has(declared.id)) return undefined;
   const queue = useAnimationQueue.getState();
-  const id = liveMovementAnimationId(declared.id);
+  const id = movementAnimationIdFor(declared.id);
   if (![...queue.active, ...queue.queue].some((entry) => entry.id === id)) {
     return undefined;
   }
@@ -160,7 +156,7 @@ export function useLiveMovementAnimations({
       const path = payload.path ?? [payload.from, payload.to];
       if (!mode || path.length <= 1) continue;
 
-      const animationId = liveMovementAnimationId(event.id);
+      const animationId = movementAnimationIdFor(event.id);
       const queue = useAnimationQueue.getState();
       if (
         [...queue.active, ...queue.queue].some(

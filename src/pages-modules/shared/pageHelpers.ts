@@ -5,22 +5,13 @@ import type {
 
 import { loadJson } from '@/utils/loadJson';
 
-interface SharedItemsLists {
-  readonly sharedWithMe: ISharedItem[];
-  readonly mySharedItems: ISharedItem[];
-}
-
 export type ViewMode = 'received' | 'shared';
 
-export async function fetchSharedItemsList(): Promise<SharedItemsLists> {
-  const data = await loadJson<SharedItemsResponse>(
+export function fetchSharedItemsList(): Promise<SharedItemsResponse> {
+  return loadJson<SharedItemsResponse>(
     'The shared items could not be loaded',
     '/api/vault/shared',
   );
-  return {
-    sharedWithMe: data.sharedWithMe,
-    mySharedItems: data.mySharedItems,
-  };
 }
 
 export async function requestVaultSync(): Promise<void> {

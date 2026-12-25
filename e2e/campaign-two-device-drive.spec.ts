@@ -19,7 +19,8 @@
  *              bound to the stored grant, so there the check is real.
  *   redeem   - the CONSUMING server redeems it and records a replica
  *   dial     - the consuming server starts syncing toward the source
- *   offline  - the replica serves its own copy with the source stopped
+ *   offline  - the replica serves its own copy after its sync is stopped
+ *              (the source server itself keeps running)
  *
  * What is NOT driven, and why, is stated at the bottom of the file
  * rather than left for a reader to infer from a missing assertion.
@@ -417,11 +418,13 @@ test.describe('live two-device campaign drive', () => {
     );
     expect(started.status(), `start failed: ${await started.text()}`).toBe(202);
 
-    // --- offline read: B serves its own copy, source or no source -----
-    await request.delete(
+    // --- offline read: B stops its sync and serves its own copy -------
+    const stopped = await request.delete(
       `${deviceB.origin}/api/campaigns/${campaignId}/replica-sync?grantId=${grant.grantId}`,
       { headers: { Authorization: `Bearer ${wire}` } },
     );
+    expect(stopped.status()).toBe(200);
+    expect(await stopped.json()).toMatchObject({ status: 'stopped' });
 
     const offlineRead = await request.get(
       `${deviceB.origin}/api/campaigns/${campaignId}`,

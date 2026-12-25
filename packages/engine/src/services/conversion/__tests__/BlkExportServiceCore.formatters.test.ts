@@ -278,7 +278,7 @@ const source = (
 ) => `<UnitType>${family}</UnitType>
 <Name>Engine fixture</Name><year>3060</year><Tonnage>${family === 'SmallCraft' ? 100 : 30}</Tonnage>
 <type>IS Level 2</type><cruiseMP>5</cruiseMP><SafeThrust>5</SafeThrust>
-<structural_integrity>5</structural_integrity>
+<structural_integrity>5</structural_integrity><crew>3</crew>
 ${family === 'Tank' ? '<armor>0\n0\n0\n0</armor>' : ''}
 ${code === undefined ? '' : `<engine_type>${code}</engine_type>`}`;
 

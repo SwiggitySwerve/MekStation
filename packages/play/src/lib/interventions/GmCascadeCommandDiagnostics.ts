@@ -5,6 +5,8 @@ import {
   logInvalidCommandAction,
 } from '@/lib/command-screen/commandDiagnostics';
 
+import { readString } from './gmInterventionHelpers';
+
 export function logGmCascadePreviewDiagnostic(
   preview: IGmCascadePreview,
 ): void {
@@ -32,7 +34,7 @@ export function logGmCascadePreviewDiagnostic(
       actorId: preview.actorId,
       kind: preview.kind,
       conflictCodes: preview.conflicts.map((conflict) => conflict.code),
-      publicSummary: publicEffectSummary(preview.publicEffect),
+      publicSummary: readString(preview.publicEffect, 'summary'),
       projectedEventCount: preview.projectedEvents.length,
       redactionPolicy: preview.redactionPolicy,
     },
@@ -83,7 +85,7 @@ export function logGmCascadeCommitSucceeded(
       actorId: preview.actorId,
       kind: preview.kind,
       actionLedgerRecordId,
-      publicSummary: publicEffectSummary(preview.publicEffect),
+      publicSummary: readString(preview.publicEffect, 'summary'),
       redactionPolicy: preview.redactionPolicy,
     },
   });
@@ -109,14 +111,4 @@ function approvalReasonCode(reason: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 80);
-}
-
-function publicEffectSummary(effect: unknown): string | undefined {
-  if (!isRecord(effect)) return undefined;
-  const summary = effect.summary;
-  return typeof summary === 'string' ? summary : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }

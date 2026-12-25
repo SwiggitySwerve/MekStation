@@ -61,8 +61,12 @@ import {
   AerospaceCockpitType,
   AerospaceEngineType,
 } from '@/types/unit/AerospaceInterfaces';
+import { type AerospaceState } from '@/unit-editor/aerospaceState';
 import { makeSmallCraftCrew } from '@/utils/construction/aerospace/crewCalculations';
-import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
+import {
+  computeAerospaceEditorMass,
+  type AerospaceEditorMassAvailable,
+} from '@/utils/construction/aerospace/editorMass';
 import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sourceArmor';
 import { tonnageDifference } from '@/utils/physical/tonnage';
 
@@ -83,6 +87,43 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
     save: jest.fn(),
   },
 }));
+
+interface MutationCase {
+  readonly label: string;
+  readonly mutate: (store: ReturnType<typeof createAerospaceStore>) => void;
+  readonly termDeltas: Readonly<Record<string, number>>;
+  readonly totalDelta: number;
+  readonly stateCheck: (state: AerospaceState) => void;
+}
+
+/** Runs each edit on a fresh copy of the design and checks what it changed. */
+function expectSingleFieldMutations(
+  baseline: AerospaceState,
+  before: AerospaceEditorMassAvailable,
+  idPrefix: string,
+  cases: readonly MutationCase[],
+): void {
+  for (const testCase of cases) {
+    const store = createAerospaceStore({
+      ...baseline,
+      id: `${idPrefix}-mut-${testCase.label}`,
+    });
+    testCase.mutate(store);
+    const afterState = store.getState();
+    testCase.stateCheck(afterState);
+    const after = computeAerospaceEditorMass(afterState);
+    if (!after.available) {
+      throw new Error(`${testCase.label}: ${after.reason}`);
+    }
+    expectSingleFieldDelta(
+      before,
+      after,
+      baseline.tonnage,
+      testCase.termDeltas,
+      testCase.totalDelta,
+    );
+  }
+}
 
 describe('aerospace numeric source -> editor -> save/reopen/export round-trip', () => {
   let restoreFetch: (() => void) | undefined;
@@ -202,15 +243,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       expect(beforeMass.available).toBe(true);
       if (!beforeMass.available) return;
 
-      const cases: readonly {
-        readonly label: string;
-        readonly mutate: (
-          store: ReturnType<typeof createAerospaceStore>,
-        ) => void;
-        readonly termDeltas: Readonly<Record<string, number>>;
-        readonly totalDelta: number;
-        readonly stateCheck: (state: typeof baselineState) => void;
-      }[] = [
+      const cases: readonly MutationCase[] = [
         {
           label: 'safeThrust 5 -> 6 (rating 270 -> 360 Fusion: +18.5t)',
           mutate: (store) => store.getState().setSafeThrust(6),
@@ -335,28 +368,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
         },
       ];
 
-      for (const testCase of cases) {
-        const store = createAerospaceStore({
-          ...baselineState,
-          id: `ahab-mut-${testCase.label}`,
-        });
-        testCase.mutate(store);
-        const afterState = store.getState();
-        testCase.stateCheck(afterState);
-        const afterMass = computeAerospaceEditorMass(afterState);
-        expect({
-          label: testCase.label,
-          available: afterMass.available,
-        }).toEqual({ label: testCase.label, available: true });
-        if (!afterMass.available) continue;
-        expectSingleFieldDelta(
-          beforeMass,
-          afterMass,
-          baselineState.tonnage,
-          testCase.termDeltas,
-          testCase.totalDelta,
-        );
-      }
+      expectSingleFieldMutations(baselineState, beforeMass, 'ahab', cases);
     });
 
     it('preserves mutated Ahab AHB-443 numbers across duplicate, draft hydrate, SQLite save/reopen, and BLK export/re-read', async () => {
@@ -676,15 +688,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       expect(beforeMass.available).toBe(true);
       if (!beforeMass.available) return;
 
-      const cases: readonly {
-        readonly label: string;
-        readonly mutate: (
-          store: ReturnType<typeof createAerospaceStore>,
-        ) => void;
-        readonly termDeltas: Readonly<Record<string, number>>;
-        readonly totalDelta: number;
-        readonly stateCheck: (state: typeof baseline) => void;
-      }[] = [
+      const cases: readonly MutationCase[] = [
         {
           label: 'armorTechRating D(3) -> E(4) (BAR 7: 133*0.04=5.32 -> 5.5t)',
           mutate: (store) =>
@@ -748,28 +752,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
         },
       ];
 
-      for (const testCase of cases) {
-        const store = createAerospaceStore({
-          ...baseline,
-          id: `kc6-mut-${testCase.label}`,
-        });
-        testCase.mutate(store);
-        const afterState = store.getState();
-        testCase.stateCheck(afterState);
-        const afterMass = computeAerospaceEditorMass(afterState);
-        expect({
-          label: testCase.label,
-          available: afterMass.available,
-        }).toEqual({ label: testCase.label, available: true });
-        if (!afterMass.available) continue;
-        expectSingleFieldDelta(
-          beforeMass,
-          afterMass,
-          baseline.tonnage,
-          testCase.termDeltas,
-          testCase.totalDelta,
-        );
-      }
+      expectSingleFieldMutations(baseline, beforeMass, 'kc6', cases);
     });
 
     it('preserves mutated King Karnov KC-6 armorTechRating across duplicate, draft hydrate, and SQLite save/reopen', async () => {
@@ -986,15 +969,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
       expect(beforeMass.available).toBe(true);
       if (!beforeMass.available) return;
 
-      const cases: readonly {
-        readonly label: string;
-        readonly mutate: (
-          store: ReturnType<typeof createAerospaceStore>,
-        ) => void;
-        readonly termDeltas: Readonly<Record<string, number>>;
-        readonly totalDelta: number;
-        readonly stateCheck: (state: typeof baseline) => void;
-      }[] = [
+      const cases: readonly MutationCase[] = [
         {
           label:
             'safeThrust 5 -> 6 (engine +9.5t, free HS 8 -> 9 so HS -1.0t, net +8.5t)',
@@ -1099,28 +1074,7 @@ describe('aerospace numeric source -> editor -> save/reopen/export round-trip', 
         },
       ];
 
-      for (const testCase of cases) {
-        const store = createAerospaceStore({
-          ...baseline,
-          id: `dragonstar-mut-${testCase.label}`,
-        });
-        testCase.mutate(store);
-        const afterState = store.getState();
-        testCase.stateCheck(afterState);
-        const afterMass = computeAerospaceEditorMass(afterState);
-        expect({
-          label: testCase.label,
-          available: afterMass.available,
-        }).toEqual({ label: testCase.label, available: true });
-        if (!afterMass.available) continue;
-        expectSingleFieldDelta(
-          beforeMass,
-          afterMass,
-          baseline.tonnage,
-          testCase.termDeltas,
-          testCase.totalDelta,
-        );
-      }
+      expectSingleFieldMutations(baseline, beforeMass, 'dragonstar', cases);
     });
 
     it('preserves mutated Dragonstar SmallCraft across duplicate, draft hydrate, and SQLite save/reopen', async () => {

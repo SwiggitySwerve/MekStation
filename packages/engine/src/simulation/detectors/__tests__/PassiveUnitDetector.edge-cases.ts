@@ -231,5 +231,45 @@ export function runPassiveUnitEdgeTests({
       expect(anomalies).toHaveLength(1);
       expect(anomalies[0].message).toContain('Atlas');
     });
+
+    it('does not count shut-down turns as inactivity', () => {
+      const battleState = createBattleState([
+        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
+      ]);
+      const statusEvent = (
+        type: GameEventType,
+        turn: number,
+        payload: object,
+      ): IGameEvent => ({
+        ...createTurnEndedEvent('game-1', turn),
+        id: `event-${type}-${turn}`,
+        type,
+        phase: GamePhase.Heat,
+        payload: { unitId: 'unit-1', ...payload } as IGameEvent['payload'],
+      });
+      const events: IGameEvent[] = [
+        statusEvent(GameEventType.ShutdownCheck, 1, { shutdownOccurred: true }),
+        ...[1, 2, 3, 4, 5].map((turn) =>
+          createTurnEndedEvent('game-1', turn, turn),
+        ),
+        statusEvent(GameEventType.StartupAttempt, 6, { success: false }),
+        createTurnEndedEvent('game-1', 6, 6),
+        statusEvent(GameEventType.StartupAttempt, 7, { success: true }),
+        ...[7, 8, 9, 10].map((turn) =>
+          createTurnEndedEvent('game-1', turn, turn),
+        ),
+      ];
+
+      expect(getDetector().detect(events, battleState, 5)).toEqual([]);
+      expect(
+        getDetector()
+          .detect(
+            [...events, createTurnEndedEvent('game-1', 11, 11)],
+            battleState,
+            5,
+          )
+          .map((anomaly) => anomaly.turn),
+      ).toEqual([11]);
+    });
   });
 }

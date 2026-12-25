@@ -10,6 +10,7 @@ import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
+import { DRAFT_PREFIX } from '@/services/persistence/customizerDraftKeys';
 import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import { IEquipmentItem } from '@/types/equipment';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
@@ -309,7 +310,7 @@ function createAerospaceDomainActions(
 function aerospacePersistOptions(initialState: AerospaceState) {
   return {
     ...createUnitStorePersistOptions(
-      `megamek-aerospace-${initialState.id}`,
+      `${DRAFT_PREFIX.aerospace}-${initialState.id}`,
       withUnitLibraryReceipt((state: AerospaceStore) =>
         pickPersistedAerospaceState(state),
       ),

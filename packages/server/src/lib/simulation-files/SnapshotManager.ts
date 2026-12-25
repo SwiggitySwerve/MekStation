@@ -245,30 +245,4 @@ export class SnapshotManager {
       },
     };
   }
-
-  listSnapshots(): string[] {
-    if (!fs.existsSync(this.snapshotDir)) {
-      return [];
-    }
-
-    return fs
-      .readdirSync(this.snapshotDir)
-      .filter((f) => f.endsWith('.json'))
-      .map((f) => path.resolve(this.snapshotDir, f));
-  }
-
-  deleteOldSnapshots(olderThanDays: number): number {
-    const cutoffTime = Date.now() - olderThanDays * 24 * 60 * 60 * 1000;
-    let deletedCount = 0;
-
-    for (const filepath of this.listSnapshots()) {
-      const stats = fs.statSync(filepath);
-      if (stats.mtimeMs < cutoffTime) {
-        fs.unlinkSync(filepath);
-        deletedCount++;
-      }
-    }
-
-    return deletedCount;
-  }
 }

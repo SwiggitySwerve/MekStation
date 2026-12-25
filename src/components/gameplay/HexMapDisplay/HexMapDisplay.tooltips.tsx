@@ -6,10 +6,6 @@ import type {
   IMovementRangeHex,
   IUnitToken,
 } from '@/types/gameplay';
-import type {
-  MapMovementKind,
-  MapMovementPointLegendState,
-} from '@/types/gameplay/MapMovementLegend';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { IsometricTerrainOccluderInfo } from './projection';
@@ -56,8 +52,6 @@ interface MapHtmlOverlaysProps {
   readonly hoverTerrainInfo?: IHexTerrain;
   readonly hoverProjectionInfo?: ITacticalMapHexProjection;
   readonly hoverIsometricOccluderInfo?: IsometricTerrainOccluderInfo;
-  readonly mpLegend?: MapMovementPointLegendState;
-  readonly onMovementModeSelect?: (mode: MapMovementKind) => void;
   /**
    * Tabletop reading: a short player tooltip (choices, cost, heat, terrain,
    * real block/hazard/target reasons). False keeps the full diagnostics.
@@ -153,8 +147,6 @@ export function MapHtmlOverlays({
   hoverTerrainInfo,
   hoverProjectionInfo,
   hoverIsometricOccluderInfo,
-  mpLegend,
-  onMovementModeSelect,
   compactTabletop = false,
   tokens,
 }: MapHtmlOverlaysProps): React.ReactElement {
@@ -168,8 +160,6 @@ export function MapHtmlOverlays({
         hoverTerrainInfo,
         hoverProjectionInfo,
         hoverIsometricOccluderInfo,
-        mpLegend,
-        onMovementModeSelect,
         compactTabletop,
         tokens,
       })}

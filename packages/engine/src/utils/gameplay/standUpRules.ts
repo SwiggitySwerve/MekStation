@@ -11,6 +11,7 @@ import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { isGyroDestroyedForType } from './gyroRules';
+import { hasPlaytest2Rule } from './optionalRuleKeys';
 import {
   calculatePSRModifiers,
   createStandingUpPSR,
@@ -36,8 +37,6 @@ const MEK_STAND_UNIT_TYPES = new Set<UnitType | undefined>([
   UnitType.OMNIMECH,
   UnitType.INDUSTRIALMECH,
 ]);
-
-const PLAYTEST_2_OPTIONAL_RULE_KEY = 'playtest2';
 
 export interface IStandUpRuleOptions {
   readonly optionalRules?: readonly string[];
@@ -177,22 +176,9 @@ export function projectStandUpPsr({
 function playtest2TryingToStandModifiers(
   optionalRules: readonly string[],
 ): readonly IStandUpPsrModifier[] {
-  return hasOptionalRule(optionalRules, PLAYTEST_2_OPTIONAL_RULE_KEY)
+  return hasPlaytest2Rule(optionalRules)
     ? [{ name: 'Trying to stand', value: -1 }]
     : [];
-}
-
-function hasOptionalRule(
-  optionalRules: readonly string[],
-  expectedKey: string,
-): boolean {
-  return optionalRules.some(
-    (rule) => normalizedOptionalRuleKey(rule) === expectedKey,
-  );
-}
-
-function normalizedOptionalRuleKey(rule: string): string {
-  return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
 function shouldApplyCarefulStandModifier(

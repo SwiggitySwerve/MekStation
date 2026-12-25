@@ -8,6 +8,7 @@ import type {
 
 import { objectiveConfig } from '@/components/multiplayer/matchObjective';
 import { battleConditions } from '@/constants/scenario/battleConditions';
+import { TerrainPreset } from '@/types/encounter';
 import {
   canHideInformation,
   hiddenInformationOf,
@@ -36,11 +37,12 @@ export type CreateMatchResult =
 
 /** The battle the draft describes, as the server stores it. */
 export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
-  const { layout, mapRadius, turnLimit, optionalRules } = draft;
+  const { layout, mapRadius, terrain, turnLimit, optionalRules } = draft;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
   const conditions = draft.conditions ?? {};
   return {
     mapRadius,
+    ...(terrain && terrain !== TerrainPreset.Clear ? { terrain } : {}),
     turnLimit,
     ...hiddenInformationOf(
       canHideInformation(layout) ? (draft.hiddenInformation ?? '') : '',

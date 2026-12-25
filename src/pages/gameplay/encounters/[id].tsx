@@ -11,7 +11,7 @@ import type { IGeneratedScenario } from '@/types/scenario';
 
 import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
-import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionEntry';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   buildEncounterBreadcrumbs,
   buildEncounterForceSelectionHref,

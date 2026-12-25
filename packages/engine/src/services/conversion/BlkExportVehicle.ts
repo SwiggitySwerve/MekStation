@@ -63,7 +63,7 @@ import {
   SIX_SIDE_EXTRA_LOCATIONS,
   STANDARD_VEHICLE_BLOCK_ORDER,
   VTOL_BLOCK_ORDER,
-  writeVehicleEngineTags,
+  writeEngineTags,
   type ExportableVehicleUnit,
 } from './BlkExportVehicleHelpers';
 import { editorArmorTechLevel } from './editorArmorIdentity';
@@ -283,7 +283,7 @@ export function exportVehicleUnit(
     lines.push('');
 
     // Engine & fuel
-    writeVehicleEngineTags(lines, unit, isClanChassis);
+    writeEngineTags(lines, unit, isClanChassis);
     if (isSupport && 'fuelTonnage' in unit && unit.fuelTonnage !== undefined) {
       lines.push(tag('fuel', unit.fuelTonnage.toString()));
     }

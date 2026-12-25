@@ -1,14 +1,10 @@
 import React from 'react';
 
-import { Badge } from '@/components/ui/Badge';
-
-import type {
-  TargetProjection,
-  StatusBadgeSpec,
-} from './TacticalUnitInspectorViewPrimitives';
+import type { TargetProjection } from './TacticalUnitInspectorViewPrimitives';
 
 import {
   InfoRow,
+  StatusFlags,
   heatStatusColor,
 } from './TacticalUnitInspectorViewPrimitives';
 
@@ -106,35 +102,27 @@ function TargetStatusFlags({
   projection,
 }: {
   readonly projection: TargetProjection;
-}): React.ReactElement | null {
-  const badges: StatusBadgeSpec[] = [
-    {
-      show: projection.destroyed,
-      label: 'Destroyed',
-      variant: 'red',
-    },
-    {
-      show: projection.shutdown !== null && projection.shutdown,
-      label: 'Shutdown',
-      variant: 'slate',
-    },
-    {
-      show: projection.prone,
-      label: 'Prone',
-      variant: 'yellow',
-    },
-  ];
-  const visibleBadges = badges.filter((badge) => badge.show);
-  if (visibleBadges.length === 0) return null;
-
+}): React.ReactElement {
   return (
-    <div className="flex flex-wrap gap-1" data-testid="inspector-status-flags">
-      {visibleBadges.map((badge) => (
-        <Badge key={badge.label} size="sm" variant={badge.variant}>
-          {badge.label}
-        </Badge>
-      ))}
-    </div>
+    <StatusFlags
+      badges={[
+        {
+          show: projection.destroyed,
+          label: 'Destroyed',
+          variant: 'red',
+        },
+        {
+          show: projection.shutdown !== null && projection.shutdown,
+          label: 'Shutdown',
+          variant: 'slate',
+        },
+        {
+          show: projection.prone,
+          label: 'Prone',
+          variant: 'yellow',
+        },
+      ]}
+    />
   );
 }
 

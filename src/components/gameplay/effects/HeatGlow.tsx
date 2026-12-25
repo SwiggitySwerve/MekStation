@@ -3,16 +3,16 @@ import React from 'react';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { getHeatVisualMap } from '@/utils/effects/heatVisualMap';
 
+import { roundSvgNumber, stableSvgId } from './primitives/shared';
 import { PulseGroup } from './PulseGroup';
 
 export interface HeatGlowProps {
   readonly heat: number;
   readonly idSuffix?: string;
   readonly isShutdown?: boolean;
-  readonly radius?: number;
 }
 
-const DEFAULT_RADIUS = 36;
+const RADIUS = 36;
 const BADGE_MIN_HEAT = 15;
 const CRITICAL_CORE_COLOR = '#dc2626';
 
@@ -20,16 +20,15 @@ export function HeatGlow({
   heat,
   idSuffix = 'unit',
   isShutdown = false,
-  radius = DEFAULT_RADIUS,
 }: HeatGlowProps): React.ReactElement | null {
   const reducedMotion = usePrefersReducedMotion();
   const heatVisual = getHeatVisualMap(heat);
 
   if (isShutdown) return null;
 
-  const filterId = `heat-glow-filter-${toSvgIdSuffix(idSuffix)}`;
-  const opacity = round(0.18 + heatVisual.intensity * 0.64);
-  const strokeWidth = round(2 + heatVisual.intensity * 5);
+  const filterId = `heat-glow-filter-${stableSvgId(idSuffix)}`;
+  const opacity = roundSvgNumber(0.18 + heatVisual.intensity * 0.64);
+  const strokeWidth = roundSvgNumber(2 + heatVisual.intensity * 5);
   const shouldPulse = heatVisual.pulse && !reducedMotion;
   // The halo holds the peak and its group fades it down, so that nothing
   // brighter than the pulse shows when the pulse stops.
@@ -63,7 +62,7 @@ export function HeatGlow({
         >
           <feGaussianBlur
             in="SourceGraphic"
-            stdDeviation={round(3 + heatVisual.intensity * 5)}
+            stdDeviation={roundSvgNumber(3 + heatVisual.intensity * 5)}
             result="heatGlowBlur"
           />
           <feMerge>
@@ -84,11 +83,11 @@ export function HeatGlow({
           data-testid="heat-glow-halo"
           cx="0"
           cy="0"
-          r={radius}
+          r={RADIUS}
           fill="none"
           stroke={heatVisual.color}
           strokeWidth={strokeWidth}
-          opacity={shouldPulse ? round(peak) : opacity}
+          opacity={shouldPulse ? roundSvgNumber(peak) : opacity}
           filter={`url(#${filterId})`}
           style={{ transition }}
           pointerEvents="none"
@@ -100,11 +99,11 @@ export function HeatGlow({
           data-testid="heat-glow-critical-core"
           cx="0"
           cy="0"
-          r={round(radius * 0.82)}
+          r={roundSvgNumber(RADIUS * 0.82)}
           fill="none"
           stroke={CRITICAL_CORE_COLOR}
-          strokeWidth={round(strokeWidth * 0.48)}
-          opacity={round(opacity * 0.8)}
+          strokeWidth={roundSvgNumber(strokeWidth * 0.48)}
+          opacity={roundSvgNumber(opacity * 0.8)}
           style={{ transition }}
           pointerEvents="none"
         />
@@ -115,7 +114,7 @@ export function HeatGlow({
           data-testid="heat-glow-reduced-outline"
           cx="0"
           cy="0"
-          r={round(radius + 1)}
+          r={roundSvgNumber(RADIUS + 1)}
           fill="none"
           stroke={heatVisual.color}
           strokeWidth="2"
@@ -150,12 +149,4 @@ export function HeatGlow({
       )}
     </g>
   );
-}
-
-function toSvgIdSuffix(value: string): string {
-  return value.replace(/[^a-zA-Z0-9_-]/g, '-');
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
 }

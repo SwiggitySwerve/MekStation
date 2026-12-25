@@ -68,14 +68,11 @@ export const CHEVRON_PATH = 'M -3 -5 L 2 0 L -3 5';
 /** Centre-to-centre spacing of doubled chevrons, in chevron units. */
 const CHEVRON_SPACING = 7;
 
-/** Centred x offsets for `count` chevrons `spacing` apart. */
-export function chevronOffsets(
-  count: number,
-  spacing = CHEVRON_SPACING,
-): readonly number[] {
+/** Centred x offsets for `count` chevrons, `CHEVRON_SPACING` apart. */
+export function chevronOffsets(count: number): readonly number[] {
   return Array.from(
     { length: count },
-    (_, i) => (i - (count - 1) / 2) * spacing,
+    (_, i) => (i - (count - 1) / 2) * CHEVRON_SPACING,
   );
 }
 

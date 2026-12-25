@@ -22,8 +22,11 @@ import {
 import { recoveryDaysOn } from '@/lib/campaign/personnel/statusRules';
 import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
 
+import type { RandomFn } from './standardMedical';
+
 import { isMonday } from '../dayPipeline';
 import { fatigueAfterBattle, fatigueOptions } from '../fatigue/fatigue';
+import { roll2d6 } from '../utils/campaignDice';
 import {
   alternateInjury,
   bodyInjuryModifier,
@@ -32,7 +35,6 @@ import {
   primaryLocation,
 } from './alternateInjuries';
 import { longestInjury } from './healing';
-import { roll2d6, type RandomFn } from './standardMedical';
 
 /** MekHQ's score for someone with no Body of their own (`Attributes.java:94`). */
 export const DEFAULT_BODY = 5;

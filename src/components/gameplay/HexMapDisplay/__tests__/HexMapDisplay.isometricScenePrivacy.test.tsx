@@ -142,7 +142,6 @@ describe('formatIsometricSceneTokenLabel under fog', () => {
     const label = formatIsometricSceneTokenLabel({
       token: aero({ fogStatus: 'lastKnown', lastKnownPosition: GHOST_HEX }),
       displayPosition: GHOST_HEX,
-      occlusionInfo: undefined,
       foregroundBoost: false,
       combatProjectionValidTarget: undefined,
     });

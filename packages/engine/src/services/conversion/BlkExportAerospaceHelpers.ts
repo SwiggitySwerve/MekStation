@@ -195,25 +195,7 @@ export function resolveAerospaceEquipmentBlock(
         return undefined;
     }
   }
-  if (blkUnitType === 'FixedWingSupport') {
-    switch (normalized) {
-      case 'nose':
-        return 'Nose';
-      case 'left wing':
-        return 'Left Wing';
-      case 'right wing':
-        return 'Right Wing';
-      case 'aft':
-        return 'Aft';
-      case 'wings':
-        return 'Wings';
-      case 'fuselage':
-      case 'body':
-        return 'Body';
-      default:
-        return undefined;
-    }
-  }
+  const isSupport = blkUnitType === 'FixedWingSupport';
   switch (normalized) {
     case 'nose':
       return 'Nose';
@@ -226,7 +208,9 @@ export function resolveAerospaceEquipmentBlock(
     case 'wings':
       return 'Wings';
     case 'fuselage':
-      return 'Fuselage';
+      return isSupport ? 'Body' : 'Fuselage';
+    case 'body':
+      return isSupport ? 'Body' : undefined;
     default:
       return undefined;
   }

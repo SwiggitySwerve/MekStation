@@ -122,7 +122,7 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
       binId: 'left_torso-0-ac-20-ammo',
       remainingRounds: 3,
     },
-    'AC/20 Ammo, Left Torso: 3 rounds (GM)',
+    'Ammo: AC/20, Left Torso: 3 rounds (GM)',
   ],
   [
     GameEventType.GmCorrectionApplied,
@@ -132,7 +132,17 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
       binId: 'one-shot-srm-4-1',
       remainingRounds: 1,
     },
-    'Ammunition: 1 round (GM)',
+    'Ammo: SRM 4: 1 round (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'ammo',
+      unitId: 'a',
+      binId: 'no-such-bin',
+      remainingRounds: 0,
+    },
+    'Ammo: 0 rounds (GM)',
   ],
   [
     GameEventType.GmCorrectionApplied,

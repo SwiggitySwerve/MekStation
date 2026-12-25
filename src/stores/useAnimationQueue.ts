@@ -235,6 +235,14 @@ function cloneAnimation(animation: TacticalAnimation): TacticalAnimation {
   };
 }
 
+/**
+ * Queue id of the tween for one movement event. The live board and the store's
+ * commit path share it, so a player commit is never queued twice.
+ */
+export function movementAnimationIdFor(eventId: string): string {
+  return `movement-${eventId}`;
+}
+
 /** Is any queued or running animation one a phase advance must wait for? */
 export function hasPhaseHoldingAnimation(
   state: Pick<AnimationQueueState, 'active' | 'queue'>,
