@@ -103,7 +103,13 @@ export function migrateSerializedCampaign(
   hostInstanceId: string,
 ): SerializedCampaign {
   let current: MigratableCampaignSnapshot = snapshot;
-  while (current.schemaVersion < CURRENT_CAMPAIGN_SCHEMA_VERSION) {
+  // Bounded loop: each successful step strictly increases schemaVersion,
+  // and the ladder is finite, so this terminates.
+  let guard = 0;
+  while (
+    current.schemaVersion < CURRENT_CAMPAIGN_SCHEMA_VERSION &&
+    guard < MIGRATION_LADDER.length + 1
+  ) {
     const step = MIGRATION_LADDER.find(
       (s) => s.fromVersion === current.schemaVersion,
     );
@@ -112,6 +118,7 @@ export function migrateSerializedCampaign(
       break;
     }
     current = step.apply(current, hostInstanceId);
+    guard += 1;
   }
   return current as SerializedCampaign;
 }

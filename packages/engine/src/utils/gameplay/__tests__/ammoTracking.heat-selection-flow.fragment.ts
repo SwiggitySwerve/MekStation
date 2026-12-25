@@ -1,23 +1,17 @@
-import type { IUnitGameState } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   initializeAmmoState,
   consumeAmmo,
   hasAmmoForWeapon,
-  getFireableWeapons,
   resolveAmmoExplosion,
   getCASEProtection,
   getHeatAmmoExplosionTN,
   checkHeatAmmoExplosion,
   selectRandomAmmoBin,
   getTotalAmmo,
-  getAmmoBinsAtLocation,
-  findAvailableAmmoBin,
   isEnergyWeapon,
-  normalizeAmmoWeaponType,
   type IAmmoConstructionData,
-  caseProtectionForLocation,
   resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 
@@ -49,16 +43,6 @@ function makeConstructionData(
     isExplosive: true,
     ...overrides,
   };
-}
-
-function makeCaseUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
-  return {
-    armor: {},
-    structure: {},
-    destroyedLocations: [],
-    caseProtection: {},
-    ...overrides,
-  } as IUnitGameState;
 }
 
 const fixedDiceRoller = (value: number) => () => value;
@@ -162,18 +146,6 @@ describe('getTotalAmmo', () => {
     expect(getTotalAmmo(ammoState, 'AC/10')).toBe(8);
     expect(getTotalAmmo(ammoState, 'SRM 6')).toBe(10);
     expect(getTotalAmmo(ammoState, 'LRM 20')).toBe(0);
-  });
-});
-
-describe('getAmmoBinsAtLocation', () => {
-  it('returns bins at specified location', () => {
-    const ammoState = {
-      'bin-1': makeAmmoBin({ binId: 'bin-1', location: 'right_torso' }),
-      'bin-2': makeAmmoBin({ binId: 'bin-2', location: 'left_torso' }),
-      'bin-3': makeAmmoBin({ binId: 'bin-3', location: 'right_torso' }),
-    };
-    const bins = getAmmoBinsAtLocation(ammoState, 'right_torso');
-    expect(bins).toHaveLength(2);
   });
 });
 

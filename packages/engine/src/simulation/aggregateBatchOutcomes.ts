@@ -1,7 +1,7 @@
 /**
  * Aggregate Batch Outcomes - pure stats reducer for Quick Resolve.
  *
- * Reduces an `IBatchOutcome[]` produced by `QuickResolveService.runBatch`
+ * Reduces an `IBatchOutcome[]` produced by `runBatch`
  * into a single `IBatchResult` summary used by the result-display UI.
  *
  * Determinism contract: this function is a pure function of its input.

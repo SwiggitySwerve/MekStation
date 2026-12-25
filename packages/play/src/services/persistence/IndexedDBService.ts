@@ -252,31 +252,6 @@ export class IndexedDBService {
   };
 
   /**
-   * Clear all items from a store
-   */
-  clear = async (store: StoreName): Promise<void> => {
-    const db = this.ensureDb();
-
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(store, 'readwrite');
-      const objectStore = transaction.objectStore(store);
-      const request = objectStore.clear();
-
-      request.onerror = () => {
-        reject(
-          new StorageError(`Failed to clear ${store}`, {
-            error: request.error?.message,
-          }),
-        );
-      };
-
-      request.onsuccess = () => {
-        resolve();
-      };
-    });
-  };
-
-  /**
    * Close the database connection
    */
   close = (): void => {

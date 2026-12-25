@@ -17,8 +17,6 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   canStand,
   calculateAttackerMovementModifier,
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
   calculateMovementHeat,
   calculateTMM,
   deriveReachableHexes,
@@ -33,6 +31,7 @@ import {
   assertMovementStepConservation,
   decomposeMovementSteps,
 } from '@/utils/gameplay/movement/eventPath';
+import { calculateSingleForwardLateralShiftCost } from '@/utils/gameplay/movement/lateralShift';
 import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
@@ -54,9 +53,8 @@ export {
   TerrainType,
   assertMovementStepConservation,
   calculateAttackerMovementModifier,
-  calculateManeuveringAceBipedLateralShiftCost,
-  calculateManeuveringAceQuadLateralStepCost,
   calculateMovementHeat,
+  calculateSingleForwardLateralShiftCost,
   calculateTMM,
   canStand,
   coordToKey,

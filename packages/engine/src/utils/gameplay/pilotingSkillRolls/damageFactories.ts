@@ -60,25 +60,6 @@ export function createGyroPSR(entityId: string): IPendingPSR {
 }
 
 /**
- * Create a pending PSR for an engine critical hit.
- *
- * This is a MekStation catalog behavior, not a MegaMek parity claim:
- * MegaMek's engine-critical branch handles hit counters, heat/destruction,
- * and explosion checks without queuing a normal fall PSR. The factory
- * preserves MekStation's current EngineHit trigger while source-truth audits
- * keep that deviation visible.
- */
-export function createEngineHitPSR(entityId: string): IPendingPSR {
-  return {
-    entityId,
-    reason: 'Engine hit',
-    reasonCode: PSRTrigger.EngineHit,
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.EngineHit,
-  };
-}
-
-/**
  * Create a pending PSR for upper leg actuator critical hit.
  */
 export function createUpperLegActuatorPSR(entityId: string): IPendingPSR {

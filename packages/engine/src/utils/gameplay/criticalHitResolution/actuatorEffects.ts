@@ -144,35 +144,3 @@ export function asCombatLocation(location: string): CombatLocation | null {
 export function getActuatorToHitModifier(actuatorType: ActuatorType): number {
   return ACTUATOR_TO_HIT_MODIFIERS[actuatorType];
 }
-
-export function actuatorPreventsAttack(
-  actuatorType: ActuatorType,
-  attackType: 'punch' | 'kick',
-): boolean {
-  if (attackType === 'punch') {
-    return actuatorType === ActuatorType.SHOULDER;
-  }
-  if (attackType === 'kick') {
-    return actuatorType === ActuatorType.HIP;
-  }
-  return false;
-}
-
-export function actuatorHalvesDamage(
-  actuatorType: ActuatorType,
-  attackType: 'punch' | 'kick',
-): boolean {
-  if (attackType === 'punch') {
-    return (
-      actuatorType === ActuatorType.UPPER_ARM ||
-      actuatorType === ActuatorType.LOWER_ARM
-    );
-  }
-  if (attackType === 'kick') {
-    return (
-      actuatorType === ActuatorType.UPPER_LEG ||
-      actuatorType === ActuatorType.LOWER_LEG
-    );
-  }
-  return false;
-}

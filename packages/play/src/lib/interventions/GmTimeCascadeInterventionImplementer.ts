@@ -103,12 +103,6 @@ export function createGmTimeCascadeInterventionImplementer(
         projectTimeCascadeEffectsForRecord(record as TimeCascadeRecord),
       );
     },
-    projectPublic(record): IGmTimeCascadePublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
-    },
   };
 }
 

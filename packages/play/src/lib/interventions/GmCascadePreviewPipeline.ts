@@ -3,7 +3,6 @@ import type {
   IGmAuthorityContext,
   IGmCascadeApprovalResult,
   IGmCascadeBlockedApproval,
-  IGmCascadeCancellationResult,
   IGmCascadePreparedApproval,
   IGmCascadePreview,
   IInterventionLedgerCommand,
@@ -307,17 +306,6 @@ export function recordGmCascadeApproval<TState>(
 
 function alreadyRecordedReason(interventionId: string): string {
   return `GM intervention "${interventionId}" is already recorded.`;
-}
-
-export function cancelGmCascadePreview<TState>(
-  preview: IGmCascadePreview,
-  state: TState,
-): IGmCascadeCancellationResult<TState> {
-  return {
-    status: 'cancelled',
-    state,
-    appended: false,
-  };
 }
 
 function buildApprovedRecord<TState, TPrivate, TPublic, TDomainPayload>(

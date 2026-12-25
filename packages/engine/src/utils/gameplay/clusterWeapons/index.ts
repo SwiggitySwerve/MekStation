@@ -22,8 +22,6 @@ export {
   rollClusterHits,
   determineClusterHitLocations,
   resolveClusterAttack,
-  groupClusterHitsByLocation,
-  formatClusterResult,
 } from './resolution';
 
 // Total launcher damage to landed-projectile damage

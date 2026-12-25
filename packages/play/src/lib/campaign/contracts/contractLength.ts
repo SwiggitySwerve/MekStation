@@ -47,19 +47,3 @@ export function calculateContractLength(
 export function contractLengthToDays(months: number): number {
   return months * 30;
 }
-
-/**
- * Get the valid range of contract lengths for a given type.
- * @param contractType - The AtB contract type
- * @returns Object with min and max months
- */
-export function getContractLengthRange(contractType: AtBContractType): {
-  min: number;
-  max: number;
-} {
-  const def = CONTRACT_TYPE_DEFINITIONS[contractType];
-  const base = def.durationMonths;
-  const minLength = Math.round(base * 0.75);
-  const variance = Math.round(base * 0.5);
-  return { min: minLength, max: minLength + Math.max(0, variance - 1) };
-}

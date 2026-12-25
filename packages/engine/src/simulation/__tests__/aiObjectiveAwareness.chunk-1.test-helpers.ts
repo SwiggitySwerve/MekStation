@@ -15,7 +15,6 @@ import type {
   IGameSession,
   IGameState,
   IHexCoordinate,
-  IHexGrid,
 } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
@@ -27,10 +26,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
-import type { IObjectiveLancePlan } from '../ai/AIObjectivePlanner';
-import type { IAILanceContext } from '../ai/BotPlayer';
-import type { IScoreMoveContext } from '../ai/MoveAI';
-import type { IAIUnitState, IBotBehavior, IMove, IWeapon } from '../ai/types';
+import type { IAIUnitState, IWeapon } from '../ai/types';
 
 import { planTurn } from '../ai/AILancePlanner';
 import {
@@ -44,9 +40,6 @@ import {
   getTierParameters,
   resolveObjectiveParameters,
 } from '../ai/AITierRegistry';
-import { BotPlayer } from '../ai/BotPlayer';
-import { scoreMove } from '../ai/MoveAI';
-import { SeededRandom } from '../core/SeededRandom';
 
 // =============================================================================
 // Fixtures
@@ -130,23 +123,6 @@ function session(objectives?: Record<string, IObjectiveMarker>): IGameSession {
   };
 }
 
-/** A flat clear-terrain hex grid of the given radius. */
-function makeGrid(radius: number): IHexGrid {
-  const hexes = new Map();
-  for (let q = -radius; q <= radius; q++) {
-    for (let r = -radius; r <= radius; r++) {
-      if (Math.abs(q + r) > radius) continue;
-      hexes.set(`${q},${r}`, {
-        coord: { q, r },
-        occupantId: null,
-        terrain: 'clear',
-        elevation: 0,
-      });
-    }
-  }
-  return { config: { radius }, hexes };
-}
-
 /** Straight hex-distance cost function for role assignment in tests. */
 function hexCost(u: IAIUnitState, hex: IHexCoordinate): number {
   const dq = hex.q - u.position.q;
@@ -154,20 +130,6 @@ function hexCost(u: IAIUnitState, hex: IHexCoordinate): number {
   const ds = -dq - dr;
   return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
 }
-
-const ELITE: IBotBehavior = {
-  retreatThreshold: 0.3,
-  retreatEdge: 'nearest',
-  safeHeatThreshold: 13,
-  tier: 'Elite',
-};
-
-const VETERAN: IBotBehavior = {
-  retreatThreshold: 0.3,
-  retreatEdge: 'nearest',
-  safeHeatThreshold: 13,
-  tier: 'Veteran',
-};
 
 // =============================================================================
 // Requirement: Objective-Awareness Tier Parameters

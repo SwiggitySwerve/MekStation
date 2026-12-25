@@ -79,9 +79,3 @@ export interface IGmCascadeBlockedApproval<TState = unknown> {
 export type GmCascadeApprovalPreparation<TState = unknown> =
   | IGmCascadePreparedApproval<TState>
   | IGmCascadeBlockedApproval<TState>;
-
-export interface IGmCascadeCancellationResult<TState = unknown> {
-  readonly status: 'cancelled';
-  readonly state: TState;
-  readonly appended: false;
-}

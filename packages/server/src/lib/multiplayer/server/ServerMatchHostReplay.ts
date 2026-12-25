@@ -52,13 +52,19 @@ import {
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
-import { fogAccess, fullRecordConfig, type FogFrames } from './fogFrames';
+import {
+  fogAccess,
+  fullRecordConfig,
+  leadsMatch,
+  type FogFrames,
+} from './fogFrames';
 import {
   peerChannelRefusal,
   refuseFogSocket,
   FOG_REFUSAL,
   socketRefusal,
 } from './fogMatchAdmission';
+import { ownPicks, picksUnitsInLobby } from './lobby/sealedPicks';
 import { lobbyUpdate } from './lobbyUpdate';
 
 /** Reads the peers a match was logged with. */
@@ -498,6 +504,8 @@ function sendLobbyBaseline(
     return false;
   }
   if (guarded.kind === 'send') ctx.safeSend(socket, guarded.value);
+  if (picksUnitsInLobby(meta))
+    ctx.safeSend(socket, ownPicks(meta, viewer.principalId));
   return true;
 }
 
@@ -603,6 +611,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
       Number.MAX_SAFE_INTEGER,
       meta.seats ?? [],
       fullRecordConfig(meta.config),
+      (viewer) => leadsMatch(meta, viewer),
     );
   } catch {
     // Without seats nothing sealed is shown, and no dice of a mined battle.

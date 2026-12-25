@@ -5,10 +5,9 @@ import type {
   IInterventionLedgerRecord,
   InterventionApplyResult,
   InterventionDomain,
-  InterventionProjectionVisibility,
 } from '@/types/interventions';
 
-const defaultUnsupportedReason = (domain: InterventionDomain): string =>
+const unsupportedReason = (domain: InterventionDomain): string =>
   `No intervention ledger implementer registered for domain "${domain}".`;
 
 export class InterventionLedger<TState = unknown> {
@@ -50,7 +49,7 @@ export class InterventionLedger<TState = unknown> {
         causedBy: command.causedBy,
         supersedes: command.supersedes,
         conflicts: [],
-        reason: defaultUnsupportedReason(command.domain),
+        reason: unsupportedReason(command.domain),
       };
     }
 
@@ -86,7 +85,7 @@ export class InterventionLedger<TState = unknown> {
         status: 'unsupported',
         domain: record.domain,
         kind: record.kind,
-        reason: defaultUnsupportedReason(record.domain),
+        reason: unsupportedReason(record.domain),
         state,
       };
     }
@@ -97,22 +96,6 @@ export class InterventionLedger<TState = unknown> {
       record,
       state: implementer.apply(record, state),
     };
-  }
-
-  project<TProjection = unknown>(
-    record: IInterventionLedgerRecord,
-    visibility: InterventionProjectionVisibility,
-  ): TProjection {
-    const implementer = this.implementers.get(record.domain);
-    if (visibility === 'public') {
-      return (
-        implementer ? implementer.projectPublic(record) : record.publicEffect
-      ) as TProjection;
-    }
-
-    return (
-      implementer ? implementer.projectPrivate(record) : record.privateMetadata
-    ) as TProjection;
   }
 
   getRecords(): readonly IInterventionLedgerRecord[] {

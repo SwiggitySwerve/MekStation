@@ -93,12 +93,6 @@ export function createGmCombatInterventionImplementer(): IInterventionLedgerImpl
         projectCombatEffectsForRecord(record as CombatRecord),
       );
     },
-    projectPublic(record): IGmCombatPublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
-    },
   };
 }
 

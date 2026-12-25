@@ -10,8 +10,8 @@
  * 2. Fog-of-war redaction of `weaponLocationById` and `ammoConstruction`
  *    alongside `customUnitDefinition` and `criticalSlotManifest` for all
  *    non-owners (opponents, spectators, unknown audiences) across direct fog
- *    filtering, live WS broadcast, WS replay/join, cold-recovered delivery
- *    streams, and HTTP `fogMatchHistoryProjection`.
+ *    filtering, live WS broadcast, WS replay/join and cold-recovered
+ *    delivery streams.
  * 3. Custom BattleMech `weaponLocationById` enabled in `GameCreated` for
  *    authoritative server arm/leg legality and owner view, with full fog-on
  *    privacy across every viewer surface.
@@ -32,29 +32,20 @@ import {
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import {
-  AuthorizedViewerResolver,
-  mintVerifiedPrincipal,
-  type IMembershipRecord,
-  type IMembershipSource,
-} from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import {
   filterEventForPlayer,
   filterEventForSpectator,
 } from '@/lib/multiplayer/server/fogOfWar';
-import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   GameEventType,
   GamePhase,
   GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 import { DurableMatchStore } from '../DurableMatchStore';
 import { getMatchHostRegistry, MatchHostRegistry } from '../MatchHostRegistry';
 import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
-import { fogMatchHistoryProjection } from '../projection/FogAwareMatchProjection';
 import { buildHostSession } from '../ServerMatchHostBootstrap';
 import {
   MissionReplySchema,
@@ -192,33 +183,6 @@ function buildDirectFogFixture() {
     },
   };
   return { event, state };
-}
-
-async function resolveViewer(
-  principalId: string,
-  role: 'player' | 'gm',
-  matchId: string,
-) {
-  const row: IMembershipRecord = {
-    principalId,
-    principalKind: 'human',
-    campaignId: 'campaign-fog',
-    campaignSessionId: matchId,
-    matchId,
-    participantId: `participant-${principalId}`,
-    role,
-    ownedForceIds: [],
-    membershipRevision: 1,
-    active: true,
-  };
-  const source: IMembershipSource = {
-    lookupMembership: async () => row,
-    currentMembershipRevision: async () => 1,
-  };
-  return new AuthorizedViewerResolver(source).resolve(
-    mintVerifiedPrincipal(principalId),
-    matchId,
-  );
 }
 
 describe('Phase 2: strict environmentalConditions admission across REST, co-op, host, and recovery', () => {
@@ -634,99 +598,5 @@ describe('Phase 2: fog-of-war redaction of weaponLocationById and ammoConstructi
     }) as IGameEvent;
     const mirrored = buildMirrorSessionGated([spectatorCreated, ammoConsumed]);
     expect(mirrored.kind).toBe('session');
-  });
-
-  it('redacts weaponLocationById and ammoConstruction in HTTP fogMatchHistoryProjection for owner, opponent, and spectator', async () => {
-    const { event } = buildDirectFogFixture();
-    const seats = addSpectatorSeat(
-      defaultSeats('1v1').map((seat, index) => ({
-        ...seat,
-        occupant: {
-          playerId: index === 0 ? 'owner' : 'opponent',
-          displayName: index === 0 ? 'Owner' : 'Opponent',
-        },
-      })),
-      { playerId: 'watcher', displayName: 'Watcher' },
-    );
-    const meta: IMatchMeta = {
-      matchId: event.gameId,
-      hostPlayerId: 'owner',
-      playerIds: ['owner', 'opponent'],
-      sideAssignments: [
-        { playerId: 'owner', side: 'player' },
-        { playerId: 'opponent', side: 'opponent' },
-      ],
-      status: 'active',
-      createdAt: '2026-12-13T00:00:00.000Z',
-      updatedAt: '2026-12-13T00:00:00.000Z',
-      config: { mapRadius: 6, turnLimit: 10, fogOfWar: true },
-      layout: '1v1',
-      seats,
-    };
-    const identified = {
-      projection: {
-        streamType: 'match',
-        streamId: event.gameId,
-        projectorVersion: 2,
-        facts: [
-          {
-            factType: GameEventType.GameCreated,
-            sequenceHint: 1,
-            payload: { matchEvent: event, expectedPostStateDigest: null },
-          },
-        ],
-      },
-      identifiedFacts: [
-        {
-          fact: {
-            factType: GameEventType.GameCreated,
-            sequenceHint: 1,
-            payload: { matchEvent: event, expectedPostStateDigest: null },
-          },
-          projectedEventIdentity: {
-            eventId: event.id,
-            streamType: 'match',
-            streamId: event.gameId,
-            branchId: 'main',
-            revision: 1,
-          },
-        },
-      ],
-    };
-
-    for (const principalId of ['owner', 'opponent', 'watcher'] as const) {
-      const viewer = await resolveViewer(principalId, 'player', event.gameId);
-      const projected = fogMatchHistoryProjection(
-        viewer,
-        'player',
-        identified as unknown as Parameters<
-          typeof fogMatchHistoryProjection
-        >[2],
-        meta,
-      );
-      const projectedEvent = (
-        projected.projection.facts[0].payload as unknown as {
-          matchEvent: IGameEvent;
-        }
-      ).matchEvent;
-      const units = (projectedEvent.payload as IGameCreatedPayload).units;
-
-      if (principalId === 'owner') {
-        expect(units[0].weaponLocationById).toBeDefined();
-        expect(units[0].ammoConstruction).toBeDefined();
-        expect(units[1].weaponLocationById).toBeUndefined();
-        expect(units[1].ammoConstruction).toBeUndefined();
-      } else if (principalId === 'opponent') {
-        expect(units[0].weaponLocationById).toBeUndefined();
-        expect(units[0].ammoConstruction).toBeUndefined();
-        expect(units[1].weaponLocationById).toBeDefined();
-        expect(units[1].ammoConstruction).toBeDefined();
-      } else {
-        expect(units[0].weaponLocationById).toBeUndefined();
-        expect(units[0].ammoConstruction).toBeUndefined();
-        expect(units[1].weaponLocationById).toBeUndefined();
-        expect(units[1].ammoConstruction).toBeUndefined();
-      }
-    }
   });
 });

@@ -254,8 +254,6 @@ function okCoopLaunch(): LaunchCoopMissionResult {
     composition: {
       encounter: { id: 'enc-coop-1' } as IEncounter,
       coopSeats: [],
-      deployingPlayerIds: ['host'],
-      commandHqPlayerIds: [],
     },
   };
 }

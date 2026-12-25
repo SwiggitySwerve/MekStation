@@ -100,6 +100,12 @@ const GLOBAL_PREFIXES = ['config/jest/'];
 // Under GLOBAL_PREFIXES but not a test input: the sequencer's weights only decide
 // which shard runs a file and in what order (see the KEY note above).
 const GLOBAL_EXCLUDED = new Set(['config/jest/test-durations.json']);
+/** Whether a change of this file empties the cache: it is in every test's key. */
+const inEveryKey = (file) =>
+  GLOBAL_FILES.includes(file) ||
+  (GLOBAL_PREFIXES.some((prefix) => file.startsWith(prefix)) &&
+    !GLOBAL_EXCLUDED.has(file) &&
+    file !== SKIP_LIST);
 // The jest-dom skip list and the one setup file that reads it, for the path of the
 // running test only. Keyed per file (see the KEY note above): most pull requests
 // that add a test edit the list, and each such edit used to run every test again.
@@ -1570,6 +1576,7 @@ module.exports = {
   createJestExecutor,
   createKeyer,
   createStore,
+  inEveryKey,
   jestArgs,
   listTests,
   runCached,

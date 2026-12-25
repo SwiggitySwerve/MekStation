@@ -15,23 +15,12 @@ import {
   departForSystem,
 } from '@/lib/starmap/starmapTravelPreview';
 
-import type { CampaignAffectedFamily } from './GmCampaignAffectedFamilies';
-
-import {
-  CAMPAIGN_ROOT_FIELDS,
-  declareAffectedFamilies,
-} from './GmCampaignAffectedFamilies';
+import { CAMPAIGN_ROOT_FIELDS } from './GmCampaignAffectedFamilies';
 import { rosterChanges } from './GmTimeJumpEffects';
 
 export interface IGmTimeCascadeProjectedEffectResult {
   readonly effect: IGmTimeCascadeProjectedEffect;
   readonly changedStateRefs: readonly string[];
-  /**
-   * The domains this correction affects, named from the closed
-   * vocabulary (task 16.1). Derived from `changedStateRefs`, so the
-   * two cannot disagree about what moved.
-   */
-  readonly affectedFamilies: readonly CampaignAffectedFamily[];
   readonly summary: string;
   readonly conflicts: readonly IGmTimeCascadeInterventionConflictInput[];
 }
@@ -134,7 +123,6 @@ export function buildGmTimeCascadeProjectedEffect(
     });
 
   return {
-    affectedFamilies: declareAffectedFamilies(state.id, changedStateRefs),
     summary,
     changedStateRefs,
     conflicts,

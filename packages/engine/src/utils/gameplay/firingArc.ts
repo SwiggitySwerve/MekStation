@@ -10,8 +10,7 @@
  *   - `firingArc.ts`  (this file, singular): attack-path API.
  *     Handles same-hex + torso-twist shortcuts, returns a `FiringArc`.
  *   - `firingArcs.ts` (plural): low-level geometry + arc utilities
- *     (`determineArc`, `canFireFromArc`, `getArcHitModifier`,
- *     `targetsRearArmor`, `getArcHexes`, `getFront/RearArcDirections`, ...).
+ *     (`determineArc`, `angleOffFacing`, `canFireFromArc`, ...).
  *
  * Arc-boundary convention (decided + documented in `determineArc` — repeated
  * here for callers): front arc wins at the front/side boundary (±60°); rear

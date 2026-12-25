@@ -24,7 +24,6 @@ import {
   createLegDamagePSR,
   createHipActuatorPSR,
   createGyroPSR,
-  createEngineHitPSR,
   createUpperLegActuatorPSR,
   createLowerLegActuatorPSR,
   createFootActuatorPSR,
@@ -146,7 +145,6 @@ describe('PSR factory reasonCode population (PR E)', () => {
         PSRTrigger.HipActuatorDestroyed,
       ],
       ['createGyroPSR', createGyroPSR(ENTITY), PSRTrigger.GyroHit],
-      ['createEngineHitPSR', createEngineHitPSR(ENTITY), PSRTrigger.EngineHit],
       [
         'createUpperLegActuatorPSR',
         createUpperLegActuatorPSR(ENTITY),

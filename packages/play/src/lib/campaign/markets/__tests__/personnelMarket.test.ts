@@ -24,7 +24,6 @@ import {
   addDays,
   generatePersonnelForDay,
   removeExpiredOffers,
-  hirePerson,
   type RandomFn,
 } from '../personnelMarket';
 
@@ -436,34 +435,6 @@ describe('Personnel Market', () => {
       ];
       const result = removeExpiredOffers(offers, '3025-06-15');
       expect(result).toHaveLength(2);
-    });
-  });
-
-  describe('hirePerson', () => {
-    it('should return the offer when found', () => {
-      const offers: IPersonnelMarketOffer[] = [
-        createTestOffer({ id: 'pmo-001' }),
-        createTestOffer({ id: 'pmo-002' }),
-      ];
-      const result = hirePerson('pmo-001', offers);
-      expect(result.hired).not.toBeNull();
-      expect(result.hired!.id).toBe('pmo-001');
-      expect(result.reason).toBeUndefined();
-    });
-
-    it('should return null with reason when not found', () => {
-      const offers: IPersonnelMarketOffer[] = [
-        createTestOffer({ id: 'pmo-001' }),
-      ];
-      const result = hirePerson('nonexistent', offers);
-      expect(result.hired).toBeNull();
-      expect(result.reason).toBeDefined();
-    });
-
-    it('should return null with reason for empty offers', () => {
-      const result = hirePerson('pmo-001', []);
-      expect(result.hired).toBeNull();
-      expect(result.reason).toBeDefined();
     });
   });
 });

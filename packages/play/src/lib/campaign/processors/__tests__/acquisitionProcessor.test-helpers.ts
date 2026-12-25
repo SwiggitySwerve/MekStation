@@ -12,13 +12,9 @@ import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
 
-import { createShoppingList } from '../../acquisition/shoppingList';
 import { addCampaignDays } from '../../campaignCalendar';
 import { DayPhase, _resetDayPipeline } from '../../dayPipeline';
-import {
-  acquisitionProcessor,
-  registerAcquisitionProcessor,
-} from '../acquisitionProcessor';
+import { acquisitionProcessor } from '../acquisitionProcessor';
 
 // =============================================================================
 // Test Helpers
@@ -59,7 +55,7 @@ function createTestCampaign(
 
   return {
     ...campaign,
-    shoppingList: shoppingList || createShoppingList(),
+    shoppingList: shoppingList || { items: [] },
   };
 }
 
@@ -106,7 +102,7 @@ function createInTransitRequest(
 
 describe('acquisitionProcessor', () => {
   it('preserves the legacy missing-items guard without consuming random values', () => {
-    const shoppingList = createShoppingList();
+    const shoppingList = { items: [] };
     Reflect.deleteProperty(shoppingList, 'items');
     const campaign = createTestCampaign({ shoppingList });
     const random = jest.fn(() => 0);
@@ -275,7 +271,7 @@ describe('acquisitionProcessor', () => {
   describe('empty shopping list', () => {
     it('should handle empty shopping list', () => {
       const campaign = createTestCampaign({
-        shoppingList: createShoppingList(),
+        shoppingList: { items: [] },
       });
 
       const result = acquisitionProcessor.process(
@@ -778,24 +774,6 @@ describe('acquisitionProcessor', () => {
         expect(event.description).toBeDefined();
         expect(event.description.length).toBeGreaterThan(0);
       });
-    });
-  });
-
-  // ==========================================================================
-  // Registration
-  // ==========================================================================
-
-  describe('registration', () => {
-    it('should register processor with pipeline', () => {
-      // oxlint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-unsafe-call
-      const pipeline = require('../../dayPipeline').getDayPipeline();
-      registerAcquisitionProcessor();
-
-      // oxlint-disable-next-line @typescript-eslint/no-unsafe-call
-      const processors = pipeline.getProcessors();
-      // oxlint-disable-next-line @typescript-eslint/no-unsafe-call, @typescript-eslint/no-explicit-any
-      const registered = processors.find((p: any) => p.id === 'acquisition');
-      expect(registered).toBeDefined();
     });
   });
 

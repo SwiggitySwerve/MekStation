@@ -9,7 +9,6 @@ export {
   consumeShotAmmo,
   hasAmmoForWeapon,
   getTotalAmmo,
-  getAmmoBinsAtLocation,
   findAvailableAmmoBin,
   selectRandomAmmoBin,
   normalizeAmmoWeaponType,
@@ -30,11 +29,7 @@ export {
   cappedExplosionField,
 } from './ammoTracking/cappedExplosions';
 export { resolveBattleMechAmmoExplosionPilotDamage } from './ammoTracking/pilotDamage';
-export {
-  firesWithoutAmmo,
-  getFireableWeapons,
-  isEnergyWeapon,
-} from './ammoTracking/weapons';
+export { firesWithoutAmmo, isEnergyWeapon } from './ammoTracking/weapons';
 export type {
   CASEProtectionLevel,
   UnitCASEConfig,

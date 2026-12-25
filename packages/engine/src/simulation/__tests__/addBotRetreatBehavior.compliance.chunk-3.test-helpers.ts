@@ -23,16 +23,10 @@
 import { describe, it, expect } from '@jest/globals';
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
-import {
-  DEFAULT_BEHAVIOR,
-  type IAIUnitState,
-  type IBotBehavior,
-  type IWeapon,
-} from '@/simulation/ai/types';
+import { type IAIUnitState, type IWeapon } from '@/simulation/ai/types';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
-  FiringArc,
   GameEventType,
   GamePhase,
   GameSide,
@@ -42,9 +36,6 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
-import { applyDamageApplied } from '@/utils/gameplay/gameState/damageResolution';
-import { applyUnitRetreated } from '@/utils/gameplay/gameState/extendedCombat';
-import { createInitialUnitState } from '@/utils/gameplay/gameState/initialization';
 
 // ---------------------------------------------------------------------------
 // Test fixtures
@@ -60,22 +51,6 @@ const FULL_STRUCTURE = {
   ll: 6,
   rl: 6,
 };
-
-function makeWeapon(overrides: Partial<IWeapon> = {}): IWeapon {
-  return {
-    id: 'w1',
-    name: 'Medium Laser',
-    damage: 5,
-    heat: 3,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    ammoPerTon: -1,
-    destroyed: false,
-    ...overrides,
-  };
-}
 
 function makeAIUnit(
   unitId: string,

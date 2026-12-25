@@ -34,6 +34,11 @@ import {
   EncounterDetailNotFoundState,
   EncounterLoadError,
 } from '@/pages-modules/gameplay/encounters/EncounterDetailPage.sections';
+import {
+  PilotsNotLoadedNotice,
+  usePilotsMissing,
+} from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
+import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -101,11 +106,13 @@ export default function EncounterDetailPage(): React.ReactElement {
     }
   }, [encounterId, isInitialized, validateEncounter]);
 
-  const handleLaunch = useCallback(() => {
+  const handleLaunch = useCallback(async () => {
     if (!encounterId) {
       return;
     }
 
+    // The browser may load the next page anew, which would drop a waiting save.
+    await encounterEditsStored(encounterId);
     void router.push(
       buildEncounterPreBattleHref(encounterId, { campaignId, missionId }),
     );
@@ -174,6 +181,7 @@ export default function EncounterDetailPage(): React.ReactElement {
   const opponentForce = useMemo(() => {
     return findForceById(forces, encounter?.opponentForce?.forceId);
   }, [encounter, forces]);
+  const pilotsMissing = usePilotsMissing(playerForce, opponentForce);
   const clearQuickResolveResult = useCallback(
     () => setQuickResolveResult(null),
     [],
@@ -233,7 +241,7 @@ export default function EncounterDetailPage(): React.ReactElement {
           isPreparingBattle={quickResolve.isPreparingBattle}
           isBattleLocked={isBattleLocked}
           onOpenQuickResolve={quickResolve.openQuickResolveModal}
-          onLaunch={handleLaunch}
+          onLaunch={() => void handleLaunch()}
           onCopy={() => void handleCopy()}
         />
       }
@@ -244,6 +252,9 @@ export default function EncounterDetailPage(): React.ReactElement {
         routeCampaignId={campaignId}
         routeMissionId={missionId}
       />
+      {!isBattleLocked && pilotsMissing && (
+        <PilotsNotLoadedNotice className="mb-6" />
+      )}
       {!isHostedMission && (
         <EncounterDetailBody
           encounter={encounter}

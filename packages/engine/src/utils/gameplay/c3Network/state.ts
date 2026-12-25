@@ -1,5 +1,3 @@
-import type { IHexCoordinate } from '@/types/gameplay';
-
 import type { IC3Network, IC3NetworkState, IC3NetworkUnit } from './types';
 
 /**
@@ -72,24 +70,6 @@ export function c3CompanyHead(network: IC3Network): string | undefined {
 }
 
 /**
- * Update a unit's position within its network.
- */
-export function updateC3UnitPosition(
-  state: IC3NetworkState,
-  entityId: string,
-  newPosition: IHexCoordinate,
-): IC3NetworkState {
-  return {
-    networks: state.networks.map((network) => ({
-      ...network,
-      members: network.members.map((m) =>
-        m.entityId === entityId ? { ...m, position: newPosition } : m,
-      ),
-    })),
-  };
-}
-
-/**
  * Update a unit's ECM disruption status.
  * Called after resolving ECM via {@link resolveECMStatus} from electronicWarfare.ts.
  */
@@ -103,24 +83,6 @@ export function updateC3UnitECMStatus(
       ...network,
       members: network.members.map((m) =>
         m.entityId === entityId ? { ...m, ecmDisrupted } : m,
-      ),
-    })),
-  };
-}
-
-/**
- * Update a unit's current C3 participation status.
- */
-export function updateC3UnitOperationalStatus(
-  state: IC3NetworkState,
-  entityId: string,
-  operational: boolean,
-): IC3NetworkState {
-  return {
-    networks: state.networks.map((network) => ({
-      ...network,
-      members: network.members.map((m) =>
-        m.entityId === entityId ? { ...m, operational } : m,
       ),
     })),
   };

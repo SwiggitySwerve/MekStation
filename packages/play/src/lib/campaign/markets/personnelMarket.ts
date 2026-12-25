@@ -366,15 +366,3 @@ export function removeExpiredOffers(
 ): IPersonnelMarketOffer[] {
   return offers.filter((offer) => offer.expirationDate >= currentDate);
 }
-
-/** Finds and returns an offer by ID for hiring. */
-export function hirePerson(
-  offerId: string,
-  offers: readonly IPersonnelMarketOffer[],
-): { hired: IPersonnelMarketOffer | null; reason?: string } {
-  const offer = offers.find((o) => o.id === offerId);
-  if (!offer) {
-    return { hired: null, reason: 'Offer not found' };
-  }
-  return { hired: offer };
-}

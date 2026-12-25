@@ -373,9 +373,6 @@ export function applySalvage(
  * or freshly added during the same tick). On a normal advancement,
  * salvage receives an empty queue. The intended source is therefore
  * `recentlyAppliedOutcomes` — see Wave 4 follow-up.
- *
- * For the MVP path that *exercises* the wiring, callers stash the
- * outcomes onto an opt-in `salvagePendingOutcomes` field.
  */
 export const salvageProcessor: IDayProcessor = {
   id: 'salvage',
@@ -388,25 +385,14 @@ export const salvageProcessor: IDayProcessor = {
   process(campaign: ICampaign): IDayProcessorResult {
     const extended = campaign as ICampaignWithSalvageState;
 
-    // Three sources for outcomes the processor should consider:
+    // Two sources for outcomes the processor should consider:
     //   - `recentlyAppliedOutcomes` — populated by `postBattleProcessor`
     //     as it drains the queue (Wave 5 staging field, primary source).
     //   - any `pendingBattleOutcomes` still on the queue (defensive — if
     //     postBattle didn't run for some reason).
-    //   - any outcomes on the optional `salvagePendingOutcomes` field
-    //     (Wave 4-style direct injection).
     const queue: readonly ICombatOutcome[] = [
-      ...((
-        extended as ICampaignWithSalvageState & {
-          readonly recentlyAppliedOutcomes?: readonly ICombatOutcome[];
-        }
-      ).recentlyAppliedOutcomes ?? []),
+      ...(extended.recentlyAppliedOutcomes ?? []),
       ...(extended.pendingBattleOutcomes ?? []),
-      ...((
-        extended as ICampaignWithSalvageState & {
-          readonly salvagePendingOutcomes?: readonly ICombatOutcome[];
-        }
-      ).salvagePendingOutcomes ?? []),
     ];
 
     if (queue.length === 0) {

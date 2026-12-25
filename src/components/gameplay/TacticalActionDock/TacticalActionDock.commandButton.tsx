@@ -60,8 +60,6 @@ const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   'movement.activate-supercharger': 'flame',
   'movement.altitudeUp': 'arrow-up',
   'movement.altitudeDown': 'arrow-down',
-  'movement.infantryMount': 'panel-right-open',
-  'movement.infantryDismount': 'panel-right-close',
   'movement.convert.mek': 'mech',
   'movement.convert.airmek': 'chevron-up',
   'movement.convert.fighter': 'play',

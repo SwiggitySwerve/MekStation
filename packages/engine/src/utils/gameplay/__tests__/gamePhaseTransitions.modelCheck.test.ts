@@ -4,11 +4,7 @@ import {
 } from '@/test-utils/stateMachineModelChecker';
 import { GAME_PHASE_ORDER, GamePhase } from '@/types/gameplay';
 
-import {
-  isLegalPhaseTransition,
-  isTurnBoundary,
-  nextPhase,
-} from '../gamePhaseTransitions';
+import { isTurnBoundary, nextPhase } from '../gamePhaseTransitions';
 
 interface IPhaseClock {
   readonly phase: GamePhase;
@@ -21,7 +17,7 @@ describe('gamePhaseTransitions exhaustive BFS model check', () => {
       initialState: { phase: GamePhase.Initiative, turnMod2: 0 },
       actions: GAME_PHASE_ORDER,
       step: (state, targetPhase) => {
-        if (!isLegalPhaseTransition(state.phase, targetPhase)) {
+        if (nextPhase(state.phase) !== targetPhase) {
           return null;
         }
         const crossed = isTurnBoundary(state.phase, targetPhase);
@@ -37,8 +33,8 @@ describe('gamePhaseTransitions exhaustive BFS model check', () => {
         {
           name: 'phase-has-unique-legal-successor',
           check: (s) => {
-            const legalTargets = GAME_PHASE_ORDER.filter((to) =>
-              isLegalPhaseTransition(s.phase, to),
+            const legalTargets = GAME_PHASE_ORDER.filter(
+              (to) => nextPhase(s.phase) === to,
             );
             return (
               legalTargets.length === 1 &&

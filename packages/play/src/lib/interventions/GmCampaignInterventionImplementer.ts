@@ -113,12 +113,6 @@ export function createGmCampaignInterventionImplementer(
         projectCampaignEffectsForRecord(record as CampaignRecord),
       );
     },
-    projectPublic(record): IGmCampaignPublicEffect {
-      return record.publicEffect;
-    },
-    projectPrivate(record): IGmPrivateMetadata {
-      return record.privateMetadata;
-    },
   };
 }
 

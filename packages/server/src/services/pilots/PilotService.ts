@@ -13,6 +13,7 @@ import {
 import { canTransitionPilotStatus } from '@/services/pilots/pilotStatus';
 import {
   type IPilot,
+  type IPilotWithHistory,
   type IPilotAbilityDesignation,
   type ICreatePilotOptions,
   type IPilotIdentity,
@@ -129,7 +130,7 @@ export class PilotService implements IPilotService {
   deletePilot = (id: string): IPilotOperationResult => {
     return this.repo.delete(id);
   };
-  getPilot = (id: string): IPilot | null => {
+  getPilot = (id: string): IPilotWithHistory | null => {
     return this.repo.getById(id);
   };
   listPilots = (): readonly IPilot[] => {

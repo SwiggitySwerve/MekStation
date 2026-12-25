@@ -53,17 +53,13 @@ export function clearEncounterCascadeHook(): void {
 }
 
 /**
- * Internal — called by ForceRepository.deleteForce. Returns true if a hook
- * was registered AND the cascade ran without throwing; returns false if no
- * hook is registered (so the caller can fall back to legacy non-cascade
- * behavior, e.g. during cold-start before the encounter module is loaded).
+ * Internal — called by ForceRepository.deleteForce. Runs the registered hook;
+ * with no hook registered it does nothing.
  *
  * If the hook throws, the exception propagates so the surrounding SQLite
  * transaction rolls back. Callers SHALL NOT swallow the exception — that
  * would defeat the rollback contract.
  */
-export function invokeEncounterCascadeHook(forceId: string): boolean {
-  if (!registeredHook) return false;
-  registeredHook(forceId);
-  return true;
+export function invokeEncounterCascadeHook(forceId: string): void {
+  registeredHook?.(forceId);
 }

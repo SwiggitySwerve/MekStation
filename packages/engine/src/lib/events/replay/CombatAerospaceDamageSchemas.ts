@@ -90,6 +90,7 @@ export const aerospaceCombatStateSchema = z
     fuelRemaining: amount,
     fuelRate: z.union([z.literal(1), z.literal(0.5)]).optional(),
     bombCapacity: count.optional(),
+    bombStock: z.object({ he: count, cluster: count }).strict().optional(),
     bombs: z.object({ he: count, cluster: count }).strict().optional(),
     controlRollsFailed: count,
     outOfControl: z.boolean().optional(),

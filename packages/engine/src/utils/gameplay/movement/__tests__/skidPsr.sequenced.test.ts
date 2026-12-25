@@ -13,10 +13,8 @@
  * - `megamek/src/megamek/common/Hex.java:528-534`: `hasPavement` includes a
  *   bridge, and `MoveStep.java:1122-1127` makes a step in that hex a pavement
  *   step.
- *
- * MekStation keeps its user-requested check for a turn that ends the move
- * (MegaMek rolls only when the unit then leaves the hex,
- * `Entity.java:9508`).
+ * - `megamek/src/megamek/common/units/Entity.java:9512` (`isMoveAndTurn`): a
+ *   turn skids only when the unit then leaves the hex, in every battle.
  */
 
 import { describe, expect, it } from '@jest/globals';
@@ -38,6 +36,7 @@ import {
 const A = { q: 0, r: 0 };
 const B = { q: 1, r: 0 };
 const C = { q: 2, r: 0 };
+const D = { q: 3, r: 0 };
 
 const PAVEMENT = JSON.stringify([{ type: TerrainType.Pavement, level: 1 }]);
 const BRIDGE = JSON.stringify([{ type: TerrainType.Bridge, level: 1 }]);
@@ -102,13 +101,16 @@ describe('planSkiddingPSRs in sequenced-turn battles', () => {
     expect(skids({ terrain, steps, sequenced: false })).toHaveLength(2);
   });
 
-  it('keeps the final-facing check, once, for a three-hexside turn that ends the move', () => {
-    const steps = [forward(0, A, B), turn(1, B), turn(2, B), turn(3, B)];
+  it('does not skid on a turn that ends the move', () => {
+    const steps = [forward(0, A, B), turn(1, B), turn(2, B)];
     const terrain = { [coordToKey(B)]: PAVEMENT };
 
-    expect(skids({ terrain, steps, sequenced: true })).toEqual([
-      { at: B, source: 'movement-step:3', modifier: -1 },
-    ]);
+    expect(skids({ terrain, steps, sequenced: true })).toEqual([]);
+    expect(skids({ terrain, steps, sequenced: false })).toEqual([]);
+    // One more hex and the same turns are rolled for.
+    expect(
+      skids({ terrain, steps: [...steps, forward(3, B, C)], sequenced: true }),
+    ).toHaveLength(1);
   });
 
   it('keeps a check for each turn that movement separates', () => {
@@ -118,6 +120,7 @@ describe('planSkiddingPSRs in sequenced-turn battles', () => {
       forward(2, B, C),
       turn(3, C),
       turn(4, C),
+      forward(5, C, D),
     ];
     const terrain = { [coordToKey(B)]: PAVEMENT, [coordToKey(C)]: PAVEMENT };
 

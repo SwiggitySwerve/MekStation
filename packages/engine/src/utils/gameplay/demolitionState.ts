@@ -79,14 +79,18 @@ export function chargesAfterFire(
   };
 }
 
-/** A unit at work on a charge neither moves nor fights (Infantry.java:460). */
+/**
+ * A unit at work on a charge neither moves nor fights (Infantry.java:460).
+ * The other side does not know of the work, so it reads what the phase's
+ * opening recorded.
+ */
 export function demolitionSitsOutPhase(
-  unit: Pick<IUnitGameState, 'layingCharges'>,
+  unit: Pick<IUnitGameState, 'layingCharges' | 'sitsOutPhase'>,
   phase: GamePhase | undefined,
 ): boolean {
   return (
-    unit.layingCharges !== undefined &&
-    (phase === GamePhase.Movement || phase === GamePhase.PhysicalAttack)
+    (phase === GamePhase.Movement || phase === GamePhase.PhysicalAttack) &&
+    (unit.layingCharges !== undefined || unit.sitsOutPhase === phase)
   );
 }
 

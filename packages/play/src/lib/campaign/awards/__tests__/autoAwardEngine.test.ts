@@ -15,7 +15,6 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
-import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,
@@ -50,24 +49,6 @@ function makeEntry(
     primaryRole: CampaignPersonnelRole.PILOT,
     rankIndex: 0,
     ...overrides,
-  };
-}
-
-/**
- * Builds a minimal IPilot vault entry for the store.
- */
-function makeVaultPilot(id: string): IPilot {
-  return {
-    id,
-    name: 'Test Pilot',
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery: 4, piloting: 5 },
-    wounds: 0,
-    abilities: [],
-    awards: [],
-    createdAt: '3000-01-01T00:00:00Z',
-    updatedAt: '3025-06-15T00:00:00Z',
   };
 }
 

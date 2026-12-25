@@ -4,6 +4,7 @@ import type { IEligibilityContext } from './eligibilityContext';
 
 import { swarmHostId } from '../battlearmor/swarm';
 import { chainWhipInputFields } from '../chainWhipHold';
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import { paysForSpotting } from '../designatorMarkers';
 import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
@@ -157,17 +158,8 @@ export function buildEligibilityBaseInput(options: {
   readonly targetDistance: number;
 }): EligibilityBaseInput {
   const { attacker, context, target, targetDistance } = options;
-  const componentDamage = attacker.componentDamage ?? {
-    engineHits: 0,
-    gyroHits: 0,
-    sensorHits: 0,
-    lifeSupport: 0,
-    cockpitHit: false,
-    actuators: {},
-    weaponsDestroyed: [],
-    heatSinksDestroyed: 0,
-    jumpJetsDestroyed: 0,
-  };
+  const componentDamage =
+    attacker.componentDamage ?? buildDefaultComponentDamageState();
 
   const baseInput = {
     attackerId: attacker.id,

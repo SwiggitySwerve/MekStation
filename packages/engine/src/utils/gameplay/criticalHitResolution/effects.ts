@@ -90,8 +90,4 @@ export function applyCriticalHitEffect(
   };
 }
 
-export {
-  getActuatorToHitModifier,
-  actuatorPreventsAttack,
-  actuatorHalvesDamage,
-} from './actuatorEffects';
+export { getActuatorToHitModifier } from './actuatorEffects';

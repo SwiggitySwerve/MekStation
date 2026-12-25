@@ -114,51 +114,26 @@ describe('movementCommands', () => {
     });
   });
 
-  it('adds infantry mount-state controls only for infantry mount profiles', () => {
-    const infantryCtx = makeCtx({
-      activeUnitProne: false,
-      movementCapability: {
-        walkMP: 3,
-        runMP: 5,
-        jumpMP: 0,
-        unitHeight: 1,
-        unitHeightProfile: { kind: 'infantry_mount', mountedHeight: 1 },
-      },
-    });
-    const infantryCommands = buildMovementCommands(infantryCtx);
-    const mount = infantryCommands.find(
-      (c) => c.id === 'movement.infantryMount',
-    )!;
-    const dismount = infantryCommands.find(
-      (c) => c.id === 'movement.infantryDismount',
-    )!;
-
-    expect(infantryCommands.map((command) => command.id)).toEqual(
-      expect.arrayContaining([
-        'movement.infantryMount',
-        'movement.infantryDismount',
-      ]),
-    );
-    expect(mount.availability(makeCtx())).toEqual({
-      available: false,
-      reason: 'Unit has no infantry mount profile.',
-    });
-    expect(
-      mount.availability(
+  it('gives beast-mounted infantry the orders of any infantry, none to mount or dismount', () => {
+    const riders = (unitHeightProfile?: {
+      readonly kind: 'infantry_mount';
+      readonly mountedHeight: number;
+    }) =>
+      buildMovementCommands(
         makeCtx({
           activeUnitProne: false,
-          activeUnitInfantryMounted: false,
-          movementCapability: infantryCtx.movementCapability,
+          movementCapability: {
+            walkMP: 3,
+            runMP: 5,
+            jumpMP: 0,
+            unitHeight: 1,
+            unitHeightProfile,
+          },
         }),
-      ),
-    ).toEqual({ available: true });
-    expect(dismount.availability(infantryCtx)).toEqual({ available: true });
-    expect(dismount.commit(infantryCtx)).toEqual({
-      actionId: 'runtime-movement-state',
-      payload: {
-        source: 'infantry_mount_action',
-        infantryMounted: false,
-      },
-    });
+      ).map((command) => command.id);
+
+    expect(riders({ kind: 'infantry_mount', mountedHeight: 1 })).toEqual(
+      riders(),
+    );
   });
 });

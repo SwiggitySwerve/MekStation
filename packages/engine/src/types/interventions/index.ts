@@ -2,7 +2,6 @@ export type {
   GmCascadeApprovalPreparation,
   IGmCascadeApprovalResult,
   IGmCascadeBlockedApproval,
-  IGmCascadeCancellationResult,
   IGmCascadePreparedApproval,
   IGmCascadePreview,
 } from './GmCascadePreviewTypes';
@@ -63,7 +62,6 @@ export type {
 } from './GmInterventionAuthorityTypes';
 
 export type {
-  ActionLedgerProjectionVisibility,
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
   IActionLedgerNormalActionInput,
@@ -81,5 +79,4 @@ export type {
   IInterventionLedgerRecord,
   InterventionApplyResult,
   InterventionDomain,
-  InterventionProjectionVisibility,
 } from './InterventionLedgerTypes';

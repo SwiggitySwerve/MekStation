@@ -7,12 +7,10 @@ import type {
 
 import type { D6Roller } from '../diceTypes';
 import type {
-  IBreakGrappleDisplacementOutcome,
-  IChargeDisplacementOutcome,
   IDfaDisplacementOutcome,
+  IDisplacementOutcome,
   IDisplacementBlockerStepOutDecision,
   IPreferredDisplacementOptions,
-  IPushDisplacementOutcome,
   IValidDisplacementSearchOptions,
 } from './displacementValidationCore';
 
@@ -186,7 +184,7 @@ export function computePushDisplacementOutcome(options: {
   readonly targetId: string;
   readonly targetPosition: IHexCoordinate;
   readonly blockerStepOutDecision?: IDisplacementBlockerStepOutDecision;
-}): IPushDisplacementOutcome {
+}): IDisplacementOutcome {
   const {
     attackerFacing,
     attackerId,
@@ -249,7 +247,7 @@ export function computeChargeDisplacementOutcome(options: {
   readonly targetId: string;
   readonly targetPosition: IHexCoordinate;
   readonly blockerStepOutDecision?: IDisplacementBlockerStepOutDecision;
-}): IChargeDisplacementOutcome {
+}): IDisplacementOutcome {
   const {
     attackerFacing,
     attackerId,
@@ -310,7 +308,7 @@ export function computeBreakGrappleDisplacementOutcome(options: {
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
   readonly attackerIsGrappleAttacker?: boolean;
-}): IBreakGrappleDisplacementOutcome {
+}): IDisplacementOutcome {
   const movedUnitId =
     options.attackerIsGrappleAttacker === true
       ? options.attackerId

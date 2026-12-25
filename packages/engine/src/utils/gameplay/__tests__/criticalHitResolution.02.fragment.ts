@@ -5,8 +5,6 @@ import {
   buildDefaultCriticalSlotManifest,
   applyCriticalHitEffect,
   getActuatorToHitModifier,
-  actuatorPreventsAttack,
-  actuatorHalvesDamage,
 } from './criticalHitResolution.test-helpers';
 
 describe('cockpit critical effects', () => {
@@ -62,7 +60,7 @@ describe('actuator critical effects', () => {
   const manifest = buildDefaultCriticalSlotManifest();
 
   describe('arm actuators', () => {
-    it('shoulder: +4 to-hit, prevents punching', () => {
+    it('shoulder: +4 to-hit', () => {
       const shoulderSlot = manifest.left_arm[0];
       const result = applyCriticalHitEffect(
         shoulderSlot,
@@ -76,10 +74,9 @@ describe('actuator critical effects', () => {
         result.updatedComponentDamage.actuators[ActuatorType.SHOULDER],
       ).toBe(true);
       expect(getActuatorToHitModifier(ActuatorType.SHOULDER)).toBe(4);
-      expect(actuatorPreventsAttack(ActuatorType.SHOULDER, 'punch')).toBe(true);
     });
 
-    it('upper arm: +1 to-hit, halves punch damage', () => {
+    it('upper arm: +1 to-hit', () => {
       const upperArmSlot = manifest.left_arm[1];
       const result = applyCriticalHitEffect(
         upperArmSlot,
@@ -92,10 +89,9 @@ describe('actuator critical effects', () => {
         result.updatedComponentDamage.actuators[ActuatorType.UPPER_ARM],
       ).toBe(true);
       expect(getActuatorToHitModifier(ActuatorType.UPPER_ARM)).toBe(1);
-      expect(actuatorHalvesDamage(ActuatorType.UPPER_ARM, 'punch')).toBe(true);
     });
 
-    it('lower arm: +1 to-hit, halves punch damage', () => {
+    it('lower arm: +1 to-hit', () => {
       const lowerArmSlot = manifest.left_arm[2];
       const result = applyCriticalHitEffect(
         lowerArmSlot,
@@ -108,7 +104,6 @@ describe('actuator critical effects', () => {
         result.updatedComponentDamage.actuators[ActuatorType.LOWER_ARM],
       ).toBe(true);
       expect(getActuatorToHitModifier(ActuatorType.LOWER_ARM)).toBe(1);
-      expect(actuatorHalvesDamage(ActuatorType.LOWER_ARM, 'punch')).toBe(true);
     });
 
     it('hand: +1 to-hit', () => {
@@ -128,7 +123,7 @@ describe('actuator critical effects', () => {
   });
 
   describe('leg actuators', () => {
-    it('hip: prevents kicking, triggers PSR', () => {
+    it('hip: triggers PSR', () => {
       const hipSlot = manifest.left_leg[0];
       const result = applyCriticalHitEffect(
         hipSlot,
@@ -140,13 +135,12 @@ describe('actuator critical effects', () => {
       expect(result.updatedComponentDamage.actuators[ActuatorType.HIP]).toBe(
         true,
       );
-      expect(actuatorPreventsAttack(ActuatorType.HIP, 'kick')).toBe(true);
 
       const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
       expect(psrEvent).toBeDefined();
     });
 
-    it('upper leg: +2 kick to-hit, halves kick damage, triggers PSR', () => {
+    it('upper leg: +2 kick to-hit, triggers PSR', () => {
       const upperLegSlot = manifest.left_leg[1];
       const result = applyCriticalHitEffect(
         upperLegSlot,
@@ -164,13 +158,12 @@ describe('actuator critical effects', () => {
         ],
       ).toBe(true);
       expect(getActuatorToHitModifier(ActuatorType.UPPER_LEG)).toBe(2);
-      expect(actuatorHalvesDamage(ActuatorType.UPPER_LEG, 'kick')).toBe(true);
 
       const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
       expect(psrEvent).toBeDefined();
     });
 
-    it('lower leg: +2 kick to-hit, halves kick damage, triggers PSR', () => {
+    it('lower leg: +2 kick to-hit, triggers PSR', () => {
       const lowerLegSlot = manifest.left_leg[2];
       const result = applyCriticalHitEffect(
         lowerLegSlot,
@@ -183,7 +176,6 @@ describe('actuator critical effects', () => {
         result.updatedComponentDamage.actuators[ActuatorType.LOWER_LEG],
       ).toBe(true);
       expect(getActuatorToHitModifier(ActuatorType.LOWER_LEG)).toBe(2);
-      expect(actuatorHalvesDamage(ActuatorType.LOWER_LEG, 'kick')).toBe(true);
 
       const psrEvent = result.events.find((e) => e.type === 'psr_triggered');
       expect(psrEvent).toBeDefined();

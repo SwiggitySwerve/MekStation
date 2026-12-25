@@ -1,19 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 
 import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
-import type {
-  ICombatRangeHex,
-  IGameSession,
-  IWeaponStatus,
-} from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
-import {
-  attackerStateForSelected,
-  combatProjectionForAttackTarget,
-  forecastOptionsForAttackPlan,
-  rangeToAttackTarget,
-  targetStateForAttackPlan,
-} from '@/lib/battle-session/planning/combatPlan';
+import { forecastOptionsForAttackPlan } from '@/lib/battle-session/planning/combatPlan';
 import {
   Facing,
   GamePhase,
@@ -21,25 +11,12 @@ import {
   GameStatus,
   LockState,
   MovementType,
-  RangeBracket,
 } from '@/types/gameplay';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
-import { createHexGrid } from '@/utils/gameplay/hexGrid';
-
-const mediumLaserStatus: IWeaponStatus = {
-  id: 'med-laser-1',
-  name: 'Medium Laser',
-  location: 'Right Arm',
-  destroyed: false,
-  firedThisTurn: false,
-  heat: 3,
-  damage: 5,
-  ranges: {
-    short: 3,
-    medium: 6,
-    long: 9,
-  },
-};
+import {
+  buildWeaponAttackAttackerToHitState,
+  buildWeaponAttackTargetToHitState,
+} from '@/utils/gameplay/toHit/stateHydration';
 
 function makeUnitState(
   id: string,
@@ -130,46 +107,6 @@ function selectedFromSession(session: IGameSession): ISelectedUnitProjection {
   };
 }
 
-describe('combatProjectionForAttackTarget', () => {
-  it('uses supplied combat projection lookup before deriving a fallback', () => {
-    const lookupProjection = {
-      distance: 8,
-      rangeBracket: RangeBracket.Long,
-    } as ICombatRangeHex;
-
-    const input = {
-      selected: null,
-      targetUnitId: 'target',
-      session: null,
-      grid: null,
-      unitWeaponStatuses: [],
-      combatProjectionByTargetId: { target: lookupProjection },
-    };
-
-    expect(combatProjectionForAttackTarget(input)).toBe(lookupProjection);
-    expect(rangeToAttackTarget(input)).toBe(8);
-  });
-
-  it('derives the target range through the combat projection fallback', () => {
-    const session = makeSession();
-    const projection = combatProjectionForAttackTarget({
-      selected: selectedFromSession(session),
-      targetUnitId: 'target',
-      session,
-      grid: createHexGrid({ radius: 4 }),
-      unitWeaponStatuses: [mediumLaserStatus],
-      selectedWeaponIds: ['med-laser-1'],
-    });
-
-    expect(projection).toMatchObject({
-      distance: 2,
-      rangeBracket: RangeBracket.Short,
-      hasTarget: true,
-      targetUnitIds: ['target'],
-    });
-  });
-});
-
 describe('to-hit forecast state hydration', () => {
   it('builds modal attacker and target state with the shared engine builders', () => {
     const session = makeSession();
@@ -190,11 +127,16 @@ describe('to-hit forecast state hydration', () => {
     };
     const selected = selectedFromSession(session);
 
-    const attackerState = attackerStateForSelected(selected, {
-      weaponId: 'semi-guided-lrm-15',
-      weaponName: 'Semi-Guided LRM-15',
-    });
-    const targetState = targetStateForAttackPlan('target', session, true);
+    const attackerState = buildWeaponAttackAttackerToHitState(
+      selected.state,
+      selected.unit.gunnery,
+      { id: 'semi-guided-lrm-15', name: 'Semi-Guided LRM-15' },
+      undefined,
+    );
+    const targetState = buildWeaponAttackTargetToHitState(
+      session.currentState.units.target,
+      true,
+    );
     const forecastOptions = forecastOptionsForAttackPlan({
       isIndirectFire: true,
       indirectFirePenalty: 1,

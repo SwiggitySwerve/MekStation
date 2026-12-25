@@ -1,31 +1,14 @@
 import {
   GameEventType,
   GamePhase,
-  GameStatus,
   GameSide,
-  LockState,
-  Facing,
-  MovementType,
   type IGameEvent,
   type IGameUnit,
-  IUnitGameState,
   type IGameConfig,
   type IGameState,
   type IGameCreatedPayload,
-  IGameStartedPayload,
-  IGameEndedPayload,
-  IPhaseChangedPayload,
-  IInitiativeOrderSetPayload,
-  IInitiativeRolledPayload,
-  IAttacksRevealedPayload,
-  IMovementDeclaredPayload,
-  IDamageAppliedPayload,
-  IDesignatorMarkerAppliedPayload,
-  IHeatPayload,
   type IMinefieldChangedPayload,
-  IPilotHitPayload,
   type IPhysicalAttackResolvedPayload,
-  ISwarmDismountedPayload,
   type IUnitDestroyedPayload,
 } from '@/types/gameplay';
 /**
@@ -33,22 +16,9 @@ import {
  *
  * Tests for event-sourced game state derivation.
  */
-import { UnitType } from '@/types/unit';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
-import {
-  createInitialUnitState,
-  createInitialGameState,
-  applyEvent,
-  deriveState,
-  deriveStateAtSequence,
-  deriveStateAtTurn,
-  getActiveUnits,
-  getUnitsAwaitingAction,
-  allUnitsLocked,
-  isGameOver,
-  checkVictoryConditions,
-} from '../gameState';
+import { createInitialGameState, applyEvent } from '../gameState';
 import { createStateWithUnits } from './gameState.test-helpers';
 
 // =============================================================================
@@ -308,7 +278,3 @@ describe('applyEvent - MinefieldChanged', () => {
     });
   });
 });
-
-// =============================================================================
-// applyEvent Tests - SwarmDismounted
-// =============================================================================

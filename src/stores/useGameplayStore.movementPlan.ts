@@ -367,7 +367,7 @@ export function goProneActiveUnitLogic(get: GetFn, set: SetFn): void {
 
 /**
  * Commit a runtime movement-state change for the selected unit without
- * locking movement. Conversion and infantry mount/dismount controls use this
+ * locking movement. Conversion and altitude controls use this
  * to force the same replayable state event consumed by movement projection and
  * commit validation, then keep the unit selected so the map immediately
  * recomputes the overlay in the new mode.

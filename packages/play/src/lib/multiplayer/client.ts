@@ -128,8 +128,6 @@ export interface IConnectOptions {
   reconnect?: boolean;
   /** Optional cap for consecutive reconnect attempts before terminal close. */
   maxReconnectAttempts?: number;
-  /** Legacy display seed; no longer sent as a SessionJoin resume hint. */
-  lastSeq?: number;
 }
 
 // =============================================================================
@@ -530,6 +528,9 @@ const SERVER_MESSAGE_HANDLERS: Record<
     );
     emit('event', message);
   },
+  OwnPicks: ({ message, emit }) => {
+    emit('event', message);
+  },
   MatchPaused: ({ message, emit }) => {
     emit('event', message);
   },
@@ -568,8 +569,14 @@ const SERVER_MESSAGE_HANDLERS: Record<
   CampaignGrantSnapshot: ({ message, emit }) => {
     emit('event', message);
   },
-  // A bare re-read prompt: no sequence, so nothing to apply or acknowledge.
+  // Bare notices: no sequence, so nothing to apply or acknowledge.
   CampaignRulesChanged: ({ message, emit }) => {
+    emit('event', message);
+  },
+  CampaignForcesChanged: ({ message, emit }) => {
+    emit('event', message);
+  },
+  GameMasterActed: ({ message, emit }) => {
     emit('event', message);
   },
 };
@@ -789,7 +796,7 @@ export function connect(
     appliedIdentityByDelivery: new Map(),
     appliedIdentities: new Map(),
     blockedBySequenceCollision: false,
-    lastSeq: options.lastSeq ?? -1,
+    lastSeq: -1,
     lastAppliedDelivery: -1,
     reconnectAttempt: 0,
     reconnectTimer: null,

@@ -2,7 +2,7 @@
  * Salvage Processor Tests
  *
  * Verifies the day-pipeline-facing processor contract:
- *   - reads outcomes off `pendingBattleOutcomes` / `salvagePendingOutcomes`
+ *   - reads outcomes off `pendingBattleOutcomes`
  *   - persists ISalvageAllocation + ISalvageReport keyed by matchId
  *   - is idempotent on matchId
  *   - emits a `salvage_allocated` event per outcome
