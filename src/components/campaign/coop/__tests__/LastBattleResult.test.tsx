@@ -1,10 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
+import type { ICoopSession } from '@/types/campaign/CoopSession';
 import type {
   IAppliedCombatOutcome,
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
 
+import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import {
@@ -78,10 +81,14 @@ const battle = (
   appliedOn: '3025-01-01T00:00:00.000Z',
 });
 
-function show(outcomes: readonly IAppliedCombatOutcome[]): void {
+function show(
+  outcomes: readonly IAppliedCombatOutcome[],
+  coopSession?: ICoopSession,
+): void {
   const campaign = {
     ...createCampaign('Shared', 'mercenary'),
     recentlyAppliedOutcomes: outcomes,
+    coopSession,
   };
   render(<LastBattleResult campaign={campaign} missionId="raid" />);
 }
@@ -122,4 +129,59 @@ it("tells the mission's last battle and how each of the company's units came bac
 it('draws nothing for a mission without a counted battle', () => {
   show([battle('elsewhere', GameSide.Player, [], 'garrison')]);
   expect(screen.queryByText(/Last Battle/)).not.toBeInTheDocument();
+});
+
+it("puts the reader's own units first, as the battle's match names them", async () => {
+  storeCoopCampaignToken({
+    matchId: 'session',
+    wireToken: 'mine',
+    playerId: 'pid_me',
+    displayName: 'Kim',
+  });
+  const asked = jest.fn().mockResolvedValue({
+    json: async () => ({
+      meta: {
+        unitBootstrap: [
+          { unitId: 'theirs', ownerPlayerId: 'pid_other' },
+          { unitId: 'own', ownerPlayerId: 'pid_me' },
+          { unitId: 'enemy' },
+        ],
+      },
+    }),
+  });
+  global.fetch = asked;
+  show(
+    [
+      battle('fought', GameSide.Player, [
+        unit('theirs', UnitFinalStatus.Intact, PilotFinalStatus.Active),
+        unit('own', UnitFinalStatus.Damaged, PilotFinalStatus.Active),
+      ]),
+    ],
+    { mode: 'guest', hostMatchId: 'session' },
+  );
+
+  expect(await screen.findByText('Your Units')).toBeVisible();
+  const [first, second] = screen.getAllByRole('listitem');
+  expect(first).toHaveTextContent('Design of own');
+  expect(second).toHaveTextContent('Design of theirs');
+  expect(asked).toHaveBeenCalledTimes(1);
+  expect(asked).toHaveBeenCalledWith(
+    '/api/multiplayer/matches/fought',
+    expect.objectContaining({ headers: { Authorization: 'Bearer mine' } }),
+  );
+});
+
+it('writes the word of a badge beside its icon after a tap', async () => {
+  show([
+    battle('fought', GameSide.Player, [
+      unit('own', UnitFinalStatus.Destroyed, PilotFinalStatus.Active),
+    ]),
+  ]);
+  const badge = screen.getByRole('button', { name: 'Destroyed' });
+  const shown = '[&_.sr-only]:not-sr-only';
+  expect(badge).not.toHaveClass(shown);
+  await userEvent.click(badge);
+  expect(badge).toHaveClass(shown);
+  await userEvent.click(badge);
+  expect(badge).not.toHaveClass(shown);
 });

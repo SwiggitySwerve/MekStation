@@ -2,7 +2,7 @@
  * How a unit and its pilot came out of a battle, as badges. The post-battle
  * review and a co-op mission's card both show them.
  */
-import React from 'react';
+import React, { useState } from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { LogSign } from '@/components/ui/Log';
@@ -51,6 +51,30 @@ export function designationFor(
   return recordedUnitName(report?.designation ?? unitId);
 }
 
+/**
+ * A badge whose icon stands for a word. A tap writes the word beside the icon
+ * and another takes it away, because a finger cannot hover. The word is the one
+ * the sign holds for screen readers.
+ */
+function SignBadge(
+  props: React.ComponentProps<typeof Badge>,
+): React.ReactElement {
+  const [named, setNamed] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => setNamed(!named)}
+      className={`focus-visible:ring-accent inline-flex cursor-pointer items-center rounded p-0 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-9 ${
+        named
+          ? '[&_.relative]:inline-flex [&_.relative]:items-center [&_.relative]:gap-1 [&_.sr-only]:not-sr-only'
+          : ''
+      }`}
+    >
+      <Badge size="sm" {...props} />
+    </button>
+  );
+}
+
 /** How the unit left the battle, if it did, and the state it ended in. */
 export function UnitEndBadges({
   outcome,
@@ -63,21 +87,16 @@ export function UnitEndBadges({
   return (
     <>
       {exitReason !== null ? (
-        <Badge
-          variant="sky"
-          size="sm"
-          data-testid={`casualty-exit-${delta.unitId}`}
-        >
+        <SignBadge variant="sky" data-testid={`casualty-exit-${delta.unitId}`}>
           <UnitEndSign code={exitReason} word={EXIT_LABEL[exitReason]} />
-        </Badge>
+        </SignBadge>
       ) : null}
-      <Badge
+      <SignBadge
         variant={statusBadgeVariant(delta.finalStatus)}
-        size="sm"
         data-testid={`casualty-status-${delta.unitId}`}
       >
         <UnitEndSign code={delta.finalStatus} />
-      </Badge>
+      </SignBadge>
     </>
   );
 }
@@ -121,8 +140,8 @@ export function PilotStatusBadge({
 }): React.ReactElement {
   const { variant, label } = pilotStatusBadge(status);
   return (
-    <Badge variant={variant} size="sm" data-testid={testId}>
+    <SignBadge variant={variant} data-testid={testId}>
       {label}
-    </Badge>
+    </SignBadge>
   );
 }
