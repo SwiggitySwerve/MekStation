@@ -312,14 +312,10 @@ it('a Baka squad attacks legs only once its one-shot launchers are fired', () =>
   expectReloads(battle);
 });
 
-it.each([
-  [{}, true],
-  [{ isRetreating: true }, false],
-  [{ isWithdrawing: true }, false],
-])(
-  'a computer squad that is %j holds its fire for the legs: %s',
-  (leaving, holds) => {
-    // One that leaves gets no melee order, so holding fire would waste its turn.
+it.each([{}, { isRetreating: true }, { isWithdrawing: true }])(
+  'a computer squad that is %j goes for the legs when it fights',
+  (leaving) => {
+    // Whether one on its way out fights at all is `aiHoldFire.ts`'s to say.
     const { attacker, target } = state(catalogBattle(BOOSTED, 0)).units;
     expect(
       chooseAntiMekOrder({
@@ -330,7 +326,7 @@ it.each([
         gunnery: 4,
         piloting: 5,
       }),
-    ).toEqual(holds ? { targetId: 'target', attackType: 'leg-attack' } : null);
+    ).toEqual({ targetId: 'target', attackType: 'leg-attack' });
   },
 );
 

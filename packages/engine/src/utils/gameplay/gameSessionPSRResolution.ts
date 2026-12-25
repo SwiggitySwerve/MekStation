@@ -2,6 +2,7 @@ import type {
   IComponentDamageState,
   IGameSession,
   IGameUnit,
+  IHexCoordinate,
   IHexGrid,
   IPendingPSR,
   IPSRResolvedPayload,
@@ -11,6 +12,7 @@ import type {
 
 import { entryAt, itemAt } from '@/utils/indexed';
 
+import { buildDefaultComponentDamageState } from './componentDamage';
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { createPSRResolvedEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
@@ -23,7 +25,9 @@ import {
   resolveAllPSRs,
 } from './pilotingSkillRolls';
 import { projectPsrResolutionTarget } from './pilotingSkillRolls/eventTargets';
+import { type IRollGround } from './pilotingSkillRolls/ground';
 import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { appendUnitFall, type IUnitFall } from './unitFall';
 
 /**
@@ -42,6 +46,7 @@ interface IPsrUnitResolutionContext {
   readonly componentDamage: IComponentDamageState;
   readonly d6Roller: D6Roller;
   readonly grid?: IHexGrid;
+  readonly ground: NonNullable<IRollGround>;
   /** Runs after a failed roll is recorded, before the fall or the bog-down. */
   readonly beforeFailure?: (session: IGameSession) => IGameSession;
   /** Read after `beforeFailure`: how this fall differs from the queued check. */
@@ -63,7 +68,7 @@ interface IPsrFallReason {
 
 /**
  * Roll every check the units still owe. `grid` is the live board; without it
- * a fall reads the board the battle recorded.
+ * the roll and the fall read the board the battle recorded.
  */
 export function resolvePendingPSRs(
   session: IGameSession,
@@ -94,8 +99,9 @@ export function resolvePendingPSRs(
 /**
  * Roll the unit's last queued check at once, or those `due`, with the same
  * modifiers and events as `resolvePendingPSRs`. On a failure `beforeFailure` runs after the
- * roll and before what the failure does. A unit that cannot fall rolls
- * nothing and keeps the check queued.
+ * roll and before what the failure does. The ground is that of `hex`, or of the
+ * hex the unit is in. A unit that cannot fall rolls nothing and keeps the check
+ * queued.
  */
 export function resolvePSRNow(
   session: IGameSession,
@@ -103,6 +109,7 @@ export function resolvePSRNow(
     readonly unitId: string;
     readonly d6Roller: D6Roller;
     readonly grid?: IHexGrid;
+    readonly hex?: IHexCoordinate;
     readonly due?: (pending: readonly IPendingPSR[]) => readonly IPendingPSR[];
     readonly beforeFailure?: (session: IGameSession) => IGameSession;
     readonly fallOverride?: () => IFallOverride | undefined;
@@ -119,11 +126,12 @@ export function resolvePSRNow(
     grid,
   );
   if (!context) return session;
-  const { due = (pending) => pending.slice(-1) } = options;
+  const { hex, due = (pending) => pending.slice(-1) } = options;
   const pendingPSRs = due(context.pendingPSRs);
   if (pendingPSRs.length === 0) return session;
   return resolvePendingPsrForUnit(session, {
     ...context,
+    ground: { ...context.ground, hex },
     pendingPSRs,
     beforeFailure,
     fallOverride,
@@ -159,23 +167,10 @@ function createPsrUnitResolutionContext(
     unit,
     pendingPSRs,
     componentDamage:
-      unitState.componentDamage ?? createDefaultComponentDamage(),
+      unitState.componentDamage ?? buildDefaultComponentDamageState(),
     d6Roller,
     grid,
-  };
-}
-
-export function createDefaultComponentDamage(): IComponentDamageState {
-  return {
-    engineHits: 0,
-    gyroHits: 0,
-    sensorHits: 0,
-    lifeSupport: 0,
-    cockpitHit: false,
-    actuators: {},
-    weaponsDestroyed: [],
-    heatSinksDestroyed: 0,
-    jumpJetsDestroyed: 0,
+    ground: { grid: effectiveSessionGrid(session, grid) },
   };
 }
 
@@ -255,7 +250,11 @@ function resolveBatchedPsr(
     componentDamage: context.componentDamage,
     pilotWounds: context.unitState.pilotWounds,
     diceRoller: context.d6Roller,
-    ...buildPsrUnitModifierInputs(context.unitState, context.unit),
+    ...buildPsrUnitModifierInputs(
+      context.unitState,
+      context.ground,
+      context.unit,
+    ),
     optionalRules: session.config.optionalRules,
   });
 

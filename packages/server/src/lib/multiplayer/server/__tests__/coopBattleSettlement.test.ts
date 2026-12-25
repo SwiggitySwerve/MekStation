@@ -23,6 +23,10 @@ import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campa
 import { readSharedRuleSource } from '@/lib/campaign/authority/sharedCampaignRules';
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
 import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
+import {
+  deriveCoopBattleConsequences,
+  reconcileCoopBattle,
+} from '@/lib/campaign/coop/reconcileCoopBattle';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import launchAuthority from '@/pages/api/campaigns/[id]/launch-authority';
@@ -560,6 +564,79 @@ describe('the game master corrects a counted battle', () => {
       body: { error: expect.stringContaining('still being fought') },
     });
     expect(record()).toEqual(fighting);
+  });
+
+  it('takes back the salvage of a lost battle that ended at the same moment', async () => {
+    const SECOND = 'coop-second';
+    const { readCoopMissionOutcome: read } = jest.requireActual<
+      typeof import('../coopMissionOutcome')
+    >('../coopMissionOutcome');
+    /** Won, with one enemy left on the field as salvage. */
+    jest
+      .mocked(readCoopMissionOutcome)
+      .mockImplementation(async (store, meta) => {
+        const fought = await read(store, { ...meta, matchId: missionMatch });
+        if (!fought) return fought;
+        const wreck = fought.unitDeltas.find(
+          ({ side }) => side === GameSide.Opponent,
+        );
+        return {
+          ...fought,
+          matchId: meta.matchId,
+          report: { ...fought.report, winner: GameSide.Player },
+          unitDeltas: fought.unitDeltas.map((delta) =>
+            delta === wreck
+              ? {
+                  ...delta,
+                  destroyed: true,
+                  finalStatus: UnitFinalStatus.Destroyed,
+                }
+              : delta,
+          ),
+        };
+      });
+    // The second battle's salvage is logged before the first battle counts.
+    const settled = jest.mocked(readCoopMissionOutcome);
+    const whole = settled.getMockImplementation()!;
+    let logged = false;
+    settled.mockImplementation(async (store, meta) => {
+      const outcome = await whole(store, meta);
+      if (outcome && !logged) {
+        logged = true;
+        await reconcileCoopBattle(
+          fixture.entry.host,
+          deriveCoopBattleConsequences({
+            outcome: { ...outcome, matchId: SECOND },
+            campaignId: fixture.entry.campaignId,
+            playerSide: GameSide.Player,
+            missionPayout: 0,
+            designations: {},
+          }),
+        );
+      }
+      return outcome;
+    });
+    await finish();
+    expect(record().body.processedBattleIds).toEqual([missionMatch]);
+    const meta = await fixture.store.getMatchMeta(missionMatch);
+    expect(
+      await settleCoopMission(fixture.store, { ...meta, matchId: SECOND }),
+    ).toBe(true);
+    expect(record().body.processedBattleIds).toEqual([missionMatch, SECOND]);
+    const both = salvagePool();
+    expect(both).toBeGreaterThan(0);
+
+    const { version } = await list();
+    expect(
+      await call(
+        'POST',
+        request(missionMatch, version, { pilotHits: { 'unit-guest': 1 } }),
+      ),
+    ).toMatchObject({ status: 200 });
+    expect(record().body.battleCorrections?.[0].lost.battleIds).toEqual([
+      SECOND,
+    ]);
+    expect(salvagePool()).toBe(both / 2);
   });
 
   it('gives the battle after a lost one a match of its own', async () => {

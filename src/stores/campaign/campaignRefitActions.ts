@@ -27,8 +27,11 @@ import { refitDifficulty, refitTarget } from '@/lib/campaign/refit/refitCheck';
 import { refitCostsQuality } from '@/lib/campaign/refit/refitClass';
 import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
 import {
+  barredParts,
   refitRequests,
-  withoutRefitRequests,
+  releaseRefitRequests,
+  setAsideForRefit,
+  sparesOnTheWay,
 } from '@/lib/campaign/refit/refitDelivery';
 import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
 import {
@@ -107,9 +110,15 @@ export interface ICommitRefitParams {
 
 /** What a refit takes from this campaign's stores, and what the rest costs. */
 function supplyRefit(campaign: ICampaign, work: IRefitWork) {
-  const { toBuy, fromStores } = refitSupply(
+  const list = normalizeShoppingList(
+    campaign.shoppingList,
+    campaign.currentDate,
+    campaign.partsInventory,
+  );
+  const { toBuy, fromStores, onTheWay, leftOver } = refitSupply(
     work.parts,
     campaign.partsInventory,
+    sparesOnTheWay(list),
   );
   const estimatedCost = refitPartsCost(campaign.options, {
     ...work,
@@ -122,7 +131,11 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
   );
   // The part limits are about buying: a system from stores is not asked about.
   const has = (parts: IRefitWork['parts'], id: string) =>
-    parts.some(({ partId }) => partId === id);
+    parts.some(({ partId }) =>
+      id === 'structure'
+        ? partId.startsWith('internal-structure-')
+        : partId === id,
+    );
   const systems = work.systems.filter(
     ({ partId }) => !has(work.parts, partId) || has(toBuy, partId),
   );
@@ -130,6 +143,9 @@ function supplyRefit(campaign: ICampaign, work: IRefitWork) {
   return {
     toBuy,
     fromStores,
+    onTheWay,
+    leftOver,
+    list,
     estimatedCost,
     price,
     limits,
@@ -153,8 +169,12 @@ export function quoteRefit(
 ): {
   readonly price: number;
   readonly fromStores: IRefitSupply['fromStores'];
+  /** Spares already ordered that it takes when they arrive. */
+  readonly onTheWay: IRefitSupply['onTheWay'];
   /** What it orders; work waits until all of it has arrived. */
   readonly toBuy: IRefitSupply['toBuy'];
+  /** Those of them that are never found, by name. */
+  readonly barred: readonly string[];
   /** What it may not buy, one sentence a part; part of `refusal`. */
   readonly limits: readonly string[];
   readonly refusal?: string;
@@ -164,8 +184,10 @@ export function quoteRefit(
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (!campaign) return null;
   const difficulty = work.refitClass && refitDifficulty(work.refitClass);
+  const supply = supplyRefit(campaign, work);
   return {
-    ...supplyRefit(campaign, work),
+    ...supply,
+    barred: barredParts(campaign, supply.toBuy),
     ...(unitId !== undefined &&
       difficulty !== undefined && {
         target: refitTarget(
@@ -241,7 +263,7 @@ export async function commitRefitOrder(
   const claimed = wreckClaimRefusal(campaign, params.unitId);
   if (claimed) return { applied: false, reason: claimed };
 
-  const { refitClass, hours } = params.work;
+  const { refitClass, hours, toStores } = params.work;
   if (!refitClass) return { applied: false, reason: NO_REFIT_WORK };
 
   const proposed = createRefitOrder({
@@ -300,10 +322,16 @@ export async function commitRefitOrder(
     if (latest?.id !== campaign.id || hasOpenRefit(latest, params.unitId)) {
       return { applied: false, reason: 'Refit order was not saved.' };
     }
-    const { price, estimatedCost, fromStores, toBuy, refusal } = supplyRefit(
-      latest,
-      params.work,
-    );
+    const {
+      price,
+      estimatedCost,
+      fromStores,
+      onTheWay,
+      leftOver,
+      toBuy,
+      list,
+      refusal,
+    } = supplyRefit(latest, params.work);
     if (refusal) return { applied: false, reason: refusal };
     live = latest;
     const { inventory, lots } = takeFromStores(
@@ -315,6 +343,9 @@ export async function commitRefitOrder(
       estimatedCost,
       ...(price > 0 ? { price } : {}),
       ...(lots.length > 0 ? { storedParts: lots } : {}),
+      ...(toStores.length + leftOver.length > 0
+        ? { toStores: [...toStores, ...leftOver] }
+        : {}),
       ...(refitCostsQuality(refitClass) && { costsQuality: true }),
       difficulty: refitDifficulty(refitClass),
       targetDesign: {
@@ -324,15 +355,16 @@ export async function commitRefitOrder(
       },
     };
     const ordered = refitRequests(latest, finalOrder.id, toBuy);
-    const list = normalizeShoppingList(
-      latest.shoppingList,
+    const underway = setAsideForRefit(
+      list ?? { items: [] },
+      takeFromStores(sparesOnTheWay(list), onTheWay).lots,
+      finalOrder.id,
       latest.currentDate,
-      latest.partsInventory,
     );
     changes = {
       ...(lots.length > 0 ? { partsInventory: inventory } : {}),
-      ...(ordered.length > 0
-        ? { shoppingList: { items: [...(list?.items ?? []), ...ordered] } }
+      ...(ordered.length + onTheWay.length > 0
+        ? { shoppingList: { items: [...underway.items, ...ordered] } }
         : {}),
       finances: payForOrder(latest, {
         orderId: finalOrder.id,
@@ -394,23 +426,23 @@ export async function cancelCampaignRefitOrder(
       order,
     };
   }
+  const stores =
+    order.storedParts && !hasRefitWorkStarted(order)
+      ? returnToStores(campaign.partsInventory, order.storedParts)
+      : campaign.partsInventory;
   await store.getState().updateCampaign({
     refitOrders: orders.map((candidate) =>
       candidate === order ? cancelled : candidate,
     ),
-    ...(order.storedParts && !hasRefitWorkStarted(order)
-      ? {
-          partsInventory: returnToStores(
-            campaign.partsInventory,
-            order.storedParts,
-          ),
-        }
-      : {}),
+    partsInventory: stores,
     // The refunded price paid for its ordered parts, so their orders go too.
     ...(campaign.shoppingList && !hasRefitWorkStarted(order)
-      ? {
-          shoppingList: withoutRefitRequests(campaign.shoppingList, orderId),
-        }
+      ? releaseRefitRequests(
+          campaign.shoppingList,
+          stores,
+          orderId,
+          campaign.currentDate,
+        )
       : {}),
     // Parts are fitted as work goes on, so only an unstarted refit is refunded.
     finances: refundOrder(campaign, {

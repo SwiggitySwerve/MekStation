@@ -79,6 +79,7 @@ function rollStuckRecovery(options: {
     piloting,
     componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     d6Roller,
+    grid,
     optionalRules: options.optionalRules,
   });
   events.push(

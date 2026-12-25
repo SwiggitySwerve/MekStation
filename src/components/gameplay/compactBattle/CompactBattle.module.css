@@ -154,7 +154,7 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 35;
-  width: min(80%, 28rem);
+  width: min(28rem, 100% - 2 * (var(--edge) + var(--tool-step) + 4px));
   max-height: 40%;
   overflow: auto;
   pointer-events: auto;

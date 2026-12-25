@@ -119,7 +119,6 @@ describe('BotPlayer', () => {
     it('can choose source-backed voluntary go-prone when stationary behavior is enabled', () => {
       const random = new SeededRandom(12345);
       const bot = new BotPlayer(random, {
-        retreatThreshold: 0.3,
         retreatEdge: 'nearest',
         safeHeatThreshold: 13,
         voluntaryGoProneWhenStationary: true,

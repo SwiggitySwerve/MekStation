@@ -1,10 +1,6 @@
 /**
- * Retreat AI
- *
- * Pure helpers that decide when a bot-controlled unit should disengage
- * and which map edge to head toward. Both functions are deterministic
- * — no randomness — so identical states always yield identical retreat
- * decisions (per spec § 8.1).
+ * Where a withdrawing unit of the computer goes and how it moves there. When
+ * it withdraws is `BotPlayer.evaluateRetreat`.
  */
 
 import type { IHexCoordinate } from '@/types/gameplay';
@@ -40,31 +36,6 @@ export function distanceToEdge(
     case 'west':
       return position.q - -mapRadius;
   }
-}
-
-/**
- * Per task 2: returns true when either retreat trigger fires.
- *
- * Trigger A — structural integrity threshold: caller passes the
- * destruction ratio (0..1). The unit retreats when the ratio exceeds
- * `behavior.retreatThreshold`.
- *
- * Trigger B — through-armor critical on cockpit/gyro/engine: caller
- * passes a boolean indicating whether such a crit has been recorded
- * for this unit at any point in the match.
- *
- * `'none'` retreat edge suppresses ALL retreat behavior regardless of
- * triggers (per task 2.5).
- */
-export function shouldRetreat(
-  behavior: IBotBehavior,
-  destructionRatio: number,
-  hasCritOnVitalSystem: boolean,
-): boolean {
-  if (behavior.retreatEdge === 'none') return false;
-  if (destructionRatio > behavior.retreatThreshold) return true;
-  if (hasCritOnVitalSystem) return true;
-  return false;
 }
 
 /**

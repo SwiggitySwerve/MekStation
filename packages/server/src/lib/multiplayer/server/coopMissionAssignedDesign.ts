@@ -30,6 +30,7 @@ export type CoopAssignedDesignResult =
       readonly kind: 'refused';
       /** `unit-ref`: the request names another design than the roster. */
       readonly reason: 'unit-ref' | 'assignment';
+      readonly unitId: string;
       readonly message: string;
     };
 
@@ -77,18 +78,25 @@ export function readCoopAssignedDesigns(
       return {
         kind: 'refused',
         reason: 'unit-ref',
+        unitId: unit.unitId,
         message: `Deploying unit ${unit.unitId} does not match its campaign design.`,
       };
     }
     const result = read(campaignId, assignedIdentity(stored));
     if (result.kind === 'refused') {
-      return { kind: 'refused', reason: 'assignment', message: result.message };
+      return {
+        kind: 'refused',
+        reason: 'assignment',
+        unitId: unit.unitId,
+        message: result.message,
+      };
     }
     if (result.kind === 'unbound') continue;
     if (unit.unitRef !== stored.unitRef) {
       return {
         kind: 'refused',
         reason: 'unit-ref',
+        unitId: unit.unitId,
         message: `Deploying unit ${unit.unitId} does not match its campaign design.`,
       };
     }

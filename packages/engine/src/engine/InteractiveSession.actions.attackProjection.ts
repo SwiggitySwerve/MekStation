@@ -23,10 +23,7 @@ import { modifiersEqual } from '@/utils/gameplay/toHit/aggregation';
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
 
-import {
-  prepareAttackContext,
-  type IAttackPreResolution,
-} from './attackContext';
+import { computeIndirectFireContext } from './InteractiveSession.indirectFire';
 
 export function indirectInterveningTerrainEffects(input: {
   readonly session: IGameSession;
@@ -70,7 +67,7 @@ function pilotSpasByUnitIdFromState(
 
 function preResolutionFromProjection(
   projection: ICombatRangeHex | undefined,
-): IAttackPreResolution | undefined {
+): IIndirectFireResolution | undefined {
   if (
     projection?.indirectFireAvailable !== true ||
     projection.indirectFireBasis === undefined
@@ -79,19 +76,16 @@ function preResolutionFromProjection(
   }
 
   return {
-    kind: 'indirect',
-    resolution: {
-      permitted: true,
-      isIndirect: true,
-      spotterId: projection.indirectFireSpotterId ?? null,
-      basis: projection.indirectFireBasis,
-      toHitPenalty: projection.indirectFireToHitPenalty ?? 0,
-      forwardObserverApplied: projection.indirectFireForwardObserver,
-      // Audit C-5: the spotter-attacked flag replaces the retired
-      // spotterGunnery/spotterSkillModifier fields (artillery-only rule).
-      spotterAttackedThisTurn: projection.indirectFireSpotterAttacked,
-      spotterMovementPenaltyCancelled: projection.indirectFirePenaltyCancelled,
-    },
+    permitted: true,
+    isIndirect: true,
+    spotterId: projection.indirectFireSpotterId ?? null,
+    basis: projection.indirectFireBasis,
+    toHitPenalty: projection.indirectFireToHitPenalty ?? 0,
+    forwardObserverApplied: projection.indirectFireForwardObserver,
+    // Audit C-5: the spotter-attacked flag replaces the retired
+    // spotterGunnery/spotterSkillModifier fields (artillery-only rule).
+    spotterAttackedThisTurn: projection.indirectFireSpotterAttacked,
+    spotterMovementPenaltyCancelled: projection.indirectFirePenaltyCancelled,
   };
 }
 
@@ -320,11 +314,16 @@ export function enrichAttackDeclaredEventFromProjection(input: {
   };
 }
 
+/**
+ * The indirect fire of a declared attack, or undefined when it is direct.
+ * Without a projection, the first weapon that may fire indirectly decides:
+ * one declaration has one spotter.
+ */
 export function attackPreResolutionForInteractiveAttack(params: {
   readonly input: IApplyAttackInput;
   readonly committedAttackProjection: ICombatRangeHex | undefined;
   readonly usableWeaponAttacks: readonly IWeaponAttack[];
-}): IAttackPreResolution | undefined {
+}): IIndirectFireResolution | undefined {
   const { input, committedAttackProjection, usableWeaponAttacks } = params;
   const projectedPreResolution = preResolutionFromProjection(
     committedAttackProjection,
@@ -333,16 +332,17 @@ export function attackPreResolutionForInteractiveAttack(params: {
   if (committedAttackProjection !== undefined) return undefined;
   if (!input.grid || usableWeaponAttacks.length === 0) return undefined;
 
-  const pilotSpasByUnitId = pilotSpasByUnitIdFromState(input.session);
+  const target = input.session.currentState.units[input.targetId];
+  if (!target) return undefined;
+
   const losContext = resolveSessionCombatLineOfSightContext(
     input.session,
     input.grid,
   );
-  return prepareAttackContext({
+  const attack = {
     attackerId: input.attackerId,
-    weaponIds: usableWeaponAttacks.map((weapon) => weapon.weaponId),
-    weaponNames: usableWeaponAttacks.map((weapon) => weapon.weaponName),
-    targetId: input.targetId,
+    targetHex: target.position,
+    targetEntityId: input.targetId,
     gameState: combatStateWithRosterUnitTypes(
       input.session.currentState,
       input.session.units,
@@ -353,7 +353,16 @@ export function attackPreResolutionForInteractiveAttack(params: {
     ),
     grid: losContext.grid,
     losContext,
-    pilotSpasByUnitId,
+    pilotSpasByUnitId: pilotSpasByUnitIdFromState(input.session),
     optionalRules: input.session.config.optionalRules,
-  });
+  };
+  for (const { weaponId, weaponName } of usableWeaponAttacks) {
+    const result = computeIndirectFireContext({
+      ...attack,
+      weaponId,
+      weaponName,
+    });
+    if (result.permitted && result.isIndirect) return result;
+  }
+  return undefined;
 }

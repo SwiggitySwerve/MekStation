@@ -47,6 +47,9 @@ export const battleGlyphs = {
   spotter: (
     <path d="M4 7h5v8H2zM15 7h5l2 8h-7zM9 10h6M2 15a3.5 3.5 0 0 0 7 0m6 0a3.5 3.5 0 0 0 7 0" />
   ),
+  searchlight: (
+    <path d="M10 5a7 7 0 0 0 0 14c1.6-4 1.6-10 0-14ZM16 8l5-2M16 12h6M16 16l5 2" />
+  ),
   impact: <path d="m12 2 2 6 6-4-3 7 5 3-7 1 1 7-5-5-6 5 2-8-5-3 7-2 3-7Z" />,
   quick: <path d="M13 2 4 14h7l-1 8 10-13h-7l0-7Z" />,
   concede: <path d="M4 22V3h17v11H4" />,

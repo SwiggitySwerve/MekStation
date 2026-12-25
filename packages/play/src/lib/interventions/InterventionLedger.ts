@@ -61,7 +61,7 @@ export class InterventionLedger<TState = unknown> {
   appendApprovedRecord(
     record: IInterventionLedgerRecord,
   ): IInterventionLedgerRecord {
-    if (record.status !== 'approved' && record.status !== 'manual') {
+    if (record.status !== 'approved') {
       throw new Error(
         `Cannot append intervention record "${record.id}" with status "${record.status}".`,
       );
