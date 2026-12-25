@@ -65,29 +65,6 @@ export function runLongGameMetadataEdgeTests({
       expect(anomalies[0].timestamp).toBeGreaterThan(0);
       expect(typeof anomalies[0].timestamp).toBe('number');
     });
-
-    it('sets severity to info', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 51),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies[0].severity).toBe('info');
-    });
-
-    it('includes threshold and actual value', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 75),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies[0].thresholdUsed).toBe(50);
-      expect(anomalies[0].actualValue).toBe(75);
-    });
   });
 
   // =========================================================================

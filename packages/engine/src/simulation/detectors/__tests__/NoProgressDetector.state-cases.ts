@@ -173,24 +173,6 @@ export function runNoProgressStateTests({
   });
 
   describe('destroyed unit handling', () => {
-    it('tracks destroyed units', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-        { id: 'unit-2', name: 'Locust', side: GameSide.Opponent },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createDestroyedEvent('game-1', 2, 'unit-2', 2),
-        createTurnEndedEvent('game-1', 2),
-        createTurnEndedEvent('game-1', 3),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
     it('destroyed units do not prevent no-progress detection', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },

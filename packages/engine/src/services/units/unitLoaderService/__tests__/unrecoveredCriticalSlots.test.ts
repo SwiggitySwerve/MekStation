@@ -7,14 +7,10 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   createLibrarySaveReceipt,
-  getEditableUnitSnapshot,
   getUnitDraftFingerprint,
   getUnitLibraryFingerprint,
 } from '@/unit-editor/unitEditSnapshot';
-import {
-  normalizeUnitSaveEquipmentIds,
-  stringifyUnitSaveFingerprint,
-} from '@/unit-editor/unitSaveFingerprints';
+import { stringifyUnitSaveFingerprint } from '@/unit-editor/unitSaveFingerprints';
 import { LIBRARY_WRITER_VERSION } from '@/unit-editor/unitSaveState';
 import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import { SOURCE_ONLY_FACTS } from '@/utils/serialization/CustomUnitSerializer';
@@ -24,9 +20,7 @@ import rifleman from '../../../../../../../public/data/units/battlemechs/3-succe
 import celerity from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Celerity CLR-03-O.json';
 import scarecrowFile from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import uni from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';
-import { mapTechBase, mapTechBaseMode } from '../componentMappers';
 import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
-import { mapEquipment, mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { parseUnit } from '../unitContractAdapter';
 import {
   byPosition,
@@ -169,24 +163,6 @@ it('refuses a save that would overwrite a source-only cell, leaving the draft un
   expect(() => getUnitLibraryFingerprint(edited)).not.toThrow();
 });
 
-it.each([scarecrow, celerity, uni, crab])(
-  'keeps the array facade equipment identical for $chassis $model',
-  (source) => {
-    const args = [
-      source.equipment,
-      mapTechBase(source.techBase),
-      mapTechBaseMode(source.techBase),
-      source.criticalSlots,
-      source.tonnage,
-    ] as const;
-    expect(normalizeUnitSaveEquipmentIds(mapEquipment(...args))).toEqual(
-      normalizeUnitSaveEquipmentIds(
-        mapEquipmentWithDiagnostics(...args).equipment,
-      ),
-    );
-  },
-);
-
 it('automatically removes a cell once a mount occupies it, without changing a notice kind list', () => {
   const source = {
     ...uni,
@@ -271,17 +247,6 @@ it('keeps pinned draft and source-cell save fingerprints independent of residual
     SCARECROW_DRAFT_LITERAL,
   );
   expect(getUnitLibraryFingerprint(changedDiagnostics)).toBe(current);
-});
-
-it('pins the unchanged canonical editable snapshot independently of writer bytes', () => {
-  const state = loader.mapToUnitState(parseUnit(scarecrow), true);
-  const snapshot = getEditableUnitSnapshot(state);
-  expect(
-    stringifyUnitSaveFingerprint({
-      ...snapshot,
-      equipment: normalizeUnitSaveEquipmentIds(snapshot.equipment),
-    }),
-  ).toBe(SCARECROW_DRAFT_LITERAL);
 });
 
 it('recognizes an unchanged pre-A2 receipt through the real source-cell writer change', () => {

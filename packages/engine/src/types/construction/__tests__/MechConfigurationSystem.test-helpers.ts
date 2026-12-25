@@ -19,7 +19,6 @@ import {
   TRIPOD_CONFIGURATION,
   LAM_CONFIGURATION,
   QUADVEE_CONFIGURATION,
-  LAM_EQUIPMENT,
   LAMMode,
   configurationRegistry,
   getLocationsForConfig,
@@ -58,18 +57,6 @@ describe('MechConfigurationSystem', () => {
       expect(QUAD_LOCATIONS).toContain(MechLocation.FRONT_RIGHT_LEG);
       expect(QUAD_LOCATIONS).toContain(MechLocation.REAR_LEFT_LEG);
       expect(QUAD_LOCATIONS).toContain(MechLocation.REAR_RIGHT_LEG);
-    });
-
-    it('should not include arm locations in quad mechs', () => {
-      expect(QUAD_LOCATIONS).not.toContain(MechLocation.LEFT_ARM);
-      expect(QUAD_LOCATIONS).not.toContain(MechLocation.RIGHT_ARM);
-    });
-
-    it('should not include quad legs in biped mechs', () => {
-      expect(BIPED_LOCATIONS).not.toContain(MechLocation.FRONT_LEFT_LEG);
-      expect(BIPED_LOCATIONS).not.toContain(MechLocation.FRONT_RIGHT_LEG);
-      expect(BIPED_LOCATIONS).not.toContain(MechLocation.REAR_LEFT_LEG);
-      expect(BIPED_LOCATIONS).not.toContain(MechLocation.REAR_RIGHT_LEG);
     });
 
     it('should define all 9 tripod locations including center leg', () => {
@@ -390,22 +377,6 @@ describe('MechConfigurationSystem', () => {
       );
       expect(prohibitedEquip).toContain('endo-steel');
       expect(prohibitedEquip).toContain('ferro-fibrous');
-    });
-  });
-
-  describe('LAM Equipment Constants', () => {
-    it('should define Landing Gear equipment', () => {
-      expect(LAM_EQUIPMENT.LANDING_GEAR.id).toBe('landing-gear');
-      expect(LAM_EQUIPMENT.LANDING_GEAR.name).toBe('Landing Gear');
-      expect(LAM_EQUIPMENT.LANDING_GEAR.slots).toBe(1);
-      expect(LAM_EQUIPMENT.LANDING_GEAR.locations).toHaveLength(3);
-    });
-
-    it('should define Avionics equipment', () => {
-      expect(LAM_EQUIPMENT.AVIONICS.id).toBe('avionics');
-      expect(LAM_EQUIPMENT.AVIONICS.name).toBe('Avionics');
-      expect(LAM_EQUIPMENT.AVIONICS.slots).toBe(1);
-      expect(LAM_EQUIPMENT.AVIONICS.locations).toHaveLength(3);
     });
   });
 

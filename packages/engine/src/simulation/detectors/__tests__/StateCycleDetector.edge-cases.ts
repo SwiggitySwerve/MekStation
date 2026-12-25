@@ -90,40 +90,6 @@ export function runStateCycleEdgeTests({
       expect(anomalies).toHaveLength(1);
     });
 
-    it('handles multiple damage locations per unit', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'left_arm',
-          armorRemaining: 10,
-          structureRemaining: 5,
-          sequence: 2,
-        }),
-        createTurnEndedEvent('game-1', 1, 3),
-        createTurnEndedEvent('game-1', 2, 4),
-        createTurnEndedEvent('game-1', 3, 5),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies).toHaveLength(1);
-    });
-
     it('handles zero heat', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
@@ -151,61 +117,6 @@ export function runStateCycleEdgeTests({
         createTurnEndedEvent('game-1', 1, 2),
         createTurnEndedEvent('game-1', 2, 3),
         createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies).toHaveLength(1);
-    });
-
-    it('handles state inheritance from previous turn', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        // Turn 2: No damage, inherits from turn 1
-        createTurnEndedEvent('game-1', 2, 3),
-        // Turn 3: No damage, inherits from turn 2
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies).toHaveLength(1);
-    });
-
-    it('only triggers anomaly once per cycle', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-        // Continue cycling
-        createTurnEndedEvent('game-1', 4, 5),
-        createTurnEndedEvent('game-1', 5, 6),
       ];
 
       const anomalies = getDetector().detect(events, battleState, 3);

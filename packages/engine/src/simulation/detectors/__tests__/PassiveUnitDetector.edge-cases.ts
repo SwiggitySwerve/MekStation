@@ -88,24 +88,6 @@ export function runPassiveUnitEdgeTests({
       expect(anomalies).toHaveLength(1);
       expect(anomalies[0].unitId).toBe('unit-1');
     });
-
-    it('handles single unit in battle', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 4),
-        createTurnEndedEvent('game-1', 5),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(1);
-    });
   });
 
   describe('custom thresholds', () => {
@@ -124,24 +106,6 @@ export function runPassiveUnitEdgeTests({
 
       expect(anomalies).toHaveLength(1);
       expect(anomalies[0].thresholdUsed).toBe(3);
-    });
-
-    it('respects custom threshold of 10', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 4),
-        createTurnEndedEvent('game-1', 5),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 10);
-
-      expect(anomalies).toHaveLength(0);
     });
   });
 

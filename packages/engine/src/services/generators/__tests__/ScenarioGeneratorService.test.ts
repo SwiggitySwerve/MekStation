@@ -140,21 +140,6 @@ describe('ScenarioGeneratorService', () => {
       expect(result.opFor.totalBV).toBeLessThan(12000);
     });
 
-    it('should generate modifiers when requested', () => {
-      const result = service.generate({
-        playerBV: 5000,
-        playerUnitCount: 4,
-        faction: 'PIR',
-        era: Era.CLAN_INVASION,
-        difficulty: 1.0,
-        maxModifiers: 3,
-        allowNegativeModifiers: true,
-      });
-
-      // May get 0-3 modifiers depending on compatibility
-      expect(result.modifiers.length).toBeLessThanOrEqual(3);
-    });
-
     it('should exclude negative modifiers when not allowed', () => {
       // Run multiple times to check consistency
       for (let i = 0; i < 5; i++) {

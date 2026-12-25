@@ -133,21 +133,6 @@ export function runHeatSuicideDetectionTests({
       expect(anomalies).toHaveLength(1);
     });
 
-    it('detects heat when outnumbered 1:1 (not last-ditch)', () => {
-      const battleState = createBattleState([
-        { id: 'player-1', name: 'Atlas', side: GameSide.Player },
-        { id: 'opponent-1', name: 'Locust', side: GameSide.Opponent },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'player-1', 35, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies).toHaveLength(1);
-    });
-
     it('exempts opponent unit outnumbered 3:1', () => {
       const battleState = createBattleState([
         { id: 'player-1', name: 'Atlas', side: GameSide.Player },

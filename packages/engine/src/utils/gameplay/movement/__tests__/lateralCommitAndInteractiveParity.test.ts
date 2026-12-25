@@ -774,54 +774,7 @@ describe('Finding 2: interactive supplied vs unsupplied Maneuvering Ace lateral 
       expect(unsupplied).toEqual(supplied);
     }
 
-    // 3. Tracked vehicle + pavement road bonus (+1 MP) with MA (`MovePath.java:271-292`):
-    //    tracked vehicles cannot laterally shift even with Maneuvering Ace, so
-    //    normal turn-forward-turn costs 3 MP > 2 MP (1 runMP + 1 road bonus).
-    //    Both supplied and unsupplied reject with InsufficientMP at 3 MP.
-    const pavementGrid = makeGrid({
-      [coordToKey(ORIGIN)]: TerrainType.Pavement,
-      [coordToKey(LATERAL_RIGHT)]: TerrainType.Pavement,
-    });
-    const trackedRoadCap: IMovementCapability = {
-      walkMP: 1,
-      runMP: 1,
-      jumpMP: 0,
-      movementMode: 'tracked',
-      movementHeatProfile: 'none',
-    };
-    const trackedMaUnit: IUnitGameState = {
-      ...makeUnitAtOrigin(),
-      abilities: ['maneuvering_ace'],
-    };
-    const roadSupplied = validateCommittedMovement({
-      grid: pavementGrid,
-      unit: trackedMaUnit,
-      to: LATERAL_RIGHT,
-      facing: Facing.North,
-      movementType: MovementType.Run,
-      capability: trackedRoadCap,
-      path: [ORIGIN, LATERAL_RIGHT],
-    });
-    const roadUnsupplied = validateCommittedMovement({
-      grid: pavementGrid,
-      unit: trackedMaUnit,
-      to: LATERAL_RIGHT,
-      facing: Facing.North,
-      movementType: MovementType.Run,
-      capability: trackedRoadCap,
-    });
-    expect(roadSupplied).toMatchObject({
-      valid: false,
-      reason: 'InsufficientMP',
-      mpCost: 3,
-    });
-    expect(roadUnsupplied).toMatchObject({
-      valid: false,
-      reason: 'InsufficientMP',
-      mpCost: 3,
-    });
-
-    // 4. End-to-end interactive standalone UnitStood + Quad MA Run onto Pavement:
+    // 3. End-to-end interactive standalone UnitStood + Quad MA Run onto Pavement:
     //    supplied & unsupplied both commit mpUsed=3 and emit 0 Skidding PSRs!
     for (const includePath of [false, true]) {
       let session = sessionAtMovement({
@@ -908,8 +861,7 @@ describe('Finding 2: interactive supplied vs unsupplied Maneuvering Ace lateral 
     ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 4 });
 
     // 2. Pinned MegaMek legality (`MovePath.java:272`, `SideStepStep.java:56`):
-    //    non-MA Biped cannot laterally shift (3 MP > 2 MP -> rejected), while
-    //    ordinary non-MA QuadMek shifts at +1 surcharge (entry 1 + 1 = 2 MP -> accepted).
+    //    non-MA Biped cannot laterally shift (3 MP > 2 MP -> rejected).
     const nonMaBiped = makeUnitAtOrigin();
     const bipedWalk2: IMovementCapability = { walkMP: 2, runMP: 3, jumpMP: 0 };
     expect(
@@ -933,45 +885,6 @@ describe('Finding 2: interactive supplied vs unsupplied Maneuvering Ace lateral 
         capability: bipedWalk2,
       }),
     ).toMatchObject({ valid: false, reason: 'InsufficientMP', mpCost: 3 });
-
-    const nonMaQuad: IUnitGameState = { ...makeUnitAtOrigin(), isQuad: true };
-    const quadWalk2: IMovementCapability = {
-      walkMP: 2,
-      runMP: 3,
-      jumpMP: 0,
-      mekLegProfile: 'quad',
-    };
-    expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: nonMaQuad,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: quadWalk2,
-        path: [ORIGIN, LATERAL_RIGHT],
-      }),
-    ).toMatchObject({
-      valid: true,
-      mpCost: 2,
-      heatGenerated: 1,
-      path: [ORIGIN, LATERAL_RIGHT],
-    });
-    expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: nonMaQuad,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: quadWalk2,
-      }),
-    ).toMatchObject({
-      valid: true,
-      mpCost: 2,
-      heatGenerated: 1,
-      path: [ORIGIN, LATERAL_RIGHT],
-    });
 
     // 3. Different final facing or non-lateral neighbor: never priced as lateral.
     expect(

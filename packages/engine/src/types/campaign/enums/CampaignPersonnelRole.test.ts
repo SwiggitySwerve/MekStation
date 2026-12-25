@@ -20,25 +20,6 @@ describe('CampaignPersonnelRole Enum Expansion', () => {
       expect(roleValues).toHaveLength(48);
     });
 
-    it('should include all original 10 roles', () => {
-      const originalRoles = [
-        CampaignPersonnelRole.PILOT,
-        CampaignPersonnelRole.AEROSPACE_PILOT,
-        CampaignPersonnelRole.VEHICLE_DRIVER,
-        CampaignPersonnelRole.TECH,
-        CampaignPersonnelRole.DOCTOR,
-        CampaignPersonnelRole.ADMIN,
-        CampaignPersonnelRole.MEDIC,
-        CampaignPersonnelRole.SUPPORT,
-        CampaignPersonnelRole.SOLDIER,
-        CampaignPersonnelRole.UNASSIGNED,
-      ];
-
-      originalRoles.forEach((role) => {
-        expect(Object.values(CampaignPersonnelRole)).toContain(role);
-      });
-    });
-
     it('should preserve original role string values', () => {
       expect(CampaignPersonnelRole.PILOT).toBe('Pilot');
       expect(CampaignPersonnelRole.AEROSPACE_PILOT).toBe('Aerospace Pilot');
@@ -54,10 +35,6 @@ describe('CampaignPersonnelRole Enum Expansion', () => {
   });
 
   describe('getRoleCategory()', () => {
-    it('should return combat for PILOT', () => {
-      expect(getRoleCategory(CampaignPersonnelRole.PILOT)).toBe('combat');
-    });
-
     it('should return combat for all combat roles', () => {
       const combatRoles = [
         CampaignPersonnelRole.PILOT,

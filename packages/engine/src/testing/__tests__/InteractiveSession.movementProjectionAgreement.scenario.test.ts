@@ -265,9 +265,7 @@ function assertReachableProjectionAgreement(
   expect((result.heatGenerated ?? 0) + standUpHeat).toBe(
     projection.heatGenerated ?? 0,
   );
-  if (projection.path !== undefined) {
-    expect(result.path).toEqual(projection.path);
-  }
+  expect(result.path).toEqual(projection.path);
 }
 
 function assertBlockedProjectionAgreement(

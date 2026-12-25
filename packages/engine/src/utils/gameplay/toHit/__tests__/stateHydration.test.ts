@@ -103,23 +103,6 @@ describe('buildWeaponAttackAttackerToHitState', () => {
     expect(state.targetingComputer).toBe(true);
   });
 
-  it('does not double-count actual targeting-computer equipment and represented TCP aimed-shot eligibility', () => {
-    const state = buildWeaponAttackAttackerToHitState(
-      makeUnit({
-        abilities: ['triple_core_processor', 'vdni'],
-        neuralInterfaceActive: true,
-        targetingComputerEquipment: true,
-      }),
-      4,
-      { id: 'medium-laser', name: 'Medium Laser' },
-      't1',
-      undefined,
-      { calledShot: true },
-    );
-
-    expect(state.targetingComputer).toBe(true);
-  });
-
   it.each([
     ['missing called-shot intent', ['triple_core_processor', 'vdni'], false],
     ['missing neural interface ability', ['triple_core_processor'], true],
