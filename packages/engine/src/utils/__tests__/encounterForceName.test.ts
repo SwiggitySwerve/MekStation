@@ -36,11 +36,11 @@ it('names the enemy by its faction where the encounter has one', () => {
   expect(encounterForceName(encounter, 'opponent')).toBe('House Liao');
 });
 
-it('leaves out the contract that tells one enemy force from another', () => {
+it('leaves out the encounter that tells one enemy force from another', () => {
   const encounter = named(
     `${MISSION}: Base Attack`,
     `Gray Dawn ${MISSION} Company`,
-    `House Liao (${MISSION})`,
+    `House Liao (${MISSION}: Base Attack)`,
   );
   expect(encounterForceName(encounter, 'opponent')).toBe('House Liao');
   expect(encounterForceName(encounter, 'player')).toBe('Gray Dawn');

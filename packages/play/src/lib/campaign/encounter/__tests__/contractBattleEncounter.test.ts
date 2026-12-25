@@ -436,12 +436,18 @@ it.each([
       reused,
       encounterId: reused ? 'enc-old' : 'enc-new',
     });
-    if (!reused)
-      expect(
+    if (!reused) {
+      const namesSentTo = (path: string) =>
         fetchImpl.mock.calls
-          .filter(([url]) => url === '/api/forces')
-          .map(([, init]) => JSON.parse(String(init?.body)).name),
-      ).toEqual(['Gray Dawn Border Raid Lance', 'House Kurita (Border Raid)']);
+          .filter(([url]) => url === path)
+          .map(([, init]) => JSON.parse(String(init?.body)).name);
+      const [encounterName] = namesSentTo('/api/encounters');
+      expect(encounterName).toMatch(/^Border Raid: ./);
+      expect(namesSentTo('/api/forces')).toEqual([
+        'Gray Dawn Border Raid Lance',
+        `House Kurita (${encounterName})`,
+      ]);
+    }
   },
 );
 

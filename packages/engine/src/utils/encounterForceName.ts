@@ -2,7 +2,7 @@ import type { IEncounter } from '@/types/encounter';
 
 /**
  * A force's name as a person reads it beside its encounter. A campaign stores
- * "<company> <mission> Lance" and "<faction> (<mission>)", older ones
+ * "<company> <mission> Lance" and "<faction> (<encounter>)", older ones
  * "<mission> OpFor"; the encounter's own name already says the mission, so it
  * is left out. The stored names stay.
  */

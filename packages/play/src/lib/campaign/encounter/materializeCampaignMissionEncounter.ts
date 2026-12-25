@@ -37,6 +37,7 @@ import type { MissionArrivals } from './missionArrivals';
 
 import { battleAllies } from '../contracts/contractBattles';
 import { enemyForceName, missionBattleTerms } from './battleOpponents';
+import { formatScenarioType } from './buildEncounterFromScenario';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
@@ -339,10 +340,13 @@ export async function materializeCampaignMissionEncounter({
       air,
       fetchImpl,
     });
+    const encounterName = battle
+      ? `${mission?.name}: ${formatScenarioType(battle.scenarioType)}`
+      : (mission?.name ?? `Campaign Mission ${missionId}`);
     const { forceId: opponentForceId, arrivals: enemyArrivals } =
       await createAssignedForceWithUnits({
-        // The mission tells it from other forces of that faction in a list.
-        name: `${enemyForceName(terms.enemy)} (${mission?.name ?? 'Campaign Mission'})`,
+        // The encounter tells it from other forces of that faction in a list.
+        name: `${enemyForceName(terms.enemy)} (${encounterName})`,
         units: [
           ...withLateEnemies(enemies, playerUnits),
           ...convoyTrucksIn(battle),
@@ -352,7 +356,7 @@ export async function materializeCampaignMissionEncounter({
     const encounterId = await createConfiguredEncounter({
       campaign,
       mission,
-      missionId,
+      name: encounterName,
       battle,
       // The employer's units need room on the map too.
       playerUnits: playerUnits.length + battleAllies(campaign, battle).length,

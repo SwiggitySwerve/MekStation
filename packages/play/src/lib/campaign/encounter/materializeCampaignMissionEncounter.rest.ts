@@ -33,11 +33,7 @@ import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
 import { selectBattleOpponents } from './battleOpponents';
-import {
-  battleSetup,
-  formatScenarioType,
-  missionMapRadius,
-} from './buildEncounterFromScenario';
+import { battleSetup, missionMapRadius } from './buildEncounterFromScenario';
 import {
   type ApiFailurePayload,
   apiJsonHeaders,
@@ -145,7 +141,7 @@ export async function createAssignedForceWithUnits({
 export async function createConfiguredEncounter({
   campaign,
   mission,
-  missionId,
+  name,
   battle,
   playerUnits,
   arrivals,
@@ -153,7 +149,7 @@ export async function createConfiguredEncounter({
 }: {
   readonly campaign: CampaignMissionSource;
   readonly mission: IMission | undefined;
-  readonly missionId: string;
+  readonly name: string;
   readonly battle?: IContractBattle;
   /** How many units the player sends; a large force gets a larger map. */
   readonly playerUnits: number;
@@ -165,9 +161,7 @@ export async function createConfiguredEncounter({
     method: 'POST',
     headers: apiJsonHeaders(),
     body: JSON.stringify({
-      name: battle
-        ? `${mission?.name}: ${formatScenarioType(battle.scenarioType)}`
-        : (mission?.name ?? `Campaign Mission ${missionId}`),
+      name,
       description: mission?.description ?? `A battle of ${campaign.name}.`,
     }),
   });
