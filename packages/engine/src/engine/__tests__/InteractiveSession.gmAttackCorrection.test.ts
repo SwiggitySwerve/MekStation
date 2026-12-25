@@ -359,6 +359,42 @@ describe('GM correction of an attack', () => {
     ]);
   });
 
+  // The cannon's rest goes on to the torso.
+  it.each([
+    ['damaged', 10],
+    ['destroyed', 0],
+  ])(
+    'refuses to take back what %s an arm that a later hit went through',
+    (_, armor) => {
+      const { session, fire } = catalogBattle(ATLAS, 3);
+      session.applyGmCorrection({
+        family: 'damage',
+        unitId: 'target',
+        location: 'left_arm',
+        armor,
+        structure: 5,
+      });
+      const torso = at(session, 'left_torso');
+      fire([LASER, AC20], [...LEFT_ARM, ...LEFT_ARM]);
+      expect(at(session, 'left_arm')).toEqual([0, 0]);
+      expect(at(session, 'left_torso')).not.toEqual(torso);
+      const [laser, cannon] = [5, 20].map(
+        (damage) => attacks(session).find((made) => made.damage === damage)!,
+      );
+      expect(
+        refusal(session, {
+          attackSequence: laser.attackSequence,
+          hit: false,
+        }),
+      ).toMatch(/A later hit went on through a location this attack hit/);
+      // The last hit went on itself, and comes back whole.
+      rule(session, { attackSequence: cannon.attackSequence, hit: false });
+      expect(at(session, 'left_torso')).toEqual(torso);
+      rule(session, { attackSequence: laser.attackSequence, hit: false });
+      expect(at(session, 'left_arm')).toEqual([armor, 5]);
+    },
+  );
+
   it('corrects an attack on a vehicle where its damage rules read it', () => {
     const battle = catalogBattle(ATLAS, 3, TANK);
     const { session } = battle;

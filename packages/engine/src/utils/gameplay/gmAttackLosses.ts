@@ -41,6 +41,8 @@ const EXPLODED =
   'Something exploded with this attack, so its own damage cannot be told apart. Correct the damage of the unit instead.';
 const KILLED_LATER =
   'A later hit killed the trooper this attack hit, so it cannot be told whether he would have lived. Correct the damage of the unit instead.';
+const PASSED_ON =
+  'A later hit went on through a location this attack hit, and more of it would have stayed there. Correct the damage of the unit instead.';
 const LOST_OTHERWISE =
   'A location this attack hit was then lost to a critical hit or with its side torso, and that stays.';
 
@@ -250,8 +252,10 @@ function lossesOf(
   const lostOtherwise = new Set<string>();
   const from = ruling?.sequence ?? attack.attackSequence;
   let state = replayToSequence(session, from);
+  let madeBy = from;
   for (const event of session.events) {
     if (event.sequence <= from) continue;
+    if (ENDS_ATTACK.has(event.type)) madeBy = event.sequence;
     const before = state.units[attack.targetId];
     state = applyEvent(state, event);
     const after = state.units[attack.targetId];
@@ -259,7 +263,15 @@ function lossesOf(
     const held = heldDamageValues(before);
     const left = heldDamageValues(after);
     const changed = changedBy(event, before);
-    for (const at of rolled?.events.has(event.sequence) ? [] : changed) {
+    const since = rolled?.events.has(event.sequence) ? [] : changed;
+    if (
+      passesOn(event) &&
+      since.some((at) => isHurt(own, at)) &&
+      // A ruling on the later attack has put its damage where it stays.
+      !lastRulingOf(session.events, madeBy)
+    )
+      return { refusal: PASSED_ON };
+    for (const at of since) {
       const lost = lostBetween(held, left, at);
       const sum = later[at] ?? { damage: 0, structure: 0 };
       later[at] = {
@@ -280,6 +292,22 @@ function lossesOf(
     return { refusal: LOST_OTHERWISE };
   return { own, later };
 }
+
+/** A hit that destroyed a location, or found it gone, and hurt the next. */
+function passesOn({ type, payload }: IGameEvent): boolean {
+  if (type !== GameEventType.DamageApplied) return false;
+  const { damage, phaseDamage, locationDestroyed } =
+    payload as IDamageAppliedPayload;
+  return locationDestroyed && phaseDamage !== undefined && phaseDamage < damage;
+}
+
+/** Whether these losses are in the same part of the unit, front or rear. */
+const isHurt = (losses: Losses, location: string): boolean =>
+  [...losses].some(
+    ([at, { armor, structure }]) =>
+      armor + structure > 0 &&
+      structureLocationOf(at) === structureLocationOf(location),
+  );
 
 /**
  * The damage that cost this much structure. An aircraft loses half of it,
