@@ -21,6 +21,8 @@
   "packages/engine/src/engine/__tests__/buildingInfernos.scenario.test.ts": 3000,
   "packages/engine/src/engine/__tests__/fuelTankBlast.scenario.test.ts": 3500,
   "packages/engine/src/engine/__tests__/catalogGhostTargets.scenario.test.ts": 3000,
+  "packages/engine/src/engine/__tests__/airExposure.scenario.test.ts": 5000,
+  "packages/engine/src/engine/__tests__/badAirHoles.scenario.test.ts": 3000,
   "packages/engine/src/engine/__tests__/platoonAir.scenario.test.ts": 3000,
   "packages/engine/src/engine/__tests__/thinAir.scenario.test.ts": 1200,
   "packages/engine/src/lib/battle-session/fogView/__tests__/fold.test.ts": 3500,

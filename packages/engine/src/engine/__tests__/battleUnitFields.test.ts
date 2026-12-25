@@ -53,6 +53,7 @@ const SOURCE = {
     unit: 'battlearmor/Constable Pacification Suit [Sensor] (Sqd5)',
   },
   terrainGear: { unit: 'vehicles/Bombduster' },
+  airSeal: 'scenario',
   troopRooms: { unit: 'vehicles/Maxim Heavy Hover Transport' },
   transportMass: { unit: 'battlearmor/Elemental Battle Armor [Laser](Sqd5)' },
   passengersAboard: 'battle',

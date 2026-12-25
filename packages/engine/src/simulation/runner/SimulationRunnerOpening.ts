@@ -21,6 +21,7 @@ import {
   searchlightOpening,
   withSearchlights,
 } from '@/utils/gameplay/searchlights';
+import { badAirOpening } from '@/utils/gameplay/thinAir';
 import { seedTorsoLoss, TORSO_LOSS_OPENING } from '@/utils/gameplay/torsoLoss';
 import { seedTurnLimitByDamage } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -52,6 +53,7 @@ export function createRunnerOpening({
     config: simulationBattleConfig(config, producerSeed),
     units,
     ...searchlightOpening(config),
+    ...badAirOpening(config),
     ...TORSO_LOSS_OPENING,
     minesMetOnTheWay: true,
     replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
@@ -79,6 +81,7 @@ export function createRunnerOpening({
       withBattleConditions(
         withSearchlights(initialState.units, opening),
         opening.config.environmentalConditions,
+        opening.badAirGetsIn,
       ),
       opening.config.optionalRules,
     ),

@@ -27,10 +27,10 @@ import {
 } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 import { weaponsNow } from '@/utils/gameplay/aerospace/podWeapons';
-import { unitsPresent } from '@/utils/gameplay/gameState/passengerState';
 import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
+import { unitsPresent } from '@/utils/gameplay/transport/passengers';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import {
   buildViewerVisibility,

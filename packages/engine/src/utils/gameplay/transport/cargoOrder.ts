@@ -26,11 +26,7 @@ import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { swarmHostId } from '../battlearmor/swarm';
 import { createEventBase } from '../gameEvents/base';
 import { appendEvent } from '../gameSessionEvents';
-import {
-  applyUnitBoarded,
-  applyUnitGotOff,
-  passengersOf,
-} from '../gameState/passengerState';
+import { applyUnitBoarded, applyUnitGotOff } from '../gameState/passengerState';
 import { hexDistance } from '../hexMath';
 import {
   getMaxMP,
@@ -44,6 +40,7 @@ import { resolveRuntimeMovementCapability } from '../movement/runtimeCapability'
 import { isLargeSupportTank, unitSightLevel } from '../movement/stacking';
 import { getUnitOperability } from '../unitOperability';
 import { carriesNobody } from './carrier';
+import { passengersOf } from './passengers';
 import { freeRoomFor } from './troopRoom';
 
 const NOT_ON_BOARD = 'That unit is not on the board';

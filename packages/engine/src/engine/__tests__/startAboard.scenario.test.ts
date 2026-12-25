@@ -224,7 +224,10 @@ describe('the computer', () => {
   });
 
   it('brings them with a vehicle that comes later', () => {
-    const late = { arrivesOnTurn: 2 };
+    const late = {
+      arrivesOnTurn: 2,
+      crewFatigue: { points: 9, fromArrival: true as const },
+    };
     const roster: Roster = {
       here: [ATLAS],
       foe: [ATLAS],
@@ -254,6 +257,9 @@ describe('the computer', () => {
     const came = stateAfter(session, arrivals[0]);
     expect(came.passengers?.men.carrierId).toBe('apc');
     expect(came.units.apc.passengersAboard).toBe(1);
+    // Both begin to tire when they come.
+    expect(came.units.apc.crewFatigue?.round).toBe(0);
+    expect(came.passengers?.men.unit.crewFatigue?.round).toBe(0);
     expect(came.reinforcements).toBeUndefined();
     expectReloads(session);
   });

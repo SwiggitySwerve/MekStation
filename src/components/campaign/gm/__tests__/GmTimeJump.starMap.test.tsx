@@ -7,6 +7,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
   resetCampaignStore,
@@ -117,7 +118,7 @@ describe('a time jump previewed before the star map is there', () => {
 
     await end('arrive');
     expect(screen.getByTestId(EFFECT)).toHaveTextContent(
-      '3025-01-20 → 3025-01-23 (3 days)',
+      `${formatCampaignDate('3025-01-20')} → ${formatCampaignDate('3025-01-23')} (3 days)`,
     );
     expect(screen.queryByTestId(MISSING)).toBeNull();
     expect(screen.getByTestId('gm-ledger-approve-btn')).toBeEnabled();

@@ -19,7 +19,7 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
-import { passengerStatusLines } from '@/utils/gameplay/gameState/passengerState';
+import { passengerStatusLines } from '@/utils/gameplay/transport/passengers';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { IFoggedContact } from './fogVisibility';

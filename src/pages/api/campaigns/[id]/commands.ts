@@ -1,5 +1,5 @@
 /**
- * /api/campaigns/[id]/commands — the source command endpoint (task 1.2).
+ * /api/campaigns/[id]/commands — the source command endpoint.
  *
  * One POST carries one intent and one stable command id. The pipeline
  * validates it against the projected stream, appends atomically, and
@@ -15,22 +15,19 @@
  * A caller that saw one code for all of these would retry the ones that
  * can never succeed and give up on the ones that would.
  *
- * THE ACTOR IS THE VERIFIED CALLER (finding #28). This route used to
- * take `authorPlayerId` from the request body and hand it to the
- * pipeline as the command's author, so anyone who could reach it could
- * append to a campaign's journal wearing another participant's identity.
- * Attribution is the thing a journal exists to keep, so a forgeable one
- * makes every later audit of the campaign worthless. The id now comes
- * from the bearer token, and a body still carrying the old field is
- * REFUSED rather than silently stripped: a client that kept sending it
- * would otherwise go on believing it had attributed the command.
+ * THE ACTOR IS THE VERIFIED CALLER. The command's author comes from the
+ * bearer token. An author taken from the request body would let anyone
+ * who can reach this route append to a campaign's journal wearing another
+ * participant's identity, and a forgeable attribution makes every later
+ * audit of the campaign worthless. A body carrying `authorPlayerId` is
+ * REFUSED rather than silently stripped: a client sending it would
+ * otherwise go on believing it had attributed the command.
  *
  * The seat gate is `isActiveCampaignSeat`, not the GM-only predicate the
  * share surface uses. Commanding is what every participant does; only a
  * stranger is refused. A campaign with no co-op session has no seats, so
  * this route refuses every caller on one - which is correct here and is
- * the single-player boundary recorded as finding #29, not a gap to
- * paper over with a weaker gate.
+ * the single-player boundary, not a gap to paper over with a weaker gate.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -77,13 +74,11 @@ const EXPECTED_REVISION_REFUSAL =
 /**
  * A revision claim this route will pass on, or nothing at all.
  *
- * REFUSED, NEVER DROPPED. A client that sent `"3"`, `1.5` or `-1`
- * believing it had pinned the head would otherwise have its claim
- * ignored and its overwrite serialized - the same failure the forged
- * `authorPlayerId` had, where silence let a stale client go on believing
- * something the server never agreed to. `null` is a value a JSON client
- * reaches for when it means "none", and it is refused for the same
- * reason: omit the field.
+ * REFUSED, NEVER DROPPED. A client that sent `"3"`, `1.5` or `-1` believing it
+ * had pinned the head would otherwise have its claim ignored and its overwrite
+ * serialized, and silence would let a stale client go on believing something
+ * the server never agreed to. `null` is a value a JSON client reaches for when
+ * it means "none", and it is refused for the same reason: omit the field.
  */
 function isValidExpectedRevision(value: unknown): value is number | undefined {
   return (
@@ -168,7 +163,7 @@ export default async function handler(
   }
   // After identity and the seat, before any complaint about the body: the
   // accept-contract command copies the stored offer, so a reader that cannot
-  // process the stored contracts must not command this campaign (S1b).
+  // process the stored contracts must not command this campaign.
   const stored = readCampaign(id);
   if (
     stored.kind === 'ok' &&
@@ -188,7 +183,7 @@ export default async function handler(
   }
 
   // The whole intent, payload included, is parsed against the intent schema
-  // before anything reads it (K14b). The guard above checks only the
+  // before anything reads it. The guard above checks only the
   // envelope, so a HireOffer could otherwise carry a forged recruit or price
   // that a validator might one day read. After identity, like the other
   // contract complaints, so an anonymous caller learns nothing of the shape.
@@ -220,8 +215,7 @@ export default async function handler(
         commandId: body.commandId,
         ts: new Date().toISOString(),
         // Passed through unchanged, undefined included: the pipeline
-        // reads an absent claim as "at head", which is the behaviour
-        // every caller had before this field existed.
+        // reads an absent claim as "at head".
         expectedRevision: body.expectedRevision,
       },
     );
@@ -249,7 +243,7 @@ export default async function handler(
           kind: 'blocked',
           reason: result.reason,
           recoveryAction: result.recoveryAction,
-          // Same head field 17.3's launch refusal emits, plus the
+          // Same head field the launch refusal emits, plus the
           // recoveryAction the socket already uses. A rebuild names both;
           // a configuration block names neither a head nor an action.
           ...(result.activeHead !== undefined
@@ -261,7 +255,7 @@ export default async function handler(
         // The whole conflict, not a fragment of it: why, where the head
         // actually is, what to do next, and which fields collided. A
         // client handed only sequence numbers can do nothing but retry
-        // blindly, which is the strategy task 8.3 removes.
+        // blindly.
         res.status(409).json({
           kind: 'conflict',
           reason: result.reason,

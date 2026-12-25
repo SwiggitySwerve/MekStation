@@ -5,10 +5,10 @@
  */
 import type { IGameSession } from '@/types/gameplay';
 
-import { passengersOf } from '@/utils/gameplay/gameState/passengerState';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { appendCargoOrder } from '@/utils/gameplay/transport/cargoOrder';
+import { passengersOf } from '@/utils/gameplay/transport/passengers';
 
 import { visibleOpponents, type IAIMovementTurn } from './aiMovementPlanning';
 

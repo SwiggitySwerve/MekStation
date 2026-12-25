@@ -941,6 +941,11 @@ export interface IUnitGameState {
   /** What a platoon or squad takes up aboard; absent: nobody can carry it. */
   readonly transportMass?: ITransportMass;
   /**
+   * Battle armor that closes its own holes, or a vehicle without sealing;
+   * recorded only in harmful air.
+   */
+  readonly airSeal?: 'harjel' | 'none';
+  /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.
    */

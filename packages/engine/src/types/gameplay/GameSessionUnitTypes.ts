@@ -383,6 +383,7 @@ export interface IGameUnit {
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
   readonly hasSearchlight?: IUnitGameState['hasSearchlight'];
   readonly terrainGear?: IUnitGameState['terrainGear'];
+  readonly airSeal?: IUnitGameState['airSeal'];
   readonly troopRooms?: IUnitGameState['troopRooms'];
   readonly transportMass?: IUnitGameState['transportMass'];
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];

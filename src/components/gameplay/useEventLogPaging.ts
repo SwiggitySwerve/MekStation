@@ -1,6 +1,5 @@
 /**
- * Keyboard paging and position announcements for the windowed event log
- * (perf P3, PARITY-PLAN §204 option a).
+ * Keyboard paging and position announcements for the windowed event log.
  *
  * On the focused list: PageUp/PageDown scroll a page, Home/End jump to the
  * newest/oldest event, ArrowUp/ArrowDown scroll a row. On a focused row
@@ -8,8 +7,8 @@
  * move focus between rows, mounting the target first.
  *
  * Announcements go to a polite status region and change only on these user
- * actions and on search, never on a new event, so what a screen reader says
- * when events arrive is unchanged.
+ * actions and on search, never on a new event, so they add nothing to what
+ * a screen reader says when events arrive.
  *
  * It also owns returning to the newest event: `awayFromLatest` is true once
  * the newest row has left the viewport, and `jumpToLatest` scrolls back to

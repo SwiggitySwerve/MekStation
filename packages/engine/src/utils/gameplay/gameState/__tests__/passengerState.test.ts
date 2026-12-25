@@ -4,8 +4,8 @@ import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 
+import { passengersOf } from '../../transport/passengers';
 import { applyEvent } from '../eventDispatch';
-import { passengersOf } from '../passengerState';
 import { battleUnit, battleUnits } from '../reinforcementState';
 
 const APC = 'vehicles/Heavy Tracked APC';

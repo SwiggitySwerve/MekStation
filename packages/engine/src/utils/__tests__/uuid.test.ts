@@ -51,25 +51,8 @@ describe('generateUUID bytes', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it.each([
-    [0x00, '00000000-0000-4000-8000-000000000000'],
-    [0xff, 'ffffffff-ffff-4fff-bfff-ffffffffffff'],
-  ])('formats random bytes of %d as %s', (byte, expected) => {
-    const spy = jest
-      .spyOn(globalThis.crypto, 'getRandomValues')
-      .mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
-        if (array instanceof Uint8Array) array.fill(byte);
-        return array;
-      });
-    try {
-      expect(generateUUID()).toBe(expected);
-    } finally {
-      spy.mockRestore();
-    }
-  });
-
   // Over plain http a browser has getRandomValues but no randomUUID.
-  it('produces ids when crypto.randomUUID is missing', () => {
+  describe('when crypto.randomUUID is missing', () => {
     // The method sits on the object or on its prototype, depending on the host.
     const owner: object = Object.prototype.hasOwnProperty.call(
       crypto,
@@ -78,13 +61,34 @@ describe('generateUUID bytes', () => {
       ? crypto
       : Object.getPrototypeOf(crypto);
     const original = Object.getOwnPropertyDescriptor(owner, 'randomUUID');
-    Reflect.deleteProperty(owner, 'randomUUID');
-    try {
+    beforeEach(() => {
+      Reflect.deleteProperty(owner, 'randomUUID');
+    });
+    afterEach(() => {
+      if (original) Object.defineProperty(owner, 'randomUUID', original);
+    });
+
+    it.each([
+      [0x00, '00000000-0000-4000-8000-000000000000'],
+      [0xff, 'ffffffff-ffff-4fff-bfff-ffffffffffff'],
+    ])('formats random bytes of %d as %s', (byte, expected) => {
+      const spy = jest
+        .spyOn(globalThis.crypto, 'getRandomValues')
+        .mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
+          if (array instanceof Uint8Array) array.fill(byte);
+          return array;
+        });
+      try {
+        expect(generateUUID()).toBe(expected);
+      } finally {
+        spy.mockRestore();
+      }
+    });
+
+    it('produces valid ids', () => {
       expect(crypto.randomUUID).toBeUndefined();
       expect(isValidUUID(generateUUID())).toBe(true);
-    } finally {
-      if (original) Object.defineProperty(owner, 'randomUUID', original);
-    }
+    });
   });
 });
 

@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
@@ -100,7 +101,7 @@ describe('GM ledger corrections chosen by the GM', () => {
       '1,000,000 C-bills → 1,001,200 C-bills (+1,200 C-bills)',
     );
     expect(screen.getByTestId('gm-ledger-preview-date')).toHaveTextContent(
-      '3025-02-02 → 3025-02-02',
+      `${formatCampaignDate('3025-02-02')} → ${formatCampaignDate('3025-02-02')}`,
     );
     expect(applied).toHaveLength(0);
     await approve();

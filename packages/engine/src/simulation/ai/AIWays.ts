@@ -28,8 +28,8 @@ const placeOf = ({ destination, facing }: IMove): string =>
   `${coordToKey(destination)}/${facing}`;
 
 /**
- * The moves, each with what its way costs the unit. One that has to pay goes
- * round instead where its MP reach the same hex and facing at a lower cost.
+ * The moves, each with what its way costs the unit. It goes round instead where
+ * its MP reach the same hex and facing at a lower cost.
  * `movesOn` finds the moves on a board.
  */
 export function priceWays(
@@ -45,7 +45,7 @@ export function priceWays(
     const wall = wallCost(move, unit, grid);
     const { cost = 0, onIce = false } = iceCost?.(move) ?? {};
     walls ||= wall > 0;
-    ice ||= onIce && cost > 0;
+    ice ||= onIce;
     return wall + cost === 0 ? move : { ...move, wayCost: wall + cost };
   };
   let best = moves.map(priced);
@@ -63,11 +63,10 @@ export function priceWays(
       ]),
     );
     best = best.map((move) => {
-      const { wayCost = 0 } = move;
-      const other = wayCost > 0 && round.get(placeOf(move));
+      const other = round.get(placeOf(move));
       if (!other) return move;
       const way = priced({ ...other, ...avoided });
-      return (way.wayCost ?? 0) < wayCost ? way : move;
+      return (way.wayCost ?? 0) < (move.wayCost ?? 0) ? way : move;
     });
   }
   return best;

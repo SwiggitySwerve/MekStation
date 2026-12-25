@@ -2,8 +2,9 @@
  * The host's control of the home door, for this computer only.
  *
  * `GET`    - the home network addresses of this computer and the door's state.
- * `POST`   - open the door for one battle or co-op campaign: `{address, roomCode}` with the
- *            host's bearer token.
+ * `POST`   - open the door for one battle or co-op campaign, before or during
+ *            the battle: `{address, matchId}` with the host's bearer token, or in
+ *            a running battle the first host's.
  * `DELETE` - close it and drop everyone who came through it.
  *
  * The door itself refuses this route: it is not on its allow list.
@@ -18,7 +19,7 @@ import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { applySecurityHeaders } from '@/lib/api/security';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { isValidRoomCode, normalizeRoomCode } from '@/lib/p2p/roomCodes';
+import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { getHomeDoor } from '@/lib/server/homeDoorRegistry';
 
 const CO_OP_MISSION_REFUSAL =
@@ -28,7 +29,7 @@ function state(door: IHomeDoor) {
   return { addresses: door.addresses(), status: door.status() };
 }
 
-/** Open the door for the game whose host is asking. */
+/** Open the door for the game whose host, or first host, is asking. */
 async function open(
   door: IHomeDoor,
   req: NextApiRequest,
@@ -39,21 +40,33 @@ async function open(
     res.status(401).json({ error: 'Sign in as the host again.' });
     return;
   }
-  const { address, roomCode } = (req.body ?? {}) as Record<string, unknown>;
-  const code =
-    typeof roomCode === 'string' ? normalizeRoomCode(roomCode) : undefined;
-  if (typeof address !== 'string' || !code || !isValidRoomCode(code)) {
+  const { address, matchId } = (req.body ?? {}) as Record<string, unknown>;
+  if (typeof address !== 'string' || typeof matchId !== 'string' || !matchId) {
     res.status(400).json({ error: 'Name the network and the battle.' });
     return;
   }
-  const meta = await getDefaultMatchStore().getMatchByRoomCode(code);
-  if (!meta) {
-    res
-      .status(404)
-      .json({ error: 'Open this from the lobby, before the battle starts.' });
+  const meta = await getDefaultMatchStore()
+    .getMatchMeta(matchId)
+    .catch((error: unknown) => {
+      if (isMatchNotFound(error)) return null;
+      throw error;
+    });
+  // Guests join a campaign by its code, which it has until the host ends it.
+  if (
+    !meta ||
+    meta.status === 'completed' ||
+    (meta.coopCampaign && !meta.roomCode)
+  ) {
+    res.status(404).json({ error: 'This game is over.' });
     return;
   }
-  if (meta.hostPlayerId !== auth.playerId) {
+  // The host role of a running battle can move to a friend, who is refused
+  // this route; whoever hosted first can still open the door.
+  const hostedFirst =
+    meta.status === 'active' &&
+    !meta.coopCampaign &&
+    meta.firstHost?.playerId === auth.playerId;
+  if (meta.hostPlayerId !== auth.playerId && !hostedFirst) {
     res.status(403).json({ error: 'Only the host can let others join.' });
     return;
   }
@@ -64,7 +77,8 @@ async function open(
   const opened = await door.open({
     address,
     matchId: meta.matchId,
-    roomCode: code,
+    // A running battle has no code any more; its page goes by the match id.
+    roomCode: meta.roomCode ?? meta.matchId,
     campaignId: meta.coopCampaign?.campaignId,
   });
   if (!opened.ok) {
