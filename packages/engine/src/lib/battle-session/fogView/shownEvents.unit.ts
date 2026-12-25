@@ -256,6 +256,7 @@ export const UNIT_RULES = {
       effect: 'exact',
       destroyed: 'exact',
       clearableTurretJam: 'exact',
+      blastFollows: 'exact',
       missing: 'exact',
       breached: 'exact',
       edgePointsRemaining: 'exact',
