@@ -318,7 +318,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
   readonly damage: number;
   /**
    * Damage counted toward the 20 point piloting roll, recorded only when
-   * hardened or Ferro-Lamellor armor makes it differ from `damage`.
+   * hardened or Ferro-Lamellor armor makes it differ from `damage`, or when an
+   * aircraft's own thrust took the structure (0).
    */
   readonly phaseDamage?: number;
   /** Damage a Cowl quirk stopped in front of the armor. */
@@ -426,7 +427,9 @@ export interface IPilotHitPayload {
     | 'heat'
     | 'neural_feedback'
     | 'myomer_booster'
+    | 'g_forces'
     | 'suffocation'
+    | 'caustic_air'
     | 'suicide_implants'
     | 'ejection';
   /** Consciousness check required? */
@@ -552,6 +555,11 @@ export interface ICriticalHitResolvedPayload {
    * criticals derive damage from ammo state instead.
    */
   readonly explosionDamage?: number;
+  /**
+   * The damage behind a cargo hit on a vehicle with units aboard; one of them
+   * takes it in the events that follow.
+   */
+  readonly cargoDamage?: number;
   readonly effect: string;
   readonly destroyed: boolean;
   /** A turret jam the crew can clear; older jams were locks. */

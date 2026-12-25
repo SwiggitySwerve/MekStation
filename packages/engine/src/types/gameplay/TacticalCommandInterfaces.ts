@@ -49,7 +49,10 @@ import type { ICombatRangeHex } from './CombatProjectionInterfaces';
 import type { IMovementRangeHex } from './GameplayUIInterfaces';
 import type { IAttackInvalidPayload } from './GameSessionAttackEvents';
 import type { GamePhase, LockState } from './GameSessionCoreTypes';
-import type { OfferedUnitOrder } from './GameSessionMovementEvents';
+import type {
+  IChargeChoice,
+  OfferedUnitOrder,
+} from './GameSessionMovementEvents';
 import type { IComponentDamageState } from './GameSessionStateTypes';
 import type {
   IHexCoordinate,
@@ -101,12 +104,29 @@ export type CommandAvailability =
   | { readonly available: true }
   | { readonly available: false; readonly reason: string };
 
+/** The order to set off one of several demolition charges. */
+export interface IChargeOrder {
+  readonly charge: IChargeChoice;
+  readonly label: string;
+  readonly detail: string;
+}
+
 export interface IEquipmentOrder {
   /** The PPC whose capacitor is ordered; absent for the Blue Shield. */
   readonly weaponId?: string;
   readonly on: boolean;
   readonly label: string;
   readonly detail: string;
+  /** Asks in fewer words than the label, which names the location too. */
+  readonly question?: IOrderQuestion;
+}
+
+/** The heading and the button of an order's confirmation step. */
+export interface IOrderQuestion {
+  readonly title: string;
+  readonly confirm: string;
+  /** Nothing is lost by it, so its button does not warn. */
+  readonly harmless?: boolean;
 }
 
 /**
@@ -161,6 +181,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitSpotTargetRefused?: boolean;
   /** The orders for its own systems that the active unit may give. */
   readonly activeUnitOrders?: readonly OfferedUnitOrder[];
+  /** The charges the active unit may set off one by one. */
+  readonly activeUnitCharges?: readonly IChargeOrder[];
   /** How many may set off their suicide implants, and what each number does. */
   readonly activeUnitDetonation?: ICommandAmount;
   /** Map cursor selection — used only by preview, never by availability. */
@@ -434,6 +456,8 @@ export interface ITacticalCommand {
   readonly category: TacticalCommandCategory;
   /** Player-facing label ("Walk", "Fire Volley", "End Phase"). */
   readonly label: string;
+  /** What a player should know before giving the order, shown under it. */
+  readonly note?: string;
   /** Optional icon identifier (matches icon registry; today: opaque string). */
   readonly icon?: string;
   /** Optional hotkey hint shown in tooltip ("Space", "Ctrl+M"). */
@@ -471,6 +495,8 @@ export interface ITacticalCommand {
    * the command commits (for example, that it ends the unit's movement).
    */
   readonly confirmationDetail?: string;
+  /** The heading and the button of that step, where the label is too long. */
+  readonly confirmationWords?: IOrderQuestion;
   /** Asks for a number in the confirmation step, and says what each one does. */
   readonly confirmationAmount?: ICommandAmount;
   /** True if the command can be undone after commit. */

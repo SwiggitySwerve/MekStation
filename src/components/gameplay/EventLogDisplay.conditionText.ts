@@ -13,6 +13,7 @@ import {
  * only when it is complete. Otherwise the row says what kind of event it was.
  */
 import { ammoBinTitle } from '@/lib/campaign/repair/partDisplayName';
+import { unitLocationDisplayLabel } from '@/lib/campaign/repair/repairLabels';
 import {
   GameEventType,
   GameSide,
@@ -76,6 +77,8 @@ import {
   type IUnitEjectedPayload,
   type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
+  type IUnitBoardedPayload,
+  type IUnitGotOffPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
@@ -93,6 +96,7 @@ import {
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
 import { isBombing } from '@/utils/gameplay/aerospace/bombs';
+import { isArcArmorKey } from '@/utils/gameplay/aerospace/state';
 import {
   ammoFeedOrderText,
   isAmmoFeedOrder,
@@ -109,6 +113,10 @@ import {
   ghostTargetSwitch,
   ghostTargetOrderText,
 } from '@/utils/gameplay/ghostTargetState';
+import {
+  isTrooperLocation,
+  PLATOON_LOCATION,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
 import {
   isSearchlightOrder,
   litByUntoldOrder,
@@ -262,7 +270,24 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
       'Command changed: player lost connection, the computer takes over',
   };
 
-/** What a game master set, without saying who or why. */
+function correctedLocation({
+  location,
+  armor,
+  structure,
+}: Extract<IGmCorrectionAppliedPayload, { family: 'damage' }>): string {
+  const place = unitLocationDisplayLabel(location);
+  if (location === PLATOON_LOCATION) return `${place}: ${structure}`;
+  if (isTrooperLocation(location))
+    return structure === 0 ? `${place} killed` : `${place}: armor ${armor}`;
+  if (structure === 0) return `${place} destroyed`;
+  const inside = isArcArmorKey(location) ? 'structural integrity' : 'structure';
+  return `${place}: armor ${armor}, ${inside} ${structure}`;
+}
+
+/**
+ * What a game master set, without saying who or why. Hidden information can
+ * cut the new value from the event; then only what kind of value it was.
+ */
 export function gmCorrectionText(
   p: IGmCorrectionAppliedPayload,
   unitName: UnitName,
@@ -270,14 +295,14 @@ export function gmCorrectionText(
 ): string {
   switch (p.family) {
     case 'heat':
-      return `Heat: ${p.heat}`;
+      return p.heat === undefined ? 'Heat corrected' : `Heat: ${p.heat}`;
     case 'position-facing':
       return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
     case 'damage':
-      return p.structure === 0
-        ? `${humanLocation(p.location)} destroyed`
-        : `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
+      if (p.location === undefined) return 'Damage corrected';
+      return correctedLocation(p);
     case 'ammo':
+      if (p.remainingRounds === undefined) return 'Ammo corrected';
       return [
         'Ammo',
         // The icon in front of the row says "Ammo" already.
@@ -486,7 +511,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       p.order === 'detonate' && p.troopers
         ? `Suicide implants of ${p.troopers} ${p.troopers === 1 ? 'trooper' : 'troopers'} set off; they go before this turn's fire`
-        : UNIT_ORDER_LOG_TEXT[p.order],
+        : p.charge
+          ? `The demolition charge at ${p.charge.hex.q},${p.charge.hex.r} explodes at the end of the turn, for ${p.charge.damage} damage`
+          : UNIT_ORDER_LOG_TEXT[p.order],
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',
@@ -616,7 +643,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
           : clearedInTheOpen(p) && p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
-            : 'Minefield changed',
+            : p.reason === 'laid' && p.hex
+              ? `Mines laid at ${p.hex.q},${p.hex.r}, strength ${p.minefield?.density}`
+              : 'Minefield changed',
   ),
   [GameEventType.EmpMinefieldEffectApplied]:
     condition<IEmpMinefieldEffectAppliedPayload>(
@@ -670,6 +699,17 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',
     () => 'Arrived as a reinforcement',
+  ),
+  [GameEventType.UnitBoarded]: condition<IUnitBoardedPayload>(
+    'Got on a vehicle',
+    (p, name) => `Got on ${name(p.carrierId)}`,
+  ),
+  [GameEventType.UnitGotOff]: condition<IUnitGotOffPayload>(
+    'Got off a vehicle',
+    (p, name) =>
+      p.escapeRoll === undefined
+        ? `Got off ${name(p.carrierId)}`
+        : `Got out of the wreck of ${name(p.carrierId)} (rolled ${p.escapeRoll})`,
   ),
   [GameEventType.ArrivalHexChosen]: condition<IArrivalHexChosenPayload>(
     'Arrival hex',

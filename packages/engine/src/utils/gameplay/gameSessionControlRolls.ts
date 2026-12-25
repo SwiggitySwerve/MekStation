@@ -1,7 +1,7 @@
 /**
  * What happens to aircraft in the End phase: one that flew off for good is
- * gone, then the control rolls and the crashes they cause
- * (TWPhasePreparationManager.java:252-253).
+ * gone, then the control rolls and the crashes they cause, then the bomb bays
+ * that were under fire (TWPhasePreparationManager.java:252-258).
  */
 import type {
   IHexGrid,
@@ -14,11 +14,13 @@ import { GameEventType, GamePhase, PSRTrigger } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 
+import { appendBombBayFires } from './aerospace/bombBay';
 import { aerospaceControlChecks } from './aerospace/controlRoll';
 import { appendAircraftCrash, hasComeDown } from './aerospace/flightCrash';
 import { pendingExit } from './aerospace/flightState';
-import { createPSRResolvedEvent, createUnitRetreatedEvent } from './gameEvents';
+import { createPSRResolvedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { appendUnitRetreat } from './unitRetreat';
 
 /** The side of the map each facing leads to. */
 const EXIT_EDGES = ['north', 'east', 'east', 'south', 'west', 'west'] as const;
@@ -50,16 +52,11 @@ export function rollSessionControlRolls<Log extends ICombatLog>(
   let current = session;
   for (const unit of Object.values(units)) {
     if (leaves(unit)) {
-      current = appendEvent(
+      current = appendUnitRetreat(
         current,
-        createUnitRetreatedEvent(
-          current.id,
-          current.events.length,
-          turn,
-          GamePhase.End,
-          unit.id,
-          EXIT_EDGES[unit.facing],
-        ),
+        unit.id,
+        EXIT_EDGES[unit.facing],
+        GamePhase.End,
       );
       continue;
     }
@@ -80,5 +77,5 @@ export function rollSessionControlRolls<Log extends ICombatLog>(
     if (hasComeDown(current.currentState.units[unit.id]))
       current = appendAircraftCrash(current, unit.id, { d6Roller, grid });
   }
-  return current;
+  return appendBombBayFires(current, turnEvents, d6Roller);
 }

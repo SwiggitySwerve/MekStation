@@ -180,6 +180,11 @@ export interface IGameUnit {
    */
   readonly arrivesOnTurn?: number;
   /**
+   * Set for a unit that fights on a player's side but is the computer's to
+   * play. Recorded openings only. Owner: `utils/gameplay/computerPlayed.ts`.
+   */
+  readonly playedBy?: 'computer';
+  /**
    * Where this unit starts when its usual start hex is impossible for it; absent
    * when it is not, and in every battle recorded before this. Recorded openings
    * only. Owner: `utils/gameplay/startHexes.ts`.
@@ -368,6 +373,9 @@ export interface IGameUnit {
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
   readonly hasSearchlight?: IUnitGameState['hasSearchlight'];
   readonly terrainGear?: IUnitGameState['terrainGear'];
+  readonly airSeal?: IUnitGameState['airSeal'];
+  readonly troopRooms?: IUnitGameState['troopRooms'];
+  readonly transportMass?: IUnitGameState['transportMass'];
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
@@ -456,11 +464,6 @@ export interface IGameUnit {
    * source-backed push declarations with rear-flipped arms.
    */
   readonly armsFlipped?: boolean;
-  /**
-   * Optional transport/passenger state copied into combat state. Explicit true
-   * blocks source-backed physical target declarations against this unit.
-   */
-  readonly isPassenger?: boolean;
   /**
    * Optional swarm-attack state copied into combat state. Explicit true blocks
    * source-backed physical target declarations against this unit.
@@ -568,6 +571,8 @@ export interface IGameUnit {
     readonly spheroid?: true;
     /** Bombs it can be loaded with; absent for none. */
     readonly bombCapacity?: number;
+    /** Bombs its bomb bay holds; absent without the quirk for it. */
+    readonly bayCapacity?: number;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
   /**

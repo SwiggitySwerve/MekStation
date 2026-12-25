@@ -19,6 +19,7 @@
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
 import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
+import type { ICargoOrder } from '@/types/gameplay/CargoOrder';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 import type { IBombOrder } from '@/utils/gameplay/bombAttack';
@@ -32,6 +33,7 @@ import {
   type IGmCorrectionAppliedPayload,
   type MovementEnhancementActivationKind,
   type MovementStateOrder,
+  type IUnitOrderChoice,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
@@ -74,6 +76,8 @@ export interface IDeclareMovementPayload {
   readonly backward?: boolean;
   readonly backwardHexes?: readonly number[];
   readonly shakeOffSwarm?: true;
+  /** Infantry that gets on or off the vehicle where the move ends. */
+  readonly cargo?: ICargoOrder;
   /** A prone unit turns in its hex and does not get up. */
   readonly stayProne?: true;
   readonly hullDownEntryAttempt?: boolean;
@@ -112,10 +116,9 @@ export interface ISwitchEquipmentPayload {
   readonly weaponId?: string;
 }
 
-export interface IUnitOrderPayload {
+export interface IUnitOrderPayload extends IUnitOrderChoice {
   readonly unitId: string;
   readonly order: UnitOrder | MovementStateOrder;
-  readonly troopers?: number;
 }
 
 export interface IFlyPayload {
@@ -482,6 +485,7 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
     ...(payload.shakeOffSwarm !== undefined
       ? { shakeOffSwarm: payload.shakeOffSwarm }
       : {}),
+    ...(payload.cargo !== undefined ? { cargo: payload.cargo } : {}),
     ...(payload.stayProne !== undefined
       ? { stayProne: payload.stayProne }
       : {}),

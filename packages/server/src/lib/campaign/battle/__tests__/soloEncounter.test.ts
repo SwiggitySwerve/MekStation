@@ -143,7 +143,7 @@ describe.each(['snapshot', 'journal'] as const)(
       } = await findSoloBattle({
         needs:
           'a player shot that hits despite the wound penalty, then one that hits only without it',
-        firstSeed: 61,
+        firstSeed: 107,
         seeds: 200,
         play: async (seed) => {
           const setup = arrange(seed);

@@ -16,9 +16,7 @@ import React from 'react';
 
 import type { IReviewedCrew } from '@/lib/campaign/processors/crewResults';
 
-import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
-import { LogSign } from '@/components/ui/Log';
 import { KindSign } from '@/components/ui/LogKind';
 import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { battleXP } from '@/lib/campaign/progression/xpAwards';
@@ -33,6 +31,8 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import { PilotStatusBadge } from './battleEndBadges';
+
 export interface PilotXpPanelProps {
   /** Hand-off shape from the engine. */
   readonly outcome: ICombatOutcome;
@@ -46,36 +46,6 @@ export interface PilotXpPanelProps {
   readonly crews?: Readonly<Record<string, IReviewedCrew>>;
   /** The campaign's options; its XP amounts default as the apply step's do. */
   readonly options?: ICampaignOptions;
-}
-
-function pilotStatusBadge(status: PilotFinalStatus): {
-  variant: 'emerald' | 'amber' | 'orange' | 'red' | 'slate';
-  label: React.ReactNode;
-} {
-  switch (status) {
-    case PilotFinalStatus.Active:
-      return {
-        variant: 'emerald',
-        label: <KindSign kind="intact" word="Active" />,
-      };
-    case PilotFinalStatus.Wounded:
-      return { variant: 'amber', label: <KindSign kind="wounded" /> };
-    case PilotFinalStatus.Unconscious:
-      return {
-        variant: 'orange',
-        label: (
-          <LogSign icon="unconscious" word="Unconscious" title="Unconscious" />
-        ),
-      };
-    case PilotFinalStatus.KIA:
-      return { variant: 'red', label: <KindSign kind="killed" /> };
-    case PilotFinalStatus.MIA:
-      return { variant: 'slate', label: <KindSign kind="missing" /> };
-    case PilotFinalStatus.Captured:
-      return { variant: 'slate', label: <KindSign kind="captured" /> };
-    default:
-      return { variant: 'slate', label: status };
-  }
 }
 
 function unnamedPilot(outcome: ICombatOutcome, delta: IUnitCombatDelta) {
@@ -127,6 +97,7 @@ function UnitRows({
             {
               killed: state.finalStatus === PilotFinalStatus.KIA,
               kills: report?.kills ?? 0,
+              neverArrived: delta.neverArrived,
             },
           )}
         />
@@ -148,7 +119,6 @@ function PersonRow({
   readonly state: IUnitCombatDelta['pilotState'];
   readonly xp: number;
 }): React.ReactElement {
-  const { variant, label } = pilotStatusBadge(state.finalStatus);
   const isKia = state.finalStatus === PilotFinalStatus.KIA;
   // Clamp wounds to the 0..6 tracker capacity so junk data never
   // produces 7+ filled dots.
@@ -198,9 +168,10 @@ function PersonRow({
           <span className="text-emerald-400">+{xp}</span>
         </div>
       </div>
-      <Badge variant={variant} size="sm" data-testid={`pilot-status-${rowId}`}>
-        {label}
-      </Badge>
+      <PilotStatusBadge
+        status={state.finalStatus}
+        data-testid={`pilot-status-${rowId}`}
+      />
     </li>
   );
 }
@@ -213,7 +184,9 @@ export function PilotXpPanel({
   crews = {},
   options = createDefaultCampaignOptions(),
 }: PilotXpPanelProps): React.ReactElement {
-  const playerDeltas = outcome.unitDeltas.filter((d) => d.side === playerSide);
+  const playerDeltas = outcome.unitDeltas.filter(
+    (d) => d.side === playerSide && !d.playedBy,
+  );
 
   return (
     <Card data-testid="pilot-xp-panel">

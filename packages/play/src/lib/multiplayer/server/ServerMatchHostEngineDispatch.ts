@@ -51,6 +51,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       intent.backward ||
       intent.backwardHexes ||
       intent.shakeOffSwarm ||
+      intent.cargo ||
       intent.stayProne
     ) {
       session.applyMovement(
@@ -64,6 +65,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
           backward: intent.backward,
           backwardHexes: intent.backwardHexes,
           shakeOffSwarm: intent.shakeOffSwarm,
+          cargo: intent.cargo,
           stayProne: intent.stayProne,
         },
       );
@@ -122,7 +124,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     session.chooseArrivalHex(intent.unitId, intent.hex);
   },
   UnitOrder: (session, intent) => {
-    session.giveUnitOrder(intent.unitId, intent.order, intent.troopers);
+    session.giveUnitOrder(intent.unitId, intent.order, intent);
   },
   Fly: (session, intent) => {
     session.fly(intent.unitId, intent.orders);

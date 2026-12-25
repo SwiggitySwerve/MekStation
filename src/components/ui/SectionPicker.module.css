@@ -1,0 +1,69 @@
+/* The button that shows the current section exists on phones only; wider
+   screens show the list itself, in the look its page gives it. */
+.trigger {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .trigger {
+    display: flex;
+    width: 100%;
+    height: 44px;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 0 12px;
+    background: var(--surface-raised);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  /* One line high: without room for both, the position wraps out of sight and
+     the name stays whole. The accessible name always includes both. */
+  .current {
+    display: flex;
+    min-width: 0;
+    height: 1lh;
+    flex-wrap: wrap;
+    column-gap: 8px;
+    overflow: hidden;
+  }
+
+  .current > span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .trigger:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: -2px;
+  }
+
+  .list {
+    display: none;
+  }
+
+  .list[data-sections-open='true'] {
+    position: absolute;
+    top: calc(100% + 4px);
+    inset-inline: 0;
+    z-index: 40;
+    display: flex;
+    /* Nine rows of 44 px, the most a unit has, with padding and border. */
+    max-height: var(--section-list-height, min(406px, 55dvh));
+    flex-direction: column;
+    justify-content: flex-start;
+    overflow: auto;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 4px;
+    background: var(--surface-raised);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+  }
+}

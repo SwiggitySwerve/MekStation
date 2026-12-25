@@ -10,14 +10,16 @@ import type {
 
 import { Facing, GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
 
-import { isSlotCriticalEffectCandidate } from './criticalHitResolution/resolverState';
+import { isSlotIntact } from './criticalHitResolution/resolverState';
 import { phaseLockedActors } from './gameSessionActivation';
+import { applyObjectiveProgress } from './gameState/objectiveReducer';
 import { gmAttackRefusal } from './gmAttackCorrection';
 import { damageRefusal, UNCHANGED, type Correction } from './gmDamageRules';
 import { gmEquipmentRefusal } from './gmEquipmentCorrection';
 import { coordToKey } from './hexMath';
 import { gridForForcedMovement } from './movement/occupancy';
 import { isGroundedDropShipOccupant } from './movement/stacking';
+import { evaluateObjectiveOutcome } from './objectives/objectiveEngine';
 import { getUnitOperability } from './unitOperability';
 
 /** Units held to another unit, which moving alone would leave half linked. */
@@ -25,7 +27,6 @@ function isLinked(state: IGameState, unit: IUnitGameState): boolean {
   return (
     unit.grappledUnitId !== undefined ||
     unit.isSwarming === true ||
-    unit.isPassenger === true ||
     unit.isMakingDFA === true ||
     unit.isMakingDisplacementAttack === true ||
     unit.targetedByDisplacementAttackerId !== undefined ||
@@ -77,9 +78,10 @@ function initiativeRefusal(
 }
 
 function objectiveRefusal(
-  state: IGameState,
-  { objectiveId, controlSide, holdProgress }: Correction<'objective'>,
+  { config, currentState: state }: IGameSession,
+  correction: Correction<'objective'>,
 ): string | undefined {
+  const { objectiveId, controlSide, holdProgress } = correction;
   const marker = Object.values(state.objectives ?? {}).find(
     (held) => held.id === objectiveId,
   );
@@ -91,9 +93,15 @@ function objectiveRefusal(
     holdProgress > most
   )
     return `Turns held must be a whole number, 0 to ${most}: a correction never itself wins the battle.`;
-  return controlSide === marker.controlSide &&
+  if (
+    controlSide === marker.controlSide &&
     holdProgress === marker.holdProgress
-    ? UNCHANGED
+  )
+    return UNCHANGED;
+  const decided = (held: IGameState): boolean =>
+    evaluateObjectiveOutcome(held, config.turnLimit) !== null;
+  return decided(applyObjectiveProgress(state, correction)) && !decided(state)
+    ? 'This would decide the battle, and a correction never itself wins it.'
     : undefined;
 }
 
@@ -125,7 +133,7 @@ function lostBinRefusal(
     .some(
       (slot) =>
         (slot.ammoBinId === binId || slot.pairedAmmoBinId === binId) &&
-        !isSlotCriticalEffectCandidate(slot),
+        !isSlotIntact(slot),
     );
   if (destroyed) return lost('is destroyed');
   // A vehicle names its bin's location in lower case.
@@ -171,8 +179,9 @@ function ammoRefusal(
 }
 
 /**
- * Why this battle takes no GM correction at all, or undefined. The answer
- * names no unit, as the one who asks may not know which are there.
+ * Why this battle takes no GM correction from somebody who plays in it, or
+ * undefined. The answer names no unit, as the one who asks may not know which
+ * are there. A host who only watches knows them all and may correct it.
  */
 export function closedToGmCorrections({
   config,
@@ -184,21 +193,23 @@ export function closedToGmCorrections({
 
 /**
  * Why a GM correction cannot be applied to this battle, or undefined when it
- * can. The preview and the engine both ask here.
+ * can. The preview and the engine both ask here. The answer can name what is
+ * hidden: whoever takes the order asks `closedToGmCorrections` first.
  */
 export function getGmCorrectionRefusal(
   session: IGameSession,
   grid: IHexGrid,
   correction: IGmCorrectionAppliedPayload,
 ): string | undefined {
-  const closed = closedToGmCorrections(session);
-  if (closed) return closed;
   const state = session.currentState;
   if (state.status !== GameStatus.Active) return 'This battle is not in play.';
   if (correction.family === 'initiative')
     return initiativeRefusal(session, correction);
   if (correction.family === 'objective')
-    return objectiveRefusal(state, correction);
+    return objectiveRefusal(session, correction);
+  // It says itself what became of a lost unit.
+  if (correction.family === 'equipment')
+    return gmEquipmentRefusal(session, correction);
   const unit = state.units[correction.unitId];
   if (!unit) return 'This unit is not in this battle.';
   if (!getUnitOperability(unit).onField)
@@ -209,9 +220,6 @@ export function getGmCorrectionRefusal(
 
   if (correction.family === 'attack')
     return gmAttackRefusal(session, correction);
-
-  if (correction.family === 'equipment')
-    return gmEquipmentRefusal(session, correction);
 
   if (correction.family === 'ammo')
     return ammoRefusal(session, unit, correction);

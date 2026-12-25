@@ -1,9 +1,9 @@
 /**
- * How skilled the enemy of a new offer is, after MekHQ e7adc2c
+ * How skilled and how well equipped the enemy of a new offer is, after MekHQ e7adc2c
  * (AbstractContractGeneration.java:584-634, ChaosEmployerForceRating.java,
  * ContractImportance.java, ChaosPlanetStrategicValue.java). No dice are
  * rolled: the faction, the year, the work and the world decide. The monthly
- * morale check reads it.
+ * morale check reads the skill, and a battle draws its enemy by the equipment.
  *
  * Differences: the star map has no HPG class, so a world counts up to four
  * points of 22 less; an employer is the holder of systems or a mercenary
@@ -28,6 +28,9 @@ import { MERCENARY_EMPLOYERS } from './contractMarketConstants';
 const REGULAR = 2;
 const VETERAN = 3;
 const LEGENDARY = 6;
+/** Equipment ratings run from F, 0, to A*. */
+const RATED_C = 2;
+const RATED_A_STAR = 5;
 
 /**
  * The importance of the work, 0 to 5 (ContractObjectiveType.java:43-131 and
@@ -121,16 +124,15 @@ function worldPoints(name: string, date: Date): number {
   return value <= 3 ? 0 : Math.min(5, Math.ceil((value - 3) / 4));
 }
 
-/** The enemy's skill on MegaMek's scale, Ultra-Green 0 to Legendary 6. */
-export function contractEnemySkill(
-  date: Date,
-  offer: {
-    readonly employer: string;
-    readonly target: string;
-    readonly system: string;
-    readonly type: AtBContractType;
-  },
-): number {
+interface IRatedOffer {
+  readonly employer: string;
+  readonly target: string;
+  readonly system: string;
+  readonly type: AtBContractType;
+}
+
+/** What the enemy has over an average force, in skill as in equipment. */
+function qualityDelta(date: Date, offer: IRatedOffer): number {
   const { employer, target, system, type } = offer;
   const score =
     (MERCENARY_EMPLOYERS.includes(employer) ? 1 : 3) +
@@ -138,13 +140,24 @@ export function contractEnemySkill(
     worldPoints(system, date);
   const importance = score <= 3 ? -1 : score <= 7 ? 0 : score <= 10 ? 1 : 2;
   const traits = enemyTraits(target);
-  // On garrison work the enemy attacks, and the attacker sends better people.
-  const attacks = CONTRACT_TYPE_DEFINITIONS[type].group === 'garrison';
-  const skill =
-    REGULAR +
+  return (
     factionDelta(target, traits) +
     importance +
-    (traits.isClan ? 0 : eraDelta(date.getUTCFullYear())) +
-    (attacks ? 1 : 0);
-  return Math.min(LEGENDARY, Math.max(traits.isClan ? VETERAN : 0, skill));
+    (traits.isClan ? 0 : eraDelta(date.getUTCFullYear()))
+  );
+}
+
+/** The enemy's skill on MegaMek's scale, Ultra-Green 0 to Legendary 6. */
+export function contractEnemySkill(date: Date, offer: IRatedOffer): number {
+  // On garrison work the enemy attacks, and the attacker sends better people.
+  const attacks = CONTRACT_TYPE_DEFINITIONS[offer.type].group === 'garrison';
+  const skill = REGULAR + qualityDelta(date, offer) + (attacks ? 1 : 0);
+  const least = enemyTraits(offer.target).isClan ? VETERAN : 0;
+  return Math.min(LEGENDARY, Math.max(least, skill));
+}
+
+/** The enemy's equipment rating, F 0 to A* 5. Attacking does not change it. */
+export function contractEnemyEquipment(date: Date, offer: IRatedOffer): number {
+  const rating = RATED_C + qualityDelta(date, offer);
+  return Math.min(RATED_A_STAR, Math.max(0, rating));
 }

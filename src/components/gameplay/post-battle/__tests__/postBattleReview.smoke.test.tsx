@@ -209,6 +209,29 @@ describe('Post-battle review panels', () => {
     expect(row().textContent?.split(recorded)).toHaveLength(2);
   });
 
+  it('CasualtyPanel names a unit the roster does not have by its design', () => {
+    const { report } = makeOutcome();
+    const units = [
+      { id: 'unit-player-1', name: 'Ari Voss', unitRef: 'atlas-as7-d' },
+    ];
+    render(
+      <CasualtyPanel
+        outcome={makeOutcome({
+          report: {
+            ...report,
+            units: [{ ...report.units[0], designation: 'Ari Voss' }],
+            log: [{ type: 'game_created', payload: { units } }] as never,
+          },
+        })}
+        pilotNames={{ 'unit-player-1': 'Ari Voss' }}
+      />,
+    );
+    // The pilot stands in the name, so not once more below it.
+    expect(screen.getByTestId('casualty-row-unit-player-1')).toHaveTextContent(
+      /^Atlas AS7-D \(Ari Voss\)Damaged/,
+    );
+  });
+
   it('CasualtyPanel shows empty state when no units took damage', () => {
     const outcome = makeOutcome({
       unitDeltas: [
@@ -415,6 +438,20 @@ describe('Post-battle review panels', () => {
     expect(screen.getByTestId('contract-name')).toHaveTextContent('Wolf Hunt');
     expect(screen.getByTestId('contract-status')).toHaveTextContent(
       'Completed',
+    );
+  });
+
+  it('ContractPanel names the employer’s units lost and what they cost', () => {
+    const { rerender } = render(<ContractPanel outcome={makeOutcome()} />);
+    expect(screen.queryByTestId('contract-allies-lost')).toBeNull();
+    rerender(
+      <ContractPanel
+        outcome={makeOutcome()}
+        alliesLost={['Griffin GRF-1N', 'Trebuchet TBT-5N']}
+      />,
+    );
+    expect(screen.getByTestId('contract-allies-lost')).toHaveTextContent(
+      'Employer’s Units LostGriffin GRF-1N, Trebuchet TBT-5NContract score −2',
     );
   });
 

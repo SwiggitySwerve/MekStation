@@ -20,6 +20,7 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createGuestCoopSession } from '@/types/campaign/CoopSession';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -35,6 +36,7 @@ beforeEach(() => {
   useCampaignPersistenceStore.getState().reset();
   resetCampaignStore();
   useCampaignRosterStore.getState().reset();
+  usePilotStore.setState({ vaultLoaded: true });
   campaignStore().getState().createCampaign('Options', 'mercenary');
 });
 

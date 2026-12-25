@@ -58,7 +58,9 @@ export function PhysicalAttackPlanView({
           <p className="text-text-theme-muted text-xs">
             {isSquad
               ? "A leg attack needs a 'Mech in this squad's own hex. Move into its hex first."
-              : 'Pick an enemy in reach, then declare an attack from the row list.'}
+              : selectedTargetId
+                ? 'Choose an attack.'
+                : 'Tap a target below, then an attack.'}
           </p>
         )}
       </header>

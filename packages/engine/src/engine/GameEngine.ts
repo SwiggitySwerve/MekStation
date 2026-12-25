@@ -22,9 +22,12 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
+import { resolveAirExposure } from '@/utils/gameplay/airExposure';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   checkAndQueueDamagePSRs,
@@ -53,6 +56,7 @@ import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { settlePhaseEnd } from '@/utils/gameplay/phaseEnd';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import {
@@ -145,7 +149,15 @@ export class GameEngine {
       mission: config.mission,
       minefields:
         config.minefields ??
-        layMinefields(this.grid, this.seed, config.minefieldSetting),
+        layMinefields(
+          this.grid,
+          this.seed,
+          config.minefieldSetting,
+          convoyDeployRow(
+            recordedMission(this.victoryConditions),
+            this.mapRadius,
+          ),
+        ),
     };
     this.optionalRules = [...(config.optionalRules ?? [])];
     if (config.environmentalConditions !== undefined) {
@@ -186,7 +198,7 @@ export class GameEngine {
     }
     const grid = copySessionGrid(this.grid);
     const {
-      weaponsByUnit,
+      weaponsByUnit: builtWeapons,
       movementByUnit,
       gunneryByUnit,
       pilotingByUnit,
@@ -240,6 +252,11 @@ export class GameEngine {
       withHullBreaches(next, session.events.length, d6Roller);
 
     for (let turn = 0; turn < autoResolveTurnLimit; turn++) {
+      // Ask again after movement once the computer takes off or lands.
+      const weaponsByUnit = weaponsAboard(
+        builtWeapons,
+        session.currentState.units,
+      );
       session = rollInitiative(session, undefined, d6Roller);
       session = advancePhase(session);
       session = rollSessionStuckRecovery(session, grid, d6Roller);
@@ -339,6 +356,7 @@ export class GameEngine {
       session = rollSessionControlRolls(session, d6Roller, grid);
       session = rollSessionPilotWakeUps(session, d6Roller);
       session = resolveSuffocation(session, d6Roller);
+      session = resolveAirExposure(session, d6Roller);
       session = settlePhaseEnd(session, diceRoller, movementByUnit);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       // A building that burned down falls on whoever is in it.

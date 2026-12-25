@@ -17,6 +17,7 @@ import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { Button, Notice } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { type IStarMap } from '@/lib/starmap/starMap';
 import {
   buildStarmapSystemLens,
@@ -162,7 +163,8 @@ function CampaignStarmap({
     if (!selectedSystemId || !travelPreview) return;
     dayWarnings.guard(
       travelPreview.elapsedDays,
-      () => void store.getState().travelToSystem(selectedSystemId),
+      (withoutPilots) =>
+        store.getState().travelToSystem(selectedSystemId, withoutPilots),
       travelPreview.travelFees,
     );
   };
@@ -179,7 +181,7 @@ function CampaignStarmap({
   const timing = (
     <span data-testid="starmap-arrival-date">
       {selectedIsCurrentSystem
-        ? `${campaign.currentDate.toISOString().slice(0, 10)} (now)`
+        ? `${formatCampaignDate(campaign.currentDate)} (now)`
         : formatArrivalDate(travelPreview)}
     </span>
   );

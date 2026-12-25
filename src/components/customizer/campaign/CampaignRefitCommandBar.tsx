@@ -1,6 +1,5 @@
 import { useRouter } from 'next/router';
 import React, { useCallback, useMemo, useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import type { UnitValidationState } from '@/hooks/useUnitValidation';
@@ -10,6 +9,7 @@ import { Badge } from '@/components/ui';
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
@@ -70,14 +70,17 @@ export function CampaignRefitCommandBar({
   // The price is quoted again once the map that may lower it has loaded.
   useStarMap(refitNeedsStarMap());
 
-  const targetConfiguration = useUnitStore(
-    useShallow(extractMechBuildConfigFromUnitState),
+  const edited = useUnitStore((state) => state);
+  // Not a store selector: the configuration holds a new list on every read, and
+  // a selector must return the same value for the same state.
+  const targetConfiguration = useMemo(
+    () => extractMechBuildConfigFromUnitState(edited),
+    [edited],
   );
   const validation = useMemo(
     () => validateConstruction(targetConfiguration),
     [targetConfiguration],
   );
-  const edited = useUnitStore((state) => state);
   const changes = useMemo(
     () =>
       session
@@ -130,7 +133,7 @@ export function CampaignRefitCommandBar({
       }));
   const canSaveRefit = canOrder && isOrderable && !quote?.refusal && !isSaving;
 
-  // Single muted context string: campaign, plain campaign date (never raw ISO),
+  // Single muted context string: campaign, its date,
   // budget, rules level, and the refit constraint label. Shown truncated with a
   // title tooltip; the build-delta count is surfaced separately above it.
   const refitContextSummary = session
@@ -426,10 +429,6 @@ function unplacedMessage(names: readonly string[]): string {
     return many > 1 ? `${many} × ${name}` : name;
   });
   return `Place these items on the unit before ordering: ${items.join(', ')}.`;
-}
-
-function formatCampaignDate(value: string): string {
-  return value.includes('T') ? value.slice(0, 10) : value;
 }
 
 function formatRefitConstraintLabel(value: string): string {

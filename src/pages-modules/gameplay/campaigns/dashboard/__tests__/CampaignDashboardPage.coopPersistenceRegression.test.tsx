@@ -336,6 +336,43 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     window.sessionStorage.clear();
   });
 
+  it('opens the running battle of a session from the dashboard', async () => {
+    const campaign = seedHostCampaign();
+    const server = installCampaignServer(campaign, 1);
+    const usual = server.fetchMock.getMockImplementation()!;
+    server.fetchMock.mockImplementation(async (input, init) =>
+      String(input).endsWith(`/matches/${MATCH_ID}/battles`)
+        ? jsonResponse(200, {
+            battles: [
+              {
+                matchId: 'coop-1',
+                missionId: 'raid',
+                encounterId: 'enc-1',
+                state: 'fighting',
+              },
+            ],
+          })
+        : usual(input, init),
+    );
+    storeCoopCampaignToken({
+      matchId: MATCH_ID,
+      playerId: 'pid_host',
+      wireToken: 'wire',
+      displayName: 'Host',
+    });
+
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+
+    expect(
+      await screen.findByRole('link', { name: 'Open Battle' }),
+    ).toHaveAttribute('href', expect.stringContaining('/encounters/enc-1'));
+    window.sessionStorage.clear();
+  });
+
   it('refetches a same-id guest campaign on reload and preserves guest authority', async () => {
     const initial = seedHostCampaign();
     const freshServerCampaign = {
@@ -361,7 +398,7 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
         `/api/campaigns/${encodeURIComponent(initial.id)}`,
         {
           cache: 'no-store',
-          headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+          headers: { 'X-MekStation-Lifecycle-Rules': '3' },
         },
       );
     });

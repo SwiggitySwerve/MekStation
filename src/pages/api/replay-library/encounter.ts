@@ -6,15 +6,14 @@
  * against the current manifest**, then delegates the actual write to
  * the unit-tested `persistEncounterGame()` pipeline.
  *
- * Mirror of `src/pages/api/replay-library/quick.ts` from the
- * `add-replay-library` change. The browser cannot write to the local
- * filesystem, so the encounter session terminal-state hook (PR 3 of
- * `link-encounters-to-replays`) POSTs here on the `endedAt` transition.
+ * Mirror of `src/pages/api/replay-library/quick.ts`. The browser cannot
+ * write to the local filesystem, so the encounter session terminal-state
+ * hook POSTs here on the `endedAt` transition.
  *
  * Idempotency:
  *   - Hard refresh of an already-persisted encounter would re-fire the
  *     persist hook (the `useRef` guard resets on remount).
- *   - `appendManifestEntry` does a blind append with no dedup, so we
+ *   - `persistEncounterGame()` would write the saved game again, so we
  *     short-circuit on duplicates HERE — read the current manifest and
  *     return `200 { persisted: false, alreadyPersisted: true }` when
  *     the `gameId` already exists. Never invoke `persistEncounterGame()`
@@ -261,10 +260,10 @@ export default async function handler(
   };
 
   // Dedup guard. Read the current manifest and short-circuit if `gameId`
-  // is already present — `appendManifestEntry` does a blind append, so
-  // we MUST stop the duplicate write here. Build the same manifest entry
-  // the persist call would have produced so the client gets a consistent
-  // shape on both first-persist and already-persisted paths.
+  // is already present, so the saved game is not written again. Build the
+  // same manifest entry the persist call would have produced so the client
+  // gets a consistent shape on both first-persist and already-persisted
+  // paths.
   try {
     const existing = await readReplayIndex();
     if (existing.some((entry) => entry.id === input.gameId)) {

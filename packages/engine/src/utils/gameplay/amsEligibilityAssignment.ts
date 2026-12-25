@@ -11,6 +11,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { isAirToAirMissile } from './aerospace/podWeapons';
 import {
   getEligibleReactiveAMSMounts,
   type IReactiveAMSMountCandidate,
@@ -26,13 +27,16 @@ import { weaponMountCoversTargetArc } from './weaponMountArcs';
 import { incomingArcOnMount } from './weaponMountFiringArc';
 import { weaponTypeText } from './weaponTypeText';
 
-/** A launcher of one missile or pod (ThunderBoltWeaponHandler, NarcHandler). */
+/**
+ * A launcher of one missile or pod (ThunderBoltWeaponHandler, NarcHandler).
+ * An air-to-air missile is a Thunderbolt too (CapitalRangeBombMissileWeapon).
+ */
 export function isSingleMissileWeapon(
   weaponId: string,
   weaponName: string,
 ): boolean {
   const text = weaponTypeText(weaponId, weaponName);
-  return isNarc(text) || /thunderbolt/i.test(text);
+  return isNarc(text) || /thunderbolt/i.test(text) || isAirToAirMissile(text);
 }
 
 export function isAMSInterceptable(

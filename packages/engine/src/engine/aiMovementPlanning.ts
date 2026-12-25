@@ -15,7 +15,7 @@ import type {
 
 import { missionGoalFor } from '@/simulation/ai/AIMissionGoal';
 import { openingOf } from '@/simulation/ai/AIUnitProjection';
-import { withoutBuildings } from '@/simulation/ai/AIWalls';
+import { boardAsPlanned } from '@/simulation/ai/AIWays';
 import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
 import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
@@ -117,7 +117,10 @@ export function visibleOpponents(
       ) {
         return last.view;
       }
-      const view = toAIUnitState(unit, weapons, gunnery, { opening });
+      const view = toAIUnitState(unit, weapons, gunnery, {
+        opening,
+        mission: session.currentState.mission,
+      });
       lastViews.set(unit, { weapons, gunnery, roster: session.units, view });
       return view;
     });
@@ -194,12 +197,13 @@ interface IAIMovementProposal {
   readonly capability: IMovementCapability;
 }
 
-/** The proposal as it is planned (see `backwardMove.ts` and `AIWalls.ts`). */
+/** The proposal as it is planned (see `backwardMove.ts` and `AIWays.ts`). */
 function plannedProposal(proposal: IAIMovementProposal): IAIMovementProposal {
   const { capability, moveEvent, unit } = proposal;
-  const input = moveEvent.payload.avoidsBuildings
-    ? { ...proposal, grid: withoutBuildings(proposal.grid, unit.position) }
-    : proposal;
+  const input = {
+    ...proposal,
+    grid: boardAsPlanned(proposal.grid, unit.position, moveEvent.payload),
+  };
   if (!moveEvent.payload.backward) return input;
   const { backward: _, ...payload } = moveEvent.payload;
   return {

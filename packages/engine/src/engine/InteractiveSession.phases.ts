@@ -26,6 +26,7 @@ import {
   LockState,
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { resolveAirExposure } from '@/utils/gameplay/airExposure';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
@@ -165,9 +166,10 @@ export function advanceInteractiveSessionPhase(
   }
 
   // In thin air the damage is committed first, so that its breaches belong to
-  // this phase and the passes after it see them.
+  // this phase and the passes after it see them. So it is with passengers, who
+  // may have to leave a wreck.
   const settle = (next: IGameSession): IGameSession => {
-    if (!breachesHulls(next)) return next;
+    if (!breachesHulls(next) && !next.currentState.passengers) return next;
     context.setSession(next);
     return context.getSession();
   };
@@ -180,7 +182,12 @@ export function advanceInteractiveSessionPhase(
     // Lock any units that haven't been locked yet
     if (!sequencedTurns)
       session = lockStragglers(session, (board, unitId) =>
-        lockMovementOrFlyOn(board, unitId, context.grid?.()),
+        lockMovementOrFlyOn(
+          board,
+          unitId,
+          context.grid?.(),
+          context.d6RollerForResolvers() ?? missingDiceRoller,
+        ),
       );
     // Swarmed units that jumped or dropped may be rid of their squads.
     session = resolveSwarmsAfterMovement(session, {
@@ -341,6 +348,10 @@ export function advanceInteractiveSessionPhase(
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );
     session = resolveSuffocation(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
+    );
+    session = resolveAirExposure(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );

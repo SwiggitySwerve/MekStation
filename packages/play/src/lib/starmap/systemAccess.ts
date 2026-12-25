@@ -15,7 +15,7 @@ import { isContract } from '@/types/campaign/Mission';
 
 import type { BarredJump, IRechargeStop } from './jumpGraph';
 
-import { selectActiveContracts } from '../campaign/campaignCommandSelectors';
+import { selectSignedContracts } from '../campaign/campaignCommandSelectors';
 import {
   hasCommandCircuitAccess,
   isOutlawed,
@@ -155,7 +155,7 @@ function hasCommandCircuit(campaign: ICampaign): boolean {
   const here = campaign.currentSystemId ?? 'terra';
   const onTheRoad =
     arrivesOn !== undefined && currentDate < new Date(arrivesOn);
-  const regards = selectActiveContracts(campaign)
+  const regards = selectSignedContracts(campaign)
     .filter(({ startDate, systemId }) => {
       if (startDate && new Date(startDate) > currentDate) return true;
       const target = map.resolveId(systemId);

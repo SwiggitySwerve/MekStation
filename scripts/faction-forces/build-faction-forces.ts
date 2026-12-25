@@ -1,13 +1,17 @@
 /**
- * Turns the force generator's data into seed/faction-forces.json: for each
- * faction and data year, the share of every design in the table an ordinary
- * force of that faction draws from, salvage included.
+ * Turns the force generator's data into the two files of seed/: for each
+ * faction and data year, the share of every design in the table a force of that
+ * faction draws from, salvage included. faction-forces.json holds an ordinary
+ * force, faction-forces-rated.json what differs from it for each equipment
+ * rating.
  */
 import {
   encodeShare,
   type FactionForcesDesignRow,
   type FactionForcesRow,
   type IFactionForcesFile,
+  type IFactionForcesTables,
+  type IRatedForcesFile,
 } from '../../packages/engine/src/constants/scenario/rats/factionForcesFile';
 import {
   createRatGenerator,
@@ -21,6 +25,8 @@ export interface IForceFaction {
   readonly code: string;
   /** What MekHQ draws for a faction the force generator has no record of. */
   readonly fallback: 'IS' | 'CLAN' | 'Periphery';
+  /** No enemy of this faction is rated lower, so lower ratings get no table. */
+  readonly leastRating: number;
 }
 
 export interface IFactionForcesInput {
@@ -35,19 +41,24 @@ export interface IFactionForcesInput {
 /** A design stays in a faction's table only if it reaches this share once. */
 const LEAST_PERCENT = 0.1;
 
+/** Equipment ratings with a table, F to A; an A* force draws from A's. */
+const RATINGS = [0, 1, 2, 3, 4];
+
 /**
- * The equipment rating of an ordinary force, as MekHQ picks it
- * (RATGeneratorConnector.getFactionSpecificRating): 0 is the lowest. C for the
- * Inner Sphere; for a Clan the two steps higher that
- * ChaosEmployerForceRating.resolveEquipment gives an ordinary Clan enemy.
+ * The faction's own name for an equipment rating, as MekHQ picks it
+ * (RATGeneratorConnector.getFactionSpecificRating): 0 is the lowest. Without a
+ * rating the force is an ordinary one: C for the Inner Sphere; for a Clan the
+ * two steps higher that ChaosEmployerForceRating.resolveEquipment gives an
+ * ordinary Clan enemy.
  */
 function ratingOf(
   generator: RatGenerator,
   faction: IRatFaction,
+  rating = faction.clan ? 4 : 2,
 ): string | undefined {
   if (faction.ratingLevels.length === 1) return undefined;
   const system = generator.ratingSystem(faction);
-  return system[Math.min(faction.clan ? 4 : 2, system.length - 1)];
+  return system[Math.min(rating, system.length - 1)];
 }
 
 const activeIn = (faction: IRatFaction, year: number): boolean =>
@@ -71,8 +82,9 @@ export function sharesOf(
   generator: RatGenerator,
   faction: IRatFaction,
   year: number,
+  equipment?: number,
 ): ReadonlyMap<string, number> {
-  const rating = ratingOf(generator, faction);
+  const rating = ratingOf(generator, faction, equipment);
   const table = generator.generateTable(faction, year, rating);
   const others: [IRatTable, number][] = table.salvage.flatMap(
     ([from, weight]): [IRatTable, number][] => {
@@ -109,9 +121,10 @@ export function sharesOf(
   return shares;
 }
 
-export function buildFactionForces(
-  input: IFactionForcesInput,
-): IFactionForcesFile {
+export function buildFactionForces(input: IFactionForcesInput): {
+  readonly ordinary: IFactionForcesFile;
+  readonly rated: IRatedForcesFile;
+} {
   const generator = createRatGenerator(input.source);
   // The data years from `firstYear` on, and the one before to lean on.
   const before = generator.years.filter((y) => y < input.firstYear).pop();
@@ -119,17 +132,35 @@ export function buildFactionForces(
     (y) => y === before || y >= input.firstYear,
   );
 
+  // One rating's name often serves several, and a parent several children.
+  const known = new Map<string, ReadonlyMap<string, number>>();
+  const sharesOnce = (
+    faction: IRatFaction,
+    year: number,
+    rating?: number,
+  ): ReadonlyMap<string, number> => {
+    const key = [
+      faction.key,
+      year,
+      ratingOf(generator, faction, rating),
+    ].join();
+    const shares = known.get(key) ?? sharesOf(generator, faction, year, rating);
+    known.set(key, shares);
+    return shares;
+  };
+
   /** RATGeneratorConnector.findOpForTable: an empty table takes a parent's. */
   function tableOf(
     faction: IRatFaction,
     year: number,
+    rating?: number,
     depth = 0,
   ): ReadonlyMap<string, number> {
-    let shares = sharesOf(generator, faction, year);
+    let shares = sharesOnce(faction, year, rating);
     for (const code of faction.parents) {
       if (shares.size > 0 || depth >= 10) break;
       const parent = generator.getFaction(code);
-      if (parent) shares = tableOf(parent, year, depth + 1);
+      if (parent) shares = tableOf(parent, year, rating, depth + 1);
     }
     return shares;
   }
@@ -172,16 +203,12 @@ export function buildFactionForces(
         (a.code < b.code ? -1 : 1),
     );
 
-  const tables: [string, Map<string, string[]>][] = [];
-  const same = new Map<string, string>();
-  const byContent = new Map<string, string>();
-  const used = new Set<string>();
-  for (const { code, record, fallback } of wanted) {
-    if (!record) continue;
+  type Rows = ReadonlyMap<string, string[]>;
+  function rowsOf(record: IRatFaction, rating?: number): Rows {
     const cells = new Map<string, number[]>();
     years.forEach((year, at) => {
       if (!standsNear(record, at)) return;
-      for (const [id, share] of Array.from(tableOf(record, year))) {
+      for (const [id, share] of Array.from(tableOf(record, year, rating))) {
         const row = cells.get(id) ?? years.map(() => 0);
         row[at] = share;
         cells.set(id, row);
@@ -192,49 +219,100 @@ export function buildFactionForces(
       if (Math.max(...shares) < LEAST_PERCENT) continue;
       rows.set(id, shares.map(encodeShare));
     }
-    if (rows.size === 0) {
-      // No ratings reach it and it has no parent; it holds systems all the
-      // same, so it takes the general table.
-      same.set(code, fallback);
-      continue;
+    return rows;
+  }
+  const contentOf = (rows: Rows): string =>
+    JSON.stringify(Array.from(rows).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
+
+  /** The tables of one rating; `leaveOut` drops a faction's by its content. */
+  function tablesOf(
+    rating?: number,
+    leaveOut?: (code: string, content: string) => boolean,
+  ): ReadonlyMap<string, string | Rows> {
+    const tables = new Map<string, string | Rows>();
+    const byContent = new Map<string, string>();
+    for (const { code, record, fallback, leastRating } of wanted) {
+      if (!record || (rating !== undefined && rating < leastRating)) continue;
+      const rows = rowsOf(record, rating);
+      const content = contentOf(rows);
+      if (leaveOut?.(code, content)) continue;
+      if (rows.size === 0) {
+        // No ratings reach it and it has no parent; it holds systems all the
+        // same, so it takes the general table.
+        tables.set(code, fallback);
+        continue;
+      }
+      const twin = byContent.get(content);
+      if (!twin) byContent.set(content, code);
+      tables.set(code, twin ?? rows);
     }
-    const content = JSON.stringify(
-      Array.from(rows).sort((a, b) => (a[0] < b[0] ? -1 : 1)),
-    );
-    const twin = byContent.get(content);
-    if (twin) {
-      same.set(code, twin);
-      continue;
-    }
-    byContent.set(content, code);
-    tables.push([code, rows]);
-    for (const id of Array.from(rows.keys())) used.add(id);
+    return tables;
   }
 
-  const ids = Array.from(used).sort();
-  const indexOf = new Map(ids.map((id, index) => [id, index]));
-  const factions: [string, string | FactionForcesRow[]][] = Array.from(same);
-  for (const [code, rows] of tables) {
-    factions.push([
-      code,
-      Array.from(rows, ([id, letters]): FactionForcesRow => {
-        const text = letters.join('');
-        const first = text.search(/[^.]/);
-        return [
-          indexOf.get(id) ?? 0,
-          first,
-          text.slice(first).replace(/\.+$/, ''),
-        ];
-      }).sort((a, b) => a[0] - b[0]),
-    ]);
+  /** The tables under the numbers of the designs they name between them. */
+  function written(
+    all: readonly ReadonlyMap<string, string | Rows>[],
+  ): readonly [
+    designs: readonly FactionForcesDesignRow[],
+    tables: readonly IFactionForcesTables[],
+  ] {
+    const ids = Array.from(
+      new Set(
+        all.flatMap((tables) =>
+          Array.from(tables.values()).flatMap((rows) =>
+            typeof rows === 'string' ? [] : Array.from(rows.keys()),
+          ),
+        ),
+      ),
+    ).sort();
+    const indexOf = new Map(ids.map((id, index) => [id, index]));
+    const row = ([id, letters]: [string, string[]]): FactionForcesRow => {
+      const text = letters.join('');
+      const first = text.search(/[^.]/);
+      return [
+        indexOf.get(id) ?? 0,
+        first,
+        text.slice(first).replace(/\.+$/, ''),
+      ];
+    };
+    return [
+      ids.map(input.design),
+      all.map((tables) =>
+        Object.fromEntries(
+          Array.from(tables, ([code, rows]) => [
+            code,
+            typeof rows === 'string'
+              ? rows
+              : Array.from(rows, row).sort((a, b) => a[0] - b[0]),
+          ]).sort(([a], [b]) => (a! < b! ? -1 : 1)),
+        ),
+      ),
+    ];
   }
-  factions.sort((a, b) => (a[0] < b[0] ? -1 : 1));
 
-  return {
+  const ordinary = tablesOf();
+  const ordinaryContent = new Map(
+    Array.from(ordinary, ([code, rows]) => {
+      const own = typeof rows === 'string' ? ordinary.get(rows) : rows;
+      return [code, typeof own === 'object' ? contentOf(own) : ''];
+    }),
+  );
+  const rated = RATINGS.map((rating) =>
+    tablesOf(
+      rating,
+      (code, content) =>
+        content === '[]' || content === ordinaryContent.get(code),
+    ),
+  );
+  const head = {
     notice: input.notice,
     source: { 'mm-data': input.commit },
     years,
-    designs: ids.map(input.design),
-    factions: Object.fromEntries(factions),
+  };
+  const [designs, [factions]] = written([ordinary]);
+  const [ratedDesigns, ratings] = written(rated);
+  return {
+    ordinary: { ...head, designs, factions: factions! },
+    rated: { ...head, designs: ratedDesigns, ratings },
   };
 }

@@ -68,6 +68,29 @@ describe('TeamList', () => {
     );
   });
 
+  it('marks the unit the computer plays, beside its number', () => {
+    const { session, ...rest } = view();
+    const units = UNITS.map((unit) =>
+      unit.id === 'a2' ? { ...unit, playedBy: 'computer' } : unit,
+    );
+    render(
+      <TeamList
+        view={
+          { ...rest, session: { ...session, units } } as unknown as TeamView
+        }
+        allies={ALLIES}
+        focusedId={null}
+        onFocus={jest.fn()}
+      />,
+    );
+    const [own, ally] = screen.getAllByRole('button');
+    expect(own).not.toHaveTextContent('AI');
+    expect(ally).toHaveTextContent('Atlas 2 (AI)');
+    expect(ally).toHaveAccessibleName(
+      'Focus on Atlas AS7-D · Atlas 2, played by the computer, Active',
+    );
+  });
+
   it('shows the pilot of a contract battle under the label', () => {
     const { session, ...rest } = view();
     render(

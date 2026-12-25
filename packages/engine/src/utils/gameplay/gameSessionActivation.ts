@@ -232,19 +232,23 @@ export function getActivePhaseUnitId(
   // A fogged view lacks units, so the server's answer replaces the count.
   const { fogView } = session.currentState;
   if (fogView) return fogView.activeUnitId;
-  const { sequencedTurns, phase, status } = session.currentState;
+  const { sequencedTurns, phase, status, units } = session.currentState;
   if (
     sequencedTurns &&
     (status !== GameStatus.Active || !PHASE_LOCK_EVENTS[phase])
   )
     return null;
   const order = getPhaseActivationOrder(session);
+  const open = order.filter((unitId) => {
+    const lock = entryAt(units, unitId).lockState;
+    return lock === LockState.Pending || lock === LockState.Planning;
+  });
+  // A unit whose move was cut short finishes it before anyone who gets a turn
+  // on the way, such as infantry whose host was destroyed.
   return (
     order.find((unitId) => choosesGhostTarget(session, unitId)) ??
-    order.find((unitId) => {
-      const lock = entryAt(session.currentState.units, unitId).lockState;
-      return lock === LockState.Pending || lock === LockState.Planning;
-    }) ??
+    open.find((unitId) => entryAt(units, unitId).movingOnAfterFall) ??
+    open[0] ??
     null
   );
 }

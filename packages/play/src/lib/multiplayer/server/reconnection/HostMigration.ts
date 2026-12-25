@@ -24,7 +24,9 @@
  *
  * The first host of the match gets the role back when they return within
  * `RECONNECT_GRACE_MS` of losing it (`returnToFirstHost`); a reload is
- * enough to lose it. After that it stays where it is. Only the first host
+ * enough to lose it. After that it stays where it is while the present host
+ * is connected; one who is not leaves the role to the first host at any time,
+ * for instance after a server restart. Only the first host
  * has this right, never one who took over in between, so the role cannot
  * bounce between players. They must still hold a seat they lost it in:
  * a player whose seats all went to the computer and who comes back to watch
@@ -179,8 +181,10 @@ export async function migrateHostIfNeeded(
 /**
  * Settles the claim of a first host who has joined a running match again. In
  * a seat they lost and in time they are the host once more. Either way the
- * claim is used up. Answers with the current host when they came too late or
- * the change was not stored, else null.
+ * claim is used up. While the present host is not connected, neither the time
+ * nor a used up claim matters: any playing seat of theirs is enough. Answers
+ * with the current host when they came too late or the change was not stored,
+ * else null.
  */
 export async function returnToFirstHost(
   ctx: Omit<IHostMigrationContext, 'campaignGmHost'>,
@@ -188,16 +192,28 @@ export async function returnToFirstHost(
 ): Promise<string | null> {
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   const { firstHost, hostPlayerId } = meta;
-  const connectedAt = ctx.connectedSince().get(playerId);
+  const connected = ctx.connectedSince();
+  const connectedAt = connected.get(playerId);
+  const hostIsAway = !connected.has(hostPlayerId);
   if (
     meta.status !== 'active' ||
     firstHost?.playerId !== playerId ||
-    !firstHost.claim ||
-    connectedAt === undefined
+    connectedAt === undefined ||
+    !(firstHost.claim || hostIsAway)
   )
     return null;
-  const seated = (meta.seats ?? []).some((seat) => isClaimedSeat(seat, meta));
-  const returns = seated && connectedAt <= Date.parse(firstHost.claim.returnBy);
+  const seats = meta.seats ?? [];
+  const seated = seats.some((seat) => isClaimedSeat(seat, meta));
+  const inTime =
+    firstHost.claim !== undefined &&
+    connectedAt <= Date.parse(firstHost.claim.returnBy);
+  const returns = hostIsAway
+    ? seated ||
+      seats.some(
+        ({ kind, occupant }) =>
+          kind === 'human' && occupant?.playerId === playerId,
+      )
+    : seated && inTime;
   try {
     await ctx.store.updateMatchMeta(ctx.matchId, {
       firstHost: { playerId },

@@ -389,6 +389,7 @@ const aerospaceInitSchema = z
     fuelPoints: finiteNumber,
     fuelRate: z.union([z.literal(0), z.literal(0.5)]).optional(),
     bombCapacity: finiteNumber.optional(),
+    bayCapacity: finiteNumber.optional(),
     safeThrust: finiteNumber,
     maxThrust: finiteNumber,
     altitude: finiteNumber.optional(),
@@ -835,8 +836,28 @@ export const gameUnitSchema = z
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
     hasSearchlight: z.boolean().optional(),
+    airSeal: z.enum(['harjel', 'none']).optional(),
     terrainGear: z
       .array(z.enum(['bulldozer', 'cycle', 'amphibious']))
+      .optional(),
+    troopRooms: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['compartment', 'infantryBay', 'battleArmorBay']),
+            space: finiteNumber,
+          })
+          .strict(),
+      )
+      .optional(),
+    transportMass: z
+      .object({
+        perTrooper: finiteNumber,
+        fixed: finiteNumber,
+        guns: z.array(finiteNumber).optional(),
+        cubicle: finiteNumber,
+      })
+      .strict()
       .optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
@@ -858,6 +879,7 @@ export const gameUnitSchema = z
     isTripod: z.boolean().optional(),
     crewType: z.enum(MECH_CREW_TYPES).optional(),
     armsFlipped: z.boolean().optional(),
+    // Nothing reads or writes it any more; a stored opening may name it.
     isPassenger: z.boolean().optional(),
     isSwarming: z.boolean().optional(),
     isMakingDFA: z.boolean().optional(),

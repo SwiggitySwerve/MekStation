@@ -13,9 +13,10 @@ const UUID_PATTERN =
 
 /**
  * Generate a new UUID v4 for unit identification.
- * Uses getRandomValues because randomUUID is missing over plain http.
+ * randomUUID is many times faster, but a browser lacks it over plain http.
  */
 export function generateUUID(): string {
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (itemAt(bytes, 6) & 0x0f) | 0x40; // version 4
   bytes[8] = (itemAt(bytes, 8) & 0x3f) | 0x80; // variant bits 10

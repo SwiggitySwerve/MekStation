@@ -114,7 +114,7 @@ export function runMovementUnitTurn(
     );
     const bombs = chooseAIBombs({ currentState }, unit);
     return applyRunnerCombatLog(currentState, options, unitId, (log) =>
-      flyByComputer(log, unitId, enemies, options.grid, bombs).events.slice(
+      flyByComputer(log, unitId, enemies, options, bombs).events.slice(
         log.events.length,
       ),
     );
@@ -373,6 +373,7 @@ function shouldSkipMovementUnit(unit: MovementUnit): boolean {
     unit.shutdown ||
     !unit.pilotConscious ||
     isHeldByChainWhip(unit) ||
+    unit.cameOffHost === true ||
     // It moves with its host.
     swarmHostId(unit) !== undefined
   );

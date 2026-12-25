@@ -103,6 +103,8 @@ export interface IUnitCombatDelta {
   readonly pilotRef?: string | null;
   /** Side the unit fought on. */
   readonly side: GameSide;
+  /** An ally the computer played (`IGameUnit.playedBy`), not the company's. */
+  readonly playedBy?: 'computer';
   /**
    * A ground vehicle or VTOL, whose people roll to survive its loss. Omitted
    * for every other unit and on outcomes from before it was recorded.
@@ -119,6 +121,11 @@ export interface IUnitCombatDelta {
    * which falls back to the outcome's `report.log`.
    */
   readonly exitReason?: UnitExitReason;
+  /**
+   * The battle ended before this unit reached it, so the unit fought nobody
+   * and nobody can take it. Omitted for a unit that was on the map.
+   */
+  readonly neverArrived?: true;
   /** Coarse status used by salvage / repair routing. */
   readonly finalStatus: UnitFinalStatus;
   /** Armor remaining per location at end of combat. */
@@ -209,6 +216,12 @@ export interface ICombatOutcome {
    * outcomes, which are valued from the battle value estimate.
    */
   readonly opponentNewPrices?: Readonly<Record<string, IUnitNewPrice>>;
+  /**
+   * Set when the browser's stored event log could not be read: `report.log` is
+   * empty because the log is missing, not because nothing happened. This is the
+   * stored text, kept as it was (`waitingLogs.ts`).
+   */
+  readonly unreadableLog?: string;
 }
 
 /**

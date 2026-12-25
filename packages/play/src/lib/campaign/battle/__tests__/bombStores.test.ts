@@ -8,7 +8,7 @@ import type { IGameUnit } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay';
 
 import { withCampaignConditions } from '../battleCondition';
-import { storedBombs } from '../bombStores';
+import { storedBombs, withoutUsedBombs } from '../bombStores';
 
 const design = (id: string, bombCapacity?: number) =>
   ({
@@ -58,6 +58,37 @@ it('tells only an own aircraft that can carry bombs what the stores hold', () =>
   expect(launch(stores)).toEqual([{ he: 7, cluster: 2 }, undefined, undefined]);
   for (const none of [undefined, [lot('medium-laser', 1)]])
     expect(launch(none)).toEqual([undefined, undefined, undefined]);
+});
+
+it('counts the weapons for bomb points like bombs', () => {
+  const held = [
+    lot('ammo-stores-0-rocket-pod', 4),
+    lot('ammo-stores-0-tag-pod', 1),
+    lot('ammo-stores-0-light-air-to-air', 2),
+  ];
+  expect(launch(held)[0]).toEqual({
+    he: 0,
+    cluster: 0,
+    rocketPod: 4,
+    tagPod: 1,
+    lightAirToAir: 2,
+  });
+  const fired = [
+    {
+      side: GameSide.Player,
+      bombsUsed: { he: 0, cluster: 0, rocketPod: 3 },
+    },
+  ] as unknown as ICombatOutcome['unitDeltas'];
+  expect(
+    withoutUsedBombs(held, fired)?.map(({ partId, quantity }) => [
+      partId,
+      quantity,
+    ]),
+  ).toEqual([
+    ['ammo-stores-0-rocket-pod', 1],
+    ['ammo-stores-0-tag-pod', 1],
+    ['ammo-stores-0-light-air-to-air', 2],
+  ]);
 });
 
 it('leaves out the bombs of a battle that still waits to be settled', () => {

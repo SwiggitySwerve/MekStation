@@ -3,8 +3,14 @@
  * the person is out of it the server plays it to its end.
  */
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
-import { GameSide, GameStatus } from '@/types/gameplay';
+import {
+  GameEventType,
+  GameSide,
+  GameStatus,
+  type IInitiativeRolledPayload,
+} from '@/types/gameplay';
 import { sidesStanding } from '@/utils/gameplay/battleSides';
+import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 
 import {
   CREW_MATCH,
@@ -72,6 +78,32 @@ it('goes on to its end by itself when the person concedes', async () => {
   expect(refusals(answer)).toEqual([]);
   await battle.host.whenIdle();
   await expectEnded();
+});
+
+// The person's side stays in the battle, and may win the initiative.
+it('goes on when only the computer teammate of the person is left', async () => {
+  await open('2v2', ['host', null, null, null], { mapRadius: 6, turnLimit: 6 });
+  await battle.record((game, sequence) =>
+    createUnitDestroyedEvent(
+      game.id,
+      sequence,
+      game.currentState.turn,
+      game.currentState.phase,
+      'unit-1',
+      'damage',
+    ),
+  );
+  expect(playerFights()).toBe(true);
+  const answer = await battle.order('host', { kind: 'AdvancePhase' });
+  expect(refusals(answer)).toEqual([]);
+  await battle.host.whenIdle();
+  const won = (await battle.store.getEvents(CREW_MATCH)).filter(
+    ({ type, payload }) =>
+      type === GameEventType.InitiativeRolled &&
+      (payload as IInitiativeRolledPayload).winner === Player,
+  );
+  expect(won.length).toBeGreaterThan(0);
+  expect(battle.state.status).toBe(GameStatus.Completed);
 });
 
 it('lets a page join while the computers fight on', async () => {

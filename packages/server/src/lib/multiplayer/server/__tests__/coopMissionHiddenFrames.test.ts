@@ -80,6 +80,12 @@ async function fightOn(): Promise<void> {
   await battle.idle();
 }
 
+const moved = async (unitId: string): Promise<boolean> =>
+  (await battle.store.getEvents(CREW_MATCH)).some(
+    ({ type, actorId }) =>
+      type === GameEventType.MovementDeclared && actorId === unitId,
+  );
+
 describe('a mission with hidden information', () => {
   it("sends every player the players' side, and the host at headquarters everything", async () => {
     await open({
@@ -94,11 +100,7 @@ describe('a mission with hidden information', () => {
       }),
     });
     await fightOn();
-    const moved = (await battle.store.getEvents(CREW_MATCH)).some(
-      ({ type, actorId }) =>
-        type === GameEventType.MovementDeclared && actorId === 'opponent-unit',
-    );
-    expect(moved).toBe(true);
+    expect(await moved('opponent-unit')).toBe(true);
     for (const player of ['host', 'guest', 'ally']) {
       expect(sent(player)).toContain('unit-guest');
       expect(sent(player)).not.toContain(ENEMY);
@@ -165,6 +167,29 @@ describe('a mission with hidden information', () => {
       expect(sent(player)).toContain(ENEMY);
   });
 
+  it('lets only the host at headquarters correct the battle', async () => {
+    const correct = (playerId: string) =>
+      battle.order(playerId, {
+        kind: 'GmCorrection',
+        correction: { family: 'heat', unitId: 'opponent-unit', heat: 7 },
+      });
+    await open({ separateGm: true, meta: named });
+    expect(refusals(await correct('guest'))).toHaveLength(1);
+    expect(refusals(await correct('gm'))).toEqual([]);
+    expect(battle.state.units['opponent-unit'].heat).toBe(7);
+    expect(sent('gm')).toContain('"heat":7');
+    for (const player of ['host', 'guest', 'ally'])
+      expect(sent(player)).not.toContain(ENEMY);
+    await battle.dispose();
+
+    // A host who deploys would learn the enemy from the refusals.
+    await open({ meta: named });
+    const answer = await correct('host');
+    expect(refusals(answer)).toHaveLength(1);
+    expect(JSON.stringify(answer)).toContain('takes no corrections');
+    expect(battle.state.units['opponent-unit'].heat).toBe(0);
+  });
+
   it('keeps the enemy hidden over a reconnect and a restart', async () => {
     await open({ separateGm: true, meta: named });
     await fightOn();
@@ -179,4 +204,60 @@ describe('a mission with hidden information', () => {
     expect(sent('guest')).not.toContain(ENEMY);
     expect(sent('gm')).toContain(ENEMY);
   });
+});
+
+describe('the employer’s unit in a mission with hidden information', () => {
+  /** `named` with a unit that the computer plays beside the players. */
+  const withLent = (meta: IMatchMeta): IMatchMeta => {
+    const { unitBootstrap = [], ...rest } = named(meta);
+    return {
+      ...rest,
+      // Without start hexes: each side stands in a row, this one at its end.
+      unitBootstrap: [
+        ...unitBootstrap,
+        {
+          unitId: 'lent',
+          unitRef: unitBootstrap[0].unitRef,
+          side: 'player' as const,
+          playedBy: 'computer' as const,
+        },
+      ].map(({ startHex: _start, ...unit }) => unit),
+    };
+  };
+
+  it('is shown to every player, and gives the enemy away to none', async () => {
+    await open({ separateGm: true, meta: withLent });
+    await fightOn();
+    expect(await moved('lent')).toBe(true);
+    const meta = await battle.store.getMatchMeta(CREW_MATCH);
+    for (const player of ['host', 'guest', 'ally']) {
+      expect(sent(player)).toContain('"playedBy":"computer"');
+      expect(sent(player)).not.toContain(ENEMY);
+      expect(
+        matchMetaFor(meta, player).unitBootstrap?.map(({ unitId }) => unitId),
+      ).toContain('lent');
+    }
+  });
+
+  it.each([true, false])(
+    'shows the players what it alone sees (there: %s)',
+    async (there) => {
+      await open({
+        separateGm: true,
+        // Small enough for the enemy to be in sensor range from the start.
+        mapRadius: 5,
+        // A wall before the players' units, open in front of the last place.
+        terrain: (grid) => {
+          const hexes = grid.hexes as Map<string, { elevation: number }>;
+          hexes.forEach((hex, key) => {
+            const [q, r] = key.split(',').map(Number);
+            if (r === 3 && q < 0) hexes.set(key, { ...hex, elevation: 9 });
+          });
+        },
+        meta: there ? withLent : named,
+      });
+      for (const player of ['host', 'guest', 'ally'])
+        expect(sent(player).includes(ENEMY)).toBe(there);
+    },
+  );
 });

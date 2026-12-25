@@ -6,7 +6,9 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { IContract } from '@/types/campaign/Mission';
 
 import { toast } from '@/components/shared/Toast';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { loadStarMap } from '@/lib/starmap/starMap';
@@ -24,6 +26,9 @@ import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
   type ICombatOutcome,
+  type IUnitCombatDelta,
+  PilotFinalStatus,
+  UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -33,6 +38,7 @@ import {
   assignForceContract,
   assignForceRole,
   declineContractBattle,
+  orderConvoyInterdiction,
 } from '../contractBattleActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
@@ -122,7 +128,38 @@ function untilEnd(answer: () => void = () => undefined): void {
   }
 }
 
-function fight(battleId: string, winner: GameSide): void {
+/** What became of a unit of the employer that the computer played. */
+const ally = (
+  unitId: string,
+  change: Partial<IUnitCombatDelta>,
+): IUnitCombatDelta => ({
+  unitId,
+  unitRef: 'griffin-grf-1n',
+  side: GameSide.Player,
+  playedBy: 'computer',
+  destroyed: false,
+  finalStatus: UnitFinalStatus.Intact,
+  armorRemaining: {},
+  internalsRemaining: {},
+  destroyedLocations: [],
+  destroyedComponents: [],
+  heatEnd: 0,
+  ammoRemaining: {},
+  pilotState: {
+    conscious: true,
+    wounds: 0,
+    killed: false,
+    finalStatus: PilotFinalStatus.Active,
+  },
+  ...change,
+});
+const wreck = { destroyed: true, finalStatus: UnitFinalStatus.Destroyed };
+
+function fight(
+  battleId: string,
+  winner: GameSide,
+  unitDeltas: readonly IUnitCombatDelta[] = [],
+): void {
   const matchId = `match-${battleId}`;
   const outcome: ICombatOutcome = {
     version: COMBAT_OUTCOME_VERSION,
@@ -141,7 +178,7 @@ function fight(battleId: string, winner: GameSide): void {
       mvpUnitId: null,
       log: [],
     },
-    unitDeltas: [],
+    unitDeltas,
   };
   state().enqueueOutcome(outcome);
   state().retryOutcomeApplication(matchId);
@@ -182,6 +219,30 @@ it('counts a fought battle and closes it', () => {
   fight(battle.id, GameSide.Player);
   expect(openBattles(contract())).toEqual([]);
   expect(contract().lifecycle?.results).toMatchObject([{ result: 'victory' }]);
+});
+
+it('takes one point for each of the employer’s units destroyed', () => {
+  untilBattle();
+  const [battle] = openBattles(contract());
+  fight(battle.id, GameSide.Player, [
+    ally('ally-1', wreck),
+    ally('ally-2', wreck),
+    ally('ally-3', wreck),
+    // An abandoned 'Mech and one the company lost cost nothing.
+    ally('ally-4', {
+      exitReason: 'ejected',
+      finalStatus: UnitFinalStatus.Ejected,
+    }),
+    ally('unit-1', { ...wreck, playedBy: undefined }),
+  ]);
+  // Won, but three units lost: 2 - 3.
+  expect(recommendedVerdict(contract())).toMatchObject({
+    verdict: MissionStatus.FAILED,
+    score: -1,
+  });
+  state().saveCampaign();
+  resetCampaignStore();
+  expect(recommendedVerdict(contract())).toMatchObject({ score: -1 });
 });
 
 it('lets a declined battle count as lost, once', () => {
@@ -292,7 +353,7 @@ it('stops a month on the last day of a battle nobody was asked about', () => {
   expect(contract().battles?.some(({ refusedOn }) => refusedOn)).toBe(false);
   expect(toast).toHaveBeenCalledWith(
     expect.objectContaining({
-      message: expect.stringContaining(battle.dueOn),
+      message: expect.stringContaining(formatCampaignDate(battle.dueOn)),
       variant: 'warning',
     }),
   );
@@ -330,4 +391,40 @@ it('offers no battle to a company on the road', () => {
   state().updateCampaign({ arrivesOn: arrival.toISOString() });
   while (state().campaign!.currentDate < arrival) state().advanceDay();
   expect(contract().battles).toEqual([]);
+});
+
+describe('a convoy to interdict', () => {
+  const force = () => state().campaign!.rootForceId;
+
+  it('is one battle, free to call off, and the same if ordered again that day', async () => {
+    sign();
+    expect(await orderConvoyInterdiction(CONTRACT, force())).toEqual({
+      applied: true,
+    });
+    const [battle] = openBattles(contract());
+    expect(battle).toMatchObject({
+      scenarioType: 'convoy_interdiction',
+      enemy: 'Kurita',
+      isAttacker: true,
+      strengthPercent: 100,
+    });
+    // One battle at a time, as for every engagement of the player's own.
+    expect(await orderConvoyInterdiction(CONTRACT, force())).toMatchObject({
+      applied: false,
+    });
+    const before = recommendedVerdict(contract());
+    declineContractBattle(CONTRACT, battle!.id);
+    expect(openBattles(contract())).toEqual([]);
+    expect(recommendedVerdict(contract())).toEqual(before);
+    await orderConvoyInterdiction(CONTRACT, force());
+    expect(openBattles(contract())).toEqual([battle]);
+    expect(contract().battles).toHaveLength(1);
+  });
+
+  it('is not offered on a contract without weekly battles', async () => {
+    sign({ weekly: false });
+    expect(await orderConvoyInterdiction(CONTRACT, force())).toMatchObject({
+      applied: false,
+    });
+  });
 });
