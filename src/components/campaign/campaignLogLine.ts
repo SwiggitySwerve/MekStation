@@ -50,7 +50,7 @@ const MESSAGE_KINDS: readonly (readonly [
   // Money. The narrower "Monthly ..." messages stand before the general one.
   [/^Monthly payment \d+ for contract /, 'moneyIn'],
   [/^Monthly overhead \(/, 'overhead'],
-  [/^Monthly food and housing costs/, 'food'],
+  [/^Monthly (?:food and housing|food|housing) costs/, 'food'],
   [/^Taxes \(/, 'tax'],
   [/^Loan payment missed: /, 'loan', 'failed'],
   [
@@ -183,7 +183,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/(?<=\()balance (?=-?[\d,.]+ C-)/, 'balance'],
     [/^Daily (?:costs: |(?=(?:salaries|maintenance) for \d))/, 'date', 'Day'],
     [
-      /^Monthly (?=(?:salaries for \d|food and housing costs))/,
+      /^Monthly (?=(?:salaries for \d|(?:food and housing|food|housing) costs))/,
       'date',
       'Month',
     ],
@@ -211,7 +211,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/(?<=^Monthly payment \d+) for contract /, 'contract'],
     [/^Monthly (?=overhead \()/, 'date', 'Month ·'],
     [/(?<=^Monthly )overhead (?=\()/, 'overhead'],
-    [/(?<=^Monthly )food and housing costs/, 'food'],
+    [/(?<=^Monthly )(?:food and housing|food|housing) costs(?:: )?/, 'food'],
     [/^Taxes (?=\()/, 'tax'],
     [/^Travel fees: /, 'travel'],
     [/^Loan payment missed: /, 'loan'],

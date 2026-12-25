@@ -193,6 +193,12 @@ describe('campaignLogLine', () => {
       'Contract market refreshed with 5 contracts',
     ],
     ['Taxes (10% on profits)', 'tax', '<tax>10% on profits'],
+    ['Monthly food costs: 9 C-bills', 'food', '<date Month><food>9 C-bills'],
+    [
+      'Monthly overhead (5% of salary): 9 C-bills',
+      'overhead',
+      '<date Month ·><overhead>5% of salary: 9 C-bills',
+    ],
     ['Loan disbursement: 9 C-bills', 'moneyIn', '<loan>9 C-bills'],
     [
       'Acquisition successful: Rent Hired (2x)',
