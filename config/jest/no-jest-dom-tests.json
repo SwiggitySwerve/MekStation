@@ -3869,6 +3869,7 @@
   "src/components/customizer/__tests__/editorArmorOptions.test.tsx",
   "src/components/customizer/__tests__/equipmentBrowserFamilies.test.tsx",
   "src/components/customizer/__tests__/frankenBV.readPoints.test.tsx",
+  "src/components/customizer/__tests__/frankenMekEditor.test.tsx",
   "src/components/customizer/__tests__/smallUnitSections.test.tsx",
   "src/components/customizer/aerospace/__tests__/AerospaceBVProjections.test.tsx",
   "src/components/customizer/aerospace/__tests__/AerospacePreviewTab.test.tsx",
