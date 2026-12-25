@@ -23,7 +23,7 @@ import {
   createDFAAttackerPSR,
   createDFAMissPSR,
   createDFATargetPSR,
-  createDamagePSR,
+  createPlainPSR,
   createEngineHitPSR,
   createEnteringWaterPSR,
   createExitingWaterPSR,
@@ -101,7 +101,7 @@ describe('Piloting Skill Rolls', () => {
       );
       const damage = resolvePSR(
         5,
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         roller,
@@ -142,7 +142,7 @@ describe('Piloting Skill Rolls', () => {
       const roller = makeDiceSequence([2, 2, 2, 2]);
       const cramped = resolvePSR(
         5,
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         roller,
@@ -150,7 +150,7 @@ describe('Piloting Skill Rolls', () => {
       );
       const smallPilot = resolvePSR(
         5,
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         DEFAULT_COMP_DAMAGE,
         0,
         roller,
@@ -177,7 +177,7 @@ describe('Piloting Skill Rolls', () => {
 
     it('should resolve all PSRs when all pass', () => {
       const psrs: IPendingPSR[] = [
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         createLegDamagePSR('unit-1'),
       ];
       const roller = makeDiceSequence([4, 4, 5, 5]); // 8, 10 — both pass with skill 5
@@ -191,7 +191,7 @@ describe('Piloting Skill Rolls', () => {
 
     it('should stop on first failure and clear remaining', () => {
       const psrs: IPendingPSR[] = [
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         createLegDamagePSR('unit-1'),
         createGyroPSR('unit-1'),
       ];
@@ -209,7 +209,7 @@ describe('Piloting Skill Rolls', () => {
 
     it('should stop on second failure, keeping first success', () => {
       const psrs: IPendingPSR[] = [
-        createDamagePSR('unit-1'),
+        createPlainPSR('unit-1'),
         createLegDamagePSR('unit-1'),
         createGyroPSR('unit-1'),
       ];
