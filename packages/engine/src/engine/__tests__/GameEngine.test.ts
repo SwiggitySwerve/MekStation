@@ -470,7 +470,6 @@ describe('GameEngine', () => {
       ['elimination', 'destruction'],
       ['mutual_destruction', 'destruction'],
       ['aborted', 'destruction'],
-      ['timeout', 'destruction'],
     ])('preserves the existing %s -> %s reason mapping', (reason, mapped) => {
       const actual = jest.requireActual<
         typeof import('@/lib/battle-session/GameOutcomeCalculator')

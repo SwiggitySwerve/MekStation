@@ -264,26 +264,26 @@ function withPrimaryMovementOptions(
   };
 }
 
+/** The entries of each hex, in the order the lists give them. */
+function groupByHex(
+  ...lists: readonly (readonly IMovementRangeHex[])[]
+): Map<string, IMovementRangeHex[]> {
+  const grouped = new Map<string, IMovementRangeHex[]>();
+  for (const movementRangeHex of lists.flat()) {
+    const key = coordToKey(movementRangeHex.hex);
+    const entries = grouped.get(key);
+    if (entries) entries.push(movementRangeHex);
+    else grouped.set(key, [movementRangeHex]);
+  }
+  return grouped;
+}
+
 export function mergeRunMovementRangeHexes(
   run: readonly IMovementRangeHex[],
   walk: readonly IMovementRangeHex[],
   preferred: MovementType.Walk | MovementType.Run = MovementType.Run,
 ): readonly IMovementRangeHex[] {
-  const grouped = new Map<string, IMovementRangeHex[]>();
-  const addRangeHex = (movementRangeHex: IMovementRangeHex): void => {
-    const key = coordToKey(movementRangeHex.hex);
-    const entries = grouped.get(key);
-    if (entries) {
-      entries.push(movementRangeHex);
-      return;
-    }
-    grouped.set(key, [movementRangeHex]);
-  };
-
-  for (const movementRangeHex of run) addRangeHex(movementRangeHex);
-  for (const movementRangeHex of walk) addRangeHex(movementRangeHex);
-
-  return Array.from(grouped.values(), (candidates) =>
+  return Array.from(groupByHex(run, walk).values(), (candidates) =>
     withPrimaryMovementOptions(
       chooseGroundOverlayPrimary(candidates, preferred),
       candidates,
@@ -296,19 +296,7 @@ export function mergeJumpMovementRangeHexes(
   run: readonly IMovementRangeHex[],
   walk: readonly IMovementRangeHex[],
 ): readonly IMovementRangeHex[] {
-  const alternativeOptions = new Map<string, IMovementRangeHex[]>();
-  const addAlternative = (movementRangeHex: IMovementRangeHex): void => {
-    const key = coordToKey(movementRangeHex.hex);
-    const entries = alternativeOptions.get(key);
-    if (entries) {
-      entries.push(movementRangeHex);
-      return;
-    }
-    alternativeOptions.set(key, [movementRangeHex]);
-  };
-
-  for (const movementRangeHex of run) addAlternative(movementRangeHex);
-  for (const movementRangeHex of walk) addAlternative(movementRangeHex);
+  const alternativeOptions = groupByHex(run, walk);
 
   return jump.map((jumpRangeHex) => {
     const candidates = [
