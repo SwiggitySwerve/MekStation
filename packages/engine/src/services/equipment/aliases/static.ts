@@ -15,9 +15,9 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   // C3 system variants
   nameToIdMap.set('c3-master-with-tag', 'c3-master');
   nameToIdMap.set('c3-computer-master', 'c3-master');
-  nameToIdMap.set('c3-master-boosted-with-tag', 'boosted-c3-master');
-  nameToIdMap.set('c3-boosted-system-master', 'boosted-c3-master');
-  nameToIdMap.set('improved-c3-computer', 'improved-c3');
+  nameToIdMap.set('c3-master-boosted-with-tag', 'c3-boosted-master');
+  nameToIdMap.set('c3-boosted-system-master', 'c3-boosted-master');
+  nameToIdMap.set('improved-c3-computer', 'c3i');
 
   // Light autocannons (alternate naming)
   nameToIdMap.set('light-auto-cannon-2', 'lac-2');
@@ -141,22 +141,9 @@ function populateStaticAliasMappings(nameToIdMap: Map<string, string>): void {
   // Sniper cannon (artillery)
   nameToIdMap.set('sniper', 'sniper-cannon');
 
-  // VSP laser aliases (map to existing IDs)
-  nameToIdMap.set('medium-vsp-laser', 'bamediumvsplaser');
-  nameToIdMap.set('large-vsp-laser', 'largevsplaser');
-  nameToIdMap.set('small-vsp-laser', 'basmallvsplaser');
-
   // Rotary AC with clan prefix
   nameToIdMap.set('clan-rac-2', 'clan-rac-2');
   nameToIdMap.set('clan-rac-5', 'clan-rac-5');
-
-  // C3 boosted with TAG (map to boosted master, ignore TAG)
-  nameToIdMap.set('c3-master-boosted-with-tag', 'c3-boosted-master');
-
-  // VSP short aliases
-  nameToIdMap.set('medium-vsp', 'bamediumvsplaser');
-  nameToIdMap.set('large-vsp', 'largevsplaser');
-  nameToIdMap.set('small-vsp', 'basmallvsplaser');
 
   // Coolant pod variant
   nameToIdMap.set('is-coolant-pod', 'coolant-pod');
