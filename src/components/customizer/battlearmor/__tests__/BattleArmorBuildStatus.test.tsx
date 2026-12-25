@@ -205,6 +205,37 @@ describe('Battle Armor build guidance', () => {
       );
     });
 
+    // TestBattleArmor.java:1447 asks TestEntity.java:1703-1709,1828-1831.
+    it('refuses Battle Armor C3 beside the improved C3, and leads to the mounts', async () => {
+      const store = lightStore();
+      renderEditor(store);
+      fireEvent.click(screen.getByRole('tab', { name: /Chassis/ }));
+      const add = (id: string) =>
+        act(() =>
+          store.getState().addEquipment(item(id), BattleArmorLocation.SQUAD),
+        );
+      add('battlearmorc3');
+      expect(
+        screen.getByRole('button', { name: /Battle Armor checks, Ready/ }),
+      ).toBeInTheDocument();
+      add('bc3i');
+      // Both together are too heavy for this suit; that is another error.
+      act(() => store.setState({ weightPerTrooper: 700 }));
+
+      fireEvent.click(
+        screen.getByRole('button', { name: /Battle Armor checks, 1 error/ }),
+      );
+      const row = within(screen.getByRole('dialog', { name: /Not Legal/ }))
+        .getByText('Only one C3 network can be mounted, not C3 slave and C3i')
+        .closest('li') as HTMLElement;
+      fireEvent.click(within(row).getByRole('button', { name: /Go to Squad/ }));
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('button', { name: /^Remove / })[0],
+        ).toHaveFocus(),
+      );
+    });
+
     it('names anti-personnel mounts over the limit', () => {
       const store = lightStore();
       for (let i = 0; i < 3; i += 1)
