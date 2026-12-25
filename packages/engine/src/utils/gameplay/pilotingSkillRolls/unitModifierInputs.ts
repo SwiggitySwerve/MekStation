@@ -1,5 +1,7 @@
 import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+
 import type { IPSRResolutionOptions } from './modifierResolution';
 
 import { pilotingFatigueModifier } from '../crewFatigue';
@@ -9,7 +11,10 @@ import {
   isQuadVee,
   lostQuadVeeDrives,
 } from '../movement/quadVee';
-import { isRuntimeConversionInProgress } from '../movement/runtimeConversionMode';
+import {
+  isRuntimeConversionInProgress,
+  normalizedConversionMode,
+} from '../movement/runtimeConversionMode';
 import { destroyedSensorSlots } from '../sensorDamage';
 import { groundUnder, type IRollGround } from './ground';
 import { weatherPilotingModifiers } from './weatherModifiers';
@@ -37,6 +42,24 @@ type IPsrUnitModifierInputs = Required<
     | 'fatigueModifier'
     | 'groundModifier'
   >;
+
+/** How the wind meets the unit; an AirMech moves as a WiGE (LandAirMek.java:608). */
+function windMover(state: IUnitGameState) {
+  if (state.combatState?.kind === 'vehicle') {
+    const { motionType, altitude = 0 } = state.combatState.state;
+    return { motionType, aloft: altitude > 0 };
+  }
+  const airMech =
+    !isQuadVee(state) &&
+    normalizedConversionMode(state.conversionMode, { kind: 'lam' }) ===
+      'airmek';
+  return airMech
+    ? {
+        motionType: GroundMotionType.WIGE,
+        aloft: (state.lamAirMekAltitude ?? 0) > 0,
+      }
+    : {};
+}
 
 /**
  * The single builder of PSR modifier inputs: every roll, forecast and fall
@@ -91,9 +114,7 @@ export function buildPsrUnitModifierInputs(
             state.pilotingWeather,
             state.abilities ?? unit?.abilities ?? [],
             state.designatedEnvironment,
-            state.combatState?.kind === 'vehicle'
-              ? state.combatState.state.motionType
-              : undefined,
+            windMover(state),
           ),
         }
       : {}),

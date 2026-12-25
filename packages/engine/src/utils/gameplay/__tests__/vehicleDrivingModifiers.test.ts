@@ -15,6 +15,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { forecastPsrTargetNumber } from '../movement/movementCheckForecast';
 import { createSkiddingPSR } from '../pilotingSkillRolls';
+import { buildPsrUnitModifierInputs } from '../pilotingSkillRolls/unitModifierInputs';
 import { drivingTarget } from '../vehicleAirborneCrash';
 import { createVehicleCombatState } from '../vehicleDamage';
 
@@ -87,6 +88,57 @@ describe('vehicle driving modifiers', () => {
       }),
     ).toBe(target);
   });
+
+  it.each([
+    [GroundMotionType.TRACKED, 5],
+    [GroundMotionType.HOVER, 5],
+    [GroundMotionType.VTOL, 6],
+    [GroundMotionType.WIGE, 6],
+  ])('a moderate wind makes a %s vehicle roll %i', (motionType, target) => {
+    const gale = {
+      pilotingWeather: { precipitation: 'none', wind: 'moderate' },
+    } as const;
+    expect(skidTarget(motionType, gale)).toBe(target);
+    expect(drivingTarget(driver(motionType, gale))).toBe(target);
+  });
+
+  // Entity.java:9041-9043: the relief is for a VTOL or WiGE in the air.
+  it.each([
+    [0, 6],
+    [2, 5],
+  ])('a wind specialist at altitude %i rolls %i', (altitude, target) => {
+    const { unit, vehicle } = driver(GroundMotionType.VTOL, {
+      pilotingWeather: { precipitation: 'none', wind: 'moderate' },
+      abilities: ['env_specialist'],
+      designatedEnvironment: 'wind',
+    });
+    expect(drivingTarget({ unit, vehicle: { ...vehicle, altitude } })).toBe(
+      target,
+    );
+  });
+
+  // An AirMech moves as a WiGE (LandAirMek.java:608).
+  it.each([
+    ['moderate', 'mek', []],
+    ['strong', 'mek', [['Strong wind', 1]]],
+    ['moderate', 'airmek', [['Moderate wind', 1]]],
+    ['strong', 'airmek', [['Strong wind', 2]]],
+  ] as const)(
+    'a %s wind on a LandAirMech in %s mode',
+    (wind, conversionMode, lines) => {
+      const unit = {
+        ...createMinimalUnitState('lam', GameSide.Player, { q: 0, r: 0 }),
+        unitType: 'LandAirMech',
+        conversionMode,
+        pilotingWeather: { precipitation: 'none', wind },
+      } as IUnitGameState;
+      expect(
+        (buildPsrUnitModifierInputs(unit, null).weatherModifiers ?? []).map(
+          ({ name, value }) => [name, value],
+        ),
+      ).toEqual(lines);
+    },
+  );
 
   // Extreme gravity, a landing, a skid's way out and shaking off a swarm all
   // start from this target (Entity.java:8982-9062).

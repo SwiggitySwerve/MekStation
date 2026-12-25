@@ -13,6 +13,21 @@ type IPilotingWeather = Pick<
   'precipitation' | 'wind'
 >;
 
+/** What the wind meets: how the unit moves, and whether it is in the air. */
+interface IWindMover {
+  /** A vehicle's motion, or that of a WiGE for an AirMech. */
+  readonly motionType?: GroundMotionType;
+  readonly aloft?: boolean;
+}
+
+/** A moderate wind adds 1 for a VTOL or WiGE (PlanetaryConditions.java:378-382). */
+function moderateWindPenalty(motionType: GroundMotionType | undefined): number {
+  return motionType === GroundMotionType.VTOL ||
+    motionType === GroundMotionType.WIGE
+    ? 1
+    : 0;
+}
+
 /**
  * What a strong wind adds: 2 for a hovercraft, VTOL or WiGE, nothing for a
  * tracked or wheeled vehicle, 1 for anything that is not a vehicle
@@ -32,14 +47,14 @@ function strongWindPenalty(motionType: GroundMotionType | undefined): number {
 }
 
 /**
- * Of this game's condition values, `heavy_rain` is MegaMek's heavy rain and
- * `strong` wind its strong gale. Light rain and a moderate wind cost
- * nothing. `snow` states no depth, and MegaMek
+ * Of this game's condition values, `heavy_rain` is MegaMek's heavy rain,
+ * `moderate` wind its moderate gale and `strong` its strong one. Light rain
+ * costs nothing. `snow` states no depth, and MegaMek
  * penalizes only heavy snow, so it costs nothing (MegaMek 48fcb2f64
  * PlanetaryConditions.java:353-410).
  */
 function penalizes({ precipitation, wind }: IPilotingWeather): boolean {
-  return precipitation === 'heavy_rain' || wind === 'strong';
+  return precipitation === 'heavy_rain' || wind !== 'none';
 }
 
 /**
@@ -75,14 +90,14 @@ export function withBattleConditions(
 /**
  * The weather's lines on a piloting roll. All Weather removes them all. An
  * Environmental Specialist takes 1 off the rain penalty, or off the wind
- * penalty when no rain or snow falls (MegaMek 48fcb2f64
- * Entity.java:8993-9062).
+ * penalty when no rain or snow falls, in a moderate wind only while in the air
+ * (MegaMek 48fcb2f64 Entity.java:8993-9062).
  */
 export function weatherPilotingModifiers(
   weather: IPilotingWeather | undefined,
   pilotAbilities: readonly string[],
   designatedEnvironment: string | undefined,
-  vehicleMotionType?: GroundMotionType,
+  { motionType, aloft }: IWindMover = {},
 ): readonly { readonly name: string; readonly value: number }[] {
   if (!weather || hasSPA(pilotAbilities, 'allweather')) return [];
   const specialty = hasSPA(pilotAbilities, 'env_specialist')
@@ -96,11 +111,22 @@ export function weatherPilotingModifiers(
       modifiers.push({ name: 'Environmental Specialist (Rain)', value: -1 });
     }
   }
-  const wind =
-    weather.wind === 'strong' ? strongWindPenalty(vehicleMotionType) : 0;
+  const strong = weather.wind === 'strong';
+  const wind = strong
+    ? strongWindPenalty(motionType)
+    : weather.wind === 'moderate'
+      ? moderateWindPenalty(motionType)
+      : 0;
   if (wind > 0) {
-    modifiers.push({ name: 'Strong wind', value: wind });
-    if (specialty === 'wind' && weather.precipitation === 'none') {
+    modifiers.push({
+      name: strong ? 'Strong wind' : 'Moderate wind',
+      value: wind,
+    });
+    if (
+      specialty === 'wind' &&
+      weather.precipitation === 'none' &&
+      (strong || aloft)
+    ) {
       modifiers.push({ name: 'Environmental Specialist (Wind)', value: -1 });
     }
   }
