@@ -249,6 +249,9 @@ function CoopMissionTacticalSession({
         movementCapabilities={roster?.capabilities}
         playerAdapted={roster?.playerAdapted}
       />
+      {session.clientLifecycle?.loadFailed && (
+        <RejoinLinks campaignId={campaignId} missionId={null} />
+      )}
     </section>
   );
 }

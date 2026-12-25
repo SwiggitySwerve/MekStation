@@ -226,7 +226,9 @@ export async function createCoopMissionMatch(
     }
     if (
       meta.status === 'active' &&
-      !(await getMatchHostRegistry().getOrCreate(matchId))
+      !(await getMatchHostRegistry()
+        .getOrCreate(matchId)
+        .catch(() => null))
     ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_RECOVERY_REFUSED');
     }

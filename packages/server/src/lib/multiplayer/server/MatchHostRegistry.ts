@@ -2,15 +2,18 @@
  * MatchHostRegistry — singleton-ish lookup for active `ServerMatchHost`
  * instances. The WebSocket upgrade handler asks for `getOrCreate(matchId)`;
  * if the match is quarantined or the meta is unknown, it returns null
- * and the handler closes with `MATCH_QUARANTINED` or `UNKNOWN_MATCH`.
+ * and the handler closes with `MATCH_QUARANTINED` or `UNKNOWN_MATCH`. If the
+ * match is there but cannot be read, it throws, and the page tries again.
  *
  * The registry is process-local: a multi-replica server would need sticky
  * routing or a shared registry.
  */
 
-import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
-
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';
+import {
+  type IMatchStore,
+  isMatchNotFound,
+} from '@/lib/multiplayer/server/IMatchStore';
 import { GameEventType } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
@@ -44,6 +47,12 @@ function matchAuthorityScope(matchId: string): {
   readonly authorityId: string;
 } {
   return { authorityType: 'match', authorityId: matchId };
+}
+
+/** The error for a match that is stored but could not be read or opened. */
+function loadFailed(matchId: string, cause?: unknown): Error {
+  logger.warn(`[MatchHostRegistry] could not load ${matchId}`, cause);
+  return new Error('The match could not be loaded', { cause });
 }
 
 export interface IRegistryDeps {
@@ -86,9 +95,11 @@ export class MatchHostRegistry {
 
   /**
    * Get or create a host for `matchId`. Returns null if the match is
-   * quarantined (recovery refused its authority) or if the match meta
-   * doesn't exist in the store — the caller MUST create the meta via
-   * the REST `POST /matches` route before opening a WebSocket.
+   * quarantined (recovery refused its authority), has ended, or if the
+   * match meta doesn't exist in the store — the caller MUST create the
+   * meta via the REST `POST /matches` route before opening a WebSocket.
+   * Throws when the match exists but could not be loaded: the next call
+   * reads it again.
    *
    * The registry boots the host from durable unit metadata rather than
    * inventing placeholder units at socket-connection time.
@@ -143,8 +154,9 @@ export class MatchHostRegistry {
       opened = (await this.store.getEvents(matchId, 0)).some(
         (event) => event.type === GameEventType.GameStarted,
       );
-    } catch {
-      return null;
+    } catch (error) {
+      if (isMatchNotFound(error)) return null;
+      throw loadFailed(matchId, error);
     }
     if (generation !== this.generation) return null;
     if (meta.status === 'completed') return null;
@@ -154,8 +166,12 @@ export class MatchHostRegistry {
     // is rebuilt from its events. A new host would be refused and close, which
     // is right only for an opening that was cut off halfway.
     if (meta.coopMission || opened) {
-      await this.recoverActiveMatches(matchId);
-      return generation === this.generation ? this.get(matchId) : null;
+      const { failed } = await this.recoverActiveMatches(matchId);
+      if (generation !== this.generation) return null;
+      const recovered = this.get(matchId);
+      if (!recovered && failed > 0 && !this.isQuarantined(matchId))
+        throw loadFailed(matchId);
+      return recovered;
     }
     try {
       const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
@@ -170,9 +186,8 @@ export class MatchHostRegistry {
       // must never be registered or handed to a socket.
       await host.whenOpeningSaved();
       if (generation !== this.generation) return null;
-    } catch (e) {
-      logger.warn(`[MatchHostRegistry] failed to bootstrap ${matchId}`, e);
-      return null;
+    } catch (error) {
+      throw loadFailed(matchId, error);
     }
     this.hosts.set(matchId, host);
     return host;

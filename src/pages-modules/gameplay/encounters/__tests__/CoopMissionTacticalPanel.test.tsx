@@ -21,6 +21,7 @@ const surfaceProps: Record<string, unknown>[] = [];
 let sessionStatus = 'ready';
 let sessionClosedInfo: { code?: string; reason?: string } | null = null;
 let sessionMirror: unknown = null;
+let sessionLoadFailed = false;
 const capabilityCalls: Record<string, unknown>[] = [];
 const CAPABILITIES = new Map([['u1', { walkMP: 4, runMP: 6, jumpMP: 0 }]]);
 
@@ -60,6 +61,7 @@ jest.mock('@/hooks/useMultiplayerSession', () => ({
       pausedInfo: null,
       closedInfo: sessionClosedInfo,
       projectionSignal: null,
+      clientLifecycle: { loadFailed: sessionLoadFailed },
     };
   },
 }));
@@ -175,6 +177,7 @@ beforeEach(() => {
   sessionStatus = 'ready';
   sessionClosedInfo = null;
   sessionMirror = null;
+  sessionLoadFailed = false;
   capabilityCalls.length = 0;
   recordOutcome.mockClear();
   mockConnect.mockClear();
@@ -429,6 +432,18 @@ describe('CoopMissionTacticalPanel', () => {
     await waitFor(() => expect(p.fetchImpl).toHaveBeenCalledTimes(2));
     expect(await screen.findByTestId(shown)).toBeVisible();
     expect(p.fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the battle and links the campaign while the server cannot load it', async () => {
+    sessionStatus = 'connecting';
+    sessionLoadFailed = true;
+    const p = ports();
+    renderPanel({ ports: p });
+    expect(
+      await screen.findByRole('link', { name: 'Open campaign' }),
+    ).toBeVisible();
+    expect(screen.getByTestId('networked-game-surface')).toBeVisible();
+    expect(p.fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it('puts the result on the campaign when the battle ends', async () => {
