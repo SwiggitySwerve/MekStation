@@ -97,7 +97,7 @@ function initializeChildStoresFromCampaign(
 ) {
   const forcesStore = createForcesStore(campaign.id);
   const missionsStore = createMissionsStore(campaign.id);
-  if (pendingSource === 'server') {
+  if (pendingSource === 'server' || pendingSource === 'server-only') {
     writeIfRoom(() => forcesStore.getState().clear());
     writeIfRoom(() => missionsStore.getState().clear());
   }

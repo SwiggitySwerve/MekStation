@@ -1,0 +1,130 @@
+/**
+ * What the save card says about the two copies of a campaign after a save
+ * conflict: what each holds, which one changed last, and which one has the
+ * results of battles the other lacks.
+ */
+import React, { useMemo } from 'react';
+import { useStore } from 'zustand';
+
+import type { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+
+import { Notice } from '@/components/ui';
+import { battlesOnlyHere } from '@/lib/campaign/battle/battlesOnlyHere';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { mergeBattleOutcomeState } from '@/stores/campaign/campaignBattleOutcomeState';
+import { deserializeCampaignRecord } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+
+type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
+type ServerRecord = PersistenceState['conflictServerRecord'];
+
+/** The date the dashboard header shows, for the same instant. */
+function campaignDateText(value: Date | string | null | undefined): string {
+  if (!value) return 'unknown';
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? 'unknown' : formatCampaignDate(date);
+}
+
+/** ", last changed <time>", and whether that is after the other copy's time. */
+function lastChangedText(own?: string, other?: string): string {
+  const time = Date.parse(own ?? '');
+  if (Number.isNaN(time)) return '';
+  const newer = time > Date.parse(other ?? '') ? ' (the newer one)' : '';
+  return `, last changed ${new Date(time).toLocaleString()}${newer}`;
+}
+
+/**
+ * What the browser holds against what the server holds, for a reload that
+ * found unsaved edits it must not push and must not throw away. The local copy
+ * is read live, so it stays true if the player keeps playing before choosing.
+ */
+export function PendingWriteConflictDetail({
+  conflict,
+  serverRecord,
+}: {
+  conflict: NonNullable<PersistenceState['saveConflict']>;
+  serverRecord: ServerRecord;
+}): React.ReactElement {
+  const local = useStore(useCampaignStore(), (s) => s.campaign);
+  const server = serverRecord?.body;
+  return (
+    <Notice data-testid="campaign-pending-write-conflict">
+      <p>
+        Unsaved changes from your last session were not saved, and the server
+        has moved on since. Nothing was sent and nothing was replaced.
+      </p>
+      <p data-testid="campaign-pending-write-local">
+        This browser: campaign date {campaignDateText(local?.currentDate)},
+        built on version {conflict.localBaseVersion ?? 'unknown'}
+        {lastChangedText(local?.updatedAt, server?.updatedAt)}.
+      </p>
+      <p data-testid="campaign-pending-write-server">
+        The server: campaign date {campaignDateText(server?.currentDate)}, at
+        version {conflict.currentVersion}
+        {lastChangedText(server?.updatedAt, local?.updatedAt)}.
+      </p>
+      <p>
+        Your changes stay in this window until you choose. Using the
+        server&apos;s version discards them for good, except battle results it
+        can still take.
+      </p>
+    </Notice>
+  );
+}
+
+const resultsOf = (count: number): string =>
+  count === 1 ? 'the result of 1 battle' : `the results of ${count} battles`;
+
+/**
+ * Which copy has battle results the other lacks, and what Use Server Version
+ * does with the ones only this browser has.
+ */
+export function ConflictBattles({
+  serverRecord,
+}: {
+  serverRecord: NonNullable<ServerRecord>;
+}): React.ReactElement | null {
+  const store = useCampaignStore();
+  const campaign = useStore(store, (s) => s.campaign);
+  const pendingBattleOutcomes = useStore(store, (s) => s.pendingBattleOutcomes);
+  const processedBattleIds = useStore(store, (s) => s.processedBattleIds);
+  const server = useMemo(
+    () => deserializeCampaignRecord(serverRecord),
+    [serverRecord],
+  );
+  if (!campaign) return null;
+  const here = {
+    ...campaign,
+    ...mergeBattleOutcomeState(campaign, {
+      pendingBattleOutcomes,
+      processedBattleIds,
+    }),
+  };
+  const { kept, lost } = battlesOnlyHere(here, server);
+  const there = battlesOnlyHere(server, here);
+  const onlyThere = there.kept.length + there.lost.length;
+  return (
+    <>
+      {kept.length > 0 && (
+        <Notice tone="info" data-testid="campaign-conflict-kept-battles">
+          Only this browser has {resultsOf(kept.length)}. Use Server Version
+          keeps {kept.length === 1 ? 'it' : 'them'}, to be reviewed and applied
+          again on that version. It discards your other local changes.
+        </Notice>
+      )}
+      {lost.length > 0 && (
+        <Notice data-testid="campaign-conflict-battle-warning">
+          Use Server Version discards {resultsOf(lost.length)} that only this
+          browser counts: the server&apos;s version has another result for the
+          same battle, or this browser no longer keeps the full result.
+        </Notice>
+      )}
+      {onlyThere > 0 && (
+        <Notice tone="info" data-testid="campaign-conflict-server-battles">
+          Only the server&apos;s version has {resultsOf(onlyThere)}. Use Server
+          Version brings them here.
+        </Notice>
+      )}
+    </>
+  );
+}
