@@ -25,7 +25,7 @@ import type {
 
 import { GameEventType, GameSide } from '@/types/gameplay';
 
-import { isUnknownMinefield } from '../hiddenMinefields';
+import { minefieldChangeFor, minefieldFor } from '../hiddenMinefields';
 import {
   COMMAND_DICE,
   isRecord,
@@ -61,34 +61,42 @@ const sideRolls: Field = (value, cut) =>
 const ownSideName: Field = (value, cut) =>
   value === cut.audience.audience ? value : undefined;
 
-const knownField = (field: unknown): boolean =>
-  isRecord(field) &&
-  !isUnknownMinefield(field as unknown as IRepresentedMinefieldState);
+const knownField = (field: unknown, { audience }: ICut) =>
+  isRecord(field)
+    ? minefieldFor(field as unknown as IRepresentedMinefieldState, audience)
+    : undefined;
 
-const knownFields: Field = (value) => {
+const knownFields = (value: unknown, cut: ICut) => {
   if (!isRecord(value)) return undefined;
-  const known = Object.entries(value).filter(([, field]) => knownField(field));
+  const known = Object.entries(value).flatMap(([key, field]) => {
+    const shown = knownField(field, cut);
+    return shown ? [[key, shown]] : [];
+  });
   return known.length > 0 ? Object.fromEntries(known) : undefined;
 };
 
+const changeFor = ({ payload, audience }: ICut) =>
+  minefieldChangeFor(payload as unknown as IMinefieldChangedPayload, audience);
+
 /**
- * Told when the event carries a field everybody may know. Without any field
- * there is no telling whether it was hidden, so only the unit that acted on
- * it hears of that.
+ * A find is told to the side that made it. Any other change is told when it
+ * carries a field the audience knows of. Without any field there is no telling
+ * whether it was hidden, so only the unit that acted on it hears of that.
  */
 const minefieldRule: IRule = {
   roles: { source: 'sourceUnitId' },
   when: (cut) => {
-    const { minefield, minefields } = cut.payload;
-    if (minefield !== undefined) return knownField(minefield);
-    if (isRecord(minefields) && Object.values(minefields).some(knownField))
-      return true;
+    const { operation, minefield, minefields } = cut.payload;
+    if (operation === 'detect') return changeFor(cut) !== undefined;
+    if (minefield !== undefined)
+      return knownField(minefield, cut) !== undefined;
+    if (knownFields(minefields, cut) !== undefined) return true;
     return cut.reads('source', 'owner');
   },
   fields: {
-    operation: 'open',
+    operation: (_value, cut) => changeFor(cut)?.operation,
     hex: 'open',
-    minefield: 'open',
+    minefield: (_value, cut) => changeFor(cut)?.minefield,
     minefields: knownFields,
     detectingSide: ownSideName,
     reason: 'open',

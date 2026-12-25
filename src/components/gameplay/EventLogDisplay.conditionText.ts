@@ -1,6 +1,9 @@
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
-import { isUnknownMinefield } from '@/lib/battle-session/hiddenMinefields';
+import {
+  isMinefieldFound,
+  isUnknownMinefield,
+} from '@/lib/battle-session/hiddenMinefields';
 /**
  * Battle-log sentences for everything outside the move, shoot, damage and
  * heat cycle: explosions, stand-ups, shutdowns, vehicles, infantry,
@@ -580,8 +583,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Terrain changed',
     (p) => `${TERRAIN_CHANGE_TEXT[p.reason]} at ${p.hex.q},${p.hex.r}`,
   ),
-  // Only a detonation, a field a probe revealed and one a shell cleared in the
-  // open are public. Anything else stays unspecific so the row cannot give a
+  // Only a detonation, a field the viewer's side found and a known one that a
+  // shell cleared are told. Anything else stays unspecific so the row cannot give a
   // hidden field away.
   [GameEventType.MinefieldChanged]: condition<IMinefieldChangedPayload>(
     'Minefield changed',
@@ -589,11 +592,12 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p.operation === 'detonate' || p.reason === 'movement_detonation') &&
       p.hex
         ? `Minefield exploded at ${p.hex.q},${p.hex.r}`
-        : p.reason === 'detection' && p.minefield?.revealed && p.hex
+        : isMinefieldFound(p) && p.hex
           ? `Active probe found a minefield at ${p.hex.q},${p.hex.r}`
           : p.reason === 'clearing' &&
               p.minefield &&
-              !isUnknownMinefield(p.minefield) &&
+              (!isUnknownMinefield(p.minefield) ||
+                p.minefield.detectedBySides) &&
               p.hex
             ? `Shell cleared the minefield at ${p.hex.q},${p.hex.r}`
             : 'Minefield changed',

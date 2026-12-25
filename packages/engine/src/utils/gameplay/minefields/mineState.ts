@@ -49,12 +49,18 @@ export function minefieldAfterDetonation(options: {
     reason: 'movement_detonation',
     sourceUnitId: unitId,
   } as const;
+  // Everybody is told of a field that is gone, so the event names it.
+  const removal = {
+    operation: 'remove',
+    minefield: revealRepresentedMinefield(minefield),
+    ...detonation,
+  } as const;
   // An EMP field goes off once (TWGameManager.java:8569-8580).
-  if (minefield.type === 'emp') return { operation: 'remove', ...detonation };
+  if (minefield.type === 'emp') return removal;
   const reduced = reduceRepresentedMinefieldDensity(minefield, d6Roller);
   if (reduced) {
     return isRepresentedDepletedMinefield(reduced)
-      ? { operation: 'remove', ...detonation }
+      ? removal
       : {
           operation: 'set',
           minefield: revealRepresentedMinefield(reduced),

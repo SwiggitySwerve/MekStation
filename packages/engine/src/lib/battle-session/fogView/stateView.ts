@@ -1,4 +1,5 @@
 import type {
+  GameSide,
   IGameConfig,
   IGameCreatedPayload,
   IGameSession,
@@ -14,12 +15,13 @@ import type {
   IFogView,
 } from '@/types/gameplay/FogView';
 
+import { battleSides } from '@/utils/gameplay/battleSides';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { SideKnowledge } from './knowledge';
 
-import { isUnknownMinefield } from '../hiddenMinefields';
+import { minefieldFor } from '../hiddenMinefields';
 import { knownRosterUnit, lostUnitState, seenUnitState } from './unitView';
 
 type StateKey = keyof IGameState;
@@ -286,9 +288,13 @@ export function buildFogView(source: IFogViewSource): IFogView {
       ...(c3State ? { c3State } : {}),
       ...(c3Network ? { c3Network } : {}),
       minefields: Object.fromEntries(
-        Object.entries(state.minefields ?? {}).filter(
-          ([, field]) => !isUnknownMinefield(field),
-        ),
+        Object.entries(state.minefields ?? {}).flatMap(([key, field]) => {
+          const known = minefieldFor(field, {
+            audience,
+            sides: battleSides(state.units),
+          });
+          return known ? [[key, known]] : [];
+        }),
       ),
       groundObjects: Object.fromEntries(
         Object.entries(state.groundObjects ?? {}).filter(
@@ -358,6 +364,8 @@ export function withoutUnknownUnits<T>(
 /** What the event rules may ask about the audience. */
 export interface IFogEventAudience {
   readonly audience: FogAudience;
+  /** The sides of the battle. */
+  readonly sides: readonly GameSide[];
   owns(unitId: string): boolean;
   /** In sight right after the event. Own units always are. */
   sees(unitId: string): boolean;

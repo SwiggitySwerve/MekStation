@@ -229,6 +229,7 @@ export class FogViewFold {
     const opening = this.opening;
     return {
       audience,
+      sides: battleSides(units),
       owns,
       detail,
       sees: (id) => owns(id) || contacts[id]?.seen === true,

@@ -3,17 +3,23 @@
  * filter and field projection the live broadcaster runs.
  */
 
+import type { GameSide } from '@/types/gameplay';
 import type {
   IGameEvent,
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import {
+  minefieldEventFor,
+  NO_SIDE,
+} from '@/lib/battle-session/hiddenMinefields';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import {
   filterEventForPlayer,
   FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
 import { projectEventForViewerClass } from '@/lib/multiplayer/server/projection/ViewerFrameProjector';
+import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { sha256Sync } from '@/utils/events/hashUtils';
 
 /**
@@ -84,6 +90,8 @@ export function audienceDigest(
   input: IMatchAudienceInput,
 ): string {
   const cache = new FogOfWarVisibilityCache();
+  const side = sideOfPlayer(input.sideAssignments, audience.playerId);
+  const reader = { ...NO_SIDE, ...(side && { audience: side as GameSide }) };
   const projected: Record<string, unknown>[] = [];
   for (const event of events) {
     const fogged = filterEventForPlayer(event, audience.playerId, state, {
@@ -96,7 +104,10 @@ export function audienceDigest(
       audience.viewerClass,
     );
     if (viewerProjected.kind !== 'project') continue;
-    projected.push(canonicalEventMaterial(viewerProjected.event as IGameEvent));
+    const shown = viewerProjected.event as IGameEvent;
+    const told =
+      audience.viewerClass === 'gm' ? shown : minefieldEventFor(shown, reader);
+    if (told) projected.push(canonicalEventMaterial(told));
   }
   return sha256Sync(canonicalizeJsonV1(projected));
 }

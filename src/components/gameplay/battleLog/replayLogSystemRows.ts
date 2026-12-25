@@ -25,6 +25,7 @@ import type {
 
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
+import { isMinefieldFound } from '@/lib/battle-session/hiddenMinefields';
 import { GameEventType } from '@/types/gameplay';
 import {
   ammoDumpOrderBin,
@@ -257,13 +258,13 @@ function buildRow(
 ): SystemRow | undefined {
   const actor = unit((event.payload as { unitId?: string }).unitId);
   switch (event.type) {
-    // Only a detonation and a field a probe revealed are public. Laying and
+    // Only a detonation and a field the viewer's side found are told. Laying and
     // clearing mines stays unspecific so the row cannot give a hidden field away.
     case GameEventType.MinefieldChanged: {
       const p = event.payload as IMinefieldChangedPayload;
       const exploded =
         p.operation === 'detonate' || p.reason === 'movement_detonation';
-      if (p.reason === 'detection' && p.minefield?.revealed && p.hex)
+      if (isMinefieldFound(p) && p.hex)
         return {
           icon: 'status',
           text: `Minefield: found ${p.hex.q},${p.hex.r}`,

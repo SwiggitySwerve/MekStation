@@ -1,13 +1,21 @@
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
-import { openingHidesMinefields } from '@/lib/battle-session/hiddenMinefields';
+import {
+  NO_SIDE,
+  openingHidesMinefields,
+} from '@/lib/battle-session/hiddenMinefields';
 import {
   createSealedChoiceReveal,
   declarationActorId,
   isSealedChoiceRevealPoint,
   isSecretOrder,
 } from '@/lib/battle-session/sealedChoices';
-import { type IGameEvent, type IGameState } from '@/types/gameplay';
+import {
+  type GameSide,
+  type IGameEvent,
+  type IGameState,
+} from '@/types/gameplay';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 import { isGhostTargetChoice } from '@/utils/gameplay/ghostTargetState';
 export {
@@ -69,6 +77,15 @@ export function createMatchWireSealedChoiceAudienceContext(
   };
   return {
     hidesMinefields: openingHidesMinefields(events),
+    mineReader(viewer) {
+      const side = isSpectatorPlayer(seats, viewer.principalId)
+        ? undefined
+        : sideOfPlayer(state.sideAssignments, viewer.principalId);
+      return {
+        audience: (side as GameSide | undefined) ?? NO_SIDE.audience,
+        sides: battleSides(state.units),
+      };
+    },
     isSealedChoiceRevealed(event: unknown, viewer?: IAuthorizedViewer) {
       if (viewer === undefined) {
         // No audience: only a public reveal, which fog never makes.
