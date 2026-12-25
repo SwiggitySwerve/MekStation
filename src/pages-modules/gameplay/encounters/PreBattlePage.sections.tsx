@@ -4,9 +4,11 @@ import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
 import { Badge, Card, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import {
   battleConditions,
   describeBattleConditions,
@@ -305,12 +307,15 @@ interface MapConfigEditorProps {
   mapConfig: IMapConfiguration;
   onChange: (next: Partial<IMapConfiguration>) => void;
   disabled?: boolean;
+  /** Set when no other part of the page draws the map. */
+  showMap?: boolean;
 }
 
 export function MapConfigEditor({
   mapConfig,
   onChange,
   disabled = false,
+  showMap = false,
 }: MapConfigEditorProps): React.ReactElement {
   const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
 
@@ -363,6 +368,21 @@ export function MapConfigEditor({
               onChange(board ? { board, radius: board.radius } : { board })
             }
           />
+          {showMap && (
+            <Disclosure
+              title="Show Map"
+              className="border-border-theme-subtle mt-3 rounded border"
+            >
+              <DeploymentZonePreview
+                radius={mapConfig.radius}
+                preset={mapConfig.terrain}
+                mapNumber={mapConfig.mapNumber}
+                board={mapConfig.board}
+                onNewMap={(mapNumber) => onChange({ mapNumber })}
+                disabled={disabled}
+              />
+            </Disclosure>
+          )}
         </div>
         <div className="mt-4">
           <Select

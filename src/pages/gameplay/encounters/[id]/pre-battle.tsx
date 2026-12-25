@@ -446,6 +446,7 @@ export default function PreBattlePage(): React.ReactElement {
         <MapConfigEditor
           mapConfig={edited.mapConfig}
           disabled={settingsLocked}
+          showMap={!offersSkirmish}
           onChange={(next) => {
             change({ mapConfig: { ...edited.mapConfig, ...next } });
           }}
