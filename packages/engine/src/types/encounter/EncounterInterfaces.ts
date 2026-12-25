@@ -7,9 +7,7 @@ import type { IHexTerrain } from '@/types/gameplay/TerrainTypeDefinitions';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
-// =============================================================================
 // Enums
-// =============================================================================
 
 /**
  * Encounter lifecycle status.
@@ -89,9 +87,7 @@ export enum TerrainPreset {
   Rough = 'rough',
 }
 
-// =============================================================================
 // Core Interfaces
-// =============================================================================
 
 /**
  * Victory condition definition.
@@ -315,9 +311,7 @@ export interface IUpdateEncounterInput {
   readonly optionalRules?: readonly string[];
 }
 
-// =============================================================================
 // Scenario Templates
-// =============================================================================
 
 /**
  * Scenario template definition.
@@ -407,9 +401,7 @@ export const SCENARIO_TEMPLATES: readonly IScenarioTemplate[] = [
   },
 ];
 
-// =============================================================================
 // Validation
-// =============================================================================
 
 /**
  * Encounter validation result.
@@ -495,10 +487,6 @@ export function validateEncounter(
     warnings,
   };
 }
-
-// =============================================================================
-// Type Guards
-// =============================================================================
 
 /**
  * Type guard for IEncounter.

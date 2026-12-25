@@ -43,9 +43,7 @@ import {
   serializeConfigurationWithRulesLevel,
 } from './unitHandlerShared';
 
-// ============================================================================
 // Aerospace Unit Handler
-// ============================================================================
 
 /**
  * Handler for aerospace fighter units
@@ -235,9 +233,7 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
   }
 }
 
-// ============================================================================
 // Registration Helper
-// ============================================================================
 
 /**
  * Create and optionally register the aerospace handler

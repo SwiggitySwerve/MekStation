@@ -44,9 +44,7 @@ const NEEDS_NO_PART: ReadonlySet<string> = new Set([
   MOTIVE_SYSTEM,
 ]);
 
-// =============================================================================
 // Hour Estimates
-// =============================================================================
 
 const HOURS_PER_ARMOR_POINT = 0.1;
 const HOURS_PER_STRUCTURE_POINT = 0.5;
@@ -80,9 +78,7 @@ export function estimateRepairHours(
   }
 }
 
-// =============================================================================
 // Ticket ID Generation
-// =============================================================================
 
 /**
  * Build a deterministic ticket ID so re-runs of the same outcome
@@ -133,9 +129,7 @@ export function withoutReplacedComponent(
   return index < 0 ? destroyed : destroyed.filter((_, i) => i !== index);
 }
 
-// =============================================================================
 // Per-Unit Ticket Generation
-// =============================================================================
 
 /**
  * Inputs for per-unit ticket generation.

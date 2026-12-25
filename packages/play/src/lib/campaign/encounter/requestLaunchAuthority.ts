@@ -1,5 +1,5 @@
 /**
- * Client transport for the launch-authority decision (umbrella 10.3).
+ * Client transport for the launch-authority decision.
  *
  * The launch holds a head it was given when the campaign hydrated and
  * sends THAT head here - not a freshly read one. Re-reading immediately

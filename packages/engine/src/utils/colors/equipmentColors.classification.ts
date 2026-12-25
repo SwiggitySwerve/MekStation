@@ -5,9 +5,7 @@
 
 import { EquipmentCategory } from '@/types/equipment';
 
-// =============================================================================
 // Classification Patterns
-// =============================================================================
 
 /**
  * Patterns for classifying equipment by name.

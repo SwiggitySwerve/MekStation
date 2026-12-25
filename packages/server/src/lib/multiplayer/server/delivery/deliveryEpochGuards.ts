@@ -1,5 +1,5 @@
 /**
- * Delivery-epoch insert/row guards (authority-audit PR 7).
+ * Delivery-epoch insert/row guards.
  *
  * Closed identity law lives here so the SQLite adapter stays a
  * persistence seam. generateOpaqueEpochId uses crypto randomness only;

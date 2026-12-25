@@ -8,6 +8,8 @@ import {
   type IEncounter,
 } from '@/types/encounter';
 
+jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
 import { EncounterDetailHeaderActions } from '../encounterDetailPage.helpers';
 import { EncounterBattleSettingsCard } from '../EncounterDetailPage.sections';
 
@@ -42,6 +44,38 @@ it('says beside the buttons why a battle cannot start yet', () => {
   expect(
     screen.queryByText('Finish the setup below first.'),
   ).not.toBeInTheDocument();
+});
+
+it.each([
+  [
+    'hosted mission still being fought',
+    `coop-${'a'.repeat(64)}`,
+    EncounterStatus.Launched,
+    false,
+  ],
+  [
+    'finished hosted mission',
+    `coop-${'a'.repeat(64)}`,
+    EncounterStatus.Completed,
+    true,
+  ],
+  ['local battle', 'session-1', EncounterStatus.Launched, true],
+])('the replay of a %s', (_name, gameSessionId, encounterStatus, offered) => {
+  render(
+    <EncounterDetailHeaderActions
+      encounterStatus={encounterStatus}
+      gameSessionId={gameSessionId}
+      canLaunch={false}
+      isPreparingBattle={false}
+      isBattleLocked
+      onOpenQuickResolve={async () => undefined}
+      onLaunch={nothing}
+      onCopy={nothing}
+    />,
+  );
+  expect(screen.queryAllByTestId('encounter-watch-replay-link')).toHaveLength(
+    offered ? 1 : 0,
+  );
 });
 
 it('shows stored map settings as words', () => {

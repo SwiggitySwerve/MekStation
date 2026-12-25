@@ -23,6 +23,7 @@ import { standingMover } from './movement/sprint';
 import { canFall } from './movement/terrainPsrTriggers';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { projectRosterStandUpPsr } from './standUpRules';
 import { appendUnitFall } from './unitFall';
 
@@ -97,7 +98,7 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
 export { resolvePendingPSRs } from './gameSessionPSRResolution';
 
 /**
- * Per `wire-piloting-skill-rolls` task 9: prone unit attempts to stand.
+ * Prone unit attempts to stand.
  * Enqueues an `AttemptStand` PSR trigger, immediately rolls, and on
  * success emits `UnitStood` (clears prone). On failure the unit falls again
  * where it stands, with the damage and pilot roll of any other fall (MegaMek
@@ -137,6 +138,7 @@ export function attemptStandUp(
     movementCapability,
     standUpMode,
     session.config.optionalRules,
+    effectiveSessionGrid(session, grid),
   );
 
   if (!standUpPsr.required && !standUpPsr.impossibleReason) {

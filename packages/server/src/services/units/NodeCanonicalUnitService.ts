@@ -55,10 +55,6 @@ if (typeof window !== 'undefined' && !isJestRuntime) {
   );
 }
 
-// =============================================================================
-// Raw index shapes (matches the on-disk index.json format)
-// =============================================================================
-
 /**
  * Top-level shape of `public/data/units/battlemechs/index.json`.
  */
@@ -85,10 +81,6 @@ export interface GetIndexEntryOptions extends UnitLookupOptions {
    */
   readonly rawIndex?: readonly IUnitIndexEntry[];
 }
-
-// =============================================================================
-// NodeCanonicalUnitService
-// =============================================================================
 
 /**
  * Synchronous, fs-based catalog reader.
@@ -152,10 +144,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
         path.join(this.projectRoot, STORED_BATTLE_VALUES),
     });
   }
-
-  // ---------------------------------------------------------------------------
-  // Private helpers
-  // ---------------------------------------------------------------------------
 
   /**
    * Load and cache the raw index file from disk.
@@ -231,10 +219,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     id: string,
     options: UnitLookupOptions,
   ): IFullUnit | null => this.getByIdSync(id, options);
-
-  // ---------------------------------------------------------------------------
-  // ICanonicalUnitService implementation
-  // ---------------------------------------------------------------------------
 
   getIndexSync = (
     options: UnitIndexOptions = {},
@@ -394,7 +378,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
 
   /**
    * Filter the index by the given criteria. Mirrors the fetch-based service's
-   * query() so Phase 4's random force generator can swap implementations.
+   * query() so the random force generator can swap implementations.
    */
   query = async (
     criteria: IUnitQueryCriteria,
@@ -434,10 +418,6 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     this.unitCache.clear();
   };
 }
-
-// =============================================================================
-// Factory
-// =============================================================================
 
 /** Singleton holder — one instance per process unless overridden. */
 let _nodeServiceInstance: NodeCanonicalUnitService | null = null;

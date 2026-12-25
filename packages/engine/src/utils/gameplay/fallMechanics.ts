@@ -28,10 +28,6 @@ import {
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
 import { splitPhysicalDamageIntoClusters } from './physicalAttacks/physicalHitTable';
 
-// =============================================================================
-// Types
-// =============================================================================
-
 export interface IFallDamageCluster {
   readonly damage: number;
   readonly location: CombatLocation;
@@ -59,9 +55,7 @@ export interface IFallResult {
 
 export type FallDirection = 'front' | 'right' | 'rear' | 'left';
 
-// =============================================================================
 // Fall Direction
-// =============================================================================
 
 /** The side a unit lands on, by its d6 roll. */
 const FALL_DIRECTION_TABLE: Record<number, FallDirection> = {
@@ -100,9 +94,7 @@ export function getNewFacingFromFall(
   return ((currentFacing + fallRoll - 1) % 6) as Facing;
 }
 
-// =============================================================================
 // Fall Damage Calculation
-// =============================================================================
 
 /**
  * Damage from a fall onto land: a tenth of the unit's mass, rounded, for each
@@ -146,9 +138,7 @@ export function fallDamageParts(
     : { surface: halved(height - waterDepth), bottom: halved(waterDepth) };
 }
 
-// =============================================================================
 // Full Fall Resolution
-// =============================================================================
 
 /**
  * Roll a fall: one d6 for the side the unit lands on (unless it is fixed),
@@ -205,9 +195,7 @@ export function resolveFall(
   };
 }
 
-// =============================================================================
 // Pilot Damage
-// =============================================================================
 
 /** Implants that keep a fall from hurting the pilot (TWGameManager.java:25179-25181). */
 const FALL_PILOT_DAMAGE_IMMUNITY_IDS = [

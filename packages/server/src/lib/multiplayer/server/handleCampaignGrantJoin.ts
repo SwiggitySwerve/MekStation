@@ -1,5 +1,5 @@
 /**
- * CampaignGrantJoin handler (design D5, task 3.3).
+ * CampaignGrantJoin handler.
  *
  * Verifies the grant token first, refuses campaign/grant/participant
  * mismatches without extra store reads, then starts the per-grant
@@ -49,7 +49,7 @@ export interface ICampaignGrantChannelDeps {
    */
   readonly nullCursorBackfill?: CampaignGrantNullCursorBackfill;
   /**
-   * Handle for the durable participant cursor (task 5.5). Optional so a
+   * Handle for the durable participant cursor. Optional so a
    * test harness can wire projection only; without it a join simply
    * falls back to the join envelope's own cursor.
    */

@@ -1,7 +1,7 @@
 /**
  * Spectator seat helpers — pure functions over `IMatchSeat[]`.
  *
- * `add-matchmaking-and-spectator` (M3), design D4. A `spectator` seat
+ * A `spectator` seat
  * is a third seat `kind` alongside `human` and `ai`. It is occupied by
  * an authenticated player id but owns no game units, never blocks the
  * readiness gate, and does not count toward the layout player-seat
@@ -28,9 +28,9 @@ import {
 import type { IMatchMeta } from '../IMatchStore';
 
 /**
- * A generous per-match spectator cap (design Open-Question resolution).
+ * A generous per-match spectator cap.
  * A popular match cannot exhaust server sockets with observers; a join
- * past the cap is rejected. 16 is well above any realistic Wave 3
+ * past the cap is rejected. 16 is well above any realistic
  * audience and far below a socket-exhaustion threshold.
  */
 export const MAX_SPECTATORS_PER_MATCH = 16;
@@ -76,7 +76,7 @@ export function findSpectatorSeat(
 
 /**
  * True iff `playerId` occupies a `kind: 'spectator'` seat in this
- * match. Used by the server intent gate (D5) to reject any `Intent`
+ * match. Used by the server intent gate to reject any `Intent`
  * originating from a spectator-kind seat.
  */
 export function isSpectatorPlayer(

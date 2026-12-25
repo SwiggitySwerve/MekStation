@@ -1,7 +1,6 @@
 /**
  * MetricsCollector - Records and aggregates simulation statistics
  *
- * Per `add-combat-fidelity-suite` Phase 5 (`combat-analytics` delta):
  * `recordGame` parses the typed event log on each `ISimulationResult`
  * and populates the previously-stub fields (`playerUnitsStart`,
  * `playerUnitsEnd`, `opponentUnitsStart`, `opponentUnitsEnd`,

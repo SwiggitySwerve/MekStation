@@ -17,8 +17,8 @@ import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 /**
  * Send a host campaign's newly landed combat outcome to the server-resident
  * campaign host. Guests and single-player campaigns do not reconcile here and
- * return `null`. A host without a connected host-role transport retains its
- * locally persisted outcome, shows a warning, and returns a failed result.
+ * return `null`. A host without a connected host-role transport keeps its
+ * outcome, shows a warning, and returns a failed result.
  */
 export async function reconcileCoopOutcomeForCampaign(
   campaign: Pick<ICampaign, 'id' | 'coopSession'> | null,
@@ -43,7 +43,7 @@ export async function reconcileCoopOutcomeForCampaign(
     if (!transport || transport.role !== 'host') {
       toast({
         message:
-          'Co-op battle reconciliation was saved locally but the live host connection is unavailable. Guests may need to refetch.',
+          "The other players did not get this battle's salvage and roster changes, because the live connection is down. They may need to reload the campaign.",
         variant: 'warning',
         duration: 7000,
       });
@@ -64,7 +64,7 @@ export async function reconcileCoopOutcomeForCampaign(
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     toast({
-      message: `Co-op battle reconciliation was saved locally but live push failed: ${message}. Guests may need to refetch.`,
+      message: `The other players did not get this battle's salvage and roster changes (${message}). They may need to reload the campaign.`,
       variant: 'warning',
       duration: 7000,
     });

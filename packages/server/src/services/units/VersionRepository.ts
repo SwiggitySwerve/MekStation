@@ -118,7 +118,6 @@ export class VersionRepository {
       // One IMMEDIATE transaction, as in UnitRepository.update: no other writer
       // can save between reading the current version and writing the next one.
       const revertTransaction = db.transaction((): IUnitOperationResult => {
-        // Get the target version
         const targetVersionRecord = this.getVersion(unitId, targetVersion);
         if (!targetVersionRecord) {
           return {
@@ -269,9 +268,6 @@ export class VersionRepository {
     }
   };
 
-  /**
-   * Get the number of versions for a unit
-   */
   getVersionCount = (unitId: string): number => {
     const db = getSQLiteService().getDatabase();
 

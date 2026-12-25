@@ -31,6 +31,7 @@ import {
 } from '../spaModifiers';
 import { cockpitPilotingModifiers } from './cockpitModifier';
 import { reactorShutdownPSRModifier } from './environmentFactories';
+import { takesGround } from './ground';
 import { legPilotingModifiers } from './legModifiers';
 import { getPSRTrigger, isTerrainPSR } from './psrTrigger';
 import { type IPSRModifier, PSRTrigger } from './types';
@@ -68,6 +69,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly pilotSeatModifier?: number;
   /** The weather's lines, read off the unit (`weatherPilotingModifiers`). */
   readonly weatherModifiers?: ReturnType<typeof weatherPilotingModifiers>;
+  /** What the ground adds (`groundUnder`); some checks do not take it. */
+  readonly groundModifier?: number;
 }
 
 export interface IPSRModifierCalculationInput extends IPSRResolutionOptions {
@@ -110,6 +113,9 @@ export function calculatePSRModifiers(
   appendCockpitModifiers(input, modifiers);
   for (const { name, value } of input.weatherModifiers ?? []) {
     appendModifier(modifiers, name, value, 'weather');
+  }
+  if (takesGround(psr)) {
+    appendModifier(modifiers, 'Ground', input.groundModifier ?? 0, 'terrain');
   }
   // Every piloting roll of a unit that sprinted takes +2 (Entity.java:8985,
   // getBasePilotingRoll() at 8851 reads the unit's own move).

@@ -32,6 +32,8 @@ const FOLDED: ReadonlySet<GameEventType> = new Set([
   GameEventType.PhysicalAttackDeclared,
   GameEventType.PhysicalAttackLocked,
   GameEventType.PSRTriggered,
+  // The order to withdraw that follows it has the row.
+  GameEventType.ForcedWithdrawalTriggered,
 ]);
 
 export const finite = (...values: unknown[]): boolean =>

@@ -1,5 +1,5 @@
 /**
- * Hosting-server instance identity (design D2).
+ * Hosting-server instance identity.
  *
  * `instanceId` names this process's durable host, not a campaign and
  * not a browser tab. It lives in a single-row SQLite table so it

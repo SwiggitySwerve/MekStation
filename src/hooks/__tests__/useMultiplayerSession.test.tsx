@@ -13,6 +13,7 @@ import {
   RECORDED_BATTLE_RELEASE,
   REPLAY_FIDELITY_READER_MAX_VERSION,
 } from '@/types/gameplay/ReplayFidelityVersion';
+import { RECONNECT_MAX_MS } from '@/types/multiplayer/Protocol';
 import {
   advancePhase,
   createGameSession,
@@ -867,6 +868,42 @@ describe('useMultiplayerSession game surface', () => {
     expect(result.current.status).toBe('closed');
     expect(result.current.closedInfo?.reason).toBe('Match closed');
     unmount();
+  });
+});
+
+describe('useMultiplayerSession after a lost connection', () => {
+  it('is connecting, not closed, and offers the button after the quick tries', () => {
+    jest.useFakeTimers();
+    try {
+      const sockets: MockSocket[] = [];
+      const { result, unmount } = renderHook(() =>
+        useMultiplayerSession('ws://example.test/socket', 'match-1', auth, {
+          socketFactory: () => {
+            const socket = new MockSocket();
+            sockets.push(socket);
+            return socket;
+          },
+        }),
+      );
+      const drop = () => act(() => sockets[sockets.length - 1].onclose?.({}));
+      const offered: boolean[] = [];
+      for (let tries = 1; tries <= 4; tries += 1) {
+        drop();
+        expect(result.current.status).toBe('connecting');
+        expect(result.current.closedInfo).toBeNull();
+        offered.push(result.current.reconnectNow !== null);
+        act(() => void jest.advanceTimersByTime(RECONNECT_MAX_MS));
+        expect(sockets).toHaveLength(tries + 1);
+      }
+      expect(offered).toEqual([false, false, true, true]);
+
+      drop();
+      act(() => result.current.reconnectNow?.());
+      expect(sockets).toHaveLength(6);
+      unmount();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

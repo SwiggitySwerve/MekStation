@@ -1,6 +1,5 @@
 /**
- * Immutable match authority baseline (adopt-combat-event-journal-authority
- * task 1.3; design D4).
+ * Immutable match authority baseline.
  *
  * Before a match can be run from the journal, something has to record
  * WHERE its truth began. Without that, a reader cannot tell a match

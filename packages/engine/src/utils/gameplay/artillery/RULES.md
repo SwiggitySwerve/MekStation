@@ -2,8 +2,8 @@
 
 MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, Total Warfare rules
 (`TWRulesArtillery.java`). `artilleryWeapons.ts` owns what is artillery and what
-a shell does, `artilleryToHit.ts` the target numbers, `blast.ts` the shape of a
-blast and where a miss lands, `blastDamage.ts` what it does to the board,
+a shell does, `artilleryToHit.ts` the target numbers, `../blastShape.ts` the shape of a
+blast (bombs use it too), `blast.ts` where a miss lands, `blastDamage.ts` what a blast does to the board,
 `indirectFire.ts` reach, flight and adjusted fire, `homing.ts` the rounds that
 follow TAG. The order is `hexAttack.ts`,
 the shot `hexAttackResolution.ts`, the shells in the air `artilleryFlight.ts`. The player's battle,
@@ -85,9 +85,10 @@ ammunition and its skills do not count. The number of shells is ours.
   rounds it takes. The number is always 4
   (`ArtilleryWeaponDistantHomingHandler.java`, `ComputeToHit.java`).
 - The round follows an enemy unit that TAG marked this turn within 8 hexes of
-  the aimed hex (`Compute.java:147`). Of several, MegaMek asks the player; here
-  it is the nearest to the aimed hex. Without a mark the round does nothing, but
-  it is spent.
+  the aimed hex (`Compute.java:147`). Of several, MegaMek asks the player
+  as the round lands (`ArtilleryWeaponDistantHomingHandler.java:369-476`); here
+  the order may name one, and otherwise it is the nearest to the aimed hex. The
+  computer names none. Without a mark the round does nothing, but it is spent.
 - TAG has no phase of its own here and resolves first in the weapon phase, so
   homing rounds resolve in the weapon phase too, after TAG: the direct shot in
   the phase it is fired, the indirect one in the turn it lands.
@@ -101,6 +102,13 @@ ammunition and its skills do not count. The number of shells is ours.
   by the odds of the mark, half of that when it lands later (`AITagMarks.ts`).
   These weights are ours.
 
+## Mines
+
+A shell that lands on a minefield clears it on 10 or more, after its damage
+(`ArtilleryWeaponDistantFireHandler.java:534-540`, `Minefield.java:62`). Only
+the hex it lands in counts. Homing rounds clear nothing, and neither do our
+bombs: MegaMek's fuel-air bombs do, which do not exist here.
+
 Limits. The catalog has no Copperhead round. Aircraft do not fire artillery, and a cannon needs line
-of sight. Minefields are not cleared by a blast. Advanced scatter, flak and
+of sight. Nobody can aim at mines on purpose. Advanced scatter, flak and
 special rounds other than the standard one do not exist here.

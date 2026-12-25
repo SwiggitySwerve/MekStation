@@ -118,6 +118,10 @@ export function generateFollowupContract(
     ...terms,
     ...(atbType && { atbContractType: atbType }),
     followUpOf: completed.id,
+    // Also against another enemy: rating one needs the star map.
+    ...(completed.enemySkill !== undefined && {
+      enemySkill: completed.enemySkill,
+    }),
     // The campaign's date: a battle planned twice gives the same offer.
     createdAt: madeOn,
     updatedAt: madeOn,

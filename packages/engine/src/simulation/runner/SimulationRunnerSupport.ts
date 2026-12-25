@@ -157,11 +157,11 @@ export function recordedOpening(events: readonly IGameEvent[]): RosterOpening {
 }
 
 /**
- * Convert an `IUnitGameState` into the AI snapshot. When `hydratedWeapons`
- * is provided (Phase 1 of `add-combat-fidelity-suite` — catalog hydration),
- * the AI sees the real per-mount weapon list resolved from `IFullUnit`. When
- * omitted, the legacy synthetic single-medium-laser is used so preset / non-
- * swarm callers (and existing tests) stay green without a sweep.
+ * Convert an `IUnitGameState` into the AI snapshot. When `hydratedWeapons` is
+ * provided (catalog hydration), the AI sees the real per-mount weapon list
+ * resolved from `IFullUnit`. When omitted, the legacy synthetic
+ * single-medium-laser is used so preset / non-swarm callers (and existing
+ * tests) stay green without a sweep.
  *
  * The `hydratedWeapons` decision lever is intentionally explicit at every
  * callsite — phases (`weaponAttack`, `movement`) thread a per-unit weapons
@@ -184,7 +184,7 @@ export function toAIUnitState(
       opening,
     ),
     piloting: unit.piloting ?? DEFAULT_PILOTING,
-    ...(unit.isWithdrawing && {
+    ...((unit.isRetreating || unit.isWithdrawing) && {
       isRetreating: true,
       retreatTargetEdge: unit.retreatTargetEdge,
     }),

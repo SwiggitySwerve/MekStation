@@ -1,6 +1,5 @@
 /**
- * Journal-private source envelope (design-campaign-authority-and-sync
- * decision D12, task 6.1 / P0b).
+ * Journal-private source envelope.
  *
  * The full accepted `IContract` and the remaining `ICampaignContractMarket`
  * are SOURCE-ONLY facts: their audience is the source instance's own server
@@ -20,7 +19,7 @@
  *    history that has not changed.
  * 2. THE PRIVATE BYTES STAY INSIDE THE DIGEST MATERIAL. The journal's event
  *    digest covers `payload`, so the private payload keeps the hash-chain
- *    tamper-evidence D1/D3 rest on. The accepted residual is that the
+ *    tamper-evidence. The accepted residual is that the
  *    delivered `projectedEventIdentity` is then a one-way commitment over
  *    bytes a restricted guest may not see; only that commitment crosses the
  *    boundary, never the values.

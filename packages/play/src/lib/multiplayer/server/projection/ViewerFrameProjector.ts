@@ -1,5 +1,5 @@
 /**
- * The pre-serialization viewer projector (umbrella task 11.1).
+ * The pre-serialization viewer projector.
  *
  * `gm-authority-redaction` requires that the object handed to
  * `JSON.stringify` ALREADY excludes non-viewer authority metadata - not

@@ -16,6 +16,7 @@ import { toast } from '@/components/shared/Toast';
 import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
+import { isStorageFull } from '@/stores/utils/clientSafeStorage';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
@@ -36,6 +37,7 @@ import {
 } from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
+import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import {
   captureDayAdvanceSnapshot,
   recordStoredCampaign,
@@ -55,6 +57,7 @@ export const errorMessage = (error: unknown): string =>
  * stores: `restoreFailure` is the message of the first restore that failed.
  */
 export function toastNotSaved(
+  get: CampaignGet,
   what: string,
   reason: string,
   restoreFailure: string | null,
@@ -62,9 +65,12 @@ export function toastNotSaved(
   toast({
     message: restoreFailure
       ? `The ${what} was not saved (${reason}), and restoring the campaign failed (${restoreFailure}). Reload the campaign before you go on.`
-      : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
+      : isStorageFull(reason)
+        ? `The ${what} did not happen, because this browser's storage is full. The campaign is as it was before it. ${whatIsKept(get())} ${MAKE_ROOM} Then try again.`
+        : `The ${what} was not saved (${reason}). The campaign was restored; try again.`,
     variant: 'error',
-    duration: 7000,
+    // Stays until it is closed: it tells the player what to do.
+    duration: isStorageFull(reason) ? 0 : 7000,
   });
 }
 
@@ -125,7 +131,7 @@ export function advanceDayLocally(
         advance,
       ),
     (reason, restoreFailure) =>
-      toastNotSaved(advance.name, reason, restoreFailure),
+      toastNotSaved(get, advance.name, reason, restoreFailure),
   );
 }
 

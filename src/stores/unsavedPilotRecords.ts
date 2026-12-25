@@ -5,9 +5,15 @@
  * the next pilot list load puts it back and sends it again.
  */
 
+import type { PilotWriteCampaign } from '@/lib/campaign/personnel/campaignPilotRecords';
 import type { IPilot } from '@/types/pilot';
 
-type PilotRecords = Pick<IPilot, 'awards' | 'battleRecords'>;
+import { pilotWriteCampaign } from './campaign/campaignStoreAccessor';
+
+type PilotRecords = Pick<IPilot, 'awards' | 'battleRecords'> & {
+  /** The campaign they were saved for, as the page knew it then. */
+  readonly campaign?: PilotWriteCampaign;
+};
 
 const PREFIX = 'mekstation:unsaved-pilot:';
 
@@ -22,7 +28,8 @@ function withStorage<T>(run: (storage: Storage) => T): T | undefined {
 
 /**
  * Keep what a save is about to send. The returned function drops it once the
- * server has it, unless a later save (also from another tab) replaced it.
+ * server has it or refused it, unless a later save (also from another tab)
+ * replaced it.
  */
 export function keepUnsavedRecords(
   id: string,
@@ -53,17 +60,31 @@ function withUnsavedRecords(pilot: IPilot, kept: PilotRecords): IPilot {
   return { ...pilot, awards, battleRecords };
 }
 
+const isOutdated = (
+  kept: PilotWriteCampaign | undefined,
+  open: PilotWriteCampaign | null,
+): boolean =>
+  kept !== undefined &&
+  kept.campaignId === open?.campaignId &&
+  kept.corrections < open.corrections;
+
 /**
  * Put the kept records back into a fresh pilot list, skipping the pilots in
  * `saving` (this page still holds and sends theirs). `restored` names the
- * pilots to save again. The entry of a pilot who no longer exists is dropped,
- * unless `pilots` may not be all of them (`complete` false).
+ * pilots to save again, each with the campaign its entry was kept for. The
+ * entry of a pilot who no longer exists is dropped, unless `pilots` may not be all of them (`complete` false).
+ * So is one kept for the `open` campaign before its last battle correction,
+ * which the server would refuse.
  */
 export function restoreUnsavedRecords(
   pilots: readonly IPilot[],
   saving: ReadonlySet<string>,
   complete = true,
-): { readonly pilots: IPilot[]; readonly restored: readonly string[] } {
+  open: PilotWriteCampaign | null = pilotWriteCampaign(),
+): {
+  readonly pilots: IPilot[];
+  readonly restored: ReadonlyMap<string, PilotWriteCampaign | null>;
+} {
   const kept = new Map<string, PilotRecords>();
   withStorage((storage) => {
     const known = new Set(pilots.map((pilot) => pilot.id));
@@ -72,7 +93,11 @@ export function restoreUnsavedRecords(
       const id = key.slice(PREFIX.length);
       if (saving.has(id)) continue;
       if (known.has(id)) {
-        kept.set(id, JSON.parse(storage.getItem(key) ?? '{}') as PilotRecords);
+        const records = JSON.parse(
+          storage.getItem(key) ?? '{}',
+        ) as PilotRecords;
+        if (isOutdated(records.campaign, open)) storage.removeItem(key);
+        else kept.set(id, records);
       } else if (complete) storage.removeItem(key);
     }
   });
@@ -81,6 +106,8 @@ export function restoreUnsavedRecords(
       const records = kept.get(pilot.id);
       return records ? withUnsavedRecords(pilot, records) : pilot;
     }),
-    restored: [...kept.keys()],
+    restored: new Map(
+      [...kept].map(([id, { campaign }]) => [id, campaign ?? null]),
+    ),
   };
 }

@@ -1,6 +1,5 @@
 /**
- * Durable membership source over the match store's lobby seats
- * (authority-audit PR 2).
+ * Durable membership source over the match store's lobby seats.
  *
  * Membership for a match session derives ONLY from durable state: a
  * HUMAN- or SPECTATOR-kind seat whose occupant is the principal, or -
@@ -10,7 +9,7 @@
  * them as a human).
  *
  * Role is `gm` only when the durable campaign_session_participant
- * row for this principal is seat `gm` (the same row box 9.3 reads).
+ * row for this principal is seat `gm`.
  * Spectator occupancy is membership, not GM identity; a watcher and a
  * tactical player both stay `player` unless that row exists. A co-op
  * mission is fought on its own match, so its rows are the ones of the

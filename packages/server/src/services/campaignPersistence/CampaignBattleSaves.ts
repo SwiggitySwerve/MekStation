@@ -229,12 +229,14 @@ function withoutBattleAwards(
  * the kept copy is freed of `battles` and of what its own roster had not
  * earned as well. A pilot who has fought
  * for another campaign since keeps that and gives back only what this one
- * brought: `battles` and the experience counted since.
+ * brought: `battles` and the experience counted since. So does one of
+ * `rosterNow` without a kept copy, who joined the campaign since.
  */
 export function restorePilots(
   db: Database.Database,
   { record, pilots }: ICampaignBattleSave,
   battles: ReadonlySet<string>,
+  rosterNow: readonly string[],
 ): void {
   const { campaignId } = record;
   const cleaned = (row: Row) => {
@@ -259,17 +261,20 @@ export function restorePilots(
         .filter((entry) => entry.campaignId !== campaignId)
         .map(({ matchId }) => matchId),
     );
-  for (const saved of pilots) {
-    const pilotId = String(saved.pilot.id);
+  const kept = new Map(pilots.map((save) => [String(save.pilot.id), save]));
+  for (const pilotId of new Set([...kept.keys(), ...rosterNow])) {
+    const saved = kept.get(pilotId);
     const now = readPilot(db, campaignId, pilotId);
     if (!now || pilotHeldBySoloWorkspace(db, pilotId)) continue;
     const onRoster =
       record.body.rosterProjection?.pilots.find(
         (entry) => entry.pilotId === pilotId,
       )?.campaignXpEarned ?? 0;
-    const earnedThen = Math.min(saved.credited ?? onRoster, onRoster);
-    const shared = elsewhere(now.pilot) !== elsewhere(saved.pilot);
-    const { pilot, credited: counted } = shared ? now : saved;
+    const earnedThen = Math.min(saved?.credited ?? onRoster, onRoster);
+    // The copy to put back; without one the pilot's record of now is cleaned.
+    const back =
+      saved && elsewhere(now.pilot) === elsewhere(saved.pilot) ? saved : null;
+    const { pilot, credited: counted } = back ?? now;
     const gained = Math.max(0, (counted ?? earnedThen) - earnedThen);
     const next: Row = {
       ...pilot,
@@ -283,11 +288,11 @@ export function restorePilots(
         .map((name) => `"${name}" = ?`)
         .join(', ')} WHERE id = ?`,
     ).run(...Object.values(columns), pilotId);
-    if (!shared) {
+    if (back) {
       db.prepare('DELETE FROM pilot_abilities WHERE pilot_id = ?').run(pilotId);
-      for (const row of saved.abilities) insert(db, 'pilot_abilities', row);
+      for (const row of back.abilities) insert(db, 'pilot_abilities', row);
     }
-    const credited = shared || counted !== null ? earnedThen : null;
+    const credited = !back || counted !== null ? earnedThen : null;
     db.prepare(
       'DELETE FROM pilot_campaign_xp WHERE pilot_id = ? AND campaign_id = ?',
     ).run(pilotId, campaignId);

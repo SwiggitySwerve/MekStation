@@ -115,6 +115,7 @@ export function wireViewer(
   const disconnect = connectMultiplayerSession({
     auth: { playerId, token: 'wired-viewer-token' },
     clientRef: { current: null },
+    setOffersReconnect: () => {},
     lobbyStateRef: { current: null },
     matchId: host.matchId,
     options: {

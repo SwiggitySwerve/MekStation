@@ -11,9 +11,7 @@ import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { IProtoMechBVBreakdown } from './BVBreakdownTypes';
 
-// =============================================================================
 // Enumerations
-// =============================================================================
 
 /**
  * ProtoMech chassis type.
@@ -76,9 +74,7 @@ export enum ProtoLocation {
   REAR_LEGS = 'Rear Legs',
 }
 
-// =============================================================================
 // Armor by location
-// =============================================================================
 
 /**
  * Armor allocation for a standard (Biped / Glider / Ultraheavy) ProtoMech.
@@ -93,13 +89,9 @@ export interface IProtoArmorByLocation {
   [ProtoLocation.MAIN_GUN]: number;
 }
 
-// =============================================================================
 // Per-tonnage armor maximums (constant table)
-// =============================================================================
 
-// =============================================================================
 // Core ProtoMech unit interface
-// =============================================================================
 
 /** Canonical ProtoMech unit data shape. */
 export interface IProtoMechUnit {
@@ -174,9 +166,7 @@ export interface IProtoMechUnit {
   readonly lastModifiedAt: number;
 }
 
-// =============================================================================
 // Mounted equipment
-// =============================================================================
 
 /**
  * A single equipment item mounted on a ProtoMech.

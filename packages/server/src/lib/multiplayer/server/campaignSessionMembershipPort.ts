@@ -1,5 +1,5 @@
 /**
- * Store-backed membership port for the campaign socket (umbrella 6.2).
+ * Store-backed membership port for the campaign socket.
  *
  * `bindCampaignSyncConnection` takes membership as an optional port and
  * keeps its pre-6.2 behaviour when none is supplied. This is the adapter

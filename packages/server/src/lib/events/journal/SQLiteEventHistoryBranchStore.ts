@@ -1,6 +1,5 @@
 /**
- * SQLite branch, effective-head, and supersession store
- * (add-authoritative-history-branches tasks 1.1 / 1.2; design D1).
+ * SQLite branch, effective-head, and supersession store.
  *
  * Borrowed-handle adapter, the same idiom as `SQLiteEventJournal` and
  * `SQLiteReplayCheckpointRepository`: it never opens or migrates a

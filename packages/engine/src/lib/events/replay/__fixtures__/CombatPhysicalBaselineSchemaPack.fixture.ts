@@ -1,6 +1,6 @@
 /**
  * Valid per-variant payload fixtures for the combat physical/PSR/
- * ground-object baseline schema pack (replay-safety PR 8).
+ * ground-object baseline schema pack.
  *
  * The physical fixtures exercise the deep optional surface: a kick
  * declaration with limb + hit table, a resolved DFA with per-cluster
