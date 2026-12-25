@@ -11,12 +11,19 @@ import {
 
 import type { IGameSession } from '@/types/gameplay';
 
+import { useFogRedactedEvents } from '@/components/gameplay/GameplayLayout.fogEvents';
 import { usePhaseQueueProjection } from '@/hooks/gameplay/usePhaseQueueProjection';
 import { hiddenBattle } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import GameSessionPage from '@/pages-modules/gameplay/games/GameSessionPage';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 const mockRouter = {
@@ -149,3 +156,44 @@ it.each(['contact', 'exact'] as const)(
     ]);
   },
 );
+
+/** The log as the page shows it. */
+const logOf = (session: IGameSession) =>
+  renderHook(() => useFogRedactedEvents(session, 'player', null)).result
+    .current;
+
+it.each(['contact', 'exact'] as const)(
+  'refuses a move into an unseen enemy without saying why, at "%s"',
+  (detail) => {
+    const battle = hiddenBattle(detail);
+    let refused = 0;
+    playOut(battle, () => {
+      const { session, interactiveSession } = store();
+      const { phase, fogView, units } = session!.currentState;
+      if (phase !== GamePhase.Movement || !fogView?.activeUnitId) return;
+      const mover = fogView.activeUnitId;
+      const unseen = REDS.find((id) => !fogView.contacts[id]?.seen);
+      const enemy = unseen && battle.getState().units[unseen];
+      if (!enemy || enemy.destroyed || units[mover]?.side !== GameSide.Player)
+        return;
+      interactiveSession!.applyMovement(
+        mover,
+        enemy.position,
+        Facing.North,
+        MovementType.Walk,
+      );
+      const after = interactiveSession!.getSession();
+      const last = after.events.at(-1)!;
+      if (last.type !== GameEventType.MovementInvalid) return;
+      refused++;
+      expect(JSON.stringify(logOf(after).at(-1))).not.toMatch(/occupied/i);
+    });
+    expect(refused).toBeGreaterThan(5);
+  },
+);
+
+it('shows the whole log once the battle is over', () => {
+  const battle = hiddenBattle();
+  playOut(battle, () => {});
+  expect(logOf(store().session!)).toEqual(battle.getSession().events);
+});
