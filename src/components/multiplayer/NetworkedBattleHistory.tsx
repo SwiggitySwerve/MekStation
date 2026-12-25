@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { displayMovementRejections } from '@/components/gameplay/GameplayLayout.fogEvents';
@@ -14,6 +15,8 @@ export interface INetworkedBattleHistoryProps {
    * only, never `session.events`.
    */
   readonly events: readonly IGameEvent[];
+  /** Where the game master last went back to. */
+  readonly wentBackTo?: IWentBackTo | null;
 }
 
 /**
@@ -26,6 +29,7 @@ export interface INetworkedBattleHistoryProps {
 export function NetworkedBattleHistory({
   session,
   events,
+  wentBackTo,
 }: INetworkedBattleHistoryProps): React.ReactElement {
   const fogOfWar = session.config.fogOfWar === true;
   const shown = useMemo(
@@ -40,6 +44,7 @@ export function NetworkedBattleHistory({
     <EventLogDisplay
       events={shown}
       actorLookup={actorLookup}
+      wentBackTo={wentBackTo}
       floating
       collapsed
     />

@@ -24,6 +24,7 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
+import type { IWentBackTo } from '@/types/multiplayer/Protocol';
 
 /**
  * Intent-first map surface (tactical-movement-intent-composer, phase 3). Drives
@@ -74,6 +75,8 @@ export interface IServerBattleControls {
   /** Who commands a unit of this side that is not this player's to order. */
   readonly commandedBy?: (unitId: string) => string | undefined;
   readonly paused?: boolean;
+  /** Where the game master last went back to, for the battle log. */
+  readonly wentBackTo?: IWentBackTo | null;
   /** Stands in the orders' place for somebody who only watches. */
   readonly watching?: React.ReactNode;
   /** Names what a watcher can do in the details; then a button opens them. */
