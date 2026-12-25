@@ -360,4 +360,97 @@ describe('a page left open from before a correction', () => {
     expect(store.getState().campaign!.battleCorrections).toHaveLength(1);
     expect(fought(vaultPilot(pilotId))).toEqual(CORRECTED);
   });
+
+  const arrival = async (id: string) => {
+    const row = await (await fetch(`/api/campaigns/${id}`)).json();
+    hearCampaignSave({
+      campaignId: id,
+      version: (row as { version: number }).version,
+    });
+  };
+
+  it('writes no old records when the pilots cannot be read after the corrected campaign arrives', async () => {
+    const { store, held, pilotId, id } = await leftOpen();
+    const answered = global.fetch;
+    global.fetch = jest.fn((input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith('/api/pilots')
+        ? Promise.reject(new TypeError('offline'))
+        : answered(input, init),
+    ) as typeof fetch;
+    await arrival(id);
+    await flush();
+    await drain(held);
+    global.fetch = answered;
+    expect(store.getState().campaign!.battleCorrections).toHaveLength(1);
+    expect(await save(pilotId)).toBe(false);
+    await drain(held);
+    expect(fought(serverPilot(pilotId))).toEqual(CORRECTED);
+    // The page shows no pilots, and a finished battle waits for them.
+    expect(usePilotStore.getState()).toMatchObject({
+      pilots: [],
+      vaultLoaded: false,
+    });
+    await usePilotStore.getState().loadPilots();
+    expect(fought(vaultPilot(pilotId))).toEqual(CORRECTED);
+    expect(await save(pilotId)).toBe(true);
+  });
+
+  it('writes no old records while the pilots are being read', async () => {
+    const { store, held, pilotId, id } = await leftOpen();
+    let asked: Promise<boolean> | undefined;
+    const stop = store.subscribe(({ campaign }) => {
+      if (campaign?.battleCorrections?.length)
+        asked ??= Promise.resolve().then(() => save(pilotId));
+    });
+    await arrival(id);
+    await flush();
+    await drain(held);
+    stop();
+    expect(await asked).toBe(false);
+    await flush();
+    expect(fought(serverPilot(pilotId))).toEqual(CORRECTED);
+    expect(fought(vaultPilot(pilotId))).toEqual(CORRECTED);
+  });
+
+  it('writes no old records after the campaign was closed and opened again', async () => {
+    const { store, held, pilotId, id } = await leftOpen();
+    store.setState({ campaign: null });
+    expect(await useCampaignPersistenceStore.getState().loadCampaign(id)).toBe(
+      true,
+    );
+    await flush();
+    await drain(held);
+    expect(store.getState().campaign!.battleCorrections).toHaveLength(1);
+    await save(pilotId);
+    expect(fought(serverPilot(pilotId))).toEqual(CORRECTED);
+  });
+
+  it('drops what an earlier save left when the campaign was corrected since', async () => {
+    const { held, pilotId, id } = await leftOpen();
+    countLostBattle(pilotId);
+    const answered = global.fetch;
+    global.fetch = jest.fn().mockRejectedValue(new TypeError('offline'));
+    expect(await save(pilotId)).toBe(false);
+    global.fetch = answered;
+    // Saves whatever the page shows, as soon as it shows it.
+    const shown: unknown[] = [];
+    const stop = usePilotStore.subscribe(({ pilots }) => {
+      const records = fought(pilots.find(({ id: own }) => own === pilotId));
+      if (!records || shown.length > 3) return;
+      shown.push(records);
+      void save(pilotId);
+    });
+    await arrival(id);
+    await flush();
+    await drain(held);
+    stop();
+    await flush();
+    expect(shown.length).toBeGreaterThan(0);
+    for (const records of shown) expect(records).toEqual(CORRECTED);
+    expect(fought(vaultPilot(pilotId))).toEqual(CORRECTED);
+    expect(fought(serverPilot(pilotId))).toEqual(CORRECTED);
+    expect(
+      localStorage.getItem(`mekstation:unsaved-pilot:${pilotId}`),
+    ).toBeNull();
+  });
 });
