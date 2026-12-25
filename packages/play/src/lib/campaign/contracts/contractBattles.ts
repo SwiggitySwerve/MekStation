@@ -12,6 +12,7 @@ import type {
 import type { IContract, IMission } from '@/types/campaign/Mission';
 
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { isContract } from '@/types/campaign/Mission';
 import {
   CombatEndReason,
@@ -159,6 +160,18 @@ export const isBattleEncounter = (
   !!mission.battles?.some((battle) => battle.encounterId === encounterId);
 
 /**
+ * Whether the mission still waits for the battle fought in this encounter: it
+ * is active, and a battle the contract offered was neither declined nor counted.
+ */
+export const awaitsBattle = (
+  mission: IMission | undefined,
+  encounterId: string,
+): boolean =>
+  mission?.status === MissionStatus.ACTIVE &&
+  (!isBattleEncounter(mission, encounterId) ||
+    openBattles(mission).some((battle) => battle.encounterId === encounterId));
+
+/**
  * The employer's units in a battle. None in a co-op campaign, whose missions
  * have no place for them, not even in a battle offered before it was shared.
  */
@@ -224,6 +237,20 @@ export const waitingResult = <T extends { readonly scenarioId: string | null }>(
   pending: readonly T[],
 ): T | undefined =>
   pending.find(({ scenarioId }) => isResultOf(battle, scenarioId));
+
+/**
+ * Whether the contract battle a result names was decided without it: another
+ * result of it was applied or waits, or the battle was declined or let pass.
+ */
+export function wasDecidedOtherwise(
+  mission: IMission | undefined,
+  outcome: { readonly matchId: string; readonly scenarioId: string | null },
+  pending: readonly { readonly scenarioId: string | null }[],
+): boolean {
+  const battle = battleOfResult(mission, outcome);
+  if (!battle || battle.matchId === outcome.matchId) return false;
+  return !isOpen(battle) || waitingResult(battle, pending) !== undefined;
+}
 
 /** Why a battle with a waiting result can be neither fought nor declined. */
 export const ALREADY_FOUGHT =
