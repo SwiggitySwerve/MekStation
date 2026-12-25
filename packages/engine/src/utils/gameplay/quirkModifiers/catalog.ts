@@ -74,6 +74,7 @@ export const UNIT_QUIRK_IDS = {
 
   // Vehicle quirks
   FRAGILE_FUEL: 'fragile_fuel',
+  GAS_HOG: 'gas_hog',
   POWER_REVERSE: 'power_reverse',
 
   // Heat fault
@@ -129,7 +130,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['bad_rep_clan', 'Bad Reputation (Clans)', false, 'campaign'],
   ['difficult_eject', 'Difficult Ejection', false],
   ['em_inter_whole', 'EM Interference (Whole Unit)', false],
-  ['gas_hog', 'Gas Hog', false],
   ['illegal_design', 'Illegal Design', false],
   ['large_dropper', 'Large Dropper', false],
   ['non_standard', 'Non-Standard Parts', false, 'campaign'],
@@ -716,6 +716,14 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     pipelines: ['damage'],
     combatEffect:
       'A critical hit on a vehicle with a fuel engine may blow its tank',
+    isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.GAS_HOG]: {
+    id: UNIT_QUIRK_IDS.GAS_HOG,
+    name: 'Gas Hog',
+    category: 'combat',
+    pipelines: ['movement'],
+    combatEffect: 'Burns twice the fuel above safe thrust, where fuel counts',
     isPositive: false,
   },
 };

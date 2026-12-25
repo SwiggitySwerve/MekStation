@@ -81,6 +81,27 @@ const DISPLACEMENT: IRule = {
 
 export const displacements: Field = each(DISPLACEMENT);
 
+/** How it flies is seen; its thrust, fuel and bombs are on its sheet. */
+const FLIGHT: IRule = {
+  roles: {},
+  when: () => true,
+  fields: {
+    velocity: 'contact',
+    altitude: 'contact',
+    facings: 'contact',
+    straightHexes: 'exact',
+    thrustInOneHex: 'exact',
+    overThrust: 'exact',
+    fuel: 'exact',
+    exit: 'contact',
+    entered: 'contact',
+    bombs: 'exact',
+  } satisfies Record<
+    keyof NonNullable<IMovementDeclaredPayload['flight']>,
+    Field
+  >,
+};
+
 /** The owner's steps, less any aimed at a unit it does not see. */
 const ownSteps: Field = (value, cut) =>
   cut.reads('unit', 'owner') && Array.isArray(value)
@@ -123,6 +144,7 @@ export const MOVEMENT_RULES = {
     turningMpCost: 'exact',
     netDisplacement: 'contact',
     steps: ownSteps,
+    flight: one(FLIGHT),
   } satisfies Record<keyof IMovementDeclaredPayload, Field>),
   [GameEventType.MovementInterrupted]: moveRule({
     unitId: 'contact',

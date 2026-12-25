@@ -122,6 +122,9 @@ function buildAerospaceCombatState(
     nextVelocity: init.nextVelocity,
     airborneState: init.airborneState,
     dogfightWith: init.dogfightWith,
+    spheroid: init.spheroid,
+    // A campaign's bombs would have to come out of its stores.
+    bombCapacity: condition ? undefined : init.bombCapacity,
   });
   // The factory also records the repair ceilings. Keep them independent
   // of the current damage carried by the campaign.

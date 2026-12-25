@@ -10,6 +10,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import type { EngineType } from '../construction/EngineType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
+import type { AerospaceArc } from '../unit/AerospaceArcTypes';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
 import type { IAmmoConstructionInit } from './AmmoTypes';
@@ -154,6 +155,12 @@ export interface IWeaponFirepower {
   readonly longRange: number;
   /** The ammunition it draws on; absent when it needs none. */
   readonly ammoType?: string;
+  /**
+   * An aircraft's gun only: its name and the arc it is mounted in, which a
+   * weapon critical needs to pick and explode it.
+   */
+  readonly name?: string;
+  readonly arc?: AerospaceArc;
 }
 
 /**
@@ -508,6 +515,8 @@ export interface IGameUnit {
     readonly armorByArc: import('@/utils/gameplay/aerospace/state').IAerospaceArcArmor;
     readonly heatSinks: number;
     readonly fuelPoints: number;
+    /** A conventional fighter without a fusion engine burns half. */
+    readonly fuelRate?: 0.5;
     readonly safeThrust: number;
     readonly maxThrust: number;
     /** Initial altitude band; defaults to `1` (airborne) when omitted. */
@@ -520,6 +529,10 @@ export interface IGameUnit {
     readonly airborneState?: import('@/utils/gameplay/aerospace/state').AerospaceAirborneState;
     /** Dogfight opponent if the scenario starts mid-engagement. */
     readonly dogfightWith?: string;
+    /** A small craft that hovers instead of flying forwards. */
+    readonly spheroid?: true;
+    /** Bombs it can be loaded with; absent for none. */
+    readonly bombCapacity?: number;
   };
   readonly infantryInit?: import('@/types/unit/PersonnelInterfaces').IInfantry;
   /**

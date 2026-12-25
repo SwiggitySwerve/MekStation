@@ -1,5 +1,6 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import { flightRange } from './aerospace/flightAttack';
 import { hexDistance, hexEquals } from './hexMath';
 import {
   groundedDropShipFootprint,
@@ -49,7 +50,13 @@ export function weaponAttackGeometry(
     hexEquals(targetPosition, target.position) &&
     groundedDropShipOccupant(target);
   if (!fromShip && !toShip)
-    return { distance: hexDistance(attackerPosition, targetPosition) };
+    return {
+      distance: flightRange(
+        attacker,
+        target,
+        hexDistance(attackerPosition, targetPosition),
+      ),
+    };
 
   const from = fromShip
     ? groundedDropShipFootprint(attackerPosition)
@@ -61,7 +68,10 @@ export function weaponAttackGeometry(
   for (const a of from) {
     for (const b of to) distance = Math.min(distance, hexDistance(a, b));
   }
-  return { distance, targetFootprint: toShip ? to : undefined };
+  return {
+    distance: flightRange(attacker, target, distance),
+    targetFootprint: toShip ? to : undefined,
+  };
 }
 
 export function weaponAttackDistance(
