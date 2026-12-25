@@ -737,7 +737,7 @@ it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
     expect(screen.queryByText(/Unit data unavailable/)).toBeNull();
     // Slow loading must not hold the player's turn.
     expect(
-      screen.getByRole('button', { name: 'Pass activation' }),
+      screen.getByRole('button', { name: 'Pass Activation' }),
     ).toBeEnabled();
 
     view.rerender(
