@@ -156,15 +156,18 @@ function applyMountedModifier(
   return baseTonnage;
 }
 
+/** What a mount line needs to know about its suit. */
+export interface BAMountContext {
+  readonly weightClass: number;
+  readonly isClanChassis: boolean;
+  readonly isMixedTech: boolean;
+  readonly fallbackPrefix: 'Clan ' | 'IS ';
+}
+
 /** Resolve one parsed BLK mount line to its pinned Java kind and tonnage. */
 export function resolveBattleArmorMount(
   parsed: ParsedBAMountLine,
-  context: {
-    readonly weightClass: number;
-    readonly isClanChassis: boolean;
-    readonly isMixedTech: boolean;
-    readonly fallbackPrefix: 'Clan ' | 'IS ';
-  },
+  context: BAMountContext,
 ): BAMountResolutionResult {
   if (parsed.parseError) {
     return { ok: false, reason: parsed.parseError, parsed };

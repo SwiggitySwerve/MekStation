@@ -24,6 +24,7 @@ import {
 import {
   appendPhysicalLocationDamage,
   resolvePhysicalLocationDamage,
+  shelteredPhysicalBlows,
 } from './gameSessionPhysicalLocationDamage';
 import { weaponPhase } from './gameSessionPhysicalSupport';
 import {
@@ -43,8 +44,6 @@ import {
 } from './physicalAttacks/lancePenetration';
 import { destroysVtolRotor } from './physicalAttacks/rotorStrike';
 import { getWeakLegsCriticalLocations } from './quirkModifiers';
-
-export { appendPhysicalLocationDamage, resolvePhysicalLocationDamage };
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
 
@@ -104,11 +103,14 @@ function appendTargetPhysicalDamageEvents(
   const { payload, result } = options;
   if (!result.hit || result.targetDamage <= 0) return options.session;
 
-  const usesClusters =
-    payload.attackType === 'charge' || payload.attackType === 'dfa';
-  const clusters: readonly number[] = usesClusters
-    ? splitPhysicalDamageIntoClusters(result.targetDamage)
-    : [result.targetDamage];
+  const { session, clusters } = shelteredPhysicalBlows(
+    options.session,
+    options.grid,
+    payload,
+    result.targetDamage,
+  );
+  if (clusters.length === 0) return session;
+  options = { ...options, session };
 
   const native = appendNativeMeleeDamage(
     options,

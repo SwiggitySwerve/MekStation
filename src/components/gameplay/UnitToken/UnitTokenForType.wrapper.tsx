@@ -17,11 +17,7 @@ import type { UnitThermalVisualState } from './UnitTokenForType.projectors';
 
 import { BattleArmorPassengerBadges } from './BattleArmorPassengerBadges';
 import { TokenStatusMarkers } from './TokenStatusMarkers';
-import {
-  renderFogMarker,
-  renderJumpArc,
-  TokenVisualEffects,
-} from './UnitTokenForType.effects';
+import { renderJumpArc, TokenVisualEffects } from './UnitTokenForType.effects';
 import {
   TabletopMovingHeading,
   TokenOverlayBadges,
@@ -122,6 +118,7 @@ export function UnitTokenWrapper({
           observedFacing={
             lastKnown && !tabletopProjection ? lastKnown.facing : null
           }
+          upright={tabletopProjection?.upright}
         />
       </g>
     );
@@ -159,7 +156,6 @@ export function UnitTokenWrapper({
               onClick={onClick}
               onDoubleClick={onDoubleClick}
             />
-            {renderFogMarker(token)}
             {tabletopProjection && movementAnimation && (
               <TabletopMovingHeading
                 unitId={token.unitId}

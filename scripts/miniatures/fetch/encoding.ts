@@ -6,26 +6,30 @@
  * the index `encoding` it accepts.
  * @spec openspec/changes/roll-out-prepared-weapon-mounts/specs/unit-sprite-system/spec.md
  */
-import { brotliDecompressSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { brotliDecompress } from 'node:zlib';
 
 import { PackCheckError } from './types';
 
 /** The value of `index.json` `encoding` this reader decodes. */
 export const PACK_ENCODING = 'br';
 
+const decompress = promisify(brotliDecompress);
+
 /**
  * Decode one bundle. Output is capped at `rawBytes`, so a bundle that would
  * expand further fails instead of filling memory, and a bundle that decodes
- * to fewer bytes fails too.
+ * to fewer bytes fails too. It decodes off the main thread, so the bundles in
+ * flight decode side by side.
  */
-export function decodeBundle(
+export async function decodeBundle(
   name: string,
   data: Uint8Array,
   rawBytes: number,
-): Buffer {
+): Promise<Buffer> {
   let raw: Buffer;
   try {
-    raw = brotliDecompressSync(data, {
+    raw = await decompress(data, {
       maxOutputLength: Math.max(1, rawBytes),
     });
   } catch (error) {

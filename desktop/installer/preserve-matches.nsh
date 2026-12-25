@@ -1,17 +1,18 @@
 # Earlier versions saved multiplayer matches in
-# <install folder>\resources\next-standalone\data. An update runs the old
-# version's uninstaller, which deletes the whole install folder before the new
-# app ever starts, so the new installer copies the matches out first. The app
-# adopts them from %APPDATA%\mekstation-desktop\pre-update-matches on its next
-# launch (electron/main.matchStorage.ts).
+# <install folder>\resources\next-standalone\data and replays in
+# simulation-reports beside it. An update runs the old version's uninstaller,
+# which deletes the whole install folder before the new app ever starts, so the
+# new installer copies both out first. The app adopts them from
+# %APPDATA%\mekstation-desktop\pre-update-matches on its next launch
+# (electron/main.matchStorage.ts and electron/main.replayStorage.ts).
 
 # Lists the processes running from the folder in MEKSTATION_OLD_FOLDER. The
 # folder travels in the environment, so an apostrophe in it needs no quoting.
 !define OLD_APP_PROCESSES `$$ErrorActionPreference='Stop'; function old {Get-CimInstance Win32_Process | Where-Object {$$_.ExecutablePath -and $$_.ExecutablePath.StartsWith($$env:MEKSTATION_OLD_FOLDER,'OrdinalIgnoreCase')}};`
 !define POWERSHELL `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command`
 
-# Preserves the matches of the install registered under ROOT_KEY, which is
-# found the way electron-builder's uninstallOldVersion finds it.
+# Preserves the matches and replays of the install registered under ROOT_KEY,
+# which is found the way electron-builder's uninstallOldVersion finds it.
 !macro preserveMatchesOf ROOT_KEY
   ReadRegStr $matchesFolder ${ROOT_KEY} "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${if} $matchesFolder == ""
@@ -50,6 +51,7 @@
   !ifndef BUILD_UNINSTALLER
     Var matchesFolder
     Var matchesSource
+    Var replaysSource
     Var matchesTarget
     Var matchesSuffix
     Var matchesLock
@@ -90,20 +92,22 @@
       Pop $R0
     FunctionEnd
 
-    # Copies the database, -wal and -shm out of $matchesFolder. The newest copy
-    # gets the name the app reads; older copies are renamed and kept. If
-    # anything fails, the install stops with the old version still in place.
+    # Copies the database, -wal, -shm and the replays out of $matchesFolder. The
+    # newest copy gets the name the app reads; older copies are renamed and kept.
+    # If anything fails, the install stops with the old version still in place.
     Function preserveMatches
       Call closeOldApp
       StrCpy $matchesSource "$matchesFolder\resources\next-standalone\data"
+      StrCpy $replaysSource "$matchesFolder\resources\next-standalone\simulation-reports"
       ${ifNot} ${FileExists} "$matchesSource\multiplayer-matches.db"
+      ${andIfNot} ${FileExists} "$replaysSource\*.*"
         Return
       ${endIf}
 
       # Fails while any program has the database open for writing, however that
       # program was started, and keeps others from opening it during the copy.
       StrCpy $R1 0
-      ${do}
+      ${doWhile} ${FileExists} "$matchesSource\multiplayer-matches.db"
         ClearErrors
         FileOpen $matchesLock "$matchesSource\multiplayer-matches.db" r
         ${ifNot} ${Errors}
@@ -128,14 +132,22 @@
       ClearErrors
       CreateDirectory "$matchesTarget.partial"
       !insertmacro stopOnError
-      CopyFiles /SILENT "$matchesSource\multiplayer-matches.db*" "$matchesTarget.partial"
-      !insertmacro stopOnError
+      ${if} ${FileExists} "$matchesSource\multiplayer-matches.db"
+        CopyFiles /SILENT "$matchesSource\multiplayer-matches.db*" "$matchesTarget.partial"
+        !insertmacro stopOnError
+      ${endIf}
+      ${if} ${FileExists} "$replaysSource\*.*"
+        CopyFiles /SILENT "$replaysSource" "$matchesTarget.partial"
+        !insertmacro stopOnError
+      ${endIf}
       ${if} ${FileExists} "$matchesTarget\*.*"
         Rename "$matchesTarget" "$matchesTarget-$matchesSuffix"
       ${endIf}
       Rename "$matchesTarget.partial" "$matchesTarget"
       !insertmacro stopOnError
-      FileClose $matchesLock
+      ${if} ${FileExists} "$matchesSource\multiplayer-matches.db"
+        FileClose $matchesLock
+      ${endIf}
 
       ${if} $installMode == "all"
         SetShellVarContext all
@@ -145,7 +157,7 @@
     # Without /SD the message also shows in a silent install. An update that
     # MekStation started needs that; other silent installs have the exit code.
     Function stopInstall
-      StrCpy $R0 "MekStation could not copy your saved multiplayer matches out of the old version, so it was not updated.$\r$\n$\r$\nYour matches are still in:$\r$\n$matchesSource$\r$\n$\r$\nClose MekStation, make sure the disk has free space, and try again. Do not uninstall MekStation first: uninstalling deletes matches that were not copied."
+      StrCpy $R0 "MekStation could not copy your saved multiplayer matches and replays out of the old version, so it was not updated.$\r$\n$\r$\nThey are still in:$\r$\n$matchesFolder\resources\next-standalone$\r$\n$\r$\nClose MekStation, make sure the disk has free space, and try again. Do not uninstall MekStation first: uninstalling deletes what was not copied."
       ${if} ${isUpdated}
         MessageBox MB_OK|MB_ICONSTOP|MB_TOPMOST|MB_SETFOREGROUND "$R0"
       ${else}

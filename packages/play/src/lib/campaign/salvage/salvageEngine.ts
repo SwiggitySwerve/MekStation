@@ -192,6 +192,7 @@ function buildPartCandidates(
   damageLevel: DamageLevel,
   priceOptions: Partial<ICampaignOptions>,
   design: IDesignTechnology,
+  unitTonnage: number | undefined,
 ): ISalvageCandidate[] {
   const candidates: ISalvageCandidate[] = [];
   for (const name of delta.destroyedComponents) {
@@ -208,6 +209,7 @@ function buildPartCandidates(
     candidates.push({
       source: 'part',
       unitId: delta.unitId,
+      ...(unitTonnage !== undefined && { unitTonnage }),
       designation: name,
       destroyedFromBattle: matchId,
       finalStatus: deltaToFinalStatus(delta),
@@ -274,10 +276,6 @@ export function aggregateSalvageCandidates(
     readonly lookup?: UnitMetadataLookup;
     readonly newPrices?: SalvageNewPrices;
     readonly hostileTerritory?: boolean;
-    readonly initialStructure?: ReadonlyMap<
-      string,
-      Readonly<Record<string, number>>
-    >;
   },
 ): ISalvagePool {
   const lookup = options?.lookup ?? DEFAULT_LOOKUP;
@@ -294,8 +292,7 @@ export function aggregateSalvageCandidates(
         delta.finalStatus !== UnitFinalStatus.Ejected;
     if (!isSalvageEligibleAfterExit(exitReason, stayedEligible)) continue;
     if (squadWreckIsLost(delta, outcome.matchId, options?.campaign)) continue;
-    const baseline = options?.initialStructure?.get(delta.unitId) ?? null;
-    const damageLevel = classifyDamageLevel(delta, baseline);
+    const damageLevel = classifyDamageLevel(delta);
     const meta = lookup(delta.unitId);
     const designation = meta?.designation ?? DEFAULT_DESIGNATION;
     const recoveryPercentage = computeRecoveryPercentage(damageLevel);
@@ -342,6 +339,7 @@ export function aggregateSalvageCandidates(
           damageLevel,
           priceOptions,
           price ?? meta ?? {},
+          meta?.tonnage,
         ),
       );
     }
@@ -369,10 +367,6 @@ export function computeSalvage(
     readonly hostileTerritory?: boolean;
     /** The employer takes every wreck and pays the share, as on exchange. */
     readonly clanSalvageClause?: boolean;
-    readonly initialStructure?: ReadonlyMap<
-      string,
-      Readonly<Record<string, number>>
-    >;
   },
 ): ISalvageAllocation {
   const hostileTerritory =
@@ -383,7 +377,6 @@ export function computeSalvage(
     lookup: options?.lookup,
     newPrices: options?.newPrices,
     hostileTerritory,
-    initialStructure: options?.initialStructure,
   });
   if (!contract) {
     return {

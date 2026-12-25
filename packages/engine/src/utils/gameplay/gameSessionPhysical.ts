@@ -10,15 +10,21 @@
  */
 
 import {
+  GameEventType,
   GamePhase,
   type IGameSession,
   type IHexGrid,
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
-import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
+import type {
+  IPhysicalAttackContext,
+  IPhysicalAttackOrderContext,
+} from './gameSessionPhysicalHelpers';
 
 import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
+import { collapseBuildings } from './buildingCollapse';
 import { resolveBuildingStrikes } from './buildingStrike';
 import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import {
@@ -52,6 +58,7 @@ import {
   canGrapplePhysical,
   canJumpJetAttackPhysical,
   canKick,
+  canFrenzy,
   canLegAttack,
   canMeleeWeapon,
   canPunch,
@@ -66,9 +73,11 @@ import {
   physicalAttackDeclarationsForTurn,
   physicalAttackLimbForDeclaration,
   selectPhysicalHitTable,
+  type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from './physicalAttacks';
 import { physicalAttacksSpent } from './physicalAttacks/actionCount';
+import { limbsOfOrder } from './physicalAttacks/bothArms';
 import { isPhysicalWeaponAttack } from './physicalAttacks/carriedWeapons';
 import { canClub, canFindClub } from './physicalAttacks/clubs';
 import { canGasAttack } from './physicalAttacks/gasAttack';
@@ -79,6 +88,7 @@ import {
   physicalResolutionStarted,
   isEarlyPhysical,
 } from './physicalTiming';
+import { applyChangedSessionTerrain } from './sessionTerrain';
 import { appendImplantReactions } from './suicideImplants';
 
 type PhysicalAttackRestrictionResolver = (
@@ -103,6 +113,7 @@ const STANDARD_PHYSICAL_RESTRICTION_RESOLVERS: Partial<
   'toxin-gas': canGasAttack,
   'pheromone-gas': canGasAttack,
   swarm: canSwarmAttack,
+  frenzy: canFrenzy,
   'stop-swarm': canStopSwarm,
   'find-club': canFindClub,
   club: canClub,
@@ -127,15 +138,24 @@ function restrictionForPhysicalAttack(
  * with the restriction reason. On accept emits
  * `PhysicalAttackDeclared`.
  */
-export { type IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
+export type {
+  IPhysicalAttackContext,
+  IPhysicalAttackOrderContext,
+} from './gameSessionPhysicalHelpers';
 
 export function declarePhysicalAttack(
   session: IGameSession,
   attackerId: string,
   orderedTargetId: string,
   attackType: PhysicalAttackType | string,
-  context: IPhysicalAttackContext,
+  { limb: orderedLimb, ...orderContext }: IPhysicalAttackOrderContext,
 ): IGameSession {
+  const [limb, secondArm] = limbsOfOrder(orderedLimb);
+  // Both arms punch, and nothing else is done with them.
+  if (secondArm && attackType !== 'punch') return session;
+  const context: IPhysicalAttackContext = secondArm
+    ? { ...orderContext, limb, arm: undefined, twoHandedZweihander: false }
+    : { ...orderContext, limb };
   // Picking a club up is aimed at no one: the order names the unit itself.
   const picksUpClub = attackType === 'find-club';
   const targetId = picksUpClub ? attackerId : orderedTargetId;
@@ -197,6 +217,40 @@ export function declarePhysicalAttack(
     );
   }
 
+  const blow = { attackerId, targetId, attackType, context };
+  const first = declareBlow(session, { ...blow, limb: declaredLimb });
+  if (!secondArm || !holdsNewDeclaration(session, first)) return first;
+  // The order stands only with both arms: a refused one refuses the other.
+  const second = { ...blow, context: { ...context, limb: secondArm } };
+  const both = declareBlow(first, { ...second, limb: secondArm });
+  return holdsNewDeclaration(first, both)
+    ? both
+    : declareBlow(session, { ...second, limb: secondArm });
+}
+
+function holdsNewDeclaration(
+  before: IGameSession,
+  after: IGameSession,
+): boolean {
+  return after.events
+    .slice(before.events.length)
+    .some(({ type }) => type === GameEventType.PhysicalAttackDeclared);
+}
+
+/** Records one blow, or why the rules refuse it; the unit may still attack. */
+function declareBlow(
+  session: IGameSession,
+  blow: {
+    readonly attackerId: string;
+    readonly targetId: string;
+    readonly attackType: PhysicalAttackType;
+    readonly context: IPhysicalAttackContext;
+    readonly limb: PhysicalAttackLimb | undefined;
+  },
+): IGameSession {
+  const { attackerId, attackType, context, limb, targetId } = blow;
+  const attackerState = entryAt(session.currentState.units, attackerId);
+  const targetState = session.currentState.units[targetId];
   const input = buildPhysicalAttackInput({
     session,
     attackerId,
@@ -205,7 +259,7 @@ export function declarePhysicalAttack(
     context,
     attackerState,
     targetState,
-    limb: declaredLimb,
+    limb,
     deriveLimbsUsedFromEvents: true,
   });
 
@@ -266,7 +320,7 @@ export function declarePhysicalAttack(
       targetId,
       attackType,
       declaredTN,
-      declaredLimb,
+      limb,
       // Ordinary hits need no special-table override in the recorded declaration.
       hitTable === 'normal' ? undefined : hitTable,
       context.twoHandedZweihander,
@@ -373,9 +427,17 @@ export function resolveAllPhysicalAttacks(
     resolved,
     d6RollerFromDice(diceRoller),
   );
-  return appendImplantReactions(
+  // A strike, or what a building took for its occupants, may bring it down.
+  const collapsed = collapseBuildings(
     settled,
-    settled.events.slice(session.events.length),
+    session.events.length,
+    d6RollerFromDice(diceRoller),
+    grid,
+  );
+  applyChangedSessionTerrain(grid, session, collapsed);
+  return appendImplantReactions(
+    collapsed,
+    collapsed.events.slice(session.events.length),
     { d6Roller: d6RollerFromDice(diceRoller), grid },
   );
 }

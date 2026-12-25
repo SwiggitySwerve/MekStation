@@ -26,7 +26,6 @@ export interface InfantryStateBVGuardInput {
 export interface ValidatedInfantryStateBVInputs {
   readonly squads: number;
   readonly troopersPerSquad: number;
-  readonly totalTroopers: number;
   readonly secondaryWeaponCount: number;
   readonly damageDivisor?: number;
   readonly fieldGuns: readonly IInfantryFieldGun[];
@@ -144,7 +143,6 @@ export function assertValidInfantryStateBVInputs(
   return {
     squads,
     troopersPerSquad,
-    totalTroopers: squads * troopersPerSquad,
     secondaryWeaponCount,
     damageDivisor,
     fieldGuns: (input.fieldGuns ?? []) as readonly IInfantryFieldGun[],

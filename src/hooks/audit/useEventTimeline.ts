@@ -98,16 +98,10 @@ export interface ITimelineState {
 export interface ITimelineActions {
   /** Update filters and reload */
   setFilters: (filters: ITimelineFilters) => void;
-  /** Go to a specific page */
-  goToPage: (page: number) => void;
   /** Load next page (infinite scroll) */
   loadMore: () => void;
   /** Refresh current view */
   refresh: () => void;
-  /** Reset filters and pagination */
-  reset: () => void;
-  /** Set page size */
-  setPageSize: (size: number) => void;
   /** Every event the filters match, loaded or not, most recent first */
   readMatches: () => readonly IBaseEvent[];
 }
@@ -274,7 +268,7 @@ export function useEventTimeline(
   const [error, setError] = useState<Error | null>(null);
   const [filters, setFiltersState] = useState<ITimelineFilters>(initialFilters);
   const [page, setPage] = useState(0);
-  const [pageSize, setPageSizeState] = useState(initialPageSize);
+  const [pageSize] = useState(initialPageSize);
   const [total, setTotal] = useState(0);
 
   // Refs for cleanup
@@ -388,16 +382,6 @@ export function useEventTimeline(
     setAllEvents([]);
   }, []);
 
-  const goToPage = useCallback(
-    (newPage: number) => {
-      const maxPage = Math.max(0, Math.ceil(total / pageSize) - 1);
-      const clampedPage = Math.max(0, Math.min(newPage, maxPage));
-      setPage(clampedPage);
-      loadEvents(filters, clampedPage, pageSize, false);
-    },
-    [filters, pageSize, total, loadEvents],
-  );
-
   const loadMore = useCallback(() => {
     if (!pagination.hasMore || isLoading) return;
     const nextPage = page + 1;
@@ -408,19 +392,6 @@ export function useEventTimeline(
   const refresh = useCallback(() => {
     loadEvents(filters, page, pageSize, false);
   }, [filters, page, pageSize, loadEvents]);
-
-  const reset = useCallback(() => {
-    setFiltersState(DEFAULT_FILTERS);
-    setPage(0);
-    setPageSizeState(initialPageSize);
-    setAllEvents([]);
-  }, [initialPageSize]);
-
-  const setPageSize = useCallback((size: number) => {
-    setPageSizeState(Math.max(1, size));
-    setPage(0);
-    setAllEvents([]);
-  }, []);
 
   const readMatches = useCallback(
     () => readAllMatches(eventStore, filters),
@@ -435,11 +406,8 @@ export function useEventTimeline(
     filters,
     pagination,
     setFilters,
-    goToPage,
     loadMore,
     refresh,
-    reset,
-    setPageSize,
     readMatches,
   };
 }
@@ -447,22 +415,6 @@ export function useEventTimeline(
 // =============================================================================
 // Specialized Timeline Hooks
 // =============================================================================
-
-/**
- * Hook for game event timeline (filtered to Game category).
- */
-export function useGameTimeline(
-  gameId: string,
-  options: Omit<IUseEventTimelineOptions, 'initialFilters'> = {},
-): UseEventTimelineReturn {
-  return useEventTimeline({
-    ...options,
-    initialFilters: {
-      category: EventCategory.Game,
-      context: { gameId },
-    },
-  });
-}
 
 /**
  * Hook for pilot event timeline (filtered to Pilot category).
@@ -475,59 +427,6 @@ export function usePilotTimeline(
     ...options,
     initialFilters: {
       context: { pilotId },
-    },
-  });
-}
-
-/**
- * Hook for campaign event timeline (filtered to Campaign category).
- */
-export function useCampaignTimeline(
-  campaignId: string,
-  options: Omit<IUseEventTimelineOptions, 'initialFilters'> = {},
-): UseEventTimelineReturn {
-  return useEventTimeline({
-    ...options,
-    initialFilters: {
-      context: { campaignId },
-    },
-  });
-}
-
-/**
- * Hook for unit instance event timeline.
- * Filters events by unit instance ID (stored in context.unitId).
- *
- * @param unitInstanceId - The campaign unit instance ID
- * @param options - Additional timeline options
- */
-export function useUnitInstanceTimeline(
-  unitInstanceId: string,
-  options: Omit<IUseEventTimelineOptions, 'initialFilters'> = {},
-): UseEventTimelineReturn {
-  return useEventTimeline({
-    ...options,
-    initialFilters: {
-      context: { unitId: unitInstanceId },
-    },
-  });
-}
-
-/**
- * Hook for pilot instance event timeline.
- * Filters events by pilot instance ID (stored in context.pilotId).
- *
- * @param pilotInstanceId - The campaign pilot instance ID
- * @param options - Additional timeline options
- */
-export function usePilotInstanceTimeline(
-  pilotInstanceId: string,
-  options: Omit<IUseEventTimelineOptions, 'initialFilters'> = {},
-): UseEventTimelineReturn {
-  return useEventTimeline({
-    ...options,
-    initialFilters: {
-      context: { pilotId: pilotInstanceId },
     },
   });
 }

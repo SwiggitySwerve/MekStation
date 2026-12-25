@@ -1,7 +1,7 @@
 /**
  * Planning surfaces project the selected target with the same viewer-known
- * units as the map (`viewerKnownCombatState`): the planning-panel fallback,
- * the attack composer forecast and the command-preview fallback. A grounded
+ * units as the map (`viewerKnownCombatState`): the attack composer's map
+ * projection and forecast, and the command-preview fallback. A grounded
  * DropShip between the attacker and its visible target blocks LOS when the
  * viewer can see it or in a full-information view, and never when it is
  * hidden, last-known or has no token. Authoritative declaration still reads
@@ -17,8 +17,7 @@ import type { IGameSession, IUnitToken, IWeaponStatus } from '@/types/gameplay';
 
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
-import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
-import { combatProjectionForAttackTarget } from '@/lib/battle-session/planning/combatPlan';
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
@@ -137,23 +136,9 @@ function viewerTokens(session: IGameSession, view: ShipView): IUnitToken[] {
   return tokens;
 }
 
-function planningLosState(session: IGameSession, view: ShipView) {
-  return combatProjectionForAttackTarget({
-    selected: {
-      id: 'attacker',
-      state: session.currentState.units.attacker,
-      unit: session.units[0],
-    },
-    targetUnitId: 'target',
-    session,
-    grid: createRecoveredGridFromSession(session),
-    unitWeaponStatuses: [weapon],
-    viewerTokens: viewerTokens(session, view),
-  })?.losState;
-}
-
-function forecastToHit(session: IGameSession, view: ShipView) {
-  return forecastByWeaponId(
+/** The composer's readings for one large laser shot at the target. */
+function composerShot(session: IGameSession, viewer?: IUnitToken[]) {
+  return projectComposerAssignments(
     {
       focusedTargetId: 'target',
       composedTwist: null,
@@ -169,9 +154,20 @@ function forecastToHit(session: IGameSession, view: ShipView) {
       gunnery: 4,
       heatDissipation: 10,
       movementHeat: 0,
-      viewerTokens: viewerTokens(session, view),
+      viewerTokens: viewer,
     },
-  ).get(weapon.id)?.finalToHit;
+  );
+}
+
+function mapLosState(session: IGameSession, view: ShipView) {
+  return composerShot(session, viewerTokens(session, view)).focusedCombat
+    ?.losState;
+}
+
+function forecastToHit(session: IGameSession, view: ShipView) {
+  return composerShot(session, viewerTokens(session, view)).forecasts.get(
+    weapon.id,
+  )?.finalToHit;
 }
 
 function previewLosState(session: IGameSession, view: ShipView) {
@@ -202,17 +198,17 @@ describe('planning surfaces read the viewer-known combat state', () => {
     'absent',
   );
   const surfaces = {
-    planning: (view: ShipView) => planningLosState(session, view),
+    map: (view: ShipView) => mapLosState(session, view),
     preview: (view: ShipView) => previewLosState(session, view),
     forecast: (view: ShipView) => forecastToHit(session, view),
   };
   const blocked = {
-    planning: 'blocked',
+    map: 'blocked',
     preview: 'blocked',
     forecast: undefined,
   };
   const clear = {
-    planning: 'clear',
+    map: 'clear',
     preview: 'clear',
     forecast: clearForecast,
   };
@@ -242,19 +238,7 @@ describe('planning surfaces read the viewer-known combat state', () => {
   );
 
   it('leaves the projections unfiltered without viewer tokens', () => {
-    expect(
-      combatProjectionForAttackTarget({
-        selected: {
-          id: 'attacker',
-          state: session.currentState.units.attacker,
-          unit: session.units[0],
-        },
-        targetUnitId: 'target',
-        session,
-        grid: createRecoveredGridFromSession(session),
-        unitWeaponStatuses: [weapon],
-      })?.losState,
-    ).toBe('blocked');
+    expect(composerShot(session).focusedCombat?.losState).toBe('blocked');
   });
 
   it('still rejects the blocked shot authoritatively', () => {

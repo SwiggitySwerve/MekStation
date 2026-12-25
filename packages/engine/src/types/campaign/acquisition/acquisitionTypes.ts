@@ -109,6 +109,9 @@ export interface IAcquisitionRequest {
   /** C-bills paid when it was ordered. Absent on orders that were free. */
   readonly price?: number;
 
+  /** The refit that ordered it and takes it when it arrives. */
+  readonly refitOrderId?: string;
+
   /**
    * Each unit is rolled for. Absent on an order of an older save, where one
    * roll decides the whole order.
@@ -155,9 +158,6 @@ export interface IAcquisitionResult {
 
   /** Margin of success/failure (roll - TN, negative if failed) */
   readonly margin: number;
-
-  /** Days until delivery (0 if failed) */
-  readonly transitDays: number;
 
   /** Applied modifiers (planetary, clan parts, reputation, etc.) */
   readonly modifiers: readonly { name: string; value: number }[];

@@ -104,8 +104,7 @@ function carriedECMSuite(
  *
  *   - `hostileBubblePenalty` counts how many hostile ECM bubbles cover the
  *     destination. `getEnemyECMSources` returns exactly the operational
- *     enemy `ecm`-mode suites whose `ECM_RADIUS` bubble contains the hex —
- *     the same in-bubble test `isInECMBubble` applies per source — so each
+ *     enemy `ecm`-mode suites whose `ECM_RADIUS` bubble contains the hex, so each
  *     returned source adds `HOSTILE_BUBBLE_UNIT_PENALTY`.
  *   - `coverageBonus` is non-zero only when the moving unit carries an ECM
  *     suite: it counts lancemates whose position would fall inside the

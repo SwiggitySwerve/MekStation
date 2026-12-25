@@ -28,6 +28,7 @@ import {
   RoomCodeCollisionError,
   MatchNotFoundError,
   MatchStoreSequenceCollisionError,
+  type IHomeGuestBook,
   type IMatchMeta,
   type IMatchMetaPatch,
   type IMatchCombatOutcomeOutbox,
@@ -39,14 +40,13 @@ import {
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
-import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
+import { InMemoryHomeGuestBook } from './homeGuestBook';
 import {
-  firstNonContiguousSequence,
-  matchCommandFingerprint,
+  rejectMalformedBatch,
+  buildCommandReceipt,
   matchesCommandFingerprint,
-  commandRequestFields,
   matchesCommandRequest,
   reusesSupersededCommand,
 } from './matchCommandBatch';
@@ -61,6 +61,7 @@ export class InMemoryMatchStore
   implements IMatchStore, IPublicationOutboxStore
 {
   private readonly records = new Map<string, IMatchRecord>();
+  readonly homeGuests: IHomeGuestBook = new InMemoryHomeGuestBook();
   /**
    * Wave 3b: secondary index `normalizedRoomCode -> matchId`. Updated
    * on every meta mutation that touches `roomCode`. Cleared when the
@@ -117,7 +118,6 @@ export class InMemoryMatchStore
       supersededOutcomes: [],
       started: null,
       baseline: null,
-      importedLegacy: false,
       closed: false,
     });
     if (meta.roomCode) {
@@ -163,22 +163,9 @@ export class InMemoryMatchStore
   ): Promise<MatchBatchAppendResult> => {
     const rec = this.records.get(matchId);
     if (!rec) throw new MatchNotFoundError(matchId);
-    if (batch.events.length === 0) {
-      // An empty batch would commit a receipt for a command that did
-      // nothing, and a later retry would then "succeed" having still
-      // done nothing.
-      return { kind: 'empty-batch' };
-    }
-    const offending = firstNonContiguousSequence(batch);
-    if (offending !== null) {
-      return {
-        kind: 'non-contiguous',
-        expectedRevision: batch.expectedRevision,
-        offendingSequence: offending,
-      };
-    }
+    const malformed = rejectMalformedBatch(batch);
+    if (malformed !== null) return malformed;
 
-    const fingerprint = matchCommandFingerprint(batch);
     // Identity FIRST, exactly as the durable store orders it: a retry
     // that arrives after someone else moved the stream is still a
     // retry, and reporting it as a revision conflict would send the
@@ -222,20 +209,7 @@ export class InMemoryMatchStore
     }
 
     const committedAt = new Date().toISOString();
-    const first = itemAt(batch.events, 0).sequence;
-    const last = itemAt(batch.events, batch.events.length - 1).sequence;
-    const receipt: IMatchCommandReceipt = {
-      commandId: batch.commandId,
-      actorId: batch.actorId,
-      matchId,
-      firstRevision: first,
-      lastRevision: last,
-      eventCount: batch.events.length,
-      fingerprint,
-      expectedPostStateDigest: batch.expectedPostStateDigest ?? null,
-      committedAt,
-      ...commandRequestFields(batch),
-    };
+    const receipt = buildCommandReceipt(matchId, batch, committedAt);
     for (const event of batch.events) {
       rec.events.push(event);
       rec.sequences.add(event.sequence);
@@ -405,11 +379,6 @@ export class InMemoryMatchStore
       throw new Error('journal-authority-baseline already exists');
     }
     rec.baseline = baseline;
-  };
-
-  hasImportedLegacyStream = (matchId: string): boolean => {
-    const rec = this.records.get(matchId);
-    return rec?.importedLegacy === true;
   };
 
   /** See `IPublicationOutboxStore.listPendingPublications`. */

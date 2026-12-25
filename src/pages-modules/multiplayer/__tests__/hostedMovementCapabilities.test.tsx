@@ -14,7 +14,7 @@ import type {
 
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import {
-  deriveHostedMovementCapabilities,
+  deriveHostedBattleRoster,
   type DeriveAdaptedUnits,
   type IHostedMovementPorts,
 } from '@/lib/multiplayer/hostedMovementCapabilities';
@@ -22,10 +22,7 @@ import {
   readCoopAssignedCatalogUnits,
   useCoopAssignedCatalogUnits,
 } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
-import {
-  useHostedBattleRoster,
-  useHostedMovementCapabilities,
-} from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
+import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 
@@ -97,7 +94,14 @@ const SNAPSHOT = { id: 'custom-hunter' } as unknown as NonNullable<
   IGameUnit['customUnitDefinition']
 >;
 
-describe('deriveHostedMovementCapabilities', () => {
+/** The capability map of the roster one mirrored battle derives. */
+async function deriveCapabilities(
+  ...args: Parameters<typeof deriveHostedBattleRoster>
+) {
+  return (await deriveHostedBattleRoster(...args)).capabilities;
+}
+
+describe('hosted movement capabilities', () => {
   it('projects only the viewer side, one unit per derivation, with live custom reads refused', async () => {
     const derive = walkingDerive({ own: 4, ally: 5 });
     const s = session([
@@ -106,7 +110,7 @@ describe('deriveHostedMovementCapabilities', () => {
       unit('ally', GameSide.Player, 'mech:wasp'),
     ]);
 
-    const result = await deriveHostedMovementCapabilities(
+    const result = await deriveCapabilities(
       s,
       GameSide.Player,
       NONE,
@@ -131,7 +135,7 @@ describe('deriveHostedMovementCapabilities', () => {
       if (slice.units[0].id === 'broken') throw new Error('no data');
       return [adapted(slice.units[0].id, 3)];
     });
-    const result = await deriveHostedMovementCapabilities(
+    const result = await deriveCapabilities(
       session([
         unit('broken', GameSide.Player, 'mech:atlas'),
         unit('fine', GameSide.Player, 'mech:wasp'),
@@ -145,7 +149,7 @@ describe('deriveHostedMovementCapabilities', () => {
 
   it('leaves out a catalog miss rather than inventing MP', async () => {
     const derive = jest.fn(async () => []);
-    const result = await deriveHostedMovementCapabilities(
+    const result = await deriveCapabilities(
       session([unit('gone', GameSide.Player, 'mech:removed')]),
       GameSide.Player,
       NONE,
@@ -156,7 +160,7 @@ describe('deriveHostedMovementCapabilities', () => {
 
   it('never reads a custom unit that carries no recorded snapshot', async () => {
     const derive = walkingDerive({ recorded: 6 });
-    const result = await deriveHostedMovementCapabilities(
+    const result = await deriveCapabilities(
       session([
         unit('redacted', GameSide.Player, 'custom-hunter'),
         unit('recorded', GameSide.Player, 'custom-hunter', {
@@ -177,7 +181,7 @@ describe('deriveHostedMovementCapabilities', () => {
   it('passes a unit only its own assigned copies', async () => {
     const derive = walkingDerive({ bound: 3, plain: 4 });
     const bound = assignment('bound', 'mech:atlas');
-    await deriveHostedMovementCapabilities(
+    await deriveCapabilities(
       session([
         unit('bound', GameSide.Player, 'mech:atlas'),
         unit('plain', GameSide.Player, 'mech:wasp'),
@@ -198,7 +202,7 @@ describe('deriveHostedMovementCapabilities', () => {
 
   it('withholds built-ins when the assigned list could not be read, but keeps recorded snapshots', async () => {
     const derive = walkingDerive({ custom: 5 });
-    const result = await deriveHostedMovementCapabilities(
+    const result = await deriveCapabilities(
       session([
         unit('builtin', GameSide.Player, 'mech:atlas'),
         unit('custom', GameSide.Player, 'custom-hunter', {
@@ -217,18 +221,12 @@ describe('deriveHostedMovementCapabilities', () => {
     const derive = walkingDerive({ own: 4 });
     const units = [unit('own', GameSide.Player, 'mech:atlas')];
     expect(
-      (
-        await deriveHostedMovementCapabilities(
-          session(units),
-          null,
-          NONE,
-          ports(derive),
-        )
-      ).size,
+      (await deriveCapabilities(session(units), null, NONE, ports(derive)))
+        .size,
     ).toBe(0);
     expect(
       (
-        await deriveHostedMovementCapabilities(
+        await deriveCapabilities(
           session(units, { sequenced: false }),
           GameSide.Player,
           NONE,
@@ -251,7 +249,7 @@ describe('deriveHostedMovementCapabilities', () => {
         assignments,
         readAssigned,
       );
-    const result = await deriveHostedMovementCapabilities(
+    const result = await deriveCapabilities(
       session([unit('bound', GameSide.Player, 'mech:atlas-as7-d')]),
       GameSide.Player,
       { kind: 'listed', units: [assignment('bound', 'mech:atlas-as7-d')] },
@@ -262,7 +260,7 @@ describe('deriveHostedMovementCapabilities', () => {
   });
 });
 
-describe('useHostedMovementCapabilities', () => {
+describe('useHostedBattleRoster', () => {
   it('supplies only the seated side’s weapons and drops them immediately on a seat change', async () => {
     const s = session([
       unit('p', GameSide.Player, 'mech:atlas'),
@@ -324,12 +322,12 @@ describe('useHostedMovementCapabilities', () => {
     const units = [unit('own', GameSide.Player, 'mech:atlas')];
     const { result, rerender } = renderHook(
       ({ s }) =>
-        useHostedMovementCapabilities({
+        useHostedBattleRoster({
           session: s,
           viewer: GameSide.Player,
           assigned: NONE,
           ports: p,
-        }),
+        })?.capabilities,
       { initialProps: { s: session(units) } },
     );
     expect(result.current).toBeUndefined();
@@ -347,12 +345,12 @@ describe('useHostedMovementCapabilities', () => {
     const p = ports(derive);
     const { result, rerender } = renderHook(
       ({ s }) =>
-        useHostedMovementCapabilities({
+        useHostedBattleRoster({
           session: s,
           viewer: GameSide.Player,
           assigned: NONE,
           ports: p,
-        }),
+        })?.capabilities,
       {
         initialProps: {
           s: session([unit('old', GameSide.Player, 'mech:atlas')], {
@@ -389,12 +387,12 @@ describe('useHostedMovementCapabilities', () => {
     ]);
     const { result, rerender } = renderHook(
       ({ viewer }) =>
-        useHostedMovementCapabilities({
+        useHostedBattleRoster({
           session: s,
           viewer,
           assigned: NONE,
           ports: p,
-        }),
+        })?.capabilities,
       { initialProps: { viewer: GameSide.Player as GameSide | null } },
     );
     await waitFor(() => expect(pending).toHaveLength(1));
@@ -416,16 +414,16 @@ describe('useHostedMovementCapabilities', () => {
     const s = session([unit('own', GameSide.Player, 'mech:atlas')]);
     const { result, rerender } = renderHook(
       ({ assigned }) =>
-        useHostedMovementCapabilities({
+        useHostedBattleRoster({
           session: s,
           viewer: GameSide.Player,
           assigned,
           ports: p,
-        }),
+        })?.capabilities,
       {
         initialProps: {
           assigned: null as Parameters<
-            typeof useHostedMovementCapabilities
+            typeof useHostedBattleRoster
           >[0]['assigned'],
         },
       },

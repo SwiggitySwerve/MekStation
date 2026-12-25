@@ -1,9 +1,14 @@
 /** One mine blast for a player's battle and the simulator alike. */
-import type { IGameEvent, IRepresentedMinefieldState } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IRepresentedMinefieldState,
+  IUnitGameState,
+} from '@/types/gameplay';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { applyMovementMinefieldEffects } from '@/simulation/runner/phases/movementMines';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
+import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { appendUnitFall } from '@/utils/gameplay/unitFall';
 
@@ -31,11 +36,23 @@ function minedBattle(unit: string, minefield: IRepresentedMinefieldState) {
     );
     return battle.session.getSession().events.slice(from);
   };
-  const simulateIn = (dice: readonly number[]) => {
+  const simulateIn = (
+    dice: readonly number[],
+    changes: Partial<IUnitGameState> = {},
+  ) => {
     const queue = [...dice];
     const events: IGameEvent[] = [];
     const after = applyMovementMinefieldEffects({
-      currentState: state(),
+      currentState: {
+        ...state(),
+        units: {
+          ...state().units,
+          [battle.attacker.id]: {
+            ...state().units[battle.attacker.id],
+            ...changes,
+          },
+        },
+      },
       events,
       gameId: battle.session.getSession().id,
       grid: battle.session.getGrid(),
@@ -70,6 +87,53 @@ describe('a blast in the simulator', () => {
     expect(crits(simulated.events).map((event) => event.payload)).toEqual(
       crits(played).map((event) => event.payload),
     );
+  });
+});
+
+describe('an AirMek over a mine', () => {
+  const field = { type: 'conventional', damagePerLeg: 10 } as const;
+  const damage = (lamAirMekAltitude: number) =>
+    minedBattle(LOCUST, field)
+      .simulateIn([6, 6], { conversionMode: 'airmek', lamAirMekAltitude })
+      .events.filter((event) => event.type === GameEventType.DamageApplied);
+
+  it('sets it off on the ground', () => {
+    expect(damage(0).length).toBeGreaterThan(0);
+  });
+
+  it('leaves it alone while it flies', () => {
+    expect(damage(1)).toEqual([]);
+  });
+
+  it('flies over an EMP mine too', () => {
+    const { events } = minedBattle(LOCUST, {
+      type: 'emp',
+      damagePerLeg: 0,
+      density: 5,
+    }).simulateIn([5, 4, 4], {
+      conversionMode: 'airmek',
+      lamAirMekAltitude: 1,
+    });
+    expect(events).toEqual([]);
+  });
+
+  it.each([
+    [0, 1],
+    [1, 0],
+  ])('at height %i sets off %i vibrabombs', (lamAirMekAltitude, fields) => {
+    const { events } = minedBattle(LOCUST, {
+      type: 'vibrabomb',
+      damagePerLeg: 0,
+      density: 10,
+      setting: 20,
+    }).simulateIn([], { conversionMode: 'airmek', lamAirMekAltitude });
+    expect(
+      new Set(
+        events
+          .filter((event) => event.type === GameEventType.DamageApplied)
+          .map((event) => (event.payload as { unitId: string }).unitId),
+      ).size,
+    ).toBe(fields);
   });
 });
 
@@ -237,5 +301,54 @@ describe('an inferno mine under a vehicle', () => {
     expect(ofType(events, GameEventType.MotiveDamaged)).toEqual([]);
     const { id, events: log } = mined.battle.session.getSession();
     expect(deriveState(id, log).units).toEqual(mined.state().units);
+  });
+});
+
+describe('a ProtoMech in a mined hex', () => {
+  const PROTO = 'protomechs/Minotaur';
+  const hits = (events: readonly IGameEvent[]) =>
+    events
+      .filter((event) => event.type === GameEventType.DamageApplied)
+      .map((event) => event.payload);
+  const field = {
+    type: 'conventional',
+    damagePerLeg: 5,
+    density: 10,
+  } as const;
+
+  it('takes the blast in blows of five on its own table', () => {
+    // Detonation 9, then the locations: 7 the torso, 3 a near miss.
+    const played = hits(minedBattle(PROTO, field).walkIn([4, 5, 3, 4, 1, 2]));
+    expect(played).toHaveLength(1);
+    expect(played[0]).toMatchObject({ location: ProtoLocation.TORSO });
+  });
+
+  it('is hit alike in the simulator', () => {
+    const dice = [4, 5, 3, 4, 6, 3];
+    const played = hits(minedBattle(PROTO, field).walkIn(dice));
+    expect(played).toHaveLength(2);
+    expect(hits(minedBattle(PROTO, field).simulateIn(dice).events)).toEqual(
+      played,
+    );
+  });
+
+  it('loses a location to every third inferno missile', () => {
+    // Density 8 is four missiles: one location, here the legs on a 5.
+    const mined = minedBattle(PROTO, {
+      type: 'inferno',
+      damagePerLeg: 0,
+      density: 8,
+    });
+    mined.walkIn([4, 5, 2, 3]);
+    const hurt = mined.state().units[mined.battle.attacker.id];
+    expect(hurt.destroyedLocations).toEqual([ProtoLocation.LEGS]);
+    // The fourth waits for more this turn.
+    expect(hurt.pendingExternalHeat).toBe(4);
+    const { id, events: log } = mined.battle.session.getSession();
+    expect(deriveState(id, log).units).toEqual(mined.state().units);
+  });
+
+  it('leaves the field alone below the number', () => {
+    expect(hits(minedBattle(PROTO, field).walkIn([4, 4]))).toEqual([]);
   });
 });

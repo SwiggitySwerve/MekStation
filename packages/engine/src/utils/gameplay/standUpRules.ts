@@ -61,12 +61,15 @@ interface IStandUpPsrModifier {
 /**
  * The normal ground movement command gets up before it declares the route.
  * The separate stand-in-place command does not go through this path.
+ * An order to turn while prone (`movement/proneTurn.ts`) does not get up.
  */
 export function movementAttemptsStandUp(
   unit: Pick<IUnitGameState, 'prone'>,
   movementType: MovementType,
+  stayProne?: boolean,
 ): boolean {
   return (
+    !stayProne &&
     unit.prone === true &&
     movementType !== MovementType.Jump &&
     movementType !== MovementType.Stationary
@@ -113,7 +116,6 @@ export function projectStandUpPsr({
     unitState.pilotWounds,
     {
       ...buildPsrUnitModifierInputs(unitState),
-      gyroType: unitState.gyroType,
       optionalRules,
       unitType: unitState.unitType ?? unitType,
       pilotingSkill: unitPiloting,

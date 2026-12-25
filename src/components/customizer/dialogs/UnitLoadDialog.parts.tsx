@@ -257,7 +257,8 @@ function UnitTableRow({
         role="cell"
         className="text-text-theme-primary inline font-semibold sm:table-cell sm:px-3 sm:py-1.5 sm:font-normal"
       >
-        {unit.chassis}{' '}
+        <span>{unit.chassis}</span>
+        {unit.clanName && ` (${unit.clanName})`}{' '}
       </td>
       <td
         role="cell"

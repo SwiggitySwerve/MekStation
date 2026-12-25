@@ -42,7 +42,6 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
-import type { IPublishNetworkedCommandResultInput } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import type { IReconnectRequestEnvelope } from '@/lib/p2p/gameSessionEnvelope';
 import type {
   IReconnectChannel,
@@ -55,10 +54,9 @@ import type {
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import {
-  matchLacksRevealProjection,
   refuseFogSocket,
+  socketRefusal,
 } from '@/lib/multiplayer/server/fogMatchAdmission';
-import { FogOfWarVisibilityCache } from '@/lib/multiplayer/server/fogOfWar';
 import {
   hasPublicationOutbox,
   hasViewerDeliveryAcknowledgementStore,
@@ -85,6 +83,7 @@ import {
   digestRetainedMatchHistory,
   isLivePathBranchId,
 } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { markMatchCompleted } from '@/lib/multiplayer/server/matchCompletion';
 import {
   getCombatJournalAuthorityMode,
   recordProcessShadowComparison,
@@ -93,7 +92,6 @@ import {
   type ShadowComparisonRecord,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
-  MATCH_ROLLBACK_PRESERVED_FACTS,
   selectMatchRollbackReader,
   type MatchRollbackBlockedReason,
   type MatchRollbackReaderDecision,
@@ -113,9 +111,7 @@ import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentR
 import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
-import { publishNetworkedCommandResult } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import {
-  buildCommandResultContext,
   buildIntentContext,
   buildLobbyContext,
   buildReconnectContext,
@@ -164,7 +160,10 @@ import {
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { driveCoopOpponent } from './CoopOpponentDriver';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
+import { FogFrames } from './fogFrames';
+import { FogStreamChanges } from './fogStreamChanges';
 import { holdsLobbySeat } from './lobby/lobbyPresence';
+import { launchedUnits, ownPicks } from './lobby/sealedPicks';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
 import {
@@ -173,7 +172,9 @@ import {
 } from './matchJournalAuthorityStartedDerived';
 import { digestRecordedState } from './matchRecord';
 import { proveRewoundEffectiveGeneration } from './matchRewoundRollbackGeneration';
+import { metaRevision } from './matchRoomCodes';
 import {
+  buildMatchHostBootstrapFromMeta,
   deriveServerAdaptedUnits,
   recoverServerInteractiveSession,
   resolveRecoveredRandomSeed,
@@ -185,15 +186,25 @@ import {
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
 import { ServerMatchHostCapture } from './ServerMatchHostCapture';
-import { digestCommandPostState } from './ServerMatchHostDecision';
+import {
+  decideCommandBatch,
+  digestCommandPostState,
+} from './ServerMatchHostDecision';
 import {
   broadcastEvent as broadcastEventWithContext,
   broadcastUndeliveredEvent as broadcastUndeliveredEventWithContext,
   persistInitialEvents,
 } from './ServerMatchHostEvents';
 import { handleIntent as handleIntentWithContext } from './ServerMatchHostIntent';
-import { resumeCommittedCommand } from './ServerMatchHostJournalAuthority';
-import { handleLobbyIntent as handleLobbyIntentWithContext } from './ServerMatchHostLobbyIntents';
+import {
+  commitJournalAuthorityCommand,
+  resumeCommittedCommand,
+} from './ServerMatchHostJournalAuthority';
+import {
+  concedeSides,
+  handleLobbyIntent as handleLobbyIntentWithContext,
+  type IPreparedBattle,
+} from './ServerMatchHostLobbyIntents';
 import { resumePendingPublications } from './ServerMatchHostPublication';
 import {
   readEffectiveRewindBranchId,
@@ -243,7 +254,8 @@ export class ServerMatchHost {
     number
   >();
   private readonly lifecycle: ServerMatchSocketLifecycle;
-  private readonly fogVisibilityCache = new FogOfWarVisibilityCache();
+  private readonly fogFrames: FogFrames;
+  private readonly fogStreamChanges: FogStreamChanges;
   /** Per-viewer gapless delivery numbering (umbrella 11.1). */
   private readonly deliveryCursors: ViewerDeliveryCursors;
   private session: InteractiveSession;
@@ -255,9 +267,9 @@ export class ServerMatchHost {
   private lastShadowComparison: ShadowComparisonRecord | null = null;
   private shadowComparisons = 0;
   private shadowMismatches = 0;
-  private readonly journalAuthorityEnabled: boolean;
+  private journalAuthorityEnabled: boolean;
   private readonly journalAuthorityShadow: boolean;
-  private readonly admissionRefusal: IJournalAuthorityAdmissionRefusal | null;
+  private admissionRefusal: IJournalAuthorityAdmissionRefusal | null;
   private readonly rollbackBlockReason: MatchRollbackBlockedReason | null;
   /**
    * Where a terminal command refusal is recorded (umbrella 18.2).
@@ -268,8 +280,8 @@ export class ServerMatchHost {
   private readonly commandRejectionAudit: ICommandRejectionAuditPort | null;
   private readonly journalRandomSeed: number;
   private readonly journalDiceSeed: number;
-  private readonly journalPlayerUnits: readonly IAdaptedUnit[];
-  private readonly journalOpponentUnits: readonly IAdaptedUnit[];
+  private journalPlayerUnits: readonly IAdaptedUnit[];
+  private journalOpponentUnits: readonly IAdaptedUnit[];
   /**
    * Wave 3b: cache of `playerId -> IPlayerRef` so OccupySeat intents
    * can resolve a display name. `admitSocket` fills it from the name the
@@ -318,7 +330,7 @@ export class ServerMatchHost {
    * dedicated collaborator owning the idempotency guard; the host
    * calls `tryPublish()` from `closeMatch` and the `ForfeitMatch` path.
    */
-  private readonly outcomePublisher: ServerMatchHostOutcomePublisher;
+  private outcomePublisher: ServerMatchHostOutcomePublisher;
 
   /**
    * harden-multiplayer-transport (M2), design D6 — per-connection
@@ -350,9 +362,12 @@ export class ServerMatchHost {
    * heals it through the boot fold, so it is never persisted.
    */
   private pendingRewindRebuild: IRewindRebuildRequest | null = null;
-  private readonly openingSaved: Promise<void>;
-  /** True for a host rebuilt from the store after a server restart. */
-  private readonly restarted: boolean;
+  private openingSaved: Promise<void>;
+  /**
+   * True while the players choose their units: `session` is then an empty
+   * battle that is not stored, and the launch puts the real one in its place.
+   */
+  private opensAtLaunch: boolean;
 
   /**
    * Construct directly from an existing `InteractiveSession`. Used by
@@ -378,27 +393,35 @@ export class ServerMatchHost {
       readonly playerUnits?: readonly IAdaptedUnit[];
       readonly opponentUnits?: readonly IAdaptedUnit[];
       readonly privacyGates?: IJournalAuthorityPrivacyGateWiring;
+      readonly opensAtLaunch?: boolean;
       /** Recovery-only decision from immutable durable facts. */
       readonly rollbackReader?: MatchRollbackReaderDecision;
     } = {},
   ) {
     this.session = session;
-    this.restarted = options.recovered === true;
     this.campaignGmHost = bindCampaignGmHostProbe(store);
     this.deliveryCursors = new ViewerDeliveryCursors(
       bindViewerDeliveryPersist(matchId, store),
     );
+    this.fogFrames = new FogFrames({
+      matchId,
+      read: this.getEventsFromSeq,
+    });
     this.viewerResolver = new AuthorizedViewerResolver(
       new MatchSeatMembershipSource(store),
     );
+    this.fogStreamChanges = new FogStreamChanges(
+      matchId,
+      store,
+      this.viewerResolver,
+    );
     this.commandRejectionAudit = selectCommandRejectionAudit();
     const sessionEvents = session.getSession().events;
-    const requested = options.journalAuthority === true;
+    this.opensAtLaunch = options.opensAtLaunch === true;
     if (options.recovered) {
       const rollbackReader = options.rollbackReader ?? {
         kind: 'blocked' as const,
         reason: 'recovery-selection-missing' as const,
-        preserved: MATCH_ROLLBACK_PRESERVED_FACTS,
       };
       this.journalAuthorityEnabled =
         rollbackReader.kind === 'journal-compatible';
@@ -406,22 +429,13 @@ export class ServerMatchHost {
       this.rollbackBlockReason =
         rollbackReader.kind === 'blocked' ? rollbackReader.reason : null;
     } else {
-      const resolved = resolveJournalAuthorityForNewMatch({
-        matchId,
-        store,
-        requested,
-        baseline: headFromLegacyEvents(
-          matchId,
-          sessionEvents,
-          MATCH_BASELINE_FIRST_GENERATION,
-        ),
-        gates:
-          options.privacyGates ??
-          productionJournalAuthorityPrivacyGates(
-            this.viewerResolver,
-            this.deliveryCursors,
-          ),
-      });
+      const resolved = this.opensAtLaunch
+        ? { enabled: false, refusal: null }
+        : this.resolveJournalAuthority(
+            options.journalAuthority === true,
+            sessionEvents,
+            options.privacyGates,
+          );
       this.journalAuthorityEnabled = resolved.enabled;
       this.admissionRefusal = resolved.refusal;
       this.rollbackBlockReason = null;
@@ -471,6 +485,9 @@ export class ServerMatchHost {
           : -1;
       this.acceptedIntents = AcceptedIntentTracker.fromEventLog(sessionEvents);
       this.openingSaved = Promise.resolve();
+    } else if (this.opensAtLaunch) {
+      this.lastBroadcastSeq = -1;
+      this.openingSaved = Promise.resolve();
     } else {
       // Fresh match: the engine appended `GameCreated` + `GameStarted`
       // during construction. Persist them BEFORE accepting any intents
@@ -482,6 +499,74 @@ export class ServerMatchHost {
       this.openingSaved.catch(this.failOpening);
     }
   }
+
+  /** Whether a match without stored events is played through the journal. */
+  private resolveJournalAuthority(
+    requested: boolean,
+    events: readonly IGameEvent[],
+    gates?: IJournalAuthorityPrivacyGateWiring,
+  ) {
+    return resolveJournalAuthorityForNewMatch({
+      matchId: this.matchId,
+      store: this.store,
+      requested,
+      baseline: headFromLegacyEvents(
+        this.matchId,
+        events,
+        MATCH_BASELINE_FIRST_GENERATION,
+      ),
+      gates:
+        gates ??
+        productionJournalAuthorityPrivacyGates(
+          this.viewerResolver,
+          this.deliveryCursors,
+        ),
+    });
+  }
+
+  /**
+   * Builds the battle of a lobby whose players chose their own units. Nothing
+   * is served or stored until `open`, so whatever fails before it only refuses
+   * the launch.
+   */
+  private prepareBattle = async (
+    meta: IMatchMeta,
+  ): Promise<IPreparedBattle> => {
+    const units = await launchedUnits(meta);
+    const bootstrap = bindBootstrapMatchId(
+      this.matchId,
+      await buildMatchHostBootstrapFromMeta(
+        { ...meta, unitBootstrap: units },
+        { diceSeed: this.seededRewindDice ? this.journalDiceSeed : undefined },
+      ),
+    );
+    const built = buildHostSession(bootstrap);
+    return {
+      units,
+      revision: metaRevision(meta),
+      open: async () => {
+        const { events } = built.session.getSession();
+        const journal = this.resolveJournalAuthority(
+          resolveBootstrapJournalAuthority(bootstrap.journalAuthority),
+          events,
+        );
+        this.journalAuthorityEnabled = journal.enabled;
+        this.admissionRefusal = journal.refusal;
+        this.journalPlayerUnits = bootstrap.playerUnits;
+        this.journalOpponentUnits = bootstrap.opponentUnits;
+        this.session = built.session;
+        this.capture = new ServerMatchHostCapture(built.sourceRoller);
+        this.capture.adoptExternalCaptureRef(built.captureRef);
+        this.outcomePublisher = new ServerMatchHostOutcomePublisher(
+          built.session,
+        );
+        this.opensAtLaunch = false;
+        this.openingSaved = this.persistInitialEvents(events);
+        this.openingSaved.catch(this.failOpening);
+        await this.openingSaved;
+      },
+    };
+  };
 
   /**
    * Settles when the opening events are stored (at once for a recovered
@@ -517,6 +602,7 @@ export class ServerMatchHost {
       playerUnits: bootstrap.playerUnits,
       opponentUnits: bootstrap.opponentUnits,
       privacyGates: bootstrap.privacyGates,
+      opensAtLaunch: bootstrap.opensAtLaunch,
     });
     // Re-route the host's capture pointer through the ref the engine
     // callback closed over, so per-intent swaps stay invisible.
@@ -762,9 +848,6 @@ export class ServerMatchHost {
     this.liveServedBranchId = branchId;
   };
 
-  viewerDeliveryIssuedForTests = (playerId: string): number =>
-    this.deliveryCursors.issued(playerId);
-
   d6ForTests = (): number => this.capture.d6();
 
   /**
@@ -811,6 +894,7 @@ export class ServerMatchHost {
       },
       discardViewerDeliveries: () => {
         this.deliveryCursors.discardAll();
+        this.fogFrames.reset();
       },
       markViewersForResync: this.markViewersForResync,
       setRewindReplayCeiling: (sequence) => {
@@ -834,8 +918,10 @@ export class ServerMatchHost {
    */
   private replayRebuiltStreamToAttachedViewers = async (
     joining?: IMatchSocket,
+    only?: ReadonlySet<string>,
   ): Promise<void> => {
     for (const { socket, playerId } of this.lifecycle.attachedSockets()) {
+      if (only && !only.has(playerId)) continue;
       // A join which healed this rebuild will send its own replacement,
       // after checking the reader version supplied in that same request.
       if (socket === joining) continue;
@@ -856,12 +942,30 @@ export class ServerMatchHost {
         if (!replayed) this.tearDownRefusedJoin(socket);
       } catch (error) {
         logger.warn(
-          '[ServerMatchHost] rewind replay to an attached viewer failed; it resyncs on its next join',
+          '[ServerMatchHost] replaying a new stream to an attached viewer failed; it resyncs on its next join',
           error,
         );
       }
     }
   };
+
+  /**
+   * With hidden information, a launch or a new seat can give an attached
+   * player another stream. They get it whole, before anything is added to it.
+   */
+  private async restartChangedStreams(): Promise<void> {
+    const changed = new Set<string>();
+    const attached = this.lifecycle.attachedSockets();
+    for (const playerId of new Set(attached.map((entry) => entry.playerId)))
+      if (
+        this.fogStreamChanges.knows(playerId) &&
+        (await this.fogStreamChanges.changed(playerId))
+      )
+        changed.add(playerId);
+    if (changed.size === 0) return;
+    for (const playerId of changed) this.deliveryCursors.forget(playerId);
+    await this.replayRebuiltStreamToAttachedViewers(undefined, changed);
+  }
 
   /**
    * One owner for a refused join: forget the socket's reader maximum,
@@ -907,10 +1011,7 @@ export class ServerMatchHost {
         mintVerifiedPrincipal(verifiedPlayerId),
         this.matchId,
       );
-      const refusal = await matchLacksRevealProjection(
-        this.store,
-        this.matchId,
-      );
+      const refusal = await socketRefusal(this.store, this.matchId);
       if (refusal) {
         refuseFogSocket(socket, this.matchId, refusal);
         this.lifecycle.detach(socket);
@@ -1054,6 +1155,45 @@ export class ServerMatchHost {
     return true;
   };
 
+  /** Commit a server-made end of the game like any other order. */
+  private async commitConcession(
+    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    sides: readonly GameSide[],
+    connectionKey?: string,
+  ): Promise<readonly IServerMessage[] | null> {
+    if (!this.journalAuthorityEnabled) return null;
+    const result = await commitJournalAuthorityCommand(
+      buildIntentContext(this.internals(false, connectionKey)),
+      envelope,
+      (deps) =>
+        decideCommandBatch(
+          this.session,
+          (scratch) => concedeSides(scratch, sides),
+          deps,
+        ),
+    );
+    return result.messages;
+  }
+
+  /**
+   * The reconnect time of a player ran out and nobody stands in: with two or
+   * more other sides left, theirs leaves and the battle goes on.
+   */
+  private leaveFreeForAll = (playerId: string): boolean => {
+    if (!this.unitControl.sideLeaving(playerId)) return false;
+    void this.queueCommand(async () => {
+      // Orders queued before this one may have thinned the field.
+      const side = this.unitControl.sideOf(playerId);
+      if (side) await this.unitControl.concede(side);
+      if (!this.maybeResume() && this.isPaused && !this.closed)
+        this.broadcastPauseState();
+      await this.driveOpponent();
+    }).catch((error) => {
+      logger.error('[ServerMatchHost] side removal failed', error);
+    });
+    return true;
+  };
+
   /** The host does not wait for the reconnect time of an awaited teammate. */
   private takeOverSeat = async (
     playerId: string,
@@ -1074,19 +1214,17 @@ export class ServerMatchHost {
   }
 
   /**
-   * Start the reconnect time of each absent commander who had been in this
-   * battle and has none running (see `unannouncedAbsentees`). A player who
-   * never opened the battle is waited for without one.
+   * Start the reconnect time of each absent commander who is due one and has
+   * none running (see `unannouncedAbsentees`). A rewind drops the delivery
+   * numbers, so after one everybody counts as having opened the battle.
    */
   private async startMissingReconnectTimes(): Promise<void> {
     for (const playerId of this.unitControl.unannouncedAbsentees(
-      this.restarted,
+      (id) =>
+        this.rewindReplayCeiling !== null ||
+        this.deliveryCursors.issued(id) > 0,
     ))
-      if (
-        !this.pendingPeers.isPending(playerId) &&
-        (this.rewindReplayCeiling !== null ||
-          this.deliveryCursors.issued(playerId) > 0)
-      )
+      if (!this.pendingPeers.isPending(playerId))
         await this.maybeMarkPlayerPending(playerId);
   }
 
@@ -1421,7 +1559,12 @@ export class ServerMatchHost {
         heldGeneration === undefined &&
         (deliveryCursor !== undefined ||
           (lastSeq !== undefined && this.rewindResyncViewers.has(playerId)));
+      const otherStream =
+        (await this.fogStreamChanges.changed(playerId)) &&
+        this.deliveryCursors.issued(playerId) > 0;
+      if (otherStream) this.deliveryCursors.forget(playerId);
       const replacesStream =
+        otherStream ||
         unmarkedResume ||
         missingDeliveries ||
         previousBranch !== this.liveServedBranchId ||
@@ -1532,9 +1675,51 @@ export class ServerMatchHost {
 
   private queueCommand<T>(run: () => Promise<T>): Promise<T> {
     const queued = this.intentChain.then(run, run);
-    this.intentChain = queued.catch(() => undefined);
+    this.intentChain = queued.catch(() => this.sendUnsentLater());
     return queued;
   }
+
+  private unsentRetry?: ReturnType<typeof setTimeout>;
+  private unsentAttempts = 0;
+
+  /**
+   * A command that failed may have saved events it could not send, for want of
+   * a read. The next order would send them; this does not wait for one. The
+   * pause doubles with each failure, up to ten seconds.
+   */
+  private sendUnsentLater(): void {
+    if (this.closed || this.unsentRetry !== undefined) return;
+    const pause = Math.min(250 * 2 ** this.unsentAttempts, 10_000);
+    this.unsentAttempts += 1;
+    this.unsentRetry = setTimeout(() => {
+      this.unsentRetry = undefined;
+      void this.queueCommand(this.sendUnsent).catch((error) => {
+        logger.warn('[ServerMatchHost] saved events are still unsent', error);
+      });
+    }, pause);
+    this.unsentRetry.unref?.();
+  }
+
+  /** Sends what is saved and unsent, then does what follows an order. */
+  private sendUnsent = async (): Promise<void> => {
+    if (this.closed) return;
+    await this.retryPendingRewindRebuild();
+    if (this.pendingRewindRebuild) return;
+    await this.retryPendingPublication();
+    if (this.pendingJournalCommandId !== undefined)
+      throw new Error('A saved order still waits to be sent');
+    await this.resumePendingEventPublications();
+    await markMatchCompleted(
+      this.store,
+      this.matchId,
+      this.session.getSession().events,
+    );
+    if (this.journalAuthorityEnabled) await this.publishDurableCombatOutcome();
+    else this.tryPublishOutcome();
+    await this.settleUnitControl();
+    await this.driveOpponent();
+    this.unsentAttempts = 0;
+  };
 
   private async bindCampaignPause(sessionId: string): Promise<void> {
     if (this.campaignPause || this.closed) return;
@@ -1614,6 +1799,8 @@ export class ServerMatchHost {
         )
       )
         return messages;
+      await this.restartChangedStreams();
+      await this.acknowledgeHiddenOrder(envelope, connectionKey);
       // The order may have opened the phase in which units change hands, and
       // so may the opponent's reply.
       const answered = [...messages, ...(await this.settleUnitControl())];
@@ -1629,6 +1816,25 @@ export class ServerMatchHost {
       return answered;
     });
   };
+
+  /**
+   * With hidden information no frame names the order behind it: that would
+   * tell the others of one. Only the sender learns that it was carried out.
+   */
+  private async acknowledgeHiddenOrder(
+    { intentId }: IIntent,
+    connectionKey?: string,
+  ): Promise<void> {
+    if (intentId === undefined || connectionKey === undefined) return;
+    const { config } = await this.store.getMatchMeta(this.matchId);
+    if (config.fogOfWar !== true) return;
+    this.internals(false, connectionKey).sendRefusal({
+      kind: 'IntentAck',
+      matchId: this.matchId,
+      ts: nowIso(),
+      intentId,
+    });
+  }
 
   /**
    * The game in memory must stand where its record says it does. The record
@@ -1647,24 +1853,6 @@ export class ServerMatchHost {
     logger.error(
       `[ServerMatchHost ${this.matchId}] the running game differs from its record after entry ${recorded.sequence}`,
     );
-  };
-
-  publishHostCommandResult = async (
-    input: IPublishNetworkedCommandResultInput,
-  ): Promise<IEventMessage> => {
-    if (this.closed) {
-      throw new Error('Match is closed');
-    }
-
-    const message = await publishNetworkedCommandResult(
-      buildCommandResultContext(this.internals()),
-      input,
-    );
-    this.lastBroadcastSeq = Math.max(
-      this.lastBroadcastSeq,
-      (message.event as IGameEvent).sequence,
-    );
-    return message;
   };
 
   /**
@@ -1691,6 +1879,7 @@ export class ServerMatchHost {
   closeMatch = async (): Promise<void> => {
     if (this.closed) return;
     this.closed = true;
+    clearTimeout(this.unsentRetry);
     this.releaseCampaignPause?.();
     // Wave 4: cancel every pending grace timer so a finished match
     // doesn't keep Node alive (and so a delayed timer doesn't fire a
@@ -1721,6 +1910,7 @@ export class ServerMatchHost {
       error,
     );
     this.closed = true;
+    clearTimeout(this.unsentRetry);
     // Same teardown as closeMatch minus the store write: a socket that
     // dropped mid-save must not leave a grace timer behind.
     this.releaseCampaignPause?.();
@@ -1744,8 +1934,9 @@ export class ServerMatchHost {
    * Wave 5: delegate to the outcome-publisher safety net. Kept as a
    * host method so the context builders can pass a stable callback.
    */
-  private tryPublishOutcome = (): void =>
-    void this.outcomePublisher.tryPublish();
+  private tryPublishOutcome = (): void => {
+    if (!this.opensAtLaunch) this.outcomePublisher.tryPublish();
+  };
 
   /**
    * Publish the terminal campaign handoff only from its durable row. This is
@@ -1873,19 +2064,30 @@ export class ServerMatchHost {
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
       takeOverUnits: this.takeOverUnits,
+      leaveFreeForAll: this.leaveFreeForAll,
       takeOverSeat: this.takeOverSeat,
-      noteSeatReplaced: async (playerId) => {
-        this.unitControl.noteLost(playerId, () => true);
-        await this.unitControl.load();
-      },
+      noteSeatReplaced: this.unitControl.noteSeatReplaced,
+      commitConcession: (envelope, sides) =>
+        this.commitConcession(envelope, sides, connectionKey),
+      prepareBattle: this.prepareBattle,
+      queueTimeout: (run) =>
+        void this.queueCommand(async () => {
+          if (this.closed) return;
+          await this.retryPendingRewindRebuild();
+          await this.retryPendingPublication();
+          await run();
+        }).catch((error) => {
+          logger.error('[ServerMatchHost] reconnect timeout failed', error);
+        }),
       unattendedSlots: this.unitControl.unattendedSlots(),
       isConnected: this.lifecycle.hasPlayer,
-      installFreshCapture: () => this.installFreshCapture(),
+      installFreshCapture: () => this.capture.installFresh(),
       peekNewEvents: () =>
         drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)
           .events,
       drainNewEvents: () => this.drainNewEvents(),
-      stampRollsOnNewEvents: (events) => this.stampRollsOnNewEvents(events),
+      stampRollsOnNewEvents: (events) =>
+        this.capture.stampRollsOnNewEvents(events),
       tryPublishOutcome: () => this.tryPublishOutcome(),
       handleLobbyIntent: (envelope) =>
         this.handleLobbyIntent(envelope, connectionKey),
@@ -1893,6 +2095,7 @@ export class ServerMatchHost {
       acceptedIntents: this.acceptedIntents,
       viewerResolver: this.viewerResolver,
       deliveryCursors: this.deliveryCursors,
+      fogFrames: this.fogFrames,
       rewindReplayCeiling: this.rewindReplayCeiling,
       servedBranchId: this.servedBranchId(),
       commandRejectionAudit: this.commandRejectionAudit ?? undefined,
@@ -1957,22 +2160,6 @@ export class ServerMatchHost {
   }
 
   /**
-   * Per Wave 3a: swap the active `RollCapture` for a fresh empty one so
-   * the next engine call's consumed rolls land in a clean buffer.
-   * Delegates to the capture collaborator.
-   */
-  private installFreshCapture = (): (() => void) => this.capture.installFresh();
-
-  /**
-   * Per Wave 3a: stamp the captured d6 sequence onto every fresh event
-   * before persistence + broadcast. Delegates to the capture
-   * collaborator (first-event attribution strategy documented there).
-   */
-  private stampRollsOnNewEvents = (
-    events: readonly IGameEvent[],
-  ): readonly IGameEvent[] => this.capture.stampRollsOnNewEvents(events);
-
-  /**
    * Persist whatever events the session emitted at construction time
    * (typically `GameCreated` + `GameStarted`). Rejects on the first
    * refused event; the constructor turns that into `failOpening`.
@@ -2006,6 +2193,7 @@ export class ServerMatchHost {
   private async broadcastEvent(message: IEventMessage): Promise<void> {
     // Legacy, outbox and host-command publishers all persist before send.
     this.extendRewindReplay((message.event as IGameEvent).sequence);
+    await this.restartChangedStreams();
     await broadcastEventWithContext(this.broadcastEventContext(message));
   }
 
@@ -2019,6 +2207,7 @@ export class ServerMatchHost {
   private async broadcastUndeliveredEvent(
     message: IEventMessage,
   ): Promise<void> {
+    await this.restartChangedStreams();
     await broadcastUndeliveredEventWithContext(
       this.broadcastEventContext(message),
     );
@@ -2031,7 +2220,7 @@ export class ServerMatchHost {
       session: this.session,
       lifecycle: this.lifecycle,
       broadcaster: this.broadcaster,
-      fogVisibilityCache: this.fogVisibilityCache,
+      fogFrames: this.fogFrames,
       deliveryCursors: this.deliveryCursors,
       viewerResolver: this.viewerResolver,
       message,
@@ -2125,6 +2314,16 @@ export class ServerMatchHost {
   registerPlayerRef = ({ playerId, displayName }: IPlayerRef): void =>
     void this.playerRefs.set(playerId, { playerId, displayName });
 
+  /** Repeats a player's own choices to every connection they have. */
+  private async tellOwnPicks(playerId: string): Promise<void> {
+    const picks = ownPicks(
+      await this.store.getMatchMeta(this.matchId),
+      playerId,
+    );
+    for (const attached of this.lifecycle.attachedSockets())
+      if (attached.playerId === playerId) this.safeSend(attached.socket, picks);
+  }
+
   /**
    * Top-level lobby intent dispatcher. Loads the current meta, routes
    * by kind, persists the new seats, and broadcasts a `LobbyUpdated`
@@ -2141,6 +2340,11 @@ export class ServerMatchHost {
       buildLobbyContext(this.internals(false, connectionKey)),
       envelope,
     );
+    if (
+      envelope.intent.kind === 'PickUnit' &&
+      !messages.some((message) => message.kind === 'Error')
+    )
+      await this.tellOwnPicks(envelope.playerId);
     // Authority-audit PR 2: seats may have changed - revoked members
     // lose publication + reconnect access immediately.
     await this.revalidateAttachedViewers();
@@ -2246,11 +2450,7 @@ export async function selectRecoveredMatchRollbackReader(
     });
   } catch (error) {
     logger.warn('[ServerMatchHost] rollback reader selection failed', error);
-    return {
-      kind: 'blocked',
-      reason: 'recovery-fact-read-failed',
-      preserved: MATCH_ROLLBACK_PRESERVED_FACTS,
-    };
+    return { kind: 'blocked', reason: 'recovery-fact-read-failed' };
   }
 }
 

@@ -7,6 +7,10 @@ import path from 'node:path';
 import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
@@ -68,8 +72,12 @@ import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnect
 import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
-import { buildDefaultMatchUnitBootstrap } from '../matchUnitBootstrap';
+import {
+  buildDefaultMatchUnitBootstrap,
+  buildMatchHostBootstrapFromMeta,
+} from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { quotingHead } from './viewerHead.test-helpers';
 
 function matchMeta(overrides: Partial<IMatchMeta> = {}): IMatchMeta {
   const now = '2026-06-26T00:00:00.000Z';
@@ -179,6 +187,33 @@ describe('MatchHostRegistry unit bootstrap', () => {
     expect(payload.units).toHaveLength(2);
   });
 
+  it('keeps the victory conditions a battle opened with after a restart', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const meta = matchMeta({ status: 'active' });
+    const { config } = meta;
+    await store.createMatch({
+      ...meta,
+      config: { ...config, crippleThreshold: 40, forceRetreat: true },
+    });
+    // An older server opened the battle with the last of its conditions only.
+    const opened = ServerMatchHost.create(
+      meta.matchId,
+      store,
+      await buildMatchHostBootstrapFromMeta({
+        ...meta,
+        config: { ...config, forceRetreat: true },
+      }),
+    );
+    await opened.whenOpeningSaved();
+
+    const restarted = new MatchHostRegistry({ store });
+    const host = await restarted.getOrCreate(meta.matchId);
+
+    const { currentState } = host!.getSessionForTests();
+    expect(currentState.retreatVictory).toBe(true);
+    expect(currentState.crippleVictory).toBeUndefined();
+  });
+
   it('honors explicit stored unit bootstrap entries', async () => {
     const store = new InMemoryMatchStore({ quiet: true });
     const meta = matchMeta({
@@ -254,6 +289,11 @@ class DedupeSocket extends EventEmitter {
 describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
   it('shares one authority and accepts later intents without a durable store conflict', async () => {
     const directory = await mkdtemp(path.join(tmpdir(), 'mp-host-dedupe-'));
+    // The battle is journaled, and its journal lives in the SQLite service.
+    resetSQLiteService();
+    getSQLiteService({
+      path: path.join(directory, 'journal.db'),
+    }).initialize();
     const store = new DurableMatchStore({
       path: path.join(directory, 'matches.db'),
     });
@@ -309,6 +349,18 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
         expect(await store.getEvents(meta.matchId, 0)).toHaveLength(2);
       });
 
+      // Each client joins, so it holds the head its orders have to quote.
+      for (const [index, connection] of [first!, second!].entries()) {
+        await connection.host.handleSessionJoin(
+          sockets[index],
+          index === 0 ? 'pid_host' : 'pid_guest',
+          undefined,
+          meta.matchId,
+          undefined,
+          REPLAY_FIDELITY_READER_MAX_VERSION,
+        );
+      }
+
       const seats = {
         pid_host: first!,
         pid_guest: second!,
@@ -319,14 +371,17 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
         intent: IIntent['intent'],
       ) =>
         seats[playerId].host.handleIntent(
-          {
-            kind: 'Intent',
-            matchId: meta.matchId,
-            ts: nowIso(),
-            playerId,
-            intentId,
-            intent,
-          },
+          quotingHead(
+            {
+              kind: 'Intent',
+              matchId: meta.matchId,
+              ts: nowIso(),
+              playerId,
+              intentId,
+              intent,
+            },
+            sockets[playerId === 'pid_host' ? 0 : 1].sent,
+          ),
           seats[playerId].connectionKey,
           playerId,
         );
@@ -401,6 +456,7 @@ describe('MP-HOST-DEDUPE-1 concurrent first socket connections', () => {
       sockets.forEach((socket) => socket.close());
       createSpy.mockRestore();
       store.close();
+      resetSQLiteService();
       await rm(directory, { recursive: true, force: true });
     }
   });

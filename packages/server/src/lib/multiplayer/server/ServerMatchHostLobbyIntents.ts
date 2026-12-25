@@ -21,6 +21,7 @@ import {
   setHumanSlot,
   setReady,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   isLobbyIntentKind,
   lobbyIntentAllowedInStatus,
@@ -36,7 +37,11 @@ import {
   missionTakeOverPlayer,
   readUnitOwners,
 } from '@/lib/multiplayer/unitCommand';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  GameEventType,
+  type GameSide,
+  type IGameEvent,
+} from '@/types/gameplay/GameSessionInterfaces';
 import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
@@ -45,9 +50,17 @@ import {
   disconnectedSlots,
   LAUNCH_WAITS_FOR_DISCONNECTED,
 } from './lobby/lobbyPresence';
+import { LobbyRefusal } from './lobby/lobbyRefusal';
+import {
+  assertPickAdmitted,
+  assertUnitPicked,
+  picksUnitsInLobby,
+  withPick,
+} from './lobby/sealedPicks';
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
 import { markMatchCompleted } from './matchCompletion';
+import { metaRevision } from './matchRoomCodes';
 
 export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;
@@ -65,20 +78,40 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly takeOverSeat: (
     playerId: string,
   ) => Promise<readonly IServerMessage[]>;
-  /** The computer has the player's seat; units they stood in for do not. */
-  readonly noteSeatReplaced: (playerId: string) => Promise<void>;
+  /**
+   * The computer has the player's seat; units they stood in for do not. What
+   * is returned writes it into the battle, once everyone knows the new seats.
+   */
+  readonly noteSeatReplaced: (playerId: string) => Promise<() => Promise<void>>;
   /** Seats past their reconnect time with nobody to stand in yet. */
   readonly unattendedSlots: readonly string[];
+  /** Builds the battle from the sealed choices; throws what the host reads. */
+  readonly prepareBattle: (meta: IMatchMeta) => Promise<IPreparedBattle>;
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
+  /**
+   * Take `sides` out through the journal; none aborts the game. Resolves to
+   * null when this match does not use the journal.
+   */
+  readonly commitConcession: (
+    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    sides: readonly GameSide[],
+  ) => Promise<readonly IServerMessage[] | null>;
 }
 
-/** A launch refused because a seated player has no connection. */
-class LaunchWaitsError extends LobbyStateError {}
+/** The battle of a lobby whose players chose their own units, built and not yet open. */
+export interface IPreparedBattle {
+  readonly units: NonNullable<IMatchMeta['unitBootstrap']>;
+  /** The lobby it was built from; a later change makes it void. */
+  readonly revision: number;
+  /** Serves the battle in place of the lobby. Rejects when it is not stored. */
+  readonly open: () => Promise<void>;
+}
 
 interface ILobbyIntentMutation {
   readonly seats: IMatchSeat[];
   readonly status?: IMatchMeta['status'];
+  readonly sealedPicks?: IMatchMeta['sealedPicks'];
   readonly clearRoomCode?: boolean;
   /**
    * Pending-peer entry to drop once the seat write is applied. The handler
@@ -99,6 +132,7 @@ type LobbyIntentHandler<K extends LobbyIntent['kind']> = (
   seats: readonly IMatchSeat[],
   envelope: IIntent,
   intent: Extract<LobbyIntent, { readonly kind: K }>,
+  meta: IMatchMeta,
 ) => ILobbyIntentMutation;
 
 type LobbyIntentHandlers = {
@@ -129,22 +163,38 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
   SetHumanSlot: (_ctx, seats, _envelope, intent) => ({
     seats: setHumanSlot(seats, intent.slotId),
   }),
-  SetReady: (_ctx, seats, envelope, intent) => ({
-    seats: handleSetReady(
+  SetReady: (_ctx, seats, envelope, intent, meta) => {
+    const next = handleSetReady(
       seats,
       intent.slotId,
       envelope.playerId,
       intent.ready,
-    ),
+    );
+    if (intent.ready) assertUnitPicked(meta, intent.slotId);
+    return { seats: next };
+  },
+  PickUnit: (_ctx, seats, envelope, intent, meta) => ({
+    seats: seats.slice(),
+    sealedPicks: withPick(meta, envelope.playerId, intent),
   }),
-  LaunchMatch: (_ctx, seats) => {
+  LaunchMatch: (ctx, seats, envelope) => {
     const nextSeats = seats.slice();
     if (!canLaunch(nextSeats)) {
       throw new LobbyStateError(
         'Cannot launch: every seat must be filled and ready, with at least one player',
       );
     }
-    return { seats: nextSeats, status: 'active', clearRoomCode: true };
+    // A host who took no side runs the battle: the seat keeps them a member.
+    const leads = !nextSeats.some(
+      ({ occupant }) => occupant?.playerId === envelope.playerId,
+    );
+    return {
+      seats: leads
+        ? addSpectatorSeat(nextSeats, senderRef(ctx.playerRefs, envelope))
+        : nextSeats,
+      status: 'active',
+      clearRoomCode: true,
+    };
   },
   MarkSeatAi: (ctx, seats, _envelope, intent) => {
     const target = seats.find((s) => s.slotId === intent.slotId);
@@ -184,12 +234,13 @@ function deriveLobbyMutation(
     );
   }
   const handler = LOBBY_INTENT_HANDLERS[intent.kind as LobbyIntent['kind']];
-  if (!handler) {
-    throw new LobbyStateError(
-      `Unhandled lobby intent: ${(intent as { kind: string }).kind}`,
-    );
-  }
-  const mutation = handler(ctx, meta.seats ?? [], envelope, intent as never);
+  const mutation = handler(
+    ctx,
+    meta.seats ?? [],
+    envelope,
+    intent as never,
+    meta,
+  );
   // A battle that starts without a player would only wait for them. Whoever
   // sent this order is here.
   const isHere = (playerId: string) =>
@@ -198,7 +249,7 @@ function deriveLobbyMutation(
     intent.kind === 'LaunchMatch' &&
     disconnectedSlots(meta, isHere).length > 0
   )
-    throw new LaunchWaitsError(LAUNCH_WAITS_FOR_DISCONNECTED);
+    throw new LobbyRefusal(LAUNCH_WAITS_FOR_DISCONNECTED);
   return mutation;
 }
 
@@ -227,7 +278,7 @@ export async function handleLobbyIntent(
     reject(
       'INVALID_INTENT',
       e instanceof Error ? e.message : 'Lobby state machine rejected',
-      e instanceof LaunchWaitsError ? e.message : undefined,
+      e instanceof LobbyRefusal ? e.message : undefined,
     );
 
   if (
@@ -251,7 +302,7 @@ export async function handleLobbyIntent(
         ),
       );
     }
-    return handleMissingSideForfeit(ctx, meta, envelope.intentId);
+    return handleMissingSideForfeit(ctx, meta, envelope);
   }
 
   // A take-over changes who commands a unit, never who sits in the seat, so
@@ -285,6 +336,29 @@ export async function handleLobbyIntent(
     return ctx.takeOverSeat(playerId);
   }
 
+  // Whether a unit can fight, and the battle itself, take longer to work out
+  // than a guarded write may last, so both come before it.
+  let battle: IPreparedBattle | undefined;
+  if (picksUnitsInLobby(meta)) {
+    try {
+      if (intent.kind === 'PickUnit') {
+        deriveLobbyMutation(ctx, meta, envelope);
+        await assertPickAdmitted(meta, intent.unit);
+      }
+      if (intent.kind === 'LaunchMatch') {
+        deriveLobbyMutation(ctx, meta, envelope);
+        battle = await ctx.prepareBattle(meta);
+      }
+    } catch (e) {
+      if (!(e instanceof LobbyStateError))
+        logger.error(
+          `[ServerMatchHost ${ctx.matchId}] ${intent.kind} failed`,
+          e,
+        );
+      return refuse(e);
+    }
+  }
+
   // Every other lobby intent is derived from the metadata at write time and
   // stored with the revision it was derived from, so a concurrent seat write
   // (REST spectate, detach, another intent) is merged, never overwritten.
@@ -302,6 +376,8 @@ export async function handleLobbyIntent(
       let mutation: ILobbyIntentMutation;
       try {
         mutation = deriveLobbyMutation(ctx, current, envelope);
+        if (battle && battle.revision !== metaRevision(current))
+          throw new LobbyRefusal('The lobby just changed. Launch it again.');
       } catch (e) {
         attempt.refusal = e;
         return null;
@@ -310,8 +386,13 @@ export async function handleLobbyIntent(
       return {
         seats: mutation.seats,
         playerIds: lobbyPlayerIds(mutation.seats),
-        sideAssignments: lobbySideAssignments(mutation.seats),
+        sideAssignments: lobbySideAssignments(
+          mutation.seats,
+          battle?.units ?? meta.unitBootstrap,
+        ),
         status: mutation.status ?? current.status,
+        ...(mutation.sealedPicks && { sealedPicks: mutation.sealedPicks }),
+        ...(battle && { unitBootstrap: battle.units, sealedPicks: undefined }),
         ...(mutation.clearRoomCode ? { roomCode: null } : {}),
       };
     });
@@ -349,9 +430,19 @@ export async function handleLobbyIntent(
       'Lobby update conflicted with concurrent changes; retry',
     );
   }
-  if (attempt.mutation?.clearPendingFor !== undefined) {
-    ctx.pendingPeers.clearPending(attempt.mutation.clearPendingFor);
-    await ctx.noteSeatReplaced(attempt.mutation.clearPendingFor);
+  try {
+    await battle?.open();
+  } catch (e) {
+    return reject(
+      'STORE_FAILURE',
+      e instanceof Error ? e.message : 'The battle could not be stored',
+    );
+  }
+  const replaced = attempt.mutation?.clearPendingFor;
+  let recordReplaced: (() => Promise<void>) | undefined;
+  if (replaced !== undefined) {
+    ctx.pendingPeers.clearPending(replaced);
+    recordReplaced = await ctx.noteSeatReplaced(replaced);
   }
 
   const update = lobbyUpdate(
@@ -362,6 +453,7 @@ export async function handleLobbyIntent(
   );
   ctx.broadcast(update);
   out.push(update);
+  await recordReplaced?.();
   ctx.maybeResume();
   return out;
 }
@@ -372,20 +464,19 @@ type ForfeitMeta = Pick<
 >;
 
 /**
- * The side that loses by `ForfeitMatch`, or why the order is refused.
+ * The sides that lose by `ForfeitMatch`, or why the order is refused.
  *
- * Between players it is the side facing the host, and only while that side
- * is missing: it has a human seat and the battle waits for every one of
- * them. A rival who is there never loses for an absent teammate, as when a
+ * Between players it is every side facing the host that is missing: it has
+ * a human seat and the battle waits for every one of them. A rival who is there never loses for an absent teammate, as when a
  * reconnect time runs out and a teammate takes over instead.
  *
  * In a mission the other side is the server, so it is the host's own side.
  */
-function losingSide(
+function losingSides(
   ctx: IServerMatchHostLobbyContext,
   meta: ForfeitMeta,
 ):
-  | { readonly side: GameSide }
+  | { readonly sides: readonly GameSide[] }
   | {
       readonly refusal:
         | 'side-not-played'
@@ -394,39 +485,36 @@ function losingSide(
   const hostSide = sideOfPlayer(meta.sideAssignments, meta.hostPlayerId);
   if (meta.coopMission) {
     if (hostSide === undefined) return { refusal: 'side-not-played' };
-    return {
-      side: hostSide === 'opponent' ? GameSide.Opponent : GameSide.Player,
-    };
+    return { sides: [hostSide as GameSide] };
   }
-  const rivalSide = hostSide === 'opponent' ? 'player' : 'opponent';
   const awaited = awaitedSlots(ctx);
-  const rivals = (meta.seats ?? []).filter(
-    ({ kind, occupant }) =>
-      kind === 'human' &&
-      occupant !== null &&
-      sideOfPlayer(meta.sideAssignments, occupant.playerId) === rivalSide,
-  );
-  if (
-    rivals.length === 0 ||
-    !rivals.every((seat) => awaited.includes(seat.slotId))
-  )
-    return { refusal: 'forfeit-needs-the-rival-side-missing' };
-  return {
-    side: rivalSide === 'opponent' ? GameSide.Opponent : GameSide.Player,
-  };
+  const present = new Set<GameSide | undefined>([hostSide as GameSide]);
+  const missing = new Set<GameSide>();
+  for (const { kind, occupant, slotId } of meta.seats ?? []) {
+    if (kind !== 'human' || occupant === null) continue;
+    const side = sideOfPlayer(meta.sideAssignments, occupant.playerId);
+    if (side === undefined) continue;
+    if (awaited.includes(slotId)) missing.add(side as GameSide);
+    else present.add(side as GameSide);
+  }
+  const sides = Array.from(missing).filter((side) => !present.has(side));
+  return sides.length > 0
+    ? { sides }
+    : { refusal: 'forfeit-needs-the-rival-side-missing' };
 }
 
 /**
- * End the game by making one side lose (see `losingSide`). A refusal
+ * Make the missing sides lose, which ends the game unless others fight on (see `losingSides`). A refusal
  * leaves the reconnect times and the session as they are.
  */
 async function handleMissingSideForfeit(
   ctx: IServerMatchHostLobbyContext,
   meta: ForfeitMeta,
-  intentId?: string,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
 ): Promise<readonly IServerMessage[]> {
+  const { intentId } = envelope;
   const out: IServerMessage[] = [];
-  const forfeit = losingSide(ctx, meta);
+  const forfeit = losingSides(ctx, meta);
   if ('refusal' in forfeit) {
     const err = intentRefusalMessage(
       ctx.matchId,
@@ -438,10 +526,25 @@ async function handleMissingSideForfeit(
     return [err];
   }
 
-  ctx.pendingPeers.clearAll();
+  const committed = await ctx.commitConcession(envelope, forfeit.sides);
+  if (committed !== null) {
+    if (!committed.some((message) => message.kind === 'Error'))
+      settleForfeit(
+        ctx,
+        meta,
+        forfeit.sides,
+        committed.some(
+          (message) =>
+            message.kind === 'Event' &&
+            (message.event as IGameEvent).type === GameEventType.GameEnded,
+        ),
+      );
+    return committed;
+  }
+
   ctx.installFreshCapture();
   try {
-    ctx.session.concede(forfeit.side);
+    concedeSides(ctx.session, forfeit.sides);
   } catch (e) {
     const err = intentRefusalMessage(
       ctx.matchId,
@@ -476,8 +579,39 @@ async function handleMissingSideForfeit(
     await ctx.broadcastEvent(envelopeOut);
     out.push(envelopeOut);
   }
-  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
+  settleForfeit(
+    ctx,
+    meta,
+    forfeit.sides,
+    await markMatchCompleted(ctx.store, ctx.matchId, newEvents),
+  );
   return out;
+}
+
+/** Make each side lose, or abort the game when none is named. */
+export function concedeSides(
+  session: Pick<InteractiveSession, 'abortMatch' | 'concede' | 'isGameOver'>,
+  sides: readonly GameSide[],
+): void {
+  if (sides.length === 0) session.abortMatch();
+  // The first concession can end the battle for the others.
+  sides.forEach((side, index) => {
+    if (index === 0 || !session.isGameOver()) session.concede(side);
+  });
+}
+
+/** Stop waiting for whom the forfeit took out. */
+function settleForfeit(
+  ctx: IServerMatchHostLobbyContext,
+  meta: ForfeitMeta,
+  sides: readonly GameSide[],
+  ended: boolean,
+): void {
+  if (ended) return ctx.pendingPeers.clearAll();
+  for (const { playerId, side } of meta.sideAssignments)
+    if (sides.includes(side as GameSide))
+      ctx.pendingPeers.clearPending(playerId);
+  ctx.maybeResume();
 }
 
 function handleOccupySeat(
@@ -486,13 +620,14 @@ function handleOccupySeat(
   slotId: string,
   envelope: IIntent,
 ): IMatchSeat[] {
-  const ref =
-    playerRefs.get(envelope.playerId) ??
-    ({
-      playerId: envelope.playerId,
-      displayName: envelope.playerId,
-    } as IPlayerRef);
-  return occupySeat(seats, slotId, ref);
+  return occupySeat(seats, slotId, senderRef(playerRefs, envelope));
+}
+
+function senderRef(
+  playerRefs: ReadonlyMap<string, IPlayerRef>,
+  { playerId }: IIntent,
+): IPlayerRef {
+  return playerRefs.get(playerId) ?? { playerId, displayName: playerId };
 }
 
 function handleSetReady(
@@ -524,8 +659,11 @@ function lobbyPlayerIds(seats: readonly IMatchSeat[]): string[] {
   );
 }
 
-function lobbySideAssignments(seats: readonly IMatchSeat[]): ISideAssignment[] {
-  const battleSides = battleSidesOfSeats(seats);
+function lobbySideAssignments(
+  seats: readonly IMatchSeat[],
+  units: IMatchMeta['unitBootstrap'],
+): ISideAssignment[] {
+  const battleSides = battleSidesOfSeats(seats, units);
   const assignments: ISideAssignment[] = [];
   const assigned = new Set<string>();
 

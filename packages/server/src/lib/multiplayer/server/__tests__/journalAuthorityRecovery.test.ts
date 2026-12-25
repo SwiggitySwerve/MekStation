@@ -27,7 +27,12 @@ import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { withStateOutsideEventLog } from '@/utils/gameplay/__tests__/eventLogFault.test-helpers';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
-import { DurableMatchStore } from '../DurableMatchStore';
+import {
+  _armE2EFaultOnce,
+  _resetE2EFaultsForTests,
+  _setE2EFaultProcessExitForTests,
+  DurableMatchStore,
+} from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { deriveMatchJournalAuthorityStartedHead } from '../matchJournalAuthorityStartedDerived';
 import {
@@ -466,6 +471,28 @@ describe('combat journal-authority recovery', () => {
     expect(new Set(sequences).size).toBe(sequences.length);
   }
 
+  it('CRASH: the armed exit after commit fires with the batch stored and nothing sent', async () => {
+    const { host, store } = await makeHost({ matchId: 'match-armed-exit' });
+    const socket = makeMockSocket();
+    host.attachSocket(socket, 'host-player');
+    const exitCodes: number[] = [];
+    _setE2EFaultProcessExitForTests((code) => exitCodes.push(code));
+    _armE2EFaultOnce('process-exit-after-commit', { matchId: host.matchId });
+    try {
+      await host
+        .handleIntent(intent('lock-1', host.matchId))
+        .catch(() => undefined);
+    } finally {
+      _resetE2EFaultsForTests();
+    }
+
+    expect(exitCodes).toEqual([1]);
+    expect(
+      await store.getCommandReceipt!(host.matchId, 'lock-1'),
+    ).not.toBeNull();
+    expect(socket.sent.some((frame) => frame.kind === 'Event')).toBe(false);
+  });
+
   it('OUTCOME: a verified terminal command publishes its durable row once', async () => {
     const { host, store } = await makeHost({
       matchId: 'match-terminal-outcome-live',
@@ -730,6 +757,8 @@ describe('combat journal-authority recovery', () => {
   });
 
   it('POST-RECOVERY: a new command after crash-rebuild still decide/commit/publishes', async () => {
+    // The memory store keeps no journal, so the battle is not admitted to one.
+    matchJournalAuthority._setCombatJournalAuthorityModeForTests('off');
     const { host, store } = await makeHost({
       matchId: 'match-post-recovery-cmd',
     });

@@ -6,7 +6,10 @@
  * accept a real unit action, with no HTTP catalog request at all.
  */
 
-import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type {
+  IMatchMeta,
+  IMatchStore,
+} from '@/lib/multiplayer/server/IMatchStore';
 import type {
   IGameCreatedPayload,
   IGameEvent,
@@ -17,6 +20,10 @@ import type {
 import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
@@ -27,6 +34,7 @@ import { historicalBattleEvents } from '@/utils/gameplay/__tests__/historicalBat
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
+import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
 import { rebuildSessionFromEvents } from '../MatchRecovery';
@@ -152,9 +160,9 @@ function expectSixPhaseInitiativeOrder(events: readonly IGameEvent[]): void {
  */
 async function launchedStoreInMovement(
   producer: 'current' | 'legacy' = 'current',
-): Promise<InMemoryMatchStore> {
+  store: IMatchStore = new InMemoryMatchStore({ quiet: true }),
+): Promise<IMatchStore> {
   global.fetch = publicCatalogFetch();
-  const store = new InMemoryMatchStore({ quiet: true });
   const meta = activeRecoveryMeta();
   await store.createMatch(meta);
   const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
@@ -249,10 +257,16 @@ describe('boot recovery resolves canonical units before the listener is up', () 
     global.fetch = realFetch;
     resetCanonicalUnitService();
     warn.mockRestore();
+    resetSQLiteService();
   });
 
   it('recovers adapted catalog units and accepts a unit Move after restart, with no HTTP catalog', async () => {
-    const store = await launchedStoreInMovement();
+    // A journaled battle is only recovered from a durable store.
+    getSQLiteService({ path: ':memory:' }).initialize();
+    const store = await launchedStoreInMovement(
+      'current',
+      new DurableMatchStore({ path: ':memory:' }),
+    );
 
     // Process two: same durable store, empty process caches, no listener.
     resetCanonicalUnitService();

@@ -47,7 +47,7 @@ export function applyChainWhipGrapple(
   const gripped = (
     unit: IUnitGameState,
     partnerId: string,
-    arm: 'left' | 'right',
+    arm: 'left' | 'right' | undefined,
     holder: boolean,
   ): IUnitGameState => ({
     ...unit,

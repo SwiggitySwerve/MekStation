@@ -8,8 +8,6 @@ import type {
 } from '@/types/vault';
 
 import { createSingleton } from '@/services/core/createSingleton';
-import * as accessOps from '@/services/vault/VaultService.access';
-import * as folderOps from '@/services/vault/VaultService.folders';
 import * as publicOps from '@/services/vault/VaultService.public';
 
 import {
@@ -31,18 +29,6 @@ export interface IFolderWithPermissions extends IVaultFolder {
   }>;
 }
 
-export interface ISharedContent {
-  fromContact: {
-    id: string;
-    friendCode: string;
-    displayName: string;
-  };
-  level: PermissionLevel;
-  scopeType: 'item' | 'folder' | 'category' | 'all';
-  scopeId: string | null;
-  category: ContentCategory | null;
-}
-
 export class VaultService {
   private folderRepo: VaultFolderRepository;
   private permissionService: PermissionService;
@@ -59,50 +45,51 @@ export class VaultService {
     name: string,
     options?: { description?: string; parentId?: string },
   ): Promise<IVaultFolder> => {
-    return folderOps.createFolder(this.folderRepo, name, options);
+    return this.folderRepo.createFolder(name, options);
   };
 
   readonly getFolder = async (id: string): Promise<IVaultFolder | null> => {
-    return folderOps.getFolder(this.folderRepo, id);
+    return this.folderRepo.getFolderById(id);
   };
 
   readonly getRootFolders = async (): Promise<IVaultFolder[]> => {
-    return folderOps.getRootFolders(this.folderRepo);
+    return this.folderRepo.getRootFolders();
   };
 
   readonly getChildFolders = async (
     parentId: string,
   ): Promise<IVaultFolder[]> => {
-    return folderOps.getChildFolders(this.folderRepo, parentId);
+    return this.folderRepo.getChildFolders(parentId);
   };
 
   readonly getAllFolders = async (): Promise<IVaultFolder[]> => {
-    return folderOps.getAllFolders(this.folderRepo);
+    return this.folderRepo.getAllFolders();
   };
 
   readonly renameFolder = async (
     id: string,
     name: string,
   ): Promise<boolean> => {
-    return folderOps.renameFolder(this.folderRepo, id, name);
+    return this.folderRepo.updateFolderName(id, name);
   };
 
   readonly setFolderDescription = async (
     id: string,
     description: string | null,
   ): Promise<boolean> => {
-    return folderOps.setFolderDescription(this.folderRepo, id, description);
+    return this.folderRepo.updateFolderDescription(id, description);
   };
 
   readonly moveFolder = async (
     id: string,
     newParentId: string | null,
   ): Promise<boolean> => {
-    return folderOps.moveFolder(this.folderRepo, id, newParentId);
+    return this.folderRepo.moveFolder(id, newParentId);
   };
 
   readonly deleteFolder = async (id: string): Promise<boolean> => {
-    return folderOps.deleteFolder(this.folderRepo, this.permissionService, id);
+    await this.permissionService.revokeAllForItem('folder', id);
+    return this.folderRepo.deleteFolder(id);
   };
 
   readonly addItemToFolder = async (
@@ -110,12 +97,7 @@ export class VaultService {
     itemId: string,
     itemType: ShareableContentType,
   ): Promise<boolean> => {
-    return folderOps.addItemToFolder(
-      this.folderRepo,
-      folderId,
-      itemId,
-      itemType,
-    );
+    return this.folderRepo.addItemToFolder(folderId, itemId, itemType);
   };
 
   readonly removeItemFromFolder = async (
@@ -123,51 +105,20 @@ export class VaultService {
     itemId: string,
     itemType: ShareableContentType,
   ): Promise<boolean> => {
-    return folderOps.removeItemFromFolder(
-      this.folderRepo,
-      folderId,
-      itemId,
-      itemType,
-    );
+    return this.folderRepo.removeItemFromFolder(folderId, itemId, itemType);
   };
 
   readonly getFolderItems = async (
     folderId: string,
   ): Promise<IFolderItem[]> => {
-    return folderOps.getFolderItems(this.folderRepo, folderId);
-  };
-
-  readonly getItemFolders = async (
-    itemId: string,
-    itemType: ShareableContentType,
-  ): Promise<IVaultFolder[]> => {
-    return folderOps.getItemFolders(this.folderRepo, itemId, itemType);
-  };
-
-  readonly moveItem = async (
-    itemId: string,
-    itemType: ShareableContentType,
-    fromFolderId: string,
-    toFolderId: string,
-  ): Promise<boolean> => {
-    return folderOps.moveItem(
-      this.folderRepo,
-      itemId,
-      itemType,
-      fromFolderId,
-      toFolderId,
-    );
+    return this.folderRepo.getFolderItems(folderId);
   };
 
   readonly removeItemFromAllFolders = async (
     itemId: string,
     itemType: ShareableContentType,
   ): Promise<number> => {
-    return folderOps.removeItemFromAllFolders(
-      this.folderRepo,
-      itemId,
-      itemType,
-    );
+    return this.folderRepo.removeItemFromAllFolders(itemId, itemType);
   };
 
   readonly shareFolderWithContact = async (
@@ -179,21 +130,6 @@ export class VaultService {
       this.folderRepo,
       this.permissionService,
       folderId,
-      contactFriendCode,
-      level,
-    );
-  };
-
-  readonly shareItemWithContact = async (
-    itemId: string,
-    itemType: ShareableContentType,
-    contactFriendCode: string,
-    level: PermissionLevel,
-  ): Promise<boolean> => {
-    return sharingOps.shareItemWithContact(
-      this.permissionService,
-      itemId,
-      itemType,
       contactFriendCode,
       level,
     );
@@ -239,7 +175,7 @@ export class VaultService {
   };
 
   readonly getSharedFolders = async (): Promise<IVaultFolder[]> => {
-    return folderOps.getSharedFolders(this.folderRepo);
+    return this.folderRepo.getSharedFolders();
   };
 
   readonly shareFolderWithContacts = async (
@@ -284,10 +220,7 @@ export class VaultService {
   readonly revokeAllForContact = async (
     contactFriendCode: string,
   ): Promise<number> => {
-    return bulkOps.revokeAllForContact(
-      this.permissionService,
-      contactFriendCode,
-    );
+    return this.permissionService.revokeAllForGrantee(contactFriendCode);
   };
 
   readonly updateContactPermissionLevel = async (
@@ -299,37 +232,6 @@ export class VaultService {
       contactFriendCode,
       newLevel,
     );
-  };
-
-  readonly canAccessFolder = async (
-    folderId: string,
-    friendCode: string,
-  ): Promise<PermissionLevel | null> => {
-    return accessOps.canAccessFolder(
-      this.permissionService,
-      folderId,
-      friendCode,
-    );
-  };
-
-  readonly canAccessItem = async (
-    itemId: string,
-    itemType: ShareableContentType,
-    friendCode: string,
-  ): Promise<PermissionLevel | null> => {
-    return accessOps.canAccessItem(
-      this.folderRepo,
-      this.permissionService,
-      itemId,
-      itemType,
-      friendCode,
-    );
-  };
-
-  readonly getSharedWithMe = async (
-    myFriendCode: string,
-  ): Promise<ISharedContent[]> => {
-    return accessOps.getSharedWithMe(this.permissionService, myFriendCode);
   };
 
   readonly makePublic = async (
@@ -389,21 +291,8 @@ export class VaultService {
     );
   };
 
-  readonly isPublic = async (
-    itemId: string,
-    itemType: ShareableContentType,
-  ): Promise<PermissionLevel | null> => {
-    return publicOps.isPublic(this.permissionService, itemId, itemType);
-  };
-
-  readonly isFolderPublic = async (
-    folderId: string,
-  ): Promise<PermissionLevel | null> => {
-    return publicOps.isFolderPublic(this.permissionService, folderId);
-  };
-
   readonly getPublicItems = async (): Promise<IPermissionGrant[]> => {
-    return publicOps.getPublicItems(this.permissionService);
+    return this.permissionService.getGrantsForGrantee('public');
   };
 }
 

@@ -10,6 +10,7 @@ import {
   type ILOSInterveningTerrainEffect,
 } from '@/utils/gameplay/lineOfSight';
 
+import { roundExpectedDamage } from './combatProjection.expectedDamage';
 import { resolveCombatLineOfSightContext } from './combatProjection.los';
 import { weaponBracketAtDistance } from './combatProjection.targeting';
 import { deriveToHitProjection } from './combatProjection.toHit';
@@ -30,9 +31,9 @@ function expectedDamageForWeapon(
   toHitNumber: number,
   aptitude: boolean,
 ): number {
-  const expectedDamage =
-    damage * (getTwoD6HitProbability(toHitNumber, aptitude) / 100);
-  return Math.round(expectedDamage * 100) / 100;
+  return roundExpectedDamage(
+    damage * (getTwoD6HitProbability(toHitNumber, aptitude) / 100),
+  );
 }
 
 /**
@@ -111,7 +112,7 @@ function armSight(input: {
 export function withPerWeaponToHitProjections({
   enabled,
   options,
-  primaryTargetId,
+  firedTargetIds,
   firingFacts,
   attacker,
   targetUnitId,
@@ -132,7 +133,7 @@ export function withPerWeaponToHitProjections({
   readonly options: readonly ICombatWeaponRangeOption[];
   readonly attacker: IUnitToken;
   readonly targetUnitId?: string;
-  readonly primaryTargetId?: string;
+  readonly firedTargetIds?: readonly string[];
   readonly firingFacts?: ToHitProjectionInput['firingFacts'];
   readonly combatState?: IGameState | null;
   readonly distance: number;
@@ -166,7 +167,7 @@ export function withPerWeaponToHitProjections({
     const projection = deriveToHitProjection({
       attacker,
       targetUnitId,
-      primaryTargetId,
+      firedTargetIds,
       firingFacts,
       combatState,
       rangeBracket: weaponBracketAtDistance(weapon, distance),

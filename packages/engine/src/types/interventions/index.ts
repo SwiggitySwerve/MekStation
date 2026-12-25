@@ -2,7 +2,6 @@ export type {
   GmCascadeApprovalPreparation,
   IGmCascadeApprovalResult,
   IGmCascadeBlockedApproval,
-  IGmCascadeCancellationResult,
   IGmCascadePreparedApproval,
   IGmCascadePreview,
 } from './GmCascadePreviewTypes';
@@ -56,17 +55,13 @@ export type { IGmUnitReloadInterventionCommandPayload } from './GmUnitReloadInte
 export type {
   GmAuthorityDecision,
   IGmAuthorityContext,
-  IGmInterventionRedactionEnvelope,
   IGmPrivateMetadata,
   IGmPublicEffect,
-  IGmVisibleInterventionRecord,
   IPlayerVisibleInterventionRecord,
   IRejectedGmInterventionRequest,
 } from './GmInterventionAuthorityTypes';
 
 export type {
-  ActionLedgerInterventionRecordInput,
-  ActionLedgerProjectionVisibility,
   GmActionLedgerRecordFromIntervention,
   IActionLedgerAppendInput,
   IActionLedgerNormalActionInput,
@@ -84,5 +79,4 @@ export type {
   IInterventionLedgerRecord,
   InterventionApplyResult,
   InterventionDomain,
-  InterventionProjectionVisibility,
 } from './InterventionLedgerTypes';

@@ -14,7 +14,6 @@ import {
 import {
   advancePhase,
   createGameSession,
-  getNextPhase,
   startGame,
 } from '@/utils/gameplay/gameSession';
 
@@ -55,12 +54,10 @@ describe('gamePhaseTransitions', () => {
     [GamePhase.End, GamePhase.Initiative],
   ])('nextPhase(%s) is %s', (from, to) => {
     expect(nextPhase(from)).toBe(to);
-    expect(getNextPhase(from)).toBe(to);
   });
 
   it('keeps the legacy fallback: a value outside the enum restarts at Initiative', () => {
     expect(nextPhase('not_a_phase' as GamePhase)).toBe(GamePhase.Initiative);
-    expect(getNextPhase('not_a_phase' as GamePhase)).toBe(GamePhase.Initiative);
   });
 
   it('starts a new turn only when leaving a non-Initiative phase for Initiative', () => {

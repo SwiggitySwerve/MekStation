@@ -12,7 +12,6 @@ import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/A
 
 import { isAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import {
-  DELIVERY_EPOCH_ID_PATTERN,
   DELIVERY_EPOCH_MESSAGES,
   DELIVERY_EPOCH_STALE_MESSAGE,
   DeliveryEpochError,
@@ -64,28 +63,13 @@ export function isNonempty(value: string): boolean {
   return value.trim().length > 0;
 }
 
-/** True when value is a 32-char lowercase hex opaque epoch id. */
-export function isOpaqueEpochId(value: string): boolean {
-  return DELIVERY_EPOCH_ID_PATTERN.test(value);
-}
-
-/**
- * True for SQLite UNIQUE failures on this schema. Delegates to the shared
- * realm-safe predicate: an `instanceof Error` gate lets a cross-realm
- * constraint error escape untyped, which would surface as a raw driver
- * error instead of the typed conflict callers handle.
- */
-export function isUniqueViolation(error: unknown): boolean {
-  return isSqliteUniqueConstraintError(error);
-}
-
 /**
  * True when the unique failure is the (epoch, identity) mapping key.
  * Distinguishes reuse-of-same-event from a sequence-slot collision.
  */
 export function isIdentityUniqueViolation(error: unknown): boolean {
   return (
-    isUniqueViolation(error) &&
+    isSqliteUniqueConstraintError(error) &&
     sqliteConstraintMessage(error).includes('projected_event_identity')
   );
 }
@@ -96,7 +80,7 @@ export function isIdentityUniqueViolation(error: unknown): boolean {
  */
 export function isSequenceUniqueViolation(error: unknown): boolean {
   return (
-    isUniqueViolation(error) &&
+    isSqliteUniqueConstraintError(error) &&
     sqliteConstraintMessage(error).includes('delivery_sequence')
   );
 }
@@ -107,6 +91,14 @@ export function isSequenceUniqueViolation(error: unknown): boolean {
  */
 export function generateOpaqueEpochId(): string {
   return randomBytes(16).toString('hex');
+}
+
+/** The one typed refusal for a request that fails a store check. */
+export function invalidRequest(): DeliveryEpochError {
+  return new DeliveryEpochError(
+    'invalid-request',
+    DELIVERY_EPOCH_MESSAGES.invalidRequest,
+  );
 }
 
 /** Throws not-a-viewer when the brand check fails. */
@@ -128,19 +120,13 @@ export function assertDeliveryEpochRequest(
   request: IDeliveryEpochRequest,
 ): void {
   if (!isNonempty(request.streamType) || !isNonempty(request.streamId)) {
-    throw new DeliveryEpochError(
-      'invalid-request',
-      DELIVERY_EPOCH_MESSAGES.invalidRequest,
-    );
+    throw invalidRequest();
   }
   if (
     !Number.isSafeInteger(request.projectorVersion) ||
     request.projectorVersion < 1
   ) {
-    throw new DeliveryEpochError(
-      'invalid-request',
-      DELIVERY_EPOCH_MESSAGES.invalidRequest,
-    );
+    throw invalidRequest();
   }
 }
 
@@ -151,26 +137,17 @@ export function assertDeliveryEpochRequest(
  */
 export function assertDeliveryCursor(cursor: IDeliveryCursor): void {
   if (!isNonempty(cursor.deliveryEpochId)) {
-    throw new DeliveryEpochError(
-      'invalid-request',
-      DELIVERY_EPOCH_MESSAGES.invalidRequest,
-    );
+    throw invalidRequest();
   }
   if (!Number.isSafeInteger(cursor.afterSequence) || cursor.afterSequence < 0) {
-    throw new DeliveryEpochError(
-      'invalid-request',
-      DELIVERY_EPOCH_MESSAGES.invalidRequest,
-    );
+    throw invalidRequest();
   }
 }
 
 /** Throws invalid-request when a required identity string is blank. */
 export function assertNonemptyIdentity(value: string): void {
   if (!isNonempty(value)) {
-    throw new DeliveryEpochError(
-      'invalid-request',
-      DELIVERY_EPOCH_MESSAGES.invalidRequest,
-    );
+    throw invalidRequest();
   }
 }
 

@@ -22,6 +22,7 @@ import { connect, type IClientWebSocket } from '@/lib/multiplayer/client';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { ViewerHistoryService } from '@/lib/multiplayer/server/history/ViewerHistoryService';
 import { VIEWER_PLAYER_TIMELINE_KEYS } from '@/lib/multiplayer/server/history/ViewerHistoryTypes';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { ViewerAudienceProjectorRegistry } from '@/lib/multiplayer/server/projection/ViewerAudienceProjector';
 import { ViewerProjectionService } from '@/lib/multiplayer/server/projection/ViewerProjectionService';
 import {
@@ -47,7 +48,6 @@ import {
 
 import { leakScan } from '../../__tests__/campaignGrantChannel.test-helpers';
 import { commandRejectionDigest } from '../../audit/CommandRejectionAudit';
-import { SQLiteDeliveryEpochStore } from '../../delivery/SQLiteDeliveryEpochStore';
 import { DurableMatchStore } from '../../DurableMatchStore';
 import { ServerMatchHost } from '../../ServerMatchHost';
 
@@ -272,6 +272,9 @@ describe('live-path rejection across viewer surfaces', () => {
   let socket: ReturnType<typeof makeSocket>;
 
   beforeEach(async () => {
+    // The subject is a battle begun before the journal: these rows assert that
+    // the host mirrors nothing and write the history journal by hand.
+    _setCombatJournalAuthorityModeForTests('off');
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mek-reject-surfaces-'));
     dbPath = path.join(dir, 'surfaces.db');
     resetSQLiteService();
@@ -350,13 +353,13 @@ describe('live-path rejection across viewer surfaces', () => {
         journal,
         registry,
       }),
-      epochStore: new SQLiteDeliveryEpochStore(db, () => RECORDED_AT),
       auditRepo: new SQLiteActionAuditRepository(db),
       privateRepo: new SQLitePrivateRecordRepository(db),
     });
   });
 
   afterEach(() => {
+    _setCombatJournalAuthorityModeForTests(null);
     store.close();
     resetSQLiteService();
     fs.rmSync(dir, { recursive: true, force: true });

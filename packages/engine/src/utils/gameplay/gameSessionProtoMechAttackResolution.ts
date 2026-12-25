@@ -11,26 +11,24 @@
  *   then excess damage to the Torso (`TWDamageManager.java:577-751`).
  *
  * Head criticals are `CriticalHitResolved { componentType: 'sensor' }`, which
- * the existing reducer folds into `componentDamage.sensorHits`. Other
- * ProtoMech system criticals use `componentType: 'proto_system'`, which no
- * reducer folds. Locations are keyed by `ProtoLocation` values ('Head',
+ * also counts as a sensor hit; others use `componentType: 'proto_system'`. The
+ * fold counts both per location (`gameState/protoMechCombatStateUpdates.ts`).
+ * A torso critical can take equipment with it, and a near miss costs a glider
+ * a wing hit. Locations are keyed by `ProtoLocation` values ('Head',
  * 'Torso', ...), matching `protoMechInit`.
  *
- * Preconditions, both owned by the caller:
- * - `isSupportedProtoMechDamageState` (`protomech/structure.ts`) holds for
- *   the ProtoMech. Check it before firing; this owner refuses an unsupported
- *   state before it rolls or emits anything.
- * - `history` is the event log before this hit. Non-Head criticals live only
- *   there, so it is required.
+ * The caller checks `isSupportedProtoMechDamageState` (`protomech/structure.ts`)
+ * before firing; this owner refuses an unsupported state before it rolls or
+ * emits anything.
  */
 import type {
-  IGameEvent,
   IProtoMechCombatState,
   IUnitGameState,
+  IWeaponAttackData,
 } from '@/types/gameplay';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
-import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+import { GamePhase } from '@/types/gameplay';
+import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
 import type {
   INativeAttackHit,
@@ -39,6 +37,7 @@ import type {
 
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { resolvePilotConsciousnessCheck } from './damage/pilot';
+import { infernoTriples, isInfernoShot } from './damage/targetHeat';
 import { roll2d6 } from './diceTypes';
 import {
   createAttackResolvedEvent,
@@ -52,20 +51,23 @@ import {
   applyProtoCriticalHits,
   PROTO_CRITICAL_SLOTS,
   PROTO_POSSIBLE_PILOT_DAMAGE,
+  PROTO_WING_HIT_EFFECT,
   protoCriticalHitCount,
+  protoCriticals,
+  torsoMountHit,
 } from './protomech/criticalHits';
 import { applyProtoLocationDamage } from './protomech/damage';
 import { determineProtoHitLocationFromRoll } from './protomech/hitLocation';
 import {
-  isProtoLocation,
   type IProtoMechLiveProtection,
   protoMechLiveProtection,
 } from './protomech/liveProtection';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
+import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 
 /** `componentType` of non-Head ProtoMech system criticals. */
 const PROTO_SYSTEM_CRITICAL_COMPONENT = 'proto_system';
-/** `componentType` of Head criticals; folded into `sensorHits`. */
+/** `componentType` of Head criticals; also folded into `sensorHits`. */
 const PROTO_HEAD_CRITICAL_COMPONENT = 'sensor';
 
 /** Live view of a ProtoMech assembled from authoritative state. */
@@ -75,53 +77,25 @@ interface IProtoMechLiveState extends IProtoMechLiveProtection {
 }
 
 /**
- * Count ProtoMech criticals per location from the event log, the only place
- * non-Head criticals are recorded.
- */
-export function countProtoMechCriticalsHit(
-  history: readonly IGameEvent[],
-  unitId: string,
-): Partial<Record<ProtoLocation, number>> {
-  const counts: Partial<Record<ProtoLocation, number>> = {};
-  for (const event of history) {
-    if (event.type !== GameEventType.CriticalHitResolved) continue;
-    const payload = event.payload as {
-      readonly unitId: string;
-      readonly location: string;
-      readonly componentType: string;
-    };
-    if (payload.unitId !== unitId || !isProtoLocation(payload.location)) {
-      continue;
-    }
-    if (
-      payload.componentType !== PROTO_HEAD_CRITICAL_COMPONENT &&
-      payload.componentType !== PROTO_SYSTEM_CRITICAL_COMPONENT
-    ) {
-      continue;
-    }
-    counts[payload.location] = (counts[payload.location] ?? 0) + 1;
-  }
-  return counts;
-}
-
-/**
  * Build the live ProtoMech view. Armor and structure come from the reduced
  * unit state, which `DamageApplied` keeps current, and fall back to the
- * initial ProtoMech state for locations not yet damaged. The `proto`
- * envelope itself is never updated by reducers, so it is only a seed.
- * Criticals come from `history` alone.
+ * initial ProtoMech state for locations not yet damaged.
  */
 export function buildProtoMechLiveState(
   targetState: IUnitGameState,
   protoState: IProtoMechCombatState,
-  history: readonly IGameEvent[],
 ): IProtoMechLiveState {
   const protection = protoMechLiveProtection(targetState, protoState);
-  const critsHit = countProtoMechCriticalsHit(history, targetState.id);
-  // A destroyed location has every slot hit (`Entity.destroyLocation`).
-  for (const location of protection.destroyed) {
-    critsHit[location] = PROTO_CRITICAL_SLOTS[location];
-  }
+  const unit = {
+    combatState: { kind: 'proto', state: protoState } as const,
+    destroyedLocations: [...protection.destroyed],
+  };
+  const critsHit = Object.fromEntries(
+    Object.values(ProtoLocation).map((location) => [
+      location,
+      protoCriticals(unit, location),
+    ]),
+  );
 
   return {
     ...protection,
@@ -165,15 +139,26 @@ function requireLive(
 
 type ProtoDestructionCause = 'damage' | 'pilot_death';
 
+/** What damage to a ProtoMech reads, whether a weapon did it or a fire. */
+type BurningProtoMech = Pick<
+  INativeAttackHit,
+  'targetId' | 'attackerId' | 'targetState' | 'd6Roller' | 'diceRoller'
+>;
+
 interface IResolutionContext {
-  readonly input: INativeAttackHit;
+  readonly protoState: IProtoMechCombatState;
+  readonly input: BurningProtoMech;
   readonly output: INativeHitEventWriter;
   live: {
     armor: Partial<Record<ProtoLocation, number>>;
     structure: Partial<Record<ProtoLocation, number>>;
     destroyed: Set<ProtoLocation>;
     critsHit: Partial<Record<ProtoLocation, number>>;
+    /** Torso equipment this hit or an earlier one destroyed. */
+    lostEquipment: Set<string>;
     pilotWounds: number;
+    /** False once a check this hit or an earlier one failed. */
+    pilotConscious: boolean;
     edgePointsRemaining: number | undefined;
   };
 }
@@ -195,7 +180,7 @@ function emitPilotHit(
       edgePointsRemaining: live.edgePointsRemaining,
       turn: output.turn,
       unitId: input.targetId,
-      pilotConscious: input.targetState.pilotConscious,
+      pilotConscious: live.pilotConscious,
     },
   );
   output.emit(
@@ -219,6 +204,7 @@ function emitPilotHit(
     }),
   );
   live.pilotWounds = totalWounds;
+  if (check.conscious === false) live.pilotConscious = false;
   if (check.edgePointsRemaining !== undefined) {
     live.edgePointsRemaining = check.edgePointsRemaining;
   }
@@ -240,7 +226,7 @@ function emitLocationDestroyed(
   );
 }
 
-/** Criticals destroyed a location without damage (e.g. the 2nd Head hit). */
+/** A location destroyed without damage (the 2nd Head critical, infernos). */
 function emitCriticalLocationDestroyed(
   ctx: IResolutionContext,
   location: ProtoLocation,
@@ -260,6 +246,38 @@ function emitCriticalLocationDestroyed(
     }),
   );
   emitLocationDestroyed(ctx, location);
+}
+
+/**
+ * The torso equipment a torso critical takes with it, if its 1d6 finds a mount
+ * that still works (`TWGameManager.java:21155-21257`).
+ */
+function destroyTorsoMount(ctx: IResolutionContext): void {
+  const { input, live, output, protoState } = ctx;
+  const index = torsoMountHit(input.d6Roller(), {
+    isQuad: protoState.chassisType === ProtoChassis.QUAD,
+    tonnage: input.targetState.tonnage ?? 0,
+  });
+  const mount =
+    index === undefined ? undefined : protoState.torsoMounts?.[index];
+  if (mount === undefined || live.lostEquipment.has(mount)) return;
+  live.lostEquipment.add(mount);
+  output.emit(
+    createCriticalHitResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      phase: GamePhase.WeaponAttack,
+      unitId: input.targetId,
+      location: ProtoLocation.TORSO,
+      slotIndex: index ?? 0,
+      componentType: 'equipment',
+      componentName: mount,
+      ...(input.targetState.weaponLocationById?.[mount] && { weaponId: mount }),
+      effect: 'equipment_destroyed',
+      destroyed: true,
+    }),
+  );
 }
 
 function resolveCriticals(
@@ -304,6 +322,8 @@ function resolveCriticals(
       live.destroyed.add(location);
       emitCriticalLocationDestroyed(ctx, location);
     }
+    if (location === ProtoLocation.TORSO && !critical.unitDestroyed)
+      destroyTorsoMount(ctx);
     // The 3rd Torso critical destroys the ProtoMech before its shaded pilot
     // hit applies (`TWGameManager.java:21152-21153,21346-21356`), so the
     // cause stays 'damage' even when that hit kills the pilot.
@@ -319,15 +339,13 @@ function resolveCriticals(
  * `UnitDestroyed` cause when the hit destroys it; the caller emits that
  * event once.
  *
- * `history` is the session or runner event log before this hit; criticals
- * are counted from it. Throws, before any roll or event, when
+ * Throws, before any roll or event, when
  * `isSupportedProtoMechDamageState(protoState)` is false.
  */
 export function emitProtoMechAttackHit(
   input: INativeAttackHit,
   protoState: IProtoMechCombatState,
   output: INativeHitEventWriter,
-  history: readonly IGameEvent[],
 ): ProtoDestructionCause | undefined {
   if (!isSupportedProtoMechDamageState(protoState)) {
     throw new Error(
@@ -336,58 +354,148 @@ export function emitProtoMechAttackHit(
         `callers must refuse the attack before firing.`,
     );
   }
-  const seed = buildProtoMechLiveState(input.targetState, protoState, history);
-  const ctx: IResolutionContext = {
+  const ctx = resolutionContext(input, protoState, output);
+  if (isInfernoShot(input.weaponData)) {
+    const { missiles, triples } = infernoTriples(
+      input.weaponData.damage,
+      input.targetState.pendingExternalHeat,
+    );
+    emitAttackResolved(input, output, undefined, 0, missiles);
+    let cause: ProtoDestructionCause | undefined;
+    for (let triple = 0; triple < triples && !cause; triple++)
+      cause = burnLocation(ctx, protoState);
+    return cause;
+  }
+
+  const { location } = rollLocation(input, protoState);
+  emitAttackResolved(
     input,
     output,
+    location ?? undefined,
+    input.weaponData.damage,
+  );
+
+  if (location === null) {
+    emitNearMiss(ctx);
+    return undefined;
+  }
+
+  return applyProtoDamageChain(ctx, location, input.weaponData.damage);
+}
+
+/**
+ * Fire on a ProtoMech, from every third inferno missile or a burning hex: the
+ * location rolled is gone, without a critical roll; on a near miss nothing is
+ * (TWGameManager.java:7690-7726, :17637-17670).
+ */
+export function burnProtoMech(
+  input: BurningProtoMech,
+  protoState: IProtoMechCombatState,
+  output: INativeHitEventWriter,
+): ProtoDestructionCause | undefined {
+  return burnLocation(resolutionContext(input, protoState, output), protoState);
+}
+
+function burnLocation(
+  ctx: IResolutionContext,
+  protoState: IProtoMechCombatState,
+): ProtoDestructionCause | undefined {
+  const { location } = rollLocation(ctx.input, protoState);
+  if (location === null) emitNearMiss(ctx);
+  if (location === null || ctx.live.destroyed.has(location)) return undefined;
+  return applyProtoDamageChain(
+    ctx,
+    location,
+    requireLive(ctx.live.armor, location, 'armor') +
+      requireLive(ctx.live.structure, location, 'structure'),
+    false,
+  );
+}
+
+function resolutionContext(
+  input: BurningProtoMech,
+  protoState: IProtoMechCombatState,
+  output: INativeHitEventWriter,
+): IResolutionContext {
+  const seed = buildProtoMechLiveState(input.targetState, protoState);
+  return {
+    input,
+    output,
+    protoState,
     live: {
       armor: { ...seed.armor },
       structure: { ...seed.structure },
       destroyed: new Set(seed.destroyed),
       critsHit: { ...seed.critsHit },
+      lostEquipment: new Set(input.targetState.destroyedEquipment),
       pilotWounds: seed.pilotWounds,
+      pilotConscious: input.targetState.pilotConscious,
       edgePointsRemaining: input.targetState.edgePointsRemaining,
     },
   };
+}
 
-  const locationRoll = input.diceRoller();
-  const hit = determineProtoHitLocationFromRoll(
-    [locationRoll.dice[0] ?? 0, locationRoll.dice[1] ?? 0],
-    {
-      chassisType: protoState.chassisType,
-      hasMainGun: protoState.hasMainGun,
-    },
-  );
+function rollLocation(input: BurningProtoMech, state: IProtoMechCombatState) {
+  const { dice } = input.diceRoller();
+  return determineProtoHitLocationFromRoll([dice[0] ?? 0, dice[1] ?? 0], state);
+}
 
+function emitAttackResolved(
+  input: INativeAttackHit,
+  output: INativeHitEventWriter,
+  location: ProtoLocation | undefined,
+  damage: number,
+  targetHeat?: number,
+): void {
   output.emit(
-    createAttackResolvedEvent(
-      output.gameId,
-      output.nextSequence,
-      output.turn,
-      input.attackerId,
-      input.targetId,
-      input.weaponId,
-      input.attackRollTotal,
-      input.toHitNumber,
-      true,
-      hit.location ?? undefined,
-      input.weaponData.damage,
-      input.weaponData.heat,
-      input.attackDirection,
-      input.ammoBinId ?? null,
-    ),
+    createAttackResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      attackerId: input.attackerId,
+      targetId: input.targetId,
+      weaponId: input.weaponId,
+      roll: input.attackRollTotal,
+      toHitNumber: input.toHitNumber,
+      hit: true,
+      location,
+      damage,
+      targetHeat,
+      heat: input.weaponData.heat,
+      attackerArc: input.attackDirection,
+      ammoBinId: input.ammoBinId ?? null,
+    }),
   );
+}
 
-  // A near miss deals no damage (`TWDamageManager.java:318-329`).
-  if (hit.location === null) return undefined;
-
-  return applyProtoDamageChain(ctx, hit.location, input.weaponData.damage);
+/**
+ * A near miss deals no damage, but hits a glider's wings
+ * (`TWDamageManager.java:318-329`).
+ */
+function emitNearMiss({ input, output, protoState }: IResolutionContext): void {
+  if (protoState.chassisType !== ProtoChassis.GLIDER) return;
+  output.emit(
+    createCriticalHitResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      phase: GamePhase.WeaponAttack,
+      unitId: input.targetId,
+      location: ProtoLocation.TORSO,
+      slotIndex: 0,
+      componentType: PROTO_SYSTEM_CRITICAL_COMPONENT,
+      componentName: 'Wing',
+      effect: PROTO_WING_HIT_EFFECT,
+      destroyed: false,
+    }),
+  );
 }
 
 function applyProtoDamageChain(
   ctx: IResolutionContext,
   firstLocation: ProtoLocation,
   damage: number,
+  rollsCriticals = true,
 ): ProtoDestructionCause | undefined {
   const { input, output, live } = ctx;
   let location: ProtoLocation | null = firstLocation;
@@ -433,7 +541,7 @@ function applyProtoDamageChain(
     }
     if (step.unitDestroyed) return 'damage';
 
-    if (step.criticalRoll) {
+    if (step.criticalRoll && rollsCriticals) {
       const cause = resolveCriticals(ctx, location);
       if (cause) return cause;
     }

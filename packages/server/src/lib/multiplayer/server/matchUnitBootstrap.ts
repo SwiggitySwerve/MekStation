@@ -27,7 +27,6 @@ import {
   isCustomCombatUnitRef,
 } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
-import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   buildHostGameUnitFromAdapted,
@@ -49,15 +48,24 @@ import {
   readLogReplayFidelityVersion,
   RECORDED_BATTLE_RELEASE,
 } from '@/types/gameplay/ReplayFidelityVersion';
-import { assertFamilyCanBattle } from '@/types/unit/CombatUnitFamily';
+import {
+  assertFamilyCanBattle,
+  assertFamilyInCampaign,
+} from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
+import { isFreeForAll } from '@/utils/gameplay/battleSides';
+import { facingMiddle } from '@/utils/gameplay/freeForAllPlacement';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import {
   layMinefields,
   minefieldSettingSchema,
 } from '@/utils/gameplay/minefields/minefieldSetting';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
-import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
+import { customVictoryToken } from '@/utils/gameplay/objectives/customCondition';
+import { missionVictoryToken } from '@/utils/gameplay/objectives/missionCondition';
+import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatCondition';
+import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
 import { logger } from '@/utils/logger';
 
 import type { CoopUnitRecord, CoopUnitRecords } from './coopMissionAdmission';
@@ -102,19 +110,14 @@ export function buildDefaultMatchUnitBootstrap(
   return nameMatchUnits(buildMatchRoster(layout ?? '1v1', {}, mapRadius));
 }
 
-function gameSideFromBootstrap(
-  side: IMatchUnitBootstrapEntry['side'],
-): GameSide {
-  return side === 'opponent' ? GameSide.Opponent : GameSide.Player;
-}
-
-function gameUnitFromAdapted(
-  entry: IMatchUnitBootstrapEntry,
+/** Two sides face each other; more than two all face the middle. */
+function startFacing(
+  { startHex }: IMatchUnitBootstrapEntry,
   side: GameSide,
-  adapted: IAdaptedUnit,
-  optionalRules: readonly string[],
-): IGameUnit {
-  return buildHostGameUnitFromAdapted(entry, side, adapted, optionalRules);
+  freeForAll: boolean,
+): Facing {
+  if (freeForAll && startHex) return facingMiddle(startHex);
+  return side === GameSide.Player ? Facing.North : Facing.South;
 }
 
 export class MatchUnitReferenceError extends Error {
@@ -131,8 +134,10 @@ async function adaptBootstrapUnit(
   record: CoopUnitRecord | undefined,
   optionalRules: readonly string[],
   fatigue: boolean,
+  freeForAll: boolean,
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
-  const side = gameSideFromBootstrap(entry.side);
+  const side = entry.side as GameSide;
+  const facing = startFacing(entry, side, freeForAll);
   const readCustom: ReadCustomCombatDefinition =
     pinnedVersion === undefined
       ? readServerCustomCombatDefinition
@@ -140,7 +145,7 @@ async function adaptBootstrapUnit(
   const options = {
     side,
     position: entry.startHex,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
+    facing,
     gunnery: record?.skills?.gunnery ?? entry.gunnery,
     piloting: record?.skills?.piloting ?? entry.piloting,
   };
@@ -150,7 +155,8 @@ async function adaptBootstrapUnit(
   if (!adapted) {
     throw new MatchUnitReferenceError(entry.unitRef);
   }
-  assertFamilyCanBattle(
+  // A unit with a record belongs to a campaign.
+  (record ? assertFamilyInCampaign : assertFamilyCanBattle)(
     entry.name ?? entry.unitRef,
     parseUnitReference(entry.unitRef).family,
   );
@@ -159,9 +165,9 @@ async function adaptBootstrapUnit(
     id: entry.unitId,
     side,
     position: entry.startHex ?? adapted.position,
-    facing: side === GameSide.Player ? Facing.North : Facing.South,
+    facing,
   };
-  const gameUnit = gameUnitFromAdapted(
+  const gameUnit = buildHostGameUnitFromAdapted(
     entry,
     side,
     adaptedWithRuntimeId,
@@ -192,15 +198,12 @@ async function adaptBootstrapUnit(
   };
 }
 
-/** A co-op mission's opponents are stock designs stored without a name. */
+/** A co-op mission's opponents are stored without a name. */
 function opponentName(
-  { unitRef }: IMatchUnitBootstrapEntry,
+  entry: IMatchUnitBootstrapEntry,
   { name }: IGameUnit,
 ): string {
-  return (
-    WIZARD_REPRESENTATIVE_UNITS.find((design) => design.unitRef === unitRef)
-      ?.unitName ?? name
-  );
+  return nameMatchUnits([entry])[0]?.name ?? name;
 }
 
 function buildHostBootstrapLinkage(meta: IMatchMeta): IBattleLaunchLinkage {
@@ -268,6 +271,7 @@ export async function buildMatchHostBootstrapFromMeta(
   const fatigue = [...(options.unitRecords?.values() ?? [])].some(
     (record) => record.fatiguePoints !== undefined,
   );
+  const freeForAll = isFreeForAll(entries.map(({ side }) => side as GameSide));
   const adapted = await Promise.all(
     entries.map((entry) =>
       adaptBootstrapUnit(
@@ -277,17 +281,22 @@ export async function buildMatchHostBootstrapFromMeta(
         options.unitRecords?.get(entry.unitId),
         optionalRules,
         fatigue,
+        freeForAll,
       ),
     ),
   );
   const playerUnits = adapted
     .filter((entry) => entry.gameUnit.side === GameSide.Player)
     .map((entry) => entry.adapted);
+  // The units of every side after the first; each keeps its own side.
   const opponentUnits = adapted
-    .filter((entry) => entry.gameUnit.side === GameSide.Opponent)
+    .filter((entry) => entry.gameUnit.side !== GameSide.Player)
     .map((entry) => entry.adapted);
 
   const grid = createMinimalGrid(meta.config.mapRadius);
+  const deployRow = meta.config.fogOfWar
+    ? hiddenDeployRow(meta.config.mapRadius)
+    : undefined;
   // The simulation seed above is public and the same in every match, so the
   // fields take a private one, like the dice. They are drawn once: recovery
   // reads them from the stored opening.
@@ -296,27 +305,48 @@ export async function buildMatchHostBootstrapFromMeta(
         grid,
         options.diceSeed ?? randomInt(2 ** 32),
         minefieldSettingSchema.parse(meta.config.minefields),
+        deployRow,
+        freeForAll ? adapted.map((entry) => entry.adapted.position) : undefined,
       )
     : undefined;
+
+  // Each condition the match carries is its own token; a battle has them all.
+  const { crippleThreshold, forceRetreat, customObjective, mission } =
+    meta.config;
+  const victoryConditions = [
+    ...(crippleThreshold !== undefined
+      ? [crippleVictoryToken(crippleThreshold)]
+      : []),
+    ...(forceRetreat ? [RETREAT_VICTORY_TOKEN] : []),
+    ...(customObjective !== undefined
+      ? [customVictoryToken(customObjective)]
+      : []),
+    ...(mission ? [missionVictoryToken(mission)] : []),
+  ];
 
   return {
     sequencedTurns: true,
     ...(minefields && { minefields }),
+    ...(meta.config.fogOfWar && {
+      hidden: {
+        fogOfWar: true,
+        deployRow,
+        ...(meta.config.fogDetail && { fogDetail: meta.config.fogDetail }),
+      },
+    }),
     mapRadius: meta.config.mapRadius,
     turnLimit: meta.config.turnLimit,
     random: new SeededRandom(DEFAULT_SERVER_RANDOM_SEED),
     grid,
     playerUnits,
     opponentUnits,
-    gameUnits: adapted.map((entry) => entry.gameUnit),
+    gameUnits: withForceLeaders(
+      adapted.map((entry) => entry.gameUnit),
+      ({ id }) => options.unitRecords?.get(id)?.isCommander === true,
+    ),
     linkage: buildHostBootstrapLinkage(meta),
     optionalRules,
-    ...(meta.config.crippleThreshold !== undefined && {
-      victoryConditions: [crippleVictoryToken(meta.config.crippleThreshold)],
-    }),
-    ...(meta.config.forceRetreat && {
-      victoryConditions: [RETREAT_VICTORY_TOKEN],
-    }),
+    ...(victoryConditions.length > 0 && { victoryConditions }),
     ...(environmentalConditions !== undefined
       ? { environmentalConditions }
       : {}),

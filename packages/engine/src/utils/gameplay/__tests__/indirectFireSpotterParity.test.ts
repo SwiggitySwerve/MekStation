@@ -3,7 +3,7 @@
  * occupied LOS, explicit-options, and direct-vs-spotter LOS parity tests.
  *
  * Covers the consolidated represented-spotter owner shared across:
- * - `packages/engine/src/engine/InteractiveSession.indirectFire.ts` (`computeIndirectFireContext`, `lineOfSightOptionsFromGameState`)
+ * - `packages/engine/src/engine/InteractiveSession.indirectFire.ts` (`computeIndirectFireContext`)
  * - `packages/engine/src/utils/gameplay/combatProjection.indirectFire.ts` (`deriveIndirectFireProjection`)
  * - `packages/engine/src/simulation/runner/phases/weaponAttackLineOfSight.ts` (`validateLineOfSightForAttack`)
  * - `packages/engine/src/utils/gameplay/indirectFire.ts` (`isEligibleSpotter`, `resolveIndirectFire`)
@@ -33,10 +33,7 @@ import type {
 } from '@/types/gameplay';
 import type { IAirborneAeroSpottingEquipment } from '@/utils/gameplay/indirectFire';
 
-import {
-  computeIndirectFireContext,
-  lineOfSightOptionsFromGameState,
-} from '@/engine/InteractiveSession.indirectFire';
+import { computeIndirectFireContext } from '@/engine/InteractiveSession.indirectFire';
 import { validateLineOfSightForAttack } from '@/simulation/runner/phases/weaponAttackLineOfSight';
 import {
   Facing,
@@ -72,7 +69,7 @@ import {
 } from '@/utils/gameplay/indirectFire';
 import { InfantryMorale } from '@/utils/gameplay/infantry/state';
 import { calculateLOS } from '@/utils/gameplay/lineOfSight';
-import { isGroundedUnit } from '@/utils/gameplay/lineOfSight.terrain';
+import { resolveOccupiedLineOfSightContext } from '@/utils/gameplay/lineOfSight.occupied';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 function makeHex(
@@ -962,7 +959,7 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
   });
 
   describe('Occupied DropShip LOS, altitude/offMap occupants, explicit options, and direct vs spotter LOS', () => {
-    it('lineOfSightOptionsFromGameState includes aero altitude and offMap so airborne/offMap/retreated DropShips are never treated as grounded blockers', () => {
+    it('the occupied LOS owner keeps airborne/offMap/retreated DropShips from being grounded blockers', () => {
       const state = makeGameState([
         makeUnit(
           'ds-airborne',
@@ -1013,23 +1010,13 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
         ),
       ]);
 
-      const losOptions = lineOfSightOptionsFromGameState(state, []);
+      const { losOptions } = resolveOccupiedLineOfSightContext({
+        grid: makeGrid(),
+        units: state.units,
+        optionalRules: [],
+      });
       expect(losOptions.tacOpsLosDiagram).toBe(false);
-      const occupants = losOptions.occupants as Record<
-        string,
-        {
-          altitude?: number;
-          airborne?: boolean;
-          grounded?: boolean;
-        }
-      >;
-
-      expect(occupants['ds-airborne']?.altitude).toBe(4);
-      expect(isGroundedUnit(occupants['ds-airborne']!)).toBe(false);
-      expect(isGroundedUnit(occupants['ds-offmap']!)).toBe(false);
-      expect(occupants['ds-grounded']?.altitude).toBe(0);
-      expect(isGroundedUnit(occupants['ds-grounded']!)).toBe(true);
-      expect(isGroundedUnit(occupants['ds-retreated']!)).toBe(false);
+      expect(Object.keys(losOptions.occupants ?? {})).toEqual(['ds-grounded']);
     });
 
     it('computeIndirectFireContext projects grounded DropShips onto raw grids for both direct LOS and spotter LOS', () => {

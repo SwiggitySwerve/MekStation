@@ -17,11 +17,12 @@ import { GameEventType } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import type { D6Roller } from './diceTypes';
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
+import { type D6Roller, roll2d6 } from './diceTypes';
 import { firesEntered } from './fireCrossing';
 import { appendEvent } from './gameSessionEvents';
+import { burnProtoMech } from './gameSessionProtoMechAttackResolution';
 import {
   emitLocationDamage,
   mapVehicleDestructionCause,
@@ -42,7 +43,7 @@ export function canBurn(unit: IUnitGameState): boolean {
   const combat = unit.combatState;
   if (combat?.kind === 'squad')
     return !combat.state.fireResistant && !combat.state.swarmingUnitId;
-  if (combat?.kind === 'platoon') return true;
+  if (combat?.kind === 'platoon' || combat?.kind === 'proto') return true;
   return (
     combat?.kind === 'vehicle' &&
     !(
@@ -84,7 +85,8 @@ function burnVehicle(
     : undefined;
 }
 
-/** One failed roll: a vehicle's critical, or the end of an infantry unit. */
+/** One failed roll: a vehicle's critical, a ProtoMech's location, or the end of
+ * an infantry unit. */
 function burnOnce<Log extends ICombatLog>(
   log: Log,
   id: string,
@@ -102,21 +104,34 @@ function burnOnce<Log extends ICombatLog>(
       targetId: id,
       attackerId: id,
     },
-    (output) =>
-      unit.combatState?.kind === 'vehicle'
-        ? burnVehicle(unit, definition, d6, output)
-        : 'fire',
+    (output) => {
+      if (unit.combatState?.kind === 'vehicle')
+        return burnVehicle(unit, definition, d6, output);
+      if (unit.combatState?.kind === 'proto')
+        return burnProtoMech(
+          {
+            targetId: id,
+            attackerId: id,
+            targetState: unit,
+            d6Roller: d6,
+            diceRoller: () => roll2d6(d6),
+          },
+          unit.combatState.state,
+          output,
+        );
+      return 'fire';
+    },
   )
     .map((event) => ({ ...event, phase }))
     .reduce(appendEvent, log);
 }
 
 /**
- * Each vehicle and infantry unit rolls 2d6 for every burning hex it walked into
+ * Each vehicle, ProtoMech and infantry unit rolls 2d6 for every burning hex it walked into
  * and once more where it stands (`doFlamingDamage`, TWGameManager.java:17570-
  * 17690, called from MovePathHandler.java:3990-4010 and `checkForFlamingDamage`,
- * :17950-17973). On less than 8 a vehicle takes a critical and an infantry unit
- * burns up.
+ * :17950-17973). On less than 8 a vehicle takes a critical, a ProtoMech loses a
+ * location and an infantry unit burns up.
  */
 export function burnUnitsInFire<Log extends ICombatLog>(
   log: Log,

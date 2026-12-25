@@ -70,9 +70,6 @@ import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryEx
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
-/** The slots made at creation, which a launch without player picks fields. */
-export { TACTICAL_PLAYER_SLOTS };
-
 /**
  * Refusal codes. The three head codes are re-used verbatim from
  * `EventHistoryExpectedHead` so a client already handling STALE_BRANCH /
@@ -333,6 +330,7 @@ export function materializeOwnedPlayerForces(
   }
 
   const slots: IOwnedSlotForce[] = [];
+  // A launch without player picks fields the slots made at creation.
   for (const slot of TACTICAL_PLAYER_SLOTS) {
     const participantId = playerSlotPlaceholderId(slot);
     const forceIds = ownedForceIdsForSlot(ports, input, slot);

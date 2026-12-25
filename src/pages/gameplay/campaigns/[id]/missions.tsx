@@ -5,6 +5,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
@@ -23,6 +25,8 @@ import {
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import { contractUnderOptions } from '@/lib/campaign/contracts/contractTerms';
+import { useCampaignHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
@@ -35,6 +39,7 @@ import {
   contractSalvageShare,
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
+import { RentFacilitiesButton } from '@/pages-modules/gameplay/campaigns/RentFacilitiesButton';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums';
 import { IMission, IContract } from '@/types/campaign/Mission';
@@ -75,6 +80,8 @@ function isFightable(mission: IMission): boolean {
 interface MissionCardProps {
   campaignId: string;
   mission: IMission;
+  /** Its options and day decide whether salvage is paid in cash. */
+  campaign?: Pick<ICampaign, 'options' | 'currentDate'>;
   /** The mission to go on with: its button is the main one of the page. */
   next?: boolean;
   /** What the page knows of the mission's shared battle. */
@@ -86,6 +93,7 @@ interface MissionCardProps {
 export function MissionCard({
   campaignId,
   mission,
+  campaign,
   next = false,
   notice,
   battleOpen = false,
@@ -132,6 +140,7 @@ export function MissionCard({
         </div>
       }
     >
+      {notice}
       <div className="text-text-theme-primary flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
         {contract && (
           <>
@@ -169,7 +178,7 @@ export function MissionCard({
                 },
                 {
                   label: 'Salvage Rights',
-                  value: contractSalvageShare(contract),
+                  value: contractSalvageShare(contract, campaign),
                 },
               ]
             : []),
@@ -180,14 +189,14 @@ export function MissionCard({
             ? [
                 {
                   label: 'Scenarios',
-                  value: `${mission.scenarioIds.length} (deployment available)`,
+                  value: battleOpen
+                    ? mission.scenarioIds.length
+                    : `${mission.scenarioIds.length} (deployment available)`,
                 },
               ]
             : []),
         ]}
       />
-
-      {notice}
 
       {fightable && contract && (
         <ContractBattleList
@@ -199,8 +208,11 @@ export function MissionCard({
 
       {fightable &&
         (contract || (openBattles(mission).length === 0 && !battleOpen)) && (
-          <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
-            {contract && <EndContractButton contract={contract} />}
+          <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
+            {contract && (
+              <EndContractButton contract={contract} battleOpen={battleOpen} />
+            )}
+            {contract && <RentFacilitiesButton contract={contract} />}
             {openBattles(mission).length === 0 && !battleOpen && (
               <Link
                 prefetch={false}
@@ -228,6 +240,7 @@ export default function MissionsPage(): React.ReactElement {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
   const session = shell.campaign?.coopSession;
   const { battles, refresh } = useCoopBattles(shell.campaign?.id, session);
+  useCampaignHostConnection(shell.campaign);
 
   // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
   // Show loading state during SSR/hydration
@@ -239,8 +252,13 @@ export default function MissionsPage(): React.ReactElement {
 
   const campaign = getLoadedCampaign(shell);
 
-  // Convert Map to array and filter
-  const allMissions = Array.from(campaign.missions.values());
+  // Convert Map to array and filter,
+  // with each contract's shares under the options of today.
+  const allMissions = Array.from(campaign.missions.values(), (mission) =>
+    isContract(mission)
+      ? contractUnderOptions(campaign.options, mission)
+      : mission,
+  );
   const filteredMissions =
     filter === 'all'
       ? allMissions
@@ -314,6 +332,7 @@ export default function MissionsPage(): React.ReactElement {
                       key={mission.id}
                       campaignId={campaign.id}
                       mission={mission}
+                      campaign={campaign}
                       next={mission === nextMission && !battleOpen}
                       battleOpen={battleOpen}
                       notice={

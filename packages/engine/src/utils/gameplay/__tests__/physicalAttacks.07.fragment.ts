@@ -4,7 +4,7 @@ import {
   makeInput,
   makeDiceSequence,
   calculatePunchDamage,
-  calculateBrushOffAttackDamage,
+  calculateBrushOffDamage,
   calculatePhysicalToHit,
   resolvePhysicalAttack,
   canBrushOff,
@@ -185,11 +185,9 @@ describe('physicalAttacks', () => {
 
     it('uses punch-equivalent damage for brush-off hit and miss damage', () => {
       const input = makeInput({ attackerTonnage: 80, arm: 'right' });
-      expect(calculateBrushOffAttackDamage(input)).toBe(
-        calculatePunchDamage(input),
-      );
+      expect(calculateBrushOffDamage(input)).toBe(calculatePunchDamage(input));
       expect(
-        calculateBrushOffAttackDamage(
+        calculateBrushOffDamage(
           makeInput({
             attackerTonnage: 80,
             arm: 'right',

@@ -11,7 +11,6 @@ export const liveCampaignStores: IFastForwardCampaignStores = {
   // `useCampaignStore` is a lazy store accessor, not a React hook.
   getCampaign: () => useCampaignStore().getState().getCampaign(),
   getRoster: () => useCampaignRosterStore.getState(),
-  setRoster: (roster) => useCampaignRosterStore.setState(roster),
   vault: campaignDayStores.vault,
   recordBattleUnitManifest: recordCampaignBattleUnitManifest,
 };

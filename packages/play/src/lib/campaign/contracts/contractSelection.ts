@@ -12,19 +12,21 @@
 import type { IContract } from '@/types/campaign/Mission';
 
 import {
-  type AtBContractType,
+  AtBContractType,
   CONTRACT_TYPE_DEFINITIONS,
   type ContractGroup,
-  getAvailableContractTypes,
   getContractTypesByGroup,
 } from '@/types/campaign/contracts/contractTypes';
 
 import {
+  CLAN_EMPLOYERS,
   CONTRACT_GROUP_WEIGHTS,
   CONTRACT_TYPES,
   DURATION_MAX_DAYS,
   DURATION_MIN_DAYS,
   EMPLOYER_FACTIONS,
+  HOUSE_EMPLOYERS,
+  MERCENARY_EMPLOYERS,
   SALVAGE_MAX_PERCENT,
   SALVAGE_MIN_PERCENT,
 } from './contractMarketConstants';
@@ -35,28 +37,31 @@ import {
   type RandomFn,
 } from './contractRandomHelpers';
 
+/** Names that read right without "the". */
+const BARE_NAMES: readonly string[] = [
+  ...MERCENARY_EMPLOYERS,
+  'ComStar',
+  'Pirates',
+  'Rebels',
+  'Word of Blake',
+  "Stone's Coalition",
+  'Interstellar Expeditions',
+];
+
 /**
- * Generate a contract name from type and employer.
- *
- * Clans and mercenary units do not take a "House" prefix, so the faction is
- * classified before formatting to keep generated names lore-accurate.
- *
- * @param type - Contract type (e.g., "Garrison Duty")
- * @param employer - Employer faction name (e.g., "Davion")
- * @returns Contract name (e.g., "Garrison Duty for House Davion")
+ * A contract's name: "for House Davion" for the five Great Houses, "for Clan
+ * Wolf" for Clans, and "for the Taurian Concordat" for the rest where English
+ * wants the article.
  */
 export function generateContractName(type: string, employer: string): string {
-  // Clans and mercenary units don't use "House" prefix
-  const clanFactions = ['Wolf', 'Jade Falcon', 'Ghost Bear'];
-  const mercFactions = ['Kell Hounds', "Wolf's Dragoons"];
-
-  if (clanFactions.includes(employer)) {
-    return `${type} for Clan ${employer}`;
+  if (HOUSE_EMPLOYERS.includes(employer)) {
+    return `${type} for House ${employer}`;
   }
-  if (mercFactions.includes(employer)) {
+  if (CLAN_EMPLOYERS.includes(employer)) return `${type} for Clan ${employer}`;
+  if (BARE_NAMES.includes(employer) || employer.startsWith('Clan ')) {
     return `${type} for ${employer}`;
   }
-  return `${type} for House ${employer}`;
+  return `${type} for the ${employer}`;
 }
 
 /**
@@ -204,7 +209,7 @@ export function selectFollowupContractType(
       atbType = pickRandom(otherTypes, random);
     } else {
       // Only one type in group, pick any different AtB type
-      const allTypes = getAvailableContractTypes().filter(
+      const allTypes = Object.values(AtBContractType).filter(
         (t) => t !== completedContract.atbContractType,
       );
       atbType = pickRandom(allTypes, random);

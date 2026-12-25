@@ -9,6 +9,7 @@ import { applyPreset } from '@/lib/campaign/presetService';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
@@ -48,8 +49,14 @@ describe('initial personnel market at campaign creation', () => {
         );
       const campaign = store.getState().campaign as ICampaignWithCommand;
 
-      expect(campaign.personnelMarket?.length).toBeGreaterThanOrEqual(1);
-      expect(campaign.personnelMarket?.length).toBeLessThanOrEqual(3);
+      const offers = campaign.personnelMarket ?? [];
+      const vtolCrews = offers.filter(
+        ({ role }) => role === CampaignPersonnelRole.VEHICLE_CREW_VTOL,
+      );
+      // On a few days a VTOL pilot comes on top of the 1 to 3 others.
+      expect(vtolCrews.length).toBeLessThanOrEqual(1);
+      expect(offers.length - vtolCrews.length).toBeGreaterThanOrEqual(1);
+      expect(offers.length - vtolCrews.length).toBeLessThanOrEqual(3);
       expect(campaign.currentDate).toEqual(campaign.campaignStartDate);
       expect(campaign.finances.transactions).toEqual([]);
       expect(useCampaignPersistenceStore.getState().baseVersion).toBe(0);

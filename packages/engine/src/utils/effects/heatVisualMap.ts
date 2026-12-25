@@ -83,22 +83,6 @@ export function isAmmoExplosionDangerHeat(heat: number): boolean {
   return getAmmoExplosionTN(normalizeHeat(heat)) > 0;
 }
 
-export function getHeatThresholdTransition(
-  previousHeat: number,
-  currentHeat: number,
-): HeatThresholdTransition {
-  const normalizedPreviousHeat = normalizeHeat(previousHeat);
-  const normalizedCurrentHeat = normalizeHeat(currentHeat);
-
-  return {
-    previousHeat: normalizedPreviousHeat,
-    currentHeat: normalizedCurrentHeat,
-    previousThreshold: getHeatVisualThreshold(normalizedPreviousHeat),
-    currentThreshold: getHeatVisualThreshold(normalizedCurrentHeat),
-    ammoExplosionRisk: isAmmoExplosionDangerHeat(normalizedCurrentHeat),
-  };
-}
-
 export function getHeatTransitionFromPayload(
   payload: Pick<
     IHeatPayload,

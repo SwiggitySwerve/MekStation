@@ -6,6 +6,7 @@ import {
   markSwitchedGear,
   nextTurnSwitchedGear,
 } from './gameState/switchedEquipmentState';
+import { nextTurnGhostTargets } from './ghostTargetState';
 import {
   clearPendingMovementCosts,
   perTurnMovementFields,
@@ -55,7 +56,7 @@ export function resetPerTurnUnitFields(
 ): IUnitGameState {
   const explicit = options.presence === 'explicit';
   const next = clearPendingMovementCosts({
-    ...attachPendingPods(unit),
+    ...nextTurnGhostTargets(attachPendingPods(unit)),
     ...perTurnMovementFields(unit),
     weaponsFiredThisTurn: [],
     pendingPSRs: [],

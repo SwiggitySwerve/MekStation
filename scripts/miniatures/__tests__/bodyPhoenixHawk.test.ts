@@ -1,122 +1,196 @@
 /** @spec docs/miniature-weapon-mounts.md */
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '@/components/gameplay/tabletop/mechKitParts';
+
 import { attachedGroups } from '../bodies/attach';
-import { BODIES, brokenParts, repeatedParts } from '../bodies/build';
-import { bounds, check } from '../bodies/measure';
-import { cross, dot, sub, type Mesh } from '../bodies/mesh';
+import { bounds, type IBounds } from '../bodies/measure';
+import {
+  add,
+  cross,
+  dot,
+  lerp,
+  mul,
+  sub,
+  toIndexed,
+  unit,
+  type Mesh,
+  type Vec3,
+} from '../bodies/mesh';
 import { phoenixHawk } from '../bodies/phoenixhawk';
-import { stance } from '../bodies/phoenixhawk/legs';
-import { encodeStl, readTriangles } from '../bodies/stlFile';
+import list from '../bodies/phoenixhawk/parts.json';
+import { rayHits } from '../gallery/rayHits';
+import { describeBody, describeSoundBody } from './bodyFiles.test-support';
 
-const parts = phoenixHawk();
-const select = (pattern: RegExp): Mesh =>
-  parts.filter(({ name }) => pattern.test(name)).flatMap(({ mesh }) => mesh);
-const print = encodeStl(select(/./));
-const written = readTriangles(print.bytes);
+const names = phoenixHawk.parts.map(([name]) => name);
+const painted = (material: M) =>
+  names.filter((name) => phoenixHawk.finish(name).material === material);
 
-describe('Phoenix Hawk body', () => {
-  it('rebuilds through the registry without input files or permanent guns', () => {
-    const entry = BODIES.phoenixhawk;
-    expect(entry).toBeDefined();
-    expect(print.sha256).toBe(
-      '2169e68e6d1d2140d917b6a0119b8034f8083296a3db6ee6b1ca960caa8e0c89',
-    );
-    expect(entry.inputs ?? []).toEqual([]);
-    expect(select(/^WEAPON-/)).toHaveLength(0);
-    expect(encodeStl(entry.make(new Map()).flatMap((p) => p.mesh)).sha256).toBe(
-      print.sha256,
-    );
-  });
-  it('has one joined body of closed outward solids after STL rounding', () => {
-    expect(new Set(parts.map((p) => p.name)).size).toBe(parts.length);
-    expect(brokenParts(parts)).toEqual([]);
-    expect(repeatedParts(parts)).toEqual([]);
-    expect(check(written).open).toBe(0);
-    expect(attachedGroups(written)).toHaveLength(1);
-  });
-  it('stands 100 high with a planted toe on both sides, including the raised heel', () => {
-    expect(bounds(written).lo[2]).toBeCloseTo(0, 6);
-    expect(bounds(written).hi[2]).toBeCloseTo(100, 6);
-    for (const leg of ['ll', 'rl']) {
-      const toe = readTriangles(
-        encodeStl(select(new RegExp('^' + leg + '-toe'))).bytes,
-      );
-      const contact = toe
-        .filter((t) => t.every((p) => Math.abs(p[2]) < 1e-5))
-        .reduce(
-          (sum, [a, b, c]) => sum - cross(sub(b, a), sub(c, a))[2] / 2,
-          0,
-        );
-      expect(contact).toBeGreaterThan(5);
-    }
-    expect(bounds(select(/^rl-instep/)).lo[2]).toBeGreaterThan(3);
-    const distances = (side: 1 | -1) => {
-      const { hip, knee, ankle } = stance(side);
-      return [Math.hypot(...sub(hip, knee)), Math.hypot(...sub(knee, ankle))];
-    };
-    distances(1).forEach((v, i) => expect(v).toBeCloseTo(distances(-1)[i], 6));
-    expect(stance(-1).ankle[1]).toBeGreaterThan(stance(1).ankle[1]);
-  });
-  it('keeps the light, hinges and both aerial pairs clear of the glass', () => {
-    const glass = select(/^hd-glass/);
-    expect(glass.length).toBeGreaterThan(0);
-    const fixtures = parts.filter((p) =>
-      /^hd-(aerial|forelight|hinge|hatch|forehead)/.test(p.name),
-    );
-    expect(fixtures).toHaveLength(9);
-    const crossings = fixtures.filter(
-      ({ mesh }) => attachedGroups([...glass, ...mesh]).length < 2,
-    );
-    expect(crossings.map((p) => p.name)).toEqual([]);
-  });
-  it('carries the crown forward to a peak over a visor that reaches the ears', () => {
-    const glass = bounds(select(/^hd-glass/));
-    const brow = bounds(select(/^hd-brow-edge/));
-    expect(brow.hi[1] - glass.hi[1]).toBeGreaterThan(1.8);
-    // Pointed: the front unit of the edge is a small part of its full breadth.
-    const peak = select(/^hd-brow-edge/)
-      .flat()
-      .filter((p) => p[1] > brow.hi[1] - 0.6);
-    expect(Math.max(...peak.map((p) => p[0]))).toBeLessThan(brow.hi[0] * 0.3);
-    // It rises toward the ears, open above the side panes.
-    const ear = select(/^hd-brow-edge/)
-      .flat()
-      .filter((p) => p[1] < brow.lo[1] + 0.6);
-    expect(Math.min(...ear.map((p) => p[2])) - brow.lo[2]).toBeGreaterThan(2);
-    // The panes run back to the ear pods on both sides.
-    const pod = bounds(select(/^hd-ear-right/));
-    expect(glass.lo[1]).toBeLessThan(pod.hi[1]);
-    expect(glass.hi[0]).toBeGreaterThan(pod.lo[0] - 0.8);
-  });
-  it('keeps the raised right grip, low left hand and paired swept exhaust banks', () => {
-    for (const prefix of ['ra', 'la'])
+describe('Phoenix Hawk parts', () => {
+  it('has one canopy, two full hands and no weapon', () => {
+    expect(names).toHaveLength(392);
+    expect(painted(M.Eye)).toEqual(['hd-glass-canopy']);
+    for (const arm of ['la', 'ra'])
       expect(
-        select(new RegExp('^' + prefix + '-frame-hand-palm')).length,
-      ).toBeGreaterThan(0);
-    expect(bounds(select(/^ra-frame-hand/)).lo[2]).toBeGreaterThan(55);
-    expect(bounds(select(/^la-frame-hand/)).hi[2]).toBeLessThan(54);
-    for (const side of ['lt', 'rt']) {
-      const nozzles = parts.filter((p) =>
-        p.name.startsWith(side + '-frame-exhaust-'),
+        names.filter((name) => name.startsWith(arm + '-frame-hand-')).sort(),
+      ).toEqual(
+        [
+          'back',
+          'finger0',
+          'finger1',
+          'finger2',
+          'finger3',
+          'palm',
+          'thumb0',
+          'thumb1',
+          'wrist',
+        ].map((part) => `${arm}-frame-hand-${part}`),
       );
-      expect(nozzles).toHaveLength(3);
-      for (const { mesh } of nozzles) {
-        // A complete planar lip perpendicular to the down-and-aft thrust axis.
-        const axial = mesh
-          .flat()
-          .map((p) => dot(p, [0, -0.5, -Math.sqrt(0.75)]));
-        const last = Math.max(...axial);
-        const lip = mesh.filter((t) =>
-          t.every(
-            (p) => Math.abs(dot(p, [0, -0.5, -Math.sqrt(0.75)]) - last) < 1e-5,
-          ),
-        );
-        expect(lip.length).toBeGreaterThanOrEqual(32);
-      }
-      expect(
-        parts.filter((p) => p.name.startsWith(side + '-frame-intake-rib-'))
-          .length,
-      ).toBeGreaterThan(4);
-    }
-    expect(bounds(select(/^hd-glass/)).size[0]).toBeGreaterThan(8);
+    expect(names.filter((name) => /weapon/i.test(name))).toEqual([]);
   });
+
+  it('paints joints, hands, hoses, intakes and jets dark, and leaves the plates armor', () => {
+    expect(painted(M.Frame)).toHaveLength(78);
+    expect(painted(M.Frame)).toEqual(
+      expect.arrayContaining([
+        'hd-frame-neck',
+        'hd-frame-tip-0-l',
+        'ct-frame-core',
+        'ct-frame-hose-0-l',
+        'ct-frame-waist',
+        'lt-frame-intake',
+        'rt-frame-exhaust',
+        'la-frame-elbow',
+        'ra-frame-hand-palm',
+        'll-frame-knee',
+        'rl-frame-ankle',
+      ]),
+    );
+    expect(painted(M.Weapon)).toEqual([]);
+    expect(painted(M.Armor)).toEqual(
+      expect.arrayContaining([
+        'hd-mask',
+        'hd-ear-lip-l',
+        'lt-breast',
+        'rt-intake-lip',
+        'rt-intake-bar-0',
+        'ra-receiver',
+        'la-shoulder',
+        'll-toe-cap',
+      ]),
+    );
+  });
+
+  it('turns the chest above the bands of the waist', () => {
+    const upper = names.filter(
+      (name) =>
+        name.startsWith('ct-') && phoenixHawk.finish(name).group === G.Upper,
+    );
+    expect(
+      upper.filter((name) => !name.startsWith('ct-frame-hose-')).sort(),
+    ).toEqual([
+      'ct-backpanel',
+      'ct-backplate',
+      'ct-breast',
+      'ct-clasp',
+      'ct-clasp-block-l',
+      'ct-clasp-block-r',
+      'ct-clasp-fold',
+      'ct-deck',
+      'ct-frame-core',
+      'ct-keel',
+      'ct-prow-core',
+      'ct-valve',
+      'ct-waist-flare',
+    ]);
+    for (const name of names.filter((n) => !n.startsWith('ct-')))
+      expect([name, phoenixHawk.finish(name).group]).toEqual([
+        name,
+        /^[lr]l-/.test(name) ? G.Lower : G.Upper,
+      ]);
+  });
+});
+
+describeSoundBody('phoenixhawk', list);
+
+describeBody('phoenixhawk', ({ parts }) => {
+  const matching = (pattern: RegExp) =>
+    parts.filter((p) => pattern.test(p.name));
+  const mesh = (name: string): Mesh => {
+    const part = parts.find((p) => p.name === name);
+    if (!part) throw Error('Missing part ' + name);
+    return part.mesh;
+  };
+  const box = (name: string): IBounds => bounds(mesh(name));
+  const middle = (name: string): Vec3 => lerp(box(name).lo, box(name).hi, 0.5);
+
+  it('plants both soles, heels and toes with the left foot in front', () => {
+    for (const leg of ['ll', 'rl'])
+      for (const part of ['sole', 'heel', 'toe'])
+        expect(box(`${leg}-${part}`).lo[2]).toBeCloseTo(0, 4);
+    expect(box('ll-heel').lo[1]).toBeGreaterThan(box('rl-toe-cap').hi[1]);
+    expect(box('ll-sole').hi[0]).toBeLessThan(0);
+  });
+
+  it('raises the right forearm with its receiver and lets the left hand hang', () => {
+    expect(
+      bounds(matching(/^ra-frame-hand/).flatMap((p) => p.mesh)).lo[2],
+    ).toBeGreaterThan(55);
+    expect(
+      bounds(matching(/^la-frame-hand/).flatMap((p) => p.mesh)).hi[2],
+    ).toBeLessThan(55);
+    expect(middle('ra-receiver')[0]).toBeGreaterThan(20);
+  });
+
+  it('carries the light on the right brow and the clip on the left', () => {
+    expect(box('hd-forelight').lo[0]).toBeGreaterThan(2);
+    expect(box('hd-clip').hi[0]).toBeLessThan(-2);
+  });
+
+  it('keeps both pairs of aerials and their hinges clear of the canopy', () => {
+    const fittings = matching(/^hd-(aerial|mount|frame-(hinge|tip))-/);
+    expect(fittings).toHaveLength(12);
+    expect(
+      fittings
+        .filter(
+          (p) =>
+            attachedGroups([...mesh('hd-glass-canopy'), ...p.mesh]).length ===
+            1,
+        )
+        .map((p) => p.name),
+    ).toEqual([]);
+  });
+
+  it.each(['lt', 'rt'])(
+    'points the %s jets back and down from the housing, with nothing in front of them',
+    (side) => {
+      const bank = mesh(side + '-frame-exhaust');
+      // The way out: the largest face that looks back and down.
+      const axis = unit(
+        bank
+          .map(([a, b, c]) => cross(sub(b, a), sub(c, a)))
+          .filter((n) => n[1] < 0 && n[2] < 0)
+          .reduce((a, b) => (Math.hypot(...b) > Math.hypot(...a) ? b : a)),
+      );
+      expect(axis[1]).toBeLessThan(-0.5);
+      expect(axis[2]).toBeLessThan(-0.5);
+      const end = (m: Mesh) => Math.max(...m.flat().map((p) => dot(p, axis)));
+      const lip = end(bank);
+      expect(lip - end(mesh(side + '-frame-throat'))).toBeGreaterThan(5);
+      expect(lip - end(mesh(side + '-box'))).toBeGreaterThan(5);
+      const surface = {
+        group: G.Upper,
+        material: M.Armor,
+        normals: new Float32Array(),
+        ...toIndexed(parts.flatMap((p) => p.mesh)),
+      };
+      const ends = bank.flat().filter((p) => lip - dot(p, axis) < 1e-3);
+      expect(ends.length).toBeGreaterThan(100);
+      const blocked = ends.filter(
+        (p) => rayHits([surface], add(p, mul(axis, 0.01)), axis).length > 0,
+      );
+      expect(blocked).toEqual([]);
+    },
+  );
 });

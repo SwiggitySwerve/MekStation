@@ -66,6 +66,10 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
   'components/campaign/coop/sharedBattleRulesClient.ts': [
     '/battle-rules?sessionId=',
   ],
+  // The home door's list of paths a guest may ask for; it calls nothing.
+  'lib/server/homeDoorCampaign.ts': [
+    'const own = `/api/campaigns/${campaign.campaignId}`',
+  ],
   // soloClient exchanges commands, desk or battle views and receipts.
   'lib/campaign/soloRoutes.ts': [
     "'/api/campaigns/' + encodeURIComponent(campaignId) + '/solo'",
@@ -112,14 +116,19 @@ describe('reader gate census', () => {
         offenders.push(`${name}: ${fetches} fetches, ${headers} headers`);
     }
     expect(offenders).toEqual([]);
-    // The design copy reader also sends the header. Keep it distinct
-    // from the four calls that exchange serialized campaign bodies.
+    // The design copy reader and the copy of a friend's campaign also send
+    // the header. Keep them distinct from the four calls that exchange
+    // serialized campaign bodies.
     expect(perSite).toEqual({
       'stores/campaign/useCampaignPersistenceStore.ts': {
         fetches: 4,
         headers: 4,
       },
       'lib/campaign/fetchAssignedDesign.ts': {
+        fetches: 1,
+        headers: 1,
+      },
+      'lib/server/awayGame/doorClient.ts': {
         fetches: 1,
         headers: 1,
       },

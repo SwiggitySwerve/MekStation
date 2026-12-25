@@ -16,12 +16,6 @@ import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInter
 import type { IResolveRepresentedIndirectFireInput } from '@/utils/gameplay/indirectFireResolution';
 
 import { resolveRepresentedIndirectFire } from '@/utils/gameplay/indirectFireResolution';
-import { unitToGameStateLosOccupant } from '@/utils/gameplay/indirectFireSpotters';
-import {
-  type ILOSCalculationOptions,
-  type ILOSUnitOccupantState,
-  lineOfSightOptionsFromOptionalRules,
-} from '@/utils/gameplay/lineOfSight';
 
 type IComputeIndirectFireContextInput = IResolveRepresentedIndirectFireInput;
 
@@ -63,26 +57,6 @@ function normalizeComputeIndirectFireContextInput(
     pilotSpasByUnitId,
     targetEntityId,
     optionalRules,
-  };
-}
-
-/**
- * Derive LOS calculation options from game state, projecting aero `altitude`,
- * `offMap`, airborne lifecycle, destruction, and exit flags through the shared
- * occupied-LOS occupant owner while preserving explicit `optionalRules`.
- */
-export function lineOfSightOptionsFromGameState(
-  gameState: IGameState,
-  optionalRules?: readonly string[],
-): ILOSCalculationOptions {
-  const occupants: Record<string, ILOSUnitOccupantState> = {};
-  for (const unit of Object.values(gameState.units)) {
-    occupants[unit.id] = unitToGameStateLosOccupant(unit);
-  }
-
-  return {
-    ...lineOfSightOptionsFromOptionalRules(optionalRules),
-    occupants,
   };
 }
 

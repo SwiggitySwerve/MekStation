@@ -2,17 +2,25 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import {
   createSealedChoiceReveal,
+  filterSealedChoices,
   isSealedChoiceRevealPoint,
   sealedDeclarationsRevealedBy,
 } from '@/lib/battle-session/sealedChoices';
-import { GamePhase } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type UnitOrder,
+} from '@/types/gameplay';
 import {
   createAttackDeclaredEvent,
   createAttacksRevealedEvent,
+  createGameEndedEvent,
   createMovementLockedEvent,
   createPhaseChangedEvent,
   createPhysicalAttackDeclaredEvent,
 } from '@/utils/gameplay/gameEvents';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 
 /**
  * Replay must judge each sealed declaration by the reveal events that
@@ -171,6 +179,105 @@ describe('sealed choice reveal history', () => {
       expect(consultedCloses(events, before, () => false).revealed).toBe(false);
     });
   });
+
+  it('opens every order when the battle ends, and none that stays secret before', () => {
+    const base = (sequence: number, type: GameEventType) =>
+      createEventBase(GAME, sequence, type, 1, GamePhase.WeaponAttack, 'red');
+    const shelling = {
+      ...base(1, GameEventType.HexAttackDeclared),
+      payload: {
+        attackerId: 'red',
+        hex: { q: 3, r: 0 },
+        targetKind: 'artillery',
+        range: 20,
+        weaponAttacks: [{ weaponId: 'arrow', landsTurn: 3 }],
+      },
+    } as unknown as IGameEvent;
+    const charges: IGameEvent = {
+      ...base(2, GameEventType.UnitOrderGiven),
+      payload: { unitId: 'red', order: 'lay-charges' satisfies UnitOrder },
+    };
+    const shown = weapon(3, 'red');
+    const close = createPhaseChangedEvent(
+      GAME,
+      4,
+      1,
+      GamePhase.WeaponAttack,
+      GamePhase.PhysicalAttack,
+    );
+    const unshown = physical(5, 'red');
+    const end = createGameEndedEvent(
+      GAME,
+      6,
+      1,
+      GamePhase.PhysicalAttack,
+      GameSide.Player,
+      'concede',
+    );
+    const running = [shelling, charges, shown, close, unshown];
+    const over = [...running, end];
+    const nobody = new Set<string>();
+
+    expect(filterSealedChoices({ events: running }, nobody)).toEqual([
+      shown,
+      close,
+    ]);
+    expect(filterSealedChoices({ events: over }, nobody)).toEqual(over);
+    // Live, the end itself offers the orders that no reveal offered before.
+    expect(sealedDeclarationsRevealedBy(over, end)).toEqual([
+      shelling,
+      charges,
+      unshown,
+    ]);
+    // Read as of a moment before the end, they are still sealed.
+    const before = createSealedChoiceReveal(over, close.sequence);
+    expect([shelling, charges, unshown].map((order) => before(order))).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it.each<UnitOrder>(['detonate', 'detonate-half'])(
+    'shows a %s order no reveal opened at the end, and to nobody before',
+    (order) => {
+      const detonation: IGameEvent = {
+        ...createEventBase(
+          GAME,
+          1,
+          GameEventType.UnitOrderGiven,
+          1,
+          GamePhase.WeaponAttack,
+          'red',
+        ),
+        payload: { unitId: 'red', order },
+      };
+      // The battle ends inside the weapon phase, so no close opens the order.
+      const end = createGameEndedEvent(
+        GAME,
+        2,
+        1,
+        GamePhase.WeaponAttack,
+        GameSide.Player,
+        'concede',
+      );
+      const over = [detonation, end];
+      const others = new Set(['blue']);
+      const seesEverything = () => true;
+
+      expect(filterSealedChoices({ events: [detonation] }, others)).toEqual([]);
+      expect(
+        createSealedChoiceReveal(over, detonation.sequence)(
+          detonation,
+          seesEverything,
+          seesEverything,
+        ),
+      ).toBe(false);
+
+      expect(filterSealedChoices({ events: over }, others)).toEqual(over);
+      expect(sealedDeclarationsRevealedBy(over, end)).toEqual([detonation]);
+    },
+  );
 
   it('names exactly the reveal points the fog state must be kept for', () => {
     expect(

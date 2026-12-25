@@ -86,6 +86,18 @@ export function formatCriticalEntry(
   return `Critical: ${payload.componentName} ${criticalOutcome(payload)} in ${target}'s ${location}`;
 }
 
+/** Who the wound knocked out: "pilot and gunner", or nothing. */
+export function knockedOutWords({
+  consciousnessCheckPassed,
+  knockedOutRoles,
+}: Pick<
+  IPilotHitPayload,
+  'consciousnessCheckPassed' | 'knockedOutRoles'
+>): string {
+  if (knockedOutRoles) return knockedOutRoles.join(' and ').toLowerCase();
+  return consciousnessCheckPassed === false ? 'pilot' : '';
+}
+
 /**
  * Format a `PilotHit` payload with the wound count and consciousness state.
  */
@@ -98,9 +110,9 @@ export function formatPilotHitEntry(
   if (payload.totalWounds >= 6) {
     return `Pilot killed · ${target} (${payload.totalWounds} wounds, ${cause})`;
   }
-  const conscious =
-    payload.consciousnessCheckPassed === false ? ' — pilot unconscious' : '';
-  return `Pilot takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${payload.totalWounds}/6 wounds, ${cause})${conscious}`;
+  const out = knockedOutWords(payload);
+  const conscious = out ? ` — ${out} unconscious` : '';
+  return `${payload.knockedOutRoles ? 'Crew' : 'Pilot'} takes ${payload.wounds} hit${payload.wounds === 1 ? '' : 's'} (${payload.totalWounds}/6 wounds, ${cause})${conscious}`;
 }
 
 /**
@@ -158,9 +170,9 @@ export function isPilotKilled(payload: IPilotHitPayload): boolean {
 }
 
 /**
- * Did this `PilotHit` payload knock the pilot unconscious (without
- * killing them)?
+ * Did this `PilotHit` payload knock the pilot, or one of a crew, unconscious
+ * (without killing them)?
  */
 export function isPilotUnconscious(payload: IPilotHitPayload): boolean {
-  return !isPilotKilled(payload) && payload.consciousnessCheckPassed === false;
+  return !isPilotKilled(payload) && knockedOutWords(payload) !== '';
 }

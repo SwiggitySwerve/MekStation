@@ -222,10 +222,11 @@ export class MatchSeatMembershipSource implements IMembershipSource {
     const campaignId = campaignSessionOf(meta)?.campaignId ?? meta.matchId;
     const seats = meta.seats ?? [];
     const owned = ownedSeats(seats, principalId);
-
-    if (usesRosterMembership(meta.seats) && owned.length === 0) {
-      // Mission roster remains authoritative alongside observer-only seats.
-      if (!meta.playerIds.includes(principalId)) return null;
+    // Every admission below answers this record; a GM owns no forces.
+    const member = (
+      participantId: string,
+      forceIds: IMembershipRecord['ownedForceIds'],
+    ): IMembershipRecord => {
       const role = deriveMembershipRole(this.store, meta, principalId);
       return {
         principalId,
@@ -233,12 +234,18 @@ export class MatchSeatMembershipSource implements IMembershipSource {
         campaignId,
         campaignSessionId: meta.matchId,
         matchId: meta.matchId,
-        participantId: principalId,
+        participantId,
         role,
-        ownedForceIds: [],
+        ownedForceIds: role === 'gm' ? [] : forceIds,
         membershipRevision: epoch,
         active: true,
       };
+    };
+
+    if (usesRosterMembership(meta.seats) && owned.length === 0) {
+      // Mission roster remains authoritative alongside observer-only seats.
+      if (!meta.playerIds.includes(principalId)) return null;
+      return member(principalId, []);
     }
 
     if (owned.length === 0) {
@@ -249,25 +256,16 @@ export class MatchSeatMembershipSource implements IMembershipSource {
       // verified principal is a lobby invitee - member with NO owned
       // forces - while the match is in lobby status and a joinable
       // human seat remains open (or they are on the durable roster).
+      // The host stays a member of their lobby without a seat: they may run
+      // the battle as game master, and the launch gives them a watching seat.
       // The moment the match starts, occupancy IS membership.
       const openHumanSeat = seats.some(
         (seat) => seat.kind === 'human' && seat.occupant === null,
       );
       const onRoster = meta.playerIds.includes(principalId);
-      if (meta.status === 'lobby' && (openHumanSeat || onRoster)) {
-        const role = deriveMembershipRole(this.store, meta, principalId);
-        return {
-          principalId,
-          principalKind: 'human',
-          campaignId,
-          campaignSessionId: meta.matchId,
-          matchId: meta.matchId,
-          participantId: principalId,
-          role,
-          ownedForceIds: [],
-          membershipRevision: epoch,
-          active: true,
-        };
+      const isHost = principalId === meta.hostPlayerId;
+      if (meta.status === 'lobby' && (openHumanSeat || onRoster || isHost)) {
+        return member(principalId, []);
       }
       return null;
     }
@@ -276,19 +274,7 @@ export class MatchSeatMembershipSource implements IMembershipSource {
       .map((seat) => seat.slotId);
     const primary = owned[0];
     if (primary === undefined) return null;
-    const role = deriveMembershipRole(this.store, meta, principalId);
-    return {
-      principalId,
-      principalKind: 'human',
-      campaignId,
-      campaignSessionId: meta.matchId,
-      matchId: meta.matchId,
-      participantId: primary.slotId,
-      role,
-      ownedForceIds: role === 'gm' ? [] : playingSlotIds,
-      membershipRevision: epoch,
-      active: true,
-    };
+    return member(primary.slotId, playingSlotIds);
   }
 
   public async currentMembershipRevision(

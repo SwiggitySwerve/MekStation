@@ -153,7 +153,7 @@ export function buildStarmapTravelPreview(
     });
   }
 
-  const { route, closedReason } = companyRoute(
+  const { route, closedReason, commandCircuit } = companyRoute(
     campaign,
     destinationSystem.id,
     rules.maxJumpDistanceLy,
@@ -199,7 +199,7 @@ export function buildStarmapTravelPreview(
   }
   if (jumpCount > rules.maxJumpsPerTravelOrder) {
     projectionBlockedReasons.push(
-      `Route requires ${jumpCount} jumps, above the ${rules.maxJumpsPerTravelOrder}-jump travel-order limit.`,
+      `jump-limit: Route requires ${jumpCount} jumps, above the ${rules.maxJumpsPerTravelOrder}-jump travel-order limit.`,
     );
   }
 
@@ -220,12 +220,12 @@ export function buildStarmapTravelPreview(
       arrivalDate,
       travelFees,
       employerShare,
+      commandCircuit,
       dailyCosts: Money.ZERO,
       projectedFunds: campaign.finances.balance,
       deadlineWarnings: [],
       progressSummary: emptyProgress,
       generatedEvents: [],
-      routeAssumptions: rules.routeAssumptions,
       generatedAt,
     };
   }
@@ -269,12 +269,12 @@ export function buildStarmapTravelPreview(
     arrivalDate,
     travelFees,
     employerShare,
+    commandCircuit,
     dailyCosts,
     projectedFunds: projection.campaign.finances.balance,
     deadlineWarnings,
     progressSummary,
     generatedEvents: projection.events,
-    routeAssumptions: rules.routeAssumptions,
     generatedAt,
   };
 }
@@ -313,7 +313,7 @@ export function departForSystem(
           type: TransactionType.Overhead,
           amount: travelFees,
           date: campaign.currentDate,
-          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
+          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${preview.distanceLy.toFixed(1)} LY)`,
         }),
     updatedAt: generatedAt,
   };
@@ -392,7 +392,6 @@ function buildProgressSummary(
       (event) => event.type === 'repair_completed',
     ).length,
     repairBlockedUnits: units('repair_blocked'),
-    medicalProjection: 'external-roster',
     medicalSummary:
       'Pilots recover during the journey; this estimate does not show it.',
   };
@@ -429,11 +428,6 @@ function blockedPreview(input: {
     deadlineWarnings: [],
     progressSummary: input.progressSummary,
     generatedEvents: [],
-    routeAssumptions: input.rules.routeAssumptions,
     generatedAt: input.generatedAt,
   };
-}
-
-function formatLy(value: number): string {
-  return value.toFixed(1);
 }

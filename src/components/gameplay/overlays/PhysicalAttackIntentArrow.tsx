@@ -32,6 +32,8 @@ import {
 } from '@/components/gameplay/HexMapDisplay/Overlays.tabletopAnchor';
 import { GameSide } from '@/types/gameplay';
 
+import { sideColor } from '../sideLook';
+
 export type PhysicalAttackIntentVariant = 'charge' | 'dfa' | 'push';
 
 export interface PhysicalAttackIntentArrowProps {
@@ -59,8 +61,7 @@ export interface PhysicalAttackIntentArrowProps {
  * Opponent).
  */
 function sideStroke(side: GameSide | undefined): string {
-  if (side === GameSide.Opponent) return '#dc2626';
-  return '#2563eb';
+  return sideColor(side ?? GameSide.Player, '#2563eb', '#dc2626');
 }
 
 /**
@@ -298,5 +299,3 @@ export function PhysicalAttackIntentArrow(
       return <PushGhost {...props} projection={projection} />;
   }
 }
-
-export default PhysicalAttackIntentArrow;

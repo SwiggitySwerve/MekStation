@@ -10,11 +10,18 @@ import type {
 
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { seedGhostTargetsRule } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
+import { seedProbeWoodsRule } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDamage';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
-import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
+import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatCondition';
 import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
+import {
+  searchlightOpening,
+  withSearchlights,
+} from '@/utils/gameplay/searchlights';
+import { seedTorsoLoss, TORSO_LOSS_OPENING } from '@/utils/gameplay/torsoLoss';
 import { seedTurnLimitByDamage } from '@/utils/gameplay/turnLimitOutcome';
 
 import type { ISimulationConfig } from '../core/types';
@@ -44,6 +51,8 @@ export function createRunnerOpening({
   const opening = readBattleOpening({
     config: simulationBattleConfig(config, producerSeed),
     units,
+    ...searchlightOpening(config),
+    ...TORSO_LOSS_OPENING,
     replayFidelityVersion: RECORDED_BATTLE_RELEASE.writer,
     // This log has no PhaseChanged or lock events; the fold must be told.
     directResolution: true,
@@ -63,9 +72,10 @@ export function createRunnerOpening({
   // Play on the verified recorded values, as the GameCreated fold does.
   const state = {
     ...initialState,
+    ...seedTorsoLoss(opening),
     units: withBattleCoreLegDamage(
       withBattleConditions(
-        initialState.units,
+        withSearchlights(initialState.units, opening),
         opening.config.environmentalConditions,
       ),
       opening.config.optionalRules,
@@ -75,6 +85,8 @@ export function createRunnerOpening({
     ...seedRetreatVictory(opening.config.victoryConditions),
     ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
     ...seedEcmLineRule(opening.config.optionalRules),
+    ...seedProbeWoodsRule(opening.config.optionalRules),
+    ...seedGhostTargetsRule(opening.config.optionalRules),
   };
   return { opening, state };
 }

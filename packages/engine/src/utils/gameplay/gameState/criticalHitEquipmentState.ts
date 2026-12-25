@@ -5,6 +5,7 @@ import type {
 
 import { applyDamagedPhysicalEquipmentCritical } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 
+import { withCockpitSeatKilled } from '../crewSeats';
 import {
   artemisFcsKindForComponent,
   isRiscLaserPulseModuleLinkedCritical,
@@ -17,7 +18,7 @@ export function applyCriticalHitEquipmentState(
   return applyDestroyedArtemisFcsState(
     applyGenericEquipmentDestroyedState(
       applyDamagedPhysicalEquipmentCritical(
-        applyJammedWeaponState(unit, payload),
+        withCockpitSeatKilled(applyJammedWeaponState(unit, payload), payload),
         payload,
       ),
       payload,

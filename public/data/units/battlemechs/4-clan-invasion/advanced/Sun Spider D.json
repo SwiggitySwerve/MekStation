@@ -164,5 +164,7 @@
       "Clan Ultra AC/20 Ammo (OMNIPOD)"
     ]
   },
-  "source": "Apocryphal (Videogame)"
+  "source": "Apocryphal (Videogame)",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14
 }

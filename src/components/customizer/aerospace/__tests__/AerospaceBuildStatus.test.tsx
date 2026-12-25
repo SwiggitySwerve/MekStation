@@ -11,9 +11,13 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import { createNewAerospaceStore } from '@/stores/useAerospaceStore';
+import {
+  createAerospaceStore,
+  createNewAerospaceStore,
+} from '@/stores/useAerospaceStore';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
 import { getAerospaceBuildGuidance } from '../aerospaceBuildGuidance';
 import { AerospaceCustomizer } from '../AerospaceCustomizer';
@@ -35,7 +39,7 @@ describe('Aerospace build guidance', () => {
     [
       'VAL-AERO-TONNAGE',
       'structure',
-      '[data-testid="aerospace-tonnage-select"]',
+      '[data-testid="aerospace-tonnage-select"], [data-testid="aerospace-support-tonnage-input"]',
     ],
     [
       'VAL-AERO-THRUST',
@@ -43,7 +47,11 @@ describe('Aerospace build guidance', () => {
       '[data-testid="aerospace-safe-thrust-input"]',
     ],
     ['VAL-AERO-SI', 'structure', '[data-testid="aerospace-si-input"]'],
-    ['VAL-AERO-FUEL', 'structure', '[data-testid="aerospace-fuel-tons-input"]'],
+    [
+      'VAL-AERO-FUEL',
+      'structure',
+      '[data-testid="aerospace-fuel-tons-input"], [data-testid="aerospace-support-fuel-points-input"]',
+    ],
     ['VAL-AERO-ARC-MAX', 'armor', '[data-testid^="aerospace-arc-input-"]'],
     [
       'VAL-AERO-ARMOR-TOTAL',
@@ -65,7 +73,7 @@ describe('Aerospace build guidance', () => {
 
   it('sends an overweight design to the tonnage control', () => {
     const [issue] = getAerospaceBuildGuidance([], 'Overweight by 1.50 t');
-    expect(issue.field?.selector).toBe(
+    expect(issue.field?.selector).toContain(
       '[data-testid="aerospace-tonnage-select"]',
     );
     expect(issue.message).toBe('Overweight by 1.50 t');
@@ -98,4 +106,44 @@ describe('Aerospace build guidance', () => {
     );
     await waitFor(() => expect(armorTonnage).toHaveFocus());
   });
+
+  it.each([
+    ['Structure: Fuel', 'Fuel Points', { fuelPoints: 0 }],
+    ['Structure: Tonnage', 'Fixed-Wing Support Tonnage', { fuelPoints: 5000 }],
+  ])(
+    'takes a support design from %s to the field it names',
+    async (destination, field, change) => {
+      // Rated, so its mass is known and it can be overweight.
+      const store = createAerospaceStore({
+        ...createDefaultAerospaceState({
+          id: 'guided-support-plane',
+          name: 'Guided Support Plane',
+          tonnage: 50,
+          techBase: TechBase.INNER_SPHERE,
+          isFixedWingSupport: true,
+          isConventional: true,
+        }),
+        structuralTechRating: 3,
+        engineTechRating: 3,
+        armorTechRating: 3,
+        usesBarArmor: true,
+        barRating: 6,
+      });
+      render(<AerospaceCustomizer store={store} />);
+      act(() => store.setState(change));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: /Review aerospace checks, \d+ errors?/,
+        }),
+      );
+      const panel = within(screen.getByRole('dialog', { name: /Not Legal/ }));
+      fireEvent.click(
+        panel.getAllByRole('button', { name: `Go to ${destination}` })[0],
+      );
+      const input = await screen.findByRole('spinbutton', {
+        name: new RegExp(`^${field}`),
+      });
+      await waitFor(() => expect(input).toHaveFocus());
+    },
+  );
 });

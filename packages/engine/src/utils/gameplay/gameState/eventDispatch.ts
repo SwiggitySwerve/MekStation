@@ -2,11 +2,14 @@ import {
   GameEventType,
   type IAMSInterceptionPayload,
   type IAmmoConsumedPayload,
+  type IArtilleryFiredPayload,
+  type IHexAttackDeclaredPayload,
   type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
   type IAttacksRevealedPayload,
   type ICriticalHitResolvedPayload,
+  type ILocationBreachedPayload,
   type IDamageAppliedPayload,
   type IDesignatorMarkerAppliedPayload,
   type IEmpMinefieldEffectAppliedPayload,
@@ -33,6 +36,8 @@ import {
   type IObjectiveCapturedPayload,
   type IObjectiveLostPayload,
   type IObjectiveProgressPayload,
+  type IVictoryPointsScoredPayload,
+  type IVictoryProposalChangedPayload,
   type IPhaseChangedPayload,
   type IPhysicalAttackDeclaredPayload,
   type IPhysicalAttackResolvedPayload,
@@ -51,6 +56,7 @@ import {
   type IUnitDestroyedPayload,
   type IUnitEjectedPayload,
   type IUnitFellPayload,
+  type IUnitArrivedPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
   type IUnitStuckPayload,
@@ -69,8 +75,9 @@ import {
 import { applyC3NetworkChosen } from '../c3Network/order';
 import { withImpHits } from '../damage/improvedMagneticPulse';
 import { withTargetHeat } from '../damage/targetHeat';
-import { chargesAfterBlast } from '../demolitionState';
 import { applyCoolingFlawChecked } from '../flawedCooling';
+import { applyGhostTargetRolled } from '../ghostTargetState';
+import { applySearchlightChecked } from '../searchlights';
 import {
   applyAttackDeclared,
   applyAttackLocked,
@@ -82,6 +89,7 @@ import {
   applyPhysicalAttackLocked,
   applyRuntimeMovementStateChanged,
 } from './actionLocking';
+import { applyAircraftCrashed } from './aircraftCrash';
 import {
   applyCriticalHitResolved,
   applyDamageApplied,
@@ -117,17 +125,25 @@ import {
   applyGroundObjectDropped,
   applyGroundObjectPickedUp,
 } from './groundObjects';
+import {
+  applyHexAttackDeclared,
+  applyHexAttackResolved,
+  applyShotsFired,
+} from './hexAttackState';
 import { applyLimbLeftInHex } from './improvisedClubs';
 import {
   applyGameCreated,
   applyGameEnded,
   applyGameStarted,
 } from './lifecycle';
+import { applyLocationBreached } from './locationBreached';
 import { applyMovementInterrupted } from './movementInterrupted';
 import {
   applyObjectiveCaptured,
   applyObjectiveLost,
   applyObjectiveProgress,
+  applyVictoryPointsScored,
+  applyVictoryProposalChanged,
 } from './objectiveReducer';
 import {
   applyInitiativeOrderSet,
@@ -137,6 +153,7 @@ import {
   applyTurnStarted,
 } from './phaseManagement';
 import { applyRadicalHeatSinksChecked } from './radicalHeatSinks';
+import { applyUnitArrived } from './reinforcementState';
 import { applyStealthArmorSwitched } from './stealthArmorState';
 import {
   applyBlueShieldChecked,
@@ -180,52 +197,6 @@ function applyAttackResolvedEdgeSpend(
       },
     },
   };
-}
-
-/** The attacker's fired weapons, one entry per shot the event reports. */
-function applyShotsFired(
-  state: IGameState,
-  {
-    attackerId,
-    weaponId,
-    shotsFired,
-  }: Pick<IAttackResolvedPayload, 'attackerId' | 'weaponId' | 'shotsFired'>,
-): IGameState {
-  const attacker = state.units[attackerId];
-  if (shotsFired === undefined || !attacker) return state;
-
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [attackerId]: {
-        ...attacker,
-        weaponsFiredThisTurn: [
-          ...(attacker.weaponsFiredThisTurn ?? []),
-          ...Array.from({ length: shotsFired }, () => weaponId),
-        ],
-      },
-    },
-  };
-}
-
-/**
- * A shot at a hex marks its weapon fired and spends a charged capacitor; a
- * demolition charge that went off is gone.
- */
-function applyHexAttackResolved(
-  state: IGameState,
-  { attackerId, weaponId, shotsFired, hex }: IHexAttackResolvedPayload,
-): IGameState {
-  return chargesAfterBlast(
-    spendPpcCharge(
-      applyShotsFired(state, { attackerId, weaponId, shotsFired }),
-      attackerId,
-      weaponId,
-    ),
-    weaponId,
-    hex,
-  );
 }
 
 function applyAttackResolved(
@@ -283,7 +254,10 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     ),
   [GameEventType.EquipmentSwitched]: withPayload(applyEquipmentSwitched),
   [GameEventType.BlueShieldChecked]: withPayload(applyBlueShieldChecked),
+  [GameEventType.SearchlightChecked]: withPayload(applySearchlightChecked),
+  [GameEventType.GhostTargetRolled]: withPayload(applyGhostTargetRolled),
   [GameEventType.CoolingFlawChecked]: withPayload(applyCoolingFlawChecked),
+  [GameEventType.AircraftCrashed]: withPayload(applyAircraftCrashed),
   [GameEventType.RadicalHeatSinksChecked]: withPayload(
     applyRadicalHeatSinksChecked,
   ),
@@ -307,10 +281,18 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   ),
   [GameEventType.VTOLCrashCheck]:
     withPayload<IVTOLCrashCheckPayload>(applyVTOLCrashCheck),
-  // The declaration changes nothing: the lock that follows it does.
-  [GameEventType.HexAttackDeclared]: (state) => state,
+  // Kept for the turn: what melee the unit has left reads it (physicalTiming).
+  [GameEventType.HexAttackDeclared]: (state, event) =>
+    applyHexAttackDeclared(
+      { ...state, turnEvents: [...state.turnEvents, event] },
+      event.payload as IHexAttackDeclaredPayload,
+    ),
   [GameEventType.HexAttackResolved]: withPayload<IHexAttackResolvedPayload>(
     applyHexAttackResolved,
+  ),
+  [GameEventType.ArtilleryFired]: withPayload<IArtilleryFiredPayload>(
+    (state, { attackerId, weaponId }) =>
+      applyShotsFired(state, { attackerId, weaponId, shotsFired: 1 }),
   ),
   [GameEventType.HeatGenerated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.HeatDissipated]: withPayload<IHeatPayload>(applyHeatChange),
@@ -361,6 +343,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.RetreatTriggered]: withPayload<IRetreatTriggeredPayload>(
     applyRetreatTriggered,
   ),
+  [GameEventType.UnitArrived]:
+    withPayload<IUnitArrivedPayload>(applyUnitArrived),
   [GameEventType.UnitRetreated]:
     withPayload<IUnitRetreatedPayload>(applyUnitRetreated),
   [GameEventType.UnitEjected]:
@@ -382,6 +366,14 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.ObjectiveProgress]: withPayload<IObjectiveProgressPayload>(
     applyObjectiveProgress,
   ),
+  [GameEventType.LocationBreached]: withPayload<ILocationBreachedPayload>(
+    applyLocationBreached,
+  ),
+  [GameEventType.VictoryPointsScored]: withPayload<IVictoryPointsScoredPayload>(
+    applyVictoryPointsScored,
+  ),
+  [GameEventType.VictoryProposalChanged]:
+    withPayload<IVictoryProposalChangedPayload>(applyVictoryProposalChanged),
   [GameEventType.TerrainChanged]:
     withPayload<ITerrainChangedPayload>(applyTerrainChanged),
   [GameEventType.MinefieldChanged]: withPayload<IMinefieldChangedPayload>(
@@ -403,6 +395,7 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.AmmoExplosion]: noStateChange,
   [GameEventType.ForcedWithdrawalTriggered]: noStateChange,
   [GameEventType.UnitControlChanged]: applyUnitControlChanged,
+  [GameEventType.UnitRevealed]: noStateChange,
   [GameEventType.GmCorrectionApplied]: applyGmCorrectionApplied,
 };
 

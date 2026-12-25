@@ -8,6 +8,7 @@ import type {
   IPhysicalDisplacement,
 } from './GameSessionAttackEvents';
 import type { MovementAnimationMode } from './GameSessionCoreTypes';
+import type { IBombLoad } from './GameSessionHexAttackEvents';
 import type {
   Facing,
   IHexCoordinate,
@@ -16,6 +17,28 @@ import type {
 } from './HexGridInterfaces';
 
 export type StandUpMode = 'normal' | 'careful';
+
+/** The part of a move only an aircraft in flight has. */
+export interface IFlownMove {
+  /** Velocity and altitude at the end of the move. */
+  readonly velocity: number;
+  readonly altitude: number;
+  /** The facing with which each hex of the move's `path` was left. */
+  readonly facings: readonly Facing[];
+  /** Hexes flown straight since the last turn, over earlier rounds as well. */
+  readonly straightHexes: number;
+  /** The most thrust spent without entering a new hex. */
+  readonly thrustInOneHex: number;
+  readonly overThrust?: true;
+  /** Fuel burnt, in a battle where fuel counts. */
+  readonly fuel?: number;
+  /** It flew over the edge: to come back, or for good. */
+  readonly exit?: 'return' | 'for-good';
+  /** It came back onto the map at `from`. */
+  readonly entered?: true;
+  /** The bombs it was loaded with, on its first flight only. */
+  readonly bombs?: IBombLoad;
+}
 
 /**
  * Movement declared event payload.
@@ -57,6 +80,8 @@ export interface IMovementDeclaredPayload {
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turned in its hex and stayed prone. */
+  readonly stayProne?: true;
   readonly hullDownExitAttempt?: boolean;
   /**
    * A later order of a turn whose move a fall ended: `mpUsed` and `hexesMoved`
@@ -103,6 +128,8 @@ export interface IMovementDeclaredPayload {
    * compat. Discriminated union keyed on `kind`.
    */
   readonly steps?: readonly IMovementStep[];
+  /** Set when an aircraft flew this move. */
+  readonly flight?: IFlownMove;
 }
 
 /**
@@ -111,7 +138,8 @@ export interface IMovementDeclaredPayload {
  */
 export interface IMovementInterruptedPayload {
   readonly unitId: string;
-  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down';
+  /** 'backing': a vehicle failed to back over a level and stayed put. */
+  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down' | 'backing';
   /** Where the unit is now. */
   readonly at: IHexCoordinate;
   readonly facing: Facing;
@@ -282,6 +310,9 @@ export const UNIT_ORDERS = [
   'eccm',
   'ecm-eccm',
   'ecm-off',
+  'ghost-targets',
+  'ecm-ghost',
+  'eccm-ghost',
   'shut-down',
   'start-up',
   'dodge',
@@ -289,6 +320,7 @@ export const UNIT_ORDERS = [
   'target-short',
   'clear-jam',
   'detonate',
+  'detonate-half',
   'lay-charges',
   'set-charges',
   'detonate-charges',
@@ -297,9 +329,25 @@ export const UNIT_ORDERS = [
 /**
  * An ECM suite's mode, the reactor's manual switch, a dodge, what Variable Range
  * Targeting is set to, clearing jammed Rotary autocannons, setting off
- * suicide implants, or laying, setting and exploding demolition charges.
+ * the suicide implants of a unit or of half its troopers, or laying, setting and exploding demolition charges.
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
+
+/** Orders recorded as a changed movement state, not as an order given. */
+export const MOVEMENT_STATE_ORDERS = [
+  'mek-mode',
+  'airmek-mode',
+  'fighter-mode',
+  'vehicle-mode',
+] as const;
+
+export type MovementStateOrder = (typeof MOVEMENT_STATE_ORDERS)[number];
+
+export function isMovementStateOrder(
+  order: string,
+): order is MovementStateOrder {
+  return MOVEMENT_STATE_ORDERS.some((each) => each === order);
+}
 
 export interface IUnitOrderGivenPayload {
   readonly unitId: string;
@@ -402,6 +450,7 @@ export interface IRuntimeMovementStateChangedPayload {
   readonly lamAirMekLandingControlModifier?: number;
   readonly lamAirMekLandingControlModifierDetails?: readonly string[];
   readonly lamAirMekLandingControlFallHeight?: number;
+  /** `infantryMounted` and its height: only in battles recorded while riders could dismount. */
   readonly infantryMounted?: boolean | null;
   readonly infantryMountHeight?: number | null;
 }

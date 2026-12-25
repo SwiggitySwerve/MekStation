@@ -34,19 +34,13 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { type IPilot, PilotStatus, PilotType } from '@/types/pilot';
 
-jest.mock('@/lib/campaign/maxState/unitMaxStateResolver', () => {
-  const actual = jest.requireActual<
-    typeof import('@/lib/campaign/maxState/unitMaxStateResolver')
-  >('@/lib/campaign/maxState/unitMaxStateResolver');
-  return {
-    ...actual,
-    readUnitDesign: jest.fn(async () => ({
-      chassis: 'Locust',
-      variant: 'LCT-1V',
-      tonnage: 20,
-    })),
-  };
-});
+jest.mock('@/lib/campaign/maxState/readUnitDesign', () => ({
+  readUnitDesign: jest.fn(async () => ({
+    chassis: 'Locust',
+    variant: 'LCT-1V',
+    tonnage: 20,
+  })),
+}));
 
 jest.mock('@/lib/campaign/processors/postBattleProcessor.helpers', () => {
   const actual = jest.requireActual<
@@ -152,7 +146,7 @@ describe('PostBattleReviewPage — Return to Campaign CTA', () => {
     fireEvent.click(screen.getByTestId('apply-outcome-cta'));
 
     expect(store.getState().reviewReady('match-001')).toBe(false);
-    expect(store.getState().getReviewedAt('match-001')).not.toBeNull();
+    expect(store.getState().reviewedBattleIds['match-001']).toBeDefined();
     expect(store.getState().getPendingOutcomeCount()).toBe(0);
   });
 });

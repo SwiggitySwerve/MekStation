@@ -107,7 +107,7 @@ it('classifies official ammo rows without compatible weapon refs as explicit gap
   });
   expect(countBy(gapClasses)).toEqual(
     withAddedAmmoCounts({
-      'battlemech-ammo-missing-compatible-weapon-refs': 7,
+      'battlemech-ammo-missing-compatible-weapon-refs': 9,
       'duplicate-runtime-id': 8,
       'experimental-empty-compatible-row': 38,
       'non-battlemech-battle-armor': 17,

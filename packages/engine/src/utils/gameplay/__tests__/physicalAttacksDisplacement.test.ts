@@ -42,13 +42,17 @@ describe('physicalAttacks/displacement', () => {
     it('returns false for occupied hexes (different unit)', () => {
       let grid = createHexGrid({ radius: 2 });
       grid = placeUnit(grid, { q: 0, r: 0 }, 'unit-a');
-      expect(isValidDisplacement(grid, { q: 0, r: 0 }, 'unit-b')).toBe(false);
+      expect(
+        isValidDisplacement(grid, { q: 0, r: 0 }, { excludeUnitId: 'unit-b' }),
+      ).toBe(false);
     });
 
     it('returns true when the occupying unit is the one being displaced', () => {
       let grid = createHexGrid({ radius: 2 });
       grid = placeUnit(grid, { q: 0, r: 0 }, 'unit-a');
-      expect(isValidDisplacement(grid, { q: 0, r: 0 }, 'unit-a')).toBe(true);
+      expect(
+        isValidDisplacement(grid, { q: 0, r: 0 }, { excludeUnitId: 'unit-a' }),
+      ).toBe(true);
     });
 
     it('rejects BattleMech displacement climbs above the source-backed elevation cap', () => {

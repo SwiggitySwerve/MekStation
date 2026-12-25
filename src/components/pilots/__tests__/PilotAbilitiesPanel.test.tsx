@@ -91,8 +91,6 @@ function makePilot(args?: {
       defeats: 0,
       draws: 0,
       totalKills: 0,
-      killRecords: [],
-      missionHistory: [],
       xp: args?.xp ?? 0,
       totalXpEarned: args?.xp ?? 0,
       rank: 'MechWarrior',
@@ -238,9 +236,9 @@ describe('PilotAbilitiesPanel', () => {
 
   it.each([
     [
-      'golden_goose',
-      'Golden Goose',
-      'No effect in battle yet: the game has no bombing.',
+      'hvy_lifter',
+      'Heavy Lifter',
+      'No effect in battle yet: the game has no lifting or carrying of objects.',
     ],
     [
       'marksman',

@@ -9,6 +9,8 @@ import React from 'react';
 import type { IQuickGameScenarioConfig } from '@/types/quickgame';
 
 import { ScenarioGenerator } from '@/components/gameplay/ScenarioGenerator';
+import { enemyFactionsForEra } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { quickGameScenarioRequest } from '@/lib/quick-game/quickGameOpponent';
 import { scenarioGenerator } from '@/services/generators';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
@@ -33,6 +35,7 @@ const factionSelect = () =>
   screen.getByRole('combobox', { name: 'Enemy Faction' });
 const factions = () =>
   Array.from(factionSelect().querySelectorAll('option'), (o) => o.textContent);
+const offered = (era: Era) => enemyFactionsForEra(era).map((o) => o.label);
 
 function start(config: Partial<IQuickGameScenarioConfig> = {}): void {
   const store = useQuickGameStore.getState();
@@ -86,6 +89,10 @@ async function openSaved(enemyFaction: string | undefined): Promise<void> {
   expect(game().scenarioConfig.era).toBeUndefined();
 }
 
+const idle = () =>
+  waitFor(() => expect(useQuickGameStore.getState().isLoading).toBe(false));
+
+beforeAll(loadFactionForces);
 afterEach(() => act(() => useQuickGameStore.getState().clearGame()));
 
 it('starts a new game in the Late Succession Wars with its factions', () => {
@@ -95,22 +102,18 @@ it('starts a new game in the Late Succession Wars with its factions', () => {
   start();
   render(<ScenarioConfigStep />);
   expect(eraSelect()).toHaveValue(Era.LATE_SUCCESSION_WARS);
-  expect(factions()).toEqual([
-    'Lyran Commonwealth',
-    'Draconis Combine',
-    'Pirates',
-  ]);
+  expect(factions()).toEqual(offered(Era.LATE_SUCCESSION_WARS));
 });
 
-it('offers only eras and factions that have a unit list', async () => {
+it('offers the eras the faction forces reach, each with its factions', async () => {
   start();
   render(<ScenarioConfigStep />);
   const eras = Array.from(
     eraSelect().querySelectorAll('option'),
     (o) => o.value,
   );
-  // Pirates' newest machine dates from 2819, so no list reaches further back.
   expect(eras).toEqual([
+    Era.STAR_LEAGUE,
     Era.EARLY_SUCCESSION_WARS,
     Era.LATE_SUCCESSION_WARS,
     Era.RENAISSANCE,
@@ -123,25 +126,31 @@ it('offers only eras and factions that have a unit list', async () => {
     Era.IL_CLAN,
   ]);
   await userEvent.selectOptions(eraSelect(), Era.CLAN_INVASION);
-  expect(factions()).toEqual(['Federated Suns', 'Clan Wolf', 'Pirates']);
+  expect(factions()).toEqual(offered(Era.CLAN_INVASION));
+  expect(factions()).toContain('Ghost Bear Dominion');
 });
 
-it('moves to a faction with a list when the era changes, and shows it', async () => {
+it('keeps a faction the new era has, and moves to Pirates from one it lacks', async () => {
   start();
   render(<ScenarioConfigStep />);
-  await userEvent.selectOptions(factionSelect(), 'LC');
+  await userEvent.selectOptions(factionSelect(), 'LA');
   await userEvent.selectOptions(eraSelect(), Era.CLAN_INVASION);
+  expect(factionSelect()).toHaveValue('LA');
+  expect(factionSelect()).toHaveDisplayValue('Lyran Alliance');
+  await userEvent.selectOptions(factionSelect(), 'WOB');
+  await userEvent.selectOptions(eraSelect(), Era.RENAISSANCE);
   expect(factionSelect()).toHaveValue('PIR');
   expect(game().scenarioConfig).toMatchObject({
-    era: Era.CLAN_INVASION,
+    era: Era.RENAISSANCE,
     enemyFaction: 'PIR',
   });
 });
 
 it.each([
   ['DC', Era.LATE_SUCCESSION_WARS],
-  ['LC', Era.LATE_SUCCESSION_WARS],
+  ['LA', Era.LATE_SUCCESSION_WARS],
   ['PIR', Era.EARLY_SUCCESSION_WARS],
+  ['CS', Era.RENAISSANCE],
   ['CW', Era.CLAN_INVASION],
   ['FS', Era.CLAN_INVASION],
 ])('draws no machine newer than the era for %s', (enemyFaction, era) => {
@@ -153,27 +162,24 @@ it.each([
 });
 
 it.each([
-  [undefined, Era.LATE_SUCCESSION_WARS, 'Pirates'],
-  ['DC', Era.LATE_SUCCESSION_WARS, 'Draconis Combine'],
-  ['CW', Era.CLAN_INVASION, 'Clan Wolf'],
+  [undefined, 'PIR', 'Pirates'],
+  ['DC', 'DC', 'Draconis Combine'],
+  ['LC', 'LA', 'Lyran Commonwealth'],
+  ['CW', 'CW', 'Clan Wolf'],
 ])(
-  'fields an old saved game with faction %s from the same whole list',
-  async (enemyFaction, era, name) => {
+  'shows and fights the opponent of an old saved game with faction %s',
+  async (enemyFaction, code, name) => {
     await openSaved(enemyFaction);
-    for (const seed of SEEDS) {
-      const request = quickGameScenarioRequest(game(), seed);
-      // What was asked before the setup had an era.
-      const before = {
-        ...request,
-        era: Era.LATE_SUCCESSION_WARS,
-        year: undefined,
-      };
-      expect(scenarioGenerator.generate(request).opFor.units).toEqual(
-        scenarioGenerator.generate(before).opFor.units,
-      );
-    }
+    const { opFor } = scenarioGenerator.generate(
+      quickGameScenarioRequest(game(), 1),
+    );
+    expect(opFor.metadata).toMatchObject({
+      faction: code,
+      era: Era.RENAISSANCE,
+    });
+    expect(opFor.units.length).toBeGreaterThan(0);
     render(<ScenarioConfigStep />);
-    expect(eraSelect()).toHaveValue(era);
+    expect(eraSelect()).toHaveValue(Era.RENAISSANCE);
     expect(factionSelect()).toHaveDisplayValue(name);
   },
 );
@@ -189,6 +195,7 @@ it('keeps the era through review and another opponent', async () => {
   await userEvent.click(
     screen.getByRole('button', { name: 'Another Opponent' }),
   );
+  await idle();
   expect(game().scenarioConfig.era).toBe(Era.CLAN_INVASION);
   expect(game().scenario!.opFor.metadata).toMatchObject({
     faction: 'CW',
@@ -204,12 +211,8 @@ it('offers the encounter generator the same eras and factions', async () => {
       onGenerate={jest.fn()}
     />,
   );
-  await userEvent.selectOptions(factionSelect(), 'CW');
+  await userEvent.selectOptions(factionSelect(), 'WOB');
   await userEvent.selectOptions(eraSelect(), Era.LATE_SUCCESSION_WARS);
   expect(factionSelect()).toHaveValue('PIR');
-  expect(factions()).toEqual([
-    'Lyran Commonwealth',
-    'Draconis Combine',
-    'Pirates',
-  ]);
+  expect(factions()).toEqual(offered(Era.LATE_SUCCESSION_WARS));
 });

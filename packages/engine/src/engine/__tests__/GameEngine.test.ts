@@ -7,11 +7,10 @@ import type {
 
 import { expectNoMekStacking } from '@/__tests__/helpers/mekMovementAssertions';
 import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
-import { Faction } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import {
   calculateGameOutcome,
   calculateCombatStats,
-  calculateOutcomeFromEvents,
   type IGameOutcome,
 } from '@/lib/battle-session/GameOutcomeCalculator';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
@@ -51,6 +50,7 @@ import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { endGame } from '@/utils/gameplay/gameSession';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { deriveState } from '@/utils/gameplay/gameState';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { IAdaptedUnit } from '../types';
@@ -219,7 +219,16 @@ function runOriginalShortRangeGame(seed: number, mapRadius: number) {
       throw new Error('Expected a structured engine opening');
     expect(input.config).not.toHaveProperty('houseRules');
     expect(input.config.seed).toBe(seed);
-    return historicalBattleOpening(input.gameId, input.config, input.units);
+    const opening = historicalBattleOpening(
+      input.gameId,
+      input.config,
+      input.units,
+    );
+    // Both battles count melee damage alike, so both owe the same rolls.
+    return {
+      ...opening,
+      payload: { ...opening.payload, meleeDamageOnce: true },
+    } as typeof opening;
   });
   return runShortRangeGame(seed, mapRadius, 'center_torso');
 }
@@ -261,6 +270,8 @@ function getGameEndedPayload(session: {
   if (!ended) throw new Error('Expected GameEnded event');
   return ended.payload as IGameEndedPayload;
 }
+
+beforeAll(loadFactionForces);
 
 describe('GameEngine', () => {
   describe('constructor', () => {
@@ -459,7 +470,6 @@ describe('GameEngine', () => {
       ['elimination', 'destruction'],
       ['mutual_destruction', 'destruction'],
       ['aborted', 'destruction'],
-      ['timeout', 'destruction'],
     ])('preserves the existing %s -> %s reason mapping', (reason, mapped) => {
       const actual = jest.requireActual<
         typeof import('@/lib/battle-session/GameOutcomeCalculator')
@@ -553,6 +563,7 @@ describe('GameEngine', () => {
         expect(current.events[0].payload).toEqual({
           ...historical,
           replayFidelityVersion: 3,
+          wholeTorsoLoss: true,
           config: { ...historical.config, houseRules: STANDALONE_HOUSE_RULES },
         });
         const facts = (log: typeof session.events) =>
@@ -580,6 +591,10 @@ describe('GameEngine', () => {
             payload,
           }),
         );
+        // The recordings are older than this field.
+        const { meleeDamageOnce: _, ...recordedOpening } = events[0]
+          .payload as IGameCreatedPayload;
+        events[0].payload = recordedOpening;
         expectNoMekStacking(session.events);
         const declarations = events.filter(
           ({ type }) =>
@@ -642,7 +657,7 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'b1d9c224ec38a34e32145d9badab538622daf6c0df54e657c0c51768c6607ff3'
+            ? 'b02f2c5dfc8e30111683d756fd742bfb70fb554c8f1a6653307bda840a511c3a'
             : '27fc5acfda825ab36407bf1a7553175225ce64c3412313166f7cbb67de017db6',
         );
         const actual = {
@@ -671,20 +686,22 @@ describe('GameEngine', () => {
         // Both again: each try to stand up adds one heat (TWRulesHeat.java:52).
         // Seed 42 again: no punch at a prone 'Mech on the same level
         // (PunchAttackAction.java:171-183).
+        // Seed 42 again: a kick at a prone 'Mech lands anywhere on it
+        // (KickAttackAction.java:338-350).
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 55,
+              declarations: 48,
               events:
-                '96fa1d1fac5c0cc5889cae37d624fd9cc9b5f89107ee4bb7266ba786fa8c8f91',
+                '1ac50443215d25c83cf8a09045d95a19893b32756b5722544d2d4e0551577e44',
               outcome: {
-                winner: 'player',
+                winner: 'opponent',
                 reason: 'destruction',
-                turns: 20,
+                turns: 18,
               },
               units:
-                '86f2be23af80240b3102afe99852089e90ab665b2b904b80b3669ec14e265128',
+                'b5d7620e13eaab6d6a9b641f9e847bcb1bbea56f4e9140a342048251080b8fb7',
             },
             '111': {
               seed: 111,
@@ -819,7 +836,7 @@ describe('GameEngine', () => {
         playerUnitCount: 1,
         scenarioType: ScenarioObjectiveType.Destroy,
         biome: BiomeType.Desert,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.LATE_SUCCESSION_WARS,
         difficulty: 1,
         maxModifiers: 0,
@@ -1138,13 +1155,13 @@ describe('GameEngine', () => {
           reason: 'concede',
         });
         expect(
-          calculateOutcomeFromEvents(
-            completed.id,
-            completed.events,
-            completed.config,
-            completed.createdAt,
-            completed.updatedAt,
-          ),
+          calculateGameOutcome({
+            state: deriveState(completed.id, completed.events),
+            events: completed.events,
+            config: completed.config,
+            startedAt: completed.createdAt,
+            endedAt: completed.updatedAt,
+          }),
         ).toMatchObject({ winner, reason: 'concede' });
       },
     );
@@ -1163,13 +1180,13 @@ describe('GameEngine', () => {
 
     it('preserves a public explicit draw by concession after event rehydration', () => {
       const completed = endGame(interactive.getSession(), 'draw', 'concede');
-      const result = calculateOutcomeFromEvents(
-        completed.id,
-        completed.events,
-        completed.config,
-        completed.createdAt,
-        completed.updatedAt,
-      );
+      const result = calculateGameOutcome({
+        state: deriveState(completed.id, completed.events),
+        events: completed.events,
+        config: completed.config,
+        startedAt: completed.createdAt,
+        endedAt: completed.updatedAt,
+      });
       expect(result).toMatchObject({
         winner: 'draw',
         reason: 'concede',

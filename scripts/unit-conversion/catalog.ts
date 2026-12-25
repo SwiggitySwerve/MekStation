@@ -117,7 +117,6 @@ const EXTRA_INDEX_FIELD: ReadonlyMap<string, string> = new Map([
   ['Small Craft', 'subType'],
   ['Support Vehicle', 'motionType'],
   ['BattleArmor', 'weightClass'],
-  ['Battle Armor', 'weightClass'],
 ]);
 
 function indexEntry(
@@ -133,6 +132,7 @@ function indexEntry(
     id: unit.id,
     chassis: unit.chassis,
     model: unit.model,
+    ...(unit.clanName ? { clanName: unit.clanName } : {}),
     ...(hasUnitType ? { unitType: unit.unitType } : {}),
     ...(extra === undefined ? {} : { [extra]: unit[extra] }),
     tonnage,

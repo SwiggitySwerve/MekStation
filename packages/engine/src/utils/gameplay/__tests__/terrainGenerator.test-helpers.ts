@@ -1,4 +1,5 @@
 import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
+import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   generateTerrain,
   generateTerrainMap,
@@ -611,6 +612,34 @@ it('produces grouped Building footprints and an edge-reaching Road run', () => {
   expect(touchesLeftRight || touchesTopBottom).toBe(true);
 });
 
+it('lays a road without a gap', () => {
+  const size = 20;
+  for (let seed = 1; seed <= 20; seed++) {
+    const road = generateTerrain({
+      width: size,
+      height: size,
+      biome: 'temperate',
+      seed,
+      presetFeatures: [
+        { type: TerrainType.Road, density: 0.01, clusterSize: 1 },
+      ],
+    })
+      .filter((hex) => hex.features[0].type === TerrainType.Road)
+      .map((hex) => hex.coordinate);
+    const [start, ...rest] = road;
+    const reached = [start];
+    const left = new Set(rest);
+    for (const from of reached) {
+      for (const hex of left) {
+        if (hexDistance(from, hex) !== 1) continue;
+        left.delete(hex);
+        reached.push(hex);
+      }
+    }
+    expect({ seed, cutOff: left.size }).toEqual({ seed, cutOff: 0 });
+  }
+});
+
 // Scenario: Pavement surrounds buildings
 it('paves natural hexes orthogonally adjacent to buildings', () => {
   const width = 24;
@@ -880,4 +909,34 @@ describe('BIOME_WEIGHTS', () => {
       expect(sum).toBeCloseTo(1.0, 2);
     }
   });
+});
+
+describe('buildings of the urban base terrain', () => {
+  it.each([
+    ['without a preset', undefined],
+    [
+      'with a preset',
+      [{ type: TerrainType.Building, density: 0.1, clusterSize: 1 }],
+    ],
+  ])(
+    'stand a level high and have a construction factor, %s',
+    (_name, presetFeatures) => {
+      const buildings = generateTerrain({
+        width: 15,
+        height: 15,
+        biome: 'urban',
+        seed: 7,
+        ...(presetFeatures && { presetFeatures }),
+      })
+        .flatMap((hex) => hex.features)
+        .filter((feature) => feature.type === TerrainType.Building);
+
+      expect(buildings.length).toBeGreaterThan(20);
+      for (const building of buildings) {
+        expect(building.level).toBe(1);
+        expect(building.buildingId).toMatch(/^building-/);
+        expect(building.constructionFactor).toBeGreaterThanOrEqual(10);
+      }
+    },
+  );
 });

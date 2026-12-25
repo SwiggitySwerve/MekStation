@@ -1,3 +1,4 @@
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IContract } from '@/types/campaign/Mission';
 /**
  * Use the contract market's own terms. Publishing the same selection twice
@@ -9,32 +10,44 @@ import type { ISoloOffer } from '@/types/campaign/SoloOperations';
 import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 import { hashState } from '@/utils/events/hashUtils';
 
+import type { IContractCrew } from '../contracts/contractBase';
+
 import { generateAtBContracts } from '../contractMarket';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import { deserializeCampaignBody } from '../persistence/serializeCampaign';
 import { resolveSalvagePercent } from '../salvage/salvageEngine.allocation';
 import { createDailyRandom } from '../utils/campaignRng';
 
+/**
+ * The desk's offers: three rolled for this round, then the follow-up the last
+ * mission led to, if there is one.
+ */
 export function soloContracts(
   body: SerializedCampaignBody,
+  pilots: IContractCrew['pilots'],
 ): readonly IContract[] {
   const campaign = deserializeCampaignBody(body);
   const round = body.rosterProjection?.missionCount ?? 0;
   const stream = 'solo-contracts:' + round;
   const random = createDailyRandom(campaign, campaign.currentDate, stream);
-  return generateAtBContracts(
+  const last = body.rosterProjection?.missions.at(-1)?.id;
+  const { contractMarket }: ICampaignWithCommand = campaign;
+  const followUps = (contractMarket?.offers ?? []).filter(
+    ({ followUpOf }) => followUpOf !== undefined && followUpOf === last,
+  );
+  const rolled = generateAtBContracts(
     campaign,
     3,
     undefined,
     undefined,
     random,
     String,
-    // The server has no pilot vault: each entry's own record sets its pay.
+    // The same crew the contract market page counts: roster and vault.
     {
       entries: (body.rosterProjection?.pilots ?? []).map(
         deserializeRosterEntry,
       ),
-      pilots: new Map(),
+      pilots,
     },
   ).map((contract) => ({
     ...contract,
@@ -49,6 +62,7 @@ export function soloContracts(
         describeSoloOffer(contract),
       ]).slice(0, 32),
   }));
+  return [...rolled, ...followUps];
 }
 export function describeSoloOffer(contract: IContract): ISoloOffer {
   const terms = contract.paymentTerms;
@@ -62,5 +76,6 @@ export function describeSoloOffer(contract: IContract): ISoloOffer {
     victory: calculateTotalPayout(terms, 'success').amount,
     draw: calculateTotalPayout(terms, 'partial').amount,
     defeat: calculateTotalPayout(terms, 'failure').amount,
+    ...(contract.followUpOf !== undefined && { followUp: true }),
   };
 }

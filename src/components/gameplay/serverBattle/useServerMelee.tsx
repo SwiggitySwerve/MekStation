@@ -14,7 +14,6 @@ import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain'
 
 import type { PhysicalAttackIntent } from '../PhysicalAttackPanel';
 
-import { EMPTY_DAMAGE } from '../PhysicalAttackPanel.helpers';
 import {
   buildMeleeTargets,
   buildPhysicalAttackForecastInput,
@@ -119,7 +118,6 @@ export function useServerMelee({
       physicalGrid: createRecoveredGridFromSession(session),
       attackerWeapons: weapons,
       attackerJumpMP,
-      emptyDamage: EMPTY_DAMAGE,
     });
     if (!input) return null;
     const grip = (next: Partial<IMeleeDraft>) =>
@@ -127,6 +125,7 @@ export function useServerMelee({
     return (
       <PhysicalAttackPreview
         attackInput={input}
+        limb={option.limb}
         targetName={forecastTargetName(targets, id)}
         onDeclare={() => {
           if (available)
@@ -136,7 +135,7 @@ export function useServerMelee({
             });
         }}
         onClose={() => grip({})}
-        showZweihanderToggle
+        showZweihanderToggle={option.limb !== 'bothArms'}
         zweihanderTwoHanded={twoHanded}
         onZweihanderTwoHandedChange={(next) =>
           grip({ preview: rowKey(option), twoHanded: next })
@@ -181,6 +180,7 @@ export function useServerMelee({
                 showZweihanderToggleFor(
                   option.attackType,
                   selected.state.abilities,
+                  option.limb,
                 )
               )
                 setDraft({ key, targetId, preview: rowKey(option) });

@@ -11,6 +11,10 @@ import type {
 
 import { soloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { representativeUnitByRef } from '@/lib/campaign/wizard/representativeUnits';
+import {
+  battleMissionNamed,
+  BATTLE_MISSIONS,
+} from '@/lib/quick-game/quickGameScenarios';
 import { TerrainPreset } from '@/types/encounter';
 import {
   battleRadiusSchema,
@@ -91,6 +95,30 @@ export interface ISoloDeploymentDraft {
   readonly opponentRef: string;
   /** A Minefields select value; empty is None. */
   readonly minefields?: string;
+  /** A mission's name; empty is Destroy All Enemies. */
+  readonly objective?: string;
+}
+
+const DESTROY_ALL = 'Destroy All Enemies';
+
+export const OBJECTIVE_OPTIONS = [
+  { value: '', label: DESTROY_ALL },
+  ...BATTLE_MISSIONS.map(({ label }) => ({ value: label, label })),
+];
+
+const missionOf = (objective: string | undefined) =>
+  BATTLE_MISSIONS.find(({ label }) => label === objective);
+
+/** How the chosen objective is won. */
+export function objectiveSummary(objective: string): string {
+  return (
+    missionOf(objective)?.summary ??
+    'The last side with a unit on the field wins.'
+  );
+}
+
+export function objectiveLabel(mission: SoloOperation['mission']): string {
+  return battleMissionNamed(mission)?.label ?? DESTROY_ALL;
 }
 
 export function radiusError(text: string): string | undefined {
@@ -131,6 +159,7 @@ export function prepareInput(
   )
     return undefined;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
+  const mission = missionOf(draft.objective)?.mission;
   return {
     offerId: draft.offerId,
     forceId: draft.forceId,
@@ -140,5 +169,6 @@ export function prepareInput(
     turnLimit: Number(draft.turnLimit),
     ...(draft.opponentRef ? { opponentRef: draft.opponentRef } : {}),
     ...(minefields ? { minefields } : {}),
+    ...(mission ? { mission } : {}),
   };
 }

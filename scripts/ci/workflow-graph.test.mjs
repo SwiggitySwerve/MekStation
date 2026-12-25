@@ -68,9 +68,17 @@ test('typical event census retains omitted, synchronize, ready and mixed types; 
 });
 
 const DRAFT_HELD = {
-  e2e: "needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
+  'engine-tests':
+    "needs.detect-changes.outputs.engine == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
+  'server-tests':
+    "needs.detect-changes.outputs.server == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
+  'web-tests':
+    "needs.detect-changes.outputs.web == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
+  'catalog-and-model-tests':
+    "needs.detect-changes.outputs.suites == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
+  e2e: "needs.detect-changes.outputs.browser == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
   'simulation-checks':
-    "needs.detect-changes.outputs.code == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
+    "needs.detect-changes.outputs.simulation == 'true' && needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
   'web-build':
     "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'build-test':
@@ -79,7 +87,7 @@ const DRAFT_HELD = {
     "!cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true' && (needs.build-test.result == 'cancelled' || needs.build-test.result == 'abandoned')",
 };
 
-test('drafts hold E2E, Sim/Pack and Build Test until ready; the ready transition runs the full set', () => {
+test('drafts hold every test and build job until ready; the ready transition runs the full set', () => {
   const workflow = readWorkflow(root);
   assert.deepEqual(workflow.on.pull_request.types, [
     'opened',
@@ -95,19 +103,18 @@ test('drafts hold E2E, Sim/Pack and Build Test until ready; the ready transition
   );
   for (const [id, job] of Object.entries(workflow.jobs)) {
     if (id in DRAFT_HELD) assert.equal(job.if, DRAFT_HELD[id], id);
-    else
-      assert.doesNotMatch(
-        job.if ?? '',
-        /draft|ready|pull_request/,
-        `${id} must run on drafts`,
-      );
     for (const step of job.steps ?? [])
-      assert.doesNotMatch(
-        step.if ?? '',
-        /draft|ready_for_review|outputs\.ready\b/,
-        `${id}/${step.name}`,
-      );
+      if (step.name !== 'Record the tested code')
+        assert.doesNotMatch(
+          step.if ?? '',
+          /draft|ready_for_review|outputs\.ready\b/,
+          `${id}/${step.name}`,
+        );
   }
+  assert.deepEqual(
+    Object.keys(workflow.jobs).filter((id) => !(id in DRAFT_HELD)),
+    ['detect-changes', 'static-checks', 'lint-and-test'],
+  );
   for (const id of ['detect-changes', 'static-checks'])
     assert.equal(workflow.jobs[id].if, undefined, id);
   const gates = JSON.parse(
@@ -124,7 +131,9 @@ test('drafts hold E2E, Sim/Pack and Build Test until ready; the ready transition
     "${{ github.event_name == 'pull_request' && github.event.pull_request.draft && 'Draft checks (mark ready to run the rest)' || 'Lint and Test' }}",
   );
   assert.equal(
-    workflow.jobs['lint-and-test'].steps.at(-1).env.CHECK_NAME,
+    workflow.jobs['lint-and-test'].steps.find(
+      (step) => step.run === 'node scripts/ci/required-check.mjs',
+    ).env.CHECK_NAME,
     workflow.jobs['lint-and-test'].name,
   );
   assert.equal(GUARDED, AGGREGATOR);
@@ -148,11 +157,21 @@ test('every job has a time limit and none may fail unseen', () => {
     assert.ok(Number.isSafeInteger(job['timeout-minutes']), id);
     assert.equal(job['continue-on-error'], undefined, id);
     for (const step of job.steps)
-      assert.equal(step['continue-on-error'], undefined, `${id}/${step.name}`);
+      // The record only spares a later push its tests; it checks nothing.
+      if (step.name !== 'Record the tested code')
+        assert.equal(
+          step['continue-on-error'],
+          undefined,
+          `${id}/${step.name}`,
+        );
   }
 });
 
-test('the Guard only reports a missing aggregator, from one trusted script, on completed runs', () => {
+// The conclusions the script acts on, for pull request runs only.
+const GUARD_IF =
+  "github.event.workflow_run.event == 'pull_request' && (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')";
+
+test('the Guard only reports a missing aggregator, from one trusted script, on completed pull request runs', () => {
   const guard = parse(
     fs.readFileSync(
       path.join(root, '.github/workflows/lint-and-test-guard.yml'),
@@ -160,7 +179,11 @@ test('the Guard only reports a missing aggregator, from one trusted script, on c
     ),
   );
   assert.deepEqual(guard.on, {
-    workflow_run: { workflows: ['PR Checks'], types: ['completed'] },
+    workflow_run: {
+      workflows: ['PR Checks'],
+      types: ['completed'],
+      'branches-ignore': ['main'],
+    },
   });
   assert.deepEqual(guard.permissions, {
     actions: 'read',
@@ -176,7 +199,8 @@ test('the Guard only reports a missing aggregator, from one trusted script, on c
   });
   assert.deepEqual(Object.keys(guard.jobs), ['guard']);
   const job = guard.jobs.guard;
-  assert.equal(job.if, undefined);
+  // The conclusions the script acts on (runGuard). Any other run gets no runner.
+  assert.equal(job.if, GUARD_IF);
   const [checkout, report, ...rest] = job.steps;
   assert.deepEqual(rest, []);
   // main's script, never the pull request's, runs with the write token.
@@ -218,7 +242,21 @@ test('Lint and Test is decided by its own job: nothing but the Guard writes a co
   const steps = workflow.jobs['lint-and-test'].steps;
   assert.deepEqual(
     steps.map((step) => step.uses ?? step.run),
-    ['actions/checkout@v6', 'node scripts/ci/required-check.mjs'],
+    [
+      'actions/checkout@v6',
+      'node scripts/ci/required-check.mjs',
+      'actions/upload-artifact@v7',
+    ],
+  );
+  // Only a complete, passed pull request run records what it tested: the step
+  // has no always(), so it follows the decision, and a draft never records.
+  assert.equal(
+    steps[2].if,
+    "github.event_name == 'pull_request' && !github.event.pull_request.draft",
+  );
+  assert.equal(
+    steps[2].with.name,
+    '${{ needs.detect-changes.outputs.tested-name }}',
   );
   assert.deepEqual(workflow.jobs['lint-and-test'].permissions, {
     contents: 'read',
@@ -226,7 +264,7 @@ test('Lint and Test is decided by its own job: nothing but the Guard writes a co
   });
 });
 
-test('PR Checks is the only ready listener', () => {
+test('only PR Checks and the Windows update test start when a draft is marked ready', () => {
   const listeners = fs
     .readdirSync(path.join(root, '.github/workflows'))
     .filter((file) => /\.ya?ml$/.test(file))
@@ -238,7 +276,43 @@ test('PR Checks is the only ready listener', () => {
         trigger?.types?.includes('ready_for_review'),
       );
     });
-  assert.deepEqual(listeners, ['pr-checks.yml']);
+  assert.deepEqual(listeners, ['desktop-update-windows.yml', 'pr-checks.yml']);
+});
+
+test('the Windows update cases skip only a draft, or files that already passed', () => {
+  const { on, jobs } = parse(
+    fs.readFileSync(
+      path.join(root, '.github/workflows/desktop-update-windows.yml'),
+      'utf8',
+    ),
+  );
+  assert.deepEqual(Object.keys(on), ['pull_request', 'workflow_dispatch']);
+  const { inputs, build, update, record } = jobs;
+  assert.equal(
+    inputs.if,
+    "github.event_name != 'pull_request' || !github.event.pull_request.draft",
+  );
+  // A run by hand never skips.
+  assert.equal(
+    inputs.outputs.passed,
+    "${{ github.event_name == 'pull_request' && steps.passed.outputs.cache-hit || 'false' }}",
+  );
+  assert.equal(build.if, "needs.inputs.outputs.passed != 'true'");
+  assert.equal(update.if, undefined);
+  assert.equal(update.needs, 'build');
+  assert.equal(update.strategy.matrix.case.length, 14);
+  // The marker's key hashes exactly the files that start the workflow, and no
+  // partial key can match.
+  const look = inputs.steps.find((step) => step.id === 'passed').with;
+  const hashed = [...look.key.matchAll(/'([^']+)'/g)].map(([, file]) => file);
+  assert.deepEqual(hashed, on.pull_request.paths);
+  assert.equal(look['restore-keys'], undefined);
+  // Only a run whose every case passed leaves a marker: no always() here.
+  assert.deepEqual(record.needs, ['inputs', 'update']);
+  assert.equal(record.if, "github.event_name == 'pull_request'");
+  const save = record.steps.at(-1).with;
+  assert.equal(save.key, '${{ needs.inputs.outputs.key }}');
+  assert.equal(save.path, look.path);
 });
 
 test('pre-install Guard tests run without the repository dependency installation', () => {
@@ -383,13 +457,25 @@ test('a draft never passes under the required name; a ready run needs the held j
       retries,
       checkName,
     );
-  const held = ['e2e', 'simulation-checks', 'web-build', 'build-test'];
+  const tested = [
+    'engine-tests',
+    'server-tests',
+    'web-tests',
+    'catalog-and-model-tests',
+    'e2e',
+    'simulation-checks',
+  ];
+  const held = [...tested, 'web-build', 'build-test'];
   const draft = {
-    code: 'true',
+    engine: 'true',
+    server: 'true',
+    web: 'true',
+    suites: 'true',
+    browser: 'true',
+    simulation: 'true',
     'pr-desktop': 'true',
     ready: 'false',
     tests: 'true',
-    web: 'true',
   };
   const readyPr = { ...draft, ready: 'true' };
   const push = { ...readyPr, 'pr-desktop': 'false' };
@@ -407,7 +493,7 @@ test('a draft never passes under the required name; a ready run needs the held j
   // The same results on a ready run pass.
   assert.equal(run(readyPr, []), false);
   // A draft's real failure is named instead of the draft.
-  for (const id of ['detect-changes', 'static-checks', 'web-tests'])
+  for (const id of ['detect-changes', 'static-checks'])
     assert.throws(
       () => run(draft, [...held, id], DRAFT_AGGREGATOR),
       new RegExp(id),
@@ -417,9 +503,74 @@ test('a draft never passes under the required name; a ready run needs the held j
     assert.throws(() => run(readyPr, [id]), new RegExp(`${id}=skipped`));
   // Push to main: only Web Build and the win/mac packs skip (Desktop Packs).
   assert.doesNotThrow(() => run(push, ['web-build', 'build-test']));
-  for (const id of ['e2e', 'simulation-checks'])
+  for (const id of tested)
     assert.throws(() => run(push, [id]), new RegExp(`${id}=skipped`));
+  // A push that repeats a finished pull request run turns `tests` off: the test
+  // jobs may skip, Static Checks and Detect Changes may not.
+  const repeat = { ...push, tests: 'false' };
+  const packs = ['web-build', 'build-test'];
+  assert.equal(run(repeat, [...tested, ...packs]), false);
+  for (const id of ['detect-changes', 'static-checks'])
+    assert.throws(
+      () => run(repeat, [...tested, ...packs, id]),
+      new RegExp(`${id}=skipped`),
+    );
+  // Anything but the word 'false' is no reason to skip a test.
+  for (const tests of [undefined, '', 'False', 'unknown'])
+    for (const id of tested)
+      assert.throws(
+        () => run({ ...push, tests }, [...packs, id]),
+        new RegExp(`${id}=skipped`),
+      );
   // A missing or malformed draft fact never excuses a skipped E2E.
   for (const ready of [undefined, '', 'False', 'unknown'])
     assert.throws(() => run({ ...draft, ready }, ['e2e']), /e2e=skipped/);
+});
+
+// The branch-protection promise, for every job the workflow has today: with
+// every gate on, no job may be skipped, failed, cancelled or missing; and a gate
+// that is off excuses a skip, never a failure or a cancellation.
+test('no job can be skipped, failed, cancelled or missing unseen', () => {
+  const { env } = workflow.jobs['lint-and-test'].steps.find(
+    (step) => step.run === 'node scripts/ci/required-check.mjs',
+  );
+  const gates = JSON.parse(env.GATES_JSON);
+  const retries = JSON.parse(env.RETRIES_JSON);
+  const ids = Object.keys(workflow.jobs).filter((id) => id !== 'lint-and-test');
+  assert.deepEqual(
+    [...workflow.jobs['lint-and-test'].needs].sort(),
+    ids.sort(),
+  );
+  const judge = (value, results) =>
+    assertJobResults(
+      gates,
+      Object.fromEntries(
+        ids.flatMap((id) => {
+          const result =
+            id in results ? results[id] : id in retries ? 'skipped' : 'success';
+          if (result === undefined) return [];
+          const outputs = Object.fromEntries(
+            Object.keys(workflow.jobs['detect-changes'].outputs).map((name) => [
+              name,
+              name === 'ready' ? 'true' : value,
+            ]),
+          );
+          return [
+            [id, { result, ...(id === 'detect-changes' && { outputs }) }],
+          ];
+        }),
+      ),
+      retries,
+      AGGREGATOR,
+    );
+  assert.equal(judge('true', {}), false);
+  for (const id of ids.filter((id) => !(id in retries))) {
+    for (const result of ['skipped', 'failure', 'cancelled', 'abandoned', ''])
+      assert.throws(() => judge('true', { [id]: result }), undefined, id);
+    for (const result of ['failure', 'cancelled'])
+      assert.throws(() => judge('false', { [id]: result }), undefined, id);
+    // GitHub lists every job of `needs`; a job that is not there was dropped
+    // from it, which the comparison above and the gate list both catch.
+    assert.throws(() => judge('true', { [id]: undefined }), undefined, id);
+  }
 });

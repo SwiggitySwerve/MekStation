@@ -1,3 +1,4 @@
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IForce } from '@/types/campaign/Force';
 import type { IContract } from '@/types/campaign/Mission';
@@ -14,6 +15,8 @@ import {
   battleSetup,
   formatScenarioType,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { RENTALS } from '@/lib/campaign/facilities/rentals';
+import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
@@ -22,6 +25,7 @@ import {
   CombatRole,
 } from '@/types/campaign/scenario/scenarioTypes';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
+import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
 export function formatContractSalvageShare(salvagePercent: number): string {
   if (salvagePercent <= 0) {
@@ -31,24 +35,39 @@ export function formatContractSalvageShare(salvagePercent: number): string {
   return `${Math.round(salvagePercent)}%`;
 }
 
-/** The salvage share the salvage engine will use for this contract. */
-export function contractSalvageShare(contract: IContract): string {
+/** The salvage share the salvage engine will use for this contract today. */
+export function contractSalvageShare(
+  contract: IContract,
+  campaign?: Pick<ICampaign, 'options' | 'currentDate'>,
+): string {
   const share = formatContractSalvageShare(resolveSalvagePercent(contract));
-  return contract.salvageRights === 'Exchange' && share !== 'None'
-    ? `${share} in Cash`
-    : share;
+  const inCash =
+    contract.salvageRights === 'Exchange' ||
+    (campaign && employerKeepsClanSalvage(campaign, contract));
+  return inCash && share !== 'None' ? `${share} in Cash` : share;
 }
 
-/** The negotiated terms the pay and salvage lines do not show. */
-export function contractTermFacts({
-  terms,
-}: IContract): readonly { readonly label: string; readonly value: string }[] {
-  if (!terms) return [];
+/** What the contract rents, as one line. */
+function rentedFacts({ rentedFacilities }: IContract) {
+  const value = RENTALS.filter(({ kind }) => rentedFacilities?.[kind])
+    .map(({ kind, label }) => `${rentedFacilities?.[kind]} × ${label}`)
+    .join(', ');
+  return value ? [{ label: 'Rented', value }] : [];
+}
+
+/** The rentals and negotiated terms the pay and salvage lines do not show. */
+export function contractTermFacts(
+  contract: IContract,
+): readonly { readonly label: string; readonly value: string }[] {
+  const { terms } = contract;
+  const rented = rentedFacts(contract);
+  if (!terms) return rented;
   const { support, transport, command } = terms.agreed;
   return [
     { label: 'Repair Support', value: describeTerm('support', support, terms) },
     { label: 'Transport', value: describeTerm('transport', transport, terms) },
     { label: 'Command Rights', value: describeTerm('command', command) },
+    ...rented,
   ];
 }
 
@@ -75,12 +94,14 @@ export const FORCE_ROLES: readonly {
 
 function battleGoalLabel(battle: IContractBattle): string {
   return battleSetup(battle)
-    .victoryConditions.map(({ type, threshold, turnLimit }) =>
+    .victoryConditions.map(({ type, threshold, turnLimit, mission }) =>
       type === VictoryConditionType.TurnLimit
         ? `${turnLimit} Turns`
         : type === VictoryConditionType.Cripple
           ? `Cripple ${threshold}%`
-          : 'Destroy All',
+          : mission
+            ? missionGoal({ units: {} }, mission, 'player').label
+            : 'Destroy All',
     )
     .join(' · ');
 }

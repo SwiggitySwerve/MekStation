@@ -287,6 +287,19 @@ it('answers a stale save with the stored record, not with a money refusal', asyn
   expect((await put(envelope(start), 1)).status).toBe(409);
 });
 
+it('takes the parts a refit ordered, and no order that drops its refit', async () => {
+  // The refit price paid for them, and they never enter stores.
+  const start = base();
+  await put(envelope(start), 0);
+  const refit = {
+    ...start,
+    shoppingList: { items: [{ ...order('o-1'), refitOrderId: 'refit-1' }] },
+  };
+  expect((await put(envelope(refit), 1)).status).toBe(200);
+  const freed = { ...start, shoppingList: { items: [order('o-1')] } };
+  expect((await put(envelope(freed), 2)).body.error).toMatch(/not paid/);
+});
+
 it('refunds an order of an earlier save once', async () => {
   const start = base();
   const two = companyPartPrice(start, 'medium-laser', 2);

@@ -2,7 +2,7 @@
  * Role-scoped campaign activity projection (umbrella task 8.3).
  *
  * Pins, in order of what could actually go wrong:
- *  - a gm-scoped fact never reaches a player's feed, and the player's
+ *  - a gm-scoped act is one row without its content, and the player's
  *    ordinals stay gapless so the omission is not itself a signal;
  *  - the GM's audited rationale on an ADMITTED `ParticipantRemoved` is
  *    withheld from a player - admission alone cannot separate a public
@@ -86,7 +86,42 @@ describe('projectCampaignActivityForViewer', () => {
     expect(entries[1].message).toContain('Rook');
   });
 
-  it('omits a gm-scoped fact from a player feed and leaves no ordinal gap', () => {
+  it('names a mission and an employer instead of showing their ids', () => {
+    const launched = (missionId: string, sequence: number) =>
+      event(sequence, 'CampaignMissionLaunched', {
+        missionId,
+        missionMatchId: 'match-1',
+        acceptedHead: {
+          branchId: 'main',
+          revision: 1,
+          effectiveGeneration: 0,
+        },
+        deployingPlayerIds: [],
+      });
+    const messages = projectCampaignActivityForViewer(
+      CAMPAIGN_ID,
+      [
+        event(0, 'ContractAccepted', {
+          contract: {
+            contractId: 'contract-7f3a',
+            name: 'Garrison Galatea',
+            employerFactionId: 'free-worlds-league',
+          },
+        }),
+        launched('contract-7f3a', 1),
+        launched('mission-unknown', 2),
+      ],
+      GM_VIEWER,
+    ).map(({ message }) => message);
+
+    expect(messages).toEqual([
+      'Accepted contract Garrison Galatea for Free Worlds League',
+      'Launched mission Garrison Galatea',
+      'Launched a mission',
+    ]);
+  });
+
+  it('shows a player a private act as one row without its content', () => {
     const events = [
       event(0, 'FundsChanged', {
         delta: 1_000,
@@ -99,7 +134,17 @@ describe('projectCampaignActivityForViewer', () => {
         { delta: -900, reason: 'Bribe', balance: 100 },
         'gm',
       ),
-      event(2, 'SalvageAllocated', { value: 50, poolRemaining: 0 }),
+      // The same act: a second fact with the same author and time.
+      {
+        ...event(
+          2,
+          'PilotHired',
+          { pilot: { pilotId: 'p-1', name: 'Rook' }, cost: 900 },
+          'gm',
+        ),
+        ts: '3025-01-02T00:00:00.000Z',
+      } as ICampaignEvent,
+      event(3, 'SalvageAllocated', { value: 50, poolRemaining: 0 }),
     ];
 
     const gmEntries = projectCampaignActivityForViewer(
@@ -113,14 +158,23 @@ describe('projectCampaignActivityForViewer', () => {
       playerViewer('player-1'),
     );
 
-    expect(gmEntries).toHaveLength(3);
-    expect(playerEntries).toHaveLength(2);
-    expect(playerEntries.some((entry) => entry.message.includes('Bribe'))).toBe(
-      false,
+    expect(gmEntries).toHaveLength(4);
+    expect(gmEntries.map((entry) => entry.category)).not.toContain(
+      'game-master',
     );
+    expect(playerEntries).toHaveLength(3);
+    expect(playerEntries[1]).toEqual({
+      ordinal: 1,
+      occurredAt: '3025-01-02T00:00:00.000Z',
+      campaignDay: 0,
+      category: 'game-master',
+      message: 'The game master made a private change',
+      actorPlayerId: 'gm-1',
+    });
+    expect(JSON.stringify(playerEntries)).not.toMatch(/Bribe|900|Rook/);
     // Gapless: arithmetic on the ordinals a player was handed must not
-    // reveal how many facts were withheld or where they fell.
-    expect(playerEntries.map((entry) => entry.ordinal)).toEqual([0, 1]);
+    // reveal how many facts were withheld.
+    expect(playerEntries.map((entry) => entry.ordinal)).toEqual([0, 1, 2]);
   });
 
   it('withholds the GM rationale on an admitted removal from a player', () => {

@@ -1,11 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import type { IEditableMech } from '@/services/construction/editableMech.types';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 
-import { CalculationService } from '@/services/construction/CalculationService';
-import { calculateEditableArmorWeight } from '@/services/construction/CalculationService.calculations';
 import {
   buildEditableMechProjectionInput,
   projectEditableMech,
@@ -15,7 +12,6 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { createUnitStore } from '@/stores/useUnitStore';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { Era } from '@/types/temporal/Era';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
@@ -30,13 +26,13 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
     ),
 }));
 
-describe('CalculationService.calculations — uniform paid armor vs patchwork allocated armor', () => {
+describe('editable mech projection of the uniform paid armor budget', () => {
   beforeAll(async () => {
     await getEquipmentRegistry().initialize();
     await getEquipmentLookupService().initialize();
   });
 
-  it('uses reopened bvContext.source.armor.paidTonnage (including 0) and drops it when armorType changes', () => {
+  it('keeps the reopened paid armor tonnage, including 0', () => {
     const raw = JSON.parse(
       fs.readFileSync(
         path.join(
@@ -61,23 +57,11 @@ describe('CalculationService.calculations — uniform paid armor vs patchwork al
       false,
     );
 
-    // A legacy projection can omit the live budget and still retain its source.
     const projected = projectEditableMech(
       buildEditableMechProjectionInput(reopened),
       3,
     );
     expect(projected.armorTonnage).toBe(19);
-    const legacyProjection = { ...projected, armorTonnage: undefined };
-    expect(calculateEditableArmorWeight(legacyProjection)).toBe(19);
-    expect(calculateEditableArmorWeight(projected)).toBe(19);
-
-    // Changing armorType away from loaded baseline drops stale source paidTonnage when live armorTonnage is absent.
-    const changedType: IEditableMech = {
-      ...legacyProjection,
-      armorType: ArmorTypeEnum.HARDENED,
-    };
-    // 243 pts Hardened (8 pts/t) = 30.375 -> 30.5 t.
-    expect(calculateEditableArmorWeight(changedType)).toBe(30.5);
 
     // Explicit 0 t paid reopened through bvContext:
     store.getState().setArmorTonnage(0);
@@ -96,12 +80,5 @@ describe('CalculationService.calculations — uniform paid armor vs patchwork al
       3,
     );
     expect(projectedZero.armorTonnage).toBe(0);
-    expect(calculateEditableArmorWeight(projectedZero)).toBe(0);
-    expect(
-      calculateEditableArmorWeight({
-        ...projectedZero,
-        armorTonnage: undefined,
-      }),
-    ).toBe(0);
   });
 });

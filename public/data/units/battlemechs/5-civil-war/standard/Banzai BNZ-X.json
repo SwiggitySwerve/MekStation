@@ -70,6 +70,11 @@
     {
       "id": "er-small-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "largevibroblade",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

@@ -54,6 +54,9 @@ function commandDiffers(
  * snapshot that names the units of each force, its chosen commander and its
  * company, so a snapshot that differs in one of them makes this page read the
  * saved campaign again, as opening it does.
+ * A guest from whom a private act was withheld is sent no later snapshot, so
+ * the host's bare notice that the forces changed makes it read again too, and
+ * so does a connection that is back after a drop, which may have missed one.
  * It listens on the campaign's live connection. When there is none, a guest
  * with a sign-in opens one here, which closes with the page: the dashboard
  * needs the first snapshot of a connection and would wait a minute for it on
@@ -83,8 +86,17 @@ export function useGuestForces(campaign: ICampaign | null): void {
     });
     const stopFollowing = followCampaignSyncSeat(
       { matchId, campaignId, playerId, role: 'guest' },
-      (transport) =>
-        transport.onFrame((message) => {
+      (transport) => {
+        const readAgain = (): void =>
+          void useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+        const offReconnect = transport.onReconnecting?.((reconnecting) => {
+          if (!reconnecting) readAgain();
+        });
+        const offFrame = transport.onFrame((message) => {
+          if (message.kind === 'CampaignForcesChanged') {
+            readAgain();
+            return;
+          }
           const state = campaignSnapshotFromMessage(message)?.payload.state;
           if (
             state?.campaignId === campaignId &&
@@ -92,10 +104,13 @@ export function useGuestForces(campaign: ICampaign | null): void {
             (forcesDiffer(forces.current, state.forceUnits) ||
               commandDiffers(forces.current, state.forceCommand))
           )
-            void useCampaignPersistenceStore
-              .getState()
-              .loadCampaign(campaignId);
-        }),
+            readAgain();
+        });
+        return () => {
+          offFrame();
+          offReconnect?.();
+        };
+      },
     );
     return () => {
       stopFollowing();

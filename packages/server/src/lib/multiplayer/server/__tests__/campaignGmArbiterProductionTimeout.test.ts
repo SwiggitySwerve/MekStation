@@ -13,7 +13,6 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import {
   _resetCoopRuntimeSessions,
   openCoopRuntimeSession,
@@ -148,7 +147,6 @@ function timeoutDecision(socket: MockWireSocket, proposalId: string): boolean {
 
 describe('production GM arbiter proposal timeout', () => {
   afterEach(() => {
-    _resetActiveCoopHosts();
     _resetCoopRuntimeSessions();
     jest.useRealTimers();
   });

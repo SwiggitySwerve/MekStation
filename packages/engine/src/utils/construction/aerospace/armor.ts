@@ -46,7 +46,7 @@ export interface IAerospaceArmorInput {
 export const isPrimitiveAerospaceArmor = (code: number): boolean =>
   [JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE, 40].includes(code);
 
-const BASE_FIGHTER_POINTS_PER_TON = 16;
+export const BASE_FIGHTER_POINTS_PER_TON = 16;
 const PRIMITIVE_LARGE_CRAFT_FACTOR = 0.66;
 
 /** Fighter armor pptMultiplier [IS, Clan]; single-side armors mirror per ArmorType.of fallback (L75-81). */

@@ -513,17 +513,6 @@ export function isHeadHit(location: CombatLocation): boolean {
   return location === 'head';
 }
 
-/**
- * Check if a location uses rear armor.
- */
-export function usesRearArmor(location: CombatLocation): boolean {
-  return (
-    location === 'center_torso_rear' ||
-    location === 'left_torso_rear' ||
-    location === 'right_torso_rear'
-  );
-}
-
 // =============================================================================
 // Punch and Kick Tables (Physical Attacks)
 // =============================================================================
@@ -555,22 +544,6 @@ export const KICK_HIT_LOCATION_TABLE: Readonly<Record<number, CombatLocation>> =
     6: 'left_leg',
   };
 
-/**
- * Determine punch hit location.
- */
-export function determinePunchLocation(
-  diceRoller: D6Roller = defaultD6Roller,
-): {
-  roll: number;
-  location: CombatLocation;
-} {
-  const roll = rollD6(diceRoller);
-  return {
-    roll,
-    location: entryAt(PUNCH_HIT_LOCATION_TABLE, roll),
-  };
-}
-
 export interface IPhysicalHitLocationOptions {
   readonly arc?: FiringArc;
   readonly isTripod?: boolean;
@@ -601,70 +574,6 @@ export function resolveKickHitFromRoll(
   if (arc === FiringArc.Left) return 'left_leg';
   if (arc === FiringArc.Right) return 'right_leg';
   return entryAt(KICK_HIT_LOCATION_TABLE, roll);
-}
-
-/** Determine kick hit location. */
-export function determineKickLocation(
-  diceRoller: D6Roller = defaultD6Roller,
-  options?: IPhysicalHitLocationOptions,
-): {
-  roll: number;
-  location: CombatLocation;
-} {
-  const roll = rollD6(diceRoller);
-  return {
-    roll,
-    location: resolveKickHitFromRoll(roll, options),
-  };
-}
-
-// =============================================================================
-// Cluster Damage Distribution
-// =============================================================================
-
-/**
- * Distribute cluster weapon hits across locations.
- * Each hit gets its own hit location roll.
- */
-export function distributeClusterHits(
-  arc: FiringArc,
-  numberOfHits: number,
-  damagePerHit: number,
-  diceRoller: D6Roller = defaultD6Roller,
-  options?: IHitLocationOptions,
-): { location: CombatLocation; damage: number; roll: IDiceRoll }[] {
-  const results: {
-    location: CombatLocation;
-    damage: number;
-    roll: IDiceRoll;
-  }[] = [];
-
-  for (let i = 0; i < numberOfHits; i++) {
-    const hitResult = determineHitLocation(arc, diceRoller, options);
-    results.push({
-      location: hitResult.location,
-      damage: damagePerHit,
-      roll: hitResult.roll,
-    });
-  }
-
-  return results;
-}
-
-/**
- * Group cluster hits by location for damage application.
- */
-export function groupHitsByLocation(
-  hits: readonly { location: CombatLocation; damage: number }[],
-): Map<CombatLocation, number> {
-  const grouped = new Map<CombatLocation, number>();
-
-  for (const hit of hits) {
-    const current = grouped.get(hit.location) ?? 0;
-    grouped.set(hit.location, current + hit.damage);
-  }
-
-  return grouped;
 }
 
 // =============================================================================

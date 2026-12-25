@@ -220,6 +220,7 @@ function baseSession(status: 'lobby' | 'active'): IUseMultiplayerSessionResult {
   return {
     status: status === 'active' ? 'ready' : 'connecting',
     lobbyState: lobbyState(status),
+    ownPicks: null,
     events: [],
     error: null,
     sendIntent: jest.fn(),
@@ -248,6 +249,9 @@ function mockFetch(headStatus = 200): void {
           revision: 5,
           effectiveGeneration: 1,
           digest: HEAD_DIGEST,
+          rewindPoints: [
+            { revision: 4, orderFirstRevision: 3, turn: 1, phase: 'movement' },
+          ],
         }),
       } as Response;
     }
@@ -312,6 +316,20 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     mockCapabilityInputs.length = 0;
     mockSurfaceProps.length = 0;
     mockCapabilities = undefined;
+  });
+
+  it('shows why the server refused an order', async () => {
+    mockSession = {
+      ...baseSession('lobby'),
+      status: 'ready',
+      intentError: { reason: 'Choose your unit first.' },
+    };
+    mockFetch();
+    render(<LobbyPage />);
+    await unlockVault();
+    expect(
+      await screen.findByText('Choose your unit first.'),
+    ).toBeInTheDocument();
   });
 
   it.each([true, false])(
@@ -825,9 +843,10 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       expectedGeneration: 1,
     });
     expect(mockedCommitGmCombatRewind).toHaveBeenCalledTimes(1);
-    expect(mockedCommitGmCombatRewind.mock.calls[0]?.[0]).toStrictEqual(
-      mockedPreviewGmCombatRewind.mock.calls[0]?.[0],
-    );
+    expect(mockedCommitGmCombatRewind.mock.calls[0]?.[0]).toStrictEqual({
+      ...mockedPreviewGmCombatRewind.mock.calls[0]?.[0],
+      reason: '',
+    });
   });
 
   it('no longer references the single-player gameplay placeholder copy', () => {

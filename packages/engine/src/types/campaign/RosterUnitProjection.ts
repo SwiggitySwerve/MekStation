@@ -83,7 +83,7 @@ export interface IRosterUnitProjection {
    */
   readonly unitSource?: RosterUnitSource;
   /**
-   * Pinned library version at enroll (`IInstanceProvenance.sourceVersion`).
+   * Pinned library version at enroll.
    * Vault edits publish newer versions and do not change this pin.
    */
   readonly sourceVersion?: number;
@@ -91,6 +91,11 @@ export interface IRosterUnitProjection {
   readonly unitName: string;
   /** Assigned pilot id, if any. */
   readonly pilotId?: string;
+  /**
+   * A vehicle's gunners and other crew besides the driver in `pilotId`
+   * (`personnel/pilotSeats.ts`). Absent when nobody else is aboard.
+   */
+  readonly crewIds?: readonly string[];
   /**
    * Chassis variant string (e.g., `"AS7-D"`, `"WHM-6R"`). Cached at
    * roster-add time so the dashboard can render the variant tag without

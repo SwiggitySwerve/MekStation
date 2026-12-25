@@ -2,7 +2,9 @@ import type { AppIconName } from '@/components/ui/AppIcon';
 
 import {
   MAP_ARC_PAINT,
+  MAP_ARTILLERY_PAINT,
   MAP_COVER_RIM,
+  MAP_EXIT_PAINT,
   MAP_FIRE_PAINT,
   MAP_FRONT_EDGE,
   MAP_HEX_PAINT,
@@ -167,6 +169,12 @@ export function mapKeyEntries(
       icon: 'mine',
     },
     {
+      id: 'artillery',
+      label: 'Your Artillery, Turn It Lands',
+      fill: MAP_ARTILLERY_PAINT.fill,
+      icon: 'indirect-fire',
+    },
+    {
       id: 'pin',
       label: 'Your Pin',
       fill: MAP_PIN_PAINT.fill,
@@ -176,5 +184,11 @@ export function mapKeyEntries(
     objective('friendly', 'Friendly Objective'),
     objective('enemy', 'Enemy Objective'),
     objective('contested', 'Contested Objective'),
+    {
+      id: 'exit-edge',
+      label: 'Exit Edge',
+      fillOpacity: 0.3,
+      ...MAP_EXIT_PAINT,
+    },
   ];
 }

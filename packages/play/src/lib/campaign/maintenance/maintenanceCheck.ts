@@ -16,6 +16,8 @@ import {
   improveQuality,
 } from '@/types/campaign/quality/PartQuality';
 
+import { roll2d6 } from '../utils/campaignDice';
+
 /** Nobody works on it (Maintenance.java:697). */
 export const UNMAINTAINED_TARGET = 10;
 
@@ -105,7 +107,9 @@ export interface IMaintenanceCheckInput {
   readonly unpaid: boolean;
   /** The sum of the unit's quirk modifiers. */
   readonly quirkModifier?: number;
-  /** The faction's era modifier (`eraMaintenanceModifier`). */
+  /** Where the unit is worked on (`repairSite.ts`). */
+  readonly site?: IMaintenanceModifier;
+  /** The faction's era modifier (`eraCheckModifier`). */
   readonly eraModifier?: number;
   readonly options?: MaintenanceCheckOptions;
 }
@@ -117,8 +121,7 @@ export interface IMaintenanceCheckResult {
 }
 
 export function twoDice(random: () => number): number {
-  const die = (): number => Math.floor(random() * 6) + 1;
-  return die() + die();
+  return roll2d6(random);
 }
 
 /** The damage one part's own roll does it, in points; 0 for most rolls. */
@@ -146,6 +149,7 @@ export function maintenanceModifiers({
   techSkill,
   inShift,
   unpaid,
+  site,
   eraModifier,
   options,
 }: IMaintenanceCheckInput): readonly IMaintenanceModifier[] {
@@ -170,6 +174,7 @@ export function maintenanceModifiers({
           : QUALITY_TN_MODIFIER[quality],
     },
     { name: 'Maintenance not paid', modifier: unpaid ? 1 : 0 },
+    ...(site ? [site] : []),
     { name: 'Era', modifier: eraModifier ?? 0 },
     {
       // Maintenance.java:755-759: only somebody working on it takes longer.

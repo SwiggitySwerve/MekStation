@@ -4,61 +4,15 @@ import { logger } from '@/utils/logger';
 import { PartState, resolveConstraint } from './LayoutEngine.constraints';
 import {
   calculateAllAnchors,
-  calculateEdges,
   calculateViewBox,
   resolvePathTemplate,
 } from './LayoutEngine.geometry';
 import {
-  ConnectorPath,
   LayoutResolveOptions,
   MechLayoutConfig,
   ResolvedLayout,
   ResolvedPosition,
 } from './LayoutTypes';
-
-function generateConnectors(
-  config: MechLayoutConfig,
-  positions: Partial<Record<MechLocation, ResolvedPosition>>,
-): ConnectorPath[] {
-  if (!config.visualConnectors) {
-    return [];
-  }
-
-  const connectors: ConnectorPath[] = [];
-
-  for (const constraint of config.constraints) {
-    if (constraint.type !== 'anchor-to-anchor') {
-      continue;
-    }
-
-    const sourcePos = positions[constraint.source.part];
-    const targetPos = positions[constraint.target.part];
-
-    if (!sourcePos || !targetPos) {
-      continue;
-    }
-
-    const sourceAnchor = constraint.source.anchor
-      ? sourcePos.anchors[constraint.source.anchor]
-      : sourcePos.anchors['center'];
-    const targetAnchor = constraint.target.anchor
-      ? targetPos.anchors[constraint.target.anchor]
-      : targetPos.anchors['center'];
-
-    if (!sourceAnchor || !targetAnchor) {
-      continue;
-    }
-
-    connectors.push({
-      from: constraint.source,
-      to: constraint.target,
-      path: `M ${sourceAnchor.x} ${sourceAnchor.y} L ${targetAnchor.x} ${targetAnchor.y}`,
-      style: 'line',
-    });
-  }
-
-  return connectors;
-}
 
 export function resolveLayout(
   config: MechLayoutConfig,
@@ -150,7 +104,6 @@ export function resolveLayout(
         state.height,
       ),
       anchors,
-      edges: calculateEdges(state.x, state.y, state.width, state.height),
       center: {
         x: state.x + state.width / 2,
         y: state.y + state.height / 2,
@@ -160,13 +113,11 @@ export function resolveLayout(
   }
 
   const bounds = calculateViewBox(positions, padding);
-  const connectors = generateConnectors(config, positions);
 
   return {
     configId: config.id,
     viewBox: bounds.viewBox,
     positions,
-    connectors,
     bounds: {
       width: bounds.width,
       height: bounds.height,

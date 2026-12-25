@@ -246,6 +246,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     const turnAfter = (moved: number): TerrainBearingMovementStep[] => [
       ...Array.from({ length: moved }, (_, index) => forward(index, C, C)),
       { kind: 'turn', index: moved, at: A },
+      forward(moved + 1, A, B),
     ];
     const cases = [
       [1, -1],
@@ -345,7 +346,7 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     ).toHaveLength(1);
   });
 
-  it('T-X8 building collapse needs explicit tonnage above the construction factor', () => {
+  it('T-X8 a jump onto a roof rolls when the tonnage is above the construction factor', () => {
     const terrain = {
       [coordToKey(B)]: features({
         type: TerrainType.Building,
@@ -353,13 +354,21 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
         constructionFactor: 40,
       }),
     };
-    const steps = [forward(2, A, B)];
-    expect(codes(plan({ terrain, steps, tonnage: 50 }))).toEqual([
+    const jump = {
+      terrain,
+      movementType: MovementType.Jump,
+      steps: [{ kind: 'jump', index: 0, from: A, to: B }],
+    } as const;
+    expect(codes(plan({ ...jump, tonnage: 50 }))).toEqual([
       PSRTrigger.BuildingCollapse,
     ]);
-    expect(plan({ terrain, steps, tonnage: 40 })).toEqual([]);
-    expect(plan({ terrain, steps })).toEqual([]);
-    expect(plan({ terrain, steps, tonnage: 50, unitType: 'Tank' })).toEqual([]);
+    expect(plan({ ...jump, tonnage: 40 })).toEqual([]);
+    expect(plan(jump)).toEqual([]);
+    expect(plan({ ...jump, tonnage: 50, unitType: 'Tank' })).toEqual([]);
+    // The ground floor carries anything (BuildingCollapseHandler.java:205-215).
+    expect(plan({ terrain, steps: [forward(2, A, B)], tonnage: 50 })).toEqual(
+      [],
+    );
   });
 
   it('T-X9 effects keep step order, and per step water then entered terrain', () => {
@@ -406,6 +415,7 @@ describe('terrain PSR fall eligibility (MegaMek Mek.canFall and checkWaterMove)'
       forward(1, C, C),
       forward(2, C, C),
       { kind: 'turn', index: 3, at: A } as TerrainBearingMovementStep,
+      forward(4, A, B),
     ],
     movementType: MovementType.Run,
   };
@@ -527,7 +537,7 @@ describe('planDisplacementTerrainPSRs (forced displacement into a hex)', () => {
     );
   });
 
-  it('T-D4 an overloaded building collapses under a displaced BattleMech', () => {
+  it('T-D4 a BattleMech pushed into a building stands on its ground floor', () => {
     const terrain = {
       [coordToKey(B)]: features({
         type: TerrainType.Building,
@@ -535,12 +545,7 @@ describe('planDisplacementTerrainPSRs (forced displacement into a hex)', () => {
         constructionFactor: 40,
       }),
     };
-    expect(
-      displace({ terrain, unit: { ...mek, tonnage: 50 } }).map(
-        (psr) => psr.reasonCode,
-      ),
-    ).toEqual([PSRTrigger.BuildingCollapse]);
-    expect(displace({ terrain, unit: { ...mek, tonnage: 40 } })).toEqual([]);
+    expect(displace({ terrain, unit: { ...mek, tonnage: 50 } })).toEqual([]);
   });
 
   it('T-D5 a prone BattleMech and non-Meks make no water roll', () => {

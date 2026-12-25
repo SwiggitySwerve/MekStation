@@ -25,7 +25,10 @@ import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
-import { shotMode } from '@/utils/gameplay/damage/targetHeat';
+import {
+  infernoMissileGroups,
+  shotMode,
+} from '@/utils/gameplay/damage/targetHeat';
 import { firstNemesisHit } from '@/utils/gameplay/designatorMarkers';
 import { createIndirectFireSpotterLostEvent } from '@/utils/gameplay/gameEvents';
 import {
@@ -552,7 +555,12 @@ function resolveShotOnBoard(
           d6Roller,
           clusterContext,
         })
-      : damageGroups;
+      : smallUnitGroups
+        ? damageGroups
+        : infernoMissileGroups(
+            { weaponId, weaponName: baseWeapon.name, mode },
+            damageGroups,
+          );
   const firstEvent = events.length;
   let resolvedHits = 0;
   // Later hits stop once the target is gone.

@@ -336,5 +336,3 @@ function readRecoveryAction(frame: unknown): string | null {
 function assertNever(value: never): never {
   throw new Error(`Unexpected tactical projection signal: ${value}`);
 }
-
-export type { IClientLifecycleState } from '@/lib/multiplayer/client';

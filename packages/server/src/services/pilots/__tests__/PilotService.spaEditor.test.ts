@@ -64,8 +64,6 @@ const mockRepo = {
           defeats: 0,
           draws: 0,
           totalKills: 0,
-          killRecords: [],
-          missionHistory: [],
           xp: options.startingXp ?? 0,
           totalXpEarned: options.startingXp ?? 0,
           rank: 'MechWarrior',
@@ -203,7 +201,7 @@ jest.mock('../PilotRepository', () => ({
   },
 }));
 
-import { getAllSPAs, getPurchasableSPAs, isOfferedSPA } from '@/lib/spa';
+import { getAllSPAs, isOfferedSPA } from '@/lib/spa';
 
 // Import AFTER mock so PilotService binds to it.
 import { PilotService, resetPilotService } from '../PilotService';
@@ -225,8 +223,9 @@ function makePilot(startingXp: number): IPilot {
 
 // Pull the cheapest purchasable SPA so XP arithmetic stays predictable.
 function getCheapPurchasable() {
-  return getPurchasableSPAs()
+  return getAllSPAs()
     .filter((s) => s.xpCost !== null && s.xpCost > 0 && !s.isOriginOnly)
+    .filter((s) => !s.isFlaw)
     .filter((s) => isOfferedSPA(s) && !s.requiresDesignation)
     .sort((a, b) => (a.xpCost ?? 0) - (b.xpCost ?? 0))[0];
 }
@@ -469,63 +468,6 @@ describe('PilotService.purchaseSPA', () => {
     expect(result.success).toBe(false);
     expect(result.errorCode).toBe(PilotErrorCode.ValidationError);
     expect(result.error).toMatch(/Designation type mismatch/i);
-  });
-});
-
-// =============================================================================
-// getPilotDesignation (Wave 2b)
-// =============================================================================
-
-describe('PilotService.getPilotDesignation', () => {
-  it('returns the stored designation for an owned SPA', () => {
-    const spa = getAllSPAs().find((s) => s.id === 'weapon_specialist')!;
-    const pilot = makePilot(500);
-    const service = new PilotService();
-    const designation: IPilotAbilityDesignation = {
-      kind: 'weapon_type',
-      weaponTypeId: 'gauss_rifle',
-      displayLabel: 'Gauss Rifle',
-    };
-    service.purchaseSPA(pilot.id, spa.id, { designation });
-
-    const updated = mockPilots.get(pilot.id)!;
-    const got = service.getPilotDesignation(updated, 'weapon_specialist');
-    expect(got).toEqual(designation);
-  });
-
-  it('returns undefined when the pilot does not own the SPA', () => {
-    const pilot = makePilot(0);
-    const service = new PilotService();
-    expect(
-      service.getPilotDesignation(pilot, 'weapon_specialist'),
-    ).toBeUndefined();
-  });
-
-  it('resolves a legacy alias id to the canonical SPA', () => {
-    const spa = getAllSPAs().find((s) => s.id === 'weapon_specialist')!;
-    const pilot = makePilot(500);
-    const service = new PilotService();
-    service.purchaseSPA(pilot.id, spa.id, {
-      designation: {
-        kind: 'weapon_type',
-        weaponTypeId: 'ppc',
-        displayLabel: 'PPC',
-      },
-    });
-
-    const updated = mockPilots.get(pilot.id)!;
-    // 'weapon-specialist' is a legacy alias for 'weapon_specialist' —
-    // both should resolve to the same row.
-    const fromLegacy = service.getPilotDesignation(
-      updated,
-      'weapon-specialist',
-    );
-    const fromCanonical = service.getPilotDesignation(
-      updated,
-      'weapon_specialist',
-    );
-    expect(fromLegacy).toBeDefined();
-    expect(fromLegacy).toEqual(fromCanonical);
   });
 });
 

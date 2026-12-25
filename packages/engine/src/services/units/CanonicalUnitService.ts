@@ -26,7 +26,11 @@ import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import type { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
 
-import { mapRawIndexRows, type RawUnitIndexEntry } from './unitIndexMapper';
+import {
+  mapRawIndexRows,
+  type RawUnitIndexEntry,
+  withPublishedModel,
+} from './unitIndexMapper';
 import { assertUnitShape } from './unitShapeGuard';
 
 /**
@@ -64,7 +68,6 @@ export interface IFullUnit {
 export interface ICanonicalUnitService {
   getIndex(options?: UnitIndexOptions): Promise<readonly IUnitIndexEntry[]>;
   getById(id: string, options?: UnitLookupOptions): Promise<IFullUnit | null>;
-  getByIds(ids: string[], options?: UnitLookupOptions): Promise<IFullUnit[]>;
   query(criteria: IUnitQueryCriteria): Promise<readonly IUnitIndexEntry[]>;
 }
 
@@ -274,21 +277,22 @@ export class CanonicalUnitService implements ICanonicalUnitService {
       }
 
       try {
-        const unit = await this.loadJson<IFullUnit>(
+        const file = await this.loadJson<IFullUnit>(
           entry.filePath,
           options.strict,
         );
-        if (!unit) {
+        if (!file) {
           return null;
         }
         // Guard the shape before caching so no reader sees (or keeps) a
         // payload that is not a unit. Strict callers get the field issue;
         // lenient ones get null. Full contract validation runs in CI.
         assertUnitShape(
-          unit,
+          file,
           { id: entry.id, family: family ?? 'battlemechs' },
           entry.filePath,
         );
+        const unit = withPublishedModel(file);
         if (this.unitLoads.get(loadKey) === registered.load)
           this.unitCache.set(key, unit);
         return unit;
@@ -303,19 +307,6 @@ export class CanonicalUnitService implements ICanonicalUnitService {
     } finally {
       if (this.unitLoads.get(loadKey) === load) this.unitLoads.delete(loadKey);
     }
-  };
-
-  /**
-   * Get multiple units by ID (parallel loading)
-   */
-  getByIds = async (
-    ids: string[],
-    options: UnitLookupOptions = {},
-  ): Promise<IFullUnit[]> => {
-    const results = await Promise.all(
-      ids.map((id) => this.getById(id, options)),
-    );
-    return results.filter((unit): unit is IFullUnit => unit !== null);
   };
 
   /**

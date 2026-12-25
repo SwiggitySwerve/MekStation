@@ -18,6 +18,7 @@ import {
   Notice,
   PageLayout,
 } from '@/components/ui';
+import { useCampaignHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import {
   isLifecycleRefusalCode,
   LIFECYCLE_UNSUPPORTED_CODE,
@@ -30,6 +31,13 @@ import {
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
 
+import {
+  type CampaignLoadFailure,
+  CampaignLoadFailurePage,
+  isFinalAnswer,
+  useCampaignLoadFailure,
+  useFailedLoad,
+} from './CampaignLoadFailure';
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
 import { useGuestRecordRefresh } from './useGuestRecordRefresh';
 import { useHostSessionHandover } from './useHostSessionHandover';
@@ -48,6 +56,7 @@ interface CampaignPageShell {
   readonly isClient: boolean;
   readonly routeCampaignId: string | null;
   readonly isLoadingCampaign: boolean;
+  readonly loadFailure: CampaignLoadFailure | null;
   readonly breadcrumbs: Array<{ label: string; href?: string }>;
 }
 
@@ -125,6 +134,7 @@ interface CampaignPageGateProps extends LoadingStateProps {
   readonly breadcrumbs: Array<{ label: string; href?: string }>;
   readonly isClient: boolean;
   readonly isLoadingCampaign?: boolean;
+  readonly loadFailure?: CampaignLoadFailure | null;
 }
 
 interface CampaignPageFrameConfig {
@@ -157,7 +167,12 @@ interface CampaignRouteLoaderState {
   readonly campaign: ICampaign | null;
   readonly routeCampaignId: string | null;
   readonly isLoadingCampaign: boolean;
+  /** Why there is no campaign to show, when reading it failed. */
+  readonly loadFailure: CampaignLoadFailure | null;
 }
+
+/** How long a campaign page waits before it asks again after a failed read. */
+const LOAD_RETRY_MS = 5_000;
 
 export function useCampaignRouteLoader({
   campaign,
@@ -173,6 +188,7 @@ export function useCampaignRouteLoader({
   const baseVersion = useCampaignPersistenceStore((state) => state.baseVersion);
   const dirty = useCampaignPersistenceStore((state) => state.dirty);
   const saveRefusal = useCampaignPersistenceStore((state) => state.saveRefusal);
+  const failedLoad = useFailedLoad();
   const [requestedCampaignId, setRequestedCampaignId] = useState<string | null>(
     null,
   );
@@ -207,20 +223,29 @@ export function useCampaignRouteLoader({
     const refusedByReaderGate = isLifecycleRefusalCode(saveRefusal?.code);
     if (
       requestedCampaignId === routeCampaignId &&
-      (saveState !== 'error' || refusedByReaderGate)
+      (saveState !== 'error' ||
+        refusedByReaderGate ||
+        (!routeMatches && isFinalAnswer(failedLoad)))
     ) {
       return;
     }
 
-    setRequestedCampaignId(routeCampaignId);
     // A bought unit whose arrival was not saved joins once the campaign is read.
-    void Promise.resolve(loadCampaign(routeCampaignId)).then((loaded) => {
-      if (loaded) return deliverDueUnits(getCampaignStore().getState);
-    });
+    const load = () =>
+      void Promise.resolve(loadCampaign(routeCampaignId)).then((loaded) => {
+        if (loaded) return deliverDueUnits(getCampaignStore().getState);
+      });
+    if (requestedCampaignId === routeCampaignId) {
+      const retry = setTimeout(load, LOAD_RETRY_MS);
+      return () => clearTimeout(retry);
+    }
+    setRequestedCampaignId(routeCampaignId);
+    load();
   }, [
     baseVersion,
     campaign,
     dirty,
+    failedLoad,
     isClient,
     loadCampaign,
     rehydratedCampaignId,
@@ -232,6 +257,10 @@ export function useCampaignRouteLoader({
 
   const routeMatches = !routeCampaignId || campaign?.id === routeCampaignId;
   const needsRouteLoad = Boolean(isClient && routeCampaignId && !routeMatches);
+  const loadFailure = useCampaignLoadFailure(
+    routeCampaignId,
+    needsRouteLoad && requestedCampaignId === routeCampaignId,
+  );
   const awaitsHostSession = useHostSessionHandover(
     routeMatches ? campaign?.coopSession : undefined,
     isClient,
@@ -243,7 +272,11 @@ export function useCampaignRouteLoader({
     isLoadingCampaign:
       awaitsHostSession ||
       (needsRouteLoad &&
-        (requestedCampaignId !== routeCampaignId || saveState === 'saving')),
+        !loadFailure &&
+        (requestedCampaignId !== routeCampaignId ||
+          saveState === 'saving' ||
+          saveState === 'error')),
+    loadFailure: needsRouteLoad ? loadFailure : null,
   };
 }
 
@@ -277,6 +310,7 @@ export function useCampaignPageShell(pageLabel: string): CampaignPageShell {
     isClient,
     routeCampaignId: routeLoader.routeCampaignId,
     isLoadingCampaign: routeLoader.isLoadingCampaign,
+    loadFailure: routeLoader.loadFailure,
     breadcrumbs: [
       { label: 'Home', href: '/' },
       { label: 'Gameplay', href: '/gameplay' },
@@ -324,6 +358,7 @@ export function renderCampaignPageGate({
   breadcrumbs,
   isLoadingCampaign = false,
   isClient,
+  loadFailure,
   subtitle,
   title,
   variant,
@@ -336,6 +371,10 @@ export function renderCampaignPageGate({
         variant={variant}
       />
     );
+  }
+
+  if (!campaign && loadFailure && !loadFailure.missing) {
+    return <CampaignLoadFailurePage failure={loadFailure} />;
   }
 
   if (!campaign) {
@@ -354,6 +393,7 @@ export function renderCampaignPageGateForShell(
       campaign: shell.campaign,
       breadcrumbs: shell.breadcrumbs,
       isLoadingCampaign: shell.isLoadingCampaign,
+      loadFailure: shell.loadFailure,
       isClient: shell.isClient,
       ...loading,
     }) ?? <></>
@@ -404,6 +444,7 @@ export function CampaignPageFrame({
   children,
   coopRouteId,
 }: CampaignPageFrameProps): React.ReactElement {
+  useCampaignHostConnection(coopRouteId ? null : campaign);
   return (
     <PageLayout
       title={title}

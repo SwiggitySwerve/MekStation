@@ -19,7 +19,6 @@ import {
   type IDayProcessorResult,
   DayPhase,
   type IDayEvent,
-  getDayPipeline,
   isMonday,
   isFirstOfMonth,
   isFirstOfQuarter,
@@ -171,8 +170,4 @@ export function createTurnoverProcessor(
       return { events, campaign: updatedCampaign };
     },
   };
-}
-
-export function registerTurnoverProcessor(stores: ICampaignDayStores): void {
-  getDayPipeline().register(createTurnoverProcessor(stores));
 }

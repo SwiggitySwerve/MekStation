@@ -50,6 +50,17 @@ export interface ILegacyWeaponEntriesAnalysis {
   readonly manifestAccountedCounts: ReadonlyMap<string, number>;
   readonly remainingNameOnlyCounts: ReadonlyMap<string, number>;
   readonly ambiguousNames: ReadonlySet<string>;
+  readonly candidatesByName: ReadonlyMap<string, INameOnlyCandidates>;
+}
+
+/** The mounts a name's remaining legacy entries may mean, by where they sit. */
+interface INameOnlyCandidates {
+  readonly budget: number;
+  /** All of them in roster order; the three lists below divide them. */
+  readonly eligible: readonly IWeaponIdentityCandidate[];
+  readonly manifestHit: readonly IWeaponIdentityCandidate[];
+  readonly inDestroyedLocation: readonly IWeaponIdentityCandidate[];
+  readonly intact: readonly IWeaponIdentityCandidate[];
 }
 
 export interface ILegacyWeaponLegalityMatchSets {
@@ -74,6 +85,7 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
   const manifestAccountedCounts = new Map<string, number>();
   const remainingNameOnlyCounts = new Map<string, number>();
   const ambiguousNames = new Set<string>();
+  const candidatesByName = new Map<string, INameOnlyCandidates>();
 
   if (!input.entries || input.entries.length === 0) {
     return {
@@ -82,6 +94,7 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
       manifestAccountedCounts,
       remainingNameOnlyCounts,
       ambiguousNames,
+      candidatesByName,
     };
   }
 
@@ -160,20 +173,36 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
           (!exactWeaponIds.has(id) && !manifestDestroyedById.has(id)))
       );
     });
-    if (eligible.length <= remaining) continue;
-
     const hintLocations = nameOnlyManifestLocs.get(name);
-    const hinted = eligible.filter((weapon) =>
-      weaponCandidateLocations(
+    const manifestHit: IWeaponIdentityCandidate[] = [];
+    const inDestroyedLocation: IWeaponIdentityCandidate[] = [];
+    const intact: IWeaponIdentityCandidate[] = [];
+    for (const weapon of eligible) {
+      const locs = weaponCandidateLocations(
         weapon,
         input.weaponLocationById,
         input.manifest,
         canonicalize,
-      ).some(
-        (loc) => (hintLocations?.get(loc) ?? 0) > 0 || destroyedLocSet.has(loc),
-      ),
-    );
-    if (hinted.length === 0 || hinted.length !== remaining) {
+      );
+      if (locs.some((loc) => (hintLocations?.get(loc) ?? 0) > 0)) {
+        manifestHit.push(weapon);
+      } else if (locs.some((loc) => destroyedLocSet.has(loc))) {
+        inDestroyedLocation.push(weapon);
+      } else {
+        intact.push(weapon);
+      }
+    }
+    candidatesByName.set(name, {
+      budget: remaining,
+      eligible,
+      manifestHit,
+      inDestroyedLocation,
+      intact,
+    });
+    if (
+      eligible.length > remaining &&
+      manifestHit.length + inDestroyedLocation.length !== remaining
+    ) {
       ambiguousNames.add(name);
     }
   }
@@ -184,6 +213,7 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
     manifestAccountedCounts,
     remainingNameOnlyCounts,
     ambiguousNames,
+    candidatesByName,
   };
 }
 
@@ -217,66 +247,22 @@ function resolveLegacyNameOnlyDestroyedWeaponIds(input: {
     return matchedIds;
   }
 
-  const manifestDestroyedById = collectDestroyedManifestWeaponNames(
-    input.manifest,
-  );
-  const destroyedLocSet = new Set(
-    (input.destroyedLocations ?? [])
-      .map(input.canonicalizeLocation)
-      .filter((loc): loc is string => loc !== undefined),
-  );
-  const nameOnlyManifestLocs = collectDestroyedNameOnlyManifestLocations(
-    input.manifest,
-    input.canonicalizeLocation,
-  );
-
-  for (const [
-    name,
-    remainingBudget,
-  ] of analysis.remainingNameOnlyCounts.entries()) {
-    const eligible = input.roster.filter((weapon) => {
-      const id = candidateWeaponId(weapon);
-      return (
-        candidateWeaponName(weapon) === name &&
-        (id.length === 0 ||
-          (!analysis.exactWeaponIds.has(id) && !manifestDestroyedById.has(id)))
-      );
-    });
-    if (eligible.length === 0) continue;
-
-    const manifestHintCounts = nameOnlyManifestLocs.get(name);
-    const priorityManifestHit: IWeaponIdentityCandidate[] = [];
-    const priorityDestroyedLocation: IWeaponIdentityCandidate[] = [];
-    const priorityIntact: IWeaponIdentityCandidate[] = [];
-
-    for (const weapon of eligible) {
-      const locs = weaponCandidateLocations(
-        weapon,
-        input.weaponLocationById,
-        input.manifest,
-        input.canonicalizeLocation,
-      );
-      if (locs.some((loc) => (manifestHintCounts?.get(loc) ?? 0) > 0)) {
-        priorityManifestHit.push(weapon);
-      } else if (locs.some((loc) => destroyedLocSet.has(loc))) {
-        priorityDestroyedLocation.push(weapon);
-      } else {
-        priorityIntact.push(weapon);
-      }
-    }
-
+  for (const {
+    budget,
+    eligible,
+    manifestHit,
+    inDestroyedLocation,
+    intact,
+  } of analysis.candidatesByName.values()) {
     if (input.policy === 'unambiguous-only') {
       if (!input.rosterKnownComplete) continue;
-      if (eligible.length <= remainingBudget) {
+      if (eligible.length <= budget) {
         for (const weapon of eligible)
           matchedIds.add(candidateWeaponId(weapon));
         continue;
       }
-      const disambiguated = [
-        ...priorityManifestHit,
-        ...priorityDestroyedLocation,
-      ];
-      if (disambiguated.length > 0 && disambiguated.length <= remainingBudget) {
+      const disambiguated = [...manifestHit, ...inDestroyedLocation];
+      if (disambiguated.length > 0 && disambiguated.length <= budget) {
         for (const weapon of disambiguated) {
           matchedIds.add(candidateWeaponId(weapon));
         }
@@ -284,12 +270,8 @@ function resolveLegacyNameOnlyDestroyedWeaponIds(input: {
       continue;
     }
 
-    const prioritized = [
-      ...priorityManifestHit,
-      ...priorityDestroyedLocation,
-      ...priorityIntact,
-    ];
-    const takeCount = Math.min(remainingBudget, prioritized.length);
+    const prioritized = [...manifestHit, ...inDestroyedLocation, ...intact];
+    const takeCount = Math.min(budget, prioritized.length);
     for (let i = 0; i < takeCount; i++) {
       matchedIds.add(candidateWeaponId(itemAt(prioritized, i)));
     }

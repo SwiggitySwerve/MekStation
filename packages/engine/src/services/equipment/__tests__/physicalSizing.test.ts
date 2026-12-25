@@ -1,22 +1,14 @@
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
-import {
-  calculatePhysicalWeaponSlots,
-  calculatePhysicalWeaponWeight,
-  PhysicalWeaponType,
-} from '@/types/equipment/PhysicalWeaponTypes';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { createCalculatedEquipment } from '@/unit-editor/unitEquipmentAddition';
 
 import { getEquipmentCalculatorService } from '../EquipmentCalculatorService';
-import {
-  getVariableEquipmentFormulas,
-  getVariableEquipmentIds,
-} from '../variableEquipmentFormulas';
+import { VARIABLE_EQUIPMENT_FORMULAS } from '../variableEquipmentFormulas';
 
 it('preserves registry enumeration and the shared Claw alias definition', () => {
-  expect(getVariableEquipmentIds()).toEqual([
+  expect(Object.keys(VARIABLE_EQUIPMENT_FORMULAS)).toEqual([
     'targeting-computer-is',
     'targeting-computer-clan',
     'masc-is',
@@ -35,8 +27,8 @@ it('preserves registry enumeration and the shared Claw alias definition', () => 
     'flail',
     'wrecking-ball',
   ]);
-  expect(getVariableEquipmentFormulas('claw')).toBe(
-    getVariableEquipmentFormulas('claws'),
+  expect(VARIABLE_EQUIPMENT_FORMULAS['claw']).toBe(
+    VARIABLE_EQUIPMENT_FORMULAS['claws'],
   );
 });
 
@@ -69,24 +61,22 @@ it.each([
 
 // MegaMek 48fcb2f64, MiscType.java:512-517,1075-1083.
 it.each([
-  ['sword', PhysicalWeaponType.SWORD, 20, 1, 2],
-  ['sword', PhysicalWeaponType.SWORD, 45, 2.5, 3],
-  ['sword', PhysicalWeaponType.SWORD, 55, 3, 4],
-  ['retractable-blade', PhysicalWeaponType.RETRACTABLE_BLADE, 20, 1.5, 2],
-  ['retractable-blade', PhysicalWeaponType.RETRACTABLE_BLADE, 45, 3, 4],
-  ['retractable-blade', PhysicalWeaponType.RETRACTABLE_BLADE, 55, 3.5, 4],
-  ['flail', PhysicalWeaponType.FLAIL, 20, 5, 4],
-  ['flail', PhysicalWeaponType.FLAIL, 100, 5, 4],
-  ['wrecking-ball', PhysicalWeaponType.WRECKING_BALL, 20, 4, 5],
-  ['wrecking-ball', PhysicalWeaponType.WRECKING_BALL, 100, 4, 5],
+  ['sword', 20, 1, 2],
+  ['sword', 45, 2.5, 3],
+  ['sword', 55, 3, 4],
+  ['retractable-blade', 20, 1.5, 2],
+  ['retractable-blade', 45, 3, 4],
+  ['retractable-blade', 55, 3.5, 4],
+  ['flail', 20, 5, 4],
+  ['flail', 100, 5, 4],
+  ['wrecking-ball', 20, 4, 5],
+  ['wrecking-ball', 100, 4, 5],
 ] as const)(
-  '%s/%s at %d tons uses pinned mass and slots',
-  (id, type, tonnage, weight, criticalSlots) => {
+  '%s at %d tons uses pinned mass and slots',
+  (id, tonnage, weight, criticalSlots) => {
     expect(
       getEquipmentCalculatorService().calculateProperties(id, { tonnage }),
     ).toMatchObject({ weight, criticalSlots });
-    expect(calculatePhysicalWeaponWeight(type, tonnage)).toBe(weight);
-    expect(calculatePhysicalWeaponSlots(type, tonnage)).toBe(criticalSlots);
   },
 );
 
@@ -116,12 +106,6 @@ it.each([
     expect(
       getEquipmentCalculatorService().calculateProperties('talons', context),
     ).toMatchObject({ weight, criticalSlots });
-    expect(
-      calculatePhysicalWeaponWeight(PhysicalWeaponType.TALONS, tonnage),
-    ).toBe(weight);
-    expect(
-      calculatePhysicalWeaponSlots(PhysicalWeaponType.TALONS, tonnage, isQuad),
-    ).toBe(criticalSlots);
   },
 );
 

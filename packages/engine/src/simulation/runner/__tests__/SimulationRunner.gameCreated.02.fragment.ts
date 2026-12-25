@@ -1,14 +1,11 @@
 import {
   StandStillAIPlayer,
   GameEventType,
-  GamePhase,
   GameSide,
   SimulationRunner,
   createInitialState,
   synthesizeGameUnits,
   type IGameCreatedPayload,
-  IHydratedUnitData,
-  ISimulationConfig,
   makeConfig,
   hydratedC3Unit,
 } from './SimulationRunner.gameCreated.test-helpers';

@@ -14,17 +14,16 @@ import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 
 import {
   hasPendingAltitudeControlMovementCost,
-  pendingAltitudeControlMovementCost,
   type IPendingAltitudeControlMovementCost,
 } from './altitudeControlAccounting';
 import {
   hasPendingConversionMovementCost,
-  pendingConversionMovementCost,
   type IPendingConversionMovementCost,
 } from './conversionAccounting';
 import { movementDeclarationLockInvalidState } from './declarationEligibility';
 import { resolveMovementCapabilityWithUnitLegProfile } from './lateralShift';
-import { mpSpentBeforeFall, movingOnRefusal } from './movingOnAfterFall';
+import { movementReserve } from './movementReserve';
+import { cutShortMoveLabel, movingOnRefusal } from './movingOnAfterFall';
 import { resolveStandingPostureAccounting } from './standaloneStandUp';
 import { isStuckMovementBlocked } from './stuckState';
 import { getEnvironmentalMaxMP } from './validation';
@@ -125,13 +124,8 @@ export function buildCommittedMovementContext(input: {
       standUpMode,
       hasJustStood: input.hasJustStood,
     });
-  const pendingConversion = pendingConversionMovementCost(input.unit);
-  const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
-  const reservedCost =
-    standingCost +
-    pendingConversion.mpCost +
-    pendingAltitudeControl.mpCost +
-    mpSpentBeforeFall(input.unit);
+  const { pendingConversion, pendingAltitudeControl, reservedCost } =
+    movementReserve(input.unit, standingCost);
 
   return {
     movementCapability,
@@ -149,7 +143,7 @@ export function buildCommittedMovementContext(input: {
     pendingAltitudeControl,
     reservedCost,
     reservedCostLabel: movementReservedCostLabel(
-      mpSpentBeforeFall(input.unit),
+      cutShortMoveLabel(input.unit),
       standingCost,
       pendingConversion,
       pendingAltitudeControl,
@@ -227,13 +221,13 @@ export function committedMovementDeclaredReserveOptions(
 }
 
 function movementReservedCostLabel(
-  spentBeforeFall: number,
+  cutShortMove: string | null,
   standingCost: number,
   pendingConversion: IPendingConversionMovementCost,
   pendingAltitudeControl: IPendingAltitudeControlMovementCost,
 ): string {
   const parts: string[] = [];
-  if (spentBeforeFall > 0) parts.push('the move before the fall');
+  if (cutShortMove) parts.push(cutShortMove);
   if (standingCost > 0) parts.push('stand-up');
   if (pendingConversion.stepCount > 0 || pendingConversion.mpCost > 0) {
     parts.push('conversion');

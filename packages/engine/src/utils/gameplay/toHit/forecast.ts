@@ -129,8 +129,8 @@ export function getTwoD6HitProbability(
   return TWO_D6_HIT_PROBABILITY[targetNumber] ?? 0;
 }
 
-/** Keep the picker and the forecast on the same direct bracket and C3 decision. */
-export function forecastWeaponRange(
+/** A weapon's direct range bracket, and the bracket after C3 and sensor limits. */
+function forecastWeaponRange(
   attacker: IAttackerState | null | undefined,
   profile: IWeaponRangeProfile,
   distance: number,
@@ -218,18 +218,4 @@ export function buildToHitForecast(
       outOfRange: false,
     };
   });
-}
-
-/**
- * Sum of expected hits across all weapons in the forecast (per task
- * 6.5: modal footer shows the overall expected hits count).
- * Out-of-range weapons contribute 0.
- */
-export function expectedHitsTotal(
-  forecast: readonly IWeaponForecastRow[],
-): number {
-  return forecast.reduce(
-    (sum, row) => sum + (row.outOfRange ? 0 : row.hitProbability / 100),
-    0,
-  );
 }

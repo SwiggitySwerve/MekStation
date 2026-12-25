@@ -7,7 +7,10 @@ import type { IPSRTriggerTarget } from '@/types/gameplay/GameSessionStateTypes';
 
 import { PSRTrigger } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
-import { SHAKE_OFF_SWARM_REASON } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import {
+  DROP_ON_SWARM_REASON,
+  SHAKE_OFF_SWARM_REASON,
+} from '@/utils/gameplay/battlearmor/swarmShakeOff';
 
 import { rollComparison } from './rollReadout';
 
@@ -30,6 +33,7 @@ export function boosterCheckName(reasonCode?: string): string | undefined {
 /** What a resolved or pending check is called in the log. */
 export function checkName(reasonCode?: string, reason?: string): string {
   if (reason === SHAKE_OFF_SWARM_REASON) return 'Shake off swarm';
+  if (reason === DROP_ON_SWARM_REASON) return 'Drop on swarm';
   if (reasonCode === PSRTrigger.OutOfControl) return 'Control roll';
   return boosterCheckName(reasonCode) ?? 'Piloting check';
 }
@@ -71,7 +75,10 @@ export function pilotingResultText(check: IPSRResolvedPayload): string {
     : check.edgeReroll
       ? `Edge reroll ${verdict}`
       : verdict;
-  const flight = check.outOfControl ? ' · out of control' : '';
+  const lost = check.altitudeLost
+    ? `, ${plural(check.altitudeLost, 'altitude')} lost`
+    : '';
+  const flight = check.outOfControl ? ` · out of control${lost}` : '';
   return checkLabel(check, label + rollComparison(roll, targetNumber) + flight);
 }
 

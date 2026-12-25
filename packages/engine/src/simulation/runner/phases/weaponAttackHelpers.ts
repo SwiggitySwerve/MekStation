@@ -69,42 +69,6 @@ export function toFiringArc(
 }
 
 /**
- * Prefer the destroyed component slot's exact `ammoBinId`, then fall back to
- * the legacy same-location lookup for older synthetic manifests. When no
- * loaded bin is found at the location or the exact targeted bin, returns
- * `null` and the runner skips the AmmoExplosion event.
- */
-export function findExplodingAmmoBin(
-  ammoState: Record<string, IAmmoSlotState>,
-  location: string,
-  ammoBinId?: string,
-): IAmmoSlotState | null {
-  if (ammoBinId !== undefined) {
-    const bin = ammoState[ammoBinId];
-    if (
-      bin &&
-      bin.location === location &&
-      bin.remainingRounds > 0 &&
-      bin.isExplosive
-    ) {
-      return bin;
-    }
-    return null;
-  }
-
-  for (const bin of Object.values(ammoState)) {
-    if (
-      bin.location === location &&
-      bin.remainingRounds > 0 &&
-      bin.isExplosive
-    ) {
-      return bin;
-    }
-  }
-  return null;
-}
-
-/**
  * Resolve the per-round damage of an ammo bin from the attacker's catalog
  * weapon list. Fixtures that omit a matching weapon fall back to `1` so the
  * explosion still carries a non-zero damage signal.

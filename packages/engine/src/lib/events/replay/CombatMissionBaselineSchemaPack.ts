@@ -29,6 +29,7 @@
 import { z } from 'zod';
 
 import { GameEventType, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+import { Facing } from '@/types/gameplay/HexGridInterfaces';
 
 import type { IReplayEventSchemaRegistration } from './ReplaySchemaRegistry';
 
@@ -45,10 +46,13 @@ export type CombatMissionEventType =
   | GameEventType.EmpMinefieldEffectApplied
   | GameEventType.RetreatTriggered
   | GameEventType.UnitRetreated
+  | GameEventType.UnitArrived
   | GameEventType.UnitEjected
   | GameEventType.ObjectiveCaptured
   | GameEventType.ObjectiveLost
   | GameEventType.ObjectiveProgress
+  | GameEventType.VictoryPointsScored
+  | GameEventType.VictoryProposalChanged
   | GameEventType.MoraleShifted
   | GameEventType.WithdrawalDeclared
   | GameEventType.ForcedWithdrawalTriggered;
@@ -242,11 +246,29 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       turn: finiteNumber,
     })
     .strict(),
+  [GameEventType.UnitArrived]: z
+    .object({
+      unitId: z.string(),
+      position: hexCoordinateSchema,
+      facing: z.nativeEnum(Facing),
+      turn: finiteNumber,
+    })
+    .strict(),
   [GameEventType.UnitEjected]: z
     .object({
       unitId: z.string(),
       turn: finiteNumber,
-      reason: z.enum(['player_declared', 'forced', 'pilot_survival']),
+      reason: z.enum([
+        'player_declared',
+        'automatic',
+        'forced',
+        'pilot_survival',
+      ]),
+      targetNumber: finiteNumber.optional(),
+      roll: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
+      edgeSupersededRoll: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.ObjectiveCaptured]: z
@@ -273,6 +295,19 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       holdProgress: finiteNumber,
       holdTurnsRequired: finiteNumber,
       turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.VictoryPointsScored]: z
+    .object({
+      side: z.nativeEnum(GameSide),
+      points: finiteNumber,
+      turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.VictoryProposalChanged]: z
+    .object({
+      by: z.nativeEnum(GameSide),
+      winner: z.enum(['player', 'opponent', 'draw']).nullable(),
     })
     .strict(),
   [GameEventType.MoraleShifted]: z

@@ -79,7 +79,7 @@ function declare(
   });
 }
 
-/** The number the attack needs, or null when the rules refuse it. */
+/** The number the attack needs, the harder arm's for a punch with both. */
 function toHitOf(
   input: AntiMekTurn,
   targetId: string,
@@ -87,10 +87,11 @@ function toHitOf(
 ): number | null {
   const declared = declare(input, targetId, order)
     .events.slice(input.session.events.length)
-    .find(({ type }) => type === GameEventType.PhysicalAttackDeclared);
-  return declared
-    ? (declared.payload as IPhysicalAttackDeclaredPayload).toHitNumber
-    : null;
+    .filter(({ type }) => type === GameEventType.PhysicalAttackDeclared)
+    .map(
+      ({ payload }) => (payload as IPhysicalAttackDeclaredPayload).toHitNumber,
+    );
+  return declared.length > 0 ? Math.max(...declared) : null;
 }
 
 /**

@@ -34,6 +34,7 @@ import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';
 import { CoopSessionEndedWatcher } from './coop/CoopSessionEndedWatcher';
+import { PrivateActWatcher } from './coop/PrivateActWatcher';
 
 /**
  * Identifier of the currently-active campaign page. The bay pages
@@ -292,6 +293,7 @@ export function CampaignNavigation({
     <div className="border-border-theme mb-6 border-b">
       <CampaignSaveIndicator campaignId={campaignId} />
       <CoopSessionEndedWatcher coopSession={coopSession} />
+      <PrivateActWatcher campaignId={campaignId} coopSession={coopSession} />
       {coopSession && (
         <CoopCredentialRenewal matchId={getCoopMatchId(coopSession)} />
       )}

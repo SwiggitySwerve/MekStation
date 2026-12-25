@@ -37,10 +37,11 @@
  * bind to `activeUnit` only.
  */
 
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type {
   IPhysicalAttackOption,
   PhysicalAttackInvalidReason,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -232,6 +233,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitLockState?: LockState;
   /** Current heat on the active unit, used for heat-reduced movement MP gates. */
   readonly activeUnitHeat?: number;
+  /** MP used before a fall the active unit is moving on from. */
+  readonly activeUnitMpSpentBeforeFall?: number;
   /** True when the active unit already has a movement preview/plan queued. */
   readonly activeUnitHasPlannedMovement?: boolean;
   /**
@@ -257,6 +260,12 @@ export interface ITacticalCommandContext {
   readonly activeUnitVehicleMotionType?: GroundMotionType;
   /** Represented VTOL/WiGE vehicle altitude, where 0 means landed/hovering. */
   readonly activeUnitVehicleAltitude?: number;
+  /** A squad or platoon that may land: 0 landed, 1 flying. */
+  readonly activeUnitInfantryAltitude?: number;
+  /** MP its altitude orders and a change of mode have cost this turn. */
+  readonly activeUnitAltitudeMpSpent?: number;
+  /** Too many units stand on the ground of the hex it is above. */
+  readonly activeUnitLandingHexFull?: boolean;
   /** True when the active ProtoMek combat state is a represented Glider chassis. */
   readonly activeUnitProtoGlider?: boolean;
   /** Represented ProtoMek Glider altitude, where 0 means grounded. */
@@ -267,14 +276,12 @@ export interface ITacticalCommandContext {
   readonly activeUnitTerrain?: string;
   /** Active unit elevation at its current hex, when represented by the map. */
   readonly activeUnitElevation?: number;
-  /** Runtime mounted state for represented conventional infantry controls. */
-  readonly activeUnitInfantryMounted?: boolean;
-  /** Runtime or imported mount height for represented conventional infantry. */
-  readonly activeUnitInfantryMountHeight?: number;
   /** Source-backed reason the active unit cannot complete a stand-up attempt. */
   readonly activeUnitStandUpImpossibleReason?: string;
   /** Active unit component damage used by posture commands with damage-scaled costs. */
   readonly activeUnitComponentDamage?: IComponentDamageState;
+  /** The active unit's critical slots, for what a QuadVee pays to convert. */
+  readonly activeUnitCriticalSlots?: CriticalSlotManifest;
   /** Active unit gyro type used by damage-sensitive runtime movement gates. */
   readonly activeUnitGyroType?: string;
   /** Active unit destroyed locations used by posture commands with limb gates. */
@@ -362,7 +369,7 @@ export interface IPhysicalAttackCommandPreview {
   readonly targetUnitId: string;
   readonly attackType: PhysicalAttackType;
   /** Selected limb for punch/kick rows and limb-specific restrictions. */
-  readonly limb?: PhysicalAttackLimb | null;
+  readonly limb?: PhysicalOrderLimb | null;
   /** True when the physical-attack projection says this row can commit. */
   readonly attackable: boolean;
   readonly toHit: number | null;

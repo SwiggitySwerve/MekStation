@@ -1,5 +1,6 @@
 /** What the record of a hosted match says about itself and its entries. */
 
+import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 /** One player named in the first entry of a record. */
@@ -7,7 +8,7 @@ export interface IMatchRecordPlayer {
   readonly playerId: string;
   /** Known only for a player who sat down in a lobby. */
   readonly displayName?: string;
-  readonly side?: 'player' | 'opponent';
+  readonly side?: `${GameSide}`;
   /** Units this player brought; absent when the side shares its units. */
   readonly unitIds?: readonly string[];
 }
@@ -63,6 +64,16 @@ export interface IMatchRecordEntry {
   /** The public key of the device that wrote the entry. */
   readonly signer: string | null;
   readonly signature: string | null;
+}
+
+/** What is left of a record up to its first damaged entry. */
+export interface IIntactMatchPart {
+  readonly header: IMatchRecordHeader;
+  /** The first damaged entry, and what is wrong with it. */
+  readonly sequence: number;
+  readonly message: string;
+  /** The events before it. */
+  readonly events: readonly IGameEvent[];
 }
 
 /** Entries that follow each other, and the first entry they belong to. */

@@ -5,12 +5,12 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   GamePhase,
   GameSide,
+  type MovementStateOrder,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents';
@@ -48,7 +48,6 @@ async function deploy(
   phase: GamePhase = GamePhase.WeaponAttack,
 ): Promise<void> {
   battle = await CrewBattle.open({
-    authority: false,
     unitRefs: { 'unit-guest': design },
   });
   await battle.untilPhase(phase);
@@ -74,9 +73,8 @@ async function expectRefused(
 describe('clearing a jammed turret', () => {
   const clear = { kind: 'ClearTurretJam', unitId: 'unit-guest' } as const;
 
-  function jam(): void {
-    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
-    recordEvent(session, ({ id, currentState: { turn } }, sequence) => {
+  async function jam(): Promise<void> {
+    await battle.record(({ id, currentState: { turn } }, sequence) => {
       const hit = createCriticalHitResolvedEvent(
         id,
         sequence,
@@ -102,7 +100,7 @@ describe('clearing a jammed turret', () => {
 
   it('frees the turret and ends the fire of the unit', async () => {
     await deploy(TANK);
-    jam();
+    await jam();
     await battle.untilActive('unit-guest');
     expect(jammed()).toBe(true);
     expect(refusals(await battle.order('guest', clear))).toEqual([]);
@@ -118,7 +116,7 @@ describe('clearing a jammed turret', () => {
 
   it("is refused for another player's unit", async () => {
     await deploy(TANK);
-    jam();
+    await jam();
     await battle.untilActive('unit-guest');
     await expectRefused('ally', clear, 'unit-not-owned');
     expect(jammed()).toBe(true);
@@ -134,9 +132,8 @@ describe('clearing a jammed gun', () => {
   } as const;
   const jammed = () => battle.state.units['unit-guest'].jammedWeapons;
 
-  function jam(): void {
-    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
-    recordEvent(session, ({ id, currentState: { turn } }, sequence) =>
+  async function jam(): Promise<void> {
+    await battle.record(({ id, currentState: { turn } }, sequence) =>
       createCriticalHitResolvedEvent(
         id,
         sequence,
@@ -158,7 +155,7 @@ describe('clearing a jammed gun', () => {
 
   it('frees the gun and ends the fire of the unit', async () => {
     await deploy('vehicles:manticore-heavy-tank');
-    jam();
+    await jam();
     await battle.untilActive('unit-guest');
     expect(jammed()).toEqual([weaponId]);
     expect(refusals(await battle.order('guest', clear))).toEqual([]);
@@ -168,7 +165,7 @@ describe('clearing a jammed gun', () => {
 
   it("is refused for another player's unit", async () => {
     await deploy('vehicles:manticore-heavy-tank');
-    jam();
+    await jam();
     await battle.untilActive('unit-guest');
     await expectRefused('ally', clear, 'unit-not-owned');
     expect(jammed()).toEqual([weaponId]);
@@ -265,11 +262,12 @@ describe('ECM, shutdown and dodge orders', () => {
     await battle.nextPhase('host');
     while (battle.state.turn === turn) await battle.nextPhase('host');
     // Roll the next initiative; its winner says who moves first.
-    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
+    // The host replaces its session after a committed order; read it anew.
+    const session = () => battle.host.getSessionForTests();
     for (let i = 0; i < 2 && battle.state.phase !== GamePhase.Movement; i += 1)
       await battle.order('host', {
         kind: 'AdvancePhase',
-        ...(pendingInitiativeWinner(session.getSession())
+        ...(pendingInitiativeWinner(session())
           ? { firstMover: GameSide.Player }
           : {}),
       });
@@ -292,5 +290,59 @@ describe('ECM, shutdown and dodge orders', () => {
     await battle.untilActive('unit-guest');
     await expectRefused('ally', given('eccm'), 'unit-not-owned');
     expect(guest().pendingECMMode).toBeUndefined();
+  });
+});
+
+describe('changing mode and altitude', () => {
+  const given = (order: MovementStateOrder) =>
+    ({ kind: 'UnitOrder', unitId: 'unit-guest', order }) as const;
+  const guest = () => battle.state.units['unit-guest'];
+  const accept = async (order: MovementStateOrder) =>
+    expect(refusals(await battle.order('guest', given(order)))).toEqual([]);
+
+  it('puts a QuadVee on its tracks, for its MP, before it moves', async () => {
+    await deploy('harpagos-unknown', GamePhase.Movement);
+    await battle.untilActive('unit-guest');
+    await expectRefused('ally', given('vehicle-mode'), 'unit-not-owned');
+    await expectRefused(
+      'guest',
+      given('mek-mode'),
+      'Unit is already in Mek Mode.',
+    );
+    await accept('vehicle-mode');
+    expect(guest()).toMatchObject({
+      conversionMode: 'vehicle',
+      pendingConversionMpCost: 2,
+    });
+    expect(battle.activeUnitId).toBe('unit-guest');
+  });
+
+  it('is refused for a unit without another mode, and outside movement', async () => {
+    await deploy(ARCHER, GamePhase.Movement);
+    await battle.untilActive('unit-guest');
+    await expectRefused('guest', given('vehicle-mode'));
+  });
+
+  it('lets a helicopter climb as far as its MP carry it', async () => {
+    await deploy('vehicles:warrior-attack-helicopter-h-7', GamePhase.Movement);
+    await battle.untilActive('unit-guest');
+    const altitude = () => {
+      const { combatState } = guest();
+      if (combatState?.kind !== 'vehicle') throw new Error('Not a vehicle');
+      return combatState.state.altitude ?? 0;
+    };
+    const session = Reflect.get(battle.host, 'session') as InteractiveSession;
+    const { runMP } = session.getMovementCapability('unit-guest')!;
+    const climb = () =>
+      battle.order('guest', {
+        kind: 'ChangeAltitude',
+        unitId: 'unit-guest',
+        direction: 'up',
+      });
+    const from = altitude();
+    for (let level = 1; level <= runMP; level += 1) await climb();
+    expect(altitude()).toBe(from + runMP);
+    await climb();
+    expect(altitude()).toBe(from + runMP);
   });
 });

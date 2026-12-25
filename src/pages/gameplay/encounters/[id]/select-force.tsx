@@ -21,6 +21,7 @@ import {
   encounterForceSelectionSideFromRouter,
   encounterRouteIdentityFromRouter,
 } from '@/lib/encounters/encounterRouteIdentity';
+import { EncounterLoadError } from '@/pages-modules/gameplay/encounters/EncounterDetailPage.sections';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { getForceTypeName } from '@/types/force';
@@ -107,6 +108,14 @@ export default function EncounterForceSelectionPage(): React.ReactElement {
   if (!router.isReady || !initialized) {
     return <LoadingState fullPage message="Loading saved forces..." />;
   }
+
+  if (encounterId && !encounter && encounterError)
+    return (
+      <EncounterLoadError
+        message={encounterError}
+        onRetry={() => void Promise.all([loadEncounters(), loadForces()])}
+      />
+    );
 
   if (!encounterId || !encounter) {
     return (

@@ -19,21 +19,11 @@ import {
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
 import {
   resolveCampaignAction,
-  saveCampaignBattle,
-  recoverCampaignBattle,
   type ICampaignBattle,
 } from '@/lib/campaign/battle/campaignBattle';
 import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
-import { useGameplayStore } from '@/stores/useGameplayStore';
-import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
-import {
-  GamePhase,
-  GameSide,
-  GameEventType,
-  MovementType,
-  Facing,
-} from '@/types/gameplay';
+import { GamePhase, GameSide, MovementType, Facing } from '@/types/gameplay';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -42,7 +32,6 @@ import { SoloBattleBoard } from '../../soloBattle/SoloBattleBoard';
 
 expect.extend(toHaveNoViolations);
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
-const original = { width: window.innerWidth, height: window.innerHeight };
 function size(width: number, height: number) {
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,

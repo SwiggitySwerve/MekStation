@@ -38,7 +38,7 @@ import {
   ELECTRONICS_CATALOG_FILES,
   MISCELLANEOUS_CATALOG_FILES,
   WEAPON_CATALOG_FILES,
-} from '@/utils/construction/equipmentBV/catalogData';
+} from '@/utils/construction/equipmentBVCatalogData';
 
 import { BIN_PART, partIdFor } from '../partIdentity';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
@@ -69,6 +69,10 @@ const SHOTS_PER_BIN = new Map(
     shotsPerTon ? [[id, shotsPerTon] as const] : [],
   ),
 );
+
+/** Rounds in a ton of this ammunition, when the catalog says. */
+export const shotsPerTon = (ammoId: string): number | undefined =>
+  SHOTS_PER_BIN.get(ammoId);
 
 export type SupplyKind = keyof typeof SUPPLY_RATES;
 

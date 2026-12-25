@@ -4,6 +4,10 @@
  */
 
 import type { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import type {
+  IBattleMission,
+  MissionSide,
+} from '@/types/scenario/BattleMission';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { IAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 import type {
@@ -20,21 +24,25 @@ import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
+import type { CrewSeatStatus, MechCrewType } from '../pilot/MechCrewType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
 import type { ICrewFatigueState } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
+import type { IFogViewState } from './FogView';
 import type {
   ImprovisedClubType,
   IUnitDestroyedPayload,
 } from './GameSessionAttackEvents';
 import type {
   GamePhase,
+  DuelSide,
   GameSide,
   GameStatus,
   LockState,
   MoraleLevel,
+  SideRecord,
 } from './GameSessionCoreTypes';
 import type { IRepresentedGroundObjectState } from './GameSessionGroundObjectEvents';
 import type { IGameEvent } from './GameSessionStatusEvents';
@@ -145,6 +153,8 @@ export interface IAmmoSlotState {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
+  /** The weapons ordered to draw from this bin first; absent on any other. */
+  readonly feeds?: readonly string[];
   /** The guidance its missiles take. Absent on every other round. */
   readonly munition?: import('./AmmoTypes').AmmoMunition;
 }
@@ -265,6 +275,8 @@ export interface IUnitGameState {
    * Undefined for non-tripods to preserve legacy fixture/replay shapes.
    */
   readonly isTripod?: boolean;
+  /** A 'Mech's crew of several people; absent means one pilot. */
+  readonly crewType?: MechCrewType;
   /**
    * Whether the BattleMech has flipped its arms to the rear this turn.
    * Explicit true blocks source-backed push legality; undefined preserves
@@ -365,6 +377,8 @@ export interface IUnitGameState {
   readonly sprintedThisTurn?: boolean;
   /** It skidded this turn: attacks on it take +2 (Compute.java:3074). */
   readonly skiddedThisTurn?: boolean;
+  /** A QuadVee or LAM changed its mode this turn: its shots take +3. */
+  readonly convertedThisTurn?: boolean;
   /**
    * Whether this unit is loading or unloading cargo this turn. Explicit true
    * blocks source-backed physical attack declarations by this attacker;
@@ -394,6 +408,8 @@ export interface IUnitGameState {
    * front, by weapon id. It stays until the mount is turned again.
    */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** Locations whose directional mount a hit jammed; it turns no more. */
+  readonly jammedMounts?: readonly string[];
   /**
    * Hexsides clockwise from the hull to a dual-turret vehicle's front turret.
    * It keeps this bearing until turned again (Tank.java:583-585).
@@ -429,8 +445,8 @@ export interface IUnitGameState {
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
   /**
-   * Set while a unit whose move a fall ended may still move: the MP and hexes
-   * used. Cleared when its movement locks or the turn ends.
+   * Set while a unit whose move a fall or sideslip ended may still move: the
+   * MP and hexes used. Cleared when its movement locks or the turn ends.
    */
   readonly movingOnAfterFall?: {
     readonly mpSpent: number;
@@ -497,6 +513,11 @@ export interface IUnitGameState {
   readonly hasIndustrialTSM?: boolean;
   /** An IndustrialMech, whose sensors fail at the first hit. */
   readonly hasIndustrialStructure?: boolean;
+  /**
+   * An IndustrialMech on a combustion or fuel cell engine: standing up builds
+   * no heat (MegaMek 48fcb2f64 MovePathHandler.java:3040-3047).
+   */
+  readonly standsWithoutHeat?: boolean;
   /** MASC installed; activation is explicit per combat state/intent. */
   readonly hasMASC?: boolean;
   /** Supercharger installed; activation is explicit per combat state/intent. */
@@ -662,8 +683,10 @@ export interface IUnitGameState {
    * enabled or hydrated.
    */
   readonly pilotToughness?: number;
-  /** Is pilot conscious? */
+  /** Is pilot conscious? Of a crew: is anyone? */
   readonly pilotConscious: boolean;
+  /** Each seat of `crewType`, once one is not active (`crewSeats.ts`). */
+  readonly crewSeats?: readonly CrewSeatStatus[];
   /** Is unit destroyed? */
   readonly destroyed: boolean;
   /** Canonical destruction cause once destroyed. */
@@ -731,6 +754,8 @@ export interface IUnitGameState {
    * keys mean the location has no CASE protection.
    */
   readonly caseProtection?: Readonly<Record<string, 'case' | 'case_ii'>>;
+  /** The seat fires when something explodes inside; see `ejection.ts`. */
+  readonly autoEject?: boolean;
   /** Undamaged armor by location, kept for CASE II units only. */
   readonly startingArmor?: Readonly<Record<string, number>>;
   /** Pending piloting skill rolls to resolve */
@@ -785,7 +810,7 @@ export interface IUnitGameState {
   readonly coreLegDamage?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
-  /** The battle's air and temperature, unless both are ordinary. */
+  /** The battle's air, wind and temperature, unless all are ordinary. */
   readonly airConditions?: Partial<IEnvironmentalConditions>;
   /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
   readonly designatedClusterWeaponType?: string;
@@ -795,6 +820,10 @@ export interface IUnitGameState {
   readonly cowlDamage?: number;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
+  /** Set on the unit whose pilot leads the force and rolls its initiative. */
+  readonly commandsForce?: true;
+  /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
+  readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /** Explicit source-backed HQ initiative bonus for force-level initiative. */
   readonly initiativeHQBonus?: number;
@@ -819,6 +848,8 @@ export interface IUnitGameState {
     readonly hex: IHexCoordinate;
     readonly turns: number;
   };
+  /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
+  readonly sitsOutPhase?: GamePhase;
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
@@ -842,11 +873,32 @@ export interface IUnitGameState {
   /** Target is TAG-designated this turn */
   readonly tagDesignated?: boolean;
   /**
-   * Explicit represented illumination state for this target. Undefined means
-   * no searchlight/flare/fire illumination state has been hydrated into
-   * combat, so Light Specialist ranged relief must fail closed.
+   * Lit for this phase by another unit's searchlight. A unit with its own
+   * light on is lit too: read both through `isLit`.
    */
   readonly isIlluminated?: boolean;
+  /** A light mounted on a unit that is no 'Mech or vehicle; those carry one. */
+  readonly hasSearchlight?: boolean;
+  /** Gear that opens ground to a vehicle (`vehicleTerrain.ts`). */
+  readonly terrainGear?: readonly ('bulldozer' | 'cycle')[];
+  /**
+   * The unit's searchlight, in a battle that opened with searchlights; absent
+   * in any other battle and on a unit that carries none.
+   */
+  readonly searchlight?: 'on' | 'off' | 'destroyed';
+  /**
+   * The ghost target named this turn for each piece of gear that makes them;
+   * null for none, or once rolled for (`ghostTargetOrders.ts`).
+   */
+  readonly ghostTargetOrders?: Readonly<Record<string, string | null>>;
+  /** Gear switched over to ghost targets (`ghostTargetSwitches`). */
+  readonly ghostTargetSwitches?: Readonly<Record<string, boolean>>;
+  /** The same as ordered, until the next turn starts. */
+  readonly pendingGhostTargetSwitches?: Readonly<Record<string, boolean>>;
+  /** Ghost targets that protect the unit this turn, 3 at most. */
+  readonly ghostTargetCover?: number;
+  /** Ghost targets that jam the unit's own fire this turn, 3 at most. */
+  readonly ghostTargetJamming?: number;
   /**
    * Per `wire-bot-ai-helpers-and-capstone`: bot-controlled unit has
    * committed to retreat. Set true by `RetreatTriggered` reducer; never
@@ -1005,6 +1057,8 @@ export interface IDemolitionCharge {
   readonly hex: IHexCoordinate;
   readonly side: GameSide;
   readonly damage: number;
+  /** Who set it this weapon phase, until that phase's losses are counted. */
+  readonly setBy?: { readonly unitId: string; readonly turns: number };
   /** The unit that gave the order; it explodes at the end of the turn. */
   readonly setOffBy?: string;
 }
@@ -1015,12 +1069,20 @@ export interface IDemolitionCharge {
 export interface IGameState {
   /** From the opening; see `IGameCreatedPayload.directResolution`. */
   readonly directResolution?: true;
+  /** From the opening; see `IGameCreatedPayload.wholeTorsoLoss`. */
+  readonly wholeTorsoLoss?: true;
+  /** From the opening; see `IGameCreatedPayload.meleeDamageOnce`. */
+  readonly meleeDamageOnce?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
   readonly rangedRules?: RangedRules;
   /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
   readonly ecmLineEndsOnly?: true;
+  /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
+  readonly probesSeeThroughWoods?: true;
+  /** An optional rule of the opening. Owner: `electronicWarfare/ghostTargets.ts`. */
+  readonly ghostTargets?: true;
   /**
    * Armor, structure and troopers each unit had at the opening, kept only when
    * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.
@@ -1039,6 +1101,34 @@ export interface IGameState {
    * `objectives/retreatVictory.ts`.
    */
   readonly retreatVictory?: true;
+  /**
+   * Set when the opening records the custom objective. Owner:
+   * `objectives/customVictory.ts`.
+   */
+  readonly customVictory?: { readonly description?: string };
+  /** The custom objective result one side claims, until the other answers. */
+  readonly victoryProposal?: {
+    readonly by: DuelSide;
+    readonly winner: DuelSide | 'draw';
+  };
+  /**
+   * What the battle is fought over, from the opening. Absent: the enemy force.
+   * Owner: `objectives/battleMission.ts`.
+   */
+  readonly mission?: IBattleMission & {
+    readonly crippledAtStart: readonly string[];
+  };
+  /**
+   * Units still on their way, as they will arrive, and the turn they are due.
+   * Absent when none is. Owner: `utils/gameplay/reinforcements.ts`.
+   */
+  readonly reinforcements?: Readonly<
+    Record<string, { readonly turn: number; readonly unit: IUnitGameState }>
+  >;
+  /** Victory points so far, in a battle for control points. */
+  readonly victoryPoints?: Readonly<Record<MissionSide, number>>;
+  /** Only in a fogged battle's view on a player's device. */
+  readonly fogView?: IFogViewState;
   /** Game ID */
   readonly gameId: string;
   /** Current status */
@@ -1051,6 +1141,8 @@ export interface IGameState {
   readonly initiativeWinner?: GameSide;
   /** Side that moves first this turn */
   readonly firstMover?: GameSide;
+  /** Free-for-all battles only: every side, first to act first, this turn. */
+  readonly sideOrder?: readonly GameSide[];
   /** Index of next unit to act (for alternating phases) */
   readonly activationIndex: number;
   /** Per-unit states */
@@ -1093,7 +1185,7 @@ export interface IGameState {
    * deterministically by replaying the event log. Independent of
    * campaign-layer morale (`Contract Morale Tracking`) — D3.
    */
-  readonly battleMorale?: Record<GameSide, MoraleLevel>;
+  readonly battleMorale?: SideRecord<MoraleLevel>;
   /**
    * Optional battle-wide electromagnetic interference condition. Initiative
    * consumes this only where a source-backed rule names EMI explicitly.
@@ -1137,7 +1229,7 @@ export interface IGameSession {
   /** Network guest peer id for P2P sessions; absent/null until joined */
   readonly guestPeerId?: string | null;
   /** Peer id that controls each side in networked sessions */
-  readonly sideOwners?: Readonly<Record<GameSide, string>> | null;
+  readonly sideOwners?: Readonly<SideRecord<string>> | null;
 }
 
 /**

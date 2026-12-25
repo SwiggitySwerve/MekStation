@@ -5,7 +5,6 @@
  * Uses JSON-based equipment loading as primary source with hardcoded
  * TypeScript constants as fallback during transition.
  */
-import type { TechBase } from '@/types/enums/TechBase';
 import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
@@ -46,12 +45,8 @@ export interface IEquipmentLookupService {
   initialize(): Promise<void>;
   isInitialized(): boolean;
 
-  // Single-criterion lookups
+  // Single-item lookup
   getById(id: string): IEquipmentItem | undefined;
-  getByCategory(category: EquipmentCategory): IEquipmentItem[];
-  getByTechBase(techBase: TechBase): IEquipmentItem[];
-  getByEra(year: number): IEquipmentItem[];
-  search(query: string): IEquipmentItem[];
 
   // Combined filter query
   query(criteria: IEquipmentQueryCriteria): IEquipmentItem[];
@@ -59,7 +54,7 @@ export interface IEquipmentLookupService {
   // Bulk accessors
   getAllWeapons(): IWeapon[];
   getAllAmmunition(): IAmmunition[];
-  /** Existing BattleMech browser inventory; lookup/search retain additional misc items. */
+  /** Existing BattleMech browser inventory; lookup and query retain additional misc items. */
   getAllEquipment(): IEquipmentItem[];
   /** Family picker inventory; unknown applicability retains legacy browser membership. */
   getBrowserEquipment(unitType: UnitType): IEquipmentItem[];
@@ -78,6 +73,18 @@ const EXCLUDED_MISC_CATEGORIES: readonly MiscEquipmentCategory[] = [
   MiscEquipmentCategory.HEAT_SINK,
 ];
 
+function groupById(
+  items: readonly IEquipmentItem[],
+): ReadonlyMap<string, readonly IEquipmentItem[]> {
+  const byId = new Map<string, IEquipmentItem[]>();
+  for (const item of items) {
+    const same = byId.get(item.id);
+    if (same) same.push(item);
+    else byId.set(item.id, [item]);
+  }
+  return byId;
+}
+
 /**
  * Equipment Lookup Service implementation
  *
@@ -86,6 +93,8 @@ const EXCLUDED_MISC_CATEGORIES: readonly MiscEquipmentCategory[] = [
  */
 export class EquipmentLookupService implements IEquipmentLookupService {
   private equipmentCache: IEquipmentItem[] | null = null;
+  /** The items of the cached list by id, in the order of the list. */
+  private itemsById: ReadonlyMap<string, readonly IEquipmentItem[]> = new Map();
   private browserEquipmentCache: IEquipmentItem[] | null = null;
   private readonly lookupOnlyEquipment = new Set<IEquipmentItem>();
   private equipmentCacheSource: 'json' | 'fallback' | null = null;
@@ -320,9 +329,17 @@ export class EquipmentLookupService implements IEquipmentLookupService {
       } else {
         this.equipmentCache = getAllEquipmentItemsFallback();
       }
+      this.itemsById = groupById(this.equipmentCache);
       this.equipmentCacheSource = source;
     }
     return this.equipmentCache;
+  }
+
+  /** Every item with this id. Loading one unit asks for many ids, so the
+   * whole catalog is not walked for each. */
+  private withId(id: string): readonly IEquipmentItem[] {
+    this.getEquipment();
+    return this.itemsById.get(id) ?? [];
   }
 
   /**
@@ -332,7 +349,7 @@ export class EquipmentLookupService implements IEquipmentLookupService {
     const retired = retiredEquipment(id);
     return retired
       ? this.getMountedById(retired.id, retired.isAmmo)
-      : this.getEquipment().find((e) => e.id === id);
+      : this.withId(id)[0];
   };
 
   /**
@@ -341,41 +358,9 @@ export class EquipmentLookupService implements IEquipmentLookupService {
    * first item with its id.
    */
   getMountedById = (id: string, isAmmo: boolean): IEquipmentItem | undefined =>
-    this.getEquipment().find(
-      (e) =>
-        e.id === id && (e.category === EquipmentCategory.AMMUNITION) === isAmmo,
+    this.withId(id).find(
+      (e) => (e.category === EquipmentCategory.AMMUNITION) === isAmmo,
     ) ?? this.getById(id);
-
-  /**
-   * Get all equipment in a given category
-   */
-  getByCategory = (category: EquipmentCategory): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => e.category === category);
-  };
-
-  /**
-   * Get equipment compatible with a tech base
-   */
-  getByTechBase = (techBase: TechBase): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => isOfTechBase(e, techBase));
-  };
-
-  /**
-   * Get equipment available in a given year
-   */
-  getByEra = (year: number): IEquipmentItem[] => {
-    return this.getEquipment().filter((e) => isAvailableInYear(e, year));
-  };
-
-  /**
-   * Search equipment by name substring (case-insensitive)
-   */
-  search = (queryStr: string): IEquipmentItem[] => {
-    const lowerQuery = queryStr.toLowerCase();
-    return this.getEquipment().filter((e) =>
-      e.name.toLowerCase().includes(lowerQuery),
-    );
-  };
 
   /**
    * Query equipment with multiple filter criteria

@@ -205,6 +205,7 @@ export async function fightBridgedScenarioLiveEquivalent(
   const campaignView = {
     id: campaign.id,
     name: campaign.name,
+    currentDate: campaign.currentDate,
     missions: new Map([[missionId, missionView]]),
   };
 
@@ -252,6 +253,8 @@ export async function fightBridgedScenarioLiveEquivalent(
     }
   ).force;
 
+  // The page loads the pilot list again before it launches.
+  usePilotStore.setState({ pilots: [...getPilotRepository().list()] });
   const pilots = usePilotStore.getState().pilots;
   const prepared = await buildPreparedBattleData({
     playerForce,

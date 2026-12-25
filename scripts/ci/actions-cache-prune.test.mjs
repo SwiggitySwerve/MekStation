@@ -1134,12 +1134,12 @@ test('deadline: the deadline plus one slow request and job setup fits the job ti
   assert.ok(RUN_DEADLINE_MS + 60e3 + 60e3 <= timeout, `${timeout} ms`);
 });
 
-// Only a finished push or schedule run of PR Checks on main, in this
+// Only a finished daily run of PR Checks on main, in this
 // repository, may start a prune from workflow_run.
 const PRUNE_IF =
   "github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' ||" +
   " (github.event.workflow_run.head_branch == 'main' &&" +
-  " (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule') &&" +
+  " github.event.workflow_run.event == 'schedule' &&" +
   ' github.event.workflow_run.head_repository.full_name == github.repository &&' +
   " (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')))";
 
@@ -1309,7 +1309,7 @@ test('expression evaluator: literals, paths, comparisons, precedence and null pa
   assert.throws(() => evaluate('github.ref ==', context));
 });
 
-test("guard: workflow_run starts a prune only for main's finished push or schedule PR Checks in this repository", () => {
+test("guard: workflow_run starts a prune only for main's finished daily PR Checks in this repository", () => {
   const workflow = parse(
     fs.readFileSync(
       path.join(root, '.github/workflows/actions-cache-prune.yml'),
@@ -1320,7 +1320,7 @@ test("guard: workflow_run starts a prune only for main's finished push or schedu
   const run = (overrides) => ({
     head_branch: 'main',
     head_sha: 'f'.repeat(40),
-    event: 'push',
+    event: 'schedule',
     conclusion: 'success',
     head_repository: { full_name: REPO },
     ...overrides,
@@ -1342,17 +1342,13 @@ test("guard: workflow_run starts a prune only for main's finished push or schedu
       context('workflow_dispatch', null, 'refs/heads/feature'),
       false,
     ],
-    ['main push run, success', context('workflow_run', run()), true],
+    ['main daily run, success', context('workflow_run', run()), true],
     [
-      'main push run, failure',
+      'main daily run, failure',
       context('workflow_run', run({ conclusion: 'failure' })),
       true,
     ],
-    [
-      'main schedule run',
-      context('workflow_run', run({ event: 'schedule' })),
-      true,
-    ],
+    ['main push run', context('workflow_run', run({ event: 'push' })), false],
     [
       'pull_request run whose head branch is main',
       context('workflow_run', run({ event: 'pull_request' })),
@@ -1377,7 +1373,7 @@ test("guard: workflow_run starts a prune only for main's finished push or schedu
       false,
     ],
     [
-      'push run of another branch',
+      'daily run of another branch',
       context('workflow_run', run({ head_branch: 'feature' })),
       false,
     ],

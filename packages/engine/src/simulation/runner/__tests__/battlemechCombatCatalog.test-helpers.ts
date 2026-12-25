@@ -35,17 +35,17 @@ import {
   hasAmmoForWeapon,
   initializeAmmoState,
 } from '@/utils/gameplay/ammoTracking';
+import {
+  isRotaryAutocannon,
+  isUltraAutocannon,
+} from '@/utils/gameplay/autocannonModes';
+import { isStreakLauncher } from '@/utils/gameplay/clusterWeapons';
 import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
-import { SPA_CATALOG } from '@/utils/gameplay/spaModifiers';
 import {
   isAMS,
   isLBXAC,
   isNarc,
-  isRotaryAC,
-  isStreakSRM,
   isTAG,
-  isUltraAC,
-  verifyStreakBehavior,
 } from '@/utils/gameplay/specialWeaponMechanics';
 
 import officialIndex from '../../../../../../public/data/equipment/official/index.json';
@@ -145,6 +145,9 @@ const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
     'ammo-srm-2',
     'ammo-srm-4',
     'ammo-srm-6',
+    // Aircraft drop these; no weapon fires them.
+    'bomb-cluster',
+    'bomb-he',
   ],
   'unsupported-rotary-ac-10-20-ammo': ['rotaryac10', 'rotaryac20'],
   'duplicate-runtime-id': [
@@ -460,6 +463,37 @@ const EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS = [
   'uac-2-ammo',
   'uac-20-ammo',
   'uac-5-ammo',
+  // Semi-guided and anti-armor missiles (AmmoType.java, MegaMek 48fcb2f64).
+  'ammo-lrm-10-primitive-semi-guided',
+  'ammo-lrm-10-semi-guided',
+  'ammo-lrm-15-primitive-semi-guided',
+  'ammo-lrm-15-semi-guided',
+  'ammo-lrm-20-primitive-semi-guided',
+  'ammo-lrm-20-semi-guided',
+  'ammo-lrm-5-primitive-semi-guided',
+  'ammo-lrm-5-semi-guided',
+  'ammo-mml-3-lrm-semi-guided',
+  'ammo-mml-3-srm-ax',
+  'ammo-mml-5-lrm-semi-guided',
+  'ammo-mml-5-srm-ax',
+  'ammo-mml-7-lrm-semi-guided',
+  'ammo-mml-7-srm-ax',
+  'ammo-mml-9-lrm-semi-guided',
+  'ammo-mml-9-srm-ax',
+  'ammo-srm-2-ax',
+  'ammo-srm-2-primitive-ax',
+  'ammo-srm-4-ax',
+  'ammo-srm-4-primitive-ax',
+  'ammo-srm-6-ax',
+  'ammo-srm-6-primitive-ax',
+  'ammo-thunderbolt-10-semi-guided',
+  'ammo-thunderbolt-15-semi-guided',
+  'ammo-thunderbolt-20-semi-guided',
+  'ammo-thunderbolt-5-semi-guided',
+  'enhancedlrm10-semi-guided',
+  'enhancedlrm15-semi-guided',
+  'enhancedlrm20-semi-guided',
+  'enhancedlrm5-semi-guided',
 ] satisfies readonly string[];
 
 const EXPECTED_STRING_DAMAGE_RESOLUTIONS = {
@@ -1372,7 +1406,6 @@ export {
   EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS,
   EXPECTED_ZERO_DAMAGE_RANGED_WEAPON_IDS,
   GameSide,
-  SPA_CATALOG,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
   ABSENT_ROTARY_AC_10_20_WEAPON_IDS,
   WEAPON_DATABASE,
@@ -1395,11 +1428,11 @@ export {
   isAMS,
   isLBXAC,
   isNarc,
-  isRotaryAC,
-  isStreakSRM,
+  isRotaryAutocannon,
+  isStreakLauncher,
   isStringDamageWeapon,
   isTAG,
-  isUltraAC,
+  isUltraAutocannon,
   itemText,
   miscellaneousItems,
   officialIndex,
@@ -1415,7 +1448,6 @@ export {
   toAIUnitState,
   toAIWeapon,
   toCatalogAIUnitState,
-  verifyStreakBehavior,
   weaponCatalogIds,
   weaponLookup,
   zeroDamageClassification,

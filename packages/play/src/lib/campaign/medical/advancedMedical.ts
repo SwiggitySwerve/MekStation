@@ -28,42 +28,35 @@ import type { RandomFn } from './standardMedical';
 const FUMBLE_LIMITS = [50, 40, 30, 20, 12, 6, 5, 4, 3, 2, 1];
 const CRIT_LIMITS = [98, 97, 94, 89, 84, 79, 74, 69, 64, 59, 49];
 
-/**
- * Days each battle injury takes before the spread (`InjuryTypes.java:795`,
- * `:815`, `:955`, `:1013`).
- */
-const HEALING_DAYS = {
-  Concussion: 14,
-  'Broken Collarbone': 22,
-  'Torn Muscle': 12,
-  'Broken Arm': 30,
-  'Broken Leg': 30,
-} as const;
-
-export type BattleInjuryType = keyof typeof HEALING_DAYS;
-
 /** A whole number from 0 to 99. */
 const percentile = (random: RandomFn) => Math.floor(random() * 100);
 
 /**
- * The days a new injury takes: 80 to 120 percent of its type's time, less
- * for Pain Resistance or else Iron Man (`InjuryUtil.java:420`,
- * `Person.java:9078`).
+ * The percent of its time an injury takes this person: less for Pain
+ * Resistance or else Iron Man (`Person.java:9078`). MekHQ also takes off for a
+ * Toughness score, which people here do not have.
  */
-export function advancedHealingDays(
-  type: BattleInjuryType,
-  abilities: readonly string[],
-  random: RandomFn,
-): number {
-  const spread = 80 + Math.floor(random() * 41);
-  const percent = hasSPA(abilities, 'pain_resistance')
+export function abilityTimePercent(abilities: readonly string[]): number {
+  return hasSPA(abilities, 'pain_resistance')
     ? 85
     : hasSPA(abilities, 'iron_man')
       ? 90
       : 100;
+}
+
+/**
+ * The days a new injury takes: 80 to 120 percent of its type's time, scaled
+ * for the person, at least 1 (`InjuryUtil.java:420`).
+ */
+export function healingDays(
+  baseDays: number,
+  abilities: readonly string[],
+  random: RandomFn,
+): number {
+  const spread = 80 + Math.floor(random() * 41);
   return Math.max(
     1,
-    Math.round((HEALING_DAYS[type] * spread * percent) / 10_000),
+    Math.round((baseDays * spread * abilityTimePercent(abilities)) / 10_000),
   );
 }
 

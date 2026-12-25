@@ -6,6 +6,7 @@ import React from 'react';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { assignCampaignPilot } from '@/stores/campaign/campaignPilotAssignment';
+import { rosterWithoutUnit } from '@/stores/campaign/unitMarketActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -16,6 +17,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import { CrewAssignmentPanel } from '../CrewAssignmentPanel';
+import { PersonnelSidePanel } from '../PersonnelSidePanel';
 import { UnitPilotPicker } from '../UnitPilotPicker';
 
 const roster = () => useCampaignRosterStore.getState();
@@ -194,4 +196,75 @@ it('shows why an assignment was refused and changes nothing', () => {
   expect(screen.getByRole('alert')).toHaveTextContent('ann cannot deploy.');
   expect(roster().units[0].pilotId).toBeUndefined();
   expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+});
+
+it('crews a vehicle: a second seat, the driver first, and taking one out', () => {
+  addUnit('tank');
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      unitMaxStates: {
+        tank: {
+          unitId: 'tank',
+          maxArmorPerLocation: {},
+          maxStructurePerLocation: {},
+          maxAmmoPerBin: {},
+          crewRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+          crewSize: 2,
+        },
+      },
+    });
+  roster().applyPilotPatches(
+    new Map(
+      ['ann', 'bo'].map((id) => [
+        id,
+        { primaryRole: CampaignPersonnelRole.VEHICLE_DRIVER },
+      ]),
+    ),
+  );
+  roster().assignPilot('tank', 'ann');
+
+  render(<CrewAssignmentPanel pilotId="bo" />);
+  expect(screen.getByText('Units With a Free Seat')).toBeInTheDocument();
+  expect(screen.getByText('1 of 2 Seats Taken')).toBeInTheDocument();
+  fireEvent.click(screen.getByTestId('assign-button-tank'));
+  expect(roster().units[0]).toMatchObject({
+    pilotId: 'ann',
+    crewIds: ['bo'],
+  });
+  expect(screen.getByText('2 of 2 Seats Taken')).toBeInTheDocument();
+
+  render(<UnitPilotPicker unitId="tank" />);
+  expect(screen.getByTestId('unit-crew')).toHaveTextContent(/ann.*Driver.*bo/);
+  fireEvent.click(screen.getByRole('button', { name: 'Unassign ann' }));
+  expect(roster().units[0]).toEqual(expect.objectContaining({ pilotId: 'bo' }));
+  expect(roster().units[0]).not.toHaveProperty('crewIds');
+
+  // Selling the vehicle leaves nobody assigned to it.
+  assignCampaignPilot('tank', 'ann');
+  expect(rosterWithoutUnit(roster(), 'tank')!.pilots).toEqual([
+    expect.not.objectContaining({ assignedUnitId: 'tank' }),
+    expect.not.objectContaining({ assignedUnitId: 'tank' }),
+  ]);
+});
+
+it("drops one person's refusal when the side panel shows the next", () => {
+  addUnit('one');
+  roster().applyPilotPatches(
+    new Map([['ann', { status: CampaignPilotStatus.Wounded }]]),
+  );
+  const panel = (pilotId: string) => (
+    <PersonnelSidePanel pilotId={pilotId} isOpen onClose={jest.fn()} />
+  );
+  const { rerender } = render(panel('ann'));
+  fireEvent.click(screen.getByRole('tab', { name: 'Assignment' }));
+  fireEvent.click(screen.getByTestId('assign-button-one'));
+  expect(screen.getByRole('alert')).toHaveTextContent('ann cannot deploy.');
+
+  rerender(panel('bo'));
+  expect(screen.getByRole('tab', { name: 'Assignment' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  expect(screen.queryByText('ann cannot deploy.')).not.toBeInTheDocument();
 });

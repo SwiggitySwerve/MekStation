@@ -1,3 +1,4 @@
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { useEffect, useState, useCallback } from 'react';
 
@@ -6,7 +7,6 @@ import type { IAward } from '@/types/award';
 import { AwardDetailModal, AwardRibbon } from '@/components/award';
 import {
   EditIdentityModal,
-  PilotCareerTab,
   PilotOverviewTab,
   PilotDetailSkeleton,
   PilotStatusBadge,
@@ -22,8 +22,17 @@ import {
   Tabs,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { usePilotSelector, usePilotById } from '@/stores/usePilotStore';
 import { PilotType } from '@/types/pilot';
+
+const PilotCareerTab = dynamic(
+  () =>
+    import('@/components/pilots/PilotCareerTab').then(
+      (tab) => tab.PilotCareerTab,
+    ),
+  { loading: () => <LoadingState message="Loading career history" /> },
+);
 
 type PilotTab = 'overview' | 'career';
 
@@ -125,12 +134,18 @@ export default function PilotDetailPage(): React.ReactElement {
   }
 
   if (!pilot) {
-    return (
+    return error ? (
+      <PageError
+        title="Could Not Load Pilot"
+        message={error}
+        backLink="/gameplay/pilots"
+        backLabel="Back to Roster"
+        onRetry={() => void loadPilots()}
+      />
+    ) : (
       <PageError
         title="Pilot Not Found"
-        message={
-          error || 'The requested pilot could not be found in the roster.'
-        }
+        message="The requested pilot could not be found in the roster."
         backLink="/gameplay/pilots"
         backLabel="Back to Roster"
       />

@@ -996,7 +996,6 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
     token?: () => Promise<Response> | Response;
     seat?: () => Promise<Response> | Response;
     seatList?: () => Promise<Response> | Response;
-    seatWrite?: () => Promise<Response> | Response;
   }
 
   /** Mint on either route succeeds unless overridden; the invite resolves to match-3. */
@@ -1014,7 +1013,7 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
           if (body.action === 'mint') {
             return (overrides.seat ?? (() => reply(200, mintBody('Guest'))))();
           }
-          return overrides.seatWrite?.() ?? reply(404);
+          return reply(404);
         }
         if (url.startsWith('/api/multiplayer/invites/ABCDEF')) {
           return reply(200, {
@@ -1675,7 +1674,6 @@ describe('CampaignCoopEntryPanel credential choice (LSC-2)', () => {
         lists += 1;
         return lists === 2 ? pendingList.promise : reply(200, seatsBody(0));
       },
-      seatWrite: () => reply(503, {}),
     });
     const base = mockFetch.getMockImplementation()!;
     mockFetch.mockImplementation(

@@ -2,8 +2,9 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 
 import type { IEligibilityContext } from './eligibilityContext';
 
-import { swarmHostId } from '../battlearmor/swarm';
+import { targetIsSwarmingInfantryOnAttacker } from '../battlearmor/swarm';
 import { chainWhipInputFields } from '../chainWhipHold';
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import { paysForSpotting } from '../designatorMarkers';
 import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
@@ -16,31 +17,12 @@ import {
   physicalTargetObjectTypeForUnitType,
 } from './types';
 import {
+  hasMagneticClaws,
   isAirborneVTOLOrWiGEForPhysicalAttack,
   isVehicleCrewStunned,
 } from './unitState';
 
 export type EligibilityBaseInput = Omit<IPhysicalAttackInput, 'attackType'>;
-
-function canonicalBrushOffTargetUnitType(
-  unit: IUnitGameState,
-): string | undefined {
-  if (unit.combatState?.kind === 'squad') return 'battlearmor';
-  return unit.unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-function targetIsSwarmingInfantryOnAttacker(
-  attackerId: string,
-  target: IUnitGameState,
-): boolean {
-  if (target.isSwarming !== true) return false;
-
-  const canonical = canonicalBrushOffTargetUnitType(target);
-  if (canonical !== 'infantry' && canonical !== 'battlearmor') return false;
-
-  const hostId = swarmHostId(target);
-  return hostId === undefined || hostId === attackerId;
-}
 
 function attackerAirborneVtolOrWige(
   attacker: IUnitGameState,
@@ -156,17 +138,8 @@ export function buildEligibilityBaseInput(options: {
   readonly targetDistance: number;
 }): EligibilityBaseInput {
   const { attacker, context, target, targetDistance } = options;
-  const componentDamage = attacker.componentDamage ?? {
-    engineHits: 0,
-    gyroHits: 0,
-    sensorHits: 0,
-    lifeSupport: 0,
-    cockpitHit: false,
-    actuators: {},
-    weaponsDestroyed: [],
-    heatSinksDestroyed: 0,
-    jumpJetsDestroyed: 0,
-  };
+  const componentDamage =
+    attacker.componentDamage ?? buildDefaultComponentDamageState();
 
   const baseInput = {
     attackerId: attacker.id,
@@ -273,7 +246,8 @@ export function buildEligibilityBaseInput(options: {
     torsoMountedCockpit: context.torsoMountedCockpit,
     headSensorHits: context.headSensorHits,
     centerTorsoSensorHits: context.centerTorsoSensorHits,
-    defenderHasMagneticClaws: context.defenderHasMagneticClaws,
+    defenderHasMagneticClaws:
+      context.defenderHasMagneticClaws ?? hasMagneticClaws(target),
     pushDestinationValid: context.pushDestinationValid,
     ...pilotTraitFields(attacker, context),
     elevationDifference: context.elevationDifference,

@@ -7,8 +7,16 @@ import {
   type IPhysicalDominoStepOutDecisionPayload,
   MovementType,
 } from '@/types/gameplay';
+import { targetIsSwarmingInfantryOnAttacker } from '@/utils/gameplay/battlearmor/swarm';
 import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
-import { resolveRuntimePhysicalWeaponUsage } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
+import {
+  isTargetDirectlyBehindFeet,
+  terrainAtPosition,
+} from '@/utils/gameplay/gameSessionPhysicalSupport';
+import {
+  resolveRuntimePhysicalWeaponUsage,
+  type IRuntimePhysicalWeaponUsage,
+} from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -19,10 +27,12 @@ import {
   type IPhysicalAttackInput,
   type PhysicalAttackINarcPodSelection,
   type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
@@ -31,6 +41,7 @@ import { itemAt } from '@/utils/indexed';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
+import type { PhysicalAttackUnit } from './physicalAttackResolutionTypes';
 
 import {
   DEFAULT_COMPONENT_DAMAGE,
@@ -38,27 +49,14 @@ import {
   DEFAULT_TONNAGE,
 } from '../SimulationRunnerConstants';
 import { toAIUnitState } from '../SimulationRunnerSupport';
-import { elevationDifferenceBetween } from './physicalAttackDisplacement';
-import {
-  physicalDeclarationSelectedINarcPod,
-  targetDirectlyBehindFeet,
-  targetHasBrushOffINarcPods,
-  targetIsSwarmingInfantryOnAttacker,
-  terrainAtPosition,
-} from './physicalAttackHelpers';
+import { targetHasBrushOffINarcPods } from './physicalAttackHelpers';
 
-type PhysicalAttackUnit = IGameState['units'][string];
 type PhysicalAttackComponentDamage = IPhysicalAttackInput['componentDamage'];
 
-interface PhysicalAttackWeaponUsage {
-  readonly attackerFiredThisTurn: boolean;
-  readonly weaponsFiredFromLeftArm: readonly string[];
-  readonly weaponsFiredFromRightArm: readonly string[];
-  readonly weaponsFiredFromEitherArm: readonly string[];
-  readonly weaponsFiredThisTurn: readonly string[];
-  readonly leftLegWeaponFiredThisTurn: boolean;
-  readonly rightLegWeaponFiredThisTurn: boolean;
-}
+type PhysicalAttackWeaponUsage = Omit<
+  IRuntimePhysicalWeaponUsage,
+  'weaponLocationById'
+>;
 
 interface PhysicalAttackMovementContext {
   readonly hexesMoved: number;
@@ -80,6 +78,12 @@ export interface PhysicalAttackSelection {
   readonly weaponUsage: PhysicalAttackWeaponUsage;
   readonly movement: PhysicalAttackMovementContext;
 }
+
+/** What the unit chose: one blow, or a punch with both arms. */
+export type PhysicalAttackOrder = Omit<
+  PhysicalAttackSelection,
+  'declaredLimb'
+> & { readonly declaredLimb?: PhysicalOrderLimb };
 
 export function isInactivePhysicalAttackUnit(
   unit: PhysicalAttackUnit,
@@ -138,8 +142,8 @@ export function selectPhysicalAttack(options: {
   /** The weapons still to fire this turn, before the weapon phase. */
   readonly shootingStillAhead?: readonly IWeapon[];
   /** The number a selected attack needs to hit, null when it is refused. */
-  readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
-}): PhysicalAttackSelection | undefined {
+  readonly toHitFor?: (selection: PhysicalAttackOrder) => number | null;
+}): PhysicalAttackOrder | undefined {
   const componentDamage =
     options.unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
   // A Streak that found no lock still counts as fired (StreakHandler.java:181-185).
@@ -221,8 +225,8 @@ function botPhysicalAttackSelection(options: {
   readonly movement: PhysicalAttackMovementContext;
   readonly attackTypes?: readonly PhysicalAttackType[];
   readonly shootingStillAhead?: readonly IWeapon[];
-  readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
-}): PhysicalAttackSelection | undefined {
+  readonly toHitFor?: (selection: PhysicalAttackOrder) => number | null;
+}): PhysicalAttackOrder | undefined {
   const { componentDamage, movement, toHitFor, weaponUsage } = options;
   const declaration = options.botPlayer.playPhysicalAttackPhase(
     toAIUnitState(options.unit),
@@ -272,7 +276,7 @@ function botPhysicalAttackSelection(options: {
     declaredLimb: declaration.payload.limb,
     declaredTwoHandedZweihander:
       declaration.payload.twoHandedZweihander === true,
-    selectedINarcPod: physicalDeclarationSelectedINarcPod(declaration.payload),
+    selectedINarcPod: declaration.payload.selectedINarcPod,
     blockerStepOutDecision: declaration.payload.blockerStepOutDecision,
     componentDamage,
     weaponUsage,
@@ -289,8 +293,8 @@ function automaticPhysicalAttackSelection(options: {
   readonly componentDamage: PhysicalAttackComponentDamage;
   readonly weaponUsage: PhysicalAttackWeaponUsage;
   readonly movement: PhysicalAttackMovementContext;
-  readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
-}): PhysicalAttackSelection | undefined {
+  readonly toHitFor?: (selection: PhysicalAttackOrder) => number | null;
+}): PhysicalAttackOrder | undefined {
   const target = itemAt(
     options.enemies,
     options.random.nextInt(options.enemies.length),
@@ -392,7 +396,10 @@ function automaticPhysicalAttackSelection(options: {
         options.unit.facing,
         target.position,
       ),
-      targetDirectlyBehindFeet: targetDirectlyBehindFeet(options.unit, target),
+      targetDirectlyBehindFeet: isTargetDirectlyBehindFeet(
+        options.unit,
+        target,
+      ),
       thrashBlockingTerrains: thrashBlockingTerrainsForHexTerrain(
         terrainAtPosition(options.grid, options.unit.position),
       ),

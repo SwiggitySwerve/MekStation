@@ -23,10 +23,11 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import {
   crippleEndLabel,
+  freeForAllEndLabel,
   victoryReasonLabel,
 } from '@/utils/gameplay/postBattleReport';
 
-import { battleResultBanner } from './battleResultBanner';
+import { battleResultBanner, freeForAllWinner } from './battleResultBanner';
 
 export interface PostBattleHeaderProps {
   /** Hand-off shape from the engine. */
@@ -65,6 +66,7 @@ export function PostBattleHeader({
     label: outcomeLabel,
     color: outcomeColorClass,
   } = battleResultBanner(outcome.report.winner, playerSide);
+  const winnerName = freeForAllWinner(outcome.report);
 
   return (
     <div
@@ -83,8 +85,10 @@ export function PostBattleHeader({
         data-testid="post-battle-end-reason"
       >
         {crippleEndLabel(outcome.report, outcomeKey) ??
+          freeForAllEndLabel(outcome.report) ??
           endReasonLabel(outcome.endReason, outcomeKey)}{' '}
         &middot; Turn {outcome.report.turnCount}
+        {winnerName && <> &middot; {winnerName}</>}
       </p>
       {contractName ? (
         <p

@@ -5,7 +5,7 @@
  * frames. Today a resuming client quotes `lastSeq`, which is an
  * authority sequence — a number it can only have because the server
  * hands it one, and handing it one is exactly the leak
- * `viewerSequenceConcealmentLeak` measures. A client that resumes on
+ * `fogStreams` measures. A client that resumes on
  * its own numbering does not need that number at all.
  *
  * The translation lives on the server, where the viewer's delivery

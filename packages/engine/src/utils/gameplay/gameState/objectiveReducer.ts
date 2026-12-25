@@ -12,23 +12,30 @@ import type {
   IObjectiveCapturedPayload,
   IObjectiveLostPayload,
   IObjectiveProgressPayload,
+  IVictoryPointsScoredPayload,
+  IVictoryProposalChangedPayload,
 } from '@/types/gameplay';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 
 /**
- * Locates an objective marker by its stable id within `state.objectives`.
- * Returns the `[hexKey, marker]` pair, or `null` when absent.
+ * Writes `patch` onto the objective marker with this id. Returns the same state
+ * object when there is no such marker.
  */
-function findObjective(
+function patchObjective(
   state: IGameState,
   objectiveId: string,
-): readonly [string, IObjectiveMarker] | null {
-  const objectives = state.objectives;
-  if (!objectives) return null;
-  for (const [hexKey, marker] of Object.entries(objectives)) {
-    if (marker.id === objectiveId) return [hexKey, marker];
-  }
-  return null;
+  patch: Partial<Pick<IObjectiveMarker, 'controlSide' | 'holdProgress'>>,
+): IGameState {
+  if (!state.objectives) return state;
+  const found = Object.entries(state.objectives).find(
+    ([, marker]) => marker.id === objectiveId,
+  );
+  if (!found) return state;
+  const [hexKey, marker] = found;
+  return {
+    ...state,
+    objectives: { ...state.objectives, [hexKey]: { ...marker, ...patch } },
+  };
 }
 
 /**
@@ -39,16 +46,9 @@ export function applyObjectiveCaptured(
   state: IGameState,
   payload: IObjectiveCapturedPayload,
 ): IGameState {
-  const found = findObjective(state, payload.objectiveId);
-  if (!found || !state.objectives) return state;
-  const [hexKey, marker] = found;
-  return {
-    ...state,
-    objectives: {
-      ...state.objectives,
-      [hexKey]: { ...marker, controlSide: payload.capturingSide },
-    },
-  };
+  return patchObjective(state, payload.objectiveId, {
+    controlSide: payload.capturingSide,
+  });
 }
 
 /**
@@ -60,16 +60,7 @@ export function applyObjectiveLost(
   state: IGameState,
   payload: IObjectiveLostPayload,
 ): IGameState {
-  const found = findObjective(state, payload.objectiveId);
-  if (!found || !state.objectives) return state;
-  const [hexKey, marker] = found;
-  return {
-    ...state,
-    objectives: {
-      ...state.objectives,
-      [hexKey]: { ...marker, holdProgress: 0 },
-    },
-  };
+  return patchObjective(state, payload.objectiveId, { holdProgress: 0 });
 }
 
 /**
@@ -85,18 +76,29 @@ export function applyObjectiveProgress(
     'objectiveId' | 'controlSide' | 'holdProgress'
   >,
 ): IGameState {
-  const found = findObjective(state, payload.objectiveId);
-  if (!found || !state.objectives) return state;
-  const [hexKey, marker] = found;
+  return patchObjective(state, payload.objectiveId, {
+    controlSide: payload.controlSide,
+    holdProgress: payload.holdProgress,
+  });
+}
+
+/** Adds what a side's control points paid to its victory points. */
+export function applyVictoryPointsScored(
+  state: IGameState,
+  { side, points }: IVictoryPointsScoredPayload,
+): IGameState {
+  const tally = state.victoryPoints ?? { player: 0, opponent: 0 };
   return {
     ...state,
-    objectives: {
-      ...state.objectives,
-      [hexKey]: {
-        ...marker,
-        controlSide: payload.controlSide,
-        holdProgress: payload.holdProgress,
-      },
-    },
+    victoryPoints: { ...tally, [side]: tally[side] + points },
   };
+}
+
+/** Opens a side's custom objective claim, or clears the open one. */
+export function applyVictoryProposalChanged(
+  state: IGameState,
+  { by, winner }: IVictoryProposalChangedPayload,
+): IGameState {
+  const { victoryProposal: _closed, ...rest } = state;
+  return winner === null ? rest : { ...rest, victoryProposal: { by, winner } };
 }

@@ -1,6 +1,6 @@
 /**
- * Pick the woods or the building of a clicked hex as the selected unit's
- * target. Every weapon, its target number and why it cannot fire come from
+ * Pick the woods or the building of a clicked hex, or the hex itself for
+ * artillery, as the selected unit's target. Every weapon, its target number and why it cannot fire come from
  * the engine's `previewHexAttack`, the same check the order goes through.
  */
 import React, { useCallback, useState } from 'react';
@@ -13,30 +13,103 @@ import type {
 } from '@/types/gameplay';
 import type { IBuildingStrike } from '@/utils/gameplay/buildingStrike';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
-import { previewHexAttack } from '@/utils/gameplay/hexAttack';
+import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
+import {
+  artilleryWeapon,
+  shellOfShot,
+} from '@/utils/gameplay/artillery/artilleryWeapons';
+import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
+import {
+  hasHomingRounds,
+  HOMING_RADIUS,
+} from '@/utils/gameplay/artillery/homing';
+import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
+import {
+  ARTILLERY_ONLY_AT_HEX,
+  NOT_ARTILLERY,
+  previewHexAttack,
+  type IHexAttackPreview,
+  type IHexWeaponOption,
+} from '@/utils/gameplay/hexAttack';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { hexTargetKinds } from '@/utils/gameplay/hexTarget';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
 import { REASON_COPY } from './PhysicalAttackPanel.helpers';
 
 const KIND_LABEL: Record<HexTargetKind, string> = {
   woods: 'Woods',
   building: 'Building',
+  artillery: 'Hex',
   ignite: 'Set on Fire',
 };
+
+const ROUND_OPTIONS = [
+  ['standard', 'Standard'],
+  ['homing', 'Homing'],
+] as const;
 
 /** What the title and the button say. */
 const ORDER_LABEL: Record<HexTargetKind, { title: string; fire: string }> = {
   woods: { title: 'Shoot at Woods', fire: 'Fire at Woods' },
   building: { title: 'Shoot at Building', fire: 'Fire at Building' },
   ignite: { title: 'Set Hex on Fire', fire: 'Set on Fire' },
+  artillery: { title: 'Shoot at Hex', fire: 'Fire at Hex' },
 };
+
+/** What of the hex this unit may aim at; artillery comes first. */
+function targetKinds(
+  artillery: boolean,
+  grid: IHexGrid | undefined,
+  hex: IHexCoordinate,
+  optionalRules: readonly string[] | undefined,
+): readonly HexTargetKind[] {
+  const tile = grid?.hexes.get(coordToKey(hex));
+  if (!tile) return [];
+  return [
+    ...(artillery ? ['artillery' as const] : []),
+    ...hexTargetKinds(tile, optionalRules),
+  ];
+}
+
+/**
+ * One of a few answers. The chosen one has an outline and a tick, never the
+ * fill: only the button that fires is filled.
+ */
+function Choices<T extends string>({
+  label,
+  options,
+  chosen,
+  onChoose,
+}: {
+  readonly label: string;
+  readonly options: readonly (readonly [value: T, text: string])[];
+  readonly chosen: T;
+  readonly onChoose: (value: T) => void;
+}): React.ReactElement {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">
+      {options.map(([value, text]) => (
+        <Button
+          key={value}
+          aria-pressed={value === chosen}
+          className="aria-pressed:border-accent aria-pressed:bg-accent/15 aria-pressed:text-accent"
+          leftIcon={value === chosen && <AppIcon name="check" size="inline" />}
+          onClick={() => onChoose(value)}
+        >
+          {text}
+        </Button>
+      ))}
+    </div>
+  );
+}
 
 /** What a strike does, or why the 'Mech cannot make it. */
 function strikeText({ damage, extraDice, reasons }: IBuildingStrike): string {
@@ -53,7 +126,7 @@ interface IHexAttackDialogProps {
   readonly onClose: () => void;
 }
 
-function HexAttackDialog({
+export function HexAttackDialog({
   session,
   grid,
   attackerId,
@@ -63,23 +136,31 @@ function HexAttackDialog({
   const weaponsOf = useGameplaySelector((state) => state.hexAttackWeapons);
   const tonnageOf = useGameplaySelector((state) => state.hexAttackTonnage);
   const commit = useGameplaySelector((state) => state.commitHexAttack);
-  const kinds = hexTargetKinds(
-    grid.hexes.get(coordToKey(hex)),
+  const unitWeapons = weaponsOf(attackerId);
+  const kinds = targetKinds(
+    mayOrderArtillery(session, attackerId, unitWeapons),
+    grid,
+    hex,
     session.config.optionalRules,
   );
   const [chosenKind, setChosenKind] = useState<HexTargetKind | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [wantsHoming, setWantsHoming] = useState(false);
   const [chosenStrike, setChosenStrike] = useState<string | null>(null);
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
+  const choosesRounds =
+    kind === 'artillery' &&
+    hasHomingRounds(session.currentState.units[attackerId]?.ammoState);
+  const homing = choosesRounds && wantsHoming;
 
-  const unitWeapons = weaponsOf(attackerId);
   const preview = previewHexAttack({
     session,
     grid,
     attackerId,
     hex,
     targetKind: kind,
+    ...(homing && { homing }),
     unitWeapons,
     chosenWeaponIds: unitWeapons
       .map(({ id }) => id)
@@ -95,6 +176,36 @@ function HexAttackDialog({
   const weaponIds = preview.weapons
     .filter((weapon) => weapon.shot && !left.has(weapon.weaponId))
     .map((weapon) => weapon.weaponId);
+  const struck =
+    kind === 'artillery' && !homing
+      ? unitsStruck(session, grid, hex, preview, weaponIds)
+      : [];
+  const indirect = preview.weapons.some(
+    ({ shot }) => shot?.landsTurn !== undefined,
+  );
+  const side = session.currentState.units[attackerId]?.side;
+  // Weapons this order leaves over may still fire at another target, unless a
+  // strike needs its limb.
+  const mayKeepFiring =
+    kind !== 'artillery' &&
+    weaponIds.length > 0 &&
+    !strike &&
+    unitWeapons.some(
+      ({ id }) =>
+        !weaponIds.includes(id) &&
+        !declaredWeaponIdsForTurn(session, attackerId).includes(id),
+    );
+  const fire = (keepsFiring?: true) => {
+    commit({
+      attackerId,
+      hex,
+      targetKind: kind,
+      weaponIds: strike ? [...weaponIds, strike.id] : weaponIds,
+      ...(homing && { homing }),
+      ...(keepsFiring && { keepsFiring }),
+    });
+    onClose();
+  };
   const heat = preview.weapons
     .filter((weapon) => weaponIds.includes(weapon.weaponId))
     .reduce((sum, weapon) => sum + (weapon.shot?.heat ?? 0), 0);
@@ -111,19 +222,16 @@ function HexAttackDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
+          {mayKeepFiring && (
+            <Button variant="secondary" onClick={() => fire(true)}>
+              Fire and Keep Shooting
+            </Button>
+          )}
           <Button
             variant="primary"
             data-testid="hex-attack-fire"
             disabled={!weaponIds.length && !strike}
-            onClick={() => {
-              commit({
-                attackerId,
-                hex,
-                targetKind: kind,
-                weaponIds: strike ? [...weaponIds, strike.id] : weaponIds,
-              });
-              onClose();
-            }}
+            onClick={() => fire()}
           >
             {strike && !weaponIds.length
               ? 'Strike Building'
@@ -134,26 +242,29 @@ function HexAttackDialog({
     >
       <div className="flex max-h-[55dvh] flex-col gap-2 overflow-y-auto">
         {kinds.length > 1 && (
-          <div className="flex gap-2">
-            {kinds.map((each) => (
-              <Button
-                key={each}
-                aria-pressed={each === kind}
-                variant={each === kind ? 'primary' : 'secondary'}
-                onClick={() => setChosenKind(each)}
-              >
-                {KIND_LABEL[each]}
-              </Button>
-            ))}
-          </div>
+          <Choices
+            label="Target"
+            options={kinds.map((each) => [each, KIND_LABEL[each]] as const)}
+            chosen={kind}
+            onChoose={setChosenKind}
+          />
+        )}
+        {choosesRounds && (
+          <Choices
+            label="Rounds"
+            options={ROUND_OPTIONS}
+            chosen={homing ? 'homing' : 'standard'}
+            onChoose={(each) => setWantsHoming(each === 'homing')}
+          />
         )}
         {preview.blocked ? (
           <p role="status" className="text-text-theme-primary text-sm">
             {preview.blocked}
           </p>
         ) : (
-          preview.weapons.map(
-            ({ weaponId, weaponName, shot, blocked, ignition }) => {
+          preview.weapons
+            .filter(offered)
+            .map(({ weaponId, weaponName, shot, blocked, ignition }) => {
               const number = shot?.toHitNumber ?? 0;
               return (
                 <Checkbox
@@ -181,6 +292,9 @@ function HexAttackDialog({
                                   : `A hit lights it on ${ignition}+`,
                               ]),
                           `Heat ${shot.heat}`,
+                          ...(shot.landsTurn
+                            ? [`Lands in turn ${shot.landsTurn}`]
+                            : []),
                           ...(shot.modifiers ?? [])
                             .filter((modifier) => modifier.value !== 0)
                             .map(
@@ -192,8 +306,29 @@ function HexAttackDialog({
                   }
                 />
               );
-            },
-          )
+            })
+        )}
+        {struck.length > 0 && (
+          <ul
+            aria-label="Units in the Blast"
+            data-testid="artillery-blast"
+            className="text-text-theme-primary flex flex-col gap-1 text-sm"
+          >
+            {indirect && (
+              <li className="text-text-theme-secondary">If They Stay There</li>
+            )}
+            {struck.map(({ unitId, damage }) => (
+              <li key={unitId} className="flex justify-between gap-3">
+                <span>
+                  {session.units.find(({ id }) => id === unitId)?.name ??
+                    unitId}
+                  {session.currentState.units[unitId]?.side === side &&
+                    ' (Your Side)'}
+                </span>
+                <span>Damage {damage}</span>
+              </li>
+            ))}
+          </ul>
         )}
         {preview.strikes.length > 0 && (
           <fieldset className="flex flex-col gap-2">
@@ -216,7 +351,11 @@ function HexAttackDialog({
         )}
         <p className="text-text-theme-secondary text-xs">
           {weaponIds.length || strike
-            ? `Heat ${heat}. This unit fires at nothing else this turn.`
+            ? kind === 'artillery'
+              ? `Heat ${heat}. ${homing ? homingHint(indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : 'A miss lands nearby.'} The other weapons may still fire.`
+              : mayKeepFiring
+                ? `Heat ${heat}. ${ORDER_LABEL[kind].fire} ends this unit's fire. Keep Shooting lets its other weapons fire at a second target, at +1 or more.`
+                : `Heat ${heat}. This unit fires at nothing else this turn.`
             : 'No weapon chosen.'}
           {strike && ' The strike is its only melee attack.'}
         </p>
@@ -225,9 +364,38 @@ function HexAttackDialog({
   );
 }
 
+function homingHint(indirect: boolean): string {
+  return `The round hits an enemy unit marked by TAG ${indirect ? 'in the turn it lands' : 'this turn'}, up to ${HOMING_RADIUS} hexes from this hex. Without a mark it does nothing.`;
+}
+
+/** Artillery lists artillery and the other targets list the other guns. */
+function offered({ blocked }: IHexWeaponOption): boolean {
+  return blocked !== NOT_ARTILLERY && blocked !== ARTILLERY_ONLY_AT_HEX;
+}
+
+/** What the chosen shells do to the units the player sees, if they hit. */
+function unitsStruck(
+  session: IGameSession,
+  grid: IHexGrid,
+  hex: IHexCoordinate,
+  preview: IHexAttackPreview,
+  weaponIds: readonly string[],
+): readonly { readonly unitId: string; readonly damage: number }[] {
+  const units = viewerKnownSessionUnits(session, grid);
+  const total = new Map<string, number>();
+  for (const { weaponId, weaponName, shot } of preview.weapons) {
+    const weapon = artilleryWeapon(weaponId, weaponName);
+    if (!weapon || !shot || !weaponIds.includes(weaponId)) continue;
+    const shell = shellOfShot(weapon, shot.damage);
+    for (const { unitId, damage } of unitsInBlast(units, shell, hex, grid))
+      total.set(unitId, (total.get(unitId) ?? 0) + damage);
+  }
+  return [...total].map(([unitId, damage]) => ({ unitId, damage }));
+}
+
 /**
  * Open the dialog when the player, ordering `attackerId`, clicks a hex with
- * woods or a building. The screen's own hex click still runs.
+ * woods or a building, or any hex with a unit that carries artillery. The screen's own hex click still runs.
  */
 export function useHexAttackPick(input: {
   readonly session: IGameSession;
@@ -246,16 +414,22 @@ export function useHexAttackPick(input: {
     readonly scope: string;
     readonly hex: IHexCoordinate;
   } | null>(null);
+  const weaponsOf = useGameplaySelector((state) => state.hexAttackWeapons);
   const click = useCallback(
     (hex: IHexCoordinate) => {
       onHexClick?.(hex);
       if (
         attackerId &&
-        hexTargetKinds(grid?.hexes.get(coordToKey(hex)), optionalRules).length
+        targetKinds(
+          mayOrderArtillery(session, attackerId, weaponsOf(attackerId)),
+          grid,
+          hex,
+          optionalRules,
+        ).length
       )
         setPicked({ scope, hex });
     },
-    [onHexClick, attackerId, grid, scope, optionalRules],
+    [onHexClick, attackerId, grid, scope, session, weaponsOf, optionalRules],
   );
   return {
     onHexClick: onHexClick && click,

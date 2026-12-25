@@ -142,9 +142,24 @@ describe('POST /api/multiplayer/matches fog config', () => {
     });
   });
 
+  it('refuses hidden information with more than two sides', async () => {
+    const create = async (fogOfWar: boolean) => {
+      const { req, res, result } = mockReqRes({
+        config: { mapRadius: 8, turnLimit: 20, fogOfWar },
+        layout: 'ffa-3',
+        displayName: 'Host',
+      });
+      await handler(req, res);
+      return result.statusCode;
+    };
+
+    expect(await create(true)).toBe(400);
+    expect(await create(false)).toBe(201);
+  });
+
   it('preserves explicit unit bootstrap selected by the create-match UI', async () => {
     const { req, res, result } = mockReqRes({
-      config: { mapRadius: 8, turnLimit: 20, fogOfWar: true },
+      config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
       layout: '1v1',
       displayName: 'Host',
       unitBootstrap: [
@@ -184,6 +199,29 @@ describe('POST /api/multiplayer/matches fog config', () => {
         unitRef: 'marauder-mad-3r',
         side: 'opponent',
       }),
+    ]);
+  });
+
+  it('chooses no units for a fogged match: its players do, in the lobby', async () => {
+    const create = async (fogOfWar: boolean) => {
+      const { req, res, result } = mockReqRes({
+        config: { mapRadius: 8, turnLimit: 20, fogOfWar },
+        layout: '1v1',
+        displayName: 'Host',
+      });
+      await handler(req, res);
+      const meta = createdMeta(result);
+      const stored = await getDefaultMatchStore().getMatchMeta(meta.matchId);
+      return stored.unitBootstrap?.map(({ unitId, startHex }) => ({
+        unitId,
+        r: startHex?.r,
+      }));
+    };
+
+    expect(await create(true)).toBeUndefined();
+    expect(await create(false)).toEqual([
+      { unitId: 'player-1-atlas-as7-d', r: 0 },
+      { unitId: 'opponent-1-marauder-mad-3r', r: 0 },
     ]);
   });
 

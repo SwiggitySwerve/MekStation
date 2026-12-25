@@ -1,12 +1,11 @@
 /**
- * Map-side derivation for the Movement Intent Composer (change
- * `tactical-movement-intent-composer`, phase 3 — tactical-map-interface delta).
+ * Map-side derivation for the Movement Intent Composer.
  *
- * This module turns the composed `movementIntent` slice (phase 1) plus the
- * routing engine (phase 2) into the exact map props `useGameMovementPlanning`
+ * This module turns the composed `movementIntent` slice plus the
+ * routing engine into the exact map props `useGameMovementPlanning`
  * feeds `HexMapDisplay`:
  *
- *  - 3.1 Simultaneous affordable-mode envelopes recomputed against REMAINING MP
+ *  - Simultaneous affordable-mode envelopes recomputed against REMAINING MP
  *    (`buildIntentEnvelopeHexes`). Every still-affordable Movement Budget's
  *    reachable envelope is projected through the SAME rule-correct
  *    `deriveReachableHexes` path the legacy single-mode envelope used
@@ -16,11 +15,11 @@
  *    the existing `HexCell` palette). NO UI-local MP math — every cost comes
  *    from `movement-system`.
  *
- *  - 3.2 Hover preview re-anchored at the last placed Waypoint (falls back to
+ *  - Hover preview re-anchored at the last placed Waypoint (falls back to
  *    the unit), cumulative MP including the composed ledger
- *    (`resolveIntentHoverPreview`). Uses phase-2 `routeLegMemoized`.
+ *    (`resolveIntentHoverPreview`). Uses `routeLegMemoized`.
  *
- *  - 3.3 Click-adds-waypoint routing (`resolveWaypointClick`): route the leg
+ *  - Click-adds-waypoint routing (`resolveWaypointClick`): route the leg
  *    from the current anchor to the clicked hex via `routeLegMemoized`; a click
  *    on the current last waypoint is a pop signal.
  */
@@ -33,6 +32,10 @@ import {
   selectRouteCheckedBudgetOptions,
   type IBudgetProjectionContext,
 } from '@/lib/battle-session/planning/movementIntent';
+import {
+  isProneTurnItem,
+  turnsWhileProne,
+} from '@/lib/battle-session/planning/movementIntent.composition';
 import {
   isGearedDraft,
   movementLegPath,
@@ -93,10 +96,6 @@ import {
   resolveIntentCapability,
   singleStepLateralTurningPricing,
 } from './movementIntentRoutes.turnRules';
-
-// ---------------------------------------------------------------------------
-// Locomotion path geometry
-// ---------------------------------------------------------------------------
 
 /**
  * The locomotion legs composed so far, or `undefined` when no locomotion item
@@ -357,7 +356,14 @@ export function selectIntentForNextWaypoint(
   intent: IMovementIntentState,
   unit: IUnitGameState,
 ): IMovementIntentState {
-  const withoutSameHexTurn = selectIntentWithoutSameHexTurn(intent);
+  const unturned = selectIntentWithoutSameHexTurn(intent);
+  // A destination also gets a prone unit up, replacing a drafted prone turn.
+  const withoutSameHexTurn = turnsWhileProne(unturned)
+    ? {
+        ...unturned,
+        items: unturned.items.filter((item) => !isProneTurnItem(item)),
+      }
+    : unturned;
   const index = withoutSameHexTurn.items.findIndex(
     (item) => item.kind === 'locomotion',
   );
@@ -401,10 +407,6 @@ function facingFromLegPath(leg: ILocomotionLeg, fallback: Facing): Facing {
   return facingForHexTransition(from, to) ?? fallback;
 }
 
-// ---------------------------------------------------------------------------
-// 3.1 — Simultaneous affordable-mode envelopes (Live Intersection)
-// ---------------------------------------------------------------------------
-
 export interface IIntentEnvelopeParams {
   readonly intent: IMovementIntentState;
   readonly unit: IUnitGameState;
@@ -438,6 +440,32 @@ export interface IIntentAffordableBudgetParams {
 }
 
 /**
+ * The unit's capability for its current leg profile (the given one when there
+ * is none), and the budget inputs resolved with it.
+ */
+function resolveIntentInputs(
+  params: Pick<
+    IIntentLegInputsParams,
+    | 'unit'
+    | 'capability'
+    | 'budgetContext'
+    | 'environmentalConditions'
+    | 'hasJustStood'
+  >,
+) {
+  const { unit, capability, budgetContext } = params;
+  const resolvedCapability =
+    resolveIntentCapability(unit, capability) ?? capability;
+  const resolved = resolveIntentBudgetInputs({
+    unit,
+    budgetContext: { ...budgetContext, capability: resolvedCapability },
+    environmentalConditions: params.environmentalConditions,
+    hasJustStood: params.hasJustStood,
+  });
+  return { resolvedCapability, resolved };
+}
+
+/**
  * All modes for the dock's ledger, checked once on the visible grid. The map
  * and the resolver use the affordable subset of this result.
  */
@@ -451,11 +479,10 @@ export function selectIntentBudgetOptions({
   optionalRules,
   hasJustStood = false,
 }: IIntentAffordableBudgetParams): readonly IBudgetOption[] {
-  const resolvedCapability =
-    resolveIntentCapability(unit, capability) ?? capability;
-  const resolved = resolveIntentBudgetInputs({
+  const { resolved } = resolveIntentInputs({
     unit,
-    budgetContext: { ...budgetContext, capability: resolvedCapability },
+    capability,
+    budgetContext,
     environmentalConditions,
     hasJustStood,
   });
@@ -492,11 +519,10 @@ export function buildIntentEnvelopeHexes({
   terrainRevision,
 }: IIntentEnvelopeParams): readonly IMovementRangeHex[] {
   const intent = selectIntentForNextWaypoint(draft, unit);
-  const resolvedCapability =
-    resolveIntentCapability(unit, capability) ?? capability;
-  const resolved = resolveIntentBudgetInputs({
+  const { resolvedCapability, resolved } = resolveIntentInputs({
     unit,
-    budgetContext: { ...budgetContext, capability: resolvedCapability },
+    capability,
+    budgetContext,
     environmentalConditions,
     hasJustStood,
   });
@@ -614,10 +640,6 @@ export function buildIntentEnvelopeHexes({
   return merged;
 }
 
-// ---------------------------------------------------------------------------
-// 3.2 — Hover preview re-anchored at the last waypoint
-// ---------------------------------------------------------------------------
-
 export interface IIntentHoverPreview {
   /** Full path to highlight (anchor → hovered hex, inclusive of both). */
   readonly path: readonly IHexCoordinate[];
@@ -692,10 +714,6 @@ export function resolveIntentHoverPreview(
   };
 }
 
-// ---------------------------------------------------------------------------
-// 3.3 — Click-adds-waypoint routing
-// ---------------------------------------------------------------------------
-
 export type IntentClickResult =
   | {
       readonly kind: 'append';
@@ -747,10 +765,6 @@ export function resolveWaypointClick(
   };
 }
 
-// ---------------------------------------------------------------------------
-// Shared leg routing
-// ---------------------------------------------------------------------------
-
 interface RouteCheapestLegParams extends IRouteIntentBaseParams {
   readonly anchor: IRouteAnchor;
   readonly to: IHexCoordinate;
@@ -767,7 +781,7 @@ interface RoutedLegMatch {
  * Route the cheapest leg from `anchor` to `to`. If the player has already
  * Locked-In a mode, route only under that mode; otherwise try each still
  * affordable mode (cheapest budget MP first) and take the first that reaches the
- * hex. Every leg is priced by phase-2 `routeLegMemoized` — no local MP math.
+ * hex. Every leg is priced by `routeLegMemoized` — no local MP math.
  */
 function routeCheapestLeg({
   intent,
@@ -785,7 +799,7 @@ function routeCheapestLeg({
   hasJustStood = false,
   affordableBudgets,
 }: RouteCheapestLegParams): RoutedLegMatch | null {
-  const { resolvedCapability, resolved, legInputs } = intentLegInputs({
+  const { resolved, legInputs } = intentLegInputs({
     intent,
     unit,
     unitId,
@@ -813,10 +827,7 @@ function routeCheapestLeg({
   const startsMove = legInputs.legs.length === 0;
 
   for (const mode of modes) {
-    const context = resolveIntentModeLegContext(
-      { ...legInputs, capability: resolvedCapability },
-      mode,
-    );
+    const context = resolveIntentModeLegContext(legInputs, mode);
     if (!context) continue;
     const routedLeg = routeLegMemoized({ ...context.request, to }, routeCache);
     if (routedLeg) {
@@ -860,21 +871,12 @@ interface IIntentLegInputsParams {
 
 /** Resolve the draft's routing inputs once for click, hover and envelope. */
 function intentLegInputs(params: IIntentLegInputsParams): {
-  readonly resolvedCapability: IMovementCapability;
   readonly resolved: ReturnType<typeof resolveIntentBudgetInputs>;
   readonly legInputs: IIntentModeLegInputs;
 } {
-  const { intent, unit, capability } = params;
-  const resolvedCapability =
-    resolveIntentCapability(unit, capability) ?? capability;
-  const resolved = resolveIntentBudgetInputs({
-    unit,
-    budgetContext: { ...params.budgetContext, capability: resolvedCapability },
-    environmentalConditions: params.environmentalConditions,
-    hasJustStood: params.hasJustStood,
-  });
+  const { intent, unit } = params;
+  const { resolvedCapability, resolved } = resolveIntentInputs(params);
   return {
-    resolvedCapability,
     resolved,
     legInputs: {
       intent,

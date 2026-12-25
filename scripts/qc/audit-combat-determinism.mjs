@@ -6,7 +6,6 @@ import { inEveryRoot } from '../lib/package-roots.cjs';
 
 const ALLOWLIST = [
   'packages/engine/src/utils/gameplay/diceTypes.ts',
-  'packages/engine/src/utils/gameplay/aerospace/criticalHits.ts',
   'packages/engine/src/utils/gameplay/terrainGenerator.ts',
   'packages/engine/src/simulation/QuickResolveService.ts',
 ];

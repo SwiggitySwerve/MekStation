@@ -31,6 +31,7 @@ import type {
 } from './pathfinding';
 
 import { groundTurnMpCost } from './eventPath';
+import { turnsFreeIntoOnlyHex } from './groundTurnPricing';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
 import { OpenNodeHeap } from './pathfinding';
 
@@ -157,8 +158,13 @@ export class TurnAwareGroundSearch {
         if (entry === 'blocked') continue;
         const stepCost = space.stepCost(hex, direction, isFirstStep);
         if (!Number.isFinite(stepCost)) continue;
+        // Free only if the move ends in this hex.
+        const intoOnlyHex =
+          isFirstStep &&
+          direction !== facing &&
+          turnsFreeIntoOnlyHex(facing, direction, turnRules);
         const turnCost =
-          isFirstStep && startsAfterStanding === true
+          (isFirstStep && startsAfterStanding === true) || intoOnlyHex
             ? 0
             : groundTurnMpCost(facing, direction, turnRules);
         const f = current.f + stepCost + turnCost;
@@ -170,7 +176,7 @@ export class TurnAwareGroundSearch {
           facing: direction,
           f,
           parent: current,
-          endOnly: entry === 'endOnly',
+          endOnly: entry === 'endOnly' || intoOnlyHex,
           seq: existing ? existing.seq : nextSeq++,
         });
       }

@@ -4,7 +4,6 @@ import {
   getSlotColors,
   getSlotColorClasses,
   classifySystemComponent,
-  isUnhittableComponent,
   type SystemComponentType,
   SLOT_COLORS,
 } from '@/utils/colors/slotColors';
@@ -214,26 +213,6 @@ describe('slotColors', () => {
         expect(classifySystemComponent('Unknown Component')).toBe('empty');
         expect(classifySystemComponent('')).toBe('empty');
       });
-    });
-  });
-
-  describe('isUnhittableComponent', () => {
-    it('should return true for structure type', () => {
-      expect(isUnhittableComponent('structure')).toBe(true);
-    });
-
-    it('should return true for armor type', () => {
-      expect(isUnhittableComponent('armor')).toBe(true);
-    });
-
-    it('should return false for hittable components', () => {
-      expect(isUnhittableComponent('engine')).toBe(false);
-      expect(isUnhittableComponent('gyro')).toBe(false);
-      expect(isUnhittableComponent('actuator')).toBe(false);
-      expect(isUnhittableComponent('cockpit')).toBe(false);
-      expect(isUnhittableComponent('lifesupport')).toBe(false);
-      expect(isUnhittableComponent('sensors')).toBe(false);
-      expect(isUnhittableComponent('empty')).toBe(false);
     });
   });
 });

@@ -206,5 +206,8 @@
   },
   "mulId": 6271,
   "role": "Missile Boat",
-  "source": "TR:3145:C,TR:DA"
+  "source": "TR:3145:C,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
+  "clanName": "Mad Dog Mk III"
 }

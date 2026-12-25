@@ -13,17 +13,16 @@ import { hexesInRange } from '@/utils/gameplay/hexMath';
 
 import type { IMovementProjectionRuleOptions } from './reachableProjectionTypes';
 
-import { pendingAltitudeControlMovementCost } from './altitudeControlAccounting';
 import {
   getMaxMP,
   getPavementRoadBonusMP,
   movementCostContextForCapability,
 } from './calculations';
-import { pendingConversionMovementCost } from './conversionAccounting';
 import { pilotMovementFacts } from './costContext';
 import { GroundSearchCache } from './groundSearchCache';
 import { movementModeForRange } from './mode';
-import { mpSpentBeforeFall, movingOnRefusal } from './movingOnAfterFall';
+import { movementReserve } from './movementReserve';
+import { movingOnRefusal } from './movingOnAfterFall';
 import { compareRangeHexes } from './rangeHexProjection';
 import {
   projectMovementRangeHexForDestination,
@@ -44,7 +43,12 @@ export function deriveReachableHexes(
   const resolvedCapability =
     resolveRuntimeMovementCapability(unit, capability) ?? capability;
 
-  if (mpType === MovementType.Stationary || movingOnRefusal(unit, mpType)) {
+  if (
+    mpType === MovementType.Stationary ||
+    movingOnRefusal(unit, mpType) ||
+    // No sprint after a separate stand (`sprintBlockedReason`).
+    (mpType === MovementType.Sprint && ruleOptions.hasJustStood && !unit.prone)
+  ) {
     return [];
   }
 
@@ -117,13 +121,7 @@ function reachableCandidateRange(input: {
     standUpMode: input.standUpMode,
     hasJustStood: input.ruleOptions.hasJustStood,
   });
-  const pendingConversion = pendingConversionMovementCost(input.unit);
-  const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
-  const reservedCost =
-    standingCost +
-    pendingConversion.mpCost +
-    pendingAltitudeControl.mpCost +
-    mpSpentBeforeFall(input.unit);
+  const { reservedCost } = movementReserve(input.unit, standingCost);
   const pathBudget = Math.max(0, input.mp - reservedCost);
 
   return input.mpType === MovementType.Jump

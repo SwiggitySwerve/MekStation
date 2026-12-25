@@ -4,8 +4,8 @@
 preserves its public lookup export by forwarding to that owner, and the
 `clusterWeapons.ts` facade re-exports the `clusterWeapons/index.ts` barrel
 instead of keeping a second export list. The owner imports no types or
-consumers. `lookupClusterHitsFloor` has floor selection and invalid-roll zero,
-while gameplay keeps its ceiling fallback and integer-roll clamping.
+consumers. The gameplay
+lookup keeps a ceiling fallback and integer-roll clamping.
 
 ## What kind of weapon a mount is
 
@@ -106,10 +106,9 @@ rocket launchers -1 (`PrototypeRLHandler`) and the range shift of a
 Hyper-Assault Gauss rifle (+2 to short range, -2 beyond medium,
 `HAGWeaponHandler.calcHits`).
 
-Not corrected, left open: Artemis and Narc in the preview, ATM extended-range
-and high-explosive damage (every ATM hydrates as standard 2 per missile), MML's
-LRM/SRM mode (hydrated as SRM damage), and `critProbability`'s one location roll
-per landed missile.
+An ATM's round and an MML's missiles set the range and damage of a launcher
+before any of this (`atmRounds.ts`, `../mmlRounds.ts`). Not corrected, left
+open: Artemis and Narc in the preview.
 
 ## Committed (interactive and host) missile attacks
 

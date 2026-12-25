@@ -18,10 +18,7 @@ import {
 import { hardpointTableErrors } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { describeMountStyle } from '@/components/gameplay/miniatureWorkshop/loadout/mountStyle';
-import {
-  createSourceMountIdAllocator,
-  recoveredMountInstanceId,
-} from '@/services/units/unitLoaderService/mountInstanceId';
+import { createSourceMountIdAllocator } from '@/services/units/unitLoaderService/mountInstanceId';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
@@ -98,6 +95,7 @@ function stockPair() {
     ['LEFT_ARM', 'mediumshield', 'ISMediumShield (OMNIPOD)', 5],
   ] as const;
   const pair = [];
+  const next = createSourceMountIdAllocator();
   for (const [name, equipmentId, label, count] of specs) {
     const location = L[name];
     const slots = cells[name]?.flatMap((s, i) => (s === label ? [i] : []));
@@ -109,7 +107,7 @@ function stockPair() {
         .filter((s) => s === label).length !== count
     )
       return;
-    const key = recoveredMountInstanceId(equipmentId, [{ location, slots }]);
+    const key = next(location, equipmentId);
     pair.push({ location, equipmentId, slots, key });
   }
   return pair;

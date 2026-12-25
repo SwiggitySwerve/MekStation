@@ -16,6 +16,7 @@ import type { VehicleEngineType } from '@/types/construction/EngineType';
 import type { IVehicleAllowanceSourceContext } from '@/types/unit/VehicleInterfaces';
 
 import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -57,26 +58,9 @@ import {
   validateTurretEligibility,
   validateTurretWeight,
   type VehicleTurretMechanismContext,
+  turretRoundsToKilogram,
 } from './turret';
 import { resolveVehicleChargedWeight } from './weightComposition';
-
-// =============================================================================
-// Registered Rule IDs
-// =============================================================================
-
-/** All VAL-VEHICLE-* rule IDs registered in this pipeline */
-export const VEHICLE_VALIDATION_RULE_IDS = [
-  'VAL-VEHICLE-ENGINE',
-  'VAL-VEHICLE-TURRET',
-  'VAL-VEHICLE-ARMOR-LOC',
-  'VAL-VEHICLE-POWER-AMP',
-  'VAL-VEHICLE-FIRE-CONTROL',
-  'VAL-VEHICLE-SOURCE',
-  'VAL-VEHICLE-WEIGHT',
-] as const;
-
-export type VehicleValidationRuleId =
-  (typeof VEHICLE_VALIDATION_RULE_IDS)[number];
 
 // =============================================================================
 // Validation Input
@@ -343,9 +327,7 @@ export function validateVehicleConstruction(
   warnings.push(...engineResult.warnings);
 
   // ── VAL-VEHICLE-TURRET (eligibility & weight rule) ────────────────────
-  errors.push(
-    ...validateTurretEligibility(turretType, motionType, tonnage).errors,
-  );
+  errors.push(...validateTurretEligibility(turretType, motionType).errors);
   const primaryMechanism = resolveTurretMechanism(
     turretType,
     input.turretEquipmentWeight,
@@ -365,11 +347,15 @@ export function validateVehicleConstruction(
   const secondaryTurretType =
     input.secondaryTurretType ??
     (turretType === TurretType.DUAL ? TurretType.DUAL : TurretType.NONE);
+  const secondaryToKilogram = turretRoundsToKilogram(
+    VehicleLocation.TURRET_2,
+    isSmallSupport,
+  );
   const secondaryMechanism = resolveTurretMechanism(
     secondaryTurretType,
     input.secondaryTurretEquipmentWeight,
     secondaryContext,
-    isSmallSupport,
+    secondaryToKilogram,
   );
   errors.push(
     ...validateTurretMechanismWeight(
@@ -377,7 +363,7 @@ export function validateVehicleConstruction(
       input.secondaryTurretEquipmentWeight,
       input.secondaryTurretStructureWeight,
       secondaryContext,
-      isSmallSupport,
+      secondaryToKilogram,
       secondaryMechanism,
     ).map((error) => ({ ...error, message: `Secondary: ${error.message}` })),
   );

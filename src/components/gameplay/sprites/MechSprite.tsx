@@ -29,13 +29,10 @@ import type { IMechToken } from '@/types/gameplay';
 import { MECH_SPRITE_DIAMETER } from '@/constants/hexMap';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { Facing, GameSide } from '@/types/gameplay';
-import {
-  ARCHETYPE_GLYPHS,
-  SPRITE_ANCHOR_X,
-  SPRITE_ANCHOR_Y,
-} from '@/utils/sprites/spriteCatalog';
+import { ARCHETYPE_GLYPHS } from '@/utils/sprites/spriteCatalog';
 import { selectSprite } from '@/utils/sprites/spriteSelector';
 
+import { freeForAllName, isExtraSide, sideColor } from '../sideLook';
 import { MechMiniature, miniatureLayout } from './MechMiniature';
 import {
   miniaturePalette,
@@ -79,16 +76,13 @@ const SHAPE_OVERLAY_SIZE = 10;
  * from the original flat-disc marker palette without forcing other callers
  * to re-theme.
  *
- * @why The game currently only models two sides (Player, Opponent) via the
- *      `GameSide` enum. The spec references a "Neutral" tint for future-
- *      neutral chassis, so we expose a grey fallback (`NEUTRAL_TINT`) that
- *      callers can pass via `tintOverride` when a unit is not on either
- *      side of the active engagement (e.g. eject pilots, turrets).
+ * @why Sides three to eight take their hue from `sideLook`. A unit on no side
+ *      of the engagement (eject pilots, turrets) gets a grey `tintOverride`
+ *      from the caller.
  */
-const SIDE_TINT: Record<GameSide, string> = {
-  [GameSide.Player]: '#3b82f6', // blue
-  [GameSide.Opponent]: '#ef4444', // red
-};
+function sideTint(side: GameSide): string {
+  return sideColor(side, '#3b82f6', '#ef4444'); // blue, red
+}
 
 // =============================================================================
 // Facing helpers
@@ -114,7 +108,8 @@ interface SideShapeProps {
 
 /**
  * Colorblind-safe shape overlay. Small marker drawn at the top of the
- * sprite — triangle for Player, square for Opponent, circle for Neutral.
+ * sprite: triangle for Player, square for Opponent, and for a third side or
+ * later a circle with the first letter of the side's name.
  * Combined with the facing notch this gives two independent shape cues.
  */
 function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
@@ -149,9 +144,30 @@ function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
         />
       );
     default:
-      // Any future side falls back to a neutral circle.
       return (
-        <circle cx={0} cy={cy} r={SHAPE_OVERLAY_SIZE / 2} {...commonProps} />
+        <>
+          <circle
+            cx={0}
+            cy={cy}
+            r={SHAPE_OVERLAY_SIZE * 0.65}
+            {...commonProps}
+          />
+          {isExtraSide(side) && (
+            <text
+              x={0}
+              y={cy}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={SHAPE_OVERLAY_SIZE * 0.9}
+              fontWeight={700}
+              fill="#0f172a"
+              aria-hidden="true"
+              pointerEvents="none"
+            >
+              {freeForAllName(side).charAt(0)}
+            </text>
+          )}
+        </>
       );
   }
 }
@@ -224,7 +240,7 @@ export const MechSprite = React.memo(function MechSprite({
   };
 
   const tint =
-    tintOverride ?? (token.isDestroyed ? '#6b7280' : SIDE_TINT[token.side]);
+    tintOverride ?? (token.isDestroyed ? '#6b7280' : sideTint(token.side));
 
   const lowZoom = zoom < LOW_ZOOM_GLYPH_THRESHOLD;
   const glyphSvg = ARCHETYPE_GLYPHS[bundle.archetype];
@@ -330,9 +346,3 @@ function stripOuterSvg(svg: string): string {
   if (openEnd < 0 || closeStart < 0) return svg;
   return svg.slice(openEnd + 1, closeStart);
 }
-
-// Reference the anchor constants so callers that destructure this file
-// (e.g., snapshot generators) can verify the hex center alignment matches
-// the catalog. Re-exports are avoided to keep the public API tight.
-void SPRITE_ANCHOR_X;
-void SPRITE_ANCHOR_Y;

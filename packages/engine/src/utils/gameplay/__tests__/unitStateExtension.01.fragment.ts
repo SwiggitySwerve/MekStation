@@ -6,21 +6,8 @@ import {
   MovementType,
   LockState,
   type IGameEvent,
-  IGameState,
   type IGameUnit,
   type IUnitGameState,
-  IComponentDamageState,
-  ICriticalHitResolvedPayload,
-  IDamageAppliedPayload,
-  IPSRTriggeredPayload,
-  IPSRResolvedPayload,
-  IUnitFellPayload,
-  IUnitStuckPayload,
-  INeuralInterfaceStateChangedPayload,
-  IShutdownCheckPayload,
-  IStartupAttemptPayload,
-  IAmmoConsumedPayload,
-  PSRTrigger,
 } from '@/types/gameplay';
 
 import {

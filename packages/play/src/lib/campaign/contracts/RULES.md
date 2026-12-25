@@ -71,17 +71,19 @@ Solo operations close after one battle and keep the old rules.
     (AbstractContractGeneration.java:671-682): it can be neither raised nor
     lowered, and haggling does not move it. The one attempt can go to an
     exception instead: each step won frees a locked term, each step lost locks
-    another. MekHQ can turn locks off; that is not built.
-  - The campaign's contract multipliers (`contractPayOptions.ts`) are taken
-    once, when a market offer is made, and saved with its terms. A later change
-    of the option changes no offer and no contract; MekHQ applies the current
-    option to support, battle loss and salvage. No share goes above 100%.
-    Bargaining still counts steps.
+    another. The option `useNonNegotiableTerms`, on by default, turns locks off
+    for new offers.
+  - The campaign's contract multipliers (`contractPayOptions.ts`) are saved
+    with the terms when a market offer is made. Support, battle loss and
+    salvage are read from the campaign again when used, so a change counts for
+    running contracts; money already paid or offered stays. Pay and transport
+    keep what the offer had, as MekHQ's amounts saved with the contract do. No
+    share goes above 100%. Bargaining still counts steps.
   - The base pay (`contractBase.ts`) is a monthly rate for the kind of work, or
     by the campaign's choice a month of salaries or a share of what its combat
     units cost, as in MekHQ (Accountant.java:1038-1113). It is worked out when
-    the offer is made. A company with nothing to count keeps the rate by kind
-    of work; MekHQ would pay nothing.
+    the offer is made. A company with nothing to count is offered no pay, as in
+    MekHQ.
   - A lost unit is paid at its new price or, by the campaign's choice, at what
     it would have sold for before the battle.
   - Repair support is taken off the price of parts an open repair lacks, never
@@ -104,15 +106,45 @@ Solo operations close after one battle and keep the old rules.
   - Exchange salvage (step 3) pays the share in cash and leaves the wrecks.
   - Command rights decide which weekly battles count as lost when refused
     (`turningPoint`). A battle that is fought always counts.
-- **Who** (`contractLocation.ts`): employer and enemy hold systems within 800
-  light-years of the company, weighted by how many, after MekHQ
-  (`RandomFactionGenerator.java:343-400`, `602-679`). Mercenaries hire where a
-  Great House is in reach and are never the enemy. With no side in reach, the
-  nearest one is used (own rule).
+- **Employer** (`contractSides.ts`): any faction of the date with systems
+  within 800 light-years of the company, weighted by how many, and the guests in
+  its space by their share (`RandomFactionGenerator.java:343-400`). Pirates,
+  independent worlds and other aggregates hire nobody. A mercenary company hears
+  only from factions that hire mercenaries. Kell Hounds and Wolf's Dragoons keep
+  a share of their own where a Great House is in reach (own rule). With nobody
+  in reach, the closest faction offers (own rule).
+- **Enemy** (`contractSides.ts`), by the diplomacy of the date and the type of
+  work (`EnemySelectionProfile.java`, `ContractObjectiveType.java:43-131`): a war
+  counts four times, with at least 10, a rival twice, Word of Blake twice in the
+  Jihad, and ComStar rarely fights a Clan. Allies, neutrals and the employer are
+  left out, except in a civil war. Pirate hunts go against pirates (the Bandit
+  Caste for a Clan), riot duty against rebels, cadre duty against either.
+  Planetary assault and relief duty go against a war partner, guerrilla warfare
+  against the one holding what was the employer's ten years ago. With nobody to
+  fight, rebels. No mercenary command is put in an enemy's place, as MekHQ
+  sometimes does. A campaign dated before 2755 keeps the ten older factions, with
+  no diplomacy and nobody else.
+- **Names** (`../../starmap/factionNames.ts`): contracts and standings keep a
+  name. Ten older names stand for their codes (Davion and Steiner both for the
+  Federated Commonwealth); every other faction keeps its name in the data.
 - **Where** (`contractLocation.ts`): an offer's system lies on the border of
   employer and enemy, after MekHQ (`MissionTargetFinder.java:119-190`). On
   garrison types the enemy attacks, otherwise the company does. It needs the
   star map and takes one random number. Saved contracts keep their system.
+- **Follow-up** (`followUpContract.ts`, own rule, 24 December 2026): a
+  contract that ends as a success leads, half the time, to another offer of the
+  same employer. The day step and the battle step both call `offerFollowUp`; a
+  partial success, a failure and a breach lead to none, and neither does a
+  campaign whose contract market is off.
+  - It is other work of the same group, in the same system, against the same
+    enemy unless the work decides that (`fixedEnemy`). The pay is 10% more for
+    each month, because the length differs with the work. Terms are rolled and
+    can be bargained over as for any offer.
+  - The dice are keyed by the contract, so every device rolls the same and no
+    other offer moves. `followUpOf` names the contract it came from.
+  - It outlasts one monthly refresh, starting then with the new offers, because
+    a contract can end the day before. The Solo desk lists it after the three
+    offers of the next round only.
 - **Signing** costs regard with the faction the contract is against
   (`standingsAfterAccept`), in the browser and on the server.
 

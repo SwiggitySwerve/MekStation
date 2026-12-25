@@ -183,6 +183,8 @@
   "mulId": 9322,
   "role": "Brawler",
   "source": "RG26",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "weaponQuirks": {
     "LA:2:CLLBXAC10": ["stable_weapon"],
     "RA:2:CLUltraAC10": ["stable_weapon"],

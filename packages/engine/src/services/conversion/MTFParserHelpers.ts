@@ -2,7 +2,8 @@ import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import { itemAt } from '@/utils/indexed';
 
-import { normalizeEquipmentId, normalizeLocation } from './MTFParser.mapping';
+import { normalizeLocation } from './MTFLocations';
+import { normalizeEquipmentId } from './MTFParser.mapping';
 import {
   findMtfLine,
   javaTrim,
@@ -148,13 +149,12 @@ export function parseWeapons(
   }> = [];
 
   let inWeaponsSection = false;
-  let _weaponCount = 0;
 
   for (const [index, line] of lines.entries()) {
     // MtfFile.java:737 trims the line; 1885 parses the count after the colon.
     const text = javaTrim(line);
     if (text.startsWith('Weapons:')) {
-      _weaponCount = parseMtfInteger(
+      parseMtfInteger(
         { number: index + 1, text, value: text.slice('Weapons:'.length) },
         'Weapons',
       );
@@ -230,7 +230,8 @@ export function parseCriticalSlots(
       }
     }
 
-    if (currentLocation && !line.endsWith(':') && line.trim() !== '') {
+    // MegaMek trims every line before reading it (MtfFile.java:737).
+    if (currentLocation && !line.trim().endsWith(':') && line.trim() !== '') {
       const slotContent = line.trim();
 
       if (slotContent.startsWith('#')) {

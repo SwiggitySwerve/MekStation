@@ -6,6 +6,7 @@ import type {
   IActiveProbe,
 } from '@/utils/gameplay/electronicWarfare';
 
+import { normalizeEquipmentSignalKey } from '@/utils/equipment/equipmentNameKeys';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 
 import type {
@@ -16,10 +17,7 @@ import type {
 
 import { equipmentSignalsFromFullUnit } from './UnitHydrationEquipment';
 import { hydratePilotAbilitiesFromFullUnit } from './UnitHydrationMovement';
-import {
-  normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
-} from './UnitHydrationText';
+import { normalizeCriticalSlotText } from './UnitHydrationText';
 
 function normalizeECMMode(mode: string | undefined): ECMMode | undefined {
   if (mode === undefined) return undefined;
@@ -85,6 +83,9 @@ const ACTIVE_PROBE_TYPE_BY_EQUIPMENT_ID: Readonly<
   cllightactiveprobe: 'light-active-probe',
   isactiveprobelight: 'light-active-probe',
   lightactiveprobe: 'light-active-probe',
+  // Battle armor's; `mountRange` knows its shorter reach by name.
+  climprovedsensors: 'light-active-probe',
+  isimprovedsensors: 'light-active-probe',
   clwatchdogcews: 'watchdog-cews',
   clwatchdogecm: 'watchdog-cews',
   watchdogcews: 'watchdog-cews',

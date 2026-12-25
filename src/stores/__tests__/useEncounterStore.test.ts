@@ -165,17 +165,14 @@ describe('encounter store lifecycle transport', () => {
       },
       [],
     );
-  it.each(['linkSession', 'completeSession'] as const)(
+  it.each(['linkSession'] as const)(
     'reloads server state after %s',
     async (operation) => {
       const game = session();
       mockFetchResponse({ success: true });
       const expected = {
         ...makeEncounter('enc-1', 'Local'),
-        status:
-          operation === 'linkSession'
-            ? EncounterStatus.Launched
-            : EncounterStatus.Completed,
+        status: EncounterStatus.Launched,
         gameSessionId: game.id,
       };
       mockFetchResponse({ encounters: [expected] });
@@ -184,7 +181,7 @@ describe('encounter store lifecycle transport', () => {
         1,
         '/api/encounters/enc-1/session',
         expect.objectContaining({
-          method: operation === 'linkSession' ? 'POST' : 'PATCH',
+          method: 'POST',
         }),
       );
       expect(useEncounterStore.getState().encounters).toEqual([expected]);
@@ -225,11 +222,6 @@ describe('encounter request identity', () => {
       'DELETE',
       '/opponent-force',
       (s: EncounterStore) => s.clearOpponentForce(id),
-    ],
-    [
-      'PUT',
-      '/template',
-      (s: EncounterStore) => s.applyTemplate(id, ScenarioTemplateType.Duel),
     ],
     ['GET', '/validate', (s: EncounterStore) => s.validateEncounter(id)],
     ['POST', '/launch', (s: EncounterStore) => s.launchEncounter(id)],
@@ -309,12 +301,6 @@ describe('encounter mutation refresh outcomes', () => {
       failure: false,
     },
     {
-      name: 'applyTemplate',
-      run: (s) => s.applyTemplate(encounter.id, ScenarioTemplateType.Duel),
-      success: true,
-      failure: false,
-    },
-    {
       name: 'seedSampleEncounters',
       run: (s) => s.seedSampleEncounters(),
       success: ['new-id'],
@@ -335,12 +321,6 @@ describe('encounter mutation refresh outcomes', () => {
     {
       name: 'linkSession',
       run: (s) => s.linkSession(session),
-      success: true,
-      failure: false,
-    },
-    {
-      name: 'completeSession',
-      run: (s) => s.completeSession(session),
       success: true,
       failure: false,
     },
@@ -447,5 +427,32 @@ describe('encounter mutation refresh outcomes', () => {
     );
     expect(useEncounterStore.getState().isLoading).toBe(false);
     expect(useEncounterStore.getState().encounters).toEqual([encounter]);
+  });
+});
+
+it('keeps the newer list when an older request answers last', async () => {
+  const answers: ((name: string) => void)[] = [];
+  mockFetch.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answers.push((name) =>
+          resolve({
+            ok: true,
+            json: async () => ({ encounters: [makeEncounter('enc-1', name)] }),
+          } as Response),
+        );
+      }),
+  );
+  const { loadEncounters } = useEncounterStore.getState();
+  const older = loadEncounters();
+  const newer = loadEncounters();
+  answers[1]('Newer');
+  await newer;
+  answers[0]('Older');
+  await older;
+
+  expect(useEncounterStore.getState()).toMatchObject({
+    encounters: [{ name: 'Newer' }],
+    isLoading: false,
   });
 });

@@ -18,10 +18,11 @@ import { authorizeHumanAction } from '@/lib/multiplayer/server/authorization/Hum
 import { MatchSeatMembershipSource } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import {
   FOG_REFUSAL,
-  noPerViewerRevealProjection,
+  recordIsClosed,
 } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
+import { readGmRewindPoints } from '@/lib/multiplayer/server/history/gmRewindPoints';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
 export default async function handler(
@@ -63,14 +64,15 @@ export default async function handler(
     }
 
     // Host/GM privilege is no fog exemption: the digest is hidden-dependent.
-    if (noPerViewerRevealProjection(meta.config)) {
+    if (recordIsClosed(meta)) {
       res.status(403).json({ error: FOG_REFUSAL });
       return;
     }
 
     const db = getSQLiteService().getDatabase();
     const branches = new SQLiteEventHistoryBranchStore(db);
-    // Keep generation and the lease's journal head in one read snapshot.
+    // Keep generation, the lease's journal head and the rewind points in one
+    // read snapshot.
     const body = db.transaction(() => {
       const effective = branches.readEffectiveHead(stream);
       if (effective === null) return null;
@@ -81,6 +83,7 @@ export default async function handler(
         revision: head.revision,
         effectiveGeneration: effective.effectiveGeneration,
         digest: head.digest,
+        rewindPoints: readGmRewindPoints(db, branches, stream),
       };
     })();
     if (body === null) {

@@ -28,7 +28,6 @@ import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationS
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 
 import type { ISqliteRecordRef } from '../links/sqliteLinkTypes';
-import type { SqliteHistoryCollector } from './historyCollector';
 
 import {
   integer,
@@ -37,6 +36,7 @@ import {
   type SqliteLinkReader,
   text,
 } from '../links/sqliteLinkReader';
+import { refusedBy, type SqliteHistoryCollector } from './historyCollector';
 import {
   SqliteHistoryIssueCode,
   SqliteHistoryKind,
@@ -60,11 +60,6 @@ interface ICampaignEnvelope {
 function activeMission(row: ISqliteLinkRow | undefined): unknown {
   return parseJsonObject<ICampaignEnvelope>(text(row?.cells.payload) ?? null)
     ?.body?.rosterProjection?.activeMissionId;
-}
-
-/** Only the error class: owner messages can quote stored content. */
-function refusedBy(error: unknown): string {
-  return error instanceof Error ? error.name : typeof error;
 }
 
 const refsOf = (...rows: (ISqliteLinkRow | undefined)[]): ISqliteRecordRef[] =>

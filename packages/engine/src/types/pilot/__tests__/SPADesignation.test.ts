@@ -4,10 +4,7 @@
  */
 
 import {
-  catalogDesignationToKind,
-  getDesignationLabel,
   isRangeBracketDesignation,
-  isSkillDesignation,
   isTargetDesignation,
   isTerrainDesignation,
   isWeaponCategoryDesignation,
@@ -29,14 +26,6 @@ describe('SPA_DESIGNATION_KINDS', () => {
       'skill',
       'unit_type',
     ]);
-  });
-});
-
-describe('catalogDesignationToKind', () => {
-  it('passes through identity for every catalog slug', () => {
-    for (const k of SPA_DESIGNATION_KINDS) {
-      expect(catalogDesignationToKind(k)).toBe(k);
-    }
   });
 });
 
@@ -66,11 +55,6 @@ describe('Type guards', () => {
     terrainTypeId: 'woods',
     displayLabel: 'Woods',
   };
-  const skl: ISPADesignation = {
-    kind: 'skill',
-    skillId: 'gunnery',
-    displayLabel: 'Gunnery',
-  };
 
   it('narrows correctly for each variant', () => {
     expect(isWeaponTypeDesignation(wpn)).toBe(true);
@@ -78,7 +62,6 @@ describe('Type guards', () => {
     expect(isRangeBracketDesignation(rng)).toBe(true);
     expect(isTargetDesignation(tgt)).toBe(true);
     expect(isTerrainDesignation(ter)).toBe(true);
-    expect(isSkillDesignation(skl)).toBe(true);
 
     // Cross-kind rejection
     expect(isWeaponTypeDesignation(cat)).toBe(false);
@@ -88,18 +71,6 @@ describe('Type guards', () => {
   it('returns false for null/undefined', () => {
     expect(isWeaponTypeDesignation(null)).toBe(false);
     expect(isTargetDesignation(undefined)).toBe(false);
-  });
-});
-
-describe('getDesignationLabel', () => {
-  it('returns the displayLabel field', () => {
-    expect(
-      getDesignationLabel({
-        kind: 'weapon_type',
-        weaponTypeId: 'medium_laser',
-        displayLabel: 'Medium Laser',
-      }),
-    ).toBe('Medium Laser');
   });
 });
 

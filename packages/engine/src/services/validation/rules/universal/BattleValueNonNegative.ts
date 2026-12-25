@@ -13,17 +13,11 @@ import {
 
 import { createRuleResult, addRuleDiagnostic } from '../ruleResults';
 
-const BATTLE_VALUE_NON_NEGATIVE_CONSTRUCTION_CATEGORY =
-  ValidationCategory.CONSTRUCTION;
-
-/**
- * VAL-UNIV-010: Battle Value Non-Negative
- */
 export const BattleValueNonNegative: IUnitValidationRuleDefinition = {
   id: 'VAL-UNIV-010',
   name: 'Battle Value Non-Negative',
   description: 'Battle value must be finite and non-negative',
-  category: BATTLE_VALUE_NON_NEGATIVE_CONSTRUCTION_CATEGORY,
+  category: ValidationCategory.CONSTRUCTION,
   applicableUnitTypes: 'ALL',
   priority: 10,
 

@@ -27,8 +27,10 @@ import {
   type IUnitGameState,
   type WeaponFireMode,
 } from '@/types/gameplay';
+import { flightAttackBlockedReason } from '@/utils/gameplay/aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from '@/utils/gameplay/aerospace/groundToAir';
 import { amsAsWeaponBlockedReason } from '@/utils/gameplay/amsEligibility';
+import { artilleryAsGunBlockedReason } from '@/utils/gameplay/artillery/artilleryWeapons';
 import {
   canWeaponFireIndirectly,
   findAlreadyDeclaredWeaponIdsForTurn,
@@ -47,7 +49,6 @@ import {
 } from '@/utils/gameplay/lineOfSight.occupied';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
-import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import {
   getWeaponRangeBracket,
   weaponRangeProfile,
@@ -57,6 +58,7 @@ import {
   representedWaterAttackInvalidStateForWeapon,
   type IRepresentedWaterAttackInvalidState,
 } from '@/utils/gameplay/underwaterAttacks';
+import { volleyFireBlockedReason } from '@/utils/gameplay/volleyFire';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 import {
   weaponAttackGeometry,
@@ -140,7 +142,9 @@ export function evaluateRunnerMountPreShotLegality(options: {
     weaponRoster,
   } = options;
 
-  const unavailable = nativeDamageTargetBlockedReason(targetNow);
+  const unavailable =
+    nativeDamageTargetBlockedReason(targetNow) ??
+    flightAttackBlockedReason(attackerNow, targetNow);
   if (unavailable)
     return { legal: false, reason: 'InvalidTarget', details: unavailable };
   if (seenDeclaredWeaponIds?.has(weaponId)) {
@@ -165,7 +169,9 @@ export function evaluateRunnerMountPreShotLegality(options: {
     };
   }
 
-  const amsReason = amsAsWeaponBlockedReason(baseWeapon.id, baseWeapon.name);
+  const amsReason =
+    amsAsWeaponBlockedReason(baseWeapon.id, baseWeapon.name) ??
+    artilleryAsGunBlockedReason(baseWeapon.id, baseWeapon.name);
   if (amsReason)
     return { legal: false, reason: 'InvalidTarget', details: amsReason };
 
@@ -184,7 +190,7 @@ export function evaluateRunnerMountPreShotLegality(options: {
     };
   }
 
-  const proneBlock = proneFireBlockedReason(attackerNow, baseWeapon, {
+  const proneBlock = volleyFireBlockedReason(attackerNow, baseWeapon, {
     optionalRules,
     declaredWeaponIds: [
       ...declaredWeaponIdsForTurn({ events, currentState }, unitId),

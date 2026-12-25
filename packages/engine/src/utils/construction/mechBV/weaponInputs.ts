@@ -186,41 +186,38 @@ export function buildMechBVWeapons(
     if (!res.resolved || res.battleValue === 0) unresolvedWeapons.push(eq.id);
 
     const wid = eq.id.toLowerCase();
-    // ISTSEMPOneShot.java:56 (48fcb2f64) already prices this mount at 98.
-    // The older tsemp-one-shot alias still resolves to the full-price cannon.
-    const isIOS =
+    // A one-shot launcher is worth 1/5 of the plain one. A record of its own
+    // carries that price already (ISTSEMPOneShot.java:56 at 48fcb2f64); a name
+    // that resolves to the plain launcher still needs the reduction.
+    const takesPlainPrice =
       isOneShotMissileBVWeapon(eq.id) &&
-      getEquipmentEntry(resolveId)?.id !== 'tsemp-one-shot-registry';
-
-    // IOS weapons use 1/5 of base weapon BV (aliases must point to BASE weapon entries)
-    const effectiveBV = isIOS
+      !isOneShotBVWeapon(getEquipmentEntry(resolveId)?.id ?? '');
+    const effectiveBV = takesPlainPrice
       ? Math.round(res.battleValue / 5.0)
       : res.battleValue;
 
     const isRear = isExplicitlyRear(eq);
     const marker = { techBase: unit.techBase, clanDetected };
     const markerId = eq.mountedId ?? eq.id;
+    const locationKey = itemAt(eq.location.split(','), 0).toUpperCase();
 
     for (let i = 0; i < qty; i++) {
       let thisRear = isRear;
       if (!thisRear && unit.criticalSlots) {
-        const rawLoc = itemAt(eq.location.split(','), 0).toUpperCase();
-        const locRearMap = cs.rearWeaponCountByLoc.get(rawLoc);
+        const locRearMap = cs.rearWeaponCountByLoc.get(locationKey);
         thisRear = consumeCritWeaponMount(locRearMap, markerId, marker);
       }
       // Turret-mounted detection: (T) suffix in crits — excluded from determineFront
       let thisTurret = false;
       if (unit.criticalSlots) {
-        const rawLoc = itemAt(eq.location.split(','), 0).toUpperCase();
-        const locTurretMap = cs.turretWeaponCountByLoc.get(rawLoc);
+        const locTurretMap = cs.turretWeaponCountByLoc.get(locationKey);
         if (consumeCritWeaponMount(locTurretMap, markerId, marker)) {
           thisTurret = true;
           thisRear = false;
         }
       }
 
-      const weaponLocUpper = itemAt(eq.location.split(','), 0).toUpperCase();
-      const weaponHasAES = hasBVActuatorEnhancement(cs.aesLocs, weaponLocUpper);
+      const weaponHasAES = hasBVActuatorEnhancement(cs.aesLocs, locationKey);
       const weapon: WeaponEntry = {
         id: normalizeWeaponKey(eq.id),
         name: wid,

@@ -122,6 +122,10 @@ function buildAerospaceCombatState(
     nextVelocity: init.nextVelocity,
     airborneState: init.airborneState,
     dogfightWith: init.dogfightWith,
+    spheroid: init.spheroid,
+    // A campaign's bombs come out of its stores; its opponents bring none.
+    bombCapacity: condition && !condition.bombs ? undefined : init.bombCapacity,
+    bombStock: condition?.bombs,
   });
   // The factory also records the repair ceilings. Keep them independent
   // of the current damage carried by the campaign.
@@ -132,6 +136,16 @@ function buildAerospaceCombatState(
     state.heat = condition.heat;
   }
   return { kind: 'aero', state };
+}
+
+/** A unit that may land starts at the altitude its opening records. */
+function atOpeningAltitude<T extends { readonly altitude?: number }>(
+  state: T,
+  { infantryAltitude }: IGameUnit,
+): T {
+  return infantryAltitude === undefined
+    ? state
+    : { ...state, altitude: infantryAltitude };
 }
 
 /**
@@ -173,12 +187,15 @@ function buildInfantryCombatState(
     : 0;
   return {
     kind: 'platoon',
-    state: {
-      ...state,
-      ...(legMasc && { legMasc }),
-      // Added only when it counts, so other battles' states are as before.
-      ...(mountSizeToHit !== 0 && { mountSizeToHit }),
-    },
+    state: atOpeningAltitude(
+      {
+        ...state,
+        ...(legMasc && { legMasc }),
+        // Added only when it counts, so other battles' states are as before.
+        ...(mountSizeToHit !== 0 && { mountSizeToHit }),
+      },
+      unit,
+    ),
   };
 }
 
@@ -206,6 +223,10 @@ function buildProtoMechCombatState(
         init.chassisType === ProtoChassis.GLIDER
           ? (init.altitude ?? 0)
           : init.altitude,
+      torsoMounts: init.torsoMounts,
+      hasMyomerBooster: init.hasMyomerBooster,
+      hasPartialWing: init.hasPartialWing,
+      meleeSystem: init.meleeSystem,
     }),
   };
 }
@@ -243,7 +264,8 @@ function buildBattleArmorCombatState(
     fireResistant: init.fireResistant,
     motion: init.motion,
   });
-  if (!condition) return { kind: 'squad', state: whole };
+  const opened = atOpeningAltitude(whole, unit);
+  if (!condition) return { kind: 'squad', state: opened };
   const troopers = whole.troopers.map((trooper, index) => {
     const location = trooperLocation(index);
     const alive = entryAt(condition.structure, location) > 0;
@@ -253,7 +275,7 @@ function buildBattleArmorCombatState(
       armorRemaining: alive ? entryAt(condition.armor, location) : 0,
     };
   });
-  return { kind: 'squad', state: { ...whole, troopers } };
+  return { kind: 'squad', state: { ...opened, troopers } };
 }
 
 function requireInit<K extends keyof IGameUnit>(

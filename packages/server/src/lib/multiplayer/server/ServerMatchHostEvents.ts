@@ -7,10 +7,7 @@ import type { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/
 import type { RollCapture } from '@/lib/multiplayer/server/RollCapture';
 import type { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import type { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
-import type {
-  IGameEvent,
-  IGameState,
-} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IEventMessage } from '@/types/multiplayer/Protocol';
 
 import {
@@ -18,30 +15,27 @@ import {
   type AuthorizedViewerResolver,
   type IAuthorizedViewer,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import {
-  noPerViewerRevealProjection,
-  refuseFogSocket,
-} from '@/lib/multiplayer/server/fogMatchAdmission';
-import {
-  filterEventForPlayer,
-  filterEventForSpectator,
-  type FogOfWarVisibilityCache,
-} from '@/lib/multiplayer/server/fogOfWar';
-import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { MembershipSourceUnavailableError } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
+import { refuseFogSocket } from '@/lib/multiplayer/server/fogMatchAdmission';
 import { readReadableRevealedDeclarations } from '@/lib/multiplayer/server/MatchPublicationReadability';
-import {
-  createMatchWireSealedChoiceAudienceContext,
-  isMatchWireSealedDeclaration,
-} from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
+import { createMatchWireSealedChoiceAudienceContext } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
-import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import { throwForPostCommitSendFault } from './DurableMatchStore';
-import { closeUnprojectableSocket } from './ServerMatchHostReplay';
+import {
+  fogAccess,
+  fullRecordConfig,
+  leadsMatch,
+  type FogFrames,
+} from './fogFrames';
+import {
+  closeUnprojectableSocket,
+  withVisibilityAssignments,
+} from './ServerMatchHostReplay';
 
 export function stampRollsOnNewEvents(
   capture: RollCapture,
@@ -159,7 +153,7 @@ export interface IBroadcastEventContext {
   readonly session: InteractiveSession;
   readonly lifecycle: ServerMatchSocketLifecycle;
   readonly broadcaster: ServerMatchBroadcaster;
-  readonly fogVisibilityCache: FogOfWarVisibilityCache;
+  readonly fogFrames: FogFrames;
   readonly viewerResolver: AuthorizedViewerResolver;
   readonly deliveryCursors: ViewerDeliveryCursors;
   readonly message: IEventMessage;
@@ -182,11 +176,13 @@ async function broadcastEventInMode(
   // Only alternating movement releases a declaration at its own unit lock.
   // The lock is already committed. Check its audience at that boundary, but
   // number the move before its lock, just as reconnect reads the two rows.
+  // The end of the battle likewise comes after the orders it opens.
   // Phase-wide reveals keep their existing publication order.
-  const releaseAtLock =
-    revealEvent.type === GameEventType.MovementLocked &&
+  const declarationsFirst =
+    (revealEvent.type === GameEventType.MovementLocked ||
+      revealEvent.type === GameEventType.GameEnded) &&
     declarations.length > 0;
-  if (!releaseAtLock) await publishEvent(ctx, ctx.message, onlyUndelivered);
+  if (!declarationsFirst) await publishEvent(ctx, ctx.message, onlyUndelivered);
   for (const declaration of declarations) {
     await publishEvent(
       ctx,
@@ -195,20 +191,11 @@ async function broadcastEventInMode(
       revealEvent.sequence,
     );
   }
-  if (releaseAtLock) await publishEvent(ctx, ctx.message, onlyUndelivered);
+  if (declarationsFirst) await publishEvent(ctx, ctx.message, onlyUndelivered);
 }
 
 async function publishEvent(
-  ctx: {
-    readonly matchId: string;
-    readonly store: IMatchStore;
-    readonly session: InteractiveSession;
-    readonly lifecycle: ServerMatchSocketLifecycle;
-    readonly broadcaster: ServerMatchBroadcaster;
-    readonly fogVisibilityCache: FogOfWarVisibilityCache;
-    readonly viewerResolver: AuthorizedViewerResolver;
-    readonly deliveryCursors: ViewerDeliveryCursors;
-  },
+  ctx: Omit<IBroadcastEventContext, 'message'>,
   inputMessage: IEventMessage,
   onlyUndelivered: boolean,
   visibleThroughSequence = (inputMessage.event as IGameEvent).sequence,
@@ -261,10 +248,9 @@ async function publishEvent(
           state,
           visibleThroughSequence,
           meta?.seats ?? [],
-          meta?.config,
+          fullRecordConfig(meta?.config),
+          (viewer) => meta !== null && leadsMatch(meta, viewer),
         );
-  const fogMeta = meta?.config?.fogOfWar === true ? meta : null;
-  const seats = fogMeta?.seats ?? [];
   // One number per player per frame. Recipients are per-socket, but
   // `assign` is keyed per player: a second call for the same player
   // would append a duplicate entry and tell the extra socket N+1.
@@ -273,7 +259,7 @@ async function publishEvent(
   for (const recipient of recipients) {
     const viewer = viewerCache.get(recipient.playerId) ?? null;
     if (viewer === null) continue;
-    if (noPerViewerRevealProjection(meta?.config)) {
+    if (meta === null || meta.config === undefined) {
       // An unreadable config is infrastructure (1011), never permission.
       refuseFogSocket(
         recipient.socket,
@@ -285,22 +271,13 @@ async function publishEvent(
     }
 
     let frame: IEventMessage = message;
-    if (
-      fogMeta !== null &&
-      state !== null &&
-      !isMatchWireSealedDeclaration(sourceEvent)
-    ) {
-      const filtered = isSpectatorPlayer(seats, recipient.playerId)
-        ? filterEventForSpectator(sourceEvent, state, {
-            config: fogMeta.config,
-            cache: ctx.fogVisibilityCache,
-          })
-        : filterEventForPlayer(sourceEvent, recipient.playerId, state, {
-            config: fogMeta.config,
-            cache: ctx.fogVisibilityCache,
-          });
-      if (!filtered) continue;
-      frame = { ...message, event: filtered };
+    const access = fogAccess(meta, viewer);
+    if (access !== 'all') {
+      // The frame of the reveal carries the orders it opens.
+      if (visibleThroughSequence !== sourceEvent.sequence) continue;
+      const event = await ctx.fogFrames.at(access, sourceEvent.sequence);
+      if (!event) continue;
+      frame = { ...message, event };
     }
 
     const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardLiveEvent(
@@ -330,14 +307,17 @@ async function publishEvent(
       // Skip an earlier publication, but let every socket for this player
       // share the number assigned during the current broadcast.
       if (
-        onlyUndelivered &&
+        // A restarted stream already holds the event behind the restart.
+        (onlyUndelivered || meta.config.fogOfWar === true) &&
         ctx.deliveryCursors.deliverySequenceOf(
           recipient.playerId,
           sourceEvent.sequence,
         ) !== null
       )
         continue;
-      const authority = authoritySequenceOf(sourceEvent);
+      // Recorded beside the delivery number so a resume can map one back
+      // to the other.
+      const authority = sourceEvent.sequence;
       // Unacked-frame bound (E2E-14). bufferedAmount stays 0 on match
       // traffic, so it is not this bound. Asked HERE, before assign,
       // so an isolated viewer stops growing issued; they resume from
@@ -406,8 +386,8 @@ function sendNumberedLiveFrame(
 /**
  * Resolves one attached socket's viewer per broadcast, cached by
  * playerId so a player with two sockets is looked up once.
- * Resolve failure means the socket is not an admitted member: send
- * nothing (no raw fallback).
+ * A refusal means the socket is not an admitted member: send nothing (no raw
+ * fallback).
  */
 async function resolveViewerForBroadcast(
   resolver: AuthorizedViewerResolver,
@@ -424,39 +404,11 @@ async function resolveViewerForBroadcast(
     );
     cache.set(playerId, viewer);
     return viewer;
-  } catch {
+  } catch (error) {
+    // Nobody knows whether they are a member, so nothing is sent yet: skipped,
+    // they would never learn of it. The host tries again.
+    if (error instanceof MembershipSourceUnavailableError) throw error;
     cache.set(playerId, null);
     return null;
   }
-}
-
-/** Copies match side assignments, grid, and optionalRules onto engine state for fog filtering. */
-export function withVisibilityAssignments(
-  state: IGameState,
-  meta: IMatchMeta,
-  session?: Pick<InteractiveSession, 'getGrid' | 'getSession'>,
-): IGameState {
-  const grid =
-    typeof session?.getGrid === 'function' ? session.getGrid() : undefined;
-  const sessionOptionalRules =
-    typeof session?.getSession === 'function'
-      ? session.getSession()?.config?.optionalRules
-      : undefined;
-  const optionalRules = meta.config?.optionalRules ?? sessionOptionalRules;
-  return buildVisibilityState(state, {
-    sideAssignments: meta.sideAssignments,
-    ...(grid !== undefined ? { grid } : {}),
-    ...(optionalRules !== undefined ? { optionalRules } : {}),
-  });
-}
-
-/**
- * The authority sequence inside an Event frame, or null when it carries
- * none. Recorded beside the delivery number so a resume can map one back
- * to the other.
- */
-function authoritySequenceOf(event: unknown): number | null {
-  if (typeof event !== 'object' || event === null) return null;
-  const sequence = (event as { sequence?: unknown }).sequence;
-  return typeof sequence === 'number' ? sequence : null;
 }

@@ -12,7 +12,6 @@ import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import {
   hasContractLifecycleRule,
@@ -39,6 +38,7 @@ import { logger } from '@/utils/logger';
 import { settleBattle } from '../contracts/contractBattles';
 import { recordContractResult } from '../contracts/contractCompletion';
 import { fatigueAfterBattle, fatigueOptions } from '../fatigue/fatigue';
+import { medicalBattleDamage } from '../medical/battleDamage';
 import {
   battleInjuries,
   DAYS_PER_WOUND,
@@ -100,7 +100,7 @@ function pilotFinalToRosterStatus(
  * Per PR4 of `wire-iperson-hard-cutover`: returns a per-pilot patch the
  * caller commits via `applyPilotPatches`. The personnel Map is gone.
  *
- * XP: awardScenarioXP / awardKillXP ignore the vault pilot, so a roster
+ * XP: awardScenarioXP / awardKillXP take no vault pilot, so a roster
  * entry earns the same XP with or without one. The XP goes on the roster
  * patch (`xp`, `campaignXpEarned`); nothing is written to the vault pilot.
  *
@@ -141,22 +141,16 @@ export function applyPilotDelta(context: {
   }
 
   // 1. XP — scenario participation always, kill bonus when present.
-  // Neither award reads `pilot`: an entry without a vault pilot earns XP too.
-  let xpDelta = 0;
-  let campaignXpDelta = 0;
-
-  const scenarioEvent = awardScenarioXP(entry, pilot, campaign.options);
-  if (scenarioEvent) {
-    xpDelta += scenarioEvent.amount;
-    campaignXpDelta += scenarioEvent.amount;
-  }
+  // Neither award needs `pilot`: an entry without a vault pilot earns XP too.
+  const scenarioEvent = awardScenarioXP(entry, campaign.options);
+  let xpDelta = scenarioEvent.amount;
+  let campaignXpDelta = scenarioEvent.amount;
 
   // Kill XP only awarded to player-side survivors who fought (basic
   // heuristic; richer kill attribution will land in Wave 5 wiring).
   if (delta.side === GameSide.Player && outcomeWonByPlayer) {
     const killEvent = awardKillXP(
       entry,
-      pilot,
       Math.max(0, killCount),
       campaign.options,
     );
@@ -176,13 +170,28 @@ export function applyPilotDelta(context: {
   );
   const newStatus = mappedStatus ?? entry.status;
 
-  // 4. Each new wound is an injury. Every wound takes a week of rest, or
-  // under Advanced Medical the time of the longest injury.
+  // 4. Under Standard Medical each new wound is an injury and takes a week of
+  // rest. Under the others the hits and the old injuries make the injuries,
+  // and the rest is the longest one's.
   const isWounded =
     delta.pilotState.finalStatus === PilotFinalStatus.Wounded ||
     delta.pilotState.finalStatus === PilotFinalStatus.Unconscious;
 
   const { useFatigue, fatigueRate } = fatigueOptions(campaign);
+  // Whoever comes back from the fight; the dead and the missing do not.
+  const fought =
+    isWounded || delta.pilotState.finalStatus === PilotFinalStatus.Active;
+  const gained = isWounded ? Math.max(0, newWounds - entry.wounds) : 0;
+  const medical =
+    fought && (gained > 0 || entry.injuries?.length)
+      ? medicalBattleDamage(
+          campaign,
+          entry,
+          matchId,
+          gained,
+          pilot?.abilities?.map(({ abilityId }) => abilityId) ?? [],
+        )
+      : undefined;
 
   const patch: Partial<ICampaignRosterEntry> = {
     ...(useFatigue && {
@@ -209,7 +218,7 @@ export function applyPilotDelta(context: {
           entry.injuries?.length ? 0 : newWounds * DAYS_PER_WOUND,
         )
       : entry.recoveryTime,
-    ...(isWounded && newWounds > entry.wounds
+    ...(!medical && isWounded && newWounds > entry.wounds
       ? {
           injuries: [
             ...(entry.injuries ?? []),
@@ -223,29 +232,41 @@ export function applyPilotDelta(context: {
                 campaign.currentDate,
                 `injury:${matchId}:${pilotId}`,
               ),
-              medicalSystem: campaign.options.medicalSystem,
-              abilities: pilot?.abilities?.map(({ abilityId }) => abilityId),
             }),
           ],
         }
       : {}),
   };
 
-  if (
-    campaign.options.medicalSystem !== MedicalSystem.ADVANCED ||
-    !patch.injuries
-  )
-    return { patch, xpAwarded: xpDelta };
+  if (!medical) return { patch, xpAwarded: xpDelta };
+  const { injuries, killed } = medical;
+  // Fewer injuries than hits can come of them, and no wound is left without
+  // one unless it was already.
+  const wounds =
+    entry.wounds > (entry.injuries?.length ?? 0)
+      ? newWounds
+      : Math.min(newWounds, injuries.length);
   const { recoveryTime } = healInjuries(
-    {
-      injuries: patch.injuries,
-      recoveryTime: entry.recoveryTime,
-      wounds: newWounds,
-    },
+    { injuries, recoveryTime: entry.recoveryTime, wounds },
     0,
     true,
   );
-  return { patch: { ...patch, recoveryTime }, xpAwarded: xpDelta };
+  // An old injury can open again, or bring a new one, without a new wound.
+  const status =
+    newStatus === CampaignPilotStatus.Active &&
+    injuries.some(({ permanent }) => !permanent)
+      ? CampaignPilotStatus.Wounded
+      : newStatus;
+  return {
+    patch: {
+      ...patch,
+      injuries,
+      wounds,
+      recoveryTime,
+      status: killed ? CampaignPilotStatus.KIA : status,
+    },
+    xpAwarded: xpDelta,
+  };
 }
 
 // =============================================================================
@@ -318,6 +339,7 @@ const WHOLE_UNIT_PARTS: ReadonlySet<string> = new Set([
   'copilot',
   'driver',
   'engine',
+  'fcs',
   'gyro',
   'life_support',
   MOTIVE_SYSTEM,

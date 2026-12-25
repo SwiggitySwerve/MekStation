@@ -7,6 +7,7 @@ import {
   formatAuditEventType,
   formatAuditTimestamp,
 } from '@/components/audit/auditEventFormatters';
+import { ActionMenu } from '@/components/ui/ActionMenu';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 import { KindSign, LOG_KINDS, type LogKind } from '@/components/ui/LogKind';
@@ -23,7 +24,7 @@ export interface IReplayLibraryListResponse {
 const SOURCE_LABELS: Readonly<Record<ReplaySource, string>> = {
   [ReplaySource.Swarm]: 'Swarm',
   [ReplaySource.Quick]: 'Quick',
-  [ReplaySource.PvP]: 'PvP',
+  [ReplaySource.PvP]: 'Multiplayer',
   [ReplaySource.Campaign]: 'Campaign',
   [ReplaySource.Encounter]: 'Encounter',
 };
@@ -55,6 +56,7 @@ export function sourceTabs(
       ReplaySource.Quick,
       ReplaySource.Campaign,
       ReplaySource.Encounter,
+      ReplaySource.PvP,
     ].map((source) =>
       tab(
         source,
@@ -73,7 +75,10 @@ export function replayTitle(entry: IReplayManifestEntry): string {
     case ReplaySource.Swarm:
       return entry.configName || 'Swarm Run';
     case ReplaySource.PvP:
-      return entry.opponentName ? `Against ${entry.opponentName}` : 'PvP Match';
+      if (!entry.opponentName) return 'Multiplayer Match';
+      return entry.playerName
+        ? `${entry.playerName} vs ${entry.opponentName}`
+        : `Against ${entry.opponentName}`;
     case ReplaySource.Campaign:
       return 'Campaign Battle';
     case ReplaySource.Quick:
@@ -81,12 +86,32 @@ export function replayTitle(entry: IReplayManifestEntry): string {
   }
 }
 
-/** The result as the player saw it; a swarm run has no player. */
-function resultOf({ replaySource, winner }: IReplayManifestEntry): {
+/** The winning side of a match between players, by its players' names. */
+function matchWinner(
+  entry: Extract<IReplayManifestEntry, { replaySource: ReplaySource.PvP }>,
+): string {
+  if (entry.winnerName) return entry.winnerName;
+  const won = entry.winner === GameSide.Player;
+  return (
+    (won ? entry.playerName : entry.opponentName) ||
+    `${won ? 'Player' : 'Opponent'} side`
+  );
+}
+
+/**
+ * The result as the player saw it. A swarm run has no player, and a match
+ * between players may be watched from either side, so both name the winner.
+ */
+function resultOf(entry: IReplayManifestEntry): {
   readonly kind: LogKind;
   readonly word?: string;
 } {
-  if (!winner) return { kind: 'draw', word: 'No winner' };
+  const { replaySource, winner } = entry;
+  const named =
+    entry.replaySource === ReplaySource.PvP && entry.winnerName !== undefined;
+  if (!winner && !named) return { kind: 'draw', word: 'No winner' };
+  if (entry.replaySource === ReplaySource.PvP)
+    return { kind: 'victory', word: `${matchWinner(entry)} wins` };
   const won = winner === GameSide.Player;
   return {
     kind: won ? 'victory' : 'defeat',
@@ -150,17 +175,23 @@ function ReplayDetails({
         </span>
       );
     case ReplaySource.PvP:
-      return null;
+      return (
+        <span data-testid="replay-meta-pvp">
+          {entry.winner ? `${matchWinner(entry)} wins` : 'No winner'}
+        </span>
+      );
   }
 }
 
-/** One battle: how it ended, its name, who fought, when, and Watch. */
+/** One battle: how it ended, its name, who fought, when, Watch and Delete. */
 export function ReplayRow({
   entry,
   onWatch,
+  onDelete,
 }: {
   readonly entry: IReplayManifestEntry;
   readonly onWatch: (entry: IReplayManifestEntry) => void;
+  readonly onDelete: (entry: IReplayManifestEntry) => void;
 }): React.ReactElement {
   const { kind, word = LOG_KINDS[kind].word } = resultOf(entry);
   const title = replayTitle(entry);
@@ -198,11 +229,16 @@ export function ReplayRow({
             {formatAuditTimestamp(entry.createdAt)}
           </span>{' '}
           ·{' '}
-          <span data-testid="replay-turns">{plural(entry.turns, 'turn')}</span>{' '}
-          · BV{' '}
-          <span data-testid="replay-bv-total">
-            {entry.bvTotal?.toLocaleString('en-US') ?? 'not recorded'}
-          </span>
+          <span data-testid="replay-turns">{plural(entry.turns, 'turn')}</span>
+          {entry.bvTotal !== null && (
+            <>
+              {' '}
+              · BV{' '}
+              <span data-testid="replay-bv-total">
+                {entry.bvTotal.toLocaleString('en-US')}
+              </span>
+            </>
+          )}
         </p>
       </div>
       <Button
@@ -213,6 +249,12 @@ export function ReplayRow({
       >
         Watch
       </Button>
+      <ActionMenu
+        label={`More Actions for ${title}`}
+        items={[
+          { label: 'Delete', danger: true, onSelect: () => onDelete(entry) },
+        ]}
+      />
     </li>
   );
 }

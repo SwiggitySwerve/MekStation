@@ -16,6 +16,7 @@ import {
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
 import { PilotStatus, PilotType } from '@/types/pilot';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 
 import {
   buildGameConfigFromEncounter,
@@ -127,6 +128,10 @@ describe('buildGameConfigFromEncounter', () => {
         { type: VictoryConditionType.TurnLimit, turnLimit: 15 },
         { type: VictoryConditionType.Cripple, threshold: 75 },
         { type: VictoryConditionType.Custom, description: 'escape zone' },
+        {
+          type: VictoryConditionType.Mission,
+          mission: { kind: 'control_points', attacker: 'player' },
+        },
       ],
     });
     const config = buildGameConfigFromEncounter(encounter);
@@ -135,7 +140,12 @@ describe('buildGameConfigFromEncounter', () => {
       'turn_limit:15',
       'cripple_force:75',
       'custom:escape zone',
+      'mission:control_points:player',
     ]);
+    expect(recordedMission(config.victoryConditions)).toEqual({
+      kind: 'control_points',
+      attacker: 'player',
+    });
   });
 
   it('copies optionalRules', () => {
@@ -306,7 +316,7 @@ describe('buildGameUnitsFromEncounter', () => {
     expect(opp.piloting).toBe(6);
   });
 
-  it('uses default skills when a pilot id is unresolved', () => {
+  it('reports an assigned pilot who is not loaded instead of using default skills', () => {
     const encounter = makeEncounter({
       playerForce: {
         forceId: 'p',
@@ -327,7 +337,8 @@ describe('buildGameUnitsFromEncounter', () => {
       getPilotById: () => null,
     };
     const result = buildGameUnitsFromEncounter(encounter, noPilots);
-    expect(result.units[0].gunnery).toBe(4);
-    expect(result.units[0].piloting).toBe(5);
+    expect(result.errors).toEqual([
+      expect.stringContaining('The pilots could not be loaded'),
+    ]);
   });
 });

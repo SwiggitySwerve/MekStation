@@ -17,11 +17,9 @@ import { createContract } from '@/types/campaign/Mission';
 import { allCampaignOptionSections } from '@/types/campaign/options/workingOptions';
 
 import { searchModifiers } from '../acquisition/searchPlaces';
-import {
-  generateAtBContracts,
-  generateFollowupContract,
-} from '../contractMarket';
-import { contractEmployer } from '../contracts/contractLocation';
+import { generateAtBContracts } from '../contractMarket';
+import { contractEmployer } from '../contracts/contractSides';
+import { generateFollowupContract } from '../contracts/followUpContract';
 import { createSeededRandom } from '../events/eventProbability';
 import { generatePersonnelForDay } from '../markets/personnelMarket';
 import { applySalvage } from '../processors/salvageProcessor';

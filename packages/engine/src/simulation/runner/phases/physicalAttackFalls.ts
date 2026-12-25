@@ -1,6 +1,7 @@
 import type { IFallOnUnit, IGameState } from '@/types/gameplay';
 
 import { fallOnUnitEvents } from '@/utils/gameplay/fallOnUnit';
+import { dfaMissDropsAttacker } from '@/utils/gameplay/gameSessionPhysicalDisplacement';
 import {
   dfaMissFall,
   shovedUnitFall,
@@ -13,7 +14,6 @@ import type {
 } from './physicalAttackResolutionTypes';
 
 import { DEFAULT_PILOTING } from '../SimulationRunnerConstants';
-import { dfaMissDropsAttacker } from './physicalAttackHelpers';
 import { applyRunnerCombatLog, applyRunnerUnitFall } from './runnerUnitFall';
 
 export function physicalDfaMissFallApplies(

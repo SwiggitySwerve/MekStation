@@ -146,20 +146,17 @@ export interface ICampaignRosterEntry {
   readonly injuries?: readonly IInjury[];
 
   /**
+   * ATOW Body score, 1 to 10, which Alternate Medical rolls on. Absent means
+   * MekHQ's default of 5 (`Attributes.java:94`).
+   */
+  readonly body?: number;
+
+  /**
    * Standard medical-system Medicine skill target number. Lower is better,
    * matching BattleTech skill checks. Optional entries fall back to the
    * existing default target.
    */
   readonly medicineSkill?: number;
-
-  /**
-   * Current doctor assignment load. Used to apply shorthanded modifiers
-   * when one doctor carries more active patients than their capacity.
-   */
-  readonly assignedPatientIds?: readonly string[];
-
-  /** Maximum active patients this doctor can cover before overload. */
-  readonly patientCapacity?: number;
 
   // ===========================================================================
   // Personnel role + rank (PR1.5 — Tier 1 live bug fixes, Council #4)
@@ -201,11 +198,8 @@ export interface ICampaignRosterEntry {
   readonly traits?: IPersonTraits;
 
   /**
-   * Date of last promotion. Optional.
-   *
-   * Live bug: bridge omitted this field, so `rankService.isRecentlyPromoted`
-   * always returned `false` and the promotion-recency turnover modifier never
-   * fired.
+   * Date of last promotion. Optional. Read by the turnover modifier for a
+   * recent promotion.
    */
   readonly lastPromotionDate?: Date;
 
@@ -248,11 +242,17 @@ export interface ICampaignRosterEntry {
   /** A second job, paid at half that job's base salary. */
   readonly secondaryRole?: CampaignPersonnelRole;
 
+  /** Crew trades learned here, which can be chosen as the second job. */
+  readonly trades?: readonly CampaignPersonnelRole[];
+
   /** Finished jobs since the last experience earned for them. */
   readonly tasksTowardXp?: number;
 
   /** Points of battle fatigue (`fatigue/fatigue.ts`); absent means none. */
   readonly fatigue?: number;
+
+  /** Became tired and has not yet recovered to 0; the recovery is reported. */
+  readonly recoveringFromFatigue?: boolean;
 
   /** A Clan warrior taken as a bondsman, who draws no pay and never leaves. */
   readonly isBondsman?: boolean;

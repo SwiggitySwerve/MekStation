@@ -10,6 +10,7 @@ import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
 import { pendingPageData, restartApp, undoImport } from './main.import';
 import { MATCHES_DIR, prepareMatchStorage } from './main.matchStorage';
+import { adoptOlderReplays } from './main.replayStorage';
 import {
   getEmbeddedServer,
   isEmbeddedServerReady,
@@ -322,10 +323,18 @@ function isAllowedAppNavigation(url: string, expectedOrigin: string): boolean {
   }
 }
 
+/** The one-time way into a game on a friend's computer at home (homeDoor.ts). */
+const HOME_DOOR_LINK =
+  /^http:\/\/(10\.\d+|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d+\.\d+:\d{4,5}\/door\/enter\?pass=[\w-]+$/;
+
 function isAllowedExternalUrl(url: string): boolean {
   try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'mailto:';
+    const { href, protocol } = new URL(url);
+    return (
+      protocol === 'https:' ||
+      protocol === 'mailto:' ||
+      HOME_DOOR_LINK.test(href)
+    );
   } catch {
     return false;
   }
@@ -343,6 +352,9 @@ function packagedServer(
   return {
     waitUntilReady: async (timeoutMs) => {
       await fs.mkdir(dataDir, { recursive: true });
+      // Once per app run, before the first server start, like the matches.
+      replaysAdopted ??= adoptOlderReplays(userDataPath, serverCwd);
+      await replaysAdopted;
       const server = getEmbeddedServer({
         cwd: serverCwd,
         env: {
@@ -356,6 +368,7 @@ function packagedServer(
             // Earlier versions saved matches inside the install folder.
             path.join(serverCwd, 'data'),
           ),
+          REPLAY_LIBRARY_ROOT: userDataPath,
         },
         serverPath: path.join(serverCwd, 'server.js'),
       });
@@ -364,6 +377,7 @@ function packagedServer(
   };
 }
 
+let replaysAdopted: Promise<void> | null = null;
 let matchDatabase: Promise<string> | null = null;
 
 /**

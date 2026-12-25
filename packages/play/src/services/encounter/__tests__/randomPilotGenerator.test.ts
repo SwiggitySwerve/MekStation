@@ -2,11 +2,6 @@
  * Property tests — Random Pilot Generator (Tasks 4.15–4.16)
  *
  * Spec contracts from add-encounter-swarm-harness:
- *   - vault-sample SHALL return exactly `count` pilots drawn from the vault.
- *   - vault-sample WITHOUT replacement: each pilot appears at most once when
- *     count <= vault.length.
- *   - vault-sample WITH replacement: sampledWithReplacement flag is true when
- *     count > vault.length; pilots may repeat.
  *   - template-synthesis SHALL return `count` new Statblock pilots whose
  *     gunnery is within [gunneryRange[0], gunneryRange[1]] and piloting is
  *     within [pilotingRange[0], pilotingRange[1]] for 1,000 runs.
@@ -18,11 +13,7 @@
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { PilotSkillTemplate } from '@/types/encounter/EncounterInterfaces';
-import {
-  type IPilot,
-  PilotStatus,
-  PilotType,
-} from '@/types/pilot/PilotInterfaces';
+import { PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
   ELITE_BAND,
@@ -39,118 +30,16 @@ import {
 // Helpers
 // =============================================================================
 
-function makePilot(id: string, gunnery: number, piloting: number): IPilot {
-  const now = new Date().toISOString();
-  return {
-    id,
-    name: `Pilot ${id}`,
-    type: PilotType.Persistent,
-    status: PilotStatus.Active,
-    skills: { gunnery, piloting },
-    wounds: 0,
-    abilities: [],
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-function buildVault(n: number): IPilot[] {
-  return Array.from({ length: n }, (_, i) =>
-    makePilot(`vault-${i}`, 3 + (i % 3), 4 + (i % 3)),
-  );
-}
-
 function baseOpts(
   overrides: Partial<IRandomPilotOptions> = {},
 ): IRandomPilotOptions {
   return {
     count: 4,
-    strategy: 'template-synthesis',
     random: new SeededRandom(42),
     skillTemplate: REGULAR_BAND,
     ...overrides,
   };
 }
-
-// =============================================================================
-// vault-sample: without replacement
-// =============================================================================
-
-describe('generateRandomPilots — vault-sample without replacement', () => {
-  it('returns exactly count pilots', () => {
-    const vault = buildVault(10);
-    const result = generateRandomPilots(
-      baseOpts({ strategy: 'vault-sample', vault, count: 4 }),
-    );
-    expect(result.pilots.length).toBe(4);
-  });
-
-  it('sampledWithReplacement is false when count <= vault.length', () => {
-    const vault = buildVault(10);
-    const result = generateRandomPilots(
-      baseOpts({ strategy: 'vault-sample', vault, count: 4 }),
-    );
-    expect(result.sampledWithReplacement).toBe(false);
-  });
-
-  it('no pilot id appears more than once (without replacement)', () => {
-    const vault = buildVault(20);
-    for (let seed = 0; seed < 50; seed++) {
-      const result = generateRandomPilots(
-        baseOpts({
-          strategy: 'vault-sample',
-          vault,
-          count: 10,
-          random: new SeededRandom(seed),
-        }),
-      );
-      const ids = result.pilots.map((p) => p.id);
-      const unique = new Set(ids);
-      expect(unique.size).toBe(ids.length);
-    }
-  });
-
-  it('returned pilots are from the vault', () => {
-    const vault = buildVault(10);
-    const vaultIds = new Set(vault.map((p) => p.id));
-    const result = generateRandomPilots(
-      baseOpts({ strategy: 'vault-sample', vault, count: 4 }),
-    );
-    for (const pilot of result.pilots) {
-      expect(vaultIds.has(pilot.id)).toBe(true);
-    }
-  });
-});
-
-// =============================================================================
-// vault-sample: with replacement (count > vault)
-// =============================================================================
-
-describe('generateRandomPilots — vault-sample with replacement', () => {
-  it('returns count pilots even when count > vault.length', () => {
-    const vault = buildVault(3);
-    const result = generateRandomPilots(
-      baseOpts({ strategy: 'vault-sample', vault, count: 8 }),
-    );
-    expect(result.pilots.length).toBe(8);
-  });
-
-  it('sets sampledWithReplacement true when count > vault.length', () => {
-    const vault = buildVault(3);
-    const result = generateRandomPilots(
-      baseOpts({ strategy: 'vault-sample', vault, count: 8 }),
-    );
-    expect(result.sampledWithReplacement).toBe(true);
-  });
-
-  it('handles empty vault: returns empty array, no replacement flag', () => {
-    const result = generateRandomPilots(
-      baseOpts({ strategy: 'vault-sample', vault: [], count: 4 }),
-    );
-    expect(result.pilots.length).toBe(0);
-    expect(result.sampledWithReplacement).toBe(false);
-  });
-});
 
 // =============================================================================
 // template-synthesis: skill range compliance (1,000 runs)
@@ -171,7 +60,6 @@ describe('generateRandomPilots — template-synthesis skill ranges (1,000 runs)'
       for (let seed = 0; seed < 1_000; seed++) {
         const result = generateRandomPilots(
           baseOpts({
-            strategy: 'template-synthesis',
             skillTemplate: band,
             count: 1,
             random: new SeededRandom(seed + 3000),
@@ -193,25 +81,14 @@ describe('generateRandomPilots — template-synthesis skill ranges (1,000 runs)'
   }
 
   it('synthesized pilots are PilotType.Statblock', () => {
-    const result = generateRandomPilots(
-      baseOpts({ strategy: 'template-synthesis', count: 10 }),
-    );
+    const result = generateRandomPilots(baseOpts({ count: 10 }));
     for (const pilot of result.pilots) {
       expect(pilot.type).toBe(PilotType.Statblock);
     }
   });
 
-  it('sampledWithReplacement is always false for template-synthesis', () => {
-    const result = generateRandomPilots(
-      baseOpts({ strategy: 'template-synthesis', count: 5 }),
-    );
-    expect(result.sampledWithReplacement).toBe(false);
-  });
-
   it('synthesized pilots have non-empty id and name', () => {
-    const result = generateRandomPilots(
-      baseOpts({ strategy: 'template-synthesis', count: 4 }),
-    );
+    const result = generateRandomPilots(baseOpts({ count: 4 }));
     for (const pilot of result.pilots) {
       expect(pilot.id.length).toBeGreaterThan(0);
       expect(pilot.name.length).toBeGreaterThan(0);
@@ -254,7 +131,6 @@ describe('generateRandomPilots — PilotSkillTemplate enum values', () => {
       for (let seed = 0; seed < 100; seed++) {
         const result = generateRandomPilots(
           baseOpts({
-            strategy: 'template-synthesis',
             skillTemplate: template,
             count: 1,
             random: new SeededRandom(seed + 7000),
@@ -275,7 +151,6 @@ describe('generateRandomPilots — PilotSkillTemplate enum values', () => {
     for (let seed = 0; seed < 500; seed++) {
       const result = generateRandomPilots(
         baseOpts({
-          strategy: 'template-synthesis',
           skillTemplate: PilotSkillTemplate.Mixed,
           count: 1,
           random: new SeededRandom(seed + 9000),
@@ -299,7 +174,6 @@ describe('generateRandomPilots — determinism', () => {
     for (let seed = 0; seed < 20; seed++) {
       const makeOpts = () =>
         baseOpts({
-          strategy: 'template-synthesis',
           skillTemplate: VETERAN_BAND,
           count: 4,
           random: new SeededRandom(seed + 4000),
@@ -318,25 +192,6 @@ describe('generateRandomPilots — determinism', () => {
       }
     }
   });
-
-  it('vault-sample is deterministic across same seed', () => {
-    const vault = buildVault(20);
-
-    for (let seed = 0; seed < 20; seed++) {
-      const makeOpts = () =>
-        baseOpts({
-          strategy: 'vault-sample',
-          vault,
-          count: 6,
-          random: new SeededRandom(seed + 6000),
-        });
-
-      const r1 = generateRandomPilots(makeOpts());
-      const r2 = generateRandomPilots(makeOpts());
-
-      expect(r1.pilots.map((p) => p.id)).toEqual(r2.pilots.map((p) => p.id));
-    }
-  });
 });
 
 // =============================================================================
@@ -344,11 +199,10 @@ describe('generateRandomPilots — determinism', () => {
 // =============================================================================
 
 describe('generateRandomPilots — error handling', () => {
-  it('throws when strategy is template-synthesis and no skillTemplate provided', () => {
+  it('throws when no skillTemplate is provided', () => {
     expect(() =>
       generateRandomPilots({
         count: 4,
-        strategy: 'template-synthesis',
         random: new SeededRandom(1),
         // skillTemplate intentionally omitted
       }),
