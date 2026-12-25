@@ -275,8 +275,12 @@ describe('Small Craft zero-quarters live editor mass parity', () => {
     ).toEqual([BayType.MECH]);
   });
 
-  it('takes a Mek bay saved as cargo by an older version as unedited', () => {
-    const lines = ['mekbay:1.0:1:1::-1:0'];
+  it.each([
+    'mekbay:1.0:1:1::-1:0',
+    'liquidcargobay:1.0:1:1::-1:0',
+    'livestockcargobay:1.0:1:1::-1:0',
+  ])('takes %s saved as cargo by an older version as unedited', (line) => {
+    const lines = [line];
     const saved = { type: BayType.CARGO, capacity: 1, doors: 1, bayNumber: 1 };
     expect(baysMatchRawTransporters([saved], lines)).toBe(true);
     expect(baysMatchRawTransporters([{ ...saved, capacity: 2 }], lines)).toBe(

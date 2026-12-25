@@ -24,6 +24,9 @@ export const DEFAULT_CAPITAL_TRANSPORT_BAY_RULES: readonly ITransportBayTypeRule
     { tokens: ['battlearmor'], type: BayType.BATTLE_ARMOR },
     { tokens: ['fighter', 'asf'], type: BayType.FIGHTER },
     { tokens: ['smallcraft'], type: BayType.SMALL_CRAFT },
+    // Both names contain `cargo`. Insulated and refrigerated bays have no member.
+    { tokens: ['liquidcargo'], type: BayType.LIQUID_CARGO },
+    { tokens: ['livestock'], type: BayType.LIVESTOCK },
     { tokens: ['cargo'], type: BayType.CARGO },
   ];
 

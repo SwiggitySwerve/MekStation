@@ -187,7 +187,8 @@ describe('DropShipUnitHandler', () => {
       ['artsasfbay:2.0:2', BayType.FIGHTER],
       ['smallcraftbay:2.0:2', BayType.SMALL_CRAFT],
       ['cargobay:74.5:2', BayType.CARGO],
-      ['liquidcargobay:74.5:2', BayType.CARGO],
+      ['liquidcargobay:74.5:2', BayType.LIQUID_CARGO],
+      ['livestockcargobay:74.5:2', BayType.LIVESTOCK],
       ['protomekbay:5.0:1', BayType.CARGO],
     ])('reads the DropShip transporter %s as %s', (line, type) => {
       const result = handler.parse(

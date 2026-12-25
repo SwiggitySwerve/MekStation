@@ -94,10 +94,17 @@ export function mapAerospaceTransporterBays(
     );
 }
 
+/** Bays that older versions read, and saved, as plain cargo. */
+const ONCE_SAVED_AS_CARGO: ReadonlySet<BayType> = new Set([
+  BayType.MECH,
+  BayType.LIQUID_CARGO,
+  BayType.LIVESTOCK,
+]);
+
 /**
  * True when live editor `bays` still match the non-quarters bay lines derived
- * from raw BLK `transporters` (no bay added, removed, or edited). Designs saved
- * before `mekbay` was read as a Mech bay hold it as cargo; that is no edit.
+ * from raw BLK `transporters` (no bay added, removed, or edited). A bay an older
+ * version saved as cargo is no edit.
  */
 export function baysMatchRawTransporters(
   bays: readonly ITransportBay[],
@@ -113,7 +120,7 @@ export function baysMatchRawTransporters(
         : bay.doors === ref.doors;
     const typesMatch =
       bay.type === ref.type ||
-      (ref.type === BayType.MECH && bay.type === BayType.CARGO);
+      (bay.type === BayType.CARGO && ONCE_SAVED_AS_CARGO.has(ref.type));
     return typesMatch && bay.capacity === ref.capacity && doorsMatch;
   });
 }
