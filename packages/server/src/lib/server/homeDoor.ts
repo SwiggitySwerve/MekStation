@@ -437,6 +437,7 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         roomCode: game?.roomCode ?? '',
         guests: (guests?.all() ?? []).map(({ displayName, playerId }) => ({
           displayName,
+          playerId,
           connected: playing.has(playerId),
         })),
         designs: shelf.list().map(({ token, ...design }) => ({

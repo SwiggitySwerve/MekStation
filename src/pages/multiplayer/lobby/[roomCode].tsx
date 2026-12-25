@@ -377,14 +377,15 @@ function hasLaunched(lobby: ILobbyUpdated | null): boolean {
   return lobby !== null && lobby.status !== 'lobby';
 }
 
-/** Whether the battle waits for a player, or somebody stands in for one. */
+/** Whether a running battle waits for a player, or somebody stands in for one. */
 function isPlayerAway({
   lobbyState,
   pausedInfo,
   mirrorSession,
 }: ReturnType<typeof useMultiplayerSession>): boolean {
+  if (lobbyState?.status !== 'active') return false;
   if (pausedInfo && pausedInfo.pendingSlots.length > 0) return true;
-  if (!lobbyState || !mirrorSession) return false;
+  if (!mirrorSession) return false;
   return fieldCommands(
     matchUnitOwners(lobbyState, mirrorSession.units),
     mirrorSession.currentState.units,

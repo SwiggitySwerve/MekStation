@@ -138,7 +138,9 @@ test('a friend joins the battle over the home network with the code', async ({
     // Off are in the menu.
     await expect(door).toBeHidden();
     await openBattleDetails(host, 'Match Details');
-    await expect(door).toContainText('Robin (connected)');
+    await expect(door).toContainText(
+      'Robin (connected), Eve (not in this battle)',
+    );
     await picture(host, info, 'door-battle-menu');
     await host.getByRole('button', { name: 'Turn Off' }).click();
     await expect(host.getByRole('button', { name: 'Turn Off' })).toHaveCount(0);
