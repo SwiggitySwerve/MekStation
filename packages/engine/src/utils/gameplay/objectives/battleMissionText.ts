@@ -1,12 +1,15 @@
-/** What a battle mission says on screen. The rule is in `battleMission.ts`. */
+/**
+ * What a battle mission asks for, in words. The rule is in `battleMission.ts`;
+ * match lists and setup screens read this file, so it needs no combat code.
+ */
 import type { IGameState } from '@/types/gameplay';
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import type { IBattleMission } from '@/types/scenario/BattleMission';
 
-import { exitProgress } from './battleMission';
+import { exitsNeeded } from './missionExit';
 
-type Side = `${GameSide}`;
-type MissionState = Pick<
+export type Side = `${GameSide}`;
+export type MissionState = Pick<
   IGameState,
   'fogView' | 'mission' | 'objectives' | 'units' | 'victoryPoints'
 >;
@@ -44,7 +47,7 @@ const LABELS: Readonly<
 };
 
 /** With hidden units, only the side on its way knows how many it has. */
-const countIsHidden = (
+export const countIsHidden = (
   { fogView }: MissionState,
   { attacker }: IBattleMission,
   viewer?: Side | null,
@@ -87,7 +90,7 @@ export function missionGoal(
       atLimit: 'whoever holds the base wins',
     };
   }
-  const { needed } = exitProgress(state);
+  const needed = exitsNeeded(mission.exit);
   const total = mission.exit?.unitIds.length ?? 0;
   const units = mission.kind === 'convoy' ? 'trucks' : 'units';
   const share = countIsHidden(state, mission, viewer)
@@ -100,40 +103,4 @@ export function missionGoal(
     }`,
     atLimit: `the side stopping ${mission.kind === 'convoy' ? 'the convoy' : 'them'} wins`,
   };
-}
-
-/** How the mission stands, short enough for the top of a battle. A spectator
- * (`null`) reads it without "you" and "enemy". */
-export function missionStanding(
-  state: MissionState,
-  viewer: Side | null = 'player',
-): string | undefined {
-  const { mission } = state;
-  if (!mission) return undefined;
-  if (mission.kind === 'control_points') {
-    const { player, opponent } = state.victoryPoints ?? {
-      player: 0,
-      opponent: 0,
-    };
-    if (!viewer) return `Player ${player} · Opponent ${opponent}`;
-    const [own, enemy] =
-      viewer === 'player' ? [player, opponent] : [opponent, player];
-    return `You ${own} · Enemy ${enemy}`;
-  }
-  if (mission.kind === 'base') {
-    const base = Object.values(state.objectives ?? {})[0];
-    if (!base) return undefined;
-    if (base.controlSide === 'neutral') return 'Contested';
-    const held = !viewer
-      ? `${base.controlSide === mission.attacker ? 'Attackers' : 'Defenders'} Hold It`
-      : base.controlSide === viewer
-        ? 'You Hold It'
-        : 'Enemy Holds It';
-    return base.holdProgress > 0
-      ? `${held} ${base.holdProgress}/${base.holdTurnsRequired}`
-      : held;
-  }
-  if (countIsHidden(state, mission, viewer)) return undefined;
-  const { through, needed } = exitProgress(state);
-  return `${through}/${needed} Through`;
 }
