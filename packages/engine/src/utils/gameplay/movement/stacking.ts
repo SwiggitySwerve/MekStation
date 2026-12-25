@@ -41,6 +41,7 @@ import {
   isExplicitQuadVeeVehicleMode,
   normalizedConversionMode,
 } from './runtimeConversionMode';
+import { squadAltitude } from './squadFlight';
 import {
   GROUND_MOTION_BY_KEY,
   SURFACE_MOTIONS,
@@ -287,12 +288,16 @@ function resolveUnit(
     isVtol ||
     lamMode === 'airmek' ||
     cap?.waterCapability?.fullyAmphibious === true;
-  // Levels are counted from the hex surface, so a submerged unit is below 0.
+  // Levels are counted from the hex surface, so a submerged unit is below 0,
+  // and a squad that flies is at its recorded altitude.
+  const flown = squadAltitude(unit) ?? 0;
   const elev = altCtx
     ? nonNegInt(altCtx.altitudeControlAltitude)
-    : ridesSurface
-      ? 0
-      : 0 - waterDepth;
+    : flown > 0
+      ? flown
+      : ridesSurface
+        ? 0
+        : 0 - waterDepth;
   const inBuilding =
     typeof unit.occupiedBuildingId === 'string' &&
     unit.occupiedBuildingId.trim().length > 0;

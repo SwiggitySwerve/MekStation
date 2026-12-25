@@ -81,6 +81,7 @@ function heatAtTurnEnd({ attack, shooter }: IGearSituation): number {
   return (
     shooter.heat +
     computeMovementHeat(shooter.movementType, shooter.hexesMoved) +
+    (shooter.standUpHeatThisTurn ?? 0) +
     fired -
     (shooter.heatDissipation ?? 0)
   );

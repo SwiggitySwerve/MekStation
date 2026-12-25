@@ -7,6 +7,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
+import { executeAuthoritativeAIMovement } from '@/engine/aiMovementResolution';
 import {
   VehicleLocation,
   VTOLLocation,
@@ -30,12 +31,14 @@ import {
   advancePhase,
   createGameSession,
   declareMovement,
+  lockMovementUnlessMovingOn,
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { mayMoveOnAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { calculateToHit } from '@/utils/gameplay/toHit/calculate';
 import { buildWeaponAttackTargetToHitState } from '@/utils/gameplay/toHit/stateHydration';
@@ -105,6 +108,8 @@ interface IScene {
   readonly large?: boolean;
   /** Put a third vehicle in the second hex straight on past the turn. */
   readonly third?: boolean;
+  /** The board ends at the turn hex, going straight on. */
+  readonly boardEdge?: boolean;
 }
 
 /** Run four hexes down a paved road, turn one hexside, run one more. */
@@ -118,6 +123,7 @@ function drive({
   pushedThere = false,
   large = false,
   third = false,
+  boardEdge = false,
 }: IScene) {
   let session = createGameSession(
     {
@@ -164,6 +170,10 @@ function drive({
         elevation: key === coordToKey(far) ? rise : 0,
       });
     }
+  }
+  if (boardEdge) {
+    hexes.delete(coordToKey(past));
+    hexes.delete(coordToKey(far));
   }
   const grid: IHexGrid = { config: { radius: 14 }, hexes };
   if (other) {
@@ -248,6 +258,7 @@ function drive({
       },
       d6Roller: () => queue.shift() ?? 4,
     }),
+    grid,
     turnHex,
     past,
     far,
@@ -301,6 +312,19 @@ describe('a vehicle that fails its skid or sideslip roll', () => {
     expect(of(session, GameEventType.MotiveDamaged)).toHaveLength(0);
     expect(unit.skiddedThisTurn).toBeFalsy();
     expectReplay(session, ['v1']);
+  });
+
+  it('takes a vehicle that skids off the board out of the battle', () => {
+    const { session, turnHex } = drive({ dice: [1, 1], boardEdge: true });
+    const unit = session.currentState.units.v1!;
+
+    expect(unit.position).toEqual(turnHex);
+    expect(unit.hasRetreated).toBe(true);
+    expect(unit.destroyed).toBe(false);
+    expect(of(session, GameEventType.UnitRetreated)).toHaveLength(1);
+    expect(deriveState(session.id, session.events).units.v1!.hasRetreated).toBe(
+      true,
+    );
   });
 
   it('skids a tracked vehicle into higher ground and damages it', () => {
@@ -425,6 +449,71 @@ describe('a vehicle that fails its skid or sideslip roll', () => {
       physicalAttackCircumstances(attacker, target).targetMovementModifier!;
 
     expect(number(unit) - number({ ...unit, skiddedThisTurn: false })).toBe(2);
+  });
+});
+
+describe('a sideslip that leaves MP', () => {
+  const hover = () =>
+    drive({ motionType: GroundMotionType.HOVER, dice: [2, 2] });
+
+  it('leaves the vehicle free to move on, and a skid does not', () => {
+    const { session } = hover();
+    const unit = session.currentState.units.v1!;
+    const capability = { walkMP: 8, runMP: 12, jumpMP: 0 };
+
+    expect(unit.movingOnAfterFall).toEqual({
+      mpSpent: expect.any(Number),
+      hexesMoved: 5,
+    });
+    expect(unit.prone).toBeFalsy();
+    expect(mayMoveOnAfterFall(unit, capability)).toBe(true);
+    expect(lockMovementUnlessMovingOn(session, 'v1', capability)).toBe(session);
+    expect(deriveState(session.id, session.events).units.v1).toEqual(unit);
+
+    const skidded = drive({ dice: [1, 1], rise: 1 }).session;
+    expect(skidded.currentState.units.v1!.movingOnAfterFall).toBeUndefined();
+  });
+
+  it('has the computer end the move where the sideslip left it', () => {
+    const { session, grid } = hover();
+    const capability = { walkMP: 8, runMP: 12, jumpMP: 0 };
+
+    const after = executeAuthoritativeAIMovement({
+      session,
+      grid,
+      movementByUnit: new Map([['v1', capability]]),
+      unitId: 'v1',
+      unit: session.currentState.units.v1!,
+      capability,
+      botPlayer: { playMovementPhase: () => null } as never,
+      weaponsByUnit: new Map(),
+      gunneryByUnit: new Map(),
+    });
+
+    expect(
+      after.events.slice(session.events.length).map((e) => e.type),
+    ).toEqual([GameEventType.MovementLocked]);
+  });
+
+  it('ends the move of a wreck, a grounded flyer or a spent unit', () => {
+    const unit = hover().session.currentState.units.v1!;
+    const spent = unit.movingOnAfterFall!.mpSpent;
+    const capability = { walkMP: 8, runMP: 12, jumpMP: 0 };
+    const crashed = drive({
+      motionType: GroundMotionType.VTOL,
+      altitude: 1,
+      dice: [1, 1],
+      rise: 3,
+    }).session.currentState.units.v1!;
+
+    expect(mayMoveOnAfterFall({ ...unit, destroyed: true }, capability)).toBe(
+      false,
+    );
+    expect(crashed.destroyed).toBeFalsy();
+    expect(mayMoveOnAfterFall(crashed, capability)).toBe(false);
+    expect(
+      mayMoveOnAfterFall(unit, { walkMP: 1, runMP: spent, jumpMP: 0 }),
+    ).toBe(false);
   });
 });
 

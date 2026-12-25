@@ -36,6 +36,7 @@ import {
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
   C3NetworkIntentSchema,
+  ChangeAltitudeIntentSchema,
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
@@ -63,6 +64,8 @@ export interface IDeclareMovementPayload {
   readonly backward?: boolean;
   readonly backwardHexes?: readonly number[];
   readonly shakeOffSwarm?: true;
+  /** A prone unit turns in its hex and does not get up. */
+  readonly stayProne?: true;
   readonly hullDownEntryAttempt?: boolean;
 }
 
@@ -76,6 +79,11 @@ export interface IStandPayload {
 
 export interface IGoPronePayload {
   readonly unitId: string;
+}
+
+export interface IChangeAltitudePayload {
+  readonly unitId: string;
+  readonly direction: 'up' | 'down';
 }
 
 export interface IActivateMovementEnhancementPayload {
@@ -202,6 +210,13 @@ export function goProneIntent(
   payload: IGoPronePayload,
 ): IGameIntent {
   return { type: 'goProne', payload, authorPeerId };
+}
+
+export function changeAltitudeIntent(
+  authorPeerId: string,
+  payload: IChangeAltitudePayload,
+): IGameIntent {
+  return { type: 'changeAltitude', payload, authorPeerId };
 }
 
 export function activateMovementEnhancementIntent(
@@ -360,6 +375,8 @@ const SERVER_INTENT_MAPPERS: Partial<
   declareMovement: toMoveIntent,
   stand: (payload) => toUnitIntent(payload, 'Stand'),
   goProne: (payload) => toUnitIntent(payload, 'GoProne'),
+  changeAltitude: (payload) =>
+    parsedAs('ChangeAltitude', ChangeAltitudeIntentSchema)(payload),
   activateMovementEnhancement: toActivateMovementEnhancementIntent,
   torsoTwist: toTorsoTwistIntent,
   clearTurretJam: (payload) => toUnitIntent(payload, 'ClearTurretJam'),
@@ -426,6 +443,9 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
       : {}),
     ...(payload.shakeOffSwarm !== undefined
       ? { shakeOffSwarm: payload.shakeOffSwarm }
+      : {}),
+    ...(payload.stayProne !== undefined
+      ? { stayProne: payload.stayProne }
       : {}),
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   });

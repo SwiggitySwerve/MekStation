@@ -1,9 +1,7 @@
-import type {
-  ITacticalCommandContext,
-  IRuntimeMovementStateChangedPayload,
-} from '@/types/gameplay';
+/** The control roll a LAM AirMek may owe for setting down. */
+import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay';
+import type { IComponentDamageState } from '@/types/gameplay';
 
-import { normalizedCommandConversionMode } from '@/lib/battle-session/planning/runtimeConversionRules';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { isHeavyDutyGyro } from '@/utils/gameplay/gyroRules';
 
@@ -30,6 +28,14 @@ type LamAirMekLandingControlPatch = Pick<
   | 'lamAirMekLandingControlFallHeight'
 >;
 
+/** The damage the roll reads. */
+export interface ILandingDamage {
+  readonly componentDamage?: IComponentDamageState;
+  readonly gyroType?: string;
+  readonly destroyedLocations?: readonly string[];
+  readonly optionalRules?: readonly string[];
+}
+
 const LEG_LOCATION_LABELS: Record<LegLocation, string> = {
   left_leg: 'Left Leg',
   right_leg: 'Right Leg',
@@ -42,24 +48,16 @@ const LEG_ACTUATOR_LABELS: Partial<Record<ActuatorType, string>> = {
   [ActuatorType.FOOT]: 'Foot Actuator',
 };
 
+/** The landing fields of an AirMek's step down from `altitude` to 0. */
 export function lamAirMekLandingControlPatch(
-  ctx: ITacticalCommandContext,
-  currentAltitude: number,
-  nextAltitude: number,
-): Partial<LamAirMekLandingControlPatch> {
-  if (
-    !isLamAirMekWigeAltitudeControl(ctx) ||
-    currentAltitude <= 0 ||
-    nextAltitude !== 0
-  ) {
-    return {};
-  }
-
+  unit: ILandingDamage,
+  altitude: number,
+): LamAirMekLandingControlPatch {
   const details: string[] = [];
-  const gyroHits = ctx.activeUnitComponentDamage?.gyroHits ?? 0;
+  const gyroHits = unit.componentDamage?.gyroHits ?? 0;
   const effectiveGyroHits = Math.max(
     0,
-    gyroHits - (isHeavyDutyGyro(ctx.activeUnitGyroType) ? 1 : 0),
+    gyroHits - (isHeavyDutyGyro(unit.gyroType) ? 1 : 0),
   );
   let required = effectiveGyroHits > 0;
   if (required) {
@@ -67,7 +65,7 @@ export function lamAirMekLandingControlPatch(
   }
 
   let modifier = 0;
-  const legDamage = lamAirMekLandingLegDamage(ctx);
+  const legDamage = lamAirMekLandingLegDamage(unit);
   required ||= legDamage.required;
   modifier += legDamage.modifier;
   details.push(...legDamage.details);
@@ -79,21 +77,11 @@ export function lamAirMekLandingControlPatch(
       : LAM_AIRMEK_LANDING_CONTROL_NOT_REQUIRED_REASON,
     lamAirMekLandingControlModifier: modifier,
     lamAirMekLandingControlModifierDetails: details,
-    lamAirMekLandingControlFallHeight: currentAltitude,
+    lamAirMekLandingControlFallHeight: altitude,
   };
 }
 
-function isLamAirMekWigeAltitudeControl(ctx: ITacticalCommandContext): boolean {
-  const profile = ctx.movementCapability?.unitHeightProfile;
-  return (
-    profile?.kind === 'lam' &&
-    normalizedCommandConversionMode(ctx.activeUnitConversionMode, profile) ===
-      'airmek' &&
-    ctx.movementCapability?.movementMode === 'wige'
-  );
-}
-
-function lamAirMekLandingLegDamage(ctx: ITacticalCommandContext): {
+function lamAirMekLandingLegDamage(unit: ILandingDamage): {
   readonly required: boolean;
   readonly modifier: number;
   readonly details: readonly string[];
@@ -101,11 +89,11 @@ function lamAirMekLandingLegDamage(ctx: ITacticalCommandContext): {
   let required = false;
   let modifier = 0;
   const details: string[] = [];
-  const tacOpsLegDamage = hasTacOpsLegDamageOption(ctx.optionalRules);
-  const locationDamage = ctx.activeUnitComponentDamage?.actuatorsByLocation;
+  const tacOpsLegDamage = hasTacOpsLegDamageOption(unit.optionalRules);
+  const locationDamage = unit.componentDamage?.actuatorsByLocation;
 
   for (const location of LEG_LOCATIONS) {
-    if (isDestroyedLandingLeg(ctx, location)) {
+    if (isDestroyedLandingLeg(unit, location)) {
       required = true;
       modifier += 5;
       details.push(`${LEG_LOCATION_LABELS[location]} destroyed +5`);
@@ -133,11 +121,11 @@ function lamAirMekLandingLegDamage(ctx: ITacticalCommandContext): {
     }
   }
 
-  if (locationDamage || !ctx.activeUnitComponentDamage) {
+  if (locationDamage || !unit.componentDamage) {
     return { required, modifier, details };
   }
 
-  const globalActuators = ctx.activeUnitComponentDamage.actuators;
+  const globalActuators = unit.componentDamage.actuators;
   if (globalActuators[ActuatorType.HIP] && tacOpsLegDamage) {
     required = true;
     modifier += 2;
@@ -171,10 +159,10 @@ function globalLandingActuatorDetail(
 }
 
 function isDestroyedLandingLeg(
-  ctx: ITacticalCommandContext,
+  unit: ILandingDamage,
   location: LegLocation,
 ): boolean {
-  const destroyedLocations = ctx.activeUnitDestroyedLocations ?? [];
+  const destroyedLocations = unit.destroyedLocations ?? [];
   const aliases =
     location === 'left_leg' ? ['leftleg', 'll'] : ['rightleg', 'rl'];
   return destroyedLocations.some((destroyedLocation) =>

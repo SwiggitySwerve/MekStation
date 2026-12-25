@@ -303,6 +303,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
       concede: () => undefined,
       stand: () => undefined,
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {
@@ -379,6 +380,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
       },
       stand: () => undefined,
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {
@@ -436,6 +438,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
         standAttempts.push(unitId);
       },
       goProne: () => undefined,
+      changeAltitude: () => undefined,
       activateMovementEnhancement: () => undefined,
       advancePhase: () => undefined,
       broadcastRejection: (rejection) => {

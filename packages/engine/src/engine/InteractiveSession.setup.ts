@@ -165,6 +165,9 @@ function adaptedCombatSeedPatch(
       patch.infantryInit = unit.infantryInit ?? adapted.infantryInit;
     if (adapted.battleArmorInit)
       patch.battleArmorInit = unit.battleArmorInit ?? adapted.battleArmorInit;
+    // One that may land starts in the air, and says so from the opening.
+    if (adapted.landedMP !== undefined)
+      patch.infantryAltitude = unit.infantryAltitude ?? 1;
     // What the troopers are built with joins what their pilot brought.
     const built = adapted.abilities?.filter(
       (id) => !unit.abilities?.includes(id),
