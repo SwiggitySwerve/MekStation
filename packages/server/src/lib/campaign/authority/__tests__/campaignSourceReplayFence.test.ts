@@ -153,7 +153,7 @@ describe('source materialization is fenced against replay and overwrite', () => 
         name: 'Grey Death Legion',
         factionId: 'mercenary',
         currentDate: '3025-01-03',
-        finances: { balance: 1_000_000 },
+        finances: { balance: 1_000_000, transactions: [] },
         ...body,
       },
       savedAt: NOW,

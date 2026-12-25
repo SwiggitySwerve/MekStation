@@ -9,7 +9,9 @@ import type {
 } from '@/types/campaign/contracts/contractTerms';
 import type { IContract } from '@/types/campaign/Mission';
 
+import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
+import { wayToContract } from '@/lib/campaign/contracts/contractArrival';
 import {
   refuseBattle,
   refusedBattles,
@@ -37,6 +39,7 @@ import { scenarioGenerationProcessor } from '@/lib/campaign/processors/scenarioG
 import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -205,6 +208,7 @@ beforeAll(loadStarMap);
 beforeEach(() => {
   jest.useFakeTimers();
   registerBuiltinProcessors(campaignDayStores);
+  usePilotStore.setState({ vaultLoaded: true });
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -368,7 +372,10 @@ it('haggles only with an administrator on duty', () => {
 });
 
 it('takes the employer share off parts a repair lacks, never off spares', () => {
-  sign({ support: 5 });
+  // Only a contract that has started pays: the company is there.
+  const { systemId } = market({ support: 5 });
+  state().updateCampaign({ currentSystemId: starMap().resolveId(systemId) });
+  expect(acceptContractOffer(CONTRACT)).toEqual({ applied: true });
   state().updateCampaign({
     repairQueue: [
       {
@@ -407,6 +414,21 @@ it('takes the employer share off parts a repair lacks, never off spares', () => 
   const funds = balance();
   removeAcquisitionRequest(shared.id);
   expect(balance() - funds).toBe(shared.cost / 2);
+});
+
+it('signs for the day the company can be there, and keeps that over a reload', () => {
+  const made = sign();
+  const { startDate, endDate, lifecycle } = contract();
+  const { days } = wayToContract(state().campaign!, contract());
+  expect(days).toBeGreaterThan(0);
+  const start = addCampaignDays(state().campaign!.currentDate, days);
+  expect(startDate).toBe(start.toISOString());
+  expect(endDate).toBe(
+    addCampaignDays(start, lifecycle!.termDays).toISOString(),
+  );
+  expect(contract().systemId).toBe(made.systemId);
+  reload();
+  expect(contract()).toMatchObject({ startDate, endDate });
 });
 
 it('pays part of the journey to the contract and to nowhere else', () => {

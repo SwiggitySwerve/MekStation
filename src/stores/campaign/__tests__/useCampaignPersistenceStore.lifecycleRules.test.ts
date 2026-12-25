@@ -11,7 +11,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
-import { LIFECYCLE_RULES_REQUEST_HEADER } from '@/types/campaign/ContractLifecycleRules';
+import {
+  LIFECYCLE_RULES_READER_MAX,
+  LIFECYCLE_RULES_REQUEST_HEADER,
+} from '@/types/campaign/ContractLifecycleRules';
 
 import {
   INITIAL_CAMPAIGN_SAVE_STATE,
@@ -81,7 +84,9 @@ describe('campaign persistence store: reader gate (S1b)', () => {
           jsonResponse(200, buildSerializedCampaign(campaign, 'device-x', 1)),
         );
       await useCampaignPersistenceStore.getState().saveCampaign();
-      expect(headerOf(fetchMock.mock.calls[0])).toBe('2');
+      expect(headerOf(fetchMock.mock.calls[0])).toBe(
+        String(LIFECYCLE_RULES_READER_MAX),
+      );
       // The ordinary headers are still there beside it.
       expect(
         (fetchMock.mock.calls[0][1]?.headers as Record<string, string>)[
@@ -97,7 +102,9 @@ describe('campaign persistence store: reader gate (S1b)', () => {
           jsonResponse(200, buildSerializedCampaign(campaign, 'device-x', 1)),
         );
       await useCampaignPersistenceStore.getState().loadCampaign(campaign.id);
-      expect(headerOf(fetchMock.mock.calls[0])).toBe('2');
+      expect(headerOf(fetchMock.mock.calls[0])).toBe(
+        String(LIFECYCLE_RULES_READER_MAX),
+      );
     });
 
     it('the adoption POST', async () => {
@@ -113,7 +120,9 @@ describe('campaign persistence store: reader gate (S1b)', () => {
       expect(fetchMock.mock.calls[1][0]).toBe(
         `/api/campaigns/${campaign.id}/adopt`,
       );
-      expect(headerOf(fetchMock.mock.calls[1])).toBe('2');
+      expect(headerOf(fetchMock.mock.calls[1])).toBe(
+        String(LIFECYCLE_RULES_READER_MAX),
+      );
     });
 
     it('the keepalive flush', async () => {
@@ -126,7 +135,9 @@ describe('campaign persistence store: reader gate (S1b)', () => {
         (call) => (call[1] as RequestInit | undefined)?.keepalive === true,
       );
       expect(flush).toBeDefined();
-      expect(headerOf(flush as unknown[])).toBe('2');
+      expect(headerOf(flush as unknown[])).toBe(
+        String(LIFECYCLE_RULES_READER_MAX),
+      );
     });
   });
 

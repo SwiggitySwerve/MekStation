@@ -137,6 +137,14 @@ describe('what a plan says', () => {
     });
   });
 
+  it('warns of the rolls for the thrust in one hex', () => {
+    const climb = { altitude: 8 };
+    expect(setUp({ currentSI: 5 }).plan(climb).summary.strainRolls).toEqual([
+      '6 thrust in one hex, structural integrity 5',
+    ]);
+    expect(setUp().plan(climb).summary.strainRolls).toEqual([]);
+  });
+
   it('warns of the control rolls the flight causes', () => {
     const stalls = setUp().plan({ velocity: 0 }).summary;
     expect(stalls.controlRolls).toEqual(['stall']);

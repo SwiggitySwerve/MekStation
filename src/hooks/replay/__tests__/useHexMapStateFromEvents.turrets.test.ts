@@ -3,7 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { renderHook } from '@testing-library/react';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
-import { Facing, GamePhase, GameSide } from '@/types/gameplay';
+import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
+import { Facing, GamePhase, GameSide, type IGameEvent } from '@/types/gameplay';
 
 import {
   deriveHexMapStateFromEvents,
@@ -91,8 +92,8 @@ describe("a 'Mech on the replayed board", () => {
   });
 });
 
-/** The hook's whole board after each jump, beside one folded from the opening. */
-it('is the same after far jumps through a longer battle', () => {
+/** A battle fought to its end, with a turned torso in each turn. */
+function longerBattle(): readonly IGameEvent[] {
   const { session } = catalogBattle(
     'battlemechs/2-star-league/standard/Atlas AS7-D',
     3,
@@ -113,7 +114,12 @@ it('is the same after far jumps through a longer battle', () => {
     session.runAITurn(GameSide.Opponent);
     session.advancePhase();
   }
-  const { events } = session.getSession();
+  return session.getSession().events;
+}
+
+/** The hook's whole board after each jump, beside one folded from the opening. */
+it('is the same after far jumps through a longer battle', () => {
+  const events = longerBattle();
   const last = events.at(-1)!.sequence;
   const { result, rerender } = renderHook(
     ({ at }) => useHexMapStateFromEvents(events, at),
@@ -126,4 +132,37 @@ it('is the same after far jumps through a longer battle', () => {
     rerender({ at });
     expect(result.current).toEqual(deriveHexMapStateFromEvents(events, at));
   }
+});
+
+it('is the same on the live board, whose events arrive a few at a time', () => {
+  const events = longerBattle();
+  const mirrorOf = (received: readonly IGameEvent[]) => {
+    const built = buildMirrorSessionGated(received);
+    if (built.kind !== 'session') throw new Error(built.kind);
+    return built;
+  };
+  let before: readonly IGameEvent[] = [];
+  let torsos = 0;
+  const { result, rerender } = renderHook(
+    ({ events: shown, session }) =>
+      useHexMapStateFromEvents(shown, Infinity, session.currentState),
+    { initialProps: mirrorOf(events.slice(0, 1)) },
+  );
+  for (let count = 1; count <= events.length; count += 23) {
+    const received = events.slice(0, count);
+    const live = mirrorOf(received);
+    // Copies are records this page has not seen, so all of them are checked.
+    expect(live).toEqual(mirrorOf(JSON.parse(JSON.stringify(received))));
+    // A record already checked is not read a second time.
+    before.forEach((event, index) => expect(live.events[index]).toBe(event));
+    before = live.events;
+    rerender(live);
+    expect(result.current).toEqual(
+      deriveHexMapStateFromEvents(live.events, Infinity),
+    );
+    torsos += result.current.tokens.filter(
+      (token) => token.secondaryFacing !== undefined,
+    ).length;
+  }
+  expect(torsos).toBeGreaterThan(0);
 });

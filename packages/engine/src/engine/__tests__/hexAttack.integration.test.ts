@@ -6,6 +6,8 @@ import { COMBAT_RANGED_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatRa
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
 import { deriveTurnWeaponUsage } from '@/utils/gameplay/attackResolutionLifecycle';
+import { createPhysicalAttackDeclaredEvent } from '@/utils/gameplay/gameEvents';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
@@ -26,6 +28,7 @@ import {
   target,
   units,
 } from './damageableCover.test-helpers';
+import { recordEvent } from './recordEvent';
 
 const woods: IHexTerrain = {
   coordinate: adjacent,
@@ -164,11 +167,14 @@ describe('shooting at a hex in a battle', () => {
     },
   );
 
-  it('drops who stands on the ice that a flamer melts', () => {
+  it.each([
+    ['drops who stands on the ice', Ice, true],
+    ['drops nobody through snow alone', Snow, false],
+  ])('a flamer that melts a hex %s', (_, frozen, prone) => {
     const tile: IHexTerrain = {
       coordinate: target,
       elevation: 0,
-      features: [LightWoods, Ice, Water].map((type) => ({ type, level: 1 })),
+      features: [LightWoods, frozen, Water].map((type) => ({ type, level: 1 })),
     };
     const [{ weapons }] = units(1);
     const { live } = battle(
@@ -180,7 +186,12 @@ describe('shooting at a hex in a battle', () => {
     );
     live.applyHexAttack({ ...order('ignite'), hex: target });
     live.advancePhase();
-    expect(live.getSession().currentState.units.target.prone).toBe(true);
+    expect(changes(live.getSession()).map(({ reason }) => reason)).toEqual([
+      'melted',
+    ]);
+    expect(live.getSession().currentState.units.target.prone ?? false).toBe(
+      prone,
+    );
   });
 
   // WeaponHandler.java:1887-1899: 5 or less on 2d6, then the laser's 7 with 2
@@ -511,6 +522,50 @@ describe('shooting at a hex in a battle', () => {
     );
     strike('strike:punch:rightArm');
     expect(types(armed.live)).toContain(GameEventType.AttackLocked);
+  });
+
+  it.each<[string, (live: InteractiveSession) => void]>([
+    [
+      'an early melee attack',
+      (live) =>
+        recordEvent(live, ({ id, currentState }, sequence) =>
+          createPhysicalAttackDeclaredEvent(
+            id,
+            sequence,
+            currentState.turn,
+            'attacker',
+            'target',
+            'punch',
+            7,
+          ),
+        ),
+    ],
+    [
+      'a dodge',
+      (live) =>
+        recordEvent(
+          live,
+          ({ id, currentState: { turn, phase } }, sequence) => ({
+            ...createEventBase(
+              id,
+              sequence,
+              GameEventType.UnitOrderGiven,
+              turn,
+              phase,
+              'attacker',
+            ),
+            payload: { unitId: 'attacker', order: 'dodge' },
+          }),
+        ),
+    ],
+  ])('refuses a strike after %s of the same turn', (_, melee) => {
+    const { live, hex } = besideDepot([]);
+    melee(live);
+    const kick = { ...order('building', ['strike:kick:rightLeg']), hex };
+    expect(() => live.applyHexAttack(kick)).toThrow('Invalid weapon selection');
+    // It may still shoot at the building.
+    live.applyHexAttack({ ...order('building'), hex });
+    expect(types(live)).toContain(GameEventType.HexAttackDeclared);
   });
 
   it('refuses two strikes, one with a firing arm and one from afar', () => {

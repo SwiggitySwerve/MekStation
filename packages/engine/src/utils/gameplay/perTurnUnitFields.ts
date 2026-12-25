@@ -80,6 +80,7 @@ export function resetPerTurnUnitFields(
     ...nextTurnSwitchedGear(unit),
     ...nextTurnImpHits(unit),
     ...(unit.clearingJams ? { clearingJams: undefined } : {}),
+    ...(unit.cameOffHost ? { cameOffHost: undefined } : {}),
     ...(unit.madeMovementAttackThisTurn
       ? { madeMovementAttackThisTurn: undefined }
       : {}),
@@ -90,6 +91,7 @@ export function resetPerTurnUnitFields(
       ? { isLoadingOrUnloadingCargo: false }
       : {}),
     tagDesignated: false,
+    ...(unit.taggedBy ? { taggedBy: undefined } : {}),
     externalHeatThisTurn: 0,
     pendingExternalHeat: 0,
     ...(explicit

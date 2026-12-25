@@ -132,3 +132,11 @@ it('dismisses when keyboard focus leaves the disclosure', () => {
   });
   expect(trigger).toHaveAttribute('aria-expanded', 'false');
 });
+
+it('stays open when a press takes the focus nowhere, as in Safari', () => {
+  render(<Sections />);
+  const trigger = screen.getByRole('button', { name: /^Section:/ });
+  fireEvent.click(trigger);
+  fireEvent.blur(document.activeElement!, { relatedTarget: null });
+  expect(trigger).toHaveAttribute('aria-expanded', 'true');
+});

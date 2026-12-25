@@ -864,6 +864,8 @@ export interface IUnitGameState {
   };
   /** The phase it was recorded to sit out (`IPhaseChangedPayload.sittingOut`). */
   readonly sitsOutPhase?: GamePhase;
+  /** Infantry that came off a living host this turn does nothing more in it. */
+  readonly cameOffHost?: boolean;
   /** The crew clears them this turn and does not attack. */
   readonly clearingJams?: boolean;
   /** Weapons that are jammed (UAC/RAC jam mechanic) */
@@ -886,6 +888,8 @@ export interface IUnitGameState {
   }[];
   /** Target is TAG-designated this turn */
   readonly tagDesignated?: boolean;
+  /** The sides whose TAG marks it this turn: see `isMarkedFor`. */
+  readonly taggedBy?: readonly GameSide[];
   /**
    * Lit for this phase by another unit's searchlight. A unit with its own
    * light on is lit too: read both through `isLit`.

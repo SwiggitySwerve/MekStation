@@ -187,6 +187,15 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.ghostTargets ?? false,
   },
+  reinforcementsArriveLater: {
+    key: 'reinforcementsArriveLater',
+    group: OptionGroupId.Combat,
+    label: 'Reinforcements Arrive Later',
+    description:
+      'Only the company of the force a contract battle belongs to starts on the map. Units from other forces arrive on a later turn, sooner under a commander with Strategy, and part of the enemy comes later too. Does not apply in co-op.',
+    type: 'boolean',
+    defaultValue: defaults.reinforcementsArriveLater ?? false,
+  },
   useAtBScenarios: {
     key: 'useAtBScenarios',
     group: OptionGroupId.Combat,

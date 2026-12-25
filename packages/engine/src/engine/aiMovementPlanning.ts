@@ -118,7 +118,10 @@ export function visibleOpponents(
       ) {
         return last.view;
       }
-      const view = toAIUnitState(unit, weapons, gunnery, { opening });
+      const view = toAIUnitState(unit, weapons, gunnery, {
+        opening,
+        mission: session.currentState.mission,
+      });
       lastViews.set(unit, { weapons, gunnery, roster: session.units, view });
       return view;
     });

@@ -3,11 +3,12 @@
  * `TurnStep.java:76-79`): BattleArmor and conventional infantry turn free,
  * except infantry carrying field artillery (`ConvInfantry.java:2148`).
  */
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+import { logger } from '@/utils/logger';
 
 import {
   catalogTurnUnit,
@@ -59,4 +60,14 @@ describe('adapted turnsAreFree', () => {
     expect(paying).not.toContain('clan-foot-point-anti-mech-rifle.json');
     expect(files.length - paying.length).toBeGreaterThan(1500);
   });
+});
+
+it('takes a hatchet for no gun, without a warning', () => {
+  const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+  const { weapons } = catalogTurnUnit(
+    'battlemechs/3-succession-wars/standard/Hatchetman HCT-3F.json',
+  );
+  expect(weapons.length).toBeGreaterThan(0);
+  expect(warn).not.toHaveBeenCalled();
+  warn.mockRestore();
 });

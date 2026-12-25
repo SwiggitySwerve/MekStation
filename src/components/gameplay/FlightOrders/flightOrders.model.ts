@@ -1,7 +1,7 @@
 /**
  * The pure model of the flight orders panel and of the flight path on the map.
  * What may be flown, rolled for and struck is always asked of the engine
- * (`planFlight`, `aerospaceControlChecks`, `aircraftNewRound`,
+ * (`planFlight`, `strainChecks`, `aerospaceControlChecks`, `aircraftNewRound`,
  * `flightAttackBlockedReason`); nothing here repeats a flight rule.
  */
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
@@ -36,6 +36,7 @@ import {
   straightOnOrders,
 } from '@/utils/gameplay/aerospace/flightState';
 import { isInFlight, isOffMap } from '@/utils/gameplay/aerospace/flightStatus';
+import { strainChecks } from '@/utils/gameplay/aerospace/flightStrain';
 import { isAirborneGameUnit } from '@/utils/gameplay/groundToGround';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { hexDistance, hexEquals, hexNeighbor } from '@/utils/gameplay/hexMath';
@@ -144,12 +145,17 @@ export function clampOrders(orders: IAircraftOrders): IAircraftOrders {
 export function velocityLimits(
   unit: IUnitGameState,
   grid: IHexGrid,
-  { bombs, entry }: Pick<IAircraftOrders, 'bombs' | 'entry'>,
+  {
+    bombs,
+    bayBombs,
+    entry,
+  }: Pick<IAircraftOrders, 'bombs' | 'bayBombs' | 'entry'>,
 ): { readonly min: number; readonly max: number } {
   const straight = {
     ...defaultOrders(unit, grid),
     ...(entry ? { entry } : {}),
     ...(bombs ? { bombs } : {}),
+    ...(bayBombs ? { bayBombs } : {}),
   };
   const accepts = (velocity: number) =>
     planFlight(unit, { ...straight, velocity }, grid).ok;
@@ -220,6 +226,8 @@ export interface IFlightSummary {
   readonly fuel: { readonly burnt: number; readonly held: number } | null;
   /** What the End phase will roll for because of this flight. */
   readonly controlRolls: readonly string[];
+  /** What is rolled for during the flight, for the thrust in one hex. */
+  readonly strainRolls: readonly string[];
   readonly leftMap: boolean;
   /** Null when it stays over the map or does not come back. */
   readonly returnTurn: number | null;
@@ -276,7 +284,7 @@ export function flightPlan(
     reason: flightAttackBlockedReason(flown, enemy),
   }));
   const refused = refusals.filter(({ reason }) => reason !== undefined);
-  const aircraft = flyingAircraft(withBombs(unit, orders.bombs));
+  const aircraft = flyingAircraft(withBombs(unit, orders));
 
   return {
     ok: true,
@@ -299,6 +307,13 @@ export function flightPlan(
         { ...flown, heat: 0 },
         [],
         () => 6,
+      ).map(({ reason }) => reason),
+      strainRolls: strainChecks(
+        flown,
+        flight.thrustByHex,
+        unit.combatState?.kind === 'aero'
+          ? unit.combatState.state.currentVelocity
+          : 0,
       ).map(({ reason }) => reason),
       leftMap: flight.leftMap,
       returnTurn:

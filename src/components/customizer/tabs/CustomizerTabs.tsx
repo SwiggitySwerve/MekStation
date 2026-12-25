@@ -13,6 +13,7 @@ import {
   type TabIssueTitlesByTab,
 } from '@/components/customizer/shared/tabIssueTitles';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { SectionPicker } from '@/components/ui/SectionPicker';
 import { useTabKeyboardNavigation } from '@/hooks/useKeyboardNavigation';
 import { ValidationCountsByTab } from '@/utils/validation/validationNavigation';
 
@@ -92,13 +93,9 @@ export function CustomizerTabs({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [showLeftFade, setShowLeftFade] = useState(false);
   const [showRightFade, setShowRightFade] = useState(false);
-  const [sectionsOpen, setSectionsOpen] = useState(false);
   const dismissLoadConfirmation = React.useContext(DismissUnitLoadConfirmation);
   const [badgeTooltip, setBadgeTooltip] = useState<BadgeTooltip | null>(null);
   const tooltipId = useId();
-  const selectorRef = useRef<HTMLButtonElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const sectionsId = useId();
   const currentIndex = tabs.findIndex((tab) => tab.id === activeTab);
   // The phone trigger badges only what the current section owns, exactly like
   // a wide tab; other sections' badges live in the open list and the totals in
@@ -107,36 +104,8 @@ export function CustomizerTabs({
   const currentCounts = currentTab
     ? validationCounts?.[currentTab.id as keyof ValidationCountsByTab]
     : undefined;
-  const currentIssuesId = `${sectionsId}-current-issues`;
+  const currentIssuesId = `${tooltipId}-current-issues`;
   const hasCurrentIssues = !!(currentCounts?.errors || currentCounts?.warnings);
-
-  const closeSections = (): void => {
-    setSectionsOpen(false);
-    selectorRef.current?.focus();
-  };
-
-  useEffect(() => {
-    if (!sectionsOpen) return;
-    scrollContainerRef.current
-      ?.querySelector<HTMLButtonElement>('[aria-selected="true"]')
-      ?.focus();
-    const handleOutside = (event: PointerEvent): void => {
-      if (
-        event.target instanceof Node &&
-        !rootRef.current?.contains(event.target)
-      ) {
-        // Focus the trigger before hiding its focused tab. A pointer target
-        // that accepts focus will then receive it through the browser default.
-        if (scrollContainerRef.current?.contains(document.activeElement))
-          selectorRef.current?.focus();
-        setSectionsOpen(false);
-      }
-    };
-    document.addEventListener('pointerdown', handleOutside);
-    return () => {
-      document.removeEventListener('pointerdown', handleOutside);
-    };
-  }, [sectionsOpen]);
 
   useEffect(() => {
     const container = scrollContainerRef.current;
@@ -168,7 +137,6 @@ export function CustomizerTabs({
     if (!container) return;
 
     const checkScroll = () => {
-      if (window.innerWidth >= 640) setSectionsOpen(false);
       const { scrollLeft, scrollWidth, clientWidth } = container;
       const canScroll = scrollWidth > clientWidth;
       setShowLeftFade(canScroll && scrollLeft > 0);
@@ -196,40 +164,18 @@ export function CustomizerTabs({
   }, [tabs]);
 
   return (
-    <div
-      ref={rootRef}
+    <SectionPicker
       className={`bg-surface-base relative ${className}`}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget))
-          setSectionsOpen(false);
-      }}
-      onKeyDown={(event) => {
-        if (sectionsOpen && event.key === 'Escape') {
-          event.preventDefault();
-          event.stopPropagation();
-          closeSections();
-        }
-      }}
-    >
-      <button
-        ref={selectorRef}
-        type="button"
-        className={workbenchStyles.sectionSelector}
-        aria-label={`Section: ${tabs[currentIndex]?.label ?? 'Choose section'}, ${currentIndex + 1} of ${tabs.length}`}
-        aria-expanded={sectionsOpen}
-        aria-controls={sectionsId}
-        aria-describedby={hasCurrentIssues ? currentIssuesId : undefined}
-        disabled={readOnly}
-        onClick={() => {
-          if (!sectionsOpen) dismissLoadConfirmation?.();
-          setSectionsOpen(!sectionsOpen);
-        }}
-      >
-        <span>{tabs[currentIndex]?.label ?? 'Choose section'}</span>
-        <span className="text-text-theme-secondary">
-          · {currentIndex + 1} of {tabs.length}
-        </span>
-        {currentTab && hasCurrentIssues && (
+      label={currentTab?.label ?? 'Choose section'}
+      position={currentIndex + 1}
+      total={tabs.length}
+      describedBy={hasCurrentIssues ? currentIssuesId : undefined}
+      disabled={readOnly}
+      onOpen={() => dismissLoadConfirmation?.()}
+      listRef={scrollContainerRef}
+      marks={
+        currentTab &&
+        hasCurrentIssues && (
           <SectionValidationBadge
             tabId={currentTab.id}
             label={currentTab.label}
@@ -241,159 +187,162 @@ export function CustomizerTabs({
             validationId={currentIssuesId}
             onTooltipChange={setBadgeTooltip}
           />
-        )}
-        <AppIcon
-          name={sectionsOpen ? 'chevron-up' : 'chevron-down'}
-          size="inline"
-          className="ml-auto"
-        />
-      </button>
-      {/* Left overflow cue: fade plus chevron; pointer shortcut only, since
+        )
+      }
+    >
+      {(sections) => (
+        <>
+          {/* Left overflow cue: fade plus chevron; pointer shortcut only, since
           arrow keys already move between tabs. */}
-      {showLeftFade && (
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label="Scroll tabs left"
-          data-testid="customizer-tabs-scroll-cue-left"
-          className={workbenchStyles.sectionFadeLeft}
-          onClick={() => scrollTabs(-1)}
-        >
-          <AppIcon name="chevron-left" size="inline" aria-hidden="true" />
-        </button>
-      )}
-
-      {/* Tabs container */}
-      <div
-        id={sectionsId}
-        ref={scrollContainerRef}
-        className={`${workbenchStyles.sectionTablist} scrollbar-thumb-border-theme flex scroll-px-11 scrollbar-thin justify-start overflow-x-auto`}
-        data-sections-open={sectionsOpen}
-        role="tablist"
-        aria-orientation={sectionsOpen ? 'vertical' : 'horizontal'}
-        aria-label="Unit configuration tabs"
-        onKeyDown={(event) => {
-          if (
-            sectionsOpen &&
-            ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)
-          ) {
-            event.preventDefault();
-            const choices = Array.from(
-              event.currentTarget.querySelectorAll<HTMLButtonElement>(
-                '[role="tab"]:not(:disabled)',
-              ),
-            );
-            const index = choices.indexOf(
-              document.activeElement as HTMLButtonElement,
-            );
-            const next = {
-              Home: 0,
-              End: choices.length - 1,
-              ArrowDown: (index + 1) % choices.length,
-              ArrowUp: (index - 1 + choices.length) % choices.length,
-            };
-            choices[next[event.key as keyof typeof next]]?.focus();
-            return;
-          }
-          if (sectionsOpen) return;
-          if ((event.target as HTMLElement).getAttribute('role') === 'tab')
-            handleKeyDown(event);
-        }}
-      >
-        {tabs.map((tab) => {
-          const counts =
-            validationCounts?.[tab.id as keyof ValidationCountsByTab];
-          const validationId = `customizer-tab-validation-${tab.id}`;
-          const issueLines = describeTabIssues(counts, issueTitles?.[tab.id]);
-          return (
-            <div
-              key={tab.id}
-              className={`flex shrink-0 items-center ${spread ? 'sm:grow' : ''}`}
+          {showLeftFade && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Scroll tabs left"
+              data-testid="customizer-tabs-scroll-cue-left"
+              className={workbenchStyles.sectionFadeLeft}
+              onClick={() => scrollTabs(-1)}
             >
-              <button
-                id={customizerTabId(tab.id)}
-                role="tab"
-                aria-selected={tab.id === activeTab}
-                aria-controls={customizerPanelId(tab.id)}
-                aria-label={tab.label}
-                aria-describedby={
-                  counts?.errors || counts?.warnings ? validationId : undefined
-                }
-                onFocus={(event) => {
-                  const badge =
-                    event.currentTarget.querySelector('[data-tab-badge]');
-                  if (
-                    badge &&
-                    issueLines.length > 0 &&
-                    hasKeyboardFocus(event.currentTarget)
-                  )
-                    setBadgeTooltip(tooltipFor(tab.id, issueLines, badge));
-                }}
-                onBlur={() => setBadgeTooltip(null)}
-                tabIndex={tab.id === activeTab ? 0 : -1}
-                onClick={() => {
-                  if (tab.disabled) return;
-                  setBadgeTooltip(null);
-                  onTabChange(tab.id);
-                  if (sectionsOpen) closeSections();
-                }}
-                disabled={tab.disabled}
-                // Keyboard focus is a cream 2px outline inset 6px (the
-                // scrolling strip would clip one outside the tab). That
-                // leaves a 2px gap above the 2px amber underline and 4px
-                // from a neighbouring tab, so it never reads as the active
-                // tab or touches its underline. The active tab is amber text
-                // on that underline alone, with no fill.
-                className={`${workbenchStyles.sectionTab} focus-visible:outline-text-theme-primary flex min-h-[44px] min-w-[72px] flex-shrink-0 flex-row items-center justify-center gap-2 border-b-2 px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-6px] sm:min-h-[44px] sm:min-w-[44px] ${spread ? 'sm:flex-1' : 'sm:flex-none'} sm:flex-row sm:gap-2 sm:px-2 ${
-                  tab.id === activeTab
-                    ? 'text-accent border-accent bg-transparent'
-                    : 'text-text-theme-secondary border-transparent bg-transparent'
-                } ${tab.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${readOnly ? 'pointer-events-none' : ''} `}
-              >
-                {spread && tab.icon}
-                <span className="text-xs sm:text-sm">{tab.label}</span>
-                {/* The check marks the current section in the open phone
+              <AppIcon name="chevron-left" size="inline" aria-hidden="true" />
+            </button>
+          )}
+
+          {/* Tabs container */}
+          <div
+            {...sections.props}
+            className={`${workbenchStyles.sectionTablist} ${sections.className} scrollbar-thumb-border-theme flex scroll-px-11 scrollbar-thin justify-start overflow-x-auto`}
+            role="tablist"
+            aria-orientation={sections.open ? 'vertical' : 'horizontal'}
+            aria-label="Unit configuration tabs"
+            onKeyDown={(event) => {
+              if (
+                sections.open &&
+                ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)
+              ) {
+                event.preventDefault();
+                const choices = Array.from(
+                  event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                    '[role="tab"]:not(:disabled)',
+                  ),
+                );
+                const index = choices.indexOf(
+                  document.activeElement as HTMLButtonElement,
+                );
+                const next = {
+                  Home: 0,
+                  End: choices.length - 1,
+                  ArrowDown: (index + 1) % choices.length,
+                  ArrowUp: (index - 1 + choices.length) % choices.length,
+                };
+                choices[next[event.key as keyof typeof next]]?.focus();
+                return;
+              }
+              if (sections.open) return;
+              if ((event.target as HTMLElement).getAttribute('role') === 'tab')
+                handleKeyDown(event);
+            }}
+          >
+            {tabs.map((tab) => {
+              const counts =
+                validationCounts?.[tab.id as keyof ValidationCountsByTab];
+              const validationId = `customizer-tab-validation-${tab.id}`;
+              const issueLines = describeTabIssues(
+                counts,
+                issueTitles?.[tab.id],
+              );
+              return (
+                <div
+                  key={tab.id}
+                  className={`flex shrink-0 items-center ${spread ? 'sm:grow' : ''}`}
+                >
+                  <button
+                    id={customizerTabId(tab.id)}
+                    role="tab"
+                    aria-selected={tab.id === activeTab}
+                    aria-controls={customizerPanelId(tab.id)}
+                    aria-label={tab.label}
+                    aria-describedby={
+                      counts?.errors || counts?.warnings
+                        ? validationId
+                        : undefined
+                    }
+                    onFocus={(event) => {
+                      const badge =
+                        event.currentTarget.querySelector('[data-tab-badge]');
+                      if (
+                        badge &&
+                        issueLines.length > 0 &&
+                        hasKeyboardFocus(event.currentTarget)
+                      )
+                        setBadgeTooltip(tooltipFor(tab.id, issueLines, badge));
+                    }}
+                    onBlur={() => setBadgeTooltip(null)}
+                    tabIndex={tab.id === activeTab ? 0 : -1}
+                    onClick={() => {
+                      if (tab.disabled) return;
+                      setBadgeTooltip(null);
+                      onTabChange(tab.id);
+                      if (sections.open) sections.close();
+                    }}
+                    disabled={tab.disabled}
+                    // Keyboard focus is a cream 2px outline inset 6px (the
+                    // scrolling strip would clip one outside the tab). That
+                    // leaves a 2px gap above the 2px amber underline and 4px
+                    // from a neighbouring tab, so it never reads as the active
+                    // tab or touches its underline. The active tab is amber text
+                    // on that underline alone, with no fill.
+                    className={`${workbenchStyles.sectionTab} focus-visible:outline-text-theme-primary flex min-h-[44px] min-w-[72px] flex-shrink-0 flex-row items-center justify-center gap-2 border-b-2 px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-6px] sm:min-h-[44px] sm:min-w-[44px] ${spread ? 'sm:flex-1' : 'sm:flex-none'} sm:flex-row sm:gap-2 sm:px-2 ${
+                      tab.id === activeTab
+                        ? 'text-accent border-accent bg-transparent'
+                        : 'text-text-theme-secondary border-transparent bg-transparent'
+                    } ${tab.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${readOnly ? 'pointer-events-none' : ''} `}
+                  >
+                    {spread && tab.icon}
+                    <span className="text-xs sm:text-sm">{tab.label}</span>
+                    {/* The check marks the current section in the open phone
                     list only, so it is not rendered otherwise. */}
-                {tab.id === activeTab && sectionsOpen && (
-                  <AppIcon
-                    name="check"
-                    size="inline"
-                    className={workbenchStyles.sectionSelected}
-                  />
-                )}
-                {validationCounts && (
-                  <SectionValidationBadge
-                    tabId={tab.id}
-                    label={tab.label}
-                    counts={counts}
-                    issueLines={issueLines}
-                    validationId={validationId}
-                    onTooltipChange={setBadgeTooltip}
-                  />
-                )}
-              </button>
-            </div>
-          );
-        })}
-      </div>
+                    {tab.id === activeTab && sections.open && (
+                      <AppIcon
+                        name="check"
+                        size="inline"
+                        className={workbenchStyles.sectionSelected}
+                      />
+                    )}
+                    {validationCounts && (
+                      <SectionValidationBadge
+                        tabId={tab.id}
+                        label={tab.label}
+                        counts={counts}
+                        issueLines={issueLines}
+                        validationId={validationId}
+                        onTooltipChange={setBadgeTooltip}
+                      />
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
 
-      {badgeTooltip && (
-        <TabIssueTooltip id={tooltipId} tooltip={badgeTooltip} />
-      )}
+          {badgeTooltip && (
+            <TabIssueTooltip id={tooltipId} tooltip={badgeTooltip} />
+          )}
 
-      {/* Right overflow cue */}
-      {showRightFade && (
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-label="Scroll tabs right"
-          data-testid="customizer-tabs-scroll-cue-right"
-          className={workbenchStyles.sectionFadeRight}
-          onClick={() => scrollTabs(1)}
-        >
-          <AppIcon name="chevron-right" size="inline" aria-hidden="true" />
-        </button>
+          {/* Right overflow cue */}
+          {showRightFade && (
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Scroll tabs right"
+              data-testid="customizer-tabs-scroll-cue-right"
+              className={workbenchStyles.sectionFadeRight}
+              onClick={() => scrollTabs(1)}
+            >
+              <AppIcon name="chevron-right" size="inline" aria-hidden="true" />
+            </button>
+          )}
+        </>
       )}
-    </div>
+    </SectionPicker>
   );
 }

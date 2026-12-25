@@ -3,7 +3,7 @@
  * other player learns of them when they explode, and still knows whose turn
  * it is.
  */
-import type { IGameEvent, UnitOrder } from '@/types/gameplay';
+import type { IChargeChoice, IGameEvent, UnitOrder } from '@/types/gameplay';
 
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import {
@@ -174,13 +174,14 @@ async function next(phase: GamePhase, unitId: string): Promise<void> {
 
 const nextWeaponPhase = () => next(GamePhase.WeaponAttack, 'unit-guest');
 
-const order = async (unitOrder: UnitOrder) =>
+const order = async (unitOrder: UnitOrder, charge?: IChargeChoice) =>
   expect(
     refusals(
       await battle.order('guest', {
         kind: 'UnitOrder',
         unitId: 'unit-guest',
         order: unitOrder,
+        charge,
       }),
     ),
   ).toEqual([]);
@@ -205,7 +206,13 @@ it.each([
     await nextWeaponPhase();
     await order('set-charges');
     await nextWeaponPhase();
-    await order('detonate-charges');
+    const [{ hex, damage }] = battle.state.demolitionCharges!;
+    await order('detonate-charges', { hex, damage });
+    expect(
+      screen('guest')
+        .events.filter(({ type }) => type === GameEventType.UnitOrderGiven)
+        .at(-1)?.payload,
+    ).toMatchObject({ charge: { hex, damage } });
     expect(ordersOn('host')).toEqual([]);
     expect(chargesOn('host')).toEqual({ laying: false, set: 0 });
     for (const playerId of ['guest', 'gm']) {

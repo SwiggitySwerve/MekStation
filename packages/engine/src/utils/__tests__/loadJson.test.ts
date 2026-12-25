@@ -1,4 +1,10 @@
-import { loadJson, refusalText, sendRequest } from '@/utils/loadJson';
+import {
+  ASK_AGAIN_AFTER_MS,
+  loadJson,
+  refusalText,
+  sendRequest,
+  untilAnswered,
+} from '@/utils/loadJson';
 
 const FAILED = 'The pilots could not be loaded';
 const SENTENCE =
@@ -70,6 +76,69 @@ describe('sendRequest', () => {
     await expect(sendRequest(FAILED, '/api/pilots')).rejects.toThrow(
       new Error(SENTENCE),
     );
+  });
+});
+
+describe('untilAnswered', () => {
+  const original = global.fetch;
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => {
+    global.fetch = original;
+    jest.useRealTimers();
+  });
+  const cut = () => Promise.reject(new TypeError('Failed to fetch'));
+  const cutMidway = () =>
+    Promise.resolve({
+      ...answer(200),
+      json: () => Promise.reject(new TypeError('network error')),
+    });
+
+  it('asks again until there is a whole answer', async () => {
+    global.fetch = jest
+      .fn()
+      .mockImplementationOnce(cut)
+      .mockImplementationOnce(cutMidway)
+      .mockResolvedValue(answer(200, { pilots: [] }));
+    const sentences: string[] = [];
+    const asked = untilAnswered(
+      () => loadJson(FAILED, '/api/pilots'),
+      (sentence) => sentences.push(sentence),
+    );
+    await jest.advanceTimersByTimeAsync(2 * ASK_AGAIN_AFTER_MS);
+    await expect(asked).resolves.toEqual({ pilots: [] });
+    expect(sentences).toEqual(
+      Array(2).fill(
+        'The pilots could not be loaded. Check that MekStation is running. Trying again…',
+      ),
+    );
+  });
+
+  it.each([
+    ['a refusal', answer(404, { error: 'Pilot not found' }), 'Pilot not found'],
+    ['a crash', answer(500), SENTENCE],
+    ['an answer that is not JSON', answer(200), SENTENCE],
+  ])('does not ask again after %s', async (_, given, message) => {
+    global.fetch = jest.fn().mockResolvedValue(given);
+    const noAnswer = jest.fn();
+    await expect(
+      untilAnswered(() => loadJson(FAILED, '/api/pilots'), noAnswer),
+    ).rejects.toThrow(new Error(message));
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(noAnswer).not.toHaveBeenCalled();
+  });
+
+  it('stops asking once the page is gone', async () => {
+    global.fetch = jest.fn(cut);
+    const page = new AbortController();
+    const asked = untilAnswered(
+      () => loadJson(FAILED, '/api/pilots'),
+      () => page.abort(),
+      page.signal,
+    );
+    const stopped = expect(asked).rejects.toThrow();
+    await jest.advanceTimersByTimeAsync(5 * ASK_AGAIN_AFTER_MS);
+    await stopped;
+    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 });
 
