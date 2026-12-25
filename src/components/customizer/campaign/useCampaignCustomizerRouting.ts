@@ -66,6 +66,8 @@ interface CampaignCustomizerRoutingResult {
   readonly isCampaignLoading: boolean;
   readonly isCampaignSyncPending: boolean;
   readonly returnToCampaign: () => void;
+  /** Why the routed unit cannot be refit, when a reason is known. */
+  readonly unavailableReason: string | null;
   readonly unavailableUnitId: string | null;
 }
 
@@ -192,26 +194,31 @@ export function useCampaignCustomizerRouting({
   }, [campaignRoute, campaignUnit, designKey]);
 
   const editorSource = useMemo((): EditorSource | null => {
-    if (!designKey || !campaign || !campaignRoute) return null;
+    if (!designKey || !campaign || !campaignRoute || !campaignUnit) return null;
     const load = designLoad?.key === designKey ? designLoad.load : null;
     if (!load) return { kind: 'pending' };
     if (load.kind === 'refused') return load;
     if (load.kind === 'legacy') {
-      return {
-        kind: 'ready',
-        currentConfiguration: resolveUnitConfiguration(
-          campaign,
-          campaignRoute.unitId,
-        ),
-        assignedState: null,
-      };
+      // With no design reference, the recorded configuration is the only
+      // design; a unit without one is not refit, so nothing is priced.
+      const recorded = resolveUnitConfiguration(campaign, campaignRoute.unitId);
+      return recorded
+        ? {
+            kind: 'ready',
+            currentConfiguration: recorded,
+            assignedState: null,
+          }
+        : {
+            kind: 'refused',
+            message: `${campaignUnit.unitName} has no design on record, so its refit cannot be priced.`,
+          };
     }
     return {
       kind: 'ready',
       currentConfiguration: extractMechBuildConfigFromUnitState(load.state),
       assignedState: load.state,
     };
-  }, [campaign, campaignRoute, designKey, designLoad]);
+  }, [campaign, campaignRoute, campaignUnit, designKey, designLoad]);
   const refusalMessage =
     editorSource?.kind === 'refused' ? editorSource.message : null;
 
@@ -359,6 +366,7 @@ export function useCampaignCustomizerRouting({
     isCampaignLoading,
     isCampaignSyncPending,
     returnToCampaign,
+    unavailableReason: refusalMessage,
     unavailableUnitId,
   };
 }
