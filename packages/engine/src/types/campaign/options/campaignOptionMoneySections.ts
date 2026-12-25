@@ -209,7 +209,12 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         ...on.planetCounts,
       },
       { key: 'reportEveryPlanetSearched', about: PARTS, ...on.planetCounts },
-      { key: 'clanPartsPenalty', about: CLAN_PARTS, ...on.planetCounts },
+      {
+        key: 'clanPartsPenalty',
+        whenAbsent: false,
+        about: CLAN_PARTS,
+        ...on.planetCounts,
+      },
       {
         key: 'noClanPartsFromInnerSphere',
         whenAbsent: false,
@@ -274,7 +279,12 @@ export const MONEY_SECTIONS: readonly IOptionSection[] = [
         ],
       },
       { key: 'unitMarketRarityModifier', about: UNITS, ...on.unitsOffered },
-      { key: 'randomUnitQuality', about: UNITS, ...on.unitsOffered },
+      {
+        key: 'randomUnitQuality',
+        whenAbsent: false,
+        about: UNITS,
+        ...on.unitsOffered,
+      },
       { key: 'payForUnits', about: UNITS, ...on.unitsOffered },
       {
         key: 'reportMarketRestock',

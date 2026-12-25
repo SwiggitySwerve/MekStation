@@ -5,12 +5,13 @@ import { allCampaignOptionSections } from '@/types/campaign/options/workingOptio
 
 import { optionRuns } from '../optionRuns';
 
+const fresh = createDefaultCampaignOptions();
+
 const runsOf = (title: string, changed: Partial<ICampaignOptions> = {}) =>
   optionRuns(
-    allCampaignOptionSections({
-      ...createDefaultCampaignOptions(),
-      ...changed,
-    }).find((section) => section.title === title)!.fields,
+    allCampaignOptionSections({ ...fresh, ...changed }, fresh).find(
+      (section) => section.title === title,
+    )!.fields,
   );
 
 it('says once what a whole section waits for', () => {
@@ -30,9 +31,9 @@ it('keeps the switch itself out of the run, and every option in order', () => {
   });
   expect(rest).toHaveLength(1);
   const pay = runsOf('Pay And Upkeep').flatMap(({ fields }) => fields);
-  const section = allCampaignOptionSections(
-    createDefaultCampaignOptions(),
-  ).find(({ title }) => title === 'Pay And Upkeep')!;
+  const section = allCampaignOptionSections(fresh, fresh).find(
+    ({ title }) => title === 'Pay And Upkeep',
+  )!;
   expect(pay.map(({ id }) => id)).toEqual(section.fields.map(({ id }) => id));
 });
 
