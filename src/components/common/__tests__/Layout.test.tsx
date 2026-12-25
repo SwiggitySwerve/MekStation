@@ -243,6 +243,17 @@ describe('Layout', () => {
       );
     });
 
+    it('holds hidden text of a long page, so the document does not scroll past it', () => {
+      render(
+        <Layout>
+          <span className="sr-only">Employer: </span>
+        </Layout>,
+      );
+
+      // sr-only text is placed absolutely: its scroller must be positioned.
+      expect(screen.getByRole('main')).toHaveClass('relative', 'overflow-auto');
+    });
+
     it('should have flex layout', () => {
       const { container } = render(
         <Layout>
