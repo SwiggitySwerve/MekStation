@@ -13,7 +13,7 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 import type { IGmCampaignUnitConditionCorrection } from '@/types/interventions';
 
-import { frameLost } from '@/lib/finances/beyondRepair';
+import { frameLost, isBeyondRepair } from '@/lib/finances/beyondRepair';
 import {
   isRearCombatLocation,
   torsoStructureMirror,
@@ -23,9 +23,10 @@ import { getArmForSideTorso } from '@/utils/gameplay/torsoLoss';
 
 import { isUnitInBattle } from '../battleUnitManifest';
 import { returnRepairedWreck } from './beyondRepair';
-import { ammoBinTitle } from './partDisplayName';
-import { repairWorkLabel, unitLocationDisplayLabel } from './repairLabels';
+import { ammoBinPlace, ammoBinTitle } from './partDisplayName';
+import { repairTicketLabel, unitLocationDisplayLabel } from './repairLabels';
 import { buildTicketsFromUnitState } from './repairQueueBuilder';
+import { subtractOutstandingRepairWork } from './repairQueueBuilder.reconcile';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 
 /** Each kind of value: where the condition holds it and its full amount. */
@@ -43,6 +44,8 @@ export interface IUnitConditionValue {
   readonly kind: UnitConditionKind;
   readonly key: string;
   readonly label: string;
+  /** The location it belongs to; none for ammunition. */
+  readonly place?: string;
   readonly now: number;
   readonly full: number;
 }
@@ -74,12 +77,16 @@ function valueLabel(kind: UnitConditionKind, key: string): string {
   return `${place} ${kind === 'armor' ? 'Armor' : 'Structure'}`;
 }
 
+/** The location a side of armor belongs to; any other is its own. */
+const frontOf = (key: string): string =>
+  (isRearCombatLocation(key) && torsoStructureMirror(key)) || key;
+
 /** A 'Mech's places as a player reads them; others stay as they are saved. */
 function placeRank(key: string): number {
-  const rear = isRearCombatLocation(key);
-  const place = rear ? torsoStructureMirror(key) : key;
+  const place = frontOf(key);
   return (
-    MEK_AIMED_LOCATIONS.findIndex((each) => each === place) * 2 + Number(rear)
+    MEK_AIMED_LOCATIONS.findIndex((each) => each === place) * 2 +
+    Number(place !== key)
   );
 }
 
@@ -97,6 +104,7 @@ export function unitConditionValues(
       kind,
       key,
       label: valueLabel(kind, key),
+      ...(kind !== 'ammo' && { place: frontOf(key) }),
       now: state[current][key] ?? full,
       full,
     }));
@@ -120,6 +128,10 @@ export function unitConditionChanges(
   });
 }
 
+/** What the preview and the log's line for a corrected unit begin with. */
+export const correctedByGm = (unitId: string): string =>
+  `${unitId} corrected by the GM`;
+
 /** The log's line for the unit; it names the first three changes. */
 export function unitConditionSummary(
   before: IUnitCombatState,
@@ -132,7 +144,7 @@ export function unitConditionSummary(
   if (changes.length === 0) return `${after.unitId} set ready by the GM.`;
   if (after.combatReady && !before.combatReady) changes.unshift('set ready');
   const more = changes.length > 3 ? ` and ${changes.length - 3} more` : '';
-  return `${after.unitId} corrected by the GM: ${changes.slice(0, 3).join('; ')}${more}.`;
+  return `${correctedByGm(after.unitId)}: ${changes.slice(0, 3).join('; ')}${more}.`;
 }
 
 /** The log's line for a repair that changed with its unit. */
@@ -140,21 +152,16 @@ export function correctedRepairSummary(
   before: IRepairTicket | undefined,
   after: IRepairTicket,
 ): string {
-  const { ammoBinId, componentName, location, status, unitId } = after;
-  const work = [
-    repairWorkLabel(after),
-    componentName,
-    location && unitLocationDisplayLabel(location),
-    ammoBinId && ammoBinTitle(ammoBinId),
-  ]
-    .filter(Boolean)
-    .join(' - ');
-  const done = !before
-    ? 'added'
-    : status === 'cancelled'
-      ? 'cancelled'
-      : 'changed';
-  return `Repair of ${unitId} - ${work} ${done} by the GM.`;
+  return `Repair of ${after.unitId} - ${repairTicketLabel(after)} ${repairChange(before, after)} by the GM.`;
+}
+
+/** What the correction does to a repair. */
+export function repairChange(
+  before: IRepairTicket | undefined,
+  after: IRepairTicket,
+): 'added' | 'cancelled' | 'changed' {
+  if (!before) return 'added';
+  return after.status === 'cancelled' ? 'cancelled' : 'changed';
 }
 
 /** The unit after the correction with its repairs, or why it is refused. */
@@ -265,13 +272,16 @@ function withChanges(
   for (const { kind, key, to } of changed) held[kind][key] = to;
 
   // As in a battle: a location goes with the armor of both sides, a side
-  // torso with its arm (torsoLoss.ts).
+  // torso with its arm (torsoLoss.ts). A battle keeps the count of rounds in a
+  // lost location; here they go, so that repairing it does not bring them back.
   const gone = new Set<string>();
   const destroy = (place: string): void => {
     gone.add(place);
     for (const side of [place, torsoStructureMirror(place)])
       if (side && side in armor) armor[side] = 0;
     if (place in structure) structure[place] = 0;
+    for (const bin of Object.keys(ammo))
+      if (ammoBinPlace(bin) === place.toLowerCase()) ammo[bin] = 0;
     const arm = getArmForSideTorso(place);
     if (arm && arm in structure) destroy(arm);
   };
@@ -302,15 +312,21 @@ function brokenPlace(
 ): string | undefined {
   const structure = next.currentStructurePerLocation;
   for (const { kind, key, to } of changed) {
-    if (kind === 'ammo' || to === 0) continue;
-    const place = isRearCombatLocation(key) ? torsoStructureMirror(key)! : key;
+    if (to === 0) continue;
+    const place =
+      kind === 'ammo'
+        ? Object.keys(structure).find(
+            (at) => at.toLowerCase() === ammoBinPlace(key),
+          )
+        : frontOf(key);
+    if (!place) continue;
     const torso = Object.keys(structure).find(
       (at) => getArmForSideTorso(at) === place && structure[at] === 0,
     );
     if (torso)
       return `${unitLocationDisplayLabel(place)} is lost with ${unitLocationDisplayLabel(torso)}. Give that location structure as well.`;
-    if (kind === 'armor' && structure[place] === 0)
-      return `${unitLocationDisplayLabel(place)} is destroyed and holds no armor. Give it structure as well.`;
+    if (kind !== 'structure' && structure[place] === 0)
+      return `${unitLocationDisplayLabel(place)} is destroyed and holds no ${kind === 'ammo' ? 'ammunition' : 'armor'}. Give it structure as well.`;
   }
   return undefined;
 }
@@ -324,7 +340,9 @@ function madeReady(state: IUnitCombatState): IUnitCombatState {
 /**
  * The repairs of each changed place: an open one takes over what is missing
  * now and keeps the hours already worked, further ones are cancelled, and a
- * place without one gets a new one. A unit whose frame is lost has none.
+ * place without one gets a new one. A unit whose frame is lost has none. One
+ * that was beyond repair and no longer is had none for its other damage, so
+ * all that no open repair covers gets one.
  */
 function repairsAfter(
   queue: readonly IRepairTicket[],
@@ -349,7 +367,7 @@ function repairsAfter(
   });
   const isFor = (kind: UnitConditionKind, key: string) => (t: IRepairTicket) =>
     t.kind === kind && (kind === 'ammo' ? t.ammoBinId : t.location) === key;
-  return UNIT_CONDITION_KINDS.flatMap((kind) => {
+  const ofChanges = UNIT_CONDITION_KINDS.flatMap((kind) => {
     const [current, max] = VALUES[kind];
     return Object.keys(maxState[max])
       .filter((key) => before[current][key] !== after[current][key])
@@ -367,10 +385,30 @@ function repairsAfter(
         ];
       });
   });
+  if (!isBeyondRepair(before, maxState) || isBeyondRepair(after, maxState))
+    return ofChanges;
+  const changedIds = new Set(ofChanges.map((each) => each.after.ticketId));
+  const covered = [
+    ...queue.filter(({ ticketId }) => !changedIds.has(ticketId)),
+    ...ofChanges.map((each) => each.after),
+  ];
+  const uncovered = buildTicketsFromUnitState({
+    state: subtractOutstandingRepairWork(after, maxState, covered),
+    maxState,
+    matchId: null,
+    createdAt: at,
+  });
+  return [
+    ...ofChanges,
+    ...uncovered.map((work) => ({ after: newRepair(work, covered) })),
+  ];
 }
 
 const hoursWorked = ({ expectedHours, remainingHours }: IRepairTicket) =>
   expectedHours - (remainingHours ?? expectedHours);
+
+/** What is left when the hours worked would do: no workshop takes 0 hours. */
+const LEAST_HOURS = 0.1;
 
 /** The open repair with the work that is due now. */
 function takenOver(open: IRepairTicket, work: IRepairTicket): IRepairTicket {
@@ -380,7 +418,10 @@ function takenOver(open: IRepairTicket, work: IRepairTicket): IRepairTicket {
     partsRequired: work.partsRequired,
     expectedHours: work.expectedHours,
     ...(open.remainingHours !== undefined && {
-      remainingHours: Math.max(0, work.expectedHours - hoursWorked(open)),
+      remainingHours: Math.min(
+        work.expectedHours,
+        Math.max(LEAST_HOURS, work.expectedHours - hoursWorked(open)),
+      ),
     }),
     status: open.status === 'in-progress' ? 'in-progress' : 'queued',
   };

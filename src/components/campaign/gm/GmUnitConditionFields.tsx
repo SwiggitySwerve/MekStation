@@ -2,7 +2,11 @@
 import React from 'react';
 
 import { Checkbox, Input } from '@/components/ui';
-import { UNIT_CONDITION_KINDS } from '@/lib/campaign/repair/unitConditionCorrection';
+import { unitLocationDisplayLabel } from '@/lib/campaign/repair/repairLabels';
+import {
+  type IUnitConditionValue,
+  UNIT_CONDITION_KINDS,
+} from '@/lib/campaign/repair/unitConditionCorrection';
 
 import type {
   GmUnitCondition,
@@ -16,12 +20,6 @@ export interface ConditionDraft {
   readonly texts?: Readonly<Record<string, string>>;
   readonly setReady?: boolean;
 }
-
-const HEADINGS = {
-  armor: 'Armor',
-  structure: 'Structure',
-  ammo: 'Ammunition',
-} as const;
 
 const fieldId = (kind: string, key: string): string => `${kind}:${key}`;
 
@@ -47,6 +45,13 @@ export function conditionOf(
   };
 }
 
+/** Under the heading of its location a field needs no place. */
+function fieldLabel({ kind, key, label, place }: IUnitConditionValue): string {
+  if (kind === 'structure') return 'Structure';
+  if (kind === 'ammo') return label;
+  return key === place ? 'Armor' : 'Rear Armor';
+}
+
 export function GmUnitConditionFields({
   condition: { values, ready },
   draft,
@@ -56,40 +61,53 @@ export function GmUnitConditionFields({
   readonly draft: ConditionDraft;
   readonly onChange: (draft: ConditionDraft) => void;
 }): React.ReactElement {
+  const places = Array.from(new Set(values.map(({ place }) => place)));
   return (
     <div className="w-full space-y-4" data-testid="gm-ledger-unit-condition">
-      {UNIT_CONDITION_KINDS.map((kind) => {
-        const fields = values.filter((value) => value.kind === kind);
-        return fields.length === 0 ? null : (
-          <fieldset key={kind}>
-            <legend className="text-text-theme-primary mb-2 text-sm font-semibold">
-              {HEADINGS[kind]}
+      <div className="grid gap-x-6 gap-y-4 md:grid-cols-2 xl:grid-cols-4">
+        {places.map((place) => (
+          <fieldset
+            key={place}
+            className={place ? undefined : 'md:col-span-2 xl:col-span-4'}
+          >
+            <legend className="text-text-theme-primary mb-1 text-sm font-semibold">
+              {place ? unitLocationDisplayLabel(place) : 'Ammunition'}
             </legend>
-            <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4 xl:grid-cols-6">
-              {fields.map(({ key, label, now, full }) => {
-                const id = fieldId(kind, key);
-                return (
-                  <Input
-                    key={key}
-                    label={label}
-                    variant="compact"
-                    inputMode="numeric"
-                    description={`of ${full}`}
-                    value={draft.texts?.[id] ?? String(now)}
-                    onChange={(event) =>
-                      onChange({
-                        ...draft,
-                        texts: { ...draft.texts, [id]: event.target.value },
-                      })
-                    }
-                    data-testid={`gm-ledger-condition-${kind}-${key}`}
-                  />
-                );
-              })}
+            <div
+              className={
+                place
+                  ? 'grid grid-cols-3 gap-2'
+                  : 'grid grid-cols-2 items-end gap-3 md:grid-cols-4 xl:grid-cols-6'
+              }
+            >
+              {values
+                .filter((value) => value.place === place)
+                .map((value) => {
+                  const id = fieldId(value.kind, value.key);
+                  return (
+                    <Input
+                      key={id}
+                      label={fieldLabel(value)}
+                      aria-label={value.label}
+                      title={`of ${value.full}`}
+                      variant="compact"
+                      inputMode="numeric"
+                      suffix={`/ ${value.full}`}
+                      value={draft.texts?.[id] ?? String(value.now)}
+                      onChange={(event) =>
+                        onChange({
+                          ...draft,
+                          texts: { ...draft.texts, [id]: event.target.value },
+                        })
+                      }
+                      data-testid={`gm-ledger-condition-${value.kind}-${value.key}`}
+                    />
+                  );
+                })}
             </div>
           </fieldset>
-        );
-      })}
+        ))}
+      </div>
       {values.length === 0 ? (
         <p className="text-text-theme-secondary text-sm">
           The full values of this unit are not known, so only its readiness can

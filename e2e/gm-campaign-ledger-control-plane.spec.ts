@@ -798,9 +798,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
       );
       await expect(
         page.getByTestId('gm-ledger-preview-net-effect'),
-      ).toContainText(
-        '1,000,000 C-bills -> 1,002,500 C-bills (+2,500 C-bills)',
-      );
+      ).toContainText('1,000,000 C-bills → 1,002,500 C-bills (+2,500 C-bills)');
 
       await page.getByTestId('gm-ledger-approve-btn').click();
 

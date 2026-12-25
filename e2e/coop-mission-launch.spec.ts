@@ -4,7 +4,8 @@
  * launches, reloads in mid-launch and resumes it, the guest takes the first turn, the host concedes from there, and
  * the battle counts on the campaign both of them see. The host then corrects it
  * after a second battle, which is lost, and the next launch is a new battle.
- * At the end the host corrects the date and the money while the guest looks on.
+ * At the end the host corrects a damaged unit, the date and the money while the
+ * guest looks on.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -79,8 +80,10 @@ async function changeForceBeforeGuest(
 }
 
 /**
- * The guest stays on the GM Ledger while the host moves the date by a month,
- * which pays the wages, and then takes part of one payment back.
+ * The guest stays on the GM Ledger while the host damages a unit, and in the
+ * Repair Bay while the host puts it right; then on the GM Ledger again while the
+ * host moves the date by a month, which pays the wages, and takes part of one
+ * payment back.
  */
 async function correctRecordsBeforeGuest(
   host: Page,
@@ -98,6 +101,27 @@ async function correctRecordsBeforeGuest(
       'Approved and applied to campaign state.',
     );
   };
+  await type.selectOption('unit-condition');
+  const unitId = await host.getByTestId('gm-ledger-target').inputValue();
+  const leg = host.getByLabel('Left Leg Structure');
+  const full = (await leg.getAttribute('title'))!.replace('of ', '');
+  await leg.fill('1');
+  await approve('Secret unit ruling');
+  await expect(log).toContainText(/corrected by the GM: .*Left Leg Structure/);
+  const ledger = new URL(guest.url()).pathname;
+  await guest.goto(
+    `/gameplay/campaigns/${campaignId}/repair-bay?unit=${unitId}`,
+  );
+  const repair = guest
+    .getByTestId(`repair-unit-group-${unitId}`)
+    .locator(
+      '[data-testid^="repair-ticket-"][data-testid*="structure"][data-testid$="left_leg"]',
+    );
+  await expect(repair.first()).toBeVisible();
+  await leg.fill(full);
+  await approve('Secret unit ruling');
+  await expect(repair).toHaveCount(0);
+  await guest.goto(ledger);
   await type.selectOption('time');
   await host.getByTestId('gm-ledger-days').fill('31');
   await approve('Secret date ruling');
@@ -107,13 +131,15 @@ async function correctRecordsBeforeGuest(
   await approve('Secret funds ruling');
   await expect(log).toContainText('1,234');
   // The reasons are the game master's own: not on the page, not in the record.
-  await expect(guest.getByText(/Secret (date|funds) ruling/)).toHaveCount(0);
+  await expect(guest.getByText(/Secret (unit|date|funds) ruling/)).toHaveCount(
+    0,
+  );
   const response = await guest.request.get(`/api/campaigns/${campaignId}`, {
     headers: { 'X-MekStation-Lifecycle-Rules': '2' },
   });
   const record = await response.text();
   expect(record).toContain('1,234');
-  expect(record).not.toMatch(/Secret (date|funds) ruling/);
+  expect(record).not.toMatch(/Secret (unit|date|funds) ruling/);
 }
 
 test('two players launch a co-op mission, fight it and see it counted', async ({

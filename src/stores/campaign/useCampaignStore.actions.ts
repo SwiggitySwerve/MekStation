@@ -313,6 +313,7 @@ function updateCampaignAction(
         if (!result.committed) {
           set({ campaign });
         }
+        return result;
       });
     }
     return undefined;

@@ -1,5 +1,5 @@
 /** The Unit Condition Fix of the GM Ledger: its fields, preview and log. */
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -97,6 +97,12 @@ it('shows what is there now and what the design allows', () => {
   const field = screen.getByLabelText('Left Arm Armor');
   expect(field).toHaveValue('6');
   expect(field).toHaveAccessibleDescription('of 16');
+  // A location's armor and structure stand together under its name.
+  const place = within(screen.getByRole('group', { name: 'Left Arm' }));
+  expect(place.getAllByRole('textbox').map((each) => each.ariaLabel)).toEqual([
+    'Left Arm Armor',
+    'Left Arm Structure',
+  ]);
   expect(screen.getByTestId('gm-ledger-unit-condition')).toHaveTextContent(
     'Ammunition',
   );
@@ -106,10 +112,11 @@ it('shows what is there now and what the design allows', () => {
 });
 
 it.each(['12', '-1', '1.5', '', 'x'])(
-  'refuses %j where the design allows 11',
+  'refuses %j where the design allows 11, and says so once',
   (value) => {
     type(structure, value);
     preview();
+    expect(screen.getAllByText(/^Left Arm Structure takes/)).toHaveLength(1);
     expect(screen.getByTestId('gm-ledger-preview-status')).toHaveTextContent(
       'Preview blocked',
     );
@@ -124,10 +131,25 @@ it('previews and applies a destroyed location with its repairs', async () => {
   type(structure, '0');
   preview();
   const shown = screen.getByTestId('gm-ledger-preview-condition');
-  expect(shown).toHaveTextContent('Left Arm Armor: 6 -> 0');
-  expect(shown).toHaveTextContent('Left Arm Structure: 11 -> 0');
-  expect(shown).toHaveTextContent('(16 to restore, 1.6 hours left)');
-  expect(shown).toHaveTextContent('(11 to restore, 5.5 hours left)');
+  expect(shown).toHaveTextContent('Left Arm Armor: 6 → 0');
+  expect(shown).toHaveTextContent('Left Arm Structure: 11 → 0');
+  expect(shown).toHaveTextContent(
+    'Left Arm Armor changed (16 to restore, 1.6 hours left)',
+  );
+  expect(shown).toHaveTextContent(
+    'Left Arm Structure added (11 to restore, 5.5 hours left)',
+  );
+  expect(shown).toHaveTextContent(
+    'Destroyed with all equipment and ammunition: Left Arm.',
+  );
+  // Each fact stands once: the unit in the sentence, the values in the list.
+  const panel = screen.getByTestId('gm-ledger-preview-panel');
+  expect(panel.textContent?.match(/Atlas/g)).toHaveLength(1);
+  expect(panel.textContent?.match(/Left Arm Structure: /g)).toHaveLength(1);
+  expect(panel).not.toHaveTextContent('Result:');
+  expect(
+    screen.getByTestId('gm-ledger-preview-state-summary'),
+  ).toHaveTextContent('After: Unit not ready, Left Arm destroyed');
   expect(shown).toHaveTextContent('nothing is paid again');
   expect(shown).not.toHaveTextContent('for good');
 
@@ -181,7 +203,7 @@ it('starts the next correction from what the last one left', async () => {
   type('gm-ledger-condition-structure-center_torso', '20');
   preview();
   expect(screen.getByTestId('gm-ledger-preview-condition')).toHaveTextContent(
-    'Center Torso Structure: 21 -> 20',
+    'Center Torso Structure: 21 → 20',
   );
 });
 

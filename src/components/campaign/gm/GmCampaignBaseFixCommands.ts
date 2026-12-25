@@ -6,11 +6,7 @@ import type {
   IInterventionLedgerCommand,
 } from '@/types/interventions';
 
-import {
-  REPAIR_KIND_LABEL,
-  repairWorkLabel,
-  unitLocationDisplayLabel,
-} from '@/components/campaign/campaignStatusLabels';
+import { repairTicketLabel } from '@/lib/campaign/repair/repairLabels';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import {
   type IUnitConditionValue,
@@ -64,15 +60,7 @@ export function gmFixTargets(
       .filter(isActiveRepairTicket)
       .map((ticket) => ({
         id: ticket.ticketId,
-        label: [
-          unitName(ticket.unitId),
-          repairWorkLabel(ticket, (kind) => REPAIR_KIND_LABEL[kind]),
-          ticket.location
-            ? unitLocationDisplayLabel(ticket.location)
-            : ticket.componentName,
-        ]
-          .filter(Boolean)
-          .join(' - '),
+        label: `${unitName(ticket.unitId)} - ${repairTicketLabel(ticket)}`,
       })),
     salvage: Object.entries(campaign.salvageAllocations ?? {})
       .filter(([, allocation]) => !allocation.processed)

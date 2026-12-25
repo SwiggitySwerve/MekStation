@@ -1,5 +1,8 @@
 /** The words for a unit's locations and for the work of its repairs. */
-import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
+import type {
+  IRepairTicket,
+  RepairTicketKind,
+} from '@/types/campaign/RepairTicket';
 import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 
 import { getLocationDisplayName } from '@/utils/gameplay/hitLocation';
@@ -7,6 +10,8 @@ import {
   isTrooperLocation,
   trooperLocationName,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
+
+import { ammoBinTitle } from './partDisplayName';
 
 export const REPAIR_KIND_LABEL: Readonly<Record<RepairTicketKind, string>> = {
   armor: 'Armor',
@@ -42,6 +47,13 @@ export function unitLocationDisplayLabel(location: string): string {
   );
 }
 
+const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
+
+/** "Left Torso and Left Arm": the names of locations in a sentence. */
+export function locationNames(locations: readonly string[]): string {
+  return NAMES.format(locations.map(unitLocationDisplayLabel));
+}
+
 /**
  * What one ticket's work is called: its kind, but a platoon's or squad's lost
  * structure is troopers to replace. `word` is the view's own word for a kind.
@@ -59,4 +71,22 @@ export function repairWorkLabel(
   return kind === 'structure' && isTrooperLocation(location ?? '')
     ? 'Replacements'
     : word(kind);
+}
+
+/** What a ticket repairs: "Left Arm Armor", "Medium Laser, Head". */
+export function repairTicketLabel(
+  ticket: Pick<
+    IRepairTicket,
+    'ammoBinId' | 'componentName' | 'kind' | 'location'
+  >,
+): string {
+  const { ammoBinId, componentName, location } = ticket;
+  const place = location && unitLocationDisplayLabel(location);
+  if (componentName)
+    return place ? `${componentName}, ${place}` : componentName;
+  const work = repairWorkLabel(ticket);
+  return (
+    (ammoBinId && ammoBinTitle(ammoBinId)) ||
+    (place ? `${place} ${work}` : work)
+  );
 }

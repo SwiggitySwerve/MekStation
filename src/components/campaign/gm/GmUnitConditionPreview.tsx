@@ -5,20 +5,60 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IGmCampaignProjectedEffect } from '@/types/interventions';
 
 import { Notice } from '@/components/ui';
-import { unitConditionChanges } from '@/lib/campaign/repair/unitConditionCorrection';
+import { KindSign } from '@/components/ui/LogKind';
+import {
+  locationNames,
+  repairTicketLabel,
+} from '@/lib/campaign/repair/repairLabels';
+import {
+  correctedByGm,
+  repairChange,
+  unitConditionChanges,
+} from '@/lib/campaign/repair/unitConditionCorrection';
 import { frameLost } from '@/lib/finances/beyondRepair';
 
-import { campaignLogLine } from '../campaignLogLine';
-import { CampaignLogWords, useReadableMessage } from '../CampaignLogRow';
+type RepairEffect = Extract<
+  IGmCampaignProjectedEffect,
+  { family: 'repair-ticket' }
+>;
 
-/** The work left on a repair as it will be. */
-function workLeft(
-  effect: Extract<IGmCampaignProjectedEffect, { family: 'repair-ticket' }>,
-): string {
-  const { after } = effect;
-  if (!after || after.status === 'cancelled') return '';
+/** The unit's condition before and after, when this is what is corrected. */
+function conditionChange(events: readonly unknown[]) {
+  const [unit] = events as readonly IGmCampaignProjectedEffect[];
+  if (unit?.family !== 'base-unit-state') return undefined;
+  const before = unit.before.combatState;
+  const after = unit.after.combatState;
+  return before && after ? { unitId: unit.unitId, before, after } : undefined;
+}
+
+/** The sentence over a preview that lists the changed values itself. */
+export function unitConditionHeadline(
+  events: readonly unknown[],
+): string | undefined {
+  const change = conditionChange(events);
+  return change && `${correctedByGm(change.unitId)}.`;
+}
+
+/** "Left Arm Armor changed (34 to restore, 3.4 hours left)". */
+function RepairRow({
+  before,
+  after,
+}: Pick<RepairEffect, 'before' | 'after'>): React.ReactElement | null {
+  if (!after) return null;
+  const change = repairChange(before, after);
   const hours = Math.round((after.remainingHours ?? after.expectedHours) * 10);
-  return ` (${after.pointsToRestore ?? 0} to restore, ${hours / 10} hours left)`;
+  return (
+    <li>
+      {repairTicketLabel(after)}{' '}
+      {change === 'cancelled' ? (
+        <>
+          <KindSign kind="cancelled" word="" /> cancelled
+        </>
+      ) : (
+        `${change} (${after.pointsToRestore ?? 0} to restore, ${hours / 10} hours left)`
+      )}
+    </li>
+  );
 }
 
 export function GmUnitConditionPreview({
@@ -28,15 +68,15 @@ export function GmUnitConditionPreview({
   readonly events: readonly unknown[];
   readonly maxStates: ICampaign['unitMaxStates'];
 }): React.ReactElement | null {
-  const readable = useReadableMessage();
-  const [unit, ...rest] = events as readonly IGmCampaignProjectedEffect[];
-  if (unit?.family !== 'base-unit-state') return null;
-  const before = unit.before.combatState;
-  const after = unit.after.combatState;
-  if (!before || !after) return null;
-  const changes = unitConditionChanges(before, after, maxStates?.[unit.unitId]);
-  const repairs = rest.flatMap((effect) =>
-    effect.family === 'repair-ticket' ? [effect] : [],
+  const change = conditionChange(events);
+  if (!change) return null;
+  const { unitId, before, after } = change;
+  const changes = unitConditionChanges(before, after, maxStates?.[unitId]);
+  const lost = after.destroyedLocations.filter(
+    (place) => !before.destroyedLocations.includes(place),
+  );
+  const repairs = (events as readonly IGmCampaignProjectedEffect[]).flatMap(
+    (effect) => (effect.family === 'repair-ticket' ? [effect] : []),
   );
   return (
     <div
@@ -50,10 +90,15 @@ export function GmUnitConditionPreview({
               key={index}
               className={to < from ? 'text-red-300' : 'text-emerald-300'}
             >
-              {label}: {from} -&gt; {to}
+              {label}: {from} → {to}
             </li>
           ))}
         </ul>
+      ) : null}
+      {lost.length > 0 ? (
+        <p>
+          Destroyed with all equipment and ammunition: {locationNames(lost)}.
+        </p>
       ) : null}
       {frameLost(after) ? (
         <Notice tone="warning">
@@ -66,15 +111,7 @@ export function GmUnitConditionPreview({
           <h4 className="text-text-theme-primary font-medium">Repairs</h4>
           <ul className="mt-1 list-disc space-y-1 pl-5">
             {repairs.map((effect) => (
-              <li key={effect.ticketId}>
-                <CampaignLogWords
-                  parts={
-                    campaignLogLine('technical', readable(effect.publicSummary))
-                      .parts
-                  }
-                />
-                {workLeft(effect)}
-              </li>
+              <RepairRow key={effect.ticketId} {...effect} />
             ))}
           </ul>
           <p className="mt-2">

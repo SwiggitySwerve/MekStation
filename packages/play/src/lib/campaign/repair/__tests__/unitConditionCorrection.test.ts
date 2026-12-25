@@ -12,6 +12,8 @@ import { applyGmCampaignProjectedEffects } from '@/lib/interventions/GmCampaignI
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { repairProgressProcessor } from '../../processors/repairProgressProcessor';
+import { buildTicketsFromUnitState } from '../repairQueueBuilder';
+import { isActiveRepairTicket } from '../repairTicketLifecycle';
 import {
   correctUnitCondition,
   type UnitConditionResult,
@@ -185,6 +187,7 @@ describe('structure at zero', () => {
       left_torso: 0,
       left_arm: 0,
     });
+    expect(state.ammoRemaining).toEqual({ [BIN]: 0 });
     expect([...state.destroyedLocations].sort()).toEqual([
       'left_arm',
       'left_torso',
@@ -203,10 +206,15 @@ describe('structure at zero', () => {
     expect(refusal(correct(campaign, { armor: { left_torso_rear: 3 } }))).toBe(
       'Left Torso is destroyed and holds no armor. Give it structure as well.',
     );
+    expect(refusal(correct(campaign, { ammo: { [BIN]: 5 } }))).toBe(
+      'Left Torso is destroyed and holds no ammunition. Give it structure as well.',
+    );
     const { state } = done(
       correct(campaign, { structure: { left_torso: 14, left_arm: 3 } }),
     );
     expect(state.destroyedLocations).toEqual([]);
+    // Its rounds are bought again, not given back.
+    expect(state.ammoRemaining).toEqual({ [BIN]: 0 });
   });
 
   it('loses the unit with its center torso, and ends its repairs', () => {
@@ -334,6 +342,144 @@ describe('repairs', () => {
   });
 });
 
+describe('a unit that was beyond repair', () => {
+  const LASER = {
+    location: 'left_torso',
+    slot: 1,
+    name: 'Medium Laser',
+    componentType: 'weapon',
+    destroyedAt: 'match-1',
+  } as const;
+  const HURT = {
+    currentArmorPerLocation: { ...MAX.maxArmorPerLocation, left_arm: 6 },
+    destroyedComponents: [LASER],
+  };
+  const openRepair: IRepairTicket = {
+    ticketId: 'order-1',
+    unitId: 'unit-1',
+    kind: 'armor',
+    location: 'left_arm',
+    pointsToRestore: 10,
+    expectedHours: 1,
+    partsRequired: [
+      { partId: 'standard-armor-pt', quantity: 10, matched: false },
+    ],
+    source: 'combat',
+    matchId: 'match-1',
+    createdAt: '3025-01-20T00:00:00.000Z',
+    status: 'queued',
+  };
+
+  /** The campaign after each correction in turn, as the ledger applies it. */
+  const corrected = (
+    campaign: Campaign,
+    ...sets: readonly Parameters<typeof correct>[1][]
+  ): Campaign =>
+    sets.reduce((now, set) => {
+      const { state, repairs } = done(correct(now, set));
+      const queue = new Map(now.repairQueue?.map((t) => [t.ticketId, t]));
+      for (const { after } of repairs) queue.set(after.ticketId, after);
+      return {
+        ...now,
+        unitCombatStates: { 'unit-1': state },
+        repairQueue: Array.from(queue.values()),
+      };
+    }, campaign);
+
+  const work = (tickets: readonly IRepairTicket[] | undefined) =>
+    (tickets ?? [])
+      .filter(isActiveRepairTicket)
+      .map(({ kind, location, pointsToRestore }) => [
+        kind,
+        location,
+        pointsToRestore,
+      ])
+      .sort();
+  const allWork = ({ unitCombatStates }: Campaign) =>
+    work(
+      buildTicketsFromUnitState({
+        state: unitCombatStates['unit-1'],
+        maxState: MAX,
+        matchId: null,
+        createdAt: '',
+      }),
+    );
+
+  it.each([
+    [
+      'its frame destroyed by mistake and given back',
+      campaignWith(HURT, { repairQueue: [openRepair] }),
+      [
+        { structure: { center_torso: 0 } },
+        { structure: { center_torso: 10 }, setReady: true },
+      ],
+    ],
+    [
+      'lost in battle and set ready',
+      campaignWith({ ...HURT, combatReady: false }),
+      [{ setReady: true }],
+    ],
+    [
+      'given structure first and set ready second',
+      campaignWith({
+        combatReady: false,
+        destroyedLocations: ['center_torso'],
+        currentStructurePerLocation: {
+          ...MAX.maxStructurePerLocation,
+          center_torso: 0,
+        },
+      }),
+      [{ structure: { center_torso: 10 } }, { setReady: true }],
+    ],
+    [
+      'with a repair still open',
+      campaignWith(
+        { ...HURT, combatReady: false },
+        { repairQueue: [openRepair] },
+      ),
+      [{ setReady: true }],
+    ],
+  ])('gets repairs for all its damage: %s', (_, campaign, sets) => {
+    const next = corrected(campaign, ...sets);
+    expect(next.unitCombatStates['unit-1'].combatReady).toBe(true);
+    expect(allWork(next).length).toBeGreaterThan(0);
+    expect(work(next.repairQueue)).toEqual(allWork(next));
+  });
+});
+
+it('leaves work on a repair whose hours are already done', () => {
+  const { repairs } = done(
+    correct(
+      campaignWith(
+        {
+          currentArmorPerLocation: { ...MAX.maxArmorPerLocation, left_arm: 6 },
+        },
+        {
+          repairQueue: [
+            {
+              ticketId: 'order-1',
+              unitId: 'unit-1',
+              kind: 'armor',
+              location: 'left_arm',
+              pointsToRestore: 10,
+              expectedHours: 1,
+              remainingHours: 0.1,
+              partsRequired: [],
+              source: 'combat',
+              matchId: 'match-1',
+              createdAt: '3025-01-20T00:00:00.000Z',
+              status: 'in-progress',
+            },
+          ],
+        },
+      ),
+      { armor: { left_arm: 14 } },
+    ),
+  );
+  // The Solo workshop takes no repair without hours left.
+  expect(repairs.map(({ after }) => after.remainingHours)).toEqual([0.1]);
+});
+
 describe('in the ledger', () => {
   function approve(campaign: Campaign, armor: number): ICampaign {
     const state = { id: 'c', ...campaign } as ICampaign;
@@ -382,7 +528,7 @@ describe('in the ledger', () => {
         'base-unit-state',
         'unit-1 corrected by the GM: Left Arm Armor 16 to 4.',
       ],
-      ['repair-ticket', 'Repair of unit-1 - Armor - Left Arm added by the GM.'],
+      ['repair-ticket', 'Repair of unit-1 - Left Arm Armor added by the GM.'],
     ]);
     const { campaign } = repairProgressProcessor.process(
       JSON.parse(JSON.stringify(next), (key, value) =>

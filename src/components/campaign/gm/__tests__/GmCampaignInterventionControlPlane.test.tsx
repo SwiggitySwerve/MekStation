@@ -171,7 +171,7 @@ describe('GmCampaignInterventionControlPlane', () => {
     expect(
       screen.getByTestId('gm-ledger-preview-net-effect'),
     ).toHaveTextContent(
-      '1,000,000 C-bills -> 1,002,500 C-bills (+2,500 C-bills)',
+      '1,000,000 C-bills → 1,002,500 C-bills (+2,500 C-bills)',
     );
     const badge = (word: string) =>
       within(screen.getByTestId('gm-ledger-preview-panel'))
@@ -230,7 +230,7 @@ describe('GmCampaignInterventionControlPlane', () => {
       'ready',
     );
     expect(screen.getByTestId('gm-ledger-preview-summary')).toHaveTextContent(
-      'Repair of Atlas - Armor - CT completed by the GM.',
+      'Repair of Atlas - CT Armor completed by the GM.',
     );
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
@@ -251,7 +251,7 @@ describe('GmCampaignInterventionControlPlane', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
-        'Repair of Atlas - Armor - CT completed by the GM.',
+        'Repair of Atlas - CT Armor completed by the GM.',
       ),
     );
     expect(screen.getByTestId('gm-ledger-player-log')).not.toHaveTextContent(
