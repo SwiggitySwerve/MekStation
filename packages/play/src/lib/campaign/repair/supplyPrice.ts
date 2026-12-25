@@ -13,7 +13,10 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
-import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
+import type {
+  IRepairTicket,
+  RepairTicketKind,
+} from '@/types/campaign/RepairTicket';
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
 import { partPriceMultiplier } from '@/lib/finances/equipmentPrice';
@@ -22,13 +25,14 @@ import {
   RECRUIT_SALARY_MONTHS,
 } from '@/lib/finances/salaryRoles';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { ratedActuatorPrice } from '@/lib/unit-cost/ratedActuator';
 import { ratedEnginePrice } from '@/lib/unit-cost/ratedEngine';
 import {
   isSuit,
   isSuitArmor,
   REPLACEMENT_TROOPER,
 } from '@/lib/unit-cost/smallUnitParts';
-import { spareSystemPrice } from '@/lib/unit-cost/spareSystem';
+import { isArmorPoints, spareSystemPrice } from '@/lib/unit-cost/spareSystem';
 import {
   systemPartCost,
   type IPartDesign,
@@ -60,20 +64,51 @@ const CATALOG_ITEMS = [
   ...WEAPON_CATALOG_FILES,
 ].flatMap((file) => (file.items ?? []) as unknown as IBin[]);
 
+/** The catalog's "per ton" fields are those of one bin, whatever it weighs. */
 interface IBin {
   readonly id: string;
+  readonly weight?: number;
   readonly shotsPerTon?: number;
 }
 
-const SHOTS_PER_BIN = new Map(
-  CATALOG_ITEMS.flatMap(({ id, shotsPerTon }) =>
-    shotsPerTon ? [[id, shotsPerTon] as const] : [],
+const BINS = new Map(
+  CATALOG_ITEMS.flatMap((bin) =>
+    bin.shotsPerTon ? [[bin.id, bin] as const] : [],
   ),
 );
 
-/** Rounds in a ton of this ammunition, when the catalog says. */
-export const shotsPerTon = (ammoId: string): number | undefined =>
-  SHOTS_PER_BIN.get(ammoId);
+/** C-bills for one bin of this ammunition and the rounds in it. */
+function binOf(ammoId: string) {
+  const price = catalogPrice(ammoId, 'ammunition');
+  const { shotsPerTon: rounds, weight = 1 } = BINS.get(ammoId) ?? {};
+  return price && rounds ? { price, rounds, weight } : undefined;
+}
+
+export interface IAmmunitionLoad {
+  readonly price: number;
+  readonly rounds: number;
+  readonly roundsPerBin: number;
+}
+
+/**
+ * What `tons` of this ammunition cost and hold, before the campaign's price
+ * settings. MegaMek 48fcb2f64 prices a bin, also one of half a ton
+ * (AmmoType.java:6649-6671), and MekHQ e7adc2c6f its rounds as their share
+ * (AmmoStorage.java:148-175).
+ */
+export function ammunitionLoad(
+  ammoId: string,
+  tons: number,
+): IAmmunitionLoad | undefined {
+  const bin = binOf(ammoId);
+  if (!bin) return undefined;
+  const bins = tons / bin.weight;
+  return {
+    price: bin.price * bins,
+    rounds: Math.round(bin.rounds * bins),
+    roundsPerBin: bin.rounds,
+  };
+}
 
 export type SupplyKind = keyof typeof SUPPLY_RATES;
 
@@ -83,7 +118,11 @@ export type SupplyKind = keyof typeof SUPPLY_RATES;
  */
 export function supplyKindOf(part: string): SupplyKind {
   const partId = partIdFor(part);
-  if (partId === partIdFor('standard-armor-pt') || isSuitArmor(partId))
+  if (
+    partId === partIdFor('standard-armor-pt') ||
+    isArmorPoints(partId) ||
+    isSuitArmor(partId)
+  )
     return 'armor';
   if (
     partId.startsWith('internal-structure-') ||
@@ -102,16 +141,17 @@ function knownPrice(
 ): number | undefined {
   const partId = partIdFor(part);
   if (kind === 'ammo') {
-    const bin = BIN_PART.exec(partId)?.[1] ?? '';
-    const price = catalogPrice(bin, 'ammunition');
-    const shots = SHOTS_PER_BIN.get(bin);
-    return price && shots ? price / shots : undefined;
+    const bin = binOf(BIN_PART.exec(partId)?.[1] ?? '');
+    return bin && bin.price / bin.rounds;
   }
-  // An engine, gyro, cockpit or frame out of stores is priced by its own name.
+  if (isArmorPoints(partId)) return spareSystemPrice(partId);
+  // An engine, gyro, cockpit, frame or actuator of known weight is priced by
+  // its own name.
   const listed =
     kind === 'component'
       ? (catalogPrice(partId, 'equipment') ??
         ratedEnginePrice(partId) ??
+        ratedActuatorPrice(partId) ??
         spareSystemPrice(partId))
       : undefined;
   return listed || (design && systemPartCost(partId, design));
@@ -225,7 +265,11 @@ export interface IUnitPartOrder {
   readonly refusal?: string;
 }
 
-const needingTickets = ({ repairQueue }: Orderer, partId: string) =>
+/** The open repairs that lack this part. */
+export const needingTickets = (
+  { repairQueue }: Orderer,
+  partId: string,
+): readonly IRepairTicket[] =>
   (repairQueue ?? []).filter(
     (ticket) =>
       isActiveRepairTicket(ticket) &&
@@ -238,9 +282,10 @@ const needingTickets = ({ repairQueue }: Orderer, partId: string) =>
   );
 
 /**
- * The tons an ordered actuator is for, which a refit asks a stored one for
- * (MekHQ e7adc2c6f MekActuator.java:130-133): those of the unit that prices it
- * or, where the campaign pays nothing, of the heaviest that needs it.
+ * The tons an actuator is for that is ordered without them, as tickets of older
+ * saves ask for one (MekHQ e7adc2c6f MekActuator.java:130-133): those of the unit
+ * that prices it or, where the campaign pays nothing, of the heaviest that needs
+ * it.
  */
 export function forUnitOf(
   campaign: Orderer,

@@ -22,6 +22,7 @@ import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allo
 import { INTERDICTION } from '@/lib/quick-game/quickGameScenarios';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
+import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 import {
   AtBMoraleLevel,
   CombatRole,
@@ -37,6 +38,25 @@ export function formatContractSalvageShare(salvagePercent: number): string {
   }
 
   return `${Math.round(salvagePercent)}%`;
+}
+
+/** What a contract pays in all, its base pay included, by how it ends. */
+export function contractPayTotals({
+  paymentTerms,
+}: Pick<IContract, 'paymentTerms'>): readonly {
+  readonly label: string;
+  readonly value: string;
+}[] {
+  return (
+    [
+      ['Total if Won', 'success'],
+      ['Total if Partial', 'partial'],
+      ['Total if Lost', 'failure'],
+    ] as const
+  ).map(([label, outcome]) => ({
+    label,
+    value: calculateTotalPayout(paymentTerms, outcome).rounded().format(),
+  }));
 }
 
 /** The salvage share the salvage engine will use for this contract today. */

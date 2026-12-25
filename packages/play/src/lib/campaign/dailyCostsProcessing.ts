@@ -23,7 +23,10 @@ import {
 } from '@/lib/finances/FinanceService';
 import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
 import { peacetimeCharges } from '@/lib/finances/peacetimeCost';
-import { loanInstalment } from '@/types/campaign/CampaignLoan';
+import {
+  canPayInstalment,
+  loanInstalment,
+} from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
@@ -70,7 +73,7 @@ function applyLoanRepayments(
 
     // The last instalment repays only what is left, so a loan never overpays.
     const payment = loanInstalment(loan);
-    if (funds - repaid < payment) {
+    if (!canPayInstalment(loan, funds - repaid)) {
       missed.push(loan);
       return { ...loan, overdue: true };
     }

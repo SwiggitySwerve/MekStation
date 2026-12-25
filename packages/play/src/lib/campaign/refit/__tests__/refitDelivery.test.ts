@@ -15,6 +15,36 @@ const campaign = {
   options: {},
 } as unknown as ICampaign;
 
+it('rates a system by its name and searches for armor by the lot', () => {
+  expect(
+    refitRequests(campaign, 'refit-1', [
+      {
+        partId: 'engine',
+        value: 1,
+        stock: {
+          partId: 'Engine 250 Fusion (50 Tons)',
+          name: 'Engine 250 Fusion (50 Tons)',
+          quantity: 1,
+        },
+      },
+      {
+        partId: 'standard-armor-pt',
+        value: 1,
+        stock: {
+          partId: 'Stealth Armor Points',
+          name: 'Stealth Armor Points',
+          quantity: 160,
+          soldBy: 80,
+        },
+      },
+    ]),
+  ).toMatchObject([
+    // Engine.java STANDARD_FUSION_TA: E from 2780 to 3049.
+    { partId: 'engine-250-fusion-50-tons', availability: AvailabilityRating.E },
+    { availability: AvailabilityRating.X, quantity: 160, unitsPerRoll: 80 },
+  ]);
+});
+
 it('orders each part with its own rating, and one nothing rates with D', () => {
   const orders = refitRequests(campaign, 'refit-1', [
     { partId: 'medium-laser', value: 1 },

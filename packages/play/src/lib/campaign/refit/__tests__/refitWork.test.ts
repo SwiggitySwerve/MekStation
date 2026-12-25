@@ -17,6 +17,7 @@ import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipmentUtils';
 
+import { orderedPartPrice } from '../../repair/supplyPrice';
 import { refitPartsCost } from '../refitParts';
 import { refitPartLimits } from '../refitPipeline';
 import { refitSupply, takeFromStores } from '../refitStores';
@@ -344,6 +345,20 @@ describe('the part limits', () => {
     )[0];
   };
 
+  // Engine.java LIGHT_FUSION_TA: built from 3062, common from 3067. A level that
+  // changes with the year is Advanced until then (ITechnology.java:133-165).
+  it('follow the year in the level of a system, with that option', () => {
+    const light = { engineType: EngineType.LIGHT };
+    const variable = { variableTechLevel: true, limitByYear: false };
+    const standard = { ...variable, techLevel: 1 };
+    expect(refusal(light, standard, 3064)).toMatch(/technology level/);
+    expect(refusal(light, { ...standard, techLevel: 2 }, 3064)).toBeUndefined();
+    expect(refusal(light, standard, 3067)).toBeUndefined();
+    expect(
+      refusal(light, { ...standard, variableTechLevel: false }, 3064),
+    ).toBeUndefined();
+  });
+
   it.each([
     ['cockpit', { cockpitType: CockpitType.SMALL }, 3060],
     ['gyro', { gyroType: GyroType.XL }, 3080],
@@ -423,13 +438,40 @@ describe('parts from stores', () => {
     expect(supply(ppcs).toBuy).toEqual(parts);
   });
 
-  it('cover part of the armor', () => {
-    const { parts, toBuy, fromStores } = supply(
-      armor({ [MechLocation.CENTER_TORSO]: 20 }),
+  // Refit.java:1273-1290 and Armor.java:150-153: five tons a lot.
+  it('cover part of the armor, and the rest is bought in lots of five tons', () => {
+    const points = armor({ [MechLocation.CENTER_TORSO]: 20 });
+    const { toBuy, fromStores, leftOver } = supply(
+      points,
       lot('standard-armor-pt', 5),
     );
-    expect(toBuy[0].value).toBeCloseTo((parts[0].value * 15) / 20);
+    expect(toBuy).toMatchObject([{ value: 50_000, stock: { quantity: 80 } }]);
     expect(fromStores[0]).toMatchObject({ quantity: 5 });
+    expect(leftOver).toEqual([
+      { partId: 'standard-armor', partName: 'Armor Points', quantity: 65 },
+    ]);
+    // Nothing is bought, and so nothing left, where stores hold enough.
+    expect(supply(points, lot('standard-armor-pt', 20))).toMatchObject({
+      toBuy: [],
+      leftOver: [],
+    });
+  });
+
+  it('are armor of another type only for a unit with that type', () => {
+    const light = {
+      ...armor({ [MechLocation.CENTER_TORSO]: 20 }),
+      armorType: ArmorTypeEnum.LIGHT_FERRO,
+    };
+    const { parts, toBuy, leftOver } = supply(light);
+    const needed = parts[0]!.stock!.quantity;
+    const lots = Math.ceil(needed / 85);
+    // 16.96 points a ton make 85 of five tons, at 15,000 a ton.
+    expect(toBuy).toMatchObject([{ stock: { quantity: 85 * lots } }]);
+    expect(toBuy[0]!.value).toBeCloseTo(75_000 * lots);
+    expect(leftOver[0]?.quantity).toBe(85 * lots - needed);
+    expect(
+      supply(light, lot('Light Ferro-Fibrous Armor Points', 500)).toBuy,
+    ).toEqual([]);
   });
 
   it('must fit: armor of the type, an engine of the rating and tons', () => {
@@ -462,7 +504,7 @@ describe('parts from stores', () => {
       ...(unitTonnage !== undefined && { unitTonnage }),
     });
     const fromStores = fitHand(hand(50));
-    expect(fromStores).toMatchObject([{ partId: 'hand-actuator' }]);
+    expect(fromStores).toMatchObject([{ partId: 'hand-actuator-50-tons' }]);
     // The lot of that weight is the one taken.
     const other = { ...hand(55), inventoryId: 'heavier' };
     expect(takeFromStores([other, hand(50)], fromStores)).toEqual({
@@ -528,3 +570,29 @@ describe('parts from stores', () => {
     ).toEqual([]);
   });
 });
+
+// AmmoType.java:6649-6671: a half bin is 100 rounds for 500 C-bills, a full
+// one 200 for 1,000.
+it.each([
+  ['machine-gun-ammo-half', 0.5, 100, 500],
+  ['mg-ammo', 1, 200, 1_000],
+] as const)(
+  'buys the rounds of %s as the shop sells them',
+  (id, weight, rounds, price) => {
+    const bin = mount(id, 'Machine Gun Ammo', RIGHT_TORSO, 1, {
+      category: EquipmentCategory.AMMUNITION,
+      weight,
+    });
+    const work = refitWork(base, { ...base, equipment: [left, right, bin] });
+    const { stock } = work.parts[0]!;
+    expect(stock?.quantity).toBe(rounds);
+    expect(cost(work)).toBe(price);
+    expect(
+      orderedPartPrice(
+        createDefaultCampaignOptions(),
+        `ammo-stores-0-${id}`,
+        rounds,
+      ),
+    ).toBe(price);
+  },
+);

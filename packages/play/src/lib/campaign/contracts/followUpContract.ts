@@ -163,6 +163,7 @@ export function offerFollowUp<T extends ICampaign>(
     campaign: {
       ...campaign,
       contractMarket: {
+        ...market,
         offers: [offer, ...(market?.offers ?? [])],
         declinedOfferIds: market?.declinedOfferIds ?? [],
       },

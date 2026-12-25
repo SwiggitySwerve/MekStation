@@ -59,7 +59,8 @@ import { RefitClass } from '@/types/campaign/Refit';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
-import { addAcquisitionRequest, takeLoan } from '../campaignCommandActions';
+import { addAcquisitionRequest } from '../campaignCommandActions';
+import { takeLoan } from '../loanActions';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { resetCampaignStore, useCampaignStore } from '../useCampaignStore';
@@ -257,7 +258,9 @@ function makeContractMission(status = MissionStatus.ACTIVE): IContract {
 /** Seed a campaign through the real store and return its id. */
 function seedCampaign(): string {
   const store = useCampaignStore();
-  return store.getState().createCampaign('Round Trip Co', 'mercenary');
+  return store
+    .getState()
+    .createCampaign('Round Trip Co', 'mercenary', { loanLimits: false });
 }
 
 /** Read the live campaign with command-extension fields visible. */

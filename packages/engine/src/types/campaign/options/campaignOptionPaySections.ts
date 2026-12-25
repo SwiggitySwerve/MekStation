@@ -68,6 +68,7 @@ export const PAY_SECTIONS: readonly IOptionSection[] = [
       { key: 'payForTransport' },
       { key: 'useLoanSystem' },
       { key: 'defaultLoanRate', ...on.lends },
+      { key: 'loanLimits', whenAbsent: false, ...on.lends },
       { key: 'useShareSystem', whenAbsent: false },
       { key: 'sharesPercent', ...on.shares },
       { key: 'sharesForAll', ...on.shares },
