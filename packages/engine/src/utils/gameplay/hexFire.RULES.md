@@ -5,12 +5,12 @@ The optional rule Starting Fires (`tacops_start_fire`, off by default,
 does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
 `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 
-- Woods, standing buildings, planted fields and heavy industrial hexes burn
-  (`Hex.java:706-710`). Only woods and buildings can be lit on purpose
+- Woods, jungle, standing buildings, planted fields and heavy industrial hexes
+  burn (`Hex.java:706-710`). Only woods, jungle and buildings can be lit on purpose
   (`ComputeToHitIsImpossible.java:1547-1560`).
 - A hit meant to light a hex does it no damage and rolls 2d6: flamer 4, PPC and
   laser 7, other weapons 9; plasma and infernos always do
-  (`WeaponType.java:898-917`). Building, snow and weather change the number
+  (`WeaponType.java:898-917`). Building, jungle (+1), snow and weather change the number
   (`TWGameManager.java:11980-11998`, `PlanetaryConditions.java:457-490`).
 - Of the arms of infantry and battle armor only a few light anything
   (`infantry/ignition.ts`).

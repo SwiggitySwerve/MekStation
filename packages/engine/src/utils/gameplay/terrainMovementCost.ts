@@ -18,6 +18,7 @@ import type { IHex, IHexTerrain, MovementTravelMode } from '@/types/gameplay';
 import { TERRAIN_LAYER_ORDER } from '@/constants/terrain';
 import { TerrainType } from '@/types/gameplay';
 import { TERRAIN_PROPERTIES } from '@/types/gameplay/TerrainTypes';
+import { foliageLevel } from '@/utils/gameplay/foliage';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 /** Set of valid `TerrainType` string values, used to narrow a raw `IHex.terrain`. */
@@ -78,6 +79,9 @@ export function getTerrainFeatureMovementCostModifier(
     case TerrainType.Rough:
       // MegaMek Terrain.movementCost ROUGH: level 2 ("ultra rough") costs 2.
       return feature.level >= 2 && base > 0 ? base + 1 : base;
+    case TerrainType.Jungle:
+      // MegaMek Terrain.movementCost JUNGLE: its level plus 1.
+      return base > 0 ? base - 1 + foliageLevel(feature) : base;
     case TerrainType.Rubble:
       // MegaMek Terrain.movementCost RUBBLE: level 6 ("ultra rubble") costs 2.
       return feature.level >= 6 && base > 0 ? base + 1 : base;

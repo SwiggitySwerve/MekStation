@@ -54,6 +54,7 @@ export interface IFlight {
 const VTOL_CANNOT_LAND: readonly TerrainType[] = [
   TerrainType.LightWoods,
   TerrainType.HeavyWoods,
+  TerrainType.Jungle,
   TerrainType.Mud,
   TerrainType.Rubble,
   TerrainType.Water,
@@ -62,6 +63,7 @@ const VTOL_CANNOT_LAND: readonly TerrainType[] = [
 const WIGE_CANNOT_LAND: readonly TerrainType[] = [
   TerrainType.LightWoods,
   TerrainType.HeavyWoods,
+  TerrainType.Jungle,
   TerrainType.HeavyIndustrial,
   TerrainType.Mud,
   TerrainType.PlantedField,

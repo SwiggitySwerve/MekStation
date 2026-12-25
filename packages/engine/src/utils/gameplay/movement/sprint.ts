@@ -98,6 +98,7 @@ export function planSprintBoosterPSRs(options: {
   });
   const ground = terrainPilotingModifier(
     terrainFeaturesFromTag(terrainAt(options.grid, options.destination)),
+    unit.abilities,
   );
   const roll = (
     due: boolean,

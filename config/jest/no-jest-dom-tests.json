@@ -1614,6 +1614,7 @@
   "packages/engine/src/utils/gameplay/__tests__/indirectFireSpotterParity.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/integrateDamagePipeline.integration.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/integrateDamagePipeline.smoke.test.ts",
+  "packages/engine/src/utils/gameplay/__tests__/jungle.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/landedDropShipDisplacement.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/lineOfSight.groundedDropShip.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/lineOfSight.occupied.test.ts",
