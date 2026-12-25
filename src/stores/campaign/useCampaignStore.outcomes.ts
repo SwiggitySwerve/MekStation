@@ -1,6 +1,5 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { reconcileCoopOutcomeForCampaign } from '@/lib/campaign/coop/reconcileCoopOutcome';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { isStorageFull } from '@/stores/utils/clientSafeStorage';
@@ -16,7 +15,6 @@ import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { lacksStoredResult, toastResultNotStored } from './campaignStorageFull';
 import { announceAwardGrants } from './useAwardNoticeStore';
-import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { emitPendingOutcomeAddedEvent } from './useCampaignStore.persistence';
 
 type GetCampaignStore = () => CampaignStore;
@@ -42,9 +40,8 @@ export function isCampaignLinkedOutcome(outcome: ICombatOutcome): boolean {
 /**
  * Queue a battle result for the next day. When it does not fit in the browser
  * storage it is queued in this page only: the player is told and the call
- * throws, so the battle keeps its result and offers it again. A co-op host
- * shares the battle all the same: a later write may store it unnoticed, and the
- * server takes each battle once (CampaignMatchHostOutcomeInbox).
+ * throws, so the battle keeps its result and offers it again. The other players
+ * of a co-op campaign get the battle's salvage with the save that counts it.
  */
 export function enqueueCampaignOutcome(
   get: GetCampaignStore,
@@ -73,30 +70,7 @@ export function enqueueCampaignOutcome(
     refused = error;
   }
   emitPendingOutcomeAddedEvent(campaign, outcome, nextPending.length);
-  // D-4 remediation (2026-06-09 audit): a co-op HOST campaign reconciles
-  // the battle's campaign-facing consequences (salvage, roster changes)
-  // into the shared CO1 event log the moment the outcome lands. The
-  // guards above stop a repeat in this page, the server one after a reload.
-  // Fire-and-forget: the gate never throws, and it
-  // resolves null for single-player campaigns, guest mirrors, or when no
-  // live CampaignMatchHost is registered for this campaign.
-  void reconcileCoopOutcomeForCampaign(
-    campaign,
-    outcome,
-    buildRosterDesignations(),
-  );
   if (refused) throw refused;
-}
-
-/**
- * Unit id -> display name lookup for the reconciliation's
- * `RosterUnitChanged` events. Read off the roster store (the campaign's
- * unit-name source of truth); `deriveCoopBattleConsequences` falls back
- * to the raw unit id for any unit missing here.
- */
-function buildRosterDesignations(): Record<string, string> {
-  const units = useCampaignRosterStore.getState().units;
-  return Object.fromEntries(units.map((u) => [u.unitId, u.unitName]));
 }
 
 export function markCampaignBattleReviewed(

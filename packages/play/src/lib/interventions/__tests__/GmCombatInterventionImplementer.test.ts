@@ -509,6 +509,35 @@ describe('GM combat intervention implementer', () => {
     );
   });
 
+  it('previews and applies equipment that works again', () => {
+    const result = approveCommand(
+      makeCommand(
+        payload(
+          {
+            family: 'equipment-restore',
+            unitId: 'atlas-1',
+            hitSequence: 12,
+            location: 'left_arm',
+            componentName: 'Medium Laser',
+            componentDamage: { weaponsDestroyed: ['ac-20-1'] },
+            gear: { destroyedEquipment: ['ECM'] },
+            slots: [{ location: 'left_arm', slotIndex: 5 }],
+          },
+          'Medium Laser, Left Arm: hit taken back',
+        ),
+      ),
+    );
+    expect(result.state.units['atlas-1']).toMatchObject({
+      componentDamage: { weaponsDestroyed: ['ac-20-1'], engineHits: 0 },
+      destroyedEquipment: ['ECM'],
+    });
+    const seen = projectInterventionRecordForPlayer(result.record);
+    expect(seen.publicEffect.summary).toBe(
+      'Medium Laser, Left Arm: hit taken back',
+    );
+    expect(JSON.stringify(seen)).not.toContain('Hidden GM');
+  });
+
   it('previews and applies objective marker state corrections', () => {
     const result = approveCommand(
       makeCommand(

@@ -4,6 +4,7 @@
  * launches, reloads in mid-launch and resumes it, the guest takes the first turn, the host concedes from there, and
  * the battle counts on the campaign both of them see. The host then corrects it
  * after a second battle, which is lost, and the next launch is a new battle.
+ * At the end the host corrects the date and the money while the guest looks on.
  */
 import { expect, test, type Page } from '@playwright/test';
 
@@ -97,6 +98,10 @@ async function correctRecordsBeforeGuest(
     await host.getByTestId('gm-ledger-reason').fill(reason);
     await host.getByTestId('gm-ledger-preview-btn').click();
     await host.getByTestId('gm-ledger-approve-btn').click();
+    // A refusal shows its reason here.
+    await expect(host.getByTestId('gm-ledger-control-plane')).toContainText(
+      'Approved and applied to campaign state.',
+    );
   };
   await type.selectOption('time');
   await host.getByTestId('gm-ledger-days').fill('31');
@@ -183,12 +188,19 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
         'The enemy gave up first.',
       );
     await expect(panel.getByRole('alert')).toHaveCount(0);
-    await correctRecordsBeforeGuest(host, guest, campaignId);
 
     await host.goto(missionsPath);
     await expect(host.getByText('1 / 0')).toBeVisible();
     expect(await fight()).not.toBe(lost);
-    await expect(host.getByTestId('concede-button')).toBeVisible();
+
+    // Last: a month of maintenance can break a 'Mech, which then stays home.
+    await concede(host);
+    await expect(host.getByText('Opponent wins')).toBeVisible();
+    // A correction made while the battle is still being counted is refused.
+    await guest.goto(`/gameplay/campaigns/${campaignId}`);
+    await expect(guest.getByText(/^2 \/ \d+ battles fought/)).toBeVisible();
+    await Promise.all([host, guest].map((page) => page.goto(ledger)));
+    await correctRecordsBeforeGuest(host, guest, campaignId);
   } finally {
     await Promise.all([host.context().close(), guest.context().close()]);
   }

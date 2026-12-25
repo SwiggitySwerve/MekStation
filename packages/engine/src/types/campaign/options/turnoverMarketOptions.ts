@@ -129,6 +129,15 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.useHRStrain,
   },
+  useFactionModifiers: {
+    key: 'useFactionModifiers',
+    group: OptionGroupId.Turnover,
+    label: 'Faction Reasons',
+    description:
+      'Where people come from, a war with their faction, and life in a pirate band change how many leave.',
+    type: 'boolean',
+    defaultValue: defaults.useFactionModifiers,
+  },
   trackFactionStanding: {
     key: 'trackFactionStanding',
     group: OptionGroupId.FactionStanding,

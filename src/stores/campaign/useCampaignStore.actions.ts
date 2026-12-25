@@ -31,6 +31,7 @@ import {
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
 import {
+  CAMPAIGN_BLOCKED,
   hasUnsettledCampaignPersistence,
   useCampaignPersistenceStore,
   type CampaignPersistenceSaveResult,
@@ -51,7 +52,11 @@ function commitResultFromPersistence(
       committed: false,
       reason: result.errorMessage,
       ...(result.refusal
-        ? { recoverable: true, refusalCode: result.refusal.code }
+        ? {
+            // The player can do nothing that lets a blocked campaign save.
+            recoverable: result.refusal.code !== CAMPAIGN_BLOCKED,
+            refusalCode: result.refusal.code,
+          }
         : {}),
     };
   }

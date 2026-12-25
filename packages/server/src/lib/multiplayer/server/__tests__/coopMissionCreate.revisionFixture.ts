@@ -24,6 +24,7 @@ import {
 } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { toughnessScore } from '@/lib/campaign/personnel/toughness';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { _resetDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import handler from '@/pages/api/multiplayer/matches';
@@ -81,6 +82,8 @@ export interface IRosterSeed {
   readonly sourceVersion?: number;
   /** The pilot's campaign fatigue; any value turns the option on. */
   readonly fatigue?: number;
+  /** The pilot's Toughness score; any value turns the option on. */
+  readonly toughness?: number;
   /** The pilot is a recruit with this offer data and no record yet. */
   readonly recruit?: IPilotSkills & {
     readonly abilityIds?: readonly string[];
@@ -125,12 +128,27 @@ async function seedCampaign(
   host: readonly IRosterSeed[],
   guest: readonly IRosterSeed[],
 ): Promise<ICampaignAuthoritativeState> {
-  const base = buildPopulatedCampaign();
+  const populated = buildPopulatedCampaign();
+  const tough = [...host, ...guest].filter((u) => u.toughness !== undefined);
+  const base = {
+    ...populated,
+    id: campaignId,
+    options: { ...populated.options, useToughness: tough.length > 0 },
+  };
+  // The score comes from the campaign's seed, so look for a seed that gives it.
+  const seed = Array.from({ length: 5000 }, (_, rngSeed) => rngSeed).find(
+    (rngSeed) =>
+      tough.every(
+        ({ unitId, toughness }) =>
+          toughnessScore({ ...base, rngSeed }, `pilot-${unitId}`) === toughness,
+      ),
+  );
+  assert.ok(seed !== undefined);
   const template = Array.from(base.forces.values())[0];
   assert.ok(template);
   const campaign = {
     ...base,
-    id: campaignId,
+    ...(tough.length > 0 && { rngSeed: seed }),
     options: {
       ...base.options,
       useFatigue: [...host, ...guest].some((u) => u.fatigue !== undefined),

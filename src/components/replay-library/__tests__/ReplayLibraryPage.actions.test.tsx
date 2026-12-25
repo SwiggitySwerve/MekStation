@@ -95,6 +95,8 @@ it('names both players and the winner, never Victory or Defeat', async () => {
   expect(row).toHaveTextContent('Bob wins');
   expect(row).toHaveTextContent('Multiplayer');
   expect(row).not.toHaveTextContent(/victory|defeat/i);
+  expect(row.querySelectorAll('[data-icon-name="trophy"]')).toHaveLength(1);
+  expect(row.querySelector('[data-icon-name="players"]')).not.toBeNull();
 });
 
 it('deletes a replay after the question', async () => {

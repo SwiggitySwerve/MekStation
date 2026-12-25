@@ -3,7 +3,6 @@
  * a recorded state or report; nothing here decides a game rule.
  */
 import type { IGameState, IGameUnit, IUnitGameState } from '@/types/gameplay';
-import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { GameSide } from '@/types/gameplay';
@@ -20,11 +19,6 @@ import {
   type SoloUnitIdentity,
 } from '../soloUnitDisplay';
 import { UNIT_STATUS_LABEL, unitStatusKind } from './unitStatusWording';
-
-export function winnerLabel(winner: IPostBattleReport['winner']): string {
-  if (winner === 'draw') return 'No Winner';
-  return sideLabel(winner);
-}
 
 export function sideLabel(side: GameSide): string {
   return side === GameSide.Player ? 'Your Force' : 'Opposing Force';

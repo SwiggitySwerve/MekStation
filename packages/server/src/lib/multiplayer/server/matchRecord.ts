@@ -7,7 +7,12 @@
  * use. `DurableMatchStore.record.ts` stores all of it in the row of the event.
  */
 
-import { createHash, createPublicKey, verify } from 'node:crypto';
+import {
+  createHash,
+  createPublicKey,
+  verify,
+  type KeyObject,
+} from 'node:crypto';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
@@ -138,31 +143,59 @@ export function matchEntrySigningBytes(entry: {
   );
 }
 
+/** What `verify` needs for the entry's own signature; throws on a bad key. */
+function signatureCheck(
+  entry: IMatchRecordEntry,
+  headerDigest: string,
+): [null, Buffer, KeyObject, Buffer] | null {
+  if (!entry.signer || !entry.signature || !entry.digest) return null;
+  return [
+    null,
+    matchEntrySigningBytes({
+      headerDigest,
+      sequence: entry.sequence,
+      digest: entry.digest,
+      stateDigest: entry.stateDigest,
+    }),
+    createPublicKey({
+      key: Buffer.from(entry.signer, 'base64'),
+      format: 'der',
+      type: 'spki',
+    }),
+    Buffer.from(entry.signature, 'base64'),
+  ];
+}
+
 function signatureFits(
   entry: IMatchRecordEntry,
   headerDigest: string,
 ): boolean {
-  if (!entry.signer || !entry.signature || !entry.digest) return false;
   try {
-    return verify(
-      null,
-      matchEntrySigningBytes({
-        headerDigest,
-        sequence: entry.sequence,
-        digest: entry.digest,
-        stateDigest: entry.stateDigest,
-      }),
-      createPublicKey({
-        key: Buffer.from(entry.signer, 'base64'),
-        format: 'der',
-        type: 'spki',
-      }),
-      Buffer.from(entry.signature, 'base64'),
-    );
+    const check = signatureCheck(entry, headerDigest);
+    return check !== null && verify(...check);
   } catch {
     // A signer or signature that is not even one.
     return false;
   }
+}
+
+/** The thread pool also reads files: this many hold it up for about 10 ms. */
+const SIGNATURES_AT_ONCE = 200;
+
+/** `signatureFits` on Node's thread pool, so other requests get their turn. */
+function signatureFitsInPool(
+  entry: IMatchRecordEntry,
+  headerDigest: string,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    try {
+      const check = signatureCheck(entry, headerDigest);
+      if (check === null) resolve(false);
+      else verify(...check, (error, fits) => resolve(!error && fits));
+    } catch {
+      resolve(false);
+    }
+  });
 }
 
 /**
@@ -227,6 +260,33 @@ export function findBrokenEntry(
   return forged
     ? broken('signature', forged.sequence, 'does not fit its signature')
     : null;
+}
+
+/**
+ * True when `findBrokenEntry` finds nothing wrong with a whole record. Every
+ * signature is checked, on Node's thread pool.
+ */
+export async function isWholeRecordIntact(
+  entries: readonly IMatchRecordEntry[],
+  headerDigest: string,
+  lastSequence: number,
+): Promise<boolean> {
+  const unsigned = {
+    headerDigest,
+    after: null,
+    lastSequence,
+    signedThrough: lastSequence,
+  };
+  if (findBrokenEntry(entries, unsigned) !== null) return false;
+  for (let from = 0; from < entries.length; from += SIGNATURES_AT_ONCE) {
+    const fits = await Promise.all(
+      entries
+        .slice(from, from + SIGNATURES_AT_ONCE)
+        .map((entry) => signatureFitsInPool(entry, headerDigest)),
+    );
+    if (fits.includes(false)) return false;
+  }
+  return true;
 }
 
 /**

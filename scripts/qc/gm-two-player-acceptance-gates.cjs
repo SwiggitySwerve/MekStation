@@ -41,7 +41,6 @@ const GATED_ABSENT = Object.freeze([
       'E2E-49',
       'E2E-50',
       'E2E-51',
-      'E2E-52',
       'E2E-53',
       'E2E-55',
       'E2E-56',

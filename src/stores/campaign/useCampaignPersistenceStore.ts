@@ -689,6 +689,19 @@ export function readSaveRefusal(body: unknown): ICampaignSaveRefusal | null {
   };
 }
 
+/** The code of a save the server cannot take because of what it stores. */
+export const CAMPAIGN_BLOCKED = 'CAMPAIGN_BLOCKED';
+
+/** Why the server can take no save of this campaign, or null for a conflict. */
+function readBlockedSave(body: unknown): ICampaignSaveRefusal | null {
+  const { kind, reason, error } = body as Partial<
+    Record<'kind' | 'reason' | 'error', unknown>
+  >;
+  return kind === 'blocked' && typeof error === 'string'
+    ? { code: CAMPAIGN_BLOCKED, reason: String(reason), message: error }
+    : null;
+}
+
 /**
  * The stored co-op bearer for the campaign's session as request headers, or
  * none. Read at request time, so a renewed sign-in is used by the next
@@ -756,7 +769,10 @@ async function putLiveCampaign(
     );
   });
   if (response.status === 409) {
-    const { record, conflict } = readConflictBody(await response.json());
+    const body: unknown = await response.json();
+    const blocked = readBlockedSave(body);
+    if (blocked) return { status: 'refused', refusal: blocked };
+    const { record, conflict } = readConflictBody(body);
     // Another window saved this very change first: nothing is left to choose.
     if (record?.body && isSameCampaignContent(envelope.body, record.body)) {
       return { status: 'saved', record };
