@@ -61,6 +61,7 @@ export function createInitialUnitState(
     hasMASC: false,
     hasSupercharger: false,
     ...constructionFacts(unit),
+    ...(unit.airSeal && { airSeal: unit.airSeal }),
     ...(unit.crewFatigue && { crewFatigue: unit.crewFatigue }),
     motionType: unit.motionType,
     armsFlipped: unit.armsFlipped,
