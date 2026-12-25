@@ -1,6 +1,7 @@
 /**
- * What the computer does with the orders a player has: rates of fire, cluster
- * rounds, RISC pulse mode, a jammed Rotary, a vibroblade and a dodge.
+ * What the computer does with the orders a player has: rates of fire, RISC
+ * pulse mode, a jammed Rotary, a vibroblade and a dodge. Its choice of rounds
+ * is in computerRoundsByTarget.scenario.test.ts.
  */
 import type {
   IAttackDeclaredPayload,
@@ -26,7 +27,6 @@ const SENTINEL = `${MEKS}/2-star-league/advanced/Sentinel STN-3L`;
 const ARGUS = `${MEKS}/4-clan-invasion/advanced/Argus AGS-4D`;
 /** Two medium lasers beside its Rotary AC/5. */
 const CENTURION = `${MEKS}/4-clan-invasion/advanced/Centurion CN9-D5`;
-const CATAPHRACT = `${MEKS}/4-clan-invasion/advanced/Cataphract CTF-3D`;
 const TEMPLAR = `${MEKS}/6-dark-age/standard/Templar TLR1-ORISC`;
 /** 70 tons, large vibroblade in the right arm. */
 const HACHIWARA = `${MEKS}/4-clan-invasion/standard/Hachiwara HCA-3T`;
@@ -77,11 +77,9 @@ function chosenModes(
 }
 
 describe('the computer', () => {
-  it('fires bursts, and slugs close by but cluster rounds far away', () => {
+  it('fires bursts', () => {
     expect(chosenModes(SENTINEL, 4, /ultra/i)).toEqual(['Burst2']);
     expect(chosenModes(ARGUS, 4, /rotary/i)).toEqual(['Burst6']);
-    expect(chosenModes(CATAPHRACT, 4, /lb/i)).toEqual(['Direct']);
-    expect(chosenModes(CATAPHRACT, 10, /lb/i)).toEqual(['Cluster']);
   });
 
   it('pulses a RISC laser for a hard shot only', () => {

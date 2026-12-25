@@ -13,7 +13,6 @@ import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInter
 
 import { GameEventType, RangeBracket } from '@/types/gameplay';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
-import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { applyEnvironmentalConditionsToAttackDeclaredPayload } from '@/utils/gameplay/combatProjection.conditions';
 import { resolveSessionCombatLineOfSightContext } from '@/utils/gameplay/combatProjection.los';
 import { combatStateWithRosterUnitTypes } from '@/utils/gameplay/combatProjection.state';
@@ -67,19 +66,6 @@ function pilotSpasByUnitIdFromState(
     if (spas) pilotSpasByUnitId[unitId] = spas;
   }
   return pilotSpasByUnitId;
-}
-
-/**
- * The committed attack projection for the engine's attack input. Its one
- * owner is `projectCommittedAttack`, which the solo battle board's weapon
- * forecast also reads.
- */
-export function deriveCommittedAttackProjection(params: {
-  readonly input: IApplyAttackInput;
-  readonly weaponAttacks: readonly IWeaponAttack[];
-  readonly targetHex: IHexCoordinate;
-}): ICombatRangeHex | undefined {
-  return projectCommittedAttack(params);
 }
 
 function preResolutionFromProjection(

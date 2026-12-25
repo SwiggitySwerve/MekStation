@@ -32,7 +32,8 @@ export function turretTurnPayload(
 
 /**
  * Turn a turret to any of the six facings before firing. The hull does not
- * move. The current turn's log owns a main turret's pivot.
+ * move. The current turn's log owns a main turret's pivot. Only a battle that
+ * takes its turns one by one waits for the unit's own.
  */
 export function pivotVehicleTurret(
   session: IGameSession,
@@ -40,7 +41,7 @@ export function pivotVehicleTurret(
   facing: Facing,
   turret: VehicleTurret = 'main',
 ): IGameSession {
-  const { phase, status, turn, units } = session.currentState;
+  const { phase, sequencedTurns, status, turn, units } = session.currentState;
   const unit = units[unitId];
   if (
     phase !== GamePhase.WeaponAttack ||
@@ -50,7 +51,7 @@ export function pivotVehicleTurret(
     !turretMayTurn(unit, turret, session.events, turn) ||
     turretFacingOf(unit, turret) === facing ||
     isActivationComplete(unit) ||
-    getActivePhaseUnitId(session) !== unitId ||
+    (sequencedTurns && getActivePhaseUnitId(session) !== unitId) ||
     primaryTargetThisTurn(session, unitId) !== undefined
   )
     return session;

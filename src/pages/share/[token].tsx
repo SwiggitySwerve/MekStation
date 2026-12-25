@@ -12,7 +12,6 @@ import { useEffect, useState, useCallback } from 'react';
 import type { IShareLink } from '@/types/vault';
 
 import {
-  Badge,
   Button,
   Card,
   LoadingState,
@@ -21,7 +20,6 @@ import {
   StatRow,
 } from '@/components/ui';
 import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
-import { getLevelVariant } from '@/pages-modules/share/helpers';
 
 // =============================================================================
 // Types
@@ -117,22 +115,6 @@ function formatScope(link: IShareLink): string {
   }
 }
 
-/**
- * Format permission level for display
- */
-function formatLevel(level: string): string {
-  switch (level) {
-    case 'read':
-      return 'View & Copy';
-    case 'write':
-      return 'View, Copy & Edit';
-    case 'admin':
-      return 'Full Access';
-    default:
-      return level;
-  }
-}
-
 // =============================================================================
 // Component
 // =============================================================================
@@ -220,14 +202,6 @@ export default function ShareLinkPage(): React.JSX.Element {
           <Card variant="dark" className="mb-4">
             <StatList>
               <StatRow label="Scope" value={formatScope(link)} mono={false} />
-              <StatRow
-                label="Permission"
-                value={
-                  <Badge variant={getLevelVariant(link.level)} size="sm">
-                    {formatLevel(link.level)}
-                  </Badge>
-                }
-              />
               {link.label && (
                 <StatRow label="Label" value={link.label} mono={false} />
               )}

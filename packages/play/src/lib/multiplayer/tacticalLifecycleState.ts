@@ -14,7 +14,9 @@ import {
   GameEventType,
   GamePhase,
   type GameSide,
+  type IMovementInterruptedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { leavesMpToUse } from '@/utils/gameplay/gameState/movementInterrupted';
 import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
 import { itemAt } from '@/utils/indexed';
 
@@ -219,22 +221,22 @@ export function deriveTacticalWireFacts(
 }
 
 /**
- * Whether a fall ended this order and no lock followed: the unit still has MP
- * and waits for its next order. A failed stand-up is such a fall.
+ * Whether this order was cut short and no lock followed: the unit still has MP
+ * and waits for its next order. A failed stand-up is a fall.
  */
 function mayMoveOn(
   events: readonly ITacticalLifecycleWireEvent[],
   order: ITacticalLifecycleWireEvent,
 ): boolean {
-  const fell =
+  const cutShort =
     order.type === GameEventType.MovementInterrupted
-      ? stringField(order.payload, 'cause') === 'fall'
+      ? leavesMpToUse((order.payload as IMovementInterruptedPayload).cause)
       : order.type === GameEventType.MovementDeclared &&
         typeof order.payload === 'object' &&
         order.payload !== null &&
         Reflect.get(order.payload, 'standUpSucceeded') === false;
   return (
-    fell &&
+    cutShort &&
     !events.some(
       (event) =>
         event.type === GameEventType.MovementLocked &&

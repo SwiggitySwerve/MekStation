@@ -69,7 +69,7 @@ export function mountMekWeapons(
         artemisLinksInSlots(slots, location, mounted),
       ),
     ),
-    weaponIdsBySlot(mounted, criticalSlots),
+    () => weaponIdsBySlot(mounted, criticalSlots),
   );
 }
 

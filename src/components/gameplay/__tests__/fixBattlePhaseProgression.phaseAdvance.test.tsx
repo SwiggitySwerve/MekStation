@@ -305,7 +305,7 @@ function boardPass(): HTMLElement {
   const host = screen.getByTestId('compact-pass');
   expect(host).toBeVisible();
   expect(screen.getByTestId('hex-map-container')).toContainElement(host);
-  return within(host).getByRole('button', { name: 'Pass activation' });
+  return within(host).getByRole('button', { name: 'Pass Activation' });
 }
 
 /** Keep the shooting fixture two hexes apart to avoid the early melee window. */
@@ -520,7 +520,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       expect(pass).toBeEnabled();
       expect(pass).toHaveTextContent(/^Pass$/);
       expect(
-        screen.getAllByRole('button', { name: 'Pass activation' }),
+        screen.getAllByRole('button', { name: 'Pass Activation' }),
       ).toEqual([pass]);
       expect(screen.getByTestId('compact-orders')).toBeVisible();
       expect(screen.queryByTestId('sp-advance-phase-button')).toBeNull();
@@ -633,7 +633,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           expect(panel).toHaveAttribute('data-battle-panel', 'orders');
           expect(explanation()).toBeVisible();
           expect(screen.queryByTestId('compact-pass')).toBeNull();
-          pass = within(panel).getByRole('button', { name: 'Pass activation' });
+          pass = within(panel).getByRole('button', { name: 'Pass Activation' });
         } else {
           expect(screen.getByTestId('compact-pass')).toHaveTextContent(
             /Evading/,
@@ -641,7 +641,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
           pass = boardPass();
         }
         expect(
-          screen.getAllByRole('button', { name: 'Pass activation' }),
+          screen.getAllByRole('button', { name: 'Pass Activation' }),
         ).toEqual([pass]);
         expect(pass).toBeEnabled();
         // No wheel, composer, melee plan or modal is offered to an evader.
@@ -692,7 +692,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         // would let a miss on the torso controls throw the shot away.
         expect(screen.getByRole('button', { name: 'Hold Fire' })).toBeEnabled();
         expect(
-          screen.queryByRole('button', { name: 'Pass activation' }),
+          screen.queryByRole('button', { name: 'Pass Activation' }),
         ).toBeNull();
 
         fireEvent.click(screen.getByTestId('weapon-wheel-grip'));
@@ -726,7 +726,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         ).toBeEnabled();
         expect(
           screen.queryByRole('button', {
-            name: /^(Hold Fire|Pass activation)$/,
+            name: /^(Hold Fire|Pass Activation)$/,
           }),
         ).toBeNull();
         expect(screen.queryByRole('dialog')).toBeNull();

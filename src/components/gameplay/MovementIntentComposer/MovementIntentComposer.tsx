@@ -110,6 +110,12 @@ const USED_BEFORE_SIDESLIP_ROW = {
   label: 'Used Before Sideslip',
 } as const;
 
+/** A unit still up after a mine: the MP its move had used. */
+const USED_BEFORE_MINE_ROW = {
+  id: 'used-before-mine',
+  label: 'Used Over The Mine',
+} as const;
+
 const IMPLICIT_STAND_UP_ROW = {
   id: 'implicit-stand-up',
   label: 'Stand Up',
@@ -245,9 +251,11 @@ export function MovementIntentComposer({
         ? IMPLICIT_STAND_UP_ROW
         : !unit?.movingOnAfterFall
           ? undefined
-          : unit.combatState?.kind === 'vehicle'
-            ? USED_BEFORE_SIDESLIP_ROW
-            : USED_BEFORE_FALL_ROW;
+          : unit.movingOnAfterFall.mine
+            ? USED_BEFORE_MINE_ROW
+            : unit.combatState?.kind === 'vehicle'
+              ? USED_BEFORE_SIDESLIP_ROW
+              : USED_BEFORE_FALL_ROW;
 
   const ledgerRows = useMemo(
     () =>

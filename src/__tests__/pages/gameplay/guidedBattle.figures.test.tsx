@@ -27,8 +27,8 @@ it('loads only the cast, cancels old subscriptions and keeps the board usable wi
   await waitFor(() => expect(assets()).toEqual(duel));
   expect(board.querySelectorAll('[data-tactical-marker]')).toHaveLength(2);
   const first = load.mock.calls.slice();
-  fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
-  fireEvent.change(screen.getByRole('slider', { name: 'Step progress' }), {
+  fireEvent.click(screen.getByRole('button', { name: 'Next Step' }));
+  fireEvent.change(screen.getByRole('slider', { name: 'Step Progress' }), {
     target: { value: '0' },
   });
   expect(assets()).toEqual(duel);

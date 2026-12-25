@@ -71,7 +71,7 @@ export function buildGmCombatProjectedEffect(
   if (!unit) {
     return {
       code: 'combat-unit-not-found',
-      reason: `Combat unit "${correction.unitId}" was not found.`,
+      reason: 'This unit is not in this battle.',
       affectedRefs: [unitRef(correction.unitId)],
     };
   }
@@ -104,8 +104,7 @@ function buildRepositionFacingEffect(
   ) {
     return {
       code: 'combat-reposition-facing-empty',
-      reason:
-        'Reposition/facing correction requires a position, facing, or secondary facing value.',
+      reason: 'Enter a hex or a facing.',
       affectedRefs: [unitRef(unit.id)],
     };
   }
@@ -161,8 +160,7 @@ function buildDamageCriticalEffect(
   ) {
     return {
       code: 'combat-damage-critical-empty',
-      reason:
-        'Damage/critical correction requires armor, structure, component damage, destroyed location, or destroyed equipment detail.',
+      reason: 'Enter the armor or structure of a location.',
       affectedRefs: [unitRef(unit.id)],
     };
   }
@@ -234,7 +232,7 @@ function buildHeatAmmoEffect(
   ) {
     return {
       code: 'combat-heat-ammo-empty',
-      reason: 'Heat/ammo correction requires heat, ammo, or ammo state detail.',
+      reason: 'Enter the heat or the rounds of an ammunition bin.',
       affectedRefs: [unitRef(unit.id)],
     };
   }
@@ -289,8 +287,7 @@ function buildTurnOrderEffect(
   ) {
     return {
       code: 'combat-turn-order-empty',
-      reason:
-        'Turn-order correction requires phase, initiative, activation, initiative order, or active-unit detail.',
+      reason: 'Choose who won initiative or who moves first.',
       affectedRefs: [gameFieldRef(state.gameId, 'turn-order')],
     };
   }
@@ -301,7 +298,7 @@ function buildTurnOrderEffect(
   if (unknownOrderUnit) {
     return {
       code: 'combat-initiative-unit-not-found',
-      reason: `Initiative order references unknown unit "${unknownOrderUnit}".`,
+      reason: 'The initiative order names a unit that is not in this battle.',
       affectedRefs: [unitRef(unknownOrderUnit)],
     };
   }
@@ -309,7 +306,7 @@ function buildTurnOrderEffect(
   if (correction.activeUnitId && !state.units[correction.activeUnitId]) {
     return {
       code: 'combat-active-unit-not-found',
-      reason: `Active unit "${correction.activeUnitId}" was not found.`,
+      reason: 'This unit is not in this battle.',
       affectedRefs: [unitRef(correction.activeUnitId)],
     };
   }
@@ -412,7 +409,7 @@ function buildAttackResolutionEffect(
   if (!state.units[correction.attackerId]) {
     return {
       code: 'combat-attack-attacker-not-found',
-      reason: `Attack-resolution correction references unknown attacker "${correction.attackerId}".`,
+      reason: 'The attacker is not in this battle.',
       affectedRefs: [unitRef(correction.attackerId)],
     };
   }
@@ -420,7 +417,7 @@ function buildAttackResolutionEffect(
   if (!state.units[correction.targetId]) {
     return {
       code: 'combat-attack-target-not-found',
-      reason: `Attack-resolution correction references unknown target "${correction.targetId}".`,
+      reason: 'The target is not in this battle.',
       affectedRefs: [unitRef(correction.targetId)],
     };
   }
@@ -479,8 +476,7 @@ function buildObjectiveStateEffect(
   if (!after) {
     return {
       code: 'combat-objective-marker-not-found',
-      reason:
-        'Objective correction requires an existing marker by objective id or hex key, or a complete replacement marker.',
+      reason: 'This battle has no such objective.',
       affectedRefs: [gameFieldRef(state.gameId, 'objectives')],
     };
   }

@@ -1,5 +1,6 @@
 /**
- * A guest on Forces or Missions has the live link of the other campaign pages:
+ * A guest on Forces, Missions or the GM Ledger has the live link of the other
+ * campaign pages:
  * the page says whether it is in step with the host, and a day the host
  * advances arrives without leaving the page.
  */
@@ -14,6 +15,7 @@ import {
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import ForcesPage from '@/pages/gameplay/campaigns/[id]/forces';
+import GmLedgerPage from '@/pages/gameplay/campaigns/[id]/gm-ledger';
 import MissionsPage from '@/pages/gameplay/campaigns/[id]/missions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
@@ -58,6 +60,39 @@ const hostDay = (day: number, sequence: number): IServerMessage =>
     },
   }) as unknown as IServerMessage;
 
+const guestCopy = () => ({
+  ...createCampaign('Guest Copy', 'mercenary'),
+  id: ID,
+  campaignStartDate: new Date('3025-07-01T00:00:00.000Z'),
+  currentDate: new Date('3025-07-01T00:00:00.000Z'),
+  coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+});
+
+const send = (message: IServerMessage) =>
+  act(async () => listeners.forEach((listener) => listener(message)));
+
+const today = () =>
+  campaignStore().getState().campaign?.currentDate.toISOString().slice(0, 10);
+
+/** Every read from here on waits for its answer: the first day's record. */
+function holdReads(saved: ReturnType<typeof guestCopy>): (() => void)[] {
+  const answers: (() => void)[] = [];
+  jest
+    .mocked(useCampaignPersistenceStore.getState().loadCampaign)
+    .mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          answers.push(() => {
+            campaignStore()
+              .getState()
+              .switchCampaign({ ...saved, factionId: 'Draconis Combine' });
+            resolve(true);
+          }),
+        ),
+    );
+  return answers;
+}
+
 beforeEach(() => {
   listeners.clear();
   resetCampaignStore();
@@ -95,21 +130,10 @@ beforeEach(() => {
 it.each([
   ['Forces', ForcesPage],
   ['Missions', MissionsPage],
+  ['GM Ledger', GmLedgerPage],
 ])('%s follows the day of the host and says so', async (_name, Page) => {
-  campaignStore()
-    .getState()
-    .switchCampaign({
-      ...createCampaign('Guest Copy', 'mercenary'),
-      id: ID,
-      campaignStartDate: new Date('3025-07-01T00:00:00.000Z'),
-      currentDate: new Date('3025-07-01T00:00:00.000Z'),
-      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
-    });
+  campaignStore().getState().switchCampaign(guestCopy());
   render(<Page />);
-  const send = (message: IServerMessage) =>
-    act(async () => listeners.forEach((listener) => listener(message)));
-  const today = () =>
-    campaignStore().getState().campaign?.currentDate.toISOString().slice(0, 10);
 
   await send(hostDay(0, 0));
   expect(screen.getByTestId('campaign-sync-state')).toHaveAttribute(
@@ -138,34 +162,12 @@ it.each([
 ])(
   '%s keeps a day that arrives while the saved campaign is read',
   async (_name, Page) => {
-    const saved = {
-      ...createCampaign('Guest Copy', 'mercenary'),
-      id: ID,
-      campaignStartDate: new Date('3025-07-01T00:00:00.000Z'),
-      currentDate: new Date('3025-07-01T00:00:00.000Z'),
-      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
-    };
+    const saved = guestCopy();
     campaignStore().getState().switchCampaign(saved);
     render(<Page />);
-    const send = (message: IServerMessage) =>
-      act(async () => listeners.forEach((listener) => listener(message)));
     await send(hostDay(0, 0));
 
-    // Every read from here on is answered with the record of the first day.
-    const answers: (() => void)[] = [];
-    jest
-      .mocked(useCampaignPersistenceStore.getState().loadCampaign)
-      .mockImplementation(
-        () =>
-          new Promise((resolve) =>
-            answers.push(() => {
-              campaignStore()
-                .getState()
-                .switchCampaign({ ...saved, factionId: 'Draconis Combine' });
-              resolve(true);
-            }),
-          ),
-      );
+    const answers = holdReads(saved);
     await send({
       kind: 'CampaignForcesChanged',
       matchId: MATCH,
@@ -178,6 +180,39 @@ it.each([
 
     const { campaign } = campaignStore().getState();
     expect(campaign?.factionId).toBe('Draconis Combine');
-    expect(campaign?.currentDate.toISOString().slice(0, 10)).toBe('3025-07-02');
+    expect(today()).toBe('3025-07-02');
   },
 );
+
+it('Missions keeps a day that arrives while a counted battle is read', async () => {
+  let battles: unknown[] = [
+    { matchId: 'b1', missionId: 'm1', state: 'fighting' },
+  ];
+  const realFetch = global.fetch;
+  global.fetch = jest.fn(async (url: string) =>
+    String(url).endsWith('/battles')
+      ? { ok: true, status: 200, json: async () => ({ battles }) }
+      : { ok: false, status: 404, json: async () => ({}) },
+  ) as never;
+  jest.useFakeTimers();
+  try {
+    const saved = guestCopy();
+    campaignStore().getState().switchCampaign(saved);
+    render(<MissionsPage />);
+    await send(hostDay(0, 0));
+    await act(async () => jest.advanceTimersByTimeAsync(50));
+    useCampaignPersistenceStore.setState({ dirty: false });
+    const answers = holdReads(saved);
+
+    battles = [];
+    await act(async () => jest.advanceTimersByTimeAsync(10_050));
+    expect(answers).toHaveLength(1);
+    const asked = answers.splice(0);
+    await send(hostDay(1, 1));
+    await act(async () => asked.forEach((answer) => answer()));
+    expect(today()).toBe('3025-07-02');
+  } finally {
+    jest.useRealTimers();
+    global.fetch = realFetch;
+  }
+});

@@ -5,9 +5,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { expectContentFits, expectTouchTargets } from './compactLayout';
 
 export const logButton = (page: Page): Locator =>
-  page.getByRole('button', { name: /^Battle log, step/ });
+  page.getByRole('button', { name: /^Battle Log, step/ });
 export const optionsButton = (page: Page): Locator =>
-  page.getByRole('button', { name: 'Playback options', exact: true });
+  page.getByRole('button', { name: 'Playback Options', exact: true });
 
 export async function closeTool(page: Page): Promise<void> {
   await page
@@ -149,10 +149,10 @@ export async function expectLandingPair(scope: Locator): Promise<void> {
  * name or an abbreviation into several meaningless fragments. */
 export async function expectDamageFits(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog');
-  const table = dialog.getByRole('table', { name: 'Damage by location' });
+  const table = dialog.getByRole('table', { name: 'Damage by Location' });
   await expect(table).toBeInViewport({ ratio: 1 });
   await expect(
-    page.getByRole('region', { name: 'Current action' }),
+    page.getByRole('region', { name: 'Current Action' }),
   ).toBeHidden();
   const map = page.getByTestId('demo-board');
   const play = page.getByRole('button', { name: 'Play', exact: true });
@@ -161,7 +161,7 @@ export async function expectDamageFits(page: Page): Promise<void> {
     const rect = panel.getBoundingClientRect();
     return [
       ...document.querySelectorAll(
-        '[data-testid=demo-board], [aria-label="Demo playback"]',
+        '[data-testid=demo-board], [aria-label="Demo Playback"]',
       ),
     ].filter((node) => {
       const other = node.getBoundingClientRect();

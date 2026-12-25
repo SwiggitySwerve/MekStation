@@ -93,33 +93,6 @@ export function getLocationsForConfiguration(
 }
 
 /**
- * Get locations for a configuration string (case-insensitive).
- * This is a convenience function for services that receive configuration as a string.
- *
- * @param configString - The configuration as a string (e.g., 'Biped', 'Quad', 'quad')
- * @returns Array of MechLocation values for the configuration
- */
-export function getLocationsForConfigurationString(
-  configString: string,
-): MechLocation[] {
-  // Normalize the string to match enum values
-  const normalized =
-    configString.charAt(0).toUpperCase() + configString.slice(1).toLowerCase();
-
-  // Map common variations
-  const configMap: Record<string, MechConfiguration> = {
-    Biped: MechConfiguration.BIPED,
-    Quad: MechConfiguration.QUAD,
-    Tripod: MechConfiguration.TRIPOD,
-    Lam: MechConfiguration.LAM,
-    Quadvee: MechConfiguration.QUADVEE,
-  };
-
-  const config = configMap[normalized];
-  return config ? getLocationsForConfiguration(config) : BIPED_LOCATIONS;
-}
-
-/**
  * Get locations for a lowercase mech type string.
  * This matches the format used in printing/recordsheet utilities.
  *

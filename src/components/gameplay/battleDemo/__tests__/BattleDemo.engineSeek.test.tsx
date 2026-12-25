@@ -21,7 +21,7 @@ import {
 } from './useDemoPlayback.harness';
 
 function slider(): HTMLElement {
-  return screen.getByRole('slider', { name: 'Step progress' });
+  return screen.getByRole('slider', { name: 'Step Progress' });
 }
 
 /** Seek to an exact slider value, so each side of the boundary is unambiguous. */
@@ -80,7 +80,7 @@ describe('Guided battle engine destruction seek on a rotated board', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Units' }));
     const units = screen.getByRole('tabpanel', { name: 'Units' });
-    const action = screen.getByRole('region', { name: 'Current action' });
+    const action = screen.getByRole('region', { name: 'Current Action' });
 
     const max = Number(slider().getAttribute('max'));
     const boundary = DEMO_IMPACT_PROGRESS * max;

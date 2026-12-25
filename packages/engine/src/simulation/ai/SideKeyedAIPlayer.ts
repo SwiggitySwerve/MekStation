@@ -30,7 +30,7 @@ import type {
   IPhysicalAttackEvent,
   IRetreatEvent,
 } from './IAIPlayer';
-import type { IAIUnitState } from './types';
+import type { IAIUnitState, IWeapon } from './types';
 
 /**
  * Dispatch incoming unit decisions to playerA (for "player-*" units) or
@@ -81,6 +81,18 @@ export class SideKeyedAIPlayer implements IAIPlayer {
     ...args: Parameters<IAIPlayer['playPhysicalAttackPhase']>
   ): IPhysicalAttackEvent | null {
     return this.pick(args[0]).playPhysicalAttackPhase(...args);
+  }
+
+  volleyWorth(
+    ...args: Parameters<NonNullable<IAIPlayer['volleyWorth']>>
+  ): number {
+    return this.pick(args[0]).volleyWorth?.(...args) ?? 0;
+  }
+
+  withinHeat(
+    ...args: Parameters<NonNullable<IAIPlayer['withinHeat']>>
+  ): readonly IWeapon[] {
+    return this.pick(args[0]).withinHeat?.(...args) ?? [];
   }
 
   /**

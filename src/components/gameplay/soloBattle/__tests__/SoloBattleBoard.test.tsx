@@ -590,7 +590,7 @@ describe('SoloBattleBoard', () => {
     expect(
       screen.queryByRole('button', { name: 'Declare Physical Attack' }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Pass activation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pass Activation' }));
     expect(onAction).toHaveBeenCalledTimes(1);
     expect(onAction).toHaveBeenCalledWith({ kind: 'Pass', unitId: playerId });
   });

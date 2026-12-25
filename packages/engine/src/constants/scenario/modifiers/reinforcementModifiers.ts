@@ -1,13 +1,10 @@
+import type { IBattleModifier } from '@/types/scenario';
+
 import { ModifierEffect, ScenarioObjectiveType } from '@/types/scenario';
 
-import { defineBattleModifier } from './modifierDefinition';
-
-export const ENEMY_REINFORCEMENTS = defineBattleModifier({
+export const ENEMY_REINFORCEMENTS: IBattleModifier = {
   id: 'enemy_reinforcements',
   name: 'Enemy Reinforcements',
-  descriptionParts: [
-    'More enemy units, worth a quarter of the enemy force, arrive on turn 4 from the enemy edge.',
-  ],
   effect: ModifierEffect.Negative,
   applicability: {
     weight: 15,
@@ -28,14 +25,13 @@ export const ENEMY_REINFORCEMENTS = defineBattleModifier({
     },
   },
   tags: ['reinforcement', 'enemy', 'difficulty'],
-});
+  description:
+    'More enemy units, worth a quarter of the enemy force, arrive on turn 4 from the enemy edge.',
+};
 
-export const ALLIED_REINFORCEMENTS = defineBattleModifier({
+export const ALLIED_REINFORCEMENTS: IBattleModifier = {
   id: 'allied_reinforcements',
   name: 'Allied Reinforcements',
-  descriptionParts: [
-    'Allied units worth a fifth of your force arrive on turn 5 from your own edge. You command them.',
-  ],
   effect: ModifierEffect.Positive,
   applicability: {
     weight: 10,
@@ -56,4 +52,6 @@ export const ALLIED_REINFORCEMENTS = defineBattleModifier({
     },
   },
   tags: ['reinforcement', 'allied', 'help'],
-});
+  description:
+    'Allied units worth a fifth of your force arrive on turn 5 from your own edge. You command them.',
+};
