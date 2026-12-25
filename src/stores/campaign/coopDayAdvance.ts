@@ -27,11 +27,13 @@ import {
   errorMessage,
   installDays,
   toastNotSaved,
+  type IAppliedDay,
 } from './campaignDayCommit';
 import { computeDays } from './campaignDayCompute';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import { toastDayAlreadyAdvanced } from './hostClockTurn';
+import { dropLostDayAwards, keepLostDayAwards } from './lostDayAwards';
 import { finishOwedDays } from './owedDayCommit';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
@@ -40,7 +42,7 @@ type DaySaveFailure =
   /** The server took nothing; `code` names a typed refusal. */
   | { readonly kind: 'refused'; readonly code?: string }
   /** No answer came, and the record could not be read either. */
-  | { readonly kind: 'unconfirmed' }
+  | { readonly kind: 'unconfirmed'; readonly sent: ICampaign | null }
   /** The record had moved on; the server's copy is live now. */
   | { readonly kind: 'conflict' };
 
@@ -78,19 +80,23 @@ export async function advanceCoopDay(
 
   let failure: DaySaveFailure | undefined;
   let report: { reason: string; restoreFailure: string | null } | undefined;
+  let events: IAppliedDay['events'] = [];
   const snapshot = captureDayAdvanceSnapshot(get, base);
   const saved = await commitDay(
     set,
     get,
     snapshot,
-    () =>
-      installDays(
+    () => {
+      const day = installDays(
         set,
         get,
         computeDays(get, base, snapshot, asked),
         snapshot,
         asked,
-      ),
+      );
+      events = day.events;
+      return day;
+    },
     (reason, restoreFailure) => {
       report = { reason, restoreFailure };
     },
@@ -99,8 +105,14 @@ export async function advanceCoopDay(
         failure = why;
       }),
   );
-  if (!report) return saved;
+  if (!report) {
+    // The day stands and has sent its awards.
+    dropLostDayAwards(campaign.id);
+    return saved;
+  }
   const { reason, restoreFailure } = report;
+  if (failure?.kind === 'unconfirmed' && failure.sent)
+    keepLostDayAwards(failure.sent, snapshot, events);
   if (restoreFailure || !failure) {
     toastNotSaved(get, asked.name, reason, restoreFailure);
     return null;
@@ -145,7 +157,7 @@ async function saveDay(
     return { committed: false, reason: result.reason };
   }
   if (!sent || get().campaign?.id !== sent.id) {
-    failed({ kind: 'unconfirmed' });
+    failed({ kind: 'unconfirmed', sent });
     return result;
   }
   let isRead = false;
@@ -161,9 +173,13 @@ async function saveDay(
   const live = get().campaign;
   if (live?.id === sent.id && live.updatedAt === sent.updatedAt)
     return { committed: true };
-  failed({
-    kind: result.isConflict ? 'conflict' : isRead ? 'refused' : 'unconfirmed',
-  });
+  failed(
+    result.isConflict
+      ? { kind: 'conflict' }
+      : isRead
+        ? { kind: 'refused' }
+        : { kind: 'unconfirmed', sent },
+  );
   return result;
 }
 
