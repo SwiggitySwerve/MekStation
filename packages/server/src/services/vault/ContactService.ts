@@ -94,24 +94,10 @@ export class ContactService {
       };
     }
 
-    // Derive public key prefix from friend code
-    let publicKeyPrefix: string;
-    try {
-      const decoded = decodeFriendCode(friendCode);
-      // Store the decoded prefix as hex for now
-      // In a real P2P scenario, we'd fetch the full public key via discovery
-      publicKeyPrefix = Array.from(decoded)
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    } catch (_err) {
-      return {
-        success: false,
-        error: {
-          message: 'Failed to decode friend code',
-          errorCode: 'INVALID_CODE' as const,
-        },
-      };
-    }
+    // The friend code holds a public key prefix, stored as hex. A full public key would have to come from the peer.
+    const publicKeyPrefix = Buffer.from(decodeFriendCode(friendCode)).toString(
+      'hex',
+    );
 
     // Create the contact
     // Note: displayName defaults to friend code until we get actual info from peer

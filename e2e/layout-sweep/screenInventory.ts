@@ -15,15 +15,10 @@ import { standalonePrimaryEntries } from './screenInventory.standalone-primary';
 import { staticCatalogEntries } from './screenInventory.staticCatalog';
 
 export type {
-  AffordanceDescriptor,
   CheckTarget,
-  ExcludedScreenEntry,
   LayoutCheckKind,
-  PackSeededScreenEntry,
   QuarantineEntry,
   ScreenInventoryEntry,
-  SweptScreenEntry,
-  SweepClass,
   SweepViewportLabel,
 } from './screenInventory.types';
 export { ALL_SWEEP_VIEWPORT_LABELS } from './screenInventory.types';

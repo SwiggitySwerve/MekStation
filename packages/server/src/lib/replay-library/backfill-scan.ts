@@ -7,17 +7,13 @@ import type {
   IReplayManifestEntry,
   ISwarmReplayManifestEntry,
 } from '@/lib/replay-library/types';
-import type {
-  GameEventType,
-  IGameEndedPayload,
-  IGameEvent,
-} from '@/types/gameplay';
+import type { IGameEndedPayload, IGameEvent } from '@/types/gameplay';
 
 import {
   replayTurnCount,
   replayBvTotal,
 } from '@/lib/replay-library/eventMetadata';
-import { GameSide, ReplaySource } from '@/types/gameplay';
+import { GameEventType, GameSide, ReplaySource } from '@/types/gameplay';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import { logger } from '@/utils/logger';
 
@@ -216,10 +212,10 @@ async function streamFileSummary(filePath: string): Promise<IFileSummary> {
     } catch {
       continue;
     }
-    if (!gameCreated && parsed.type === ('game_created' as GameEventType)) {
+    if (!gameCreated && parsed.type === GameEventType.GameCreated) {
       gameCreated = parsed;
     }
-    if (parsed.type === ('game_ended' as GameEventType)) {
+    if (parsed.type === GameEventType.GameEnded) {
       gameEnded = parsed;
     }
     if (typeof parsed === 'object' && !Array.isArray(parsed))

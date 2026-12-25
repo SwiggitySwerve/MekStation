@@ -1,4 +1,7 @@
-import type { IPSRResult } from '@/utils/gameplay/pilotingSkillRolls';
+import type {
+  IPSRBatchResult,
+  IPSRResult,
+} from '@/utils/gameplay/pilotingSkillRolls';
 
 import {
   GameEventType,
@@ -9,8 +12,6 @@ import {
   buildPsrResolvedPayload,
   projectPsrResolutionTarget,
 } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
-
-import type { IRunnerPSRBatchResult } from './psrEdgeRerolls';
 
 import { createGameEvent } from './utils';
 
@@ -43,7 +44,7 @@ export function emitPsrResolvedEvents(options: {
   readonly runtime: IPsrEventRuntime;
   readonly state: IGameState;
   readonly unitId: string;
-  readonly batchResult: IRunnerPSRBatchResult;
+  readonly batchResult: IPSRBatchResult;
 }): void {
   const { batchResult, runtime, state, unitId } = options;
   for (const psrResult of batchResult.results) {

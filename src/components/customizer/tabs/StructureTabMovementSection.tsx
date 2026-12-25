@@ -5,6 +5,7 @@ import { Select } from '@/components/ui/Input';
 import { Stepper } from '@/components/ui/Stepper';
 import { MAX_ENGINE_RATING } from '@/hooks/useMovementCalculations';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import { isHardenedArmor } from '@/utils/construction/mechMovement';
 import {
   JumpJetType,
   JUMP_JET_DEFINITIONS,
@@ -109,6 +110,7 @@ export function StructureTabMovementSection({
   // arithmetic inline.
   const tsmEffectiveWalkMP = getEffectiveWalkMP(walkMP, 9, true);
   const tsmEffectiveRunMP = calculateRunMP(tsmEffectiveWalkMP, armorType);
+  const hardenedNote = isHardenedArmor(armorType) ? ' − 1 hardened armor' : '';
 
   return (
     <div className={`${cs.panel.main} ${STRUCTURE_CARD}`}>
@@ -175,11 +177,11 @@ export function StructureTabMovementSection({
                   className="text-text-theme-primary ml-1.5 cursor-help font-bold"
                   title={
                     enhancement === MovementEnhancementType.MASC
-                      ? `MASC Sprint: Walk ${walkMP} × 2 = ${maxRunMP}`
+                      ? `MASC Sprint: Walk ${walkMP} × 2${hardenedNote} = ${maxRunMP}`
                       : enhancement === MovementEnhancementType.TSM
                         ? `TSM at 9+ heat: effective Walk ${tsmEffectiveWalkMP} (base ${walkMP} + 2 TSM − 1 heat), Run ${tsmEffectiveRunMP}`
                         : enhancement === MovementEnhancementType.SUPERCHARGER
-                          ? `Supercharger Sprint: Walk ${walkMP} × 2 = ${maxRunMP}`
+                          ? `Supercharger Sprint: Walk ${walkMP} × 2${hardenedNote} = ${maxRunMP}`
                           : `Enhanced max: ${maxRunMP}`
                   }
                 >
