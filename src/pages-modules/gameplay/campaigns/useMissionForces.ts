@@ -185,24 +185,25 @@ export function useMissionForces(
                 { forPlayerId },
               ),
             );
+          // A pick the player did not ask for leaves the one that stands.
+          const sendOwnPick = (): void =>
+            transport.sendParticipation(
+              { missionId, ...localPickRef.current },
+              {
+                ...(askedRef.current ? {} : { asDefault: true }),
+                ground: groundRef.current,
+              },
+            );
           sentGroundRef.current = groundRef.current;
-          transport.sendParticipation(
-            { missionId, ...localPickRef.current },
-            {
-              ...(askedRef.current ? {} : { asDefault: true }),
-              ground: groundRef.current,
-            },
-          );
+          sendOwnPick();
           sendAskedForOthers();
-          // The answer to a pick sent before the connection dropped may be lost.
-          // Sent now, it waits and goes out right behind the rejoin.
+          // The answer to a pick sent before the connection dropped may be lost,
+          // and a server that restarted has forgotten the ground. Sent now, it
+          // waits and goes out right behind the rejoin.
           const offReconnecting = transport.onReconnecting?.((dropped) => {
             if (!dropped) return;
-            if (askedRef.current)
-              transport.sendParticipation(
-                { missionId, ...localPickRef.current },
-                { ground: groundRef.current },
-              );
+            if (askedRef.current || groundRef.current !== undefined)
+              sendOwnPick();
             sendAskedForOthers();
           });
           const offFrame = transport.onFrame((message) => {
