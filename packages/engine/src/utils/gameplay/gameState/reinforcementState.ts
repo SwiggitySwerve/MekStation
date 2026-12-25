@@ -88,7 +88,11 @@ export function applyArrivalHexChosen(
   };
 }
 
-/** Puts an arriving unit on the board as it was held. */
+/**
+ * Puts an arriving unit on the board as it was held. With `fromArrival` its
+ * crew's fatigue counts from the next round: MegaMek counts at the start of a
+ * round, and only units on the map (Entity.java:8224).
+ */
 export function applyUnitArrived(
   state: IGameState,
   { unitId, position, facing }: IUnitArrivedPayload,
@@ -97,9 +101,18 @@ export function applyUnitArrived(
   if (!held) return state;
   const { [unitId]: _arrived, ...waiting } = state.reinforcements ?? {};
   const { reinforcements: _held, ...rest } = state;
+  const { crewFatigue } = held.unit;
+  const unit: IUnitGameState = {
+    ...held.unit,
+    ...(crewFatigue?.fromArrival && {
+      crewFatigue: { ...crewFatigue, round: 0 },
+    }),
+    position,
+    facing,
+  };
   return {
     ...rest,
-    units: { ...state.units, [unitId]: { ...held.unit, position, facing } },
+    units: { ...state.units, [unitId]: unit },
     ...(Object.keys(waiting).length > 0 ? { reinforcements: waiting } : {}),
   };
 }

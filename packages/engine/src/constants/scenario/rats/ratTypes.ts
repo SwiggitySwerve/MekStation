@@ -13,6 +13,8 @@ export interface IRATEntry {
   readonly unitType: UnitTypeCategory;
   readonly weight: number;
   readonly introductionYear?: number;
+  /** It dies in vacuum and trace air, as an unsealed IndustrialMech does. */
+  readonly needsAir?: true;
 }
 
 /**

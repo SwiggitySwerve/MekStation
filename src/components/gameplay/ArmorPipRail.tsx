@@ -1,18 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 
 /**
- * Per `add-interactive-combat-core-ui` § 5.1: compact pip rail that
- * renders per-location armor and internal structure as individual
- * dots, so the player can read damage at a glance ("3 of 8 armor
- * pips filled") without parsing numbers. Uses the tactical sheet's
- * ink-steel palette — cyan = armor, pale = structure, faint = empty,
- * coral = destroyed — at a dense 7×7 px size suitable for inline
- * rendering inside `LocationStatusRow`. Non-interactive
- * by design.
+ * Compact pip rail that renders per-location armor and internal structure as
+ * individual dots, so the player can read damage at a glance ("3 of 8 armor
+ * pips filled") without parsing numbers. Uses the tactical sheet's ink-steel
+ * palette — cyan = armor, pale = structure, faint = empty, coral = destroyed —
+ * at a dense 7×7 px size suitable for inline rendering inside
+ * `LocationStatusRow`. Non-interactive by design.
  *
- * Rail caps the rendered pip count at 30 (≈ largest possible mech
- * location armor in canonical TW rules) to protect the layout. If a
- * location is destroyed every pip renders as coral.
+ * Rail caps the rendered pip count at 30 to protect the layout and shows an
+ * ellipsis past it. If a location is destroyed every pip renders as coral.
  */
 const ARMOR_PIP_RAIL_CAP = 30;
 
@@ -24,12 +21,10 @@ export interface ArmorPipRailProps {
   readonly kind: 'armor' | 'structure';
   readonly testId: string;
   /**
-   * Per `add-damage-feedback-ui` task 2.4: monotonic damage counter
-   * for this rail. When it increments, the rail plays a 400ms red
-   * flash with diagonal hatching. The flash is
-   * delayed by `flashDelayMs` so `LocationStatusRow` can sequence the
-   * armor rail → structure rail animations per spec scenario "Armor
-   * then structure animate sequentially".
+   * Monotonic damage counter for this rail. When it increments, the rail plays
+   * a 400ms red flash with diagonal hatching. The flash is delayed by
+   * `flashDelayMs` so `LocationStatusRow` can sequence the armor rail →
+   * structure rail animations.
    */
   readonly flashCount?: number;
   /** Delay (ms) before the flash starts. Used for sequencing. */
@@ -46,11 +41,10 @@ export function ArmorPipRail({
   flashCount = 0,
   flashDelayMs = 0,
 }: ArmorPipRailProps): React.ReactElement | null {
-  // Per task 2.4: track flashCount transitions — each increment
-  // triggers the 400ms red flash overlay, optionally delayed by
-  // `flashDelayMs` so the parent can sequence armor → structure.
-  // Dedupe against the last seen counter so re-renders with the same
-  // value don't retrigger the pulse.
+  // Track flashCount transitions — each increment triggers the 400ms red flash
+  // overlay, optionally delayed by `flashDelayMs` so the parent can sequence
+  // armor → structure. Dedupe against the last seen counter so re-renders with
+  // the same value don't retrigger the pulse.
   const lastSeenCount = useRef(flashCount);
   const [isFlashing, setIsFlashing] = useState(false);
   useEffect(() => {
@@ -120,8 +114,8 @@ export function ArmorPipRail({
             data-testid={`${testId}-flash`}
             className="pointer-events-none absolute inset-0 rounded-sm"
             style={{
-              // 60% red flash + diagonal hatch: task 9.1 colorblind-safe
-              // pattern reinforcement. 400ms fade matches the spec budget.
+              // Diagonal hatch over the 60% red, so the flash does not rely
+              // on colour alone.
               backgroundColor: 'rgba(239, 68, 68, 0.6)',
               backgroundImage:
                 'repeating-linear-gradient(45deg, rgba(0,0,0,0.18) 0 4px, transparent 4px 8px)',

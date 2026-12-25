@@ -1,16 +1,10 @@
 /**
- * VehicleDiagram (compatibility re-export)
+ * VehicleDiagram (compatibility wrapper)
  *
- * The original placeholder lived here pre-Wave 4. The full per-type armor
- * diagram is now {@link VehicleArmorDiagram}. This thin wrapper preserves the
- * legacy `<VehicleDiagram />` import path used by `VehicleCustomizer`'s
- * "Vehicle Overview" sidebar so callers continue to work.
+ * Renders {@link VehicleArmorDiagram} for `VehicleCustomizer`'s
+ * "Vehicle Overview" sidebar, which imports `<VehicleDiagram />`.
  *
- * Per add-per-type-armor-diagrams task 8.2: convert placeholders to re-exports
- * from the new files.
- *
- * @deprecated Import {@link VehicleArmorDiagram} directly. This wrapper exists
- *   only to keep historic call-sites compiling.
+ * @deprecated Import {@link VehicleArmorDiagram} directly.
  */
 
 import React from 'react';
@@ -19,7 +13,7 @@ import { VehicleArmorDiagram } from './VehicleArmorDiagram';
 
 interface VehicleDiagramProps {
   className?: string;
-  /** Compact mode is no longer honoured — the new diagram is always responsive. */
+  /** Ignored: the diagram is always responsive. */
   compact?: boolean;
 }
 
