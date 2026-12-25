@@ -215,17 +215,21 @@ export function PostBattleReviewScreen({
 // =============================================================================
 
 /**
- * Look up the outcome currently in the campaign store's pending queue
- * by `matchId`. Returns null when nothing matches — caller renders
- * the empty state.
+ * The battle's result: waiting to be applied, or kept by the campaign since
+ * it was. Null when neither has it — caller renders the empty state.
  */
-function findPendingOutcome(
+function findOutcome(
   store: ReturnType<typeof useCampaignStore>,
   matchId: string,
 ): ICombatOutcome | null {
   if (!matchId) return null;
-  const pending = store.getState().getPendingOutcomes();
-  return pending.find((o) => o.matchId === matchId) ?? null;
+  const { campaign, getPendingOutcomes } = store.getState();
+  return (
+    [
+      ...getPendingOutcomes(),
+      ...(campaign?.recentlyAppliedOutcomes ?? []),
+    ].find((one) => one.matchId === matchId) ?? null
+  );
 }
 
 /** The roster's name for each unit's pilot; units without one are left out. */
@@ -269,12 +273,12 @@ export default function PostBattleReviewPage(): React.ReactElement {
     setIsClient(true);
   }, []);
 
-  // Snapshot of the current pending outcome for this match. Re-derived
-  // when matchId changes; we don't subscribe to the full queue because
-  // we only care about this one match's outcome existing.
+  // Snapshot of this match's outcome. Re-derived when matchId changes; we
+  // don't subscribe to the full queue because we only care about this one
+  // match's outcome existing.
   const outcome = useMemo<ICombatOutcome | null>(() => {
     if (!isClient) return null;
-    return findPendingOutcome(store, matchId);
+    return findOutcome(store, matchId);
   }, [isClient, store, matchId]);
 
   // Salvage names and prices wrecks from designs that load asynchronously, so
@@ -283,10 +287,13 @@ export default function PostBattleReviewPage(): React.ReactElement {
   useEffect(() => {
     if (!outcome) return;
     const ready = () => setDesignsReadyFor(outcome.matchId);
-    const load = loadWreckDesigns([outcome]);
+    const load = loadWreckDesigns([
+      outcome,
+      ...store.getState().getPendingOutcomes(),
+    ]);
     if (load) void load.then(ready);
     else ready();
-  }, [outcome]);
+  }, [outcome, store]);
 
   const [isApplying, setIsApplying] = useState(false);
   const [applied, setApplied] = useState(false);
