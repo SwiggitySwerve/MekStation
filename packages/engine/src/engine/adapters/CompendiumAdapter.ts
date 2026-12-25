@@ -349,7 +349,10 @@ function adaptSmallUnit(
   const ammoState = {
     ...hydrateAmmoStateFromFullUnit(fullUnit),
     ...('battleArmorInit' in facts ? squadAmmoState(fullUnit, weapons) : {}),
-    ...oneShotAmmoState(weapons),
+    ...oneShotAmmoState(
+      weapons,
+      'battleArmorInit' in facts ? facts.battleArmorInit.squadSize : undefined,
+    ),
   };
   return {
     ...facts,

@@ -61,7 +61,7 @@ function aimedNoun({
   targetKind,
   weaponAttacks,
 }: IHexAttackDeclaredPayload): string {
-  if (isBombing(targetKind)) return 'bomb';
+  if (isBombing(targetKind) || targetKind === 'micro-bomb') return 'bomb';
   return weaponAttacks.some(({ weaponId }) => isStrikeId(weaponId))
     ? 'attack'
     : 'weapon';
@@ -144,7 +144,7 @@ const GHOST_TARGET_LOST = {
 } as const;
 
 function hexShotResult(p: IHexAttackResolvedPayload): string {
-  if (isBombing(p.targetKind) && !p.hit)
+  if ((isBombing(p.targetKind) || p.targetKind === 'micro-bomb') && !p.hit)
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return missText(p);
   const { ignitionNumber, ignitionRoll } = p;
@@ -162,6 +162,7 @@ const GROUND_NAME = {
   building: 'Building',
   ignite: 'Hex',
   artillery: 'Hex',
+  'micro-bomb': 'Hex',
   'dive-bomb': 'Hex',
   'altitude-bomb': 'Hex',
 };
