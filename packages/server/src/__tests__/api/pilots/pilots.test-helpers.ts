@@ -762,6 +762,7 @@ describe('POST /api/pilots/[id]/improve-gunnery - Improve gunnery skill', () => 
       newGunnery: 3,
       xpSpent: 200,
       xpRemaining: 0,
+      pilot: improvedPilot,
     });
   });
 
@@ -872,6 +873,7 @@ describe('POST /api/pilots/[id]/improve-piloting - Improve piloting skill', () =
       newPiloting: 4,
       xpSpent: 150,
       xpRemaining: 0,
+      pilot: improvedPilot,
     });
   });
 

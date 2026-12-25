@@ -56,11 +56,13 @@ function withUnsavedRecords(pilot: IPilot, kept: PilotRecords): IPilot {
 /**
  * Put the kept records back into a fresh pilot list, skipping the pilots in
  * `saving` (this page still holds and sends theirs). `restored` names the
- * pilots to save again. The entry of a pilot who no longer exists is dropped.
+ * pilots to save again. The entry of a pilot who no longer exists is dropped,
+ * unless `pilots` may not be all of them (`complete` false).
  */
 export function restoreUnsavedRecords(
   pilots: readonly IPilot[],
   saving: ReadonlySet<string>,
+  complete = true,
 ): { readonly pilots: IPilot[]; readonly restored: readonly string[] } {
   const kept = new Map<string, PilotRecords>();
   withStorage((storage) => {
@@ -71,7 +73,7 @@ export function restoreUnsavedRecords(
       if (saving.has(id)) continue;
       if (known.has(id)) {
         kept.set(id, JSON.parse(storage.getItem(key) ?? '{}') as PilotRecords);
-      } else storage.removeItem(key);
+      } else if (complete) storage.removeItem(key);
     }
   });
   return {
