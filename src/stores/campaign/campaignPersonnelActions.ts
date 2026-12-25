@@ -310,18 +310,10 @@ async function payFromRecord(
   };
   const before = recordXp(pilotId);
   try {
-    const response = await fetch(`/api/pilots/${pilotId}/${route}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-    });
-    const answer = (await response.json()) as { error?: string };
-    if (!response.ok)
-      return {
-        applied: false,
-        reason: answer.error ?? refused,
-      };
-    await usePilotStore.getState().loadPilots();
+    const { success, error } = await usePilotStore
+      .getState()
+      .payFromPilot(pilotId, route, request);
+    if (!success) return { applied: false, reason: error ?? refused };
     return await giveGain();
   } catch {
     await usePilotStore.getState().loadPilots();

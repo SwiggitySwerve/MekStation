@@ -105,8 +105,8 @@ it('refuses an upgrade the campaign cannot pay for, in words', () => {
 
 it('pays for a priced step in one save and shows why it was refused', async () => {
   global.fetch = jest.fn();
-  const loadPilots = jest.fn(async () => {});
-  usePilotStore.setState({ loadPilots, error: null });
+  const refreshPilot = jest.fn(async () => {});
+  usePilotStore.setState({ refreshPilot, error: null });
   jest
     .mocked(trainForMoney)
     .mockResolvedValueOnce({ applied: false, reason: 'Look again.' })
@@ -119,11 +119,11 @@ it('pays for a priced step in one save and shows why it was refused', async () =
 
   await upgrade();
   expect(screen.getByText('Look again.')).toBeInTheDocument();
-  expect(loadPilots).not.toHaveBeenCalled();
+  expect(refreshPilot).not.toHaveBeenCalled();
 
   await upgrade();
   expect(screen.queryByText('Look again.')).not.toBeInTheDocument();
-  expect(loadPilots).toHaveBeenCalledTimes(1);
+  expect(refreshPilot.mock.calls).toEqual([['progression-pilot']]);
   expect(trainForMoney).toHaveBeenCalledWith(
     expect.objectContaining({ id: 'progression-pilot' }),
     'gunnery',
