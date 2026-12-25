@@ -410,9 +410,9 @@ describe('TacticalActionDock GM intervention surface', () => {
         />,
       );
       fireEvent.click(screen.getByTestId('command-btn-gm.advance-phase'));
-      const name =
-        action === 'cancel' ? 'Cancel Advance Phase (GM)' : 'Approve';
-      fireEvent.click(screen.getByRole('button', { name }));
+      const name = action === 'cancel' ? 'Cancel' : 'Approve';
+      const dialog = within(screen.getByRole('dialog'));
+      fireEvent.click(dialog.getByRole('button', { name }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       unmount();
       expect(cancel).toHaveBeenCalledTimes(action === 'cancel' ? 1 : 0);

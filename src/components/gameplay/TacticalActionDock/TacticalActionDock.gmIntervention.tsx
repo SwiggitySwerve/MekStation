@@ -106,7 +106,6 @@ export function GmInterventionConfirmationPanel({
           type="button"
           onClick={onCancel}
           data-testid="gm-intervention-cancel"
-          aria-label={`Cancel ${commandLabel}`}
         >
           Cancel
         </Button>

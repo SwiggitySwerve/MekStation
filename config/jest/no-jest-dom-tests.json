@@ -3887,7 +3887,6 @@
   "src/components/gameplay/HexMapDisplay/__tests__/useMapLayerState.heading.test.ts",
   "src/components/gameplay/MovementIntentComposer/__tests__/MovementIntentComposer.shakeOffSwarm.test.tsx",
   "src/components/gameplay/MovementIntentComposer/__tests__/posturePaletteSource.test.ts",
-  "src/components/gameplay/TacticalActionDock/__tests__/gmInterventionPanel.scroll.test.tsx",
   "src/components/gameplay/TacticalActionDock/__tests__/useCommandPreview.test.ts",
   "src/components/gameplay/TacticalActionDock/__tests__/useCommandRegistry.test.ts",
   "src/components/gameplay/TacticalActionDock/commands/__tests__/facingCommands.test.ts",

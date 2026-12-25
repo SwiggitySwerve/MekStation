@@ -1263,7 +1263,9 @@ test('the battle menu opens the game master tools and they lead back @game', asy
     () =>
       window
         .__ZUSTAND_STORES__!.gameplay.getState()
-        .session!.units.find((u) => u.side === 'opponent')!,
+        .session!.units.find(
+          (u) => u.side === 'opponent' && u.ammoConstruction?.length,
+        )!,
   );
   await page.getByTestId('unit-token-' + enemy.id).tap();
   await expect(panel(page)).toBeVisible();
@@ -1305,6 +1307,29 @@ test('the battle menu opens the game master tools and they lead back @game', asy
   await confirm.getByLabel('Facing').selectOption(String(to.facing));
   await page.getByTestId('gm-intervention-approve').tap();
   await expect.poll(placed).toEqual(to);
+  // One approval sets the heat and the rounds of a bin.
+  await page.getByTestId('command-btn-gm.set-heat-ammo').tap();
+  await expect(confirm).toBeFocused();
+  await confirm.getByLabel('Heat').fill('6');
+  await confirm.getByLabel('Rounds').fill('1');
+  await expect(page.getByTestId('gm-intervention-public-effect')).toContainText(
+    /Heat 6 · Ammo .*: 1 round$/,
+  );
+  await page.screenshot({ path: info.outputPath('set-heat-ammo-390.png') });
+  await page.getByTestId('gm-intervention-approve').tap();
+  await expect
+    .poll(() =>
+      page.evaluate((id) => {
+        const { heat, ammoState } =
+          window.__ZUSTAND_STORES__!.gameplay.getState().session!.currentState
+            .units[id];
+        return [
+          heat,
+          Object.values(ammoState ?? {}).some((b) => b.remainingRounds === 1),
+        ];
+      }, enemy.id),
+    )
+    .toEqual([6, true]);
   await close.tap();
   await expect(page).not.toHaveURL(/mode=gm/);
   // The unit whose turn it is has the player's orders again.
