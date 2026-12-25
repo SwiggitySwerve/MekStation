@@ -2,28 +2,10 @@ import { resolvePinnedLegacySizedEquipment } from '@/utils/equipment/equipmentSi
 
 import registryRouting from '../../../../../../public/data/equipment/registry-routing.json';
 
-/**
- * PrototypeRL10/15/20.java:55-57,67 (MegaMek 48fcb2f64): their own records with
- * 15, 18 and 19 BV, not the production RL/10, RL/15 and RL/20 (18, 23, 24 BV).
- */
-const PROTOTYPE_ROCKET_LAUNCHERS: Readonly<Record<string, string>> = {
-  'prototype rocket launcher 10': 'clrocketlauncher10prototype-registry',
-  'prototype-rocket-launcher-10': 'clrocketlauncher10prototype-registry',
-  'rocket-launcher-10-pp': 'clrocketlauncher10prototype-registry',
-  clrocketlauncher10prototype: 'clrocketlauncher10prototype-registry',
-  'prototype rocket launcher 15': 'clrocketlauncher15prototype-registry',
-  'prototype-rocket-launcher-15': 'clrocketlauncher15prototype-registry',
-  'rocket-launcher-15-pp': 'clrocketlauncher15prototype-registry',
-  clrocketlauncher15prototype: 'clrocketlauncher15prototype-registry',
-  'prototype rocket launcher 20': 'rocketlauncher20prototype-registry',
-  'prototype-rocket-launcher-20': 'rocketlauncher20prototype-registry',
-  'rocket-launcher-20-pp': 'rocketlauncher20prototype-registry',
-  clrocketlauncher20prototype: 'rocketlauncher20prototype-registry',
-};
-
 /** Native lookup names and converter spellings with exact BV catalog identities. */
 export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
-  ...PROTOTYPE_ROCKET_LAUNCHERS,
+  // MegaMek 48fcb2f64. PrototypeRL20.java:55-67 has its own BV.
+  'prototype-rocket-launcher-20': 'rocketlauncher20prototype-registry',
   // LongTomCannon.java:60-73, CLChemicalLaserMedium.java:56-74,
   // ISRISCHyperLaser.java:70-83, InfantrySupportWireGuidedMissileWeapon.java:57-64.
   'long-tom-cannon': 'long-tom',
@@ -170,8 +152,6 @@ const NATIVE_IDENTITY_CORRECTIONS: Readonly<Record<string, string>> = {
   // MiscType.java:8774-8776: registered lookup name of Communications Equipment.
   commsgear: 'communications-equipment',
   'is streak srm 2 ammo': 'streak-srm-ammo',
-  ...PROTOTYPE_ROCKET_LAUNCHERS,
-  rocketlauncher20prototype: 'rocketlauncher20prototype-registry',
 };
 
 export interface IRetiredEquipment {
