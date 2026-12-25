@@ -123,7 +123,6 @@ function canRunElectronics(unit: IUnitGameState): boolean {
     !unit.hasEjected &&
     !unit.hasRetreated &&
     unit.shutdown !== true &&
-    unit.isPassenger !== true &&
     unit.isAirborne !== true &&
     isRepresentedAerospaceAirborne(unit) !== true
   );

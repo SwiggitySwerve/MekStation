@@ -12,7 +12,7 @@ import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
 import { MovementType } from '@/types/gameplay';
 import { collapseDamage } from '@/utils/gameplay/buildingCollapse';
 import { standingBuildingOf } from '@/utils/gameplay/buildingShelter';
-import { coordToKey, hexEquals } from '@/utils/gameplay/hexMath';
+import { hexEquals } from '@/utils/gameplay/hexMath';
 import {
   damageToWall,
   harmOfWall,
@@ -36,7 +36,11 @@ const DEFAULT_PILOTING = 5;
  * The cost of the walls on `move`, in points of `scoreMove`. A building damaged
  * earlier counts as the class it is now: the bot does not read the log.
  */
-function wallCost(move: IMove, unit: IAIUnitState, grid: IHexGrid): number {
+export function wallCost(
+  move: IMove,
+  unit: IAIUnitState,
+  grid: IHexGrid,
+): number {
   const recorded = unit.estimatedShotContext?.unit;
   const { path } = move;
   if (!recorded || !path) return 0;
@@ -104,35 +108,4 @@ export function withoutBuildings(
       ),
     ),
   };
-}
-
-const placeOf = ({ destination, facing }: IMove): string =>
-  `${coordToKey(destination)}/${facing}`;
-
-/**
- * The moves, each with what the walls on its way cost the unit. One that has
- * to pay goes round the buildings instead where its MP reach the same hex and
- * facing that way; MegaMek's bot weighs longer ways too
- * (LongestPathFinder.java:160-260). `movesOn` finds the moves on a board.
- */
-export function priceWalls(
-  moves: readonly IMove[],
-  unit: IAIUnitState,
-  grid: IHexGrid,
-  movesOn: (grid: IHexGrid) => readonly IMove[] = () => [],
-): readonly IMove[] {
-  const priced = moves.map((move) => {
-    const cost = wallCost(move, unit, grid);
-    return cost > 0 ? { ...move, wallCost: cost } : move;
-  });
-  if (!priced.some((move) => move.wallCost)) return priced;
-  const round = new Map(
-    movesOn(withoutBuildings(grid, unit.position)).map((move) => [
-      placeOf(move),
-      { ...move, avoidsBuildings: true as const },
-    ]),
-  );
-  return priced.map((move) =>
-    move.wallCost ? (round.get(placeOf(move)) ?? move) : move,
-  );
 }

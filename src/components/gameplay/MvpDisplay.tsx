@@ -1,15 +1,11 @@
 /**
  * MVP Display
  *
- * Renders the post-battle Most-Valuable-Player card. Wraps the
- * orphaned `derivePostBattleReport` MVP-pick output with a small,
- * presentational component that surfaces the pilot, mech, and the
- * key combat stats (damage dealt, kills, damage taken).
+ * Renders the post-battle Most-Valuable-Player card: the pilot, mech,
+ * and the key combat stats (damage dealt, kills, damage taken).
  *
- * The picker logic lives inside `derivePostBattleReport`
- * (`mvpUnitId`) per `add-victory-and-post-battle-summary` task 8;
- * this component is purely presentational so the same MVP record
- * can be reused in campaign / replay surfaces later.
+ * `derivePostBattleReport` picks the MVP (`mvpUnitId`); this component
+ * is purely presentational.
  */
 
 import React from 'react';

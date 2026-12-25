@@ -638,7 +638,7 @@ describe('launchMissionFromPage', () => {
     for (const [code, words] of [
       [
         'COOP_MISSION_ROSTER_LIMIT',
-        'A co-op battle holds at most 64 units, enemies included. Deploy fewer units and try again.',
+        'A co-op battle holds at most 66 units, enemies included. Deploy fewer units and try again.',
       ],
       [
         'COOP_MISSION_PARTICIPATION_REQUIRED',

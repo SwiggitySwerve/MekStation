@@ -57,7 +57,7 @@ export function selectRetreatMove(
       endingFacingTowardEdge: endingFacingTowardEdge(move.facing, edge),
       isJumpMove: move.movementType === MovementType.Jump,
     });
-    const score = progress - (move.wallCost ?? 0);
+    const score = progress - (move.wayCost ?? 0);
     if (score > bestScore) {
       bestScore = score;
       bestMoves = [move];

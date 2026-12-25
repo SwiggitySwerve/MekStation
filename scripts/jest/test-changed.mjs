@@ -16,9 +16,10 @@
  * `--bundle` is for several branches joined before a merge. It also takes the
  * tests that turned main red without importing a changed file: tests that reach
  * it through test helpers or files of re-exports, one import further out
- * except from the engine (Map.layers.tsx counts as part of Map.tsx), tests that
- * name it or read the source tree, and, after a change to the engine, every
- * engine scenario.
+ * (Map.layers.tsx counts as part of Map.tsx; from the engine only the tests
+ * named after the file one import out), tests that name it or read the source
+ * tree, tests that name the folder of changed data (public/data/equipment), and,
+ * after a change to the engine, every engine scenario.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -57,6 +58,11 @@ const ENGINE_SCENARIO =
 /** A test that lists folders and looks at source files. */
 const LISTS_FILES = /\b(?:readdirSync|globSync)\b|\bls-files\b/;
 const READS_SOURCE = /\.\(?\??:?[^\n]*\b(?:ts|tsx)\b|tsx\?/;
+/** Data that code and tests read by path: a changed file, and a path in a test. */
+const DATA_FILE = /^public\/data\/[^/]+\//;
+/** The part of such data one test names, as data/units/battlemechs. */
+const DATA_FAMILY = /^(?:[^/]+\/){3}/;
+const DATA_PATH = /\bdata\/[\w./-]+/g;
 const PASSES_ON = /(?:^|\/)index\.tsx?$|\.test-(?:helpers?|support)\.tsx?$/;
 /** import, export … from, import(), require() and jest.mock(); not `import type`. */
 const SPECIFIER =
@@ -93,6 +99,11 @@ function onlyReexports(text) {
 const stem = (file) => path.posix.basename(file).replace(/\..*$/, '');
 const folder = (file) =>
   path.posix.dirname(file).replace(/(?:^|\/)__tests__$/, '');
+/** Whether `test` has the name of `file` in the same folder or its __tests__. */
+const isNamedAfter = (test, file) =>
+  stem(file) !== 'index' &&
+  stem(test) === stem(file) &&
+  folder(test) === folder(file);
 
 /**
  * The tests for `changed`: a Map of test file to the reason it was chosen, and
@@ -128,12 +139,7 @@ export function chooseTests(changed, files, read, bundle = false) {
     const found = [
       ...named.flatMap((one) =>
         tests
-          .filter(
-            (test) =>
-              stem(one) !== 'index' &&
-              stem(test) === stem(one) &&
-              folder(test) === folder(one),
-          )
+          .filter((test) => isNamedAfter(test, one))
           .map((test) => [test, `named after ${path.posix.basename(one)}`]),
       ),
       ...importing(file)
@@ -154,6 +160,7 @@ export function chooseTests(changed, files, read, bundle = false) {
   if (bundle)
     for (const [test, why] of bundleTests({
       changed,
+      files,
       tests,
       importing,
       reexports,
@@ -179,7 +186,7 @@ function asOneModule(files, importing) {
 }
 
 /** The tests a joined branch needs beyond those that cover its files directly. */
-function bundleTests({ changed, tests, importing, reexports, read }) {
+function bundleTests({ changed, files, tests, importing, reexports, read }) {
   const found = [];
   /** Every test that uses `file`, also through test helpers and re-exports. */
   const addTestsOf = (file, why) => {
@@ -192,8 +199,19 @@ function bundleTests({ changed, tests, importing, reexports, read }) {
   for (const file of changed) {
     const name = path.posix.basename(file);
     addTestsOf(file, `uses ${name} through other files`);
-    // In the engine one more step would reach nearly every test.
-    if (ENGINE.test(file) || TEST_PART.test(file)) continue;
+    if (TEST_PART.test(file)) continue;
+    // In the engine a whole step more would add half the tests again.
+    if (ENGINE.test(file)) {
+      const same = asOneModule([file], importing);
+      for (const by of new Set([...same].flatMap(importing)))
+        for (const test of tests)
+          if (!TEST_PART.test(by) && isNamedAfter(test, by))
+            found.push([
+              test,
+              `named after ${path.posix.basename(by)}, which uses ${name}`,
+            ]);
+      continue;
+    }
     const same = asOneModule([file], importing);
     const users = asOneModule([...same].flatMap(importing), importing);
     for (const by of new Set([...same, ...users]))
@@ -213,6 +231,30 @@ function bundleTests({ changed, tests, importing, reexports, read }) {
       if (name) found.push([test, `names ${name}`]);
       else if (LISTS_FILES.test(text) && READS_SOURCE.test(text))
         found.push([test, 'reads the source tree']);
+    }
+  const data = changed
+    .filter((file) => DATA_FILE.test(file))
+    .map((file) => file.slice('public/'.length));
+  if (data.length)
+    for (const file of files) {
+      if (!SOURCE.test(file) || !(TEST.test(file) || TEST_PART.test(file)))
+        continue;
+      // A path may be written in one piece or as arguments of join().
+      const text = read(file).replace(/['"]\s*,\s*['"]/g, '/');
+      // A folder above the changed file, or anything in the same family.
+      const name = (text.match(DATA_PATH) ?? [])
+        .map((one) => one.replace(/[./]+$/, ''))
+        .find((one) =>
+          data.some(
+            (changedFile) =>
+              changedFile.startsWith(one) ||
+              one.startsWith(DATA_FAMILY.exec(changedFile)?.[0] ?? changedFile),
+          ),
+        );
+      if (!name) continue;
+      const why = `reads public/${name}`;
+      if (TEST.test(file)) found.push([file, why]);
+      else addTestsOf(file, why);
     }
   if (product.some((file) => ENGINE.test(file)))
     for (const test of tests)
@@ -306,5 +348,6 @@ function main(args) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(main(process.argv.slice(2)));
+  // Not process.exit: it can cut a long list short when the output is a pipe.
+  process.exitCode = main(process.argv.slice(2));
 }
