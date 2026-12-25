@@ -46,15 +46,9 @@ export type RetreatEdge =
 
 /**
  * Bot behavior settings (adapted from MekHQ's BehaviorSettings).
- * Controls when and how the bot retreats.
+ * Controls which way the bot retreats and how hot it runs.
  */
 export interface IBotBehavior {
-  /**
-   * Share of internal structure lost (0-1) above which the bot retreats.
-   * Default: 0.3 (retreat once more than 30% of the structure is gone)
-   */
-  readonly retreatThreshold: number;
-
   /**
    * Which map edge to retreat toward.
    * Default: 'nearest'
@@ -105,7 +99,6 @@ export interface IBotBehavior {
  * unchanged.
  */
 export const DEFAULT_BEHAVIOR: IBotBehavior = {
-  retreatThreshold: 0.3,
   retreatEdge: 'nearest',
   safeHeatThreshold: 13,
   tier: 'Regular',

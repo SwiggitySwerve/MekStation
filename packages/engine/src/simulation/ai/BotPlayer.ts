@@ -1,13 +1,14 @@
 import type {
-  IGameSession,
   IHexGrid,
   IMovementCapability,
   IUnitPosition,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
 import { GameEventType, MovementType } from '@/types/gameplay';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
+import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { missionExitEdge } from '@/utils/gameplay/objectives/battleMission';
@@ -25,6 +26,7 @@ import type {
   IAIPlayer,
   IPhysicalAttackChoice,
   IPhysicalAttackOrder,
+  IRetreatCandidate,
 } from './IAIPlayer';
 import type { IBotBehavior, IAIUnitState, IMove, IWeapon } from './types';
 
@@ -69,10 +71,6 @@ import {
   weighedAgainstShooting,
 } from './BotPlayerPhysical';
 import {
-  computeRetreatSignals,
-  createVoluntaryGoProneEvent,
-} from './BotPlayerRetreatSignals';
-import {
   expectedVolleyDamage,
   type IVolleyRules,
   planVolley,
@@ -80,8 +78,9 @@ import {
 } from './BotPlayerVolley';
 import { MoveAI } from './MoveAI';
 import { withBackwardWalks } from './MoveAI.movement';
-import { heatBudgetBeforeSinks, resolveEdge, shouldRetreat } from './RetreatAI';
+import { heatBudgetBeforeSinks, resolveEdge } from './RetreatAI';
 import { DEFAULT_BEHAVIOR } from './types';
+import { createVoluntaryGoProneEvent } from './voluntaryGoProne';
 
 export type { IAttackEvent } from './AIPlayerEvents';
 
@@ -141,52 +140,28 @@ export class BotPlayer implements IAIPlayer {
   }
 
   /**
-   * Per `wire-bot-ai-helpers-and-capstone`: detect retreat triggers for
-   * `unit` based on cumulative session state. Returns a
-   * `RetreatTriggered` event when both:
-   *
-   *   1. `shouldRetreat(behavior, ratio, hasVitalCrit)` fires, AND
-   *   2. The unit is not already latched as retreating (one-way).
-   *
-   * `destructionRatio` = destroyed locations / total locations. Vital
-   * crit is computed by scanning `session.events` for any
-   * `ComponentDestroyed` payload with `componentType` ∈
-   * {cockpit, engine, gyro} for this unit.
-   *
-   * Caller is responsible for appending the returned event to the
-   * session before calling movement/attack phases — that way the
-   * next call sees `isRetreating: true` on the AI unit state.
+   * The order to withdraw, once a unit is crippled (`crippledUnit.ts`). MegaMek's
+   * computer player has forced withdrawal on by default and heads for the
+   * nearest edge (48fcb2f64, BehaviorSettings.java:157-163,
+   * ForcedWithdrawalTracker). It holds for the rest of the battle: the caller
+   * adds the event to the log before the unit moves or fires.
    */
   evaluateRetreat(
-    unit: IAIUnitState,
-    session: IGameSession,
+    unit: IRetreatCandidate,
+    { config, currentState }: Pick<ICombatLog, 'config' | 'currentState'>,
   ): IRetreatEvent | null {
-    if (unit.destroyed) return null;
-    if (unit.isRetreating) return null;
-
-    const sessionUnit = session.currentState.units[unit.unitId];
-    if (!sessionUnit) return null;
-
-    const { ratio, hasVitalCrit } = computeRetreatSignals(
-      unit.unitId,
-      session,
-      sessionUnit.structure,
-      sessionUnit.startingInternalStructure ?? {},
-    );
-
-    if (!shouldRetreat(this.behavior, ratio, hasVitalCrit)) {
-      return null;
-    }
+    if (unit.destroyed || unit.isRetreating) return null;
+    if (this.behavior.retreatEdge === 'none') return null;
+    const sessionUnit = currentState.units[unit.unitId];
+    if (!sessionUnit || !isUnitCrippled(sessionUnit)) return null;
 
     const edge =
-      missionExitEdge(session.currentState, unit.unitId) ??
-      resolveEdge(this.behavior, unit.position, session.config.mapRadius);
+      missionExitEdge(currentState, unit.unitId) ??
+      resolveEdge(this.behavior, unit.position, config.mapRadius);
     if (!edge) return null;
-
-    const reason = hasVitalCrit ? 'vital_crit' : 'structural_threshold';
     return {
       type: GameEventType.RetreatTriggered,
-      payload: { unitId: unit.unitId, edge, reason },
+      payload: { unitId: unit.unitId, edge, reason: 'crippled' },
     };
   }
 

@@ -86,7 +86,7 @@ export interface IRetreatEvent {
   payload: {
     unitId: string;
     edge: 'north' | 'south' | 'east' | 'west';
-    reason: 'structural_threshold' | 'vital_crit';
+    reason: 'crippled';
   };
 }
 

@@ -12,6 +12,7 @@ import {
   shouldAIDodge,
 } from '@/engine/aiPhysicalAttack';
 import { chooseAIShakeOffOrder } from '@/engine/aiShakeOffSwarm';
+import { withRetreats } from '@/engine/GameEngine.retreat';
 import {
   buildEnemyAIUnits,
   chooseInteractiveAntiMekOrder,
@@ -30,7 +31,12 @@ import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
-import { GamePhase, GameStatus, MovementType } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameStatus,
+  MovementType,
+  type IRetreatTriggeredPayload,
+} from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -73,6 +79,16 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   const context = { ...maps, side, getSession: () => session, grid, botPlayer };
   const gunnery = maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
+  // A crippled unit is told to withdraw first; its turn goes on after that.
+  if (phase === GamePhase.Movement || phase === GamePhase.WeaponAttack) {
+    const [order] = withRetreats(session, botPlayer, [unitId]).events.slice(
+      session.events.length,
+    );
+    if (order) {
+      const { edge } = order.payload as IRetreatTriggeredPayload;
+      return { kind: 'Withdraw', unitId, edge };
+    }
+  }
   if (phase === GamePhase.Movement && isInFlight(unit)) {
     // A pass flies the aircraft straight on.
     const orders = chooseAIFlight(session, unitId, grid);

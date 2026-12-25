@@ -390,7 +390,7 @@ const EjectIntentSchema = z.object({
   unitId: z.string().min(1),
 });
 
-const WithdrawIntentSchema = z.object({
+export const WithdrawIntentSchema = z.object({
   kind: z.literal('Withdraw'),
   unitId: z.string().min(1),
   edge: z.enum(['north', 'south', 'east', 'west']),

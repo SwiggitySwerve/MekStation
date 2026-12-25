@@ -67,6 +67,14 @@ export function hostedBattleIntent(
       const { unitId, orders } = order;
       return flyIntent(peer, { unitId, orders });
     }
+    case 'Withdraw': {
+      const { unitId, edge } = order;
+      return {
+        type: 'withdraw',
+        payload: { unitId, edge },
+        authorPeerId: peer,
+      };
+    }
     case 'UnitOrder': {
       const { unitId, order: given } = order;
       return unitOrderIntent(peer, { unitId, order: given });

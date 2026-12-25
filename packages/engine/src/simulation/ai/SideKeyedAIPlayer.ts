@@ -21,13 +21,14 @@
  * single-factory backward compat.
  */
 
-import type { IGameSession } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import type {
   IAIPlayer,
   IAttackEvent,
   IMovementEvent,
   IPhysicalAttackEvent,
+  IRetreatCandidate,
   IRetreatEvent,
 } from './IAIPlayer';
 import type { IAIUnitState, IWeapon } from './types';
@@ -52,10 +53,10 @@ export class SideKeyedAIPlayer implements IAIPlayer {
    * Route retreat evaluation to the correct side-specific AI player.
    */
   evaluateRetreat(
-    unit: IAIUnitState,
-    session: IGameSession,
+    unit: IRetreatCandidate,
+    log: Pick<ICombatLog, 'config' | 'currentState'>,
   ): IRetreatEvent | null {
-    return this.pick(unit).evaluateRetreat(unit, session);
+    return this.pick(unit).evaluateRetreat(unit, log);
   }
 
   /** Route movement decision to the correct side-specific AI player. */
@@ -100,7 +101,7 @@ export class SideKeyedAIPlayer implements IAIPlayer {
    * "player-*" → playerA, "opponent-*" → playerB, anything else → playerA
    * as a defined fallback.
    */
-  private pick(unit: IAIUnitState): IAIPlayer {
+  private pick(unit: Pick<IAIUnitState, 'unitId'>): IAIPlayer {
     return unit.unitId.startsWith('opponent-') ? this.playerB : this.playerA;
   }
 }

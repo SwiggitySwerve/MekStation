@@ -51,7 +51,7 @@ import {
   createRunnerTurnStartedEvent,
 } from './phases/utils';
 import { landRunnerArtillery } from './phases/weaponAttackArtillery';
-import { runWithdrawalPhase } from './phases/withdrawal';
+import { runRetreatTriggers, runWithdrawalPhase } from './phases/withdrawal';
 import {
   appendNativeRunnerDeploymentEvents,
   runnerConstruction,
@@ -329,7 +329,13 @@ export class SimulationRunner {
       );
 
       currentState = runMovementPhase({
-        state: currentState,
+        state: runRetreatTriggers(
+          currentState,
+          GamePhase.Movement,
+          fallContext,
+          settings,
+          botPlayer,
+        ),
         botPlayer,
         grid,
         environmentalConditions: settings.environmentalConditions,
@@ -383,7 +389,13 @@ export class SimulationRunner {
 
       phaseStart = events.length;
       currentState = runAttackPhase({
-        state: currentState,
+        state: runRetreatTriggers(
+          currentState,
+          GamePhase.WeaponAttack,
+          fallContext,
+          settings,
+          botPlayer,
+        ),
         botPlayer,
         grid,
         environmentalConditions: settings.environmentalConditions,
@@ -557,8 +569,8 @@ export class SimulationRunner {
     // derived from the same `isUnitOperable` predicate used by
     // `determineWinner` to keep the two classifications consistent.
     // The existing winner includes objectives; the effective limit and halt
-    // flag distinguish timeouts from unresolved stops. Explicit forfeit and
-    // withdrawal flags are not yet tracked by the runner.
+    // flag distinguish timeouts from unresolved stops. Nobody can
+    // concede a simulated battle, so there is no forfeit to pass on.
     const allUnits = Object.values(currentState.units);
     const playerUnits = allUnits.filter(
       (unit) => unit.side === GameSide.Player,
@@ -575,8 +587,11 @@ export class SimulationRunner {
       maxTurns: turnLimit,
       winner,
       haltedByCriticalAnomaly,
-      hadWithdrawal: false,
-      hadForfeit: false,
+      hadWithdrawal: [playerUnits, opforUnits].some(
+        (units) =>
+          !units.some(isUnitOperable) &&
+          units.some(({ hasRetreated }) => hasRetreated),
+      ),
     });
 
     appendRunnerGameEndedEvent({

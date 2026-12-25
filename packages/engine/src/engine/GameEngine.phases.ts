@@ -46,7 +46,7 @@ import {
 import { chooseShelterFire, declareShelterFire } from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct, canUnitBeTargeted } from './GameEngine.phaseGuards';
-import { emitRetreatTriggers } from './GameEngine.retreat';
+import { withRetreats } from './GameEngine.retreat';
 import { physicalContextByUnit } from './InteractiveSession.resolvers';
 
 export function runMovementPhase(
@@ -58,15 +58,8 @@ export function runMovementPhase(
   gunneryByUnit: Map<string, number>,
   d6Roller?: D6Roller,
 ): IGameSession {
-  // Per `wire-bot-ai-helpers-and-capstone`: evaluate retreat BEFORE
-  // any movement so the move scorer sees `isRetreating: true` when
-  // picking destinations.
-  let updatedSession = emitRetreatTriggers(
-    session,
-    botPlayer,
-    weaponsByUnit,
-    gunneryByUnit,
-  );
+  // Before any movement, so a crippled unit already heads for its edge.
+  let updatedSession = withRetreats(session, botPlayer);
 
   for (const unitId of phaseAlternation(
     updatedSession.currentState,
@@ -180,15 +173,8 @@ export function runAttackPhase(
     readonly tonnageByUnit?: ReadonlyMap<string, number>;
   },
 ): IGameSession {
-  // Per `wire-bot-ai-helpers-and-capstone`: re-evaluate retreat — a
-  // unit might have crossed the threshold from damage taken during
-  // movement (e.g., charge / DFA) or stale crits.
-  let updatedSession = emitRetreatTriggers(
-    session,
-    botPlayer,
-    weaponsByUnit,
-    gunneryByUnit,
-  );
+  // Again: falls, fires and mines may have crippled a unit since.
+  let updatedSession = withRetreats(session, botPlayer);
 
   const allAIUnits = toAIStates(updatedSession, weaponsByUnit, gunneryByUnit);
 
