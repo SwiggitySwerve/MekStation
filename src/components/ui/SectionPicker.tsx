@@ -24,6 +24,8 @@ interface SectionPickerProps {
   /** Its place in the list, from 1. */
   position: number;
   total: number;
+  /** Whether the button also shows "3 of 7"; its name always says it. */
+  showPosition?: boolean;
   /** Counts and warnings of the current section, visible while closed. */
   marks?: React.ReactNode;
   /** The element that spells the marks out. */
@@ -44,6 +46,7 @@ export function SectionPicker({
   label,
   position,
   total,
+  showPosition = true,
   marks,
   describedBy,
   disabled,
@@ -99,7 +102,13 @@ export function SectionPicker({
       ref={root}
       className={className}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+        // Safari gives a pressed link no focus, so its blur names no target. The
+        // click still has to find the open menu.
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          setOpen(false);
       }}
       onKeyDown={(event) => {
         if (open && event.key === 'Escape') {
@@ -125,9 +134,11 @@ export function SectionPicker({
       >
         <span className={styles.current}>
           <span>{label}</span>
-          <span className="text-text-theme-secondary">
-            · {position} of {total}
-          </span>
+          {showPosition && (
+            <span className="text-text-theme-secondary">
+              · {position} of {total}
+            </span>
+          )}
         </span>
         {marks}
         <AppIcon
