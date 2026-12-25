@@ -13,6 +13,10 @@ import React from 'react';
 
 import type { IVehicleToken } from '@/types/gameplay';
 
+import {
+  useTabletopProjection,
+  useTabletopScale,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { hex6ToRotationDeg } from '@/lib/battle-session/facingRules';
 import { VehicleMotionType } from '@/types/gameplay';
@@ -100,39 +104,49 @@ function motionLabel(motionType: VehicleMotionType | undefined): string {
   }
 }
 
-/** A figure and the number of units aboard, at the corner without the altitude. */
+/**
+ * A figure and the number of units aboard, at the corner without the altitude.
+ * It stands upright however the board is turned, and stays as large as other
+ * small text when the board is zoomed out.
+ */
 function PassengersBadge({
   count,
+  sideColor,
 }: {
   readonly count: number;
+  readonly sideColor: string;
 }): React.ReactElement {
+  const upright = useTabletopProjection()?.upright;
+  const scale = useTabletopScale();
+  const enlarged = scale > 0 && scale < 1 ? 1 / scale : 1;
   return (
-    <g
-      transform={`translate(${-HEX_SIZE * 0.42}, ${-HEX_SIZE * 0.42})`}
-      data-testid="vehicle-passengers-badge"
-    >
-      <rect
-        x={-11}
-        y={-8}
-        width={22}
-        height={14}
-        rx={3}
-        fill="#1e293b"
-        stroke="#f8fafc"
-        strokeWidth={1}
-      />
-      <circle cx={-4.5} cy={-3.5} r={2} fill="#fde68a" />
-      <path d="M -8 4 a 3.5 4 0 0 1 7 0 Z" fill="#fde68a" />
-      <text
-        x={5}
-        y={2.5}
-        textAnchor="middle"
-        fontSize={9}
-        fontWeight="bold"
-        fill="#fde68a"
+    <g transform={upright} data-testid="vehicle-passengers-badge">
+      <g
+        transform={`translate(${-HEX_SIZE * 0.42} ${-HEX_SIZE * 0.42}) scale(${enlarged})`}
       >
-        {count}
-      </text>
+        <rect
+          x={-15}
+          y={-9}
+          width={30}
+          height={18}
+          rx={4}
+          fill="#0f172a"
+          stroke={sideColor}
+          strokeWidth={2}
+        />
+        <circle cx={-6.5} cy={-3.5} r={2.75} fill="#f8fafc" />
+        <path d="M -11 6 a 4.5 5.5 0 0 1 9 0 Z" fill="#f8fafc" />
+        <text
+          x={6}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={13}
+          fontWeight="bold"
+          fill="#f8fafc"
+        >
+          {count}
+        </text>
+      </g>
     </g>
   );
 }
@@ -249,7 +263,7 @@ export const VehicleToken = React.memo(function VehicleToken({
       )}
 
       {!isDestroyed && token.passengersAboard && (
-        <PassengersBadge count={token.passengersAboard} />
+        <PassengersBadge count={token.passengersAboard} sideColor={bodyColor} />
       )}
 
       {/* Designation label below the body */}

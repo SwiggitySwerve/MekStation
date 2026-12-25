@@ -12,6 +12,11 @@ import React from 'react';
 import type { IVehicleToken } from '@/types/gameplay';
 
 import {
+  TabletopProjectionContext,
+  TabletopScaleContext,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import { createTabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
+import {
   Facing,
   GameSide,
   TokenUnitType,
@@ -267,4 +272,25 @@ it('shows how many units ride in it, until it is destroyed', () => {
   expect(screen.queryByTestId('vehicle-passengers-badge')).toBeNull();
   rerender(vehicle({ passengersAboard: 2, isDestroyed: true }));
   expect(screen.queryByTestId('vehicle-passengers-badge')).toBeNull();
+});
+
+it('keeps the number aboard upright on a turned board and readable from afar', () => {
+  const projection = createTabletopProjection([], new Map(), 2);
+  render(
+    <TabletopProjectionContext.Provider value={projection}>
+      <TabletopScaleContext.Provider value={0.5}>
+        <svg>
+          <VehicleToken
+            token={makeVehicleToken({ passengersAboard: 3 })}
+            eventState={EMPTY_EVENT_STATE}
+          />
+        </svg>
+      </TabletopScaleContext.Provider>
+    </TabletopProjectionContext.Provider>,
+  );
+  const badge = screen.getByTestId('vehicle-passengers-badge');
+  expect(badge).toHaveAttribute('transform', projection.upright);
+  expect(badge.firstElementChild?.getAttribute('transform')).toContain(
+    'scale(2)',
+  );
 });
