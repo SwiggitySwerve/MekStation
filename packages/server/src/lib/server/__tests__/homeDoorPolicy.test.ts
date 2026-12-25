@@ -1,13 +1,8 @@
 /**
  * @jest-environment node
  */
-import {
-  allowedDoorRoute,
-  doorHeadersOk,
-  isHomeAddress,
-  listHomeAddresses,
-  sameSubnet,
-} from '../homeDoorPolicy';
+import { isHomeAddress, listHomeAddresses } from '../homeAddresses';
+import { allowedDoorRoute, doorHeadersOk, sameSubnet } from '../homeDoorPolicy';
 
 const battle = { matchId: 'match-1', roomCode: 'ABC234' };
 const ME = 'pid_guest';
