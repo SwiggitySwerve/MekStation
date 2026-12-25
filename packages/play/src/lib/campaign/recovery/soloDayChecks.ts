@@ -151,6 +151,12 @@ function doctorsAtWork(
 const healsByRolls = ({ options }: ICampaign): boolean =>
   options.medicalSystem === MedicalSystem.ALTERNATE;
 
+/** Whether there is an injury to roll for; wounds without one only rest. */
+const hasOpenInjury = ({
+  injuries,
+}: Pick<ICampaignRosterEntry, 'injuries'>): boolean =>
+  injuries?.some(({ permanent }) => !permanent) ?? false;
+
 /** What a preview needs to know about the order's pilot. */
 interface IOrderedPilot {
   readonly kind?: string;
@@ -188,9 +194,18 @@ function previewDayCare(
       `${[...doctors].join(', ')} ${doctors.size === 1 ? 'treats' : 'treat'} the wounded on these days. A doctor's checks are rolled when you accept and may shorten or lengthen the recovery quoted here.`,
     );
   const wounded = roster.pilots.filter(isRosterPilotRecovering);
-  if (healsByRolls(campaign) && wounded.length)
+  const named = (isChecked: boolean): string =>
+    wounded
+      .filter(
+        (entry) => hasOpenInjury(deserializeRosterEntry(entry)) === isChecked,
+      )
+      .map((entry) => entry.pilotName)
+      .join(', ');
+  if (healsByRolls(campaign) && named(false))
+    lines.push(`${named(false)}: wounds heal with rest, without a check.`);
+  if (healsByRolls(campaign) && named(true))
     lines.push(
-      `${wounded.map((entry) => entry.pilotName).join(', ')}: injuries heal by checks under Alternate Medical, every day with a doctor and on Mondays without one. They are rolled when you accept. An injury can take longer, become permanent or bring a deadly complication.`,
+      `${named(true)}: injuries heal by checks under Alternate Medical, every day with a doctor and on Mondays without one. They are rolled when you accept. An injury can take longer, become permanent or bring a deadly complication.`,
     );
   // Who comes home depends on how the contract ended, not on a roll.
   const { freed } = processCaptiveDay(
@@ -506,7 +521,7 @@ export function runSoloDayChecks({
     // Somebody a doctor left hurt: say how long they have now.
     if (isRosterPilotRecovering(entry) && healsByRolls(campaign))
       notes.push(
-        `${entry.pilotName} is still hurt: at least ${plural(entry.recoveryTime, 'more check')}.`,
+        `${entry.pilotName} is still hurt: at least ${plural(entry.recoveryTime, hasOpenInjury(entry) ? 'more check' : 'more day')}.`,
       );
     else if (treating.size && isRosterPilotRecovering(entry))
       notes.push(

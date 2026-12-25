@@ -218,3 +218,74 @@ it('can end well or in a permanent injury, and says so', () => {
   }
   expect([...ends].sort()).toEqual(['healed', 'permanent']);
 });
+
+/** Changes the second pilot's record. */
+function changePatient(
+  access: Access,
+  change: Partial<ReturnType<typeof patientOf>>,
+) {
+  saveProgress(access, (saved) => {
+    const roster = saved.rosterProjection!;
+    return {
+      ...saved,
+      rosterProjection: {
+        ...roster,
+        pilots: roster.pilots.map((entry, index) =>
+          index === 1 ? { ...entry, ...change } : entry,
+        ),
+      },
+    };
+  });
+}
+
+it('tells of a pilot who dies of complications, and the desk goes on', () => {
+  const access = enroll('journal', { days: 1 });
+  choose(access);
+  const [injury] = patientOf(access).injuries!;
+  changePatient(access, {
+    body: 1,
+    wounds: 1,
+    injuries: [
+      injury!,
+      ...[1, 2, 3, 4, 5].map((index) => ({
+        ...injury!,
+        id: `old-${index}`,
+        daysToHeal: 0,
+        permanent: true,
+      })),
+    ],
+  });
+  rest(access, 1);
+  restart();
+  expect(patientOf(access).status).toBe(CampaignPilotStatus.KIA);
+  expect(notes(access).join(' ')).toContain('died of medical complications');
+  const dead = patientOf(access);
+  rest(access, 1);
+  expect(patientOf(access)).toEqual(dead);
+});
+
+it('lets wounds without a recorded injury rest, and promises no check', () => {
+  const access = enroll('snapshot');
+  choose(access);
+  changePatient(access, { injuries: undefined, recoveryTime: 7 });
+  const { quote } = rest(access, 1);
+  const lines = quote.checks!.lines.join(' ');
+  expect(lines).toContain('wounds heal with rest, without a check');
+  expect(lines).not.toContain('Alternate Medical');
+  expect(patientOf(access).recoveryTime).toBe(6);
+  expect(notes(access)).toContainEqual(
+    expect.stringContaining('at least 6 more days'),
+  );
+});
+
+it('clears wounds left over from a finished recovery on any day', () => {
+  const access = enroll('snapshot');
+  choose(access);
+  changePatient(access, {
+    status: CampaignPilotStatus.Active,
+    injuries: undefined,
+    recoveryTime: 0,
+  });
+  rest(access, 1);
+  expect(patientOf(access).wounds).toBe(0);
+});

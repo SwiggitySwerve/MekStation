@@ -100,8 +100,9 @@ export function recoverPilotOverTime(
     throw new RangeError(`Elapsed days must be a whole number, got ${days}`);
   if (
     days === 0 ||
-    medicalSystem === MedicalSystem.ALTERNATE ||
-    (!isRosterPilotRecovering(entry) && !hasLeftoverWounds(entry)) ||
+    (!hasLeftoverWounds(entry) &&
+      (medicalSystem === MedicalSystem.ALTERNATE ||
+        !isRosterPilotRecovering(entry))) ||
     recoveryBlocker(entry)
   )
     return entry;
