@@ -19,6 +19,8 @@ import {
   SAMPLE_BA_INIT,
   SAMPLE_VEHICLE_INIT,
 } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
+import { previewHexAttack } from '@/utils/gameplay/hexAttack';
+import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { calculateStrafingTerrainModifier } from '@/utils/gameplay/toHit/environmentModifiers';
 
@@ -73,8 +75,25 @@ const vtol = (altitude: number): Partial<IGameUnit> => ({
 const boardWith = (features: readonly ITerrainFeature[]) =>
   makeGrid(8, [{ coord: HEX, terrain: terrainStringFromFeatures(features) }]);
 
-const battle = (target: Partial<IGameUnit>) =>
+const SMOKE: ITerrainFeature = { type: TerrainType.Smoke, level: 1 };
+const BUILDING: ITerrainFeature = {
+  type: TerrainType.Building,
+  level: 1,
+  buildingId: 'depot',
+  constructionFactor: 40,
+};
+const FUEL_TANK: ITerrainFeature = {
+  type: TerrainType.Building,
+  level: 1,
+  fuelTankElevation: 3,
+};
+
+const battle = (
+  target: Partial<IGameUnit>,
+  optionalRules: readonly string[] = [],
+) =>
   buildWeaponAttackSession({
+    optionalRules,
     units: [
       {
         id: 'p1',
@@ -118,6 +137,8 @@ describe("the terrain of the target's hex", () => {
     ['a VTOL level with the industry', vtol(1), [INDUSTRY], 1],
     ['a VTOL above the industry', vtol(2), [INDUSTRY], 0],
     ['a VTOL level with tall industry', vtol(2), [TALL_INDUSTRY], 1],
+    ['a VTOL above industry in smoke', vtol(2), [INDUSTRY, SMOKE], 0],
+    ['a VTOL below a fuel tank', vtol(2), [INDUSTRY, FUEL_TANK], 1],
     ["a 'Mech in woods and industry", MEK, [WOODS, INDUSTRY], 2],
     ['a platoon in planted fields', PLATOON, [FIELD], 1],
     ['a squad in planted fields', SQUAD, [FIELD], 1],
@@ -147,6 +168,31 @@ describe("the terrain of the target's hex", () => {
       calculateTargetTerrainToHitModifier(boardWith(features), HEX, e1)
         ?.description,
     ).toBe(description);
+  });
+
+  // With no unit as the target nothing stands above the industry
+  // (Compute.java:3228-3230, ComputeTerrainMods.java:184-193).
+  it.each<['building' | 'woods' | 'ignite', ITerrainFeature]>([
+    ['building', BUILDING],
+    ['woods', WOODS],
+    ['ignite', WOODS],
+  ])('counts industry in a shot at the hex itself (%s)', (targetKind, aim) => {
+    const shotAt = (features: readonly ITerrainFeature[]) => {
+      const { shot } = previewHexAttack({
+        session: battle(MEK, [START_FIRES]),
+        grid: boardWith(features),
+        attackerId: 'p1',
+        hex: HEX,
+        targetKind,
+        unitWeapons: [laser],
+      }).weapons[0];
+      if (shot?.toHitNumber === undefined)
+        throw new Error('No shot at the hex');
+      return shot.toHitNumber;
+    };
+    const plain = shotAt([aim]);
+    expect(shotAt([aim, INDUSTRY])).toBe(plain + 1);
+    expect(shotAt([aim, FIELD, SMOKE])).toBe(plain);
   });
 
   it('counts only woods and smoke in the hex a strafing run comes from', () => {
