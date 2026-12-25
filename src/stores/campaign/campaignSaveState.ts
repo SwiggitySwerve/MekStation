@@ -83,6 +83,7 @@ function errorPosture(
   errorMessage: string,
   saveRefusal: ICampaignSaveRefusal | null,
   retriesFailedSave = false,
+  failedLoadStatus?: number,
 ): Extract<CampaignSavePosture, { saveState: 'error' }> {
   return {
     saveState: 'error',
@@ -91,6 +92,7 @@ function errorPosture(
     saveConflict: null,
     saveRefusal,
     retriesFailedSave,
+    failedLoadStatus,
   };
 }
 
@@ -145,6 +147,7 @@ function withContextPatch(
           state.errorMessage,
           state.saveRefusal,
           state.retriesFailedSave,
+          state.failedLoadStatus,
         ),
       };
     case 'conflict':
@@ -276,7 +279,12 @@ export function reduceCampaignSaveState(
     case 'operation-failed':
       return {
         ...contextOf(state),
-        ...errorPosture(event.message, null, event.retries),
+        ...errorPosture(
+          event.message,
+          null,
+          event.retries,
+          event.failedLoadStatus,
+        ),
       };
     case 'record-missing':
       return event.adoptable

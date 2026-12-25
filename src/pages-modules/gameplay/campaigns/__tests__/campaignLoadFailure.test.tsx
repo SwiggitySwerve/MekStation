@@ -53,6 +53,7 @@ describe.each([
     resetCampaignStore();
     useCampaignPersistenceStore.getState().reset();
     reads = 0;
+    mockRouter.replace.mockClear();
     global.fetch = jest.fn(async (input: RequestInfo | URL) => {
       if (/\/api\/campaigns\/c-1(\?|$)/.test(String(input))) reads += 1;
       return answer();
@@ -104,6 +105,42 @@ describe.each([
 
     expect(screen.getAllByText('Campaign Not Found').length).toBeGreaterThan(0);
     expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+  });
+
+  it('leads a Solo campaign to its own page', async () => {
+    answersWith(403);
+    render(<Page />);
+    await settle();
+
+    expect(mockRouter.replace).toHaveBeenCalledWith(
+      '/gameplay/campaigns/c-1/operations',
+    );
+    expect(screen.queryByText('Could Not Load the Campaign')).toBeNull();
+    await settle(20_000);
+    expect(mockRouter.replace).toHaveBeenCalledTimes(1);
+    expect(reads).toBe(1);
+  });
+
+  it('does not ask again after an answer that asking again cannot change', async () => {
+    answersWith(422);
+    render(<Page />);
+    await settle();
+
+    expect(screen.getByText(/server responded 422/)).toBeInTheDocument();
+    expect(screen.queryByText(/keeps trying/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try Again' })).toBeNull();
+    await settle(20_000);
+    expect(reads).toBe(1);
+  });
+
+  it.each([408, 429, 503])('keeps trying after a %i', async (status) => {
+    answersWith(status);
+    render(<Page />);
+    await settle();
+
+    expect(screen.getByText(/keeps trying/)).toBeInTheDocument();
+    await settle(5_000);
+    expect(reads).toBe(2);
   });
 
   it("shows the server's own sentence when this copy is too old to read it", async () => {

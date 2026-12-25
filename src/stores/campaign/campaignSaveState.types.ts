@@ -103,6 +103,8 @@ export type CampaignSavePosture =
       saveRefusal: ICampaignSaveRefusal | null;
       /** The store is trying this failed save again by itself. */
       retriesFailedSave: boolean;
+      /** The HTTP status of the answer that failed a load. */
+      failedLoadStatus?: number;
     }
   | {
       saveState: 'conflict';
@@ -141,6 +143,8 @@ export type CampaignSaveEvent =
       message: string;
       /** The store arms a retry for this failure. */
       retries?: boolean;
+      /** The HTTP status of the answer that failed a load. */
+      failedLoadStatus?: number;
     }
   | { type: 'record-missing'; adoptable: boolean }
   | ({

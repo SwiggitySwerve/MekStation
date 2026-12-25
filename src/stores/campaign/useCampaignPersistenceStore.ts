@@ -1123,6 +1123,13 @@ function loadCampaignAction(
   };
 }
 
+/** The server answered a load, but not with the campaign. */
+class FailedLoadAnswer extends Error {
+  constructor(readonly status: number) {
+    super(`server responded ${status}`);
+  }
+}
+
 /**
  * With a `guard` (a guarded refresh) a false check stops the load before any
  * further write, status and error included, and maxima are staged, not saved.
@@ -1174,9 +1181,7 @@ async function runLoad(
           return false;
         }
       }
-      if (!response.ok) {
-        throw new Error(`server responded ${response.status}`);
-      }
+      if (!response.ok) throw new FailedLoadAnswer(response.status);
       const migrated = migrateClientRecord(
         (await response.json()) as SerializedCampaign,
       );
@@ -1349,6 +1354,8 @@ async function runLoad(
           type: 'operation-failed',
           operation: 'load',
           message,
+          failedLoadStatus:
+            error instanceof FailedLoadAnswer ? error.status : undefined,
         });
       }
       return false;
