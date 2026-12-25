@@ -3,7 +3,7 @@ import { describe, expect, it } from '@jest/globals';
 import { renderHook } from '@testing-library/react';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
-import { Facing } from '@/types/gameplay';
+import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 
 import {
   deriveHexMapStateFromEvents,
@@ -76,4 +76,41 @@ describe("a 'Mech on the replayed board", () => {
       );
     }
   });
+});
+
+/** The hook's whole board after each jump, beside one folded from the opening. */
+it('is the same after far jumps through a longer battle', () => {
+  const { session } = catalogBattle(
+    'battlemechs/2-star-league/standard/Atlas AS7-D',
+    3,
+    'battlemechs/2-star-league/standard/Atlas AS7-D',
+    [],
+    { friend: 'vehicles/Vedette Medium Tank V-G7X', turnLimit: 12 },
+  );
+  while (!session.isGameOver()) {
+    const { phase, turn, units } = session.getSession().currentState;
+    if (phase === GamePhase.WeaponAttack && !units.attacker.destroyed) {
+      const side = turn % 2 === 0 ? 1 : 5;
+      session.torsoTwist(
+        'attacker',
+        ((units.attacker.facing + side) % 6) as Facing,
+      );
+    }
+    session.runAITurn(GameSide.Player);
+    session.runAITurn(GameSide.Opponent);
+    session.advancePhase();
+  }
+  const { events } = session.getSession();
+  const last = events.at(-1)!.sequence;
+  const { result, rerender } = renderHook(
+    ({ at }) => useHexMapStateFromEvents(events, at),
+    { initialProps: { at: -1 } },
+  );
+  const allOver = events.map((_, step) => (step * 137) % events.length);
+
+  // Far forward, far back, before the opening, the end, then all over the log.
+  for (const at of [last, 1, -1, Infinity, 0, last, ...allOver, Infinity]) {
+    rerender({ at });
+    expect(result.current).toEqual(deriveHexMapStateFromEvents(events, at));
+  }
 });
