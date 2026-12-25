@@ -47,6 +47,28 @@ describe('desktop data import', () => {
     return userData;
   }
 
+  /** A page's browser storage as it lies on the disk before it is used. */
+  async function pageData(text: string) {
+    const file = path.join(root, `page-${Math.random()}.json`);
+    await fs.writeFile(file, text);
+    return file;
+  }
+
+  /** What the restore page reads, in parts, or null. */
+  async function pendingText(importing: DataImport) {
+    const size = await importing.pendingPageData();
+    if (size === null) return null;
+    const parts: Uint8Array[] = [];
+    for (let at = 0; ; ) {
+      const part = await importing.readPageData(at, null);
+      if (part.length === 0) break;
+      parts.push(part);
+      at += part.length;
+    }
+    expect(Buffer.concat(parts)).toHaveLength(size);
+    return Buffer.concat(parts).toString('utf8');
+  }
+
   /** Adds a solo campaign as the server stores one, signed in or not. */
   function addSolo(userData: string, id: string) {
     const db = new DatabaseSync(databasesOf(userData).main);
@@ -89,9 +111,10 @@ describe('desktop data import', () => {
     }
   }
 
-  const importer = () =>
+  const importer = (freeBytes?: () => Promise<number>) =>
     new DataImport(
       {
+        freeBytes,
         appOrigin: 'http://127.0.0.1:3001',
         appVersion: '1.0.0',
         applySettings,
@@ -113,7 +136,9 @@ describe('desktop data import', () => {
       incoming: { customUnits: 1 },
       current: { customUnits: 1 },
     });
-    await expect(first.apply('{"old":true}', asking)).resolves.toEqual({
+    await expect(
+      first.apply(await pageData('{"old":true}'), asking),
+    ).resolves.toEqual({
       status: 'restarting',
     });
     await resumeImport(mine);
@@ -129,7 +154,7 @@ describe('desktop data import', () => {
     await exportUserData(
       {
         appVersion: '1.0.0',
-        browserData: '{"new":true}',
+        browserDataFile: await pageData('{"new":true}'),
         databases: databasesOf(theirs),
         settings: { ...DEFAULT_DESKTOP_SETTINGS, maxRecentFiles: 33 },
         userDataPath: theirs,
@@ -148,35 +173,72 @@ describe('desktop data import', () => {
     expect(units(mine)).toEqual([{ id: 'locust' }]);
     await asked.cancel();
     expect(await fs.readdir(mine)).toEqual(['data']);
-    await expect(asked.apply('{}', asking)).resolves.toMatchObject({
+    await expect(
+      asked.apply(await pageData('{}'), asking),
+    ).resolves.toMatchObject({
       status: 'failed',
     });
     expect(restart).not.toHaveBeenCalled();
   });
 
+  it('changes nothing when the disk has no room for the page data', async () => {
+    const asked = importer(async () => 11);
+    await asked.inspect(asking);
+    await expect(
+      asked.apply(await pageData('{}'), asking),
+    ).resolves.toMatchObject({
+      status: 'failed',
+      error: expect.stringContaining('not enough free disk space'),
+    });
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(restart).not.toHaveBeenCalled();
+    expect(await readJournal(mine)).toBeNull();
+    expect(units(mine)).toEqual([{ id: 'locust' }]);
+  });
+
+  it('shows page data only of a checked file, and only to the window that asked', async () => {
+    const asked = importer();
+    const none = 'There is no page data to read.';
+    await expect(asked.readPageData(0, asking)).rejects.toThrow(none);
+    await asked.inspect(asking);
+    const part = await asked.readPageData(5, asking);
+    expect(Buffer.from(part).toString()).toBe('":true}');
+    expect(await asked.readPageData(12, asking)).toHaveLength(0);
+    await expect(asked.readPageData(0, {} as never)).rejects.toThrow(none);
+    await expect(asked.readPageData('0', asking)).rejects.toThrow(none);
+    await asked.cancel();
+    await expect(asked.readPageData(0, asking)).rejects.toThrow(none);
+  });
+
   it('holds the other windows before anything is written, and lets them go when it fails', async () => {
     const asked = importer();
-    await expect(asked.apply('{}', asking)).resolves.toMatchObject({
+    await expect(
+      asked.apply(await pageData('{}'), asking),
+    ).resolves.toMatchObject({
       status: 'failed',
     });
     expect(holdOtherWindows).not.toHaveBeenCalled();
 
     await asked.inspect(asking);
     // Another window never saw this file, so it cannot confirm it.
-    await expect(asked.apply('{}', {} as never)).resolves.toMatchObject({
+    await expect(
+      asked.apply(await pageData('{}'), {} as never),
+    ).resolves.toMatchObject({
       status: 'failed',
     });
     expect(holdOtherWindows).not.toHaveBeenCalled();
     // A file where the backup folder goes makes the first write fail.
     await fs.writeFile(path.join(mine, 'import-backups'), 'in the way');
-    await expect(asked.apply('{}', asking)).resolves.toMatchObject({
+    await expect(
+      asked.apply(await pageData('{}'), asking),
+    ).resolves.toMatchObject({
       status: 'failed',
     });
     expect(holdOtherWindows).toHaveBeenCalledWith(asking);
     expect(release).toHaveBeenCalledTimes(1);
 
     await fs.rm(path.join(mine, 'import-backups'));
-    await expect(asked.apply('{}', asking)).resolves.toEqual({
+    await expect(asked.apply(await pageData('{}'), asking)).resolves.toEqual({
       status: 'restarting',
     });
     expect(release).toHaveBeenCalledTimes(1);
@@ -186,7 +248,7 @@ describe('desktop data import', () => {
     const after = await confirmAndRestart();
 
     expect(units(mine)).toEqual([{ id: 'atlas' }]);
-    expect(await after.pendingPageData()).toBe('{"new":true}');
+    expect(await pendingText(after)).toBe('{"new":true}');
     const backups = await fs.readdir(path.join(mine, 'import-backups'));
     expect(backups).toEqual([expect.stringMatching(/^before-import-.*\.zip$/)]);
 
@@ -216,7 +278,7 @@ describe('desktop data import', () => {
     await exportUserData(
       {
         appVersion: '1.0.0',
-        browserData: '{}',
+        browserDataFile: await pageData('{}'),
         databases: databasesOf(theirs),
         settings: DEFAULT_DESKTOP_SETTINGS,
         userDataPath: theirs,
@@ -269,7 +331,7 @@ describe('desktop data import', () => {
     await resumeImport(mine);
     expect(units(mine)).toEqual([{ id: 'locust' }]);
     const undone = importer();
-    expect(await undone.pendingPageData()).toBe('{"old":true}');
+    expect(await pendingText(undone)).toBe('{"old":true}');
     await undone.finishPageData(null);
     expect(await readJournal(mine)).toBeNull();
     expect(applySettings).not.toHaveBeenCalled();

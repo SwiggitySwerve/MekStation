@@ -31,7 +31,7 @@ const SHIPPED = {
   gunemplacements: [
     1035,
     UnitType.GUN_EMPLACEMENT,
-    1014,
+    1022,
     'calliope-turret-2800-is-level-3',
     204,
   ],

@@ -58,6 +58,18 @@ export function sha256Sync(data: string): string {
   return sha256Pure(data);
 }
 
+/** `sha256Sync` of a text that is handed over piece by piece. */
+export function sha256Pieces(): {
+  update(piece: string): void;
+  hex(): string;
+} {
+  const hash = sha256Pure.create();
+  return {
+    update: (piece) => void hash.update(piece),
+    hex: () => hash.hex(),
+  };
+}
+
 // Event Hashing
 
 /**

@@ -3,12 +3,13 @@
  * storage: it takes little room there and is the whole log everywhere else.
  */
 import 'fake-indexeddb/auto';
+import type { IElectronAPI } from '@/components/settings/useElectron';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
-import { readBrowserData } from '@/components/settings/readBrowserData';
+import { sendPageData } from '@/components/settings/pageData';
 import { publishCombatOutcome } from '@/engine/combatOutcomeBus';
 import {
-  readImportableSnapshot,
+  readBrowserSnapshot,
   replaceBrowserStores,
 } from '@/services/persistence/cutover/browser';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -160,6 +161,26 @@ function reload(): void {
   getCampaignStore();
 }
 
+/** What Export Data hands the desktop app, joined. */
+async function exportedText(): Promise<string> {
+  const parts: string[] = [];
+  const api = {
+    beginPageData: async () => ({ success: true }),
+    addPageData: async (part: string) => {
+      parts.push(part);
+      return { success: true };
+    },
+  };
+  await sendPageData(api as unknown as IElectronAPI, () => {});
+  return parts.join('');
+}
+
+/** An export file as an import reads it, in parts. */
+function fileOf(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  return async (at: number) => bytes.slice(at, at + 1_000_000);
+}
+
 /** Fails with one line, not with thousands of events. */
 const same = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -204,19 +225,21 @@ describe('the log of a waiting battle result', () => {
     await persistence().saveCampaign();
 
     expect(same(record?.body.pendingBattleOutcomes, [FIRST])).toBe(true);
-    const { localStorage: exported } = readImportableSnapshot(
-      await readBrowserData(),
-    );
-    const store = exported.entries.find(({ key }) => key === STORE)!.value;
+    expect(localStorage.getItem(STORE)).toContain('packed-text');
+    const text = await exportedText();
+    expect(text.includes('packed-text')).toBe(false);
+    const { snapshot } = await readBrowserSnapshot(fileOf(text));
+    const store = snapshot.localStorage.entries.find(
+      ({ key }) => key === STORE,
+    )!.value;
     expect(same(storedLogs(store), [FIRST.report.log])).toBe(true);
-    expect(store).not.toContain('packed-text');
   });
 
   it('fits again when an export with two large results is imported', async () => {
     await openCampaign();
     publish(FIRST);
     publish(SECOND);
-    const exported = readImportableSnapshot(await readBrowserData());
+    const exported = fileOf(await exportedText());
     localStorage.clear();
 
     await replaceBrowserStores(exported, { localStorage, indexedDB });
