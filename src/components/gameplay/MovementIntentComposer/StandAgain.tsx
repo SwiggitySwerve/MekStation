@@ -43,7 +43,7 @@ export function StandAgain({
         resolveMovementBandMode(cell) !== null,
     );
   return (
-    <div className="pointer-events-auto flex items-center justify-center [&_button]:min-h-11 [&_button]:min-w-11 [&_button]:justify-center [&_button]:gap-0.5 [&_button]:rounded-full [&_button]:px-1.5">
+    <div className="pointer-events-auto flex items-center justify-center [&_button]:min-h-11 [&_button]:min-w-11 [&_button]:justify-center [&_button]:rounded-full [&_button]:px-3">
       <PostureButton
         entry={entry}
         onAddPosture={onAddPosture}

@@ -1629,6 +1629,9 @@ section.panel .teamList svg {
   position: absolute;
   inset: min(0px, 50% - 22px);
 }
+.directCommit [data-commit-name] {
+  display: none;
+}
 .moveNotice {
   display: none;
 }

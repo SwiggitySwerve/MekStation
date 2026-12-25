@@ -207,6 +207,16 @@ describe('Compact effort stops', () => {
     expect(w).toHaveAttribute('aria-pressed', 'false');
   });
 
+  it('names the confirming button in words, not only by its icon', () => {
+    renderPicker([walk], { initial: MovementType.Walk });
+    expect(screen.getByTestId('movement-lock-in-btn')).toHaveTextContent(
+      'Lock In',
+    );
+    expect(screen.getByTestId('movement-lock-in-btn')).toHaveAccessibleName(
+      'Lock in movement at Walk',
+    );
+  });
+
   it('picks nothing until the player acts', () => {
     const { onPick, onLockIn } = renderPicker();
     expect(onPick).not.toHaveBeenCalled();

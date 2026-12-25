@@ -73,6 +73,9 @@ section.strip[data-battle-panel='orders'] {
   margin: 0;
   border-radius: 50%;
 }
+.strip [data-commit-name] {
+  display: none;
+}
 .strip[data-battle-panel] > header button,
 .strip [aria-label='Pass Activation'] {
   border: 2px solid transparent;
