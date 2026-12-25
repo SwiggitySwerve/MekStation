@@ -101,6 +101,11 @@ export interface GameplayLayoutProps {
   selectedUnitId: string | null;
   /** Callback when unit is selected */
   onUnitSelect: (unitId: string | null) => void;
+  /**
+   * Selects any unit and orders nothing, where `onUnitSelect` may take the tap
+   * as a target. The game master's tools on a small screen use it.
+   */
+  onUnitPick?: (unitId: string | null) => void;
   /** Callback when action is triggered */
   onAction: TacticalActionHandler;
   /** Callback when hex is clicked */

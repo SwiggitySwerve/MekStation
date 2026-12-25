@@ -322,6 +322,7 @@ export default function GameSessionPage(): React.ReactElement {
             }
             selectedUnitId={ui.selectedUnitId}
             onUnitSelect={handleGameplayUnitSelect}
+            onUnitPick={selectUnit}
             onAction={handleInteractiveAction}
             onHexClick={movement.handleHexClick}
             canUndo={false}

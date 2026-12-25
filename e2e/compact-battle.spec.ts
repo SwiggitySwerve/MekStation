@@ -1246,15 +1246,48 @@ test('the battle menu opens the game master tools and they lead back @game', asy
   await page.getByTestId('compact-menu').tap();
   await page.getByRole('link', { name: 'Game Master Tools' }).tap();
   await expect(page).toHaveURL(/[?&]mode=gm/);
-  // In view at once, above the movement composer in the same scrolling dock.
+  // In view at once, and no order of the unit among them.
   for (const id of ['advance-phase', 'set-damage'])
     await expect(page.getByTestId('command-btn-gm.' + id)).toBeInViewport({
       ratio: 1,
     });
+  await expect(page.getByTestId('movement-lock-in-btn')).toHaveCount(0);
   const close = page.getByRole('link', { name: 'Close Game Master Tools' });
   await expect(close).toBeInViewport({ ratio: 1 });
+  // A tap picks the unit to correct; the tools stay open and name it.
+  const enemy = await page.evaluate(
+    () =>
+      window
+        .__ZUSTAND_STORES__!.gameplay.getState()
+        .session!.units.find((u) => u.side === 'opponent')!,
+  );
+  await page.getByTestId('unit-token-' + enemy.id).tap();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByRole('heading').locator('..')).toContainText(
+    enemy.name,
+  );
+  await page.getByTestId('command-btn-gm.set-damage').tap();
+  const confirm = page.getByTestId('gm-intervention-confirmation');
+  await confirm.scrollIntoViewIfNeeded();
+  await expect(confirm).toBeInViewport();
+  const damaged = () =>
+    page.evaluate((id) => {
+      const { session, ui } = window.__ZUSTAND_STORES__!.gameplay.getState();
+      const { armor } = session!.currentState.units[id];
+      return { left: armor.left_arm, selected: ui.selectedUnitId };
+    }, enemy.id);
+  await confirm.getByLabel('Location').selectOption({ label: 'Left Arm' });
+  await confirm.getByLabel('Armor').fill('3');
+  await page.getByTestId('gm-intervention-approve').tap();
+  await expect.poll(damaged).toEqual({ left: 3, selected: enemy.id });
   await close.tap();
   await expect(page).not.toHaveURL(/mode=gm/);
+  // The unit whose turn it is has the player's orders again.
+  await expect.poll(async () => (await damaged()).selected).not.toBe(enemy.id);
+  await expect(page.getByTestId('compact-orders')).toHaveAttribute(
+    'data-move-step',
+    /./,
+  );
   await page.getByTestId('compact-menu').tap();
   await expect(
     page.getByRole('link', { name: 'Game Master Tools' }),
