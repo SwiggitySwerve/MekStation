@@ -101,9 +101,10 @@ describe('friendly record sheet instrument', () => {
     renderSheet({ heatToCome: 5 });
     expect(screen.getByTestId('heat-value')).toHaveTextContent(/^9$/);
     const toCome = screen.getByRole('img', {
-      name: '5 heat still to come this turn',
+      name: 'Heat to come this turn: +5',
     });
     expect(toCome).toHaveTextContent('+5');
+    expect(toCome).toHaveAttribute('title', 'Heat to come this turn: +5');
     expect(toCome.querySelector('[data-icon-name="flame"]')).not.toBeNull();
 
     cleanup();

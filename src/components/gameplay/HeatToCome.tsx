@@ -11,7 +11,7 @@ export function HeatToCome({
   readonly className?: string;
 }): React.ReactElement | null {
   if (amount <= 0) return null;
-  const label = `${amount} heat still to come this turn`;
+  const label = `Heat to come this turn: +${amount}`;
   return (
     <span
       role="img"
