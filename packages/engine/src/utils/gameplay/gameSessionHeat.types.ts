@@ -44,6 +44,8 @@ export interface HeatCriticalContext {
 
 export interface HeatSourceTotals {
   readonly heatFromMovement: number;
+  /** The part of `heatFromMovement` that no declaration has added yet. */
+  readonly heatFromStandingUp: number;
   readonly heatFromWeapons: number;
   readonly heatFromEngine: number;
   readonly heatFromStealthArmor: number;

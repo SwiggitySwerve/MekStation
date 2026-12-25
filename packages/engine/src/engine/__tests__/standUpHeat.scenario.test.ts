@@ -60,7 +60,10 @@ function proneMech(file = MARAUDER) {
   return battle;
 }
 
-/** Heat the unit's move made, once the heat phase has counted it. */
+/**
+ * Heat the unit's move made, once the heat phase has counted it. The unit's
+ * running total must rise by as much.
+ */
 function movementHeat({ attacker, session }: ReturnType<typeof mover>): number {
   const { turn } = session.getState();
   while (
@@ -69,17 +72,29 @@ function movementHeat({ attacker, session }: ReturnType<typeof mover>): number {
   ) {
     session.advancePhase();
   }
-  return session
+  const heats = session
     .getSession()
     .events.filter(
-      (event) =>
-        event.type === GameEventType.HeatGenerated &&
-        event.turn === turn &&
-        event.actorId === attacker.id,
+      ({ actorId, type }) =>
+        actorId === attacker.id &&
+        (type === GameEventType.HeatGenerated ||
+          type === GameEventType.HeatDissipated),
     )
-    .map((event) => event.payload as { source: string; amount: number })
-    .filter(({ source }) => source === 'movement')
-    .reduce((sum, { amount }) => sum + amount, 0);
+    .map((event) => ({
+      turn: event.turn,
+      ...(event.payload as {
+        source: string;
+        amount: number;
+        newTotal: number;
+      }),
+    }));
+  const before = heats.findLast((heat) => heat.turn < turn)?.newTotal ?? 0;
+  const counted = heats.filter(
+    (heat) => heat.turn === turn && heat.source === 'movement',
+  );
+  const made = counted.reduce((sum, { amount }) => sum + amount, 0);
+  expect(counted.at(-1)?.newTotal).toBe(before + made);
+  return made;
 }
 
 function walkNorth(battle: ReturnType<typeof mover>) {
