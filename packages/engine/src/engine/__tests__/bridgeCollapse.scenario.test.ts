@@ -19,6 +19,7 @@ const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const TANK = 'vehicles/Manticore Heavy Tank';
 const HOVER = 'vehicles/Saracen Medium Hover Tank';
+const VTOL = 'vehicles/Red Kite Attack VTOL';
 const SUBMARINE = 'vehicles/Neptune Submarine (LRT)';
 
 const bridge = (level: number, constructionFactor?: number) => ({
@@ -94,7 +95,7 @@ it('lets sappers blow the bridge they stand on up, themselves with it', () => {
   // The battle's opening holds no terrain set later, so tell it.
   expect(orders(battle)).toEqual([]);
   const opened = catalogBattle(SAPPERS, 10, undefined, [], {
-    bridges: [{ ...position, cf: 40, level: 1, depth: 2 }],
+    terrain: [{ ...position, features: [WATER, bridge(1, 40)] }],
   });
   expect(orders(opened)).toEqual(['lay-charges']);
   opened.session.giveUnitOrder('attacker', 'lay-charges');
@@ -137,6 +138,8 @@ it('hurts a tank only from two levels up, and water takes it', () => {
   expect(damageTo(blow(on(TANK, [bridge(2, 10)])))).toBe(1 + 18);
   expect(blow(on(TANK, [WATER, bridge(1, 10)])).unit.destroyed).toBe(true);
   expect(blow(on(HOVER, [WATER, bridge(1, 10)])).unit.destroyed).toBe(false);
+  // A VTOL that is down stands on the bridge like any other vehicle.
+  expect(blow(on(VTOL, [WATER, bridge(1, 10)])).unit.destroyed).toBe(true);
 });
 
 it('drops infantry: a die for each man on foot, each trooper of a squad', () => {

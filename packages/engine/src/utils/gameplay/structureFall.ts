@@ -88,11 +88,6 @@ export function collapseFall(fall: {
  */
 export function levelAtBridge(unit: IUnitGameState, deck: number): number {
   if (unitSightLevel(unit)?.naval) return 0;
-  if (
-    unit.combatState?.kind === 'vehicle' &&
-    unit.combatState.state.altitude !== undefined
-  )
-    return unit.combatState.state.altitude;
   return floorOf(unit) || squadAltitude(unit) || deck;
 }
 

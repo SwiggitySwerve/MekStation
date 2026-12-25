@@ -158,6 +158,7 @@ const GROUND_NAME = {
   ice: 'Ice',
   building: 'Building',
   bridge: 'Bridge',
+  'fuel-tank': 'Fuel Tank',
   ignite: 'Hex',
   artillery: 'Hex',
   'dive-bomb': 'Hex',

@@ -331,7 +331,16 @@ export function isStandingBridge(
   );
 }
 
-/** What a charge does to the building of the hex, or else to its bridge. */
+/** A fuel tank that can be blown up. */
+export function isStandingFuelTank(feature: ITerrainFeature): boolean {
+  return (
+    feature.type === TerrainType.Building &&
+    isFuelTankFeature(feature) &&
+    (feature.constructionFactor ?? 0) > 0
+  );
+}
+
+/** What a blast does to the building of the hex, or else its bridge or tank. */
 export function computeStructureDamageTerrainChange(
   options: Parameters<typeof computeBuildingDamageTerrainChange>[0],
 ): ITerrainChangedPayload | undefined {
@@ -341,7 +350,8 @@ export function computeStructureDamageTerrainChange(
       ? reducedConstructionFactor({
           ...options,
           reason: 'weapons_fire',
-          matches: isStandingBridge,
+          matches: (feature) =>
+            isStandingBridge(feature) || isStandingFuelTank(feature),
         })
       : undefined)
   );

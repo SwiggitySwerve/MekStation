@@ -146,7 +146,7 @@ function detonationText(
       : 'No other unit is harmed.';
   const wall =
     structure && dying > 1
-      ? ` The ${structure} loses ${Math.floor(dying / 2)} CF.`
+      ? ` The ${structure.replace('-', ' ')} loses ${Math.floor(dying / 2)} CF.`
       : '';
   return `${own} ${blast}${wall}`;
 }

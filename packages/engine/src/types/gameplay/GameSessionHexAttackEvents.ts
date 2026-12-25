@@ -16,7 +16,7 @@ export type HexTargetKind =
   | 'artillery';
 
 /** What a demolition charge goes off in, other than a building. */
-export type StructureKind = 'bridge';
+export type StructureKind = 'bridge' | 'fuel-tank';
 
 /** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
 export type BombingKind = 'dive-bomb' | 'altitude-bomb';

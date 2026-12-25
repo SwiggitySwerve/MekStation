@@ -14,14 +14,12 @@ import type {
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 
+import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
 import { swarmHostId } from './battlearmor/swarm';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
-import {
-  computeStructureDamageTerrainChange,
-  isStandingBridge,
-} from './damageableCover';
+import { isStandingBridge, isStandingFuelTank } from './damageableCover';
 import {
   carriesCharges,
   chargeDamage,
@@ -29,12 +27,11 @@ import {
   DEMOLITION_TURNS,
   type DemolitionOrder,
 } from './demolitionState';
+import { damageStructure } from './fuelTankBlast';
 import { createEventBase } from './gameEvents/base';
-import { createTerrainChangedEvent } from './gameEvents/status';
 import { appendEvent } from './gameSessionEvents';
 import { hexEquals } from './hexMath';
 import { isTargetableBuilding } from './hexTarget';
-import { effectiveSessionGrid } from './sessionTerrain';
 
 /** What stands in the hex that a charge can damage. */
 export function structureIn(
@@ -43,7 +40,8 @@ export function structureIn(
 ): 'building' | StructureKind | undefined {
   const features = airborneTerrainFeaturesFromSession(log, hex);
   if (features.some(isTargetableBuilding)) return 'building';
-  return features.some(isStandingBridge) ? 'bridge' : undefined;
+  if (features.some(isStandingBridge)) return 'bridge';
+  return features.some(isStandingFuelTank) ? 'fuel-tank' : undefined;
 }
 
 /** Whether the unit may be given the order in its weapon phase turn. */
@@ -80,7 +78,10 @@ export function mayOrderDemolition(
  */
 export function resolveDemolition(
   session: IGameSession,
-  grid: IHexGrid | undefined,
+  dice: {
+    readonly d6Roller: D6Roller;
+    readonly grid: IHexGrid | undefined;
+  },
 ): IGameSession {
   let next = session;
   const { turn } = session.currentState;
@@ -106,17 +107,8 @@ export function resolveDemolition(
   }
   for (const charge of next.currentState.demolitionCharges ?? []) {
     if (!charge.setOffBy) continue;
-    const board = effectiveSessionGrid(next, grid);
-    const change =
-      board &&
-      computeStructureDamageTerrainChange({
-        grid: board,
-        coord: charge.hex,
-        damage: charge.damage,
-        attackerId: charge.setOffBy,
-      });
     const targetKind = structureIn(next, charge.hex);
-    if (!change || !targetKind) continue;
+    if (!dice.grid || !targetKind) continue;
     next = appendEvent(next, {
       ...base(GameEventType.HexAttackResolved, charge.setOffBy),
       payload: {
@@ -133,15 +125,14 @@ export function resolveDemolition(
         shotsFired: 0,
       },
     });
-    next = appendEvent(
+    next = damageStructure(
       next,
-      createTerrainChangedEvent(
-        next.id,
-        next.events.length,
-        turn,
-        GamePhase.End,
-        change,
-      ),
+      {
+        hex: charge.hex,
+        damage: charge.damage,
+        attackerId: charge.setOffBy,
+      },
+      dice,
     );
   }
   return next;

@@ -23,11 +23,10 @@ import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
 import { appendCrewKilledByImplants, detonateCrew } from './crewImplants';
-import { computeStructureDamageTerrainChange } from './damageableCover';
 import { structureIn } from './demolitionCharges';
+import { damageStructure } from './fuelTankBlast';
 import { createDamageAppliedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
-import { createTerrainChangedEvent } from './gameEvents/status';
 import { appendEvent } from './gameSessionEvents';
 import {
   appendPhysicalLocationDamage,
@@ -50,7 +49,6 @@ import {
   hasNativeHitTable,
   resolveNativeMeleeHitEvents,
 } from './nativeAttackHitEvents';
-import { effectiveSessionGrid } from './sessionTerrain';
 
 /** What setting off a unit's suicide implants reaches. */
 export interface IDetonation {
@@ -253,26 +251,17 @@ export function resolveDetonations<Log extends ICombatLog>(
     if (unit.combatState?.kind === 'platoon' && damage > 0) {
       for (const { id } of sharingHex(next, unitId))
         next = strike(next, unitId, id, damage, dice);
-      const board = effectiveSessionGrid(next, dice.grid);
-      const building =
-        board &&
-        computeStructureDamageTerrainChange({
-          grid: board,
-          coord: unit.position,
+      next = damageStructure(
+        next,
+        {
+          hex: unit.position,
           damage: Math.floor(troopers / 2),
           attackerId: unitId,
-        });
-      if (building)
-        next = appendEvent(
-          next,
-          createTerrainChangedEvent(
-            next.id,
-            next.events.length,
-            turn,
-            next.currentState.phase,
-            building,
-          ),
-        );
+        },
+        { d6Roller: dice.d6Roller, grid: dice.grid },
+      );
+      // A fuel tank may have killed them all.
+      if (entryAt(next.currentState.units, unitId).destroyed) continue;
     }
     next = removeTroopers(next, unitId, troopers);
   }

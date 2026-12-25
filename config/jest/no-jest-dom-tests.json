@@ -258,6 +258,7 @@
   "packages/engine/src/engine/__tests__/familyWeaponQuirks.scenario.test.ts",
   "packages/engine/src/engine/__tests__/freeForAll.scenario.test.ts",
   "packages/engine/src/engine/__tests__/frenzyAttack.test.ts",
+  "packages/engine/src/engine/__tests__/fuelTankBlast.scenario.test.ts",
   "packages/engine/src/engine/__tests__/heavyDutyGyro.test.ts",
   "packages/engine/src/engine/__tests__/heldAboveWater.scenario.test.ts",
   "packages/engine/src/engine/__tests__/hexAttack.integration.test.ts",

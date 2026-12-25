@@ -184,6 +184,7 @@ const HEX_TARGET: Record<HexTargetKind | StructureKind, string> = {
   ice: 'ice at',
   building: 'building at',
   bridge: 'bridge at',
+  'fuel-tank': 'fuel tank at',
   ignite: 'hex',
   artillery: 'hex',
 };

@@ -36,6 +36,7 @@ construction factor (CF) does any of this.
   tenth times the levels between. Only charges and suicide implants damage a
   bridge, and one without a CF stands forever. Whoever falls does not land on a
   unit below, and a ground-effect craft just above the bridge stays up.
+  A flyer below the deck is struck but does not fall, which MegaMek has it do.
 - A 'Mech or vehicle that walks or drives into a building hex breaks through its
   wall and rolls (`movement/buildingWalls.ts`, `Entity.java:9703-9885`): 0, 1, 2
   or 5 more for light, medium, heavy and hardened, and more the further it has
@@ -81,15 +82,16 @@ or a hovering AirMek is on the ground floor and nobody falls with the building. 
 is checked only when a unit jumps or skids onto it, against its own weight:
 others on the roof do not count, a roof weakened later holds, and so does one a
 vehicle is forced to land on. Shoved
-infantry uses the door too. Fuel tanks do none of this.
+infantry uses the door too. A fuel tank does
+none of this but explode ([fuelTankBlast.RULES.md](fuelTankBlast.RULES.md)).
 Everyone in the hex counts as on the ground floor for infernos too, so one on
 the roof is struck as well, and partial cover keeps none of them off a 'Mech.
 The damage a forecast shows and the computer counts is what the building lets
 through (`shelterAbsorption`), with ATM salvos in groups of five; the computer
 does not weigh it when it moves, and neither does Princess
-(`BasicPathRanker.java:595-600`). In every kind of battle the computer shoots at the building instead when that costs
-the infantry inside more than its best volley costs anyone
-(`aiShelterFire.ts`, `Princess.java:3952-3975`). It turns its torso, turrets,
+(`BasicPathRanker.java:595-600`). In every kind of battle the computer shoots at
+the building instead when that costs the infantry inside more than its best
+volley costs anyone (`aiShelterFire.ts`, `Princess.java:3952-3975`). It turns its torso, turrets,
 arms and directional mounts for that shot as for any other
 (`FireControl.java:3085-3155`). It does not count a collapse; MegaMek's
 Princess does not either.

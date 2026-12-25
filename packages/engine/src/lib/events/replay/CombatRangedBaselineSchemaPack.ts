@@ -321,6 +321,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
         'ice',
         'building',
         'bridge',
+        'fuel-tank',
         'ignite',
         'artillery',
         'dive-bomb',
