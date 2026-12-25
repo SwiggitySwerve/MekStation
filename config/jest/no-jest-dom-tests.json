@@ -1800,6 +1800,7 @@
   "packages/engine/src/utils/gameplay/physicalAttacks/__tests__/eligibility.onField.test.ts",
   "packages/engine/src/utils/gameplay/physicalAttacks/__tests__/gasAttack.test.ts",
   "packages/engine/src/utils/gameplay/physicalAttacks/__tests__/landedVtolAirborne.test.ts",
+  "packages/engine/src/utils/gameplay/physicalAttacks/__tests__/limbsInMelee.test.ts",
   "packages/engine/src/utils/gameplay/physicalAttacks/__tests__/meleeArcsAndQuads.test.ts",
   "packages/engine/src/utils/gameplay/physicalAttacks/__tests__/sameHexAndElevation.test.ts",
   "packages/engine/src/utils/gameplay/physicalAttacks/__tests__/targetFlight.test.ts",
