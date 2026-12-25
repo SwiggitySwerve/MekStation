@@ -20,7 +20,7 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 | Setting that works at once                       | `Switch`                                                        | `<Switch label="Compact Mode" checked={on} onChange={setOn} />`                         |
 | Views of one thing                               | `Tabs`, `TabPanel`                                              | `<Tabs idBase="pilot" label="Pilot" tabs={tabs} active={tab} onChange={setTab} />`      |
 | List, table or grid                              | `ViewModeToggle`                                                | `<ViewModeToggle mode={mode} onChange={setMode} />`                                     |
-| Rows and columns                                 | `DataTable`, with `blocks` for figures a phone has no width for | `<DataTable label="Units" columns={columns} rows={units} rowKey={(u) => u.id} />`       |
+| Rows and columns                                 | `DataTable`, with `blocks` for figures, `lines` for phone lists | `<DataTable label="Units" columns={columns} rows={units} rowKey={(u) => u.id} />`       |
 | Nothing here yet                                 | `EmptyState`                                                    | `<EmptyState title="No Pilots" action={<Button>Add Pilot</Button>} />`                  |
 | Still loading                                    | `LoadingState`, `LoadingCards`                                  | `<LoadingState message="Loading units..." />`                                           |
 | Error, warning, information, success in the page | `Notice`                                                        | `<Notice tone="warning" title="Over Weight">Remove 2 tons.</Notice>`                    |

@@ -120,6 +120,7 @@ import {
 import { resolveRepresentedIndirectFire } from './indirectFireResolution';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { mmlAmmunition } from './mmlRounds';
+import { physicalAttackDeclarationsForTurn } from './physicalAttacks/actionCount';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import {
@@ -545,8 +546,16 @@ export function previewHexAttack(
     flyer?.id ?? coordToKey(hex),
     session.currentState.units,
   );
+  // A turn has one melee: an early attack or a dodge is this turn's.
+  const meleeSpent =
+    unit.isDodging === true ||
+    physicalAttackDeclarationsForTurn(
+      session.events,
+      session.currentState.turn,
+      attackerId,
+    ).length > 0;
   const strikes =
-    targetKind === 'building'
+    targetKind === 'building' && !meleeSpent
       ? buildingStrikes({
           session,
           grid,
