@@ -138,6 +138,14 @@ describe('GmRewindPreviewDialog — the point to go back to', () => {
     ).toEqual(['Turn 2', 'Turn 1']);
   });
 
+  it('says the chosen point in full under the list', () => {
+    render(<Harness outcome={null} />);
+    const select = screen.getByRole('combobox', { name: 'Go Back To' });
+    expect(select).toHaveAccessibleDescription(/^Turn 2, /);
+    fireEvent.change(select, { target: { value: '3' } });
+    expect(select).toHaveAccessibleDescription('Turn 1, Movement');
+  });
+
   it('asks for the effect of another point, and Try Again asks for it again', () => {
     const onChoosePoint = jest.fn();
     const onRetryPreview = jest.fn();

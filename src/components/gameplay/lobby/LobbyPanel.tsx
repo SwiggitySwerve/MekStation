@@ -11,7 +11,7 @@ import type { IPilot } from '@/types/pilot';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Input, Notice, Select } from '@/components/ui';
-import { isModeLaunchDisabled } from '@/lib/multiplayer/modeAvailability';
+import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import {
   canLaunchLobby,
   getLobbyHostSide,
@@ -55,7 +55,7 @@ export function GameplayLobbyPanel({
   onHostSideChange,
 }: GameplayLobbyPanelProps): React.ReactElement {
   const reasonId = useId();
-  const launchDisabled = isModeLaunchDisabled('p2p');
+  const launchDisabled = isModeDisabled('p2p');
   const [copied, setCopied] = useState(false);
   const localSide = getLobbySideForPeer(lobbyState, localPeerId);
   const isHost = localSide === 'host';
@@ -246,7 +246,7 @@ export function GameplayLobbyPanel({
               disabled={!launchReady || launchDisabled}
               aria-describedby={launchDisabled ? reasonId : undefined}
               onClick={() => {
-                if (!isModeLaunchDisabled('p2p')) onLaunch();
+                if (!isModeDisabled('p2p')) onLaunch();
               }}
             >
               Launch Match

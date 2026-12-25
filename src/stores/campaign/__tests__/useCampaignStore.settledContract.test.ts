@@ -7,6 +7,7 @@
  * stale ACTIVE copy back, and the next battle for that contract settled it
  * and paid it a second time.
  */
+import { toast } from '@/components/shared/Toast';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { resetEventStore } from '@/lib/events/EventStoreService';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
@@ -24,25 +25,6 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { resetSequence } from '@/utils/events/eventFactory';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
-
-const localStorageMock = (() => {
-  let store: Record<string, string> = {};
-  return {
-    getItem: (key: string) => store[key] ?? null,
-    setItem: (key: string, value: string) => {
-      store[key] = value;
-    },
-    removeItem: (key: string) => {
-      delete store[key];
-    },
-    clear: () => {
-      store = {};
-    },
-  };
-})();
-
-Object.defineProperty(window, 'localStorage', { value: localStorageMock });
-Object.defineProperty(global, 'localStorage', { value: localStorageMock });
 
 const CONTRACT_ID = 'contract-settle-once';
 // base 400 + success 600 = 1000; base 400 + failure 50 = 450.
@@ -113,7 +95,8 @@ function statusIn(
 }
 
 beforeEach(() => {
-  localStorageMock.clear();
+  jest.mocked(toast).mockClear();
+  localStorage.clear();
   resetEventStore();
   resetSequence(0);
 });
@@ -192,7 +175,7 @@ describe('a settled contract survives the save that follows an apply', () => {
     state.updateCampaign(result.campaign);
     state.markBattleReviewed('match-win');
     // Precondition: the separately persisted missions store still says ACTIVE.
-    expect(localStorageMock.getItem(`missions-${id}`)).toContain('Active');
+    expect(localStorage.getItem(`missions-${id}`)).toContain('Active');
 
     // A restarted app: a new store rehydrates the saved campaign.
     const reloaded = createCampaignStore();

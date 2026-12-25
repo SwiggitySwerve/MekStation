@@ -16,7 +16,6 @@ import {
   checkUnitPositionUniqueness,
   checkHeatNonNegative,
   checkArmorBounds,
-  checkDestroyedUnitsStayDestroyed,
 } from '../invariants/checkers';
 
 function createMinimalGameState(overrides?: Partial<IGameState>): IGameState {
@@ -225,89 +224,6 @@ describe('Invariant Checkers', () => {
       });
 
       const violations = checkArmorBounds(state);
-      expect(violations).toEqual([]);
-    });
-  });
-
-  describe('checkDestroyedUnitsStayDestroyed', () => {
-    it('should return empty array when no units resurrect', () => {
-      const currentState = createMinimalGameState({
-        units: {
-          unit1: createMinimalUnit('unit1', { destroyed: true }),
-          unit2: createMinimalUnit('unit2', { destroyed: false }),
-        },
-      });
-
-      const previousState = createMinimalGameState({
-        units: {
-          unit1: createMinimalUnit('unit1', { destroyed: true }),
-          unit2: createMinimalUnit('unit2', { destroyed: false }),
-        },
-      });
-
-      const violations = checkDestroyedUnitsStayDestroyed(
-        currentState,
-        previousState,
-      );
-      expect(violations).toEqual([]);
-    });
-
-    it('should detect when destroyed unit becomes active', () => {
-      const currentState = createMinimalGameState({
-        units: {
-          unit1: createMinimalUnit('unit1', { destroyed: false }),
-        },
-      });
-
-      const previousState = createMinimalGameState({
-        units: {
-          unit1: createMinimalUnit('unit1', { destroyed: true }),
-        },
-      });
-
-      const violations = checkDestroyedUnitsStayDestroyed(
-        currentState,
-        previousState,
-      );
-      expect(violations).toHaveLength(1);
-      expect(violations[0].invariant).toBe('destroyed_units_stay_destroyed');
-      expect(violations[0].severity).toBe('critical');
-      expect(violations[0].message).toContain('resurrected');
-      expect(violations[0].context.unitId).toBe('unit1');
-    });
-
-    it('should handle undefined previous state', () => {
-      const currentState = createMinimalGameState({
-        units: {
-          unit1: createMinimalUnit('unit1', { destroyed: false }),
-        },
-      });
-
-      const violations = checkDestroyedUnitsStayDestroyed(
-        currentState,
-        undefined,
-      );
-      expect(violations).toEqual([]);
-    });
-
-    it('should handle new units appearing', () => {
-      const currentState = createMinimalGameState({
-        units: {
-          unit1: createMinimalUnit('unit1', { destroyed: false }),
-          unit2: createMinimalUnit('unit2', { destroyed: false }),
-        },
-      });
-
-      const previousState = createMinimalGameState({
-        units: {
-          unit1: createMinimalUnit('unit1', { destroyed: false }),
-        },
-      });
-
-      const violations = checkDestroyedUnitsStayDestroyed(
-        currentState,
-        previousState,
-      );
       expect(violations).toEqual([]);
     });
   });

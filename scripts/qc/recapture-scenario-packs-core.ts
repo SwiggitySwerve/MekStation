@@ -89,8 +89,8 @@ import {
   manifestVersion,
   SCENARIO_PACK_MANIFEST,
 } from '../../e2e/scenario-packs/manifest';
+import { signFor } from '../../packages/engine/src/lib/finances/transactionSign';
 import { type ComparableTransaction } from '../../packages/play/src/lib/campaign/fastForward/invariants/comparableRunState';
-import { signFor } from '../../packages/play/src/lib/campaign/fastForward/invariants/ledger';
 import { MATCH_LOG_DB_VERSION } from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 import {
   campaignPackSchema,

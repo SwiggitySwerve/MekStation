@@ -43,6 +43,11 @@ const SOURCE = {
   boardId: 'nothing yet',
   controllerPlayerId: 'battle',
   isIlluminated: 'battle',
+  ghostTargetOrders: 'battle',
+  ghostTargetCover: 'battle',
+  ghostTargetJamming: 'battle',
+  ghostTargetSwitches: 'battle',
+  pendingGhostTargetSwitches: 'battle',
   searchlight: 'scenario',
   hasSearchlight: {
     unit: 'battlearmor/Constable Pacification Suit [Sensor] (Sqd5)',

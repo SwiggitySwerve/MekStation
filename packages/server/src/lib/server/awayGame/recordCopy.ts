@@ -67,6 +67,7 @@ export async function copyRecord(
             entries: page.entries,
             expectedSigner: signer,
             keptFrom,
+            finished: page.finished,
           });
     if (wentBack || result?.kind === 'refused') {
       if (anew || from === 0 || store.keptFrom(matchId) === null)

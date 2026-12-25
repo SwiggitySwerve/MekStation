@@ -8,7 +8,6 @@
  * @module campaign/scenario/battleChance
  */
 
-import { type IContract } from '@/types/campaign/Mission';
 import {
   CombatRole,
   type ICombatTeam,
@@ -96,20 +95,15 @@ export const SCENARIO_TYPE_ROLL_OFFSET = 1;
  * A battle occurs if: `roll <= baseChance`
  *
  * @param team - The combat team to check
- * @param contract - The contract (currently unused in the base calculation)
  * @param random - Injectable random function (0-1 range)
  * @returns true if a battle occurs, false otherwise
  *
  * @example
  * const team: ICombatTeam = { forceId: 'f1', role: CombatRole.MANEUVER, battleChance: 40 };
  * const random = () => Math.random();
- * const hasBattle = checkForBattle(team, contract, random);
+ * const hasBattle = checkForBattle(team, random);
  */
-export function checkForBattle(
-  team: ICombatTeam,
-  contract: IContract,
-  random: RandomFn,
-): boolean {
+export function checkForBattle(team: ICombatTeam, random: RandomFn): boolean {
   // Auxiliary and Reserve roles never have battles
   if (team.role === CombatRole.AUXILIARY || team.role === CombatRole.RESERVE) {
     return false;

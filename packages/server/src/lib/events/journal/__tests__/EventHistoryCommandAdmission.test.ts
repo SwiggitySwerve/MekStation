@@ -4,11 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpectedHead';
-
 import {
   REBUILD_RETRY_ACTION,
-  admitStreamCommand,
   readRebuildRefusal,
 } from '@/lib/events/journal/EventHistoryCommandAdmission';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -20,7 +17,7 @@ const STREAM = { streamType: 'match', streamId: 'stream-1' } as const;
 const HEAD_REVISION = 4;
 const TTL_MS = 30_000;
 
-describe('admitStreamCommand', () => {
+describe('readRebuildRefusal', () => {
   let dir: string;
   let service: SQLiteService;
   let db: Database.Database;
@@ -55,18 +52,6 @@ describe('admitStreamCommand', () => {
     });
   }
 
-  /** The head an ordinary, up-to-date client names. */
-  function current(
-    overrides: Partial<IExpectedBranchHead> = {},
-  ): IExpectedBranchHead {
-    return {
-      branchId: 'root',
-      revision: HEAD_REVISION,
-      effectiveGeneration: 1,
-      ...overrides,
-    };
-  }
-
   function acquire(owner = 'host-1'): { leaseId: string; epoch: number } {
     const lease = leases().acquireCorrectionLease({
       ...STREAM,
@@ -82,16 +67,8 @@ describe('admitStreamCommand', () => {
     return { leaseId: lease.leaseId, epoch: lease.fencingEpoch };
   }
 
-  function admit(
-    expected: IExpectedBranchHead = current(),
-  ): ReturnType<typeof admitStreamCommand> {
-    return admitStreamCommand(
-      branches(),
-      leases(),
-      STREAM,
-      HEAD_REVISION,
-      expected,
-    );
+  function refusal(): ReturnType<typeof readRebuildRefusal> {
+    return readRebuildRefusal(branches(), leases(), STREAM, HEAD_REVISION);
   }
 
   /** Every durable row a refused command must not have touched. */
@@ -111,18 +88,11 @@ describe('admitStreamCommand', () => {
     };
   }
 
-  it('names the live rebuild on its own, for a caller that has no expected head to compare', () => {
-    // The combat wire carries no client-claimed head, so the command gate
-    // there can consume only this arm. It is the SAME rule the full
-    // admission runs first - extracted so the two cannot drift, not
-    // restated for the caller that needs less.
-    expect(
-      readRebuildRefusal(branches(), leases(), STREAM, HEAD_REVISION),
-    ).toBe(null);
+  it('refuses with PROJECTION_REBUILDING while a live lease rebuilds, naming the lease, owner, and epoch', () => {
+    expect(refusal()).toBe(null);
     const { leaseId, epoch } = acquire();
-    expect(
-      readRebuildRefusal(branches(), leases(), STREAM, HEAD_REVISION),
-    ).toEqual({
+
+    expect(refusal()).toEqual({
       kind: 'rebuilding',
       code: 'PROJECTION_REBUILDING',
       retryable: true,
@@ -135,68 +105,6 @@ describe('admitStreamCommand', () => {
         effectiveGeneration: 1,
       },
       action: REBUILD_RETRY_ACTION,
-    });
-    // And the full admission answers with exactly what the extracted rule
-    // produced - one rule, two callers.
-    expect(admit()).toEqual(
-      readRebuildRefusal(branches(), leases(), STREAM, HEAD_REVISION),
-    );
-  });
-
-  it('admits a command that names the current head when no rebuild is running', () => {
-    expect(admit()).toEqual({
-      kind: 'admitted',
-      activeHead: {
-        branchId: 'root',
-        revision: HEAD_REVISION,
-        effectiveGeneration: 1,
-      },
-    });
-  });
-
-  it('refuses every command with PROJECTION_REBUILDING while a live lease rebuilds, naming the lease, owner, and epoch', () => {
-    const { leaseId, epoch } = acquire();
-
-    expect(admit()).toEqual({
-      kind: 'rebuilding',
-      code: 'PROJECTION_REBUILDING',
-      retryable: true,
-      leaseId,
-      owner: 'host-1',
-      fencingEpoch: epoch,
-      activeHead: {
-        branchId: 'root',
-        revision: HEAD_REVISION,
-        effectiveGeneration: 1,
-      },
-      action: REBUILD_RETRY_ACTION,
-    });
-  });
-
-  it('reports the rebuild before staleness, so a client is not told to resync to a head about to be replaced', () => {
-    acquire();
-    // The client is BOTH stale and arriving mid-rebuild. Answering
-    // STALE_BRANCH would send it to resync against a head that is about to
-    // be superseded; the rebuild verdict is the one that is still true a
-    // moment from now.
-    expect(admit(current({ branchId: 'candidate-1' })).kind).toBe('rebuilding');
-    expect(admit(current({ revision: 3 })).kind).toBe('rebuilding');
-    expect(admit(current({ effectiveGeneration: 2 })).kind).toBe('rebuilding');
-  });
-
-  it('still refuses a stale head with the expected-head codes when no lease is live', () => {
-    expect(admit(current({ branchId: 'candidate-1' }))).toMatchObject({
-      kind: 'stale',
-      code: 'STALE_BRANCH',
-      resyncAction: 'resync-to-active-head',
-    });
-    expect(admit(current({ revision: 3 }))).toMatchObject({
-      kind: 'stale',
-      code: 'STALE_REVISION',
-    });
-    expect(admit(current({ effectiveGeneration: 2 }))).toMatchObject({
-      kind: 'stale',
-      code: 'STALE_GENERATION',
     });
   });
 
@@ -207,8 +115,8 @@ describe('admitStreamCommand', () => {
     // Ten commands arrive mid-rebuild. Each gets its answer on the spot:
     // the verdict is the RETURN VALUE, so there is no handle a caller
     // could be holding while a queue drains later.
-    const verdicts = Array.from({ length: 10 }, () => admit());
-    expect(verdicts.every((verdict) => verdict.kind === 'rebuilding')).toBe(
+    const verdicts = Array.from({ length: 10 }, () => refusal());
+    expect(verdicts.every((verdict) => verdict?.kind === 'rebuilding')).toBe(
       true,
     );
     // Not a thenable. A gate that handed back something to await would be
@@ -226,17 +134,17 @@ describe('admitStreamCommand', () => {
     // parked, this is where it would surface - as an appended event, a
     // branch, or a lease row. Nothing does.
     now += TTL_MS;
-    expect(admit().kind).toBe('admitted');
+    expect(refusal()).toBe(null);
     expect(storageCensus()).toEqual(before);
   });
 
   it('admits again the moment the lease expires, without a write to release it', () => {
     acquire();
     const before = storageCensus();
-    expect(admit().kind).toBe('rebuilding');
+    expect(refusal()?.kind).toBe('rebuilding');
 
     now += TTL_MS;
-    expect(admit().kind).toBe('admitted');
+    expect(refusal()).toBe(null);
     // Release is by the clock, not by a write: no reaper ran, so the row
     // is still storage-`active`. A write-based release could fail and
     // leave the stream blocked forever; this one cannot fail.
@@ -251,7 +159,7 @@ describe('admitStreamCommand', () => {
     const second = acquire('host-2');
 
     expect(second.epoch).toBe(first.epoch + 1);
-    expect(admit()).toMatchObject({
+    expect(refusal()).toMatchObject({
       kind: 'rebuilding',
       leaseId: second.leaseId,
       owner: 'host-2',

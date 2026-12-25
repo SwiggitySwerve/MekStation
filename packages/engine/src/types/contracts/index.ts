@@ -24,26 +24,17 @@
 
 import type { z } from 'zod';
 
-import { AmmunitionContract as AmmunitionContractSchema } from './generated/ammunition.zod';
-import { ElectronicsContract as ElectronicsContractSchema } from './generated/electronics.zod';
-import { MiscEquipmentContract as MiscEquipmentContractSchema } from './generated/misc-equipment.zod';
-import { NameMappingsContract as NameMappingsContractSchema } from './generated/name-mappings.zod';
-import { PhysicalWeaponContract as PhysicalWeaponContractSchema } from './generated/physical-weapon.zod';
-import { SourceProvenanceContract as SourceProvenanceContractSchema } from './generated/source-provenance.zod';
-import { TechnologyAdvancementsContract as TechnologyAdvancementsContractSchema } from './generated/technology-advancements.zod';
-import { UnitContract as UnitContractSchema } from './generated/unit.zod';
-import { WeaponContract as WeaponContractSchema } from './generated/weapon.zod';
+import type { UnitContract } from './generated/unit.zod';
 
 // Re-export the runtime schemas under the canonical contract names.
-export const WeaponContract = WeaponContractSchema;
-export const UnitContract = UnitContractSchema;
-export const AmmunitionContract = AmmunitionContractSchema;
-export const ElectronicsContract = ElectronicsContractSchema;
-export const MiscEquipmentContract = MiscEquipmentContractSchema;
-export const PhysicalWeaponContract = PhysicalWeaponContractSchema;
-export const NameMappingsContract = NameMappingsContractSchema;
-export const SourceProvenanceContract = SourceProvenanceContractSchema;
-export const TechnologyAdvancementsContract =
-  TechnologyAdvancementsContractSchema;
+export { AmmunitionContract } from './generated/ammunition.zod';
+export { ElectronicsContract } from './generated/electronics.zod';
+export { MiscEquipmentContract } from './generated/misc-equipment.zod';
+export { NameMappingsContract } from './generated/name-mappings.zod';
+export { PhysicalWeaponContract } from './generated/physical-weapon.zod';
+export { SourceProvenanceContract } from './generated/source-provenance.zod';
+export { TechnologyAdvancementsContract } from './generated/technology-advancements.zod';
+export { UnitContract } from './generated/unit.zod';
+export { WeaponContract } from './generated/weapon.zod';
 
-export type IUnitContract = z.infer<typeof UnitContractSchema>;
+export type IUnitContract = z.infer<typeof UnitContract>;

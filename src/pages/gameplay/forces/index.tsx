@@ -76,6 +76,8 @@ export default function ForceRosterPage(): React.ReactElement {
   // The list has a card for each top-level force, so folders file those. The
   // open folder narrows what the search leaves.
   const listable = forces.filter((f) => !f.parentId);
+  // Nothing is known about the forces then, so the page must not say "none".
+  const loadFailed = !!error && listable.length === 0;
   const inFolder = (force: IForce) => !folderIds || folderIds.has(force.id);
   const rootForces = searchedForces.filter((f) => !f.parentId && inFolder(f));
   const folderEmpty = folderIds !== null && !listable.some(inFolder);
@@ -122,15 +124,26 @@ export default function ForceRosterPage(): React.ReactElement {
               data-testid="force-search"
             />
           </div>
-          <p className="text-text-theme-secondary mb-4 text-sm">
-            Showing {rootForces.length} force
-            {rootForces.length !== 1 ? 's' : ''}
-            {(searchQuery || folderIds) && (
-              <span className="text-accent ml-1">(filtered)</span>
-            )}
-          </p>
+          {!loadFailed && (
+            <p className="text-text-theme-secondary mb-4 text-sm">
+              Showing {rootForces.length} force
+              {rootForces.length !== 1 ? 's' : ''}
+              {(searchQuery || folderIds) && (
+                <span className="text-accent ml-1">(filtered)</span>
+              )}
+            </p>
+          )}
 
-          <Notice className="mb-6">{error}</Notice>
+          <Notice
+            className="mb-6"
+            action={
+              loadFailed && (
+                <Button onClick={() => void loadForces()}>Try Again</Button>
+              )
+            }
+          >
+            {error}
+          </Notice>
 
           {listable.length > 0 && (
             <FolderBar
@@ -143,7 +156,7 @@ export default function ForceRosterPage(): React.ReactElement {
             />
           )}
 
-          {rootForces.length === 0 ? (
+          {loadFailed ? null : rootForces.length === 0 ? (
             <EmptyState
               data-testid="forces-empty-state"
               icon={<AppIcon name="force" size="feature" />}

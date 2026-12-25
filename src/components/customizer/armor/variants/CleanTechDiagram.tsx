@@ -92,7 +92,6 @@ function ConfiguredCleanTechDiagram({
               {...renderState}
               onClick={() => onLocationClick(loc)}
               onHover={(h) => setHoveredLocation(h ? loc : null)}
-              configType={mechConfigType}
             />
           ),
         )}

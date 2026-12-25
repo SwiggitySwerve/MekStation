@@ -38,7 +38,6 @@ interface PhysicalAttackCommitArgs {
   commitPhysicalAttack: (
     args: ICommitPhysicalAttackArgs,
   ) => IGameSession | null;
-  meleeTargets: readonly MeleeTarget[];
   selectedMeleeTarget: MeleeTarget | null;
 }
 
@@ -82,7 +81,6 @@ export function commitPhysicalAttackSelection({
   targetTonnage,
   attackerWeapons,
   commitPhysicalAttack,
-  meleeTargets,
   selectedMeleeTarget,
 }: PhysicalAttackCommitArgs): PhysicalAttackCommitResult {
   const commitArgs = buildCommitArgs({
@@ -102,7 +100,6 @@ export function commitPhysicalAttackSelection({
 
   const describeArgs = {
     physicalAttackPlan,
-    meleeTargets,
     selectedMeleeTarget,
   };
   const baseSession = commitArgs.interactiveSession.getSession();
@@ -154,7 +151,7 @@ function buildCommitArgs({
   attackerWeapons,
 }: Omit<
   PhysicalAttackCommitArgs,
-  'commitPhysicalAttack' | 'meleeTargets' | 'selectedMeleeTarget'
+  'commitPhysicalAttack' | 'selectedMeleeTarget'
 >): ICommitPhysicalAttackArgs | null {
   // No target state: none planned, or fog hides it from the viewer.
   if (!interactiveSession || !selected || !targetState) return null;
@@ -200,15 +197,13 @@ function buildCommitArgs({
 
 type PhysicalAttackDescriptionArgs = Pick<
   PhysicalAttackCommitArgs,
-  'physicalAttackPlan' | 'meleeTargets' | 'selectedMeleeTarget'
+  'physicalAttackPlan' | 'selectedMeleeTarget'
 >;
 
 function describePhysicalAttack({
   physicalAttackPlan,
-  meleeTargets,
   selectedMeleeTarget,
 }: PhysicalAttackDescriptionArgs): string {
-  const target = meleeTargets.find((t) => t.id === selectedMeleeTarget?.id);
   const label = attackTypeLabel(
     physicalAttackPlan.attackType ?? 'punch',
     physicalAttackPlan.limb ?? undefined,
@@ -216,7 +211,7 @@ function describePhysicalAttack({
   // Picking a club up is aimed at no one.
   return physicalAttackPlan.attackType === 'find-club'
     ? label
-    : `${label} vs ${target?.name ?? 'target'}`;
+    : `${label} vs ${selectedMeleeTarget?.name ?? 'target'}`;
 }
 
 function committedPhysicalAttackSummary(

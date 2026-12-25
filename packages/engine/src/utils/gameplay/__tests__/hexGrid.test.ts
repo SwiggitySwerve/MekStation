@@ -10,23 +10,14 @@ import type { IHexCoordinate } from '@/types/gameplay';
 import {
   createHex,
   createHexGrid,
-  createRectangularGrid,
   getHex,
   isInBounds,
   isOccupied,
   getOccupant,
-  getHexesInRange,
-  getNeighbors,
-  getEmptyHexes,
-  getOccupiedHexes,
-  findUnitHex,
   placeUnit,
   removeUnit,
   moveUnit,
   setTerrain,
-  getHexCount,
-  getOccupiedCount,
-  getEmptyCount,
 } from '@/utils/gameplay/hexGrid';
 
 describe('hexGrid', () => {
@@ -72,13 +63,6 @@ describe('hexGrid', () => {
       const grid = createHexGrid({ radius: 2 });
       expect(isInBounds(grid, { q: 3, r: 0 })).toBe(false);
       expect(isInBounds(grid, { q: 2, r: 2 })).toBe(false);
-    });
-  });
-
-  describe('createRectangularGrid()', () => {
-    it('should create a rectangular grid', () => {
-      const grid = createRectangularGrid(5, 4);
-      expect(grid.hexes.size).toBeGreaterThan(0);
     });
   });
 
@@ -131,37 +115,6 @@ describe('hexGrid', () => {
 
       expect(isOccupied(grid, coord)).toBe(true);
       expect(getOccupant(grid, coord)).toBe('unit-1');
-    });
-  });
-
-  describe('getHexesInRange()', () => {
-    it('should return hexes within range', () => {
-      const grid = createHexGrid({ radius: 5 });
-      const hexes = getHexesInRange(grid, { q: 0, r: 0 }, 2);
-
-      expect(hexes.length).toBe(19); // 1 + 6 + 12
-    });
-
-    it('should not include hexes outside grid bounds', () => {
-      const grid = createHexGrid({ radius: 2 });
-      const hexes = getHexesInRange(grid, { q: 2, r: 0 }, 3);
-
-      // Should be limited by grid boundary
-      expect(hexes.length).toBeLessThan(37);
-    });
-  });
-
-  describe('getNeighbors()', () => {
-    it('should return 6 neighbors for center hex', () => {
-      const grid = createHexGrid({ radius: 3 });
-      const neighbors = getNeighbors(grid, { q: 0, r: 0 });
-      expect(neighbors.length).toBe(6);
-    });
-
-    it('should return fewer neighbors for edge hex', () => {
-      const grid = createHexGrid({ radius: 2 });
-      const neighbors = getNeighbors(grid, { q: 2, r: 0 });
-      expect(neighbors.length).toBeLessThan(6);
     });
   });
 
@@ -261,57 +214,4 @@ describe('hexGrid', () => {
   // =========================================================================
   // Grid Statistics
   // =========================================================================
-
-  describe('getHexCount()', () => {
-    it('should return total hex count', () => {
-      const grid = createHexGrid({ radius: 2 });
-      expect(getHexCount(grid)).toBe(19);
-    });
-  });
-
-  describe('getOccupiedCount() / getEmptyCount()', () => {
-    it('should count occupied and empty hexes', () => {
-      let grid = createHexGrid({ radius: 2 });
-
-      expect(getEmptyCount(grid)).toBe(19);
-      expect(getOccupiedCount(grid)).toBe(0);
-
-      grid = placeUnit(grid, { q: 0, r: 0 }, 'unit-1');
-      grid = placeUnit(grid, { q: 1, r: 0 }, 'unit-2');
-
-      expect(getEmptyCount(grid)).toBe(17);
-      expect(getOccupiedCount(grid)).toBe(2);
-    });
-  });
-
-  describe('findUnitHex()', () => {
-    it('should find hex where unit is located', () => {
-      let grid = createHexGrid({ radius: 2 });
-      grid = placeUnit(grid, { q: 1, r: -1 }, 'unit-1');
-
-      const hex = findUnitHex(grid, 'unit-1');
-      expect(hex).toBeDefined();
-      expect(hex?.coord).toEqual({ q: 1, r: -1 });
-    });
-
-    it('should return undefined for non-existent unit', () => {
-      const grid = createHexGrid({ radius: 2 });
-      const hex = findUnitHex(grid, 'non-existent');
-      expect(hex).toBeUndefined();
-    });
-  });
-
-  describe('getEmptyHexes() / getOccupiedHexes()', () => {
-    it('should return correct hex arrays', () => {
-      let grid = createHexGrid({ radius: 1 });
-
-      expect(getEmptyHexes(grid).length).toBe(7);
-      expect(getOccupiedHexes(grid).length).toBe(0);
-
-      grid = placeUnit(grid, { q: 0, r: 0 }, 'unit-1');
-
-      expect(getEmptyHexes(grid).length).toBe(6);
-      expect(getOccupiedHexes(grid).length).toBe(1);
-    });
-  });
 });

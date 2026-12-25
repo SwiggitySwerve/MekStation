@@ -21,6 +21,7 @@ import { SoloBattleReview } from '@/components/gameplay/soloReview/SoloBattleRev
 import { Button, LoadingState, Notice, PageLayout } from '@/components/ui';
 import { GameStatus } from '@/types/gameplay';
 
+import { OpenRecoveryFile, RecoveryFilePanel } from './RecoveryFileControls';
 import { usePrepareCommandId } from './usePrepareCommandId';
 import { useSoloOperations, type ISoloScreenProps } from './useSoloOperations';
 
@@ -168,6 +169,9 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
       >
         <ErrorNotice controller={controller} />
         {busy && <LoadingState message="Loading saved campaign…" />}
+        {controller.signedOut && (
+          <OpenRecoveryFile campaignId={props.campaignId} onSignedIn={reload} />
+        )}
         {props.matchId && !busy && (
           <Button onClick={() => onOpen()}>Return to Campaign</Button>
         )}
@@ -279,6 +283,7 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
           <SoloRulesPanel desk={desk} busy={busy} onSave={submit} />
           <SoloOptionsPanel desk={desk} busy={busy} onSave={submit} />
           <SoloCampaignHistory desk={desk} busy={busy} onOpen={onOpen} />
+          <RecoveryFilePanel campaignId={desk.campaignId} name={desk.name} />
         </div>
       </div>
     </PageLayout>

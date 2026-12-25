@@ -1,11 +1,12 @@
 /**
  * The hosted lobby: who sits where, what is still missing, one next step.
- * Pure: the page owns the connection, the header and what leaving does.
+ * With hidden information each player also chooses their unit here.
+ * The page owns the connection, the header and what leaving does.
  */
 
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
-import type { IIntentPayload } from '@/types/multiplayer/Protocol';
+import type { IIntentPayload, IOwnPicks } from '@/types/multiplayer/Protocol';
 
 import { Button } from '@/components/ui';
 import { playerLabel } from '@/lib/multiplayer/playerLabel';
@@ -22,10 +23,13 @@ import { MatchFacts } from './MatchFacts';
 import { SeatRow } from './SeatRow';
 import { SidePanel } from './SidePanel';
 import { teamSize } from './teamSize';
+import { useUnitPicks } from './useUnitPicks';
 
 export interface ILobbyPanelProps {
   readonly lobbyState: ILobbyUpdated;
   readonly myPlayerId: string;
+  /** The units this player chose here, when the players choose their own. */
+  readonly ownPicks?: IOwnPicks | null;
   readonly onIntent: (intent: IIntentPayload) => void;
   /** A guest leaves: gives up the seat and goes back. */
   readonly onLeave: () => void;
@@ -80,6 +84,20 @@ function moveTargetsFor(
   });
 }
 
+/** The players choose their own units, and this seat has none yet. */
+const lacksUnit = (
+  match: ILobbyUpdated['match'],
+  { slotId }: IMatchSeat,
+): boolean => match?.pickedSlots?.includes(slotId) === false;
+
+/** What everybody may read about the unit of a seat; never which it is. */
+function pickNews(match: ILobbyUpdated['match'], seat: IMatchSeat): string[] {
+  if (!match?.pickedSlots) return [];
+  if (!lacksUnit(match, seat)) return ['Unit Chosen'];
+  if (seat.kind === 'ai') return ['Unit Drawn at Launch'];
+  return seat.occupant ? ['Choosing a Unit'] : [];
+}
+
 const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
 const EITHER = new Intl.ListFormat('en', { type: 'disjunction' });
 
@@ -100,7 +118,7 @@ function openSeatsText(
  * everybody waits for.
  */
 function nextStep(
-  { seats, hostPlayerId, disconnectedSlots = [] }: ILobbyUpdated,
+  { seats, hostPlayerId, match, disconnectedSlots = [] }: ILobbyUpdated,
   sides: ReadonlyMap<string, readonly IMatchSeat[]>,
   myPlayerId: string,
 ): string {
@@ -114,7 +132,8 @@ function nextStep(
       : 'Every seat is taken.';
 
   const todo: string[] = [];
-  if (mine && !mine.ready) todo.push('press Ready');
+  if (mine && lacksUnit(match, mine)) todo.push('choose your unit');
+  else if (mine && !mine.ready) todo.push('press Ready');
   if (isHost && open.length > 0)
     todo.push(`fill ${openSeatsText(open, sides)}`);
   if (!isHost && !mine)
@@ -169,7 +188,7 @@ function ActionBar({
   onLeave,
   message,
 }: ILobbyPanelProps & { readonly message: string }): React.ReactElement {
-  const { seats, hostPlayerId, disconnectedSlots = [] } = lobbyState;
+  const { seats, hostPlayerId, match, disconnectedSlots = [] } = lobbyState;
   const isHost = hostPlayerId === myPlayerId;
   const mine = seats.find((seat) => seat.occupant?.playerId === myPlayerId);
   const wide = 'flex-1 sm:flex-none';
@@ -204,6 +223,8 @@ function ActionBar({
             <Button
               variant={mine.ready ? 'secondary' : 'primary'}
               className={wide}
+              disabled={lacksUnit(match, mine)}
+              aria-describedby="lobby-next-step"
               onClick={() =>
                 onIntent({
                   kind: 'SetReady',
@@ -247,16 +268,28 @@ function MatchSummary({ seats, match }: ILobbyUpdated): React.ReactElement {
 }
 
 export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
-  const { lobbyState, myPlayerId, onIntent } = props;
+  const { lobbyState, myPlayerId, ownPicks = null, onIntent } = props;
   const { hostPlayerId, match } = lobbyState;
   // Spectators watch; they hold no seat of the battle.
   const seats = lobbyState.seats.filter(isPlayingSeat);
   const isHost = hostPlayerId === myPlayerId;
+  const ownSeat = seats.find((seat) => seat.occupant?.playerId === myPlayerId);
   const hasSeat = lobbyState.seats.some(
     (seat) => seat.occupant?.playerId === myPlayerId,
   );
   const grouped = groupSeatsBySide(seats);
   const battleSides = battleSidesOfSeats(seats);
+  // A host who plays may not choose for the computer: that is the enemy.
+  const chosenByMe = seats.filter((seat) =>
+    ownSeat ? seat === ownSeat : isHost && seat.kind === 'ai',
+  );
+  const unitPicks = useUnitPicks({
+    seats: match?.pickedSlots ? chosenByMe : [],
+    ownSlot: ownSeat?.slotId,
+    battleSideOf: ({ side }) => battleSides.get(side),
+    picks: ownPicks,
+    onIntent,
+  });
 
   return (
     <div className="flex flex-1 flex-col gap-4">
@@ -272,7 +305,11 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
               <SeatRow
                 key={seat.slotId}
                 seat={seat}
-                units={match?.units[seat.slotId] ?? []}
+                units={
+                  match?.units[seat.slotId] ??
+                  (chosenByMe.includes(seat) ? [] : pickNews(match, seat))
+                }
+                controls={unitPicks.controls(seat)}
                 numbered={sideSeats.length > 1}
                 isOwn={seat.occupant?.playerId === myPlayerId}
                 disconnected={lobbyState.disconnectedSlots?.includes(
@@ -311,6 +348,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
             : 'You have no seat, so you run the battle as game master: you see everything and can reveal units to either side.'}
         </p>
       )}
+      {unitPicks.dialog}
       <ActionBar
         {...props}
         message={props.offline ? '' : nextStep(lobbyState, grouped, myPlayerId)}

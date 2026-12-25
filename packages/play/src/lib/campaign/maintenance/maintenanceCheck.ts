@@ -16,6 +16,8 @@ import {
   improveQuality,
 } from '@/types/campaign/quality/PartQuality';
 
+import { roll2d6 } from '../utils/campaignDice';
+
 /** Nobody works on it (Maintenance.java:697). */
 export const UNMAINTAINED_TARGET = 10;
 
@@ -119,8 +121,7 @@ export interface IMaintenanceCheckResult {
 }
 
 export function twoDice(random: () => number): number {
-  const die = (): number => Math.floor(random() * 6) + 1;
-  return die() + die();
+  return roll2d6(random);
 }
 
 /** The damage one part's own roll does it, in points; 0 for most rolls. */

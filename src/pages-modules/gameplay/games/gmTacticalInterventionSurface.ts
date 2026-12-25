@@ -20,7 +20,6 @@ import type {
 
 import {
   ActionLedger,
-  cancelGmCascadePreview,
   createGmTacticalCommandPreview,
   InterventionLedger,
   prepareGmCascadeApproval,
@@ -240,17 +239,6 @@ export function useGmTacticalInterventionSurface({
     ],
   );
 
-  const cancel = useCallback(
-    (previewResult: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>) => {
-      if (!session) return;
-      cancelGmCascadePreview(
-        previewResult,
-        session.currentState as IGmCombatInterventionState,
-      );
-    },
-    [session],
-  );
-
   const manualTakeover = useCallback(
     (previewResult: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>) => {
       logger.warn('[gm-intervention:manual-takeover-requested]', {
@@ -268,11 +256,10 @@ export function useGmTacticalInterventionSurface({
     return {
       preview,
       approve,
-      cancel,
       manualTakeover,
       playerLog,
     };
-  }, [approve, cancel, enabled, manualTakeover, playerLog, preview, session]);
+  }, [approve, enabled, manualTakeover, playerLog, preview, session]);
 }
 
 function createTacticalGmLedgers(_sessionLedgerKey: string): TacticalGmLedgers {

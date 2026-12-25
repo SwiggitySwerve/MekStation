@@ -1,7 +1,7 @@
 /**
  * `fastForwardCampaign` — proves the day-loop driver actually drives the
  * store's registered-pipeline `advanceDay` action (never
- * `dayAdvancement.ts`'s registry-free fallback, task 2.2's grep gate),
+ * `dayAdvancement.ts`, task 2.2's grep gate),
  * detects newly bridged scenarios via `campaign.bridgedScenarioIds`
  * (the only field `scenarioEncounterBridgeProcessor` writes), hands them
  * to an injected battle-runner stub (group 3 doesn't exist yet), drains

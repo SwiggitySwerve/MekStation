@@ -43,7 +43,10 @@ import {
 } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { resolveBranchPath } from '@/lib/events/journal/EventHistoryBranchResolver';
-import { createCorrectionCandidateBranch } from '@/lib/events/journal/EventHistoryCandidateBuild';
+import {
+  blockBuildingBranch,
+  createCorrectionCandidateBranch,
+} from '@/lib/events/journal/EventHistoryCandidateBuild';
 import { verifyCandidatePath } from '@/lib/events/journal/EventHistoryCandidateVerification';
 import { EventHistoryCorrectionLeaseError } from '@/lib/events/journal/EventHistoryCorrectionLeaseContract';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
@@ -166,27 +169,6 @@ function blockStrandedCandidates(
 }
 
 /**
- * D-3a: a candidate this commit built and refused or failed on is
- * terminal. Blocked while the lease is still held. A failure to block
- * must not replace the refusal or error the caller is owed (and this
- * module must not import the logger, which reads `process.env`); the
- * next commit's stranded sweep retries it.
- */
-function blockFailedCandidate(
-  branches: SQLiteEventHistoryBranchStore,
-  stream: IEventHistoryStreamRef,
-  branchId: string,
-): void {
-  try {
-    if (branches.readBranch(stream, branchId)?.status === 'building') {
-      branches.transitionBranchStatus(stream, branchId, 'blocked');
-    }
-  } catch {
-    // Left `building`; the next commit's sweep blocks it.
-  }
-}
-
-/**
  * Map a lease or mint failure that escaped the inner steps.
  * Acquire and cut have no other closed reasons in this vocabulary.
  */
@@ -264,7 +246,7 @@ export async function commitCampaignRetroactiveCorrection<TState>(
       });
       replayedCommandCount = receipts.length;
     } catch (error) {
-      blockFailedCandidate(branches, stream, candidate.branchId);
+      blockBuildingBranch(branches, stream, candidate.branchId);
       return refuse(
         'replay-divergence',
         error instanceof Error
@@ -290,7 +272,7 @@ export async function commitCampaignRetroactiveCorrection<TState>(
         deps.verification,
       );
     } catch (error) {
-      blockFailedCandidate(branches, stream, candidate.branchId);
+      blockBuildingBranch(branches, stream, candidate.branchId);
       return refuse(
         'candidate-verification-failed',
         error instanceof Error
@@ -322,7 +304,7 @@ export async function commitCampaignRetroactiveCorrection<TState>(
         manifest,
       });
     } catch (error) {
-      blockFailedCandidate(branches, stream, candidate.branchId);
+      blockBuildingBranch(branches, stream, candidate.branchId);
       return refuse(
         'sealer-failure',
         error instanceof EventHistoryArtifactManifestError ||
@@ -333,7 +315,7 @@ export async function commitCampaignRetroactiveCorrection<TState>(
     }
   } catch (error) {
     if (candidateBranchId !== null) {
-      blockFailedCandidate(branches, stream, candidateBranchId);
+      blockBuildingBranch(branches, stream, candidateBranchId);
     }
     return mapOuterRefusal(error);
   } finally {

@@ -16,7 +16,7 @@ import {
   LockState,
 } from '@/types/gameplay';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
-import { isLegalPhaseTransition } from '@/utils/gameplay/gamePhaseTransitions';
+import { nextPhase } from '@/utils/gameplay/gamePhaseTransitions';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -118,9 +118,7 @@ describe('GameEngine.runToCompletion phase sequence', () => {
     expect(changes.length).toBe(GAME_PHASE_ORDER.length * 2 - 1);
 
     changes.forEach((change, index) => {
-      expect(isLegalPhaseTransition(change.fromPhase, change.toPhase)).toBe(
-        true,
-      );
+      expect(change.toPhase).toBe(nextPhase(change.fromPhase));
       expect(change.fromPhase).toBe(GAME_PHASE_ORDER[index % 6]);
       if (index > 0) {
         expect(change.fromPhase).toBe(changes[index - 1].toPhase);

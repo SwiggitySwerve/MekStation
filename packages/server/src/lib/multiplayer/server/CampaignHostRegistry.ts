@@ -6,7 +6,6 @@ import type {
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 
 import { sourceRowMarketIntentContext } from '@/lib/campaign/authority/campaignSourceMarketContext';
-import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
 import {
   foldMissionForces,
   missionForcesOf,
@@ -133,7 +132,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     readonly arbiter: CampaignGmArbiter;
     readonly eventStoreDurability: CampaignEventStoreDurability;
     readonly events: readonly ICampaignEvent[];
-    readonly unregisterActiveHost: () => void;
     readonly onIdle: () => void;
   }) {
     this.matchId = input.matchId;
@@ -144,7 +142,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.syncSession = input.syncSession;
     this.arbiter = input.arbiter;
     this.eventStoreDurability = input.eventStoreDurability;
-    this.unregisterActiveHost = input.unregisterActiveHost;
     this.onIdle = input.onIdle;
     this.campaignId = input.host.campaignId;
     this.hostPlayerId = input.host.getHostPlayerId();
@@ -161,8 +158,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   get activeBranch(): string | null {
     return this.currentActiveBranch;
   }
-
-  private readonly unregisterActiveHost: () => void;
 
   getParticipationRecords = (
     missionId: string,
@@ -271,7 +266,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   close = (): void => {
     this.stopIdleTimer();
     this.endedListeners.clear();
-    this.unregisterActiveHost();
     this.arbiter.close();
     this.host.close();
     this.reconciledBattleIds.clear();
@@ -366,7 +360,6 @@ export class CampaignHostRegistry {
       snapshot.arbitrationMode ?? 'host-review',
       { proposalTimeoutMs: PRODUCTION_PROPOSAL_TIMEOUT_MS },
     );
-    const unregisterActiveHost = registerActiveCoopHost(host);
     const entry: CampaignHostRegistryEntry = new CampaignHostRegistryEntry({
       matchId,
       roomCode,
@@ -377,7 +370,6 @@ export class CampaignHostRegistry {
       arbiter,
       eventStoreDurability: eventStore.durability,
       events: await host.getEventLog().getCampaignEvents(0),
-      unregisterActiveHost,
       onIdle: () => {
         void this.releaseIdle(entry);
       },

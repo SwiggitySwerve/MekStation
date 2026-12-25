@@ -5,7 +5,6 @@
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 
-import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { buildEventWeaponLookup } from '@/lib/battle-session/battleWeaponNames';
@@ -34,12 +33,11 @@ import {
   declaredAttacksForTurn,
   declaredWeaponIdsForTurn,
 } from '@/utils/gameplay/attackLegality';
+import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
-import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
-import { applyTerrainOverridesToGrid } from '@/utils/gameplay/terrainState';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import {
   buildViewerVisibility,
@@ -56,6 +54,7 @@ import { useBattleAutomaticSteps } from './automaticSteps/useAutomaticSteps';
 import { useBattlePresentation } from './compactBattle/BattleLayoutToggle';
 import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
+import { useBoardTerrain } from './GameplayLayout.boardTerrain';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
 import {
@@ -90,6 +89,10 @@ import {
 
 export type { GameplayLayoutProps } from './GameplayLayout.types';
 
+/** Shared lists: a new one on every render rebuilds the tokens and ranges. */
+const NO_TARGETS: readonly string[] = [];
+const NO_RANGE: NonNullable<GameplayLayoutProps['movementRange']> = [];
+
 /**
  * Main gameplay layout with split view.
  */
@@ -113,8 +116,8 @@ export function GameplayLayout({
   unitSpas = {},
   interactivePhase,
   hitChance,
-  validTargetIds = [],
-  movementRange: movementRangeProp = [],
+  validTargetIds = NO_TARGETS,
+  movementRange: movementRangeProp = NO_RANGE,
   hoveredHex: hoveredHexProp,
   hoverMovementInfo: hoverMovementInfoProp,
   highlightPath: highlightPathProp = [],
@@ -243,6 +246,14 @@ export function GameplayLayout({
         phaseQueueProjection.activeUnitId !== selectedUnitId))
       ? null
       : selectedUnitId;
+  // Orders for its gear stay open while the unit names a ghost target.
+  const orderingUnitId =
+    actingUnitId ??
+    (!serverBattle?.missingProfile &&
+    phaseQueueProjection.activeUnitId === selectedUnitId &&
+    choosesGhostTarget(session, selectedUnitId)
+      ? selectedUnitId
+      : null);
 
   const tonnageByUnit = useMemo(
     () => serverBattle?.tonnageByUnit ?? unitTonnages(source, units),
@@ -400,20 +411,7 @@ export function GameplayLayout({
       visibilityState,
     ],
   );
-  const hexTerrain = useMemo(
-    // A local battle changes its grid in place, so its changed hexes (fires,
-    // wrecks, fallen walls) are read from the battle's state.
-    () =>
-      combatGrid
-        ? hexTerrainFromGrid(
-            applyTerrainOverridesToGrid(
-              copySessionGrid(combatGrid),
-              currentState.terrainOverrides,
-            ),
-          )
-        : [],
-    [combatGrid, currentState.terrainOverrides],
-  );
+  const hexTerrain = useBoardTerrain(combatGrid, currentState.terrainOverrides);
   const { tacticalProjectionFrame, movementProjectionByHex } =
     useGameplayTacticalProjection({
       sessionId: session.id,
@@ -538,7 +536,7 @@ export function GameplayLayout({
         session,
         grid: combatGrid,
         selectedUnitId: currentState.sequencedTurns
-          ? actingUnitId
+          ? orderingUnitId
           : selectedUnitId,
         activeTargetId,
         focusedTargetId: attackIntent.focusedTargetId,
@@ -560,7 +558,7 @@ export function GameplayLayout({
       session,
       activeTargetId,
       attackIntent.focusedTargetId,
-      actingUnitId,
+      orderingUnitId,
       currentState.sequencedTurns,
       commandPreviewInputs,
       currentState.phase,
@@ -645,7 +643,8 @@ export function GameplayLayout({
     onHexClick,
   });
   const controls = useGameplayLayoutControls({
-    compact,
+    // A phone has no room for the minimap in the older layout either.
+    compact: compact || phoneLayout,
     battleLayout,
     tokens,
     selectedUnitId,
@@ -723,7 +722,8 @@ export function GameplayLayout({
         currentState.phase === GamePhase.WeaponAttack &&
         isPlayerTurn &&
         attackerId &&
-        actionContext.activeUnitId,
+        actionContext.activeUnitId &&
+        !choosesGhostTarget(session, attackerId),
       ),
       attackerId,
       unit: unit ?? null,

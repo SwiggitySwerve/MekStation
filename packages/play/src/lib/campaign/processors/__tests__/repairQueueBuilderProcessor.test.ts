@@ -13,6 +13,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { Money } from '@/types/campaign/Money';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   repairQueueBuilderProcessor,
@@ -67,10 +68,23 @@ function makeDamagedState(): IUnitCombatState {
   };
 }
 
-function makeLegacyPendingOutcome(
+/** Player deltas for roster units, with the manifest that names them. */
+function playerUnits(unitIds: readonly string[]) {
+  return {
+    unitDeltas: unitIds.map((unitId) => ({ unitId, side: GameSide.Player })),
+    unitManifest: Object.fromEntries(
+      unitIds.map((unitId) => [unitId, { rosterUnitId: unitId }]),
+    ),
+  };
+}
+
+function makePendingOutcome(
   unitIds: readonly string[] = [UNIT_ID],
 ): ICombatOutcome {
-  return { matchId: TEST_MATCH_ID, unitIds } as unknown as ICombatOutcome;
+  return {
+    matchId: TEST_MATCH_ID,
+    ...playerUnits(unitIds),
+  } as unknown as ICombatOutcome;
 }
 
 describe('repairQueueBuilderProcessor', () => {
@@ -92,7 +106,7 @@ describe('repairQueueBuilderProcessor', () => {
   it('appends tickets for a damaged unit and emits a creation event', () => {
     const base: ICampaignWithBattleState = {
       ...makeBaseCampaign(),
-      pendingBattleOutcomes: [makeLegacyPendingOutcome()],
+      pendingBattleOutcomes: [makePendingOutcome()],
       unitCombatStates: { [UNIT_ID]: makeDamagedState() },
       unitMaxStates: { [UNIT_ID]: makeMaxState() },
     };
@@ -112,7 +126,7 @@ describe('repairQueueBuilderProcessor', () => {
   it('is idempotent on (matchId, ticketId) — second run adds no tickets', () => {
     const base: ICampaignWithBattleState = {
       ...makeBaseCampaign(),
-      pendingBattleOutcomes: [makeLegacyPendingOutcome()],
+      pendingBattleOutcomes: [makePendingOutcome()],
       unitCombatStates: { [UNIT_ID]: makeDamagedState() },
       unitMaxStates: { [UNIT_ID]: makeMaxState() },
     };
@@ -137,9 +151,7 @@ describe('repairQueueBuilderProcessor', () => {
   it('skips units that lack either current state or max state', () => {
     const base: ICampaignWithBattleState = {
       ...makeBaseCampaign(),
-      pendingBattleOutcomes: [
-        makeLegacyPendingOutcome([UNIT_ID, 'missing-unit']),
-      ],
+      pendingBattleOutcomes: [makePendingOutcome([UNIT_ID, 'missing-unit'])],
       unitCombatStates: { [UNIT_ID]: makeDamagedState() },
       unitMaxStates: { [UNIT_ID]: makeMaxState() },
     };
@@ -168,7 +180,7 @@ describe('repairQueueBuilderProcessor', () => {
     };
     const base: ICampaignWithBattleState = {
       ...makeBaseCampaign(),
-      pendingBattleOutcomes: [makeLegacyPendingOutcome()],
+      pendingBattleOutcomes: [makePendingOutcome()],
       unitCombatStates: { [UNIT_ID]: makeDamagedState() },
       unitMaxStates: { [UNIT_ID]: makeMaxState() },
       repairQueue: [priorTicket],

@@ -41,7 +41,7 @@ import {
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
-import { GamePhase, GameSide, type IHexCoordinate } from '@/types/gameplay';
+import { GamePhase, type IHexCoordinate } from '@/types/gameplay';
 import { uniqueINarcPodTargets } from '@/utils/gameplay/specialWeaponMechanics';
 
 import type { PhysicalAttackIntentVariant } from './overlays/PhysicalAttackIntentArrow';
@@ -57,7 +57,6 @@ import {
   buildPhysicalAttackForecastInput,
   buildPhysicalAttackIntent,
   buildPhysicalAttackOptions,
-  EMPTY_DAMAGE,
   findPhysicalAttackTargetState,
   forecastTargetName,
   resolvePhysicalAttackTonnages,
@@ -94,31 +93,16 @@ export interface PhysicalAttackIntent {
 
 export interface PhysicalAttackPanelProps {
   /**
-   * Optional override for the attacker's weight. Omitted, both weights come
-   * from the engine tonnage map (`resolvePhysicalAttackTonnages`).
-   */
-  attackerTonnage?: number;
-  /**
    * Emitted when the player hovers an eligible row whose attack type
    * supports an intent arrow (charge / dfa / push). Parent (typically
    * the gameplay page) threads this to `HexMapDisplay` which mounts the
    * `PhysicalAttackIntentArrow` overlay. `null` clears the arrow.
    */
   onIntentChange?: (intent: PhysicalAttackIntent | null) => void;
-  /**
-   * The side whose fog view authorizes targets (the map's viewer). Defaults
-   * to the interactive player, as in the store's token-click flow.
-   */
-  viewerSide?: GameSide;
-  /** Optional className passthrough. */
-  className?: string;
 }
 
 export function PhysicalAttackPanel({
-  attackerTonnage: attackerTonnageOverride,
   onIntentChange,
-  viewerSide = GameSide.Player,
-  className = '',
 }: PhysicalAttackPanelProps): React.ReactElement | null {
   const session = useGameplaySelector((s) => s.session);
   const interactiveSession = useGameplaySelector((s) => s.interactiveSession);
@@ -168,8 +152,8 @@ export function PhysicalAttackPanel({
   const phase = session?.currentState.phase;
   const physicalGrid = interactiveSession?.getGrid() ?? null;
   const isHidden = useMemo(
-    () => physicalTargetHiddenPredicate(session, physicalGrid, viewerSide),
-    [physicalGrid, session, viewerSide],
+    () => physicalTargetHiddenPredicate(session, physicalGrid),
+    [physicalGrid, session],
   );
   const attackerWeapons = useMemo(
     () =>
@@ -228,14 +212,8 @@ export function PhysicalAttackPanel({
         interactiveSession,
         attackerId: selected?.id,
         targetId: physicalAttackPlan.targetUnitId,
-        attackerTonnageOverride,
       }),
-    [
-      attackerTonnageOverride,
-      interactiveSession,
-      physicalAttackPlan.targetUnitId,
-      selected?.id,
-    ],
+    [interactiveSession, physicalAttackPlan.targetUnitId, selected?.id],
   );
 
   const attackerJumpMP = selected
@@ -294,7 +272,6 @@ export function PhysicalAttackPanel({
         physicalGrid,
         attackerWeapons,
         attackerJumpMP,
-        emptyDamage: EMPTY_DAMAGE,
       }),
     [
       selected,
@@ -446,7 +423,6 @@ export function PhysicalAttackPanel({
 
   return (
     <PhysicalAttackPlanView
-      className={className}
       isSquad={selected?.state.combatState?.kind === 'squad'}
       attackerPosition={selected.state.position}
       meleeTargets={meleeTargets}

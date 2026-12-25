@@ -78,20 +78,6 @@ const DAMAGE_THRESHOLDS = {
   CRIPPLED: 0.9,
 } as const;
 
-/**
- * Standard BattleMech locations.
- */
-export const MECH_LOCATIONS = [
-  'head',
-  'center_torso',
-  'left_torso',
-  'right_torso',
-  'left_arm',
-  'right_arm',
-  'left_leg',
-  'right_leg',
-] as const;
-
 function determineCombatStatus(
   destroyed: boolean,
   overallDamagePercent: number,

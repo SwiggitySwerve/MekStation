@@ -1,8 +1,11 @@
+import { hash } from 'node:crypto';
+
 import type { IUnitIndexEntry } from '@/services/core/types';
 import type { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
 import { getEquipmentDependencyRevision } from '@/utils/construction/equipmentBV/catalogLoader';
+import { RecentCache } from '@/utils/recentCache';
 
 function assertServerRuntime(): void {
   const isJestRuntime =
@@ -19,17 +22,10 @@ function assertServerRuntime(): void {
 
 assertServerRuntime();
 
-const DEFAULT_MAX_ASSIGNED_ENTRIES = 128;
-const DEFAULT_MAX_CATALOG_ENTRIES = 128;
-const DEFAULT_MAX_BUCKET_BYTES = 2 * 1024 * 1024;
-
-interface IBoundedBVEntry {
-  readonly scope: string;
-  readonly content: string;
-  readonly contentBytes: number;
-  readonly bv: number;
-  readonly family?: UnitFamily;
-}
+// A list reads its units in the same order every time, so a limit below the
+// number of different units drops each value just before it is needed again.
+// Only a digest is kept per value: a full cache holds a few MB.
+const MAX_ENTRIES = 16_384;
 
 function isCacheablePositiveBV(bv: unknown): bv is number {
   return typeof bv === 'number' && Number.isFinite(bv) && bv > 0;
@@ -123,122 +119,86 @@ export function serializeValidatedPlainJson(value: unknown): string | null {
   return JSON.stringify(value);
 }
 
-class BoundedContentBVCache {
-  private readonly entries = new Map<string, IBoundedBVEntry>();
-  private totalContentBytes = 0;
+/** Battle Values by scope and the SHA-256 of the exact content they came from. */
+class ContentBVCache {
+  private readonly values: RecentCache<number>;
 
-  constructor(
-    private readonly maxEntries: number,
-    private readonly maxContentBytes: number,
-  ) {}
+  constructor(maxEntries: number) {
+    this.values = new RecentCache<number>(maxEntries);
+  }
 
   get(scope: string, content: string): number | undefined {
-    const key = `${scope}\0${content}`;
-    const entry = this.entries.get(key);
-    if (!entry || entry.scope !== scope || entry.content !== content) {
-      return undefined;
-    }
-    // Refresh LRU order on verified full-equality hit.
-    this.entries.delete(key);
-    this.entries.set(key, entry);
-    return entry.bv;
+    return this.values.get(contentKey(scope, content));
   }
 
-  set(scope: string, content: string, bv: number, family?: UnitFamily): void {
-    if (!isCacheablePositiveBV(bv)) {
-      return;
-    }
-    const contentBytes = Buffer.byteLength(content, 'utf8');
-    if (contentBytes > this.maxContentBytes) {
-      return;
-    }
-    const key = `${scope}\0${content}`;
-    const existing = this.entries.get(key);
-    if (existing) {
-      this.totalContentBytes -= existing.contentBytes;
-      this.entries.delete(key);
-    }
-    while (
-      this.entries.size >= this.maxEntries ||
-      this.totalContentBytes + contentBytes > this.maxContentBytes
-    ) {
-      const oldestKey = this.entries.keys().next().value;
-      if (oldestKey === undefined) break;
-      const oldest = this.entries.get(oldestKey);
-      this.entries.delete(oldestKey);
-      if (oldest) {
-        this.totalContentBytes -= oldest.contentBytes;
-      }
-    }
-    this.entries.set(key, { scope, content, contentBytes, bv, family });
-    this.totalContentBytes += contentBytes;
-  }
-
-  evictFamily(family: UnitFamily): void {
-    for (const [key, entry] of this.entries) {
-      if (entry.family === family) {
-        this.totalContentBytes -= entry.contentBytes;
-        this.entries.delete(key);
-      }
+  set(scope: string, content: string, bv: number): void {
+    if (isCacheablePositiveBV(bv)) {
+      this.values.set(contentKey(scope, content), bv);
     }
   }
 
   clear(): void {
-    this.entries.clear();
-    this.totalContentBytes = 0;
+    this.values.clear();
   }
 }
 
-export class ForceUnitBVCache {
-  private readonly assignedCache = new BoundedContentBVCache(
-    DEFAULT_MAX_ASSIGNED_ENTRIES,
-    DEFAULT_MAX_BUCKET_BYTES,
-  );
+function contentKey(scope: string, content: string): string {
+  return `${scope}\0${hash('sha256', content)}`;
+}
 
-  private readonly catalogCache = new BoundedContentBVCache(
-    DEFAULT_MAX_CATALOG_ENTRIES,
-    DEFAULT_MAX_BUCKET_BYTES,
-  );
+interface ICatalogFamilyValues {
+  readonly index: readonly IUnitIndexEntry[];
+  readonly values: ContentBVCache;
+}
+
+export class ForceUnitBVCache {
+  /** Designs stored as JSON: saved designs and campaign units as built. */
+  private readonly designCache: ContentBVCache;
+  private readonly catalogFamilies = new Map<
+    UnitFamily,
+    ICatalogFamilyValues
+  >();
 
   private equipmentRevision: number | null = null;
   private catalogInstance: NodeCanonicalUnitService | null = null;
-  private readonly catalogFamilyIndexes = new Map<
-    UnitFamily,
-    readonly IUnitIndexEntry[]
-  >();
+
+  constructor(private readonly maxEntries: number = MAX_ENTRIES) {
+    this.designCache = new ContentBVCache(maxEntries);
+  }
 
   private syncEquipmentRevision(): number {
     const current = getEquipmentDependencyRevision();
     if (this.equipmentRevision !== current) {
-      this.assignedCache.clear();
-      this.catalogCache.clear();
+      this.designCache.clear();
+      this.catalogFamilies.clear();
       this.equipmentRevision = current;
     }
     return current;
   }
 
-  private syncCatalogContext(
+  /** The family's values, empty again after a new catalog or index. */
+  private catalogValues(
     catalog: NodeCanonicalUnitService,
     family: UnitFamily,
     index: readonly IUnitIndexEntry[],
-  ): void {
+  ): ContentBVCache {
     if (this.catalogInstance !== catalog) {
-      this.catalogCache.clear();
-      this.catalogFamilyIndexes.clear();
+      this.catalogFamilies.clear();
       this.catalogInstance = catalog;
     }
-    if (this.catalogFamilyIndexes.get(family) !== index) {
-      this.catalogCache.evictFamily(family);
-      this.catalogFamilyIndexes.set(family, index);
-    }
+    const known = this.catalogFamilies.get(family);
+    if (known?.index === index) return known.values;
+    const values = new ContentBVCache(this.maxEntries);
+    this.catalogFamilies.set(family, { index, values });
+    return values;
   }
 
-  getAssignedBV(scope: string, exactJson: string): number | undefined {
+  getDesignBV(scope: string, exactJson: string): number | undefined {
     this.syncEquipmentRevision();
-    return this.assignedCache.get(scope, exactJson);
+    return this.designCache.get(scope, exactJson);
   }
 
-  setAssignedBV(
+  setDesignBV(
     scope: string,
     exactJson: string,
     bv: number,
@@ -251,7 +211,7 @@ export class ForceUnitBVCache {
     ) {
       return;
     }
-    this.assignedCache.set(scope, exactJson, bv);
+    this.designCache.set(scope, exactJson, bv);
   }
 
   getCatalogBV(
@@ -262,8 +222,7 @@ export class ForceUnitBVCache {
     exactJson: string,
   ): number | undefined {
     this.syncEquipmentRevision();
-    this.syncCatalogContext(catalog, family, index);
-    return this.catalogCache.get(scope, exactJson);
+    return this.catalogValues(catalog, family, index).get(scope, exactJson);
   }
 
   setCatalogBV(
@@ -282,15 +241,16 @@ export class ForceUnitBVCache {
     ) {
       return;
     }
-    this.syncCatalogContext(catalog, family, index);
-    this.catalogCache.set(scope, exactJson, bv, family);
+    this.catalogValues(catalog, family, index).set(scope, exactJson, bv);
   }
 
   clear(): void {
-    this.assignedCache.clear();
-    this.catalogCache.clear();
+    this.designCache.clear();
+    this.catalogFamilies.clear();
     this.equipmentRevision = null;
     this.catalogInstance = null;
-    this.catalogFamilyIndexes.clear();
   }
 }
+
+/** The one cache behind every unit value of the force repository. */
+export const unitBVCache = new ForceUnitBVCache();

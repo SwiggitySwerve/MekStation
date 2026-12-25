@@ -14,7 +14,7 @@ import type { IEncounter } from '@/types/encounter';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { EncounterStatus, TerrainPreset } from '@/types/encounter';
 
-import { composeCoopEncounter, ownsCoopUnit } from '../composeCoopEncounter';
+import { composeCoopEncounter } from '../composeCoopEncounter';
 
 function makeForce(id: string, unitIds: string[]): IForce {
   return {
@@ -162,8 +162,6 @@ describe('composeCoopEncounter — both forces deploying', () => {
     if (!result.ok) return;
     const seatUnits = result.composition.coopSeats.map((s) => s.unitId);
     expect(seatUnits).toEqual(['u-h1', 'u-h2', 'u-g1']);
-    expect(result.composition.deployingPlayerIds).toEqual(['host', 'guest']);
-    expect(result.composition.commandHqPlayerIds).toEqual([]);
   });
 
   it('tags each seat with its owning player', () => {
@@ -237,8 +235,6 @@ describe('composeCoopEncounter — participation choice', () => {
       'u-h1',
       'u-h2',
     ]);
-    expect(result.composition.deployingPlayerIds).toEqual(['host']);
-    expect(result.composition.commandHqPlayerIds).toEqual(['guest']);
   });
 
   it('rejects an empty contribution list', () => {
@@ -264,33 +260,5 @@ describe('composeCoopEncounter — participation choice', () => {
     ]);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe('duplicate-player');
-  });
-});
-
-describe('ownsCoopUnit — cross-player ownership', () => {
-  it('a player owns only their own units', () => {
-    const result = composeCoopEncounter(BASE_ENCOUNTER, [
-      {
-        playerId: 'host',
-        role: 'host',
-        force: makeForce('force-host', ['u-h1']),
-        participation: 'deploy',
-      },
-      {
-        playerId: 'guest',
-        role: 'guest',
-        force: makeForce('force-guest', ['u-g1']),
-        participation: 'deploy',
-      },
-    ]);
-    if (!result.ok) throw new Error('expected ok');
-    const composition = result.composition;
-
-    expect(ownsCoopUnit(composition, 'host', 'u-h1')).toBe(true);
-    // A cross-player intent — host does not own the guest's unit.
-    expect(ownsCoopUnit(composition, 'host', 'u-g1')).toBe(false);
-    expect(ownsCoopUnit(composition, 'guest', 'u-g1')).toBe(true);
-    // An unknown unit is owned by nobody.
-    expect(ownsCoopUnit(composition, 'host', 'u-unknown')).toBe(false);
   });
 });

@@ -244,16 +244,17 @@ describe('K15 durable mission launch checkpoint', () => {
           return campaignRequest('GET');
         }
         // A stored roster's repair limits come from its assigned copies.
-        const assigned = `/api/campaigns/${encodeURIComponent(id)}/assigned-design?`;
+        const assigned = `/api/campaigns/${encodeURIComponent(id)}/assigned-design`;
         if (url.startsWith(assigned)) {
           const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-            method: 'GET',
+            method: init?.method === 'POST' ? 'POST' : 'GET',
             query: {
               ...Object.fromEntries(
                 new URLSearchParams(url.slice(assigned.length)),
               ),
               id,
             },
+            body: init?.body ? JSON.parse(String(init.body)) : undefined,
             headers: init?.headers as Record<string, string>,
           });
           await assignedDesignHandler(req, res);

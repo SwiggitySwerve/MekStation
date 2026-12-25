@@ -1,41 +1,16 @@
-import type {
-  IAttackPlan,
-  IPlannedMovement,
-} from '@/lib/battle-session/planning/plannedOrders';
+import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
 import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
-import type {
-  ICombatRangeHex,
-  IAttackerState,
-  IGameSession,
-  IHexGrid,
-  IHexCoordinate,
-  ITargetState,
-  IUnitToken,
-  IWeaponStatus,
-} from '@/types/gameplay';
-import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
-import type {
-  IForecastInput,
-  IToHitForecastOptions,
-} from '@/utils/gameplay/toHit/forecast';
+import type { IGameSession, IHexGrid, IUnitToken } from '@/types/gameplay';
+import type { IToHitForecastOptions } from '@/utils/gameplay/toHit/forecast';
 
-import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { MovementType } from '@/types/gameplay';
-import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
-import {
-  combatProjectionStateInputs,
-  combatStateForProjection,
-} from '@/utils/gameplay/combatProjection.state';
-import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
+import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
 import { boardNarcPodModifiers } from '@/utils/gameplay/designatorMarkers';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
-import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
-import { weaponToForecastInput } from '@/utils/gameplay/toHit/forecast';
 import {
   buildWeaponAttackAttackerToHitState,
-  buildWeaponAttackTargetToHitState,
   combineAttackModifiers,
 } from '@/utils/gameplay/toHit/stateHydration';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
@@ -47,22 +22,19 @@ interface MovementPlanMetrics {
   readonly jumpHexes?: number;
 }
 
-interface AttackTargetProjectionInput {
-  readonly selected: ISelectedUnitProjection | null;
-  readonly targetUnitId: string | null;
-  readonly session: IGameSession | null;
-  readonly grid: IHexGrid | null;
-  readonly unitWeaponStatuses: readonly IWeaponStatus[];
-  readonly selectedWeaponIds?: readonly string[];
-  readonly combatProjectionByTargetId?: Readonly<
-    Record<string, ICombatRangeHex>
-  >;
-  /**
-   * The viewer's map tokens. When given, the fallback projection reads only
-   * the units the viewer can see (`viewerKnownCombatState`), the same units
-   * as the map's projection frame. Omitted means a full-information view.
-   */
-  readonly viewerTokens?: readonly IUnitToken[];
+export function createMovementPlan(
+  movementType: MovementType,
+  selected: ISelectedUnitProjection | null,
+): IPlannedMovement | null {
+  if (!selected) return null;
+
+  return {
+    unitId: selected.id,
+    destination: selected.state.position,
+    facing: selected.state.facing,
+    movementType,
+    path: [],
+  };
 }
 
 export function isMovementPlanReady(
@@ -86,98 +58,6 @@ export function movementPlanMetrics(
   };
 }
 
-export function combatProjectionForAttackTarget({
-  selected,
-  targetUnitId,
-  session,
-  grid,
-  unitWeaponStatuses,
-  selectedWeaponIds,
-  combatProjectionByTargetId,
-  viewerTokens,
-}: AttackTargetProjectionInput): ICombatRangeHex | null {
-  if (!targetUnitId) return null;
-
-  const lookupProjection = combatProjectionByTargetId?.[targetUnitId];
-  if (lookupProjection) return lookupProjection;
-
-  if (!selected || !session) return null;
-  const board = grid ?? recordedSessionGrid(session);
-  if (!board) return null;
-
-  // View-only: LOS blockers and units come from what the viewer can see.
-  const viewState = viewerTokens
-    ? viewerKnownCombatState(session.currentState, viewerTokens)
-    : session.currentState;
-  const targetState = viewState.units[targetUnitId];
-  if (!targetState) return null;
-
-  const tokens = buildCombatProjectionTokens({
-    selectedUnitId: selected.id,
-    targetUnitId,
-    session,
-    units: viewState.units,
-  });
-  const attacker = tokens.find((token) => token.unitId === selected.id);
-  if (!attacker) return null;
-
-  return (
-    deriveCombatRangeHexes({
-      attacker,
-      targetUnitId,
-      hexes: [targetState.position as IHexCoordinate],
-      grid: board,
-      tokens,
-      weapons: selectCombatProjectionWeapons(
-        unitWeaponStatuses,
-        selectedWeaponIds,
-      ),
-      ...combatProjectionStateInputs(session.currentState, session.events),
-      combatState: combatStateForProjection(viewState),
-      optionalRules: session.config.optionalRules,
-      environmentalConditions: session.config.environmentalConditions,
-    })[0] ?? null
-  );
-}
-
-export function rangeToAttackTarget(
-  input: AttackTargetProjectionInput,
-): number {
-  return combatProjectionForAttackTarget(input)?.distance ?? 0;
-}
-
-export function attackerStateForSelected(
-  selected: ISelectedUnitProjection | null,
-  weapon?: Pick<IForecastInput, 'weaponId' | 'weaponName'>,
-): IAttackerState | null {
-  if (!selected) return null;
-
-  return buildWeaponAttackAttackerToHitState(
-    selected.state,
-    selected.unit.gunnery,
-    weapon
-      ? {
-          id: weapon.weaponId,
-          name: weapon.weaponName,
-        }
-      : undefined,
-    undefined,
-  );
-}
-
-export function targetStateForAttackPlan(
-  targetUnitId: string | null,
-  session: IGameSession | null,
-  targetPartialCover = false,
-): ITargetState | null {
-  if (!targetUnitId || !session) return null;
-
-  const targetState = session.currentState.units[targetUnitId];
-  if (!targetState) return null;
-
-  return buildWeaponAttackTargetToHitState(targetState, targetPartialCover);
-}
-
 export function forecastOptionsForAttackPlan({
   isIndirectFire,
   indirectFirePenalty,
@@ -189,6 +69,11 @@ export function forecastOptionsForAttackPlan({
 }: {
   readonly isIndirectFire: boolean;
   readonly grid?: IHexGrid;
+  /**
+   * The viewer's map tokens. When given, the options read only the units the
+   * viewer can see (`viewerKnownCombatState`). Omitted means a
+   * full-information view.
+   */
   readonly viewerTokens?: readonly IUnitToken[];
   readonly indirectFirePenalty?: number;
   readonly selected: ISelectedUnitProjection | null;
@@ -256,43 +141,4 @@ export function forecastOptionsForAttackPlan({
       indirectFirePenalty: indirectFirePenalty ?? 0,
     }),
   };
-}
-
-export function forecastWeaponsForPlan(
-  weapons: readonly IWeapon[],
-  attackPlan: IAttackPlan,
-): readonly IForecastInput[] {
-  return weapons
-    .filter((weapon) => attackPlan.selectedWeapons.includes(weapon.id))
-    .map(weaponToForecastInput);
-}
-
-function buildCombatProjectionTokens({
-  selectedUnitId,
-  targetUnitId,
-  session,
-  units,
-}: {
-  readonly selectedUnitId: string;
-  readonly targetUnitId: string;
-  readonly session: IGameSession;
-  readonly units: IGameSession['currentState']['units'];
-}): readonly IUnitToken[] {
-  return Object.entries(units).map(([unitId, state]) => {
-    const unit = session.units.find((candidate) => candidate.id === unitId);
-    return unitStateToToken(
-      unitId,
-      state,
-      {
-        name: unit?.name ?? unitId,
-        side: unit?.side ?? state.side,
-        unitType: unit?.unitType,
-      },
-      {
-        isSelected: unitId === selectedUnitId,
-        isActiveTarget: unitId === targetUnitId,
-        isValidTarget: unitId === targetUnitId,
-      },
-    );
-  });
 }

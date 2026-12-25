@@ -28,6 +28,10 @@ import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
+  CLOSURE_PAYMENT,
+  SETTLEMENT_PAYMENT,
+} from '../contracts/contractPaymentIds';
+import {
   DayPhase,
   PERSONNEL_NEWS,
   personnelNews,
@@ -55,9 +59,9 @@ function repairsFinished(campaign: ICampaign, date: Date): number {
 
 /** Whether a transaction is the last payment of this contract. */
 export const isFinalPayment = (txId: string, contractId: string): boolean =>
-  txId === `tx-contract-settlement-${contractId}` ||
+  txId === `${SETTLEMENT_PAYMENT}${contractId}` ||
   /^\d{4}-\d\d-\d\dT/.test(
-    txId.split(`tx-contract-close-${contractId}-`)[1] ?? '',
+    txId.split(`${CLOSURE_PAYMENT}${contractId}-`)[1] ?? '',
   );
 
 /** The contracts whose last payment is dated today. */

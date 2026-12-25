@@ -86,7 +86,6 @@ export type CampaignCreationCheckpointStage =
   | 'campaign-record'
   | 'genesis-branch'
   | 'gm-membership'
-  | 'player-slots'
   | 'force-ownership'
   | 'unit-references';
 
@@ -183,12 +182,6 @@ export interface ICampaignCreationCheckpointInput {
   readonly gmParticipantId: string;
   readonly journalAuthorityEnabled: boolean;
   readonly committedAt: string;
-  /**
-   * Explicit slot assignment. Omitted at creation, where no GM command
-   * has assigned anything yet, and the checkpoint derives it from the
-   * campaign's own forces in stable id order.
-   */
-  readonly playerSlotForceIds?: Partial<Record<TacticalPlayerSlot, string>>;
 }
 
 function failed(
@@ -252,11 +245,7 @@ async function awaitGenesisBranch(
  */
 function deriveSlotForceIds(
   forces: ReadonlyArray<readonly [string, IForce]>,
-  explicit: Partial<Record<TacticalPlayerSlot, string>> | undefined,
 ): Record<TacticalPlayerSlot, string | null> {
-  if (explicit) {
-    return { 1: explicit[1] ?? null, 2: explicit[2] ?? null };
-  }
   const ordered = [...forces]
     .map(([forceId]) => forceId)
     .sort((left, right) => left.localeCompare(right));
@@ -264,37 +253,16 @@ function deriveSlotForceIds(
 }
 
 /**
- * Stage 4 - the two tactical player-slot placeholders. The slots are
- * minted here; the only way this stage refuses is a map that gives both
- * tactical players the SAME force, which is not a two-player campaign
- * and would make ownership unanswerable the moment either of them moved.
+ * Stage 4 - the two tactical player-slot placeholders, minted here.
  */
 function mintPlayerSlots(
   slotForceIds: Record<TacticalPlayerSlot, string | null>,
-):
-  | { readonly kind: 'minted'; readonly slots: readonly ICommittedPlayerSlot[] }
-  | {
-      readonly kind: 'failed';
-      readonly result: CampaignCreationCheckpointResult;
-    } {
-  const first = slotForceIds[1];
-  if (first !== null && first === slotForceIds[2]) {
-    return {
-      kind: 'failed',
-      result: failed(
-        'player-slots',
-        `both tactical slots were assigned force ${first}`,
-      ),
-    };
-  }
-  const slots: readonly ICommittedPlayerSlot[] = TACTICAL_PLAYER_SLOTS.map(
-    (slot) => ({
-      slot,
-      placeholderParticipantId: playerSlotPlaceholderId(slot),
-      forceId: slotForceIds[slot],
-    }),
-  );
-  return { kind: 'minted', slots };
+): readonly ICommittedPlayerSlot[] {
+  return TACTICAL_PLAYER_SLOTS.map((slot) => ({
+    slot,
+    placeholderParticipantId: playerSlotPlaceholderId(slot),
+    forceId: slotForceIds[slot],
+  }));
 }
 
 /**
@@ -409,14 +377,11 @@ export async function commitCampaignCreationCheckpoint(
     return failed('gm-membership', `gm seat refused: ${gm.kind}`);
   }
 
-  const slotForceIds = deriveSlotForceIds(
-    campaign.record.body.forces,
-    input.playerSlotForceIds,
+  const slots = mintPlayerSlots(
+    deriveSlotForceIds(campaign.record.body.forces),
   );
-  const minted = mintPlayerSlots(slotForceIds);
-  if (minted.kind === 'failed') return minted.result;
 
-  const ownership = await commitSlotOwnership(ports, input, minted.slots);
+  const ownership = await commitSlotOwnership(ports, input, slots);
   if (ownership !== null) return ownership;
 
   return {
@@ -425,7 +390,7 @@ export async function commitCampaignCreationCheckpoint(
     sessionId: input.sessionId,
     gmParticipantId: input.gmParticipantId,
     genesisBranch: genesis,
-    slots: minted.slots,
+    slots,
     adoptedUnits: units.units,
   };
 }

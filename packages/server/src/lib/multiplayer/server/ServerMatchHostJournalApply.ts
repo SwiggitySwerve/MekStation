@@ -85,9 +85,7 @@ export async function adoptCommittedBatch(
     : matchJournalAuthority.applyCommittedEvents(ctx.session, events, hostDeps);
   const lastSequence = itemAt(events, events.length - 1).sequence;
   const appliedDigest = digestCommandPostState(appliedSession.getSession());
-  if (
-    !matchJournalAuthority.verifyAppliedDigest(appliedDigest, expectedDigest)
-  ) {
+  if (appliedDigest !== expectedDigest) {
     // Keep the outbox pending even if rehydration repairs the projection.
     // The next queued request must verify this receipt before publication.
     journal.markDivergence(receipt.commandId);
@@ -104,10 +102,7 @@ export async function adoptCommittedBatch(
         : null;
     const rebuilt =
       replacement !== null &&
-      matchJournalAuthority.verifyAppliedDigest(
-        digestCommandPostState(replacement.getSession()),
-        expectedDigest,
-      );
+      digestCommandPostState(replacement.getSession()) === expectedDigest;
     if (rebuilt) journal.replaceSession(replacement);
     const err = errorMessage(
       ctx.matchId,

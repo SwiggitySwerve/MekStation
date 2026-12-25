@@ -25,7 +25,6 @@ import { CreateMultiplayerMatchBodySchema } from '@/lib/api/securitySchemas';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { _resetActiveCoopHosts } from '@/lib/campaign/coop/coopHostRegistry';
 import { _resetCoopRuntimeSessions } from '@/lib/campaign/coop/coopRuntimeSession';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
 import {
@@ -164,7 +163,6 @@ beforeEach(() => {
 
 afterEach(() => {
   _resetCampaignHostRegistry();
-  _resetActiveCoopHosts();
 });
 
 it('keeps a commander and a company from the host to a guest', async () => {

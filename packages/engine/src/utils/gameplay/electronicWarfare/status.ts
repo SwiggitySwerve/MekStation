@@ -1,6 +1,6 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
-import type { IECMStatus, IECMSuite, IElectronicWarfareState } from './types';
+import type { IECMSuite, IElectronicWarfareState } from './types';
 
 import { hexLineWithPerpendicularNudge } from '../lineOfSight.geometry';
 import { calculateECCMCountering } from './countering';
@@ -10,117 +10,47 @@ import {
   getFriendlyECMSources,
 } from './ecmSources';
 
-export function resolveECMStatus(
+/** The enemy ECM on a hex that the team's ECCM there does not counter. */
+function uncounteredOn(
+  hex: IHexCoordinate,
+  teamId: string,
+  ewState: IElectronicWarfareState,
+): readonly IECMSuite[] {
+  return calculateECCMCountering(
+    getEnemyECMSources(hex, teamId, ewState),
+    getFriendlyECCMSources(hex, teamId, ewState),
+  ).uncounteredEnemyECMs;
+}
+
+/** Whether enemy ECM jams the team's electronics on this hex. */
+export function isECMDisrupted(
   position: IHexCoordinate,
   teamId: string,
-  _entityId: string,
   ewState: IElectronicWarfareState,
-): IECMStatus {
-  const friendlyECMs = getFriendlyECMSources(position, teamId, ewState);
-  const enemyECMs = getEnemyECMSources(position, teamId, ewState);
-  const friendlyECCMs = getFriendlyECCMSources(position, teamId, ewState);
-
-  const { uncounteredEnemyECMs } = calculateECCMCountering(
-    enemyECMs,
-    friendlyECCMs,
-  );
-
-  const ecmProtected = friendlyECMs.length > 0;
-  const ecmDisrupted = uncounteredEnemyECMs.length > 0;
-  const electronicsNullified = ecmDisrupted;
-
-  return {
-    ecmProtected,
-    ecmDisrupted,
-    electronicsNullified,
-    friendlyECMSources: friendlyECMs.map((ecm) => ecm.entityId),
-    enemyECMSources: uncounteredEnemyECMs.map((ecm) => ecm.entityId),
-    eccmSources: friendlyECCMs.map((ecm) => ecm.entityId),
-  };
+): boolean {
+  return uncounteredOn(position, teamId, ewState).length > 0;
 }
 
-type AttackECMProtectionArgs = readonly [
-  attackerPosition: IHexCoordinate,
-  attackerTeamId: string,
-  attackerEntityId: string,
+/**
+ * Whether the target's side has ECM on the target's hex that the attacker's
+ * side does not counter. ECCM counts where it reaches the hex in question,
+ * wherever the shooter is (ComputeECM.java:520-575, MegaMek 48fcb2f64a1b).
+ * Active probes cancel nothing: ECM shuts them off instead
+ * (CoreRulesEquipment.java:182).
+ */
+export function getECMProtectedFlag(
   targetPosition: IHexCoordinate,
   targetTeamId: string,
-  targetEntityId: string,
+  attackerTeamId: string,
   ewState: IElectronicWarfareState,
-];
-
-interface IAttackECMProtectionContext {
-  readonly attackerPosition: IHexCoordinate;
-  readonly attackerTeamId: string;
-  readonly targetPosition: IHexCoordinate;
-  readonly targetTeamId: string;
-  readonly ewState: IElectronicWarfareState;
-}
-
-function toAttackECMProtectionContext(
-  args: AttackECMProtectionArgs,
-): IAttackECMProtectionContext {
-  const [
-    attackerPosition,
-    attackerTeamId,
-    ,
-    targetPosition,
-    targetTeamId,
-    ,
-    ewState,
-  ] = args;
-
-  return {
-    attackerPosition,
-    attackerTeamId,
-    targetPosition,
-    targetTeamId,
-    ewState,
-  };
-}
-
-function resolveAttackECMProtection(
-  context: IAttackECMProtectionContext,
 ): boolean {
-  const targetFriendlyECMs = getFriendlyECMSources(
-    context.targetPosition,
-    context.targetTeamId,
-    context.ewState,
+  return (
+    calculateECCMCountering(
+      getFriendlyECMSources(targetPosition, targetTeamId, ewState),
+      getFriendlyECCMSources(targetPosition, attackerTeamId, ewState),
+    ).uncounteredEnemyECMs.length > 0
   );
-
-  if (targetFriendlyECMs.length === 0) {
-    return false;
-  }
-
-  // ECCM counts where it reaches the hex in question, wherever the shooter is
-  // (ComputeECM.java:520-575, MegaMek 48fcb2f64a1b).
-  const attackerECCMs = getFriendlyECCMSources(
-    context.targetPosition,
-    context.attackerTeamId,
-    context.ewState,
-  );
-
-  const { uncounteredEnemyECMs } = calculateECCMCountering(
-    targetFriendlyECMs,
-    attackerECCMs,
-  );
-
-  if (uncounteredEnemyECMs.length === 0) {
-    return false;
-  }
-
-  // Active probes cancel nothing: ECM shuts them off instead
-  // (MegaMek 48fcb2f64a1b CoreRulesEquipment.java:182).
-  return uncounteredEnemyECMs.length > 0;
 }
-
-export const isAttackECMProtected = (
-  ...args: AttackECMProtectionArgs
-): boolean => resolveAttackECMProtection(toAttackECMProtectionContext(args));
-
-export const getECMProtectedFlag = (
-  ...args: AttackECMProtectionArgs
-): boolean => isAttackECMProtected(...args);
 
 /**
  * Whether an enemy ECM field that the line's team does not counter with ECCM
@@ -143,12 +73,7 @@ function isLineCovered(
     : ([-1, 1] as const).flatMap((side) =>
         hexLineWithPerpendicularNudge(from, to, side),
       );
-  return hexes.some((hex) =>
-    calculateECCMCountering(
-      getEnemyECMSources(hex, teamId, ewState),
-      getFriendlyECCMSources(hex, teamId, ewState),
-    ).uncounteredEnemyECMs.some(counts),
-  );
+  return hexes.some((hex) => uncounteredOn(hex, teamId, ewState).some(counts));
 }
 
 /** Any enemy ECM on the line (ComputeECM.java:74-93). */
@@ -196,15 +121,12 @@ export function resolveC3ECMDisruption(
   const result = new Map<string, boolean>();
 
   for (const member of members) {
-    const status = resolveECMStatus(
-      member.position,
-      member.teamId,
-      member.entityId,
-      ewState,
-    );
     const hasINarcECMPod =
       member.iNarcPods?.some((pod) => pod.podType === 'ecm') === true;
-    result.set(member.entityId, status.ecmDisrupted || hasINarcECMPod);
+    result.set(
+      member.entityId,
+      hasINarcECMPod || isECMDisrupted(member.position, member.teamId, ewState),
+    );
   }
 
   return result;
