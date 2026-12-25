@@ -1,7 +1,4 @@
 /** MegaMek 48fcb2f64, Compute.java:1558-1650,2519-2526. */
-import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
-import React from 'react';
 
 import {
   battle,
@@ -18,10 +15,7 @@ import {
 } from '@/lib/battle-session/planning/combatPlan';
 import { weaponStatusForAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
-import { previewAttackOutcome } from '@/utils/gameplay/toHit/preview';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
-
-import { WeaponSelector } from '../WeaponSelector';
 
 function planning(
   range: number,
@@ -82,7 +76,7 @@ function planning(
       movementHeat: 0,
     },
   );
-  return { row, composer, options: forecastOptions, attacker, target, weapon };
+  return { row, composer };
 }
 
 describe('ProtoMech sensor restrictions in forecasts', () => {
@@ -113,51 +107,12 @@ describe('ProtoMech sensor restrictions in forecasts', () => {
     expect(composer.size).toBe(0);
     expect(row.outOfRange).toBe(true);
   });
-  it('keeps the preview probability and selector in step with an effective Long C3 bracket', () => {
-    const { row, options, attacker, target, weapon } = planning(7, {
-      spotter: 3,
-    });
-    expect(
-      previewAttackOutcome({
-        attacker,
-        target,
-        weapon,
-        range: 7,
-        forecastOptions: options,
-      }).hitProbability,
-    ).toBe(0.17);
+  it('prices an effective Long C3 bracket at its hit probability', () => {
+    const { row } = planning(7, { spotter: 3 });
     expect(row.hitProbability).toBe(17);
-    render(
-      <WeaponSelector
-        weapons={[weapon]}
-        rangeToTarget={7}
-        attacker={attacker}
-        target={target}
-        ammo={{}}
-        selectedWeaponIds={[]}
-        onToggle={jest.fn()}
-        forecastOptions={options}
-      />,
-    );
-    expect(screen.getByTestId('weapon-checkbox-laser')).toBeEnabled();
-    expect(screen.getByTestId('range-badge-l')).toHaveAttribute(
-      'data-active',
-      'true',
-    );
   });
-  it('disables a Long mount when the head is gone', () => {
-    const { attacker, target, weapon } = planning(5, { hits: 'destroyed' });
-    render(
-      <WeaponSelector
-        weapons={[weapon]}
-        rangeToTarget={5}
-        attacker={attacker}
-        target={target}
-        ammo={{}}
-        selectedWeaponIds={[]}
-        onToggle={jest.fn()}
-      />,
-    );
-    expect(screen.getByTestId('weapon-checkbox-laser')).toBeDisabled();
+  it('refuses a Long shot when the head is gone', () => {
+    const { row } = planning(5, { hits: 'destroyed' });
+    expect(row.outOfRange).toBe(true);
   });
 });

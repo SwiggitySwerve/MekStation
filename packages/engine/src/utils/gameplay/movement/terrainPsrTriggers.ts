@@ -236,9 +236,8 @@ function terrainPSRsForStep(
 /**
  * Terrain PSRs for a unit forced into `to` by a displacement (push, charge,
  * DFA, domino). MegaMek 48fcb2f64 `TWGameManager.doEntityDisplacement`
- * limits the terrain outcomes to building collapse (L9771), the bog-down
- * check (L9824, L10047-L10069) and the water check (L9851-L9866), in that
- * order. There is no rubble, ice or exiting-water roll, and the bog-down check
+ * limits the terrain outcomes to the bog-down check (L9824, L10047-L10069)
+ * and the water check (L9851-L9866), in that order. There is no rubble, ice or exiting-water roll, and the bog-down check
  * does not look at the hex the unit left. The PSRs carry no `movement-step`
  * stamp.
  */
@@ -275,11 +274,7 @@ export function planDisplacementTerrainPSRs(options: {
     enteredFeatures: terrainFeaturesFromTag(terrainAt(grid, to)),
     fromFeatures: [],
   };
-  return [
-    ...buildingCollapsePSRs(context),
-    ...swampBogDownPSRs(context),
-    ...waterEntryPSRs(context),
-  ];
+  return [...swampBogDownPSRs(context), ...waterEntryPSRs(context)];
 }
 
 function terrainPsrContext(options: TerrainPsrStepInput): TerrainPsrContext {
@@ -440,10 +435,15 @@ function shouldQueueSwampBogDownPSR(context: TerrainPsrContext): boolean {
   );
 }
 
+/**
+ * A 'Mech that lands from a jump on a roof that cannot carry it. The load on
+ * the ground floor brings nothing down (BuildingCollapseHandler.java:205-215),
+ * so walking into a building, or being pushed into one, rolls nothing here.
+ */
 function buildingCollapsePSRs(
   context: TerrainPsrContext,
 ): readonly IPendingPSR[] {
-  if (context.step.kind === 'turn') return [];
+  if (context.step.kind !== 'jump') return [];
   if (!isBattleMechLikeUnitType(context.unitType)) return [];
   if (
     !hasOverloadedBuildingFeature(context.enteredFeatures, context.unitTonnage)

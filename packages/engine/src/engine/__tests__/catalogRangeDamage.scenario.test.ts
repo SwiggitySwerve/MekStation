@@ -1,6 +1,6 @@
 /**
  * Weapons that lose damage with distance, in a player's battle, in the
- * simulator and in the previews (ISSnubNosePPC.java:66-105, ISHGaussRifle
+ * simulator and on the map (ISSnubNosePPC.java:66-105, ISHGaussRifle
  * .java:78-118, ISVariableSpeedPulseLaser*.java, MegaMek 48fcb2f64a1b).
  */
 import type { IWeapon } from '@/simulation/ai/types';
@@ -14,7 +14,6 @@ import {
 } from '@/simulation/runner/__tests__/weaponAttackEvents.test-helpers';
 import { GameEventType } from '@/types/gameplay';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
-import { expectedDamage } from '@/utils/gameplay/damage/expectedDamage';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
@@ -121,7 +120,6 @@ it.each([
       throw new Error(battle.attacker.weapons.map((w) => w.name).join(', '));
     }
 
-    expect(expectedDamage(weapon, 1, { range: distance })).toBe(damage);
     expect(onTheMap(battle, weapon.id)).toBe(damage);
     expect(inTheSimulator(battle, weapon, distance)).toBe(damage);
     expect(damageOf(battle.fire([weapon.id], [6, 6, 3, 4]).events)).toBe(

@@ -19,6 +19,7 @@ import {
   createMovementLockedEvent,
   createPilotHitEvent,
 } from '@/utils/gameplay/gameEvents';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import {
   advancePhase,
   createGameSession,
@@ -210,6 +211,37 @@ it('rebuilds the same planning projection while the map is detached', () => {
   });
   expect(projection?.toHitNumber).toBe(8);
   expect(projection?.targetHullDownModifier).toBe(2);
+});
+
+it('charges a second target after a shot at a hex, as the engine does', () => {
+  const start = encounter();
+  const session = appendEvent(start, {
+    ...createEventBase(
+      start.id,
+      start.events.length,
+      GameEventType.HexAttackDeclared,
+      start.currentState.turn,
+      GamePhase.WeaponAttack,
+      'attacker',
+    ),
+    payload: {
+      attackerId: 'attacker',
+      hex: { q: 1, r: -2 },
+      targetKind: 'woods',
+      range: 2,
+      weaponAttacks: [
+        {
+          weaponId: 'third',
+          weaponName: 'Medium Laser',
+          damage: 5,
+          heat: 3,
+          toHitNumber: 4,
+        },
+      ],
+    },
+  });
+  expect(rows(session).get('first')?.finalToHit).toBe(9);
+  expect(commit(session, true)).toMatchObject({ payload: { toHitNumber: 9 } });
 });
 
 function commit(session: IGameSession, attachGrid: boolean) {
