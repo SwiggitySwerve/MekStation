@@ -175,6 +175,7 @@ export class InMemoryStoreCapabilityPorts
     );
     const row = this.memberships.get(key);
     if (row === undefined || row.revokedAt !== null) return false;
+    if (row.boundAt > input.revokedAt) return false;
     this.memberships.set(key, { ...row, revokedAt: input.revokedAt });
     return true;
   }

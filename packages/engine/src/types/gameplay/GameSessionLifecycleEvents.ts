@@ -87,6 +87,12 @@ export interface IGameCreatedPayload {
    * battle says so, mined or not: the field must not tell of hidden mines.
    */
   readonly minesMetOnTheWay?: true;
+  /**
+   * The heat of a move joins the unit's heat in the Heat phase
+   * (`movement/declaredHeat.ts`). A battle recorded before this adds it with
+   * the move; one with `directResolution` always waited.
+   */
+  readonly movementHeatWaits?: true;
   /** Game configuration */
   readonly config: IGameConfig;
   /** Participating units */
@@ -207,7 +213,8 @@ export interface ISideInitiativeRoll {
   readonly side: GameSide;
   /** 2d6 results: the first roll, then one for every tie it was part of. */
   readonly rolls: readonly number[];
-  readonly modifier: number;
+  /** Always recorded; not shown to the other sides when a match hides. */
+  readonly modifier?: number;
 }
 
 /**

@@ -11,6 +11,7 @@ import {
   GameSide,
   MovementType,
 } from '@/types/gameplay';
+import { createHeatGeneratedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   createGameSession,
@@ -19,6 +20,7 @@ import {
   rollInitiative,
   startGame,
 } from '@/utils/gameplay/gameSession';
+import { appendEvent } from '@/utils/gameplay/gameSessionCore';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { runInteractiveSessionAITurn } from '../InteractiveSession.ai';
@@ -35,7 +37,7 @@ export function battle(
   {
     fogOfWar = false,
     mover = { q: 0, r: 4 },
-    moverHeat = 1,
+    moverHeat = 0,
     optionalRules = [] as readonly string[],
   } = {},
 ): IGameSession {
@@ -63,9 +65,9 @@ export function battle(
   );
   // The first turn puts both units in place; the second is the one tested.
   session = advancePhase(rollInitiative(session, GameSide.Opponent, () => 6));
-  for (const [id, to, heat] of [
-    [TARGET, target, 1],
-    [MOVER, mover, moverHeat],
+  for (const [id, to] of [
+    [TARGET, target],
+    [MOVER, mover],
   ] as const) {
     const { position } = session.currentState.units[id];
     session = lockMovement(
@@ -77,13 +79,28 @@ export function battle(
         Facing.South,
         MovementType.Walk,
         1,
-        heat,
+        1,
       ),
       id,
     );
   }
   session = advanceTo(session, GamePhase.Initiative);
-  return advancePhase(rollInitiative(session, GameSide.Opponent, () => 6));
+  session = advancePhase(rollInitiative(session, GameSide.Opponent, () => 6));
+  if (!moverHeat) return session;
+  const { turn, phase } = session.currentState;
+  return appendEvent(
+    session,
+    createHeatGeneratedEvent(
+      session.id,
+      session.events.length,
+      turn,
+      phase,
+      MOVER,
+      moverHeat,
+      'external',
+      moverHeat,
+    ),
+  );
 }
 
 const FRONT_GUN = makeMediumLaser('laser', { mountingArc: FiringArc.Front });

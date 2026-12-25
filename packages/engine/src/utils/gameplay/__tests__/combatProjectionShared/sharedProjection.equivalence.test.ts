@@ -126,10 +126,14 @@ function referenceTargetIds({
   readonly grid: IHexGrid;
   readonly weapons: readonly IWeaponStatus[];
 }): string[] {
+  // Only a hex a unit stands on can name a target.
+  const occupied = new Set(tokens.map((token) => coordToKey(token.position)));
   const ids = new Set<string>();
   for (const projection of referenceDeriveCombatRangeHexes({
     attacker: tokens.find((token) => token.unitId === 'attacker') ?? null,
-    hexes: hexesInRange({ q: 0, r: 0 }, RADIUS),
+    hexes: hexesInRange({ q: 0, r: 0 }, RADIUS).filter((hex) =>
+      occupied.has(coordToKey(hex)),
+    ),
     grid,
     tokens,
     weapons,

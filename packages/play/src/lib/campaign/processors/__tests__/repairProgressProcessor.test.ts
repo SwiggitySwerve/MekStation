@@ -201,6 +201,39 @@ describe('repairProgressProcessor', () => {
     expect(updated.partsInventory).toEqual([]);
   });
 
+  it('does not give a part to two repairs on one day', () => {
+    const partsRequired = [
+      { partId: 'medium-laser', quantity: 1, matched: false },
+    ];
+    const campaign = makeCampaign({
+      partsInventory: [
+        {
+          inventoryId: 'lot-1',
+          partId: 'medium-laser',
+          partName: 'Medium Laser',
+          quantity: 1,
+          source: 'salvage',
+          acquiredAt: TEST_DATE.toISOString(),
+        },
+      ],
+      repairQueue: [
+        makeTicket({ ticketId: 'first', expectedHours: 1, partsRequired }),
+        makeTicket({ ticketId: 'second', expectedHours: 1, partsRequired }),
+      ],
+    });
+
+    const { campaign: after } = repairProgressProcessor.process(
+      campaign,
+      TEST_DATE,
+    );
+
+    expect(after.repairQueue?.map(({ status }) => status)).toEqual([
+      'completed',
+      'parts-needed',
+    ]);
+    expect(after.partsInventory).toEqual([]);
+  });
+
   it('funds the lower priority ordinal first and keeps the stored queue order', () => {
     // Both tickets have their parts, so only priority decides who is funded:
     // 6 + 6 hours exceed the 8-hour day. The later-created ticket carries the

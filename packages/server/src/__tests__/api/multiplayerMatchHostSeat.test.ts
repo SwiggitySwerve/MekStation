@@ -136,6 +136,14 @@ describe('seats at the computer of the host', () => {
       },
     ],
     [
+      'two sides of three with hidden information',
+      {
+        layout: 'ffa-3',
+        hostSlots: ['alpha-1', 'charlie-1'],
+        config: { mapRadius: 6, turnLimit: 10, fogOfWar: true },
+      },
+    ],
+    [
       'two sides with hidden information and no seats',
       {
         layout: undefined,

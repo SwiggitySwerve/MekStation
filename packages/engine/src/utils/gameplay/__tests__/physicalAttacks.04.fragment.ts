@@ -137,7 +137,7 @@ describe('physicalAttacks', () => {
           makeInput({
             attackType: 'flail',
             pilotAbilities: ['melee-specialist'],
-            isUnderwater: true,
+            attackerWaterDepth: 2,
           }),
         ),
       ).toBe(5);
@@ -147,7 +147,7 @@ describe('physicalAttacks', () => {
           makeInput({
             attackType: 'wrecking-ball',
             pilotAbilities: ['melee-specialist'],
-            isUnderwater: true,
+            attackerWaterDepth: 2,
           }),
         ),
       ).toBe(5);
@@ -159,7 +159,7 @@ describe('physicalAttacks', () => {
           makeInput({
             attackType: 'flail',
             pilotAbilities: ['melee-master'],
-            isUnderwater: true,
+            attackerWaterDepth: 2,
           }),
         ),
       ).toBe(4);

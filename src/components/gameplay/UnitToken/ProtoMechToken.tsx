@@ -139,6 +139,14 @@ export const ProtoMechToken = React.memo(function ProtoMechToken({
           color={bodyColor}
         />
       )}
+      {!isDestroyed && token.plannedTorso !== undefined && (
+        <TorsoMarker
+          tip={HEX_SIZE * 0.8}
+          facing={token.plannedTorso}
+          color={bodyColor}
+          planned
+        />
+      )}
 
       {/* Main gun symbol — small circle overlay at bottom-right of token */}
       {hasMainGun && (

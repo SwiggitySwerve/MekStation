@@ -351,6 +351,7 @@ export function evaluateRunnerMountPreShotLegality(options: {
       grid,
       attackerPosition: attackerNow.position,
       targetPosition: targetNow.position,
+      attacker: attackerNow,
       target: targetNow,
       weapon: baseWeapon,
     });

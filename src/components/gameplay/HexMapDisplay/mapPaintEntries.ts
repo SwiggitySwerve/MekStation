@@ -2,6 +2,7 @@ import type { AppIconName } from '@/components/ui/AppIcon';
 
 import {
   MAP_ARC_PAINT,
+  MAP_ARRIVAL_PAINT,
   MAP_ARTILLERY_PAINT,
   MAP_COVER_RIM,
   MAP_EXIT_PAINT,
@@ -174,6 +175,18 @@ export function mapKeyEntries(
       label: 'Your Artillery, Turn It Lands',
       fill: MAP_ARTILLERY_PAINT.fill,
       icon: 'indirect-fire',
+    },
+    {
+      id: 'arrival-hex',
+      label: 'Hex to Arrive In',
+      fillOpacity: 0.35,
+      ...MAP_ARRIVAL_PAINT,
+    },
+    {
+      id: 'arrival',
+      label: 'Your Reinforcement, Turn It Arrives',
+      fill: MAP_ARRIVAL_PAINT.fill,
+      icon: 'location',
     },
     {
       id: 'told',
