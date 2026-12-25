@@ -18,9 +18,9 @@ import { PilotPicker } from '@/components/gameplay/PilotPicker';
 import { TERRAIN_COLORS } from '@/constants/terrain';
 import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay';
-import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { buildFromSkirmishConfig } from '@/utils/gameplay/preBattleSessionBuilder';
 import { createGridFromTerrainPreset } from '@/utils/gameplay/sessionTerrain';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -97,19 +97,23 @@ describe('preview terrain matches the battle grid', () => {
           />,
         );
 
-        for (const { coord, terrain } of Array.from(grid.hexes.values())) {
+        const hexes = Array.from(grid.hexes.values(), (hex) => ({
+          coord: hex.coord,
+          terrain: terrainFeaturesFromString(hex.terrain)[0]!.type,
+        }));
+        for (const { coord, terrain } of hexes) {
           const hex = screen.getByTestId(`hex-${coord.q}-${coord.r}`);
           expect(hex).toHaveAttribute('data-terrain', terrain);
           expect(hex.querySelector('polygon')).toHaveAttribute(
             'fill',
-            TERRAIN_COLORS[terrain as TerrainType],
+            TERRAIN_COLORS[terrain],
           );
         }
         const listed = screen
           .getAllByTestId(/^legend-terrain-/)
           .map((entry) => entry.dataset.testid);
         const present = new Set(
-          Array.from(grid.hexes.values(), (h) => `legend-terrain-${h.terrain}`),
+          hexes.map(({ terrain }) => `legend-terrain-${terrain}`),
         );
         expect(listed.sort()).toEqual(Array.from(present).sort());
         unmount();

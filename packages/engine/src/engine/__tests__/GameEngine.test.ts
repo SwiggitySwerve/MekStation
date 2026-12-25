@@ -58,6 +58,7 @@ import {
   createGridFromHexTerrain,
   createGridFromTerrainPreset,
 } from '@/utils/gameplay/sessionTerrain';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import type { IAdaptedUnit } from '../types';
 
@@ -1222,7 +1223,9 @@ describe('GameEngine', () => {
       expect(grid.hexes.get('0,0')?.terrain).toBe(TerrainType.Road);
       expect(
         Array.from(grid.hexes.values()).some(
-          (hex) => hex.terrain === TerrainType.Building && hex.elevation === 1,
+          ({ terrain, elevation }) =>
+            terrainFeaturesFromString(terrain)[0]?.type ===
+              TerrainType.Building && elevation === 1,
         ),
       ).toBe(true);
     });
