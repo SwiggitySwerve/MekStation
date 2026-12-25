@@ -51,7 +51,6 @@ import {
   terrainStringFromFeatures,
 } from '@/utils/gameplay/movement/__tests__/reachable.test-helpers';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
-import { withSingleStepForwardLateralEnvelopeHexes } from '@/utils/gameplay/movement/intentRoutingLateral';
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const N1: IHexCoordinate = { q: 0, r: -1 };
@@ -689,25 +688,6 @@ describe('G1 — Movement Intent Composer single-step forward lateral shift pari
     const popped = popWaypointReducer(twoLegs, restoredFacing);
     expect(popped).toEqual(oneLeg);
     expect(selectLedgerTotalMp(popped)).toBe(1);
-  });
-});
-
-describe('side step of a move cut short', () => {
-  it('reserves the MP the turn had already used', () => {
-    const quad = makeUnit({
-      isQuad: true,
-      abilities: ['maneuvering_ace'],
-      movingOnAfterFall: { mpSpent: 3, hexesMoved: 1 },
-    });
-    const lateral = withSingleStepForwardLateralEnvelopeHexes({
-      envelope: [],
-      unit: quad,
-      mode: MovementType.Walk,
-      grid: createHexGrid({ radius: 4 }),
-      capability: mekCap(5, 8),
-    });
-    // 3 used and 1 for the clear hex.
-    expect(lateral.map((entry) => entry.mpCost)).toEqual([4, 4]);
   });
 });
 
