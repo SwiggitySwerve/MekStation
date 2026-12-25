@@ -5,6 +5,14 @@
 
 import type { QuickResolveWorkerMessage } from './quickResolve.worker';
 
+interface IBattleWorker {
+  readonly send: (message: QuickResolveWorkerMessage) => void;
+  readonly ask: <T>(
+    message: QuickResolveWorkerMessage,
+  ) => Promise<T | undefined>;
+  readonly close: () => void;
+}
+
 /** Loads the engine for the next batch. */
 let loading: Worker | undefined;
 
@@ -36,7 +44,7 @@ export function loadWorkerEarly(): () => void {
  * worker cannot be used: an old browser, a security policy, a script that does
  * not load, a battle or an answer that cannot be copied, an engine error.
  */
-export function openWorker(signal?: AbortSignal) {
+export function openWorker(signal?: AbortSignal): IBattleWorker {
   let worker: Worker | undefined;
   let failed = false;
   let endWait: (answer?: unknown) => void = () => {};
