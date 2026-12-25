@@ -2019,6 +2019,7 @@
   "packages/play/src/lib/campaign/battle/__tests__/soloSalvageDesignation.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/soloUnitReadiness.test.ts",
   "packages/play/src/lib/campaign/battle/__tests__/vehicleAndAircraftDamage.test.ts",
+  "packages/play/src/lib/campaign/contracts/__tests__/contractArrival.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/contractBase.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/contractCompletion.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/contractEvents.test.ts",

@@ -13,6 +13,7 @@ import {
   type Response,
 } from '@playwright/test';
 
+import { placeOffers } from './offerPlace';
 import { assertNoMekStationLoading } from './wait';
 
 export const CAMPAIGN_ROSTER_SIZE = 4;
@@ -274,7 +275,7 @@ export async function openContractMarketAction(
   });
 }
 
-/** Click the first available contract offer's accept button. */
+/** Click the first available contract offer's accept button, on Terra. */
 export async function acceptFirstContractAction(page: Page): Promise<void> {
   const acceptButton = page.locator('[data-testid^="offer-accept-"]').first();
   await expect(acceptButton).toBeVisible({ timeout: 20_000 });
@@ -291,6 +292,7 @@ export async function acceptFirstContractAction(page: Page): Promise<void> {
       response.ok(),
     { timeout: 30_000 },
   );
+  await placeOffers(page);
   await acceptButton.click();
   await saved;
 }

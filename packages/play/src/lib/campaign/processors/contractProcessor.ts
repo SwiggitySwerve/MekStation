@@ -1,13 +1,15 @@
 /**
  * Contract Processor — daily contract lifecycle management.
  *
- * Three responsibilities:
+ * Four responsibilities:
  *   1. Expire contracts whose `endDate` has passed (legacy behaviour;
  *      preserved via `processContracts`).
  *   2. Pay readable, unposted entries in the legacy fulfillment queue.
  *      Current battle outcomes already post their payments at apply time.
  *   3. Pay the installments of staged contracts and settle them at their end
  *      date (`advanceContract`).
+ *   4. Move the start of a contract the company has not reached
+ *      (`moveUnreachedStarts`).
  *
  * The processor reads two campaign-extension fields:
  *   - `pendingFulfilledContractIds`: legacy queue, possibly with repeats.
@@ -34,6 +36,7 @@ import type {
 
 import { processContracts } from '../contractProcessing';
 import { advanceContract } from '../contracts/advanceContract';
+import { moveUnreachedStarts } from '../contracts/contractArrival';
 import { offerFollowUp } from '../contracts/followUpContract';
 import {
   type IDayProcessor,
@@ -142,6 +145,13 @@ export const contractProcessor: IDayProcessor = {
       }
     }
 
+    // Step 4 — contracts the company is not at.
+    const starts = moveUnreachedStarts({
+      ...campaign,
+      missions: workingMissions,
+    });
+    events.push(...starts.events);
+
     // Build the updated campaign object.
     const remainingPending = pending.filter((id) => !alreadyClosed.has(id));
     const nextProcessedFulfilled = [
@@ -151,7 +161,7 @@ export const contractProcessor: IDayProcessor = {
 
     const updatedCampaign: ICampaign = {
       ...campaign,
-      missions: workingMissions,
+      missions: new Map(starts.missions),
       finances: {
         ...campaign.finances,
         balance,

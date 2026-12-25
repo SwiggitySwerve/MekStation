@@ -14,7 +14,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * end's jump point in, rounded up once (MekHQ e7adc2c6f
  * JumpPath.java:143-161,204-218,272-277; LocationUtils.java:227). A company
  * still on its way in to the start has that much less of the way out to fly
- * (JumpPath.java:143-149).
+ * (JumpPath.java:143-149); one that has yet to reach the start's jump point
+ * waits until then.
  */
 export function tripDays(
   campaign: ICampaign,
@@ -32,7 +33,7 @@ export function tripDays(
   const inbound = arrivesOn
     ? Math.max(0, Date.parse(arrivesOn) - currentDate.getTime()) / DAY_MS
     : 0;
-  const out = Math.max(0, toPoint(route[0]) - inbound);
+  const out = Math.abs(toPoint(route[0]) - inbound);
   return Math.ceil(out + waits + toPoint(route.at(-1)));
 }
 

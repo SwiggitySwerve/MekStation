@@ -14,6 +14,7 @@ import {
   selectActiveContract,
   selectDailyCostProjection,
 } from '@/lib/campaign/campaignCommandSelectors';
+import { stagedContract } from '@/lib/campaign/contracts/__tests__/contractCompletion.fixtures';
 import { rememberHostedCoopMatch } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   extractForceSnapshot,
@@ -199,6 +200,34 @@ describe('campaign dashboard active-contract summary', () => {
     expect(selectActiveContract(store.getState().campaign)).toBeNull();
     expect(result.current?.activeContract.contract).toBeNull();
     unmount();
+  });
+
+  it('counts the days until a contract starts', () => {
+    const contract = {
+      ...stagedContract(),
+      lifecycleRulesVersion: 3,
+      startDate: '3025-01-19T00:00:00.000Z',
+    };
+    const startsInDays = (day: string) => {
+      act(() => {
+        useCampaignStore().setState({
+          campaign: {
+            ...createCampaign('Far Away Co.', 'mercenary'),
+            currentDate: new Date(`${day}T00:00:00.000Z`),
+            missions: new Map([[contract.id, contract]]),
+          },
+        });
+      });
+      const { result, unmount } = renderHook(() =>
+        useCampaignDashboardSummary(),
+      );
+      const summary = result.current?.activeContract.contract;
+      expect(summary?.name).toBe('S1');
+      unmount();
+      return summary?.startsInDays;
+    };
+    expect(startsInDays('3025-01-01')).toBe(18);
+    expect(startsInDays('3025-01-19')).toBeUndefined();
   });
 
   it('counts no days of money in debt', () => {

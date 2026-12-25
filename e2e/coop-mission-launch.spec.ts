@@ -115,7 +115,7 @@ async function correctRecordsBeforeGuest(
   // The reasons are the game master's own: not on the page, not in the record.
   await expect(guest.getByText(/Secret (date|funds) ruling/)).toHaveCount(0);
   const response = await guest.request.get(`/api/campaigns/${campaignId}`, {
-    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+    headers: { 'X-MekStation-Lifecycle-Rules': '3' },
   });
   const record = await response.text();
   expect(record).toContain('1,234');

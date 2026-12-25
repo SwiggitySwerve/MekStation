@@ -6,6 +6,7 @@ import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
+import { unstartedContractRefusal } from '@/lib/campaign/contracts/contractArrival';
 import {
   ALREADY_FOUGHT,
   battleToFight,
@@ -191,6 +192,15 @@ async function launchCoopMissionFromPage(
   } = input;
   if (store.getState().dayAdvanceInFlight) {
     setLaunchError('The campaign clock is advancing. Try again in a moment.');
+    return;
+  }
+  const { missions, currentDate } = campaign;
+  const unstarted = unstartedContractRefusal(
+    missions.get(missionKey),
+    currentDate,
+  );
+  if (unstarted) {
+    setLaunchError(unstarted);
     return;
   }
   // A contract holds several battles. The last one must be on it before the

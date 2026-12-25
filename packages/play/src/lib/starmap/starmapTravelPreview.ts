@@ -5,6 +5,7 @@ import type { IContract, IMission } from '@/types/campaign/Mission';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
+import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { transportShareTo } from '@/lib/campaign/contracts/employerSupport';
 import {
   contractProcessor,
@@ -14,8 +15,10 @@ import {
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectDays, sumDailyCosts } from '@/lib/campaign/projectDays';
 import { recordTransaction } from '@/lib/finances/FinanceService';
+import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 
 import type { IRouteStop } from './jumpGraph';
@@ -233,6 +236,7 @@ export function buildStarmapTravelPreview(
     dailyCosts,
     projectedFunds: projection.campaign.finances.balance,
     deadlineWarnings,
+    contractsLeft: contractsLeft(campaign, currentSystemId),
     progressSummary,
     generatedEvents: projection.events,
     generatedAt,
@@ -308,6 +312,19 @@ function contractsOnRoute(
   );
 }
 
+/** The running contracts at `systemId` that wait for the company to return. */
+const contractsLeft = (
+  campaign: ICampaign,
+  systemId: string,
+): readonly string[] =>
+  selectActiveContracts(campaign)
+    .filter(
+      (contract) =>
+        hasContractLifecycleRule(contract, 'startsOnArrival') &&
+        starMap().resolveId(contract.systemId) === systemId,
+    )
+    .map(({ name }) => name);
+
 function buildDeadlineWarnings(
   campaign: ICampaign,
   destinationSystem: IStarSystem,
@@ -319,6 +336,11 @@ function buildDeadlineWarnings(
       (mission): mission is IContract | IMission =>
         starMap().resolveId(mission.systemId) === destinationSystem.id &&
         !isTerminalMissionStatus(mission.status) &&
+        // It waits for the company, so nobody comes too late for it.
+        !(
+          isContract(mission) &&
+          hasContractLifecycleRule(mission, 'startsOnArrival')
+        ) &&
         typeof mission.endDate === 'string',
     )
     .map((mission) => {

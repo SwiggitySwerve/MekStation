@@ -251,7 +251,7 @@ async function readCampaign(
   campaignId: string,
 ): Promise<ICampaignRecord> {
   const response = await request.get(`/api/campaigns/${campaignId}`, {
-    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+    headers: { 'X-MekStation-Lifecycle-Rules': '3' },
   });
   expect(response.status(), await response.text()).toBe(200);
   return (await response.json()) as ICampaignRecord;

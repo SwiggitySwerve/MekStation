@@ -9,6 +9,7 @@ import {
   readSoloAuthority,
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
+import { unstartedContractRefusal } from '@/lib/campaign/contracts/contractArrival';
 import {
   activeSoloBattles,
   bindSoloScenario,
@@ -41,6 +42,11 @@ function activeMission(
     throw new Error('Scenario is not part of an active campaign mission');
   if (isContract(mission) && isContractInert(mission))
     throw new Error('This mission requires unsupported contract rules');
+  const unstarted = unstartedContractRefusal(
+    mission,
+    new Date(record.body.currentDate),
+  );
+  if (unstarted) throw new Error(unstarted);
   return mission;
 }
 
