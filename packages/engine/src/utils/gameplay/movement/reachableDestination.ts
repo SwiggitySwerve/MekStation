@@ -19,24 +19,18 @@ import type {
   StandUpProjection,
 } from './reachableProjectionTypes';
 
-import {
-  pendingAltitudeControlMovementCost,
-  withPendingAltitudeControlProjection,
-} from './altitudeControlAccounting';
+import { withPendingAltitudeControlProjection } from './altitudeControlAccounting';
 import {
   getPavementRoadBonusMP,
   movementCostContextForCapability,
 } from './calculations';
-import {
-  pendingConversionMovementCost,
-  withPendingConversionProjection,
-} from './conversionAccounting';
+import { withPendingConversionProjection } from './conversionAccounting';
 import { pilotMovementFacts } from './costContext';
 import { getsUpForOrder, standUpHeatCost } from './declaredHeat';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { movementModeForPath, movementModeForRange } from './mode';
 import { calculateMovementHeat } from './modifiers';
-import { mpSpentBeforeFall } from './movingOnAfterFall';
+import { movementReserve } from './movementReserve';
 import { deriveGroundRangeHex } from './reachableGround';
 import { deriveJumpRangeHex } from './reachableJump';
 import { derivePrePathBlockedRangeHex } from './reachablePrePath';
@@ -193,13 +187,8 @@ function buildDestinationProjectionContext(input: {
       standUpMode: input.standUpMode,
       hasJustStood: input.ruleOptions.hasJustStood,
     });
-  const pendingConversion = pendingConversionMovementCost(input.unit);
-  const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
-  const reservedCost =
-    standingCost +
-    pendingConversion.mpCost +
-    pendingAltitudeControl.mpCost +
-    mpSpentBeforeFall(input.unit);
+  const { pendingConversion, pendingAltitudeControl, reservedCost } =
+    movementReserve(input.unit, standingCost);
   const pathBudget = mp - reservedCost;
   const maxPathCost =
     input.mpType === MovementType.Jump
