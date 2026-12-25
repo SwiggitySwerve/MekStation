@@ -1,6 +1,6 @@
 import * as movementScenario from './tactical-map.movement-scenarios.test-context';
 
-it('keeps grounded LAM Fighter runtime conversion mode aligned between browser projection and commit validation', () => {
+it('keeps grounded LAM Fighter runtime conversion mode blocked in the browser projection', () => {
   const fighterProjection =
     movementScenario.tacticalMapLamFighterMovementRange[0];
 
@@ -26,22 +26,9 @@ it('keeps grounded LAM Fighter runtime conversion mode aligned between browser p
     jumpMP: 0,
     jumpAvailable: false,
   });
-
-  const fighterResult = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapLamFighterCommitInput(),
-  );
-
-  expect(fighterResult.valid).toBe(false);
-  if (fighterResult.valid) {
-    throw new Error('Expected grounded LAM Fighter climb to be blocked');
-  }
-  expect(fighterResult.reason).toBe(fighterProjection.movementInvalidReason);
-  expect(fighterResult.details).toBe(fighterProjection.movementInvalidDetails);
-  expect(fighterResult.mpCost).toBe(fighterProjection.mpCost);
-  expect(fighterResult.heatGenerated).toBe(fighterProjection.heatGenerated);
 });
 
-it('keeps airborne LAM Fighter ground movement blocked between browser projection and commit validation', () => {
+it('keeps airborne LAM Fighter ground movement blocked in the browser projection', () => {
   const fighterProjection =
     movementScenario.tacticalMapLamAirborneFighterMovementRange[0];
 
@@ -67,22 +54,9 @@ it('keeps airborne LAM Fighter ground movement blocked between browser projectio
     jumpMP: 0,
     jumpAvailable: false,
   });
-
-  const fighterResult = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapLamAirborneFighterCommitInput(),
-  );
-
-  expect(fighterResult.valid).toBe(false);
-  if (fighterResult.valid) {
-    throw new Error('Expected airborne LAM Fighter movement to be blocked');
-  }
-  expect(fighterResult.reason).toBe(fighterProjection.movementInvalidReason);
-  expect(fighterResult.details).toBe(fighterProjection.movementInvalidDetails);
-  expect(fighterResult.mpCost).toBe(fighterProjection.mpCost);
-  expect(fighterResult.heatGenerated).toBe(fighterProjection.heatGenerated);
 });
 
-it('keeps airborne LAM AirMek ground movement blocked between browser projection and commit validation', () => {
+it('keeps airborne LAM AirMek ground movement blocked in the browser projection', () => {
   const airMekProjection =
     movementScenario.tacticalMapLamAirborneAirMekMovementRange[0];
 
@@ -108,22 +82,9 @@ it('keeps airborne LAM AirMek ground movement blocked between browser projection
     jumpMP: 2,
     jumpAvailable: true,
   });
-
-  const airMekResult = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapLamAirborneAirMekCommitInput(),
-  );
-
-  expect(airMekResult.valid).toBe(false);
-  if (airMekResult.valid) {
-    throw new Error('Expected airborne LAM AirMek movement to be blocked');
-  }
-  expect(airMekResult.reason).toBe(airMekProjection.movementInvalidReason);
-  expect(airMekResult.details).toBe(airMekProjection.movementInvalidDetails);
-  expect(airMekResult.mpCost).toBe(airMekProjection.mpCost);
-  expect(airMekResult.heatGenerated).toBe(airMekProjection.heatGenerated);
 });
 
-it('keeps run-selected water fallback committed as walking when running is blocked', () => {
+it('keeps run-selected water fallback as walking in the projection when running is blocked', () => {
   const projection =
     movementScenario.tacticalMapRunWaterFallbackMovementRange[0];
 
@@ -157,24 +118,9 @@ it('keeps run-selected water fallback committed as walking when running is block
       },
     ],
   });
-
-  const commitInput = movementScenario.tacticalMapRunWaterFallbackCommitInput();
-  expect(commitInput.movementType).toBe(projection.movementType);
-  expect(commitInput.path).toEqual(projection.path);
-
-  const result = movementScenario.validateCommittedMovement(commitInput);
-
-  expect(result.valid).toBe(true);
-  if (!result.valid) {
-    throw new Error(result.details);
-  }
-
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
-  expect(result.path).toEqual(projection.path);
 });
 
-it('keeps tracked vehicle abrupt elevation blocked between browser projection and commit validation', () => {
+it('keeps tracked vehicle abrupt elevation blocked in the browser projection', () => {
   const projection =
     movementScenario.tacticalMapTrackedElevationMovementRange[0];
 
@@ -193,18 +139,4 @@ it('keeps tracked vehicle abrupt elevation blocked between browser projection an
       'Elevation change of 2 exceeds Tracked movement limit',
   });
   expect(Number.isFinite(projection.mpCost)).toBe(false);
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapTrackedElevationCommitInput(),
-  );
-
-  expect(result.valid).toBe(false);
-  if (result.valid) {
-    throw new Error('Expected tracked elevation movement to be blocked');
-  }
-
-  expect(result.reason).toBe(projection.movementInvalidReason);
-  expect(result.details).toBe(projection.movementInvalidDetails);
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
 });

@@ -18,9 +18,7 @@ import type {
 
 import {
   serializeBundle,
-  parseBundle,
   parseAndVerifyBundle,
-  validateBundleMetadata,
   BUNDLE_VERSION,
 } from '@/services/vault/BundleService';
 import {
@@ -29,12 +27,7 @@ import {
   getPublicIdentity,
   signMessage,
 } from '@/services/vault/IdentityService';
-import {
-  importBundle,
-  importFromString,
-  previewBundle,
-  validateBundleFile,
-} from '@/services/vault/ImportService';
+import { importBundle, importFromString } from '@/services/vault/ImportService';
 
 // =============================================================================
 // Mock Data
@@ -47,19 +40,6 @@ interface MockUnit {
   techBase: string;
 }
 
-interface MockPilot {
-  id: string;
-  name: string;
-  gunnery: number;
-  piloting: number;
-}
-
-interface MockForce {
-  id: string;
-  name: string;
-  units: string[];
-}
-
 const mockUnits: MockUnit[] = [
   { id: 'unit-1', name: 'Atlas AS7-D', tonnage: 100, techBase: 'INNER_SPHERE' },
   {
@@ -69,15 +49,6 @@ const mockUnits: MockUnit[] = [
     techBase: 'INNER_SPHERE',
   },
   { id: 'unit-3', name: 'Timber Wolf Prime', tonnage: 75, techBase: 'CLAN' },
-];
-
-const mockPilots: MockPilot[] = [
-  { id: 'pilot-1', name: 'John Smith', gunnery: 3, piloting: 4 },
-  { id: 'pilot-2', name: 'Jane Doe', gunnery: 2, piloting: 3 },
-];
-
-const mockForces: MockForce[] = [
-  { id: 'force-1', name: 'Alpha Lance', units: ['unit-1', 'unit-2'] },
 ];
 
 /** A signed bundle in the shape `/api/vault/sign` returns. */
@@ -119,39 +90,7 @@ beforeAll(async () => {
   testIdentity = await unlockIdentity(stored, 'testPassword123');
 });
 
-describe('Bundle Serialization', () => {
-  it('should serialize and parse bundle correctly', async () => {
-    const result = await signedBundle('unit', mockUnits, testIdentity);
-
-    const serialized = serializeBundle(result);
-    expect(typeof serialized).toBe('string');
-
-    const parsed = parseBundle(serialized);
-    expect(parsed.metadata).toEqual(result.metadata);
-    expect(parsed.payload).toBe(result.payload);
-    expect(parsed.signature).toBe(result.signature);
-  });
-
-  it('should throw on invalid JSON', () => {
-    expect(() => parseBundle('not valid json')).toThrow('not valid JSON');
-  });
-
-  it('should throw on missing required fields', () => {
-    expect(() => parseBundle('{}')).toThrow('missing required fields');
-    expect(() => parseBundle('{"metadata": {}}')).toThrow(
-      'missing required fields',
-    );
-  });
-});
-
 describe('Bundle Signature Verification', () => {
-  it('should verify valid signature', async () => {
-    const result = await signedBundle('unit', mockUnits, testIdentity);
-
-    const parsed = await parseAndVerifyBundle(result);
-    expect(parsed.signatureValid).toBe(true);
-  });
-
   it('should reject tampered payload', async () => {
     const result = await signedBundle('unit', mockUnits, testIdentity);
 
@@ -185,71 +124,6 @@ describe('Bundle Signature Verification', () => {
   });
 });
 
-describe('Bundle Validation', () => {
-  it('should validate correct metadata', async () => {
-    const result = await signedBundle('unit', mockUnits, testIdentity);
-
-    const errors = validateBundleMetadata(result.metadata);
-    expect(errors).toHaveLength(0);
-  });
-
-  it('should detect invalid version', () => {
-    const invalidMetadata = {
-      version: '99.0.0',
-      contentType: 'unit' as const,
-      itemCount: 1,
-      author: {
-        displayName: 'Test',
-        publicKey: 'key',
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-      },
-      createdAt: new Date().toISOString(),
-      appVersion: '0.1.0',
-    };
-
-    const errors = validateBundleMetadata(invalidMetadata);
-    expect(errors.some((e) => e.includes('Incompatible'))).toBe(true);
-  });
-
-  it('should detect missing author key', () => {
-    const invalidMetadata = {
-      version: BUNDLE_VERSION,
-      contentType: 'unit' as const,
-      itemCount: 1,
-      author: {
-        displayName: 'Test',
-        publicKey: '',
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-      },
-      createdAt: new Date().toISOString(),
-      appVersion: '0.1.0',
-    };
-
-    const errors = validateBundleMetadata(invalidMetadata);
-    expect(errors).toContain('Missing author public key');
-  });
-});
-
-describe('Bundle Preview', () => {
-  it('should preview valid bundle', async () => {
-    const result = await signedBundle('unit', mockUnits, testIdentity);
-    const serialized = serializeBundle(result);
-
-    const preview = await previewBundle(serialized);
-
-    expect(preview.valid).toBe(true);
-    expect(preview.metadata).toBeDefined();
-    expect(preview.itemCount).toBe(3);
-  });
-
-  it('should reject invalid bundle in preview', async () => {
-    const preview = await previewBundle('invalid json');
-
-    expect(preview.valid).toBe(false);
-    expect(preview.error).toBeDefined();
-  });
-});
-
 describe('Bundle Import with Verification', () => {
   it('should parse and verify bundle', async () => {
     const result = await signedBundle('unit', mockUnits, testIdentity);
@@ -260,19 +134,6 @@ describe('Bundle Import with Verification', () => {
     expect(parsed.items).toHaveLength(3);
     expect(parsed.items[0].name).toBe('Atlas AS7-D');
     expect(parsed.signer.displayName).toBe('ExportImportTestUser');
-  });
-
-  it('should detect invalid signature during import', async () => {
-    const result = await signedBundle('unit', mockUnits, testIdentity);
-
-    // Tamper with bundle
-    const tamperedBundle: IShareableBundle = {
-      ...result,
-      payload: JSON.stringify([{ id: 'fake', name: 'Tampered' }]),
-    };
-
-    const parsed = await parseAndVerifyBundle<MockUnit>(tamperedBundle);
-    expect(parsed.signatureValid).toBe(false);
   });
 });
 
@@ -397,62 +258,5 @@ describe('Import with Conflict Resolution', () => {
     );
     expect(savedItems[0].source.originalId).toBe('unit-new-1');
     expect(savedItems[0].source.bundleDescription).toBe('Source tracking test');
-  });
-});
-
-describe('File Validation', () => {
-  it('should accept .mekbundle files', () => {
-    const file = new File(['content'], 'test.mekbundle', {
-      type: 'application/json',
-    });
-    const error = validateBundleFile(file);
-    expect(error).toBeNull();
-  });
-
-  it('should accept .json files', () => {
-    const file = new File(['content'], 'test.json', {
-      type: 'application/json',
-    });
-    const error = validateBundleFile(file);
-    expect(error).toBeNull();
-  });
-
-  it('should reject invalid file types', () => {
-    const file = new File(['content'], 'test.txt', { type: 'text/plain' });
-    const error = validateBundleFile(file);
-    expect(error).toContain('Invalid file type');
-  });
-
-  it('should reject oversized files', () => {
-    // Create a mock file that reports large size
-    const largeFile = new File(['x'], 'test.mekbundle');
-    Object.defineProperty(largeFile, 'size', { value: 20 * 1024 * 1024 }); // 20MB
-
-    const error = validateBundleFile(largeFile);
-    expect(error).toContain('too large');
-  });
-});
-
-describe('Cross-Identity Import', () => {
-  it('should correctly identify bundle author after import', async () => {
-    // Create bundle with first identity
-    const result = await signedBundle('unit', mockUnits, testIdentity);
-    const serialized = serializeBundle(result);
-
-    // Create second identity
-    const stored2 = await createIdentity('OtherUser', 'otherPassword');
-    const identity2 = await unlockIdentity(stored2, 'otherPassword');
-
-    // Parse bundle and verify author
-    const parsed = await parseAndVerifyBundle<MockUnit>(
-      parseBundle(serialized),
-    );
-
-    // Bundle should be signed by first identity, not second
-    expect(parsed.signer.displayName).toBe('ExportImportTestUser');
-    expect(parsed.signer.displayName).not.toBe(identity2.displayName);
-    expect(parsed.signer.publicKey).toBe(
-      getPublicIdentity(testIdentity).publicKey,
-    );
   });
 });

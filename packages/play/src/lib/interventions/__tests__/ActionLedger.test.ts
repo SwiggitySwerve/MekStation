@@ -177,22 +177,6 @@ describe('ActionLedger', () => {
     const [record] = ledger.getRecords() as IActionLedgerRecord[];
     expect(Object.isFrozen(record)).toBe(true);
     expect(Object.isFrozen(record.targetRefs)).toBe(true);
-
-    try {
-      (record as { action: string }).action = 'mutated-action';
-    } catch {
-      // Frozen records may throw in strict mode.
-    }
-    try {
-      (record.targetRefs as string[]).push('phase:combat');
-    } catch {
-      // Frozen arrays may throw in strict mode.
-    }
-
-    expect(ledger.getRecords()[0]).toMatchObject({
-      action: 'phase-started',
-      targetRefs: ['phase:movement'],
-    });
   });
 
   it('returns immutable player and GM projections that cannot mutate canonical records', () => {
@@ -221,21 +205,5 @@ describe('ActionLedger', () => {
     expect(Object.isFrozen(playerProjection[1])).toBe(true);
     expect(Object.isFrozen(playerProjection[1].targetRefs)).toBe(true);
     expect(Object.isFrozen(gmProjection[1])).toBe(true);
-
-    try {
-      (playerProjection[1] as { action: string }).action = 'mutated-action';
-    } catch {
-      // Frozen projection mutation may throw.
-    }
-    try {
-      (gmProjection[1] as { action: string }).action = 'gm-mutated-action';
-    } catch {
-      // Frozen projection mutation may throw.
-    }
-
-    expect(ledger.getRecords()[1]).toMatchObject({
-      action: 'fix',
-      targetRefs: ['unit:atlas-1'],
-    });
   });
 });

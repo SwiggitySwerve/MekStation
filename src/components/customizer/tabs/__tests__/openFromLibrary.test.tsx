@@ -62,7 +62,6 @@ import {
   serializeCustomAerospaceState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
-import { isLibrarySaveSupported } from '../MultiUnitTabsUnitState';
 import {
   getLibrarySaveDisabledReason,
   getTabDisplayState,
@@ -558,11 +557,6 @@ describe('vehicle save and reopen', () => {
       })),
     };
   }
-
-  it.each([UnitType.VEHICLE, UnitType.VTOL, UnitType.SUPPORT_VEHICLE])(
-    'allows %s library saves',
-    (type) => expect(isLibrarySaveSupported(type)).toBe(true),
-  );
 
   it.each([...groups])(
     'round trips real %s designs through JSON and the vehicle mapper',

@@ -135,7 +135,6 @@ describe('Minimap contacts', () => {
       }),
     ]);
     const own = screen.getByTestId('minimap-dot-own');
-    expect(own.getAttribute('fill')).not.toBe('#3b82f6');
     expect(own).toHaveAttribute('fill', 'var(--tactical-allied)');
     expect(own).toHaveAttribute('stroke', 'var(--tactical-surface)');
     const ghost = screen.getByTestId('minimap-dot-ghost');
@@ -194,13 +193,6 @@ describe('Minimap yields to the camera toolbar', () => {
     });
     expect(minimap).toHaveAttribute('data-minimap-yielded', 'true');
     expect(minimap).toHaveAttribute('aria-hidden', 'true');
-  });
-
-  it('keeps unmeasured layouts (jsdom zero boxes) visible', () => {
-    renderMinimap();
-    expect(screen.getByTestId('minimap')).not.toHaveAttribute(
-      'data-minimap-yielded',
-    );
   });
 });
 

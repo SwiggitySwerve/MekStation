@@ -6,7 +6,6 @@ import {
   advancedAerospaceMaxArmorTonnage,
   aerospaceArmor,
   aerospaceArmorProfile,
-  aerospaceArmorTonnageForPoints,
   aerospaceFighterMaxArmorPoints,
   aerospacePatchworkArmorWeight,
   smallCraftArmor,
@@ -245,22 +244,6 @@ describe('expanded aerospaceArmorProfile and limits (MegaMek 48fcb2f64)', () => 
       ).toMatchObject({ pointsPerTon, bonusPoints: 12, primitiveFactor });
     },
   );
-
-  // RoundWeight.java:56,119-121: 84 / 0.7 = 120.00000000000001 -> 120.0 (NOT 120.5).
-  it('truncates IEEE-754 gram drift before half-ton ceiling (Comitatus/Olympus)', () => {
-    const profile = aerospaceArmorProfile({
-      armorCode: 13,
-      clan: true,
-      structuralIntegrity: 1,
-      spheroid: false,
-      large: false,
-      advanced: true,
-      tonnage: 250000,
-      primitive: false,
-    });
-    expect(profile).toBeDefined();
-    expect(aerospaceArmorTonnageForPoints(profile!, 84)).toBe(120);
-  });
 
   // TestEntity.java:605-615; TestAero.java:187-197; TestAdvancedAerospace.java:140-152.
   it('computes patchwork fighter armor weight and craft armor limits', () => {

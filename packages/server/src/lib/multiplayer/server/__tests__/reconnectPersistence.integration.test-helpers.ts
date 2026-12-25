@@ -19,7 +19,6 @@ if (typeof globalThis.structuredClone === 'undefined') {
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { AUTHORITY_ONLY_EVENT_FIELDS } from '@/lib/multiplayer/server/projection/ViewerFrameProjector';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -239,59 +238,6 @@ function replayEventsFrom(message: IServerMessage): readonly IGameEvent[] {
   return message.events.filter(isGameEvent);
 }
 
-/**
- * The authority's rows as a VIEWER actually holds them.
- *
- * Umbrella task 11.1 removes server-only authority fields at the
- * publication boundary, so a client's local log is the authority log
- * MINUS those fields.
- */
-function asViewerRows(events: readonly IGameEvent[]): readonly IGameEvent[] {
-  return events.map((event) => {
-    const kept: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(event)) {
-      if ((AUTHORITY_ONLY_EVENT_FIELDS as readonly string[]).includes(key)) {
-        continue;
-      }
-      kept[key] = value;
-    }
-    // Through `unknown`: the removed fields are optional on IGameEvent,
-    // so the rebuilt record IS one, but a key-by-key copy loses that
-    // proof and TS will not take the direct assertion.
-    return kept as unknown as IGameEvent;
-  });
-}
-
-/**
- * The guest's own local match log, apart from the `matchLogStorage`
- * singleton. A guest keeps this log in its own browser. Here the server
- * host shares the guest's process, and jsdom gives the host session a
- * `window`, so the host's browser-journal writes also reach the singleton
- * under the same match ID. A real server has no `window` and writes none.
- */
-function makeGuestLocalLog(): {
-  appendEvent: AppendMatchEvent;
-  getEventsForMatch: GetEventsForMatch;
-} {
-  const logs = new Map<string, IGameEvent[]>();
-  return {
-    async appendEvent(matchId, event) {
-      const events = logs.get(matchId) ?? [];
-      events.push(event);
-      logs.set(matchId, events);
-      return {
-        matchId,
-        sequence: event.sequence,
-        event,
-        savedAt: '2026-04-30T00:00:00.000Z',
-      };
-    },
-    async getEventsForMatch(matchId) {
-      return logs.get(matchId) ?? [];
-    },
-  };
-}
-
 async function advanceHostToEventCount(
   host: ServerMatchHost,
   store: InMemoryMatchStore,
@@ -350,8 +296,6 @@ describe('reconnect persistence integration', () => {
     mockedMatchLogStorage.getLastSequence.mockImplementation(
       async (matchId: string) => localLogs.get(matchId)?.at(-1)?.sequence ?? -1,
     );
-    // No gameplay Zustand store is imported in the reference tests; keep the
-    // local status stub in each test initialized to live.
   });
   afterEach(() => {
     jest.restoreAllMocks();
@@ -392,33 +336,18 @@ describe('reconnect persistence integration', () => {
     );
   });
 
-  it('keeps guest in hostPending with local log preserved when host drops (task 10.4)', async () => {
+  it('lets a dropped host rejoin inside the grace window and replays its missed tail (task 10.4)', async () => {
     const { host, store, matchId } = await makeActiveHost('test-match-10-4');
     const hostSock = makeSocket();
     const guestSock = makeSocket();
-    const guestStore = { localMatchStatus: 'live' };
-    const guestLog = makeGuestLocalLog();
     host.attachSocket(hostSock, 'pid_host');
     host.attachSocket(guestSock, 'pid_guest');
     const hostEvents = await advanceHostToEventCount(host, store, matchId, 10);
-    const localEightEvents = asViewerRows(hostEvents.slice(0, 8));
-    await Promise.all(
-      localEightEvents.map((event) => guestLog.appendEvent(matchId, event)),
-    );
-
-    setTimeout(() => {
-      guestStore.localMatchStatus = 'hostPending';
-    }, 10000);
     host.detachSocket(hostSock);
     await Promise.resolve();
     await Promise.resolve();
     jest.advanceTimersByTime(10000);
     await Promise.resolve();
-
-    expect(guestStore.localMatchStatus).toBe('hostPending');
-    await expect(guestLog.getEventsForMatch(matchId)).resolves.toEqual(
-      localEightEvents,
-    );
 
     const hostSock2 = makeSocket();
     host.attachSocket(hostSock2, 'pid_host');

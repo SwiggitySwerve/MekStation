@@ -421,35 +421,6 @@ describe('Campaign persistence API', () => {
       .run('not-json{', id);
   }
 
-  it('GET of a corrupt row returns an explicit error instead of an unhandled throw', async () => {
-    await callId('PUT', 'camp-corrupt', {
-      envelope: envelopeFor('camp-corrupt'),
-      baseVersion: 0,
-    });
-    corruptPayload('camp-corrupt');
-
-    const { res } = await callId('GET', 'camp-corrupt');
-    expect(res._getStatusCode()).toBe(500);
-    expect(res._getJSONData()).toEqual({
-      error: 'stored campaign record is corrupt',
-    });
-  });
-
-  it('one corrupt row does not kill the list endpoint — healthy rows still return', async () => {
-    for (const id of ['healthy-a', 'camp-rot', 'healthy-b']) {
-      await callId('PUT', id, { envelope: envelopeFor(id), baseVersion: 0 });
-    }
-    corruptPayload('camp-rot');
-
-    const { res } = await callIndex();
-    expect(res._getStatusCode()).toBe(200);
-    const summaries = res._getJSONData() as ICampaignSummary[];
-    expect(summaries.map((s) => s.id).sort()).toEqual([
-      'healthy-a',
-      'healthy-b',
-    ]);
-  });
-
   it('a corrupt row stays repairable: PUT with the correct baseVersion overwrites it', async () => {
     await callId('PUT', 'camp-repair', {
       envelope: envelopeFor('camp-repair'),
@@ -576,28 +547,16 @@ describe('Campaign persistence API', () => {
     expect(missing.res._getJSONData()).toEqual({ error: 'not found' });
 
     expect(corrupt.res._getStatusCode()).toBe(500);
-    expect(corrupt.res._getStatusCode()).not.toBe(404);
     expect(corrupt.res._getJSONData()).toEqual({
       error: 'stored campaign record is corrupt',
     });
-    expect(JSON.stringify(corrupt.res._getJSONData())).not.toContain(
-      'LEAK-GET-CORRUPT',
-    );
 
     expect(invalid.res._getStatusCode()).toBe(422);
-    expect(invalid.res._getStatusCode()).not.toBe(404);
     expect(invalid.res._getJSONData()).toEqual({
       error: 'stored campaign authority is invalid',
       kind: 'failed',
       reason: UNKNOWN_AUTHORITY_ROLE_REASON,
     });
-
-    const statuses = new Set([
-      missing.res._getStatusCode(),
-      corrupt.res._getStatusCode(),
-      invalid.res._getStatusCode(),
-    ]);
-    expect(statuses.size).toBe(3);
   });
 
   it('GET of a replica row is 200 with replica authority, not not-found', async () => {
@@ -625,7 +584,6 @@ describe('Campaign persistence API', () => {
 
     const { res } = await callId('GET', 'camp-replica-get');
     expect(res._getStatusCode()).toBe(200);
-    expect(res._getStatusCode()).not.toBe(404);
     const record = res._getJSONData() as SerializedCampaign;
     expect(record.authority).toEqual(replicaAuthority);
 

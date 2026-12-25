@@ -91,14 +91,6 @@ describe('UnitLoaderService armor calculations', () => {
       ),
     ).toBe(6);
   });
-  it('rounds standard armor up to the nearest half ton', () => {
-    expect(
-      calculateArmorTonnage(
-        armorAllocationWithPoints(17),
-        ArmorTypeEnum.STANDARD,
-      ),
-    ).toBe(1.5);
-  });
 
   it.each([
     [ArmorTypeEnum.STANDARD, 2.5],

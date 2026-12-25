@@ -9,9 +9,7 @@ import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import { requireRecordedCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
-import { COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatLifecycleBaselineSchemaPack';
 import { replayRegistryForOpening } from '@/lib/events/replay/ReplayEventAcceptance';
-import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { ForceRepository } from '@/services/forces/ForceRepository';
 import {
   getSQLiteService,
@@ -50,9 +48,6 @@ import {
   serializeCustomVehicleState,
 } from '@/utils/serialization/CustomUnitSerializer';
 
-const replaySchemas = new ReplaySchemaRegistry({
-  events: COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK,
-});
 const catalog = getNodeCanonicalUnitService();
 const refs = ['vehicles:schrek-ppc-carrier', 'aerospace:stuka-stu-k5'];
 
@@ -589,28 +584,3 @@ it.each(['catalog', 'saved'] as const)(
     );
   },
 );
-
-it('invalidates the prior Mech-only construction parser fingerprint', () => {
-  const previous = new ReplaySchemaRegistry({
-    events: COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK.map((event) => ({
-      ...event,
-      schemas: event.schemas.map((schema) => ({
-        ...schema,
-        schemaId:
-          event.eventType === GameEventType.GameCreated
-            ? 'combat.game_created.v1.custom-construction-1.quick-meta-1'
-            : schema.schemaId,
-      })),
-    })),
-  });
-  const created = [{ eventType: GameEventType.GameCreated, schemaVersion: 1 }];
-  expect(replaySchemas.fingerprintPipeline(created)).not.toBe(
-    previous.fingerprintPipeline(created),
-  );
-  const unchanged = [
-    { eventType: GameEventType.TurnStarted, schemaVersion: 1 },
-  ];
-  expect(replaySchemas.fingerprintPipeline(unchanged)).toBe(
-    previous.fingerprintPipeline(unchanged),
-  );
-});

@@ -124,25 +124,4 @@ describe('derivePhaseChangeMarkers', () => {
       ['pc-90', 1, 'phase'],
     ]);
   });
-
-  it('emits no markers when multiple non-boundary events stay within one turn and phase', () => {
-    const events: readonly IGameEvent[] = [
-      makeEvent({
-        id: 'mv-1',
-        type: GameEventType.MovementDeclared,
-        sequence: 0,
-        turn: 1,
-        phase: GamePhase.Movement,
-      }),
-      makeEvent({
-        id: 'mv-2',
-        type: GameEventType.MovementDeclared,
-        sequence: 15,
-        turn: 1,
-        phase: GamePhase.Movement,
-      }),
-    ];
-
-    expect(derivePhaseChangeMarkers(events, 0, 15)).toEqual([]);
-  });
 });

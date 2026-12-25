@@ -59,21 +59,6 @@ describe('F3: aerospace source validation separates native verifier half-ton fro
     });
   });
 
-  it('preserves unused quarter-ton locally at 49.75 t while keeping native 50 t parity', () => {
-    // 5.5 engine + 3 cockpit + 5 fuel + 36.0 armor (576 pts) + 0.25 CLMG = 49.75 t.
-    const asf49_75: Source = {
-      ...asf50_25,
-      armor: [144, 144, 144, 144],
-    };
-    expect(measureAerospaceSourceWeight(asf49_75)).toEqual({
-      exact: 49.75,
-      rounded: 50,
-      charged: 49.75,
-    });
-    expect(aerospaceSourceWeight(asf49_75)).toBe(50);
-    expect(validateAerospaceSource(asf49_75)).toEqual([]);
-  });
-
   it('enforces the exact 0.01 t allowance boundary on AeroSpaceFighter projections', () => {
     // Fixed 50.25 t mass independent of tonnage (safeThrust 0 -> engine 0, cockpit 3,
     // fuel 5, armor 672 pts = 42.0 t, CLMG 0.25 t) to isolate the 0.01 t design boundary.

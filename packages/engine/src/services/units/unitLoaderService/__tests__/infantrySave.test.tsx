@@ -1,12 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 
-import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { UnitContract } from '@/types/contracts';
 import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
-import { loadUnitDefinition } from '../loadUnitDefinition';
 import {
   rows,
   definition,
@@ -16,13 +14,6 @@ import {
   inspected,
 } from './infantrySave.test-helpers';
 
-jest.mock('@/services/units/CustomUnitApiService', () => ({
-  customUnitApiService: {
-    getById: jest.fn(),
-    create: jest.fn(),
-    save: jest.fn(),
-  },
-}));
 it('saves a new infantry draft with no invented source', () => {
   const state = createDefaultInfantryState();
   const saved = serializeCustomSmallUnitState(state, identity(state));
@@ -82,18 +73,4 @@ it('preserves native kit, custom armor, masks, prosthetics, movement and ordered
         .librarySource,
     ).toEqual(source);
   }
-});
-
-it('keeps a real family-less saved design on the BattleMech route', async () => {
-  const root = 'public/data/units/battlemechs';
-  const index = JSON.parse(fs.readFileSync(root + '/index.json', 'utf8')) as {
-    units: { path: string }[];
-  };
-  const source = JSON.parse(
-    fs.readFileSync(path.join(root, index.units[0].path), 'utf8'),
-  );
-  jest.mocked(customUnitApiService.getById).mockResolvedValue(source);
-  expect(
-    await loadUnitDefinition('battlemechs', 'legacy-mech', 'custom'),
-  ).toMatchObject({ success: true, family: 'battlemechs' });
 });

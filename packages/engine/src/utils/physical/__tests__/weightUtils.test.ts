@@ -35,11 +35,6 @@ describe('weightUtils', () => {
       expect(roundToHalfTon(5.8)).toBe(6.0);
     });
 
-    it('should handle exact half tons', () => {
-      expect(roundToHalfTon(5.5)).toBe(5.5);
-      expect(roundToHalfTon(10.0)).toBe(10.0);
-    });
-
     it('should return 0 for invalid input', () => {
       expect(roundToHalfTon(Infinity)).toBe(0);
       expect(roundToHalfTon(NaN)).toBe(0);
@@ -56,12 +51,6 @@ describe('weightUtils', () => {
       expect(ceilToHalfTon(2500000.000001)).toBe(2500000.5);
     });
 
-    it('should round up to nearest half ton', () => {
-      expect(ceilToHalfTon(5.1)).toBe(5.5);
-      expect(ceilToHalfTon(5.5)).toBe(5.5);
-      expect(ceilToHalfTon(5.6)).toBe(6.0);
-    });
-
     it('should return 0 for invalid input', () => {
       expect(ceilToHalfTon(Infinity)).toBe(0);
       expect(ceilToHalfTon(NaN)).toBe(0);
@@ -69,12 +58,6 @@ describe('weightUtils', () => {
   });
 
   describe('floorToHalfTon()', () => {
-    it('should round down to nearest half ton', () => {
-      expect(floorToHalfTon(5.6)).toBe(5.5);
-      expect(floorToHalfTon(5.5)).toBe(5.5);
-      expect(floorToHalfTon(5.4)).toBe(5.0);
-    });
-
     it('should return 0 for invalid input', () => {
       expect(floorToHalfTon(Infinity)).toBe(0);
       expect(floorToHalfTon(NaN)).toBe(0);

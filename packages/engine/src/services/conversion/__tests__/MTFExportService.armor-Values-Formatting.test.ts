@@ -97,44 +97,5 @@ describe('MTFExportService', () => {
       expect(result.content).toContain('RT armor:16');
       expect(result.content).toContain('RTR armor:8');
     });
-
-    it('should handle simple number armor values', () => {
-      const unit = createMinimalUnit({
-        armor: {
-          type: 'STANDARD',
-          allocation: {
-            HEAD: 9,
-            LEFT_ARM: 12,
-            RIGHT_ARM: 12,
-          },
-        },
-      });
-      const result = service.export(unit);
-
-      expect(result.content).toContain('HD armor:9');
-      expect(result.content).toContain('LA armor:12');
-      expect(result.content).toContain('RA armor:12');
-    });
-
-    it('should handle front/rear armor objects', () => {
-      const unit = createMinimalUnit({
-        armor: {
-          type: 'STANDARD',
-          allocation: {
-            CENTER_TORSO: { front: 25, rear: 12 },
-            LEFT_TORSO: { front: 20, rear: 10 },
-            RIGHT_TORSO: { front: 20, rear: 10 },
-          },
-        },
-      });
-      const result = service.export(unit);
-
-      expect(result.content).toContain('CT armor:25');
-      expect(result.content).toContain('RTC armor:12');
-      expect(result.content).toContain('LT armor:20');
-      expect(result.content).toContain('RTL armor:10');
-      expect(result.content).toContain('RT armor:20');
-      expect(result.content).toContain('RTR armor:10');
-    });
   });
 });

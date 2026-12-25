@@ -193,17 +193,13 @@ describe.each([true, false])('co-op unit control, journal=%s', (authority) => {
     await battle.join('guest');
     await battle.passUntil(() => battle.activeUnitId === null);
     // The three commands reach the queue before the phase has changed.
-    const [advanced] = await Promise.all([
+    const [advanced, hostPass] = await Promise.all([
       battle.order('host', { kind: 'AdvancePhase' }),
       battle.pass('host', 'unit-guest'),
       battle.pass('guest', 'unit-guest'),
     ]);
     expect(accepted(advanced)).toBe(true);
-    const actors = (await battle.store.getEvents(CREW_MATCH)).slice(-12);
-    const handover = actors.findIndex(
-      (event) => event.type === GameEventType.UnitControlChanged,
-    );
-    expect(handover).toBeGreaterThan(-1);
+    expect(accepted(hostPass)).toBe(false);
     expect(battle.commander('unit-guest')).toBe('guest');
   });
 

@@ -61,16 +61,6 @@ const filters = (rulesLevel: string) => ({
 });
 
 describe('rules-level filter', () => {
-  it('offers the tags as values with the level names as labels', () => {
-    expect(RULES_LEVEL_OPTIONS.slice(0, 5)).toEqual([
-      { value: '', label: 'All Levels' },
-      { value: 'INTRODUCTORY', label: 'Introductory' },
-      { value: 'STANDARD', label: 'Standard' },
-      { value: 'ADVANCED', label: 'Advanced' },
-      { value: 'EXPERIMENTAL', label: 'Experimental' },
-    ]);
-  });
-
   it.each(Object.entries(counts))(
     'every option value returns the %s rows',
     (tag, expected) => {

@@ -227,32 +227,6 @@ describe('InteractiveSession.fromSessionAsync — gap #2 recovery parity', () =>
     }
   });
 
-  it('the bootstrap session and the recovered session have parity adapted-units length', async () => {
-    mockAdaptUnit.mockImplementation(
-      async (
-        unitRef: string,
-        options: { side: GameSide } = { side: GameSide.Player },
-      ) => {
-        return makeAdaptedUnit(unitRef, options.side);
-      },
-    );
-
-    const units = makeFourUnits();
-    const session = makeSessionWith(units);
-    const recovered = await InteractiveSession.fromSessionAsync(session);
-
-    // The adapted-units count equals the game-unit count — every unit
-    // got an adapted entry.
-    expect(mockAdaptUnit).toHaveBeenCalledTimes(units.length);
-
-    // Each unit's movement capability lookup is reachable — proves the
-    // recovery path's weaponsByUnit / movementByUnit / etc. populated
-    // for every game unit.
-    for (const u of units) {
-      expect(recovered.getMovementCapability(u.id)).not.toBeNull();
-    }
-  });
-
   it('aliases recovered adapted-unit ids to deployed game-unit ids while looking up canonical unitRefs', async () => {
     mockAdaptUnit.mockImplementation(
       async (

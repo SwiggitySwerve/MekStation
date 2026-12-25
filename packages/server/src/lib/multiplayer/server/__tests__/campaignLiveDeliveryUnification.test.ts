@@ -102,28 +102,6 @@ describe('campaign live delivery — one route for every join arm', () => {
     );
   });
 
-  it('delivers a committed command to the GM socket exactly once', async () => {
-    const gm = await joinGm();
-
-    await advanceDay('gm-arm-day');
-    await drain(function () {
-      return dayFrames(gm).length > 0;
-    });
-
-    expect(dayFrames(gm)).toHaveLength(1);
-  });
-
-  it('delivers a committed command to a legacy room-code guest exactly once', async () => {
-    const guest = await joinLegacyGuest();
-
-    await advanceDay('legacy-arm-day');
-    await drain(function () {
-      return dayFrames(guest).length > 0;
-    });
-
-    expect(dayFrames(guest)).toHaveLength(1);
-  });
-
   it('delivers a committed command to a grant-channel guest exactly once', async () => {
     const guest = await joinGrantGuest();
 

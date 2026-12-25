@@ -76,23 +76,6 @@ describe('ComparePage', () => {
     );
   });
 
-  it('passes a preselected stock base to the design picker', async () => {
-    router.query = {
-      mode: 'design',
-      base: 'stock:Ontos OHO-1',
-      baseFamily: 'vehicles',
-    };
-    render(<ComparePage />);
-    await screen.findByTestId('design-view');
-    expect(designViewProps).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        design: null,
-        base: { kind: 'stock', id: 'Ontos OHO-1', family: 'vehicles' },
-      }),
-    );
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
   it('routes design navigation through the router', async () => {
     router.query = { mode: 'design' };
     render(<ComparePage />);

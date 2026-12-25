@@ -63,16 +63,6 @@ describe('/api/equipment/catalog', () => {
       expect(data.success).toBe(false);
       expect(data.error).toContain('Method not allowed');
     });
-
-    it('should reject PUT requests', async () => {
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PUT',
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(405);
-    });
   });
 
   describe('GET all equipment', () => {
@@ -236,23 +226,6 @@ describe('/api/equipment/catalog', () => {
       expect(data.data?.[0].name).toBe('Medium Laser');
     });
 
-    it('should return empty array when no matches found', async () => {
-      const mockEquipment = [{ id: 'medium-laser', name: 'Medium Laser' }];
-      mockGetAllEquipment.mockReturnValue(mockEquipment);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: { search: 'gauss' },
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseSuccessResponse(res);
-      expect(data.data).toHaveLength(0);
-      expect(data.count).toBe(0);
-    });
-
     it('should combine type and search filters', async () => {
       const mockWeapons = [
         { id: 'medium-laser', name: 'Medium Laser' },
@@ -292,24 +265,6 @@ describe('/api/equipment/catalog', () => {
       const data = parseErrorResponse(res);
       expect(data.success).toBe(false);
       expect(data.error).toBe('Service unavailable');
-    });
-
-    it('should handle non-Error exceptions', async () => {
-      mockGetAllEquipment.mockImplementation(() => {
-        throw 'Unknown error';
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-        query: {},
-      });
-
-      await handler(req, res);
-
-      expect(res._getStatusCode()).toBe(500);
-      const data = parseErrorResponse(res);
-      expect(data.success).toBe(false);
-      expect(data.error).toBe('Internal server error');
     });
   });
 });

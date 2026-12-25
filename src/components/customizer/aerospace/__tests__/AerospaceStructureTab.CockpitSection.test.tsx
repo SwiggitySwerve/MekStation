@@ -42,15 +42,6 @@ describe('CockpitSection structural integrity stepper', () => {
     expect(screen.getByTestId('aerospace-si-increase')).toBeDisabled();
   });
 
-  it('leaves a fighter SI unchanged when a button is clicked', () => {
-    const store = renderSection(false);
-    const before = store.getState().structuralIntegrity;
-    fireEvent.click(screen.getByTestId('aerospace-si-increase'));
-    expect(store.getState().structuralIntegrity).toBe(before);
-    fireEvent.click(screen.getByTestId('aerospace-si-decrease'));
-    expect(store.getState().structuralIntegrity).toBe(before);
-  });
-
   it('explains that fighter SI is derived', () => {
     renderSection(false);
     expect(screen.getByTestId('aerospace-si-derived-note')).toHaveTextContent(

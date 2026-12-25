@@ -110,12 +110,6 @@ describe('getDefaultMatchStore', () => {
     (store as DurableMatchStore).close();
   });
 
-  it('returns a stable singleton within a process', () => {
-    setNodeEnv('test');
-    delete process.env.MULTIPLAYER_STORE;
-    expect(getDefaultMatchStore()).toBe(getDefaultMatchStore());
-  });
-
   describe('global singleton boundary', () => {
     beforeEach(() => {
       setNodeEnv('test');

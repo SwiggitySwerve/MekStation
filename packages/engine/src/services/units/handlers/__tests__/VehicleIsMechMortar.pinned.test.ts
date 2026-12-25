@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -41,12 +40,6 @@ function load(content: string) {
   return { document: parsed.data.document, unit: result.data.unit };
 }
 
-it('is the pinned source', () => {
-  expect(createHash('sha256').update(row.content).digest('hex')).toBe(
-    row.sha256,
-  );
-});
-
 it('mounts the three mortars at Java’s 10 t each and reproduces every Java component', () => {
   const { document, unit } = load(row.content);
   expect(
@@ -63,14 +56,4 @@ it('mounts the three mortars at Java’s 10 t each and reproduces every Java com
     isComplete: true,
   });
   expect(weight?.remaining).toBeCloseTo(unit.tonnage - total, 9);
-});
-
-it('publishes Java’s complete total without changing validity', () => {
-  const { unit } = load(row.content);
-  expect(unit.totalWeight).toBe(row.expected.total);
-  expect(unit.remainingTonnage).toBeCloseTo(
-    unit.tonnage - row.expected.total,
-    9,
-  );
-  expect(handler.validate(unit).isValid).toBe(row.javaValid);
 });

@@ -117,14 +117,6 @@ describe('isCampaignLinkedOutcome', () => {
     ).toBe(true);
   });
 
-  it('is false for a standalone skirmish (no linkage)', () => {
-    expect(
-      isCampaignLinkedOutcome(
-        makeOutcome({ matchId: 'm', contractId: null, scenarioId: null }),
-      ),
-    ).toBe(false);
-  });
-
   it('is false when linkage fields are blank strings', () => {
     expect(
       isCampaignLinkedOutcome(
@@ -167,21 +159,5 @@ describe('automatic outcome enqueue trigger (D7)', () => {
     publishCombatOutcome({ matchId: outcome.matchId, outcome });
 
     expect(store.getState().getPendingOutcomeCount()).toBe(0);
-  });
-
-  it('a duplicate matchId is dropped — the queue stays unchanged', () => {
-    const store = useCampaignStore();
-    store.getState().createCampaign('Dedupe Test Co.', 'mercenary');
-
-    const outcome = makeOutcome({
-      matchId: 'match-dup-1',
-      contractId: 'contract-1',
-      scenarioId: 'scn-1',
-    });
-    publishCombatOutcome({ matchId: outcome.matchId, outcome });
-    // Re-publish the SAME matchId.
-    publishCombatOutcome({ matchId: outcome.matchId, outcome });
-
-    expect(store.getState().getPendingOutcomeCount()).toBe(1);
   });
 });

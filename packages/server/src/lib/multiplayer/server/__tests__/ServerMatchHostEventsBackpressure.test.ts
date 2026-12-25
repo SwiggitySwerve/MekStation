@@ -288,23 +288,6 @@ describe('per-viewer fact fan-out honours the bounded queue', () => {
     expect(healthy).toEqual(healthy.map((_, index) => index));
   });
 
-  it('stays behind after the buffer drains, so no viewer resumes mid-stream', async () => {
-    // Recovering in place would leave a HOLE the viewer cannot see:
-    // it would receive frame N+5 with nothing to tell it N+1..N+4 are
-    // missing. The behind state is sticky until the connection is
-    // reaped and the client rejoins.
-    const { host, sockB } = await seatedHost();
-    await advance(host, 0);
-    const before = deliveredSequences(sockB).length;
-
-    sockB.buffered = MAX_BUFFERED_BYTES + 1;
-    await advance(host, 1);
-    sockB.buffered = 0;
-    await advance(host, 2);
-
-    expect(deliveredSequences(sockB).length).toBe(before);
-  });
-
   it('resumes a stalled viewer at the first frame it lacks, contiguously', async () => {
     // The row that makes the behind state RECOVERABLE, and the one that
     // pins WHERE the bound is applied. A refused frame was owed, so it

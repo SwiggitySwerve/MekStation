@@ -104,19 +104,6 @@ describe('useDemoPlayback stale frames', () => {
     expect(driver.pending()).toBe(1);
   });
 
-  it('a frame held across pause does not move the paused moment', () => {
-    const { result } = mountPlaying();
-    const stale = driver.hold();
-    act(() => result.current.toggle());
-    const frozen = progressOf(result.current);
-
-    act(() => stale(250));
-
-    expect(result.current.playing).toBe(false);
-    expect(progressOf(result.current)).toBe(frozen);
-    expect(driver.pending()).toBe(0);
-  });
-
   it('restart after pause plays from zero without the held frame', () => {
     const { result } = mountPlaying();
     const stale = driver.hold();

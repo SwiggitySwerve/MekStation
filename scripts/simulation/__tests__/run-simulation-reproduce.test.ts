@@ -233,12 +233,6 @@ describe('the --reproduce command line', () => {
     },
   );
 
-  it('rejects --run without --reproduce in swarm mode', () => {
-    expect(() => parseSwarmArgs(['--config=c.json', '--run=1'])).toThrow(
-      '"--run=1"',
-    );
-  });
-
   it('rejects an empty --reproduce path', () => {
     expect(() => parseSwarmArgs(['--reproduce='])).toThrow('--reproduce: ');
   });

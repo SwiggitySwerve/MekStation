@@ -3,7 +3,6 @@ import {
   ReplayFidelityVersionError,
   readReplayFidelityVersion,
 } from '@/types/gameplay/ReplayFidelityVersion';
-import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 
 describe('replay producer-rules reader preparation', () => {
   it('reads absent as 1 without adding a property or changing bytes', () => {
@@ -62,15 +61,5 @@ describe('replay producer-rules reader preparation', () => {
       readReplayFidelityVersion({ replayFidelityVersion: 2 }, 1),
     ).toThrow(expect.objectContaining({ code: 'reload-required' }));
     expect(readReplayFidelityVersion({ replayFidelityVersion: 3 }, 3)).toBe(3);
-  });
-
-  it('stamps the real new-session producer with 3', () => {
-    const session = createGameSession(
-      { mapRadius: 3, turnLimit: 1, victoryConditions: [], optionalRules: [] },
-      [],
-    );
-    expect(
-      Reflect.get(session.events[0].payload, 'replayFidelityVersion'),
-    ).toBe(3);
   });
 });

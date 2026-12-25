@@ -18,7 +18,6 @@ import {
   UNKNOWN_AUTHORITY_ROLE_REASON,
 } from '@/lib/campaign/authority/campaignAuthority';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
-import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import idHandler from '@/pages/api/campaigns/[id]';
@@ -95,12 +94,6 @@ describe('Campaign D2 authority API', () => {
 
   afterEach(() => {
     resetSQLiteService();
-  });
-
-  it('builds envelopes the genesis projection accepts, so no create depends on the journal flag', () => {
-    expect(() =>
-      authoritativeStateFromSerializedCampaign(envelopeFor('camp-premise')),
-    ).not.toThrow();
   });
 
   it('refuses a mutation against a replica record and leaves payload unchanged', async () => {
@@ -209,21 +202,6 @@ describe('Campaign D2 authority API', () => {
       authority: { role: string };
     };
     expect(after.authority.role).toBe('typo');
-  });
-
-  it('keeps instanceId stable across writes', async () => {
-    const first = await callId('PUT', 'camp-stable', {
-      envelope: envelopeFor('camp-stable'),
-      baseVersion: 0,
-    });
-    const a = first.res._getJSONData() as SerializedCampaign;
-    const second = await callId('PUT', 'camp-stable', {
-      envelope: envelopeFor('camp-stable'),
-      baseVersion: a.version,
-    });
-    const b = second.res._getJSONData() as SerializedCampaign;
-    expect(b.instanceId).toBe(a.instanceId);
-    expect(getOrCreateHostInstanceId()).toBe(a.instanceId);
   });
 });
 

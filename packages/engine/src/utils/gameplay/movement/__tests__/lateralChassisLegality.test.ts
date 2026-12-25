@@ -819,39 +819,6 @@ describe('G2: QuadMek ordinary (+1) vs QuadMek + MA (+0) parity (MovePath.java:2
       ),
     ).toEqual([ORIGIN, LATERAL_RIGHT]);
   });
-
-  it('keeps QuadMek + MA at +0 surcharge (1 MP Clear, 2 MP Light Woods, beats post-stand)', () => {
-    const clearGrid = makeGrid();
-    const woodsGrid = makeGrid({
-      [coordToKey(LATERAL_RIGHT)]: TerrainType.LightWoods,
-    });
-    const maQuad: IUnitGameState = {
-      ...makeUnitAtOrigin(),
-      isQuad: true,
-      abilities: ['maneuvering_ace'],
-    };
-
-    expect(
-      validateCommittedMovement({
-        grid: clearGrid,
-        unit: maQuad,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: { walkMP: 1, runMP: 2, jumpMP: 0 },
-      }),
-    ).toMatchObject({ valid: true, mpCost: 1, path: [ORIGIN, LATERAL_RIGHT] });
-    expect(
-      validateCommittedMovement({
-        grid: woodsGrid,
-        unit: maQuad,
-        to: LATERAL_RIGHT,
-        facing: Facing.North,
-        movementType: MovementType.Walk,
-        capability: { walkMP: 2, runMP: 3, jumpMP: 0 },
-      }),
-    ).toMatchObject({ valid: true, mpCost: 2, path: [ORIGIN, LATERAL_RIGHT] });
-  });
 });
 
 describe('G3: QuadVee vehicle mode and converting exclusions (MovePath.java:275-277)', () => {

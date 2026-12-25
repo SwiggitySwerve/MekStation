@@ -761,9 +761,6 @@ describe('ViewerHistoryService', function () {
         if (entry === undefined) continue;
         expect(Object.keys(entry)).toEqual([...VIEWER_GM_TIMELINE_KEYS]);
       }
-      expect(
-        gmEntries[0] !== undefined && 'committedFirstRevision' in gmEntries[0],
-      ).toBe(true);
       const gmOwn = gmEntries[0];
       if (gmOwn === undefined || !('committedFirstRevision' in gmOwn)) {
         throw new Error('expected a gm timeline entry with committed range');

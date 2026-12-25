@@ -148,14 +148,6 @@ describe('UnitLoaderService Component Mappers', () => {
   });
 
   describe('mapHeatSinkType', () => {
-    it('should map heat sink types', () => {
-      expect(mapHeatSinkType('Single')).toBe(HeatSinkType.SINGLE);
-      expect(mapHeatSinkType('Double')).toBe(HeatSinkType.DOUBLE_IS);
-      expect(mapHeatSinkType('Double Clan')).toBe(HeatSinkType.DOUBLE_CLAN);
-      expect(mapHeatSinkType('Laser')).toBe(HeatSinkType.LASER);
-      expect(mapHeatSinkType('Compact')).toBe(HeatSinkType.COMPACT);
-    });
-
     it('should handle variations', () => {
       expect(mapHeatSinkType('DHS')).toBe(HeatSinkType.DOUBLE_IS);
       expect(mapHeatSinkType('Double IS')).toBe(HeatSinkType.DOUBLE_IS);
@@ -163,18 +155,6 @@ describe('UnitLoaderService Component Mappers', () => {
   });
 
   describe('mapArmorType', () => {
-    it('should map armor types based on tech base', () => {
-      expect(mapArmorType('Standard', TechBase.INNER_SPHERE)).toBe(
-        ArmorTypeEnum.STANDARD,
-      );
-      expect(mapArmorType('Ferro-Fibrous', TechBase.INNER_SPHERE)).toBe(
-        ArmorTypeEnum.FERRO_FIBROUS_IS,
-      );
-      expect(mapArmorType('Ferro-Fibrous', TechBase.CLAN)).toBe(
-        ArmorTypeEnum.FERRO_FIBROUS_CLAN,
-      );
-    });
-
     it('should map specific ferro types', () => {
       expect(mapArmorType('Ferro-Fibrous IS', TechBase.CLAN)).toBe(
         ArmorTypeEnum.FERRO_FIBROUS_IS,

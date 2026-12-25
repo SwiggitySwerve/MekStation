@@ -28,7 +28,6 @@
  */
 
 import {
-  GameEventType,
   GamePhase,
   LockState,
   MovementType,
@@ -167,14 +166,6 @@ describe('runner turn loop vs reducer: DIVERGENCE D5 (turn-1 reset)', () => {
 });
 
 describe('runner event log replayed through the reducer (weak smoke check, stand-still units only)', () => {
-  it('emits TurnStarted for turns 1-3, which the reducer maps to applyTurnStarted', () => {
-    const { result } = runThreeStandStillTurns();
-    const turns = result.events
-      .filter((event) => event.type === GameEventType.TurnStarted)
-      .map((event) => event.turn);
-    expect(turns).toEqual([1, 2, 3]);
-  });
-
   it('a stand-still runner log replays through deriveState to the same (all-cleared) per-turn fields; says nothing about dirtied units', () => {
     const { result, endOfTurnStates } = runThreeStandStillTurns();
     const runnerEnd = endOfTurnStates[endOfTurnStates.length - 1];

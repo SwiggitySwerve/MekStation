@@ -53,25 +53,26 @@ describe('useCombatCatalog', () => {
     expect(fetchCanonicalCatalogSnapshot).toHaveBeenCalledTimes(2);
   });
 
-  it('does not apply a stale snapshot after unmount', async () => {
-    let resolveSnapshot:
-      | ((value: ReturnType<typeof readyCanonicalCatalog>) => void)
-      | undefined;
+  it('does not apply a stale snapshot after the refresh key changes', async () => {
+    const resolvers: ((
+      value: ReturnType<typeof readyCanonicalCatalog>,
+    ) => void)[] = [];
     fetchCanonicalCatalogSnapshot.mockImplementation(
       () =>
         new Promise((resolve) => {
-          resolveSnapshot = resolve;
+          resolvers.push(resolve);
         }),
     );
 
-    const { result, unmount } = renderHook(() =>
-      useCombatCatalog('campaign-1'),
+    const { result, rerender } = renderHook(
+      ({ refreshKey }: { refreshKey: string }) => useCombatCatalog(refreshKey),
+      { initialProps: { refreshKey: 'campaign-1' } },
     );
-    expect(result.current.status).toBe('loading');
-    unmount();
+    rerender({ refreshKey: 'campaign-2' });
     await act(async () => {
-      resolveSnapshot?.(readyCanonicalCatalog(['atlas-as7-d']));
+      resolvers[0](readyCanonicalCatalog(['atlas-as7-d']));
     });
-    expect(fetchCanonicalCatalogSnapshot).toHaveBeenCalledTimes(1);
+
+    expect(result.current).toEqual({ status: 'loading' });
   });
 });

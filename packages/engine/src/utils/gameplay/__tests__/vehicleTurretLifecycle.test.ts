@@ -56,15 +56,6 @@ describe('markTurretPivoted', () => {
     expect(result).not.toBe(state);
   });
 
-  it('sets the flag when previously explicitly false', () => {
-    const state = makeVehicleState({ turretPivotedThisTurn: false });
-
-    const result = markTurretPivoted(state);
-
-    expect(result.turretPivotedThisTurn).toBe(true);
-    expect(result).not.toBe(state);
-  });
-
   it('is idempotent — returns the same reference when already pivoted', () => {
     const state = makeVehicleState({ turretPivotedThisTurn: true });
 

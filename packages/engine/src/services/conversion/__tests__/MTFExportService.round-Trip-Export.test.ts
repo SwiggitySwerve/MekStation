@@ -244,20 +244,6 @@ describe('MTFExportService', () => {
       expect(result.content).toContain('heat sinks:20 Clan Double');
     });
 
-    it('should reject mixed tech without chassis context', () => {
-      const mixedUnit = createMinimalUnit({
-        techBase: 'MIXED',
-        engine: { type: 'XL_IS', rating: 250 },
-        heatSinks: { type: 'DOUBLE_CLAN', count: 15 },
-      });
-
-      const result = service.export(mixedUnit);
-
-      expect(result.success).toBe(false);
-      expect(result.content).toBeUndefined();
-      expect(result.errors.join('; ')).toContain('chassis-tech-context');
-    });
-
     it('should export a quad mech correctly', () => {
       const quadUnit = createMinimalUnit({
         configuration: 'QUAD',

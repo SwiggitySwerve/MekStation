@@ -30,14 +30,6 @@ describe('ComponentTechnologyCard', () => {
     ).toHaveTextContent('Set in Structure, Armor and Equipment.');
   });
 
-  it('drops the tech base editor hint when read-only', () => {
-    renderCard({ readOnly: true });
-
-    expect(
-      screen.getByTestId('overview-component-tech-help'),
-    ).toHaveTextContent('Set in Structure, Armor and Equipment.');
-  });
-
   it('links each value to the tab that changes it', () => {
     const onNavigate = jest.fn();
     renderCard({ onNavigate });

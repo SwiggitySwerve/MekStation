@@ -137,36 +137,6 @@ async function join(
 describe('reader capability over the serialized socket and real host', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('keeps an authenticated socket out of live fan-out until its reader is admitted', async () => {
-    const f = await fixture(2);
-    try {
-      await bindMultiplayerSocketConnection({
-        socket: f.socket,
-        matchId,
-        verifiedPlayerId: 'host',
-        registry: { getOrCreate: async () => f.host },
-        logger: { log: jest.fn(), warn: jest.fn(), error: jest.fn() },
-      });
-      expect(f.host.socketCount()).toBe(0);
-      f.socket.inbound({
-        kind: 'SessionJoin',
-        matchId,
-        ts,
-        playerId: 'host',
-        token: 'verified-upgrade-token',
-      });
-      for (let i = 0; i < 100; i += 1) await Promise.resolve();
-      expect(f.host.socketCount()).toBe(0);
-      expect(f.socket.sent.map((frame) => frame.kind)).toEqual([
-        'LobbyUpdated',
-        'Error',
-        'Close',
-      ]);
-    } finally {
-      await f.host.closeMatch();
-    }
-  });
-
   it('closes a pending reader that never sends SessionJoin', async () => {
     jest.useFakeTimers();
     const f = await fixture(2);

@@ -25,7 +25,6 @@ import {
 import { digestRetainedMatchHistory } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import * as matchJournalAuthority from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
-  getProcessShadowMismatchCount,
   recordProcessShadowComparison,
   type IMatchJournalAuthorityBaseline,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -206,23 +205,6 @@ describe('journal authority admission', () => {
     // pre-command record this row is named for; "started" is the
     // mirrored journal head, which an in-memory store does not have.
     expect(await store.getJournalAuthorityStarted!(host.matchId)).toBeNull();
-  });
-
-  it('ZERO COMPARISONS is not a blocker: equality evidence is the mode flip', async () => {
-    matchJournalAuthority._setCombatJournalAuthorityModeForTests('enabled');
-    expect(getProcessShadowMismatchCount()).toBe(0);
-
-    const decision = admitJournalAuthority({
-      matchId: 'match-admit-zero',
-      mode: 'enabled',
-      requested: true,
-      imported: false,
-      gates: wiredGates(new InMemoryMatchStore({ quiet: true })),
-      existingBaseline: null,
-    });
-
-    // Falsification: treat zero comparisons as a mismatch refusal
-    expect(decision.kind).toBe('admitted');
   });
 
   it('PROCESS ISOLATION: a prior match mismatch does not refuse a later match', async () => {

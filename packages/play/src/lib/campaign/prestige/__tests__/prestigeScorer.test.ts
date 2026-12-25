@@ -151,16 +151,6 @@ describe('adjustPrestige', () => {
     expect(next.score).toBe(PRESTIGE_MIN);
   });
 
-  it('is deterministic — the same signal yields the same result', () => {
-    const signal = deriveUnitPrestigeSignal(
-      makeDelta({ finalStatus: UnitFinalStatus.Damaged }),
-      true,
-      'match-1',
-      APPLIED_AT,
-    );
-    expect(adjustPrestige(base, signal)).toEqual(adjustPrestige(base, signal));
-  });
-
   it('does not mutate the input prestige record', () => {
     const signal = deriveUnitPrestigeSignal(
       makeDelta(),

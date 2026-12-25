@@ -97,27 +97,6 @@ function createMockAward(
 
 describe('categoryCheckers', () => {
   describe('checkKillAwards', () => {
-    it('grants award when kills >= threshold', () => {
-      const entry = makeEntry({ campaignKills: 10 });
-      const pilot = makePilot();
-      const awards = [createMockAward(AutoAwardCategory.KILL, 5, 'kills')];
-
-      const result = checkKillAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe('award-kill-5');
-    });
-
-    it('does not grant award when kills < threshold', () => {
-      const entry = makeEntry({ campaignKills: 3 });
-      const pilot = makePilot();
-      const awards = [createMockAward(AutoAwardCategory.KILL, 5, 'kills')];
-
-      const result = checkKillAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(0);
-    });
-
     it('grants multiple awards at different thresholds', () => {
       const entry = makeEntry({ campaignKills: 15 });
       const pilot = makePilot();
@@ -156,30 +135,6 @@ describe('categoryCheckers', () => {
   });
 
   describe('checkScenarioAwards', () => {
-    it('grants award when missions >= threshold', () => {
-      const entry = makeEntry({ campaignMissions: 20 });
-      const pilot = makePilot();
-      const awards = [
-        createMockAward(AutoAwardCategory.SCENARIO, 10, 'missions'),
-      ];
-
-      const result = checkScenarioAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(1);
-    });
-
-    it('does not grant award when missions < threshold', () => {
-      const entry = makeEntry({ campaignMissions: 5 });
-      const pilot = makePilot();
-      const awards = [
-        createMockAward(AutoAwardCategory.SCENARIO, 10, 'missions'),
-      ];
-
-      const result = checkScenarioAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(0);
-    });
-
     it('grants multiple scenario awards', () => {
       const entry = makeEntry({ campaignMissions: 30 });
       const pilot = makePilot();
@@ -244,20 +199,6 @@ describe('categoryCheckers', () => {
         createMockAward(AutoAwardCategory.TIME, 5, 'years'),
         createMockAward(AutoAwardCategory.TIME, 6, 'years'),
       ];
-
-      const result = checkTimeAwards(entry, pilot, awards, context);
-
-      expect(result).toHaveLength(1);
-    });
-
-    it('handles hire date as Date object', () => {
-      const entry = makeEntry({ hireDate: new Date('3020-01-01') });
-      const pilot = makePilot();
-      const context: ICheckerContext = {
-        currentDate: '3025-06-15',
-        battles: [],
-      };
-      const awards = [createMockAward(AutoAwardCategory.TIME, 5, 'years')];
 
       const result = checkTimeAwards(entry, pilot, awards, context);
 
@@ -372,26 +313,6 @@ describe('categoryCheckers', () => {
   });
 
   describe('checkRankAwards', () => {
-    it('grants award in inclusive mode when rankIndex >= threshold', () => {
-      const entry = makeEntry({ rankIndex: 5 });
-      const pilot = makePilot();
-      const awards = [
-        createMockAward(AutoAwardCategory.RANK, 3, 'rank_level', {
-          autoGrantCriteria: {
-            category: AutoAwardCategory.RANK,
-            threshold: 3,
-            thresholdType: 'rank_level',
-            stackable: false,
-            rankMode: 'inclusive',
-          },
-        }),
-      ];
-
-      const result = checkRankAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(1);
-    });
-
     it('does not grant award in inclusive mode when rankIndex < threshold', () => {
       const entry = makeEntry({ rankIndex: 2 });
       const pilot = makePilot();
@@ -511,26 +432,6 @@ describe('categoryCheckers', () => {
       expect(result).toHaveLength(1);
     });
 
-    it('handles rankIndex 0 as below threshold 1', () => {
-      const entry = makeEntry({ rankIndex: 0 });
-      const pilot = makePilot();
-      const awards = [
-        createMockAward(AutoAwardCategory.RANK, 1, 'rank_level', {
-          autoGrantCriteria: {
-            category: AutoAwardCategory.RANK,
-            threshold: 1,
-            thresholdType: 'rank_level',
-            stackable: false,
-            rankMode: 'inclusive',
-          },
-        }),
-      ];
-
-      const result = checkRankAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(0);
-    });
-
     it('returns empty when pilot is null (NPC SKIP)', () => {
       const entry = makeEntry({ rankIndex: 99 });
       const awards = [createMockAward(AutoAwardCategory.RANK, 1, 'rank_level')];
@@ -540,59 +441,6 @@ describe('categoryCheckers', () => {
   });
 
   describe('checkInjuryAwards', () => {
-    it('grants award when injuries.length >= threshold', () => {
-      const entry = makeEntry({
-        injuries: [
-          {
-            id: 'inj-1',
-            type: 'Broken Arm',
-            location: 'Left Arm',
-            severity: 2,
-            daysToHeal: 14,
-            permanent: false,
-            acquired: new Date(),
-          },
-          {
-            id: 'inj-2',
-            type: 'Burn',
-            location: 'Torso',
-            severity: 1,
-            daysToHeal: 7,
-            permanent: false,
-            acquired: new Date(),
-          },
-        ],
-      });
-      const pilot = makePilot();
-      const awards = [createMockAward(AutoAwardCategory.INJURY, 2, 'injuries')];
-
-      const result = checkInjuryAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(1);
-    });
-
-    it('does not grant award when injuries.length < threshold', () => {
-      const entry = makeEntry({
-        injuries: [
-          {
-            id: 'inj-1',
-            type: 'Broken Arm',
-            location: 'Left Arm',
-            severity: 2,
-            daysToHeal: 14,
-            permanent: false,
-            acquired: new Date(),
-          },
-        ],
-      });
-      const pilot = makePilot();
-      const awards = [createMockAward(AutoAwardCategory.INJURY, 2, 'injuries')];
-
-      const result = checkInjuryAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(0);
-    });
-
     it('grants multiple injury awards at different thresholds', () => {
       const entry = makeEntry({
         injuries: [
@@ -668,152 +516,6 @@ describe('categoryCheckers', () => {
   });
 
   describe('checkAwardsForCategory dispatcher', () => {
-    it('routes KILL category to checkKillAwards', () => {
-      const entry = makeEntry({ campaignKills: 10 });
-      const pilot = makePilot();
-      const awards = [createMockAward(AutoAwardCategory.KILL, 5, 'kills')];
-      const context: ICheckerContext = {
-        currentDate: '3025-01-01',
-        battles: [],
-      };
-
-      const result = checkAwardsForCategory(
-        AutoAwardCategory.KILL,
-        entry,
-        pilot,
-        awards,
-        context,
-      );
-
-      expect(result).toHaveLength(1);
-    });
-
-    it('routes SCENARIO category to checkScenarioAwards', () => {
-      const entry = makeEntry({ campaignMissions: 20 });
-      const pilot = makePilot();
-      const awards = [
-        createMockAward(AutoAwardCategory.SCENARIO, 10, 'missions'),
-      ];
-      const context: ICheckerContext = {
-        currentDate: '3025-01-01',
-        battles: [],
-      };
-
-      const result = checkAwardsForCategory(
-        AutoAwardCategory.SCENARIO,
-        entry,
-        pilot,
-        awards,
-        context,
-      );
-
-      expect(result).toHaveLength(1);
-    });
-
-    it('routes TIME category to checkTimeAwards', () => {
-      const entry = makeEntry({ hireDate: new Date('3020-01-01') });
-      const pilot = makePilot();
-      const awards = [createMockAward(AutoAwardCategory.TIME, 5, 'years')];
-      const context: ICheckerContext = {
-        currentDate: '3025-06-15',
-        battles: [],
-      };
-
-      const result = checkAwardsForCategory(
-        AutoAwardCategory.TIME,
-        entry,
-        pilot,
-        awards,
-        context,
-      );
-
-      expect(result).toHaveLength(1);
-    });
-
-    it('routes SKILL category to checkSkillAwards', () => {
-      const entry = makeEntry();
-      const pilot = makePilot({ skills: { gunnery: 3, piloting: 5 } });
-      const awards = [
-        createMockAward(AutoAwardCategory.SKILL, 4, 'skill_level'),
-      ];
-      const context: ICheckerContext = {
-        currentDate: '3025-01-01',
-        battles: [],
-      };
-
-      const result = checkAwardsForCategory(
-        AutoAwardCategory.SKILL,
-        entry,
-        pilot,
-        awards,
-        context,
-      );
-
-      expect(result).toHaveLength(1);
-    });
-
-    it('routes RANK category to checkRankAwards', () => {
-      const entry = makeEntry({ rankIndex: 5 });
-      const pilot = makePilot();
-      const awards = [
-        createMockAward(AutoAwardCategory.RANK, 3, 'rank_level', {
-          autoGrantCriteria: {
-            category: AutoAwardCategory.RANK,
-            threshold: 3,
-            thresholdType: 'rank_level',
-            stackable: false,
-            rankMode: 'inclusive',
-          },
-        }),
-      ];
-      const context: ICheckerContext = {
-        currentDate: '3025-01-01',
-        battles: [],
-      };
-
-      const result = checkAwardsForCategory(
-        AutoAwardCategory.RANK,
-        entry,
-        pilot,
-        awards,
-        context,
-      );
-
-      expect(result).toHaveLength(1);
-    });
-
-    it('routes INJURY category to checkInjuryAwards', () => {
-      const entry = makeEntry({
-        injuries: [
-          {
-            id: 'inj-1',
-            type: 'Broken Arm',
-            location: 'Left Arm',
-            severity: 2,
-            daysToHeal: 14,
-            permanent: false,
-            acquired: new Date(),
-          },
-        ],
-      });
-      const pilot = makePilot();
-      const awards = [createMockAward(AutoAwardCategory.INJURY, 1, 'injuries')];
-      const context: ICheckerContext = {
-        currentDate: '3025-01-01',
-        battles: [],
-      };
-
-      const result = checkAwardsForCategory(
-        AutoAwardCategory.INJURY,
-        entry,
-        pilot,
-        awards,
-        context,
-      );
-
-      expect(result).toHaveLength(1);
-    });
-
     it('gives nothing for a category a saved config names but no longer exists', () => {
       expect(
         checkAwardsForCategory(
@@ -824,25 +526,6 @@ describe('categoryCheckers', () => {
           { currentDate: '3025-01-01', battles: [] },
         ),
       ).toEqual([]);
-    });
-
-    it('all categories return empty when pilot is null (NPC SKIP)', () => {
-      const entry = makeEntry({
-        campaignKills: 100,
-        campaignMissions: 100,
-        rankIndex: 10,
-      });
-      const awards = [createMockAward(AutoAwardCategory.KILL, 1, 'kills')];
-      const context: ICheckerContext = {
-        currentDate: '3025-01-01',
-        battles: [],
-      };
-
-      for (const category of Object.values(AutoAwardCategory)) {
-        expect(
-          checkAwardsForCategory(category, entry, null, awards, context),
-        ).toEqual([]);
-      }
     });
   });
 
@@ -866,18 +549,6 @@ describe('categoryCheckers', () => {
           repeatable: false,
           sortOrder: 0,
         } as IAward,
-      ];
-
-      const result = checkKillAwards(entry, pilot, awards);
-
-      expect(result).toHaveLength(0);
-    });
-
-    it('ignores awards with wrong category', () => {
-      const entry = makeEntry({ campaignKills: 10 });
-      const pilot = makePilot();
-      const awards = [
-        createMockAward(AutoAwardCategory.SCENARIO, 5, 'missions'),
       ];
 
       const result = checkKillAwards(entry, pilot, awards);

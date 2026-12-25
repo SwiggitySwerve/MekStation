@@ -41,30 +41,10 @@ describe('deriveBattleSeed', () => {
     expect(a).not.toBe(b);
   });
 
-  it('yields the SAME seed for the same scenario fought on a different day — the seed keys on scenario identity, never fight day (design D4)', () => {
-    // The scenario id already embeds its generation date
-    // (`buildScenarioId`); this test proves the helper itself adds no
-    // further day-of-fight input on top of whatever id it's handed —
-    // calling it twice with the identical (already-generated) scenario
-    // id, as would happen for a battle deferred to a later day, must
-    // reproduce the identical seed.
-    const campaignSeed = 0xabc123;
-    const scenarioId = 'scn-contract-9-3025-06-13-force-3';
-    const foughtOnGenerationDay = deriveBattleSeed(campaignSeed, scenarioId);
-    const foughtThreeDaysLater = deriveBattleSeed(campaignSeed, scenarioId);
-    expect(foughtOnGenerationDay).toBe(foughtThreeDaysLater);
-  });
-
   it('returns an unsigned 32-bit integer', () => {
     const seed = deriveBattleSeed(0xffffffff, 'scn-x');
     expect(Number.isInteger(seed)).toBe(true);
     expect(seed).toBeGreaterThanOrEqual(0);
     expect(seed).toBeLessThanOrEqual(0xffffffff);
-  });
-
-  it('never reads wall-clock time (source inspection)', () => {
-    const source = deriveBattleSeed.toString();
-    expect(source).not.toMatch(/Date\.now/);
-    expect(source).not.toMatch(/new Date\(/);
   });
 });

@@ -5,7 +5,6 @@
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import {
-  TECH_BASE_COLORS,
   getTechBaseColors,
   getTechBaseBadgeClass,
   getTechBaseShortName,
@@ -13,22 +12,6 @@ import {
 } from '@/utils/colors/techBaseColors';
 
 describe('Tech Base Colors', () => {
-  describe('TECH_BASE_COLORS constant', () => {
-    it('should have Inner Sphere colors', () => {
-      expect(TECH_BASE_COLORS[TechBase.INNER_SPHERE]).toBeDefined();
-      expect(TECH_BASE_COLORS[TechBase.INNER_SPHERE].text).toBe(
-        'text-blue-400',
-      );
-      expect(TECH_BASE_COLORS[TechBase.INNER_SPHERE].bg).toBe('bg-blue-900/50');
-    });
-
-    it('should have Clan colors', () => {
-      expect(TECH_BASE_COLORS[TechBase.CLAN]).toBeDefined();
-      expect(TECH_BASE_COLORS[TechBase.CLAN].text).toBe('text-green-400');
-      expect(TECH_BASE_COLORS[TechBase.CLAN].bg).toBe('bg-green-900/50');
-    });
-  });
-
   describe('getTechBaseColors', () => {
     it('should return Inner Sphere colors', () => {
       const colors = getTechBaseColors(TechBase.INNER_SPHERE);

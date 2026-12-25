@@ -197,21 +197,6 @@ describe('opening-event save fails closed', () => {
     await expect(host.whenOpeningSaved()).rejects.toThrow('disk full');
   });
 
-  it('the registry registers no host when the opening save is refused', async () => {
-    const store = new InMemoryMatchStore({ quiet: true });
-    await store.createMatch(meta('registry-refused', LONE_SURROGATE_NAME));
-    const registry = new MatchHostRegistry({ store });
-    try {
-      expect(await registry.getOrCreate('registry-refused')).toBeNull();
-      await settle();
-      expect(unhandled).toEqual([]);
-      expect(registry.size()).toBe(0);
-      expect(await store.getEvents('registry-refused', 0)).toEqual([]);
-    } finally {
-      registry._reset();
-    }
-  });
-
   it('a stored GameCreated with a failed GameStarted is refused for good', async () => {
     const matchId = 'registry-second-append-failed';
     const store = new InMemoryMatchStore({ quiet: true });

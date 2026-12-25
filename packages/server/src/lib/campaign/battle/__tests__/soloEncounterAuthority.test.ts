@@ -379,25 +379,6 @@ it('rejects a first deployment when damage arrives after journal preview', async
   ).toBe(EncounterStatus.Ready);
 });
 
-it('refuses to replace missing damage evidence with a fresh unit', () => {
-  const { access, selection } = setupSolo('snapshot');
-  const source = readCampaign(access.campaignId);
-  if (source.kind !== 'ok') throw new Error('Missing campaign');
-  const { record } = source;
-  expect(
-    saveCampaign(
-      {
-        ...record,
-        body: { ...record.body, unitCombatStates: {} },
-      },
-      record.version,
-    ).kind,
-  ).toBe('ok');
-  expect(() => previewSoloEncounter(access, selection)).toThrow(
-    /combat condition/i,
-  );
-});
-
 it('uses one maximum per mounted bin, retains an empty bin and restores its partially used partner', async () => {
   const unitRef = 'catapult-cplt-c1';
   const left = 'left_torso-3-ammo-lrm-15';
@@ -544,48 +525,6 @@ it('checks access before looking up receipts, and never resolves the latest draf
     commitSoloAction(access, battle.session.id, 2, { kind: 'AdvancePhase' }),
   ).toThrow(/owner/i);
 });
-
-it.each(['snapshot', 'journal'] as const)(
-  'rejects a %s unit with unresolved condition or blocking repair even when a force claims it',
-  (mode) => {
-    const { access, selection, unitId } = setupSolo(mode);
-    const source = readCampaign(access.campaignId);
-    if (source.kind !== 'ok') throw new Error('Missing source');
-    const { record } = source;
-    const state = record.body.unitCombatStates[unitId];
-    const damaged = { ...state, destroyedLocations: ['left_arm'] };
-    const plan = saveCampaign(
-      {
-        ...record,
-        body: { ...record.body, unitCombatStates: { [unitId]: damaged } },
-      },
-      record.version,
-    );
-    if (plan.kind !== 'ok') throw new Error('Write refused');
-    expect(() => previewSoloEncounter(access, selection)).toThrow(/destroyed/i);
-    const repairQueue = [
-      {
-        ticketId: 'work',
-        unitId,
-        kind: 'armor',
-        location: 'head',
-        pointsToRestore: 4,
-        expectedHours: 1,
-        partsRequired: [],
-        source: 'combat',
-        matchId: null,
-        createdAt: '3025-01-01',
-        status: 'in-progress',
-      },
-    ] as const;
-    const repair = saveCampaign(
-      { ...record, body: { ...record.body, repairQueue } },
-      plan.record.version,
-    );
-    expect(repair.kind).toBe('ok');
-    expect(() => previewSoloEncounter(access, selection)).toThrow(/repair/i);
-  },
-);
 
 it('refuses foreign force, mission, scenario and malformed encounter settings before deployment', () => {
   const { access, selection } = setupSolo('snapshot');

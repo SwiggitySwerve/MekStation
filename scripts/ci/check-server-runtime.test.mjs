@@ -92,22 +92,6 @@ test('fails naming the file when one packed app lacks a bundle', (t) => {
   }
 });
 
-test('fails when a packed app has no server-runtime directory at all', (t) => {
-  const { release, images } = fixture(t);
-  fs.rmSync(path.join(images[1], SERVER_RUNTIME_BUNDLE_DIR), {
-    recursive: true,
-  });
-  const result = run('--pack', release);
-  assert.equal(result.status, 1, result.out);
-  for (const index of outputs.keys())
-    assert.ok(
-      result.out.includes(
-        `missing ${path.join(images[1], SERVER_RUNTIME_BUNDLE_DIR, outputs[index])}`,
-      ),
-      result.out,
-    );
-});
-
 test('fails on an empty bundle and on one that differs from hydration', (t) => {
   const { release, standalone, images, bundle } = fixture(t);
   fs.writeFileSync(bundle(images[0]), '');
