@@ -13,7 +13,6 @@ import {
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   dropCoopParticipation,
-  getCoopLocalPlayerId,
   getCoopMatchId,
   type ICoopParticipationRecord,
   publishCoopParticipation,
@@ -80,8 +79,7 @@ export function useMissionForces(
   const seatPlayerId = matchId
     ? readCoopCampaignToken(matchId)?.playerId
     : undefined;
-  const localPlayerId =
-    seatPlayerId ?? (session ? getCoopLocalPlayerId(session) : 'host');
+  const localPlayerId = seatPlayerId ?? session?.mode ?? 'host';
   const seat = useMemo<ICampaignSyncSeat | null>(
     () =>
       matchId && campaignId && role && seatPlayerId

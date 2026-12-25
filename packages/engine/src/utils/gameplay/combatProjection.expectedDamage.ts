@@ -5,7 +5,8 @@ import type {
 
 import { getTwoD6HitProbability } from './toHit/forecast';
 
-function roundExpectedDamage(value: number): number {
+/** Expected damage is kept to two decimals. */
+export function roundExpectedDamage(value: number): number {
   return Math.round(value * 100) / 100;
 }
 

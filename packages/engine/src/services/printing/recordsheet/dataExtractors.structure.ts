@@ -9,7 +9,7 @@ import { getBattleMechLocationStructurePoints } from '@/utils/construction/armor
 
 import type { IUnitConfig } from './types';
 
-import { getMechType } from './mechTypeUtils';
+import { mechLimbs } from './mechLimbs';
 
 /**
  * The structure points of a FrankenMek location, from the tonnage it was built
@@ -29,7 +29,6 @@ export function frankenLocationPoints(
 export function extractStructure(unit: IUnitConfig): IRecordSheetStructure {
   const structurePoints =
     STRUCTURE_POINTS_TABLE[unit.tonnage] || STRUCTURE_POINTS_TABLE[50];
-  const mechType = getMechType(unit.configuration);
 
   const baseLocations: ILocationStructure[] = [
     {
@@ -54,83 +53,13 @@ export function extractStructure(unit: IUnitConfig): IRecordSheetStructure {
     },
   ];
 
-  let limbLocations: ILocationStructure[];
-
-  if (mechType === 'quad' || mechType === 'quadvee') {
-    limbLocations = [
-      {
-        location: 'Front Left Leg',
-        abbreviation: 'FLL',
-        points: structurePoints.leg,
-      },
-      {
-        location: 'Front Right Leg',
-        abbreviation: 'FRL',
-        points: structurePoints.leg,
-      },
-      {
-        location: 'Rear Left Leg',
-        abbreviation: 'RLL',
-        points: structurePoints.leg,
-      },
-      {
-        location: 'Rear Right Leg',
-        abbreviation: 'RRL',
-        points: structurePoints.leg,
-      },
-    ];
-  } else if (mechType === 'tripod') {
-    limbLocations = [
-      {
-        location: MechLocation.LEFT_ARM,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_ARM],
-        points: structurePoints.arm,
-      },
-      {
-        location: MechLocation.RIGHT_ARM,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_ARM],
-        points: structurePoints.arm,
-      },
-      {
-        location: MechLocation.LEFT_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_LEG],
-        points: structurePoints.leg,
-      },
-      {
-        location: MechLocation.RIGHT_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_LEG],
-        points: structurePoints.leg,
-      },
-      {
-        location: MechLocation.CENTER_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.CENTER_LEG],
-        points: structurePoints.leg,
-      },
-    ];
-  } else {
-    limbLocations = [
-      {
-        location: MechLocation.LEFT_ARM,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_ARM],
-        points: structurePoints.arm,
-      },
-      {
-        location: MechLocation.RIGHT_ARM,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_ARM],
-        points: structurePoints.arm,
-      },
-      {
-        location: MechLocation.LEFT_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_LEG],
-        points: structurePoints.leg,
-      },
-      {
-        location: MechLocation.RIGHT_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_LEG],
-        points: structurePoints.leg,
-      },
-    ];
-  }
+  const limbLocations = mechLimbs(unit.configuration).map(
+    ({ location, abbreviation, part }): ILocationStructure => ({
+      location,
+      abbreviation,
+      points: structurePoints[part],
+    }),
+  );
 
   const locations = [...baseLocations, ...limbLocations].map((entry) => ({
     ...entry,

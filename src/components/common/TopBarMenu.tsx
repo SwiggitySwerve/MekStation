@@ -56,6 +56,8 @@ export function DropdownMenu({
   iconOnly = false,
 }: DropdownProps): ReactElement {
   const dropdownRef = useRef<HTMLDivElement>(null);
+  /** Opened by the mouse resting on the button, not yet clicked. */
+  const hoverOpened = useRef(false);
 
   useClickOutside(dropdownRef, onClose);
 
@@ -73,8 +75,18 @@ export function DropdownMenu({
   return (
     <div ref={dropdownRef} className="group relative">
       <button
-        onClick={() => (isOpen ? onClose() : onOpen())}
-        onMouseEnter={onOpen}
+        // The click after a hover keeps the menu open. A tap sends no mouse
+        // pointer, so it opens and closes the menu in turn.
+        onClick={() => {
+          if (isOpen && !hoverOpened.current) onClose();
+          else onOpen();
+          hoverOpened.current = false;
+        }}
+        onPointerEnter={(event) => {
+          if (event.pointerType !== 'mouse' || isOpen) return;
+          hoverOpened.current = true;
+          onOpen();
+        }}
         className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
           isOpen || isAnyActive
             ? 'text-accent bg-accent/10'

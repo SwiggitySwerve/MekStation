@@ -69,8 +69,6 @@ export function usePersistedState<T>(
  * Storage keys for MekStation UI preferences
  */
 export const STORAGE_KEYS = {
-  /** Main navigation sidebar collapsed state */
-  SIDEBAR_COLLAPSED: 'mekstation:sidebar-collapsed',
   /** Equipment loadout tray expanded state (desktop) */
   LOADOUT_TRAY_EXPANDED: 'mekstation:loadout-tray-expanded',
   /** Equipment loadout bottom sheet expanded (mobile) */

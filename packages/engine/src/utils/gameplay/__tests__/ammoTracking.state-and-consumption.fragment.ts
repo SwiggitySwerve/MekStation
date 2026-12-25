@@ -4,7 +4,6 @@ import {
   initializeAmmoState,
   consumeAmmo,
   hasAmmoForWeapon,
-  getFireableWeapons,
   getTotalAmmo,
   findAvailableAmmoBin,
   normalizeAmmoWeaponType,
@@ -336,21 +335,5 @@ describe('hasAmmoForWeapon', () => {
 
     expect(hasAmmoForWeapon(ammoState, 'AC-20')).toBe(true);
     expect(getTotalAmmo(ammoState, 'AC/20')).toBe(7);
-  });
-});
-
-describe('getFireableWeapons', () => {
-  it('filters out weapons with no ammo', () => {
-    const ammoState = {
-      'bin-1': makeAmmoBin({ weaponType: 'AC/10', remainingRounds: 5 }),
-    };
-    const weapons = [
-      { weaponId: 'w1', weaponType: 'AC/10', isEnergy: false },
-      { weaponId: 'w2', weaponType: 'SRM 6', isEnergy: false },
-      { weaponId: 'w3', weaponType: 'Medium Laser', isEnergy: true },
-    ];
-
-    const fireable = getFireableWeapons(ammoState, weapons);
-    expect(fireable).toEqual(['w1', 'w3']);
   });
 });

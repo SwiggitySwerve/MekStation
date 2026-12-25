@@ -1,7 +1,8 @@
 /**
- * The retained-history digest a match authority baseline records (leaf
- * task 1.3; design D4). An event without a sequence is refused rather
- * than placed.
+ * The immutable match authority baseline (leaf task 1.3; design D4).
+ *
+ * The digest covers the identity of each retained event, and an event
+ * with no sequence is refused.
  */
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';

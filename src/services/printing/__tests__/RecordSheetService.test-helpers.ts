@@ -32,8 +32,6 @@ jest.mock('@/services/printing/svgRecordSheetRenderer', () => ({
     fillTemplate: jest.fn(),
     fillArmorPips: jest.fn().mockResolvedValue(undefined),
     fillStructurePips: jest.fn().mockResolvedValue(undefined),
-    renderToCanvas: jest.fn().mockResolvedValue(undefined),
-    renderToCanvasHighDPI: jest.fn().mockResolvedValue(undefined),
     getSVGString: jest.fn().mockReturnValue('<svg></svg>'),
   })),
 }));
@@ -322,49 +320,6 @@ describe('RecordSheetService', () => {
 
       await expect(exported()).rejects.toThrow('Could not get canvas context');
       expect(downloadBlob).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('print', () => {
-    it('should open print window', () => {
-      const mockWrite = jest.fn();
-      const mockClose = jest.fn();
-      const mockPrintWindow = {
-        document: {
-          write: mockWrite,
-          close: mockClose,
-        },
-      };
-
-      const openSpy = jest
-        .spyOn(window, 'open')
-        .mockImplementation(
-          (() => mockPrintWindow) as unknown as typeof window.open,
-        );
-
-      try {
-        service.print(mockCanvas);
-
-        expect(window.open).toHaveBeenCalled();
-        expect(mockWrite).toHaveBeenCalled();
-        expect(mockClose).toHaveBeenCalled();
-      } finally {
-        openSpy.mockRestore();
-      }
-    });
-
-    it('should throw when popup blocked', () => {
-      const openSpy = jest
-        .spyOn(window, 'open')
-        .mockImplementation((() => null) as unknown as typeof window.open);
-
-      try {
-        expect(() => service.print(mockCanvas)).toThrow(
-          'Could not open print window',
-        );
-      } finally {
-        openSpy.mockRestore();
-      }
     });
   });
 

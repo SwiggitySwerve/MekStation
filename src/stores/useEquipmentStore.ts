@@ -61,8 +61,6 @@ export interface EquipmentFilters {
   readonly search: string;
   /** Tech base filter (null = all) */
   readonly techBase: TechBase | null;
-  /** Category filter (null = all) - legacy single category */
-  readonly category: EquipmentCategory | null;
   /** Active categories for toggle filter (empty = show all) */
   readonly activeCategories: Set<EquipmentCategory>;
   /** Show all categories (overrides activeCategories) */
@@ -75,12 +73,6 @@ export interface EquipmentFilters {
   readonly hideUnavailable: boolean;
   /** Hide ammunition that doesn't have a matching weapon on the unit */
   readonly hideAmmoWithoutWeapon: boolean;
-  /** Maximum weight filter */
-  readonly maxWeight: number | null;
-  /** Maximum critical slots */
-  readonly maxCriticalSlots: number | null;
-  /** Filter by year availability */
-  readonly maxYear: number | null;
 }
 
 /**
@@ -136,7 +128,6 @@ export interface EquipmentStoreState {
   // Filter actions
   setSearch: (search: string) => void;
   setTechBaseFilter: (techBase: TechBase | null) => void;
-  setCategoryFilter: (category: EquipmentCategory | null) => void;
   /**
    * Handle category click - exclusive select by default, toggle if isMultiSelect is true (Ctrl+click)
    */
@@ -146,9 +137,6 @@ export interface EquipmentStoreState {
   toggleHideOneShot: () => void;
   toggleHideUnavailable: () => void;
   toggleHideAmmoWithoutWeapon: () => void;
-  setMaxWeight: (weight: number | null) => void;
-  setMaxCriticalSlots: (slots: number | null) => void;
-  setMaxYear: (year: number | null) => void;
   clearFilters: () => void;
 
   // Pagination actions
@@ -163,7 +151,6 @@ export interface EquipmentStoreState {
   getFilteredEquipment: (
     candidates?: readonly IEquipmentItem[],
   ) => IEquipmentItem[];
-  getPaginatedEquipment: () => IEquipmentItem[];
 }
 
 /**
@@ -181,16 +168,12 @@ const DEFAULT_UNIT_CONTEXT: UnitContext = {
 const DEFAULT_FILTERS: EquipmentFilters = {
   search: '',
   techBase: null,
-  category: null,
   activeCategories: new Set<EquipmentCategory>(),
   showAllCategories: true,
   hidePrototype: false,
   hideOneShot: false,
   hideUnavailable: true, // Default to hiding unavailable
   hideAmmoWithoutWeapon: false, // Default to showing all ammo
-  maxWeight: null,
-  maxCriticalSlots: null,
-  maxYear: null,
 };
 
 /**
@@ -275,19 +258,6 @@ const equipmentState: StateCreator<EquipmentStoreState> = (set, get) => ({
       pagination: { ...state.pagination, currentPage: 1 },
     })),
 
-  setCategoryFilter: (category) =>
-    set((state) => ({
-      filters: {
-        ...state.filters,
-        category,
-        activeCategories: category
-          ? updateEquipmentCategories(new Set(), category, false)
-          : new Set<EquipmentCategory>(),
-        showAllCategories: category === null,
-      },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
-
   selectCategory: (category, isMultiSelect) =>
     set((state) => {
       const activeCategories = updateEquipmentCategories(
@@ -298,7 +268,6 @@ const equipmentState: StateCreator<EquipmentStoreState> = (set, get) => ({
       return {
         filters: {
           ...state.filters,
-          category: null,
           activeCategories,
           showAllCategories: activeCategories.size === 0,
         },
@@ -310,7 +279,6 @@ const equipmentState: StateCreator<EquipmentStoreState> = (set, get) => ({
     set((state) => ({
       filters: {
         ...state.filters,
-        category: null,
         activeCategories: new Set<EquipmentCategory>(),
         showAllCategories: true,
       },
@@ -347,24 +315,6 @@ const equipmentState: StateCreator<EquipmentStoreState> = (set, get) => ({
         ...state.filters,
         hideAmmoWithoutWeapon: !state.filters.hideAmmoWithoutWeapon,
       },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
-
-  setMaxWeight: (maxWeight) =>
-    set((state) => ({
-      filters: { ...state.filters, maxWeight },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
-
-  setMaxCriticalSlots: (maxCriticalSlots) =>
-    set((state) => ({
-      filters: { ...state.filters, maxCriticalSlots },
-      pagination: { ...state.pagination, currentPage: 1 },
-    })),
-
-  setMaxYear: (maxYear) =>
-    set((state) => ({
-      filters: { ...state.filters, maxYear },
       pagination: { ...state.pagination, currentPage: 1 },
     })),
 
@@ -405,17 +355,6 @@ const equipmentState: StateCreator<EquipmentStoreState> = (set, get) => ({
   getFilteredEquipment: (candidates) => {
     const { equipment, filters, sort, unitContext } = get();
     return filterEquipment(candidates ?? equipment, filters, unitContext, sort);
-  },
-
-  // Computed - get paginated equipment
-  getPaginatedEquipment: () => {
-    const { pagination } = get();
-    const filtered = get().getFilteredEquipment();
-
-    const startIndex = (pagination.currentPage - 1) * pagination.pageSize;
-    const endIndex = startIndex + pagination.pageSize;
-
-    return filtered.slice(startIndex, endIndex);
   },
 });
 

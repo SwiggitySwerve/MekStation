@@ -38,7 +38,6 @@ interface IGrappleAttackEligibilityInput {
   readonly tacOpsGrapplingEnabled?: boolean;
   readonly attackerIsAirborneVTOLorWIGE?: boolean;
   readonly commonImpossibleReasonCode?: 'LockedInGrapple' | 'Other';
-  readonly friendlyFireEnabled?: boolean;
   readonly targetIsFriendly?: boolean;
   readonly attackerIsBipedMek?: boolean;
   readonly attackerIsProtoMek?: boolean;
@@ -111,11 +110,11 @@ function modifier(
   return { value, reasonCode, description };
 }
 
-function isLeftSelected(grappleSide: GrappleAttackSide | undefined) {
+export function isLeftSelected(grappleSide: GrappleAttackSide | undefined) {
   return grappleSide === 'left' || grappleSide === 'both';
 }
 
-function isRightSelected(grappleSide: GrappleAttackSide | undefined) {
+export function isRightSelected(grappleSide: GrappleAttackSide | undefined) {
   return grappleSide === 'right' || grappleSide === 'both';
 }
 
@@ -152,7 +151,7 @@ function grappleOptionRestriction(
 function grappleUnitRestriction(
   input: IGrappleAttackEligibilityInput,
 ): IGrappleAttackEligibilityResult | undefined {
-  if (input.targetIsFriendly && input.friendlyFireEnabled !== true) {
+  if (input.targetIsFriendly) {
     return blocked(
       'A friendly unit cannot be the target of a direct grapple attack',
       'FriendlyTarget',

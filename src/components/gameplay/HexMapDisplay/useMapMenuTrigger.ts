@@ -26,14 +26,6 @@ export interface IMapMenuRequest {
 export const LONG_PRESS_MS = 500;
 const LONG_PRESS_TRAVEL_PX = 10;
 
-/** A live visible unit comes before a wreck or a contact on the same hex. */
-export function knownUnitAt(
-  tokens: readonly IUnitToken[],
-  hex: IHexCoordinate,
-): IUnitToken | null {
-  return unitsKnownAt(tokens, hex)[0] ?? null;
-}
-
 /** The unit whose token or name is under the pointer. */
 function unitIdOf(target: EventTarget | null): string | undefined {
   if (!(target instanceof Element)) return undefined;

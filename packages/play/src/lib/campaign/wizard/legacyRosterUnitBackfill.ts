@@ -9,7 +9,6 @@ import { logger } from '@/utils/logger';
 interface LegacyRosterBackfillOptions {
   readonly campaignId?: string;
   readonly source?: string;
-  readonly log?: boolean;
 }
 
 interface LegacyRosterUnitWithTonnage extends IRosterUnitProjection {
@@ -76,7 +75,7 @@ function logBackfilledUnits(
   mappedUnits: readonly BackfilledRosterUnitDiagnostic[],
   options: LegacyRosterBackfillOptions,
 ): void {
-  if (mappedUnits.length === 0 || options.log === false) return;
+  if (mappedUnits.length === 0) return;
 
   logger.diagnostic({
     level: 'info',

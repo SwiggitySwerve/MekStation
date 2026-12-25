@@ -18,10 +18,10 @@ import type { Money } from '@/types/campaign/Money';
 // Constants
 // =============================================================================
 
-/** Default daily salary per person in C-bills */
-export const DEFAULT_DAILY_SALARY = 50;
-
-export { DEFAULT_DAILY_MAINTENANCE } from '@/lib/finances/FinanceService';
+export {
+  DEFAULT_DAILY_MAINTENANCE,
+  DEFAULT_DAILY_SALARY,
+} from '@/lib/finances/FinanceService';
 
 // =============================================================================
 // Report Types

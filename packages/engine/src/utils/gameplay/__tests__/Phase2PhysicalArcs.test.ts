@@ -17,7 +17,7 @@ import {
   startGame,
 } from '../gameSessionCore';
 import { buildPhysicalAttackInput as sessionInput } from '../gameSessionPhysicalInput';
-import { determineKickLocation } from '../hitLocation';
+import { resolveKickHitFromRoll } from '../hitLocation';
 import { resolvePhysicalAttack } from '../physicalAttacks';
 import {
   runnerWeakLegsEffects,
@@ -212,10 +212,9 @@ it.each(QUAD_KICKS)(
   'uses the same quad table in the hit-location helper for facing %s (%s)',
   (_facing, arc, low, high) => {
     for (const face of [1, 2, 3, 4, 5, 6]) {
-      expect(determineKickLocation(() => face, { arc, isQuad: true })).toEqual({
-        roll: face,
-        location: face <= 3 ? low : high,
-      });
+      expect(resolveKickHitFromRoll(face, { arc, isQuad: true })).toBe(
+        face <= 3 ? low : high,
+      );
     }
   },
 );

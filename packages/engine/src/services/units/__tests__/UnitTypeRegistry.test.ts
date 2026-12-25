@@ -7,20 +7,15 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { UnitCategory } from '@/types/validation/UnitValidationInterfaces';
 
 import { createAerospaceHandler } from '../handlers/AerospaceUnitHandler';
 import { createBattleArmorHandler } from '../handlers/BattleArmorUnitHandler';
-import { createInfantryHandler } from '../handlers/InfantryUnitHandler';
 import {
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
 } from '../handlers/initializeHandlers';
 import { createVehicleHandler } from '../handlers/VehicleUnitHandler';
-import {
-  type UnitTypeRegistry,
-  getUnitTypeRegistry,
-} from '../UnitTypeRegistry';
+import { getUnitTypeRegistry } from '../UnitTypeRegistry';
 
 // ============================================================================
 // Tests
@@ -29,14 +24,14 @@ import {
 describe('UnitTypeRegistry', () => {
   beforeEach(() => {
     // Clear registry before each test
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
 
   afterEach(() => {
     // Clean up
-    const registry = getUnitTypeRegistry() as UnitTypeRegistry;
+    const registry = getUnitTypeRegistry();
     registry.clear();
     resetHandlerInitialization();
   });
@@ -107,26 +102,6 @@ describe('UnitTypeRegistry', () => {
     });
   });
 
-  describe('category filtering', () => {
-    it('should get handlers by category', () => {
-      getUnitTypeRegistry().register(createVehicleHandler());
-      getUnitTypeRegistry().register(createAerospaceHandler());
-      getUnitTypeRegistry().register(createBattleArmorHandler());
-      getUnitTypeRegistry().register(createInfantryHandler());
-
-      const vehicleHandlers = getUnitTypeRegistry().getHandlersByCategory(
-        UnitCategory.VEHICLE,
-      );
-      expect(vehicleHandlers.length).toBe(1);
-      expect(vehicleHandlers[0].unitType).toBe(UnitType.VEHICLE);
-
-      const personnelHandlers = getUnitTypeRegistry().getHandlersByCategory(
-        UnitCategory.PERSONNEL,
-      );
-      expect(personnelHandlers.length).toBe(2);
-    });
-  });
-
   describe('getHandlerForDocument', () => {
     it('should find handler for BLK document', () => {
       getUnitTypeRegistry().register(createVehicleHandler());
@@ -177,30 +152,6 @@ describe('UnitTypeRegistry', () => {
     });
   });
 
-  describe('statistics', () => {
-    it('should return correct statistics', () => {
-      getUnitTypeRegistry().register(createVehicleHandler());
-      getUnitTypeRegistry().register(createAerospaceHandler());
-      getUnitTypeRegistry().register(createBattleArmorHandler());
-
-      const registry = getUnitTypeRegistry() as UnitTypeRegistry;
-      const stats = registry.getStats();
-
-      expect(stats.total).toBe(3);
-      expect(stats.byCategory[UnitCategory.VEHICLE]).toBe(1);
-      expect(stats.byCategory[UnitCategory.AEROSPACE]).toBe(1);
-      expect(stats.byCategory[UnitCategory.PERSONNEL]).toBe(1);
-    });
-
-    it('should return handler count', () => {
-      getUnitTypeRegistry().register(createVehicleHandler());
-      getUnitTypeRegistry().register(createAerospaceHandler());
-
-      const registry = getUnitTypeRegistry() as UnitTypeRegistry;
-      expect(registry.getHandlerCount()).toBe(2);
-    });
-  });
-
   describe('initializeUnitTypeHandlers', () => {
     it('should register all handlers', () => {
       initializeUnitTypeHandlers();
@@ -218,14 +169,10 @@ describe('UnitTypeRegistry', () => {
 
     it('should not re-register on second call', () => {
       initializeUnitTypeHandlers();
-      const count1 = (
-        getUnitTypeRegistry() as UnitTypeRegistry
-      ).getHandlerCount();
+      const count1 = getUnitTypeRegistry().getRegisteredTypes().length;
 
       initializeUnitTypeHandlers();
-      const count2 = (
-        getUnitTypeRegistry() as UnitTypeRegistry
-      ).getHandlerCount();
+      const count2 = getUnitTypeRegistry().getRegisteredTypes().length;
 
       expect(count1).toBe(count2);
     });

@@ -13,6 +13,7 @@ import {
   CORE_SEATBELT,
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
+import { GHOST_TARGETS } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { PROBES_SEE_THROUGH_WOODS } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
@@ -165,6 +166,13 @@ export const PROBES_THROUGH_WOODS: IBattleSetupRule = {
     "A shot through woods, or at a target in woods, gets -1 to hit when the shooter's active probe, or one in its C3 network, reaches the target and no enemy ECM is on the line.",
 };
 
+export const GHOST_TARGETS_OPTION: IBattleSetupRule = {
+  id: GHOST_TARGETS,
+  label: 'Ghost Targets',
+  description:
+    "Before anyone fires, an ECM suite or 7 tons of communications set to it, or a command console, may send false echoes to one unit within 6 hexes: +1 to hit a friend, or +1 on an enemy's own shots, up to +3. Each needs a piloting roll at +3. An active probe sees through them.",
+};
+
 export const FUEL_COUNTS: IBattleSetupRule = {
   id: FUEL_CONSUMPTION,
   label: 'Aircraft Burn Fuel',
@@ -177,6 +185,7 @@ export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
   CALLED_SHOTS_OPTION,
   PROBES_THROUGH_WOODS,
+  GHOST_TARGETS_OPTION,
   STARTING_FIRES,
   FUEL_COUNTS,
   USE_DESIGN_QUIRKS,

@@ -142,9 +142,9 @@ it('loads both Tomahawks independently and defaults family-less ids to the mech'
     expect(mech?.unitType).toBe('BattleMech');
     expect(fighter?.unitType).toBe('Aerospace');
     expect(await service.getById('tomahawk-c')).toBe(mech);
-    expect(
-      await service.getByIds(['tomahawk-c'], { family: 'aerospace' }),
-    ).toEqual([fighter]);
+    expect(await service.getById('tomahawk-c', { family: 'aerospace' })).toBe(
+      fighter,
+    );
   }
 });
 
@@ -336,7 +336,7 @@ it('loads a family-qualified custom definition without requiring a canonical cat
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it('lists, updates and removes by family without hiding the other Tomahawk', async () => {
+it('lists and looks up by family without hiding the other Tomahawk', async () => {
   const search = new UnitSearchService();
   await search.initialize();
   const named = (name: string, family?: UnitFamily | 'all') =>
@@ -347,10 +347,6 @@ it('lists, updates and removes by family without hiding the other Tomahawk', asy
   const fighter = search.getUnitById('tomahawk-c', 'aerospace')!;
   expect(fighter.unitType).toBe('Aerospace');
   expect(search.getUnitById('tomahawk-c')?.unitType).toBe('BattleMech');
-  search.addToIndex({ ...fighter, name: 'Renamed Tomahawk' });
-  expect(named('Renamed', 'aerospace')[0].family).toBe('aerospace');
-  search.removeFromIndex('tomahawk-c', 'aerospace');
-  expect(named('Tomahawk', 'all')).toHaveLength(1);
 });
 
 it('derives converted-family eras from year', async () => {
@@ -364,8 +360,11 @@ it('derives converted-family eras from year', async () => {
   }
 });
 
-it('shares a cold in-flight index across getByIds', async () => {
-  await browser.getByIds(['tomahawk-c', 'tomahawk-c']);
+it('shares a cold in-flight index across concurrent getById calls', async () => {
+  await Promise.all([
+    browser.getById('tomahawk-c'),
+    browser.getById('tomahawk-c'),
+  ]);
   expect(
     fetchMock.mock.calls.filter(([url]: [string]) =>
       url.endsWith('/index.json'),

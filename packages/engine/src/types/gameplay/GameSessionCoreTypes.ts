@@ -98,6 +98,7 @@ export enum GameEventType {
   EquipmentSwitched = 'equipment_switched',
   BlueShieldChecked = 'blue_shield_checked',
   SearchlightChecked = 'searchlight_checked',
+  GhostTargetRolled = 'ghost_target_rolled',
   RadicalHeatSinksChecked = 'radical_heat_sinks_checked',
   CoolingFlawChecked = 'cooling_flaw_checked',
   AircraftCrashed = 'aircraft_crashed',

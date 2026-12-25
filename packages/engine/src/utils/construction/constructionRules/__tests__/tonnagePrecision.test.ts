@@ -15,7 +15,8 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 
 import type { MechBuildConfig } from '../types';
 
-import { calculateStructuralWeight, validateTonnage } from '../tonnage';
+import { calculateArmorWeight } from '../../armorCalculations';
+import { getMechWeightBreakdown, validateTonnage } from '../tonnage';
 import { validateConstruction } from '../validation';
 
 let armorWeightOverride: number | undefined;
@@ -90,7 +91,12 @@ describe('constructionRules hundredths-of-a-ton precision', () => {
     armorWeightOverride = 31.5 + 1e-14;
     const config = createConfig();
 
-    expect(calculateStructuralWeight(config)).toBeGreaterThan(50);
+    expect(
+      getMechWeightBreakdown(
+        config,
+        calculateArmorWeight(config.totalArmorPoints, config.armorType),
+      ).weights.totalStructuralWeight,
+    ).toBeGreaterThan(50);
 
     const result = validateConstruction(config);
     expect(result.isValid).toBe(true);

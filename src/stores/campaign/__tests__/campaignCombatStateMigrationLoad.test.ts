@@ -8,9 +8,6 @@
  */
 import type { StoreApi } from 'zustand';
 
-import { createStore } from 'zustand/vanilla';
-
-import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -18,12 +15,15 @@ import legacyFixture from '@/lib/campaign/__tests__/fixtures/legacySessionKeyedC
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 
-import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   useCampaignPersistenceStore,
   __resetCampaignPersistenceCoordinationForTests,
 } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
+import {
+  registerStubCampaignStore,
+  type StubCampaignStore,
+} from './stubCampaignStore.test-helpers';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 jest.mock('@/services/units/CanonicalUnitService', () => ({
@@ -44,16 +44,7 @@ const BASE_VERSION = 11;
 const HOST_INSTANCE_ID = 'instance-host-a';
 const PLAYER_KEY = 'player-1-atlas-as7-d';
 
-interface MockCampaignStore {
-  campaign: ICampaign | null;
-  rehydratedCampaignId: string | null;
-  cachedCampaignKey: ICampaignCacheKey | null;
-  setCachedCampaignKey: (key: ICampaignCacheKey | null) => void;
-  updateCampaign: (updates: Partial<ICampaign>) => void;
-  switchCampaign: (campaign: ICampaign) => void;
-}
-
-let campaignStore: StoreApi<MockCampaignStore>;
+let campaignStore: StoreApi<StubCampaignStore>;
 
 function legacyEnvelope(): SerializedCampaign {
   const { envelope } = legacyFixture as unknown as {
@@ -68,26 +59,10 @@ function legacyEnvelope(): SerializedCampaign {
 }
 
 function registerLiveCampaign(campaign: ICampaign): void {
-  campaignStore = createStore<MockCampaignStore>((set, get) => ({
-    campaign,
-    rehydratedCampaignId: null,
+  campaignStore = registerStubCampaignStore(campaign, {
     // A different revision: the server record replaces this copy.
     cachedCampaignKey: { instanceId: HOST_INSTANCE_ID, revision: BASE_VERSION },
-    setCachedCampaignKey: (key) => set({ cachedCampaignKey: key }),
-    updateCampaign: (updates) => {
-      const current = get().campaign;
-      set({
-        campaign: current ? { ...current, ...updates } : (updates as ICampaign),
-      });
-    },
-    switchCampaign: (next) => set({ campaign: next }),
-  }));
-  registerCampaignStoreAccessor(
-    () =>
-      campaignStore as unknown as ReturnType<
-        Parameters<typeof registerCampaignStoreAccessor>[0]
-      >,
-  );
+  });
 }
 
 function liveStateKeys(): string[] {

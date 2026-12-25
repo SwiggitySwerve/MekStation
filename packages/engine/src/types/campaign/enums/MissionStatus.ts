@@ -35,18 +35,6 @@ export enum MissionStatus {
 }
 
 /**
- * Array of all valid MissionStatus values for iteration
- */
-export const ALL_MISSION_STATUSES: readonly MissionStatus[] = Object.freeze([
-  MissionStatus.ACTIVE,
-  MissionStatus.SUCCESS,
-  MissionStatus.PARTIAL,
-  MissionStatus.FAILED,
-  MissionStatus.BREACH,
-  MissionStatus.PENDING,
-]);
-
-/**
  * The one transition table every status writer goes through (post-battle,
  * expiry, accept, store merge). A status with no outgoing edge is terminal:
  * nothing may reopen or re-settle it, so a settled contract cannot be paid

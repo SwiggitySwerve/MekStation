@@ -50,22 +50,8 @@ export function edgeAnchor(
   return { id, position, edgePosition: { edge, at } };
 }
 
-export function rectangularPart({
-  id,
-  baseWidth,
-  baseHeight,
-  anchors,
-  isRoot,
-}: RectangularPartInput): PartDefinition {
-  return {
-    id,
-    baseWidth,
-    baseHeight,
-    shape: 'path',
-    anchors,
-    pathTemplate: RECTANGULAR_PART_PATH,
-    ...(isRoot ? { isRoot: true } : {}),
-  };
+export function rectangularPart(input: RectangularPartInput): PartDefinition {
+  return pathPart({ ...input, pathTemplate: RECTANGULAR_PART_PATH });
 }
 
 export function pathPart({
@@ -112,23 +98,6 @@ export function connectAnchors(
   };
 }
 
-export function gapConstraint(
-  id: string,
-  sourcePart: MechLocation,
-  targetPart: MechLocation,
-  gap: number,
-  priority: number,
-): LayoutConstraint {
-  return {
-    id,
-    type: 'gap',
-    source: { part: sourcePart },
-    target: { part: targetPart },
-    gap,
-    priority,
-  };
-}
-
 export function layoutConfig({
   id,
   name,
@@ -145,7 +114,6 @@ export function layoutConfig({
     constraints,
     padding: 10,
     minGap,
-    visualConnectors: false,
     scale: 1,
   };
 }

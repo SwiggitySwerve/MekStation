@@ -199,14 +199,6 @@ export function _branchCreationSeamForTests(): IBranchCreationSeam {
   return Object.freeze({ allowsBranchCreation: true });
 }
 
-/** True when `to` is reachable from `from` in the legal table. */
-function isLegalBranchStatusTransition(
-  from: EventHistoryBranchStatus,
-  to: EventHistoryBranchStatus,
-): boolean {
-  return EVENT_HISTORY_BRANCH_TRANSITIONS[from].includes(to);
-}
-
 /**
  * Refuse an illegal transition explicitly. Callers get the code and both
  * statuses rather than a swallowed no-op that leaves the branch where it
@@ -216,7 +208,7 @@ export function assertLegalBranchStatusTransition(
   from: EventHistoryBranchStatus,
   to: EventHistoryBranchStatus,
 ): void {
-  if (isLegalBranchStatusTransition(from, to)) return;
+  if (EVENT_HISTORY_BRANCH_TRANSITIONS[from].includes(to)) return;
   throw new EventHistoryBranchError(
     'illegal-status-transition',
     `A branch may not move from '${from}' to '${to}'`,

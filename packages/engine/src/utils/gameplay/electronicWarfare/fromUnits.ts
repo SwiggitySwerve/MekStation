@@ -72,6 +72,16 @@ export function electronicWarfareFromUnits(
         // Readers match a unit's own suites on the `unitId:` prefix.
         entityId: `${unit.id}:${mount.sourceEquipmentId}:${index}`,
       };
+      if (mode === 'ghost') return;
+      // ComputeECM.java:645 and 724-727: one standard field.
+      if (mode === 'ecm-ghost' || mode === 'eccm-ghost') {
+        ecmSuites.push({
+          ...suite,
+          type: 'guardian',
+          mode: mode === 'ecm-ghost' ? 'ecm' : 'eccm',
+        });
+        return;
+      }
       if (mode !== 'ecm-eccm') {
         ecmSuites.push(suite);
         return;
@@ -126,7 +136,8 @@ export function hasWorkingECM(unit: IUnitGameState): boolean {
   return unit.ecmSuites.some((mount) => {
     const mode = ecmSuiteMode(unit, mount);
     return (
-      (mode === 'ecm' || mode === 'ecm-eccm') && !isECMSuiteLost(mount, lost)
+      (mode === 'ecm' || mode === 'ecm-eccm' || mode === 'ecm-ghost') &&
+      !isECMSuiteLost(mount, lost)
     );
   });
 }

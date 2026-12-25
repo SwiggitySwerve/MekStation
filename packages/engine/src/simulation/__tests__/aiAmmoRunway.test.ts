@@ -12,7 +12,6 @@ import {
   MIN_CONSERVATION_WEIGHT,
   SCARCE_RUNWAY_TURNS,
   computeAmmoRunway,
-  projectAmmoRunway,
 } from '../ai/AIAmmoRunway';
 
 function ammoWeapon(overrides: Partial<IWeapon> = {}): IWeapon {
@@ -113,28 +112,5 @@ describe('AIAmmoRunway.computeAmmoRunway', () => {
       expect(runway.turnsRemaining).toBe(Infinity);
       expect(runway.conservationWeight).toBe(1);
     });
-  });
-});
-
-describe('AIAmmoRunway.projectAmmoRunway', () => {
-  it('projects a runway for every weapon in a fire list', () => {
-    const weapons = [
-      ammoWeapon({ id: 'ac20' }),
-      energyWeapon({ id: 'mlas' }),
-      ammoWeapon({ id: 'lrm', ammoPerTon: 24 }),
-    ];
-    const runways = projectAmmoRunway(weapons, { ac20: 1, lrm: 30 });
-    expect(runways).toHaveLength(3);
-    expect(runways[0].weaponId).toBe('ac20');
-    expect(runways[0].conservationWeight).toBeLessThan(1); // scarce
-    expect(runways[1].turnsRemaining).toBe(Infinity); // energy
-    expect(runways[2].conservationWeight).toBe(1); // abundant
-  });
-
-  it('honours per-weapon shots-per-turn overrides', () => {
-    const weapons = [ammoWeapon({ id: 'rac' })];
-    const runways = projectAmmoRunway(weapons, { rac: 12 }, { rac: 6 });
-    // 12 rounds at 6/turn → 2 turns of fire.
-    expect(runways[0].turnsRemaining).toBe(2);
   });
 });

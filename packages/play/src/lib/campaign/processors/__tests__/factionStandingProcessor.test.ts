@@ -6,10 +6,7 @@ import { FactionStandingLevel } from '@/types/campaign/factionStanding/IFactionS
 import { Money } from '@/types/campaign/Money';
 
 import { DayPhase, _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
-import {
-  factionStandingProcessor,
-  registerFactionStandingProcessor,
-} from '../factionStandingProcessor';
+import { factionStandingProcessor } from '../factionStandingProcessor';
 
 function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
   const options = createDefaultCampaignOptions();
@@ -361,30 +358,6 @@ describe('factionStandingProcessor', () => {
 
       expect(result.campaign.factionStandings).toEqual({});
       expect(result.events).toHaveLength(0);
-    });
-  });
-
-  describe('registration', () => {
-    afterEach(() => {
-      _resetDayPipeline();
-    });
-
-    it('should register processor with pipeline', () => {
-      registerFactionStandingProcessor();
-      const pipeline = getDayPipeline();
-      const processors = pipeline.getProcessors();
-
-      expect(processors.some((p) => p.id === 'faction-standing')).toBe(true);
-    });
-
-    it('should register in EVENTS phase', () => {
-      registerFactionStandingProcessor();
-      const pipeline = getDayPipeline();
-      const processor = pipeline
-        .getProcessors()
-        .find((p) => p.id === 'faction-standing');
-
-      expect(processor?.phase).toBe(DayPhase.EVENTS);
     });
   });
 

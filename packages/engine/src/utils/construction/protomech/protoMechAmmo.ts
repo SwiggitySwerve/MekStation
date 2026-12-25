@@ -12,8 +12,8 @@
 import { itemAt } from '@/utils/indexed';
 
 import { getNativeAmmoBVGroup } from '../battleValueAmmo';
-import { AMMUNITION_CATALOG_FILES } from '../equipmentBV/catalogData';
 import { currentEquipmentId } from '../equipmentBV/sourceLookupAliases';
+import { AMMUNITION_CATALOG_FILES } from '../equipmentBVCatalogData';
 import { normalizeEquipmentId } from '../equipmentBVResolver';
 
 interface ProtoAmmo {

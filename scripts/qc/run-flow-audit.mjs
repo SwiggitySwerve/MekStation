@@ -63,9 +63,6 @@ const repoRoot = path.resolve(
   '..',
   '..',
 );
-const modulePath = fileURLToPath(import.meta.url);
-const isDirectRun =
-  process.argv[1] && path.resolve(process.argv[1]) === modulePath;
 
 // Fixed hold-mode readiness token (design D3 / holdModeNotes): using a stable
 // token instead of a random per-run one lets the runner's probe match an
@@ -78,12 +75,10 @@ const HOLD_READY_URL = `http://localhost:${HOLD_PORT}/__playwright_e2e_ready__?r
 
 const spec = 'e2e/flow-audits.spec.ts';
 
-if (isDirectRun) {
-  run().catch((error) => {
-    console.error('[qc:flow] fatal:', error);
-    process.exit(1);
-  });
-}
+run().catch((error) => {
+  console.error('[qc:flow] fatal:', error);
+  process.exit(1);
+});
 
 /**
  * Parse the runner's own CLI args, forwarding anything unrecognized to
@@ -327,7 +322,7 @@ function buildSummary({ runDir, catalog, flow, viewportLabel, hold }) {
  * project, then generate the shared catalog and flow-specific summary.json
  * from whatever the child process left behind. Split into helpers above and
  * a single flat `async function` here (rather than a class) because every
- * step is sequential and there is exactly one call site (isDirectRun).
+ * step is sequential and there is exactly one call site.
  */
 async function run() {
   const {

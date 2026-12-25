@@ -170,12 +170,15 @@ function dedupeProjectionSourceReferences(
   });
 }
 
+/** The hex's terrain features, or clear when it has none. */
+export function formatTerrainTypes(terrain: IHexTerrain): string {
+  return terrain.features.length === 0
+    ? TerrainType.Clear
+    : terrain.features.map(formatTerrainFeatureSourceDetail).join(',');
+}
+
 function formatTerrainSourceDetail(terrain: IHexTerrain): string {
-  const terrainTypes =
-    terrain.features.length === 0
-      ? TerrainType.Clear
-      : terrain.features.map(formatTerrainFeatureSourceDetail).join(',');
-  return `${terrainTypes} elevation ${terrain.elevation}`;
+  return `${formatTerrainTypes(terrain)} elevation ${terrain.elevation}`;
 }
 
 export function formatTerrainFeatureSourceDetail(

@@ -57,7 +57,6 @@ export function applyAirMekLandingControlPSR(
     diceRoller,
     {
       ...buildPsrUnitModifierInputs(unitState, unit),
-      gyroType: unitState.gyroType ?? unit?.gyroType,
       optionalRules: session.config.optionalRules,
     },
   );

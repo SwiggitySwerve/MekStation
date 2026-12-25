@@ -24,7 +24,6 @@ import React from 'react';
 import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type { IHex } from '@/types/gameplay/HexGridInterfaces';
 
-import { deriveTargetArcUnderIntent } from '@/lib/battle-session/planning/attackIntent.derive';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GameEventType,
@@ -41,6 +40,7 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { determineArc } from '@/utils/gameplay/firingArcs';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import { BattleSurface } from '../../compactBattle/BattleSurface';
@@ -571,7 +571,9 @@ describe('AttackIntentComposer', () => {
     // Find an enemy hex outside the front arc at base facing but inside it
     // under one of the two twist options — the arc module owns the exact
     // geometry; the composer must consume it live.
-    const attacker = { position: { q: 0, r: 0 }, facing: Facing.North };
+    const coord = { q: 0, r: 0 };
+    const arcTo = (facing: Facing, hex: { q: number; r: number }) =>
+      determineArc({ unitId: 'a', coord, facing, prone: false }, hex).arc;
     let candidate: { q: number; r: number } | null = null;
     let twistKey: 'left' | 'right' = 'right';
     for (const twist of [
@@ -583,10 +585,8 @@ describe('AttackIntentComposer', () => {
           if (q === 0 && r === 0) continue;
           const hex = { q, r };
           if (
-            deriveTargetArcUnderIntent(attacker, null, hex) !==
-              FiringArc.Front &&
-            deriveTargetArcUnderIntent(attacker, twist.facing, hex) ===
-              FiringArc.Front
+            arcTo(Facing.North, hex) !== FiringArc.Front &&
+            arcTo(twist.facing, hex) === FiringArc.Front
           ) {
             candidate = hex;
             twistKey = twist.key;

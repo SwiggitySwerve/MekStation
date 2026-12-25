@@ -5,7 +5,6 @@ import {
   type IDayProcessorResult,
   DayPhase,
   type IDayEvent,
-  getDayPipeline,
   isFirstOfMonth,
 } from '../dayPipeline';
 import { processRegardDecay } from '../factionStanding/standingService';
@@ -67,7 +66,3 @@ export const factionStandingProcessor: IDayProcessor = {
     };
   },
 };
-
-export function registerFactionStandingProcessor(): void {
-  getDayPipeline().register(factionStandingProcessor);
-}

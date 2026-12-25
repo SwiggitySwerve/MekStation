@@ -19,18 +19,8 @@ import {
   applyCampaignMutation,
   type ICommandActionResult,
 } from './campaignCommandActions';
+import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
-
-/** The host owns contracts and forces, and no choice changes a running day. */
-export function hostChoiceRefusal(
-  campaign: Pick<ICampaign, 'coopSession'>,
-): string | undefined {
-  if (campaign.coopSession?.mode === 'guest')
-    return 'Only the host can change this.';
-  return getCampaignStore().getState().dayAdvanceInFlight
-    ? 'Wait for the campaign clock to finish advancing.'
-    : undefined;
-}
 
 /** Runs one change on the loaded campaign and says why it was refused, if it was. */
 export function applyHostChoice(

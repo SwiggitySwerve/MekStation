@@ -1,17 +1,11 @@
 /**
  * RosterStateCards
  *
- * Per `canonicalize-unit-combat-state` PR-B: the unit card consumes the
- * thin `IRosterUnitProjection` for identity + readiness, then reads
- * canonical damage state via a `useShallow`-style memoized selector
- * against `useCampaignStore.campaign.unitCombatStates[unitId]`. The
- * selector returns a derived shape (damagePercent, destroyedCount, names)
- * so unrelated campaign-store writes don't trigger re-renders. The damage
- * figure itself is diffed against the unit's `IUnitMaxState` companion on
- * `campaign.unitMaxStates[unitId]`.
+ * Shared roster display helpers: the readiness colour and badges, the pilot
+ * status badge colour, and the damage percentage of a unit's canonical combat
+ * state against its `IUnitMaxState` companion.
  */
-import React, { useMemo } from 'react';
-import { useStore } from 'zustand';
+import React from 'react';
 
 import type { MissionReadinessUnitStatus } from '@/lib/campaign/readiness/selectUnitReadiness';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
@@ -20,14 +14,8 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
-import { PILOT_STATUS_LABEL } from '@/components/campaign/campaignStatusLabels';
 import { readinessStatusVariant } from '@/components/campaign/missionLaunchReadinessPanel';
 import { Badge } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
-import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
-import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 // =============================================================================
@@ -80,86 +68,22 @@ export function UnitStateBadges({
 
 export function getPilotStatusStyles(status: CampaignPilotStatus): {
   badge: 'success' | 'warning' | 'info' | 'red' | 'muted';
-  label: string;
 } {
   switch (status) {
     case CampaignPilotStatus.Active:
-      return {
-        badge: 'success',
-        label: PILOT_STATUS_LABEL[CampaignPilotStatus.Active],
-      };
+      return { badge: 'success' };
     case CampaignPilotStatus.Wounded:
-      return {
-        badge: 'warning',
-        label: PILOT_STATUS_LABEL[CampaignPilotStatus.Wounded],
-      };
+      return { badge: 'warning' };
     case CampaignPilotStatus.Critical:
-      return {
-        badge: 'red',
-        label: PILOT_STATUS_LABEL[CampaignPilotStatus.Critical],
-      };
-    case CampaignPilotStatus.OnLeave:
-      return {
-        badge: 'info',
-        label: PILOT_STATUS_LABEL[CampaignPilotStatus.OnLeave],
-      };
-    case CampaignPilotStatus.MIA:
-      return {
-        badge: 'info',
-        label: PILOT_STATUS_LABEL[CampaignPilotStatus.MIA],
-      };
     case CampaignPilotStatus.KIA:
-      return {
-        badge: 'red',
-        label: PILOT_STATUS_LABEL[CampaignPilotStatus.KIA],
-      };
+      return { badge: 'red' };
+    case CampaignPilotStatus.OnLeave:
+    case CampaignPilotStatus.MIA:
+      return { badge: 'info' };
     default:
-      return { badge: 'muted', label: status };
+      return { badge: 'muted' };
   }
 }
-
-// =============================================================================
-// Damage Bar Selector — memoized read of canonical combat state
-// =============================================================================
-
-/**
- * Derived damage-bar shape returned by the canonical-state selector.
- *
- * Computed once per render against `IUnitCombatState` so the card can
- * re-render only when these specific values change — not on every
- * unrelated campaign-store write (e.g., personnel update, finance
- * transaction). The shallow comparator on the returned object handles
- * the cheap equality check.
- */
-interface IDamageBarData {
-  /** True when the unit has any destroyed component (binary "took crits"). */
-  readonly hasDestroyedComponents: boolean;
-  /** Count of destroyed components for the "Destroyed: ..." sub-line. */
-  readonly destroyedCount: number;
-  /** First three destroyed component names for display. */
-  readonly destroyedNames: readonly string[];
-  /**
-   * Percent (0-100) of the unit's construction armor + structure points
-   * currently lost, diffed against its `IUnitMaxState` companion. `null`
-   * when no percentage can be derived — the card then says so rather
-   * than substituting a stock maximum or showing a fabricated 0%.
-   */
-  readonly damagePercent: number | null;
-  /**
-   * True when the unit has canonical combat state but no construction
-   * maxima to diff it against. Drives the explicit "unavailable"
-   * affordance; never conflated with "undamaged".
-   */
-  readonly maximaUnavailable: boolean;
-}
-
-const EMPTY_DAMAGE_BAR: IDamageBarData = {
-  hasDestroyedComponents: false,
-  destroyedCount: 0,
-  destroyedNames: [],
-  damagePercent: null,
-  maximaUnavailable: false,
-};
 
 /**
  * Diff current armor + structure against the unit's construction maxima.
@@ -196,192 +120,4 @@ export function computeDamagePercent(
 
   if (maxPoints <= 0) return null;
   return Math.round((lostPoints / maxPoints) * 100);
-}
-
-/**
- * Compute damage-bar inputs from canonical combat state.
- *
- * Pure function — extracted so the selector can call it with a stable
- * input (the slice of state) and produce a stable output (cached via
- * shallow equality on the returned fields).
- */
-function computeDamageBarData(
-  combatState: IUnitCombatState | undefined,
-  maxState: IUnitMaxState | undefined,
-): IDamageBarData {
-  if (!combatState) return EMPTY_DAMAGE_BAR;
-
-  const destroyedCount = combatState.destroyedComponents.length;
-  const damagePercent = maxState
-    ? computeDamagePercent(combatState, maxState)
-    : null;
-
-  return {
-    hasDestroyedComponents: destroyedCount > 0,
-    destroyedCount,
-    destroyedNames: combatState.destroyedComponents
-      .slice(0, 3)
-      .map((c) => c.name),
-    damagePercent,
-    maximaUnavailable: damagePercent === null,
-  };
-}
-
-/**
- * Read damage-bar data for a single unit from canonical combat state.
- *
- * Subscribes to the campaign store via `useStore` and re-computes the
- * selector slice on every store change. The selector body retains its
- * own previous value via closure and returns the previous reference
- * when the four fields are shallow-equal — this is the manual analog of
- * `useShallow` from `zustand/react/shallow`. Prevents the unit card from
- * re-rendering when only unrelated campaign-store fields change (day
- * advance, pending outcomes queue, finance transactions, etc.).
- *
- * Memoized selector for the damage bar.
- */
-function useDamageBarData(unitId: string): IDamageBarData {
-  const storeApi = useCampaignStore();
-  // The selector closes over `unitId` only — `storeApi` is just a type
-  // anchor for `ReturnType<typeof storeApi.getState>` and doesn't drive
-  // recomputation. Singleton store reference is stable across renders, so
-  // omitting it from deps avoids a no-op rebuild on every render.
-  const selector = useMemo(() => {
-    let prev: IDamageBarData = EMPTY_DAMAGE_BAR;
-    return (state: ReturnType<typeof storeApi.getState>): IDamageBarData => {
-      const next = computeDamageBarData(
-        state.campaign?.unitCombatStates[unitId],
-        state.campaign?.unitMaxStates?.[unitId],
-      );
-      if (
-        prev.hasDestroyedComponents === next.hasDestroyedComponents &&
-        prev.destroyedCount === next.destroyedCount &&
-        prev.damagePercent === next.damagePercent &&
-        prev.maximaUnavailable === next.maximaUnavailable &&
-        prev.destroyedNames.length === next.destroyedNames.length &&
-        prev.destroyedNames.every((n, i) => n === next.destroyedNames[i])
-      ) {
-        return prev;
-      }
-      prev = next;
-      return next;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unitId]);
-
-  return useStore(storeApi, selector);
-}
-
-// =============================================================================
-// Unit Card
-// =============================================================================
-
-interface UnitCardProps {
-  unit: IRosterUnitProjection;
-  onClick?: () => void;
-}
-
-export function RosterUnitCard({
-  unit: rosterUnit,
-  onClick,
-}: UnitCardProps): React.ReactElement {
-  const campaign = useStore(useCampaignStore(), (state) => state.campaign);
-  const pilots = useCampaignRosterStore((state) => state.pilots);
-  const authority = useReadinessAuthority(campaign?.id, campaign);
-  const { unit, status } = selectUnitReadiness({
-    unit: rosterUnit,
-    campaign,
-    pilots,
-    authority,
-  });
-  const isDestroyed = unit.readiness === 'Destroyed';
-  const damageBar = useDamageBarData(unit.unitId);
-  const missingRevision =
-    unit.unitSource === 'custom' &&
-    unit.sourceVersion !== undefined &&
-    !campaign?.unitMaxStates?.[unit.unitId];
-
-  return (
-    <div
-      className={`bg-surface-deep border-border-theme-subtle rounded-lg border p-4 transition-all ${
-        onClick
-          ? 'hover:border-accent/50 hover:bg-surface-raised/50 cursor-pointer'
-          : ''
-      } ${isDestroyed ? 'opacity-50' : ''}`}
-      onClick={onClick}
-    >
-      <div className="mb-3 flex items-start justify-between">
-        <div className="min-w-0 flex-1">
-          <h4 className="text-text-theme-primary truncate font-semibold">
-            {unit.unitName}
-          </h4>
-          <p className="text-text-theme-muted truncate text-xs">
-            {unit.unitId.slice(0, 8)}...
-          </p>
-        </div>
-        <span className="flex flex-wrap gap-1">
-          <UnitStateBadges readiness={unit.readiness} status={status} />
-        </span>
-      </div>
-
-      {!isDestroyed && (
-        <div className="space-y-2">
-          {damageBar.damagePercent !== null && damageBar.damagePercent > 0 && (
-            <div className="flex items-center gap-2">
-              <span className="text-text-theme-muted w-16 text-xs">Damage</span>
-              <div className="bg-surface-raised h-1.5 flex-1 overflow-hidden rounded-full">
-                <div
-                  className="h-full bg-gradient-to-r from-yellow-500 to-red-500 transition-all"
-                  style={{ width: `${damageBar.damagePercent}%` }}
-                />
-              </div>
-              <span
-                className="text-text-theme-muted w-9 text-right text-xs"
-                data-testid="roster-unit-damage-percent"
-              >
-                {damageBar.damagePercent}%
-              </span>
-            </div>
-          )}
-
-          {/*
-            No construction maxima for this unit: say so. A stock
-            substitute or a 0% placeholder would both read as "undamaged",
-            which is the exact failure the destroyed-count heuristic had.
-          */}
-          {(damageBar.maximaUnavailable || missingRevision) && (
-            <div className="flex items-center gap-2">
-              <span className="text-text-theme-muted w-16 text-xs">Damage</span>
-              <span
-                className="text-text-theme-muted text-xs italic"
-                data-testid="roster-unit-damage-unavailable"
-              >
-                {missingRevision
-                  ? `Repair limits unavailable for version ${unit.sourceVersion}`
-                  : 'Maxima unavailable'}
-              </span>
-            </div>
-          )}
-
-          {damageBar.hasDestroyedComponents && (
-            <div className="text-xs text-red-400">
-              <span className="font-medium">Destroyed:</span>{' '}
-              {damageBar.destroyedNames.join(', ')}
-              {damageBar.destroyedCount > damageBar.destroyedNames.length &&
-                ` +${damageBar.destroyedCount - damageBar.destroyedNames.length} more`}
-            </div>
-          )}
-        </div>
-      )}
-
-      {unit.readiness === 'Damaged' && (
-        <div className="border-border-theme-subtle mt-3 flex items-center justify-between border-t pt-3">
-          <div className="flex items-center gap-1.5 text-amber-400">
-            <AppIcon name="warning" size="inline" />
-            <span className="text-xs font-medium">Needs Repair</span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
 }

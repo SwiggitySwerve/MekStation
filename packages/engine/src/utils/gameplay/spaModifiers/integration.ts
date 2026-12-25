@@ -4,9 +4,8 @@
  *
  * Wave 2b — Designation source of truth:
  *   The flat `designated*` fields on `IAttackerState` are now considered
- *   the WIRE format. Upstream callers should populate them from the
- *   pilot record via `populateAttackerDesignations()` (below) which
- *   reads `pilot.abilities[i].designation` through the typed
+ *   the WIRE format. `collectAttackerDesignations()` reads them from
+ *   `pilot.abilities[i].designation` through the typed
  *   `ISPADesignation` discriminated union. The modifier functions
  *   themselves continue to read flat fields — this keeps the regression
  *   suite green and contains the change.
@@ -32,7 +31,7 @@ import type {
   IAttackerState,
   ITargetState,
 } from '@/types/gameplay';
-import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
+import type { IPilotAbilityRef } from '@/types/pilot';
 
 import {
   isRangeBracketDesignation,
@@ -45,6 +44,7 @@ import {
 } from '@/types/pilot/SPADesignation';
 
 import { infantryKind } from '../infantry/identity';
+import { calculateMultiTracModifier } from '../quirkModifiers/defensiveQuirks';
 import { calculateBloodStalkerModifier } from './abilityModifiers';
 import { calculateMultiTaskerModifier } from './abilityModifiers';
 import { calculateJumpingJackModifier } from './abilityModifiers';
@@ -138,8 +138,18 @@ export function calculateAttackerSPAModifiers(
   );
   if (sniperMod) modifiers.push(sniperMod);
 
-  // Multi-Tasker
-  if (attacker.secondaryTarget?.isSecondary) {
+  // Multi-Tasker. Where Multi-Trac cancels the secondary target penalty there
+  // is none left to ease (Compute.java:2656 returns before :2750).
+  const secondary = attacker.secondaryTarget;
+  if (
+    secondary?.isSecondary &&
+    !calculateMultiTracModifier(
+      attacker.unitQuirks ?? [],
+      true,
+      secondary.inFrontArc,
+      secondary.inRearArc,
+    )
+  ) {
     const multiMod = calculateMultiTaskerModifier(attackerAbilities, true);
     if (multiMod) modifiers.push(multiMod);
   }
@@ -242,59 +252,4 @@ function applyAttackerDesignation(
   if (!hasSPA([ability.abilityId], 'env_specialist')) return;
 
   designations.designatedEnvironment = designation.terrainTypeId;
-}
-
-function mergeAttackerDesignations(
-  base: IAttackerState,
-  designations: IAttackerDesignationFields,
-): IAttackerState {
-  return {
-    ...base,
-    designatedWeaponType:
-      base.designatedWeaponType ?? designations.designatedWeaponType,
-    designatedWeaponCategory:
-      base.designatedWeaponCategory ?? designations.designatedWeaponCategory,
-    designatedTargetId:
-      base.designatedTargetId ?? designations.designatedTargetId,
-    designatedRangeBracket:
-      base.designatedRangeBracket ?? designations.designatedRangeBracket,
-    designatedEnvironment:
-      base.designatedEnvironment ?? designations.designatedEnvironment,
-  };
-}
-
-// =============================================================================
-// Wave 2b — designation hand-off
-// =============================================================================
-
-/**
- * Map a pilot's stored designations onto the flat `designated*` fields of
- * `IAttackerState`. Upstream attack-resolution code calls this once per
- * attack to populate the wire format, so the modifier functions can keep
- * reading the flat fields they always have. Source of truth is the typed
- * `pilot.abilities[i].designation` discriminated union — this function
- * is the single place that bridges typed → flat.
- *
- * Mapping:
- *   - Weapon Specialist  → `designatedWeaponType`
- *   - Gunnery Specialist → `designatedWeaponCategory`
- *   - Blood Stalker      → `designatedTargetId` (skips empty/deferred ids)
- *   - Range Master       → `designatedRangeBracket`
- *   - Environmental Specialist → `designatedEnvironment`
- *
- * Non-env-specialist terrain and skill designation kinds aren't yet consumed
- * by the combat layer; they're intentionally ignored here. Callers that need
- * them today should reach for `getPilotDesignation()` on `PilotService`.
- */
-export function populateAttackerDesignations(
-  pilot: Pick<IPilot, 'abilities'>,
-  base: IAttackerState,
-): IAttackerState {
-  // Preserve any caller-supplied overrides — only fill in fields the
-  // caller didn't set. This keeps tests that hand-craft an attacker
-  // state passing without us clobbering their inputs.
-  return mergeAttackerDesignations(
-    base,
-    collectAttackerDesignations(pilot.abilities),
-  );
 }

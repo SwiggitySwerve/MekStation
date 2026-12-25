@@ -9,6 +9,7 @@ import {
   GameEventType,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
 import { getPayload } from '../utils/getPayload';
 import {
@@ -279,7 +280,8 @@ export function processPilotHit(
 ): IKeyMoment[] {
   const payload = getPayload(event, GameEventType.PilotHit);
 
-  if (payload.consciousnessCheckPassed !== false) return [];
+  // A failed consciousness check is a knockout; only the wound count kills.
+  if (payload.totalWounds < PILOT_DEATH_WOUND_THRESHOLD) return [];
 
   const unitName = getUnitName(battleState.units, payload.unitId);
   const relatedUnits = event.actorId

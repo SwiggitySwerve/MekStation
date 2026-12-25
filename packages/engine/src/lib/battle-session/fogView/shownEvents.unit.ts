@@ -24,6 +24,7 @@ import type {
   IPSRTriggeredPayload,
   IRadicalHeatSinksCheckedPayload,
   ISearchlightCheckedPayload,
+  IGhostTargetRolledPayload,
   IShutdownCheckPayload,
   ISquadEliminatedPayload,
   IStartupAttemptPayload,
@@ -49,6 +50,7 @@ import { displacements } from './shownEvents.movement';
 import {
   COMMAND_DICE,
   subjectRule,
+  partyRule,
   unitRule,
   type Field,
 } from './shownEvents.rule';
@@ -119,6 +121,20 @@ export const UNIT_RULES = {
     roll: 'exact',
     destroyed: 'exact',
   } satisfies Record<keyof ISearchlightCheckedPayload, Field>),
+  // The side a ghost target reaches is told of it, and who made it if in sight.
+  [GameEventType.GhostTargetRolled]: partyRule(
+    { unit: 'unitId', target: 'targetId' },
+    {
+      unitId: { unit: 'contact' },
+      gear: { unit: 'exact' },
+      targetId: { target: 'contact' },
+      protects: { target: 'contact' },
+      targetNumber: { unit: 'exact' },
+      roll: { unit: 'exact' },
+      result: { target: 'contact' },
+      jamsItself: { unit: 'exact' },
+    } satisfies Record<keyof IGhostTargetRolledPayload, Field>,
+  ),
   [GameEventType.UnitFell]: unitRule({
     unitId: 'contact',
     edgeRerolls: 'exact',

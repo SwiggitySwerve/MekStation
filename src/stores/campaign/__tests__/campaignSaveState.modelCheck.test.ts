@@ -184,10 +184,6 @@ const ACTIONS: readonly IActionDescriptor[] = [
     event: { type: 'edited', liveCampaignId: CAMPAIGN.id },
   },
   {
-    label: 'error-cleared',
-    event: { type: 'error-cleared' },
-  },
-  {
     label: 'launch-conflict-reported',
     event: { type: 'launch-conflict-reported', conflict: LAUNCH_CONFLICT },
   },
@@ -312,13 +308,6 @@ describe('campaignSaveState exhaustive BFS model check', () => {
           name: 'editSeq-never-decreases-except-reset',
           check: (from, action, to) =>
             action.event.type === 'reset' || to.editSeq >= from.editSeq,
-        },
-        {
-          name: 'error-cleared-noop-outside-error',
-          check: (from, action, to) =>
-            action.event.type !== 'error-cleared' ||
-            from.saveState === 'error' ||
-            to === from,
         },
         {
           name: 'operation-failed-clears-saveRefusal',

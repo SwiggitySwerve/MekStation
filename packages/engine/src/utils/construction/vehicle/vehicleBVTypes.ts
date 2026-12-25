@@ -7,7 +7,7 @@ import type { AmmoBVPools } from '../battleValueOffensiveTypes';
 // =============================================================================
 
 /**
- * Rotating turret kind used for turret multiplier selection.
+ * Turret kind of a vehicle.
  */
 export type VehicleTurretKind = 'single' | 'dual' | 'chin' | 'sponson';
 
@@ -70,10 +70,10 @@ export interface VehicleOffensiveEquipmentMount {
 }
 
 /**
- * Turret configuration used for multiplier calculation.
+ * Turret configuration of a vehicle.
  */
 export interface VehicleBVTurret {
-  /** Ordinary turrets are neutral; sponsons retain their separate modifier. */
+  /** No kind, sponsons included, changes BV. */
   kind: VehicleTurretKind;
 }
 
@@ -152,7 +152,7 @@ export interface IVehicleBVBreakdown {
   offensive: number;
   /** Pilot skill multiplier (gunnery × piloting matrix). */
   pilotMultiplier: number;
-  /** Turret-modifier scalar applied to turret-mounted offensive BV. */
+  /** Turret-modifier scalar of the breakdown; always 1. */
   turretModifier: number;
   /** Final BV — rounded integer. */
   final: number;

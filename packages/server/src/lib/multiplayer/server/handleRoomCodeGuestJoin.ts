@@ -360,7 +360,6 @@ async function hydrateFirstJoin(args: {
     deps.entry.campaignId,
     hostEvents,
     built.page.items,
-    built.page.deliveryEpochId,
     nowIso,
     deps.entry.hostPlayerId,
     (state) => campaignGrantPageView(built.page, state),

@@ -22,6 +22,7 @@ import type {
 } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import { tableExists } from '@/services/persistence/tableExists';
 
 import type { CoordinatedOutcomeCorrectionResult } from './CoordinatedOutcomeCorrection';
 
@@ -355,10 +356,8 @@ export function readCoordinatedCorrectionSagaByOutcomeIdStrict(
   matchDb: Database.Database,
   outcomeId: string,
 ): ICoordinatedCorrectionSaga | null {
-  const table = matchDb
-    .prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`)
-    .get(COORDINATED_CORRECTION_SAGA_TABLE);
-  if (table === undefined) return null;
+  const table = tableExists(matchDb, COORDINATED_CORRECTION_SAGA_TABLE);
+  if (!table) return null;
   const row = matchDb
     .prepare(
       `SELECT ${SAGA_COLUMNS} FROM ${COORDINATED_CORRECTION_SAGA_TABLE}

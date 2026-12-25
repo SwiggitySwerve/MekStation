@@ -1,16 +1,10 @@
 /**
- * The match authority baseline and the retained-history digest
- * (adopt-combat-event-journal-authority task 1.3; design D4).
+ * The immutable baseline tuple of a match's retained history
+ * (adopt-combat-event-journal-authority task 1.3; design D4), its branch
+ * identities, and the digest of the retained events.
  *
- * The tuple D4 names — `(streamType, streamId, branchId, revision, digest,
- * effectiveGeneration)` — is what a rollback reader consults to decide
- * whether the legacy reader is still truthful for a match.
- *
- * A retained log that does not begin at the start of the stream is
+ * A match whose retained log does not begin at the start of the stream is
  * recorded as a `legacy-baseline` with the first revision that survives.
- * The missing prefix is never filled in: that would put events into
- * history that nobody committed, and every later digest would agree with
- * a past that never happened.
  */
 
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';

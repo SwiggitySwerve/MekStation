@@ -1,16 +1,5 @@
 import { SHEET_TONE } from './RecordSheetPanels.styles';
 
-export const LOCATION_NAMES: Record<string, string> = {
-  head: 'Head',
-  center_torso: 'Center Torso',
-  left_torso: 'Left Torso',
-  right_torso: 'Right Torso',
-  left_arm: 'Left Arm',
-  right_arm: 'Right Arm',
-  left_leg: 'Left Leg',
-  right_leg: 'Right Leg',
-};
-
 /**
  * Tone for a remaining/max readout on the dark tactical record sheet:
  * intact values stay pale, and damage warms through amber and orange to

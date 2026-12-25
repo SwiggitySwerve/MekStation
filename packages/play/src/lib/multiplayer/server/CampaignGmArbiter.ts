@@ -49,6 +49,7 @@ import {
   defaultArbiterTimers,
   type ICampaignGmArbiterTimers,
 } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
+import { loadStarMapForJourney } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import {
   CAMPAIGN_STALE_HEAD,
@@ -320,6 +321,10 @@ export class CampaignGmArbiter {
         reason: 'malformed-intent',
       };
     }
+
+    // The pre-check reads the same star map the commit doors do. Loaded before
+    // the checks below, so nothing yields between them and the queue.
+    await loadStarMapForJourney(proposal.intent);
 
     if (this.closed || this.submittedIds.has(proposal.proposalId)) {
       return {

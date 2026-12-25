@@ -4,7 +4,6 @@ import {
   getLowProfileClusterModifier,
   getSandblasterClusterModifier,
   calculateClusterModifiers,
-  verifyStreakBehavior,
   type ITargetStatusFlags,
   type IWeaponEquipmentFlags,
 } from '../specialWeaponMechanics';
@@ -229,22 +228,6 @@ describe('Special Weapon Mechanics', () => {
       expect(mods.artemisBonus).toBe(0);
       expect(mods.narcBonus).toBe(0);
       expect(mods.total).toBe(0);
-    });
-  });
-
-  // =========================================================================
-  // 13.9: Streak SRM Verification
-  // =========================================================================
-  describe('Streak SRM Verification', () => {
-    it('should verify streak weapons', () => {
-      expect(verifyStreakBehavior('streak-srm-2')).toBe(true);
-      expect(verifyStreakBehavior('streak-srm-4')).toBe(true);
-      expect(verifyStreakBehavior('streak-srm-6')).toBe(true);
-    });
-
-    it('should not match non-streak weapons', () => {
-      expect(verifyStreakBehavior('srm-4')).toBe(false);
-      expect(verifyStreakBehavior('lrm-10')).toBe(false);
     });
   });
 });

@@ -23,6 +23,7 @@ import {
 
 import { readBattleOpening, battleConfigForRecording } from '../battleOpening';
 import { searchlightOpening } from '../searchlights';
+import { withStartHexes } from '../startHexes';
 import { TORSO_LOSS_OPENING } from '../torsoLoss';
 import { createEventBase } from './base';
 
@@ -82,11 +83,13 @@ export function createGameCreatedEvent(
   ...args: [ICreateGameCreatedEventInput] | GameCreatedEventArgs
 ): IGameEvent {
   const input = normalizeGameCreatedEventInput(args);
-  const payload: IGameCreatedPayload = {
+  const opening: IGameCreatedPayload = {
     replayFidelityVersion: input.sequencedTurns
       ? LIVE_TURN_RELEASE.writer
       : RECORDED_BATTLE_RELEASE.writer,
-    ...(input.sequencedTurns ? { turnSequence: 'alternating' as const } : {}),
+    ...(input.sequencedTurns
+      ? { turnSequence: 'alternating' as const }
+      : { meleeDamageOnce: true as const }),
     config: battleConfigForRecording(input.config, input.gameId),
     units: input.units,
     ...searchlightOpening(input.config),
@@ -114,6 +117,7 @@ export function createGameCreatedEvent(
       ? { minefields: input.minefields }
       : {}),
   };
+  const payload = { ...opening, units: withStartHexes(opening) };
   return {
     ...createEventBase(
       input.gameId,

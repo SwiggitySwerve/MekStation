@@ -86,31 +86,32 @@ export class ForceService implements IForceService {
     this.repository = getForceRepository();
   }
 
-  createForce = (request: ICreateForceRequest): IForceOperationResult => {
-    if (!request.name || request.name.trim().length === 0) {
+  /** Why a force may not be saved with this name, or null when it may. */
+  private refuseName = (name: string): IForceOperationResult | null =>
+    name.trim().length > 0
+      ? null
+      : { success: false, error: 'Force name is required' };
+
+  /** Why this force may not take sub-forces, or null when it may. */
+  private refuseParent = (parentId: string): IForceOperationResult | null => {
+    const parent = this.repository.getForceById(parentId);
+    if (!parent) {
+      return { success: false, error: 'Parent force not found' };
+    }
+    if (!canHaveSubForces(parent.forceType)) {
       return {
         success: false,
-        error: 'Force name is required',
+        error: `${parent.forceType} cannot have sub-forces`,
       };
     }
+    return null;
+  };
 
-    if (request.parentId) {
-      const parent = this.repository.getForceById(request.parentId);
-      if (!parent) {
-        return {
-          success: false,
-          error: 'Parent force not found',
-        };
-      }
-      if (!canHaveSubForces(parent.forceType)) {
-        return {
-          success: false,
-          error: `${parent.forceType} cannot have sub-forces`,
-        };
-      }
-    }
-
-    return this.repository.createForce(request);
+  createForce = (request: ICreateForceRequest): IForceOperationResult => {
+    const refused =
+      this.refuseName(request.name ?? '') ??
+      (request.parentId ? this.refuseParent(request.parentId) : null);
+    return refused ?? this.repository.createForce(request);
   };
 
   getForce = (id: string): IForce | null => {
@@ -133,7 +134,11 @@ export class ForceService implements IForceService {
       };
     }
 
-    return this.repository.updateForce(id, request);
+    // An update is checked for the fields it carries.
+    const refused =
+      (request.name !== undefined ? this.refuseName(request.name) : null) ??
+      (request.parentId ? this.refuseParent(request.parentId) : null);
+    return refused ?? this.repository.updateForce(id, request);
   };
 
   deleteForce = (id: string): IForceOperationResult => {

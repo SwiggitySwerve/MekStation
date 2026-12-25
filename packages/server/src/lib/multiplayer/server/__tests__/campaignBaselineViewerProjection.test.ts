@@ -266,7 +266,8 @@ describe('cold recovery reaches the guarded path', () => {
       P1_ID,
     );
     expect(rejoin.ok).toBe(true);
-    // Falsification: read the baseline from host.getState() and this reds while every live row stays green.
+    // Falsification: send the full folded state as the baseline and this
+    // reds while every live row stays green.
     expect(Object.keys(baselineOf(seen).payload.state.pilots)).not.toContain(
       'pilot-gm-only',
     );
