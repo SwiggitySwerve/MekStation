@@ -51,7 +51,7 @@ export class ActionLedger {
       actorRole: 'gm',
       domain: record.domain,
       action: record.kind,
-      status: record.status === 'manual' ? 'manual' : 'approved',
+      status: record.status,
       targetRefs: record.targetRefs,
       publicEffect: record.publicEffect,
       privateMetadata: record.privateMetadata,

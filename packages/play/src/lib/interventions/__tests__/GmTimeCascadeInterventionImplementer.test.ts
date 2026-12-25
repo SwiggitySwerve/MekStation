@@ -112,7 +112,6 @@ function makePayload(
       hiddenNotes: 'Secret contract timing branch stays private.',
     },
     visibleToPlayerIds: overrides.visibleToPlayerIds,
-    conflicts: overrides.conflicts,
   };
 }
 

@@ -8,7 +8,7 @@ export type ActionLedgerRecordKind = 'normal' | 'gm-intervention' | 'system';
 
 export type ActionLedgerActorRole = 'player' | 'gm' | 'system';
 
-export type ActionLedgerRecordStatus = 'committed' | 'approved' | 'manual';
+export type ActionLedgerRecordStatus = 'committed' | 'approved';
 
 export interface IActionLedgerAppendInput<
   TPublic = unknown,
