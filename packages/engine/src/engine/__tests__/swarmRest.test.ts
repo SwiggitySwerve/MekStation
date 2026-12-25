@@ -49,6 +49,7 @@ const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const thinVtol = (): CatalogUnitFile =>
   ({
     ...readCatalogUnit('vehicles/Aeron Strike VTOL'),
+    // Two points of structure at each place, so the hit itself destroys it.
     tonnage: 20,
     armor: {
       type: 'STANDARD',

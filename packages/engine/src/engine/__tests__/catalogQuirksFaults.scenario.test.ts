@@ -60,7 +60,8 @@ describe('Fragile Fuel Tank', () => {
 
   /**
    * One medium laser at a tank's side: location 5, no motive damage, a
-   * critical roll of 6 (nobody aboard, so a weapon jam), then `tank` as the fuel tank's two dice.
+   * critical roll of 6 (nobody aboard, so a weapon jam), then `tank` as the
+   * fuel tank's two dice.
    */
   function hit(
     tank: readonly number[],
