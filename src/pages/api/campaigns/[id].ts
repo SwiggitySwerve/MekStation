@@ -590,7 +590,7 @@ export default async function handler(
         // Without a shared log the save cannot carry what a battle brings.
         if (purpose === null && base)
           await shareCountedBattles(
-            getCampaignHostRegistry().getOrCreate,
+            getCampaignHostRegistry(),
             base,
             body.envelope,
           );
