@@ -204,6 +204,7 @@
   "packages/engine/src/engine/__tests__/catalogSwitchedGear.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogTacticalGenius.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogTagSpotting.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogTandemCharge.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogTargetHeat.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogTargetingComputer.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogThrustHeat.scenario.test.ts",

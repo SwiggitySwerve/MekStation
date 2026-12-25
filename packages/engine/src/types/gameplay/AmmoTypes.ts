@@ -14,7 +14,8 @@ export type AmmoMunition =
   | 'artemis-v-capable'
   | 'fragmentation'
   | 'narc-capable'
-  | 'semi-guided';
+  | 'semi-guided'
+  | 'tandem-charge';
 
 /**
  * Construction data for initializing a single ammo bin at session start.

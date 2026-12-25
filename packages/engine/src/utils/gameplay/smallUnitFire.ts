@@ -34,6 +34,7 @@ import {
   InfantryDamageClass,
   infantryDamageClassFor,
 } from './infantry/weaponDamageClass';
+import { isTandemChargeBin } from './tandemCharge';
 
 type Combatant = Pick<
   IUnitGameState,
@@ -194,7 +195,14 @@ export function averageSmallUnitDamage(
 
 /** Points one hit of a weapon other than small arms does to a platoon. */
 function pointsOnPlatoon(
-  { weapon, clusterRound, shotsFired, distance, d6Roller }: ISmallUnitShot,
+  {
+    weapon,
+    round,
+    clusterRound,
+    shotsFired,
+    distance,
+    d6Roller,
+  }: ISmallUnitShot,
   damage: number,
   { mechanized }: { readonly mechanized: boolean },
 ): number {
@@ -206,7 +214,11 @@ function pointsOnPlatoon(
   });
   const points = platoonDamagePoints({
     // A mortar counts its shells, not their damage (MekMortarHandler.java:121-128).
-    damage: mechMortarShells(weapon.id, weapon.name) ? damage / 2 : damage,
+    // A tandem-charge missile counts one point (`calcDamagePerHit`).
+    damage:
+      mechMortarShells(weapon.id, weapon.name) || isTandemChargeBin(round)
+        ? damage / 2
+        : damage,
     damageClass,
     mechanized,
     attackerIsConventionalInfantry: false,

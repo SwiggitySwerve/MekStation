@@ -226,7 +226,7 @@ export function hasBinFor(
  * Missiles that come loose, counted one by one, for any standard rack of their
  * family: `srm-inferno`, `lrm-fragmentation`.
  */
-const LOOSE_MISSILES = /^(lrm|srm)-(?:fragmentation|inferno)$/;
+const LOOSE_MISSILES = /^(lrm|srm)-(?:fragmentation|inferno|tandem-charge)$/;
 
 /** The family of rack that fires the bin's loose missiles, `LRM` or `SRM`. */
 export function looseMissiles(

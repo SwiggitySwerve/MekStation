@@ -11,7 +11,7 @@ import type { ILocationDamage } from '@/types/gameplay';
  * half as a flag beside a rounded-up total; here the armor value itself is
  * fractional (7.5 is MegaMek's 8 with the flag set).
  *
- * Armor-piercing autocannon rounds are not reduced by hardened or
+ * Armor-piercing autocannon rounds and tandem charges are not reduced by hardened or
  * Ferro-Lamellor armor (:3485-3490,3615-3619). Anti-armor missiles do 3 to
  * the armor their acid eats, which then reduces nothing (:3313-3328,3486-3490).
  */
@@ -25,6 +25,7 @@ import {
 } from '../antiArmorMissiles';
 import { isArmorPiercingBin } from '../armorPiercing';
 import { isPopUpMineLauncher } from '../battlearmor/popUpMines';
+import { isTandemChargeBin } from '../tandemCharge';
 import { weaponTypeText } from '../weaponTypeText';
 import { isPlasmaCannon, isPlasmaRifle } from './plasmaCannon';
 
@@ -33,7 +34,8 @@ type SpecialArmor = 'hardened' | 'ferrolamellor';
 /**
  * What a hit is, where armor cares: a hit of an energy or heat weapon, an
  * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), an
- * armor-piercing round (ACAPHandler.java:66), an anti-armor missile
+ * armor-piercing round (ACAPHandler.java:66) or tandem-charge missile
+ * (SRMTandemChargeHandler.java:71), an anti-armor missile
  * (SRMAXHandler.java:60) or an artillery blast. Every other hit has no kind.
  */
 export type ArmorHitKind =
@@ -86,7 +88,8 @@ export function weaponHitKind(
   weaponName: string | undefined,
   bin?: Pick<IAmmoSlotState, 'munition'> | null,
 ): ArmorHitKind | undefined {
-  if (isArmorPiercingBin(bin)) return 'armor-piercing';
+  if (isArmorPiercingBin(bin) || isTandemChargeBin(bin))
+    return 'armor-piercing';
   if (isAntiArmorBin(bin)) return 'anti-armor';
   const text = weaponTypeText(weaponId, weaponName);
   if (/re-?engineered/i.test(text)) return undefined;

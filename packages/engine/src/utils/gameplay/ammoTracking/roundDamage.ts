@@ -4,6 +4,7 @@ import { getNativeAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
 import { itemAt } from '@/utils/indexed';
 
 import { roundsPerShot } from '../clusterWeapons/missileRack';
+import { isTandemChargeBin } from '../tandemCharge';
 import { drawsFromBin, isCoolantPodBin, looseMissiles } from './state';
 
 interface IAmmunitionWeapon {
@@ -19,7 +20,7 @@ interface IAmmunitionWeapon {
  * that fires it. ATM and MML ammunition of one rack size differ by missile.
  */
 export function explosionDamagePerRound(
-  bin: Pick<IAmmoSlotState, 'weaponType' | 'weaponId'>,
+  bin: Pick<IAmmoSlotState, 'munition' | 'weaponType' | 'weaponId'>,
   weapons: readonly IAmmunitionWeapon[],
 ): number | undefined {
   const missiles = /(?:^|-)(atm|mml)-?(\d+)-(er|he|lrm|srm)\b/.exec(
@@ -30,9 +31,11 @@ export function explosionDamagePerRound(
       { er: 1, he: 3, lrm: 1, srm: 2 }[itemAt(missiles, 3)] ?? 1;
     return Number(missiles[2]) * perMissile;
   }
-  // A missile explodes for its usual damage (AmmoMounted.java:89-131).
+  // A missile explodes for its usual damage, a tandem-charge one for a point
+  // more (AmmoMounted.java:89-131).
   const loose = looseMissiles(bin);
-  if (loose) return loose === 'SRM' ? 2 : 1;
+  if (loose)
+    return (loose === 'SRM' ? 2 : 1) + (isTandemChargeBin(bin) ? 1 : 0);
   // AmmoType.java:15418, AmmoMounted.java:89-131.
   if (isCoolantPodBin(bin)) return 10;
   // A Long Tom shell is 25 points whether or not a gun aboard can fire it

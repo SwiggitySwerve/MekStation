@@ -330,6 +330,7 @@ const ammoConstructionInitSchema = z
         'fragmentation',
         'narc-capable',
         'semi-guided',
+        'tandem-charge',
       ])
       .optional(),
   })
