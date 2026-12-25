@@ -458,6 +458,8 @@ export interface ITacticalCommand {
   readonly category: TacticalCommandCategory;
   /** Player-facing label ("Walk", "Fire Volley", "End Phase"). */
   readonly label: string;
+  /** What a player should know before giving the order, shown under it. */
+  readonly note?: string;
   /** Optional icon identifier (matches icon registry; today: opaque string). */
   readonly icon?: string;
   /** Optional hotkey hint shown in tooltip ("Space", "Ctrl+M"). */

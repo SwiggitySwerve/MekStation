@@ -1,7 +1,7 @@
 /**
  * Template-Primary Rendering With Skeleton Fallback.
  *
- * The `renderTemplated` entry point renders a Wave-1 non-mech unit
+ * The `renderTemplated` entry point renders a non-mech unit
  * (vehicle / aerospace / protomech) through the canonical mm-data
  * template path: select template → load via `MmDataAssetService` →
  * mount → apply text bindings → lay out pips → serialize.
@@ -59,9 +59,9 @@ import { selectVehicleTemplate } from './vehicle/selectTemplate';
 import { renderVehicleSVG } from './vehicleRenderer';
 
 /**
- * The non-mech unit types handled by the templated path — the Wave-1
- * families (vehicle / aerospace / protomech) plus the Wave-2 small-unit
- * families (infantry / battle armor).
+ * The non-mech unit types handled by the templated path: vehicle /
+ * aerospace / protomech plus the small-unit families (infantry / battle
+ * armor).
  */
 export type TemplatedUnitData =
   | IVehicleRecordSheetData
@@ -163,7 +163,7 @@ async function renderViaTemplate(
  * The small-unit render path stamps this attribute on the output SVG
  * root. It is present ONLY on output produced by the canonical template
  * path — the skeleton renderers (`infantryRenderer` / `battleArmorRenderer`)
- * never emit it. The silent-fallback guard test (task 5.5) asserts the
+ * never emit it. The silent-fallback guard test asserts the
  * marker's presence to prove the template path — not the skeleton
  * fallback — produced a given SVG.
  */
@@ -173,12 +173,12 @@ export const CANONICAL_TEMPLATE_MARKER = 'data-template-source';
 export const CANONICAL_TEMPLATE_MARKER_VALUE = 'mm-data-canonical';
 
 /**
- * Render a Wave-2 small-unit family (infantry / battle armor) through
+ * Render a small-unit family (infantry / battle armor) through
  * the canonical template path.
  *
  * Distinct from `renderViaTemplate` because the small-unit pips are a
  * per-trooper column grid (battle armor) or a single platoon grid
- * (infantry) rather than the Wave-1 per-location `PipFill` model — so
+ * (infantry) rather than the per-location `PipFill` model — so
  * the `layoutPips` callback supplied by the caller draws the grid
  * directly against the mounted document.
  *
@@ -391,8 +391,8 @@ export async function renderBattleArmorTemplated(
  * Render a non-mech unit through the canonical template path, with
  * per-family skeleton fallback on any failure.
  *
- * Covers the Wave-1 families (vehicle / aerospace / protomech) and the
- * Wave-2 small-unit families (infantry / battle armor).
+ * Covers vehicle / aerospace / protomech and the small-unit families
+ * (infantry / battle armor).
  */
 export async function renderTemplated(
   data: TemplatedUnitData,

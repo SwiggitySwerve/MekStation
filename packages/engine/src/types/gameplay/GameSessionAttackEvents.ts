@@ -429,6 +429,7 @@ export interface IPilotHitPayload {
     | 'myomer_booster'
     | 'g_forces'
     | 'suffocation'
+    | 'caustic_air'
     | 'suicide_implants'
     | 'ejection';
   /** Consciousness check required? */

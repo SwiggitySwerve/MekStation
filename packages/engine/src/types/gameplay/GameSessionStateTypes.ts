@@ -918,6 +918,11 @@ export interface IUnitGameState {
    */
   readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
   /**
+   * Battle armor that closes its own holes, or a vehicle without sealing;
+   * recorded only in harmful air.
+   */
+  readonly airSeal?: 'harjel' | 'none';
+  /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.
    */

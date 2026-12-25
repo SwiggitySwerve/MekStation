@@ -69,6 +69,7 @@ export function applyGameCreated(
   const weathered = withBattleConditions(
     withSearchlights(units, payload),
     payload.config?.environmentalConditions,
+    payload.badAirGetsIn,
   );
 
   return {

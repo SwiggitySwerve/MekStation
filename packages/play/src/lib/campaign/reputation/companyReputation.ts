@@ -61,7 +61,11 @@ interface IReputationEvent {
 const dayOf = (date: string | Date): number =>
   Math.floor(new Date(date).getTime() / 86_400_000);
 
-/** The day a contract ended; NaN when the save does not tell. */
+/**
+ * The day a contract ended; NaN when the save does not tell. A contract from
+ * before settlements closed with its first battle and kept its planned end, so
+ * someone hired between the two shares in it.
+ */
 function endedAt(contract: IMission): number {
   const settled = isContract(contract)
     ? contract.lifecycle?.settlement?.settledOn

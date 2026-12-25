@@ -615,7 +615,7 @@ function turretIsLocked(
   );
 }
 
-function emitVehicleCriticalEvents(
+export function emitVehicleCriticalEvents(
   output: INativeHitEventWriter,
   targetId: string,
   location: VehicleArmorLocation,

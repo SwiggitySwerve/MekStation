@@ -1,5 +1,5 @@
 /**
- * Windowing for the event log (perf P3, PARITY-PLAN §204 option a).
+ * Windowing for the event log.
  *
  * Mounts only the rows in view plus an overscan; the rows above and below
  * the window become padding on the list so the scroll height and the

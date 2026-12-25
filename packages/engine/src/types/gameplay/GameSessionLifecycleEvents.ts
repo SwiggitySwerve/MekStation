@@ -88,6 +88,12 @@ export interface IGameCreatedPayload {
    */
   readonly minesMetOnTheWay?: true;
   /**
+   * A battle in caustic or poisonous air, which gets at the people behind a
+   * hole and wears down those outside (`hullBreach.ts`). In one recorded before
+   * this it only made hits on platoons worse.
+   */
+  readonly badAirGetsIn?: true;
+  /**
    * The heat of a move joins the unit's heat in the Heat phase
    * (`movement/declaredHeat.ts`). A battle recorded before this adds it with
    * the move; one with `directResolution` always waited.
