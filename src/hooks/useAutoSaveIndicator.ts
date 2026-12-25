@@ -8,8 +8,6 @@ import {
 } from '@/services/persistence/customizerDraftKeys';
 import { subscribeToStorageWriteReceipts } from '@/stores/utils/clientSafeStorage';
 
-export { getCustomizerDraftStorageKey } from '@/services/persistence/customizerDraftKeys';
-
 /**
  * Reports failed browser-draft writes for the active customizer unit.
  *

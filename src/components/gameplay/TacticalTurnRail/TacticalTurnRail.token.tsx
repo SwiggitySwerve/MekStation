@@ -151,7 +151,7 @@ export function RailToken({
       data-force-tone={tone}
       aria-label={accessibleName}
       title={accessibleName}
-      aria-current={unit.isActive ? 'true' : undefined}
+      aria-current={isActive ? 'true' : undefined}
       aria-pressed={isSelected ? 'true' : 'false'}
     >
       <StatusMark

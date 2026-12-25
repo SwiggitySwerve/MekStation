@@ -48,7 +48,7 @@ export function shouldRetreat(
  * Per task 3: pick the concrete edge to retreat toward. For explicit
  * edge names, returns that edge directly. For `'nearest'`, computes
  * the closest edge by axial distance to the unit's current hex; ties
- * resolve in the canonical order north → east → south → west. For
+ * resolve in the order south → east → north → west. For
  * `'none'`, returns null.
  */
 export function resolveEdge(

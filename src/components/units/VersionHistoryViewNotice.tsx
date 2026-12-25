@@ -85,7 +85,7 @@ export function VersionHistoryViewNotice({
         )}
         {status === 'error' && (
           <Button type="button" variant="secondary" onClick={retry}>
-            Retry
+            Try Again
           </Button>
         )}
       </div>

@@ -1,5 +1,5 @@
 import { useRouter, type NextRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -125,7 +125,7 @@ function loadErrorAction(
     onRetry: () => {
       void loadStatus.loadCampaign(campaignId);
     },
-    retryLabel: 'Retry',
+    retryLabel: 'Try Again',
   };
 }
 
@@ -198,6 +198,16 @@ export function useCampaignRouteLoader({
     installCampaignPersistenceWiring();
   }, [isClient]);
 
+  const load = useCallback(
+    (id: string) => {
+      // A bought unit whose arrival was not saved joins once the campaign is read.
+      void Promise.resolve(loadCampaign(id)).then((loaded) => {
+        if (loaded) return deliverDueUnits(getCampaignStore().getState);
+      });
+    },
+    [loadCampaign],
+  );
+
   useEffect(() => {
     if (!isClient || !routeCampaignId) return;
     const routeMatches = campaign?.id === routeCampaignId;
@@ -230,24 +240,19 @@ export function useCampaignRouteLoader({
       return;
     }
 
-    // A bought unit whose arrival was not saved joins once the campaign is read.
-    const load = () =>
-      void Promise.resolve(loadCampaign(routeCampaignId)).then((loaded) => {
-        if (loaded) return deliverDueUnits(getCampaignStore().getState);
-      });
     if (requestedCampaignId === routeCampaignId) {
-      const retry = setTimeout(load, LOAD_RETRY_MS);
+      const retry = setTimeout(() => load(routeCampaignId), LOAD_RETRY_MS);
       return () => clearTimeout(retry);
     }
     setRequestedCampaignId(routeCampaignId);
-    load();
+    load(routeCampaignId);
   }, [
     baseVersion,
     campaign,
     dirty,
     failedLoad,
     isClient,
-    loadCampaign,
+    load,
     rehydratedCampaignId,
     requestedCampaignId,
     routeCampaignId,
@@ -260,6 +265,7 @@ export function useCampaignRouteLoader({
   const loadFailure = useCampaignLoadFailure(
     routeCampaignId,
     needsRouteLoad && requestedCampaignId === routeCampaignId,
+    load,
   );
   const awaitsHostSession = useHostSessionHandover(
     routeMatches ? campaign?.coopSession : undefined,
@@ -506,7 +512,7 @@ function CampaignErrorNotice({
   surface,
   message,
   onRetry,
-  retryLabel = 'Retry',
+  retryLabel = 'Try Again',
 }: {
   readonly surface: keyof typeof campaignErrorTitles;
   readonly message: string;

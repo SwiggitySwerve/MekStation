@@ -37,15 +37,12 @@ export function CombatLosContextRows(
     'combat',
     'los-blocker',
   ]);
-  const losProjectionChannel =
-    losSourceReferences.length > 0
-      ? Array.from(
-          new Set(losSourceReferences.map((source) => source.channel)),
-        ).join('|')
-      : undefined;
+  // With no references the metadata is empty and this channel goes unused.
   const source = tacticalProjectionSourceMetadata(
     losSourceReferences,
-    losProjectionChannel ?? 'line-of-sight',
+    Array.from(
+      new Set(losSourceReferences.map((reference) => reference.channel)),
+    ).join('|'),
   );
 
   return (

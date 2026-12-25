@@ -1,15 +1,13 @@
 import type { StateCreator } from 'zustand';
 
+import { loadJson } from '@/utils/loadJson';
+
 import type {
   EncounterStore,
   ListEncountersResponse,
 } from './useEncounterStoreTypes';
 
-import {
-  readJson,
-  runLoadingStoreAction,
-  type LoadingStorePatch,
-} from './utils/apiStoreActions';
+import { runLoadingStoreAction } from './utils/apiStoreActions';
 import { createChangeOverlap } from './utils/changeOverlap';
 
 export type EncounterSet = Parameters<StateCreator<EncounterStore>>[0];
@@ -17,12 +15,6 @@ export type EncounterGet = Parameters<StateCreator<EncounterStore>>[1];
 
 /** Every change of an encounter is sent through this. */
 export const encounterChanges = createChangeOverlap();
-
-export function loadingSetter(
-  set: EncounterSet,
-): (patch: LoadingStorePatch) => void {
-  return (patch) => set(patch);
-}
 
 export function loadEncountersAction(
   set: EncounterSet,
@@ -33,14 +25,13 @@ export function loadEncountersAction(
   return async () => {
     const request = ++requested;
     await runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const isStale = encounterChanges.startList();
-        const response = await fetch('/api/encounters');
-        if (!response.ok) {
-          throw new Error('Failed to load encounters');
-        }
-        const data = await readJson<ListEncountersResponse>(response);
+        const data = await loadJson<ListEncountersResponse>(
+          'The encounters could not be loaded',
+          '/api/encounters',
+        );
         // An older request that answers last has an older list.
         if (request < shown) return;
         // This one may have been read before a change that finished meanwhile.
@@ -63,10 +54,10 @@ export async function reloadEncountersAfterMutation(
   get: EncounterGet,
 ): Promise<boolean> {
   await get().loadEncounters();
-  const { error } = get();
-  if (error === null) return true;
+  if (get().error === null) return true;
   set({
-    error: `Encounter saved, but the list could not be refreshed. Reload to see it. ${error}`,
+    error:
+      'Encounter saved, but the list could not be refreshed. Reload to see it.',
     isLoading: false,
   });
   return false;

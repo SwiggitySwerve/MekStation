@@ -46,6 +46,7 @@ import {
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
 
+import { dropBattleSaves, keepSaveBeforeBattle } from './CampaignBattleSaves';
 import { deleteCampaignUnitConstructions } from './CampaignUnitConstructionStore';
 import {
   captureAssignedConstructions,
@@ -237,7 +238,10 @@ export const campaignRecordRow = {
     stored: SerializedCampaign,
     origin: 'save' | 'legacy-adoption' = 'save',
   ): void {
-    if (origin === 'save') captureAssignedConstructions(db, stored);
+    if (origin === 'save') {
+      keepSaveBeforeBattle(db, stored);
+      captureAssignedConstructions(db, stored);
+    }
     db.prepare(
       `INSERT INTO campaigns
          (id, version, schema_version, name, faction_id, campaign_date,
@@ -354,6 +358,7 @@ export function deleteCampaign(id: string): CampaignDeleteResult {
     if (activeSoloBattles(db, id).length)
       return { kind: 'blocked', reason: 'active-solo-battle' };
     deleteCampaignUnitConstructions(db, id);
+    dropBattleSaves(db, id);
     db.prepare('DELETE FROM campaigns WHERE id = ?').run(id);
     return { kind: 'ok' };
   });

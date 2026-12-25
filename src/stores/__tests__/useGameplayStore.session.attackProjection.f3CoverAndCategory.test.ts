@@ -49,6 +49,7 @@ function deriveUiUnitWeapons(
   const fakeInteractiveSession = {
     getSession: () => session,
     getUnitWeapons: (unitId: string) => weaponsByUnit.get(unitId) ?? [],
+    hasUnitWeaponRoster: () => false,
   };
   setInteractiveSessionLogic(fakeInteractiveSession as never, (partial) => {
     const patch =

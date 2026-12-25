@@ -5,11 +5,7 @@ import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderServ
 import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
-import {
-  BAArmorType,
-  BAManipulator,
-  BAWeightClass,
-} from '@/types/unit/BattleArmorInterfaces';
+import { BAArmorType, BAManipulator } from '@/types/unit/BattleArmorInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   BattleArmorChassisType,
@@ -242,7 +238,6 @@ describe('BattleArmor construction BV input guards', () => {
   describe('partial estimators and direct low-level formula compatibility remain unchanged', () => {
     it('keeps calculateBADefensiveBV and calculateBAOffensiveBV working as per-trooper partial estimates', () => {
       const raw = {
-        weightClass: BAWeightClass.MEDIUM,
         squadSize: 0,
         groundMP: 1,
         jumpMP: 3,

@@ -8,7 +8,10 @@
  * Mirror Command Registry").
  */
 
-import type { ITacticalCommandContext } from '@/types/gameplay';
+import type {
+  ICombatRangeHex,
+  ITacticalCommandContext,
+} from '@/types/gameplay';
 
 import { GamePhase, type ITacticalCommand } from '@/types/gameplay';
 
@@ -124,12 +127,21 @@ function projectedCombatBlockedReason(
   }
 
   return (
+    combatProjectionBlockReason(projection) ??
+    'Target cannot be attacked from the current projection.'
+  );
+}
+
+/** The most specific reason the projection gives for refusing an attack. */
+export function combatProjectionBlockReason(
+  projection: ICombatRangeHex,
+): string | undefined {
+  return (
     projection.attackInvalidDetails ??
     projection.blockedReason ??
     projection.lineOfSightBlockerReason ??
     projection.visibilityBlockedReason ??
-    projection.attackInvalidReason ??
-    'Target cannot be attacked from the current projection.'
+    projection.attackInvalidReason
   );
 }
 

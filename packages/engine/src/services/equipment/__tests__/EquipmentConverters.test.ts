@@ -18,6 +18,7 @@ import {
   convertWeapon,
   type IRawWeaponData,
 } from '@/services/equipment/EquipmentConverters';
+import { parseAmmoCategory } from '@/services/equipment/EquipmentParsers';
 import {
   AmmoCategory,
   AmmoVariant,
@@ -75,6 +76,10 @@ describe('convertWeapon — ranges boundary', () => {
     );
     expect(weapon.ranges).toBeUndefined();
   });
+});
+
+it('keeps the Energy ammunition category', () => {
+  expect(parseAmmoCategory('Energy')).toBe('Energy');
 });
 
 describe('converter category and variant mapping', () => {

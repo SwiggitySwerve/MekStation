@@ -58,6 +58,7 @@ import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import {
   applyChangedSessionTerrain,
   copySessionGrid,
+  seedHexTerrainFromGrid,
 } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
 import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
@@ -65,10 +66,7 @@ import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { IGameEngineConfig, IAdaptedUnit } from './types';
 
-import {
-  createMinimalGrid,
-  seedHexTerrainFromGrid,
-} from './GameEngine.helpers';
+import { createMinimalGrid } from './GameEngine.helpers';
 import {
   runMovementPhase,
   runAttackPhase,

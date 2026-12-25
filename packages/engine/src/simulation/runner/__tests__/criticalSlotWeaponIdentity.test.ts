@@ -20,13 +20,13 @@ import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {
   bindCriticalSlotWeaponsForLocation,
-  catalogCriticalSlotsForWeapon,
   resolveSingularCriticalSlotWeaponBinding,
 } from '@/simulation/runner/criticalSlotWeaponIdentity';
 import {
   criticalSlotsFromFullUnit,
   hydrateCriticalSlotManifestFromFullUnit,
 } from '@/simulation/runner/UnitHydration';
+import { catalogCriticalSlotsForWeapon } from '@/simulation/runner/UnitHydrationCatalogSlots';
 import { FiringArc } from '@/types/gameplay';
 
 describe('CJ-1 critical-slot weapon identity binding', () => {

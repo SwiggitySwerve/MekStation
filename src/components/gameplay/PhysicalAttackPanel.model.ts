@@ -21,11 +21,13 @@ import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { limbsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { computePushDisplacement } from '@/utils/gameplay/physicalAttacks/displacementOutcomeValidation';
 import {
   buildPhysicalElevationContext,
   physicalAttackUnitHeight,
 } from '@/utils/gameplay/physicalAttacks/elevation';
 import { getEligiblePhysicalAttacks } from '@/utils/gameplay/physicalAttacks/eligibility';
+import { physicalAttackPushDestinationValid } from '@/utils/gameplay/physicalAttacks/pushDestination';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { isZweihanderPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
@@ -154,8 +156,8 @@ export interface IPhysicalAttackTonnages {
 /**
  * The panel's one tonnage owner. Weights come from the engine's tonnage map
  * (`InteractiveSession.getUnitTonnage`, the entries the physical command
- * resolves with), so row, forecast and commit agree. A missing entry
- * uses the stand-in.
+ * resolves with), so row, forecast and commit agree. A missing entry uses
+ * the stand-in.
  */
 export function resolvePhysicalAttackTonnages({
   interactiveSession,
@@ -376,15 +378,31 @@ export function buildPhysicalAttackIntent(
   option: IPhysicalAttackOption,
   selected: ISelectedUnitProjection | null,
   targetState: IUnitGameState | null,
+  grid: PhysicalGrid | null,
 ): PhysicalAttackIntent | null {
   if (!selected || !targetState) return null;
 
   const variant = intentVariantFor(option.attackType);
   if (!variant) return null;
-  return {
+  const intent = {
     variant,
     from: selected.state.position,
     to: targetState.position,
+  };
+  if (variant !== 'push') return intent;
+  const attackerFacing = selected.state.facing;
+  return {
+    ...intent,
+    pushDestination: computePushDisplacement(
+      targetState.position,
+      attackerFacing,
+    ),
+    pushDestinationValid: physicalAttackPushDestinationValid({
+      attackType: 'push',
+      grid: grid ?? undefined,
+      target: targetState,
+      attackerFacing,
+    }),
   };
 }
 

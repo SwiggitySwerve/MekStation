@@ -7,13 +7,14 @@
 import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
+import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { validateArmor } from '@/utils/construction/battlearmor/armor';
+import { nativeParts } from '@/utils/construction/battlearmor/battleArmorMounts';
 import { validateTrooperMass } from '@/utils/construction/battlearmor/mass';
 import {
-  validateGroundMP,
-  validateJumpMP,
-  validateUmuMP,
+  battleArmorCanFly,
+  battleArmorMovementErrors,
 } from '@/utils/construction/battlearmor/movement';
 import { battleArmorWeaponLimits } from '@/utils/construction/battlearmor/sourceCritical';
 import { validateSquadSize } from '@/utils/construction/battlearmor/squad';
@@ -34,6 +35,8 @@ export type BattleArmorGuidanceInput = Pick<
   | 'groundMP'
   | 'jumpMP'
   | 'umuMP'
+  | 'motionType'
+  | 'hasMechanicalJumpBoosters'
   | 'weightPerTrooper'
   | 'chassisType'
   | 'techBaseMode'
@@ -70,6 +73,12 @@ const BA_FIELDS = {
     tabLabel: 'Chassis',
     fieldLabel: 'Weight/Trooper',
     selector: '#ba-weight-per-trooper',
+  },
+  motionType: {
+    tabId: 'jumpUMU',
+    tabLabel: 'Jump/UMU',
+    fieldLabel: 'Motion Type',
+    selector: '#ba-motion-type',
   },
   groundMP: {
     tabId: 'jumpUMU',
@@ -179,13 +188,30 @@ export function getBattleArmorBuildGuidance(
   ];
   const weightClass = toBAWeightClass(state.weightClass);
   if (weightClass === undefined) return result;
-  const movement = [
-    [validateGroundMP(state.groundMP, weightClass), BA_FIELDS.groundMP],
-    [validateJumpMP(state.jumpMP, weightClass), BA_FIELDS.jumpMP],
-    [validateUmuMP(state.umuMP, weightClass), BA_FIELDS.umuMP],
-  ] as const;
+  const grounded =
+    state.motionType === SquadMotionType.VTOL &&
+    !battleArmorCanFly({ weightClass, chassisType: state.chassisType });
+  const movement = battleArmorMovementErrors({
+    ...state,
+    weightClass,
+    equipment: state.equipment.map((mount) => nativeParts(mount)[0]),
+    // One fault, one sentence: a suit that cannot fly is told so above.
+    ...(grounded ? { jumpMP: 0 } : {}),
+  });
   return [
     ...result,
+    ...issues(
+      grounded
+        ? [
+            'VTOL movement requires a two-legged suit of PA(L), Light or Medium class',
+          ]
+        : [],
+      'error',
+      'VAL-BA-MOVE-TYPE',
+      ValidationCategory.MOVEMENT,
+      BA_FIELDS.motionType,
+      'Choose another motion type, a lighter weight class or a two-legged chassis.',
+    ),
     ...issues(
       validateArmor(state.armorPerTrooper, state.baArmorType, weightClass)
         .errors,
@@ -195,15 +221,16 @@ export function getBattleArmorBuildGuidance(
       BA_FIELDS.armor,
       'Lower the armor per trooper.',
     ),
-    ...movement.flatMap(([check, field]) =>
-      issues(
-        check.errors,
+    ...movement.flatMap(({ field: name, message }) => {
+      const field = BA_FIELDS[name];
+      return issues(
+        [message],
         'error',
         'VAL-BA-MP',
         ValidationCategory.MOVEMENT,
         field,
         `Lower ${field.fieldLabel}.`,
-      ),
-    ),
+      );
+    }),
   ];
 }

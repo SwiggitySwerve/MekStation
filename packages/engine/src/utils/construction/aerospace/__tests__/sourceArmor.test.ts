@@ -19,6 +19,36 @@ const makeSource = (
   ...overrides,
 });
 
+interface ArmorRow {
+  readonly source: AerospaceArmorSource;
+  readonly weight: number;
+  readonly isPrimitiveLargeCraft?: boolean;
+  readonly pointsPerTon: number;
+  /** Fighters have no maximum armor tonnage. */
+  readonly maxTonnage?: number;
+  readonly maxPoints: number;
+  readonly availablePoints: number;
+}
+
+function expectArmorResult(verifier: string, row: ArmorRow): void {
+  expect(resolveAerospaceSourceArmor(row.source)).toEqual({
+    supported: true,
+    verifier,
+    termKey: 'getWeightArmor',
+    weight: row.weight,
+    allocatedWeight: row.weight,
+    allocatedPoints: row.source.armor.reduce((a, b) => a + b, 0),
+    isPatchwork: false,
+    isPrimitiveLargeCraft: row.isPrimitiveLargeCraft ?? false,
+    pointsPerTon: row.pointsPerTon,
+    limits: {
+      maximumTonnage: row.maxTonnage ?? null,
+      maximumPoints: row.maxPoints,
+      availablePoints: row.availablePoints,
+    },
+  });
+}
+
 describe('resolveAerospaceSourceArmor — TestAero (MegaMek 48fcb2f64)', () => {
   // Entity.java:13145-13163; ArmorType.java:378-1163; mm-data 50f7efe.
   it.each([
@@ -145,27 +175,8 @@ describe('resolveAerospaceSourceArmor — TestAero (MegaMek 48fcb2f64)', () => {
       maxPoints: 400,
       availablePoints: 64,
     },
-  ])(
-    'matches pinned Java getWeightArmor for $name',
-    ({ source, weight, pointsPerTon, maxPoints, availablePoints }) => {
-      const res = resolveAerospaceSourceArmor(source);
-      expect(res).toEqual({
-        supported: true,
-        verifier: 'TestAero',
-        termKey: 'getWeightArmor',
-        weight,
-        allocatedWeight: weight,
-        allocatedPoints: source.armor.reduce((a, b) => a + b, 0),
-        isPatchwork: false,
-        isPrimitiveLargeCraft: false,
-        pointsPerTon,
-        limits: {
-          maximumTonnage: null,
-          maximumPoints: maxPoints,
-          availablePoints,
-        },
-      });
-    },
+  ])('matches pinned Java getWeightArmor for $name', (row) =>
+    expectArmorResult('TestAero', row),
   );
 
   // ConstructionReference.java:103; TestEntity.java:600-615; BLKAeroSpaceFighterFile.java:148-165.
@@ -333,35 +344,8 @@ describe('resolveAerospaceSourceArmor — TestSmallCraft (MegaMek 48fcb2f64)', (
       maxPoints: 1630,
       availablePoints: 1604,
     },
-  ])(
-    'matches pinned Java weight and limits for $name',
-    ({
-      source,
-      weight,
-      isPrimitiveLargeCraft,
-      pointsPerTon,
-      maxTonnage,
-      maxPoints,
-      availablePoints,
-    }) => {
-      const res = resolveAerospaceSourceArmor(source);
-      expect(res).toEqual({
-        supported: true,
-        verifier: 'TestSmallCraft',
-        termKey: 'getWeightArmor',
-        weight,
-        allocatedWeight: weight,
-        allocatedPoints: source.armor.reduce((a, b) => a + b, 0),
-        isPatchwork: false,
-        isPrimitiveLargeCraft,
-        pointsPerTon,
-        limits: {
-          maximumTonnage: maxTonnage,
-          maximumPoints: maxPoints,
-          availablePoints,
-        },
-      });
-    },
+  ])('matches pinned Java weight and limits for $name', (row) =>
+    expectArmorResult('TestSmallCraft', row),
   );
 
   // BLKSmallCraftFile.java:200-203; BLKDropshipFile.java:220-223.
@@ -497,35 +481,8 @@ describe('resolveAerospaceSourceArmor — TestAdvancedAerospace (MegaMek 48fcb2f
       maxPoints: 1384,
       availablePoints: 974,
     },
-  ])(
-    'matches pinned Java weight and limits for $name',
-    ({
-      source,
-      weight,
-      isPrimitiveLargeCraft,
-      pointsPerTon,
-      maxTonnage,
-      maxPoints,
-      availablePoints,
-    }) => {
-      const res = resolveAerospaceSourceArmor(source);
-      expect(res).toEqual({
-        supported: true,
-        verifier: 'TestAdvancedAerospace',
-        termKey: 'getWeightArmor',
-        weight,
-        allocatedWeight: weight,
-        allocatedPoints: source.armor.reduce((a, b) => a + b, 0),
-        isPatchwork: false,
-        isPrimitiveLargeCraft,
-        pointsPerTon,
-        limits: {
-          maximumTonnage: maxTonnage,
-          maximumPoints: maxPoints,
-          availablePoints,
-        },
-      });
-    },
+  ])('matches pinned Java weight and limits for $name', (row) =>
+    expectArmorResult('TestAdvancedAerospace', row),
   );
 });
 

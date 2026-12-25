@@ -32,7 +32,6 @@ import { aerospaceStructureTons } from './siCalculations';
 import { aerospaceBays } from './sourceBays';
 import { aerospaceControlsTons } from './sourceControls';
 
-export { cockpitTons } from './sourceControls';
 // ============================================================================
 // Heat Sink Tonnage
 // ============================================================================

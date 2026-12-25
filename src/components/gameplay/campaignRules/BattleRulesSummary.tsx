@@ -4,6 +4,8 @@
  */
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
+import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
+
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -80,12 +82,7 @@ function RecordedRules({
   changes,
 }: {
   readonly record: RecordedHouseRules;
-  readonly changes: readonly {
-    key: string;
-    label: string;
-    defaultValue: unknown;
-    value: unknown;
-  }[];
+  readonly changes: IHouseRuleReview['changes'];
 }): ReactElement {
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();

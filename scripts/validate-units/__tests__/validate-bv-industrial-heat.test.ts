@@ -2,7 +2,7 @@ import type { UnitData } from '../../../packages/engine/src/utils/construction/v
 
 import { EngineType } from '../../../packages/engine/src/types/construction/EngineType';
 import { calculateOffensiveBVWithHeatTracking } from '../../../packages/engine/src/utils/construction/battleValueHeatTracking';
-import { calculateUnitBV } from '../validate-bv-calculator';
+import { calculateUnitBV } from '../../../packages/engine/src/utils/construction/mechBV/calculator';
 
 const config = {
   weapons: [100, 90, 80].map((bv) => ({

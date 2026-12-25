@@ -18,6 +18,7 @@ import {
   type IDemoLossBadge,
   type IDemoLossTarget,
 } from './demoContactLayout';
+import { type IPoint } from './demoFigureAnchors';
 import { DemoImpactArt } from './DemoImpactArt';
 import { demoMeleeLosses } from './demoInspectorModel';
 import {
@@ -181,8 +182,6 @@ export function DemoLossBadges({
   );
 }
 
-type Point = { readonly x: number; readonly y: number };
-
 /** A chevron just outside `at`, pointing into it from the side the blow came from. */
 function Incoming({
   unitId,
@@ -190,8 +189,8 @@ function Incoming({
   from,
 }: {
   readonly unitId: string;
-  readonly at: Point;
-  readonly from: Point;
+  readonly at: IPoint;
+  readonly from: IPoint;
 }): React.ReactElement {
   const angle = (Math.atan2(at.y - from.y, at.x - from.x) * 180) / Math.PI;
   return (

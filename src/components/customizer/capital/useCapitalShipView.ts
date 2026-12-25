@@ -3,11 +3,11 @@ import { useEffect, useReducer, useState } from 'react';
 import type { TabInfo } from '@/stores/useTabManagerStore';
 
 import { unitLoaderService } from '@/services/units/unitLoaderService';
+import { type ICapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
 import {
   getCapitalShipView,
-  type ICapitalShipView,
   registerCapitalShipView,
-} from '@/services/units/unitLoaderService/capitalShipView';
+} from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 
 /**
  * The open view of a tab. A page reload drops it, so it is read from the

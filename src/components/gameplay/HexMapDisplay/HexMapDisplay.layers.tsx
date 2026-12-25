@@ -156,10 +156,6 @@ interface UnitTokensLayerProps {
   readonly isIsometricView: boolean;
   readonly isometricOcclusionUnitIds: ReadonlySet<string>;
   readonly combatProjectionValidTargetUnitIds?: ReadonlySet<string>;
-  readonly isometricOcclusionInfoByUnit?: ReadonlyMap<
-    string,
-    { readonly reason: string }
-  >;
   readonly isometricOcclusionInfosByUnit?: ReadonlyMap<
     string,
     readonly { readonly reason: string }[]
@@ -195,7 +191,6 @@ export function UnitTokensLayer({
   isIsometricView,
   isometricOcclusionUnitIds,
   combatProjectionValidTargetUnitIds,
-  isometricOcclusionInfoByUnit,
   isometricOcclusionInfosByUnit,
   tacticalMapProjectionLookup,
 }: UnitTokensLayerProps): React.ReactElement {
@@ -211,10 +206,7 @@ export function UnitTokensLayer({
           : undefined;
         const terrainOcclusionReason = isIsometricView
           ? formatIsometricTokenOcclusionReason(
-              isometricOcclusionInfosByUnit?.get(token.unitId) ??
-                maybeSingleOcclusionInfo(
-                  isometricOcclusionInfoByUnit?.get(token.unitId),
-                ),
+              isometricOcclusionInfosByUnit?.get(token.unitId) ?? [],
             )
           : undefined;
 
@@ -256,12 +248,6 @@ function formatIsometricTokenOcclusionReason(
 ): string | undefined {
   if (infos.length === 0) return undefined;
   return infos.map((info) => info.reason).join('; ');
-}
-
-function maybeSingleOcclusionInfo(
-  info: { readonly reason: string } | undefined,
-): readonly { readonly reason: string }[] {
-  return info ? [info] : [];
 }
 
 interface TerrainOverlayLayersProps {

@@ -355,7 +355,6 @@ export function BudgetResolver({
             disabled={lockInDisabled}
             onBlur={lockInFocus.onBlur}
             onClick={(event) => {
-              if (lockBlocked) return;
               lockInFocus.armFromClick(event);
               if (stationaryLockIn) onLockIn(MovementType.Stationary);
               else if (pendingMode !== null) onLockIn(pendingMode);

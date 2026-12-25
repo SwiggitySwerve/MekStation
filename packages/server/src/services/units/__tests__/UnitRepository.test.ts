@@ -17,11 +17,11 @@ import {
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitErrorCode } from '@/types/persistence/UnitPersistence';
+import { Era } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';

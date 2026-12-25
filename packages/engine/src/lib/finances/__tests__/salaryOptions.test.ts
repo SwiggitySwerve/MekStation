@@ -3,13 +3,14 @@ import { describe, expect, it } from '@jest/globals';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { PAY_ROLE_OF } from '@/lib/finances/salaryRoles';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { CampaignPersonnelRole as Role } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel as Level } from '@/types/campaign/markets/marketTypes';
 import { PAY_ROLES } from '@/types/campaign/options/payRoles';
 
-import { monthlySalary, PAY_ROLE_OF } from '../salaryService';
+import { monthlySalary } from '../salaryService';
 import { oldCampaignOptions } from './oldCampaignOptions.test-support';
 
 /** Someone without skills of their own who has earned 500 points (x1 pay). */

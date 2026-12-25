@@ -9,7 +9,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { getText, parseNumber } from '../blk-fields';
 import { blkFamily } from '../catalog';
-import { equipmentId, unitId } from '../tables';
+import { unitId } from '../tables';
 import {
   lookUpConverter,
   lookUpFamilyFields,
@@ -61,12 +61,7 @@ const convert = lookUpConverter({
     height: stated(source, 'height'),
     constructionFactor: stated(source, 'cf'),
     armorPoints: stated(source, 'armor'),
-    equipment: suffixedEquipment(
-      source.tags,
-      source.block,
-      'Level 0',
-      equipmentId,
-    ),
+    equipment: suffixedEquipment(source.tags, source.block, 'Level 0'),
   }),
 });
 

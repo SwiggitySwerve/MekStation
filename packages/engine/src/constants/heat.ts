@@ -365,25 +365,28 @@ export function getHeatColorClass(heat: number): string {
 }
 
 /**
- * Get all active heat effects for a given heat level.
+ * The heat effects in force at a heat level, one of each kind: a higher step
+ * replaces the lower ones. Pilot heat damage is listed only with a life support
+ * hit.
+ *
  * @param heat - Current heat level
+ * @param lifeSupportHits - Number of life support hits (0-2)
  * @returns Array of effect descriptions
  */
-export function getActiveHeatEffects(heat: number): string[] {
-  const effects: string[] = [];
-  if (heat >= HEAT_THRESHOLDS.AUTO_SHUTDOWN) effects.push('Automatic shutdown');
-  if (heat >= HEAT_THRESHOLDS.AMMO_EXPLOSION_3)
-    effects.push('Ammo explosion risk (TN 8)');
-  if (heat >= HEAT_THRESHOLDS.PILOT_DAMAGE_2)
-    effects.push('Pilot heat damage (2 pts)');
-  if (heat >= HEAT_THRESHOLDS.TO_HIT_4) effects.push('+4 to-hit penalty');
-  if (heat >= HEAT_THRESHOLDS.AMMO_EXPLOSION_2)
-    effects.push('Ammo explosion risk (TN 6)');
-  if (heat >= HEAT_THRESHOLDS.AMMO_EXPLOSION_1)
-    effects.push('Ammo explosion risk (TN 4)');
-  if (heat >= HEAT_THRESHOLDS.TO_HIT_3) effects.push('+3 to-hit penalty');
-  if (heat >= HEAT_THRESHOLDS.SHUTDOWN_CHECK) effects.push('Shutdown check');
-  if (heat >= HEAT_THRESHOLDS.TO_HIT_2) effects.push('+2 to-hit penalty');
-  if (heat >= HEAT_THRESHOLDS.TO_HIT_1) effects.push('+1 to-hit penalty');
-  return effects;
+export function getActiveHeatEffects(
+  heat: number,
+  lifeSupportHits: number = 0,
+): string[] {
+  const ammoTN = getAmmoExplosionTN(heat);
+  const pilotDamage = getPilotHeatDamage(heat, lifeSupportHits);
+  const toHit = getHeatToHitModifier(heat);
+  const automatic = heat >= HEAT_THRESHOLDS.AUTO_SHUTDOWN;
+  return [
+    automatic && 'Automatic shutdown',
+    ammoTN > 0 && `Ammo explosion risk (TN ${ammoTN})`,
+    pilotDamage > 0 &&
+      `Pilot heat damage (${pilotDamage} ${pilotDamage === 1 ? 'pt' : 'pts'})`,
+    toHit > 0 && `+${toHit} to-hit penalty`,
+    !automatic && heat >= HEAT_THRESHOLDS.SHUTDOWN_CHECK && 'Shutdown check',
+  ].filter((effect): effect is string => typeof effect === 'string');
 }

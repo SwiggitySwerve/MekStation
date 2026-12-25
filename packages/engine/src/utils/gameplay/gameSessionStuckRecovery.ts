@@ -37,18 +37,18 @@ export function rollSessionStuckRecovery(
 
     next = appendEvent(
       next,
-      createPSRTriggeredEvent(
-        next.id,
-        next.events.length,
+      createPSRTriggeredEvent({
+        gameId: next.id,
+        sequence: next.events.length,
         turn,
-        GamePhase.Movement,
+        phase: GamePhase.Movement,
         unitId,
-        psr.reason,
-        psr.additionalModifier,
-        psr.triggerSource,
-        gameUnit.piloting,
-        psr.reasonCode,
-      ),
+        reason: psr.reason,
+        additionalModifier: psr.additionalModifier,
+        triggerSource: psr.triggerSource,
+        basePilotingSkill: gameUnit.piloting,
+        reasonCode: psr.reasonCode,
+      }),
     );
 
     const result = rollStuckRecoveryPSR({
@@ -57,22 +57,26 @@ export function rollSessionStuckRecovery(
       piloting: gameUnit.piloting,
       componentDamage: unit.componentDamage ?? createDefaultComponentDamage(),
       d6Roller,
+      optionalRules: next.config.optionalRules,
     });
     next = appendEvent(
       next,
-      createPSRResolvedEvent(
-        next.id,
-        next.events.length,
+      createPSRResolvedEvent({
+        gameId: next.id,
+        sequence: next.events.length,
         turn,
-        GamePhase.Movement,
+        phase: GamePhase.Movement,
         unitId,
-        result.targetNumber,
-        result.roll,
-        result.modifiers.reduce((total, modifier) => total + modifier.value, 0),
-        result.passed,
-        psr.reason,
-        psr.reasonCode,
-      ),
+        targetNumber: result.targetNumber,
+        roll: result.roll,
+        modifiers: result.modifiers.reduce(
+          (total, modifier) => total + modifier.value,
+          0,
+        ),
+        passed: result.passed,
+        reason: psr.reason,
+        reasonCode: psr.reasonCode,
+      }),
     );
   }
   return next;

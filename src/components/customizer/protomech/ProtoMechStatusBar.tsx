@@ -32,11 +32,11 @@ import {
   computeProtoWeightBreakdown,
   isProtoUltraheavyTonnage,
 } from '@/utils/construction/protomech';
+import { formatKilograms } from '@/utils/physical/unitMassFormatting';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import { type IFamilyBuildField } from '../shared/familyBuildGuidance';
 import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
-import { formatKilograms } from '../shared/unitMassFormatting';
 import {
   budgetText,
   StatusItem,

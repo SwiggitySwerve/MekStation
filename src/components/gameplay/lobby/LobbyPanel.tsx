@@ -35,10 +35,9 @@ export interface GameplayLobbyPanelProps {
   readonly onLaunch: () => void;
   /**
    * Per `add-p2p-game-session-sync` § 6.2: host-only callback that
-   * flips which game-side the host owns. Optional — when omitted, the
-   * picker is read-only.
+   * flips which game-side the host owns.
    */
-  readonly onHostSideChange?: (hostSide: LobbyHostSide) => void;
+  readonly onHostSideChange: (hostSide: LobbyHostSide) => void;
 }
 
 export function GameplayLobbyPanel({
@@ -191,9 +190,9 @@ export function GameplayLobbyPanel({
                 label="Host plays as"
                 aria-label="Host side"
                 value={hostSide}
-                disabled={mapLocked || !onHostSideChange}
+                disabled={mapLocked}
                 onChange={(event) =>
-                  onHostSideChange?.(
+                  onHostSideChange(
                     event.target.value === 'opponent' ? 'opponent' : 'player',
                   )
                 }
@@ -245,9 +244,7 @@ export function GameplayLobbyPanel({
               className="mt-2"
               disabled={!launchReady || launchDisabled}
               aria-describedby={launchDisabled ? reasonId : undefined}
-              onClick={() => {
-                if (!isModeDisabled('p2p')) onLaunch();
-              }}
+              onClick={onLaunch}
             >
               Launch Match
             </Button>

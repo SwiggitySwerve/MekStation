@@ -13,7 +13,7 @@ import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { AerospaceArc } from '../unit/AerospaceArcTypes';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
-import type { IAmmoConstructionInit } from './AmmoTypes';
+import type { IAmmoConstructionData } from './AmmoTypes';
 import type { ICrewFatigue } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { FogDetail } from './FogView';
@@ -56,10 +56,10 @@ export interface IGameConfig {
   /** Environmental conditions (default: standard daylight, 1.0g, etc.) */
   readonly environmentalConditions?: IEnvironmentalConditions;
   /**
-   * Per `wire-encounter-to-campaign-round-trip` Wave 5: encounter that
-   * launched this session. Always populated when the session originated
-   * from `EncounterService.launchEncounter`. Null/undefined for the
-   * legacy quick-play / SimulationRunner flows that bypass that path.
+   * Encounter that launched this session. Always populated when the
+   * session originated from `EncounterService.launchEncounter`.
+   * Null/undefined for the quick-play / SimulationRunner flows that
+   * bypass that path.
    */
   readonly encounterId?: string | null;
   /**
@@ -78,23 +78,20 @@ export interface IGameConfig {
    */
   readonly scenarioId?: string | null;
   /**
-   * Per `add-combat-morale-and-withdrawal` (D5): the Forced Withdrawal
-   * optional rule. When `true`, an end-of-phase check withdraws any
-   * unit — player or bot — whose side `battleMorale` is `BROKEN` or
-   * worse, or that is crippled (a vital-component critical, or more
-   * than 50% internal-structure loss). Defaults to `false` (omitted),
-   * preserving the current fight-to-destruction behavior.
+   * The Forced Withdrawal optional rule. When `true`, an end-of-phase
+   * check withdraws any unit — player or bot — whose side `battleMorale`
+   * is `BROKEN` or worse, or that is crippled (a vital-component critical,
+   * or more than 50% internal-structure loss). Omitted means `false`:
+   * units fight to destruction.
    */
   readonly forcedWithdrawal?: boolean;
   /**
-   * Per `add-sp-combat-determinism` (design D3): the resolved PRNG seed
-   * this session's dice + AI random were derived from, persisted so
-   * recovery can re-seed deterministically from position zero (D4).
-   * `runToCompletion` always stamps its resolved `this.seed`; the
-   * interactive constructor stamps the optional trailing constructor
-   * arg only when a caller supplies one — direct constructions that
-   * omit it (MP, most tests) persist no seed, preserving existing
-   * behavior.
+   * The resolved PRNG seed this session's dice + AI random were derived
+   * from, persisted so recovery can re-seed deterministically from
+   * position zero. `runToCompletion` always stamps its resolved
+   * `this.seed`; the interactive constructor stamps the optional trailing
+   * constructor arg only when a caller supplies one — direct constructions
+   * that omit it (MP, most tests) persist no seed.
    */
   readonly seed?: number | null;
 }
@@ -232,7 +229,7 @@ export interface IGameUnit {
   /** Total heat sinks on unit (default: 10 if not provided) */
   readonly heatSinks?: number;
   /**
-   * Per `wire-heat-generation-and-effects` task 4.2: heat-sink rating.
+   * Heat-sink rating.
    * - `'single'` → 1 dissipation per sink (default when omitted)
    * - `'double'` → 2 dissipation per sink (IS or Clan DHS)
    *
@@ -369,9 +366,9 @@ export interface IGameUnit {
    * unit has zero ammo bins; any ammo-consuming weapon fire will emit
    * `AttackInvalid { reason: 'OutOfAmmo' }`. Producers (e.g.,
    * `InteractiveSession`) populate this from catalog / construction
-   * data per `wire-ammo-consumption`.
+   * data.
    */
-  readonly ammoConstruction?: readonly IAmmoConstructionInit[];
+  readonly ammoConstruction?: readonly IAmmoConstructionData[];
   /**
    * Optional catalog-hydrated critical-slot manifest for interactive combat.
    * Synthetic fixtures can omit it and keep the legacy default manifest.
@@ -410,9 +407,9 @@ export interface IGameUnit {
   readonly autoEject?: IUnitGameState['autoEject'];
   /**
    * Construction-side `UnitType` (BattleMech / Aerospace / Infantry / Battle
-   * Armor / ProtoMech / Vehicle / etc.). Per `wire-combat-behavior-dispatch`
-   * (Council #1 PR7), `createInitialUnitState` branches on this value to
-   * seed `IUnitGameState.combatState` via the matching per-type factory.
+   * Armor / ProtoMech / Vehicle / etc.). `createInitialUnitState` branches
+   * on this value to seed `IUnitGameState.combatState` via the matching
+   * per-type factory.
    *
    * Optional for backward compatibility: legacy callers (existing fixtures,
    * tests, lobby builders that haven't been updated) leave it `undefined`,
@@ -614,10 +611,3 @@ export interface IGameUnit {
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;
   };
 }
-
-// `IAmmoConstructionInit` is imported at the top of this module (so
-// `IGameUnit.ammoConstruction` can reference it) AND re-exported here so
-// existing `import { IAmmoConstructionInit } from '@/types/gameplay/...'`
-// call-sites keep working after the PR6 collapse. Source-of-truth lives in
-// `./AmmoTypes` (also exposed via `@/types/gameplay/AmmoTypes`).
-export type { IAmmoConstructionInit };

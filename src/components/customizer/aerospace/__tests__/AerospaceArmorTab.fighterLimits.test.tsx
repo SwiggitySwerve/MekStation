@@ -228,20 +228,18 @@ describe('AerospaceArmorTab and construction owner — pinned ASF & CF armor lim
       AerospaceSubType.AEROSPACE_FIGHTER,
       AerospaceSubType.CONVENTIONAL_FIGHTER,
     ]) {
-      expect(maxArcArmorPoints(AerospaceArc.NOSE, 50, subType)).toBeNull();
-      expect(maxArcArmorPoints(AerospaceArc.LEFT_WING, 50, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.NOSE, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.LEFT_WING, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.RIGHT_WING, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.AFT, subType)).toBeNull();
+      expect(maxArcArmorPoints(AerospaceArc.LEFT_SIDE, subType)).toBe(0);
+      expect(maxArcArmorPoints(AerospaceArc.RIGHT_SIDE, subType)).toBe(0);
+      expect(maxArcArmorPoints(AerospaceArc.FUSELAGE, subType)).toBe(0);
       expect(
-        maxArcArmorPoints(AerospaceArc.RIGHT_WING, 50, subType),
-      ).toBeNull();
-      expect(maxArcArmorPoints(AerospaceArc.AFT, 50, subType)).toBeNull();
-      expect(maxArcArmorPoints(AerospaceArc.LEFT_SIDE, 50, subType)).toBe(0);
-      expect(maxArcArmorPoints(AerospaceArc.RIGHT_SIDE, 50, subType)).toBe(0);
-      expect(maxArcArmorPoints(AerospaceArc.FUSELAGE, 50, subType)).toBe(0);
-      expect(
-        maxArcArmorPointsForLocation(AerospaceLocation.NOSE, 50, subType),
+        maxArcArmorPointsForLocation(AerospaceLocation.NOSE, subType),
       ).toBeNull();
       expect(
-        maxArcArmorPointsForLocation(AerospaceLocation.FUSELAGE, 50, subType),
+        maxArcArmorPointsForLocation(AerospaceLocation.FUSELAGE, subType),
       ).toBe(0);
     }
   });

@@ -19,17 +19,22 @@ import type { IJumpShip } from './handlers/JumpShipUnitHandler.types';
 import type { ISpaceStation } from './handlers/SpaceStationUnitHandler.types';
 
 import {
+  blockText,
+  blockLines,
+  blockNumber,
+  capitalBlocks,
+  capitalDocumentJumpFields,
+} from './capitalBlkBlocks';
+import {
   CAPITAL_DEFAULT_ARMOR_CODE,
   CAPITAL_DESIGN_TYPES,
   capitalArmorLocations,
   capitalCrewBlocks,
   capitalEquipmentBlocks,
-  capitalJumpFields,
   capitalMotionType,
   defaultCapitalDesignCode,
   loadedCapitalArmorCode,
   requiredCapitalBlocks,
-  type ICapitalBlocks,
 } from './capitalSourceRules';
 import { catalogEquipmentId } from './catalogEquipmentId';
 import { getUnitSourceTechnology } from './handlers/blkUnitTechnology';
@@ -41,39 +46,6 @@ import {
 } from './importBLKDefinition.helpers';
 
 export type CapitalBlkUnit = IDropShip | IJumpShip | IWarShip | ISpaceStation;
-
-/** A block's text, or undefined when the file lacks it or leaves it empty. */
-function blockText(document: IBlkDocument, name: string): string | undefined {
-  const raw = findRawTag(document.rawTags, name);
-  return (Array.isArray(raw) ? raw.join('\n') : raw)?.trim() || undefined;
-}
-
-/** A block's non-empty lines. */
-function blockLines(document: IBlkDocument, name: string): string[] {
-  return (blockText(document, name) ?? '')
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
-
-/** A block's number cut towards zero, or undefined when it has none. */
-function blockNumber(document: IBlkDocument, name: string): number | undefined {
-  const value = Number(blockText(document, name) ?? Number.NaN);
-  return Number.isFinite(value) ? Math.trunc(value) : undefined;
-}
-
-function capitalBlocks(document: IBlkDocument): ICapitalBlocks {
-  return {
-    has: (name) => findRawTag(document.rawTags, name) !== undefined,
-    required: (name) => {
-      const value = blockNumber(document, name);
-      if (value === undefined)
-        throw new BlkProjectionError(`Missing required BLK block <${name}>`);
-      return value;
-    },
-    optional: (name) => blockNumber(document, name) ?? 0,
-  };
-}
 
 /**
  * Equipment in the catalog's location order and ids, names as the file writes them.
@@ -122,13 +94,6 @@ function armorCode(document: IBlkDocument): number {
   if (code === undefined)
     throw new BlkProjectionError(`Unsupported capital armor_type: ${text}`);
   return code;
-}
-
-/** The diameters of the `grav_decks` block (BLKWarshipFile.java:206-209). */
-function statedGravDecks(document: IBlkDocument): number[] {
-  return blockLines(document, 'grav_decks').map((line) =>
-    parseStrictInt(line, 'grav_decks', 0, 100000),
-  );
 }
 
 /**
@@ -217,12 +182,7 @@ export function projectCapitalBlkDefinition(
     // Bay and quarters lines stay as written; the unit viewer reads them.
     ...(transporters.length > 0 && { transporters }),
     ...(unitType !== UnitType.DROPSHIP &&
-      capitalJumpFields(
-        source,
-        unitType,
-        () => statedGravDecks(document),
-        transporters,
-      )),
+      capitalDocumentJumpFields(document, unitType)),
     ...(builtYear !== undefined && { originalBuildYear: builtYear }),
   };
 }

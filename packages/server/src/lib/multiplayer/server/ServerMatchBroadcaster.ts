@@ -7,11 +7,6 @@
  * push envelopes. Send failures are swallowed (the heartbeat / close
  * handler is responsible for reaping dead sockets — the broadcaster
  * never throws out of a send).
- *
- * Extracted from `ServerMatchHost` so the host facade can orchestrate
- * collaborators (lifecycle, pause controller, intent dispatchers) that
- * all need to push envelopes without each one knowing about the socket
- * registry.
  */
 
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
@@ -155,11 +150,8 @@ export class ServerMatchBroadcaster {
    * assigned, and the unfilled number is what tells the viewer's rejoin
    * where to resume (see the call site in `ServerMatchHostEvents`).
    *
-   * Extracted from `broadcast` when the per-viewer event fan-out was
-   * found to bypass the bound entirely (it reached `safeSend` directly,
-   * so a stalled viewer was handed authorized facts without limit).
-   * Duplicating the check at the second call site would have let the
-   * two drift; one method cannot.
+   * Both `broadcast` and the per-viewer event fan-out ask here, so a
+   * stalled viewer is bounded on either path.
    */
   admitForSend = (socket: IMatchSocket): boolean => {
     if (this.behind.has(socket)) return false;

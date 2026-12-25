@@ -3,13 +3,11 @@ import type { ICombatRangeHex } from '@/types/gameplay';
 import { formatDisclosedCombatTargets } from '@/utils/gameplay/combatTargetDisclosure';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
+import { formatRangeBracket } from './FiringArcOverlay.combatProjection';
+
 export type CombatProjectionDataAttributes = Readonly<
   Record<string, string | number | undefined>
 >;
-
-function formatRangeBracket(rangeBracket: ICombatRangeHex['rangeBracket']) {
-  return rangeBracket.replace(/_/g, ' ');
-}
 
 function combatProjectionTargetLabel(
   combatProjection: ICombatRangeHex,

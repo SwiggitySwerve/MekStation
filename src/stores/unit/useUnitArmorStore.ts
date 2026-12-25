@@ -22,7 +22,7 @@ import {
 import { fitArmorToStructure } from '@/utils/construction/frankenMek';
 import { resolveEffectiveBattleMechArmorType } from '@/utils/validation/mechArmorValidation';
 
-import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
+import type { UnitSliceSetFn } from './unitSliceTypes';
 
 function retainedSourceArmorType(
   state: Pick<UnitState, 'armorType' | 'bvContext'>,
@@ -115,10 +115,7 @@ export interface UnitArmorActions {
 /**
  * Create armor allocation actions for the unit store.
  */
-export function createArmorSlice(
-  set: UnitSliceSetFn,
-  _get: UnitSliceGetFn,
-): UnitArmorActions {
+export function createArmorSlice(set: UnitSliceSetFn): UnitArmorActions {
   return {
     setArmorTonnage: (tonnage) => {
       if (!Number.isFinite(tonnage)) return;

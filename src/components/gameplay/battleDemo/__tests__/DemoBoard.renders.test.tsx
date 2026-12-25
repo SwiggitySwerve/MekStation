@@ -10,9 +10,11 @@ import { MOVE_STEP, SCENARIO, testClock } from './demoBoard.fixture';
 
 const mockBoardRenders = { count: 0 };
 
-jest.mock('@/components/gameplay/HexMapDisplay', () => {
+jest.mock('@/components/gameplay/HexMapDisplay/HexMapDisplay', () => {
   const ReactActual = jest.requireActual<typeof React>('react');
-  const actual = jest.requireActual('@/components/gameplay/HexMapDisplay');
+  const actual = jest.requireActual(
+    '@/components/gameplay/HexMapDisplay/HexMapDisplay',
+  );
   function CountedHexMapDisplay(props: Record<string, unknown>) {
     mockBoardRenders.count += 1;
     return ReactActual.createElement(actual.HexMapDisplay, props);

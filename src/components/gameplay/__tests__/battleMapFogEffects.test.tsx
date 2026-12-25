@@ -584,7 +584,6 @@ describe('isometric token label under fog', () => {
     const label = formatIsometricSceneTokenLabel({
       token,
       displayPosition: GHOST_HEX,
-      occlusionInfo: undefined,
       foregroundBoost: false,
       combatProjectionValidTarget: undefined,
     });

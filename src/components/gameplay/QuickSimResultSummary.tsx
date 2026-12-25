@@ -18,7 +18,11 @@ import type { IBatchResult } from '@/types/simulation/QuickResolveResultTypes';
 
 import { Button } from '@/components/ui';
 import { buildEncounterQuickSimHref } from '@/lib/encounters/encounterRouteIdentity';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+import {
+  buildBarAriaLabel,
+  buildHeadline,
+} from './QuickSimResultPanel.summary';
 
 // =============================================================================
 // Types
@@ -40,36 +44,6 @@ export interface QuickSimResultSummaryProps {
 }
 
 // =============================================================================
-// Helpers (mirror QuickSimResultPanel — kept local so the summary is
-// importable without dragging the full panel into the bundle.)
-// =============================================================================
-
-function pct(value: number): string {
-  return `${Math.round(value * 100)}%`;
-}
-
-function confidenceLabel(probability: number): 'High' | 'Moderate' | 'Low' {
-  if (probability > 0.8) return 'High';
-  if (probability >= 0.6) return 'Moderate';
-  return 'Low';
-}
-
-function buildHeadline(result: IBatchResult): string {
-  const side = result.mostLikelyOutcome;
-  if (side === 'draw') return 'Most Likely Outcome: Draw';
-  const probability =
-    side === GameSide.Player
-      ? result.winProbability.player
-      : result.winProbability.opponent;
-  const sideName = side === GameSide.Player ? 'Player' : 'Opponent';
-  return `Most Likely Outcome: ${sideName} Victory (${confidenceLabel(probability)})`;
-}
-
-function buildBarAriaLabel(result: IBatchResult): string {
-  return `Win probabilities: Player ${pct(result.winProbability.player)}, Opponent ${pct(result.winProbability.opponent)}, Draw ${pct(result.winProbability.draw)}`;
-}
-
-// =============================================================================
 // Component
 // =============================================================================
 
@@ -85,9 +59,7 @@ export function QuickSimResultSummary({
   runBatchDisabled = false,
   className = '',
 }: QuickSimResultSummaryProps): React.ReactElement {
-  const hasResult = !!result && result.totalRuns > 0;
-
-  if (!hasResult) {
+  if (!result || !(result.totalRuns > 0)) {
     return (
       <div
         className={`border-border-theme bg-surface-deep/30 flex flex-wrap items-center justify-between gap-3 rounded-md border border-dashed px-4 py-3 ${className}`}
@@ -110,11 +82,9 @@ export function QuickSimResultSummary({
     );
   }
 
-  // result is non-null and has runs at this point.
-  const r = result as IBatchResult;
-  const playerWidth = r.winProbability.player * 100;
-  const opponentWidth = r.winProbability.opponent * 100;
-  const drawWidth = r.winProbability.draw * 100;
+  const playerWidth = result.winProbability.player * 100;
+  const opponentWidth = result.winProbability.opponent * 100;
+  const drawWidth = result.winProbability.draw * 100;
 
   return (
     <div
@@ -123,7 +93,7 @@ export function QuickSimResultSummary({
     >
       <div
         role="img"
-        aria-label={buildBarAriaLabel(r)}
+        aria-label={buildBarAriaLabel(result)}
         className="border-border-theme flex h-2.5 w-32 flex-shrink-0 overflow-hidden rounded-full border"
       >
         <div className="bg-blue-600" style={{ width: `${playerWidth}%` }} />
@@ -134,7 +104,7 @@ export function QuickSimResultSummary({
         className="text-text-theme-primary flex-1 truncate text-sm font-semibold"
         data-testid="quick-sim-summary-headline"
       >
-        {buildHeadline(r)}
+        {buildHeadline(result)}
       </span>
       <Link
         href={fullResultsHref}

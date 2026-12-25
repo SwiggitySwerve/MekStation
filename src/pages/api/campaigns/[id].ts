@@ -60,6 +60,7 @@ import {
 import { removesUnitInBattle } from '@/api-routes/campaignUnitsInBattle';
 import { recordFor } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
+import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -80,14 +81,7 @@ import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import {
-  authenticateRequest,
-  expectedScopeForSocket,
-} from '@/lib/multiplayer/server/auth';
-import {
-  getCampaignHostRegistry,
-  type ICampaignHostRegistryEntry,
-} from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { announceForceDetails } from '@/lib/multiplayer/server/campaignNotices';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
@@ -213,34 +207,6 @@ type LiveWriteRefusal = {
   reason: string;
   matchId: string;
 };
-
-/**
- * Who a write to a campaign held by the live co-op host `live` comes from,
- * decided only from the verified bearer. The caller never names its own
- * role: `body.coopSession` is a client-written field and is not read here.
- * The scope is the live session's, taken from the registry entry, so a
- * token minted for another session is refused.
- */
-async function judgeLiveWrite(
-  req: NextApiRequest,
-  live: ICampaignHostRegistryEntry,
-): Promise<
-  | { readonly kind: 'host' }
-  | { readonly kind: 'member'; readonly reason: 'not-live-host' }
-  | { readonly kind: 'unverified'; readonly reason: string }
-> {
-  const auth = await authenticateRequest(
-    // Record writes require a bearer header; the shared verifier also serves
-    // clients that use query tokens, so omit that transport fallback here.
-    Object.create(req, { query: { value: {} } }) as NextApiRequest,
-    undefined,
-    expectedScopeForSocket('campaign', live.matchId),
-  );
-  if (!auth.ok) return { kind: 'unverified', reason: auth.reason };
-  return auth.playerId === live.hostPlayerId
-    ? { kind: 'host' }
-    : { kind: 'member', reason: 'not-live-host' };
-}
 
 /**
  * Answers a live-write refusal: `401` when no usable bearer was presented,

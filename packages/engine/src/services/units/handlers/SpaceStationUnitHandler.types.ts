@@ -23,6 +23,7 @@ import type {
   ITransportBay,
 } from '@/types/unit/CapitalShipInterfaces';
 
+import type { CapitalArmorByArc } from './capitalShipHandlerShared';
 import type { AerospaceUnitCoreFields } from './unitHandlerShared';
 
 /**
@@ -52,14 +53,7 @@ export interface ISpaceStation extends IBaseUnit, AerospaceUnitCoreFields {
   readonly stationType: SpaceStationType;
   readonly armorType: number;
   readonly armor: readonly number[];
-  readonly armorByArc: {
-    readonly nose: number;
-    readonly frontLeftSide: number;
-    readonly frontRightSide: number;
-    readonly aftLeftSide: number;
-    readonly aftRightSide: number;
-    readonly aft: number;
-  };
+  readonly armorByArc: CapitalArmorByArc;
   readonly totalArmorPoints: number;
   readonly dockingCollars: number;
   readonly gravDecks: number;

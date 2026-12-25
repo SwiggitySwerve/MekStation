@@ -7,13 +7,10 @@
 import {
   EngineType,
   getEngineDefinition,
-  getEngineSideTorsoSlots,
   isFusionEngineType,
   type VehicleEngineType,
 } from '../../types/construction/EngineType';
 import { ceilToHalfTon } from '../physical/weightUtils';
-
-export { getEngineSideTorsoSlots };
 
 /**
  * Standard engine weight table - engine weights by rating
@@ -306,33 +303,4 @@ export function getWeightFreeEngineHeatSinks(
   if (engineType === EngineType.FISSION) return 5;
   if (engineType === EngineType.FUEL_CELL) return 1;
   return 0;
-}
-
-/**
- * Check if an engine rating is valid for a tonnage
- *
- * @param rating - Engine rating
- * @param tonnage - Unit tonnage
- * @returns Validation result
- */
-export function validateEngineForTonnage(
-  rating: number,
-  tonnage: number,
-): { isValid: boolean; errors: string[] } {
-  const errors: string[] = [];
-
-  const ratingValidation = validateEngineRating(rating);
-  if (!ratingValidation.isValid) {
-    errors.push(...ratingValidation.errors);
-  }
-
-  const walkMP = calculateWalkMP(rating, tonnage);
-  if (walkMP < 1) {
-    errors.push('Engine rating too low for this tonnage (walk MP < 1)');
-  }
-  if (walkMP > 20) {
-    errors.push('Engine rating too high for this tonnage (walk MP > 20)');
-  }
-
-  return { isValid: errors.length === 0, errors };
 }

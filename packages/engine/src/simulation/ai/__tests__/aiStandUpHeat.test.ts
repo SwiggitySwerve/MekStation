@@ -16,11 +16,7 @@ import type { IAIUnitState } from '../types';
 
 import { makeMediumLaser } from '../../../engine/__tests__/attackSessionFixtures';
 import { withAttackSight } from '../AIAttackSight';
-import {
-  resolveResourceParameters,
-  resolveTierParameters,
-  resolveAdvancedParameters,
-} from '../AITierRegistry';
+import { resolveTierParameters } from '../AITierRegistry';
 import { BotPlayer } from '../BotPlayer';
 import { selectMovementType } from '../BotPlayerMovementDecision';
 import { DEFAULT_BEHAVIOR } from '../types';
@@ -41,8 +37,8 @@ function rolled(changes: Partial<IAIUnitState>): Set<MovementType> {
         capability: { walkMP: 5, runMP: 8, jumpMP: 0 },
         grid: { config: { radius: 5 }, hexes: new Map() },
         enemies: [],
-        advanced: resolveAdvancedParameters(tier),
-        resource: resolveResourceParameters(tier),
+        advanced: tier.advanced,
+        resource: tier.resource,
         random: new SeededRandom(seed),
         heatBudget: 2,
       }),

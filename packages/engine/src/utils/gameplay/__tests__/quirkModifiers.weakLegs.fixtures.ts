@@ -20,7 +20,7 @@ import type {
 } from '../physicalAttacks';
 
 import firebee from '../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Firebee FRB-2E.json';
-import { buildDefaultComponentDamageState } from '../gameSessionAttackResolutionHelpers';
+import { buildDefaultComponentDamageState } from '../componentDamage';
 import {
   advancePhase,
   createGameSession,

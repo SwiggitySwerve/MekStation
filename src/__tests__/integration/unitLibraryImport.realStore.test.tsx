@@ -23,19 +23,17 @@ afterEach(() => {
   localStorage.clear();
 });
 
+const NOT_LOADED =
+  'Your saved designs could not be loaded. Check that MekStation is running, then try again.';
+
 it.each([
   [
     503,
     { error: 'Unit database is unavailable' },
     'Unit database is unavailable',
   ],
-  [
-    200,
-    { error: 'Unit database is unavailable' },
-    'Unit database is unavailable',
-  ],
-  [503, {}, 'Failed to load units'],
-  [200, {}, 'Failed to load units'],
+  [503, {}, NOT_LOADED],
+  [500, { error: 'SQLITE_CORRUPT' }, NOT_LOADED],
 ])(
   'shows the list response error for HTTP %s and leaves loading',
   async (status, body, message) => {
@@ -59,10 +57,16 @@ it('shows the connection failure and leaves loading when the list request reject
     .spyOn(global, 'fetch')
     .mockRejectedValueOnce(new TypeError('Failed to fetch'));
   render(<LibraryPage />);
-  expect(
-    await screen.findByText('Failed to connect to server'),
-  ).toBeInTheDocument();
+  expect(await screen.findByText(NOT_LOADED)).toBeInTheDocument();
   expect(screen.queryByText('Loading custom units...')).not.toBeInTheDocument();
+
+  jest.spyOn(global, 'fetch').mockResolvedValue({
+    ok: true,
+    status: 200,
+    json: async () => ({ units: [] }),
+  } as Response);
+  await userEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+  expect(await screen.findByText('No units yet')).toBeInTheDocument();
 });
 
 it('imports from the mounted library through the real client, refreshes, and hydrates a real persisted vehicle store', async () => {

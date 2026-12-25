@@ -5,7 +5,7 @@ import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
-import { processDailyCosts } from '../dayAdvancement';
+import { processDailyCosts } from '../dailyCostsProcessing';
 import {
   type IDayProcessor,
   type IDayProcessorResult,

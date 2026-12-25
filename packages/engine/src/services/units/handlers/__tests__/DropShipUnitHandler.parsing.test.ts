@@ -132,9 +132,6 @@ describe('DropShipUnitHandler', () => {
     });
 
     it('should parse transport bays', () => {
-      // Note: Bay names containing 'ba' will match BATTLE_ARMOR due to parser order
-      // 'cargobay' contains 'ba' so it matches BATTLE_ARMOR, not CARGO
-      // Using 'cargo:' format avoids this issue
       const doc = createMockBlkDocument({
         transporters: ['mechbay:12', 'cargo:75.5:1'],
       });
@@ -155,9 +152,6 @@ describe('DropShipUnitHandler', () => {
     });
 
     it('should parse various bay types', () => {
-      // Note: Bay type parsing uses substring matching, which can cause issues:
-      // - Any bay name containing 'ba' matches BATTLE_ARMOR before CARGO
-      // - Using format without 'bay' suffix avoids this (e.g., 'cargo:' not 'cargobay:')
       const doc = createMockBlkDocument({
         transporters: [
           'mech:4',
@@ -178,6 +172,32 @@ describe('DropShipUnitHandler', () => {
       expect(types).toContain(BayType.INFANTRY);
       expect(types).toContain(BayType.BATTLE_ARMOR);
       expect(types).toContain(BayType.CARGO);
+    });
+
+    // Every transporter name MegaMek's BLKFile.java reads that BayType can name.
+    it.each([
+      ['mekbay:4.0:2', BayType.MECH],
+      ['mechbay:4.0:2', BayType.MECH],
+      ['lightvehiclebay:4.0:2', BayType.VEHICLE],
+      ['heavyvehiclebay:4.0:2', BayType.VEHICLE],
+      ['infantrybay:4.0:2', BayType.INFANTRY],
+      ['troopspace:12.0', BayType.INFANTRY],
+      ['battlearmorbay:4.0:2', BayType.BATTLE_ARMOR],
+      ['asfbay:2.0:2', BayType.FIGHTER],
+      ['artsasfbay:2.0:2', BayType.FIGHTER],
+      ['smallcraftbay:2.0:2', BayType.SMALL_CRAFT],
+      ['cargobay:74.5:2', BayType.CARGO],
+      ['liquidcargobay:74.5:2', BayType.LIQUID_CARGO],
+      ['livestockcargobay:74.5:2', BayType.LIVESTOCK],
+      ['protomekbay:5.0:1', BayType.CARGO],
+    ])('reads the DropShip transporter %s as %s', (line, type) => {
+      const result = handler.parse(
+        createMockBlkDocument({ transporters: [line] }),
+      );
+
+      expect(result.data?.unit?.transportBays.map((b) => b.type)).toEqual([
+        type,
+      ]);
     });
 
     it('should parse equipment with arcs', () => {

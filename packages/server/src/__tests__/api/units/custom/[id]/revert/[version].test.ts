@@ -95,6 +95,21 @@ describe('POST /api/units/custom/:id/revert/:version', () => {
     );
   });
 
+  it.each(['2abc', '2.9', '1e3', ' 2'])(
+    'refuses the malformed version %j without reverting',
+    async (version) => {
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'POST',
+        query: { id: 'unit-1', version },
+      });
+
+      await handler(req, res);
+
+      expect(res._getStatusCode()).toBe(400);
+      expect(mockRevert).not.toHaveBeenCalled();
+    },
+  );
+
   it('should return 400 for version 0', async () => {
     const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
       method: 'POST',

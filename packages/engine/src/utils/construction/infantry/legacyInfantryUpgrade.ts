@@ -19,7 +19,6 @@ import {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 
-import { getInfantryKitDivisor } from './infantryBVAdapter';
 import {
   mapFieldGunAssignmentsFromInstallations,
   resolveEffectiveInfantryMotion,
@@ -40,7 +39,10 @@ import {
   mapSourceSpecialization,
   sourceBeastMount,
 } from './libraryMappingHelpers';
-import { resolveInfantryArmorFlags } from './nativeArmorKits';
+import {
+  getInfantryKitDivisor,
+  resolveInfantryArmorFlags,
+} from './nativeArmorKits';
 
 const PHASE2_KEYS = [
   'motiveDeclaration',

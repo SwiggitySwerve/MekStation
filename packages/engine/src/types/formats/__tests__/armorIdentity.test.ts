@@ -1,5 +1,5 @@
 import { encodeBlkArmorType } from '@/services/conversion/BlkArmorCodes';
-import { ARMOR_CODES as CAPITAL_ARMOR_CODES } from '@/services/units/unitLoaderService/capitalShipView';
+import { ARMOR_CODES as CAPITAL_ARMOR_CODES } from '@/services/units/unitLoaderService/capitalShipConstructionSource';
 import {
   mapArmorType as loaderMap,
   resolveArmorType as loaderResolve,

@@ -44,31 +44,31 @@ function unitAfter(state: IGameState, ...events: IGameEvent[]) {
 
 function recoveryEvents(passed: boolean): IGameEvent[] {
   return [
-    createPSRTriggeredEvent(
-      CONTEXT.gameId,
-      1,
-      CONTEXT.turn,
-      GamePhase.Movement,
-      UNIT_ID,
-      'Break free of swamp',
-      1,
-      PSRTrigger.SwampUnstuck,
-      5,
-      PSRTrigger.SwampUnstuck,
-    ),
-    createPSRResolvedEvent(
-      CONTEXT.gameId,
-      2,
-      CONTEXT.turn,
-      GamePhase.Movement,
-      UNIT_ID,
-      6,
-      passed ? 9 : 4,
-      1,
+    createPSRTriggeredEvent({
+      gameId: CONTEXT.gameId,
+      sequence: 1,
+      turn: CONTEXT.turn,
+      phase: GamePhase.Movement,
+      unitId: UNIT_ID,
+      reason: 'Break free of swamp',
+      additionalModifier: 1,
+      triggerSource: PSRTrigger.SwampUnstuck,
+      basePilotingSkill: 5,
+      reasonCode: PSRTrigger.SwampUnstuck,
+    }),
+    createPSRResolvedEvent({
+      gameId: CONTEXT.gameId,
+      sequence: 2,
+      turn: CONTEXT.turn,
+      phase: GamePhase.Movement,
+      unitId: UNIT_ID,
+      targetNumber: 6,
+      roll: passed ? 9 : 4,
+      modifiers: 1,
       passed,
-      'Break free of swamp',
-      PSRTrigger.SwampUnstuck,
-    ),
+      reason: 'Break free of swamp',
+      reasonCode: PSRTrigger.SwampUnstuck,
+    }),
   ];
 }
 
@@ -138,19 +138,19 @@ describe('C6b reducer stuck lifecycle', () => {
   it('T-R3: passing any other PSR does not free a stuck unit', () => {
     const unit = unitAfter(
       stuckState({ canUnstickByJumping: true }),
-      createPSRResolvedEvent(
-        CONTEXT.gameId,
-        1,
-        CONTEXT.turn,
-        GamePhase.Movement,
-        UNIT_ID,
-        6,
-        9,
-        0,
-        true,
-        'Standing up',
-        PSRTrigger.StandingUp,
-      ),
+      createPSRResolvedEvent({
+        gameId: CONTEXT.gameId,
+        sequence: 1,
+        turn: CONTEXT.turn,
+        phase: GamePhase.Movement,
+        unitId: UNIT_ID,
+        targetNumber: 6,
+        roll: 9,
+        modifiers: 0,
+        passed: true,
+        reason: 'Standing up',
+        reasonCode: PSRTrigger.StandingUp,
+      }),
     );
     expect(unit).toMatchObject({ isStuck: true, canUnstickByJumping: true });
   });

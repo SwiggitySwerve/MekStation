@@ -55,7 +55,7 @@ describe('BattleMechRules', () => {
   describe('BATTLEMECH_RULES array', () => {
     it('registers each BattleMech rule once', () => {
       expect(BATTLEMECH_RULES.map((rule) => rule.id).sort()).toEqual(
-        [1, 2, 7, 9, 11, 12, 13, 14, 15, 16, 17].map(
+        [1, 2, 7, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19].map(
           (number) => `VAL-BM-${String(number).padStart(3, '0')}`,
         ),
       );

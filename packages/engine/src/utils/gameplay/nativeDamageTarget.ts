@@ -3,8 +3,8 @@ import type { IUnitGameState } from '@/types/gameplay';
 import { groundedDropshipTarget } from './aerospace/groundedDropshipTarget';
 import { swarmHostId } from './battlearmor/swarm';
 import { isRepresentedAerospaceAirborne } from './combatAirborne';
-import { isDropShipUnit } from './lineOfSight.terrain';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
+import { isDropShipUnit } from './unitFootprint';
 
 /**
  * Validate native damage inputs before a shot can spend ammunition or dice.

@@ -7,6 +7,7 @@ import type {
 } from '@/types/force';
 
 import { ForcePosition } from '@/types/force';
+import { loadJson } from '@/utils/loadJson';
 
 import type {
   AssignmentResponse,
@@ -18,21 +19,11 @@ import type {
   ValidateForceResponse,
 } from './useForceStore.types';
 
-import {
-  readJson,
-  runLoadingStoreAction,
-  type LoadingStorePatch,
-} from './utils/apiStoreActions';
+import { readJson, runLoadingStoreAction } from './utils/apiStoreActions';
 import { createChangeOverlap } from './utils/changeOverlap';
 
 type ForceSet = Parameters<StateCreator<ForceStore>>[0];
 type ForceGet = Parameters<StateCreator<ForceStore>>[1];
-
-type ForceActionSet = (patch: LoadingStorePatch) => void;
-
-function loadingSetter(set: ForceSet): ForceActionSet {
-  return (patch) => set(patch);
-}
 
 const { sendChange, startList } = createChangeOverlap();
 
@@ -42,14 +33,13 @@ function loadForcesAction(
 ): ForceStore['loadForces'] {
   return async () => {
     await runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const isStale = startList();
-        const response = await fetch('/api/forces');
-        if (!response.ok) {
-          throw new Error('Failed to load forces');
-        }
-        const data = await readJson<ListForcesResponse>(response);
+        const data = await loadJson<ListForcesResponse>(
+          'The forces could not be loaded',
+          '/api/forces',
+        );
         // The list may have been read before a change that finished meanwhile.
         if (isStale()) return get().loadForces();
         set({ forces: data.forces, isLoading: false });
@@ -65,7 +55,7 @@ function createForceAction(
 ): ForceStore['createForce'] {
   return async (request: ICreateForceRequest) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const response = await fetch('/api/forces', {
           method: 'POST',
@@ -100,7 +90,7 @@ function changeForces<T extends { success: boolean; error?: string }>(
   errorMessage: string,
 ): Promise<boolean> {
   return runLoadingStoreAction(
-    loadingSetter(set),
+    set,
     async () => {
       const { data, overlapped } = await sendChange(async () =>
         readJson<T>(await request()),
@@ -152,7 +142,7 @@ function deleteForceAction(
 ): ForceStore['deleteForce'] {
   return async (id: string) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const response = await fetch(`/api/forces/${id}`, { method: 'DELETE' });
         const data = await readJson<DeleteForceResponse>(response);
@@ -332,7 +322,7 @@ function cloneForceAction(
 ): ForceStore['cloneForce'] {
   return async (id: string, newName: string) =>
     runLoadingStoreAction(
-      loadingSetter(set),
+      set,
       async () => {
         const response = await fetch(`/api/forces/${id}/clone`, {
           method: 'POST',

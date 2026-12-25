@@ -59,44 +59,6 @@ interface IPrepareAttackContextInput {
   readonly optionalRules?: readonly string[];
 }
 
-type PrepareAttackContextArgs =
-  | [input: IPrepareAttackContextInput]
-  | [
-      attackerId: string,
-      weaponIds: readonly string[],
-      targetId: string,
-      gameState: IGameState,
-      grid: IHexGrid,
-      pilotSpasByUnitId?: Readonly<Record<string, readonly string[]>>,
-      optionalRules?: readonly string[],
-    ];
-
-function normalizePrepareAttackContextInput(
-  args: PrepareAttackContextArgs,
-): IPrepareAttackContextInput {
-  if (args.length === 1) {
-    return args[0];
-  }
-  const [
-    attackerId,
-    weaponIds,
-    targetId,
-    gameState,
-    grid,
-    pilotSpasByUnitId,
-    optionalRules,
-  ] = args;
-  return {
-    attackerId,
-    weaponIds,
-    targetId,
-    gameState,
-    grid,
-    pilotSpasByUnitId,
-    optionalRules,
-  };
-}
-
 /**
  * Derive an `IAttackPreResolution` for an attack declared from
  * `attackerId` against `targetId` carrying `weaponIds`.
@@ -108,23 +70,23 @@ function normalizePrepareAttackContextInput(
  * SHOULD pass a single-element `weaponIds` array (it loops externally
  * and emits one AttackDeclared per weapon).
  *
- * @param attackerId - Unit ID declaring the attack.
- * @param weaponIds  - Weapon slot IDs in the declaration. May be empty
+ * @param input.attackerId - Unit ID declaring the attack.
+ * @param input.weaponIds  - Weapon slot IDs in the declaration. May be empty
  *                     (returns `{ kind: 'direct' }`).
- * @param targetId   - Target unit ID. Target hex is read from
+ * @param input.targetId   - Target unit ID. Target hex is read from
  *                     `gameState.units[targetId].position`. When the
  *                     target unit is absent, returns
  *                     `{ kind: 'direct' }` (no indirect can be derived
  *                     without a target hex).
- * @param gameState  - Current game state snapshot.
- * @param grid       - Active hex grid used by LOS / spotter election.
+ * @param input.gameState  - Current game state snapshot.
+ * @param input.grid       - Active hex grid used by LOS / spotter election.
  *
  * @returns Discriminated union — `{ kind: 'direct' }` or
  *          `{ kind: 'indirect', resolution }`. The returned object is
  *          a fresh value; the function does not mutate inputs.
  */
 export function prepareAttackContext(
-  ...args: PrepareAttackContextArgs
+  input: IPrepareAttackContextInput,
 ): IAttackPreResolution {
   const {
     attackerId,
@@ -137,7 +99,7 @@ export function prepareAttackContext(
     grid,
     pilotSpasByUnitId,
     optionalRules,
-  } = normalizePrepareAttackContextInput(args);
+  } = input;
   const targetUnit = gameState.units[targetId];
   if (!targetUnit) {
     // No target hex available — cannot compute indirect resolution.

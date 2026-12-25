@@ -31,6 +31,7 @@ import {
   missileHitModifier,
   missileShotContext,
 } from '@/utils/gameplay/missileGuidance';
+import { calculateMovementHeat } from '@/utils/gameplay/movement';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks';
 import { lightUpOrderId } from '@/utils/gameplay/searchlights';
 import { armShields } from '@/utils/gameplay/shields';
@@ -46,8 +47,6 @@ import { entryAt } from '@/utils/indexed';
 
 import type { IAttackEvent } from './AIPlayerEvents';
 import type { IAIUnitState, IWeapon } from './types';
-
-import { computeMovementHeat } from './BotPlayerRetreatSignals';
 
 export type GearOrder =
   | {
@@ -83,7 +82,7 @@ function heatAtTurnEnd({ attack, shooter }: IGearSituation): number {
     }, 0);
   return (
     shooter.heat +
-    computeMovementHeat(shooter.movementType, shooter.hexesMoved) +
+    calculateMovementHeat(shooter.movementType, shooter.hexesMoved) +
     (shooter.standUpHeatThisTurn ?? 0) +
     fired -
     (shooter.heatDissipation ?? 0)

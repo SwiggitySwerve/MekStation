@@ -13,6 +13,7 @@ import {
   type IUnitOperationResult,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
+import { loadJson, readJson, sendRequest } from '@/utils/loadJson';
 
 import type { IFullUnit } from './CanonicalUnitService';
 
@@ -138,13 +139,10 @@ export class CustomUnitApiService implements ICustomUnitApiService {
    * List all custom units
    */
   list = async (): Promise<readonly ICustomUnitIndexEntry[]> => {
-    const response = await fetch(`${API_BASE}/custom`);
-
-    if (!response.ok) {
-      throw new Error(`Failed to list units: ${response.statusText}`);
-    }
-
-    const data = (await response.json()) as IUnitListResponse;
+    const data = await loadJson<IUnitListResponse>(
+      'Your saved designs could not be loaded',
+      `${API_BASE}/custom`,
+    );
     return data.units;
   };
 
@@ -152,7 +150,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
    * Get a custom unit by ID
    */
   getById = async (id: string): Promise<IFullUnit | null> => {
-    const response = await fetch(
+    const failed = 'The saved design could not be loaded';
+    const response = await sendRequest(
+      failed,
       `${API_BASE}/custom/${encodeURIComponent(id)}`,
     );
 
@@ -160,11 +160,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
       return null;
     }
 
-    if (!response.ok) {
-      throw new Error(`Failed to get unit: ${response.statusText}`);
-    }
-
-    const data = parseCustomUnitDetailsResponse(await response.json());
+    const data = parseCustomUnitDetailsResponse(
+      await readJson(failed, response),
+    );
     if (data.id !== id) {
       throw new Error(
         'The library returned a different saved design. Reload the page and try again.',
@@ -330,15 +328,16 @@ export class CustomUnitApiService implements ICustomUnitApiService {
   getVersionHistory = async (
     id: string,
   ): Promise<readonly IVersionMetadata[]> => {
-    const response = await fetch(
+    const failed = 'The saved versions could not be loaded';
+    const response = await sendRequest(
+      failed,
       `${API_BASE}/custom/${encodeURIComponent(id)}/versions`,
     );
 
-    if (!response.ok) {
-      throw new Error(`Failed to get version history: ${response.statusText}`);
-    }
-
-    const data = (await response.json()) as { versions: IVersionMetadata[] };
+    const data = await readJson<{ versions: IVersionMetadata[] }>(
+      failed,
+      response,
+    );
     return data.versions;
   };
 
@@ -349,7 +348,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     id: string,
     version: number,
   ): Promise<IVersionWithData | null> => {
-    const response = await fetch(
+    const failed = 'The saved version could not be loaded';
+    const response = await sendRequest(
+      failed,
       `${API_BASE}/custom/${encodeURIComponent(id)}/versions/${version}`,
     );
 
@@ -357,17 +358,13 @@ export class CustomUnitApiService implements ICustomUnitApiService {
       return null;
     }
 
-    if (!response.ok) {
-      throw new Error(`Failed to get version: ${response.statusText}`);
-    }
-
-    const data = (await response.json()) as {
+    const data = await readJson<{
       version: number;
       savedAt: string;
       notes: string | null;
       revertSource: number | null;
       parsedData: IFullUnit;
-    };
+    }>(failed, response);
 
     return {
       version: data.version,
@@ -431,7 +428,9 @@ export class CustomUnitApiService implements ICustomUnitApiService {
    * Export a unit as JSON envelope
    */
   exportUnit = async (id: string): Promise<ISerializedUnitEnvelope | null> => {
-    const response = await fetch(
+    const failed = 'The design could not be exported';
+    const response = await sendRequest(
+      failed,
       `${API_BASE}/custom/${encodeURIComponent(id)}/export`,
     );
 
@@ -439,11 +438,7 @@ export class CustomUnitApiService implements ICustomUnitApiService {
       return null;
     }
 
-    if (!response.ok) {
-      throw new Error(`Failed to export unit: ${response.statusText}`);
-    }
-
-    return response.json() as Promise<ISerializedUnitEnvelope>;
+    return readJson<ISerializedUnitEnvelope>(failed, response);
   };
 
   /**

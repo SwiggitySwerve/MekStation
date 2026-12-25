@@ -28,6 +28,7 @@ import {
 } from '@/utils/construction/contractBVUnitAdapter';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
+import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { weaponFirepowerFromWeapons } from '@/utils/gameplay/crippledUnit';
 
 import type { IAdaptedUnit, IAdaptUnitOptions } from '../types';
@@ -40,7 +41,6 @@ import { unitHeightFromUnitData } from './CompendiumAdapter.movementHeight';
 import {
   battleWeapons,
   extractWeapons,
-  ammoFromWeapons,
   ammoConstructionFromState,
   aerospaceMountArc,
 } from './CompendiumAdapter.weapons';

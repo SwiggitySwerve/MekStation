@@ -38,13 +38,6 @@ import suspensionTable from './suspension.json';
 // Maximum engine rating for combat vehicles (TechManual rule)
 const VEHICLE_MAX_ENGINE_RATING = 400;
 
-/**
- * Non-fusion engines for engine classification and motion restrictions; the
- * table is owned by EngineType. Power-amplifier requirements are decided
- * separately by requiresPowerAmplifiers; fission is exempt there.
- */
-export { NON_FUSION_ENGINE_TYPES } from '@/types/construction/EngineType';
-
 /** One row of `suspension.json`. */
 interface SuspensionRule {
   tiers: number[][];

@@ -42,10 +42,7 @@ import {
 } from './toHit';
 import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
-import {
-  calculateEnhancedImagingTerrainModifier,
-  filterTargetTerrainModifierForTarget,
-} from './toHit/environmentModifiers';
+import { calculateEnhancedImagingTerrainModifier } from './toHit/environmentModifiers';
 import { probeWoodsRelief } from './toHit/probeRelief';
 import { applySemiGuidedTag } from './toHit/semiGuidedTagModifiers';
 import { sessionCombatState } from './unitRosterTypes';
@@ -259,17 +256,9 @@ function addTerrainModifiers(
     ...interveningTerrainModifiers(context.interveningTerrainEffects),
   );
 
-  const effectiveTargetTerrainModifier = filterTargetTerrainModifierForTarget(
-    context.targetTerrainModifier,
-    targetUnit,
-  );
-  if (effectiveTargetTerrainModifier) {
-    modifiers.push({
-      name: effectiveTargetTerrainModifier.name,
-      value: effectiveTargetTerrainModifier.value,
-      source: effectiveTargetTerrainModifier.source,
-      description: effectiveTargetTerrainModifier.description,
-    });
+  if (context.targetTerrainModifier) {
+    const { name, value, source, description } = context.targetTerrainModifier;
+    modifiers.push({ name, value, source, description });
   }
 
   const imagingModifier = calculateEnhancedImagingTerrainModifier({

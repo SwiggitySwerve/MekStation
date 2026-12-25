@@ -17,6 +17,8 @@ import {
 } from '@/lib/quick-game/quickGameScenarios';
 import { TerrainPreset } from '@/types/encounter';
 import {
+  MAX_BATTLE_RADIUS,
+  MAX_BATTLE_TURN_LIMIT,
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
@@ -124,13 +126,13 @@ export function objectiveLabel(mission: SoloOperation['mission']): string {
 export function radiusError(text: string): string | undefined {
   return battleRadiusSchema.safeParse(Number(text)).success && text.trim()
     ? undefined
-    : 'Enter a whole number of hexes from 1 to 50.';
+    : `Enter a whole number of hexes from 1 to ${MAX_BATTLE_RADIUS}.`;
 }
 
 export function turnLimitError(text: string): string | undefined {
   return battleTurnLimitSchema(1).safeParse(Number(text)).success && text.trim()
     ? undefined
-    : 'Enter a whole number of turns from 1 to 200.';
+    : `Enter a whole number of turns from 1 to ${MAX_BATTLE_TURN_LIMIT}.`;
 }
 
 /**

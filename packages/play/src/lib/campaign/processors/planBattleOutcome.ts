@@ -24,7 +24,7 @@ import type {
 import type { IPilotBattleRecord } from '@/types/pilot';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { plural } from '@/utils/formatting/plural';
 
 import type { IContractFulfilledEvent } from '../contractFulfillmentBus';

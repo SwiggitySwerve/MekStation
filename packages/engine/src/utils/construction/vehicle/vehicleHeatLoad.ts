@@ -1,11 +1,13 @@
+import { EngineType } from '@/types/construction';
 /**
  * The one heat-neutral load of a vehicle. The combat/editor mounted-weight owner
  * and the support-vehicle payload both call it, so insulator, capacitor and
  * miscellaneous heat cannot drift apart between the two paths.
  */
-import type { VehicleEngineType } from '@/types/construction/EngineType';
-
-import { EngineType } from '@/types/construction';
+import {
+  NON_FUSION_ENGINE_TYPES,
+  type VehicleEngineType,
+} from '@/types/construction/EngineType';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 
 import {
@@ -13,7 +15,6 @@ import {
   linkLaserInsulatorWeapons,
   linkPPCCapacitorWeapons,
 } from '../equipmentBV/weaponLinks';
-import { NON_FUSION_ENGINE_TYPES } from './engine';
 
 /** Native MiscType.getHeat(), not weapon heat metadata. 48fcb2f6:1423-1441. */
 const MISC_HEAT = new Map([

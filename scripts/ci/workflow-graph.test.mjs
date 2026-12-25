@@ -82,8 +82,10 @@ const DRAFT_HELD = {
     "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'build-test':
     "needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true'",
+  'build-test-mac':
+    "needs.detect-changes.outputs.pr-mac == 'true' && needs.detect-changes.outputs.ready == 'true'",
   'build-test-mac-retry':
-    "!cancelled() && needs.detect-changes.outputs.pr-desktop == 'true' && needs.detect-changes.outputs.ready == 'true' && (needs.build-test.result == 'cancelled' || needs.build-test.result == 'abandoned')",
+    "!cancelled() && needs.detect-changes.outputs.pr-mac == 'true' && needs.detect-changes.outputs.ready == 'true' && (needs.build-test-mac.result == 'cancelled' || needs.build-test-mac.result == 'abandoned')",
 };
 
 test('drafts hold every test and build job until ready; the ready transition runs the full set', () => {
@@ -468,7 +470,8 @@ test('a draft never passes under the required name; a ready run needs the held j
     'e2e',
     'simulation-checks',
   ];
-  const held = [...tested, 'web-build', 'build-test'];
+  const packs = ['web-build', 'build-test', 'build-test-mac'];
+  const held = [...tested, ...packs];
   const draft = {
     engine: 'true',
     server: 'true',
@@ -477,11 +480,12 @@ test('a draft never passes under the required name; a ready run needs the held j
     browser: 'true',
     simulation: 'true',
     'pr-desktop': 'true',
+    'pr-mac': 'true',
     ready: 'false',
     tests: 'true',
   };
   const readyPr = { ...draft, ready: 'true' };
-  const push = { ...readyPr, 'pr-desktop': 'false' };
+  const push = { ...readyPr, 'pr-desktop': 'false', 'pr-mac': 'false' };
   // Draft: red under the required name, or under no name, whether its held
   // jobs skipped or everything passed. Its own name is green: it says what the
   // draft proved, and branch protection does not know it.
@@ -505,13 +509,12 @@ test('a draft never passes under the required name; a ready run needs the held j
   for (const id of held)
     assert.throws(() => run(readyPr, [id]), new RegExp(`${id}=skipped`));
   // Push to main: only Web Build and the win/mac packs skip (Desktop Packs).
-  assert.doesNotThrow(() => run(push, ['web-build', 'build-test']));
+  assert.doesNotThrow(() => run(push, packs));
   for (const id of tested)
     assert.throws(() => run(push, [id]), new RegExp(`${id}=skipped`));
   // A push that repeats a finished pull request run turns `tests` off: the test
   // jobs may skip, Static Checks and Detect Changes may not.
   const repeat = { ...push, tests: 'false' };
-  const packs = ['web-build', 'build-test'];
   assert.equal(run(repeat, [...tested, ...packs]), false);
   for (const id of ['detect-changes', 'static-checks'])
     assert.throws(

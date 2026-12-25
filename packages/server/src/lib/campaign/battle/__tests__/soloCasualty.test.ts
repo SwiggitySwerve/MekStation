@@ -19,7 +19,7 @@ import {
 } from '@/lib/campaign/authority/soloAuthority';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { GameEventType, GameSide } from '@/types/gameplay';

@@ -6,7 +6,7 @@
  * BattleMech-specific constraints from the TechManual.
  *
  * This file holds VAL-BM-001, 002, 007 and 009 and lists them with VAL-BM-011
- * to 017 from the sibling files.
+ * to 019 from the sibling files.
  */
 
 import {
@@ -35,7 +35,9 @@ import {
 } from '../ruleResults';
 import { BattleMechAmmoTechLevel } from './BattleMechAmmoTechLevel';
 import { BattleMechArmorLimits } from './BattleMechArmorLimits';
+import { BattleMechC3Network } from './BattleMechC3Network';
 import { BattleMechIntroductionYear } from './BattleMechIntroductionYear';
+import { BattleMechMyomer } from './BattleMechMyomer';
 import {
   BattleMechCenterTorsoRoom,
   BattleMechLAMLimits,
@@ -246,4 +248,6 @@ export const BATTLEMECH_RULES: readonly IUnitValidationRuleDefinition[] = [
   BattleMechLegGear,
   BattleMechSuperheavyGyro,
   BattleMechCenterTorsoRoom,
+  BattleMechMyomer,
+  BattleMechC3Network,
 ];

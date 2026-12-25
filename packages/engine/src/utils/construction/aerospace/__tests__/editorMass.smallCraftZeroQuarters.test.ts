@@ -19,7 +19,10 @@ import { BayType } from '@/types/unit/CapitalShipInterfaces';
 import { loadMapAndRoundTripCatalogAerospace } from '@/utils/construction/aerospace/__tests__/editorMass.smallCraftZeroQuarters.test-helpers';
 
 import { computeAerospaceEditorMass } from '../editorMass';
-import { mapAerospaceTransporterBays } from '../editorMassMappings';
+import {
+  baysMatchRawTransporters,
+  mapAerospaceTransporterBays,
+} from '../editorMassMappings';
 
 describe('Small Craft zero-quarters live editor mass parity', () => {
   it('computes exact pinned-Java terms on Escape Pod through load -> map -> serialize -> JSON -> reopen', async () => {
@@ -264,5 +267,24 @@ describe('Small Craft zero-quarters live editor mass parity', () => {
       expect(editedBay.terms?.getWeightCarryingSpace).toBeUndefined();
       expect(editedBay.terms?.getWeightQuarters).toBe(0);
     }
+  });
+
+  it('reads a Mek bay back under the name the exporter writes', () => {
+    expect(
+      mapAerospaceTransporterBays(['mekbay:1.0:1:1::-1:0']).map((b) => b.type),
+    ).toEqual([BayType.MECH]);
+  });
+
+  it.each([
+    'mekbay:1.0:1:1::-1:0',
+    'liquidcargobay:1.0:1:1::-1:0',
+    'livestockcargobay:1.0:1:1::-1:0',
+  ])('takes %s saved as cargo by an older version as unedited', (line) => {
+    const lines = [line];
+    const saved = { type: BayType.CARGO, capacity: 1, doors: 1, bayNumber: 1 };
+    expect(baysMatchRawTransporters([saved], lines)).toBe(true);
+    expect(baysMatchRawTransporters([{ ...saved, capacity: 2 }], lines)).toBe(
+      false,
+    );
   });
 });

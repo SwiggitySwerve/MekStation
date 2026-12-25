@@ -168,52 +168,28 @@ export function createHostIntentRouter(
       switch (translation.command.kind) {
         case 'concede':
           adapter.concede(translation.command.side);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'advancePhase':
           adapter.advancePhase(translation.command.phase);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'stand':
           adapter.stand(translation.command.unitId);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'goProne':
           adapter.goProne(translation.command.unitId);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'changeAltitude':
           adapter.changeAltitude(
             translation.command.unitId,
             translation.command.direction,
           );
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'activateMovementEnhancement':
           adapter.activateMovementEnhancement(
             translation.command.unitId,
             translation.command.enhancement,
           );
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         case 'applyMovement': {
           if (!adapter.applyMovement) {
             const detail = 'Host movement command authority is unavailable';
@@ -228,13 +204,14 @@ export function createHostIntentRouter(
             };
           }
           adapter.applyMovement(translation.command);
-          return {
-            outcome: 'applied',
-            events: [],
-            command: translation.command,
-          };
+          break;
         }
       }
+      return {
+        outcome: 'applied',
+        events: [],
+        command: translation.command,
+      };
     }
     adapter.broadcastRejection({
       reason: translation.reason,

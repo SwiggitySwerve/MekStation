@@ -40,7 +40,7 @@ describe('campaign save reducer', () => {
   it('keeps later edits pending and does not mutate its input', () => {
     const saving = reduce(
       { type: 'edited', liveCampaignId: campaign.id },
-      { type: 'operation-started', operation: 'save' },
+      { type: 'operation-started' },
       { type: 'edited', liveCampaignId: campaign.id },
     );
     Object.freeze(saving);
@@ -170,7 +170,7 @@ describe('campaign save reducer', () => {
   it('updates co-op rollback evidence without replacing the held campaign id or status', () => {
     const current = reduce(
       { type: 'edited', liveCampaignId: 'held-campaign' },
-      { type: 'operation-started', operation: 'save' },
+      { type: 'operation-started' },
     );
     expect(
       reduceCampaignSaveState(current, {

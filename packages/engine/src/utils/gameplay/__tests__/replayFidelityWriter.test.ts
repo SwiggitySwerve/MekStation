@@ -30,7 +30,7 @@ describe('producer-rules version contract', () => {
     };
     expect(RECORDED_BATTLE_RELEASE.writer).toBe(3);
     for (const event of [
-      createGameCreatedEvent('stamp-test', config, []),
+      createGameCreatedEvent({ gameId: 'stamp-test', config, units: [] }),
       createGameCreatedEvent({ gameId: 'stamp-test', config, units: [] }),
     ])
       expect(event.payload).toHaveProperty('replayFidelityVersion', 3);

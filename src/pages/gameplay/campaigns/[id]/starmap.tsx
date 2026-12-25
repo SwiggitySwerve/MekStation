@@ -72,7 +72,13 @@ export default function CampaignStarmapPage(): React.ReactElement {
       }}
     >
       {typeof map === 'string' ? (
-        <Notice action={<Button onClick={retry}>Retry</Button>}>
+        <Notice
+          action={
+            <Button variant="primary" onClick={retry}>
+              Try Again
+            </Button>
+          }
+        >
           The star map could not be loaded. Check the connection and try again.
         </Notice>
       ) : (

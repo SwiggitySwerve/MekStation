@@ -31,108 +31,89 @@ interface MutationResult {
   readonly error?: string;
 }
 
-function sendBadRequest(res: NextApiResponse, error: string): false {
-  res.status(400).json({ error });
-  return false;
-}
+/** A field's write, why its value is refused, or null when it was not sent. */
+type FieldStep = (() => Promise<MutationResult>) | string | null;
 
-function sendMutationResult(
-  res: NextApiResponse,
-  result: MutationResult,
-): boolean {
-  if (result.success) return true;
-  res.status(400).json({ error: result.error });
-  return false;
-}
-
-async function updateLabelField(
+function labelStep(
   body: UpdateShareLinkBody,
   service: ShareLinkService,
   id: string,
-  res: NextApiResponse,
-): Promise<boolean> {
-  if (body.label === undefined) return true;
-  if (body.label !== null && typeof body.label !== 'string') {
-    return sendBadRequest(res, 'label must be a string or null');
+): FieldStep {
+  const { label } = body;
+  if (label === undefined) return null;
+  if (label !== null && typeof label !== 'string') {
+    return 'label must be a string or null';
   }
-  const result = await service.updateLabel(
-    id,
-    body.label === null ? null : body.label.trim() || null,
-  );
-  return sendMutationResult(res, result);
+  return () =>
+    service.updateLabel(id, label === null ? null : label.trim() || null);
 }
 
-async function updateExpiryField(
+function expiryStep(
   body: UpdateShareLinkBody,
   service: ShareLinkService,
   id: string,
-  res: NextApiResponse,
-): Promise<boolean> {
-  if (body.expiresAt === undefined) return true;
+): FieldStep {
+  if (body.expiresAt === undefined) return null;
   if (body.expiresAt !== null && typeof body.expiresAt !== 'string') {
-    return sendBadRequest(res, 'expiresAt must be a string or null');
+    return 'expiresAt must be a string or null';
   }
   let expiresAt: string | null;
   try {
     expiresAt = normalizeVaultExpiry(body.expiresAt);
   } catch {
-    return sendBadRequest(res, 'expiresAt must be a valid ISO date');
+    return 'expiresAt must be a valid ISO date';
   }
-  const result = await service.updateExpiry(id, expiresAt);
-  return sendMutationResult(res, result);
+  return () => service.updateExpiry(id, expiresAt);
 }
 
-async function updateMaxUsesField(
+function maxUsesStep(
   body: UpdateShareLinkBody,
   service: ShareLinkService,
   id: string,
-  res: NextApiResponse,
-): Promise<boolean> {
-  if (body.maxUses === undefined) return true;
-  if (
-    body.maxUses !== null &&
-    (typeof body.maxUses !== 'number' || body.maxUses < 1)
-  ) {
-    return sendBadRequest(res, 'maxUses must be a positive number or null');
+): FieldStep {
+  const { maxUses } = body;
+  if (maxUses === undefined) return null;
+  if (maxUses !== null && (typeof maxUses !== 'number' || maxUses < 1)) {
+    return 'maxUses must be a positive number or null';
   }
-  const result = await service.updateMaxUses(
-    id,
-    body.maxUses === null ? null : Math.floor(body.maxUses),
-  );
-  return sendMutationResult(res, result);
+  return () =>
+    service.updateMaxUses(id, maxUses === null ? null : Math.floor(maxUses));
 }
 
-async function updateActiveField(
+function activeStep(
   body: UpdateShareLinkBody,
   service: ShareLinkService,
   id: string,
-  res: NextApiResponse,
-): Promise<boolean> {
-  if (body.isActive === undefined) return true;
-  if (typeof body.isActive !== 'boolean') {
-    return sendBadRequest(res, 'isActive must be a boolean');
-  }
-  const result = body.isActive
-    ? await service.reactivate(id)
-    : await service.deactivate(id);
-  return sendMutationResult(res, result);
+): FieldStep {
+  if (body.isActive === undefined) return null;
+  if (typeof body.isActive !== 'boolean') return 'isActive must be a boolean';
+  const { isActive } = body;
+  return () => (isActive ? service.reactivate(id) : service.deactivate(id));
 }
 
+/** Every sent field is checked before the first one is written. */
 async function applyShareLinkPatch(
   body: UpdateShareLinkBody,
   service: ShareLinkService,
   id: string,
   res: NextApiResponse,
 ): Promise<boolean> {
-  const updateSteps = [
-    updateLabelField,
-    updateExpiryField,
-    updateMaxUsesField,
-    updateActiveField,
-  ];
+  const writes: Array<() => Promise<MutationResult>> = [];
+  for (const fieldStep of [labelStep, expiryStep, maxUsesStep, activeStep]) {
+    const step = fieldStep(body, service, id);
+    if (typeof step === 'string') {
+      res.status(400).json({ error: step });
+      return false;
+    }
+    if (step) writes.push(step);
+  }
 
-  for (const updateStep of updateSteps) {
-    if (!(await updateStep(body, service, id, res))) return false;
+  for (const write of writes) {
+    const result = await write();
+    if (!result.success) {
+      res.status(400).json({ error: result.error });
+      return false;
+    }
   }
 
   return true;
@@ -149,11 +130,11 @@ export default async function handler(
 
   switch (req.method) {
     case 'GET':
-      return handleGet(req, res, service, id);
+      return handleGet(res, service, id);
     case 'PATCH':
       return handlePatch(req, res, service, id);
     case 'DELETE':
-      return handleDelete(req, res, service, id);
+      return handleDelete(res, service, id);
     default:
       res.setHeader('Allow', ['GET', 'PATCH', 'DELETE']);
       return res.status(405).json({ error: 'Method not allowed' });
@@ -164,7 +145,6 @@ export default async function handler(
  * GET - Get share link details
  */
 async function handleGet(
-  _req: NextApiRequest,
   res: NextApiResponse,
   service: ShareLinkService,
   id: string,
@@ -232,7 +212,6 @@ async function handlePatch(
  * DELETE - Delete share link
  */
 async function handleDelete(
-  _req: NextApiRequest,
   res: NextApiResponse,
   service: ShareLinkService,
   id: string,

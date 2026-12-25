@@ -154,10 +154,15 @@ export function requiresGyro(unitType: UnitType): boolean {
 }
 
 /**
- * Check if a unit type requires minimum heat sinks (BattleMech, OmniMech)
+ * Check if a unit type requires minimum heat sinks (BattleMech, OmniMech,
+ * IndustrialMech)
  */
 export function requiresMinimumHeatSinks(unitType: UnitType): boolean {
-  return unitType === UnitType.BATTLEMECH || unitType === UnitType.OMNIMECH;
+  return (
+    unitType === UnitType.BATTLEMECH ||
+    unitType === UnitType.OMNIMECH ||
+    unitType === UnitType.INDUSTRIALMECH
+  );
 }
 
 /**

@@ -28,10 +28,10 @@ import {
 import { selectArmorMassType } from '@/stores/unit/useUnitArmorStore';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
 import { useUnitStore } from '@/stores/useUnitStore';
+import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import { getTotalAllocatedArmor } from '@/unit-editor/unitState';
 import { getArmorLocationIssues } from '@/utils/armor/armorLocationIssues';
 import {
   calculateArmorPoints,

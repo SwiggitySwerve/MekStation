@@ -18,7 +18,6 @@
 import type { ResultType } from '@/types/common/result';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-import { Era, getUnitEra } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { getWeightClass, type WeightClass } from '@/types/enums/WeightClass';
@@ -29,6 +28,7 @@ import {
   type IUnitOperationError,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
+import { Era, getUnitEra } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isUnitFamily } from '@/types/unit/UnitIndex';

@@ -74,7 +74,7 @@ const streamGenerationSchema = z.string().regex(/^[0-9a-f]{32}$/);
  * Server uses it to authenticate the player against the match's
  * participants list and to start replay streaming.
  *
- * `lastSeq` is optional in Wave 1 and used by Wave 4 (reconnect): if
+ * `lastSeq` is optional and used on reconnect: if
  * provided, the server streams events strictly AFTER `lastSeq`. If
  * omitted, the server streams from sequence 0.
  */
@@ -588,7 +588,7 @@ export function intentHasForbiddenDiceField(payload: unknown): boolean {
 /**
  * A deliberate order gets a new id. A retry keeps the id and viewer head.
  * Journal-backed hosts recognize exact retries by their durable receipts.
- * Legacy hosts retain the D7 duplicate refusal. The schema admits older
+ * Legacy hosts refuse duplicate ids. The schema admits older
  * clients without these fields only where the host requires no viewer head.
  */
 export const IntentSchema = z.object({
@@ -948,7 +948,7 @@ export const ErrorCodeSchema = z.enum([
   // Campaign progression refused until every retained participant has
   // acknowledged the campaign event-log head.
   'CAMPAIGN_NOT_CONVERGED',
-  // add-authoritative-history-branches (task 2.2) — an engine-mutating
+  // An engine-mutating
   // command arrived while a correction lease is rebuilding this match's
   // history. Retryable and non-fatal: the connection stays open, no
   // event is appended, and the stream reopens on lease expiry, release,
@@ -1172,8 +1172,7 @@ const SeatTimedOutSchema = z.object({
 export type ISeatTimedOut = z.infer<typeof SeatTimedOutSchema>;
 
 /**
- * HostMigrated — `harden-multiplayer-transport` (M2), design D4.
- * Broadcast when the player holding `hostPlayerId` loses their
+ * HostMigrated — broadcast when the player holding `hostPlayerId` loses their
  * connection and the server promotes a surviving connected human seat
  * to host so privileged operations remain available. The match does
  * NOT abort — authority always lived on the server, so this is a
@@ -1318,9 +1317,8 @@ export const RECONNECT_MAX_MS = 30_000;
 export const RECONNECT_MULTIPLIER = 2;
 
 /**
- * Wave 4 — default grace window before a `pending` seat times out and
- * the host gets the SeatTimedOut prompt. Configurable per-match in a
- * follow-up; for now this is the constant the server uses.
+ * Grace window before a `pending` seat times out and
+ * the host gets the SeatTimedOut prompt.
  *
  * 60s is long enough for a
  * browser refresh or wifi roam, short enough that a hung match doesn't
@@ -1329,14 +1327,13 @@ export const RECONNECT_MULTIPLIER = 2;
 export const RECONNECT_GRACE_MS = 60_000;
 
 /**
- * Wave 4 — replay chunk size. Long matches can accrue thousands of
+ * Replay chunk size. Long matches can accrue thousands of
  * events; chunking the replay payload avoids one huge socket frame.
  */
 export const REPLAY_CHUNK_SIZE = 64;
 
 /**
- * harden-multiplayer-transport (M2), design D6 — per-connection intent
- * rate-limit budget (token bucket).
+ * Per-connection intent rate-limit budget (token bucket).
  *
  *   - `INTENT_RATE_LIMIT_CAPACITY` is the bucket size: the maximum
  *     burst of intents a connection may fire back-to-back.
@@ -1356,7 +1353,7 @@ export const INTENT_RATE_LIMIT_CAPACITY = 20;
 export const INTENT_RATE_LIMIT_REFILL_PER_SEC = 5;
 
 /**
- * harden-multiplayer-transport (M2), design D7 — bound on the
+ * Bound on the
  * per-match accepted-intent-id set used for replay-attack detection.
  * The set only needs to cover the window an attacker could realistically
  * replay within; once it exceeds this size the oldest ids are evicted

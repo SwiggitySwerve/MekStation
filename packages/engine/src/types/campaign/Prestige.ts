@@ -1,15 +1,14 @@
 /**
  * Unit Prestige and Company Morale Models
  *
- * Two campaign business-state types added by
- * `add-campaign-refit-and-prestige`:
+ * Two campaign business-state types:
  *
  * - **`IUnitPrestige`** — a per-unit cohesion / reputation score, a bounded
  *   integer adjusted by battle outcomes (victories raise, heavy damage and
- *   crew loss lower it). See design D7.
+ *   crew loss lower it).
  * - **`MoraleState`** — the company-level morale state of an explicit,
  *   linearly-ordered state machine. The morale processor applies at most
- *   one step transition per day. See design D8.
+ *   one step transition per day.
  *
  * @module types/campaign/Prestige
  */
@@ -86,7 +85,7 @@ export const MORALE_STATE_ORDER: readonly MoraleState[] = [
   MoraleState.Elite,
 ];
 
-/** Default morale state for a new campaign (design D8 / open question). */
+/** Default morale state for a new campaign. */
 export const MORALE_DEFAULT: MoraleState = MoraleState.Steady;
 
 /**
@@ -109,7 +108,7 @@ export interface IMoraleTransition {
 /**
  * The enumerated morale-affecting signal set the morale processor consumes
  * for one day. Every field is a deterministic, named input — there is no
- * hidden randomness (design D8).
+ * hidden randomness.
  */
 export interface IMoraleSignals {
   /** Player victories recorded since the last morale evaluation. */

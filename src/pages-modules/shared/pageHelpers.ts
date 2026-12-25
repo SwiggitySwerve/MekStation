@@ -3,6 +3,8 @@ import type {
   SharedItemsResponse,
 } from '@/services/vault/sharedItems';
 
+import { loadJson } from '@/utils/loadJson';
+
 interface SharedItemsLists {
   readonly sharedWithMe: ISharedItem[];
   readonly mySharedItems: ISharedItem[];
@@ -11,9 +13,10 @@ interface SharedItemsLists {
 export type ViewMode = 'received' | 'shared';
 
 export async function fetchSharedItemsList(): Promise<SharedItemsLists> {
-  const response = await fetch('/api/vault/shared');
-  if (!response.ok) throw new Error('Failed to fetch shared items');
-  const data = (await response.json()) as SharedItemsResponse;
+  const data = await loadJson<SharedItemsResponse>(
+    'The shared items could not be loaded',
+    '/api/vault/shared',
+  );
   return {
     sharedWithMe: data.sharedWithMe,
     mySharedItems: data.mySharedItems,
@@ -35,9 +38,19 @@ export async function revokeSharedItem(
   if (!response.ok) throw new Error('Failed to revoke sharing');
 }
 
-export function sharedItemPath(item: ISharedItem): string {
-  const basePath = item.type === 'folder' ? '/folders' : `/${item.type}s`;
-  return `${basePath}/${item.id}`;
+/** Where each kind of shared item is shown. Folders have no page of their own. */
+const SHARED_ITEM_PAGES: Record<ISharedItem['type'], string | null> = {
+  unit: '/units',
+  pilot: '/gameplay/pilots',
+  force: '/gameplay/forces',
+  encounter: '/gameplay/encounters',
+  folder: null,
+};
+
+/** The page of a shared item, or null when it has none. */
+export function sharedItemPath(item: ISharedItem): string | null {
+  const page = SHARED_ITEM_PAGES[item.type];
+  return page && `${page}/${item.id}`;
 }
 
 export function withoutSharedItem(

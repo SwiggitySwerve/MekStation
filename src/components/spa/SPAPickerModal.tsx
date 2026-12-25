@@ -18,12 +18,13 @@
 
 import React from 'react';
 
+import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
 import { IconButton } from '@/components/ui';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
-import type { SPADesignation, SPAPickerMode } from './SPAPicker/types';
+import type { SPAPickerMode } from './SPAPicker/types';
 
 import { SPAPicker } from './SPAPicker';
 
@@ -34,7 +35,7 @@ export interface SPAPickerModalProps {
   onClose: () => void;
   /** Fires after the user picks an SPA. Wrapper closes the modal first
    *  so consumers don't have to remember to call `onClose` themselves. */
-  onSelect: (spa: ISPADefinition, designation?: SPADesignation) => void;
+  onSelect: (spa: ISPADefinition, designation?: ISPADesignation) => void;
   /** Pilot's currently-owned SPA ids — disable rows in the picker. */
   excludedIds?: readonly string[];
   /** Pilot's available XP — controls affordability filtering. */
@@ -63,7 +64,7 @@ export function SPAPickerModal({
 }: SPAPickerModalProps): React.ReactElement | null {
   const handleSelect = (
     spa: ISPADefinition,
-    designation?: SPADesignation,
+    designation?: ISPADesignation,
   ): void => {
     // Emit first so the parent can stage the purchase before the modal
     // tears down — keeps any error toast visible against the panel.

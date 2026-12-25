@@ -18,16 +18,10 @@ import {
   sendLoggedApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { parseItemScope } from '@/api-routes/vaultRequestGuards';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import { getPermissionService } from '@/services/vault/PermissionService';
 import { getVaultService } from '@/services/vault/VaultService';
-
-const SHAREABLE_TYPES: readonly ShareableContentType[] = [
-  'unit',
-  'pilot',
-  'force',
-  'encounter',
-];
 
 interface ShareScope {
   id: string;
@@ -166,29 +160,6 @@ async function grantToScope(
     ...parsed,
     name: `${labelForType(parsed.type)} ${parsed.id}`,
   };
-}
-
-function parseItemScope(scopeId: string | null): {
-  id: string;
-  type: ShareableContentType;
-} | null {
-  if (!scopeId) return null;
-  const separatorIndex = scopeId.indexOf(':');
-  if (separatorIndex <= 0 || separatorIndex === scopeId.length - 1) {
-    return null;
-  }
-
-  const type = scopeId.slice(0, separatorIndex);
-  if (!isShareableContentType(type)) return null;
-
-  return {
-    type,
-    id: scopeId.slice(separatorIndex + 1),
-  };
-}
-
-function isShareableContentType(value: string): value is ShareableContentType {
-  return SHAREABLE_TYPES.includes(value as ShareableContentType);
 }
 
 function labelForType(type: ShareableContentType): string {

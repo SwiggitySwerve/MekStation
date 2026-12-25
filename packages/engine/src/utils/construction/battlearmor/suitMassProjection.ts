@@ -31,7 +31,7 @@ import {
   type IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
 
-import type { BattleArmorBlkSource } from './sourceMassAdapter';
+import type { BattleArmorBlkSource } from './sourceHeader';
 
 import {
   resolveBattleArmorArmorSelection,

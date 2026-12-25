@@ -6,7 +6,6 @@ export { Breadcrumb } from './Breadcrumb';
 export type { BreadcrumbItem, BreadcrumbProps } from './Breadcrumb';
 export { Button, buttonClasses, PaginationButtons } from './Button';
 export { Card, CardSection } from './Card';
-export type { CardAccentColor } from './Card';
 export { Checkbox } from './Checkbox';
 export { ConfirmDialog } from './ConfirmDialog';
 export { DataTable } from './DataTable';

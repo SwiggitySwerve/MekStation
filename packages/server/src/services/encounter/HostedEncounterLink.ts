@@ -14,21 +14,16 @@ import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
-import { tableExists } from '@/services/persistence/tableExists';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 
 import { hasSoloBattle } from '../campaignPersistence/SoloBattleStore';
 import { writeEncounterStatus } from './encounterStatusWrite';
-import {
-  HOSTED_ENCOUNTER_LINKS_TABLE,
-  readHostedEncounterRow,
-} from './hostedEncounterCompletion';
+import { readHostedEncounterRow } from './hostedEncounterCompletion';
+import { HOSTED_ENCOUNTER_LINKS_TABLE } from './hostedEncounterLinkTable';
 
-export {
-  completeHostedEncounter,
-  HOSTED_ENCOUNTER_LINKS_TABLE,
-} from './hostedEncounterCompletion';
+export { completeHostedEncounter } from './hostedEncounterCompletion';
 
 /** Everything the link binds. Values come from the verified durable match. */
 export interface IHostedEncounterLinkIdentity {

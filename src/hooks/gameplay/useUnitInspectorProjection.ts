@@ -40,6 +40,7 @@ import {
 import { plural } from '@/utils/formatting/plural';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 import { mapWeightClass } from '@/utils/unit/unitClassNames';
@@ -64,15 +65,6 @@ export interface IInspectorSupplementalData {
   >;
   /** Heat-sink counts keyed by unit id. */
   readonly heatSinks?: Readonly<Record<string, number>>;
-  /**
-   * Turn on which each unit was last directly observed, keyed by unit id.
-   * Null / missing entry = unit has never been directly observed.
-   */
-  readonly lastSeenTurns?: Readonly<Record<string, number>>;
-  /** Match-level staleness threshold for last-known projections. */
-  readonly stalenessThresholdTurns?: number;
-  /** GM-only private notes attached to each unit, keyed by unit id. */
-  readonly secretNotes?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface UseUnitInspectorProjectionOptions {
@@ -85,7 +77,7 @@ export interface UseUnitInspectorProjectionOptions {
   /** The game side the viewer controls; null for a watcher. */
   readonly viewerSide: GameSide | null;
   /**
-   * Per-opponent intel tier map from `ITacticalShellState.opponentVisibilityScopes`.
+   * Per-opponent intel tier map of the viewer.
    * Key = opponent player id. Missing key defaults to 'rough'.
    */
   readonly opponentVisibilityScopes: Readonly<
@@ -153,14 +145,12 @@ function buildInspectorWeapons(
 }
 
 function collectCriticalEffects({
-  componentDamage,
-  destroyedLocations,
-  pilotWounds,
-  combatState,
-}: Pick<
-  IUnitGameState,
-  'componentDamage' | 'destroyedLocations' | 'pilotWounds' | 'combatState'
->): readonly string[] {
+  session,
+  gameUnit,
+  unitState,
+}: InspectorProjectionContext): readonly string[] {
+  const { componentDamage, destroyedLocations, pilotWounds, combatState } =
+    unitState;
   const effects: string[] = [];
   // A platoon or squad has no criticals; its dead show trooper by trooper.
   if (infantryKind({ combatStateKind: combatState?.kind })) return effects;
@@ -197,7 +187,15 @@ function collectCriticalEffects({
   }
   if (componentDamage.gyroHits > 0) {
     effects.push(
-      componentDamage.gyroHits === 1 ? 'Gyro Hit' : 'Gyro Destroyed',
+      isGyroDestroyedForType(
+        componentDamage,
+        unitState.gyroType ?? gameUnit.gyroType,
+        { optionalRules: session.config.optionalRules },
+      )
+        ? 'Gyro Destroyed'
+        : componentDamage.gyroHits === 1
+          ? 'Gyro Hit'
+          : `Gyro Hit ×${componentDamage.gyroHits}`,
     );
   }
   if (componentDamage.sensorHits > 0) {
@@ -237,23 +235,11 @@ function tierToConfidence(tier: OpponentIntelTier): IntelConfidence {
   }
 }
 
-function deriveIntelConfidence(
-  tier: OpponentIntelTier,
-  currentTurn: number,
-  lastSeenTurn: number | null,
-  stalenessThreshold: number | undefined,
-): IIntelConfidence {
-  const confidence = tierToConfidence(tier);
-  const isOutdated =
-    tier === 'last-known' &&
-    lastSeenTurn !== null &&
-    stalenessThreshold !== undefined &&
-    currentTurn - lastSeenTurn > stalenessThreshold;
-
+function deriveIntelConfidence(tier: OpponentIntelTier): IIntelConfidence {
   return {
-    confidence,
-    isOutdated,
-    lastSeenTurn,
+    confidence: tierToConfidence(tier),
+    isOutdated: false,
+    lastSeenTurn: null,
     tier,
   };
 }
@@ -354,7 +340,7 @@ function buildFriendlyProjection(
         unitState,
       ),
     ),
-    criticalEffects: collectCriticalEffects(unitState),
+    criticalEffects: collectCriticalEffects(context),
     movementThisTurn: unitState.movementThisTurn,
     hexesMoved: unitState.hexesMovedThisTurn,
   };
@@ -384,25 +370,11 @@ function buildRedactedProjection(
   return redacted;
 }
 
-function intelConfidenceForUnit(
-  context: InspectorProjectionContext,
-  tier: OpponentIntelTier,
-): IIntelConfidence {
-  const lastSeenTurn =
-    context.supplemental.lastSeenTurns?.[context.unitId] ?? null;
-  return deriveIntelConfidence(
-    tier,
-    context.session.currentState.turn,
-    lastSeenTurn,
-    context.supplemental.stalenessThresholdTurns,
-  );
-}
-
 function buildGmProjection(
   context: InspectorProjectionContext,
   intelConfidence: IIntelConfidence,
 ): IGmInspectorView {
-  const { unitId, gameUnit, unitState, supplemental } = context;
+  const { unitId, gameUnit, unitState } = context;
   const gmView: IGmInspectorView = {
     kind: 'gm',
     unitId,
@@ -420,7 +392,7 @@ function buildGmProjection(
     shutdown: unitState.shutdown ?? false,
     destroyed: unitState.destroyed,
     damageBand: damageBandForUnit(context),
-    secretNotes: supplemental.secretNotes?.[unitId] ?? [],
+    secretNotes: [],
     intelConfidence,
   };
   assertNoLeakedSecrets(gmView, 'gm');
@@ -491,7 +463,7 @@ function buildOpponentProjection(
     return buildLastKnownProjection(context.gameUnit, tier, fogContact);
   }
 
-  const intelConfidence = intelConfidenceForUnit(context, tier);
+  const intelConfidence = deriveIntelConfidence(tier);
   if (tier === 'gm') return buildGmProjection(context, intelConfidence);
   if (tier === 'silhouette') {
     return buildSilhouetteProjection(context, intelConfidence);

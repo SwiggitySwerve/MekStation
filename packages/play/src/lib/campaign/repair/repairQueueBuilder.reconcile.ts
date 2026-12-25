@@ -23,7 +23,8 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
-import { isBeyondRepair } from './beyondRepair';
+import { isBeyondRepair } from '@/lib/finances/beyondRepair';
+
 import { withoutReplacedComponent } from './repairQueueBuilder';
 import { isActiveRepairTicket } from './repairTicketLifecycle';
 

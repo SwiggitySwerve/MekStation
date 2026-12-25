@@ -7,7 +7,10 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 
-import type { CameraTarget } from './useMapInteraction.actions';
+import type {
+  CameraTarget,
+  MapCameraActions,
+} from './useMapInteraction.actions';
 import type { CameraPoint } from './useMapInteraction.camera';
 import type {
   ITouchEventLike,
@@ -27,10 +30,7 @@ import { clamp } from './useMapInteraction.camera';
 import { ZOOM_MAX, ZOOM_MIN } from './useMapInteraction.constants';
 import { usePointerHandlers } from './useMapInteraction.pointer';
 
-type ZoomedCamera = (
-  nextZoom: number,
-  cursorPoint?: { x: number; y: number },
-) => { readonly pan: CameraPoint; readonly zoom: number };
+type ZoomedCamera = MapCameraActions['zoomedCamera'];
 
 export interface MapInteractionHandlers {
   readonly handleWheel: (e: IWheelEventLike) => void;
@@ -178,6 +178,8 @@ function useKeyboardHandler(
     (e: ReactKeyboardEvent) => {
       const layers = layerInteractionRef.current;
       if (!supportsCameraRotation(layers.projectionMode)) return;
+      // Ctrl, Meta and Alt chords belong to the browser.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key === 'q' || e.key === 'Q') {
         e.preventDefault();

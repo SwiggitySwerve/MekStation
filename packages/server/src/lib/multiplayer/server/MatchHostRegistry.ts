@@ -4,8 +4,8 @@
  * if the match is quarantined or the meta is unknown, it returns null
  * and the handler closes with `MATCH_QUARANTINED` or `UNKNOWN_MATCH`.
  *
- * Wave 1 keeps the registry process-local. Production (multi-replica
- * server) needs sticky routing or a shared registry — out of scope here.
+ * The registry is process-local: a multi-replica server would need sticky
+ * routing or a shared registry.
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
@@ -24,6 +24,10 @@ import type {
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { picksUnitsInLobby } from './lobby/sealedPicks';
 import { repairHostedEncounterCompletions } from './matchCompletion';
+import {
+  _dropMatchHostRegistrySlot,
+  matchHostRegistrySlot,
+} from './matchHostRegistrySlot';
 import { recoverActiveMatches } from './MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from './matchUnitBootstrap';
 import { restorePlayerNames } from './restorePlayerNames';
@@ -42,21 +46,8 @@ function matchAuthorityScope(matchId: string): {
   return { authorityType: 'match', authorityId: matchId };
 }
 
-// =============================================================================
-// Unit-bootstrap creation lives in `matchUnitBootstrap`; the registry
-// only owns host lookup and lifecycle.
-// =============================================================================
-
-// =============================================================================
-// Registry
-// =============================================================================
-
 export interface IRegistryDeps {
-  /**
-   * Match store the registry hands to every host. Defaults to the
-   * module-level singleton `InMemoryMatchStore` so Wave 1 wiring is one
-   * line.
-   */
+  /** Match store the registry hands to every host. Defaults to `getDefaultMatchStore()`. */
   store?: IMatchStore;
 }
 
@@ -102,7 +93,7 @@ export class MatchHostRegistry {
    * The registry boots the host from durable unit metadata rather than
    * inventing placeholder units at socket-connection time.
    *
-   * Per `add-authoritative-roll-arbitration` (Wave 3a): an optional
+   * An optional
    * `diceSeed` lets the WebSocket upgrade handler propagate the
    * `?seed=N` debug query param. When set, the host's dice roller is
    * `SeededDiceRoller` (deterministic) instead of `CryptoDiceRoller`
@@ -301,43 +292,6 @@ export class MatchHostRegistry {
   };
 }
 
-const MATCH_HOST_REGISTRY_SLOT_KEY = Symbol.for(
-  'mekstation.multiplayer.matchHostRegistry',
-);
-
-/** The process registry and whether boot recovery already swept it. */
-interface IMatchHostRegistrySlot {
-  registry: MatchHostRegistry | null;
-  recoveryRan: boolean;
-  /** Checkpoint writes the boot sweep queued for after listen. */
-  deferredCheckpointWrites: IDeferredCheckpointWrite[];
-}
-
-type GlobalMatchHostRegistrySlot = typeof globalThis & {
-  [MATCH_HOST_REGISTRY_SLOT_KEY]?: IMatchHostRegistrySlot;
-};
-
-/**
- * The one slot on globalThis that holds the registry and its recovery
- * flag, created empty on first use. server.js loads this module through
- * the tsx hook in a module graph separate from Next's API bundle; both
- * graphs reach the same slot through the Symbol.for key, as
- * getDefaultMatchStore does for the match store.
- */
-function matchHostRegistrySlot(): IMatchHostRegistrySlot {
-  const global = globalThis as GlobalMatchHostRegistrySlot;
-  let slot = global[MATCH_HOST_REGISTRY_SLOT_KEY];
-  if (!slot) {
-    slot = {
-      registry: null,
-      recoveryRan: false,
-      deferredCheckpointWrites: [],
-    };
-    global[MATCH_HOST_REGISTRY_SLOT_KEY] = slot;
-  }
-  return slot;
-}
-
 /**
  * The process registry, created on first use and held in the globalThis
  * slot, so the REST routes (Next's API graph) and the WS handler (the
@@ -486,7 +440,5 @@ export async function writeDeferredRecoveryCheckpoints(): Promise<{
  * graph starts from an empty registry and a fresh boot recovery.
  */
 export function _resetMatchHostRegistry(): void {
-  const global = globalThis as GlobalMatchHostRegistrySlot;
-  global[MATCH_HOST_REGISTRY_SLOT_KEY]?.registry?._reset();
-  delete global[MATCH_HOST_REGISTRY_SLOT_KEY];
+  _dropMatchHostRegistrySlot()?._reset();
 }
