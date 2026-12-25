@@ -1,5 +1,3 @@
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
@@ -8,6 +6,8 @@ import {
   getDefaultMatchStore,
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import handler from '@/pages/api/multiplayer/matches';
+
+import { mockReqRes, type IRecordedAnswer } from './nextApiMocks';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: jest.fn().mockResolvedValue({
@@ -35,47 +35,16 @@ interface IErrorResponse {
   readonly error: string;
 }
 
-interface MockResponse<T> {
-  statusCode: number;
-  body: T | undefined;
-  headers: Record<string, string | readonly string[]>;
-}
-
-function mockReqRes(body: unknown): {
-  req: NextApiRequest;
-  res: NextApiResponse<ICreateMatchResponse | IErrorResponse>;
-  result: MockResponse<ICreateMatchResponse | IErrorResponse>;
-} {
-  const result: MockResponse<ICreateMatchResponse | IErrorResponse> = {
-    statusCode: 0,
-    body: undefined,
-    headers: {},
-  };
-  const req = {
+function createCall(body: unknown) {
+  return mockReqRes<ICreateMatchResponse | IErrorResponse>({
     method: 'POST',
     headers: { host: 'test.local' },
-    query: {},
     body,
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: ICreateMatchResponse | IErrorResponse) {
-      result.body = payload;
-      return this;
-    },
-    setHeader(name: string, value: string | readonly string[]) {
-      result.headers[name] = value;
-      return this;
-    },
-  } as unknown as NextApiResponse<ICreateMatchResponse | IErrorResponse>;
-  return { req, res, result };
+  });
 }
 
 function createdMeta(
-  result: MockResponse<ICreateMatchResponse | IErrorResponse>,
+  result: IRecordedAnswer<ICreateMatchResponse | IErrorResponse>,
 ): IMatchMeta {
   expect(result.statusCode).toBe(201);
   expect(result.body).toBeDefined();
@@ -93,7 +62,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
   });
 
   it('seats a tactical host in the first human seat and adds no spectator', async () => {
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = createCall({
       config: { mapRadius: 8, turnLimit: 20 },
       layout: '1v1',
       displayName: 'Host',
@@ -111,7 +80,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
   });
 
   it('defaults omitted fog config to false in match metadata', async () => {
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = createCall({
       config: { mapRadius: 8, turnLimit: 20 },
       layout: '1v1',
       displayName: 'Host',
@@ -127,7 +96,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
   });
 
   it('preserves selected fog config in match metadata', async () => {
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = createCall({
       config: { mapRadius: 8, turnLimit: 20, fogOfWar: true },
       layout: '1v1',
       displayName: 'Host',
@@ -144,7 +113,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
 
   it('refuses hidden information with more than two sides', async () => {
     const create = async (fogOfWar: boolean) => {
-      const { req, res, result } = mockReqRes({
+      const { req, res, result } = createCall({
         config: { mapRadius: 8, turnLimit: 20, fogOfWar },
         layout: 'ffa-3',
         displayName: 'Host',
@@ -158,7 +127,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
   });
 
   it('preserves explicit unit bootstrap selected by the create-match UI', async () => {
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = createCall({
       config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
       layout: '1v1',
       displayName: 'Host',
@@ -204,7 +173,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
 
   it('conceals unit ids and start hexes only in a fogged match', async () => {
     const create = async (fogOfWar: boolean) => {
-      const { req, res, result } = mockReqRes({
+      const { req, res, result } = createCall({
         config: { mapRadius: 8, turnLimit: 20, fogOfWar },
         layout: '1v1',
         displayName: 'Host',
@@ -229,7 +198,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
   });
 
   it('refuses a match with a unit no battle can use', async () => {
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = createCall({
       config: { mapRadius: 8, turnLimit: 20 },
       layout: '1v1',
       displayName: 'Host',
@@ -255,7 +224,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
   });
 
   it('refuses a unit that does not exist, and creates no match', async () => {
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = createCall({
       config: { mapRadius: 8, turnLimit: 20 },
       layout: '1v1',
       displayName: 'Host',
@@ -281,7 +250,7 @@ describe('POST /api/multiplayer/matches fog config', () => {
   });
 
   it('names units from the catalog, whatever the request calls them', async () => {
-    const { req, res, result } = mockReqRes({
+    const { req, res, result } = createCall({
       config: { mapRadius: 8, turnLimit: 20 },
       layout: '1v1',
       displayName: 'Host',

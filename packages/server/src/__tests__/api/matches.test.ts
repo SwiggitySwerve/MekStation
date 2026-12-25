@@ -28,43 +28,11 @@ import {
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
+import { mockReqRes } from './nextApiMocks';
+
 // =============================================================================
 // Test harness — minimal req/res mocks
 // =============================================================================
-
-interface MockResponse {
-  statusCode: number;
-  body: unknown;
-  headers: Record<string, string>;
-}
-
-function mockReqRes(overrides: {
-  method?: string;
-  query?: Record<string, string>;
-  body?: unknown;
-}): { req: any; res: any; result: MockResponse } {
-  const result: MockResponse = { statusCode: 0, body: undefined, headers: {} };
-  const req = {
-    method: overrides.method ?? 'GET',
-    query: overrides.query ?? {},
-    body: overrides.body,
-  };
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(body: unknown) {
-      result.body = body;
-      return this;
-    },
-    setHeader(name: string, value: string) {
-      result.headers[name] = value;
-      return this;
-    },
-  };
-  return { req, res, result };
-}
 
 function makeReport(
   overrides: Partial<IPostBattleReport> = {},

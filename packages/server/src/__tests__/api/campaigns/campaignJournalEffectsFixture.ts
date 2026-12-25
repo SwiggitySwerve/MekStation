@@ -28,7 +28,6 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { IContract } from '@/types/campaign/Mission';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
-import type { IVaultIdentity } from '@/types/vault';
 
 import {
   appendCampaignGenesis,
@@ -43,10 +42,6 @@ import {
   type ICampaignJournalEnvelope,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import {
-  issuePlayerToken,
-  type IIssueTokenOptions,
-} from '@/lib/multiplayer/client/issuePlayerToken';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { selectCampaignEventStore } from '@/lib/multiplayer/server/getCampaignEventStore';
 import idHandler from '@/pages/api/campaigns/[id]';
@@ -61,7 +56,6 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { generateKeyPair } from '@/services/vault/IdentityService';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import {
@@ -70,9 +64,9 @@ import {
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import { encodeTokenForWire } from '@/types/multiplayer/Player';
 
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
+import { bearerOf, mintIdentity } from './campaignRouteFixture';
 
 export const NOW = '3025-07-04T00:00:00.000Z';
 
@@ -135,17 +129,17 @@ export async function callId(
   };
 }
 
-/** Posts one command to the live command route as the bearer `wire`. */
+/** Posts one command to the live command route as the bearer `wire`, if one is given. */
 export async function postCommand(
   id: string,
   body: Body,
-  wire: string,
+  wire?: string,
 ): Promise<IRouteAnswer> {
   const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
     method: 'POST' as RequestMethod,
     query: { id },
     body,
-    headers: { authorization: `Bearer ${wire}` },
+    headers: wire ? { authorization: `Bearer ${wire}` } : {},
   });
   await commandsHandler(req, res);
   return {
@@ -154,30 +148,7 @@ export async function postCommand(
   };
 }
 
-/** A fresh self-issued identity named `label`. */
-export async function mintIdentity(label: string): Promise<IVaultIdentity> {
-  const keys = await generateKeyPair();
-  return {
-    id: `identity-${label}`,
-    displayName: 'U35e Row',
-    publicKey: Buffer.from(keys.publicKey).toString('base64'),
-    privateKey: Buffer.from(keys.privateKey).toString('base64'),
-    friendCode: 'AAAA-BBBB-CCCC-DDDD',
-    createdAt: '2026-09-23T00:00:00.000Z',
-  };
-}
-
-/**
- * One bearer of `identity` and the principal it names. Each call is a new
- * token of the same identity - what a second window of one profile holds.
- */
-export async function bearerOf(
-  identity: IVaultIdentity,
-  options?: IIssueTokenOptions,
-): Promise<{ readonly playerId: string; readonly wire: string }> {
-  const token = await issuePlayerToken(identity, options);
-  return { playerId: token.playerId, wire: encodeTokenForWire(token) };
-}
+export { bearerOf, mintIdentity };
 
 /**
  * Mints one self-issued bearer token, binds it as a player seat of
