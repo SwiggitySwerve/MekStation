@@ -161,7 +161,6 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/vault/identity',
   '/api/vault/identity/unlock',
   '/api/vault/permissions/bulk',
-  '/api/vault/public',
   '/api/vault/share',
   '/api/vault/share/[id]',
   '/api/vault/share/redeem',
@@ -169,10 +168,6 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/vault/shared/[scope]/[id]',
   '/api/vault/sign',
   '/api/vault/sync',
-  '/api/vault/versions',
-  '/api/vault/versions/[id]',
-  '/api/vault/versions/diff',
-  '/api/vault/versions/rollback',
 ];
 
 function listRouteUrls(): string[] {
@@ -204,7 +199,7 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(109);
+    expect(found).toHaveLength(104);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });
