@@ -143,6 +143,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         airRefusals,
         campaignId: campaign?.id ?? campaignKey ?? 'campaign-pending',
         mission,
+        today: campaign?.currentDate,
         units: rosterUnits,
         campaign,
         authority: readinessAuthority,

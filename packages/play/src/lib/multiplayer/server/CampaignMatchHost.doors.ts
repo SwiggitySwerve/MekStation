@@ -142,11 +142,17 @@ export async function openLocked(
   }
 }
 
-/** A journey is judged against the star map, which is a download of its own. */
-export async function loadStarMapForJourney(
+/**
+ * A journey is judged against the star map and a signed contract dated by it.
+ * The map is a download of its own.
+ */
+export async function loadStarMapFor(
   intent: CampaignHostCommand,
 ): Promise<void> {
-  if (intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId) {
+  if (
+    intent.kind === 'AcceptContract' ||
+    (intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId)
+  ) {
     await loadStarMap();
   }
 }
@@ -172,7 +178,7 @@ export async function handleIntentLocked(
     intent,
   );
   if (retry) return retry;
-  await loadStarMapForJourney(intent);
+  await loadStarMapFor(intent);
 
   // Guest-facing path: derived events are attributed to the guest
   // author. CO1 has one host/guest pair and no player id on the intent,
@@ -212,7 +218,7 @@ export async function applyHostIntentLocked(
     intent,
   );
   if (retry) return answered(retry);
-  await loadStarMapForJourney(intent);
+  await loadStarMapFor(intent);
   const validation = validateCampaignIntent(
     intent,
     host.readState(),

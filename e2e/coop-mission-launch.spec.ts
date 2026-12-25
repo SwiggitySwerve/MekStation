@@ -141,7 +141,7 @@ async function correctRecordsBeforeGuest(
     0,
   );
   const response = await guest.request.get(`/api/campaigns/${campaignId}`, {
-    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+    headers: { 'X-MekStation-Lifecycle-Rules': '3' },
   });
   const record = await response.text();
   expect(record).toContain('1,234');
