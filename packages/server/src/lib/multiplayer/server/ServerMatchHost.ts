@@ -166,6 +166,7 @@ import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
 import { FogFrames } from './fogFrames';
 import { FogStreamChanges } from './fogStreamChanges';
 import { holdsLobbySeat } from './lobby/lobbyPresence';
+import { launchedUnits, ownPicks } from './lobby/sealedPicks';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
 import {
@@ -174,7 +175,9 @@ import {
 } from './matchJournalAuthorityStartedDerived';
 import { digestRecordedState } from './matchRecord';
 import { proveRewoundEffectiveGeneration } from './matchRewoundRollbackGeneration';
+import { metaRevision } from './matchRoomCodes';
 import {
+  buildMatchHostBootstrapFromMeta,
   deriveServerAdaptedUnits,
   recoverServerInteractiveSession,
   resolveRecoveredRandomSeed,
@@ -203,6 +206,7 @@ import {
 import {
   concedeSides,
   handleLobbyIntent as handleLobbyIntentWithContext,
+  type IPreparedBattle,
 } from './ServerMatchHostLobbyIntents';
 import { resumePendingPublications } from './ServerMatchHostPublication';
 import {
@@ -266,9 +270,9 @@ export class ServerMatchHost {
   private lastShadowComparison: ShadowComparisonRecord | null = null;
   private shadowComparisons = 0;
   private shadowMismatches = 0;
-  private readonly journalAuthorityEnabled: boolean;
+  private journalAuthorityEnabled: boolean;
   private readonly journalAuthorityShadow: boolean;
-  private readonly admissionRefusal: IJournalAuthorityAdmissionRefusal | null;
+  private admissionRefusal: IJournalAuthorityAdmissionRefusal | null;
   private readonly rollbackBlockReason: MatchRollbackBlockedReason | null;
   /**
    * Where a terminal command refusal is recorded (umbrella 18.2).
@@ -279,8 +283,8 @@ export class ServerMatchHost {
   private readonly commandRejectionAudit: ICommandRejectionAuditPort | null;
   private readonly journalRandomSeed: number;
   private readonly journalDiceSeed: number;
-  private readonly journalPlayerUnits: readonly IAdaptedUnit[];
-  private readonly journalOpponentUnits: readonly IAdaptedUnit[];
+  private journalPlayerUnits: readonly IAdaptedUnit[];
+  private journalOpponentUnits: readonly IAdaptedUnit[];
   /**
    * Wave 3b: cache of `playerId -> IPlayerRef` so OccupySeat intents
    * can resolve a display name. `admitSocket` fills it from the name the
@@ -329,7 +333,7 @@ export class ServerMatchHost {
    * dedicated collaborator owning the idempotency guard; the host
    * calls `tryPublish()` from `closeMatch` and the `ForfeitMatch` path.
    */
-  private readonly outcomePublisher: ServerMatchHostOutcomePublisher;
+  private outcomePublisher: ServerMatchHostOutcomePublisher;
 
   /**
    * harden-multiplayer-transport (M2), design D6 — per-connection
@@ -361,7 +365,12 @@ export class ServerMatchHost {
    * heals it through the boot fold, so it is never persisted.
    */
   private pendingRewindRebuild: IRewindRebuildRequest | null = null;
-  private readonly openingSaved: Promise<void>;
+  private openingSaved: Promise<void>;
+  /**
+   * True while the players choose their units: `session` is then an empty
+   * battle that is not stored, and the launch puts the real one in its place.
+   */
+  private opensAtLaunch: boolean;
 
   /**
    * Construct directly from an existing `InteractiveSession`. Used by
@@ -387,6 +396,7 @@ export class ServerMatchHost {
       readonly playerUnits?: readonly IAdaptedUnit[];
       readonly opponentUnits?: readonly IAdaptedUnit[];
       readonly privacyGates?: IJournalAuthorityPrivacyGateWiring;
+      readonly opensAtLaunch?: boolean;
       /** Recovery-only decision from immutable durable facts. */
       readonly rollbackReader?: MatchRollbackReaderDecision;
     } = {},
@@ -410,7 +420,7 @@ export class ServerMatchHost {
     );
     this.commandRejectionAudit = selectCommandRejectionAudit();
     const sessionEvents = session.getSession().events;
-    const requested = options.journalAuthority === true;
+    this.opensAtLaunch = options.opensAtLaunch === true;
     if (options.recovered) {
       const rollbackReader = options.rollbackReader ?? {
         kind: 'blocked' as const,
@@ -423,22 +433,13 @@ export class ServerMatchHost {
       this.rollbackBlockReason =
         rollbackReader.kind === 'blocked' ? rollbackReader.reason : null;
     } else {
-      const resolved = resolveJournalAuthorityForNewMatch({
-        matchId,
-        store,
-        requested,
-        baseline: headFromLegacyEvents(
-          matchId,
-          sessionEvents,
-          MATCH_BASELINE_FIRST_GENERATION,
-        ),
-        gates:
-          options.privacyGates ??
-          productionJournalAuthorityPrivacyGates(
-            this.viewerResolver,
-            this.deliveryCursors,
-          ),
-      });
+      const resolved = this.opensAtLaunch
+        ? { enabled: false, refusal: null }
+        : this.resolveJournalAuthority(
+            options.journalAuthority === true,
+            sessionEvents,
+            options.privacyGates,
+          );
       this.journalAuthorityEnabled = resolved.enabled;
       this.admissionRefusal = resolved.refusal;
       this.rollbackBlockReason = null;
@@ -488,6 +489,9 @@ export class ServerMatchHost {
           : -1;
       this.acceptedIntents = AcceptedIntentTracker.fromEventLog(sessionEvents);
       this.openingSaved = Promise.resolve();
+    } else if (this.opensAtLaunch) {
+      this.lastBroadcastSeq = -1;
+      this.openingSaved = Promise.resolve();
     } else {
       // Fresh match: the engine appended `GameCreated` + `GameStarted`
       // during construction. Persist them BEFORE accepting any intents
@@ -499,6 +503,74 @@ export class ServerMatchHost {
       this.openingSaved.catch(this.failOpening);
     }
   }
+
+  /** Whether a match without stored events is played through the journal. */
+  private resolveJournalAuthority(
+    requested: boolean,
+    events: readonly IGameEvent[],
+    gates?: IJournalAuthorityPrivacyGateWiring,
+  ) {
+    return resolveJournalAuthorityForNewMatch({
+      matchId: this.matchId,
+      store: this.store,
+      requested,
+      baseline: headFromLegacyEvents(
+        this.matchId,
+        events,
+        MATCH_BASELINE_FIRST_GENERATION,
+      ),
+      gates:
+        gates ??
+        productionJournalAuthorityPrivacyGates(
+          this.viewerResolver,
+          this.deliveryCursors,
+        ),
+    });
+  }
+
+  /**
+   * Builds the battle of a lobby whose players chose their own units. Nothing
+   * is served or stored until `open`, so whatever fails before it only refuses
+   * the launch.
+   */
+  private prepareBattle = async (
+    meta: IMatchMeta,
+  ): Promise<IPreparedBattle> => {
+    const units = await launchedUnits(meta);
+    const bootstrap = bindBootstrapMatchId(
+      this.matchId,
+      await buildMatchHostBootstrapFromMeta(
+        { ...meta, unitBootstrap: units },
+        { diceSeed: this.seededRewindDice ? this.journalDiceSeed : undefined },
+      ),
+    );
+    const built = buildHostSession(bootstrap);
+    return {
+      units,
+      revision: metaRevision(meta),
+      open: async () => {
+        const { events } = built.session.getSession();
+        const journal = this.resolveJournalAuthority(
+          resolveBootstrapJournalAuthority(bootstrap.journalAuthority),
+          events,
+        );
+        this.journalAuthorityEnabled = journal.enabled;
+        this.admissionRefusal = journal.refusal;
+        this.journalPlayerUnits = bootstrap.playerUnits;
+        this.journalOpponentUnits = bootstrap.opponentUnits;
+        this.session = built.session;
+        this.capture = new ServerMatchHostCapture(built.sourceRoller);
+        this.capture.adoptExternalCaptureRef(built.captureRef);
+        this.outcomePublisher = new ServerMatchHostOutcomePublisher(
+          built.session,
+        );
+        this.opensAtLaunch = false;
+        this.openingSaved = this.persistInitialEvents(events);
+        this.openingSaved.catch(this.failOpening);
+        await this.openingSaved;
+      },
+    };
+  };
 
   /**
    * Settles when the opening events are stored (at once for a recovered
@@ -534,6 +606,7 @@ export class ServerMatchHost {
       playerUnits: bootstrap.playerUnits,
       opponentUnits: bootstrap.opponentUnits,
       privacyGates: bootstrap.privacyGates,
+      opensAtLaunch: bootstrap.opensAtLaunch,
     });
     // Re-route the host's capture pointer through the ref the engine
     // callback closed over, so per-intent swaps stay invisible.
@@ -1842,8 +1915,9 @@ export class ServerMatchHost {
    * Wave 5: delegate to the outcome-publisher safety net. Kept as a
    * host method so the context builders can pass a stable callback.
    */
-  private tryPublishOutcome = (): void =>
-    void this.outcomePublisher.tryPublish();
+  private tryPublishOutcome = (): void => {
+    if (!this.opensAtLaunch) this.outcomePublisher.tryPublish();
+  };
 
   /**
    * Publish the terminal campaign handoff only from its durable row. This is
@@ -1976,6 +2050,7 @@ export class ServerMatchHost {
       noteSeatReplaced: this.unitControl.noteSeatReplaced,
       commitConcession: (envelope, sides) =>
         this.commitConcession(envelope, sides, connectionKey),
+      prepareBattle: this.prepareBattle,
       queueTimeout: (run) =>
         void this.queueCommand(async () => {
           if (this.closed) return;
@@ -2235,6 +2310,16 @@ export class ServerMatchHost {
   registerPlayerRef = ({ playerId, displayName }: IPlayerRef): void =>
     void this.playerRefs.set(playerId, { playerId, displayName });
 
+  /** Repeats a player's own choices to every connection they have. */
+  private async tellOwnPicks(playerId: string): Promise<void> {
+    const picks = ownPicks(
+      await this.store.getMatchMeta(this.matchId),
+      playerId,
+    );
+    for (const attached of this.lifecycle.attachedSockets())
+      if (attached.playerId === playerId) this.safeSend(attached.socket, picks);
+  }
+
   /**
    * Top-level lobby intent dispatcher. Loads the current meta, routes
    * by kind, persists the new seats, and broadcasts a `LobbyUpdated`
@@ -2251,6 +2336,11 @@ export class ServerMatchHost {
       buildLobbyContext(this.internals(false, connectionKey)),
       envelope,
     );
+    if (
+      envelope.intent.kind === 'PickUnit' &&
+      !messages.some((message) => message.kind === 'Error')
+    )
+      await this.tellOwnPicks(envelope.playerId);
     // Authority-audit PR 2: seats may have changed - revoked members
     // lose publication + reconnect access immediately.
     await this.revalidateAttachedViewers();

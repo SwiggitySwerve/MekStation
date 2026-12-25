@@ -1,6 +1,7 @@
 /**
  * `/multiplayer`: join a match, or say what kind of battle to create and go
- * on to its 'Mechs.
+ * on to its units. With hidden information they are chosen in the lobby, so the
+ * match is created here.
  *
  * A player signs in with the vault password, which mints a short-lived token
  * through `/api/multiplayer/auth/token`. It stays in memory only.
@@ -25,7 +26,9 @@ import {
   useMatchDraft,
 } from '@/lib/multiplayer/client/matchDraft';
 import { mintToken } from '@/lib/multiplayer/client/playerToken';
+import { createMatch } from '@/pages-modules/multiplayer/createMatch';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { hidesInformation } from '@/utils/gameplay/hiddenInformation';
 
 // =============================================================================
 // Types
@@ -147,7 +150,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             className="text-text-theme-secondary mb-3 text-sm"
           >
             Your vault password shows the other players that it is you. Once it
-            is typed, Join Match and Choose Units also sign you in.
+            is typed, joining or creating a match also signs you in.
           </p>
           <div className="md:flex md:items-start md:gap-4">
             <form
@@ -213,8 +216,17 @@ export default function MultiplayerHubPage(): React.ReactElement {
             draft={draft}
             onChange={updateMatchDraft}
             onSubmit={() =>
-              void withAuth('create', async () => {
-                await router.push('/multiplayer/create');
+              void withAuth('create', async (auth) => {
+                if (!hidesInformation(draft)) {
+                  await router.push('/multiplayer/create');
+                  return;
+                }
+                const result = await createMatch(draft, auth);
+                if ('refused' in result)
+                  throw new Error('The server refused this match.');
+                await router.push(
+                  `/multiplayer/lobby/${encodeURIComponent(result.roomCode)}`,
+                );
               })
             }
             busy={busy === 'create'}

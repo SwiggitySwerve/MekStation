@@ -1,6 +1,7 @@
 import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
+import type { IUnitPick } from '@/types/multiplayer/UnitPick';
 import type { IPilot } from '@/types/pilot';
 
 import { buildSlotId, seatLayoutSpec } from '@/types/multiplayer/Lobby';
@@ -57,6 +58,19 @@ function startHexFor(
   };
 }
 
+/** The pilot of a seat, with the seat's own name and skills where none are given. */
+export function seatPilot(
+  sideLabel: string,
+  seatNumber: number,
+  given: Partial<IMatchRosterSeatRow['typed']>,
+): IMatchRosterSeatRow['typed'] {
+  return {
+    pilotName: given.pilotName ?? `${sideLabel} ${seatNumber} Pilot`,
+    gunnery: given.gunnery ?? 4,
+    piloting: given.piloting ?? 5,
+  };
+}
+
 /** Every seat of the layout with its 'Mech and pilot; a seat without input gets the defaults. */
 export function buildRosterSeatRows(
   layout: TeamLayout,
@@ -74,11 +88,7 @@ export function buildRosterSeatRows(
       const slotId = buildSlotId(sideLabel, seatNumber);
       const input = inputs[slotId] ?? {};
       const savedPilot = input.savedPilot;
-      const typed = {
-        pilotName: input.pilotName ?? `${sideLabel} ${seatNumber} Pilot`,
-        gunnery: input.gunnery ?? 4,
-        piloting: input.piloting ?? 5,
-      };
+      const typed = seatPilot(sideLabel, seatNumber, input);
       rows.push({
         slotId,
         side,
@@ -116,13 +126,31 @@ function savedPilotAbilities(
 
 /**
  * The name sent as `pilotRef`, cut to the request's 128-character limit. A
- * saved pilot with a blank name sends its id; a blank typed name, a seat id.
+ * saved pilot with a blank name sends its id.
  */
-function seatPilotRef(row: IMatchRosterSeatRow): string {
-  return (
-    row.pilotName.trim().slice(0, 128) ||
-    (row.savedPilot?.id ?? `${row.slotId}-pilot`)
-  );
+const pilotRefOf = (
+  name: string,
+  savedPilot: IPilot | undefined,
+): string | undefined => name.trim().slice(0, 128) || savedPilot?.id;
+
+/**
+ * A unit and its pilot as a player asks for them in the lobby. A target the
+ * pilot has sworn to hunt is left out: nobody knows the enemy yet.
+ */
+export function unitPick(
+  unitRef: string,
+  typed: IMatchRosterSeatRow['typed'],
+  savedPilot?: IPilot,
+): IUnitPick {
+  const { designatedTargetId: _target, ...abilities } =
+    savedPilotAbilities(savedPilot);
+  return {
+    unitRef,
+    pilotRef: pilotRefOf(savedPilot?.name ?? typed.pilotName, savedPilot),
+    gunnery: savedPilot?.skills.gunnery ?? typed.gunnery,
+    piloting: savedPilot?.skills.piloting ?? typed.piloting,
+    ...abilities,
+  };
 }
 
 /**
@@ -144,7 +172,9 @@ export function buildMatchRoster(
     unitId: `${row.side}-${row.sideSeatIndex}-${row.unitRef}`,
     unitRef: row.unitRef,
     side: row.side,
-    pilotRef: seatPilotRef(row),
+    // A blank typed name sends the seat instead.
+    pilotRef:
+      pilotRefOf(row.pilotName, row.savedPilot) ?? `${row.slotId}-pilot`,
     gunnery: row.gunnery,
     piloting: row.piloting,
     ...savedPilotAbilities(row.savedPilot),
