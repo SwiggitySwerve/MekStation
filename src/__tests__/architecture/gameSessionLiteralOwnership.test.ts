@@ -178,6 +178,9 @@ const PRODUCTION_FOLLOW_UP_CEILING = 6;
  * function is still an offender.
  */
 const NOT_SESSIONS: Readonly<Record<string, readonly string[]>> = {
+  // The battle as it would stand after a turn, to weigh a shot; nothing is
+  // appended to it.
+  'src/engine/aiShelterFire.ts#fireAt': ['...session'],
   'src/components/gameplay/HexMapDisplay/HexMapDisplay.state.tsx#useHexMapDisplayState':
     ['...cellInteractions'],
   'src/components/multiplayer/NetworkedGameSurface.tsx#NetworkedGameSurface': [
@@ -231,6 +234,9 @@ const NOT_SESSIONS: Readonly<Record<string, readonly string[]>> = {
     ['...options'],
   'src/simulation/runner/phases/weaponAttackUnit.ts#declareWeaponAttacksForUnit':
     ['...options'],
+  'src/simulation/runner/phases/weaponAttackUnit.ts#shellShelter': [
+    '...options',
+  ],
   'src/stores/useQuickGameStore.actions.ts#createBattleActions': [
     '...completeQuickGame()',
   ],

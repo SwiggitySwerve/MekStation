@@ -22,6 +22,7 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { INDIRECT_FIRE_AIRBORNE_TARGET_REJECTION } from '@/utils/gameplay/aerospace/groundToAir';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import {
@@ -54,7 +55,6 @@ import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { declareAuthoritativeAIAttack } from '../aiAttackDeclaration';
 import { applyInteractiveSessionAttack } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   buildWeaponAttackSession,
   makeGrid,
@@ -755,7 +755,7 @@ it.each(['taking-off', 'landing', 'grounded'] as const)(
       weaponsByUnit: new Map([['p1', [weapon]]]),
       grid,
     };
-    const projected = deriveCommittedAttackProjection({
+    const projected = projectCommittedAttack({
       input,
       weaponAttacks: buildWeaponAttacks([weapon.id], [weapon]),
       targetHex: session.currentState.units.e1.position,

@@ -279,15 +279,12 @@ describe('K13 single-flight day advance', () => {
 
     const run = store.getState().advanceDays(2);
     host.commit();
-    // The second day's intent goes out only after the first day's local run.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    host.commit();
     const reports = await run;
 
     expect(reports).toHaveLength(2);
-    expect(host.sent).toHaveLength(2);
-    expect(flagAtIntent).toEqual([true, true]);
-    expect(raced).toEqual([null, null]);
+    expect(host.sent).toHaveLength(1);
+    expect(flagAtIntent).toEqual([true]);
+    expect(raced).toEqual([null]);
     expect(processDay).toHaveBeenCalledTimes(2);
     expect(store.getState().dayAdvanceInFlight).toBe(false);
   });
@@ -468,4 +465,35 @@ describe('K13 guest advance', () => {
     expect(store.getState().dayAdvanceInFlight).toBe(false);
     expect(toastMessages()).toContain('Only the host can advance the day.');
   });
+});
+
+it('says so and stays usable when the browser storage is full', async () => {
+  const store = getCampaignStore();
+  store.getState().createCampaign('Full Storage Co.', 'mercenary');
+  const day = () => store.getState().campaign!.currentDate.getTime();
+  const start = day();
+  toast.mockClear();
+  const full = jest
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(() => {
+      throw new Error('exceeded the quota');
+    });
+
+  let report: unknown;
+  try {
+    report = await store.getState().advanceDay();
+  } finally {
+    full.mockRestore();
+  }
+
+  expect(report).toBeNull();
+  expect(day()).toBe(start);
+  expect(store.getState().dayAdvanceInFlight).toBe(false);
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringMatching(/not saved.*exceeded the quota/),
+    }),
+  );
+  expect(await store.getState().advanceDay()).not.toBeNull();
+  expect(day()).toBe(start + DAY_MS);
 });

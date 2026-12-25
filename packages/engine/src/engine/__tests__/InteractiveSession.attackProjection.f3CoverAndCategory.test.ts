@@ -27,6 +27,7 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { deriveTargetCoverState } from '@/utils/gameplay/combatProjection.rangeHexState';
 import { SAMPLE_GROUNDED_DROPSHIP } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
@@ -35,7 +36,6 @@ import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 import type { IApplyAttackInput } from '../InteractiveSession.actions.attackTypes';
 
 import { declareInteractiveSessionAttackGroup } from '../InteractiveSession.actions.attack';
-import { deriveCommittedAttackProjection } from '../InteractiveSession.actions.attackProjection';
 import {
   LEGACY_VEHICLE,
   makeVehicleInit,
@@ -88,7 +88,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
             targetHex: { q: 2, r: 0 },
           };
 
-          const committedProjection = deriveCommittedAttackProjection({
+          const committedProjection = projectCommittedAttack({
             input,
             weaponAttacks: buildWeaponAttacks(['ml-1'], [MEDIUM_LASER], 'a1'),
             targetHex: { q: 2, r: 0 },
@@ -166,7 +166,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
   });
 
   describe('converse case: vehicle combatState with omitted IGameUnit.unitType', () => {
-    it('keeps declareAttack and deriveCommittedAttackProjection aligned on no partial cover (including compact AI path)', () => {
+    it('keeps declareAttack and projectCommittedAttack aligned on no partial cover (including compact AI path)', () => {
       const grid = makeGridWithCover('hill', true);
       const baseSession = buildEventOwnedWeaponAttackSession({
         targetOverrides: {
@@ -199,7 +199,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
           },
         },
       };
-      // Verify via pure deriveCommittedAttackProjection + deriveTargetCoverState
+      // Verify via pure projectCommittedAttack + deriveTargetCoverState
       const weaponsByUnit = new Map([['a1', [MEDIUM_LASER]]]);
       const input: IApplyAttackInput = {
         session,
@@ -211,7 +211,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
         targetHex: { q: 2, r: 0 },
       };
 
-      const committedProjection = deriveCommittedAttackProjection({
+      const committedProjection = projectCommittedAttack({
         input,
         weaponAttacks: buildWeaponAttacks(['ml-1'], [MEDIUM_LASER], 'a1'),
         targetHex: { q: 2, r: 0 },
