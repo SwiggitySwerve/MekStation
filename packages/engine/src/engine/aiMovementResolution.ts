@@ -34,10 +34,7 @@ import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
 import { mayStandAfterFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import {
-  inPlaceStandUpPlan,
-  standInPlaceOrder,
-} from '@/utils/gameplay/movement/standInPlace';
+import { standInPlaceOrder } from '@/utils/gameplay/movement/standInPlace';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
 import { entryAt } from '@/utils/indexed';
@@ -89,13 +86,7 @@ function executeProneAIMovement(
     attempted: IGameSession,
     standUpSucceeded: boolean,
   ): IGameSession => {
-    const { movementType, standingCost } = inPlaceStandUpPlan(unit, capability);
-    const order = standInPlaceOrder(
-      unit,
-      capability,
-      { movementType, mpUsed: standingCost },
-      standUpSucceeded,
-    );
+    const order = standInPlaceOrder(unit, capability, standUpSucceeded);
     const declared = declareMovement(
       attempted,
       unitId,
@@ -118,8 +109,8 @@ function executeProneAIMovement(
     );
   };
 
-  // An order the rules forbid is not obeyed. After a fall the unit at least
-  // stands, so a hidden unit in the way does not keep it down.
+  // An order the rules forbid is not obeyed, but the unit at least stands, so a
+  // hidden unit in the way does not keep it down.
   const validation =
     moveEvent && moveEvent.payload.movementType !== MovementType.Stationary
       ? planAuthoritativeAIMovement({
@@ -131,9 +122,6 @@ function executeProneAIMovement(
           capability,
         })
       : null;
-  if (moveEvent && !validation?.valid && !unit.movingOnAfterFall) {
-    return lockMovement(session, unitId);
-  }
   if (moveEvent && validation?.valid) {
     const boosted = rollAIBoosterChecks(input, {
       movementType: moveEvent.payload.movementType,

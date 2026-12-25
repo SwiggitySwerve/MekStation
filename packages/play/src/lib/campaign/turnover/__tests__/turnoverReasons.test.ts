@@ -179,9 +179,19 @@ describe('out in a battle', () => {
       'match-1': {
         complete: true,
         recordedOn: '3025-01-01',
-        units: { 'player-1-x': { rosterUnitId: 'unit-1' } },
+        units: {
+          'player-1-x': { rosterUnitId: 'unit-1', crewIds: ['gunner'] },
+        },
       },
     },
+  });
+
+  it('is not checked when they launched with a crew and were moved since', () => {
+    const moved = [person('gunner'), waiting];
+    const report = runTurnoverChecks(moved, new Map(), campaign, () => 0);
+    expect(report.results.map(({ modifiers }) => modifiers.length > 0)).toEqual(
+      [false, true],
+    );
   });
 
   it('is not checked, and leaves the dice of the others as they were', () => {

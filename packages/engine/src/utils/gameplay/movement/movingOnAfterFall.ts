@@ -219,8 +219,8 @@ export function movingOnAfterOrder(
 }
 
 /**
- * What standing in place records. After a fall the MP already used counts, and
- * may turn the walk into a run.
+ * What standing in place records. MP used before a fall counts, and more MP
+ * than the walk has is a run.
  */
 export function standInPlaceAfterFall(
   unit: IUnitGameState,
@@ -231,7 +231,7 @@ export function standInPlaceAfterFall(
   const mpUsed = carried + order.mpUsed;
   return {
     movementType:
-      carried > 0 && mpUsed > walkMP && order.movementType === MovementType.Walk
+      mpUsed > walkMP && order.movementType === MovementType.Walk
         ? MovementType.Run
         : order.movementType,
     mpUsed,

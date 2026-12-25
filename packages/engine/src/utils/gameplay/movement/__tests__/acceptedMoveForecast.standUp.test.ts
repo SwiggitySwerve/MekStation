@@ -157,6 +157,7 @@ describe('forecastAcceptedMove: voluntary stand-up from prone', () => {
     const session = sessionAtMovement({ prone: true });
     const { unit, forecast } = preview(session);
     const owner = projectStandUpPsr({
+      grid: undefined,
       unitState: unit,
       unitPiloting: PILOTING,
       movementCapability: CAPABILITY,
@@ -181,6 +182,7 @@ describe('forecastAcceptedMove: voluntary stand-up from prone', () => {
     const session = sessionAtMovement({ prone: true });
     const { unit, forecast } = preview(session, { standUpMode: 'careful' });
     const owner = projectStandUpPsr({
+      grid: undefined,
       unitState: unit,
       unitPiloting: PILOTING,
       movementCapability: CAPABILITY,
@@ -264,6 +266,7 @@ describe('forecastAcceptedMove: voluntary stand-up from prone', () => {
       capability: QUAD_CAPABILITY,
     });
     const owner = projectStandUpPsr({
+      grid: undefined,
       unitState: unit,
       unitPiloting: PILOTING,
       movementCapability: QUAD_CAPABILITY,

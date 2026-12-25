@@ -170,7 +170,7 @@ describe('patient care', () => {
     expect(person('Ann').injuries?.[0].surgeryOrdered).toBe(false);
   });
 
-  it("refuses a co-op guest, whose roster is the host's", () => {
+  it('offers a co-op guest no surgery and no doctor, only who can choose', () => {
     addPerson('Ann', {
       injuries: [{ ...injury, permanent: true, daysToHeal: 0 }],
     });
@@ -181,8 +181,10 @@ describe('patient care', () => {
         coopSession: createGuestCoopSession('match', 'ABCDEF'),
       });
     render(<PermanentInjuries />);
-    fireEvent.click(screen.getByRole('button', { name: 'Order Surgery' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/host/);
-    expect(person('Ann').injuries?.[0].surgeryOrdered).toBeUndefined();
+    expect(
+      screen.getByText('Only the host can choose the doctor.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 });

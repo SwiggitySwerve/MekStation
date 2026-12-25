@@ -75,6 +75,40 @@ it('puts a cluster volley and all its damage on one row', () => {
   expect(rows(events)).toEqual(['LRM 10: 5 LA, 4 RT', 'Damaged: 5 LA']);
 });
 
+it('shows a critical hit taken back beside the hit, with the icon of a repair', () => {
+  const hit = {
+    unitId: 'o1',
+    location: 'left_arm',
+    slotIndex: 5,
+    componentType: 'weapon',
+    componentName: 'Medium Laser',
+    effect: 'Weapon destroyed',
+    destroyed: true,
+  };
+  const events = [
+    opening,
+    event(1, T.CriticalHitResolved, hit),
+    event(2, T.GmCorrectionApplied, {
+      family: 'equipment',
+      unitId: 'o1',
+      hitSequence: 1,
+      location: 'left_arm',
+      componentName: 'Medium Laser',
+      componentDamage: { weaponsDestroyed: [] },
+      gear: {},
+      slots: [],
+    }),
+  ];
+  expect(rows(events)).toEqual([
+    'Medium Laser destroyed: LA',
+    'Medium Laser: hit taken back (GM): LA',
+  ]);
+  expect(replayLog(events).at(-1)!.rows.at(-1)).toMatchObject({
+    sign: 'repair',
+    actor: { id: 'o1' },
+  });
+});
+
 it('shows a corrected attack as a shot marked GM, beside the shot as rolled', () => {
   const events = [
     opening,

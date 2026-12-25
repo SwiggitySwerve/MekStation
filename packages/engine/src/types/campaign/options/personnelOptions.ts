@@ -59,6 +59,15 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.tougherHealing,
   },
+  useToughness: {
+    key: 'useToughness',
+    group: OptionGroupId.Medical,
+    label: 'Toughness',
+    description:
+      'One person in 36 is tougher than others and one is frailer. It counts on every roll to stay awake in battle and on Alternate healing rolls, and the tough need fewer days for Advanced and Alternate injuries.',
+    type: 'boolean',
+    defaultValue: defaults.useToughness ?? false,
+  },
   maxPatientsPerDoctor: {
     key: 'maxPatientsPerDoctor',
     group: OptionGroupId.Medical,

@@ -1,10 +1,14 @@
 /** The computer loads bombs and dives on an enemy (MegaMek 48fcb2f64). */
 import type {
+  IGameEvent,
   IHexAttackDeclaredPayload,
   IMovementDeclaredPayload,
 } from '@/types/gameplay';
 
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { InvariantRunner } from '@/simulation/invariants/InvariantRunner';
+import { runAttackPhase, runMovementPhase } from '@/simulation/runner/phases';
+import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 
 import { chooseAIBombing, chooseAIBombs } from '../aiBombing';
 import { overflown } from './strafing.test-helpers';
@@ -14,7 +18,11 @@ const PLACES = { foe: FOE, friend: { q: 1, r: 0 }, far: { q: -5, r: 0 } };
 const bombs = { he: 3, cluster: 0 };
 
 const chosen = (battle: ReturnType<typeof overflown>) =>
-  chooseAIBombing(battle.getSession(), 'fighter', battle.getGrid());
+  chooseAIBombing(
+    battle.getSession(),
+    'fighter',
+    battle.getSession().currentState.units,
+  );
 
 it('drops everything on the enemy it flew over', () => {
   const battle = overflown(4, PLACES, { bombs });
@@ -67,4 +75,65 @@ it('flies with them', () => {
     .map(({ payload }) => payload as IMovementDeclaredPayload)
     .find(({ unitId }) => unitId === 'fighter');
   expect(flown?.flight?.bombs).toEqual({ he: 5, cluster: 0 });
+});
+
+/** A phase of the simulator, whose other units do nothing. */
+function simulate(
+  battle: ReturnType<typeof overflown>,
+  run: typeof runAttackPhase | typeof runMovementPhase,
+  state = battle.getSession().currentState,
+) {
+  const events: IGameEvent[] = [];
+  const { fighter } = run({
+    state,
+    botPlayer: {
+      evaluateRetreat: () => null,
+      playMovementPhase: () => null,
+      playAttackPhase: () => null,
+      playPhysicalAttackPhase: () => null,
+    },
+    grid: battle.getGrid(),
+    invariantRunner: new InvariantRunner(),
+    violations: [],
+    events,
+    gameId: 'simulated',
+    random: new SeededRandom(3),
+    manifestsByUnit: new Map(),
+  }).units;
+  if (fighter?.combatState?.kind !== 'aero') throw new Error('No plane');
+  return { plane: fighter.combatState.state, events };
+}
+
+it('drops them in the simulator, which costs a dive two altitude', () => {
+  const { plane, events } = simulate(
+    overflown(4, PLACES, { bombs }),
+    runAttackPhase,
+  );
+  const count = (wanted: GameEventType) =>
+    events.filter(({ type }) => type === wanted).length;
+  expect(count(GameEventType.HexAttackDeclared)).toBe(1);
+  expect(count(GameEventType.HexAttackResolved)).toBe(3);
+  expect(count(GameEventType.AttackDeclared)).toBe(0);
+  expect(plane.bombs).toEqual({ he: 0, cluster: 0 });
+  expect(plane.altitude).toBe(2);
+});
+
+it('takes them aboard in the simulator', () => {
+  const battle = overflown(4, PLACES);
+  const { currentState } = battle.getSession();
+  const { fighter } = currentState.units;
+  if (fighter?.combatState?.kind !== 'aero') throw new Error('No plane');
+  const { flight: _flown, ...parked } = fighter.combatState.state;
+  const { plane } = simulate(battle, runMovementPhase, {
+    ...currentState,
+    phase: GamePhase.Movement,
+    units: {
+      ...currentState.units,
+      fighter: {
+        ...fighter,
+        combatState: { kind: 'aero', state: parked },
+      },
+    },
+  });
+  expect(plane.bombs).toEqual({ he: 5, cluster: 0 });
 });

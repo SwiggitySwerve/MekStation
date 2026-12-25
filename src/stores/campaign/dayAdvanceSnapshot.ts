@@ -15,10 +15,7 @@
  * that change pending so a save after the host token is renewed persists it
  * (CAMPAIGN-LIVE-WRITE-1), and the day stands with it.
  *
- * Not restorable, and not tried: the host's committed AdvanceDay (a retry
- * sends the same intent id, so the host replays its receipt, and the record
- * owes the day until its work is saved: owedDayWork) and toasts
- * already shown. The vault's award PUT needs no undo: the awards and
+ * Not restorable, and not tried: toasts already shown. The vault's award PUT needs no undo: the awards and
  * post-battle processors only write the vault (awards, battle records) in
  * memory, and the store sends the PUT once the day stands
  * (persistDayAwardGrants), so a day rolled back here never sent one.
@@ -30,6 +27,9 @@
  * activity log it leaves alone - those are restored here. Battle rollback
  * restores snapshot application evidence and keeps independent pending entries
  * added after the attempted state; the battle-state owner performs that merge.
+ * When the live campaign is a record the server moved on to since the capture,
+ * its battle lists and missions are that record's own: it can hold this very
+ * day, and the older ones would apply a counted battle a second time.
  *
  * Each restore applies only to what this attempt itself left behind. When
  * another writer got there first - the persistence layer's roster, a roster
@@ -47,10 +47,14 @@ import {
   clearUnsavedPilotAwards,
   markUnsavedPilotAwards,
 } from '@/stores/usePilotStore.api';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
 import type { CampaignGet, CampaignSet } from './useCampaignStore.types';
 
-import { restoreBattleOutcomeState } from './campaignBattleOutcomeState';
+import {
+  mergeBattleOutcomeState,
+  restoreBattleOutcomeState,
+} from './campaignBattleOutcomeState';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
@@ -66,6 +70,8 @@ export interface IDayAdvanceSnapshot {
   readonly rosterUnits: IRosterUnitProjection[];
   readonly vaultPilots: IPilot[];
   readonly missions: ReadonlyMap<string, IMission> | undefined;
+  /** The version of the server's record the attempt started from. */
+  readonly baseVersion: number;
   /** What this attempt left in each place; starts as what was there. */
   appliedCampaign: ICampaign;
   appliedRosterPilots: ICampaignRosterEntry[];
@@ -103,6 +109,7 @@ export function captureDayAdvanceSnapshot(
     rosterUnits,
     vaultPilots,
     missions: state.missionsStore?.getState().missions,
+    baseVersion: useCampaignPersistenceStore.getState().baseVersion,
     appliedCampaign: campaign,
     appliedRosterPilots: rosterPilots,
     appliedRosterUnits: rosterUnits,
@@ -136,7 +143,10 @@ export function recordStoredCampaign(
 
 /**
  * Put back what the attempt wrote. Returns the message of the first restore
- * that failed, or null; one failing restore does not stop the others.
+ * that failed, or null; one failing restore does not stop the others. One whose
+ * copy the full browser storage refused did not fail: the store is restored,
+ * and the campaign's copy is written again when the clock lock is given back
+ * (runExclusive), after every other copy has given up the day's room.
  */
 export function rollbackDayAdvance(
   set: CampaignSet,
@@ -147,7 +157,7 @@ export function rollbackDayAdvance(
   let failure: string | null = null;
   const attempt = (restore: () => void): void => {
     try {
-      restore();
+      writeIfRoom(restore);
     } catch (error) {
       failure ??= error instanceof Error ? error.message : String(error);
     }
@@ -166,13 +176,19 @@ export function rollbackDayAdvance(
   // just cleared it, and the restored campaign is the saved one, so it is
   // put back below rather than left showing "Unsaved changes".
   const wasDirty = useCampaignPersistenceStore.getState().dirty;
-  const ledgers = restoreBattleOutcomeState(
-    snapshot,
-    snapshot.appliedCampaign,
-    get(),
-  );
-  const retainedPending =
-    ledgers.pendingBattleOutcomes !== snapshot.pendingBattleOutcomes;
+  const newer = newerServerRecord(snapshot);
+  const ledgers = newer
+    ? mergeBattleOutcomeState(newer, {
+        pendingBattleOutcomes: [
+          ...snapshot.pendingBattleOutcomes,
+          ...get().pendingBattleOutcomes,
+        ],
+      })
+    : restoreBattleOutcomeState(snapshot, snapshot.appliedCampaign, get());
+  const retainedPending = newer
+    ? ledgers.pendingBattleOutcomes.length >
+      mergeBattleOutcomeState(newer).pendingBattleOutcomes.length
+    : ledgers.pendingBattleOutcomes !== snapshot.pendingBattleOutcomes;
   const restoredCampaign =
     live === snapshot.appliedCampaign ? snapshot.campaign : live;
   attempt(() =>
@@ -192,7 +208,9 @@ export function rollbackDayAdvance(
   );
   attempt(() => restoreRoster(snapshot));
   attempt(() => restoreVault(snapshot));
-  attempt(() => restoreMissions(get, snapshot));
+  attempt(() =>
+    restoreMissions(get, snapshot, newer?.missions ?? snapshot.missions),
+  );
   attempt(() => {
     const forcesStore = get().forcesStore;
     if (forcesStore?.getState().forces === snapshot.appliedForces)
@@ -204,6 +222,16 @@ export function rollbackDayAdvance(
     .getState()
     .restoreDirtyAfterRollback(wasDirty || retainedPending);
   return failure;
+}
+
+/** The record the server holds now, when it moved on since the capture. */
+function newerServerRecord(snapshot: IDayAdvanceSnapshot): ICampaign | null {
+  const { baseVersion, lastPersistedCampaign } =
+    useCampaignPersistenceStore.getState();
+  return baseVersion > snapshot.baseVersion &&
+    lastPersistedCampaign?.id === snapshot.campaign.id
+    ? lastPersistedCampaign
+    : null;
 }
 
 /**
@@ -311,10 +339,10 @@ function grantedPilotIds(snapshot: IDayAdvanceSnapshot): string[] {
  */
 function restoreMissions(
   get: CampaignGet,
-  snapshot: IDayAdvanceSnapshot,
+  { appliedMissions: written }: IDayAdvanceSnapshot,
+  before: ReadonlyMap<string, IMission> | undefined,
 ): void {
   const store = get().missionsStore;
-  const { missions: before, appliedMissions: written } = snapshot;
   if (!store || !before || !written) return;
   const next = new Map(store.getState().missions);
   let changed = false;

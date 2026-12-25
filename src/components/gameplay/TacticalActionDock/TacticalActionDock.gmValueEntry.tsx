@@ -27,6 +27,7 @@ import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIn
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
 import { AttackEntry } from './TacticalActionDock.gmAttackEntry';
+import { EquipmentEntry } from './TacticalActionDock.gmEquipmentEntry';
 import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 
 type OnChange = (correction: GmCombatInterventionCorrection) => void;
@@ -381,6 +382,8 @@ function entryFor({
     return <InitiativeEntry session={session} onChange={onChange} />;
   if (commandId === 'gm.correct-attack')
     return <AttackEntry session={session} onChange={onChange} />;
+  if (commandId === 'gm.restore-equipment')
+    return <EquipmentEntry session={session} onChange={onChange} />;
   if (commandId === 'gm.set-objective')
     return Object.keys(session.currentState.objectives ?? {}).length > 0 ? (
       <ObjectiveEntry session={session} onChange={onChange} />

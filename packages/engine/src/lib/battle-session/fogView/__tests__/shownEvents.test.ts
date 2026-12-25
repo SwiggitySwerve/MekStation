@@ -563,6 +563,48 @@ describe('a unit and its moves', () => {
     ).toBeNull();
   });
 
+  describe('a searchlight', () => {
+    const light = {
+      unitId: 'foe-unseen',
+      on: true,
+      weaponId: 'light:own-1',
+      litUnitIds: ['own-1', 'foe-lost', 'own-2'],
+    };
+    const lit = (payload: object, sight?: IFogEventAudience) =>
+      shown(GameEventType.EquipmentSwitched, payload, sight);
+
+    it('tells the owner of a lit unit, not who lit it or what else', () => {
+      expect(lit(light)).toEqual({
+        on: true,
+        weaponId: 'light:own-1',
+        litUnitIds: ['own-1', 'own-2'],
+      });
+    });
+
+    it('names the lighter in sight, and still not its lit neighbours', () => {
+      const seen = { ...light, unitId: 'foe-seen' };
+      expect(lit(seen)).toMatchObject({
+        unitId: 'foe-seen',
+        litUnitIds: ['own-1', 'own-2'],
+      });
+    });
+
+    it('names no foreign target of a light that also lit an own unit', () => {
+      const text = JSON.stringify(
+        lit({ ...light, weaponId: 'light:foe-lost' }),
+      );
+      expect(text).toContain('own-1');
+      expect(text).not.toContain('foe-');
+    });
+
+    it('stays secret when it lit nothing of the audience', () => {
+      expect(lit({ ...light, litUnitIds: ['foe-seen'] })).toBeNull();
+      expect(
+        lit({ unitId: 'foe-seen', on: false, weaponId: 'searchlight' }),
+      ).toBeNull();
+    });
+  });
+
   it('keeps orders to the owner', () => {
     const order = { unitId: 'own-1', order: 'dodge' };
     expect(shown(GameEventType.UnitOrderGiven, order)).toEqual(order);
@@ -712,6 +754,22 @@ describe('facts of the whole battle', () => {
       unitId: 'foe-seen',
       attackerId: 'own-1',
       weaponId: 'laser',
+    });
+    // A critical hit taken back names a recorded event and what was lost.
+    const restored = {
+      family: 'equipment',
+      unitId: 'foe-seen',
+      hitSequence: 41,
+      location: 'head',
+      componentName: 'Small Laser',
+      componentDamage: { weaponsDestroyed: [] },
+      gear: {},
+      slots: [{ location: 'head', slotIndex: 3 }],
+    };
+    expect(told(restored, {})).toBeNull();
+    expect(told(restored, { 'foe-seen': 'contact' })).toEqual({
+      family: 'equipment',
+      unitId: 'foe-seen',
     });
     // Its own unit, hit by somebody it does not see.
     const { attackSequence: _number, ...known } = attack;

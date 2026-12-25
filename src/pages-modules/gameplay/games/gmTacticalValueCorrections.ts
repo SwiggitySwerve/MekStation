@@ -12,6 +12,10 @@ import {
   NO_ATTACK,
   uncorrectedAttack,
 } from '@/components/gameplay/TacticalActionDock/gmAttackChoices';
+import {
+  NO_EQUIPMENT,
+  noHitChosen,
+} from '@/components/gameplay/TacticalActionDock/gmEquipmentChoices';
 import { toGmCorrectionPayloads } from '@/lib/interventions';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import { correctableAttacks } from '@/utils/gameplay/gmAttackCorrection';
@@ -24,6 +28,7 @@ import {
   structureLocationOf,
   UNCHANGED,
 } from '@/utils/gameplay/gmDamageRules';
+import { restorableHits } from '@/utils/gameplay/gmEquipmentCorrection';
 
 export interface IPreviewedCommand {
   readonly commandId: GmTacticalCommandId;
@@ -41,6 +46,7 @@ const NOTHING_TO_SET: Partial<Record<GmTacticalCommandId, string>> = {
   'gm.set-initiative': 'Initiative has not been rolled for this turn.',
   'gm.set-objective': 'This battle has no objectives.',
   'gm.correct-attack': NO_ATTACK,
+  'gm.restore-equipment': NO_EQUIPMENT,
 };
 
 /**
@@ -63,6 +69,10 @@ export function currentValueCorrection(
   if (commandId === 'gm.correct-attack') {
     const latest = correctableAttacks(session).at(-1);
     return latest && uncorrectedAttack(latest);
+  }
+  if (commandId === 'gm.restore-equipment') {
+    const [hit] = restorableHits(session);
+    return hit && noHitChosen(hit.unitId);
   }
   if (commandId === 'gm.set-objective') {
     const marker = Object.values(state.objectives ?? {})[0];

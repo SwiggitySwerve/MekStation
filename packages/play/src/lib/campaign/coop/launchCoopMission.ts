@@ -280,6 +280,12 @@ export async function launchCoopMission(
     }
     const { response, reply } = created;
     if (!response.ok) {
+      // Only the server knows which unit it is, so its own words are shown.
+      if (
+        reply.code === 'COOP_MISSION_DESIGN_UNAVAILABLE' &&
+        typeof reply.error === 'string'
+      )
+        return { ok: false, error: reply.error };
       const reason =
         typeof reply.code === 'string'
           ? reply.code

@@ -418,6 +418,8 @@ export interface IMovementCapability {
   readonly legDamageWalkMP?: number;
   /** A lost leg bars running (and, with no running MP left over, a Run order). */
   readonly runBarred?: string;
+  /** Why the unit may not evade, set only when it may not. */
+  readonly evadeBarred?: string;
   /** Cruise MP or thrust motive and engine damage have already taken off `walkMP`. */
   readonly motiveDamageWalkMP?: number;
   /** Walk MP a ProtoMech's criticals took off, set once they are counted. */

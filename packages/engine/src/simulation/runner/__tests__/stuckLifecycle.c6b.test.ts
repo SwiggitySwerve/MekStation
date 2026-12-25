@@ -155,9 +155,9 @@ describe('C6b runner stuck lifecycle', () => {
 
     const { triggered, resolved } = recoveryEvents(events);
     expect(triggered).toEqual([
-      expect.objectContaining({ unitId: 'player-1', additionalModifier: 1 }),
+      expect.objectContaining({ unitId: 'player-1', additionalModifier: 0 }),
     ]);
-    // Base piloting 5, +1 swamp terrain, +0 swamp unstuck modifier.
+    // Base piloting 5, +1 for the ground (swamp), +0 swamp unstuck modifier.
     expect(resolved).toEqual([
       expect.objectContaining({
         unitId: 'player-1',

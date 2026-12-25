@@ -16,11 +16,11 @@ successful approvals.
   co-op host or the live engine refuses or throws, nothing is recorded. An
   intervention id already in the ledger is refused, so one preview applies once.
 - A preview keeps what players may see (the net effect) apart from the GM's reason,
-  hidden notes and default outcome. A preview that needs manual takeover cannot be
-  approved the normal way (only a campaign has such previews), and a domain without an implementer changes nothing.
+  hidden notes and default outcome. A correction that cannot be made is a
+  blocked preview that says why, and a domain without an implementer changes nothing.
 - Freshness belongs only to previews. Approved records, persisted campaign
   effects, serialized saves and co-op host intents never carry it.
-- Canonical intervention statuses are `approved` and `manual`. Preview and
+- The only canonical intervention status is `approved`. Preview and
   cancellation append nothing; refusal, failure and blocked preparation append
   nothing. Invalid external record statuses remain rejected at the append boundary.
 - Co-op freshness compares the caller's state before dispatch. Host-side journal
@@ -29,8 +29,8 @@ successful approvals.
 - Advance Phase is event-backed through `InteractiveSession.advancePhase`. Heat,
   the rounds of one ammunition bin, position/facing, damage at one location,
   initiative (winner and first mover), rescue and an objective's controller with
-  its turns held are event-backed through
-  `InteractiveSession.applyGmCorrection`, which writes `GmCorrectionApplied`
+  its turns held, an attack and one critical hit taken back are event-backed
+  through `InteractiveSession.applyGmCorrection`, which writes `GmCorrectionApplied`
   with the exact new values. `getGmCorrectionRefusal` in the engine owns which
   values fit the battle.
 - An ammunition correction sets the rounds of a bin and nothing else, so a dump
@@ -40,6 +40,15 @@ successful approvals.
   one with structure restores it. Neither rolls dice, and equipment a critical
   hit destroyed there stays destroyed. Any other location keeps at least one
   point of structure, because losing it can end the unit.
+- A critical hit on a weapon, equipment, heat sink or jump jet of a 'Mech, or on
+  a vehicle's gun, can be taken back. The correction names the hit and holds the
+  values the unit has without it. `gmEquipmentCorrection` works them out by
+  reading the battle again without that hit. The hit itself stays in the log, and
+  `hitsTakenBack` is the one place that says which hits no longer count: the unit,
+  the damage report and the campaign's repairs all ask it. Hits on the engine,
+  gyro, cockpit, sensors, life support, actuators or ammunition stay, and so does
+  any hit in a location that was destroyed afterwards. The statistics stay as
+  rolled. A piece that two hits destroyed works again once both are taken back.
 - One approval in a solo battle may set the heat and the rounds of one bin: two
   events, written only when neither is refused. A hosted order carries one value.
 - Stale ready previews are rechecked, and unknown preview IDs refuse before

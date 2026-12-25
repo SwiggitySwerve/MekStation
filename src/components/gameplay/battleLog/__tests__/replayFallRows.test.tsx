@@ -217,7 +217,7 @@ it('keeps a lost location, a breach and a critical hit in the fall row', () => {
 it('keeps the wound a later row will not tell', () => {
   // An old recording: the fall alone carries its damage and wound.
   expect(drawn([opening, fell(1)])).toEqual([
-    '<fall> Atlas 8 damage · <wound> +1',
+    '<fall> Atlas 8 <impact> · <wound> +1',
   ]);
 });
 

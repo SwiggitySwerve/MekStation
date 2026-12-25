@@ -9,6 +9,7 @@ import type { IInjury } from '@/types/campaign/Person';
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
+import { toughnessScore } from '../personnel/toughness';
 import { createDailyRandom } from '../utils/campaignRng';
 import {
   alternateInjuriesAfterBattle,
@@ -59,6 +60,7 @@ export function medicalBattleDamage(
     return undefined;
   const { pilotId, injuries = [] } = entry;
   const date = campaign.currentDate;
+  const toughness = toughnessScore(campaign, pilotId);
   const source = (key: string) => {
     const random = createDailyRandom(
       campaign,
@@ -69,6 +71,7 @@ export function medicalBattleDamage(
       id: `${matchId}:${pilotId}:${suffix}`,
       date,
       abilities,
+      toughness,
       random,
     });
   };
