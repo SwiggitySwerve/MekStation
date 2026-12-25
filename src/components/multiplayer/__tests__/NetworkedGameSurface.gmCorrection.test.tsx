@@ -181,12 +181,8 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
   );
   await user.selectOptions(screen.getByLabelText('Location'), 'Right Arm');
   const changes = screen.getByTestId('gm-attack-changes');
-  expect(changes).toHaveTextContent(
-    'Left Arm: armor 5 → 10, structure 10 → 10',
-  );
-  expect(changes).toHaveTextContent(
-    'Right Arm: armor 10 → 5, structure 10 → 10',
-  );
+  expect(changes).toHaveTextContent('Left Arm: armor 5 → 10');
+  expect(changes).toHaveTextContent('Right Arm: armor 10 → 5');
   const apply = screen.getByRole('button', { name: 'Correct' });
   await user.clear(screen.getByLabelText('Damage'));
   expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(

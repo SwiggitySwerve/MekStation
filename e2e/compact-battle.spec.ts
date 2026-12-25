@@ -1921,7 +1921,7 @@ async function checkFiringRails(page: Page) {
 
 test('assigns a real volley with touch, rotates and submits it once @game', async ({
   page,
-}, info) => {
+}) => {
   await page.setViewportSize(viewport(390, 844));
   await readyToFire(page);
   const palette = page.getByTestId('attack-intent-composer');
@@ -2125,6 +2125,37 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await review.tap();
   await expect(mark).toBeHidden();
   await expect(review).toBeFocused();
+});
+
+test('the game master corrects a shot on a phone and a wide screen @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(viewport(390, 844));
+  await readyToFire(page);
+  const covered = page
+    .getByTestId('compact-targets')
+    .getByRole('button', { name: /Awesome/i });
+  const target = (await covered.getAttribute('data-target-unit'))!;
+  await page
+    .getByTestId('unit-token-' + target)
+    .getByTestId('tabletop-mech-model')
+    .tap();
+  const toggle = page
+    .getByTestId('attack-intent-composer')
+    .locator('[data-testid^="weapon-toggle-"][data-current]');
+  const weapon = (await toggle.getAttribute('data-testid'))!.slice(
+    'weapon-toggle-'.length,
+  );
+  await toggle.tap();
+  const { actor } = await draft(page);
+  await page.getByTestId('volley-fire-button').tap();
+  await page.getByTestId('volley-hold-fire-button').tap();
+  await finishTurns(page, 'hold');
+  await expect(advance(page)).toContainText('Lock Shooting');
+  await advance(page).tap();
+  await expect(
+    page.getByRole('button', { name: /Review \d+ shots?/i }),
+  ).toBeVisible();
   // The game master rules the shot the other way on a phone and, on a wide
   // screen, back to what the dice gave.
   const shot = () =>
@@ -2155,7 +2186,7 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
           ].reduce((sum, value) => sum + value, 0),
         };
       },
-      { actor: before.actor, weapon, target },
+      { actor, weapon, target },
     );
   const { rolled: volley, left } = await shot();
   const { hit, damage = 10 } = volley.payload;
