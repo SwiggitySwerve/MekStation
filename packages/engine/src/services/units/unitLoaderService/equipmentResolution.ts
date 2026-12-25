@@ -428,7 +428,7 @@ function resolveSlotlessAmmo(id: string): IResolvedEquipment | null {
  */
 function resolveMegaMekName(id: string): IEquipmentItem | undefined {
   const known = equipmentIdOfMegaMekName(
-    parseCriticalSlotToken(id).lookupToken,
+    parseCriticalSlotToken(id.replace(/:OMNI$/i, '')).lookupToken,
   );
   const item = known && getEquipmentLookupService().getById(known);
   return item && item.category !== EquipmentCategory.AMMUNITION

@@ -68,6 +68,46 @@ const PROTOTYPE_20 = 'rocketlauncher20prototype-registry';
 const INTENDED_SHIFTS = [
   {
     reason:
+      'A file without slots names the item for MegaMek alone, which reads an IS name as the Inner Sphere item on a Clan unit too (EquipmentType.java:875-890). Our own export writes these names.',
+    rows: [
+      ...['ISArrowIV', 'isarrowiv', 'ISArrowIV:OMNI', 'isarrowiv:omni'].map(
+        (name) => [
+          name,
+          'clan-arrow-iv-launcher',
+          'arrow-iv-launcher',
+          ['unitLoaderClan'],
+        ],
+      ),
+      ...['ISRotaryAC2', 'isrotaryac2'].map((name) => [
+        name,
+        'clan-rac-2',
+        'rac-2',
+        ['unitLoaderClan'],
+      ]),
+      ...['ISRotaryAC5', 'isrotaryac5'].map((name) => [
+        name,
+        'clan-rac-5',
+        'rac-5',
+        ['unitLoaderClan'],
+      ]),
+      ...['ISSRM4OS', 'issrm4os'].map((name) => [
+        name,
+        'clan-srm-4',
+        'issrm4os-registry',
+        ['unitLoaderClan'],
+      ]),
+    ],
+  },
+  {
+    reason:
+      'The sponson mark is not part of the name (BLKFile.java:293-300), so a sponson array is the 0.5 t IS array (ISLightMGA.java:69,82; ISMGA.java:70,83), not the 0.25 t Clan one.',
+    rows: [
+      ['ISLMGA(ST)', 'lmga', 'islmga-registry'],
+      ['ISMGA(ST)', 'mga', 'ismga-registry'],
+    ].map((row) => [...row, ['unitLoaderIS', 'unitLoaderClan']]),
+  },
+  {
+    reason:
       'The native name is the prototype launcher (15, 18 or 19 BV), not the production RL/10, RL/15 or RL/20 (PrototypeRL10/15/20.java:55-67).',
     rows: [
       ['CLRocketLauncher10Prototype', 'rl10', PROTOTYPE_10, ['registry']],
@@ -705,21 +745,16 @@ if (process.argv.includes('--record')) {
     assert.equal(result.status, 0, result.stderr);
     const after = read(file);
     await t.test(
-      'ten native IS aliases retain their existing unitLoaderClan identities',
+      'five native IS aliases retain their existing unitLoaderClan identities',
       () => {
         // These prefixes have no display marker to remove, so a Clan unit
         // keeps the Clan item even though the name starts with IS.
         for (const [name, expectedId] of [
-          ['ISArrowIV', 'clan-arrow-iv-launcher'],
-          ['ISArrowIV:OMNI', 'clan-arrow-iv-launcher'],
           ['ISArrowIVSystem', 'clan-arrow-iv-launcher'],
           ['ISLBXAC10Prototype', 'clan-lb-10-x-ac'],
           ['ISLightMG', 'clan-light-machine-gun'],
           ['ISMG', 'clan-machine-gun'],
           ['ISMediumPulseLaserPrototype', 'clan-medium-pulse-laser'],
-          ['ISRotaryAC2', 'clan-rac-2'],
-          ['ISRotaryAC5', 'clan-rac-5'],
-          ['ISSRM4OS', 'clan-srm-4'],
         ]) {
           assert.equal(
             targetOf(before, 'unitLoaderClan', name),
