@@ -174,8 +174,6 @@ interface TakeLoanFormProps {
     interestRate: number;
     termDays: number;
   }) => void;
-  /** True while a take-loan request is in flight. */
-  readonly isSubmitting: boolean;
 }
 
 /**
@@ -186,7 +184,6 @@ interface TakeLoanFormProps {
 function TakeLoanForm({
   defaultRate,
   onTakeLoan,
-  isSubmitting,
 }: TakeLoanFormProps): React.ReactElement {
   const [principal, setPrincipal] = useState('1000000');
   const [interestPercent, setInterestPercent] = useState(String(defaultRate));
@@ -261,10 +258,10 @@ function TakeLoanForm({
           type="submit"
           variant="primary"
           aria-describedby={isValid ? undefined : 'loan-why'}
-          disabled={!isValid || isSubmitting}
+          disabled={!isValid}
           data-testid="loan-submit"
         >
-          {isSubmitting ? 'Processing…' : 'Take Loan'}
+          Take Loan
         </Button>
       </form>
     </CampaignPanel>
@@ -294,8 +291,6 @@ export interface FinancesPanelProps {
     interestRate: number;
     termDays: number;
   }) => void;
-  /** True while a take-loan request is in flight. */
-  readonly isTakingLoan?: boolean;
 }
 
 /**
@@ -310,7 +305,6 @@ export function FinancesPanel({
   activeLoans,
   loanRate,
   onTakeLoan,
-  isTakingLoan = false,
 }: FinancesPanelProps): React.ReactElement {
   return (
     <div className="space-y-4" data-testid="finances-panel">
@@ -324,11 +318,7 @@ export function FinancesPanel({
       </section>
 
       {loanRate === null ? null : (
-        <TakeLoanForm
-          defaultRate={loanRate}
-          onTakeLoan={onTakeLoan}
-          isSubmitting={isTakingLoan}
-        />
+        <TakeLoanForm defaultRate={loanRate} onTakeLoan={onTakeLoan} />
       )}
 
       <FinanceSummarySection

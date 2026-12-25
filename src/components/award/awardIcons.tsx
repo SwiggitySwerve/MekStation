@@ -23,10 +23,6 @@ import {
   SkullIcon,
   ZapIcon,
   HeartIcon,
-  SparklesIcon,
-  FlagIcon,
-  ClockIcon,
-  UsersIcon,
   GemIcon,
   AwardIcon,
 } from './awardIconComponents';
@@ -60,33 +56,16 @@ const AWARD_ICON_MAP: Record<string, IconComponent> = {
   'award-iron-will': ShieldIcon,
   'award-unkillable': HeartIcon,
   'award-phoenix': FlameIcon,
-  'award-lucky': SparklesIcon,
-  'award-close-call': HeartIcon,
 
   // Campaign Awards
   'award-campaign-victor': TrophyIcon,
   'award-campaign-veteran': MedalIcon,
-  'award-liberator': FlagIcon,
-  'award-conqueror': FlagIcon,
-  'award-crusader': FlagIcon,
 
   // Service Awards
-  'award-enlisted': ClockIcon,
-  'award-career-soldier': MedalIcon,
-  'award-lifer': MedalIcon,
   'award-centurion': TrophyIcon,
-  'award-100-games': MedalIcon,
-  'award-500-games': TrophyIcon,
-  'award-1000-games': CrownIcon,
 
   // Special Awards
   'award-against-all-odds': GemIcon,
-  'award-mech-slayer': SkullIcon,
-  'award-lance-killer': UsersIcon,
-  'award-company-killer': UsersIcon,
-  'award-perfect-mission': StarIcon,
-  'award-flawless': SparklesIcon,
-  'award-clutch': ZapIcon,
   'award-last-standing': ShieldIcon,
 
   // Default

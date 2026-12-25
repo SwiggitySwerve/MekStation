@@ -33,12 +33,6 @@ import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 
 type Step = 'auth' | 'create' | 'join';
 
-interface IInviteResponse {
-  readonly matchId: string;
-  readonly status: string;
-  readonly layout?: string;
-}
-
 // =============================================================================
 // Page
 // =============================================================================
@@ -115,8 +109,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       // the user typed as the lobby URL key (it's the human-friendly
       // identifier; the lobby page resolves it again via the same
       // endpoint to fetch matchId).
-      const _data = (await res.json()) as IInviteResponse;
-      void _data;
+      await res.json();
       void router.push(`/multiplayer/lobby/${encodeURIComponent(roomCode)}`);
     });
   }

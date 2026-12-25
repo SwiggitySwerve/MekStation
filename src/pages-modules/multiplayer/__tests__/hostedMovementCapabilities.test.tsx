@@ -22,10 +22,7 @@ import {
   readCoopAssignedCatalogUnits,
   useCoopAssignedCatalogUnits,
 } from '@/pages-modules/multiplayer/coopAssignedCatalogUnits';
-import {
-  useHostedBattleRoster,
-  useHostedMovementCapabilities,
-} from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
+import { useHostedBattleRoster } from '@/pages-modules/multiplayer/useHostedMovementCapabilities';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 
@@ -262,7 +259,7 @@ describe('deriveHostedMovementCapabilities', () => {
   });
 });
 
-describe('useHostedMovementCapabilities', () => {
+describe('useHostedBattleRoster', () => {
   it('supplies only the seated side’s weapons and drops them immediately on a seat change', async () => {
     const s = session([
       unit('p', GameSide.Player, 'mech:atlas'),
@@ -324,12 +321,12 @@ describe('useHostedMovementCapabilities', () => {
     const units = [unit('own', GameSide.Player, 'mech:atlas')];
     const { result, rerender } = renderHook(
       ({ s }) =>
-        useHostedMovementCapabilities({
+        useHostedBattleRoster({
           session: s,
           viewer: GameSide.Player,
           assigned: NONE,
           ports: p,
-        }),
+        })?.capabilities,
       { initialProps: { s: session(units) } },
     );
     expect(result.current).toBeUndefined();
@@ -347,12 +344,12 @@ describe('useHostedMovementCapabilities', () => {
     const p = ports(derive);
     const { result, rerender } = renderHook(
       ({ s }) =>
-        useHostedMovementCapabilities({
+        useHostedBattleRoster({
           session: s,
           viewer: GameSide.Player,
           assigned: NONE,
           ports: p,
-        }),
+        })?.capabilities,
       {
         initialProps: {
           s: session([unit('old', GameSide.Player, 'mech:atlas')], {
@@ -389,12 +386,12 @@ describe('useHostedMovementCapabilities', () => {
     ]);
     const { result, rerender } = renderHook(
       ({ viewer }) =>
-        useHostedMovementCapabilities({
+        useHostedBattleRoster({
           session: s,
           viewer,
           assigned: NONE,
           ports: p,
-        }),
+        })?.capabilities,
       { initialProps: { viewer: GameSide.Player as GameSide | null } },
     );
     await waitFor(() => expect(pending).toHaveLength(1));
@@ -416,16 +413,16 @@ describe('useHostedMovementCapabilities', () => {
     const s = session([unit('own', GameSide.Player, 'mech:atlas')]);
     const { result, rerender } = renderHook(
       ({ assigned }) =>
-        useHostedMovementCapabilities({
+        useHostedBattleRoster({
           session: s,
           viewer: GameSide.Player,
           assigned,
           ports: p,
-        }),
+        })?.capabilities,
       {
         initialProps: {
           assigned: null as Parameters<
-            typeof useHostedMovementCapabilities
+            typeof useHostedBattleRoster
           >[0]['assigned'],
         },
       },
