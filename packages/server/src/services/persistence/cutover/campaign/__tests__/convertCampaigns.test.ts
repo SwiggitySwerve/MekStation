@@ -6,6 +6,7 @@ import { join } from 'node:path';
 
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
+import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
 import { readSharedRuleSource } from '@/lib/campaign/authority/sharedCampaignRules';
 import { readSoloAuthority } from '@/lib/campaign/authority/soloAuthority';
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
@@ -16,7 +17,9 @@ import {
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { seedCoopCampaign } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.fixture';
+import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   readCampaign,
   saveCampaign,
@@ -132,6 +135,17 @@ it('preserves old events, commits one equivalent selection, defers other launche
   const db = open(stage.databases.campaign);
   expect(history(db).slice(0, events.length)).toEqual(events);
   expect(history(db)).toHaveLength(events.length + 1);
+  // Converted or not, each campaign can still be saved.
+  for (const id of ['same', 'changed', 'unknown']) {
+    const authority = await resolveCampaignAuthorityFromStores(
+      {
+        readMarker: readCampaignMigrationMarker,
+        journal: () => new SQLiteEventJournal(db),
+      },
+      id,
+    );
+    expect(authority).toMatchObject({ kind: 'journal' });
+  }
   for (const id of ['changed', 'unknown'])
     expect(
       readSharedRuleSource(db, { campaignId: id }).selection,

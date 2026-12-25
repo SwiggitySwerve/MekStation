@@ -5,7 +5,6 @@ import {
   type IHexCoordinate,
   type IHexGrid,
   type IPendingPSR,
-  type IUnitGameState,
   type MovementConversionMode,
   type MovementMotiveMode,
   type MovementUnitHeightProfile,
@@ -16,7 +15,6 @@ import {
 } from '@/types/gameplay/TerrainTypes';
 import {
   createBackwardLevelPSR,
-  createBuildingCollapsePSR,
   createEnteringWaterPSR,
   createIcePSR,
   createRubblePSR,
@@ -75,11 +73,17 @@ type ICanFallOptions = IQuadVeeFallBlockOptions;
  * One effect of moving through terrain, in step order. A `psr` is queued for
  * later resolution; `stuck` marks a BattleMech that jumped into bog-down
  * terrain, which sticks without a roll; `wall` a building's wall that a
- * ProtoMech breaks through without a roll.
+ * ProtoMech breaks through without a roll; `roof` one that gives way under a
+ * jump, without a roll too.
  */
 export type MovementTerrainEffect =
   | { readonly kind: 'psr'; readonly psr: IPendingPSR }
   | { readonly kind: 'wall' }
+  | {
+      readonly kind: 'roof';
+      readonly reason: string;
+      readonly reasonCode: PSRTrigger.BuildingCollapse;
+    }
   | {
       readonly kind: 'stuck';
       readonly reason: string;
@@ -87,6 +91,7 @@ export type MovementTerrainEffect =
     };
 
 export const JUMPED_INTO_BOG_DOWN_REASON = 'Jumped into bog-down terrain';
+const ROOF_GAVE_WAY_REASON = 'Building collapse';
 
 /** One planned terrain effect with the movement step that raised it. */
 export interface IPlannedMovementTerrainEffect {
@@ -127,7 +132,6 @@ type TerrainPsrContext = {
   readonly stepIndex: number | undefined;
   readonly steps: readonly TerrainBearingMovementStep[];
   readonly unitId: string;
-  readonly unitTonnage?: number;
   readonly unitType?: string;
   readonly canFall: boolean;
   /** A vehicle that is not a VTOL. */
@@ -204,7 +208,6 @@ export function planMovementTerrainEffectSteps(
       step,
       steps,
       unitId,
-      unitTonnage: unit?.tonnage,
       unitType: unit?.unitType,
       canFall: unitCanFall,
       drives: unit?.combatState?.kind === 'vehicle' && movementMode !== 'vtol',
@@ -215,6 +218,16 @@ export function planMovementTerrainEffectSteps(
       freeWaterEntry: isFreeWaterEntry(options.optionalRules, movementType),
     })) {
       effects.push({ effect: { kind: 'psr', psr }, step });
+    }
+    if (overloadsRoof(grid, step, unit)) {
+      effects.push({
+        effect: {
+          kind: 'roof',
+          reason: ROOF_GAVE_WAY_REASON,
+          reasonCode: PSRTrigger.BuildingCollapse,
+        },
+        step,
+      });
     }
     const wall = wallOf({ ...options, step });
     if (wall) {
@@ -242,7 +255,6 @@ function terrainPSRsForStep(
     ...rubblePSRs(context),
     ...recklessIcePSRs(context),
     ...swampBogDownPSRs(context),
-    ...buildingCollapsePSRs(context),
     ...planSkiddingPSRs(context),
   ];
 }
@@ -272,7 +284,6 @@ export function planDisplacementTerrainPSRs(options: {
     stepIndex: undefined,
     steps: [],
     unitId,
-    unitTonnage: unit?.tonnage,
     unitType: unit?.unitType,
     canFall: canFall(unit, {
       movementMode: options.movementMode,
@@ -455,21 +466,23 @@ function shouldQueueSwampBogDownPSR(context: TerrainPsrContext): boolean {
 }
 
 /**
- * A 'Mech that lands from a jump on a roof that cannot carry it. The load on
- * the ground floor brings nothing down (BuildingCollapseHandler.java:205-215),
- * so walking into a building, or being pushed into one, rolls nothing here.
+ * A jump that ends on a roof too weak for the unit (MovePathHandler.java:1650).
+ * The load on the ground floor brings nothing down
+ * (BuildingCollapseHandler.java:205-215), so walking into a building, or being
+ * pushed into one, only breaks its wall.
  */
-function buildingCollapsePSRs(
-  context: TerrainPsrContext,
-): readonly IPendingPSR[] {
-  if (context.step.kind !== 'jump') return [];
-  if (!isBattleMechLikeUnitType(context.unitType)) return [];
-  if (
-    !hasOverloadedBuildingFeature(context.enteredFeatures, context.unitTonnage)
-  )
-    return [];
-
-  return [createBuildingCollapsePSR(context.unitId, context.stepIndex)];
+function overloadsRoof(
+  grid: IHexGrid,
+  step: TerrainBearingMovementStep,
+  unit: ITerrainPsrMover | undefined,
+): boolean {
+  return (
+    step.kind === 'jump' &&
+    hasOverloadedBuildingFeature(
+      terrainFeaturesFromTag(step.terrainEntered ?? terrainAt(grid, step.to)),
+      unit?.tonnage,
+    )
+  );
 }
 
 function isJumpIntoSwampBogDown(

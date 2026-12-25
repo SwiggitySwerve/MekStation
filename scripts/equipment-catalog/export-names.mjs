@@ -17,6 +17,9 @@ const table = read(
   `${root}packages/engine/src/utils/construction/megamek-names.json`,
 );
 
+/** Records MegaMek has no item for: catalog id and display name. */
+export const unknownItems = table.unknown;
+
 /** Each catalog record with the name an export writes for it. */
 export const exportedItems = globSync('**/*.json', { cwd: official })
   .sort()

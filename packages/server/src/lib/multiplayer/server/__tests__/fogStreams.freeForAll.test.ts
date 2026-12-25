@@ -1,10 +1,12 @@
-/** Hidden information between three sides, from the server to each device. */
+/** Hidden information between several sides, from the server to each device. */
 import type { FogDetail } from '@/types/gameplay/FogView';
 
 import {
   framesFor,
-  threeSidedBattle,
+  hostedFogBattle,
+  severalSidedBattle,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
+import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { GameEventType, GameSide } from '@/types/gameplay';
 
@@ -14,7 +16,6 @@ import {
   EYES,
   frameOf,
   GREEN,
-  hiddenRecord,
   hostOf,
   join,
   MATCH,
@@ -26,50 +27,82 @@ import {
   type IRecordedSocket,
 } from './fogStreams.test-helpers';
 
-const RECORD = hiddenRecord(threeSidedBattle());
-const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
 const OPENING = 2;
-const THREE_SIDES: IFogSeating = {
-  layout: 'ffa-3',
-  players: [
-    { playerId: BLUE, side: 'player', slotId: 'alpha-1' },
-    { playerId: RED, side: 'opponent', slotId: 'bravo-1' },
-    { playerId: GREEN, side: 'side-3', slotId: 'charlie-1' },
-  ],
-};
-const AUDIENCES = [
-  [BLUE, GameSide.Player],
-  [RED, GameSide.Opponent],
-  [GREEN, GameSide.Third],
-  [EYES, 'watcher'],
+const GOLD = 'gold-player';
+const SEATS = [
+  [BLUE, GameSide.Player, 'alpha-1'],
+  [RED, GameSide.Opponent, 'bravo-1'],
+  [GREEN, GameSide.Third, 'charlie-1'],
+  [GOLD, GameSide.Fourth, 'delta-1'],
 ] as const;
 
-const storeOf = (steps: number) =>
-  storeWith(RECORD.slice(0, steps), 'active', THREE_SIDES);
+function battleOf(sides: 3 | 4) {
+  const seats = SEATS.slice(0, sides);
+  const record = hostedFogBattle(MATCH, severalSidedBattle(sides));
+  const seating: IFogSeating = {
+    layout: `ffa-${sides}`,
+    players: seats.map(([playerId, side, slotId]) => ({
+      playerId,
+      side,
+      slotId,
+    })),
+  };
+  return {
+    record,
+    storeOf: (steps: number) =>
+      storeWith(record.slice(0, steps), 'active', seating),
+    audiences: [
+      ...seats.map(([id, side]) => [id, side] as const),
+      [EYES, 'watcher'] as const,
+    ],
+  };
+}
 
 const changesOf = (socket: IRecordedSocket) =>
   delivered(socket).map((item) => frameOf(item).changes);
 
-it.each(AUDIENCES)(
-  'sends %s the view of %s: live, after a reconnect and after a restart',
-  async (id, audience) => {
-    const expected = framesFor(audience, RECORD.slice(0, END)).flatMap(
-      (frame) => (frame ? [frame.changes] : []),
-    );
-    const store = await storeOf(OPENING);
-    const host = await hostOf(store);
-    const live = await join(host, id);
-    for (const event of RECORD.slice(OPENING, END)) {
-      await publish(host, store, event);
-      await host.handleDeliveryAck(id, delivered(live).length - 1);
-    }
-    expect(changesOf(live)).toEqual(expected);
-    expect(changesOf(await join(host, id))).toEqual(expected);
-    expect(changesOf(await join(await hostOf(store), id))).toEqual(expected);
-  },
-);
+describe.each([3, 4] as const)('a battle of %s sides', (sides) => {
+  const { record, storeOf, audiences } = battleOf(sides);
+  const end = record.findIndex(({ type }) => type === GameEventType.GameEnded);
+
+  it.each(audiences)(
+    'sends %s the view of %s: live, after a reconnect and after a restart',
+    async (id, audience) => {
+      const expected = framesFor(audience, record.slice(0, end)).flatMap(
+        (frame) => (frame ? [frame.changes] : []),
+      );
+      const store = await storeOf(OPENING);
+      const host = await hostOf(store);
+      const live = await join(host, id);
+      for (const event of record.slice(OPENING, end)) {
+        await publish(host, store, event);
+        await host.handleDeliveryAck(id, delivered(live).length - 1);
+      }
+      expect(changesOf(live)).toEqual(expected);
+      expect(changesOf(await join(host, id))).toEqual(expected);
+      expect(changesOf(await join(await hostOf(store), id))).toEqual(expected);
+
+      // The end tells everybody everything.
+      await publish(host, store, record[end]!);
+      const ended = buildMirrorSessionGated(
+        delivered(live).map(({ event, deliverySequence }) => ({
+          ...event,
+          sequence: deliverySequence,
+        })),
+      );
+      if (ended.kind !== 'session') throw new Error(ended.kind);
+      expect(ended.session.events.map((event) => event.id)).toEqual(
+        record.slice(0, end + 1).map((event) => event.id),
+      );
+      expect(record[end]!.payload).toMatchObject(
+        ended.session.currentState.result!,
+      );
+    },
+  );
+});
 
 describe('what the game master tells one side of three', () => {
+  const { storeOf } = battleOf(3);
   const MASTER = 'game-master';
   const UNSEEN = 'red-1';
 

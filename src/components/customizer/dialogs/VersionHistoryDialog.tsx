@@ -11,6 +11,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { LogRow, LogSign } from '@/components/ui/Log';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { Notice } from '@/components/ui/Notice';
+import { isAutomaticRevertNote } from '@/components/units/VersionHistory';
 import { IVersionWithData } from '@/services/units/CustomUnitApiService';
 import { IVersionMetadata } from '@/types/persistence/UnitPersistence';
 import { getUnitEra } from '@/types/temporal/Era';
@@ -155,12 +156,30 @@ function VersionListItem({
               />
             </span>
           )}{' '}
-          {version.revertSource && (
-            <span title="Reverted">
-              <LogSign icon="undo" word="Reverted" className="text-accent" />
+          {isAutomaticRevertNote(version) ? (
+            // The note only says what the icon does, so it is the icon's word.
+            <span title={version.notes ?? undefined}>
+              <LogSign
+                icon="undo"
+                word="Reverted from version"
+                className="text-accent"
+              />{' '}
+              {version.revertSource}
             </span>
-          )}{' '}
-          <span className="text-text-theme-secondary">{version.notes}</span>
+          ) : (
+            <>
+              {version.revertSource && (
+                <span title="Reverted">
+                  <LogSign
+                    icon="undo"
+                    word="Reverted"
+                    className="text-accent"
+                  />
+                </span>
+              )}{' '}
+              <span className="text-text-theme-secondary">{version.notes}</span>
+            </>
+          )}
         </>
       }
       result={

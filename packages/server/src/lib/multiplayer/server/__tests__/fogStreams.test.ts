@@ -13,8 +13,8 @@ import type { IGameEvent, IGameUnit } from '@/types/gameplay';
 
 import {
   deviceView,
-  fogBattle,
   framesFor,
+  hostedFogBattle,
   newFold,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
@@ -37,7 +37,6 @@ import {
   delivered,
   EYES,
   frameOf,
-  hiddenRecord,
   hostOf,
   join,
   MATCH,
@@ -57,7 +56,7 @@ const AUDIENCE_OF: Readonly<Record<string, FogAudience>> = {
 };
 const MEMBERS = Object.keys(AUDIENCE_OF);
 
-const RECORD = hiddenRecord(fogBattle());
+const RECORD = hostedFogBattle(MATCH);
 const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
 /** The host starts from the opening; the rest arrives while it runs. */
 const OPENING = 2;

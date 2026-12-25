@@ -588,6 +588,16 @@ describe('ServerMatchHost fog-of-war: hidden construction between catalog units'
       hit: false,
       changes: [],
     },
+    {
+      family: 'equipment',
+      unitId: 'o-exter',
+      hitSequence: 0,
+      location: 'left_arm',
+      componentName: 'Laser',
+      componentDamage: {},
+      gear: {},
+      slots: [],
+    },
     { family: 'heat', unitId: 'o-exter', heat: 3 },
     { family: 'heat', unitId: 'nobody', heat: 3 },
     {

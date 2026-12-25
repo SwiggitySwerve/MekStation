@@ -10,7 +10,6 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import { GameEventType } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
@@ -24,27 +23,6 @@ export const RED = 'red-player';
 export const GREEN = 'green-player';
 export const EYES = 'watching-player';
 export const NOW = '2026-12-24T00:00:00.000Z';
-
-/** A recording as a match with hidden information would hold it. */
-export function hiddenRecord(
-  events: readonly IGameEvent[],
-): readonly IGameEvent[] {
-  return events.map((event) => {
-    const {
-      aiDraws: _ai,
-      diceDraws: _dice,
-      localBatchSize: _batch,
-      ...payload
-    } = event.payload as unknown as Record<string, unknown>;
-    if (event.type === GameEventType.GameCreated)
-      payload.config = { ...(payload.config as object), fogOfWar: true };
-    return {
-      ...event,
-      gameId: MATCH,
-      payload: payload as unknown as IGameEvent['payload'],
-    };
-  });
-}
 
 export interface IRecordedSocket extends IMatchSocket {
   readonly sent: string[];

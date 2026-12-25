@@ -4,6 +4,8 @@ import type { GameSide, IGameSession } from '@/types/gameplay';
 
 import { Button } from '@/components/ui/Button';
 import { Disclosure } from '@/components/ui/Disclosure';
+import { LogSign } from '@/components/ui/Log';
+import { KindSign } from '@/components/ui/LogKind';
 import { KnowledgeTrail } from '@/lib/battle-session/fogView/knowledgeTrail';
 import {
   FOG_DETAILS,
@@ -18,11 +20,26 @@ const DETAIL_LABEL: Readonly<Record<FogDetail, string>> = {
   exact: 'Everything',
 };
 
-function knownText(contact: IFogContact | undefined): string {
-  if (!contact) return 'Not Found';
+/** What the side knows of one unit: in sight, seen earlier, or not found. */
+function KnownSign({
+  contact,
+}: {
+  readonly contact: IFogContact | undefined;
+}): React.ReactElement {
+  if (!contact)
+    return <LogSign icon="unavailable" word="Not Found" title="Not Found" />;
   const known = DETAIL_LABEL[contact.detail];
-  if (contact.seen) return `In Sight: ${known}`;
-  return `Seen on Turn ${contact.turn}: ${known}`;
+  if (contact.seen)
+    return (
+      <>
+        <LogSign icon="eye" word="In Sight:" title="In Sight" /> {known}
+      </>
+    );
+  return (
+    <>
+      <KindSign kind="turns" word="Seen on Turn" /> {contact.turn}: {known}
+    </>
+  );
 }
 
 /** What is still news to the side, from least to most. */
@@ -104,7 +121,9 @@ export function GameMasterReveal({
                       <span className="text-text-theme-primary">
                         {unit.name}
                       </span>
-                      <span>{knownText(contact)}</span>
+                      <span>
+                        <KnownSign contact={contact} />
+                      </span>
                     </span>
                   }
                 >

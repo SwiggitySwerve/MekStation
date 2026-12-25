@@ -115,6 +115,17 @@ describe('pilot consciousness SPA modifiers', () => {
     expect(withNumericToughness.state.pilotConscious).toBe(true);
   });
 
+  it('raises the number for a score below 0, as MegaMek does', () => {
+    // RulesPilot.java:72 takes the score off without a limit.
+    const { result } = applyPilotDamage(
+      { ...BASE_STATE, pilotToughness: -1 },
+      1,
+      'head_hit',
+      scriptedD6([2, 3]),
+    );
+    expect(result).toMatchObject({ consciousnessTarget: 6, conscious: false });
+  });
+
   it('spends edge_when_ko to reroll a failed consciousness check', () => {
     const withEdge = applyPilotDamage(
       {

@@ -161,6 +161,12 @@ const gmCorrectionRule: IRule = {
     hit: 'exact',
     damage: 'exact',
     changes: 'exact',
+    // Names a recorded event too.
+    hitSequence: () => undefined,
+    componentName: 'exact',
+    componentDamage: 'exact',
+    gear: 'exact',
+    slots: 'exact',
   } satisfies Record<KeysOf<IGmCorrectionAppliedPayload>, Field>,
 };
 

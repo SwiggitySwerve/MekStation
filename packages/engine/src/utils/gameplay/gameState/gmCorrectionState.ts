@@ -8,11 +8,13 @@ import type {
 
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
+import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { applyFacingChanged } from './actionLocking';
 import { applyDamageApplied, applyHeatChange } from './damageResolution';
 import { applyObjectiveProgress } from './objectiveReducer';
 import { applyInitiativeOrderSet } from './phaseManagement';
 import { applyAmmoConsumed } from './statusReplay';
+import { markSwitchedGear } from './switchedEquipmentState';
 import { applyUnitRetreated } from './unitExitState';
 import { updateUnitState } from './unitStatePatch';
 
@@ -91,6 +93,49 @@ function applyLocationValues(
 }
 
 /**
+ * The unit after one critical hit was taken back. A PPC or damper that works
+ * again would explode again. The values are absent where hidden information
+ * cut them.
+ */
+export function withEquipment<Unit extends IUnitGameState>(
+  unit: Unit,
+  {
+    componentDamage,
+    gear,
+    slots = [],
+  }: Pick<
+    Extract<IGmCorrectionAppliedPayload, { family: 'equipment' }>,
+    'componentDamage' | 'gear' | 'slots'
+  >,
+): Unit {
+  const works = (location: string, slotIndex: number): boolean =>
+    slots.some(
+      (slot) => slot.location === location && slot.slotIndex === slotIndex,
+    );
+  const next = {
+    ...unit,
+    ...gear,
+    componentDamage: {
+      ...(unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE),
+      ...componentDamage,
+    },
+    ...(unit.criticalSlotManifest && {
+      criticalSlotManifest: Object.fromEntries(
+        Object.entries(unit.criticalSlotManifest).map(([location, entries]) => [
+          location,
+          entries.map((entry) =>
+            works(location, entry.slotIndex)
+              ? { ...entry, destroyed: false }
+              : entry,
+          ),
+        ]),
+      ),
+    }),
+  };
+  return { ...next, ...markSwitchedGear(next) };
+}
+
+/**
  * Sets the values a GM correction names. A unit that changes hex leaves
  * hull-down, as it does when it moves. A rescued unit leaves the battle by
  * the retreat exit.
@@ -124,6 +169,11 @@ export function applyGmCorrectionApplied(
     return (payload.changes ?? []).reduce(
       (held, change) => applyLocationValues(held, payload.unitId, change),
       state,
+    );
+
+  if (payload.family === 'equipment')
+    return updateUnitState(state, payload.unitId, (held) =>
+      withEquipment(held, payload),
     );
 
   if (payload.family === 'heat') {

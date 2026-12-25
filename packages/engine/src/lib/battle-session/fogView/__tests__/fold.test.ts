@@ -21,7 +21,7 @@ import {
   framesFor,
   newFold,
   recordedFold,
-  threeSidedBattle,
+  severalSidedBattle,
 } from './fogBattle.test-helpers';
 
 const events = fogBattle();
@@ -220,7 +220,7 @@ it.each([
 );
 
 describe('a battle of three sides', () => {
-  const three = threeSidedBattle();
+  const three = severalSidedBattle(3);
   const { units } = three[0]!.payload as IGameCreatedPayload;
   const sides = [GameSide.Player, GameSide.Opponent, GameSide.Third] as const;
   /** After each event: the units the side has a contact of. */
