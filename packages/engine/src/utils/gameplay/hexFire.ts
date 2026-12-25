@@ -10,6 +10,7 @@ import type {
   IAttackDeclaredPayload,
   IAttackResolvedPayload,
   IEnvironmentalConditions,
+  IGameEvent,
   IHex,
   IHexCoordinate,
   IHexGrid,
@@ -29,7 +30,7 @@ import {
 import type { D6Roller } from './diceTypes';
 
 import { isInfernoBin } from './ammoTracking/state';
-import { buildingClass } from './buildingShelter';
+import { builtClass } from './buildingShelter';
 import { missSpendsAmmoAndHeat } from './clusterWeapons';
 import { isPlasmaCannon, isPlasmaRifle } from './damage/plasmaCannon';
 import { isFlamer } from './damage/targetHeat';
@@ -90,10 +91,15 @@ export function isIgnitable(features: Features): boolean {
 }
 
 /** Terrain, building and weather on the ignition roll, or undefined when no
- * fire can burn there (TWGameManager.java:11980-11998, PlanetaryConditions.java:457-490, :540). */
+ * fire can burn there. A building counts as the class it was built as, which
+ * `place` tells of a damaged one (TWGameManager.java:11980-11998, PlanetaryConditions.java:457-490, :540). */
 export function ignitionModifier(
   features: Features,
   weather: IEnvironmentalConditions | undefined,
+  place?: {
+    readonly events: readonly IGameEvent[];
+    readonly hex: IHexCoordinate;
+  },
 ): number | undefined {
   if (!isIgnitable(features)) return undefined;
   if (weather?.atmosphere === 'vacuum' || weather?.atmosphere === 'trace')
@@ -102,7 +108,13 @@ export function ignitionModifier(
   const has = (type: TerrainType, level = 1) =>
     features.some((each) => each.type === type && each.level >= level);
   return (
-    (building ? buildingClass(building.constructionFactor ?? 0) - 3 : 0) +
+    (building
+      ? builtClass(
+          place?.events ?? [],
+          place?.hex ?? { q: 0, r: 0 },
+          building.constructionFactor ?? 0,
+        ) - 3
+      : 0) +
     (has(TerrainType.Jungle) ? 1 : 0) +
     (has(TerrainType.PlantedField) ? -1 : 0) +
     (has(TerrainType.Snow, 2) ? 2 : 0) +
@@ -214,7 +226,10 @@ export function rollIgnition(
   const { optionalRules, environmentalConditions } = log.config;
   if (!tile || !firesCanStart(optionalRules)) return undefined;
   const features = terrainFeaturesFromString(tile.terrain);
-  const modifier = ignitionModifier(features, environmentalConditions);
+  const modifier = ignitionModifier(features, environmentalConditions, {
+    events: log.events,
+    hex,
+  });
   if (modifier === undefined || isBurning(features)) return undefined;
   if (number === ALWAYS_LIGHTS) return { lit: true, needed: ALWAYS_LIGHTS };
   const needed = number + modifier;
@@ -615,6 +630,7 @@ function smokeOf(
   fire: IHexCoordinate,
   direction: Facing,
   id: string,
+  events: readonly IGameEvent[],
 ): ISmokeCloud {
   const hexes = [0, 1, -1]
     .map((turn) => hexNeighbor(fire, turned(direction, turn)))
@@ -623,7 +639,7 @@ function smokeOf(
     const building = standingBuilding(board.at(hex));
     return (
       building !== undefined &&
-      buildingClass(building.constructionFactor ?? 0) > 2
+      builtClass(events, hex, building.constructionFactor ?? 0) > 2
     );
   });
   return { id, hexes, level: heavy ? 2 : 1 };
@@ -700,7 +716,7 @@ export function endTurnFires<Log extends ICombatLog>(
       spreadFire(board, hex, direction, wind, burns, d6);
 
   const smoke = burning().map((hex) =>
-    smokeOf(board, hex, direction, `${turn}:${coordToKey(hex)}`),
+    smokeOf(board, hex, direction, `${turn}:${coordToKey(hex)}`, log.events),
   );
   for (const hex of burning())
     board.set(

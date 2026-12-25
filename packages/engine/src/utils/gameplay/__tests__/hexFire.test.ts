@@ -7,12 +7,15 @@ import type {
 import { runnerCombatLog } from '@/simulation/runner/phases/runnerUnitFall';
 import { GamePhase, TerrainType } from '@/types/gameplay';
 
+import { createTerrainChangedEvent } from '../gameEvents';
+import { appendEvent } from '../gameSessionEvents';
 import { getGridTerrainHeatEffect } from '../heat';
 import {
   ALWAYS_LIGHTS,
   endTurnFires,
   ignitionModifier,
   ignitionNumber,
+  rollIgnition,
 } from '../hexFire';
 import { START_FIRES } from '../hexFireId';
 import {
@@ -20,6 +23,7 @@ import {
   effectiveSessionGrid,
   terrainFeaturesAt,
 } from '../sessionTerrain';
+import { terrainStringFromFeatures } from '../terrainEncoding';
 
 const { LightWoods, HeavyWoods, Building, Fire, Smoke, Snow, Rough } =
   TerrainType;
@@ -35,6 +39,42 @@ const building = (constructionFactor: number): ITerrainFeature => ({
   level: 1,
   constructionFactor,
 });
+
+const calmWeather = {
+  wind: 'none',
+  precipitation: 'none',
+  atmosphere: 'standard',
+} as IEnvironmentalConditions;
+
+/** The log and board of a battle whose shots took a building from `was` to `now`. */
+function damagedBuilding(was: number, now: number) {
+  const grid = createGridFromHexTerrain(4, [
+    at(0, 0, woods, fire),
+    at(0, -1, building(was)),
+  ]);
+  const state = {
+    turn: 3,
+    phase: GamePhase.End,
+    units: {},
+  } as unknown as IGameState;
+  const start = runnerCombatLog(state, {
+    events: [],
+    gameId: 'g',
+    grid,
+    optionalRules: [START_FIRES],
+    environmentalConditions: calmWeather,
+  });
+  const log = appendEvent(
+    start,
+    createTerrainChangedEvent('g', 0, 3, GamePhase.WeaponAttack, {
+      hex: { q: 0, r: -1 },
+      previousTerrain: terrainStringFromFeatures([building(was)]),
+      terrain: terrainStringFromFeatures([building(now)]),
+      reason: 'weapons_fire',
+    }),
+  );
+  return { log, grid };
+}
 
 /** End a turn on `tiles`; every die of `dice` must be used. */
 function endTurn(
@@ -75,6 +115,33 @@ function endTurn(
     features: (q: number, r: number) => terrainFeaturesAt(board, { q, r }),
   };
 }
+
+describe('a damaged building', () => {
+  it('lights as the class it was built as (Hex.java:688)', () => {
+    const needed = (was: number, now: number) => {
+      const { log, grid } = damagedBuilding(was, now);
+      return rollIgnition(log, { q: 0, r: -1 }, 7, () => 1, grid)?.needed;
+    };
+    expect(needed(15, 5)).toBe(5);
+    expect(needed(40, 10)).toBe(6);
+    expect(needed(120, 10)).toBe(8);
+  });
+
+  it('still makes heavy smoke when it was built heavy', () => {
+    const smoke = (was: number) => {
+      const { log, grid } = damagedBuilding(was, 10);
+      const board = effectiveSessionGrid(
+        endTurnFires(log, () => 1, grid),
+        grid,
+      );
+      return terrainFeaturesAt(board, { q: 0, r: -1 }).find(
+        ({ type }) => type === Smoke,
+      )?.level;
+    };
+    expect(smoke(120)).toBe(2);
+    expect(smoke(40)).toBe(1);
+  });
+});
 
 describe('what lights a hex', () => {
   // WeaponType.java:898-917

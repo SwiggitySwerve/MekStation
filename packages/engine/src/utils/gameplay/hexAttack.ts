@@ -671,6 +671,7 @@ export function previewHexAttack(
   const lightingModifier = ignitionModifier(
     features,
     session.config.environmentalConditions,
+    { events: session.events, hex },
   );
   /** What the hit needs to light the hex, when it is shot at for that. */
   const ignition = ({ weaponId, weaponName, mode }: IWeaponAttack) => {
