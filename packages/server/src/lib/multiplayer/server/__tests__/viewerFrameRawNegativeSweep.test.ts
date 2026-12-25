@@ -43,6 +43,7 @@ import {
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { commitThenPublish } from '../ServerMatchHostPublication';
+import { recordOnHost } from './viewerHead.test-helpers';
 
 const SEQUENCE_KEY = /"sequence"\s*:/;
 const PRIVATE_REASON_SENTINEL = 'GM-PRIVATE-REASON-SENTINEL-11-4';
@@ -715,6 +716,7 @@ describe('viewer frame raw-wire negative sweep', () => {
         privateRecordRef: PRIVATE_RECORD_REF_SENTINEL,
       };
       await store.appendEvent(matchId, event);
+      recordOnHost(host, event);
       await broadcast(host, matchId, {
         ...order,
         payload: publicPayload as unknown as IGameEvent['payload'],

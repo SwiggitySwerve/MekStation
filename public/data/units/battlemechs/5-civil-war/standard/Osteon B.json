@@ -70,6 +70,12 @@
     {
       "id": "er-large-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "largevibroblade",
+      "location": "RIGHT_ARM",
+      "slots": [6, 7, 8, 9],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -190,5 +196,7 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

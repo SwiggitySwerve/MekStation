@@ -115,8 +115,10 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.C3NetworkChosen]: NONE,
   [GameEventType.EquipmentSwitched]: NONE,
   [GameEventType.BlueShieldChecked]: NONE,
+  [GameEventType.SearchlightChecked]: NONE,
   [GameEventType.RadicalHeatSinksChecked]: NONE,
   [GameEventType.CoolingFlawChecked]: NONE,
+  [GameEventType.AircraftCrashed]: NONE,
   [GameEventType.FacingChanged]: NONE,
 
   // Combat ranged / indirect.
@@ -132,6 +134,10 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   }),
   [GameEventType.HexAttackDeclared]: provenance({
     catalogRules: ['weaponAttacks'],
+  }),
+  [GameEventType.ArtilleryFired]: provenance({
+    time: ['landsTurn'],
+    catalogRules: ['heat'],
   }),
   [GameEventType.HexAttackResolved]: provenance({
     randomness: ['roll', 'hit', 'damage'],
@@ -169,6 +175,8 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     randomness: ['slotIndex'],
   }),
   [GameEventType.LocationDestroyed]: NONE,
+  // Its roll is absent when bare armor settled the breach, so not required.
+  [GameEventType.LocationBreached]: NONE,
   [GameEventType.TransferDamage]: NONE,
   [GameEventType.ComponentDestroyed]: NONE,
 
@@ -233,11 +241,15 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     catalogRules: ['modifier'],
   }),
   [GameEventType.RetreatTriggered]: NONE,
+  [GameEventType.UnitArrived]: provenance({ time: ['turn'] }),
   [GameEventType.UnitRetreated]: provenance({ time: ['turn'] }),
   [GameEventType.UnitEjected]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveCaptured]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveLost]: provenance({ time: ['turn'] }),
   [GameEventType.ObjectiveProgress]: provenance({ time: ['turn'] }),
+  [GameEventType.VictoryPointsScored]: provenance({ time: ['turn'] }),
+  // A claim is a choice, not a roll, rule or clock.
+  [GameEventType.VictoryProposalChanged]: NONE,
   [GameEventType.MoraleShifted]: provenance({ time: ['turn'] }),
   [GameEventType.WithdrawalDeclared]: provenance({ time: ['turn'] }),
   [GameEventType.ForcedWithdrawalTriggered]: provenance({ time: ['turn'] }),

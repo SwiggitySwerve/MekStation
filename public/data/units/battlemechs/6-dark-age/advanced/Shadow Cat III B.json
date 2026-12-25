@@ -190,5 +190,7 @@
   },
   "mulId": 7493,
   "role": "Striker",
-  "source": "RG03"
+  "source": "RG03",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

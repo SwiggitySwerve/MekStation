@@ -183,6 +183,22 @@ function targetEntityHeight(target: TargetTerrainUnitContext): number {
   return target.prone === true ? 0 : 1;
 }
 
+/** Levels the unit is above its hex, and levels it is tall above that. */
+export function targetHeights(target: TargetTerrainUnitContext): {
+  readonly elevation: number;
+  readonly height: number;
+} {
+  return {
+    elevation: targetRelativeElevation(target),
+    height: targetEntityHeight(target),
+  };
+}
+
+/** How far the unit's top is above the ground of its hex (`relHeight`). */
+export function targetTopHeight(target: TargetTerrainUnitContext): number {
+  return targetRelativeElevation(target) + targetEntityHeight(target);
+}
+
 /**
  * MegaMek `Compute.getTargetTerrainModifier` (`48fcb2f64:Compute.java:3218-3224`):
  * - `isAboveWoods`: `relHeight() + 1 > FOLIAGE_ELEV` (standard 2 per `Board.java:594`)
@@ -195,9 +211,7 @@ function isTargetAboveWoods(
 ): boolean {
   if (!target) return false;
   if (isAirborneGameUnit(target)) return true;
-  const relHeight =
-    targetRelativeElevation(target) + targetEntityHeight(target);
-  return relHeight + 1 > STANDARD_WOODS_FOLIAGE_ELEVATION;
+  return targetTopHeight(target) + 1 > STANDARD_WOODS_FOLIAGE_ELEVATION;
 }
 
 function isTargetAboveSmoke(
@@ -205,9 +219,7 @@ function isTargetAboveSmoke(
 ): boolean {
   if (!target) return false;
   if (isAirborneGameUnit(target)) return true;
-  const relHeight =
-    targetRelativeElevation(target) + targetEntityHeight(target);
-  return relHeight + 1 > STANDARD_SMOKE_HEIGHT;
+  return targetTopHeight(target) + 1 > STANDARD_SMOKE_HEIGHT;
 }
 
 export function filterTargetTerrainModifierForTarget(

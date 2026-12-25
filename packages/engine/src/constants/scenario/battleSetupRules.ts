@@ -2,6 +2,7 @@
  * Optional rules a player can switch on for a battle, as ids in
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
+import { FUEL_CONSUMPTION } from '@/utils/gameplay/aerospace/fuelId';
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
@@ -12,6 +13,7 @@ import {
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
 import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
+import { PROBES_SEE_THROUGH_WOODS } from '@/utils/gameplay/electronicWarfare/probeWoodsRule';
 import { START_FIRES } from '@/utils/gameplay/hexFireId';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import {
@@ -91,7 +93,7 @@ export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
   description:
-    "A 'Mech may walk backwards up or down one level, with a piloting roll for each such step. Without this a backward move stays on one level.",
+    "Ground units may walk backwards up or down one level. A 'Mech makes a piloting roll for each such step and a vehicle a driving roll. Without this a backward move stays on one level.",
 };
 
 export const PRONE_ONE_ARM: IBattleSetupRule = {
@@ -147,11 +149,27 @@ export const CALLED_SHOTS_OPTION: IBattleSetupRule = {
     'A weapon may call its shot High, Low, Left or Right for +3 to hit, which changes where it lands.',
 };
 
+export const PROBES_THROUGH_WOODS: IBattleSetupRule = {
+  id: PROBES_SEE_THROUGH_WOODS,
+  label: 'Active Probes See Through Woods',
+  description:
+    "A shot through woods, or at a target in woods, gets -1 to hit when the shooter's active probe, or one in its C3 network, reaches the target and no enemy ECM is on the line.",
+};
+
+export const FUEL_COUNTS: IBattleSetupRule = {
+  id: FUEL_CONSUMPTION,
+  label: 'Aircraft Burn Fuel',
+  description:
+    'Each point of thrust burns 1 fuel, above safe thrust 2. An aircraft without fuel can only glide until it falls.',
+};
+
 /** What a hosted match offers besides the Core rules. */
 export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
   CALLED_SHOTS_OPTION,
+  PROBES_THROUGH_WOODS,
   STARTING_FIRES,
+  FUEL_COUNTS,
   USE_DESIGN_QUIRKS,
 ];
 

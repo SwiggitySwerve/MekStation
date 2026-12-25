@@ -179,7 +179,7 @@ describe('a saved custom aerospace fighter in real play', () => {
     expect(adapted.weapons.length).toBeGreaterThan(0);
 
     // One real engine turn with the player's own commands.
-    const session = openSession(adapted, ref, 'Lancer');
+    const session = openSession(adapted, ref, 'Lancer', 12);
     const created = session.getSession().events[0]
       .payload as IGameCreatedPayload;
     const recorded = created.units.find((unit) => unit.id === PLAYER);

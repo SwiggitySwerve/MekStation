@@ -1,5 +1,6 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import {
   applyQuickGameUnitSkills,
   createQuickGameUnitRecord,
@@ -46,6 +47,8 @@ const zeroBvRequest: IQuickGameUnitRequest = {
   maxArmor: { head: 0 },
   maxStructure: { head: 3 },
 };
+
+beforeAll(loadFactionForces);
 
 describe('Quick Game BV skill adjustment and invariants', () => {
   beforeEach(() => {
@@ -201,7 +204,7 @@ describe('Quick Game BV skill adjustment and invariants', () => {
     );
   });
 
-  it('adjusts generated opponent unit BVs by pilot skill and sums opponentForce.totalBV consistently', () => {
+  it('adjusts generated opponent unit BVs by pilot skill and sums opponentForce.totalBV consistently', async () => {
     jest.useFakeTimers().setSystemTime(54321);
     const store = useQuickGameStore.getState();
     store.addUnit(atlasRequest);
@@ -212,7 +215,7 @@ describe('Quick Game BV skill adjustment and invariants', () => {
     });
 
     useQuickGameStore.getState().generateScenario();
-    jest.runOnlyPendingTimers();
+    await jest.runOnlyPendingTimersAsync();
 
     const { game, error } = useQuickGameStore.getState();
     expect(error).toBeNull();

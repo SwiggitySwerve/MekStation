@@ -81,10 +81,13 @@ describe('HexMapDisplay combat projection', () => {
     expect(targetHex).toHaveAttribute('data-combat-valid-target', 'true');
     expect(targetHex).not.toHaveAttribute('data-combat-minimum-range-penalty');
     expect(targetHex).not.toHaveAttribute('data-combat-minimum-range-reason');
-    expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '5');
+    // MegaMek 48fcb2f64, Compute.java:2018-2065: range 3 + 2x3 = 9, medium.
+    // 4 gunnery + 2 range + 1 nose-on = 7.
+    expect(targetHex).toHaveAttribute('data-combat-distance', '9');
+    expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '7');
     expect(targetHex).toHaveAttribute(
       'data-combat-to-hit-modifiers',
-      expect.stringContaining('Ground-to-air altitude:1'),
+      expect.stringContaining('Aircraft:1'),
     );
     expect(targetHex.getAttribute('aria-label')).not.toContain('Minimum range');
     expect(
@@ -99,7 +102,7 @@ describe('HexMapDisplay combat projection', () => {
       screen.getByTestId('hex-combat-tooltip-reason'),
     ).not.toHaveTextContent('Minimum Range');
     expect(screen.getByTestId('hex-combat-tooltip-reason')).toHaveTextContent(
-      'Ground-to-air altitude +1',
+      'Aircraft +1',
     );
   });
 

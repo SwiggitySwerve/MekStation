@@ -1,42 +1,36 @@
 /**
- * A friend on another computer at home joins one battle: the host opens the
+ * A friend at home joins one battle on their phone: the host opens the
  * door in the lobby, the friend enters through this computer's home network
  * address with the code, takes a seat, and is gone when the host turns it off.
  */
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { devices, expect, test } from '@playwright/test';
 
 import {
   connectLobby,
   deleteIdentities,
+  markReady,
   openContextPage,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { closeDoor, pickNetwork, picture } from './helpers/homeDoor';
+import { battleAdvance } from './helpers/sharedBattle';
 
 const PASSWORD = 'HomeDoorPassword123!';
 
-/** The same moment on a phone and on a desk. */
-async function picture(page: Page, info: TestInfo, name: string) {
-  for (const size of [
-    { width: 390, height: 844 },
-    { width: 1440, height: 900 },
-  ]) {
-    await page.setViewportSize(size);
-    await page.screenshot({
-      animations: 'disabled',
-      path: info.outputPath(`${name}-${size.width}.png`),
-    });
-  }
-}
+test.afterEach(({ request }) => closeDoor(request));
 
 test('a friend joins the battle over the home network with the code', async ({
   browser,
   request,
 }, info) => {
   test.setTimeout(120_000);
-  const [host, friend] = await Promise.all([
-    openContextPage(browser),
-    openContextPage(browser),
-  ]);
+  const host = await openContextPage(browser);
+  // One pixel a point: a runner draws the map without a graphics card.
+  const phone = await browser.newContext({
+    ...devices['Pixel 7'],
+    deviceScaleFactor: 1,
+  });
+  const friend = await phone.newPage();
   const { id } = await seedIdentity(request, 'Dana', PASSWORD);
   try {
     const auth = await request.post('/api/multiplayer/auth/token', {
@@ -57,11 +51,9 @@ test('a friend joins the battle over the home network with the code', async ({
     await host.goto(`/multiplayer/lobby/${roomCode}`);
     await connectLobby(host, PASSWORD);
     const door = host.getByTestId('home-door-control');
-    await expect(door).toBeVisible({ timeout: 20_000 });
-    const network = door.getByLabel('Network');
     const open = door.getByRole('button', { name: 'Let a Friend Join' });
-    if (await network.isVisible()) await network.selectOption({ index: 1 });
-    test.skip(await open.isDisabled(), 'This computer has no home network.');
+    await expect(open).toBeVisible({ timeout: 20_000 });
+    await pickNetwork(door);
     await picture(host, info, 'door-closed');
     await open.click();
 
@@ -74,11 +66,12 @@ test('a friend joins the battle over the home network with the code', async ({
     await friend.goto(url);
     await friend.getByLabel('Code').fill('AAAA AAAA');
     await friend.getByLabel('Your Name').fill('Robin');
-    await friend.getByRole('button', { name: 'Join Battle' }).click();
+    await friend.getByRole('button', { name: 'Join Game' }).click();
     await expect(friend.getByRole('alert')).toBeVisible();
-    await friend.getByLabel('Code').fill(code);
+    // A phone's keyboard may write the code small.
+    await friend.getByLabel('Code').fill(code.toLowerCase());
     await friend.getByLabel('Your Name').fill('Robin');
-    await friend.getByRole('button', { name: 'Join Battle' }).click();
+    await friend.getByRole('button', { name: 'Join Game' }).tap();
 
     await expect(friend.getByText('Robin').first()).toBeVisible({
       timeout: 20_000,
@@ -88,15 +81,33 @@ test('a friend joins the battle over the home network with the code', async ({
     await picture(host, info, 'door-open');
     await picture(friend, info, 'friend-lobby');
 
+    await markReady(host, 'alpha-1');
+    await markReady(friend, 'bravo-1');
+    await host.getByRole('button', { name: 'Launch match' }).click();
+    await expect(battleAdvance(friend)).toContainText('Roll Initiative', {
+      timeout: 60_000,
+    });
+    // A phone sleeps and wakes up; the battle is still there to play.
+    await phone.setOffline(true);
+    await phone.setOffline(false);
+    await battleAdvance(friend).tap();
+    for (const page of [host, friend])
+      await expect(
+        page
+          .getByText(/won initiative|choosing the order/i)
+          .filter({ visible: true })
+          .first(),
+      ).toBeVisible();
+
     // Nothing else of the app is reachable from there.
     const campaigns = await friend.request.get(`${url}/api/campaigns`);
     expect(campaigns.status()).toBe(403);
 
-    await door.getByRole('button', { name: 'Turn Off' }).click();
-    await expect(open).toBeVisible();
+    await host.getByRole('button', { name: 'Turn Off' }).click();
+    await expect(host.getByRole('button', { name: 'Turn Off' })).toHaveCount(0);
     await expect(friend.request.get(url)).rejects.toThrow();
   } finally {
     await deleteIdentities(request, [id]);
-    await Promise.all([host.context().close(), friend.context().close()]);
+    await Promise.all([host.context().close(), phone.close()]);
   }
 });

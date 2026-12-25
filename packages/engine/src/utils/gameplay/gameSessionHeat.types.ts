@@ -44,3 +44,22 @@ export interface HeatCriticalContext {
   readonly heatCriticalD6Roller: D6Roller;
   readonly maxTechCriticalLocationRoller: () => number;
 }
+
+export interface HeatSourceTotals {
+  readonly heatFromMovement: number;
+  readonly heatFromWeapons: number;
+  readonly heatFromEngine: number;
+  readonly heatFromStealthArmor: number;
+  readonly heatFromEmpInterference: number;
+  readonly heatFromFlawedCooling: number;
+  readonly heatFromEnvironment: number;
+  readonly heatFromOutside: number;
+}
+
+export interface HeatDissipationBreakdown {
+  readonly baseDissipation: number;
+  readonly waterBonus: number;
+  readonly environmentalModifier: number;
+  readonly heatGenerationReduction: number;
+  readonly totalDissipation: number;
+}

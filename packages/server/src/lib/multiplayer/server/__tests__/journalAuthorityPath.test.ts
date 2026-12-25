@@ -393,8 +393,8 @@ describe('combat journal-authority path', () => {
     },
   );
 
-  it('FLAG: the process-wide switch is off', () => {
-    expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(false);
+  it('FLAG: the process-wide switch is on', () => {
+    expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(true);
   });
 
   it('FLAG ON happy path: lock signature, digest, and receipt expected digest', async () => {

@@ -196,47 +196,6 @@ export function evaluateReplayTailContinuity(
   return Object.freeze({ contiguous: true });
 }
 
-export type ReplayRecoveryBaseDecision =
-  | {
-      readonly kind: 'checkpoint';
-      readonly checkpoint: IReplayCheckpointMetadata;
-      /** Carried from the verdict - see ReplayCheckpointVerdict. */
-      readonly digestsVerified: boolean;
-    }
-  | { readonly kind: 'full-replay' };
-
-/**
- * Picks the newest compatible checkpoint as a recovery base, or falls
- * back to full replay when none qualifies. Incompatible checkpoints
- * are discarded from consideration entirely - they never surface in
- * the decision, so no publishable state can originate from one.
- */
-export function selectReplayRecoveryBase(
-  checkpoints: readonly IReplayCheckpointMetadata[],
-  expected: IReplayCheckpointExpectation,
-  throughRevision?: number,
-): ReplayRecoveryBaseDecision {
-  let best: IReplayCheckpointMetadata | null = null;
-  let bestDigestsVerified = false;
-  for (const checkpoint of checkpoints) {
-    // A checkpoint past the requested head cannot base that recovery.
-    if (throughRevision !== undefined && checkpoint.revision > throughRevision)
-      continue;
-    const verdict = evaluateReplayCheckpointCompatibility(checkpoint, expected);
-    if (!verdict.compatible) continue;
-    if (best === null || checkpoint.revision > best.revision) {
-      best = checkpoint;
-      bestDigestsVerified = verdict.digestsVerified;
-    }
-  }
-  if (best === null) return Object.freeze({ kind: 'full-replay' });
-  return Object.freeze({
-    kind: 'checkpoint',
-    checkpoint: best,
-    digestsVerified: bestDigestsVerified,
-  });
-}
-
 /**
  * Canonical state digest: canonicalized JSON bytes hashed with sha256,
  * so logically-equal states digest identically regardless of key

@@ -360,8 +360,9 @@ export function bindReconnectChannel(
 }
 
 /**
- * Whether two builds are known to play by other rules. A client from before
- * the fingerprint sends none; its replay version is still checked.
+ * Whether two builds play by other rules. The host's own replays to a socket
+ * that already joined name none. A client that names none does not get here
+ * without an empty name (bindMultiplayerSocketConnection.ts).
  */
 function buildsDiffer(theirs?: string, ours?: string): boolean {
   return theirs !== undefined && ours !== undefined && theirs !== ours;

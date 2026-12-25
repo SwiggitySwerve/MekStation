@@ -7,7 +7,8 @@
  * covering receipt on that first read.
  *
  * E2E-07 sends two phase advances from Heat without waiting for a response.
- * intentChain serializes validate/reduce/batch/publish per match, so the
+ * intentChain serializes validate/reduce/batch/publish per match: one commits,
+ * the other is refused as given on an older battle and given again, so the
  * two first/last ranges cannot weave.
  *
  * E2E-04's door is the active host unit's real Hold position control: one
@@ -32,6 +33,7 @@ import {
   seedIdentity,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { orderAtOnce } from './helpers/gmTwoPlayerOrders';
 import { focusChip, holdPosition } from './helpers/gmTwoPlayerTurns';
 
 const HOST_PASSWORD = 'AuthorityOrderHost123!';
@@ -313,45 +315,22 @@ test('E2E-07 concurrent owned commands serialize into two non-interleaved batche
     await advanceToHeat(hostPage, guestPage);
     await expect(spectatorPage.getByTestId('phase-name')).toHaveText('Heat');
     const before = readStore(launched.match.matchId);
-    const hostCommandId = `authority-order-p1-${crypto.randomUUID()}`;
-    const guestCommandId = `authority-order-p2-${crypto.randomUUID()}`;
-    const advance = (playerId: string, intentId: string) => ({
-      kind: 'Intent',
-      matchId: launched.match.matchId,
-      ts: new Date().toISOString(),
-      playerId,
-      intentId,
-      intent: { kind: 'AdvancePhase' },
-    });
-    hostTap.inject(advance(launched.hostToken.playerId, hostCommandId));
-    guestTap.inject(advance(guestPlayerId, guestCommandId));
-    await expect
-      .poll(
-        () => {
-          const ids = new Set(
-            readStore(launched.match.matchId).receipts.map(
-              (row) => row.command_id,
-            ),
-          );
-          return ids.has(hostCommandId) && ids.has(guestCommandId);
-        },
-        { timeout: 20_000 },
-      )
-      .toBe(true);
-    const after = readStore(launched.match.matchId);
-    const batchA = after.receipts.find(
-      (row) => row.command_id === hostCommandId,
+    const matchId = launched.match.matchId;
+    const [firstId, secondId] = await orderAtOnce(
+      [
+        { tap: hostTap, matchId, playerId: launched.hostToken.playerId },
+        { tap: guestTap, matchId, playerId: guestPlayerId },
+      ],
+      { kind: 'AdvancePhase' },
+      (id) => readStore(matchId).receipts.some((row) => row.command_id === id),
     );
-    const batchB = after.receipts.find(
-      (row) => row.command_id === guestCommandId,
-    );
-    if (!batchA || !batchB) throw new Error('Missing concurrent receipts');
+    const after = readStore(matchId);
+    const heat = after.receipts.find((row) => row.command_id === firstId);
+    const end = after.receipts.find((row) => row.command_id === secondId);
+    if (!heat || !end) throw new Error('Missing concurrent receipts');
     expect(after.receipts).toHaveLength(before.receipts.length + 2);
-    expect(batchA.actor_id).toBe(launched.hostToken.playerId);
-    expect(batchB.actor_id).toBe(guestPlayerId);
-    expect(batchA.actor_id).not.toBe(batchB.actor_id);
-    const [heat, end] = [batchA, batchB].sort(
-      (a, b) => a.first_revision - b.first_revision,
+    expect([heat.actor_id, end.actor_id].sort()).toEqual(
+      [launched.hostToken.playerId, guestPlayerId].sort(),
     );
     assertContiguousBatch(heat, after.sequences);
     expect(heat.last_revision + 1).toBe(end.first_revision);

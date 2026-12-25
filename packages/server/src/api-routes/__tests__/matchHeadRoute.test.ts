@@ -211,6 +211,7 @@ describe('GET /api/matches/:id/head', () => {
       revision: 2,
       effectiveGeneration: 2,
       digest: journalHead.digest,
+      rewindPoints: [],
     });
     const body = result.body as {
       branchId: string;
@@ -243,6 +244,7 @@ describe('GET /api/matches/:id/head', () => {
       'digest',
       'effectiveGeneration',
       'revision',
+      'rewindPoints',
     ]);
   });
 
@@ -265,6 +267,7 @@ describe('GET /api/matches/:id/head', () => {
       revision: 3,
       effectiveGeneration: 2,
       digest: 'c'.repeat(64),
+      rewindPoints: [],
     });
     const body = result.body as {
       branchId: string;
@@ -409,6 +412,7 @@ describe('GET /api/matches/:id/head', () => {
         revision: 2,
         effectiveGeneration: 2,
         digest: ACTIVE_DIGEST,
+        rewindPoints: [],
       });
     });
 
@@ -456,6 +460,7 @@ describe('GET /api/matches/:id/head', () => {
         revision: 2,
         effectiveGeneration: 2,
         digest: ACTIVE_DIGEST,
+        rewindPoints: [],
       });
     });
   });

@@ -54,7 +54,11 @@ export function rollUnitTransitDays(
  * without the option has (MekHQ e7adc2c6f UnitMarketPane.java:558-559).
  */
 export function unitDeliveryDays(
-  { options }: Pick<ICampaign, 'options'>,
+  {
+    options,
+  }: {
+    readonly options: Pick<ICampaign['options'], 'instantUnitMarketDelivery'>;
+  },
   offer: Pick<IUnitMarketOffer, 'marketType' | 'transitDays'>,
 ): number {
   return options.instantUnitMarketDelivery === false &&
@@ -114,4 +118,16 @@ export function campaignWithDeliveredUnit(
       (one) => one.unitId !== unitId,
     ),
   };
+}
+
+/**
+ * The campaign with every delivery due on its date taken in. The same object
+ * when none is due.
+ */
+export function campaignWithArrivals(campaign: ICampaign): ICampaign {
+  return dueUnitDeliveries(campaign).reduce<ICampaign>(
+    (current, delivery) =>
+      campaignWithDeliveredUnit(current, delivery) ?? current,
+    campaign,
+  );
 }

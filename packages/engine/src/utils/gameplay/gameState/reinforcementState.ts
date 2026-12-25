@@ -1,0 +1,64 @@
+/**
+ * Units that join a battle on a later turn. The opening names the turn
+ * (`IGameUnit.arrivesOnTurn`) and the state holds them apart from `units`, so
+ * nothing on the board can see, count or shoot them.
+ */
+import type {
+  GameSide,
+  IGameState,
+  IGameUnit,
+  IUnitGameState,
+} from '@/types/gameplay';
+import type { IUnitArrivedPayload } from '@/types/gameplay/GameSessionStatusEvents';
+
+/** Splits the opening's units into those on the board and those still coming. */
+export function holdReinforcements(
+  roster: readonly Pick<IGameUnit, 'id' | 'arrivesOnTurn'>[],
+  units: Readonly<Record<string, IUnitGameState>>,
+): Pick<IGameState, 'units' | 'reinforcements'> {
+  const turns = new Map(
+    roster.flatMap(({ id, arrivesOnTurn }) =>
+      arrivesOnTurn === undefined ? [] : [[id, arrivesOnTurn] as const],
+    ),
+  );
+  if (turns.size === 0) return { units };
+  const entries = Object.entries(units);
+  return {
+    units: Object.fromEntries(entries.filter(([id]) => !turns.has(id))),
+    reinforcements: Object.fromEntries(
+      entries.flatMap(([id, unit]) => {
+        const turn = turns.get(id);
+        return turn === undefined ? [] : [[id, { turn, unit }]];
+      }),
+    ),
+  };
+}
+
+/**
+ * Whether a side still has units coming. It is not beaten until they have
+ * fought: MegaMek counts undeployed units as alive (`Game.java:777-789`).
+ */
+export function hasReinforcementsComing(
+  state: Pick<IGameState, 'reinforcements'>,
+  side: `${GameSide}`,
+): boolean {
+  return Object.values(state.reinforcements ?? {}).some(
+    ({ unit }) => `${unit.side}` === side,
+  );
+}
+
+/** Puts an arriving unit on the board as it was held. */
+export function applyUnitArrived(
+  state: IGameState,
+  { unitId, position, facing }: IUnitArrivedPayload,
+): IGameState {
+  const held = state.reinforcements?.[unitId];
+  if (!held) return state;
+  const { [unitId]: _arrived, ...waiting } = state.reinforcements ?? {};
+  const { reinforcements: _held, ...rest } = state;
+  return {
+    ...rest,
+    units: { ...state.units, [unitId]: { ...held.unit, position, facing } },
+    ...(Object.keys(waiting).length > 0 ? { reinforcements: waiting } : {}),
+  };
+}

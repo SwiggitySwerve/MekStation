@@ -228,10 +228,11 @@ describe('committed declaration admission', () => {
         (event) => event.type === GameEventType.PhysicalAttackDeclared,
       ),
     ).toHaveLength(2);
+    // Both punches are one attack; the arms are used all the same.
     const limited = physical(physicalSession);
     expect(limited.events.at(-1)).toMatchObject({
       type: GameEventType.PhysicalAttackResolved,
-      payload: { location: 'PhysicalAttackLimitReached' },
+      payload: { location: 'SameLimbUsedThisTurn' },
     });
   });
 });

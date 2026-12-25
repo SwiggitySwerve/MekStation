@@ -29,6 +29,7 @@ export type PostureActionType =
   | 'STAND_UP'
   | 'CAREFUL_STAND'
   | 'GO_PRONE'
+  | 'TURN_PRONE'
   | 'HULL_DOWN'
   | 'EVADE';
 

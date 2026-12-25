@@ -36,6 +36,7 @@ import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from './physicalAttacks/elevation';
 import { frontLegsFired } from './physicalAttacks/kickLeg';
 import { physicalFlightFacts } from './physicalAttacks/targetFlight';
+import { isLit } from './searchlights';
 import { raisedShieldArms } from './shields';
 import { unitMass } from './unitFall';
 import { waterDepthAtPosition } from './waterDepth';
@@ -416,7 +417,9 @@ function buildPilotEnvironmentFields(
     environmentalLight:
       context.environmentalLight ??
       session.config.environmentalConditions?.light,
-    targetIlluminated: context.targetIlluminated,
+    targetIlluminated:
+      context.targetIlluminated ??
+      (options.targetState && isLit(options.targetState)),
     targetHeat: options.targetState?.heat,
     elevationDifference: context.elevationDifference,
     elevationContext: context.elevationContext,

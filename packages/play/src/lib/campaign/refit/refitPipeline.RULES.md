@@ -81,16 +81,28 @@ keep their old class, price and time.
   `Refit.java` 1373-1405); the part limits ask only about what is bought. The
   order takes them out of stores at once and puts them back when it is
   cancelled before work starts. A stored part must say that it fits: equipment,
-  heat sinks, standard armor and an engine with its rating and tons. A gyro,
-  cockpit, actuator or frame names no unit, so a refit buys it.
+  heat sinks, standard armor, an engine with its rating and tons, an actuator
+  salvaged from a unit of the same weight, and rounds of the same ammunition
+  from any bin (never converted from another kind). Bought and older actuators
+  record no weight. A gyro, cockpit or frame records nothing that says it fits,
+  so a refit buys it.
+- The bought parts go on the campaign's shopping list, one order for each kind,
+  rated as parts nothing else rates and marked with the refit
+  ([refitDelivery](refitDelivery.ts)). They are searched for and delivered like
+  other orders; a failed search is tried again. No hour is worked until all
+  have arrived, and what arrives goes to the refit, not to stores. Their orders
+  cost nothing themselves, cannot be cancelled on their own, and are removed
+  when the refit is cancelled before work starts (the refund covers them).
+  Orders saved before this have no such orders and go on as before.
 - When the hours are done the best technician on duty rolls
-  ([refitCheck](refitCheck.ts)): skill, the class's difficulty and the unit's
-  upkeep quirks. A failed roll starts the hours over, once; the second end needs
-  no roll. The order records the difficulty, so older orders finish without a
+  ([refitCheck](refitCheck.ts)): skill, the class's difficulty, the
+  [repair site](../maintenance/repairSite.ts) of the active contract and the
+  unit's upkeep quirks. A failed roll starts the hours over, once; the second
+  end needs no roll. The order records the difficulty, so older orders finish without a
   roll. Work done before a failed roll still counts as started: nothing is paid
   back.
-- Not taken over: a repair site, a technician of the unit's own, waiting for a
-  part that is on its way to stores, and stored ammunition.
+- Not taken over: renting a better repair site, a technician of the unit's own,
+  and using a spare that is already on its way to stores.
 
 ## Pinned MekHQ
 
@@ -103,5 +115,5 @@ remain installed and ammunition is unloaded. `ForceShoppingList.java`
 `removeOrdersForRefit` (195) retains purchased parts in transit. `Unit.java`
 (8297) holds one nullable refit per unit.
 
-MekStation does not yet represent those reservations or purchases; K8
-implements the lifecycle rules over facts actually recorded on its orders.
+MekStation differs on cancel: an unstarted refit is refunded, so its ordered
+parts are dropped, arrived or not.

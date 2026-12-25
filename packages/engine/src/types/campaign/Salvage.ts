@@ -159,6 +159,8 @@ export interface ISalvageCandidate {
   readonly unitId: string;
   /** Display designation (e.g. "Atlas AS7-D") for UI / reports. */
   readonly designation: string;
+  /** Tons of the wreck a part came off, when its design was read. */
+  readonly unitTonnage?: number;
   /** matchId that produced this candidate (for audit and dedupe). */
   readonly destroyedFromBattle: string;
   /** Final status of the originating unit at battle end. */

@@ -16,6 +16,7 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { formatAuditEventType } from '@/components/audit/auditEventFormatters';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { campaignScopeLabel } from '@/components/campaign/campaignScopeLabels';
 import { Badge } from '@/components/ui';
@@ -36,8 +37,8 @@ const SCOPE_VARIANTS: Partial<Record<CampaignEventScope, 'amber' | 'emerald'>> =
   { gm: 'amber', campaign: 'emerald' };
 
 /**
- * One audit row: sequence, event type, and the scope it was stamped
- * with at emission.
+ * One audit row: sequence, the event type in words, and the scope it was
+ * stamped with at emission.
  */
 function auditRow(
   event: ICampaignEvent,
@@ -53,7 +54,7 @@ function auditRow(
         {event.sequence}
       </span>
       <span className="text-text-theme-primary flex-1 truncate text-xs">
-        {event.type}
+        {formatAuditEventType(event.type)}
       </span>
       <Badge
         data-testid={`gm-scope-audit-scope-${event.sequence}`}

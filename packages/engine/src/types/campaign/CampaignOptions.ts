@@ -53,6 +53,16 @@ export interface ICampaignOptions
   readonly tougherHealing?: boolean;
   readonly maxPatientsPerDoctor: number;
   readonly doctorsUseAdministration: boolean;
+  /** On contract, doctors need MASH theatres for their patients; absent means off. */
+  readonly useMASHTheatres?: boolean;
+  /** Patients one MASH theatre has beds for; absent means 25. */
+  readonly mashTheatreCapacity?: number;
+  /** Monthly price of a rented MASH theatre; absent or 0 means none for rent. */
+  readonly rentedHospitalPrice?: number;
+  /** Monthly price of a rented field kitchen; absent or 0 means none for rent. */
+  readonly rentedKitchenPrice?: number;
+  /** Monthly price of a rented squad of guards; absent or 0 means none for rent. */
+  readonly rentedGuardPrice?: number;
   readonly xpPerMission: number;
   readonly xpPerKill: number;
   readonly xpCostMultiplier: number;
@@ -94,6 +104,10 @@ export interface ICampaignOptions
    * maintenance checks and calendar events. Set when a solo campaign is
    * created; absent in older ones, which roll nothing. */
   readonly soloDayChecks?: boolean;
+  /** With `soloDayChecks`, those days also bring a hired doctor's work and
+   * captured people home. Set when a solo campaign is created; absent in older
+   * ones, whose days stay as they were. */
+  readonly soloDayCare?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;
@@ -163,6 +177,7 @@ export interface ICampaignOptions
   readonly contractBattleLossMultiplier?: number;
   readonly contractTransportMultiplier?: number;
   readonly contractSalvageMultiplier?: number;
+  readonly useNonNegotiableTerms?: boolean;
   readonly repaySalvageOverage?: boolean;
   readonly useClanSalvageClause?: boolean;
   /** A running contract makes parts harder or easier to find. */
@@ -239,6 +254,8 @@ export interface ICampaignOptions
   readonly calledShots?: boolean;
   /** Shots can set woods and buildings on fire. */
   readonly startingFires?: boolean;
+  /** Aircraft burn fuel in battle; each battle starts with full tanks. */
+  readonly fuelConsumption?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
   /** The other Core house rules (see `coreRules.ts`), each off unless set. */
@@ -257,6 +274,8 @@ export interface ICampaignOptions
   readonly proneFireWithOneArm?: boolean;
   /** Set to count enemy ECM at the two ends of a line only. */
   readonly ecmLineEndsOnly?: boolean;
+  /** Set to give -1 to hit through woods with an active probe in range. */
+  readonly probesSeeThroughWoods?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 
@@ -299,11 +318,21 @@ export interface ICampaignOptions
   readonly useFatigue?: boolean;
   /** Fatigue one battle adds; absent means 1. */
   readonly fatigueRate?: number;
+  /** Effective fatigue that sends someone on leave; absent or 0 means never. */
+  readonly fatigueLeaveThreshold?: number;
+  /** Effective fatigue at which half a force stands it down; absent or 0 means never. */
+  readonly fatigueUndeploymentThreshold?: number;
+  /** People one field kitchen feeds; absent means 150. */
+  readonly fieldKitchenCapacity?: number;
+  /** Support staff need no field kitchen; absent means true. */
+  readonly fieldKitchenIgnoreNonCombatants?: boolean;
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;
-  /** Outlawed, the company may not travel through; absent means on. */
+  /** Outlaw status and war close systems to the company; absent means on. */
   readonly standingClosesSystems?: boolean;
+  /** A liked employer's command circuit shortens recharges; absent means on. */
+  readonly standingCommandCircuit?: boolean;
 
   readonly autoAwardConfig?: IAutoAwardConfig;
 

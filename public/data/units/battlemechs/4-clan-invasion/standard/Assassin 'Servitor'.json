@@ -74,6 +74,11 @@
     {
       "id": "small-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "smallvibroblade",
+      "location": "LEFT_ARM",
+      "slots": [4]
     }
   ],
   "criticalSlots": {

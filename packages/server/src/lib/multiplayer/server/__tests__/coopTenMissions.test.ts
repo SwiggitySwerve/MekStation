@@ -182,7 +182,7 @@ const MISSIONS: readonly IMission[] = [
   { name: 'settled three at a time', settleAgain: 3 },
   {
     name: 'fought and won on damage',
-    fight: { dice: 2, winner: GameSide.Player },
+    fight: { dice: 6, winner: GameSide.Player },
     settleAgain: 1,
   },
 ];

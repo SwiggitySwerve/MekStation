@@ -9,9 +9,11 @@ import type {
 import { formatAuditEventType } from '@/components/audit/auditEventFormatters';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
+import { actingOrderAfter } from '@/components/gameplay/turnSequence/initiativeLine';
 import { GameEventType } from '@/types/gameplay';
 import { isHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 
+import { recordedSides } from './recordedSides';
 import { replayShotSentence } from './replayShotSentence';
 
 export const UNIDENTIFIED = 'Unidentified unit';
@@ -65,11 +67,15 @@ function mentionedUnits(
 
 /** The battle log's sentence, or none when an imported record is incomplete. */
 function logSentence(
-  event: IGameEvent,
+  events: readonly IGameEvent[],
+  index: number,
   units: Record<string, string>,
 ): IFormattedEvent | undefined {
   try {
-    const formatted = formatEvent(event, {}, units);
+    const formatted = formatEvent(events[index], {}, units, {
+      sides: recordedSides(events),
+      order: actingOrderAfter(events, index),
+    });
     return isCompleteSentence(formatted.text) ? formatted : undefined;
   } catch {
     return undefined;
@@ -111,7 +117,7 @@ export function replayEventLine(
         icon: shot.hit ? 'attack' : 'miss',
       };
   } else {
-    const formatted = logSentence(event, units);
+    const formatted = logSentence(events, index, units);
     if (formatted) {
       const actor = formatted.unitId ? units[formatted.unitId] : undefined;
       return {

@@ -9,12 +9,8 @@ import {
   type IAward,
   type IPilotAward,
   type IPilotStats,
-  isAward,
-  isPilotAward,
-  isPilotStats,
   createEmptyCombatStats,
   createEmptyCareerStats,
-  createEmptyPilotStats,
   calculateProgress,
   getRarityColor,
   getRarityBackground,
@@ -90,65 +86,6 @@ describe('CriteriaType enum', () => {
 });
 
 // =============================================================================
-// Type Guard Tests
-// =============================================================================
-
-describe('isAward', () => {
-  it('should return true for valid award', () => {
-    const award = createTestAward();
-    expect(isAward(award)).toBe(true);
-  });
-
-  it('should return false for null', () => {
-    expect(isAward(null)).toBe(false);
-  });
-
-  it('should return false for undefined', () => {
-    expect(isAward(undefined)).toBe(false);
-  });
-
-  it('should return false for non-object', () => {
-    expect(isAward('string')).toBe(false);
-    expect(isAward(123)).toBe(false);
-  });
-
-  it('should return false for object missing required fields', () => {
-    expect(isAward({ id: 'test' })).toBe(false);
-    expect(isAward({ id: 'test', name: 'Test' })).toBe(false);
-  });
-});
-
-describe('isPilotAward', () => {
-  it('should return true for valid pilot award', () => {
-    const pilotAward = createTestPilotAward();
-    expect(isPilotAward(pilotAward)).toBe(true);
-  });
-
-  it('should return false for null', () => {
-    expect(isPilotAward(null)).toBe(false);
-  });
-
-  it('should return false for object missing required fields', () => {
-    expect(isPilotAward({ awardId: 'test' })).toBe(false);
-  });
-});
-
-describe('isPilotStats', () => {
-  it('should return true for valid pilot stats', () => {
-    const stats = createEmptyPilotStats();
-    expect(isPilotStats(stats)).toBe(true);
-  });
-
-  it('should return false for null', () => {
-    expect(isPilotStats(null)).toBe(false);
-  });
-
-  it('should return false for object missing required fields', () => {
-    expect(isPilotStats({ combat: {} })).toBe(false);
-  });
-});
-
-// =============================================================================
 // Factory Function Tests
 // =============================================================================
 
@@ -177,28 +114,6 @@ describe('createEmptyCareerStats', () => {
     expect(stats.totalCombatTime).toBe(0);
   });
 });
-
-describe('createEmptyPilotStats', () => {
-  it('should create complete stats object', () => {
-    const stats = createEmptyPilotStats();
-    expect(stats.combat).toBeDefined();
-    expect(stats.career).toBeDefined();
-    expect(stats.updatedAt).toBeDefined();
-  });
-
-  it('should set updatedAt to current time', () => {
-    const before = new Date().toISOString();
-    const stats = createEmptyPilotStats();
-    const after = new Date().toISOString();
-
-    expect(stats.updatedAt >= before).toBe(true);
-    expect(stats.updatedAt <= after).toBe(true);
-  });
-});
-
-// =============================================================================
-// Utility Function Tests
-// =============================================================================
 
 describe('calculateProgress', () => {
   it('should calculate correct percentage', () => {

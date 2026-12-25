@@ -11,12 +11,24 @@ import {
   JAVA_PATCHWORK_ARMOR_CODE,
   getJavaArmorTechProgression,
   javaArmorIntroduction,
-  javaArmorTypeIntroduction,
   javaPatchworkArmorIntroduction,
-  javaSupportVehicleBarArmorIntroduction,
   resolveTechProgressionIntroDate,
 } from '../ArmorIntroduction';
 import { javaArmorIntroduction as reexportedJavaArmorIntroduction } from '../ArmorType';
+import { isSupportBarRating } from '../SupportArmorCodes';
+
+/** ArmorType.of introduction, composed from the two live owners. */
+function armorTypeIntroduction(
+  code: number,
+  clanArmor: boolean,
+  clanUnit: boolean,
+  mixed: boolean,
+) {
+  const progression = getJavaArmorTechProgression(code, clanArmor);
+  if (!progression) return undefined;
+  const year = resolveTechProgressionIntroDate(progression, clanUnit, mixed);
+  return year === undefined ? undefined : { name: progression.name, year };
+}
 
 describe('ArmorIntroduction API preservation and constants', () => {
   it('re-exports javaArmorIntroduction from ArmorType.ts without breaking identity', () => {
@@ -199,7 +211,7 @@ describe('ProtoMek source armor codes (18, 42, ArmorType.java:1376-1419)', () =>
     });
     expect(javaArmorIntroduction(18, false, true, false)).toBeUndefined();
     // ArmorType.of(42, false) falls back to Clan variant per ArmorType.java:77-79
-    expect(javaArmorTypeIntroduction(42, false, true, false)).toEqual({
+    expect(armorTypeIntroduction(42, false, true, false)).toEqual({
       name: 'Standard ProtoMech',
       year: 3050,
     });
@@ -225,32 +237,23 @@ describe('Support Vehicle BAR source armor codes (43..51, ArmorType.java:1837-20
     [50, 9, 'BAR 9 Armor', 2415],
     [51, 10, 'BAR 10 Armor', 2415],
   ] as const)(
-    'code=%i (BAR %i) resolves in ArmorType.of and svArmor helper -> %s (%i)',
-    (code, bar, name, year) => {
-      expect(javaArmorTypeIntroduction(code, false, false, false)).toEqual({
+    'code=%i (BAR %i) resolves in ArmorType.of -> %s (%i)',
+    (code, _bar, name, year) => {
+      expect(armorTypeIntroduction(code, false, false, false)).toEqual({
         name,
         year,
       });
-      expect(javaArmorTypeIntroduction(code, true, true, false)).toEqual({
+      expect(armorTypeIntroduction(code, true, true, false)).toEqual({
         name,
         year,
       });
-      expect(javaSupportVehicleBarArmorIntroduction(bar, false, false)).toEqual(
-        { name, year },
-      );
     },
   );
 
-  it('returns undefined for out-of-range BAR values', () => {
-    expect(
-      javaSupportVehicleBarArmorIntroduction(1, false, false),
-    ).toBeUndefined();
-    expect(
-      javaSupportVehicleBarArmorIntroduction(11, false, false),
-    ).toBeUndefined();
-    expect(
-      javaSupportVehicleBarArmorIntroduction(2.5, false, false),
-    ).toBeUndefined();
+  it('rejects out-of-range BAR values', () => {
+    expect(isSupportBarRating(1)).toBe(false);
+    expect(isSupportBarRating(11)).toBe(false);
+    expect(isSupportBarRating(2.5)).toBe(false);
   });
 });
 
@@ -287,7 +290,7 @@ describe('Mech/Vehicle missing armors, Standard, Patchwork, and Industrial colli
       year: 2300,
     });
     // ArmorType.of(14, ...) resolves to ArmorType.createIndustrialArmor (2430 approx -> 2425)
-    expect(javaArmorTypeIntroduction(14, false, false, false)).toEqual({
+    expect(armorTypeIntroduction(14, false, false, false)).toEqual({
       name: 'Industrial',
       year: 2425,
     });
@@ -296,7 +299,7 @@ describe('Mech/Vehicle missing armors, Standard, Patchwork, and Industrial colli
   it('keeps Standard (0) absent in TestEntity but present in ArmorType.of (2455)', () => {
     expect(javaArmorIntroduction(0, false, false, false)).toBeUndefined();
     expect(javaArmorIntroduction(0, true, true, false)).toBeUndefined();
-    expect(javaArmorTypeIntroduction(0, false, false, false)).toEqual({
+    expect(armorTypeIntroduction(0, false, false, false)).toEqual({
       name: 'Standard',
       year: 2455,
     });
@@ -312,7 +315,7 @@ describe('Mech/Vehicle missing armors, Standard, Patchwork, and Industrial colli
       name: 'Patchwork',
       year: 1950,
     });
-    expect(javaArmorTypeIntroduction(7, false, false, false)).toEqual({
+    expect(armorTypeIntroduction(7, false, false, false)).toEqual({
       name: 'Patchwork',
       year: 1950,
     });
@@ -346,9 +349,7 @@ describe('Static tech levels and unsupported codes', () => {
     for (const bad of [-1, -2, 52, 99, Number.NaN, 1.5]) {
       expect(getJavaArmorTechProgression(bad, false)).toBeUndefined();
       expect(javaArmorIntroduction(bad, false, false, false)).toBeUndefined();
-      expect(
-        javaArmorTypeIntroduction(bad, false, false, false),
-      ).toBeUndefined();
+      expect(armorTypeIntroduction(bad, false, false, false)).toBeUndefined();
     }
   });
 });

@@ -2,20 +2,21 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
-import { Faction, getRAT } from '@/constants/scenario/rats';
+import { factionForceEntries } from '@/constants/scenario/rats/factionForces';
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
-import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
-import { Era } from '@/types/temporal/Era';
 
 import { selectBattleOpponents } from '../battleOpponents';
 import { battleSetup } from '../buildEncounterFromScenario';
+
+beforeAll(loadStarMap);
 
 const BATTLE: IContractBattle = {
   id: 'scn-1',
@@ -57,24 +58,30 @@ it.each([
   expect(selectBattleOpponents(request)).toEqual(units);
 });
 
-it.each(['Steiner', 'Davion', 'Kurita', 'Marik'])(
-  'fields no %s unit that is not built yet in the year of the battle',
-  (enemy) => {
-    const built = new Map(
-      UNIT_MARKET_DESIGNS.map(({ id, year }) => [id, year] as const),
-    );
-    for (let game = 0; game < 25; game += 1) {
-      const units = selectBattleOpponents({
-        battle: { ...BATTLE, enemy },
-        playerBV: 5200,
-        playerUnits: 4,
-        seed: `game-${game}`,
-      });
-      for (const { unitRef } of units)
-        expect(built.get(unitRef)).toBeLessThanOrEqual(3025);
-    }
-  },
-);
+it.each([
+  ['Steiner', 'LA'],
+  ['Davion', 'FS'],
+  ['Kurita', 'DC'],
+  ['Marik', 'FWL'],
+  ['Kell Hounds', 'MERC'],
+  ['', 'PIR'],
+])('fields only what %s has built in the year of the battle', (enemy, code) => {
+  const built = new Map(
+    factionForceEntries(code, 3025).map(
+      ({ sourceUnitId, introductionYear }) => [sourceUnitId, introductionYear],
+    ),
+  );
+  for (let game = 0; game < 25; game += 1) {
+    const units = selectBattleOpponents({
+      battle: { ...BATTLE, enemy },
+      playerBV: 5200,
+      playerUnits: 4,
+      seed: `game-${game}`,
+    });
+    for (const { unitRef } of units)
+      expect(built.get(unitRef)).toBeLessThanOrEqual(3025);
+  }
+});
 
 it('still fields the enemy of a campaign on a date before any unit was built', () => {
   expect(
@@ -108,11 +115,13 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
     // An engagement the player started earlier and never fought.
     scenarioIds: ['enc-own'],
   });
-  const campaign: Pick<ICampaign, 'id' | 'name' | 'missions'> = {
-    id: 'campaign-1',
-    name: 'Gray Dawn',
-    missions: new Map([[contract.id, { ...contract, battles: [BATTLE] }]]),
-  };
+  const campaign: Pick<ICampaign, 'id' | 'name' | 'currentDate' | 'missions'> =
+    {
+      id: 'campaign-1',
+      name: 'Gray Dawn',
+      currentDate: new Date('3025-01-03T00:00:00.000Z'),
+      missions: new Map([[contract.id, { ...contract, battles: [BATTLE] }]]),
+    };
   const calls: { url: string; body: Record<string, unknown> }[] = [];
   let forces = 0;
   const fetchImpl = jest.fn(
@@ -158,10 +167,9 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
   });
 
   expect(result).toMatchObject({ encounterId: 'enc-battle', reused: false });
-  const kurita = getRAT(
-    Faction.DRACONIS_COMBINE,
-    Era.CLAN_INVASION,
-  ).entries.map(({ sourceUnitId }) => sourceUnitId);
+  const kurita = factionForceEntries('DC', 3025).map(
+    ({ sourceUnitId }) => sourceUnitId,
+  );
   const enemies = calls
     .filter(({ url }) => url.startsWith('/api/forces/assignments/slot-2'))
     .map(({ body }) => body.unitId);
@@ -180,6 +188,32 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
       { type: 'turn_limit', turnLimit: 10 },
     ],
   });
+});
+
+it.each([
+  ['base_attack', true, { kind: 'base', attacker: 'player' }],
+  ['base_attack', false, { kind: 'base', attacker: 'opponent' }],
+  ['breakthrough', true, { kind: 'breakthrough', attacker: 'player' }],
+])(
+  'fights a %s (attacking: %s) for its mission',
+  (scenarioType, isAttacker, mission) => {
+    const { victoryConditions } = battleSetup({
+      ...BATTLE,
+      scenarioType,
+      isAttacker,
+    });
+    expect(victoryConditions).toEqual([
+      { type: 'mission', mission },
+      { type: 'turn_limit', turnLimit: expect.any(Number) },
+    ]);
+  },
+);
+
+it('keeps the goal of a base attack offered before missions', () => {
+  expect(
+    battleSetup({ ...BATTLE, scenarioType: 'base_attack' })
+      .victoryConditions[0],
+  ).toEqual({ type: 'cripple', threshold: 50 });
 });
 
 it.each([
@@ -234,6 +268,7 @@ it.each([
       campaign: {
         id: 'campaign-1',
         name: 'Gray Dawn',
+        currentDate: new Date('3025-01-03T00:00:00.000Z'),
         missions: new Map([[contract.id, { ...contract, battles: [opened] }]]),
         refitOrders: [],
       },

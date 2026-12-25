@@ -16,7 +16,7 @@ import { defaultFrankenTonnage } from '@/utils/construction/structureCalculation
 import { itemAt } from '@/utils/indexed';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
-import { MTF_LOCATION_CODES, normalizeLocation } from './MTFParser.mapping';
+import { MTF_LOCATION_CODES, normalizeLocation } from './MTFLocations';
 import { formatPatchworkArmor } from './MTFVocabulary';
 
 const BIPED_LOCATION_ORDER = [

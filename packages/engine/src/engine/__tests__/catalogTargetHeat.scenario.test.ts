@@ -22,7 +22,7 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   catalogBattle,
   type CatalogUnitFile,
-  readCatalogUnit,
+  withInfernos,
 } from './catalogBattle';
 
 const FAFNIR = 'battlemechs/5-civil-war/advanced/Fafnir FNR-5WB';
@@ -35,22 +35,6 @@ const TANK = 'vehicles/Demolisher II Heavy Tank';
 const HIT = [6, 6];
 /** The two dice of a location roll of 7: the center torso from the front. */
 const TORSO = [3, 4];
-
-/** The launcher's rounds are infernos. */
-function withInfernos(file: string): CatalogUnitFile {
-  const unit = readCatalogUnit(file);
-  return {
-    ...unit,
-    criticalSlots: Object.fromEntries(
-      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
-        location,
-        slots.map((slot) =>
-          slot === 'IS Ammo SRM-6' ? 'SRM Inferno Ammo' : slot,
-        ),
-      ]),
-    ),
-  };
-}
 
 function shoot(
   attacker: string | CatalogUnitFile,
