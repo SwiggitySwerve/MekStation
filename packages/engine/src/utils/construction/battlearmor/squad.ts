@@ -52,23 +52,6 @@ export function assertSquadHomogeneous(unit: IBattleArmorUnit): void {
   }
 }
 
-/**
- * Return true if every trooper in the squad shares the identical loadout.
- *
- * Because `IBattleArmorUnit` stores one loadout for the whole squad this
- * is trivially true by construction — kept as an explicit predicate so
- * tests can document the invariant and guard against future per-trooper
- * loadout extensions.
- */
-export function isSquadHomogeneous(unit: IBattleArmorUnit): boolean {
-  try {
-    assertSquadHomogeneous(unit);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** BLKBattleArmorFile.java:81-84, BattleArmor.java:1185-1197 (48fcb2f64). */
 export function isValidBattleArmorSquadSize(squadSize: number): boolean {
   return (

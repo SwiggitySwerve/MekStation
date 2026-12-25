@@ -39,8 +39,9 @@ import { GameSide, TokenUnitType } from '@/types/gameplay';
 import { getFacingName } from '@/utils/gameplay/unitPosition';
 
 import { useBattleMiniatures } from '../battleMiniatures/BattleMiniatureContext';
+import { useBattleSides } from '../battleSidesContext';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
-import { turnSideLabel } from '../turnSequence/turnPresentation';
+import { spokenSide } from '../sideLook';
 import {
   movementChipKeepouts,
   type ILabelMovementSource,
@@ -133,13 +134,9 @@ export function tabletopLabelAccessibleName(
   name: ILabelName,
   chosenTarget = false,
   viewerSide: GameSide | null = GameSide.Player,
+  sides: readonly GameSide[] = [],
 ): string {
-  const side =
-    viewerSide === null
-      ? turnSideLabel(token.side)
-      : token.side === viewerSide
-        ? 'allied'
-        : 'opposing';
+  const side = spokenSide(token.side, viewerSide, sides);
   const ordinal = name.ordinal === null ? '' : ` ${name.ordinal}`;
   const state = token.isDestroyed
     ? 'destroyed'
@@ -181,6 +178,7 @@ function TabletopTag({
     name,
     chosenTarget,
     viewerSide,
+    useBattleSides(),
   );
   const surface = useBattleSurface();
   const focused = surface?.focusedId === token.unitId;

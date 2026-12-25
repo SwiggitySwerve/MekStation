@@ -4,13 +4,16 @@
  * out of the battle (Aero.java:471-481, 1698-1706, 2012;
  * TWGameManager.java:21845-21858, MegaMek 48fcb2f64a1b).
  */
-import type { IGameEvent, IHeatPayload } from '@/types/gameplay';
+import type { IGameEvent, IGameSession, IHeatPayload } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runHeatPhase } from '@/simulation/runner/phases/postCombat';
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { Facing, GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
 import { applyEvent } from '@/utils/gameplay/gameState';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement';
+
+import type { InteractiveSession } from '../InteractiveSession';
 
 import { catalogBattle } from './catalogBattle';
 
@@ -20,10 +23,45 @@ const SMALL_CRAFT = 'aerospace/Battle Taxi NL-42';
 const CONVENTIONAL = 'aerospace/Boeing Jump Bomber';
 
 /**
- * A through-armor hit on the nose, a control roll of 8 and a critical roll of 8,
- * the engine. One die of an aircraft's hit takes two draws and keeps the first.
+ * A hit on the tail, location 6, a critical roll of 8, which strikes the engine
+ * (Aero.java:1452-1454), and a control roll of 8. One die of an aircraft's hit
+ * takes two draws and keeps the first.
  */
-const ENGINE_HIT = [6, 6, ...[1, 1, 4, 4, 4, 4, 4].flatMap((die) => [die, 3])];
+const ENGINE_HIT = [5, 6, ...[3, 3, 4, 4, 4, 4].flatMap((die) => [die, 3])];
+
+/**
+ * No shot from the front finds an engine, and one from behind only through
+ * armor already gone: turn the target's tail to the shooter and strip it. Its
+ * structure is whole, so only the engine can end it, and its full armor takes
+ * the laser without passing the threshold, so one critical roll follows.
+ */
+function exposeTail(session: InteractiveSession): void {
+  const held = session as unknown as { session: IGameSession };
+  const { currentState } = held.session;
+  const unit = currentState.units.target;
+  if (unit.combatState?.kind !== 'aero') throw new Error('not an aircraft');
+  const { state } = unit.combatState;
+  const target = {
+    ...unit,
+    facing: Facing.North,
+    combatState: {
+      kind: 'aero' as const,
+      state: {
+        ...state,
+        currentSI: state.maxSI,
+        armorByArc: { ...state.armorByArc, aft: 0 },
+        armorByArcMax: { ...state.armorByArcMax, aft: 50 },
+        flight: { ...state.flight!, facings: [Facing.North, Facing.North] },
+      },
+    },
+  };
+  const exposed = {
+    ...currentState,
+    units: { ...currentState.units, target },
+  };
+  stampFoldRevision(exposed, held.session.events);
+  held.session = { ...held.session, currentState: exposed };
+}
 
 /** Hit the aircraft's engine once in each of `turns` turns. */
 function damageEngine(aircraft: string, turns: number) {
@@ -32,6 +70,7 @@ function damageEngine(aircraft: string, turns: number) {
   const laser = attacker.weapons.find(({ name }) => /laser/i.test(name))!;
   for (let turn = 1; turn <= turns; turn++) {
     if (turn > 1) battle.nextWeaponPhase();
+    exposeTail(session);
     battle.fire([laser.id], ENGINE_HIT);
   }
   const unit = () => session.getSession().currentState.units.target;
@@ -46,8 +85,13 @@ function damageEngine(aircraft: string, turns: number) {
       })?.walkMP,
     baseWalkMP: target.walkMP,
     finishTurn() {
-      do session.advancePhase();
-      while (session.getSession().currentState.phase !== GamePhase.Initiative);
+      do {
+        session.advancePhase();
+        if (session.getSession().currentState.status !== GameStatus.Active)
+          throw new Error('the battle is over');
+      } while (
+        session.getSession().currentState.phase !== GamePhase.Initiative
+      );
     },
     engineHeat: () =>
       session

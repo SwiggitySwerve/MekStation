@@ -23,6 +23,7 @@ import {
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { resolveEffectiveInfantryMotion } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { mountedSourceQuirks } from '@/utils/serialization/designQuirks';
+import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   buildRecordSheetUnitIdentity,
@@ -68,7 +69,10 @@ export function buildInfantryUnitObject(
         ? calculateInfantryTransportWeight(input.source)
         : Number.NaN,
     }),
-    ...mountedSourceQuirks(input.source?.librarySource, input.fieldGuns),
+    ...mountedSourceQuirks(
+      input.source && smallUnitQuirks(input.source),
+      input.fieldGuns,
+    ),
     battleValue: bv?.final,
     // Dispatch hint — resolves to the 'infantry' kind.
     unitType: 'infantry',

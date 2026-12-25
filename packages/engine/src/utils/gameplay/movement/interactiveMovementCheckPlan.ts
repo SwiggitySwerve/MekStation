@@ -237,12 +237,10 @@ export function planInteractiveMovement(
       optionalRules: session.config.optionalRules,
       ...(declaredConvertingNow ? { convertingNow: true } : {}),
       ...(session.currentState.sequencedTurns === true
-        ? {
-            sequencedTurnSkids: true,
-            ...(standingAccounting.startsAfterStanding
-              ? { startsAfterStanding: true }
-              : {}),
-          }
+        ? { sequencedTurnSkids: true }
+        : {}),
+      ...(standingAccounting.startsAfterStanding
+        ? { startsAfterStanding: true }
         : {}),
       steps,
     }),
@@ -397,6 +395,9 @@ function buildDecompositionMovementContext(
           : {}),
         ...(stepDefaults.environmentalSpecialty !== undefined
           ? { environmentalSpecialty: stepDefaults.environmentalSpecialty }
+          : {}),
+        ...(stepDefaults.vehicleTerrain !== undefined
+          ? { vehicleTerrain: stepDefaults.vehicleTerrain }
           : {}),
         ...(lateralShiftUnit !== undefined ? { lateralShiftUnit } : {}),
       };

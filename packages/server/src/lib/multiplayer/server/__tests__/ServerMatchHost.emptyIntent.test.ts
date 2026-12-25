@@ -72,7 +72,7 @@ describe('ServerMatchHost empty command batch', () => {
     async ({ journalAuthority }) => {
       const files = await createWarmReconnectFiles();
       _setCombatJournalAuthorityModeForTests(
-        journalAuthority ? 'enabled' : null,
+        journalAuthority ? 'enabled' : 'off',
       );
       const wires: IWarmReconnectWire[] = [];
       try {

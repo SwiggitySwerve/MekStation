@@ -51,7 +51,7 @@ import type {
 } from '@/types/gameplay';
 import type {
   IPhysicalAttackOption,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -94,7 +94,7 @@ export interface ICommandPreviewInputs {
   /** Active physical attack type from the physical-attack plan. */
   readonly physicalAttackType?: PhysicalAttackType | null;
   /** Selected physical attack limb, when the projection row is limb-specific. */
-  readonly physicalAttackLimb?: PhysicalAttackLimb | null;
+  readonly physicalAttackLimb?: PhysicalOrderLimb | null;
   /** Shared rules-backed physical-attack option projection. */
   readonly physicalAttackOption?: IPhysicalAttackOption;
 }

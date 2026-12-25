@@ -175,5 +175,7 @@
   },
   "mulId": 2000,
   "role": "Striker",
-  "source": "JSBD,TR:J"
+  "source": "JSBD,TR:J",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8
 }

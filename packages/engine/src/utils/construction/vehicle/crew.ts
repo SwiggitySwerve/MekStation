@@ -255,14 +255,6 @@ export function maxExtraCrewSeats(
     : combatVehicleItemSlots(state.tonnage);
 }
 
-/**
- * Crew carries no separate tonnage entry; its mass is part of the vehicle's
- * construction (unchanged no-op kept for API symmetry).
- */
-export function computeCrewWeight(_crewSize: number): number {
-  return 0;
-}
-
 /** The derived crew every read point uses; null while it cannot be derived. */
 export function deriveVehicleCrew(
   state: VehicleCrewState,

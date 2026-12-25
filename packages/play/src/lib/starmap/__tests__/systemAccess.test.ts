@@ -1,5 +1,6 @@
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { createCampaign, createContract } from '@/types/campaign/Campaign';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
 
@@ -233,5 +234,84 @@ describe('a faction that outlawed the company closes its systems', () => {
       reason: 'system-closed',
     });
     expect(judge('new-avalon').ok).toBe(true);
+  });
+});
+
+/** The same company as a command of House Davion, at war with Kurita in 3025. */
+const davionCommand = () => ({
+  ...makeCampaign(),
+  campaignType: CampaignType.HOUSE_COMMAND,
+});
+
+describe('a faction at war with the company closes its systems', () => {
+  it('closes them and says it is war, to a House command only', () => {
+    expect(closedSystemReason(davionCommand(), 'luthien')).toBe(
+      "Luthien is closed to the company: it is held by Draconis Combine, at war with the company's own faction.",
+    );
+    expect(closedSystemReason(makeCampaign(), 'luthien')).toBeUndefined();
+  });
+
+  it('gives no escape from one enemy system into another', () => {
+    const campaign = { ...davionCommand(), currentSystemId: 'luthien' };
+    expect(closedSystemReason(campaign, 'new-samarkand')).toBeDefined();
+  });
+});
+
+describe("a liked employer's command circuit", () => {
+  const liked = () => ({
+    ...makeCampaign(),
+    factionStandings: { Davion: standing('Davion', 45) },
+  });
+  const days = (campaign: ReturnType<typeof makeCampaign>, to: string) =>
+    travelDaysTo(campaign, to)!;
+
+  it('shortens the recharges until the contract starts', () => {
+    const waiting = withContract(liked(), {});
+    const preview = buildStarmapTravelPreview(
+      waiting,
+      'new-avalon',
+      campaignDayStores,
+    );
+
+    expect(preview.commandCircuit).toBe(true);
+    expect(
+      new Set(preview.route.slice(1, -1).map((stop) => stop.rechargeHours)),
+    ).toEqual(new Set([10]));
+    expect(preview.elapsedDays).toBeLessThan(days(liked(), 'new-avalon'));
+    expect(days(waiting, 'new-avalon')).toBe(preview.elapsedDays);
+  });
+
+  it.each([
+    [
+      'the contract has started',
+      { ...withContract(liked(), {}), currentSystemId: 'new-avalon' },
+      'terra',
+    ],
+    [
+      'the employer likes the company less',
+      withContract(
+        {
+          ...liked(),
+          factionStandings: { Davion: standing('Davion', 40) },
+        },
+        {},
+      ),
+      'new-avalon',
+    ],
+    [
+      'the switch is off',
+      {
+        ...withContract(liked(), {}),
+        options: { ...liked().options, standingCommandCircuit: false },
+      },
+      'new-avalon',
+    ],
+  ])('is not there when %s', (_, campaign, to) => {
+    const preview = buildStarmapTravelPreview(campaign, to, campaignDayStores);
+
+    expect(preview.commandCircuit).toBe(false);
+    expect(preview.elapsedDays).toBe(
+      days({ ...campaign, factionStandings: {} }, to),
+    );
   });
 });

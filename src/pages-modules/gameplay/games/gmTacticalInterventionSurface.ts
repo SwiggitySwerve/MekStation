@@ -1,5 +1,3 @@
-import type { ParsedUrlQuery } from 'querystring';
-
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type {
@@ -10,7 +8,6 @@ import type {
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { GmTacticalCommandId } from '@/lib/interventions';
 import type { IGameSession } from '@/types/gameplay';
-import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 import type {
   IGmAuthorityContext,
   IGmCascadePreview,
@@ -53,13 +50,6 @@ interface UseGmTacticalInterventionSurfaceParams {
 interface TacticalGmLedgers {
   readonly interventionLedger: InterventionLedger<IGmCombatInterventionState>;
   readonly actionLedger: ActionLedger;
-}
-
-export function resolveGameSessionShellMode(query: ParsedUrlQuery): ShellMode {
-  if (query.mode === 'gm' || query.gm === '1' || query.gm === 'true') {
-    return 'gm';
-  }
-  return 'combat';
 }
 
 export function useGmTacticalInterventionSurface({

@@ -14,6 +14,7 @@ import type {
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { findAvailableAmmoBin } from './ammoTracking/state';
+import { hasActiveCommander } from './crewSeats';
 import {
   electronicWarfareFromUnits,
   getECMProtectedFlag,
@@ -48,15 +49,21 @@ export function isTagDesignatorWeapon(weapon: IMarkingWeapon): boolean {
 
 /**
  * Whether spotting costs this unit its +1 to hit. Not when it fired TAG this
- * turn, or fires one in `volley` (ComputeAttackerToHitMods.java:214-218,
+ * turn, or fires one in `volley`, nor while a command console's second crew
+ * member does the spotting (ComputeAttackerToHitMods.java:214-218,
  * PhysicalAttackAction.java:253-254).
  */
 export function paysForSpotting(
-  unit: Pick<IUnitGameState, 'isSpotting' | 'firedTag'>,
+  unit: Pick<
+    IUnitGameState,
+    'isSpotting' | 'firedTag' | 'crewType' | 'crewSeats'
+  >,
   volley: readonly IMarkingWeapon[] = [],
 ): boolean | undefined {
   return (
-    unit.isSpotting && !(unit.firedTag || volley.some(isTagDesignatorWeapon))
+    unit.isSpotting &&
+    !hasActiveCommander(unit) &&
+    !(unit.firedTag || volley.some(isTagDesignatorWeapon))
   );
 }
 

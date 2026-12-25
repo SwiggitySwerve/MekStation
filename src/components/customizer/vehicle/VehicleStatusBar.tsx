@@ -116,6 +116,7 @@ type VehicleStatusStoreState = Pick<
   | 'chassisTechBase'
   | 'structureType'
   | 'powerAmpWeight'
+  | 'rulesLevel'
 > & {
   readonly barMaterialRating?: number;
 };
@@ -243,6 +244,7 @@ export function validateStatusBarState(
     | 'barMaterialRating'
     | 'usesBarArmor'
     | 'armorTechRating'
+    | 'rulesLevel'
   >,
   weights: VehicleWeightBreakdown,
 ): VehicleValidation {
@@ -314,6 +316,7 @@ function selectVehicleStatusState(
     techBaseMode: state.techBaseMode,
     chassisTechBase: state.chassisTechBase,
     powerAmpWeight: state.powerAmpWeight,
+    rulesLevel: state.rulesLevel,
   };
 }
 

@@ -208,6 +208,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     impossibleDisplacementDestroyedUnitId !== payload.attackerId &&
     dfaMissDropsAttacker(displacements, payload.attackerId);
 
+  const beforeBlow = currentSession.events.length;
   currentSession = appendResolvedEvent({
     session: currentSession,
     turn,
@@ -245,6 +246,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     result,
     entryAt(currentSession.currentState.units, payload.attackerId),
     entryAt(currentSession.currentState.units, payload.targetId),
+    currentSession.events.slice(beforeBlow),
     d6Roller,
   );
   if (grapple) currentSession = appendChainWhipRoll(currentSession, grapple);

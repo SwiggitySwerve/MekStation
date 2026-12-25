@@ -3,7 +3,9 @@ import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 import type { IPhysicalAttackInput } from './types';
 
+import { hasDedicatedPilot, hasDualCockpitGunner } from '../crewSeats';
 import { determineArc } from '../firingArcs';
+import { isDrivingQuadVee } from '../movement/quadVee';
 import {
   calculateDodgeManeuverModifier,
   calculateJumpingJackModifier,
@@ -18,10 +20,12 @@ import {
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
 import { vehicleSixSideClass } from '../vehicleSixSides';
 import { attackerTorsoArcTo } from '../weaponMountFiringArc';
+import { frenzyFacts } from './frenzy';
 import { gasAttackFacts } from './gasAttack';
 import { isMuleKick } from './kickLeg';
 import { legAttackFacts } from './legAttack';
 import { swarmFacts } from './swarmAttack';
+import { normalizedLamConversionMode } from './unitState';
 
 /**
  * How both units moved this turn and how the target stands, for every number a
@@ -42,21 +46,27 @@ export function physicalAttackCircumstances(
   | 'targetDodgeModifier'
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
+  | 'attackerTripodPilot'
   | 'targetIsLargeSupport'
   | 'attackerCriticalSlots'
   | 'targetCriticalSlots'
   | 'targetArcFromTorso'
   | 'targetArcFromFeet'
   | 'attackerIsTripod'
+  | 'attackerOutOfMekMode'
+  | 'targetIsDrivingQuadVee'
   | 'muleKick'
   | 'legAttack'
   | 'gasAttack'
   | 'swarm'
+  | 'frenzy'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
       unitType: attacker.unitType,
       combatStateKind: attacker.combatState?.kind,
+      dualCockpitGunner: hasDualCockpitGunner(attacker),
+      skiddedThisTurn: attacker.skiddedThisTurn,
     }).value +
     (calculateJumpingJackModifier(
       attacker.abilities ?? [],
@@ -67,7 +77,13 @@ export function physicalAttackCircumstances(
     attackerMovementModifier,
     attackerSprinted: attacker.sprintedThisTurn,
     attackerHasModularArmor,
+    ...(attacker.isTripod &&
+      hasDedicatedPilot(attacker) && { attackerTripodPilot: true }),
     attackerCriticalSlots: attacker.criticalSlotManifest,
+    ...((isDrivingQuadVee(attacker) ||
+      normalizedLamConversionMode(attacker.conversionMode) === 'fighter') && {
+      attackerOutOfMekMode: true,
+    }),
   };
   if (!target) return own;
 
@@ -89,6 +105,7 @@ export function physicalAttackCircumstances(
     target.position,
   ).arc;
   const swarm = swarmFacts(attacker, target);
+  const frenzy = frenzyFacts(attacker);
   return {
     ...own,
     targetCriticalSlots: target.criticalSlotManifest,
@@ -97,7 +114,9 @@ export function physicalAttackCircumstances(
     ...(target.combatState?.kind === 'vehicle' &&
       vehicleSixSideClass(target.combatState.state.armor, target.unitType) ===
         'large_support' && { targetIsLargeSupport: true }),
+    ...(isDrivingQuadVee(target) && { targetIsDrivingQuadVee: true }),
     ...(swarm && { swarm }),
+    ...(frenzy && { frenzy }),
     targetArcFromTorso,
     // A tripod kicks where its torso faces (KickAttackAction.java:256).
     targetArcFromFeet: attacker.isTripod ? targetArcFromTorso : legsArc,

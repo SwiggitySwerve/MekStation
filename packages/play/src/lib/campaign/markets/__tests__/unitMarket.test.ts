@@ -10,12 +10,13 @@
  * - purchaseUnit: offer validation and purchase
  */
 
-import type { IRandomAssignmentTable } from '@/constants/scenario/rats/ratTypes';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IFinances } from '@/types/campaign/IFinances';
 
-import { FS_CLAN_INVASION_RAT } from '@/constants/scenario/rats/clanInvasionRats';
-import { DC_SUCCESSION_WARS_RAT } from '@/constants/scenario/rats/successionWarsRats';
+import {
+  factionForceEntries,
+  loadFactionForces,
+} from '@/constants/scenario/rats/factionForces';
 import {
   type ICampaign,
   createDefaultCampaignOptions,
@@ -54,6 +55,8 @@ import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
 // =============================================================================
 // Test Fixtures
 // =============================================================================
+
+beforeAll(loadFactionForces);
 
 function createSeededRandom(seed: number): RandomFn {
   let state = seed;
@@ -597,25 +600,27 @@ describe('Unit Market', () => {
       }
       return { employer, salvage };
     };
-    const outside = (ids: Set<string>, table: IRandomAssignmentTable) => {
-      const named = table.entries.map((entry) => entry.sourceUnitId);
+    const outside = (ids: Set<string>, code: string, year: number) => {
+      const named = factionForceEntries(code, year).map(
+        (entry) => entry.sourceUnitId,
+      );
       return Array.from(ids).filter((id) => !named.includes(id));
     };
 
     it("sells the employer's units and the enemy's salvage", () => {
       const { employer, salvage } = rolled(serving('3050', 'Kurita', 'Davion'));
-      expect(outside(employer, DC_SUCCESSION_WARS_RAT)).toEqual([]);
-      expect(outside(salvage, FS_CLAN_INVASION_RAT)).toEqual([]);
+      expect(outside(employer, 'DC', 3050)).toEqual([]);
+      expect(outside(salvage, 'FS', 3050)).toEqual([]);
       expect(employer).toContain('grand-dragon-drg-1g');
-      expect(salvage).toContain('mongoose-mon-67');
+      expect(outside(employer, 'FS', 3050)).not.toEqual([]);
     });
 
-    it('keeps the general list for a faction without its own table', () => {
+    it('keeps the general list for a faction that holds no realm', () => {
       const general = UNIT_MARKET_DESIGNS.filter(
         (one) => !one.clan && !one.tableOnly && one.year <= 3050,
       ).map((one) => one.id);
       const { employer, salvage } = rolled(
-        serving('3050', 'Jade Falcon', 'Liao'),
+        serving('3050', 'Kell Hounds', "Wolf's Dragoons"),
       );
       for (const ids of [employer, salvage]) {
         expect(ids.size).toBeGreaterThan(20);
@@ -623,17 +628,6 @@ describe('Unit Market', () => {
           [],
         );
       }
-    });
-
-    it('uses a table only in the years it describes', () => {
-      for (const year of ['2900', '3062']) {
-        const { employer } = rolled(serving(year, 'Kurita', 'Davion'));
-        expect(outside(employer, DC_SUCCESSION_WARS_RAT)).not.toEqual([]);
-      }
-      // The Davion table is written for the Clan Invasion.
-      const { employer, salvage } = rolled(serving('3049', 'Kurita', 'Davion'));
-      expect(outside(employer, DC_SUCCESSION_WARS_RAT)).toEqual([]);
-      expect(outside(salvage, FS_CLAN_INVASION_RAT)).not.toEqual([]);
     });
 
     it('sells a table design only from the year it was built', () => {

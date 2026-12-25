@@ -56,6 +56,7 @@ export function applyPhysicalAttackResolution(
   });
   const brushOffSelectedINarcPod = physicalBrushOffSelectedINarcPod(options);
 
+  const beforeBlow = options.events.length;
   let currentState = applyPhysicalDamageEffects({
     ...options,
     brushOffSelectedINarcPod,
@@ -116,6 +117,7 @@ export function applyPhysicalAttackResolution(
     options.result,
     entryAt(currentState.units, options.unitId),
     entryAt(currentState.units, options.target.id),
+    options.events.slice(beforeBlow),
     options.d6Roller,
   );
   if (grapple)

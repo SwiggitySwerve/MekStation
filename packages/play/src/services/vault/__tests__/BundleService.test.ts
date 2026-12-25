@@ -12,7 +12,6 @@ import {
   parseBundle,
   validateBundleMetadata,
   isBundleVersionCompatible,
-  getContentTypeLabel,
 } from '@/services/vault/BundleService';
 
 // =============================================================================
@@ -178,20 +177,3 @@ describe('Metadata Validation', () => {
 
 // =============================================================================
 // Content Type Labels
-// =============================================================================
-
-describe('Content Type Labels', () => {
-  it('should return singular for count of 1', () => {
-    expect(getContentTypeLabel('unit', 1)).toBe('Unit');
-    expect(getContentTypeLabel('pilot', 1)).toBe('Pilot');
-    expect(getContentTypeLabel('force', 1)).toBe('Force');
-    expect(getContentTypeLabel('encounter', 1)).toBe('Encounter');
-  });
-
-  it('should return plural for count > 1', () => {
-    expect(getContentTypeLabel('unit', 2)).toBe('Units');
-    expect(getContentTypeLabel('pilot', 5)).toBe('Pilots');
-    expect(getContentTypeLabel('force', 10)).toBe('Forces');
-    expect(getContentTypeLabel('encounter', 0)).toBe('Encounters');
-  });
-});

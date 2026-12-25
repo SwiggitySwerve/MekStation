@@ -423,15 +423,6 @@ export function projectCapitalConstructionDocument(
   return { kind: 'document', document };
 }
 
-/** Convenience accessor returning the projected native BLK document when complete. */
-export function buildCapitalConstructionSource(
-  definition: IUnitContract,
-  tonnage: number,
-): IBlkDocument | undefined {
-  const projected = projectCapitalConstructionDocument(definition, tonnage);
-  return projected.kind === 'document' ? projected.document : undefined;
-}
-
 /** Validate a capital ship contract through the single native aerospace/capital owner. */
 export function validateCapitalDefinitionConstruction(
   definition: IUnitContract,

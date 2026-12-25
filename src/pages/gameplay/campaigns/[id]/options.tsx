@@ -6,6 +6,7 @@ import type { CampaignOptionValue } from '@/types/campaign/options/workingOption
 
 import { CampaignOptionsPanel } from '@/components/campaign/command/CampaignOptionsPanel';
 import { CampaignPresetFileControls } from '@/components/campaign/command/CampaignPresetFileControls';
+import { HomeFactionPanel } from '@/components/campaign/command/HomeFactionPanel';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -18,6 +19,7 @@ import {
   changeCampaignOption,
   optionChangeRefusal,
   resetCampaignOptions,
+  setHomeFaction,
 } from '@/stores/campaign/campaignOptionActions';
 import { changePriceCell } from '@/stores/campaign/priceGroupActions';
 
@@ -61,6 +63,13 @@ export default function CampaignOptionsPage(): React.ReactElement {
       }}
     >
       {feedback}
+      {loaded && (
+        <HomeFactionPanel
+          campaign={campaign}
+          locked={optionChangeRefusal(campaign) !== undefined}
+          onSet={(faction) => void setHomeFaction(faction).then(report)}
+        />
+      )}
       {loaded && (
         <CampaignOptionsPanel
           options={campaign.options}

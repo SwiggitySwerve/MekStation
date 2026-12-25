@@ -78,7 +78,10 @@ export function renderEquipmentTable(
     lng: x + 200 * unit,
   };
 
-  appendEquipmentHeaders(svgDoc, group, cols, headerY);
+  // An aircraft's rows show attack values by range in place of damage and
+  // ground ranges.
+  const attackValues = equipment.some((eq) => eq.attackValues);
+  appendEquipmentHeaders(svgDoc, group, cols, headerY, attackValues);
 
   const displayEquipment = options.fitAll
     ? equipment
@@ -121,17 +124,27 @@ function appendEquipmentHeaders(
   group: Element,
   cols: EquipmentColumns,
   headerY: number,
+  attackValues: boolean,
 ): void {
   const headers = [
     { text: 'Qty', x: cols.qty },
     { text: 'Type', x: cols.name },
     { text: 'Loc', x: cols.loc },
     { text: 'Ht', x: cols.heat },
-    { text: 'Dmg', x: cols.dmg },
-    { text: 'Min', x: cols.min },
-    { text: 'Sht', x: cols.sht },
-    { text: 'Med', x: cols.med },
-    { text: 'Lng', x: cols.lng },
+    ...(attackValues
+      ? [
+          { text: 'SRV', x: cols.min },
+          { text: 'MRV', x: cols.sht },
+          { text: 'LRV', x: cols.med },
+          { text: 'ERV', x: cols.lng },
+        ]
+      : [
+          { text: 'Dmg', x: cols.dmg },
+          { text: 'Min', x: cols.min },
+          { text: 'Sht', x: cols.sht },
+          { text: 'Med', x: cols.med },
+          { text: 'Lng', x: cols.lng },
+        ]),
   ];
 
   headers.forEach((header) => {
@@ -207,6 +220,22 @@ function appendWeaponOrEquipmentColumns(
   group.appendChild(
     createEquipmentText(svgDoc, cols.heat, rowY, heatStr, false),
   );
+
+  if (equipment.attackValues) {
+    const columns = [cols.min, cols.sht, cols.med, cols.lng];
+    equipment.attackValues.forEach((value, range) =>
+      group.appendChild(
+        createEquipmentText(
+          svgDoc,
+          columns[range] ?? cols.lng,
+          rowY,
+          value,
+          false,
+        ),
+      ),
+    );
+    return;
+  }
 
   const damageStr = equipment.damageCode
     ? `${equipment.damage} ${equipment.damageCode}`

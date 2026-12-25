@@ -7,6 +7,7 @@ import {
   type IGameConfig,
   type IGameSession,
   type IGameUnit,
+  type SideRecord,
 } from '@/types/gameplay';
 import {
   canLaunchLobby,
@@ -29,7 +30,7 @@ interface ILobbyGameData {
     readonly id: string;
     readonly hostPeerId: string;
     readonly guestPeerId: string;
-    readonly sideOwners: Readonly<Record<GameSide, string>>;
+    readonly sideOwners: Readonly<SideRecord<string>>;
   };
 }
 
@@ -83,8 +84,8 @@ export function buildLobbyGameData(
 
   // TS can't infer "two computed enum-keyed assignments cover the full
   // GameSide record" — list both keys explicitly so the resulting shape
-  // type-checks against Record<GameSide, string>.
-  const sideOwners: Readonly<Record<GameSide, string>> = {
+  // type-checks.
+  const sideOwners: Readonly<SideRecord<string>> = {
     [GameSide.Player]:
       hostGameSide === GameSide.Player ? lobby.hostPeerId : lobby.guestPeerId,
     [GameSide.Opponent]:

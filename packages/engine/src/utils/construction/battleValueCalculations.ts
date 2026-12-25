@@ -133,7 +133,7 @@ export {
 } from './battlearmor/battleArmorBVAdapter';
 
 // Infantry BV — separate calculator for conventional infantry platoons.
-// Callers route IInfantryUnit (store state) through `computeInfantryBVFromState`
+// Callers route infantry store state through `computeInfantryBVFromState`
 // in the adapter, which builds a well-typed `InfantryBVInput` and calls
 // `calculateInfantryBV`. The existing `calculateTotalBV(config)` remains the
 // mech/battlemech entry point.

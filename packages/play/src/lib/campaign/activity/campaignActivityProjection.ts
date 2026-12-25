@@ -50,6 +50,7 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { factionName } from '@/lib/campaign/factionName';
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { campaignViewerVisibleEvents } from '@/lib/campaign/sync/campaignViewerProjection';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -80,7 +81,7 @@ export interface ICampaignActivityEntry {
    * from it would let arithmetic on their own feed reveal how many facts
    * were withheld and where they fell - the side channel
    * `campaignViewerProjection` strips `sequence` from its digest
-   * material to avoid, and the one `viewerSequenceConcealmentLeak`
+   * material to avoid, and the one `fogStreams`
    * measures on the match side.
    */
   readonly ordinal: number;
@@ -122,6 +123,7 @@ interface ICampaignActivityDescription {
 function describeCampaignFact(
   event: ICampaignEvent,
   seesGmPrivateDetail: boolean,
+  contracts: ICampaignAuthoritativeState['contracts'],
 ): ICampaignActivityDescription | null {
   switch (event.type) {
     case 'CampaignDayAdvanced':
@@ -152,7 +154,7 @@ function describeCampaignFact(
       const { contract } = event.payload;
       return {
         category: 'finances',
-        message: `Accepted contract ${contract.name} for ${contract.employerFactionId}`,
+        message: `Accepted contract ${contract.name} for ${factionName(contract.employerFactionId)}`,
       };
     }
     case 'RosterUnitChanged': {
@@ -191,11 +193,14 @@ function describeCampaignFact(
         message: `Removed participant ${participantId}${rationale}`,
       };
     }
-    case 'CampaignMissionLaunched':
+    case 'CampaignMissionLaunched': {
+      // A mission carries the id of the contract it fulfils.
+      const name = contracts[event.payload.missionId]?.name;
       return {
         category: 'battle',
-        message: `Launched mission ${event.payload.missionId}`,
+        message: name ? `Launched mission ${name}` : 'Launched a mission',
       };
+    }
     case 'BattleResultRecorded': {
       const { contractPay, pilots } = event.payload;
       const paid =
@@ -232,7 +237,11 @@ export function projectCampaignActivityForViewer(
   const entries: ICampaignActivityEntry[] = [];
   for (const event of visible) {
     state = applyCampaignEvent(state, event);
-    const described = describeCampaignFact(event, viewer.seesGmPrivateDetail);
+    const described = describeCampaignFact(
+      event,
+      viewer.seesGmPrivateDetail,
+      state.contracts,
+    );
     if (described === null) continue;
     entries.push({
       ordinal: entries.length,

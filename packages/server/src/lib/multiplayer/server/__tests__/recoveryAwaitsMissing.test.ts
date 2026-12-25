@@ -1,9 +1,19 @@
 /**
- * After a server restart, a player of a hosted match who has not come back is
- * awaited as one who just lost the connection, once a player has returned.
+ * A player of a hosted match who is not connected is awaited as one who just
+ * lost the connection, once a player is: after a server restart, and in a
+ * battle they never opened.
  */
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
+
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
+import { readReplayIndex } from '@/lib/replay-library/index-reader';
+import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
+
 import {
+  CREW_MATCH,
   CrewBattle,
   refusals,
   type ICrewOptions,
@@ -164,5 +174,99 @@ describe('a hosted match after a server restart', () => {
     await battle.graceExpires();
     expect(await battle.ended()).toBe(true);
     expect(battle.state.result).toMatchObject({ winner: 'player' });
+  });
+});
+
+describe('a player of a hosted match who never opened the battle', () => {
+  /** A battle nobody has connected to yet, so every timer is simulated. */
+  const unopened = (options: ICrewOptions) =>
+    open({
+      ...options,
+      neverJoined: options.teams
+        ? ['host', 'ally', 'guest', 'rival']
+        : ['host', 'guest'],
+    });
+
+  it('is awaited after a restart and loses when the time runs out', async () => {
+    await open({ versus: true, neverJoined: ['guest'] });
+    await battle.restartByBootSweep();
+    await battle.join('host');
+    expect(awaited()).toEqual(['bravo-1']);
+    expect(battle.host.isPausedForReconnect()).toBe(true);
+    await battle.graceExpires();
+    expect(await battle.ended()).toBe(true);
+    expect(battle.state.result).toMatchObject({ winner: 'player' });
+  });
+
+  it('leaves a replay when the time runs out', async () => {
+    // As real games run: without the journal mirror.
+    await unopened({ versus: true, authority: false });
+    const library = await mkdtemp(path.join(tmpdir(), 'timed-out-'));
+    jest.spyOn(process, 'cwd').mockReturnValue(library);
+    jest.replaceProperty(process.env, 'NODE_ENV', 'development');
+    try {
+      await battle.join('host');
+      await battle.graceExpires();
+      // The replay is written behind the battle's own queue.
+      for (let turn = 0; turn < 2000; turn += 1) {
+        if (battle.store.replayMarks.isSaved(CREW_MATCH)) break;
+        await nextTurn();
+      }
+      expect((await readReplayIndex()).map(({ id }) => id)).toEqual([
+        CREW_MATCH,
+      ]);
+    } finally {
+      await rm(library, { recursive: true, force: true });
+    }
+  });
+
+  it('can be forfeited against after a restart', async () => {
+    await open({ versus: true, neverJoined: ['guest'] });
+    await battle.restartByBootSweep();
+    await battle.join('host');
+    expect(refusals(await forfeit('host'))).toEqual([]);
+    expect(battle.state.result).toMatchObject({ winner: 'player' });
+  });
+
+  it('gets the full reconnect time from the first connection, no restart', async () => {
+    await unopened({ versus: true });
+    await battle.join('host');
+    expect(awaited()).toEqual(['bravo-1']);
+    jest.advanceTimersByTime(RECONNECT_GRACE_MS - 1);
+    await battle.idle();
+    expect(await battle.ended()).toBe(false);
+    jest.advanceTimersByTime(1);
+    await battle.idle();
+    expect(await battle.ended()).toBe(true);
+    expect(battle.state.result).toMatchObject({ winner: 'player' });
+  });
+
+  it('plays on when the page finishes loading in time', async () => {
+    await unopened({ versus: true });
+    await battle.join('host');
+    expect(battle.host.isPausedForReconnect()).toBe(true);
+    await battle.join('guest');
+    expect(awaited()).toEqual([]);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    await battle.graceExpires();
+    expect(await battle.ended()).toBe(false);
+  });
+
+  it('leaves their units to a teammate, the host first', async () => {
+    await unopened({ teams: true });
+    for (const playerId of ['guest', 'host', 'rival'])
+      await battle.join(playerId);
+    expect(awaited()).toEqual(['alpha-2']);
+    await battle.graceExpires();
+    expect(await battle.ended()).toBe(false);
+    expect(await battle.controlChanges()).toMatchObject([
+      {
+        unitId: 'unit-ally',
+        ownerPlayerId: 'ally',
+        controllerPlayerId: 'host',
+        reason: 'owner-disconnected',
+      },
+    ]);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
   });
 });

@@ -108,6 +108,8 @@ export interface IUnitIndexEntry {
   readonly name: string;
   readonly chassis: string;
   readonly variant: string;
+  /** The Clan's own name for the chassis: Timber Wolf for the Mad Cat. */
+  readonly clanName?: string;
   readonly tonnage: number;
   readonly techBase: TechBase;
   /** Present when the design mixes both technologies. */

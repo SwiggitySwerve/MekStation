@@ -3,7 +3,6 @@ import type {
   CommandScreenAuthority,
   CommandScreenDomain,
   ICommandCommitResult,
-  ICommandPreview,
   ICommandSubjectRef,
 } from '@/types/command-screen';
 import type {
@@ -14,10 +13,7 @@ import type {
 
 import { logger } from '@/utils/logger';
 
-import {
-  buildCommitDiagnosticMetadata,
-  buildPreviewDiagnosticMetadata,
-} from './commandScreenProjection';
+import { buildCommitDiagnosticMetadata } from './commandScreenProjection';
 
 export const COMMAND_DIAGNOSTIC_SERVICE = 'command-screen';
 
@@ -97,56 +93,6 @@ export function logCommandDiagnostic(
   });
 
   return entry;
-}
-
-export function logCommandPreviewCreated(
-  preview: ICommandPreview,
-  options: Partial<ICommandDiagnosticInput> = {},
-): IDiagnosticLogEntry {
-  const metadata = buildPreviewDiagnosticMetadata(preview);
-  return logCommandDiagnostic({
-    event: 'command_preview_created',
-    message: 'Created command preview.',
-    commandId: preview.commandId,
-    previewId: preview.previewId,
-    domain: preview.domain,
-    status: preview.status,
-    authority: preview.authority,
-    subjectRefs: preview.subjectRefs,
-    reasonCodes: metadata.reasonCodes,
-    userVisibleStateChanged: metadata.userVisibleStateChanged,
-    resultingStateSummary: preview.after.label,
-    ...options,
-    metadata: {
-      beforeSummary: preview.before.label,
-      afterSummary: preview.after.label,
-      costCount: preview.costs.length,
-      warningCount: preview.warnings.length,
-      ...(options.metadata ?? {}),
-    },
-  });
-}
-
-export function logCommandPreviewRejected(
-  preview: ICommandPreview,
-  options: Partial<ICommandDiagnosticInput> = {},
-): IDiagnosticLogEntry {
-  const metadata = buildPreviewDiagnosticMetadata(preview);
-  return logCommandDiagnostic({
-    event: 'command_preview_rejected',
-    level: 'warn',
-    message: 'Rejected command preview before commitment.',
-    commandId: preview.commandId,
-    previewId: preview.previewId,
-    domain: preview.domain,
-    status: preview.status,
-    authority: preview.authority,
-    subjectRefs: preview.subjectRefs,
-    reasonCodes: metadata.reasonCodes,
-    userVisibleStateChanged: false,
-    resultingStateSummary: preview.after.label,
-    ...options,
-  });
 }
 
 export function logCommandCommitResult(

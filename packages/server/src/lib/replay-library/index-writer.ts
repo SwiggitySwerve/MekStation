@@ -315,3 +315,25 @@ export async function repairStoredManifest(
     return repaired;
   });
 }
+
+/**
+ * Runs `removeRecordings`, then drops the index entries `matches` picks, as one
+ * step in the same queue as the appends. A missing index is left missing, so
+ * the backfill scan still lists the other recordings. True when a recording or
+ * an entry was removed.
+ */
+export async function removeManifestEntry(
+  matches: (entry: IReplayManifestEntry) => boolean,
+  removeRecordings: () => Promise<boolean>,
+  options: IAppendManifestEntryOptions = {},
+): Promise<boolean> {
+  const indexPath = resolveIndexPath(options.cwd);
+  return runSerialized(indexPath, async () => {
+    const removedRecording = await removeRecordings();
+    const entries = await readExistingManifest(indexPath);
+    const kept = entries.filter((entry) => !matches(entry));
+    if (kept.length === entries.length) return removedRecording;
+    await writeManifest(indexPath, kept);
+    return true;
+  });
+}

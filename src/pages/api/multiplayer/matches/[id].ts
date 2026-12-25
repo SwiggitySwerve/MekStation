@@ -24,10 +24,7 @@ import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
 import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
-import {
-  noPerViewerRevealProjection,
-  FOG_REFUSAL,
-} from '@/lib/multiplayer/server/fogMatchAdmission';
+import { matchMetaFor } from '@/lib/multiplayer/server/fogMatchMeta';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
   isMatchNotFound,
@@ -38,6 +35,7 @@ import {
   bootstrapMultiplayerServer,
   getMatchHostRegistry,
 } from '@/lib/multiplayer/server/MatchHostRegistry';
+import { isMatchParticipant } from '@/lib/multiplayer/server/matchParticipant';
 
 // =============================================================================
 // Response types
@@ -98,21 +96,8 @@ async function handler(
       // but never its open-lobby invitee or spectator admission: neither
       // grants access to bootstrap positions/skills or campaign state.
       // The co-op GM is the host and need not occupy a playing seat.
-      const participant =
-        meta.hostPlayerId === auth.playerId ||
-        (meta.seats === undefined
-          ? meta.playerIds.includes(auth.playerId)
-          : meta.seats.some(
-              (seat) =>
-                seat.kind === 'human' &&
-                seat.occupant?.playerId === auth.playerId,
-            ));
-      if (!participant) {
+      if (!isMatchParticipant(meta, auth.playerId)) {
         throw new MatchNotFoundError(id);
-      }
-      if (noPerViewerRevealProjection(meta.config)) {
-        res.status(403).json({ error: FOG_REFUSAL });
-        return;
       }
       const outcome =
         meta.hostPlayerId === auth.playerId
@@ -120,7 +105,7 @@ async function handler(
           : undefined;
       const onCampaign = outcome && (await settleCoopMission(store, meta));
       res.status(200).json({
-        meta,
+        meta: matchMetaFor(meta, auth.playerId),
         ...(outcome ? { outcome, onCampaign } : {}),
       });
       return;

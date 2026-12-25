@@ -70,6 +70,11 @@
     {
       "id": "streak-srm-2",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "largeshield",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7, 8, 9, 10]
     }
   ],
   "criticalSlots": {

@@ -1,20 +1,9 @@
 /**
- * The host GM correction surface on the production multiplayer pages
- * (roadmap U5b, E2E-25's client half).
+ * The host GM's rewind control on the production multiplayer pages: the lobby
+ * page wires it to the server, and nobody but the host sees it.
  *
- * The relationship this pins is a PAGE relationship, not a component one:
- * `NetworkedGameSurface` has rendered `NetworkedHostGmControls` for a
- * `host-gm` projection since umbrella 19.3, but only when a caller passes
- * both correction handlers - and the only caller that ever did was
- * `/e2e/networked-command-proof`. So in production the host GM had no
- * correction control at all, and E2E-25's "GM finalizes a correction with
- * a private reason" had no surface to start from. A row that stopped at
- * the component would pass with the page still passing nothing.
- *
- * Lives under `src/pages-modules/multiplayer/__tests__/` rather than
- * `src/pages/multiplayer/__tests__/` because `next.config.ts` sets
- * `pageExtensions: ['ts','tsx','js','jsx']`, so a `.tsx` under `src/pages`
- * would be picked up as a route.
+ * Lives here rather than under `src/pages` because `next.config.ts` would
+ * pick up a `.tsx` there as a route.
  */
 
 import '@testing-library/jest-dom';
@@ -221,6 +210,9 @@ function mockFetch(): void {
           revision: 4,
           effectiveGeneration: 1,
           digest: '4'.repeat(64),
+          rewindPoints: [
+            { revision: 3, orderFirstRevision: 3, turn: 1, phase: 'movement' },
+          ],
         }),
       } as Response;
     }
@@ -249,18 +241,16 @@ function mockFetch(): void {
   }) as unknown as typeof fetch;
 }
 
-const CORRECTION_TESTIDS = [
-  'networked-host-gm-controls',
-  'networked-gm-preview-btn',
-  'networked-gm-approve-btn',
-  'networked-gm-private-reason',
+const GM_TESTIDS = [
+  'networked-gm-rewind-controls',
+  'networked-gm-rewind-preview-btn',
 ] as const;
 
 // =============================================================================
 // Rows
 // =============================================================================
 
-describe('multiplayer lobby page - the host GM correction surface', () => {
+describe('multiplayer lobby page - the host GM rewind control', () => {
   beforeEach(() => {
     mockQuery.roomCode = 'ROOM01';
     delete mockQuery.matchId;
@@ -271,7 +261,7 @@ describe('multiplayer lobby page - the host GM correction surface', () => {
     mockedCommit.mockReset();
   });
 
-  it('mounts the correction controls and the private-reason input for the host GM', async () => {
+  it('mounts the rewind control for the host GM', async () => {
     seedIdentity(HOST_ID, 'Host');
     mockSession = activeSession();
     render(<LobbyPage />);
@@ -279,12 +269,12 @@ describe('multiplayer lobby page - the host GM correction surface', () => {
     await waitFor(() =>
       expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
     );
-    for (const testId of CORRECTION_TESTIDS) {
+    for (const testId of GM_TESTIDS) {
       expect(screen.getByTestId(testId)).toBeInTheDocument();
     }
   });
 
-  it('enables approval only for a successful current preview and consumes it on approval', async () => {
+  it('previews and commits a rewind with the private reason', async () => {
     seedIdentity(HOST_ID, 'Host');
     mockSession = activeSession();
     mockedPreview.mockResolvedValueOnce({
@@ -296,30 +286,21 @@ describe('multiplayer lobby page - the host GM correction surface', () => {
       entries: [],
     });
     render(<LobbyPage />);
-    const approve = await screen.findByTestId('networked-gm-approve-btn');
-    expect(approve).toBeDisabled();
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('networked-gm-preview-btn'));
+    fireEvent.click(
+      await screen.findByTestId('networked-gm-rewind-preview-btn'),
+    );
+    const confirm = await screen.findByTestId('gm-rewind-confirm');
+    await waitFor(() => expect(confirm).toBeEnabled());
+    fireEvent.change(screen.getByLabelText('Private Reason (GM Only)'), {
+      target: { value: 'wrong hex' },
     });
-    expect(approve).toBeEnabled();
     await act(async () => {
-      fireEvent.click(approve);
+      fireEvent.click(confirm);
     });
     expect(mockedCommit).toHaveBeenCalledTimes(1);
-    expect(approve).toBeDisabled();
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('networked-gm-preview-btn'));
-    });
-    expect(approve).toBeDisabled();
-  });
-
-  it('gives the private-reason input an accessible name that says who can read it', async () => {
-    seedIdentity(HOST_ID, 'Host');
-    mockSession = activeSession();
-    render(<LobbyPage />);
-
-    const input = await screen.findByLabelText('Private reason (GM only)');
-    expect(input).toBe(screen.getByTestId('networked-gm-private-reason'));
+    expect(mockedCommit).toHaveBeenCalledWith(
+      expect.objectContaining({ targetRevision: 3, reason: 'wrong hex' }),
+    );
   });
 
   it('mounts none of it for a player at the same table', async () => {
@@ -330,13 +311,13 @@ describe('multiplayer lobby page - the host GM correction surface', () => {
     await waitFor(() =>
       expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
     );
-    for (const testId of CORRECTION_TESTIDS) {
+    for (const testId of GM_TESTIDS) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }
   });
 });
 
-describe('multiplayer spectate page - the host GM correction surface', () => {
+describe('multiplayer spectate page - the host GM rewind control', () => {
   beforeEach(() => {
     delete mockQuery.roomCode;
     mockQuery.matchId = 'match-1';
@@ -366,7 +347,7 @@ describe('multiplayer spectate page - the host GM correction surface', () => {
     await waitFor(() =>
       expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument(),
     );
-    for (const testId of CORRECTION_TESTIDS) {
+    for (const testId of GM_TESTIDS) {
       expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
     }
   });

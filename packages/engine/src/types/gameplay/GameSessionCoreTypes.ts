@@ -97,8 +97,10 @@ export enum GameEventType {
   StealthArmorSwitched = 'stealth_armor_switched',
   EquipmentSwitched = 'equipment_switched',
   BlueShieldChecked = 'blue_shield_checked',
+  SearchlightChecked = 'searchlight_checked',
   RadicalHeatSinksChecked = 'radical_heat_sinks_checked',
   CoolingFlawChecked = 'cooling_flaw_checked',
+  AircraftCrashed = 'aircraft_crashed',
   UnitOrderGiven = 'unit_order_given',
   C3NetworkChosen = 'c3_network_chosen',
 
@@ -111,6 +113,7 @@ export enum GameEventType {
   SpottingDeclared = 'spotting_declared',
   HexAttackDeclared = 'hex_attack_declared',
   HexAttackResolved = 'hex_attack_resolved',
+  ArtilleryFired = 'artillery_fired',
 
   // Indirect-fire events (Wave 8 PR-K4)
   IndirectFireSpotterSelected = 'indirect_fire_spotter_selected',
@@ -175,6 +178,8 @@ export enum GameEventType {
    * → arm cascade).
    */
   LocationDestroyed = 'location_destroyed',
+  /** A location was holed in air too thin to breathe; what it mounts is dead. */
+  LocationBreached = 'location_breached',
   /**
    * Per `integrate-damage-pipeline`: fired when damage transfers from one
    * destroyed location to its canonical transfer target (arms → side
@@ -208,6 +213,8 @@ export enum GameEventType {
    * the unit on the edge hex.
    */
   UnitRetreated = 'unit_retreated',
+  /** A reinforcement came onto the board. */
+  UnitArrived = 'unit_arrived',
   /**
    * Fired when a pilot ejects from a unit. The unit leaves active combat
    * immediately without being marked destroyed and without mutating
@@ -344,6 +351,10 @@ export enum GameEventType {
    * scenarios advance toward `holdTurnsRequired`).
    */
   ObjectiveProgress = 'objective_progress',
+  /** A side was paid for the control points it held in an End Phase. */
+  VictoryPointsScored = 'victory_points_scored',
+  /** A side claimed a custom objective's result, or the claim was withdrawn. */
+  VictoryProposalChanged = 'victory_proposal_changed',
 
   // Combat morale and withdrawal events
   /**
@@ -377,6 +388,11 @@ export enum GameEventType {
    * commander lost connection, and one when its owner gets it back.
    */
   UnitControlChanged = 'unit_control_changed',
+  /**
+   * The game master of a battle with hidden information told the other side
+   * something about a unit. The battle itself does not change.
+   */
+  UnitRevealed = 'unit_revealed',
 
   /**
    * A game master set values in the battle. The payload holds the exact new
@@ -386,12 +402,26 @@ export enum GameEventType {
 }
 
 /**
- * Side/team in the game.
+ * Side/team in the game. The third side and later exist only in a
+ * free-for-all battle, where every side fights every other.
  */
 export enum GameSide {
   Player = 'player',
   Opponent = 'opponent',
+  Third = 'side-3',
+  Fourth = 'side-4',
+  Fifth = 'side-5',
+  Sixth = 'side-6',
+  Seventh = 'side-7',
+  Eighth = 'side-8',
 }
+
+/** A side of a battle between two, the only kind with a mission or a custom objective. */
+export type DuelSide = GameSide.Player | GameSide.Opponent;
+
+/** One value a side: always for the first two, for the others when they fight. */
+export type SideRecord<T> = Record<GameSide.Player | GameSide.Opponent, T> &
+  Partial<Record<GameSide, T>>;
 
 /**
  * Origin domain of a replay event log. Discriminates the five replay sources
@@ -433,6 +463,7 @@ export const GAME_INTENT_TYPES = [
   'declareMovement',
   'stand',
   'goProne',
+  'changeAltitude',
   'activateMovementEnhancement',
   'torsoTwist',
   'clearTurretJam',
@@ -440,9 +471,12 @@ export const GAME_INTENT_TYPES = [
   'switchStealthArmor',
   'switchEquipment',
   'giveUnitOrder',
+  'fly',
   'chooseC3Network',
   'declareAttack',
   'declareHexAttack',
+  'strafe',
+  'bomb',
   'declarePhysical',
   'requestSpot',
   'confirmHeat',
@@ -451,6 +485,8 @@ export const GAME_INTENT_TYPES = [
   'eject',
   'withdraw',
   'concede',
+  'gmCorrection',
+  'declareResult',
 ] as const;
 
 export type GameIntentType = (typeof GAME_INTENT_TYPES)[number];
@@ -581,13 +617,3 @@ export const MORALE_LEVELS: readonly MoraleLevel[] = [
   'INSPIRED',
   'OVERWHELMING',
 ] as const;
-
-/**
- * Per `add-combat-morale-and-withdrawal` (D1): in-battle per-side
- * morale. Carried on the derived game state — `battleMorale` records a
- * `MoraleLevel` for every `GameSide`, every side starting at `STEADY`.
- * Reconstructed deterministically by replaying `MoraleShifted` events.
- */
-export interface ISessionMoraleState {
-  readonly battleMorale: Record<GameSide, MoraleLevel>;
-}

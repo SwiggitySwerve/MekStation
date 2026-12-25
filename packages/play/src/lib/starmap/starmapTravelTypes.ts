@@ -56,6 +56,8 @@ export interface IStarmapTravelPreview {
   readonly arrivalDate: string;
   /** What the company pays; an employer's share is already taken off. */
   readonly travelFees: Money;
+  /** The JumpShips recharge on a command circuit. */
+  readonly commandCircuit?: boolean;
   /** The share of the journey an employer there pays, 0 to 1. */
   readonly employerShare?: number;
   readonly dailyCosts: Money;

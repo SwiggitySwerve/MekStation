@@ -1,15 +1,15 @@
 /**
- * A real version-4 (alternating) host with fog of war on, driven through
- * the initiative roll, the first-mover choice, movement, each unit's lock
- * and the movement phase close. A committed move is delivered to an
- * opponent who can currently see the moving unit, and never to one who
- * cannot: not at the lock, not when the phase closes, and not on
- * reconnect or replay.
+ * A real version-4 (alternating) host with fog of war on, driven by real
+ * intents. An enemy's committed route reaches a side that saw the whole of
+ * it, and never one that did not: not at the lock, not when the phase closes,
+ * and not on reconnect or replay.
  */
 import type { IAdaptedUnit } from '@/engine/types';
+import type { IFogFramePayload, IFogView } from '@/types/gameplay/FogView';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { applyViewChanges } from '@/lib/battle-session/fogView/viewPatch';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -31,16 +31,7 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
-
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
+import { quotingHead } from './viewerHead.test-helpers';
 
 const MATCH_ID = 'v4-fog-movement-reveal';
 
@@ -101,57 +92,67 @@ function gameUnit(id: string, side: GameSide): IGameUnit {
   } as IGameUnit;
 }
 
-type WireEvent = {
-  readonly id?: string;
-  readonly type?: string;
-  readonly payload?: unknown;
-};
+/** What a device is sent: the frames, live or replayed, in order. */
+function frames(
+  target: IRecordedSocket,
+): Array<{ readonly delivery?: number; readonly frame: IFogFramePayload }> {
+  return target.sent.flatMap((message) => {
+    const sent = message as unknown as {
+      readonly event?: { readonly payload: IFogFramePayload };
+      readonly deliverySequence?: number;
+      readonly events?: ReadonlyArray<{ readonly payload: IFogFramePayload }>;
+      readonly deliverySequences?: readonly number[];
+    };
+    if (message.kind === 'Event')
+      return [{ delivery: sent.deliverySequence, frame: sent.event!.payload }];
+    if (message.kind !== 'ReplayChunk') return [];
+    return sent.events!.map((event, index) => ({
+      delivery: sent.deliverySequences?.[index],
+      frame: event.payload,
+    }));
+  });
+}
 
-function eventFrames(target: IRecordedSocket): Array<{
-  readonly deliverySequence?: number;
-  readonly event?: WireEvent;
-}> {
-  return target.sent.flatMap((message) =>
-    message.kind === 'Event'
-      ? [
-          message as unknown as {
-            readonly deliverySequence?: number;
-            readonly event?: WireEvent;
-          },
-        ]
-      : [],
+/** The events the frames show. */
+function shown(target: IRecordedSocket): IGameEvent[] {
+  return frames(target).flatMap(
+    ({ frame }) => frame.events as readonly IGameEvent[],
   );
 }
 
-function replayedEvents(target: IRecordedSocket): WireEvent[] {
-  return (
-    target.sent as Array<{
-      readonly kind?: string;
-      readonly events?: WireEvent[];
-    }>
-  ).flatMap((message) =>
-    message.kind === 'ReplayChunk' && Array.isArray(message.events)
-      ? message.events
-      : [],
-  );
+/** What the device holds after its frames. */
+function viewOf(target: IRecordedSocket): IFogView {
+  return frames(target).reduce<unknown>(
+    (view, { frame }) => applyViewChanges(view, frame.changes),
+    {},
+  ) as IFogView;
 }
 
-function liveCount(target: IRecordedSocket, id: string): number {
-  return eventFrames(target).filter((frame) => frame.event?.id === id).length;
-}
+const unitOf = (event: IGameEvent): string =>
+  (event.payload as { readonly unitId: string }).unitId;
 
-function declaredIds(events: readonly WireEvent[]): string[] {
-  return events
+/** The units whose committed route the device was told. */
+function routesOf(target: IRecordedSocket): string[] {
+  return shown(target)
     .filter((event) => event.type === GameEventType.MovementDeclared)
-    .map((event) => event.id ?? '')
+    .map(unitOf)
     .sort();
 }
 
+type Step = Readonly<Record<string, readonly [number, Facing]>>;
+
 /** One-hex step along r and the facing that leads with it. */
-const STEP: Readonly<Record<string, readonly [number, Facing]>> = {
+const STEP: Step = {
   'unit-one': [1, Facing.South],
   'unit-two': [1, Facing.South],
   'unit-far': [-1, Facing.North],
+};
+
+/** Every unit closes, so each one stays in sight for the whole of its move. */
+const CLOSING: Step = {
+  'unit-one': [-1, Facing.North],
+  'unit-two': [1, Facing.South],
+  'unit-far': [1, Facing.South],
 };
 
 const OWNER: Readonly<Record<string, string>> = {
@@ -163,8 +164,8 @@ const OWNER: Readonly<Record<string, string>> = {
 /**
  * Deployment is fixed: player units on row +5, opponents on row -5, so
  * every pair starts exactly ten hexes apart, at the sensor baseline.
- * Each move steps one hex along r (see STEP): unit-one and unit-far
- * withdraw out of contact; unit-two advances and regains contact with
+ * Each move steps one hex along r. With STEP, unit-one and unit-far
+ * withdraw out of contact and unit-two advances and regains contact with
  * unit-one. The seeded opening moves unit-one, unit-two, unit-far.
  */
 async function makeHost(scenario: 'reveal' | 'withdraw' = 'reveal') {
@@ -225,16 +226,37 @@ async function makeHost(scenario: 'reveal' | 'withdraw' = 'reveal') {
     ),
     diceSeed: 11,
     sequencedTurns: true,
+    hidden: { fogOfWar: true },
   });
   await Promise.resolve();
   await Promise.resolve();
   const playerOne = socket();
   const playerTwo = socket();
   const watcher = socket();
-  host.attachSocket(playerOne, 'player-one');
-  host.attachSocket(playerTwo, 'player-two');
-  host.attachSocket(watcher, 'watcher');
+  await join(host, playerOne, 'player-one');
+  await join(host, playerTwo, 'player-two');
+  await join(host, watcher, 'watcher');
   return { host, store, playerOne, playerTwo, watcher };
+}
+
+/** What each player's device was sent, so its orders name what it saw. */
+const devices = new Map<string, IRecordedSocket>();
+
+async function join(
+  host: ServerMatchHost,
+  target: IRecordedSocket,
+  playerId: string,
+): Promise<void> {
+  devices.set(playerId, target);
+  await host.admitSocket(target, playerId, `connection-${playerId}`);
+  await host.handleSessionJoin(
+    target,
+    playerId,
+    undefined,
+    MATCH_ID,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
 }
 
 async function intent(
@@ -244,14 +266,17 @@ async function intent(
   action: IIntent['intent'],
 ): Promise<readonly IServerMessage[]> {
   return host.handleIntent(
-    {
-      kind: 'Intent',
-      matchId: MATCH_ID,
-      ts: nowIso(),
-      playerId,
-      intentId,
-      intent: action,
-    },
+    quotingHead(
+      {
+        kind: 'Intent',
+        matchId: MATCH_ID,
+        ts: nowIso(),
+        playerId,
+        intentId,
+        intent: action,
+      },
+      devices.get(playerId)!.sent,
+    ),
     `connection-${playerId}`,
     playerId,
   );
@@ -302,13 +327,16 @@ async function driveToMovement(host: ServerMatchHost, turn = 1): Promise<void> {
 }
 
 /** Move the active unit one hex and return its committed declaration. */
-async function moveActive(host: ServerMatchHost): Promise<IGameEvent> {
+async function moveActive(
+  host: ServerMatchHost,
+  steps: Step = STEP,
+): Promise<IGameEvent> {
   const live = host.getSessionForTests();
   const unitId = getActivePhaseUnitId(live);
   if (unitId === null || unitId === undefined) throw new Error('no mover');
   const position = live.currentState.units[unitId]?.position;
   if (position === undefined) throw new Error(`${unitId} has no position`);
-  const [dr, facing] = STEP[unitId] ?? [0, Facing.North];
+  const [dr, facing] = steps[unitId] ?? [0, Facing.North];
   const messages = await intent(host, OWNER[unitId] ?? '', `move-${unitId}`, {
     kind: 'Move',
     unitId,
@@ -335,157 +363,119 @@ async function moveActive(host: ServerMatchHost): Promise<IGameEvent> {
   return move;
 }
 
+/** A fresh join and a plain replay, each on its own socket. */
 async function rejoin(
   host: ServerMatchHost,
   playerId: string,
-): Promise<{ readonly joined: WireEvent[]; readonly replay: WireEvent[] }> {
-  const joinSocket = socket();
-  host.attachSocket(joinSocket, playerId);
-  await host.handleSessionJoin(
-    joinSocket,
-    playerId,
-    undefined,
-    MATCH_ID,
-    0,
-    REPLAY_FIDELITY_READER_MAX_VERSION,
-  );
-  const replaySocket = socket();
-  await host.sendReplay(replaySocket, 0, playerId);
-  host.detachSocket?.(joinSocket);
-  return {
-    joined: replayedEvents(joinSocket),
-    replay: replayedEvents(replaySocket),
-  };
+): Promise<readonly IRecordedSocket[]> {
+  const joined = socket();
+  await join(host, joined, playerId);
+  const replayed = socket();
+  await host.sendReplay(replayed, 0, playerId);
+  host.detachSocket(joined);
+  return [joined, replayed];
 }
 
 describe('version-4 fog-on movement reveal through a real host', () => {
-  it('reveals a visible committed route at its lock and never releases a hidden one, live or on reconnect', async () => {
-    const { host, playerOne, playerTwo, watcher } = await makeHost();
-    await driveToMovement(host);
-    expect(host.getSessionForTests().currentState.sequencedTurns).toBe(true);
+  it.each([
+    // The routes told to [player one, player two, watcher]. unit-one withdrew
+    // out of sight, so only its owner reads its route. unit-two ended in
+    // sight but did not start there, and unit-far withdrew.
+    [
+      'a unit leaves or enters sight',
+      STEP,
+      [['unit-one'], ['unit-far', 'unit-two'], []],
+    ],
+    [
+      'every unit stays in sight',
+      CLOSING,
+      [
+        ['unit-far', 'unit-one', 'unit-two'],
+        ['unit-far', 'unit-one', 'unit-two'],
+        ['unit-far', 'unit-one', 'unit-two'],
+      ],
+    ],
+  ])(
+    'tells only the routes seen whole, live or on reconnect, when %s',
+    async (_name, steps, expected) => {
+      const { host, playerOne, playerTwo, watcher } = await makeHost();
+      const members = [
+        ['player-one', playerOne],
+        ['player-two', playerTwo],
+        ['watcher', watcher],
+      ] as const;
+      // Reconnect and replay serve exactly what live delivered, also while
+      // movement is still open.
+      const sameAfterReconnect = async (): Promise<void> => {
+        for (const [playerId, target] of members) {
+          for (const again of await rejoin(host, playerId)) {
+            expect(shown(again)).toEqual(shown(target));
+            expect(viewOf(again)).toEqual(viewOf(target));
+          }
+        }
+      };
+      await driveToMovement(host);
+      expect(host.getSessionForTests().currentState.sequencedTurns).toBe(true);
 
-    const moves = new Map<string, IGameEvent>();
-    // Delivered to player one / the watcher at each unit's own lock,
-    // while movement is still open.
-    const atLock = new Map<string, readonly [number, number, number]>();
-    for (let step = 0; step < 3; step += 1) {
-      expect(host.getSessionForTests().currentState.phase).toBe(
+      const moved: string[] = [];
+      for (let step = 0; step < 3; step += 1) {
+        expect(host.getSessionForTests().currentState.phase).toBe(
+          GamePhase.Movement,
+        );
+        moved.push(unitOf(await moveActive(host, steps)));
+        // Each route arrives at its own unit's lock, not at the phase close.
+        members.forEach(([, target], index) => {
+          expect(routesOf(target)).toEqual(
+            expected[index]!.filter((id) => moved.includes(id)).sort(),
+          );
+        });
+        await sameAfterReconnect();
+      }
+      expect([...moved].sort()).toEqual(['unit-far', 'unit-one', 'unit-two']);
+
+      for (let step = 0; step < 3; step += 1) {
+        if (host.getSessionForTests().currentState.phase !== GamePhase.Movement)
+          break;
+        await intent(host, 'player-one', `close-${step}`, {
+          kind: 'AdvancePhase',
+        });
+      }
+      expect(host.getSessionForTests().currentState.phase).not.toBe(
         GamePhase.Movement,
       );
-      const move = await moveActive(host);
-      const unitId = (move.payload as { readonly unitId: string }).unitId;
-      moves.set(unitId, move);
-      atLock.set(unitId, [
-        liveCount(playerOne, move.id),
-        liveCount(playerTwo, move.id),
-        liveCount(watcher, move.id),
-      ]);
-    }
-    expect([...moves.keys()].sort()).toEqual([
-      'unit-far',
-      'unit-one',
-      'unit-two',
-    ]);
-    // [player one, player two, watcher]. unit-one withdrew out of contact
-    // before its lock; unit-two advanced into contact; unit-far withdrew.
-    expect(atLock.get('unit-one')).toEqual([1, 0, 0]);
-    expect(atLock.get('unit-two')).toEqual([1, 1, 0]);
-    expect(atLock.get('unit-far')).toEqual([0, 1, 0]);
-
-    for (let step = 0; step < 3; step += 1) {
-      if (host.getSessionForTests().currentState.phase !== GamePhase.Movement)
-        break;
-      await intent(host, 'player-one', `close-${step}`, {
-        kind: 'AdvancePhase',
+      // The phase close neither repeats a route nor releases a hidden one.
+      members.forEach(([, target], index) => {
+        expect(routesOf(target)).toEqual(expected[index]);
+        const delivery = frames(target).map((sent) => sent.delivery);
+        expect(delivery).toEqual(
+          delivery.map((_value, at) => (delivery[0] ?? 0) + at),
+        );
       });
-    }
-    expect(host.getSessionForTests().currentState.phase).not.toBe(
-      GamePhase.Movement,
-    );
+      await sameAfterReconnect();
 
-    const far = moves.get('unit-far')!.id;
-    const two = moves.get('unit-two')!.id;
-    const one = moves.get('unit-one')!.id;
-    // Phase close neither duplicates a lock reveal nor leaks a hidden route.
-    // unit-two regained contact with unit-one, so player two now reads its
-    // committed route; nobody but its owner reads unit-far's.
-    expect([
-      liveCount(playerOne, two),
-      liveCount(playerOne, one),
-      liveCount(playerOne, far),
-    ]).toEqual([1, 1, 0]);
-    expect([
-      liveCount(playerTwo, two),
-      liveCount(playerTwo, one),
-      liveCount(playerTwo, far),
-    ]).toEqual([1, 1, 1]);
-    expect([
-      liveCount(watcher, two),
-      liveCount(watcher, one),
-      liveCount(watcher, far),
-    ]).toEqual([0, 0, 0]);
-    // No hidden lock or route payload rides any other frame either.
-    expect(JSON.stringify(eventFrames(playerOne))).not.toContain('unit-far');
+      // Where player one has unit-far: its new hex only if it saw it go.
+      const far = host.getSessionForTests().currentState.units['unit-far']!;
+      const marked = (
+        viewOf(playerOne).state.units as Record<string, typeof far>
+      )['unit-far']?.position;
+      if (expected[0]!.includes('unit-far'))
+        expect(marked).toEqual(far.position);
+      else expect(marked).not.toEqual(far.position);
+    },
+  );
 
-    for (const target of [playerOne, playerTwo, watcher]) {
-      const delivery = eventFrames(target).map(
-        (frame) => frame.deliverySequence,
-      );
-      expect(delivery).toEqual(
-        delivery.map((_value, index) => (delivery[0] ?? 0) + index),
-      );
-    }
-
-    // Reconnect and replay serve exactly what live delivered.
-    for (const [playerId, target] of [
-      ['player-one', playerOne],
-      ['player-two', playerTwo],
-      ['watcher', watcher],
-    ] as const) {
-      const live = declaredIds(
-        eventFrames(target).flatMap((frame) =>
-          frame.event ? [frame.event] : [],
-        ),
-      );
-      const { joined, replay } = await rejoin(host, playerId);
-      expect(declaredIds(joined)).toEqual(live);
-      expect(declaredIds(replay)).toEqual(live);
-    }
-  });
-
-  it('keeps a hidden route sealed on reconnect while movement is still open', async () => {
-    // Player one never reads unit-far's route. Player two never reads
-    // unit-one's while movement is open: unit-one was out of contact at
-    // its lock, and contact regained afterwards does not release it early
-    // on reconnect when live delivery did not.
-    const { host } = await makeHost();
+  it('tells only the sender that an order was carried out', async () => {
+    const { host, playerOne, playerTwo, watcher } = await makeHost();
+    expect(host.getSessionForTests().config.fogOfWar).toBe(true);
     await driveToMovement(host);
-    const moves: IGameEvent[] = [];
-    while (
-      host.getSessionForTests().currentState.phase === GamePhase.Movement &&
-      getActivePhaseUnitId(host.getSessionForTests())
-    ) {
-      moves.push(await moveActive(host));
-      const unitIds = moves.map(
-        (move) => (move.payload as { readonly unitId: string }).unitId,
+    await moveActive(host);
+    const confirmed = (target: IRecordedSocket) =>
+      target.sent.flatMap((message) =>
+        message.kind === 'IntentAck' ? [message.intentId] : [],
       );
-      const one = await rejoin(host, 'player-one');
-      const two = await rejoin(host, 'player-two');
-      for (const events of [one.joined, one.replay]) {
-        const ids = declaredIds(events);
-        moves.forEach((move, index) => {
-          expect(ids.includes(move.id)).toBe(unitIds[index] !== 'unit-far');
-        });
-      }
-      for (const events of [two.joined, two.replay]) {
-        const ids = declaredIds(events);
-        moves.forEach((move, index) => {
-          expect(ids.includes(move.id)).toBe(unitIds[index] !== 'unit-one');
-        });
-      }
-      if (moves.length === 3) break;
-    }
-    expect(moves).toHaveLength(3);
+    expect(confirmed(playerOne)).toContain('move-unit-one');
+    for (const other of [playerTwo, watcher])
+      expect(JSON.stringify(other.sent)).not.toContain('move-unit-one');
   });
 
   it('refuses a move onto a hidden enemy without revealing its identity or state', async () => {
@@ -496,7 +486,7 @@ describe('version-4 fog-on movement reveal through a real host', () => {
     expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(mover);
     await moveActive(host);
     expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(hidden);
-    const hiddenRoute = await moveActive(host);
+    await moveActive(host);
     await driveToMovement(host, 2);
     expect(getActivePhaseUnitId(host.getSessionForTests())).toBe(mover);
 
@@ -504,9 +494,12 @@ describe('version-4 fog-on movement reveal through a real host', () => {
     const from = before.currentState.units[mover]!.position;
     const hiddenAt = before.currentState.units[hidden]!.position;
     // Precondition: the enemy is beyond the sensor baseline and player one
-    // was never sent its withdrawal route, so it is hidden from player one.
+    // was never told its withdrawal, so it is hidden from player one.
     expect(hexDistance(from, hiddenAt)).toBeGreaterThan(10);
-    expect(JSON.stringify(playerOne.sent)).not.toContain(hiddenRoute.id);
+    expect(routesOf(playerOne)).not.toContain(hidden);
+    expect(viewOf(playerOne).state.fogView).toMatchObject({
+      contacts: { [hidden]: { seen: false } },
+    });
     const eventCount = before.events.length;
     const frameCount = playerOne.sent.length;
 

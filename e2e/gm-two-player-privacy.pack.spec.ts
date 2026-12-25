@@ -80,12 +80,9 @@
  *   reason in player views. The commit returns no ref: the read-only
  *   SQLite evidence reader discovers its gm-reason row in mekstation.db,
  *   then the same private-preview route re-authorizes the read.
- * Both rows require the ladder's journal fixture arm - the runner arms
- *   `privacy-pack` the way it arms `authority-recovery`. Neither row
- *   establishes production cutover, fog support or a non-playing GM
- *   seat.
+ * Neither row establishes fog support or a non-playing GM seat.
  *
- * WHAT E2E-19 PROVES, measured green under the arm on 2026-09-22: the
+ * WHAT E2E-19 PROVES: the
  *   lobby's rewind preview answers 200 and the draft it stores is
  *   readable ONLY as the GM. The GM read of the returned opaque ref
  *   returns exactly one `gm-draft` record whose payload carries the
@@ -351,14 +348,14 @@ test.describe('tactical pre-serialization privacy', () => {
     try {
       const reason = `Private correction ${crypto.randomUUID()}`;
       await openBattleDetails(fixture.hostPage, 'Match Details');
-      await fixture.hostPage
-        .getByTestId('networked-gm-private-reason')
-        .fill(reason);
       const preview = await previewCorrection(fixture);
       // Hard: the lobby now names the journal head this preview needs, so a
       // refused preview is a product blocker and there is nothing further
       // down this row worth measuring past it.
       expect(preview.status(), await preview.text()).toBe(200);
+      await fixture.hostPage
+        .getByTestId('gm-rewind-private-reason')
+        .fill(reason);
       const [committed] = await Promise.all([
         fixture.hostPage.waitForResponse(
           (response) =>
@@ -368,7 +365,7 @@ test.describe('tactical pre-serialization privacy', () => {
             response.request().method() === 'POST',
           { timeout: 60_000 },
         ),
-        fixture.hostPage.getByTestId('networked-gm-approve-btn').click(),
+        fixture.hostPage.getByTestId('gm-rewind-confirm').click(),
       ]);
       expect(committed.request().postDataJSON().reason).toBe(reason);
       expect(committed.status(), await committed.text()).toBe(200);
@@ -377,8 +374,8 @@ test.describe('tactical pre-serialization privacy', () => {
       expect(result.activatedBranchId).toEqual(expect.any(String));
       expect(result.activatedBranchId).not.toBe(result.priorBranchId);
       await expect(
-        fixture.hostPage.getByTestId('networked-gm-correction-status'),
-      ).toContainText('Rewind committed.');
+        fixture.hostPage.getByTestId('gm-rewind-committed'),
+      ).toContainText('The battle was taken back.');
       await expect(fixture.guestPage.getByTestId('phase-name')).toContainText(
         /Initiative/i,
         { timeout: 30_000 },
@@ -490,10 +487,7 @@ test.describe('tactical pre-serialization privacy', () => {
         second.page.getByTestId('networked-surface-side'),
       ).toBeVisible();
       await expect(
-        second.page.getByTestId('networked-host-gm-controls'),
-      ).toHaveCount(0);
-      await expect(
-        second.page.getByTestId('networked-gm-approve-btn'),
+        second.page.getByTestId('networked-gm-rewind-controls'),
       ).toHaveCount(0);
       await closeBattlePanel(second.page);
       await advanceToShooting(fixture);
@@ -837,7 +831,7 @@ async function previewCorrection(fixture: IFixture) {
         candidate.request().method() === 'POST',
       { timeout: 60_000 },
     ),
-    fixture.hostPage.getByTestId('networked-gm-preview-btn').click(),
+    fixture.hostPage.getByTestId('networked-gm-rewind-preview-btn').click(),
   ]);
   return response;
 }

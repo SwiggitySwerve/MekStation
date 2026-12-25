@@ -248,6 +248,9 @@ function mockFetch(headStatus = 200): void {
           revision: 5,
           effectiveGeneration: 1,
           digest: HEAD_DIGEST,
+          rewindPoints: [
+            { revision: 4, orderFirstRevision: 3, turn: 1, phase: 'movement' },
+          ],
         }),
       } as Response;
     }
@@ -825,9 +828,10 @@ describe('Multiplayer lobby page — surface swap on status', () => {
       expectedGeneration: 1,
     });
     expect(mockedCommitGmCombatRewind).toHaveBeenCalledTimes(1);
-    expect(mockedCommitGmCombatRewind.mock.calls[0]?.[0]).toStrictEqual(
-      mockedPreviewGmCombatRewind.mock.calls[0]?.[0],
-    );
+    expect(mockedCommitGmCombatRewind.mock.calls[0]?.[0]).toStrictEqual({
+      ...mockedPreviewGmCombatRewind.mock.calls[0]?.[0],
+      reason: '',
+    });
   });
 
   it('no longer references the single-player gameplay placeholder copy', () => {

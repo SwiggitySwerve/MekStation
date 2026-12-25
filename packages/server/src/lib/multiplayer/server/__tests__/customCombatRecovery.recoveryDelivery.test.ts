@@ -48,16 +48,6 @@ import { recoverActiveMatches } from '../MatchRecovery';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
-
 const AT = '3025-09-09T00:00:00.000Z';
 const MATCH_ID = 'custom-combat-recovery-delivery';
 
@@ -196,17 +186,20 @@ function unitFieldIds(
   const unitId = typeof record.id === 'string' ? record.id : undefined;
   const present =
     unitId !== undefined && record[field] !== undefined ? [unitId] : [];
+  // A view names an own unit twice: in its roster and in its state.
   return [
-    ...present,
-    ...Object.entries(record)
-      .filter(
-        ([key]) =>
-          key !== 'customUnitDefinition' &&
-          key !== 'weaponLocationById' &&
-          key !== 'ammoConstruction' &&
-          key !== 'criticalSlotManifest',
-      )
-      .flatMap(([, child]) => unitFieldIds(child, field)),
+    ...new Set([
+      ...present,
+      ...Object.entries(record)
+        .filter(
+          ([key]) =>
+            key !== 'customUnitDefinition' &&
+            key !== 'weaponLocationById' &&
+            key !== 'ammoConstruction' &&
+            key !== 'criticalSlotManifest',
+        )
+        .flatMap(([, child]) => unitFieldIds(child, field)),
+    ]),
   ];
 }
 

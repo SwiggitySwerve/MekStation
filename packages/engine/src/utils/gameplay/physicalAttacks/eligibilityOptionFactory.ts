@@ -4,7 +4,7 @@ import type {
   IPhysicalAttackRestriction,
   IPhysicalAttackSelfRisk,
   PhysicalAttackInvalidReason,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from './types';
 
@@ -99,7 +99,7 @@ export function buildOption(
   attackType: PhysicalAttackType,
   input: IPhysicalAttackInput,
   restriction: IPhysicalAttackRestriction,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
 ): IPhysicalAttackOption {
   const toHit = calculatePhysicalToHit(input);
   const damage = withDamageOnSpikes(input, calculatePhysicalDamage(input));

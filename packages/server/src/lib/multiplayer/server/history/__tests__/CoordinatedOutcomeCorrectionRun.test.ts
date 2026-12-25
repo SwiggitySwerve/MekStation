@@ -36,6 +36,7 @@ import {
   _resetE2EFaultsForTests,
 } from '@/lib/multiplayer/server/DurableMatchStore';
 import { readSupersededMatchEvents } from '@/lib/multiplayer/server/DurableMatchStore.supersede';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import { tryFoldActivatedRewindBranch } from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
 import {
   getSQLiteService,
@@ -138,6 +139,11 @@ function deliveredOutcome(): ICombatOutcome {
     capturedAt: AT,
   };
 }
+
+// These suites write the match journal by hand on branch 'root', so the match
+// store is one of a battle without a journal and mirrors none of its own.
+beforeEach(() => _setCombatJournalAuthorityModeForTests('off'));
+afterEach(() => _setCombatJournalAuthorityModeForTests(null));
 
 describe('runCoordinatedCorrection', () => {
   let dir: string;

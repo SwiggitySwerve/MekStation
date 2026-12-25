@@ -62,6 +62,10 @@ export interface ICampaignSyncClient {
     payload: ICampaignIntentPayloadMap[K],
     campaignId: string,
   ): void;
+  /** Send one client frame of any kind; `matchId`, `ts` and `playerId` are added. */
+  sendFrame(frame: Readonly<Record<string, unknown>>): void;
+  /** True once the socket has closed, whichever end closed it. */
+  isClosed(): boolean;
   /** Resolve once `predicate` matches a frame, or throw at the deadline. */
   waitForFrame(
     predicate: (frame: IWireFrame) => boolean,
@@ -122,6 +126,10 @@ export async function openCampaignSyncSocket(input: {
   readonly role: 'host' | 'guest';
   readonly roomCode?: string;
   readonly timeoutMs?: number;
+  /** Answer the server's heartbeats, as the app does; a silent client is reaped. */
+  readonly answerHeartbeats?: boolean;
+  /** Rejoin from this cursor, as the app does: the server sends the later events. */
+  readonly lastSeq?: number;
 }): Promise<ICampaignSyncClient> {
   const parameters = new URLSearchParams({
     channel: 'campaign',
@@ -141,9 +149,23 @@ export async function openCampaignSyncSocket(input: {
     resolve: (frame: IWireFrame) => void;
   }[] = [];
 
+  const sendFrame = (frame: Readonly<Record<string, unknown>>): void => {
+    socket.send(
+      JSON.stringify({
+        matchId: input.matchId,
+        ts: new Date().toISOString(),
+        playerId: input.playerId,
+        ...frame,
+      }),
+    );
+  };
+
   socket.on('message', (data: unknown) => {
     const frame = parseFrame(String(data));
     if (!frame) return;
+    if (input.answerHeartbeats && frame.kind === 'Heartbeat') {
+      sendFrame({ kind: 'Heartbeat' });
+    }
     frames.push(frame);
     for (let index = waiters.length - 1; index >= 0; index -= 1) {
       if (waiters[index].predicate(frame)) {
@@ -179,6 +201,7 @@ export async function openCampaignSyncSocket(input: {
           role: input.role,
           token: input.wireToken,
           ...(input.roomCode ? { roomCode: input.roomCode } : {}),
+          ...(input.lastSeq === undefined ? {} : { lastSeq: input.lastSeq }),
         }),
       );
     });
@@ -186,6 +209,10 @@ export async function openCampaignSyncSocket(input: {
       const frame = parseFrame(String(data));
       if (!frame) return;
       if (frame.kind === 'CampaignSnapshot') finish('snapshot');
+      // A rejoin from a cursor gets the later events and no snapshot.
+      if (input.lastSeq !== undefined && frame.kind === 'CampaignEvent') {
+        finish('snapshot');
+      }
       if (frame.kind === 'Error') finish('refusal');
     });
     socket.on('close', () => finish('closed'));
@@ -195,6 +222,8 @@ export async function openCampaignSyncSocket(input: {
     playerId: input.playerId,
     terminal,
     frames,
+    sendFrame,
+    isClosed: () => socket.readyState === WebSocket.CLOSED,
     drain(): readonly IWireFrame[] {
       const slice = frames.slice(drainedTo);
       drainedTo = frames.length;

@@ -31,21 +31,27 @@ import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerial
 import type { ISystemPart } from '../acquisition/orderableParts';
 import type { IRefitDiff } from './refitDiff';
 
-import { isStandInPrice, listPrice } from '../repair/supplyPrice';
+import { looseRoundsId } from '../partIdentity';
+import { isStandInPrice, listPrice, shotsPerTon } from '../repair/supplyPrice';
 
 export interface IRefitPart {
   readonly partId: string;
   /** C-bills for all of it, before the campaign's price settings. */
   readonly value: number;
+  /** What the order for it is called and how many it asks for. */
+  readonly name?: string;
+  readonly quantity?: number;
   /**
    * What fills it from stores. Absent when a stored part does not say which
-   * unit it is for: a gyro, cockpit, frame, actuator or armor other than
-   * standard, and whatever is made to the unit's weight.
+   * unit it is for: a gyro, cockpit, frame or armor other than standard, and
+   * equipment made to the unit's weight.
    */
   readonly stock?: {
     readonly partId: string;
     readonly name: string;
     readonly quantity: number;
+    /** Only a lot that came off a unit of this weight fits. */
+    readonly unitTonnage?: number;
   };
 }
 
@@ -71,21 +77,47 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
     isStandInPrice(partId) && !isStandInPrice(partId, design);
   return [
     ...fitted.added.map((item) => {
-      const { equipmentId: partId, weight } = item;
+      const { equipmentId: partId, weight, name } = item;
       const perTon =
         item.category === EquipmentCategory.AMMUNITION
           ? catalogPrice(partId, 'ammunition')
           : undefined;
-      if (perTon) return { partId, value: perTon * weight };
+      if (perTon) {
+        // Stored rounds of this ammunition fill it, whichever bin held them
+        // (Refit.java:1215-1236).
+        const shots = shotsPerTon(partId);
+        return {
+          partId,
+          name,
+          value: perTon * weight,
+          ...(shots && {
+            stock: {
+              partId: looseRoundsId(partId),
+              name: `${name} Rounds`,
+              quantity: Math.round(shots * weight),
+            },
+          }),
+        };
+      }
       const { value } = component(partId);
       return {
         partId,
+        name,
         // EquipmentPart.java:786: a pod-mounted part costs a quarter more.
         value: item.isOmniPodMounted ? value * 1.25 : value,
         ...(!madeToWeight(partId) && oneOf(partId, item.name)),
       };
     }),
-    ...fitted.newActuators.map(({ name }) => component(name)),
+    // MekActuator.java:130-133: the same actuator off a unit of this weight.
+    ...fitted.newActuators.map(({ name }) => ({
+      ...component(name),
+      stock: {
+        partId: name,
+        name,
+        quantity: 1,
+        unitTonnage: after.tonnage,
+      },
+    })),
     ...(['engine', 'gyro', 'cockpit'] as const)
       .filter((system) => fitted[system])
       .map((system) => ({
@@ -120,6 +152,8 @@ export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
       ? [
           {
             partId: 'standard-armor-pt',
+            name: 'Armor Points',
+            quantity: fitted.armorBought,
             value:
               fitted.armorBought *
               listPrice('armor', 'standard-armor-pt', design),

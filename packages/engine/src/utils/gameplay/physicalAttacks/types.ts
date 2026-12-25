@@ -27,6 +27,8 @@ export const CORE_PHYSICAL_ATTACK_TYPES = [
   // A squad attaching to the 'Mech in its hex, and letting go of it.
   'swarm',
   'stop-swarm',
+  // A ProtoMech's only melee attack, on a unit in its hex.
+  'frenzy',
   // Picking a tree, girder or limb up out of the 'Mech's own hex, and
   // swinging it.
   'find-club',
@@ -97,6 +99,7 @@ export function physicalAttackTypeLabel(attackType: string): string {
   if (attackType === 'pheromone-gas') return 'Pheromone Gas';
   if (attackType === 'swarm') return 'Swarm Attack';
   if (attackType === 'stop-swarm') return 'Stop Swarming';
+  if (attackType === 'frenzy') return 'Frenzy';
   if (attackType === 'find-club') return 'Pick Up Club';
   if (attackType === 'club') return 'Club';
   return (
@@ -172,6 +175,8 @@ export interface IPhysicalAttackDeclaration {
  * either to keep the restriction validator narrow.
  */
 export type PhysicalAttackLimb = (typeof PHYSICAL_ATTACK_LIMBS)[number];
+
+export type { PhysicalOrderLimb } from '@/types/gameplay/GameSessionAttackEvents';
 
 export type PhysicalAttackINarcPodSelection = Pick<
   IINarcPodState,
@@ -279,6 +284,8 @@ export type PhysicalAttackInvalidReason =
   | 'RequiredSpaMissing'
   | 'DestinationBlocked'
   | 'AttackerNotSquad'
+  | 'AttackerNotProto'
+  | 'AttackerConverted'
   | 'SquadFiredThisTurn'
   | 'SquadFlying'
   | 'SquadBurdened'
@@ -351,6 +358,8 @@ export interface IPhysicalDamageResult {
   readonly targetDisplaced: boolean;
   /** What reaches a location with working spikes; only previews carry it. */
   readonly damageOnSpikes?: number;
+  /** Set when `damageOnSpikes` is what is left of each cluster of this size. */
+  readonly spikesPerCluster?: number;
 }
 
 export interface IPhysicalAttackResult {

@@ -6,7 +6,7 @@ import {
   AerospaceSubType,
 } from '../../../packages/engine/src/types/unit/AerospaceInterfaces';
 import { calculateAerospaceBV } from '../../../packages/engine/src/utils/construction/aerospace/aerospaceBV';
-import { calculateAerospaceAmmoBV } from '../../../packages/engine/src/utils/construction/aerospace/aerospaceBVCalculations';
+import { calculateAerospaceAmmoBVPools } from '../../../packages/engine/src/utils/construction/aerospace/aerospaceBVCalculations';
 import { aerospaceBVTerms } from '../../../packages/engine/src/utils/construction/aerospace/bvTrace';
 import fixture from '../../__tests__/fixtures/vehicle_aero_contract_bv.json';
 import { calculateRow } from '../vehicle-aero-bv-delta';
@@ -244,8 +244,8 @@ test('legacy omission and unresolved identities do not invent native ammo terms'
       }),
     ),
   ).toEqual({});
-  expect(calculateAerospaceAmmoBV([srm], [])).toBe(0);
-  expect(calculateAerospaceAmmoBV([srm], [bin(100)], true)).toBe(21);
+  expect(calculateAerospaceAmmoBVPools([srm], []).total).toBe(0);
+  expect(calculateAerospaceAmmoBVPools([srm], [bin(100)], true).total).toBe(21);
 });
 
 test('defensive launcher caps remain raw facts outside offensive ammo arithmetic', () => {

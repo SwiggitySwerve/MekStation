@@ -24,7 +24,12 @@ import {
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
 import { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  campaignFieldsFamily,
+  familyCampaignRefusal,
+} from '@/types/unit/CombatUnitFamily';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
+import { isWeaponLocationDestroyed } from '@/utils/gameplay/attackLegality';
 import {
   appendEvent,
   createGameSession,
@@ -37,7 +42,6 @@ import drake from '../../../../../../../public/data/units/aerospace/Drake Medium
 import gotha from '../../../../../../../public/data/units/aerospace/Gotha GTHA-100.json';
 import lifeBoat from '../../../../../../../public/data/units/aerospace/Life Boat.json';
 import stingray from '../../../../../../../public/data/units/aerospace/Stingray F-90.json';
-import minotaur from '../../../../../../../public/data/units/protomechs/Minotaur.json';
 import scorpion from '../../../../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 import warrior from '../../../../../../../public/data/units/vehicles/Warrior Attack Helicopter H-7.json';
 import { selectUnitReadiness } from '../selectUnitReadiness';
@@ -388,11 +392,59 @@ describe('a VTOL', () => {
     expect(
       whyUnitStaysHome(repaired(vtol, broken.state), vtol.limits),
     ).toBeUndefined();
-    // A tank's turret does not keep it home, so no check takes it.
+  });
+
+  /** The unit as a battle opens it in this recorded condition. */
+  function openedIn(subject: Subject, state: IUnitCombatState) {
+    const campaignCondition = battleCondition(subject.design, {
+      name: 'Unit',
+      state,
+      pilotWounds: 0,
+    });
+    const session = open({
+      ...subject,
+      unit: {
+        ...subject.unit,
+        armorByLocation: subject.design.armor,
+        structureByLocation: subject.design.structure,
+        ammoConstruction: subject.design.ammoConstruction,
+        campaignCondition,
+      },
+    });
+    return session.currentState.units[subject.unit.id]!;
+  }
+
+  it('can lose its turret to a failed check, goes out without it, and has it rebuilt', () => {
+    const broken = breakParts(tank.limits, undefined, () => 4, '3025-01-05')!;
+    expect(broken.state.destroyedLocations).toEqual(['Turret']);
+    expect(whyUnitStaysHome(broken.state, tank.limits)).toBeUndefined();
+    const unit = openedIn(tank, broken.state);
+    expect(unit.destroyed).toBeFalsy();
+    const turretGun = tank.design.weapons.find(
+      ({ vehicleMountLocation }) => vehicleMountLocation === 'Turret',
+    )!;
+    expect(isWeaponLocationDestroyed(turretGun, unit)).toBeDefined();
+    expect(repaired(tank, broken.state).destroyedLocations).toEqual([]);
+  });
+
+  it('can have its sensors, engine and stabilizers damaged, and repaired', () => {
+    const broken = breakParts(tank.limits, undefined, () => 1, '3025-01-05')!;
+    const unit = openedIn(tank, broken.state);
+    expect(unit.componentDamage?.sensorHits).toBe(1);
+    expect(unit.combatState).toMatchObject({
+      kind: 'vehicle',
+      state: { motive: { immobilized: true, engineHits: 1 } },
+    });
     expect(
-      breakParts(tank.limits, undefined, () => 4, '3025-01-05')!.state
-        .destroyedLocations,
-    ).toEqual([]);
+      unit.componentDamage?.vehicleCriticalsByLocation?.Front?.stabilizerHit,
+    ).toBe(true);
+    expect(repaired(tank, broken.state).destroyedComponents).toEqual([]);
+    // A second failure adds to the sensors; nothing else takes another hit.
+    const again = breakParts(tank.limits, broken.state, () => 4, '3025-01-06')!;
+    expect(openedIn(tank, again.state).componentDamage?.sensorHits).toBe(4);
+    expect(again.damages.filter(({ kind }) => kind === 'component')).toEqual([
+      { kind: 'component', location: 'Front', points: 1, name: 'Sensor' },
+    ]);
   });
 });
 
@@ -489,9 +541,10 @@ describe('a small craft', () => {
 });
 
 describe('a ProtoMech', () => {
-  it('cannot be fielded, so a campaign keeps no damage to judge', () => {
-    expect(() => adaptUnitFromData(minotaur as never)).toThrow(
-      'Unsupported combat unit family: protomechs',
+  it('fights in skirmishes only, so a campaign keeps no damage to judge', () => {
+    expect(campaignFieldsFamily('protomechs')).toBe(false);
+    expect(familyCampaignRefusal('Minotaur', 'protomechs')).toBe(
+      'Minotaur: ProtoMechs cannot fight in a campaign.',
     );
   });
 });

@@ -183,5 +183,8 @@
   },
   "mulId": 1286,
   "role": "Missile Boat",
-  "source": "TR:CI"
+  "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
+  "clanName": "Mongrel"
 }

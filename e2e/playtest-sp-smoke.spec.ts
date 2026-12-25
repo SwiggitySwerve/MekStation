@@ -42,17 +42,17 @@ import {
 test.setTimeout(90_000);
 
 interface IScenarioCase {
-  /** ScenarioObjectiveType enum value (lowercase string from the type defn). */
-  readonly type: 'destroy' | 'capture' | 'defend' | 'breakthrough';
+  /** The setup's stored scenario type id. */
+  readonly type: 'Annihilation' | 'CTF' | 'Defend' | 'Breakthrough';
   /** Display label for test report + chapter mark. */
   readonly label: string;
 }
 
 const SCENARIO_CASES: readonly IScenarioCase[] = [
-  { type: 'destroy', label: 'Annihilation (destroy)' },
-  { type: 'capture', label: 'Capture-the-flag' },
-  { type: 'defend', label: 'Defend' },
-  { type: 'breakthrough', label: 'Breakthrough' },
+  { type: 'Annihilation', label: 'Annihilation' },
+  { type: 'CTF', label: 'Base Assault' },
+  { type: 'Defend', label: 'Base Defense' },
+  { type: 'Breakthrough', label: 'Breakthrough' },
 ];
 
 // =============================================================================
@@ -118,8 +118,7 @@ async function waitForQuickGameStoreReady(page: Page): Promise<void> {
 
 /**
  * Drive `scenarioConfig.scenarioType` directly into the quickGame store.
- * The Quick Game UI has no selector for it (known limitation), so the
- * store mutation is the only way to test all 4 scenario types end-to-end.
+ * Set through the store rather than the setup screen's select.
  */
 async function setQuickGameScenarioType(
   page: Page,
@@ -312,7 +311,7 @@ test.describe('Phase 2 — replay viewer', { tag: ['@playtest', '@sp'] }, () => 
       // first scenario (destroy) for the deterministic auto-resolve path.
       await startSetup(page);
       await addUnitsAndProceed(page);
-      await setQuickGameScenarioType(page, 'destroy');
+      await setQuickGameScenarioType(page, 'Annihilation');
       // Collect passively while simulation runs; the existing saved-status wait
       // below bounds persistence without starting an action timer before battle.
       const saveResponses: Response[] = [];

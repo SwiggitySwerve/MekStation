@@ -265,7 +265,13 @@ export function getMaxMP(
   }
   const gravity = capability.gravity ?? 1;
   const lost = capability.conditionsMPLost ?? 0;
-  if (heatPenalty <= 0 && gravity === 1 && !lost && !capability.atmosphere) {
+  if (
+    heatPenalty <= 0 &&
+    gravity === 1 &&
+    !lost &&
+    !capability.windJumpMPLost &&
+    !capability.atmosphere
+  ) {
     return getRawMaxMP(capability, movementType);
   }
 
@@ -300,10 +306,11 @@ export function getMaxMP(
       const wing = capability.partialWingJumpBonus ?? 0;
       const wingLost =
         wing - partialWingJumpBonusInAtmosphere(wing, capability.atmosphere);
-      return scaleMovementPoints(
+      const lifted = scaleMovementPoints(
         Math.max(0, capability.jumpMP - wingLost),
         gravity,
       );
+      return Math.max(0, lifted - (capability.windJumpMPLost ?? 0));
     }
     default:
       return 0;

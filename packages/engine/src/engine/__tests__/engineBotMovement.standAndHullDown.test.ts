@@ -60,6 +60,7 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
+import { equipmentSwitchedEvent } from '@/utils/gameplay/equipmentSwitch';
 import {
   createCriticalHitResolvedEvent,
   createDamageAppliedEvent,
@@ -240,6 +241,7 @@ function createMovementSession(
     readonly gyroHits?: number;
     readonly vehicle?: boolean;
     readonly conversionMode?: 'tracked';
+    readonly lightOff?: boolean;
   } = {},
 ): IGameSession {
   let session = createGameSession(
@@ -265,6 +267,17 @@ function createMovementSession(
       { facing: Facing.North, secondaryFacing: Facing.North },
     ),
   );
+
+  if (options.lightOff) {
+    const off = equipmentSwitchedEvent(
+      session,
+      'unit-player',
+      false,
+      'searchlight',
+    );
+    if (!off) throw new Error('No searchlight order');
+    session = appendEvent(session, off);
+  }
 
   if (options.hullDown) {
     const pos = session.currentState.units['unit-player'].position;
@@ -526,8 +539,10 @@ describe('AI movement hull-down exit and prone stand-up', () => {
   ])(
     '%s uses the session weather for both AI planning and movement admission',
     (_name, run) => {
+      // With its searchlight on, the unit would pay nothing for the night.
       const night = createMovementSession({
         conditions: createEnvironmentalConditions({ light: 'moonless' }),
+        lightOff: true,
       });
       const from = night.currentState.units['unit-player'].position;
       const to = hexNeighbor(from, Facing.North);

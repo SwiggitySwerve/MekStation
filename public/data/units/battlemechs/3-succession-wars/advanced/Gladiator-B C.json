@@ -199,5 +199,8 @@
   },
   "mulId": 8466,
   "role": "Sniper",
-  "source": "Shrap08"
+  "source": "Shrap08",
+  "isOmni": true,
+  "baseChassisHeatSinks": 11,
+  "clanName": "Executioner-B"
 }

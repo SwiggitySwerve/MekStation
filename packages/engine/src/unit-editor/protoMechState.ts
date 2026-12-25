@@ -1,6 +1,10 @@
 import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import type { IUnitContract } from '@/types/contracts';
 import type { IEquipmentItem } from '@/types/equipment';
+import type {
+  ICarriedQuirks,
+  ISmallUnitQuirkActions,
+} from '@/types/unit/CarriedQuirks';
 import type { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';
 import type { StoreEquipmentActions } from '@/unit-editor/equipmentStoreActions';
 /**
@@ -109,7 +113,7 @@ export function createProtoMechMountedEquipment(
  * Complete state for a single ProtoMech unit
  */
 export interface ProtoMechState
-  extends IUnitSaveMetadata, IUnitTechBaseIdentity {
+  extends IUnitSaveMetadata, IUnitTechBaseIdentity, ICarriedQuirks {
   /** Original catalog facts not expressible by the editor. */
   librarySource?: IUnitContract;
   // =========================================================================
@@ -274,6 +278,7 @@ export interface ProtoMechState
  */
 export interface ProtoMechStoreActions
   extends
+    ISmallUnitQuirkActions,
     UnitIdentityActions<ProtoMechState>,
     StoreEquipmentActions<ProtoMechLocation> {
   // Classification Actions

@@ -73,15 +73,20 @@ export function merge(
 
 /** SHA-256 over positions, indices and normals of each surface in order, as
  * raw little-endian bytes, through js-sha256. Indices are hashed as Uint32:
- * a Uint16Array is widened first. Every view honours byteOffset/byteLength. */
+ * a Uint16Array is widened first. Every view honours byteOffset/byteLength.
+ * All bytes go in at once: given a whole message, js-sha256 uses Node's own
+ * hash, but its incremental hash is always the far slower JavaScript one. */
 export function surfaceDigest(input: readonly DigestableSurface[]): string {
-  const hash = sha256.create();
-  for (const s of input) {
-    const indices =
-      s.indices instanceof Uint16Array ? new Uint32Array(s.indices) : s.indices;
-    for (const t of [s.positions, indices, s.normals]) {
-      hash.update(new Uint8Array(t.buffer, t.byteOffset, t.byteLength));
-    }
+  const views = input.flatMap((s) => [
+    s.positions,
+    s.indices instanceof Uint16Array ? new Uint32Array(s.indices) : s.indices,
+    s.normals,
+  ]);
+  const bytes = new Uint8Array(views.reduce((n, v) => n + v.byteLength, 0));
+  let at = 0;
+  for (const { buffer, byteOffset, byteLength } of views) {
+    bytes.set(new Uint8Array(buffer, byteOffset, byteLength), at);
+    at += byteLength;
   }
-  return hash.hex();
+  return sha256(bytes);
 }

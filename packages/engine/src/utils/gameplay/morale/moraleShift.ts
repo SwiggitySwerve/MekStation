@@ -23,6 +23,7 @@ import {
   type IUnitGameState,
   type MoraleLevel,
 } from '@/types/gameplay';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import { itemAt } from '@/utils/indexed';
 
 /**
@@ -52,7 +53,7 @@ const VITAL_COMPONENT_TYPES: ReadonlySet<string> = new Set([
   'cockpit',
 ]);
 
-/** The opposite side — small helper so callers stay readable. */
+/** The opposite side in a battle of two; free-for-all has no single one. */
 export function opposingSide(side: GameSide): GameSide {
   return side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
 }
@@ -162,7 +163,7 @@ function isVitalComponentEvent(event: IGameEvent): boolean {
  *
  * Returns an array because a single destruction event can produce up
  * to two shifts: one for the owning side losing the unit and a
- * separate `+1` for the enemy side that destroyed it. Heaviest-unit
+ * separate `+1` for each side it was an enemy of. Heaviest-unit
  * loss adds an extra downshift on the owning side.
  */
 export function computeMoraleShifts(
@@ -181,11 +182,13 @@ export function computeMoraleShifts(
         delta: MORALE_DELTAS.ownUnitDestroyed,
         cause: 'own unit destroyed',
       },
-      {
-        side: opposingSide(owningSide),
-        delta: MORALE_DELTAS.enemyUnitDestroyed,
-        cause: 'enemy unit destroyed',
-      },
+      ...battleSides(state.units)
+        .filter((side) => side !== owningSide)
+        .map((side) => ({
+          side,
+          delta: MORALE_DELTAS.enemyUnitDestroyed,
+          cause: 'enemy unit destroyed',
+        })),
     ];
     // Loss of the side's heaviest unit is an extra downshift.
     const heaviestId = heaviestUnitIdForSide(state, owningSide);

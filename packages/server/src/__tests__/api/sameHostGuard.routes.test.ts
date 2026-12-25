@@ -2,7 +2,7 @@
  * API-SAME-HOST-1: the same-host guard covers every API route and the
  * WebSocket upgrade, proven three ways.
  *
- *  1. A route census pins the 107 route files under src/pages/api, so a new
+ *  1. A route census pins the 104 route files under src/pages/api, so a new
  *     route fails here until a reviewer has looked at it against the guard.
  *  2. Credential and encounter-session handlers refuse a bad Host, Origin
  *     or fetch site before body parsing or KDF work (direct-handler rows).
@@ -116,18 +116,24 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/multiplayer/auth/local-seats',
   '/api/multiplayer/auth/token',
   // Refuses another host itself; the home door does not list it.
+  '/api/multiplayer/away-games',
+  '/api/multiplayer/history',
+  '/api/multiplayer/history/[id]',
   '/api/multiplayer/home-door',
+  '/api/multiplayer/home-door-designs',
   '/api/multiplayer/invites/[roomCode]',
   '/api/multiplayer/lobbies',
   '/api/multiplayer/matches',
   '/api/multiplayer/matches/[id]',
   '/api/multiplayer/matches/[id]/battles',
+  '/api/multiplayer/matches/[id]/damage',
   '/api/multiplayer/matches/[id]/participants',
   '/api/multiplayer/matches/[id]/spectate',
   '/api/pilots',
   '/api/pilots/[id]',
   '/api/pilots/[id]/improve-gunnery',
   '/api/pilots/[id]/improve-piloting',
+  '/api/pilots/[id]/learn-trade',
   '/api/pilots/[id]/purchase-ability',
   '/api/pilots/[id]/train-leadership',
   '/api/pilots/campaign-roster',
@@ -198,7 +204,7 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(103);
+    expect(found).toHaveLength(109);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });

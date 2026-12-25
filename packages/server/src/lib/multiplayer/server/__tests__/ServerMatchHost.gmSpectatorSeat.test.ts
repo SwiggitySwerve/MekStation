@@ -214,3 +214,25 @@ describe('a co-op GM in the spectator seat survives its last socket detaching', 
     await host.closeMatch();
   });
 });
+
+describe('a host who left their seat to run the battle', () => {
+  it.each([
+    ['lobby', true],
+    ['active', false],
+  ] as const)(
+    'with every seat taken, in a match that is %s, is a member: %s',
+    async (status, member) => {
+      const { host, store, members } = await makeCoopMatch(status);
+      const { seats = [] } = await store.getMatchMeta(MATCH_ID);
+      await store.updateMatchMeta(MATCH_ID, {
+        playerIds: ['pid_p1', 'pid_p2'],
+        seats: seats.filter((seat) => seat.kind !== 'spectator'),
+      });
+
+      const found = await members.lookupMembership('pid_gm', MATCH_ID);
+      expect(found !== null).toBe(member);
+      expect(await members.lookupMembership('pid_other', MATCH_ID)).toBeNull();
+      await host.closeMatch();
+    },
+  );
+});

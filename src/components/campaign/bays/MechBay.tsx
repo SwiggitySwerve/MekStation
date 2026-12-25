@@ -137,7 +137,8 @@ function MechBayRow({
             word="Pilot"
             data-testid={`mech-bay-pilot-${unit.unitId}`}
           >
-            {readiness?.pilotName ?? unit.pilotId ?? 'Unassigned'}
+            {readiness?.pilotName ??
+              (unit.pilotId ? 'Unknown Pilot' : 'Unassigned')}
           </CampaignFact>
           <span
             className="flex flex-wrap items-center gap-x-4"

@@ -210,5 +210,7 @@
   },
   "mulId": 854,
   "role": "Sniper",
-  "source": "TR:3085S,TR:J"
+  "source": "TR:3085S,TR:J",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

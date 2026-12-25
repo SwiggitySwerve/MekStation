@@ -55,6 +55,7 @@ import {
   WARM_RECONNECT_GM,
   WARM_RECONNECT_GUEST,
   WARM_RECONNECT_MATCH_ID,
+  seatHost,
 } from './warmReconnectMatch.test-helpers';
 import { type IWarmReconnectWire } from './warmReconnectWire.test-helpers';
 
@@ -197,6 +198,7 @@ describe('ServerMatchHost stream generation across rewinds', () => {
       const recovery = await recoverActiveMatches(store);
       const recovered = recovery.hosts.get(MATCH_ID);
       if (!recovered) throw new Error('Recovery built no host');
+      seatHost(recovered);
       switchable.use(recovered);
 
       await guest.resume();
@@ -286,6 +288,7 @@ describe('ServerMatchHost stream generation across rewinds', () => {
         expect(lostRows).toHaveBeenCalledWith(MATCH_ID);
         lostRows.mockRestore();
         if (!recovered) throw new Error('Recovery built no host');
+        seatHost(recovered);
         switchable.use(recovered);
         await guest.resume();
         const [replay] = replaysIn(guest.latest().reads);

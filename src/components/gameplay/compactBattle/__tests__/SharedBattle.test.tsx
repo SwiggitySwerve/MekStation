@@ -584,24 +584,6 @@ it('tells a watcher who won initiative without offering the choice', () => {
   expect(screen.queryByRole('button', { name: /go first/i })).toBeNull();
 });
 
-it('keeps the plain map for a watcher of a fogged match', () => {
-  const battle = reach(GamePhase.Movement);
-  const peer = hosted(battle);
-  const fogged = {
-    ...battle.session,
-    config: { ...battle.session.config, fogOfWar: true },
-  };
-  render(
-    <NetworkedGameSurface
-      {...peer}
-      mirrorSession={fogged}
-      verifiedLocalSide={undefined}
-      spectator
-    />,
-  );
-  expect(screen.getByTestId('networked-menu')).toBeVisible();
-  expect(screen.queryByTestId('compact-menu')).toBeNull();
-});
 it('shows the same firing wheel, edge tools and roster on the full desktop in both server modes', () => {
   size(1380, 860);
   const battle = reach(GamePhase.WeaponAttack);

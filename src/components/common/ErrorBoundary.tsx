@@ -343,23 +343,6 @@ export class ErrorBoundary extends Component<
   }
 }
 
-// CRITICAL: Higher-order component for easy error boundary wrapping
-export function withErrorBoundary<P extends object>(
-  Component: React.ComponentType<P>,
-  errorBoundaryProps?: Omit<ErrorBoundaryProps, 'children'>,
-) {
-  return function WithErrorBoundary(props: P): React.ReactElement {
-    return (
-      <ErrorBoundary
-        componentName={Component.displayName || Component.name}
-        {...errorBoundaryProps}
-      >
-        <Component {...props} />
-      </ErrorBoundary>
-    );
-  };
-}
-
 // CRITICAL: Hook for error boundary context
 export function useErrorBoundary(): {
   error: Error | null;

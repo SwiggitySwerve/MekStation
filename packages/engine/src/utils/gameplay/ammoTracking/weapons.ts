@@ -174,19 +174,6 @@ export function hasAmmoForAI(
   );
 }
 
-/** Preview historically treats zero capacity differently from the AI. */
-export function hasAmmoForDamagePreview(
-  weapon: IWeaponAmmoData,
-  remaining: number | undefined,
-): boolean {
-  if (requiresExplicitAmmo(weapon)) return isUsableRoundCount(remaining);
-  return !(
-    weapon.ammoPerTon !== -1 &&
-    remaining !== undefined &&
-    remaining <= 0
-  );
-}
-
 /**
  * Rounds left for every weapon that draws on ammunition: those with a catalog
  * capacity, and any other non-energy weapon that has a bin, spent or not.

@@ -22,6 +22,7 @@ export interface ISensorFacts {
   readonly combatStateKind?: string;
   readonly cockpitType?: string;
   readonly hasIndustrialStructure?: boolean;
+  readonly dualCockpitGunner?: boolean;
   readonly sensorHits?: number;
 }
 
@@ -71,7 +72,8 @@ export function sensorDamage(unit: ISensorFacts): ISensorDamage {
     return { hits, toHitModifier: hits > 2 ? Infinity : hits * 2 };
   }
   const blindAt = unit.hasIndustrialStructure ? 1 : 2;
-  return { hits, toHitModifier: hits >= blindAt ? Infinity : 2 };
+  const penalty = unit.dualCockpitGunner ? 1 : 2;
+  return { hits, toHitModifier: hits >= blindAt ? Infinity : penalty };
 }
 
 /** Why a unit in battle cannot fire any weapon, if its sensors are the reason. */

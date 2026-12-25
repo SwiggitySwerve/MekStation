@@ -44,6 +44,18 @@ it('lets a jump leave only the hex it started in', () => {
   expect(firesEntered(jump, 'me', board([0, 1, 2, 3]))).toBe(0);
 });
 
+it('does not heat an aircraft that flies over', () => {
+  const flown = [
+    event(GameEventType.MovementDeclared, {
+      path: row(4),
+      movementType: MovementType.Run,
+      flight: { velocity: 3, altitude: 2 },
+    }),
+  ];
+  expect(fireCrossingHeat(flown, 'me', board([0, 1, 2]))).toBe(0);
+  expect(firesEntered(flown, 'me', board([0, 1, 2, 3]))).toBe(0);
+});
+
 it('counts only the hexes of a move that ended early', () => {
   const fell = [
     walked(row(4), MovementType.Run),

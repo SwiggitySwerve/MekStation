@@ -11,7 +11,7 @@ import {
 } from './seamCampaign';
 import { battleAdvance, openBattleDetails } from './sharedBattle';
 
-const HOST_PASSWORD = 'HostPassword123!';
+export const HOST_PASSWORD = 'HostPassword123!';
 const GUEST_PASSWORD = 'GuestPassword123!';
 
 export interface ICoopMissionCampaign {
@@ -22,7 +22,7 @@ export interface ICoopMissionCampaign {
 }
 
 /** Replace the server vault's identity with one unlocked by `password`. */
-async function seedIdentity(
+export async function seedIdentity(
   request: APIRequestContext,
   displayName: string,
   password: string,
@@ -37,7 +37,10 @@ async function seedIdentity(
 }
 
 /** A second force with the first unit of the main one, for the guest. */
-async function addSecondForce(page: Page, campaignId: string): Promise<void> {
+export async function addSecondForce(
+  page: Page,
+  campaignId: string,
+): Promise<void> {
   await page.goto(`/gameplay/campaigns/${campaignId}/forces`);
   await page.getByLabel('New Force Name').fill('Second Lance');
   await page.getByRole('button', { name: 'Add Force' }).click();
@@ -46,7 +49,10 @@ async function addSecondForce(page: Page, campaignId: string): Promise<void> {
   await expect(unitForce).toBeEnabled();
 }
 
-async function hostSession(page: Page, campaignId: string): Promise<string> {
+export async function hostSession(
+  page: Page,
+  campaignId: string,
+): Promise<string> {
   await page.goto(`/gameplay/campaigns/${campaignId}`);
   await page.getByRole('button', { name: 'Host Co-op Session' }).click();
   await page.getByLabel('Vault Password').fill(HOST_PASSWORD);

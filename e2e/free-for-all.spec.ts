@@ -1,0 +1,127 @@
+/**
+ * Three people, everyone against everyone. The battle outlives the first
+ * concession and ends with the last side standing.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+import {
+  connectLobby,
+  deleteIdentities,
+  markReady,
+  openContextPage,
+  pass,
+  seedIdentity,
+} from './helpers/gmTwoPlayerMatchFlow';
+import {
+  battleAdvance,
+  battlePhase,
+  openBattleDetails,
+} from './helpers/sharedBattle';
+
+const PASSWORD = 'FreeForAllPassword123!';
+
+async function concede(page: Page): Promise<void> {
+  await openBattleDetails(page, 'Match Details');
+  await page.getByTestId('concede-button').click();
+  await page.getByTestId('concede-button-confirm').click();
+}
+
+test('three people fight until one side is left', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(180_000);
+  const ids: string[] = [];
+  const people = await Promise.all(
+    [0, 1, 2].map(() => openContextPage(browser)),
+  );
+  const [dana, bea, cal] = people;
+  try {
+    let room = '';
+    // The newest identity is the active one, so each player connects before
+    // the next is made. The lobby seats them in this order.
+    for (const [page, name, slotId] of [
+      [dana, 'Dana', 'alpha-1'],
+      [bea, 'Bea', 'bravo-1'],
+      [cal, 'Cal', 'charlie-1'],
+    ] as const) {
+      ids.push((await seedIdentity(request, name, PASSWORD)).id);
+      if (!room) {
+        const auth = await request.post('/api/multiplayer/auth/token', {
+          data: { password: PASSWORD },
+        });
+        const { token } = (await auth.json()) as { token: string };
+        const created = await request.post('/api/multiplayer/matches', {
+          headers: { Authorization: `Bearer ${token}` },
+          data: {
+            displayName: 'Dana',
+            layout: 'ffa-3',
+            config: { mapRadius: 6, turnLimit: 5 },
+            unitBootstrap: [
+              ['dana-atlas', 'player', { q: 0, r: 5 }],
+              ['bea-atlas', 'opponent', { q: -5, r: 0 }],
+              ['cal-atlas', 'side-3', { q: 5, r: -5 }],
+            ].map(([unitId, side, startHex]) => ({
+              unitId,
+              unitRef: 'atlas-as7-d',
+              side,
+              startHex,
+              pilotRef: `${String(unitId)}-pilot`,
+              gunnery: 4,
+              piloting: 5,
+            })),
+          },
+        });
+        expect(created.status(), await created.text()).toBe(201);
+        room = ((await created.json()) as { roomCode: string }).roomCode;
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/multiplayer/lobby/${room}`);
+      await connectLobby(page, PASSWORD);
+      await markReady(page, slotId);
+    }
+    await dana.getByRole('button', { name: /^launch match$/i }).click();
+    await battleAdvance(dana).click({ timeout: 30_000 });
+
+    // The roll fixes the order: one after the other, each moves only their own.
+    const waiting = [...people];
+    while (waiting.length > 0) {
+      const up = async () =>
+        Promise.all(
+          waiting.map(async (page) => {
+            const button = pass(page);
+            return (await button.isVisible()) && (await button.isEnabled());
+          }),
+        );
+      await expect
+        .poll(async () => (await up()).filter(Boolean).length, {
+          timeout: 20_000,
+        })
+        .toBe(1);
+      const [page] = waiting.splice((await up()).indexOf(true), 1);
+      await page.screenshot({
+        path: info.outputPath(`turn-${waiting.length}.png`),
+      });
+      await pass(page).click();
+    }
+
+    // One leaves; two sides still stand.
+    await concede(bea);
+    await expect(cal.getByTestId('unit-token-bea-atlas')).toHaveCount(0, {
+      timeout: 20_000,
+    });
+    await expect(battlePhase(dana)).not.toContainText('wins');
+    await dana.screenshot({ path: info.outputPath('two-left.png') });
+
+    await concede(dana);
+    for (const page of people)
+      await expect(battlePhase(page)).toContainText('Charlie wins', {
+        timeout: 20_000,
+      });
+    await cal.screenshot({ path: info.outputPath('winner.png') });
+    await bea.screenshot({ path: info.outputPath('first-out.png') });
+  } finally {
+    await Promise.all(people.map((page) => page.context().close()));
+    await deleteIdentities(request, ids);
+  }
+});

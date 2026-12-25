@@ -72,14 +72,15 @@ describe('a gun and its own ammunition', () => {
     ).toEqual([]);
   });
 
-  it('offers no Long Tom artillery piece and keeps its rounds', () => {
+  it('gives the Long Tom artillery piece its own rounds, not a cannon', () => {
     const { attacker, session } = catalogBattle(
       'vehicles/Mobile Long Tom Artillery LT-MOB-25',
       6,
     );
-    expect(attacker.weapons.map(({ name }) => name)).toEqual(
-      Array(4).fill('Machine Gun'),
-    );
+    expect(attacker.weapons.map(({ name, damage }) => [name, damage])).toEqual([
+      ['Long Tom', 25],
+      ...Array(4).fill(['Machine Gun', 2]),
+    ]);
     const { ammoState } = session.getSession().currentState.units[attacker.id];
     const shells = Object.values(ammoState ?? {}).filter(
       (bin) => bin.weaponType === 'islongtomammo',

@@ -74,6 +74,12 @@
     {
       "id": "streak-srm-6",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "RIGHT_ARM",
+      "slots": [6, 7, 8, 9],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -191,5 +197,8 @@
   },
   "mulId": 7783,
   "role": "Skirmisher",
-  "source": "RG12"
+  "source": "RG12",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
+  "clanName": "Huntsman"
 }

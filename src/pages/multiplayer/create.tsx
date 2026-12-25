@@ -15,12 +15,21 @@ import { isAvailableForAssignment } from '@/components/force/PilotSelector';
 import { comparePilotsByGunnery } from '@/components/gameplay/PilotPicker';
 import { MatchActionBar } from '@/components/multiplayer/MatchActionBar';
 import { MatchFacts } from '@/components/multiplayer/MatchFacts';
+import {
+  objectiveConfig,
+  objectiveLabel,
+  playedObjective,
+} from '@/components/multiplayer/matchObjective';
 import { MechPickerDialog } from '@/components/multiplayer/MechPickerDialog';
 import { SeatPilotDialog } from '@/components/multiplayer/SeatPilotDialog';
 import { seatName, SideRoster } from '@/components/multiplayer/SideRoster';
 import { teamSize } from '@/components/multiplayer/teamSize';
 import { useMechCatalog } from '@/components/multiplayer/useMechCatalog';
 import { Button, LoadingState, Notice } from '@/components/ui';
+import {
+  battleConditions,
+  describeBattleConditions,
+} from '@/constants/scenario/battleConditions';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import {
   updateMatchDraft,
@@ -34,6 +43,11 @@ import { MatchPageHeader } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
+import {
+  canHideInformation,
+  hiddenInformationOf,
+  hiddenInformationSummary,
+} from '@/utils/gameplay/hiddenInformation';
 import {
   minefieldSettingOf,
   minefieldSummary,
@@ -76,11 +90,19 @@ export default function ChooseUnitsPage(): React.ReactElement {
   const draft = useMatchDraft();
   const { layout, mapRadius, turnLimit, optionalRules, seats } = draft;
   const minefields = minefieldSettingOf(draft.minefields ?? '');
+  // Nothing is sent when the host chose nothing.
+  const conditions =
+    Object.keys(draft.conditions ?? {}).length > 0
+      ? battleConditions(draft.conditions ?? {})
+      : undefined;
+  const hidden = hiddenInformationOf(
+    canHideInformation(layout) ? (draft.hiddenInformation ?? '') : '',
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState<{
     readonly slotIds: readonly string[];
     readonly title: string;
-    readonly side: 'player' | 'opponent';
+    readonly side: IMatchRosterSeatRow['side'];
   } | null>(null);
   const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>(
     {},
@@ -146,9 +168,11 @@ export default function ChooseUnitsPage(): React.ReactElement {
       const config: IMatchConfig = {
         mapRadius,
         turnLimit,
-        fogOfWar: false,
+        ...hidden,
         ...(optionalRules.length > 0 ? { optionalRules } : {}),
+        ...objectiveConfig(draft),
         ...(minefields ? { minefields } : {}),
+        ...(conditions ? { environmentalConditions: conditions } : {}),
       };
       const res = await fetch('/api/multiplayer/matches', {
         method: 'POST',
@@ -193,6 +217,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
     }
   };
 
+  const { customObjective } = objectiveConfig(draft);
   return (
     <div className="text-text-theme-primary mx-auto flex min-h-full max-w-4xl flex-col px-4 pt-4 md:min-h-0 md:py-8">
       <MatchPageHeader title="Choose Units" />
@@ -202,8 +227,14 @@ export default function ChooseUnitsPage(): React.ReactElement {
             teamSize(defaultSeats(layout)),
             `Map Radius ${mapRadius} Hexes`,
             `${turnLimit} Turns`,
+            objectiveLabel(playedObjective(draft)),
+            ...(customObjective ? [customObjective] : []),
             ...changedRuleLabels(optionalRules),
             ...(minefields ? [minefieldSummary(minefields) ?? ''] : []),
+            ...(conditions ? [describeBattleConditions(conditions)] : []),
+            ...(hidden.fogOfWar
+              ? [hiddenInformationSummary(hidden) ?? '']
+              : []),
           ]}
         />
         <div className="grid gap-4 md:grid-cols-2">
@@ -236,7 +267,7 @@ export default function ChooseUnitsPage(): React.ReactElement {
       {picking && (
         <MechPickerDialog
           title={picking.title}
-          side={picking.side}
+          side={picking.side === 'player' ? 'player' : 'opponent'}
           family={family}
           setFamily={setFamily}
           mechs={units}

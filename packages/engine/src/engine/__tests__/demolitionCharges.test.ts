@@ -10,8 +10,16 @@ import {
   GameSide,
   MovementType,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import {
+  createDamageAppliedEvent,
+  createPhaseChangedEvent,
+} from '@/utils/gameplay/gameEvents';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
+import { createTerrainChangedEvent } from '@/utils/gameplay/gameEvents/status';
+import { appendEvent } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import {
   availableUnitOrders,
   unitSystemStatus,
@@ -122,9 +130,83 @@ describe('demolition charges', () => {
     expect(state(battle).units.attacker.layingCharges).toBeUndefined();
     expect(state(battle).demolitionCharges).toHaveLength(1);
     battle.session.giveUnitOrder('attacker', 'detonate-charges');
+    const { platoon } = state(battle).units.attacker.structure;
     battle.nextWeaponPhase();
-    expect(cfOf(battle)).toBe('clear');
+    expect(cfOf(battle)).toBe('rubble');
+    // It falls on the platoon that stayed in it.
+    expect(state(battle).units.attacker.structure.platoon).toBeLessThan(
+      platoon!,
+    );
     expect(demolitionOrders(battle)).toEqual([]);
+  });
+
+  // TWGameManager.java:16850-16880, 29705-29708.
+  it('are as large as the troopers left after the fire of that phase', () => {
+    const settled = (left: number) => {
+      const battle = layFor(battleAt(500), 2);
+      battle.session.giveUnitOrder('attacker', 'set-charges');
+      const log = battle.session.getSession();
+      const { turn, phase, units } = log.currentState;
+      const men = units.attacker.structure.platoon!;
+      const shot = appendEvent(
+        log,
+        createDamageAppliedEvent({
+          gameId: log.id,
+          sequence: log.events.length,
+          turn,
+          phase,
+          unitId: 'attacker',
+          location: 'platoon',
+          damage: men - left,
+          armorRemaining: 0,
+          structureRemaining: left,
+          locationDestroyed: left === 0,
+        }),
+      );
+      return appendEvent(
+        shot,
+        createPhaseChangedEvent(
+          shot.id,
+          shot.events.length,
+          turn,
+          phase,
+          GamePhase.PhysicalAttack,
+        ),
+      ).currentState.demolitionCharges;
+    };
+    expect(settled(10)).toEqual([
+      { hex: { q, r }, side: GameSide.Player, damage: 2 * 11 },
+    ]);
+    expect(settled(0)).toEqual([]);
+  });
+
+  // TWGameManager.java:16451-16468.
+  it('are given up when the building falls', () => {
+    const log = layFor(battleAt(40), 2).session.getSession();
+    const hit = (terrain: string) =>
+      appendEvent(
+        log,
+        createTerrainChangedEvent(
+          log.id,
+          log.events.length,
+          log.currentState.turn,
+          log.currentState.phase,
+          { hex: { q, r }, terrain, reason: 'weapons_fire' },
+        ),
+      ).currentState.units.attacker.layingCharges;
+    expect(hit('clear')).toBeUndefined();
+    expect(
+      hit(
+        terrainStringFromFeatures([
+          {
+            type: TerrainType.Building,
+            level: 1,
+            buildingId: `building-${q},${r}`,
+            constructionFactor: 10,
+          },
+        ]),
+      ),
+    ).toMatchObject({ turns: 2 });
   });
 
   it('leave a battle that reads back from its saved log', () => {

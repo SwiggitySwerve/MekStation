@@ -12,6 +12,7 @@ import {
   GameEventType,
   GamePhase,
   MovementType,
+  type IDamageAppliedPayload,
   type IGameEvent,
   type IGameState,
   FiringArc,
@@ -48,6 +49,8 @@ import { hasMoved } from './unitCircumstances';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** 40 tons, lance left, chain whip right, Triple Strength Myomer. */
 const NIGHT_STALKER = 'battlemechs/6-dark-age/standard/Night Stalker NSR-K7';
+
+const PROTO = 'protomechs/Gorgon';
 
 /** Attack 6 + 6, location 5 + 5 = 10 (the left arm), grapple roll 6 + 6. */
 const ARM_HIT_AND_GRAPPLE = [6, 6, 5, 5, 6, 6];
@@ -310,6 +313,39 @@ describe('a chain whip that hits an arm', () => {
       },
     ]);
     expect(stateOf(battle).units.target.grappledUnitId).toBe(holder);
+  });
+
+  // TWGameManager.java:14663-14680: a ProtoMech by either arm or its legs.
+  it('grapples a ProtoMech by the limb it hits', () => {
+    const lash = (location: readonly [number, number]) => {
+      const battle = closeQuarters(NIGHT_STALKER, PROTO);
+      for (const id of ['target', 'attacker'])
+        hasMoved(battle.session, id, MovementType.Stationary, 0);
+      battle.session.completePhysicalAttack('target');
+      const events = whip(battle, [6, 6, ...location, 6, 6]);
+      const struck = events.find(
+        ({ type, payload }) =>
+          type === GameEventType.DamageApplied &&
+          (payload as IDamageAppliedPayload).unitId === 'target',
+      )?.payload as IDamageAppliedPayload | undefined;
+      return { battle, limb: struck?.location, grip: strikes(events)[1] };
+    };
+    const arm = lash([2, 2]);
+    expect([arm.limb, arm.grip?.chainWhipGrapple?.targetArm]).toEqual([
+      'Right Arm',
+      'right',
+    ]);
+    const { target } = stateOf(arm.battle).units;
+    expect(target.grappledUnitId).toBe('attacker');
+    expect(representedUnitMoveRefusal(target)).toBe('Held by a chain whip');
+    const legs = lash([4, 5]);
+    expect(legs.limb).toBe('Legs');
+    expect(legs.grip).toMatchObject({ hit: true });
+    expect(legs.grip?.chainWhipGrapple).not.toHaveProperty('targetArm');
+    expect(stateOf(legs.battle).units.target.grappledUnitId).toBe('attacker');
+    const torso = lash([3, 4]);
+    expect(torso.limb).toBe('Torso');
+    expect(torso.grip).toBeUndefined();
   });
 
   it('grapples in the simulator as it does in a battle', () => {

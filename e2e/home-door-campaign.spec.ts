@@ -1,0 +1,149 @@
+/**
+ * A friend on another computer at home joins a co-op campaign: the host opens
+ * the door on the campaign page, the friend enters with the code, looks at the
+ * campaign, fights its mission, and keeps their place when the door is opened
+ * again.
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+import {
+  addSecondForce,
+  hostSession,
+  HOST_PASSWORD,
+  seedIdentity,
+} from './helpers/coopMission';
+import { closeDoor, openDoor, picture } from './helpers/homeDoor';
+import {
+  createUniqueSeamCampaignWithMirroredRoster,
+  openSeamMissionLaunchBriefing,
+} from './helpers/seamCampaign';
+import { battleAdvance } from './helpers/sharedBattle';
+
+async function enter(
+  friend: Page,
+  door: { url: string; code: string },
+): Promise<void> {
+  await friend.goto(door.url);
+  await friend.getByLabel('Code').fill(door.code);
+  await friend.getByLabel('Your Name').fill('Robin');
+  await friend.getByRole('button', { name: 'Join Game' }).click();
+}
+
+test.afterEach(({ request }) => closeDoor(request));
+
+test('a friend joins the co-op campaign over the home network', async ({
+  browser,
+  request,
+}, info) => {
+  test.setTimeout(180_000);
+  const host = await (await browser.newContext()).newPage();
+  const friend = await (await browser.newContext()).newPage();
+  const refused: string[] = [];
+  friend.on('response', (response) => {
+    // The battle page also asks for these lists and does without them.
+    if (
+      response.status() === 403 &&
+      !/\/api\/(forces|pilots)$/.test(response.url())
+    )
+      refused.push(response.url());
+  });
+  try {
+    const { campaignId } = await createUniqueSeamCampaignWithMirroredRoster(
+      host,
+      { extraTemplates: 1, namePrefix: 'Home Door' },
+    );
+    await openSeamMissionLaunchBriefing(host, campaignId);
+    const launchPath = new URL(host.url()).pathname;
+    await addSecondForce(host, campaignId);
+    await seedIdentity(request, 'Mission Host', HOST_PASSWORD);
+    await hostSession(host, campaignId);
+
+    const door = await openDoor(host);
+    await enter(friend, door);
+    await friend.waitForURL(`**/gameplay/campaigns/${campaignId}`);
+    await expect(host.getByTestId('coop-players')).toContainText('Robin');
+    await expect(friend.getByTestId('coop-session-badge')).toBeVisible();
+    await expect(friend.getByTestId('home-door-control')).toHaveCount(0);
+    await picture(host, info, 'host-campaign');
+    await picture(friend, info, 'friend-campaign');
+
+    // The record goes out without the seed of the host's dice, and nothing
+    // else the host has saved is reachable.
+    const [record] = await Promise.all([
+      friend.waitForResponse(`${door.url}/api/campaigns/${campaignId}`),
+      friend.reload(),
+    ]);
+    const { body } = (await record.json()) as { body: object };
+    expect(body).toHaveProperty('rosterProjection');
+    expect(body).not.toHaveProperty('rngSeed');
+    for (const path of ['/api/campaigns', '/api/forces', '/api/pilots'])
+      expect((await friend.request.get(door.url + path)).status()).toBe(403);
+
+    await Promise.all([
+      host.goto(launchPath),
+      friend.goto(door.url + launchPath),
+    ]);
+    for (const page of [host, friend])
+      await page
+        .getByRole('button', { name: 'I Have Reviewed These Rules' })
+        .click();
+    await expect(friend.getByTestId('mission-forces')).toContainText(
+      'The Game Master',
+    );
+    await friend.getByRole('button', { name: /^deploy onto the map/i }).click();
+    await host.getByRole('button', { name: /^remain in command hq/i }).click();
+    await expect(
+      host.getByLabel('Force for Robin').locator('option:checked'),
+    ).toHaveText(/Second Lance/);
+    await picture(friend, info, 'friend-mission');
+    await host.getByTestId('coop-launch-mission').click();
+    await host.waitForURL(/\/gameplay\/encounters\//);
+
+    await friend.getByTestId('coop-join-mission').click();
+    await expect(battleAdvance(friend)).toContainText('Roll Initiative');
+    // The friend's page is loaded again in the middle of the battle.
+    await friend.reload();
+    await expect(battleAdvance(friend)).toContainText('Roll Initiative');
+    await picture(friend, info, 'friend-battle');
+    await battleAdvance(friend).click();
+
+    // Once the door closes, what the friend's open page asks is refused.
+    expect(refused).toEqual([]);
+
+    // The host closes the door and opens it again: the friend keeps their
+    // place in the battle.
+    await host.goto(`/gameplay/campaigns/${campaignId}`);
+    await host.getByRole('button', { name: 'Turn Off' }).click();
+    const again = await openDoor(host);
+    expect(again.code).not.toBe(door.code);
+    await enter(friend, again);
+    await friend.waitForURL(`**/gameplay/campaigns/${campaignId}`);
+    await friend.goto(again.url + launchPath);
+    await expect(friend.getByTestId('coop-join-mission')).toBeVisible();
+    await expect(host.getByText('Robin', { exact: false })).not.toHaveCount(0);
+
+    // A player's own MekStation keeps the campaign to read when the host is
+    // away. Here one server plays both computers.
+    const own = await host.context().newPage();
+    await own.goto('/multiplayer');
+    const join = own.getByTestId('away-games');
+    await join.getByLabel('Address').fill(again.url);
+    await join.getByLabel('Code').fill(again.code);
+    await join.getByLabel('Your Name').fill('Kim');
+    await join.getByRole('button', { name: 'Join Game' }).click();
+    const copy = join.getByRole('link', { name: 'Read the Campaign' });
+    await expect(copy).toBeVisible({ timeout: 15_000 });
+    await host.getByRole('button', { name: 'Turn Off' }).click();
+    await picture(own, info, 'own-joined', copy);
+    await copy.click();
+    await expect(own.getByRole('heading', { level: 1 })).toContainText(
+      'Home Door',
+    );
+    await expect(
+      own.getByRole('table', { name: 'Units' }).getByRole('row'),
+    ).not.toHaveCount(1);
+    await picture(own, info, 'own-campaign');
+  } finally {
+    await Promise.all([host.context().close(), friend.context().close()]);
+  }
+});
