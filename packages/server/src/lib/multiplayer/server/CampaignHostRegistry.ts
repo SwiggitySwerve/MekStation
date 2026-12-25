@@ -42,7 +42,10 @@ import type { CampaignEventStoreDurability } from './getCampaignEventStore';
 
 import { createDurableCampaignProgressionReaders } from './campaignProgressionReaders.durable';
 import { selectCampaignEventStore } from './getCampaignEventStore';
-import { getDefaultMatchStore } from './getDefaultMatchStore';
+import {
+  getDefaultMatchStore,
+  openDatabaseOfDurableMatches,
+} from './getDefaultMatchStore';
 
 const MAX_RECONCILED_BATTLE_IDS = 2048;
 
@@ -553,9 +556,11 @@ type GlobalCampaignHostRegistrySlot = typeof globalThis & {
  * separate from Next's API bundle; both graphs reach the same instance
  * through that key, so the entry the match create route registers (Next's
  * API graph) is the entry bindCampaignSyncConnection finds (the socket
- * runtime's tsx graph), as getMatchHostRegistry does for match hosts.
+ * runtime's tsx graph), as getMatchHostRegistry does for match hosts. The
+ * calling graph's database is opened, as for the match store.
  */
 export function getCampaignHostRegistry(): CampaignHostRegistry {
+  openDatabaseOfDurableMatches();
   const global = globalThis as GlobalCampaignHostRegistrySlot;
   let registry = global[CAMPAIGN_HOST_REGISTRY_SLOT_KEY];
   if (!registry) {
