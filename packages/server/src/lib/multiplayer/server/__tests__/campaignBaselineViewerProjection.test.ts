@@ -1,18 +1,8 @@
 /**
- * The legacy campaign baseline is a per-viewer projection (umbrella 12.1).
- *
- * The 11.1 scope boundary filters EVENTS, and the six-surface inventory
- * found the hole it leaves: `CampaignSyncSession.buildBaselineEvent`
- * serialized the FULL folded campaign state to every admitted viewer. A gm-scoped fact was withheld from a
- * player's live stream and then handed to them anyway, folded into the
- * baseline they hydrate from. `projectCampaignStreamForGrant` had already
- * reasoned this through for the grant arm (a stored full-state snapshot
- * REPLACES state wholesale, so a partially-scoped viewer must not receive
- * one); the legacy arm had not.
- *
- * Every row here drives the REAL host and the REAL session. The leak rows
- * were red before `buildBaselineEvent` consumed the shared per-viewer
- * projection contract.
+ * The legacy campaign baseline is a per-viewer projection: a gm-scoped fact
+ * withheld from a player's live stream must not reach them folded into the
+ * baseline `CampaignSyncSession.buildBaselineEvent` sends. Every row drives
+ * the real host and the real session.
  */
 
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';

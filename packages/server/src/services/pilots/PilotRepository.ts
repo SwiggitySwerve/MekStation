@@ -66,19 +66,11 @@ function databaseFailure(
   };
 }
 
-// =============================================================================
-// Result Types
-// =============================================================================
-
 // Re-exported from PilotRepository.types so existing consumers that import
 // these from `@/services/pilots/PilotRepository` (or via the pilots barrel
 // index) keep working unchanged.
 export { PilotErrorCode };
 export type { IPilotOperationResult };
-
-// =============================================================================
-// Repository Interface
-// =============================================================================
 
 export interface IPilotRepository {
   create(options: ICreatePilotOptions, id?: string): IPilotOperationResult;
@@ -108,10 +100,6 @@ export interface IPilotRepository {
   addXp(pilotId: string, amount: number): IPilotOperationResult;
   spendXp(pilotId: string, amount: number): IPilotOperationResult;
 }
-
-// =============================================================================
-// Repository Implementation
-// =============================================================================
 
 export class PilotRepository implements IPilotRepository {
   /**
