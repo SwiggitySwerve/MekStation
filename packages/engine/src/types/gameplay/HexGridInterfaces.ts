@@ -125,6 +125,8 @@ export interface IMovementWaterCapability {
   readonly limitedAmphibious?: boolean;
   /** Flotation hull equipment; lifts tracked/wheeled vehicle water terrain prohibition. */
   readonly flotationHull?: boolean;
+  /** A QuadVee on its tracks or wheels: it may drive under water. */
+  readonly sealedDrive?: boolean;
   /** Terrain Master: Frogman reduces represented deep-water movement cost. */
   readonly frogmanSpecialist?: boolean;
 }
@@ -296,28 +298,6 @@ export interface IUnitPosition {
 }
 
 /**
- * Movement record for a unit this turn.
- */
-export interface IMovementRecord {
-  /** Unit ID */
-  readonly unitId: string;
-  /** Starting position */
-  readonly startCoord: IHexCoordinate;
-  /** Ending position */
-  readonly endCoord: IHexCoordinate;
-  /** Starting facing */
-  readonly startFacing: Facing;
-  /** Ending facing */
-  readonly endFacing: Facing;
-  /** Type of movement */
-  readonly movementType: MovementType;
-  /** Number of hexes moved */
-  readonly hexesMoved: number;
-  /** Path taken (for display) */
-  readonly path: readonly IHexCoordinate[];
-}
-
-/**
  * Result of movement validation.
  */
 export interface IMovementValidation {
@@ -346,6 +326,13 @@ export interface IInfantryMovementTraits {
     /** Deepest water the beast enters. */
     readonly maxWaterDepth: number;
   };
+  /**
+   * A platoon that prosthetic wings can lift; a VTOL platoon flies already.
+   * `support` marks the weapons that cost it 1 MP of powered flight.
+   */
+  readonly wings?: { readonly support?: true };
+  /** Glider wings in this air: any drop is legal. Set in battle. */
+  readonly glides?: true;
 }
 
 /**
@@ -362,10 +349,14 @@ export interface IMovementCapability {
   readonly walkOnly?: true;
   /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
   readonly gravity?: number;
-  /** MP lost to thin air or extreme temperature. `getMaxMP` takes it off. */
+  /** MP lost to thin air, wind or extreme temperature. `getMaxMP` takes it off. */
   readonly conditionsMPLost?: number;
+  /** Jumping MP a platoon loses to the wind, after gravity. */
+  readonly windJumpMPLost?: number;
+  /** The unit's searchlight is on: no darkness MP but in pitch black. */
+  readonly searchlightOn?: true;
   /** The battle's air, where not standard: a partial wing lifts less. */
-  readonly atmosphere?: 'thin' | 'trace' | 'vacuum';
+  readonly atmosphere?: 'high' | 'thin' | 'trace' | 'vacuum';
   /** Walking MP */
   readonly walkMP: number;
   /**
@@ -373,6 +364,13 @@ export interface IMovementCapability {
    * spent on a step that does not lead from water to water.
    */
   readonly landMP?: number;
+  /**
+   * Ground MP of a squad or platoon whose `walkMP` is what it flies on and
+   * that may land (see `squadFlight.ts`).
+   */
+  readonly landedMP?: number;
+  /** Set while such a squad is on the ground. */
+  readonly landed?: true;
   /** Running MP (calculated: ceil(walkMP * 1.5), less 1 for hardened legs) */
   readonly runMP: number;
   /** Hardened leg armor: run and sprint MP are 1 lower, after any booster. */
@@ -430,6 +428,8 @@ export interface IMovementCapability {
   readonly runBarred?: string;
   /** Cruise MP or thrust motive and engine damage have already taken off `walkMP`. */
   readonly motiveDamageWalkMP?: number;
+  /** Walk MP a ProtoMech's criticals took off, set once they are counted. */
+  readonly protoMechWalkMPLost?: number;
   /** MP already taken off by iATM Improved Magnetic Pulse warheads. */
   readonly impPulseMP?: number;
 }

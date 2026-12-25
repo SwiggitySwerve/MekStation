@@ -166,5 +166,7 @@
   },
   "mulId": 8394,
   "role": "Brawler",
-  "source": "RG22"
+  "source": "RG22",
+  "isOmni": true,
+  "baseChassisHeatSinks": 11
 }

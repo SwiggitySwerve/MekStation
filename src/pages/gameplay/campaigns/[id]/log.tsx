@@ -22,6 +22,7 @@ import {
   displayRowsFromCampaignActivityFeed,
 } from '@/lib/campaign/activity/campaignActivityDisplay';
 import { useCampaignActivityFeed } from '@/lib/campaign/hooks/useCampaignActivityFeed';
+import { useCampaignHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
@@ -39,6 +40,7 @@ const CATEGORY_OPTIONS = [
 
 export default function CampaignActivityLogPage(): React.ReactElement {
   const shell = useCampaignPageShell('Activity Log');
+  useCampaignHostConnection(shell.campaign);
   const campaignId =
     shell.routeCampaignId ?? (typeof shell.id === 'string' ? shell.id : '');
   const feed = useCampaignActivityFeed(campaignId);

@@ -12,11 +12,15 @@ const HEAD = {
   generation: 4,
   digest: DIGEST,
 };
+const POINTS = [
+  { revision: 9, orderFirstRevision: 7, turn: 2, phase: 'movement' },
+];
 const BODY = {
   branchId: 'main-after-rewind',
   revision: 17,
   effectiveGeneration: 4,
   digest: DIGEST,
+  rewindPoints: POINTS,
 };
 const ORIGINAL_FETCH = global.fetch;
 
@@ -39,7 +43,11 @@ describe('readGmRewindHead', () => {
 
     const result = await readGmRewindHead(REQUEST);
 
-    expect(result).toStrictEqual({ kind: 'head', head: HEAD });
+    expect(result).toStrictEqual({
+      kind: 'head',
+      head: HEAD,
+      rewindPoints: POINTS,
+    });
   });
 
   it('returns no-head for a 404 no-head body', async () => {
@@ -185,7 +193,11 @@ describe('readGmRewindHead', () => {
 
     const result = await readGmRewindHead(REQUEST);
 
-    expect(result).toStrictEqual({ kind: 'head', head: HEAD });
+    expect(result).toStrictEqual({
+      kind: 'head',
+      head: HEAD,
+      rewindPoints: POINTS,
+    });
     expect(result).not.toHaveProperty('digest');
     expect(result).not.toHaveProperty('error');
     expect(result).not.toHaveProperty('head.error');
@@ -197,6 +209,7 @@ describe('readGmRewindHead', () => {
     await expect(readGmRewindHead(REQUEST)).resolves.toStrictEqual({
       kind: 'head',
       head: HEAD,
+      rewindPoints: POINTS,
     });
     const nextHead = {
       branchId: 'next-branch',
@@ -212,12 +225,14 @@ describe('readGmRewindHead', () => {
         revision: 0,
         effectiveGeneration: 5,
         digest: 'b'.repeat(64),
+        rewindPoints: [],
       }),
     } as Response);
 
     await expect(readGmRewindHead(REQUEST)).resolves.toStrictEqual({
       kind: 'head',
       head: nextHead,
+      rewindPoints: [],
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

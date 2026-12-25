@@ -1,36 +1,55 @@
 {
   "genesisSource": "fast-forward:economy-midcampaign",
-  "mintedAt": "2026-12-24T12:27:01.324Z",
-  "baseCommit": "fc4d977bc6403ad30dd904e47f35d970f8c5f343",
+  "mintedAt": "2026-12-24T21:05:24.201Z",
+  "baseCommit": "7c1357ee274738e076c5d2b1b6e707b8d6f93459",
   "invariantSummary": {
     "battles": [
       {
         "scenarioId": "scn-fast-forward-fixture-contract-3025-06-13-ff-team-force-1",
         "contractId": "fast-forward-fixture-contract",
-        "winner": "draw",
-        "endReason": "turn_limit",
+        "winner": "opponent",
+        "endReason": "destruction",
         "unitDeltas": [
           {
-            "unitId": "opponent-1-marauder-mad-3r",
+            "unitId": "opponent-1-awesome-aws-8q",
             "side": "opponent",
             "destroyed": false,
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 3,
-              "left_torso": 3,
-              "right_torso": 8,
-              "right_torso_rear": 2,
-              "center_torso_rear": 0
+              "center_torso": 5,
+              "left_torso": 10,
+              "right_torso": 5
             },
             "internalsRemaining": {
               "head": 3,
-              "center_torso": 23,
-              "left_torso": 16,
-              "right_torso": 16,
-              "center_torso_rear": 23,
-              "left_torso_rear": 16,
-              "right_torso_rear": 16
+              "center_torso": 10,
+              "left_torso": 5,
+              "right_torso": 5,
+              "center_torso_rear": 10,
+              "right_torso_rear": 5
+            }
+          },
+          {
+            "unitId": "opponent-2-powerman-sc-xi-m-loadermech-mod",
+            "side": "opponent",
+            "destroyed": false,
+            "finalStatus": "intact",
+            "armorRemaining": {
+              "head": 9,
+              "center_torso": 10,
+              "left_torso": 0,
+              "right_torso": 3,
+              "right_torso_rear": 2
+            },
+            "internalsRemaining": {
+              "head": 3,
+              "center_torso": 10,
+              "left_torso": 5,
+              "right_torso": 5,
+              "center_torso_rear": 10,
+              "right_torso_rear": 5,
+              "left_torso_rear": 5
             }
           },
           {
@@ -40,24 +59,24 @@
             "finalStatus": "intact",
             "armorRemaining": {
               "head": 4,
-              "center_torso": 27,
-              "left_torso": 16,
-              "right_torso": 6
+              "center_torso": 0,
+              "left_torso": 12,
+              "right_torso": 22
             },
             "internalsRemaining": {
               "head": 3,
-              "center_torso": 31,
+              "center_torso": 28,
               "left_torso": 21,
               "right_torso": 21,
               "left_torso_rear": 21,
-              "center_torso_rear": 31,
+              "center_torso_rear": 28,
               "right_torso_rear": 21
             }
           }
         ]
       }
     ],
-    "balanceDeltaCents": 44960000,
+    "balanceDeltaCents": 29960000,
     "transactions": [
       {
         "type": "expense",
@@ -69,35 +88,35 @@
       },
       {
         "type": "income",
-        "amountCents": 45000000
+        "amountCents": 30000000
       }
     ],
     "xpCounters": [
       {
         "unitId": "ff-roster-unit-1",
-        "xp": 4,
-        "campaignXpEarned": 4,
+        "xp": 2,
+        "campaignXpEarned": 2,
         "campaignKills": 0,
         "campaignMissions": 1
       },
       {
         "unitId": "ff-roster-unit-2",
-        "xp": 3,
-        "campaignXpEarned": 3,
+        "xp": 1,
+        "campaignXpEarned": 1,
         "campaignKills": 0,
         "campaignMissions": 0
       },
       {
         "unitId": "ff-roster-unit-3",
-        "xp": 3,
-        "campaignXpEarned": 3,
+        "xp": 1,
+        "campaignXpEarned": 1,
         "campaignKills": 0,
         "campaignMissions": 0
       },
       {
         "unitId": "ff-roster-unit-4",
-        "xp": 3,
-        "campaignXpEarned": 3,
+        "xp": 1,
+        "campaignXpEarned": 1,
         "campaignKills": 0,
         "campaignMissions": 0
       }
@@ -105,7 +124,7 @@
     "contractStatuses": [
       {
         "contractId": "fast-forward-fixture-contract",
-        "status": "Partial Success"
+        "status": "Failed"
       }
     ],
     "repairTickets": []

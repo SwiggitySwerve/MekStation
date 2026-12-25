@@ -74,10 +74,9 @@ export function suitesForDataSpecs(dataSpecs = []) {
 }
 
 // The Nightly suite set: one single-worker suite over every spec file the live
-// census contains. The census is the Chromium listing with these rows excluded
-// (they run armed in their own step); the runner passes both below to Playwright.
+// census contains. The census is the whole Chromium listing; the runner passes
+// the suite set and durations file below to the planner.
 export const NIGHTLY_SUITE_NAME = 'nightly';
-export const NIGHTLY_GREP_INVERT = '@E2E-19|@E2E-25';
 export const NIGHTLY_DURATIONS = 'config/playwright/nightly-durations.json';
 
 export function nightlySuites(tests) {
@@ -94,7 +93,7 @@ export function nightlySuites(tests) {
 
 // Playwright arguments, owned here so a runner change cannot drift from the
 // invocation the contract tests pin. PR selection names its spec files; Nightly
-// selects by the generated --test-list inside the grep-filtered census.
+// selects by the generated --test-list inside the census.
 
 // No screenshot baselines are committed, so CI compares none: a
 // toHaveScreenshot assertion runs as a page check.
@@ -104,14 +103,9 @@ export const SNAPSHOT_ARGS = ['--ignore-snapshots'];
 // A PR suite task that runs longer is killed and fails its shard.
 export const PR_TASK_TIMEOUT_MS = 600_000;
 
-// Rows that pass only with the combat-journal arm, which only Nightly's armed
-// step sets. A PR-selected gm-two-player-privacy pack must leave them out too.
-const UNARMED_ARGS = ['--grep-invert', NIGHTLY_GREP_INVERT];
-
 export const prCensusArgs = (suites) => [
   ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
   ...SNAPSHOT_ARGS,
-  ...UNARMED_ARGS,
 ];
 
 export const prTaskArgs = (suite, list) => [
@@ -121,11 +115,10 @@ export const prTaskArgs = (suite, list) => [
   `--workers=${suite.workers}`,
   ...suite.options,
   ...SNAPSHOT_ARGS,
-  ...UNARMED_ARGS,
   `--output=test-results/${suite.name}`,
 ];
 
-export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS, ...UNARMED_ARGS];
+export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS];
 
 export const nightlyTaskArgs = (suite, list) => [
   `--test-list=${list}`,
@@ -254,7 +247,7 @@ export function recordDurations(reports, sourceRunIds, suites = CI_SUITES) {
     for (const test of collectTests(report)) {
       suiteFor(test, suites);
       // A test.fail() row that fails as expected ran in full: its time is a
-      // real weight, or the planner would give it the largest one.
+      // real weight, or the planner would only guess it.
       const passed = test.results.filter(
         ({ status, retry, duration }) =>
           (status === 'passed' ||
@@ -309,7 +302,9 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
   const observed = Object.values(timing.milliseconds);
   if (!observed.length || observed.some((n) => !Number.isFinite(n) || n <= 0))
     throw new Error('Invalid E2E durations');
-  const fallback = Math.max(...observed);
+  // A new test most likely takes about as long as the others. The longest
+  // time would let a few new tests decide the whole split.
+  const fallback = observed.reduce((sum, n) => sum + n, 0) / observed.length;
   const fileCounts = new Map();
   for (const test of tests)
     fileCounts.set(test.file, (fileCounts.get(test.file) ?? 0) + 1);
@@ -342,7 +337,7 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
         ? timing.milliseconds[test.key]
         : fileWeight / fileCounts.get(test.file);
     // The census lists test.skip/test.fixme rows as skipped. They never run,
-    // so they weigh nothing instead of the largest recorded weight.
+    // so they weigh nothing instead of the average recorded weight.
     if (rawDuration === undefined && test.expectedStatus === 'skipped')
       rawDuration = 0;
     if (rawDuration === undefined) unknownKeys.push(test.key);
@@ -402,7 +397,7 @@ export function unknownWeightWarning(plan, source, limit = 20) {
   const lines = shown.map((line) => line.replaceAll('%', '%25'));
   const count = keys.length === 1 ? '1 test has' : `${keys.length} tests have`;
   const weigh = keys.length === 1 ? 'weighs' : 'weigh';
-  return `::warning title=Unknown E2E weights::${count} no weight in ${source} and ${weigh} the largest recorded one:%0A${lines.join('%0A')}`;
+  return `::warning title=Unknown E2E weights::${count} no weight in ${source} and ${weigh} the average recorded one:%0A${lines.join('%0A')}`;
 }
 
 export function assertSameTests(expected, observed) {

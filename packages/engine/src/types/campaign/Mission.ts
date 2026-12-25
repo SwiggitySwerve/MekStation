@@ -195,6 +195,16 @@ export interface IContract extends IMission {
 
   /** Weekly battles; absent on a contract signed without them. */
   readonly battles?: readonly IContractBattle[];
+
+  /** Facilities rented until the contract ends; absent when none. */
+  readonly rentedFacilities?: IRentedFacilities;
+}
+
+/** How many of each facility a contract rents (`RentedFacilitiesData.java`). */
+export interface IRentedFacilities {
+  readonly hospitalBeds?: number;
+  readonly kitchens?: number;
+  readonly holdingCells?: number;
 }
 
 // =============================================================================

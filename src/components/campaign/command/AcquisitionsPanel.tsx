@@ -20,11 +20,11 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
-import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { formatCBills } from '@/types/campaign/Money';
 
 import { NameSearch } from '../NameSearch';
+import { AcquisitionRequestRow, InventoryRow } from './AcquisitionRows';
 
 interface AcquisitionFormValues {
   readonly partName: string;
@@ -37,6 +37,8 @@ interface AcquisitionFormValues {
 interface AcquisitionsPanelProps {
   /** The parts the campaign can order. */
   readonly parts: readonly IOrderablePart[];
+  /** A part's availability this year; undefined leaves it to the player. */
+  readonly availabilityOf: (partId: string) => AvailabilityRating | undefined;
   readonly shoppingList: IShoppingList;
   readonly partsInventory: readonly IPartsInventoryItem[];
   /** Parts open repair tickets wait for that nobody has ordered. */
@@ -68,18 +70,6 @@ const availabilityOptions = Object.values(AvailabilityRating).map((value) => ({
   label: value,
 }));
 
-const STATUS_VARIANT = {
-  delivered: 'emerald',
-  failed: 'red',
-  in_transit: 'cyan',
-  pending: 'slate',
-  rolling: 'amber',
-} as const;
-
-function formatDate(value: string): string {
-  return new Date(value).toISOString().slice(0, 10);
-}
-
 /** The price of an order, and whether the campaign can pay it. */
 function OrderPrice({
   price,
@@ -102,126 +92,9 @@ function OrderPrice({
   );
 }
 
-function oddsText({ needed, who, where }: ISearchOdds): string {
-  if (needed > 12)
-    return where
-      ? 'This part cannot be found on any planet in reach.'
-      : 'This part cannot be found on this planet.';
-  const roll = `on a roll of ${Math.max(2, needed)} or more on two dice`;
-  const best = [who, where].filter(Boolean).join(' on ');
-  return best ? `Best chance: ${best}, ${roll}.` : `Found ${roll}.`;
-}
-
-function AcquisitionRequestRow({
-  onRemove,
-  refundOf,
-  request,
-  odds,
-}: {
-  readonly refundOf: (paid: number) => number;
-  readonly odds?: ISearchOdds;
-  readonly request: IAcquisitionRequest;
-  readonly onRemove: (requestId: string) => void;
-}): React.ReactElement {
-  return (
-    <CampaignRow
-      title={displayPartNames(request.partName)}
-      data-testid={`acquisition-request-${request.id}`}
-      facts={
-        <>
-          <span>Qty {request.quantity}</span>
-          <span>Availability {request.availability}</span>
-          <span>Attempts {request.attempts}</span>
-          {request.price ? (
-            <CampaignFact icon="c-bills" word="Paid">
-              {formatCBills(request.price)}
-            </CampaignFact>
-          ) : null}
-          {request.orderedDate ? (
-            <span>Ordered: {formatDate(request.orderedDate)}</span>
-          ) : null}
-          {request.deliveryDate ? (
-            <span className="text-text-theme-primary font-semibold">
-              Arrives: {formatDate(request.deliveryDate)}
-            </span>
-          ) : null}
-        </>
-      }
-      actions={
-        <>
-          <Badge
-            variant={STATUS_VARIANT[request.status] ?? 'slate'}
-            className="capitalize"
-            data-testid={`acquisition-status-${request.id}`}
-          >
-            {request.status.replace('_', ' ')}
-          </Badge>
-          {request.price && request.status !== 'delivered' ? (
-            <span
-              id={`acquisition-refund-${request.id}`}
-              className="text-text-theme-secondary text-sm"
-            >
-              Refund: {formatCBills(refundOf(request.price))}
-            </span>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            aria-describedby={
-              request.price && request.status !== 'delivered'
-                ? `acquisition-refund-${request.id}`
-                : undefined
-            }
-            onClick={() => onRemove(request.id)}
-            data-testid={`acquisition-remove-${request.id}`}
-          >
-            {request.status === 'delivered' ? 'Remove' : 'Cancel Order'}
-          </Button>
-        </>
-      }
-    >
-      {odds && request.status === 'pending' ? (
-        <p
-          className="text-text-theme-secondary mt-1 text-xs"
-          data-testid={`acquisition-roll-${request.id}`}
-        >
-          {oddsText(odds)}
-        </p>
-      ) : null}
-    </CampaignRow>
-  );
-}
-
-function InventoryRow({
-  item,
-}: {
-  readonly item: IPartsInventoryItem;
-}): React.ReactElement {
-  return (
-    <CampaignRow
-      title={displayPartNames(item.partName)}
-      data-testid={`acquisition-inventory-${item.partId}`}
-      facts={
-        <>
-          <CampaignFact icon="calendar" word="Acquired">
-            {new Date(item.acquiredAt).toISOString().slice(0, 10)}
-          </CampaignFact>
-        </>
-      }
-      actions={
-        <span
-          className="text-text-theme-primary text-sm tabular-nums"
-          data-testid={`acquisition-inventory-qty-${item.partId}`}
-        >
-          x{item.quantity}
-        </span>
-      }
-    />
-  );
-}
-
 export function AcquisitionsPanel({
   actionError,
+  availabilityOf,
   currentDate,
   funds,
   isAdvancing = false,
@@ -252,6 +125,7 @@ export function AcquisitionsPanel({
     [parts],
   );
   const part = parts.find((one) => one.partId === partId);
+  const rated = part && availabilityOf(part.partId);
 
   const units = Number(quantity);
   const formPrice =
@@ -279,8 +153,8 @@ export function AcquisitionsPanel({
       partId: part.partId,
       partName: part.partName,
       quantity: Number(quantity),
-      availability,
-      isConsumable: false,
+      availability: rated ?? availability,
+      isConsumable: part.isAmmunition === true,
     });
   };
 
@@ -320,7 +194,7 @@ export function AcquisitionsPanel({
             testId="acquisition-part-name"
           />
           <Input
-            label="Quantity"
+            label={part?.isAmmunition ? 'Rounds' : 'Quantity'}
             type="number"
             min={1}
             step={1}
@@ -331,7 +205,14 @@ export function AcquisitionsPanel({
           <Select
             label="Availability"
             options={availabilityOptions}
-            value={availability}
+            value={rated ?? availability}
+            disabled={!!rated}
+            variant="compact"
+            description={
+              rated
+                ? 'Set by the part, year and faction.'
+                : 'Not known for this part. You choose.'
+            }
             onChange={(event) =>
               setAvailability(event.target.value as AvailabilityRating)
             }
@@ -401,13 +282,24 @@ export function AcquisitionsPanel({
                       aria-label={`Order ${need.partName}`}
                       aria-describedby={price > funds ? priceId : undefined}
                       disabled={price > funds}
-                      onClick={() => onAddRequest({ ...need, availability })}
+                      onClick={() =>
+                        onAddRequest({
+                          ...need,
+                          availability:
+                            availabilityOf(need.partId) ?? availability,
+                        })
+                      }
                       data-testid={`acquisition-order-${need.partId}`}
                     >
                       Order
                     </Button>
                   }
                 >
+                  <p className="text-text-theme-secondary text-xs">
+                    {availabilityOf(need.partId)
+                      ? `Availability ${availabilityOf(need.partId)}`
+                      : `Availability ${availability}, your choice`}
+                  </p>
                   <OrderPrice price={price} funds={funds} testId={priceId} />
                 </CampaignRow>
               );

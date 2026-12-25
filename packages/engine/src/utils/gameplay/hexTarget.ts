@@ -31,6 +31,9 @@ import {
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
 
+/** What a gun is aimed at; artillery has its own rules (artillery/RULES.md). */
+export type TerrainTargetKind = Exclude<HexTargetKind, 'artillery'>;
+
 /** Terrain factor of untouched woods (Terrains.java:591-598). */
 const LIGHT_WOODS_FACTOR = 50;
 const HEAVY_WOODS_FACTOR = 90;
@@ -43,7 +46,7 @@ function isWoods(feature: ITerrainFeature): boolean {
 }
 
 /** A building that can be damaged. Fuel tanks explode and are not targets yet. */
-function isTargetableBuilding(feature: ITerrainFeature): boolean {
+export function isTargetableBuilding(feature: ITerrainFeature): boolean {
   return (
     feature.type === TerrainType.Building &&
     !isFuelTankFeature(feature) &&
@@ -59,7 +62,7 @@ function isTargetableBuilding(feature: ITerrainFeature): boolean {
 export function hexTargetKinds(
   hex: IHex | undefined,
   optionalRules: readonly string[] | undefined,
-): readonly HexTargetKind[] {
+): readonly TerrainTargetKind[] {
   if (!hex) return [];
   const features = terrainFeaturesFromString(hex.terrain);
   const building = features.some(isTargetableBuilding);
@@ -118,7 +121,7 @@ export function damagedWoodsTerrain(
 export function computeHexTargetTerrainChange(options: {
   readonly grid: IHexGrid;
   readonly hex: IHexCoordinate;
-  readonly kind: Exclude<HexTargetKind, 'ignite'>;
+  readonly kind: Exclude<TerrainTargetKind, 'ignite'>;
   readonly damage: number;
   readonly attackerId: string;
 }): ITerrainChangedPayload | undefined {
@@ -151,7 +154,7 @@ export function computeHexTargetTerrainChange(options: {
  * to light it (WeaponHandler.java:1933-1939).
  */
 export function hexTargetAllShotsHit(
-  kind: HexTargetKind,
+  kind: TerrainTargetKind,
   distance: number,
   hex: IHex | undefined,
 ): boolean {
@@ -180,7 +183,7 @@ function isAdjacentBuilding(
  * target number 2, which every roll meets.
  */
 export function hexTargetToHit(input: {
-  readonly kind: HexTargetKind;
+  readonly kind: TerrainTargetKind;
   readonly hex: IHex | undefined;
   readonly attacker: IAttackerState;
   readonly rules?: RangedRules;

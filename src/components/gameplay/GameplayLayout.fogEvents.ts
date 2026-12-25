@@ -2,8 +2,10 @@ import { useMemo, useRef } from 'react';
 
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
+import { isSecretFireMission } from '@/lib/battle-session/sealedChoices';
 import {
   GameEventType,
+  type GameSide,
   type IGameEvent,
   type IGameSession,
   type IHexGrid,
@@ -62,18 +64,39 @@ export function displayMovementRejections(
 }
 
 /**
+ * The events without the other side's orders for artillery in the air. In a
+ * battle without fog the player reads the whole log, which would name the hex
+ * before the shell lands.
+ */
+export function withoutEnemyFireMissions(
+  events: readonly IGameEvent[],
+  units: IGameSession['units'],
+  viewerSide: GameSide,
+): readonly IGameEvent[] {
+  const enemy = (event: IGameEvent) =>
+    isSecretFireMission(event) &&
+    units.find(({ id }) => id === event.actorId)?.side !== viewerSide;
+  return events.some(enemy) ? events.filter((event) => !enemy(event)) : events;
+}
+
+/**
  * The event list the live battle page may show its viewer. Fog off: the
  * session's events, unchanged. Fog on: `redactEventsForViewer`, with the
  * same viewer, side owners and grid as the token projection, and movement
  * rejections that could disclose a hidden occupant shown as a safe copy.
  */
 export function useFogRedactedEvents(
-  session: Pick<IGameSession, 'id' | 'events' | 'config' | 'sideOwners'>,
+  session: Pick<
+    IGameSession,
+    'id' | 'events' | 'config' | 'sideOwners' | 'currentState'
+  >,
   viewerPlayerId: string,
   grid: IHexGrid | null,
 ): readonly IGameEvent[] {
   const checkpointRef = useRef<IFogEventCheckpoint | null>(null);
-  const fogOfWar = session.config.fogOfWar === true;
+  // The events of a battle that arrives as a view are already the viewer's.
+  const fogOfWar =
+    session.config.fogOfWar === true && !session.currentState.fogView;
   const optionalRules = session.config.optionalRules;
   const { id: gameId, events, sideOwners } = session;
   return useMemo(() => {

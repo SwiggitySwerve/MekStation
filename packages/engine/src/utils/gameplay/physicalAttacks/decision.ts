@@ -67,6 +67,7 @@ export function chooseBestPhysicalAttack(
     targetDistance: options.targetDistance,
     targetObjectType: options.targetObjectType,
     targetUnitType: options.targetUnitType,
+    targetTonnage: options.targetTonnage,
     attackerJumpMP: options.attackerJumpMP,
     attackerUsedMechanicalJumpBooster:
       options.attackerUsedMechanicalJumpBooster,
@@ -82,6 +83,8 @@ export function chooseBestPhysicalAttack(
     attackerIsGrappleAttacker: options.attackerIsGrappleAttacker,
     targetIsGrappleAttacker: options.targetIsGrappleAttacker,
     attackerChainWhipGrappled: options.attackerChainWhipGrappled,
+    attackerChainWhipArm: options.attackerChainWhipArm,
+    targetChainWhipGrappled: options.targetChainWhipGrappled,
     leftArmAesFunctional: options.leftArmAesFunctional,
     rightArmAesFunctional: options.rightArmAesFunctional,
     attackerWeightClass: options.attackerWeightClass,

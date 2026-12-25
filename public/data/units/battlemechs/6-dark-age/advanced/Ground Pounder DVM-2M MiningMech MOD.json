@@ -66,6 +66,11 @@
     {
       "id": "srm-4",
       "location": "LEFT_TORSO"
+    },
+    {
+      "id": "heavy-duty-pile-driver",
+      "location": "RIGHT_ARM",
+      "slots": [2, 3, 4, 5, 6, 7, 8, 9]
     }
   ],
   "criticalSlots": {

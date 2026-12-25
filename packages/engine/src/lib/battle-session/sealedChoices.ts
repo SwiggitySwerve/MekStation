@@ -13,7 +13,9 @@ import {
   GameSide,
   type IGameEvent,
   type IGameSession,
+  type IHexAttackDeclaredPayload,
 } from '@/types/gameplay';
+import { isIndirectOrder } from '@/utils/gameplay/artillery/indirectFire';
 
 /** Whether this audience may see the unit whose movement lock is given. */
 export type SealedLockAudience = (lock: IGameEvent) => boolean;
@@ -44,6 +46,7 @@ interface IWireEvent {
   readonly type: string;
   readonly turn: number;
   readonly sequence: number;
+  readonly phase?: unknown;
   readonly actorId?: string;
   readonly payload: unknown;
 }
@@ -56,6 +59,24 @@ export function isMatchWireSealedDeclaration(
   return (
     typeof event.type === 'string' &&
     MATCH_WIRE_SEALED_DECLARATION_TYPES.has(event.type as GameEventType)
+  );
+}
+
+/**
+ * An order for artillery that lands on a later turn. Only its side ever sees
+ * the order; the others learn the hex when the shell comes down, as MegaMek's
+ * incoming marks are for the own team (ArtilleryWeaponDistantFireHandler.java:149-180).
+ */
+export function isSecretFireMission({
+  type,
+  payload,
+}: {
+  readonly type: string;
+  readonly payload: unknown;
+}): boolean {
+  return (
+    type === GameEventType.HexAttackDeclared &&
+    isIndirectOrder(payload as IHexAttackDeclaredPayload)
   );
 }
 
@@ -109,10 +130,14 @@ export function createSealedChoiceReveal(
     canSeeFinalized?: SealedFinalizedAudience,
   ): boolean => {
     const declaration = readWireEvent(event);
-    if (declaration === null || !isMatchWireSealedDeclaration(declaration)) {
+    if (
+      declaration === null ||
+      !isMatchWireSealedDeclaration(declaration) ||
+      isSecretFireMission(declaration)
+    ) {
       return false;
     }
-    const declarationPhase = phaseForDeclaration(declaration.type);
+    const declarationPhase = phaseForDeclaration(declaration);
     if (declarationPhase === null) return false;
     // Replay consults exactly the closes that offered this order live.
     const offeredBy = closesOffering(
@@ -171,7 +196,8 @@ export function sealedDeclarationsRevealedBy(
       event.sequence < revealEvent.sequence &&
       event.turn === revealEvent.turn &&
       event.phase === finalizedPhase &&
-      isMatchWireSealedDeclaration(event),
+      isMatchWireSealedDeclaration(event) &&
+      !isSecretFireMission(event),
   );
 }
 
@@ -369,7 +395,7 @@ function finalizationKey(turn: number, phase: string): string {
   return `${turn}:${phase}`;
 }
 
-function phaseForDeclaration(type: string): GamePhase | null {
+function phaseForDeclaration({ type, phase }: IWireEvent): GamePhase | null {
   if (
     type === GameEventType.MovementDeclared ||
     type === GameEventType.MovementInterrupted
@@ -381,7 +407,10 @@ function phaseForDeclaration(type: string): GamePhase | null {
   )
     return GamePhase.WeaponAttack;
   if (type === GameEventType.PhysicalAttackDeclared) {
-    return GamePhase.PhysicalAttack;
+    // A leg or swarm attack is an order of the weapon phase.
+    return phase === GamePhase.WeaponAttack
+      ? GamePhase.WeaponAttack
+      : GamePhase.PhysicalAttack;
   }
   return null;
 }
@@ -404,6 +433,7 @@ function readWireEvent(value: unknown): IWireEvent | null {
     type,
     turn,
     sequence,
+    phase: record['phase'],
     ...(typeof actorId === 'string' ? { actorId } : {}),
     payload: record['payload'],
   };

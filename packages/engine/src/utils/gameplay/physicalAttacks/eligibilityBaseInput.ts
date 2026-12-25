@@ -3,6 +3,7 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 import type { IEligibilityContext } from './eligibilityContext';
 
 import { swarmHostId } from '../battlearmor/swarm';
+import { chainWhipInputFields } from '../chainWhipHold';
 import { paysForSpotting } from '../designatorMarkers';
 import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
@@ -15,6 +16,7 @@ import {
   physicalTargetObjectTypeForUnitType,
 } from './types';
 import {
+  hasMagneticClaws,
   isAirborneVTOLOrWiGEForPhysicalAttack,
   isVehicleCrewStunned,
 } from './unitState';
@@ -106,6 +108,7 @@ function grappleStateFields(
       context.targetIsGrappleAttacker ?? target.isGrappleAttacker,
     attackerChainWhipGrappled:
       context.attackerChainWhipGrappled ?? attacker.isChainWhipGrappled,
+    ...chainWhipInputFields(attacker, target),
   };
 }
 
@@ -195,7 +198,10 @@ export function buildEligibilityBaseInput(options: {
     attackerTargetedByDisplacementAttackerId:
       attacker.targetedByDisplacementAttackerId,
     attackerProne: attacker.prone,
+    attackerHullDown: attacker.hullDown,
     attackerStuck: attacker.isStuck,
+    attackerCarriedClub: attacker.carriedClub,
+    limbsInAttackerHex: context.limbsInAttackerHex,
     targetMovementComplete: context.targetMovementComplete,
     ...physicalAttackCircumstances(attacker, target),
     targetExists: true,
@@ -268,7 +274,8 @@ export function buildEligibilityBaseInput(options: {
     torsoMountedCockpit: context.torsoMountedCockpit,
     headSensorHits: context.headSensorHits,
     centerTorsoSensorHits: context.centerTorsoSensorHits,
-    defenderHasMagneticClaws: context.defenderHasMagneticClaws,
+    defenderHasMagneticClaws:
+      context.defenderHasMagneticClaws ?? hasMagneticClaws(target),
     pushDestinationValid: context.pushDestinationValid,
     ...pilotTraitFields(attacker, context),
     elevationDifference: context.elevationDifference,

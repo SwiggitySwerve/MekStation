@@ -189,13 +189,3 @@ export function classifySystemComponent(name: string): SystemComponentType {
 
   return 'empty';
 }
-
-/**
- * Check if a system component type is unhittable (cannot be destroyed by critical hits).
- * Structure (Endo Steel) and Armor (Ferro-Fibrous) slots are unhittable per BattleTech rules.
- */
-export function isUnhittableComponent(
-  componentType: SystemComponentType,
-): boolean {
-  return componentType === 'structure' || componentType === 'armor';
-}

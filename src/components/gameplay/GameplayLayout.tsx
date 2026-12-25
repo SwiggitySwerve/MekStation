@@ -9,6 +9,7 @@ import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { buildEventWeaponLookup } from '@/lib/battle-session/battleWeaponNames';
+import { foggedContactOf } from '@/lib/battle-session/fogView/foggedContact';
 import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 import { deriveAttackInfeasibleReasons } from '@/lib/battle-session/planning/attackFeasibility';
 import {
@@ -29,6 +30,10 @@ import {
   GameSide,
   type MovementType,
 } from '@/types/gameplay';
+import {
+  declaredAttacksForTurn,
+  declaredWeaponIdsForTurn,
+} from '@/utils/gameplay/attackLegality';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
@@ -53,7 +58,10 @@ import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
-import { useFogRedactedEvents } from './GameplayLayout.fogEvents';
+import {
+  useFogRedactedEvents,
+  withoutEnemyFireMissions,
+} from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
 import { buildPhaseAdvanceControl } from './GameplayLayout.phaseAdvance';
@@ -63,6 +71,7 @@ import {
   buildSelectedUnitModel,
   resolveSelectedMovementCapability,
   resolveSelectedStandUpImpossibleReason,
+  unitTonnages,
 } from './GameplayLayout.selection';
 import { useGameplayTacticalProjection } from './GameplayLayout.tacticalProjection';
 import {
@@ -196,11 +205,18 @@ export function GameplayLayout({
   const visibleEvents = useMemo(
     () =>
       filterEventsForMovementAnimations(
-        fogEvents,
+        withoutEnemyFireMissions(fogEvents, session.units, playerSide),
         [...activeAnimations, ...queuedAnimations],
         session.id,
       ),
-    [activeAnimations, fogEvents, queuedAnimations, session.id],
+    [
+      activeAnimations,
+      fogEvents,
+      playerSide,
+      queuedAnimations,
+      session.id,
+      session.units,
+    ],
   );
   const fogContactMemoryRef = useRef<GameplayFogContactMemory | null>(null);
   const fogContactMemory = resolveFogContactMemory(
@@ -228,10 +244,14 @@ export function GameplayLayout({
       ? null
       : selectedUnitId;
 
+  const tonnageByUnit = useMemo(
+    () => serverBattle?.tonnageByUnit ?? unitTonnages(source, units),
+    [serverBattle?.tonnageByUnit, source, units],
+  );
   const meleeOptionsFor = useCallback(
     (attackerId: string | null) =>
       buildPhysicalAttackOptionsByTargetId({
-        tonnageByUnitId: serverBattle?.tonnageByUnit,
+        tonnageByUnitId: tonnageByUnit,
         currentState,
         unitBindings: units,
         isTargetHidden: isHiddenFromViewer,
@@ -246,7 +266,7 @@ export function GameplayLayout({
       }),
     [
       source,
-      serverBattle?.tonnageByUnit,
+      tonnageByUnit,
       isHiddenFromViewer,
       combatGrid,
       config.optionalRules,
@@ -264,10 +284,20 @@ export function GameplayLayout({
     () => deriveValidPhysicalTargetIds(physicalAttackOptionsByTargetId),
     [physicalAttackOptionsByTargetId],
   );
-  const firingWeapons = useMemo(
-    () => liveFiringWeapons(unitWeapons, currentState.units),
-    [unitWeapons, currentState.units],
-  );
+  const firingWeapons = useMemo(() => {
+    const live = liveFiringWeapons(unitWeapons, currentState.units);
+    if (currentState.phase !== GamePhase.WeaponAttack || !actingUnitId)
+      return live;
+    // Weapons already spent on a hex are no choice for the next target.
+    const spent = declaredWeaponIdsForTurn(session, actingUnitId);
+    if (!spent.length) return live;
+    return {
+      ...live,
+      [actingUnitId]: (live[actingUnitId] ?? []).filter(
+        ({ id }) => !spent.includes(id),
+      ),
+    };
+  }, [unitWeapons, currentState, session, actingUnitId]);
   // Attack Intent Composer map bindings (attack-phase-intent-composer,
   // phase 3): while the composer owns the weapon-attack phase, the primary
   // ring binds to the composed volley's FIRST-assigned target and every
@@ -458,10 +488,12 @@ export function GameplayLayout({
   );
   const fogContactFor = useCallback(
     (unitId: string) =>
-      isHiddenFromViewer(unitId)
+      // A battle that arrives as a view says how much is known of each unit.
+      foggedContactOf(currentState, unitId) ??
+      (isHiddenFromViewer(unitId)
         ? fogContactFromToken(tokens.find((token) => token.unitId === unitId))
-        : null,
-    [isHiddenFromViewer, tokens],
+        : null),
+    [currentState, isHiddenFromViewer, tokens],
   );
   const selectedUnitModel = useMemo(
     () =>
@@ -709,12 +741,17 @@ export function GameplayLayout({
         ? computeMovementHeat(unit) +
           standUpTryHeat(
             session.events.filter(({ turn }) => turn === currentState.turn),
-            unit.id,
-          )
+            unit,
+          ) +
+          [...declaredAttacksForTurn(session, unit.id)]
+            .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
+            .reduce((sum, shot) => sum + shot.heat, 0)
         : 0,
       viewerTokens: tokens,
+      antiMekOptionsByTargetId: physicalAttackOptionsByTargetId,
     };
   }, [
+    physicalAttackOptionsByTargetId,
     actionContext.activeUnitId,
     currentState.phase,
     currentState.turn,

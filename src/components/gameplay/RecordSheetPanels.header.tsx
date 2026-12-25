@@ -6,11 +6,13 @@ import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
+import { useBattleSides } from './battleSidesContext';
 import {
   SHEET_DAMAGE_CHIP,
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
+import { EXTRA_SIDE_LOOKS, isExtraSide, sideName } from './sideLook';
 
 // Kebab-slug form used to detect when a designation/chassis field is just
 // the unit name again in slug or verbatim form (re-audit VD-08: the rail
@@ -116,25 +118,35 @@ export function RecordSheetHeader({
   );
 }
 
+/** Badge, wash and dot classes; a third side or later follows its own hue. */
+function sideBadgeClasses(side: GameSide): readonly [string, string] {
+  if (isExtraSide(side))
+    return [
+      `${EXTRA_SIDE_LOOKS[side].varClass} border-(--side-color)/40 bg-(--side-color)/10 text-(--side-color)`,
+      'bg-(--side-color)',
+    ];
+  return side === GameSide.Player
+    ? [
+        'border-tactical-allied/40 bg-tactical-allied/10 text-tactical-allied',
+        'bg-tactical-allied',
+      ]
+    : [
+        'border-tactical-opposing/40 bg-tactical-opposing/10 text-tactical-opposing',
+        'bg-tactical-opposing',
+      ];
+}
+
 function SideBadge({ side }: { readonly side: GameSide }): React.ReactElement {
-  const isPlayer = side === GameSide.Player;
+  const sides = useBattleSides();
+  const [badge, dot] = sideBadgeClasses(side);
   return (
     <span
-      className={`flex items-center gap-1 rounded-full border px-2 py-px text-[10px] font-semibold tracking-wider uppercase ${
-        isPlayer
-          ? 'border-tactical-allied/40 bg-tactical-allied/10 text-tactical-allied'
-          : 'border-tactical-opposing/40 bg-tactical-opposing/10 text-tactical-opposing'
-      }`}
+      className={`flex items-center gap-1 rounded-full border px-2 py-px text-[10px] font-semibold tracking-wider uppercase ${badge}`}
       data-testid="record-sheet-side-badge"
-      data-side={isPlayer ? 'player' : 'opponent'}
+      data-side={side}
     >
-      <span
-        aria-hidden="true"
-        className={`h-1.5 w-1.5 rounded-full ${
-          isPlayer ? 'bg-tactical-allied' : 'bg-tactical-opposing'
-        }`}
-      />
-      {isPlayer ? 'Player' : 'Opponent'}
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+      {sideName(side, sides)}
     </span>
   );
 }

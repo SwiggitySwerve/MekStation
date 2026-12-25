@@ -113,11 +113,25 @@ function strengthenedWeaponDamage(
   );
 }
 
-/** A standing Mek's torso and arms are under water only from depth 2. */
-function upperBodyWet(input: IPhysicalAttackInput): boolean {
+/**
+ * Whether the attacker's arms or legs are under water: in any depth its legs,
+ * and all of it when prone; a standing Mek's arms only from depth 2
+ * (TWGameManager.java:8871-8912).
+ */
+function limbWet(input: IPhysicalAttackInput, limb: 'arm' | 'leg'): boolean {
   const depth =
     input.attackerWaterDepth ?? input.terrainContext?.attackerWaterDepth;
-  return depth === undefined ? input.isUnderwater === true : depth > 1;
+  if (depth === undefined) return input.isUnderwater === true;
+  return depth > (limb === 'leg' || input.attackerProne ? 0 : 1);
+}
+
+/** A wet fist or foot does half, rounded up (PunchAttackAction.java:426-429). */
+function wetBlow(
+  input: IPhysicalAttackInput,
+  damage: number,
+  limb: 'arm' | 'leg',
+): number {
+  return limbWet(input, limb) ? Math.ceil(damage / 2) : damage;
 }
 
 /**
@@ -130,7 +144,7 @@ function finishedWeaponDamage(
   input: IPhysicalAttackInput,
   damage: number,
 ): number {
-  const wet = applyUnderwaterModifier(damage, upperBodyWet(input));
+  const wet = applyUnderwaterModifier(damage, limbWet(input, 'arm'));
   return againstPlatoon(input, wet) + physicalDamageBonus(input);
 }
 
@@ -265,10 +279,7 @@ export function calculatePunchDamage(input: IPhysicalAttackInput): number {
   if (selectedArmActuatorDown(input, ActuatorType.LOWER_ARM)) multiplier /= 2;
   const damage = Math.floor(base * multiplier) + punchDamageBonus(input);
 
-  return againstPlatoon(
-    input,
-    applyUnderwaterModifier(damage, input.isUnderwater ?? false),
-  );
+  return againstPlatoon(input, wetBlow(input, damage, 'arm'));
 }
 
 export function calculateKickDamage(input: IPhysicalAttackInput): number {
@@ -284,10 +295,7 @@ export function calculateKickDamage(input: IPhysicalAttackInput): number {
     damage = Math.round(damage * 1.5);
   }
   damage += physicalDamageBonus(input);
-  return againstPlatoon(
-    input,
-    applyUnderwaterModifier(damage, input.isUnderwater ?? false),
-  );
+  return againstPlatoon(input, wetBlow(input, damage, 'leg'));
 }
 
 /** A punch that does its full damage to infantry too (BrushOffAttackAction.java). */
@@ -322,7 +330,7 @@ export function calculateChargeDamageToTarget(
 
 // TWRulesPhysical.java:262-266,291.
 function chargeWaterFactor(input: IPhysicalAttackInput): number {
-  return upperBodyWet(input) ? 0.5 : 1;
+  return limbWet(input, 'arm') ? 0.5 : 1;
 }
 
 export function calculateChargeDamageToAttacker(
@@ -372,6 +380,14 @@ export function calculateDFADamageToAttacker(
   return hasReinforcedLegs(input.unitQuirks ?? [])
     ? Math.floor(damage / 2)
     : damage;
+}
+
+/**
+ * A tree, girder or limb club does a fifth of the tonnage, strengthened as a
+ * hand weapon is (ClubAttackAction.java:148-218).
+ */
+export function calculateClubDamage(input: IPhysicalAttackInput): number {
+  return strengthenedWeaponDamage(input, Math.floor(input.attackerTonnage / 5));
 }
 
 export function calculateHatchetDamage(input: IPhysicalAttackInput): number {

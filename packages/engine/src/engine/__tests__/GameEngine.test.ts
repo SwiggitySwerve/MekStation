@@ -7,7 +7,7 @@ import type {
 
 import { expectNoMekStacking } from '@/__tests__/helpers/mekMovementAssertions';
 import { replaceInteractiveState } from '@/__tests__/helpers/sessionState';
-import { Faction } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import {
   calculateGameOutcome,
   calculateCombatStats,
@@ -261,6 +261,8 @@ function getGameEndedPayload(session: {
   if (!ended) throw new Error('Expected GameEnded event');
   return ended.payload as IGameEndedPayload;
 }
+
+beforeAll(loadFactionForces);
 
 describe('GameEngine', () => {
   describe('constructor', () => {
@@ -642,7 +644,7 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? 'c3b45285fd121f960091f79889feda12263fafd933843191ab0f3df253f86f8c'
+            ? 'b02f2c5dfc8e30111683d756fd742bfb70fb554c8f1a6653307bda840a511c3a'
             : '27fc5acfda825ab36407bf1a7553175225ce64c3412313166f7cbb67de017db6',
         );
         const actual = {
@@ -669,20 +671,24 @@ describe('GameEngine', () => {
         // 'Mech does not punch and fires only with both arms, and the computer aims
         // at the weakest location of an immobile 'Mech.
         // Both again: each try to stand up adds one heat (TWRulesHeat.java:52).
+        // Seed 42 again: no punch at a prone 'Mech on the same level
+        // (PunchAttackAction.java:171-183).
+        // Seed 42 again: a kick at a prone 'Mech lands anywhere on it
+        // (KickAttackAction.java:338-350).
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
-              declarations: 56,
+              declarations: 48,
               events:
-                'aee88d24a9a0e95e9dc52bcfb940d9d136c9e4775879cc7c2d0bf0639da3e33d',
+                '1ac50443215d25c83cf8a09045d95a19893b32756b5722544d2d4e0551577e44',
               outcome: {
-                winner: 'draw',
-                reason: 'turn_limit',
-                turns: 20,
+                winner: 'opponent',
+                reason: 'destruction',
+                turns: 18,
               },
               units:
-                '83673b1ee7844741af8dcc7c5c9efb6dac9938f57bdc428ef9ed1da6316e8276',
+                'b5d7620e13eaab6d6a9b641f9e847bcb1bbea56f4e9140a342048251080b8fb7',
             },
             '111': {
               seed: 111,
@@ -817,7 +823,7 @@ describe('GameEngine', () => {
         playerUnitCount: 1,
         scenarioType: ScenarioObjectiveType.Destroy,
         biome: BiomeType.Desert,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.LATE_SUCCESSION_WARS,
         difficulty: 1,
         maxModifiers: 0,

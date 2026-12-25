@@ -26,6 +26,7 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
 import { prepareSoloMissionEncounter } from './missionLaunchPage.launch';
+import { settlementRefusal } from './rosterUnitSelection';
 
 /**
  * The launch page's readiness of the battle's force for one selection of its
@@ -62,27 +63,6 @@ export async function readSettlementRoster(
       repairBay: selectRepairBay(campaign),
       selectedRosterUnitIds,
     });
-}
-
-/** Why the selection cannot be sent, or an empty string when it can. */
-export function settlementRefusal(
-  projection: IMissionReadinessProjection,
-  forceName = 'the assigned force',
-): string {
-  if (projection.canLaunch) return '';
-  if (
-    projection.selectedUnits.length === 0 &&
-    projection.blockedUnitIds.length === projection.units.length
-  )
-    return `Nobody in ${forceName} can deploy.`;
-  return projection.unresolvedBlockers
-    .map(({ subjectId, message }) => {
-      const blocked = projection.units.find(
-        ({ unit }) => unit.unitId === subjectId,
-      );
-      return blocked ? `${blocked.unit.unitName}: ${message}` : message;
-    })
-    .join(' ');
 }
 
 export type SettlementLaunch = Omit<IPreBattleLaunchOptions, 'showToast'>;

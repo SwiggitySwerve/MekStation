@@ -18,7 +18,9 @@ import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
+  IWeaponAttackData,
 } from '@/types/gameplay/GameSessionAttackEvents';
+import type { IHexAttackDeclaredPayload } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type {
   IGameSession,
   IUnitGameState,
@@ -28,8 +30,17 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import { getFrontCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
+import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
+import { isStrafing } from './aerospace/strafing';
+import { isSecondaryTarget } from './attackTargets';
 import { swarmHostId } from './battlearmor/swarm';
+import {
+  chainWhipArm,
+  chainWhipPartnerId,
+  chainWhipTargetBlockedReason,
+} from './chainWhipHold';
+import { primaryTargetLimit } from './crewSeats';
 import {
   analyzeLegacyNameOnlyWeaponEntries,
   buildEffectiveRosterForWeapon,
@@ -43,8 +54,10 @@ import {
   type IWeaponIdentityCandidate,
   type LegacyNameOnlyMatchPolicy,
 } from './criticalWeaponIdentity';
+import { demolitionBlockedReason } from './demolitionState';
 import { tagTargetBlockedReason } from './designatorMarkers';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
+import { coordToKey } from './hexMath';
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import {
   indirectWithDirectLosBlockedReason,
@@ -98,6 +111,9 @@ export type LiveWeaponLegalityUnitState = Partial<
     | 'shieldModes'
     | 'shutdown'
     | 'pilotConscious'
+    | 'grappledUnitId'
+    | 'grappleSide'
+    | 'isChainWhipGrappled'
   >
 >;
 
@@ -129,6 +145,7 @@ type LiveWeaponInoperableCause =
   | 'jammed'
   | 'capacitor_charging'
   | 'shield_raised'
+  | 'chain_whip_grapple'
   | 'no_working_guns'
   | 'linked_to_array';
 
@@ -263,6 +280,7 @@ const FAILURE_REASONS: Partial<
   linked_to_array: 'InvalidTarget',
   capacitor_charging: 'InvalidTarget',
   shield_raised: 'InvalidTarget',
+  chain_whip_grapple: 'InvalidTarget',
 };
 
 function weaponFailure(
@@ -312,6 +330,21 @@ function behindRaisedShield(
   if (!location) return false;
   const rear = isRearMountedWeapon(unit, id);
   return raisedShieldsCovering(unit, location, rear).length > 0;
+}
+
+/**
+ * In a chain whip grip no rear weapon fires, nor one in the gripped arm
+ * (ComputeToHitIsImpossible.java:285-301).
+ */
+function behindChainWhip(
+  weapon: ILiveWeaponCandidate,
+  unit: LiveWeaponLegalityUnitState,
+  id: string,
+): boolean {
+  if (chainWhipPartnerId(unit) === undefined) return false;
+  if (isRearMountedWeapon(unit, id)) return true;
+  const stored = weapon.location ?? unit.weaponLocationById?.[id];
+  return canonicalWeaponMountLocation(stored) === `${chainWhipArm(unit)}_arm`;
 }
 
 function evaluateSingleWeaponLegality(
@@ -375,6 +408,13 @@ function evaluateSingleWeaponLegality(
       'shield_raised',
       id,
       `Weapon '${id}' is behind a raised shield and cannot fire`,
+    );
+  }
+  if (behindChainWhip(weapon, unit, id)) {
+    return weaponFailure(
+      'chain_whip_grapple',
+      id,
+      `Weapon '${id}' cannot fire in a chain whip grip`,
     );
   }
   return { legal: true };
@@ -508,22 +548,44 @@ export function findDuplicateWeaponIds(weaponIds: readonly string[]): string[] {
   return [...duplicates];
 }
 
+/**
+ * What the unit has declared to shoot at this turn, in order. A hex counts as
+ * a target like a unit; its coordinates stand for the target's id.
+ */
 export function* declaredAttacksForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
-): Generator<IAttackDeclaredPayload> {
+): Generator<
+  Pick<IAttackDeclaredPayload, 'targetId' | 'weapons' | 'weaponAttacks'>
+> {
   const currentTurn = session.currentState.turn;
   for (const event of session.events) {
-    if (
-      event.turn !== currentTurn ||
-      event.type !== GameEventType.AttackDeclared
-    ) {
+    if (event.turn !== currentTurn) continue;
+    if (event.type === GameEventType.HexAttackDeclared) {
+      const shots = event.payload as IHexAttackDeclaredPayload;
+      if (shots.attackerId !== attackerId) continue;
+      const { weaponAttacks } = shots;
+      yield {
+        targetId: coordToKey(shots.hex),
+        weapons: weaponAttacks.map(({ weaponId }) => weaponId),
+        weaponAttacks,
+      };
       continue;
     }
+    if (event.type !== GameEventType.AttackDeclared) continue;
     const payload = event.payload as IAttackDeclaredPayload;
     if (payload.attackerId !== attackerId) continue;
     yield payload;
   }
+}
+
+/** Artillery that lands on a later turn is fired apart from the turn's other fire. */
+export function landsLater({
+  weaponAttacks,
+}: {
+  readonly weaponAttacks?: readonly IWeaponAttackData[];
+}): boolean {
+  return !!weaponAttacks?.some(({ landsTurn }) => landsTurn !== undefined);
 }
 
 /** Every weapon the unit has declared this turn, in order. */
@@ -577,19 +639,32 @@ export function evaluateAttackDeclaration(input: {
       input.weaponIds[0],
     );
   }
-  const blind = sensorsDestroyedReason(input.attackerUnit);
+  const blind =
+    demolitionBlockedReason(input.attackerUnit) ??
+    sensorsDestroyedReason(input.attackerUnit);
   if (blind) return invalidTargetFailure(blind, input.weaponIds[0]);
   const targetOnField = checkTargetOnField(input.targetId, input.targetUnit);
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
   }
-  const [first] = declaredAttacksForTurn(input.session, input.attackerId);
+  // Every shot of a strafing run uses the same weapons and none is secondary.
+  const strafes = isStrafing(input.attackerUnit);
   const unavailable =
+    chainWhipTargetBlockedReason(input.attackerUnit, input.targetId) ??
     nativeDamageTargetBlockedReason(input.targetUnit) ??
+    (input.targetUnit &&
+      flightAttackBlockedReason(input.attackerUnit, input.targetUnit)) ??
     stealthSecondaryTargetBlockedReason(
       input.targetUnit,
-      input.targetId,
-      first?.targetId,
+      isSecondaryTarget(
+        input.targetId,
+        strafes
+          ? []
+          : [...declaredAttacksForTurn(input.session, input.attackerId)]
+              .filter((fire) => !landsLater(fire))
+              .map(({ targetId }) => targetId),
+        primaryTargetLimit(input.attackerUnit),
+      ),
     );
   if (unavailable) return invalidTargetFailure(unavailable, input.weaponIds[0]);
   const [duplicateId] = findDuplicateWeaponIds(input.weaponIds);
@@ -599,11 +674,13 @@ export function evaluateAttackDeclaration(input: {
       duplicateId,
     );
   }
-  const [reusedId] = findAlreadyDeclaredWeaponIdsForTurn(
-    input.session,
-    input.attackerId,
-    input.weaponIds,
-  );
+  const [reusedId] = strafes
+    ? []
+    : findAlreadyDeclaredWeaponIdsForTurn(
+        input.session,
+        input.attackerId,
+        input.weaponIds,
+      );
   if (reusedId !== undefined) {
     return invalidTargetFailure(
       `Weapon '${reusedId}' has already been declared this turn`,

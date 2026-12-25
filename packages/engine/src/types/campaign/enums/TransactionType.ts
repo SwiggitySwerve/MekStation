@@ -58,6 +58,9 @@ export enum TransactionType {
 
   /** The employer's share of the price of a unit lost in battle */
   BattleLossCompensation = 'battle_loss_compensation',
+
+  /** Facilities rented for a contract */
+  Rent = 'rent',
 }
 
 /**
@@ -82,6 +85,7 @@ export function displayTransactionType(type: TransactionType): string {
     [TransactionType.PartPurchase]: 'Part Purchase',
     [TransactionType.TurnoverPayout]: 'Turnover Payout',
     [TransactionType.BattleLossCompensation]: 'Battle Loss Compensation',
+    [TransactionType.Rent]: 'Rent',
   };
   return displayNames[type] ?? type;
 }

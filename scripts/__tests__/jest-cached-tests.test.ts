@@ -12,6 +12,7 @@ type Keyed = {
   key?: string;
   unkeyable?: string;
   repoWide?: boolean;
+  domains?: string[];
   why?: string[];
   closure?: string[];
 };
@@ -312,6 +313,24 @@ describe('test result cache key', () => {
     });
     const before = keyOf(root, 'src/t.test.ts');
     expect(before.repoWide).toBe(false);
+  });
+
+  it('does not take a folder named only in a comment for a data input', () => {
+    const root = makeRepo({
+      'public/a.json': '{}',
+      'scripts/tool.ts': 'export {};\n',
+      'src/t.test.ts': [
+        "import * as fs from 'node:fs';",
+        '// Pattern taken from `scripts/tool.ts`.',
+        "test('x', () => fs.readFileSync('public/a.json'));",
+      ].join('\n'),
+    });
+    const before = keyOf(root, 'src/t.test.ts');
+    expect(before.domains).toEqual(['public/']);
+    write(root, { 'scripts/tool.ts': 'export const changed = 1;\n' });
+    expect(keyOf(root, 'src/t.test.ts').key).toBe(before.key);
+    write(root, { 'public/a.json': '{"b":1}' });
+    expect(keyOf(root, 'src/t.test.ts').key).not.toBe(before.key);
   });
 
   it('keys on the env vars the closure reads, and refuses a bare process.env', () => {

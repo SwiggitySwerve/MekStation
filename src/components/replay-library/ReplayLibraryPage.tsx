@@ -2,7 +2,7 @@
  * Replay Library page component.
  *
  * On mount, fetches `/api/replay-library` and renders one row per
- * recorded battle, newest first.
+ * recorded battle, newest first. `?replay=<id>` opens that replay.
  */
 
 import dynamic from 'next/dynamic';
@@ -24,6 +24,7 @@ import {
   SourceFilter,
   sourceTabs,
 } from '@/components/replay-library/ReplayLibraryList';
+import { useDeleteReplay } from '@/components/replay-library/useDeleteReplay';
 import {
   Button,
   EmptyState,
@@ -70,7 +71,10 @@ interface ReplayViewerController {
   readonly handleWatch: (entry: IReplayManifestEntry) => void;
 }
 
-function useReplayManifestEntries(): ReplayManifestState {
+/** The list as the server holds it, and a way to drop a deleted entry. */
+function useReplayManifestEntries(): ReplayManifestState & {
+  readonly drop: (entry: IReplayManifestEntry) => void;
+} {
   const [entries, setEntries] = useState<readonly IReplayManifestEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +111,11 @@ function useReplayManifestEntries(): ReplayManifestState {
     };
   }, []);
 
-  return { entries, loading, error };
+  const drop = useCallback((gone: IReplayManifestEntry) => {
+    setEntries((kept) => kept.filter((entry) => entry !== gone));
+  }, []);
+
+  return { entries, loading, error, drop };
 }
 
 function useReplayViewer(): ReplayViewerController {
@@ -200,8 +208,21 @@ function useReplayViewer(): ReplayViewerController {
 function ReplayLibraryPage(): React.ReactElement {
   const router = useRouter();
   const [filter, setFilter] = useState<SourceFilter>('all');
-  const { entries, loading, error } = useReplayManifestEntries();
+  const { entries, loading, error, drop } = useReplayManifestEntries();
   const { viewer, handleBackToList, handleWatch } = useReplayViewer();
+  const deletion = useDeleteReplay(drop);
+  const wanted =
+    typeof router.query.replay === 'string' ? router.query.replay : null;
+  const named = entries.find((entry) => entry.id === wanted);
+  // Open the replay the address names, once it is in the loaded list.
+  useEffect(() => {
+    if (named) handleWatch(named);
+  }, [named, handleWatch]);
+  const backToList = (): void => {
+    handleBackToList();
+    if (wanted)
+      void router.replace('/replay-library', undefined, { shallow: true });
+  };
   const filteredEntries = useMemo(() => {
     if (filter === 'all') return entries;
     return entries.filter((entry) => libraryTab(entry) === filter);
@@ -223,21 +244,24 @@ function ReplayLibraryPage(): React.ReactElement {
   }
 
   if (viewer !== null) {
-    return (
-      <ReplayViewerLayout viewer={viewer} onBackToList={handleBackToList} />
-    );
+    return <ReplayViewerLayout viewer={viewer} onBackToList={backToList} />;
   }
 
   return (
-    <ReplayLibraryListView
-      entries={entries}
-      filteredEntries={filteredEntries}
-      filter={filter}
-      onFilterChange={setFilter}
-      onStartEncounter={() => router.push('/gameplay/encounters')}
-      onStartQuickGame={() => router.push('/gameplay/quick')}
-      onWatch={handleWatch}
-    />
+    <>
+      <ReplayLibraryListView
+        entries={entries}
+        filteredEntries={filteredEntries}
+        filter={filter}
+        missing={wanted !== null && named === undefined}
+        onFilterChange={setFilter}
+        onStartEncounter={() => router.push('/gameplay/encounters')}
+        onStartQuickGame={() => router.push('/gameplay/quick')}
+        onWatch={handleWatch}
+        onDelete={deletion.ask}
+      />
+      {deletion.dialog}
+    </>
   );
 }
 
@@ -299,14 +323,19 @@ function ReplayLibraryListView({
   entries,
   filteredEntries,
   filter,
+  missing,
   onFilterChange,
   onStartEncounter,
   onStartQuickGame,
   onWatch,
+  onDelete,
 }: {
   readonly entries: readonly IReplayManifestEntry[];
   readonly filteredEntries: readonly IReplayManifestEntry[];
   readonly filter: SourceFilter;
+  /** The address names a replay the library does not have. */
+  readonly missing: boolean;
+  readonly onDelete: (entry: IReplayManifestEntry) => void;
   readonly onFilterChange: (filter: SourceFilter) => void;
   readonly onStartEncounter: () => void;
   readonly onStartQuickGame: () => void;
@@ -318,6 +347,11 @@ function ReplayLibraryListView({
       subtitle="Watch a finished battle again"
       maxWidth="wide"
     >
+      {missing && (
+        <Notice tone="warning" data-testid="replay-missing">
+          This replay is not in the library. It may have been deleted.
+        </Notice>
+      )}
       <div data-testid="source-filter">
         <Tabs
           idBase="replay-library"
@@ -341,6 +375,7 @@ function ReplayLibraryListView({
                 key={`${entry.id}-${index}`}
                 entry={entry}
                 onWatch={onWatch}
+                onDelete={onDelete}
               />
             ))}
           </ul>

@@ -94,9 +94,9 @@ it.each([
 
 it('charges refits by their own multiplier', () => {
   changeCampaignOption('acquisitionCostMultiplier', 3);
-  expect(refitPrice(live().options, 1000)).toBe(1000);
+  expect(refitPrice(live().options, 1000, 1)).toBe(1000);
   changeCampaignOption('repairCostMultiplier', 0.5);
-  expect(refitPrice(live().options, 1000)).toBe(500);
+  expect(refitPrice(live().options, 1000, 1)).toBe(500);
 });
 
 it('refuses a loan while loans are off', () => {
@@ -115,7 +115,7 @@ it('refuses a value out of range, an option that does nothing and a guest', () =
     ['scenarioXP', 1.5],
     ['turnoverCheckFrequency', 'hourly'],
     ['payForSalaries', 'yes'],
-    ['autoEject', false],
+    ['limitByYear', false],
     // Taxes only exist with salaries by role.
     ['taxRate', 5],
   ] as const)

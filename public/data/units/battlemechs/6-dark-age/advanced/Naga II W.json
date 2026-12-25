@@ -187,6 +187,8 @@
   "mulId": 9327,
   "role": "Sniper",
   "source": "RG26",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "weaponQuirks": {
     "LA:2:CLRotaryAC5": ["stable_weapon"],
     "RA:2:CLERPPC": ["stable_weapon"],

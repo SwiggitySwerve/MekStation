@@ -27,6 +27,7 @@ import {
   phaseDamageField,
   type resolveDamage as resolveDamagePipeline,
 } from './damage';
+import { mountJamRoll } from './directionalTorsoMounts';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -46,6 +47,7 @@ import {
   type firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';
 import { isSmallUnit } from './infantry/identity';
 import { isLegLocation } from './pilotingSkillRolls';
 import { criticalSlotsNow } from './weaponExplosion';
@@ -108,6 +110,7 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
   readonly previousDestroyedLocations: readonly CombatLocation[];
   readonly turn: number;
   readonly targetId: string;
+  readonly d6Roller: D6Roller;
 }): Log {
   let currentSession = input.session;
   const newlyDestroyed = newlyDestroyedLocations(
@@ -130,6 +133,13 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
+        ...(locationDamage === locationDamages[0]
+          ? mountJamRoll(
+              currentSession.currentState.units[input.targetId],
+              locationDamage,
+              input.d6Roller,
+            )
+          : {}),
       }),
     );
 
@@ -232,6 +242,24 @@ export function emitDamageCriticalEvents(input: {
     };
   };
 
+  // A limb or head the critical took off is gone, whatever armor it had left.
+  const recordLostLocation = (
+    location: CombatLocation,
+    result: ReturnType<typeof resolveCriticalHits>,
+  ): void => {
+    const target = entryAt(currentSession.currentState.units, input.targetId);
+    if (target.destroyedLocations.includes(location)) return;
+    currentSession = physicalCriticalLocationEvents({
+      gameId: currentSession.id,
+      sequence: currentSession.events.length,
+      turn: input.turn,
+      unitId: input.targetId,
+      location,
+      phase: GamePhase.WeaponAttack,
+      result,
+    }).reduce(appendEvent, currentSession);
+  };
+
   for (const locationDamage of input.damageResult.result.locationDamages) {
     if (locationDamage.structureDamage > 0 && !locationDamage.destroyed) {
       const criticalResult = resolveCriticalHits(
@@ -250,6 +278,10 @@ export function emitDamageCriticalEvents(input: {
         criticalResult.events,
         input.turn,
         input.targetId,
+      );
+      recordLostLocation(
+        locationDamage.location as CombatLocation,
+        criticalResult,
       );
       manifest = criticalResult.updatedManifest;
       targetComponentDamage = criticalResult.updatedComponentDamage;
@@ -297,6 +329,7 @@ export function emitDamageCriticalEvents(input: {
       input.turn,
       input.targetId,
     );
+    recordLostLocation(location, result);
     currentSession = appendCritInducedAmmoExplosionEvents({
       session: currentSession,
       criticalEvents: result.events,
@@ -415,8 +448,10 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
 }): Log {
   let currentSession = input.session;
   const pilotDamage = input.damageResult.result.pilotDamage;
+  const crewLeft =
+    currentSession.currentState.units[input.targetId]?.hasEjected === true;
 
-  if (pilotDamage) {
+  if (pilotDamage && !crewLeft) {
     currentSession = appendEvent(
       currentSession,
       createPilotHitEvent(
@@ -434,6 +469,7 @@ export function emitPilotAndDestructionEvents<Log extends ICombatLog>(input: {
         pilotDamage.consciousnessCheckRequired,
         pilotDamage.conscious,
         {
+          knockedOutRoles: pilotDamage.knockedOutRoles,
           edgeReroll: pilotDamage.edgeReroll,
           edgeSuperseded: pilotDamage.edgeSuperseded,
           edgeTrigger: pilotDamage.edgeTrigger,

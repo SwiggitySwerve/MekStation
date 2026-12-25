@@ -13,6 +13,8 @@ export const MECH_CREW_ROLES = Object.freeze({
   TechOfficer: 'Tech Officer',
   Commander: 'Commander',
 } as const);
+/** What a seat's occupant can do in a battle. */
+export type CrewSeatStatus = 'active' | 'unconscious' | 'dead';
 export type MechCrewRole =
   (typeof MECH_CREW_ROLES)[keyof typeof MECH_CREW_ROLES];
 

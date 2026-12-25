@@ -26,13 +26,17 @@ import {
 } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IStrafeOrder } from '@/engine/InteractiveSession.strafing';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
   AimedLocation,
   CalledShot,
 } from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
+import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
@@ -92,13 +96,15 @@ import { logger } from '@/utils/logger';
 import {
   clearAttackComposerState,
   commitComposedVolleyLogic,
-  commitHexAttackLogic,
+  commitAntiMekOrderLogic,
+  commitFireLogic,
   holdFireLogic,
 } from './useGameplayStore.attackIntent';
 import {
   clearAttackPlanLogic,
   clearPlannedMovementLogic,
   commitAttackLogic,
+  commitFlightLogic,
   commitPlannedMovementLogic,
   enterHullDownActiveUnitLogic,
   getAttackPlanFor,
@@ -201,16 +207,6 @@ interface GameplayState {
    */
   attackPlan: IAttackPlan;
   /**
-   * Per `add-what-if-to-hit-preview`: session-scoped UI toggle the
-   * weapon-picker reads to decide whether to show the "Exp. Dmg /
-   * stddev / Crit %" preview columns. Pure UI flag — flipping it
-   * never appends a `AttackDeclared` event, mutates session state,
-   * or clears the attack plan. Resets to `false` on `reset()` and
-   * does NOT persist across page reloads (intentionally
-   * session-scoped per the change's non-goals).
-   */
-  previewEnabled: boolean;
-  /**
    * Per `tactical-movement-intent-composer` (design D5): the intent-first
    * movement composition the active player is building — Posture Actions plus
    * at most one waypointed Locomotion Path — plus the mode locked in at
@@ -226,6 +222,8 @@ interface GameplayState {
    * ledger totals) are NOT stored; selectors compute them live.
    */
   attackIntent: IAttackIntentState;
+  /** The orders being drafted for an aircraft in flight; null until edited. */
+  flightOrders: IAircraftOrders | null;
 }
 
 interface GameplayActions {
@@ -317,13 +315,6 @@ interface GameplayActions {
    */
   getAttackPlan: (attackerId: string) => IAttackPlan | null;
   /**
-   * Per `add-what-if-to-hit-preview` § 8: flip the "Preview Damage"
-   * toggle. The weapon-picker subscribes to `previewEnabled` and
-   * shows the expected-damage / stddev / crit% columns when ON.
-   * NEVER calls `applyAction` or appends an event — pure UI flag.
-   */
-  setPreviewEnabled: (enabled: boolean) => void;
-  /**
    * Per `tactical-movement-intent-composer` (design D5): Movement Intent
    * Composer actions. Reducers mutate `movementIntent.items` (each edit clears
    * `lockedMode`); MP / heat / to-hit costs are supplied by the caller from
@@ -383,10 +374,24 @@ interface GameplayActions {
   commitComposedVolley: () => void;
   /** Explicit decline-to-attack: lock with no declarations, then reset. */
   holdFire: () => void;
+  /** Infantry's leg attack, swarm or letting go, in place of its volley. */
+  commitAntiMekOrder: (
+    targetId: string,
+    attackType: PhysicalAttackType,
+  ) => void;
   /** The weapons of a unit this screen may order to shoot at a hex. */
   hexAttackWeapons: (unitId: string) => readonly IWeapon[];
+  /** The unit's weight, for the strikes at a building. */
+  hexAttackTonnage: (unitId: string) => number | undefined;
   /** Declare the unit's fire at a hex. */
   commitHexAttack: (order: IHexAttackOrder) => void;
+  /** Fly a strafing run with the aircraft's energy weapons. */
+  commitStrafe: (order: IStrafeOrder) => void;
+  /** Drop an aircraft's bombs on hexes it flew over. */
+  commitBombing: (order: IBombOrder) => void;
+  setFlightOrders: (orders: IAircraftOrders | null) => void;
+  /** Fly an aircraft by `orders`; null passes, which flies it straight on. */
+  commitFlight: (unitId: string, orders: IAircraftOrders | null) => void;
 }
 
 type GameplayStore = GameplayState & GameplayActions;
@@ -423,9 +428,9 @@ const initialState: GameplayState = {
     selectedWeapons: [],
     weaponModeError: null,
   },
-  previewEnabled: false,
   movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
   attackIntent: INITIAL_ATTACK_INTENT_STATE,
+  flightOrders: null,
 };
 
 /** Discard local drafts without changing the session or selected unit. */
@@ -435,6 +440,7 @@ function clearedComposerState(
   return {
     ...clearAttackComposerState(state.ui),
     movementIntent: resetCompositionReducer(),
+    flightOrders: null,
     plannedMovement: null,
     validMovementHexes: [],
   };
@@ -669,11 +675,6 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
       attackerId,
     );
   },
-  // Pure UI flag — flipping it intentionally never touches session
-  // state, the attack plan, or the interactive session. The
-  // weapon-picker subscribes via the `previewEnabled` selector.
-  setPreviewEnabled: (enabled) => set({ previewEnabled: enabled }),
-
   // -------------------------------------------------------------------------
   // Movement Intent Composer (tactical-movement-intent-composer, design D5)
   // -------------------------------------------------------------------------
@@ -717,7 +718,8 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     set((state) => ({
       movementIntent: setBackwardReducer(state.movementIntent, backward),
     })),
-  resetComposition: () => set({ movementIntent: resetCompositionReducer() }),
+  resetComposition: () =>
+    set({ movementIntent: resetCompositionReducer(), flightOrders: null }),
   lockIn: (mode) =>
     set((state) => ({
       movementIntent: lockInReducer(state.movementIntent, mode),
@@ -761,6 +763,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         path: declaration.path,
         backward: declaration.backward,
         backwardHexes: declaration.backwardHexes,
+        stayProne: declaration.stayProne,
       },
     });
     if (commitPlannedMovementLogic(get, set, order)) {
@@ -822,9 +825,28 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),
   holdFire: () => holdFireLogic(get, set),
+  commitAntiMekOrder: (targetId, attackType) =>
+    commitAntiMekOrderLogic(get, set, targetId, attackType),
   hexAttackWeapons: (unitId) =>
     get().interactiveSession?.getUnitWeapons(unitId) ?? [],
-  commitHexAttack: (order) => commitHexAttackLogic(get, set, order),
+  hexAttackTonnage: (unitId) =>
+    get().interactiveSession?.getUnitTonnage(unitId),
+  commitHexAttack: (order) =>
+    commitFireLogic(
+      get,
+      set,
+      (battle) => battle.applyHexAttack(order),
+      order.keepsFiring,
+    ),
+  commitStrafe: (order) =>
+    commitFireLogic(get, set, (battle) => battle.strafe(order)),
+  commitBombing: (order) =>
+    commitFireLogic(get, set, (battle) => battle.bomb(order)),
+  setFlightOrders: (flightOrders) => set({ flightOrders }),
+  commitFlight: (unitId, orders) => {
+    if (commitFlightLogic(get, set, unitId, orders))
+      set({ flightOrders: null });
+  },
 });
 
 export const useGameplayStore = create<GameplayStore>(gameplayStateCreator);

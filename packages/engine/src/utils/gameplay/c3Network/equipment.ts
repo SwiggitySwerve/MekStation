@@ -78,6 +78,26 @@ export function isC3EquipmentDestroyedByCriticalManifest(
   );
 }
 
+/**
+ * Whether each of the unit's C3 master computers works, one per mount location,
+ * in equipment order. Two computers in one location count as one.
+ */
+export function c3MasterComputers(
+  unit: IGameState['units'][string],
+  manifest: CriticalSlotManifest | undefined,
+): readonly boolean[] {
+  const mounts = unit.c3Equipment?.filter((each) => each.role === 'master');
+  return Array.from(
+    new Set(mounts?.map((mount) => mount.sourceLocation)),
+    (location) =>
+      mounts!.some(
+        (mount) =>
+          mount.sourceLocation === location &&
+          !isC3EquipmentDestroyedByCriticalManifest(mount, manifest),
+      ),
+  );
+}
+
 export function hasUsableC3EquipmentForRole(
   unit: IGameState['units'][string],
   role: IC3NetworkUnit['role'],

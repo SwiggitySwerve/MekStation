@@ -9,6 +9,8 @@
 
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
+import type { DuelSide } from './GameSessionCoreTypes';
+
 /**
  * `ObjectiveCaptured` payload — a marker's `controlSide` changed to a
  * concrete side this turn.
@@ -55,5 +57,20 @@ export interface IObjectiveProgressPayload {
   /** Consecutive turns required for a Capture win. */
   readonly holdTurnsRequired: number;
   /** Turn on which the progress changed. */
+  readonly turn: number;
+}
+
+/** `VictoryProposalChanged` payload: a custom objective's open claim. */
+export interface IVictoryProposalChangedPayload {
+  /** The side that claimed, refused or took back. */
+  readonly by: DuelSide;
+  /** The winner it claims; null when no claim is open any more. */
+  readonly winner: DuelSide | 'draw' | null;
+}
+
+/** `VictoryPointsScored` payload: what one side's points paid this turn. */
+export interface IVictoryPointsScoredPayload {
+  readonly side: DuelSide;
+  readonly points: number;
   readonly turn: number;
 }

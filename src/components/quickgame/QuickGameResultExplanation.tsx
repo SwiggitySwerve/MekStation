@@ -7,6 +7,7 @@ import type {
 } from '@/types/quickgame/QuickGameInterfaces';
 
 import { Card } from '@/components/ui';
+import { quickGameScenario } from '@/lib/quick-game/quickGameScenarios';
 import { GameEventType } from '@/types/gameplay';
 
 interface ResultExplanation {
@@ -87,6 +88,10 @@ export function buildResultExplanation(
     outcome?.opponentUnitsDestroyed ??
     countDestroyed(game.opponentForce?.units ?? []);
   const casualtiesLabel = `${playerDestroyed} friendly / ${opponentDestroyed} enemy`;
+  const { label, mission } = quickGameScenario(game.scenarioConfig);
+  const decidedBy = mission
+    ? `The ${label} mission or destroyed forces decide this battle.`
+    : 'Quick Game resolves the objective by destroyed forces, withdrawals, or the turn-limit end state.';
 
   return {
     outcomeLabel,
@@ -95,7 +100,7 @@ export function buildResultExplanation(
     casualtiesLabel,
     summary: `${outcomeLabel} after ${formatTurnCount(
       turnsPlayed,
-    )}. End condition: ${endCondition}. Quick Game resolves the objective by destroyed forces, withdrawals, or the turn-limit end state.`,
+    )}. End condition: ${endCondition}. ${decidedBy}`,
   };
 }
 

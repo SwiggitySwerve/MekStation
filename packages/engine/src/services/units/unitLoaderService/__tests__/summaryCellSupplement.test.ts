@@ -131,10 +131,10 @@ it('reopens a custom Atlas with every installed heat sink and warns only about r
   }
 });
 
-it('pins the empty-summary heat sink census: 17 designs', () => {
-  expect(EMPTY_SUMMARY_SINK_DESIGNS).toHaveLength(17);
+it('pins the empty-summary heat sink census: 9 designs', () => {
+  expect(EMPTY_SUMMARY_SINK_DESIGNS).toHaveLength(9);
   expect(EMPTY_SUMMARY_SINK_DESIGNS).toContain(
-    '1-age-of-war/advanced/Jabberwocky JAW-65A EngineerMech',
+    '4-clan-invasion/advanced/Heavy Lifter HCL-1 CargoMech',
   );
 });
 

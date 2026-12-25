@@ -249,12 +249,15 @@ export class MatchSeatMembershipSource implements IMembershipSource {
       // verified principal is a lobby invitee - member with NO owned
       // forces - while the match is in lobby status and a joinable
       // human seat remains open (or they are on the durable roster).
+      // The host stays a member of their lobby without a seat: they may run
+      // the battle as game master, and the launch gives them a watching seat.
       // The moment the match starts, occupancy IS membership.
       const openHumanSeat = seats.some(
         (seat) => seat.kind === 'human' && seat.occupant === null,
       );
       const onRoster = meta.playerIds.includes(principalId);
-      if (meta.status === 'lobby' && (openHumanSeat || onRoster)) {
+      const isHost = principalId === meta.hostPlayerId;
+      if (meta.status === 'lobby' && (openHumanSeat || onRoster || isHost)) {
         const role = deriveMembershipRole(this.store, meta, principalId);
         return {
           principalId,

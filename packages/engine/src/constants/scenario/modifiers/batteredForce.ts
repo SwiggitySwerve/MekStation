@@ -1,9 +1,9 @@
 /**
- * What the "Battered Force" modifier does to a battle: each player unit that
- * can carry it starts with part of its armor gone, recorded on the unit as a
- * `CampaignCondition`. Only armor is taken, so no unit dies and no location,
- * engine, gyro or cockpit is damaged. Infantry, battle armor and ProtoMechs
- * start whole: their battle state does not read a condition.
+ * What the "Battered Force" modifier does to a battle: each player unit starts
+ * with part of its armor gone, and a platoon, which has none, with part of its
+ * troopers gone, recorded on the unit as a `CampaignCondition`. No unit dies
+ * and no location, engine, gyro or cockpit is damaged. ProtoMechs start whole:
+ * no launch fields one, and their battle state does not read a condition.
  *
  * The damage is a function of the recorded unit and battle seed, so the
  * launch writes it and `isPublicHistoryFor` recomputes it from the opening.
@@ -17,10 +17,8 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
-import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { entryAt } from '@/utils/indexed';
 
 import { DAMAGED_UNITS } from './forceModifiers';
@@ -29,6 +27,7 @@ import { DAMAGED_UNITS } from './forceModifiers';
 type BatteredUnit = Pick<
   IGameUnit,
   | 'id'
+  | 'arrivesOnTurn'
   | 'armorByLocation'
   | 'structureByLocation'
   | 'ammoConstruction'
@@ -39,27 +38,26 @@ type BatteredUnit = Pick<
 
 /**
  * The condition a battered unit starts in: between the definition's two
- * percentages of its total armor points removed, one point at a time from
- * locations picked in proportion to the armor they still have. Undefined for
- * a unit that starts whole.
+ * percentages of its total armor points (of a platoon, its troopers) removed,
+ * one at a time from locations picked in proportion to what they still have.
+ * Undefined for a unit that starts whole.
  */
 export function batteredCondition(
   unit: BatteredUnit,
   seed: number,
 ): CampaignCondition | undefined {
-  if (
-    unit.infantryInit ||
-    unit.battleArmorInit ||
-    unit.protoMechInit ||
-    unit.unitType === UnitType.INFANTRY ||
-    unit.unitType === UnitType.BATTLE_ARMOR ||
-    unit.unitType === UnitType.PROTOMECH
-  )
+  // Reinforcements come fresh.
+  if (unit.arrivesOnTurn !== undefined) return undefined;
+  if (unit.protoMechInit || unit.unitType === UnitType.PROTOMECH)
     return undefined;
+  const platoon = !!unit.infantryInit || unit.unitType === UnitType.INFANTRY;
   const ammo = ammoCapacityByBin(unit.ammoConstruction);
   const armor = { ...unit.armorByLocation };
-  const places = Object.keys(armor).sort();
-  let total = places.reduce((sum, place) => sum + entryAt(armor, place), 0);
+  const structure = { ...unit.structureByLocation };
+  // What the damage is taken from.
+  const pool = platoon ? structure : armor;
+  const places = Object.keys(pool).sort();
+  let total = places.reduce((sum, place) => sum + entryAt(pool, place), 0);
   if (!ammo || !unit.structureByLocation || total <= 0) return undefined;
 
   const { armorDamageMin, armorDamageMax } = DAMAGED_UNITS.implementation
@@ -73,16 +71,10 @@ export function batteredCondition(
     points--
   ) {
     let at = random.nextInt(total--);
-    const hit = places.find((place) => (at -= entryAt(armor, place)) < 0)!;
-    armor[hit] = entryAt(armor, hit) - 1;
+    const hit = places.find((place) => (at -= entryAt(pool, place)) < 0)!;
+    pool[hit] = entryAt(pool, hit) - 1;
   }
-  return {
-    pilotWounds: 0,
-    heat: 0,
-    armor,
-    structure: { ...unit.structureByLocation },
-    ammo,
-  };
+  return { pilotWounds: 0, heat: 0, armor, structure, ammo };
 }
 
 /**
@@ -102,6 +94,7 @@ export function withBatteredForce(
     const campaignCondition = batteredCondition(
       {
         id: unit.id,
+        arrivesOnTurn: unit.arrivesOnTurn,
         unitType: design.unitType,
         armorByLocation: design.armor,
         structureByLocation: design.structure,
@@ -118,36 +111,26 @@ export function withBatteredForce(
 /**
  * Whether the conditions an opening records are exactly the ones this modifier
  * gives its seed: every player unit that can carry damage has that damage, and
- * no other unit has any condition.
+ * no other unit has any condition. Battles recorded before platoons and squads
+ * could be damaged have all of those whole.
  */
 export function isBatteredForceOpening(
   units: readonly IGameUnit[],
   seed: number | null | undefined,
 ): boolean {
   if (seed == null) return false;
-  return units.every((unit) => {
-    const expected =
-      unit.side === GameSide.Player ? batteredCondition(unit, seed) : undefined;
-    return expected
-      ? Object.hasOwn(unit, 'campaignCondition') &&
-          toCanonicalJson(unit.campaignCondition) === toCanonicalJson(expected)
-      : !Object.hasOwn(unit, 'campaignCondition');
-  });
-}
-
-/**
- * The modifiers a force is offered: Battered Force is left out when every unit
- * of the force is infantry or battle armor, which would all start whole.
- */
-export function modifiersForForce(
-  modifiers: readonly IBattleModifier[],
-  unitReferences: readonly string[],
-): readonly IBattleModifier[] {
-  const allSmall = unitReferences.every(
-    (reference) =>
-      !!infantryKind({ unitType: parseUnitReference(reference).family }),
+  return [false, true].some((smallLeftWhole) =>
+    units.every((unit) => {
+      const small = !!(unit.infantryInit || unit.battleArmorInit);
+      const expected =
+        unit.side === GameSide.Player && !(smallLeftWhole && small)
+          ? batteredCondition(unit, seed)
+          : undefined;
+      return expected
+        ? Object.hasOwn(unit, 'campaignCondition') &&
+            toCanonicalJson(unit.campaignCondition) ===
+              toCanonicalJson(expected)
+        : !Object.hasOwn(unit, 'campaignCondition');
+    }),
   );
-  return allSmall
-    ? modifiers.filter(({ id }) => id !== DAMAGED_UNITS.id)
-    : modifiers;
 }

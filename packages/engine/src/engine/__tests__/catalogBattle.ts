@@ -9,6 +9,7 @@ import type {
   IEnvironmentalConditions,
   IGameCreatedPayload,
   IGameEvent,
+  IGameSession,
   IGameUnit,
   IHexCoordinate,
   IHexGrid,
@@ -18,7 +19,9 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import { SeededRandom } from '@/simulation/core';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { scaleMovementPoints } from '@/utils/gameplay/environmentalModifiers';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { poorVisibilityMovementCost } from '@/utils/gameplay/movement/movementStepCost';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
@@ -37,6 +40,22 @@ export function readCatalogUnit(file: string): CatalogUnitFile {
   return JSON.parse(
     readFileSync(join(UNITS, `${file}.json`), 'utf8'),
   ) as CatalogUnitFile;
+}
+
+/** The launcher's rounds are infernos. */
+export function withInfernos(file: string): CatalogUnitFile {
+  const unit = readCatalogUnit(file);
+  return {
+    ...unit,
+    criticalSlots: Object.fromEntries(
+      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
+        location,
+        slots.map((slot) =>
+          slot === 'IS Ammo SRM-6' ? 'SRM Inferno Ammo' : slot,
+        ),
+      ]),
+    ),
+  };
 }
 
 /** Every unit file of a family, without its index files. */
@@ -105,6 +124,8 @@ export interface ICatalogBattleSetting {
   readonly hills?: readonly (IHexCoordinate & { readonly level?: number })[];
   /** Hexes with water of depth 1. */
   readonly water?: readonly IHexCoordinate[];
+  /** Hexes with a one-story building of this construction factor. */
+  readonly buildings?: readonly (IHexCoordinate & { readonly cf: number })[];
   /** Pilot abilities by unit id. */
   readonly abilities?: Readonly<Record<string, readonly string[]>>;
   /** What the attacker's pilot brings, such as abilities. */
@@ -121,12 +142,26 @@ export interface ICatalogBattleSetting {
 }
 
 function gridWith(setting: ICatalogBattleSetting): IHexGrid {
-  const { woods = [], water = [], hills = [] } = setting;
+  const { woods = [], water = [], hills = [], buildings = [] } = setting;
   const grid = createMinimalGrid(20);
   const hexes = new Map(grid.hexes);
   for (const [coord, terrain] of [
     ...woods.map((at) => [at, TerrainType.HeavyWoods] as const),
     ...water.map((at) => [at, WATER] as const),
+    ...buildings.map(
+      ({ q, r, cf }) =>
+        [
+          { q, r },
+          terrainStringFromFeatures([
+            {
+              type: TerrainType.Building,
+              level: 1,
+              buildingId: `building-${q},${r}`,
+              constructionFactor: cf,
+            },
+          ]),
+        ] as const,
+    ),
   ]) {
     const key = `${coord.q},${coord.r}`;
     const hex = hexes.get(key);
@@ -139,6 +174,61 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
     hexes.set(`${q},${r}`, { ...hex, elevation: level });
   }
   return { ...grid, hexes };
+}
+
+/** The altitude at which aircraft pass in these battles. */
+const PASSING_ALTITUDE = 4;
+
+/**
+ * Show the aircraft `distance` hexes from their enemy after a flight over it,
+ * at altitude 4 or what a lost control roll left of it.
+ */
+function pose(
+  session: InteractiveSession,
+  flying: readonly IAdaptedUnit[],
+  distance: number,
+): void {
+  const held = session as unknown as { session: IGameSession };
+  const { currentState, events } = held.session;
+  const units = { ...currentState.units };
+  for (const { id } of flying) {
+    const unit = units[id];
+    const enemy = units[id === 'attacker' ? 'target' : 'attacker'];
+    if (unit.destroyed || unit.combatState?.kind !== 'aero') continue;
+    const { state } = unit.combatState;
+    const facing = id === 'attacker' ? Facing.North : Facing.South;
+    const position = {
+      q: enemy.position.q,
+      r: enemy.position.r + (id === 'attacker' ? distance : -distance),
+    };
+    units[id] = {
+      ...unit,
+      position,
+      facing,
+      combatState: {
+        kind: 'aero',
+        state: {
+          ...state,
+          altitude: Math.min(PASSING_ALTITUDE, state.altitude),
+          currentVelocity: 1,
+          nextVelocity: 1,
+          offMap: false,
+          flight: {
+            // Seen from the enemy it passes nearest at `position`.
+            path: [position, enemy.position],
+            facings: [facing, facing],
+            straightHexes: 0,
+            thrust: 0,
+            thrustInOneHex: 0,
+            descent: 0,
+          },
+        },
+      },
+    };
+  }
+  const posed = { ...currentState, units };
+  stampFoldRevision(posed, events);
+  held.session = { ...held.session, currentState: posed };
 }
 
 /** A battle in its first weapon phase, the target `distance` hexes ahead. */
@@ -193,8 +283,13 @@ export function catalogBattle(
       session.advancePhase();
     } while (session.getSession().currentState.phase !== phase);
   };
-  const nextWeaponPhase = (): void => reach(GamePhase.WeaponAttack);
   const at = (id: string) => session.getSession().currentState.units[id];
+  const flying = [attacker, target].filter(({ id }) => isInFlight(at(id)));
+  // Where aircraft pass is set by hand: this battle is about their fire.
+  const nextWeaponPhase = (): void => {
+    reach(GamePhase.WeaponAttack);
+    if (flying.length > 0) pose(session, flying, distance);
+  };
   const gap = (): number =>
     at(attacker.id).position.r - at(target.id).position.r - distance;
   const facesHome = (): boolean =>
@@ -232,7 +327,11 @@ export function catalogBattle(
       steps + turning === 0 ? MovementType.Stationary : MovementType.Walk,
     );
   };
-  for (let turn = 1; gap() !== 0 || !facesHome(); turn++) {
+  for (
+    let turn = 1;
+    flying.length === 0 && (gap() !== 0 || !facesHome());
+    turn++
+  ) {
     if (turn > 10) throw new Error(`Never came ${distance} hexes apart`);
     reach(GamePhase.Movement);
     walk(attacker, Facing.North);

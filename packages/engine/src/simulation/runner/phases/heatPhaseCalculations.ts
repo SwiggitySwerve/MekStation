@@ -46,6 +46,8 @@ export function computeWeaponHeat(
 
 /** Legacy state-only runs can signal Sprint and Evade separately from Run. */
 export function computeMovementHeat(unit: IUnitGameState): number {
+  // Flying makes no heat (Entity.java:3997-4055, MegaMek 48fcb2f64).
+  if (unit.combatState?.kind === 'aero') return 0;
   const type =
     unit.sprintedThisTurn === true ||
     unit.movementThisTurn === MovementType.Sprint

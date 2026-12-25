@@ -22,12 +22,12 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
-import {
-  resolveJumpShakeOff,
-  resolveSwarmDamage,
-} from '@/utils/gameplay/battlearmor/swarmSession';
+import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
+import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
+import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
+  checkAndQueueDamagePSRs,
   createGameSession,
   startGame,
   advancePhase,
@@ -40,20 +40,26 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
 import { getGridTerrainHeatEffect } from '@/utils/gameplay/heat';
+import { resolveIncomingArtillery } from '@/utils/gameplay/hexAttackResolution';
 import { endTurnFires } from '@/utils/gameplay/hexFire';
+import {
+  resolveSuffocation,
+  withHullBreaches,
+} from '@/utils/gameplay/hullBreach';
 import { resolveBattleSeed } from '@/utils/gameplay/identitySeed';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
+import { checkSearchlights } from '@/utils/gameplay/searchlights';
 import {
   applyChangedSessionTerrain,
   copySessionGrid,
 } from '@/utils/gameplay/sessionTerrain';
 import { resolveTurnLimitWinner } from '@/utils/gameplay/turnLimitOutcome';
-import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
@@ -70,6 +76,7 @@ import {
 } from './GameEngine.phases';
 import { InteractiveSession } from './InteractiveSession';
 import { LocalRandomRecorder } from './InteractiveSession.localRandom';
+import { physicalContextByUnit } from './InteractiveSession.resolvers';
 import {
   buildInteractiveSessionGameConfig,
   buildInteractiveSessionUnitMaps,
@@ -85,8 +92,7 @@ type GameEndedReason = IGameEndedPayload['reason'];
 function gameOutcomeWinnerToGameEndedWinner(
   winner: IGameOutcome['winner'],
 ): GameSide | 'draw' {
-  if (winner === 'draw') return 'draw';
-  return winner === 'player' ? GameSide.Player : GameSide.Opponent;
+  return ALL_GAME_SIDES.find((side) => `${side}` === winner) ?? 'draw';
 }
 
 function gameOutcomeReasonToGameEndedReason(
@@ -128,7 +134,7 @@ export class GameEngine {
   private readonly optionalRules: readonly string[];
   private readonly opening: Pick<
     IGameEngineConfig,
-    'houseRules' | 'minefields' | 'sequencedTurns'
+    'houseRules' | 'minefields' | 'mission' | 'sequencedTurns'
   >;
   private readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 
@@ -142,6 +148,7 @@ export class GameEngine {
     this.opening = {
       sequencedTurns: config.sequencedTurns,
       houseRules: config.houseRules,
+      mission: config.mission,
       minefields:
         config.minefields ??
         layMinefields(this.grid, this.seed, config.minefieldSetting),
@@ -209,6 +216,7 @@ export class GameEngine {
         playerUnits,
         opponentUnits,
         gameConfig.environmentalConditions?.temperature,
+        gameConfig.environmentalConditions?.atmosphere,
       ),
       {
         encounterMeta: linkage.encounterMeta,
@@ -230,23 +238,36 @@ export class GameEngine {
     // aggregate outcomes across runs.
     const d6Roller: D6Roller = () => this.random.nextInt(6) + 1;
     const diceRoller = diceRollerFromD6(d6Roller);
+    // Locations the last step holed, in air too thin to breathe.
+    const breached = (next: IGameSession): IGameSession =>
+      withHullBreaches(next, session.events.length, d6Roller);
 
     for (let turn = 0; turn < autoResolveTurnLimit; turn++) {
       session = rollInitiative(session, undefined, d6Roller);
       session = advancePhase(session);
       session = rollSessionStuckRecovery(session, grid, d6Roller);
 
-      session = runMovementPhase(
-        session,
-        grid,
-        botPlayer,
-        weaponsByUnit,
-        movementByUnit,
-        gunneryByUnit,
-        d6Roller,
+      session = breached(
+        runMovementPhase(
+          session,
+          grid,
+          botPlayer,
+          weaponsByUnit,
+          movementByUnit,
+          gunneryByUnit,
+          d6Roller,
+        ),
       );
-      session = resolveJumpShakeOff(session, { d6Roller, grid });
+      session = breached(
+        resolveSwarmsAfterMovement(session, { d6Roller, grid }),
+      );
+      session = searchForMines(session, d6Roller);
       session = burnUnitsInFire(session, d6Roller, grid);
+      // Artillery of earlier turns comes down before anyone fires.
+      const shelled = resolveIncomingArtillery(session, () => diceRoller, grid);
+      if (shelled !== session)
+        session = breached(checkAndQueueDamagePSRs(shelled));
+      session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
@@ -257,28 +278,43 @@ export class GameEngine {
         gunneryByUnit,
         grid,
         this.optionalRules,
+        { pilotingByUnit, tonnageByUnit },
       );
-      session = resolveWeaponPhaseAttacks(
-        session,
-        diceRoller,
-        weaponsByUnit,
-        grid,
+      const declared = session;
+      session = breached(
+        resolveWeaponPhaseAttacks(session, {
+          diceRoller,
+          d6Roller,
+          weaponRosters: weaponsByUnit,
+          physicalContexts: () =>
+            physicalContextByUnit(
+              declared,
+              tonnageByUnit,
+              pilotingByUnit,
+              grid,
+              weaponsByUnit,
+            ),
+          grid,
+        }),
       );
-      session = resolveSwarmDamage(session, d6Roller, grid);
+      session = checkSearchlights(session, diceRoller);
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
-      session = runPhysicalAttackPhase({
-        session,
-        botPlayer,
-        weaponsByUnit,
-        gunneryByUnit,
-        pilotingByUnit,
-        tonnageByUnit,
-        d6Roller,
-        grid,
-        movementByUnit,
-      });
+      session = breached(
+        runPhysicalAttackPhase({
+          session,
+          botPlayer,
+          weaponsByUnit,
+          gunneryByUnit,
+          pilotingByUnit,
+          tonnageByUnit,
+          d6Roller,
+          grid,
+          movementByUnit,
+        }),
+      );
+      session = checkSearchlights(session, diceRoller);
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.
       session = resolveHeatPhase(session, diceRoller, {
@@ -298,17 +334,26 @@ export class GameEngine {
         maxTechCriticalLocationRoller:
           createLocationIndexRollerFromD6(d6Roller),
       });
+      session = breached(session);
       session = advancePhase(session);
       // End phase: drain the PSR queue with the seeded dice, as the
       // interactive session does, before the game-over check and before the
       // next turn boundary would clear any PSR left unresolved.
-      session = resolvePendingPSRs(session, diceRoller, grid);
-      session = rollSessionControlRolls(session, d6Roller);
+      session = breached(resolvePendingPSRs(session, diceRoller, grid));
+      session = rollSessionControlRolls(session, d6Roller, grid);
       session = rollSessionPilotWakeUps(session, d6Roller);
+      session = resolveSuffocation(session, d6Roller);
+      session = checkSearchlights(session, diceRoller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
-      const burned = endTurnFires(session, d6Roller, grid);
+      // A building that burned down falls on whoever is in it.
+      const burned = collapseBuildings(
+        endTurnFires(session, d6Roller, grid),
+        session.events.length,
+        d6Roller,
+        grid,
+      );
       applyChangedSessionTerrain(grid, session, burned);
-      session = burned;
+      session = breached(burned);
 
       if (isGameEnded(session.currentState, gameConfig)) {
         return this.endSessionFromOutcome(session, gameConfig);
@@ -378,20 +423,7 @@ export class GameEngine {
   }
 
   private determineWinnerFromState(state: IGameState): GameSide | 'draw' {
-    const remainsInForce = (u: IGameState['units'][string]): boolean =>
-      getUnitOperability(u).onField;
-
-    const playerAlive = Object.values(state.units).some(
-      (u) => u.side === GameSide.Player && remainsInForce(u),
-    );
-    const opponentAlive = Object.values(state.units).some(
-      (u) => u.side === GameSide.Opponent && remainsInForce(u),
-    );
-
-    if (!playerAlive && !opponentAlive) return 'draw';
-    if (!opponentAlive) return GameSide.Player;
-    if (!playerAlive) return GameSide.Opponent;
-    return resolveTurnLimitWinner(state);
+    return lastSideStanding(state) ?? resolveTurnLimitWinner(state);
   }
 
   private endSessionFromOutcome(

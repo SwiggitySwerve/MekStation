@@ -43,7 +43,9 @@ import type {
 } from '../dayPipeline';
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
+import { contractUnderOptions } from '../contracts/contractTerms';
 import { DayPhase } from '../dayPipeline';
+import { employerKeepsClanSalvage } from '../salvage/clanSalvageClause';
 import {
   computeSalvage,
   summarizeAllocation,
@@ -158,7 +160,7 @@ function processOutcome(
           events: [],
         };
       }
-      contract = mission;
+      contract = contractUnderOptions(campaign.options, mission);
     }
   }
 
@@ -166,6 +168,9 @@ function processOutcome(
   try {
     allocation = computeSalvage(outcome, contract, {
       priceOptions: campaign.options,
+      campaign,
+      clanSalvageClause:
+        !!contract && employerKeepsClanSalvage(campaign, contract),
       ...designs,
     });
   } catch (err) {

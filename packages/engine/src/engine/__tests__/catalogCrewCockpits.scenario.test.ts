@@ -29,14 +29,18 @@ function thinHead(name: string): CatalogUnitFile {
 }
 
 /** One Atlas Medium Laser to the head, scoring one critical on a cockpit slot. */
-function hitCockpit(name: string): ICatalogBattle {
+function hitCockpit(name: string, seats: 1 | 2): ICatalogBattle {
   const battle = catalogBattle(ATLAS, 2, thinHead(name));
-  // Attack 4+4, location 6+6, two rolls for the pilot's wound. Each single die
-  // after that is the first of a rolled pair: critical roll 4+4, then slot dice
-  // 1 and 3 (the first cockpit slot).
+  // Attack 4+4, location 6+6, two rolls for the wound of each seat. Each
+  // single die after that is the first of a rolled pair: critical roll 4+4, then
+  // slot dice 1 and 3 (the first cockpit slot).
   battle.fire(
     ['atlas-as7-d-medium-laser-1'],
-    [4, 4, 6, 6, 3, 3, 3, 3, 4, 1, 4, 1, 1, 1, 3, 1],
+    [
+      ...[4, 4, 6, 6],
+      ...Array<number>(4 * seats).fill(3),
+      ...[4, 1, 4, 1, 1, 1, 3, 1],
+    ],
   );
   return battle;
 }
@@ -54,17 +58,18 @@ describe('A catalog BattleMech with a two-seat cockpit', () => {
   it('survives the first cockpit critical and loses the command console', () => {
     const name = 'BattleMaster BLR-1Gc';
     const before = initiative(catalogBattle(ATLAS, 2, thinHead(name)));
-    const battle = hitCockpit(name);
+    const battle = hitCockpit(name, 2);
 
     // Its console's +2 over its Command Mech quirk's +1, then only the quirk.
     expect(before).toBe(2);
-    expect(target(battle).componentDamage?.cockpitHit).toBe(true);
+    // The slot that was hit kills its own seat (TWGameManager.java:20991-21027).
+    expect(target(battle).crewSeats).toEqual(['dead', 'active']);
     expect(target(battle).destroyed).toBe(false);
     expect(initiative(battle)).toBe(1);
   });
 
   it('is destroyed by a cockpit critical when the cockpit has one seat', () => {
-    expect(target(hitCockpit('BattleMaster BLR-1G')).destroyed).toBe(true);
+    expect(target(hitCockpit('BattleMaster BLR-1G', 1)).destroyed).toBe(true);
   });
 });
 

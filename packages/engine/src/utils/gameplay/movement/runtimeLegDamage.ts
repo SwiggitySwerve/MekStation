@@ -62,16 +62,13 @@ function coreWalkMPLeft(
  * halves the MP, rounded up, and two leave none (BipedMek.java:143-155,
  * TripodMek.java:182-194, TWRulesUnits.getMekMPReduction). Four legs: one lost
  * costs 1 MP, two leave 1 and three leave none, and each hip halves the rest
- * (TWRulesUnits.reduceQuadWalkMP). Every other actuator then costs 1. A QuadVee
- * on its wheels or tracks ignores actuators and loses a quarter of its MP with
- * each leg (QuadVee.getCruiseMP). What it took off is recorded, so resolving a
- * capability again changes nothing. The Core house rule counts differently
- * (`coreWalkMPLeft`).
+ * (TWRulesUnits.reduceQuadWalkMP). Every other actuator then costs 1. What it
+ * took off is recorded, so resolving a capability again changes nothing. The
+ * Core house rule counts differently (`coreWalkMPLeft`).
  */
 export function withLegDamage(
   unit: IUnitGameState,
   capability: IMovementCapability,
-  onWheelsOrTracks: boolean,
 ): IMovementCapability {
   if (capability.legDamageWalkMP !== undefined) return capability;
   const { walkMP } = capability;
@@ -79,9 +76,7 @@ export function withLegDamage(
   if (lost + hips + others === 0) return capability;
 
   let left = walkMP;
-  if (onWheelsOrTracks) {
-    left -= Math.floor((walkMP * lost) / 4);
-  } else if (unit.coreLegDamage) {
+  if (unit.coreLegDamage) {
     const four = isFourLegged(unit, capability);
     left = coreWalkMPLeft(walkMP, four, lost, hips + others);
   } else if (isFourLegged(unit, capability)) {

@@ -1,4 +1,5 @@
 import type {
+  IGameSession,
   MovementEnhancementActivationKind,
   StandUpMode,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -18,8 +19,7 @@ import {
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType as MovementTypeEnum } from '@/types/gameplay/HexGridInterfaces';
-import { hasEjectionSystem } from '@/utils/gameplay/ejection';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import {
   activateMovementEnhancement as activateMovementEnhancementAction,
   declarePhysicalAttack,
@@ -28,10 +28,12 @@ import {
   pivotVehicleTurret,
   torsoTwist as torsoTwistAction,
   type IPhysicalAttackContext,
+  type IPhysicalAttackOrderContext,
 } from '@/utils/gameplay/gameSession';
 import {
   canActInPhysicalAttack,
   lockPhysicalAttack,
+  passPhaseActivation,
 } from '@/utils/gameplay/gameSessionCore';
 import { declarePlayerWithdrawal } from '@/utils/gameplay/morale';
 import {
@@ -41,16 +43,20 @@ import {
 } from '@/utils/gameplay/movement';
 import {
   physicalAttackDeclarationsForTurn,
-  type PhysicalAttackLimb,
+  physicalAttacksSpent,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
-import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
-import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
+import {
+  isAntiMekOrder,
+  physicalAttackLimit,
+} from '@/utils/gameplay/physicalTiming';
+import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { entryAt } from '@/utils/indexed';
 
-import type { IApplyMovementInput } from './InteractiveSession.actions.movement';
+import type { IApplyMovementOrder } from './InteractiveSession.actions.movement';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
 import {
@@ -78,10 +84,7 @@ export type ApplyMovementArgs = [
   movementType: MovementType,
   path?: readonly IHexCoordinate[],
   standUpMode?: StandUpMode,
-  options?: {
-    readonly hullDownEntryAttempt?: boolean;
-    readonly goProneAttempt?: boolean;
-  } & Pick<IApplyMovementInput, 'backward' | 'backwardHexes' | 'shakeOffSwarm'>,
+  options?: IApplyMovementOrder,
 ];
 
 export type IInteractiveSessionPhysicalAttackOptions = Partial<
@@ -146,7 +149,7 @@ export function attemptInteractiveSessionStandUp(
     unit.isStuck === true ||
     unit.lockState === LockState.Locked ||
     unit.lockState === LockState.Revealed ||
-    representedUnitImmobileReason(unit) !== null
+    representedUnitMoveRefusal(unit) !== null
   ) {
     return;
   }
@@ -299,11 +302,11 @@ export function applyInteractiveSessionPhysicalAttackCommand(
   attackerId: string,
   targetId: string,
   attackType: PhysicalAttackType,
-  limb?: PhysicalAttackLimb,
+  limb?: PhysicalOrderLimb,
   options: IInteractiveSessionPhysicalAttackOptions = {},
 ): void {
   const session = context.getSession();
-  if (!canActInPhysicalAttack(session, attackerId)) return;
+  if (!canActInPhysicalAttack(session, attackerId, attackType)) return;
 
   const baseContext =
     physicalContextByInteractiveSessionUnit(context).get(attackerId);
@@ -321,7 +324,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     attacker,
     context.movementByUnit.get(attackerId),
   );
-  const attackContext: IPhysicalAttackContext = {
+  const attackContext: IPhysicalAttackOrderContext = {
     ...baseContext,
     attackerJumpMP: movement?.jumpMP,
     ...buildJumpJetAttackSessionContext({
@@ -344,18 +347,20 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     targetMovementComplete: true,
   };
 
-  const allowedPhysicalAttacks = physicalAttackLimit(
-    session.currentState,
-    attacker,
-    attackContext.pilotAbilities ?? attacker.abilities,
-  );
-  const priorDeclarations = physicalAttackDeclarationsForTurn(
-    session.events,
-    session.currentState.turn,
-    attackerId,
-  ).length;
-  if (priorDeclarations >= allowedPhysicalAttacks) {
-    context.setSession(lockPhysicalAttack(session, attackerId));
+  const allowedPhysicalAttacks = isAntiMekOrder(attackType)
+    ? 1
+    : physicalAttackLimit(
+        session.currentState,
+        attacker,
+        attackContext.pilotAbilities ?? attacker.abilities,
+      );
+  const spent = ({ events, currentState }: IGameSession) =>
+    physicalAttacksSpent(
+      physicalAttackDeclarationsForTurn(events, currentState.turn, attackerId),
+      allowedPhysicalAttacks,
+    );
+  if (spent(session)) {
+    context.setSession(passPhaseActivation(session, attackerId));
     tryFinalizeAndPublishInteractiveSession(context);
     return;
   }
@@ -367,15 +372,8 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     attackType,
     attackContext,
   );
-  const declarationCount = physicalAttackDeclarationsForTurn(
-    declared.events,
-    declared.currentState.turn,
-    attackerId,
-  ).length;
   context.setSession(
-    declarationCount >= allowedPhysicalAttacks
-      ? lockPhysicalAttack(declared, attackerId)
-      : declared,
+    spent(declared) ? passPhaseActivation(declared, attackerId) : declared,
   );
   tryFinalizeAndPublishInteractiveSession(context);
 }
@@ -417,20 +415,12 @@ export function ejectInteractiveSessionUnit(
   const session = context.getSession();
   if (session.currentState.status !== GameStatus.Active) return;
 
-  const unit = session.currentState.units[unitId];
-  if (!unit || !getUnitOperability(unit).onField || !hasEjectionSystem(unit))
-    return;
-
-  appendAndPersistInteractiveSessionEvent(
-    context,
-    createUnitEjectedEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      session.currentState.phase,
-      unitId,
-      'player_declared',
-    ),
-  );
+  const events = ejectionEvents(session, unitId, {
+    reason: 'player_declared',
+    d6Roller: d6RollerForInteractiveSessionResolvers(context),
+  });
+  if (events.length === 0) return;
+  for (const event of events)
+    appendAndPersistInteractiveSessionEvent(context, event);
   tryFinalizeAndPublishInteractiveSession(context);
 }

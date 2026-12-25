@@ -7,9 +7,8 @@ import { buildArmorData } from '../tabs/ArmorTab.logic';
 
 /** Reuse the editor's configuration dispatch; no biped fallback for other mechs. */
 export function MechLoadingDiagram(): React.ReactElement {
-  const { tonnage, configuration, armorAllocation } = useUnitStore(
-    (state) => state,
-  );
+  const { tonnage, configuration, armorAllocation, frankenStructure } =
+    useUnitStore((state) => state);
   return (
     <div
       data-mech-configuration={configuration}
@@ -20,7 +19,12 @@ export function MechLoadingDiagram(): React.ReactElement {
         configuration={configuration}
         armorDiagramMode="silhouette"
         armorDiagramVariant="clean-tech"
-        armorData={buildArmorData(tonnage, configuration, armorAllocation)}
+        armorData={buildArmorData(
+          tonnage,
+          configuration,
+          armorAllocation,
+          frankenStructure,
+        )}
         selectedLocation={null}
         unallocatedPoints={0}
         locationIssues={{}}

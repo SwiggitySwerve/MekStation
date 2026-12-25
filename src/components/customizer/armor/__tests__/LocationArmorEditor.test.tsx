@@ -9,7 +9,6 @@ describe('LocationArmorEditor', () => {
   const defaultProps = {
     location: MechLocation.HEAD,
     data: { location: MechLocation.HEAD, current: 9, maximum: 9 },
-    tonnage: 50,
     onChange: jest.fn(),
     onClose: jest.fn(),
   };

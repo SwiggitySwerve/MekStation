@@ -9,18 +9,24 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { processorAims } from '../aimedShots';
 import { isApolloGuided } from '../apolloGuidance';
 import { armDamageByWeapon } from '../armDamage';
 import { firesArmorPiercing } from '../armorPiercing';
+import { chainWhipPartnerId } from '../chainWhipHold';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
+import { hasDualCockpitGunner, hasDualCockpitPilot } from '../crewSeats';
 import { impToHitModifiers } from '../damage/improvedMagneticPulse';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
+import { empToHitModifiers } from '../empInterference';
+import { squadAltitude } from '../movement/squadFlight';
 import { proneFireModifier } from '../proneFire';
+import { protoArmCriticalsByWeapon } from '../protomech/weaponMounts';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
@@ -107,6 +113,8 @@ export function buildWeaponAttackAttackerToHitState(
       calledShotOptions.firingFacts?.turretPivotedThisTurn,
     ),
     movementType: unit.movementThisTurn,
+    ...(unit.skiddedThisTurn ? { skiddedThisTurn: true } : {}),
+    ...(chainWhipPartnerId(unit) !== undefined && { chainWhipGripped: true }),
     isAirborne: unit.combatState
       ? deriveTargetIsAirborne(unit, calledShotOptions.terrainFeatures)
       : unit.isAirborne,
@@ -114,10 +122,17 @@ export function buildWeaponAttackAttackerToHitState(
       unit.combatState?.kind === 'aero'
         ? unit.combatState.state.outOfControl
         : undefined,
+    ...(unit.combatState?.kind === 'aero' && {
+      aircraftHits: {
+        sensor: unit.combatState.state.sensorHits ?? 0,
+        fcs: unit.combatState.state.fcsHits ?? 0,
+      },
+    }),
     heat: unit.heat,
     damageModifiers: [
       ...rangedCrewHitModifiers(unit),
       ...impToHitModifiers(unit),
+      ...empToHitModifiers(unit),
     ],
     // CAMPAIGN-HOUSE-RULES.md:21 is a BattleMech ranged-only default.
     // MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:423-451 treats crew roles separately.
@@ -125,10 +140,14 @@ export function buildWeaponAttackAttackerToHitState(
       !unit.combatState && isBattleMechLikeUnitType(unit.unitType)
         ? unit.pilotWounds
         : undefined,
+    ...(hasDualCockpitGunner(unit) && { dualCockpitGunner: true }),
     sensorHits: unitSensorHits(unit),
     cockpitType: unit.cockpitType,
     hasIndustrialStructure: unit.hasIndustrialStructure,
     armDamageByWeapon: armDamageByWeapon(unit, weapon),
+    ...(unit.combatState?.kind === 'proto' && {
+      protoArmCriticalsByWeapon: protoArmCriticalsByWeapon(unit, weapon),
+    }),
     shieldToHitByWeapon: shieldToHitByWeapon(unit, weapon),
     targetingComputer:
       unit.targetingComputerEquipment === true ||
@@ -176,6 +195,19 @@ export function buildWeaponAttackAttackerToHitState(
   };
 }
 
+/**
+ * The motion type the target movement modifier reads. A squad or platoon with
+ * a recorded altitude is a VTOL one: it counts as airborne once it moves,
+ * landed or not (MegaMek 48fcb2f64, Compute.java:3049-3054).
+ */
+function targetMotionType(unit: IUnitGameState): ITargetState['motionType'] {
+  if (unit.combatState?.kind === 'vehicle')
+    return unit.combatState.state.motionType;
+  return squadAltitude(unit) === undefined
+    ? unit.motionType
+    : GroundMotionType.VTOL;
+}
+
 export function buildWeaponAttackTargetToHitState(
   unit: IUnitGameState,
   partialCover: boolean,
@@ -187,12 +219,10 @@ export function buildWeaponAttackTargetToHitState(
   return {
     unitType: unit.unitType,
     combatStateKind: unit.combatState?.kind,
-    motionType:
-      unit.combatState?.kind === 'vehicle'
-        ? unit.combatState.state.motionType
-        : unit.motionType,
+    motionType: targetMotionType(unit),
     movementType: unit.movementThisTurn,
     isAirborne: deriveTargetIsAirborne(unit, airborneContext.terrainFeatures),
+    ...(hasDualCockpitPilot(unit) && { dualCockpitPilot: true }),
     hexesMoved: unit.hexesMovedThisTurn,
     prone: unit.prone ?? false,
     // Audit B-1 (W1.1): MegaMek's Targetable immobile contract covers
@@ -200,6 +230,7 @@ export function buildWeaponAttackTargetToHitState(
     // isRepresentedTargetImmobile helper (instead of `unit.shutdown` alone)
     // so the engine commit path and the combat projection agree.
     immobile: isRepresentedTargetImmobile(unit),
+    ...(chainWhipPartnerId(unit) !== undefined && { chainWhipGripped: true }),
     partialCover,
     hullDown: unit.hullDown ?? false,
     ...(unit.isStuck && { stuck: true }),

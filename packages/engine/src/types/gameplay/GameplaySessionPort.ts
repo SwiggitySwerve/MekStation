@@ -1,6 +1,7 @@
 import type { IGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
 
 import type {
+  DuelSide,
   GameSide,
   IEncounterMeta,
   IGameCreatedPayload,
@@ -22,6 +23,8 @@ export interface IGameplaySessionPort {
   isGameOver(): boolean;
   getResult(): IGameOutcome | null;
   getMovementCapability(unitId: string): IMovementCapability | null;
+  /** The weight melee is resolved with; undefined for an unknown unit. */
+  getUnitTonnage?(unitId: string): number | undefined;
 }
 
 /**
@@ -30,6 +33,11 @@ export interface IGameplaySessionPort {
  */
 export interface IGameplaySessionIntents {
   concede(side: GameSide): void;
+  /** A custom objective's result; see `objectives/customVictory.ts`. */
+  declareResult(
+    by: GameSide | undefined,
+    winner: DuelSide | 'draw' | null,
+  ): void;
   declareWithdrawal(
     unitId: string,
     edge: 'north' | 'south' | 'east' | 'west',

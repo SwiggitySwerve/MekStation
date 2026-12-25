@@ -45,6 +45,7 @@ const INVENTORY_DAMAGE_DISCRIMINANTS = [
   'critical_hit',
   'critical_hit_resolved',
   'location_destroyed',
+  'location_breached',
   'transfer_damage',
   'component_destroyed',
 ] as const;
@@ -113,8 +114,13 @@ const MUTATIONS: Readonly<
   ],
   location_destroyed: [
     (p) => delete p['location'],
-    (p) => (p['blownOff'] = true),
+    (p) => (p['severed'] = true),
     (p) => (p['viaTransfer'] = 'cascade'),
+  ],
+  location_breached: [
+    (p) => delete p['location'],
+    (p) => (p['flooded'] = true),
+    (p) => (p['roll'] = 'eleven'),
   ],
   transfer_damage: [
     (p) => delete p['toLocation'],

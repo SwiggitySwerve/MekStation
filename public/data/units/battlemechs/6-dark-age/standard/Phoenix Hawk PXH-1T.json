@@ -70,6 +70,11 @@
     {
       "id": "srm-6",
       "location": "CENTER_TORSO"
+    },
+    {
+      "id": "sword",
+      "location": "RIGHT_ARM",
+      "slots": [6, 7, 8]
     }
   ],
   "criticalSlots": {

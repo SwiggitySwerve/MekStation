@@ -53,7 +53,12 @@ const settings = {
   ...operationSettings,
   radius: 4,
   turnLimit: 3,
-  opponentRef: 'locust-lct-1v',
+};
+
+/** The aircraft meets guns that reach its altitude. */
+const opponentRef: Record<Family, string> = {
+  vehicles: 'locust-lct-1v',
+  aerospace: 'marauder-mad-3r',
 };
 
 function catalogUnit(ref: string) {
@@ -131,6 +136,7 @@ async function playTwoMissions(
       access,
       prepareSoloOperation(access, {
         ...settings,
+        opponentRef: opponentRef[family],
         commandId,
         rosterUnitIds: ['alpha'],
         expected: desk.head,

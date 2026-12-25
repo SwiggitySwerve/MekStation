@@ -122,6 +122,9 @@ function buildAerospaceCombatState(
     nextVelocity: init.nextVelocity,
     airborneState: init.airborneState,
     dogfightWith: init.dogfightWith,
+    spheroid: init.spheroid,
+    // A campaign's bombs would have to come out of its stores.
+    bombCapacity: condition ? undefined : init.bombCapacity,
   });
   // The factory also records the repair ceilings. Keep them independent
   // of the current damage carried by the campaign.
@@ -132,6 +135,16 @@ function buildAerospaceCombatState(
     state.heat = condition.heat;
   }
   return { kind: 'aero', state };
+}
+
+/** A unit that may land starts at the altitude its opening records. */
+function atOpeningAltitude<T extends { readonly altitude?: number }>(
+  state: T,
+  { infantryAltitude }: IGameUnit,
+): T {
+  return infantryAltitude === undefined
+    ? state
+    : { ...state, altitude: infantryAltitude };
 }
 
 /**
@@ -158,8 +171,10 @@ function buildInfantryCombatState(
   // ComputeTargetToHitMods.java:337 asks for leg infantry, on foot or on a
   // beast that walks. Added only with the ability, so other battles' states
   // are as before.
+  // Powered flight takes it off its legs (ConvInfantry.java:1117-1119).
   const legMasc =
     hasSPA(unit.abilities ?? [], 'pl_masc') &&
+    !hasSPA(unit.abilities ?? [], 'pl_flight') &&
     (init.motionType === SquadMotionType.FOOT ||
       (init.motionType === SquadMotionType.BEAST &&
         unit.movementMode === 'walk'));
@@ -171,12 +186,15 @@ function buildInfantryCombatState(
     : 0;
   return {
     kind: 'platoon',
-    state: {
-      ...state,
-      ...(legMasc && { legMasc }),
-      // Added only when it counts, so other battles' states are as before.
-      ...(mountSizeToHit !== 0 && { mountSizeToHit }),
-    },
+    state: atOpeningAltitude(
+      {
+        ...state,
+        ...(legMasc && { legMasc }),
+        // Added only when it counts, so other battles' states are as before.
+        ...(mountSizeToHit !== 0 && { mountSizeToHit }),
+      },
+      unit,
+    ),
   };
 }
 
@@ -204,6 +222,10 @@ function buildProtoMechCombatState(
         init.chassisType === ProtoChassis.GLIDER
           ? (init.altitude ?? 0)
           : init.altitude,
+      torsoMounts: init.torsoMounts,
+      hasMyomerBooster: init.hasMyomerBooster,
+      hasPartialWing: init.hasPartialWing,
+      meleeSystem: init.meleeSystem,
     }),
   };
 }
@@ -241,7 +263,8 @@ function buildBattleArmorCombatState(
     fireResistant: init.fireResistant,
     motion: init.motion,
   });
-  if (!condition) return { kind: 'squad', state: whole };
+  const opened = atOpeningAltitude(whole, unit);
+  if (!condition) return { kind: 'squad', state: opened };
   const troopers = whole.troopers.map((trooper, index) => {
     const location = trooperLocation(index);
     const alive = entryAt(condition.structure, location) > 0;
@@ -251,7 +274,7 @@ function buildBattleArmorCombatState(
       armorRemaining: alive ? entryAt(condition.armor, location) : 0,
     };
   });
-  return { kind: 'squad', state: { ...whole, troopers } };
+  return { kind: 'squad', state: { ...opened, troopers } };
 }
 
 function requireInit<K extends keyof IGameUnit>(

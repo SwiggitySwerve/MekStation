@@ -38,6 +38,10 @@ export function appendBuildModifiers(
   ) {
     modifiers.push({ name: 'Modular Armor', value: 1, source: 'other' });
   }
+  // PhysicalAttackAction.java:230-232.
+  if (!push && !charge && attackType !== 'dfa' && input.attackerTripodPilot) {
+    modifiers.push({ name: 'Dedicated pilot', value: -1, source: 'other' });
+  }
   // A large support vehicle is easier to strike
   // (PhysicalAttackAction.java:275-278).
   if (!push && !charge && attackType !== 'dfa' && input.targetIsLargeSupport) {

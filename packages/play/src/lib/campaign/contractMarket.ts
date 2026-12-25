@@ -23,6 +23,7 @@ import type {
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import {
   type AtBContractType,
@@ -35,17 +36,12 @@ import { Money } from '@/types/campaign/Money';
 import {
   type IContractCrew,
   monthlyContractBase,
-  NO_CREW,
 } from './contracts/contractBase';
 import {
   calculateContractLength,
   contractLengthToDays,
 } from './contracts/contractLength';
-import {
-  contractEmployer,
-  contractSystem,
-  contractTarget,
-} from './contracts/contractLocation';
+import { contractSystem } from './contracts/contractLocation';
 import {
   ATB_BASE_PAY_PER_MONTH_BY_TYPE,
   ATB_MIN_CONTRACT_BASE_PAY,
@@ -72,6 +68,7 @@ import {
   selectAtBContractType,
   selectFollowupContractType,
 } from './contracts/contractSelection';
+import { contractEmployer, contractTarget } from './contracts/contractSides';
 import {
   contractFieldsFromTerms,
   rollContractTerms,
@@ -177,7 +174,7 @@ export function generateContracts(
   for (let i = 0; i < count; i++) {
     const type = randomContractType(random);
     const employer = contractEmployer(campaign, random());
-    const target = contractTarget(campaign, employer, random());
+    const target = contractTarget(campaign, { employer }, random());
     const system = contractSystem(
       campaign,
       { employer, target, typeName: type },
@@ -228,7 +225,7 @@ export function generateAtBContracts(
   factionStandingMod: number = 0,
   random: RandomFn = defaultRandom,
   idForOffer: (index: number) => string = generateContractId,
-  crew: IContractCrew = NO_CREW,
+  crew?: IContractCrew,
 ): IContract[] {
   const contracts: IContract[] = [];
   // Undefined keeps the monthly rate of the kind of work.
@@ -238,7 +235,11 @@ export function generateAtBContracts(
     const atbType = selectAtBContractType(random);
     const typeDef = CONTRACT_TYPE_DEFINITIONS[atbType];
     const employer = contractEmployer(campaign, random());
-    const target = contractTarget(campaign, employer, random());
+    const target = contractTarget(
+      campaign,
+      { employer, type: atbType },
+      random(),
+    );
     const system = contractSystem(
       campaign,
       { employer, target, type: atbType },
@@ -246,7 +247,11 @@ export function generateAtBContracts(
     );
 
     // Variable contract length
-    const lengthMonths = calculateContractLength(atbType, random);
+    const lengthMonths = calculateContractLength(
+      atbType,
+      random,
+      campaign.options.variableContractLength,
+    );
     const durationDays = contractLengthToDays(lengthMonths);
 
     const basePayment = (
@@ -261,6 +266,7 @@ export function generateAtBContracts(
         factionStandingMod +
         getContractNegotiationModifier(campaign, employer),
       random,
+      campaign.options.useNonNegotiableTerms,
     );
     const terms = contractFieldsFromTerms(
       withContractPayOptions(campaign.options, rolled),
@@ -391,11 +397,8 @@ export function generateFollowupContract(
 
   const employer = completedContract.employerId;
   const system = completedContract.systemId;
-  const target = randomTarget(
-    employer,
-    random,
-    employersOn(campaign.currentDate),
-  );
+  // Drawn here and used below, once the type of work says whom it can be.
+  const targetRoll = random();
   const _forceBV = calculateForceBV(campaign);
 
   // Determine contract type - different from the completed one
@@ -403,6 +406,15 @@ export function generateFollowupContract(
     completedContract,
     random,
   );
+
+  // Without the star map there is no diplomacy to ask.
+  const target = isStarMapLoaded()
+    ? contractTarget(campaign, { employer, type: atbType }, targetRoll)
+    : randomTarget(
+        employer,
+        () => targetRoll,
+        employersOn(campaign.currentDate),
+      );
 
   // Scale payment up by 10%
   const baseAmount = completedContract.paymentTerms.basePayment.amount;
@@ -414,7 +426,11 @@ export function generateFollowupContract(
   // Duration: use AtB length if applicable, otherwise legacy random
   let durationDays: number;
   if (atbType) {
-    const lengthMonths = calculateContractLength(atbType, random);
+    const lengthMonths = calculateContractLength(
+      atbType,
+      random,
+      campaign.options.variableContractLength,
+    );
     durationDays = contractLengthToDays(lengthMonths);
   } else {
     durationDays = generateRandomDuration(random);

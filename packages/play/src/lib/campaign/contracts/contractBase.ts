@@ -8,9 +8,9 @@
  * base; the market then applies standing, the pay term and the campaign's pay
  * multiplier, once each, as it does to its own base.
  *
- * MekHQ has no floor: a company with nothing priced has a base of 0. An offer
- * here must not pay nothing, so 0 comes back as undefined and the market keeps
- * its own pay by kind of work. A unit without a known price adds nothing.
+ * MekHQ has no floor, and neither has this: by payroll or unit prices a
+ * company with nothing to count has a base of 0 and is offered no pay. A unit
+ * without a known price adds nothing.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -27,13 +27,15 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { ForceRole } from '@/types/campaign/enums/ForceRole';
 import { getAllSubForces, getAllUnits } from '@/types/campaign/Force';
 
+import { unitTypeContractValue } from './unitTypeValues';
+
 /** The people a company pays; a campaign record does not hold them itself. */
 export interface IContractCrew {
   readonly entries: readonly ICampaignRosterEntry[];
   readonly pilots: ReadonlyMap<string, IPilot>;
 }
 
-export const NO_CREW: IContractCrew = { entries: [], pilots: new Map() };
+const NO_CREW: IContractCrew = { entries: [], pilots: new Map() };
 
 /** MekHQ counts standard combat formations only (Accountant.java:777-783). */
 const NOT_COMBAT: ReadonlySet<ForceRole> = new Set([
@@ -90,6 +92,11 @@ function forceValue(campaign: ICampaign, unitIds: readonly string[]): number {
       : price.cBills * unitPriceMultiplier(options, price);
     return [(value * percent) / 100];
   });
+  return totalValue(campaign, values);
+}
+
+/** The sum of unit values, the diminishing pay taken off the cheapest. */
+function totalValue({ options }: ICampaign, values: number[]): number {
   values.sort((a, b) => b - a);
   return values.reduce((total, value, index) => {
     const past = index - FULL_VALUE_UNITS + 1;
@@ -97,6 +104,18 @@ function forceValue(campaign: ICampaign, unitIds: readonly string[]): number {
     const divisor = 1 + SLOPE * past;
     return total + value * Math.max(LEAST_SHARE, 1 / (divisor * divisor));
   }, 0);
+}
+
+/**
+ * MekHQ's set values in place of prices (Accountant.java:1052-1068); selling
+ * prices halve them.
+ */
+function typeValue(campaign: ICampaign, unitIds: readonly string[]): number {
+  const total = totalValue(
+    campaign,
+    unitIds.map((unitId) => unitTypeContractValue(campaign, unitId)),
+  );
+  return campaign.options.contractPayBySaleValue ? total / 2 : total;
 }
 
 /** A month of these people's salaries (getSalaryTotal, Accountant.java:279). */
@@ -144,19 +163,22 @@ function peacetimeBase(
 }
 
 /**
- * C-bills a month the campaign's basis pays before multipliers; undefined for
- * the old rule (absent or 'work') and when the base comes to nothing.
+ * C-bills a month the campaign's basis pays before multipliers, 0 for a force
+ * worth nothing; undefined under the old rule (absent or 'work'), and for pay
+ * by payroll when the caller does not know the people. Pay by unit type takes
+ * the place of every basis.
  */
 export function monthlyContractBase(
   campaign: ICampaign,
-  crew: IContractCrew = NO_CREW,
+  crew?: IContractCrew,
 ): number | undefined {
   const basis = campaign.options.contractPayBasis ?? 'work';
+  if (campaign.options.contractPayByUnitType)
+    return typeValue(campaign, combatUnitIds(campaign));
   if (basis === 'work') return;
-  const base = campaign.options.peacetimeCosts
-    ? peacetimeBase(campaign, crew)
-    : basis === 'equipment'
-      ? forceValue(campaign, combatUnitIds(campaign))
-      : salaries(campaign, crew.entries, crew.pilots);
-  return base > 0 ? base : undefined;
+  if (campaign.options.peacetimeCosts)
+    return peacetimeBase(campaign, crew ?? NO_CREW);
+  if (basis === 'equipment')
+    return forceValue(campaign, combatUnitIds(campaign));
+  return crew && salaries(campaign, crew.entries, crew.pilots);
 }

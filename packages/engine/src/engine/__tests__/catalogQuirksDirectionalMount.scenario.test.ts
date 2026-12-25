@@ -3,13 +3,19 @@
  * same unit read without the quirk. MegaMek 48fcb2f64: Mounted.java:1752-1801,
  * TurretFacing.java:76-78, DirectionalTorsoMountRules.java:118-195.
  */
-import type { IAttackDeclaredPayload } from '@/types/gameplay';
+import type {
+  IAttackDeclaredPayload,
+  IDamageAppliedPayload,
+} from '@/types/gameplay';
 
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
+import { projectAIUnit } from '@/simulation/ai/AIUnitProjection';
+import { rollMountJam } from '@/simulation/runner/phases/mountJam';
 import {
   Facing,
   GameEventType,
   GamePhase,
+  GameSide,
   MovementType,
 } from '@/types/gameplay';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
@@ -124,5 +130,86 @@ describe('a directional torso mount', () => {
     expect(turns(battle).map((o) => o.label)).toEqual([
       'Turn Mount Rear (Center Torso)',
     ]);
+  });
+
+  it('is turned by the computer for a target behind it', () => {
+    const battle = turnedAway(unit(BARGHEST));
+    const guns = weaponsAt(battle, 'left_torso');
+    battle.session.runAITurn(GameSide.Player, battle.attacker.id);
+    const facing = battle.state().mountFacings?.[guns[0]!];
+    expect([2, 3, 4]).toContain(facing);
+    const [shot] = payloads<IAttackDeclaredPayload>(
+      battle,
+      GameEventType.AttackDeclared,
+    );
+    expect(guns).toEqual(expect.arrayContaining([...shot!.weapons]));
+    expect(shot!.weapons.length).toBeGreaterThan(0);
+  });
+
+  it('gives the computer no turn for a jammed mount or without the quirk', () => {
+    const battle = turnedAway(unit(BARGHEST));
+    const seen = (state: ReturnType<typeof battle.state>) =>
+      projectAIUnit(state, battle.attacker.weapons, 4, {}).mountTurns;
+    expect(seen(battle.state())).toHaveLength(5);
+    expect(
+      seen({ ...battle.state(), jammedMounts: ['left_torso'] }),
+    ).toBeUndefined();
+    expect(seen(turnedAway(plain(BARGHEST)).state())).toBeUndefined();
+  });
+
+  it('jams in the simulator as in a battle', () => {
+    const battle = turnedAway(unit(BARGHEST));
+    const { currentState } = battle.session.getSession();
+    const { id } = battle.attacker;
+    const hit = { location: 'left_torso', damage: 5 };
+    const jammed = rollMountJam(currentState, id, hit, () => 5);
+    expect(jammed.jam).toEqual({ mountJamRoll: 10 });
+    expect(jammed.state.units[id]!.jammedMounts).toEqual(['left_torso']);
+    const held = rollMountJam(currentState, id, hit, () => 4);
+    expect(held.state.units[id]!.jammedMounts).toBeUndefined();
+  });
+});
+
+/** One hit on a Barghest: the location dice, then the dice of the jam check. */
+function struck(location: number[], check: number[], file = unit(BARGHEST)) {
+  const battle = catalogBattle(ATLAS, 3, file);
+  const { session, attacker, target } = battle;
+  reach(battle, GamePhase.WeaponAttack);
+  const laser = attacker.weapons.find(({ name }) => /medium laser/i.test(name));
+  session.applyAttack(attacker.id, target.id, [laser!.id]);
+  // To hit, then where; the check takes the first of two dice, twice.
+  battle.load([6, 6, ...location, ...check.flatMap((die) => [die, 1])]);
+  reach(battle, GamePhase.PhysicalAttack);
+  const hit = payloads<IDamageAppliedPayload>(
+    battle,
+    GameEventType.DamageApplied,
+  )[0];
+  reach(battle, GamePhase.Movement);
+  reach(battle, GamePhase.WeaponAttack);
+  const turnable = equipmentOrders(session.getSession(), target.id).some(
+    ({ label }) => label.startsWith('Turn Mount'),
+  );
+  return { hit, turnable };
+}
+
+describe('a hit on a directional torso mount', () => {
+  // TWDamageManager.java:494-500, DirectionalTorsoMountRules.java:64-107.
+  it.each([
+    [[5, 4], 9, false],
+    [[4, 4], 8, true],
+  ])('rolling %j', (check, mountJamRoll, turns) => {
+    const { hit, turnable } = struck([4, 4], check);
+    expect(hit).toMatchObject({ location: 'left_torso', mountJamRoll });
+    expect(turnable).toBe(turns);
+  });
+
+  it('rolls nothing where no weapon turns', () => {
+    const elsewhere = struck([4, 3], [6, 6]);
+    expect(elsewhere.hit.location).toBe('center_torso');
+    expect(elsewhere.hit).not.toHaveProperty('mountJamRoll');
+    expect(elsewhere.turnable).toBe(true);
+    expect(struck([4, 4], [6, 6], plain(BARGHEST)).hit).not.toHaveProperty(
+      'mountJamRoll',
+    );
   });
 });

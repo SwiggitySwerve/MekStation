@@ -96,6 +96,8 @@ function processDeliveries(
       events.push(
         createAcquisitionEvent('delivery', request, request.deliveryDate),
       );
+      // A refit's part is fitted by the refit; it is never a spare.
+      if (request.refitOrderId) continue;
       deliveredItems.push({
         inventoryId: acquisitionInventoryId(request.id),
         partId: request.partId,
@@ -170,6 +172,15 @@ export function createAcquisitionProcessor(
               date,
               rolls,
               stores?.roster.getState().pilots ?? [],
+              // An order rolled unit by unit has a stream of its own, so it
+              // moves no other order's dice.
+              (requestId) =>
+                random ??
+                createDailyRandom(
+                  campaign,
+                  date,
+                  `${processorId}:${requestId}`,
+                ),
             )
           : shipAll(campaign, updatedList, date, rolls);
       updatedList = pendingResult.updatedList;

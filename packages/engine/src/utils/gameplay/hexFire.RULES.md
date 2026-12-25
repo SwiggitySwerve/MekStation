@@ -26,8 +26,9 @@ does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
   (`HeatResolver.java:253-270`).
 - Walking out of a burning hex heats a 'Mech by 2; a jump only leaves the hex it
   started in (`fireCrossing.ts`, `MovePathHandler.java:3954-3990`).
-- At the end of movement a vehicle or infantry unit in a fire rolls 2d6; below 8
+- At the end of movement a vehicle, ProtoMech or infantry unit in a fire rolls 2d6; below 8
   the vehicle takes a critical on its front at -2 and the infantry is destroyed.
+  A ProtoMech loses the location it rolls.
   It rolls as well for each burning hex it walked into.
   Fire-resistant battle armor is safe (`TWGameManager.java:17570-17690`).
 
@@ -36,7 +37,7 @@ State. A fire and the smoke clouds over a hex are features of its terrain, so
 first fire, rides on that event into `windDirection`.
 
 Limits. The board records no building class, so the class is read from the
-construction factor. No fuel tanks, melting snow, woods that burn down, Edge for
-the roll, or fire on ProtoMechs. The rolls for a walk through fire come at the
+construction factor. No fuel tanks, melting snow, woods that burn down, or Edge for
+the roll. The rolls for a walk through fire come at the
 end of movement, not on the way. The computer keeps out of fires (`MoveAI.scoring.ts`) but lights
 none.

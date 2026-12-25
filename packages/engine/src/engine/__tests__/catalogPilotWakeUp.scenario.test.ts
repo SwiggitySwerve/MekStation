@@ -6,7 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
-import { rollPilotWakeUp } from '@/utils/gameplay/pilotWakeUp';
+import { rollPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 
 import { GameEngine } from '../GameEngine';
 import { catalogBattle, pilot as pilotOf } from './catalogBattle';
@@ -132,6 +132,6 @@ it.each([
     ...units.target,
     ...(kind && { combatState: { kind } as typeof units.target.combatState }),
   };
-  const roll = rollPilotWakeUp(unit, [], turn + 1, () => 3);
+  const [roll] = rollPilotWakeUps(unit, [], turn + 1, () => 3);
   expect(roll !== undefined).toBe(rolls);
 });

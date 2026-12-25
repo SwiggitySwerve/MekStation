@@ -133,8 +133,11 @@ function buildFogProjection(
     return { fogStatus: 'visible', sensorRange: DEFAULT_FOG_SENSOR_RANGE };
   }
   if (visibility.isVisibleEnemy) return { fogStatus: 'visible' };
-  const known =
-    params.fogContactMemory?.get(unitId) ?? deployObservations.get(unitId);
+  // A battle that arrives as a view brings its own last sightings.
+  const { fogView } = params.currentState;
+  const known = fogView
+    ? fogView.contacts[unitId]?.lastKnown
+    : (params.fogContactMemory?.get(unitId) ?? deployObservations.get(unitId));
   if (!known) return null;
   return {
     fogStatus: 'lastKnown',
@@ -203,7 +206,7 @@ export function buildGameplayTokens(
   params: IBuildGameplayTokensParams,
 ): IUnitToken[] {
   const deployObservations =
-    params.config.fogOfWar === true
+    params.config.fogOfWar === true && !params.currentState.fogView
       ? deployObservationsFor(params.session)
       : new Map<string, IFogContactObservation>();
   const sessionUnits = new Map(

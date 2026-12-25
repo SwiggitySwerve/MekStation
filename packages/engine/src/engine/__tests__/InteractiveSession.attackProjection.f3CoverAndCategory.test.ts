@@ -76,7 +76,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
         );
 
         for (const coverKind of ['hill', 'building', 'water'] as const) {
-          const grid = makeGridWithCover(coverKind);
+          const grid = makeGridWithCover(coverKind, true);
           const weaponsByUnit = new Map([['a1', [MEDIUM_LASER]]]);
           const input: IApplyAttackInput = {
             session,
@@ -110,6 +110,14 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
                 }),
               }),
             ]);
+            continue;
+          }
+          if (coverKind === 'water' && !('aerospaceInit' in targetOverrides)) {
+            // A vehicle under a level of water is out of sight of the laser.
+            expect(committedProjection?.toHitNumber).toBeUndefined();
+            expect(
+              after.events.slice(session.events.length).map(({ type }) => type),
+            ).toEqual([GameEventType.AttackInvalid]);
             continue;
           }
           expect(committedProjection?.toHitNumber).toBe(4);
@@ -159,7 +167,7 @@ describe('F3 cover eligibility and weaponCategory projection parity', () => {
 
   describe('converse case: vehicle combatState with omitted IGameUnit.unitType', () => {
     it('keeps declareAttack and deriveCommittedAttackProjection aligned on no partial cover (including compact AI path)', () => {
-      const grid = makeGridWithCover('hill');
+      const grid = makeGridWithCover('hill', true);
       const baseSession = buildEventOwnedWeaponAttackSession({
         targetOverrides: {
           unitType: UnitType.VEHICLE,

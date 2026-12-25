@@ -9,6 +9,7 @@ import type {
   IEjectIntentPayload,
   IEndPhaseIntentPayload,
   IGoProneIntentPayload,
+  IChangeAltitudeIntentPayload,
   IRequestSpotIntentPayload,
   IStandIntentPayload,
   ITorsoTwistIntentPayload,
@@ -43,6 +44,17 @@ export function buildGoProneIntent(
 ): IGameIntent {
   return {
     type: 'goProne',
+    payload,
+    authorPeerId,
+  };
+}
+
+export function buildChangeAltitudeIntent(
+  authorPeerId: string,
+  payload: IChangeAltitudeIntentPayload,
+): IGameIntent {
+  return {
+    type: 'changeAltitude',
     payload,
     authorPeerId,
   };

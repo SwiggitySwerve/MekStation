@@ -2,6 +2,7 @@ import type { ILocationDamage } from '@/types/gameplay/CombatDamageTypes';
 import type {
   IComponentDamageState,
   IGameUnit,
+  IMovementDeclaredPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 
@@ -17,7 +18,11 @@ import {
   type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
-import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
+import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
+import {
+  clearAttackLinks,
+  releaseChainWhipOnMove,
+} from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
 import { addCowlDamage, cowlArmorAgainst } from '@/utils/gameplay/damage/cowl';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
@@ -146,10 +151,11 @@ export function resetTurnState(
   for (const [id, unit] of Object.entries(swept)) {
     // damageThisPhase stays here: the runner zeroes it per turn, the reducer per
     // phase (C7 D1). 'sparse' keeps the runner's serialized shape unchanged.
-    // advanceVehicleCrewStun (C14) is its own once-per-round step.
+    // advanceVehicleCrewStun (C14) and aircraftNewRound are once-per-round
+    // steps of their own.
     updatedUnits[id] = advanceVehicleCrewStun(
       resetPerTurnUnitFields(
-        { ...unit, damageThisPhase: 0 },
+        { ...aircraftNewRound(unit, state.turn), damageThisPhase: 0 },
         { presence: 'sparse' },
       ),
     );
@@ -169,7 +175,7 @@ export function applyMovementEvent(
     hexesMoved?: number;
     steps?: readonly IMovementStep[];
     hullDownExitAttempt?: boolean;
-  },
+  } & Pick<IMovementDeclaredPayload, 'path' | 'flight'>,
 ): IGameState {
   const unit = state.units[unitId];
   if (!unit) return state;
@@ -194,13 +200,11 @@ export function applyMovementEvent(
     ...(wentProne ? { infernoBurning: false } : {}),
   };
 
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [unitId]: updatedUnit,
-    },
-  };
+  return releaseChainWhipOnMove(
+    { ...state, units: { ...state.units, [unitId]: updatedUnit } },
+    unitId,
+    payload.mpUsed,
+  );
 }
 
 export function buildDamageState(
@@ -227,6 +231,8 @@ export function buildDamageState(
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,
+    crewType: unit.crewType,
+    crewSeats: unit.crewSeats,
     pilotAbilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,
@@ -332,6 +338,7 @@ export function applyDamageResultToState(
         ...addCowlDamage(target, damageResult.locationDamages),
         pilotWounds: damageState.pilotWounds,
         pilotConscious: damageState.pilotConscious,
+        ...(damageState.crewSeats && { crewSeats: damageState.crewSeats }),
         edgePointsRemaining:
           damageState.edgePointsRemaining ?? target.edgePointsRemaining,
         destroyed: damageResult.unitDestroyed,
@@ -390,7 +397,7 @@ export function determineWinner(
   // takes precedence over the destruction comparison below.
   const objectiveOutcome = evaluateObjectiveOutcome(state, turnLimit);
   if (objectiveOutcome !== null) {
-    return `${objectiveOutcome.winningSide}`;
+    return runnerWinner(objectiveOutcome.winningSide);
   }
 
   const playerAlive = Object.values(state.units).some(
@@ -406,6 +413,14 @@ export function determineWinner(
   // Both still standing: the turn limit, unless the run was halted. Where the
   // opening lets damage decide it, the result names the GameEnded winner.
   return !halted && state.pointsAtOpening
-    ? `${resolveTurnLimitWinner(state)}`
+    ? runnerWinner(resolveTurnLimitWinner(state))
     : null;
+}
+
+/** The automatic simulator only ever runs player against opponent. */
+function runnerWinner(
+  winner: GameSide | 'draw',
+): 'player' | 'opponent' | 'draw' {
+  if (winner === 'draw') return winner;
+  return winner === GameSide.Player ? 'player' : 'opponent';
 }

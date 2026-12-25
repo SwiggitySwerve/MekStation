@@ -10,6 +10,7 @@ import {
   type IMovementCapability,
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
+import { followSwarmHosts } from '@/utils/gameplay/battlearmor/swarmState';
 import {
   BASE_ALLOWED_PHYSICAL_ATTACKS,
   getAllowedPhysicalAttackCount,
@@ -26,10 +27,12 @@ import type { SeededRandom } from '../../core/SeededRandom';
 import type { InvariantRunner } from '../../invariants/InvariantRunner';
 import type { IViolation } from '../../invariants/types';
 
+import { applyRunnerImplantReactions } from './implantReactions';
 import { physicalAttackEnemyUnits } from './physicalAttackSelection';
 import {
   declareRunnerPhysicalAttack,
   type IRunnerPhysicalDeclaration,
+  resolveRunnerChainWhipHolds,
   resolveRunnerPhysicalAttack,
 } from './physicalAttackTurn';
 import { runPSRPhase } from './postCombatPsr';
@@ -72,6 +75,7 @@ export function runPhysicalAttackPhase(options: {
   };
   let physicalGrid = grid;
   violations.push(...invariantRunner.runAll(currentState));
+  const from = events.length;
 
   const d6Roller = createD6Roller(random);
   const turnOptions = (unitId: string) => ({
@@ -98,12 +102,13 @@ export function runPhysicalAttackPhase(options: {
     unitId: string,
     attackTypes?: readonly PhysicalAttackType[],
   ) => {
-    const declaration = declareRunnerPhysicalAttack({
+    const blows = declareRunnerPhysicalAttack({
       ...turnOptions(unitId),
       attackTypes,
     });
+    declarations.push(...blows);
+    const [declaration] = blows;
     if (declaration) {
-      declarations.push(declaration);
       // It now counts for the weapon phase, which follows the early window.
       const attacker = entryAt(currentState.units, unitId);
       const marked = withDeclaredMovementAttack(
@@ -133,7 +138,12 @@ export function runPhysicalAttackPhase(options: {
         physicalAttackEnemyUnits(currentState, unit).length > 0,
   );
   for (const unitId of runnerTurnOrder(currentState, actors)) {
-    const first = declare(unitId);
+    // A swarmed 'Mech brushes the squad off before anything else.
+    const brushOff =
+      entryAt(currentState.units, unitId).swarmedByUnitId === undefined
+        ? undefined
+        : declare(unitId, ['brush-off']);
+    const first = brushOff ?? declare(unitId);
     // A Melee Master's second blow is the other of a kick and a punch, as in
     // `runInteractiveSessionPhysicalAI`.
     if (
@@ -153,10 +163,19 @@ export function runPhysicalAttackPhase(options: {
       turnOptions(declaration.unitId),
       declaration,
     );
-    currentState = resolved.state;
+    currentState = followSwarmHosts(resolved.state);
     physicalGrid = resolved.grid;
   }
+  if (!options.early) {
+    currentState = resolveRunnerChainWhipHolds(turnOptions(''));
+  }
 
+  currentState = applyRunnerImplantReactions(
+    currentState,
+    { events, gameId, grid: physicalGrid, manifestsByUnit },
+    from,
+    d6Roller,
+  );
   currentState = queuePhaseDamagePSRs(currentState);
   violations.push(...invariantRunner.runAll(currentState));
   return currentState;

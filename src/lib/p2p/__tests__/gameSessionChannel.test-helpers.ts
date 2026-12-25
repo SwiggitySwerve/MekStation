@@ -691,6 +691,7 @@ describe('game session role and intent contracts', () => {
       'declareMovement',
       'stand',
       'goProne',
+      'changeAltitude',
       'activateMovementEnhancement',
       'torsoTwist',
       'clearTurretJam',
@@ -698,9 +699,12 @@ describe('game session role and intent contracts', () => {
       'switchStealthArmor',
       'switchEquipment',
       'giveUnitOrder',
+      'fly',
       'chooseC3Network',
       'declareAttack',
       'declareHexAttack',
+      'strafe',
+      'bomb',
       'declarePhysical',
       'requestSpot',
       'confirmHeat',
@@ -709,6 +713,8 @@ describe('game session role and intent contracts', () => {
       'eject',
       'withdraw',
       'concede',
+      'gmCorrection',
+      'declareResult',
     ]);
     expect(isGameIntent(intent)).toBe(true);
     expect(

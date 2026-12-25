@@ -178,5 +178,7 @@
   },
   "mulId": 4016,
   "role": "Missile Boat",
-  "source": "TR:3067"
+  "source": "TR:3067",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

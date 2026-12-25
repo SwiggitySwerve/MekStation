@@ -9,11 +9,24 @@
  * DFA miss).
  */
 
-import { GamePhase, type IGameSession, type IHexGrid } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  type IGameSession,
+  type IHexGrid,
+  type IPhysicalAttackDeclaredPayload,
+} from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
-import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
+import type {
+  IPhysicalAttackContext,
+  IPhysicalAttackOrderContext,
+} from './gameSessionPhysicalHelpers';
 
-import { type DiceRoller } from './diceTypes';
+import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
+import { collapseBuildings } from './buildingCollapse';
+import { resolveBuildingStrikes } from './buildingStrike';
+import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import {
   createPhysicalAttackDeclaredEvent,
   createPhysicalAttackResolvedEvent,
@@ -27,10 +40,14 @@ import {
 import { buildRestrictionEventReason } from './gameSessionPhysicalHelpers';
 import { buildPhysicalAttackInput } from './gameSessionPhysicalInput';
 import {
+  appendChainWhipHoldChecks,
   physicalAttackDeclarationsForCurrentTurn,
   resolvePhysicalAttackDeclaration,
 } from './gameSessionPhysicalResolution';
-import { selectedINarcPodForBrushOff } from './gameSessionPhysicalSupport';
+import {
+  selectedINarcPodForBrushOff,
+  weaponPhase,
+} from './gameSessionPhysicalSupport';
 import { roll2d6 as rollDice } from './hitLocation';
 import {
   calculatePhysicalToHit,
@@ -41,6 +58,7 @@ import {
   canGrapplePhysical,
   canJumpJetAttackPhysical,
   canKick,
+  canFrenzy,
   canLegAttack,
   canMeleeWeapon,
   canPunch,
@@ -55,16 +73,23 @@ import {
   physicalAttackDeclarationsForTurn,
   physicalAttackLimbForDeclaration,
   selectPhysicalHitTable,
+  type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import { physicalAttacksSpent } from './physicalAttacks/actionCount';
+import { limbsOfOrder } from './physicalAttacks/bothArms';
 import { isPhysicalWeaponAttack } from './physicalAttacks/carriedWeapons';
+import { canClub, canFindClub } from './physicalAttacks/clubs';
 import { canGasAttack } from './physicalAttacks/gasAttack';
 import {
   physicalTypeAllowed,
   physicalAttackLimit,
   isAdjacentEnemy,
   physicalResolutionStarted,
+  isEarlyPhysical,
 } from './physicalTiming';
+import { applyChangedSessionTerrain } from './sessionTerrain';
+import { appendImplantReactions } from './suicideImplants';
 
 type PhysicalAttackRestrictionResolver = (
   input: IPhysicalAttackInput,
@@ -88,7 +113,10 @@ const STANDARD_PHYSICAL_RESTRICTION_RESOLVERS: Partial<
   'toxin-gas': canGasAttack,
   'pheromone-gas': canGasAttack,
   swarm: canSwarmAttack,
+  frenzy: canFrenzy,
   'stop-swarm': canStopSwarm,
+  'find-club': canFindClub,
+  club: canClub,
 };
 
 function restrictionForPhysicalAttack(
@@ -110,15 +138,27 @@ function restrictionForPhysicalAttack(
  * with the restriction reason. On accept emits
  * `PhysicalAttackDeclared`.
  */
-export { type IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
+export type {
+  IPhysicalAttackContext,
+  IPhysicalAttackOrderContext,
+} from './gameSessionPhysicalHelpers';
 
 export function declarePhysicalAttack(
   session: IGameSession,
   attackerId: string,
-  targetId: string,
+  orderedTargetId: string,
   attackType: PhysicalAttackType | string,
-  context: IPhysicalAttackContext,
+  { limb: orderedLimb, ...orderContext }: IPhysicalAttackOrderContext,
 ): IGameSession {
+  const [limb, secondArm] = limbsOfOrder(orderedLimb);
+  // Both arms punch, and nothing else is done with them.
+  if (secondArm && attackType !== 'punch') return session;
+  const context: IPhysicalAttackContext = secondArm
+    ? { ...orderContext, limb, arm: undefined, twoHandedZweihander: false }
+    : { ...orderContext, limb };
+  // Picking a club up is aimed at no one: the order names the unit itself.
+  const picksUpClub = attackType === 'find-club';
+  const targetId = picksUpClub ? attackerId : orderedTargetId;
   const attackerState = session.currentState.units[attackerId];
   if (!attackerState || attackerState.destroyed) {
     return session;
@@ -131,11 +171,13 @@ export function declarePhysicalAttack(
 
   if (
     session.currentState.sequencedTurns &&
-    (!canActInPhysicalAttack(session, attackerId) ||
-      !isAdjacentEnemy(attackerState, targetState) ||
-      !physicalTypeAllowed(session.currentState, attackerState, attackType))
+    (!canActInPhysicalAttack(session, attackerId, attackType) ||
+      (!picksUpClub && !isAdjacentEnemy(attackerState, targetState)))
   )
     return session;
+  if (!physicalTypeAllowed(session.currentState, attackerState, attackType)) {
+    return session;
+  }
   const declaredLimb = physicalAttackLimbForDeclaration(attackType, {
     limb: context.limb,
     arm: context.arm,
@@ -151,7 +193,11 @@ export function declarePhysicalAttack(
     attackerState,
     context.pilotAbilities ?? attackerState.abilities,
   );
-  if (priorPhysicalDeclarations.length >= allowedPhysicalAttacks) {
+  // A club is picked up only as the whole melee, never after another attack.
+  if (
+    physicalAttacksSpent(priorPhysicalDeclarations, allowedPhysicalAttacks) ||
+    (picksUpClub && priorPhysicalDeclarations.length > 0)
+  ) {
     if (session.currentState.sequencedTurns) return session;
     return appendEvent(
       session,
@@ -171,6 +217,40 @@ export function declarePhysicalAttack(
     );
   }
 
+  const blow = { attackerId, targetId, attackType, context };
+  const first = declareBlow(session, { ...blow, limb: declaredLimb });
+  if (!secondArm || !holdsNewDeclaration(session, first)) return first;
+  // The order stands only with both arms: a refused one refuses the other.
+  const second = { ...blow, context: { ...context, limb: secondArm } };
+  const both = declareBlow(first, { ...second, limb: secondArm });
+  return holdsNewDeclaration(first, both)
+    ? both
+    : declareBlow(session, { ...second, limb: secondArm });
+}
+
+function holdsNewDeclaration(
+  before: IGameSession,
+  after: IGameSession,
+): boolean {
+  return after.events
+    .slice(before.events.length)
+    .some(({ type }) => type === GameEventType.PhysicalAttackDeclared);
+}
+
+/** Records one blow, or why the rules refuse it; the unit may still attack. */
+function declareBlow(
+  session: IGameSession,
+  blow: {
+    readonly attackerId: string;
+    readonly targetId: string;
+    readonly attackType: PhysicalAttackType;
+    readonly context: IPhysicalAttackContext;
+    readonly limb: PhysicalAttackLimb | undefined;
+  },
+): IGameSession {
+  const { attackerId, attackType, context, limb, targetId } = blow;
+  const attackerState = entryAt(session.currentState.units, attackerId);
+  const targetState = session.currentState.units[targetId];
   const input = buildPhysicalAttackInput({
     session,
     attackerId,
@@ -179,7 +259,7 @@ export function declarePhysicalAttack(
     context,
     attackerState,
     targetState,
-    limb: declaredLimb,
+    limb,
     deriveLimbsUsedFromEvents: true,
   });
 
@@ -211,6 +291,13 @@ export function declarePhysicalAttack(
         false,
         undefined,
         buildRestrictionEventReason(restriction),
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        weaponPhase(session),
       ),
     );
   }
@@ -233,14 +320,51 @@ export function declarePhysicalAttack(
       targetId,
       attackType,
       declaredTN,
-      declaredLimb,
+      limb,
       // Ordinary hits need no special-table override in the recorded declaration.
       hitTable === 'normal' ? undefined : hitTable,
       context.twoHandedZweihander,
       selectedINarcPodForBrushOff(attackType, context, targetState),
       context.blockerStepOutDecision,
+      weaponPhase(session),
     ),
   );
+}
+
+/**
+ * Resolve the leg attacks, or the swarm orders, declared in the weapon phase.
+ * The caller resolves legs before the volleys, so a squad strikes with the
+ * troopers it declared with, and swarms after them, so that fire aimed at a
+ * squad still finds it on the ground.
+ */
+export function resolveAntiMekOrders(
+  session: IGameSession,
+  orders: 'legs' | 'swarms',
+  contextByAttacker: Map<string, IPhysicalAttackContext>,
+  diceRoller: DiceRoller,
+  grid?: IHexGrid,
+): IGameSession {
+  const { turn, phase } = session.currentState;
+  if (phase !== GamePhase.WeaponAttack) return session;
+  return physicalAttackDeclarationsForCurrentTurn(session)
+    .filter(
+      ({ payload }) =>
+        ((payload as IPhysicalAttackDeclaredPayload).attackType ===
+          'leg-attack') ===
+        (orders === 'legs'),
+    )
+    .reduce(
+      (current, declaration) =>
+        resolvePhysicalAttackDeclaration({
+          session: current,
+          declaration,
+          contextByAttacker,
+          diceRoller,
+          grid,
+          turn,
+        }),
+      session,
+    );
 }
 
 /**
@@ -272,7 +396,13 @@ export function resolveAllPhysicalAttacks(
     return session;
   const declarations = physicalAttackDeclarationsForCurrentTurn(session);
 
-  let currentSession = session;
+  // Ordered with the unit's fire, so before what was declared in this phase.
+  let currentSession = resolveBuildingStrikes(
+    session,
+    contextByAttacker,
+    diceRoller,
+    grid,
+  );
   for (const declaration of declarations) {
     currentSession = resolvePhysicalAttackDeclaration({
       session: currentSession,
@@ -284,5 +414,30 @@ export function resolveAllPhysicalAttacks(
     });
   }
 
-  return currentSession;
+  const resolved = isEarlyPhysical(currentSession.currentState)
+    ? currentSession
+    : appendChainWhipHoldChecks(
+        currentSession,
+        contextByAttacker,
+        diceRoller,
+        grid,
+      );
+  const settled = dislodgeFromDownedFlyers(
+    session,
+    resolved,
+    d6RollerFromDice(diceRoller),
+  );
+  // A strike, or what a building took for its occupants, may bring it down.
+  const collapsed = collapseBuildings(
+    settled,
+    session.events.length,
+    d6RollerFromDice(diceRoller),
+    grid,
+  );
+  applyChangedSessionTerrain(grid, session, collapsed);
+  return appendImplantReactions(
+    collapsed,
+    collapsed.events.slice(session.events.length),
+    { d6Roller: d6RollerFromDice(diceRoller), grid },
+  );
 }

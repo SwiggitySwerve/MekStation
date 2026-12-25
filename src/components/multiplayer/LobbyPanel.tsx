@@ -2,16 +2,19 @@
  * The hosted lobby: who sits where, what is still missing, one next step.
  * Pure: the page owns the connection, the header and what leaving does.
  */
+
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload } from '@/types/multiplayer/Protocol';
 
 import { Button } from '@/components/ui';
+import { playerLabel } from '@/lib/multiplayer/playerLabel';
 import {
   canLaunch,
   reassignSeat,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
 import { MatchActionBar } from './MatchActionBar';
@@ -128,7 +131,7 @@ function nextStep(
     occupant && occupant.playerId !== myPlayerId
       ? [
           {
-            name: occupant.displayName,
+            name: playerLabel(occupant),
             ready,
             lost: disconnectedSlots.includes(slotId),
           },
@@ -147,9 +150,12 @@ function nextStep(
   else if (unready.length > 0)
     text.push(`Waiting for ${NAMES.format(unready)} to get ready.`);
   if (text.length > 0) return text.join(' ');
+  if (isHost && !mine)
+    return 'Everybody is ready. You run the battle as game master.';
   if (isHost) return 'Everybody is ready.';
   const host = people.find((seat) => seat.occupant?.playerId === hostPlayerId);
-  return `Waiting for ${host?.occupant?.displayName ?? 'the host'} to launch.`;
+  const launcher = host?.occupant ? playerLabel(host.occupant) : 'the host';
+  return `Waiting for ${launcher} to launch.`;
 }
 
 /**
@@ -260,7 +266,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
           <SidePanel
             key={side}
             name={side}
-            battleSide={battleSides.get(side) ?? 'player'}
+            battleSide={battleSides.get(side) ?? GameSide.Player}
           >
             {sideSeats.map((seat) => (
               <SeatRow
@@ -298,6 +304,13 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
           </SidePanel>
         ))}
       </div>
+      {isHost && match?.hiddenInformation && (
+        <p className="text-text-theme-secondary text-sm">
+          {hasSeat
+            ? 'To run the battle as game master, leave your seat. You then see everything and can reveal units to either side.'
+            : 'You have no seat, so you run the battle as game master: you see everything and can reveal units to either side.'}
+        </p>
+      )}
       <ActionBar
         {...props}
         message={props.offline ? '' : nextStep(lobbyState, grouped, myPlayerId)}

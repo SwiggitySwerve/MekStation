@@ -325,28 +325,17 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
       }),
     ).toEqual([]);
 
-    // Overloaded building collapse on lateral step.
+    // The ground floor of a building carries any load.
     const buildingTag = features({
       type: TerrainType.Building,
       level: 2,
       constructionFactor: 40,
     });
     expect(
-      effectCodes(
-        planMovementTerrainEffects({
-          grid: makeGrid({ [coordToKey(LATERAL_RIGHT)]: buildingTag }),
-          unitId: 'm1',
-          unit: { unitType: 'BattleMech', tonnage: 50 },
-          movementType: MovementType.Walk,
-          steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
-        }),
-      ),
-    ).toEqual([PSRTrigger.BuildingCollapse]);
-    expect(
       planMovementTerrainEffects({
         grid: makeGrid({ [coordToKey(LATERAL_RIGHT)]: buildingTag }),
         unitId: 'm1',
-        unit: { unitType: 'BattleMech', tonnage: 40 },
+        unit: { unitType: 'BattleMech', tonnage: 50 },
         movementType: MovementType.Walk,
         steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
       }),
@@ -401,11 +390,7 @@ describe('L1-L2: planMovementTerrainEffects handles entered-hex terrain checks o
           steps: [lateralStep(0, ORIGIN, LATERAL_RIGHT)],
         }),
       ),
-    ).toEqual([
-      PSRTrigger.EnteringWater,
-      PSRTrigger.EnteringRubble,
-      PSRTrigger.BuildingCollapse,
-    ]);
+    ).toEqual([PSRTrigger.EnteringWater, PSRTrigger.EnteringRubble]);
 
     // 3 running lateral steps followed by a turn on pavement: distance=3 (>2 => modifier 0, not -1).
     const skidEffects = planMovementTerrainEffects({

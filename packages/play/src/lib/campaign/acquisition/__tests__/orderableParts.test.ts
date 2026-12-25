@@ -33,6 +33,51 @@ it('limits by technology level, as the Options page sets it', () => {
   expect(ids()).toContain('er-large-laser');
 });
 
+it('takes a part level from MegaMek, not from the catalog mark', () => {
+  // The catalog marks all three unofficial.
+  const standard = ids({ techLevel: 1 }, 3140);
+  expect(standard).toContain('case');
+  expect(standard).toContain('artemisiv');
+  expect(standard).not.toContain('risclaserpulsemodule');
+  expect(ids({ techLevel: 0 }, 3140)).not.toContain('case');
+  expect(ids({ techLevel: 3 }, 3140)).toContain('risclaserpulsemodule');
+});
+
+describe('a part level that changes with the year', () => {
+  const variable = { variableTechLevel: true, techLevel: 1 };
+
+  it('is Advanced until the part is common', () => {
+    // Snub-Nose PPC: built from 2779, common from 3068.
+    expect(ids({ techLevel: 1 }, 3025)).toContain('snub-nose-ppc');
+    expect(ids(variable, 3025)).not.toContain('snub-nose-ppc');
+    expect(ids({ ...variable, techLevel: 2 }, 3025)).toContain('snub-nose-ppc');
+    expect(ids(variable, 3068)).toContain('snub-nose-ppc');
+  });
+
+  it('refuses a part nobody has built yet, but not before the first Mech', () => {
+    const open = { limitByYear: false, techLevel: 3 };
+    expect(ids(open, 3025)).toContain('risclaserpulsemodule');
+    const on = { ...open, variableTechLevel: true };
+    expect(ids(on, 3025)).not.toContain('risclaserpulsemodule');
+    expect(ids(on, 2026)).toContain('risclaserpulsemodule');
+  });
+
+  it('keeps an order placed before the level counted', () => {
+    const before = campaign({ techLevel: 1 });
+    const stored = {
+      ...before,
+      shoppingList: { items: [{ id: 'a', partId: 'snub-nose-ppc' }] },
+    };
+    const options = { ...before.options, ...variable };
+    expect(partOrderRefusal({ ...before, options }, 'snub-nose-ppc')).toMatch(
+      /technology level/,
+    );
+    expect(
+      savedOrderRefusal(stored as never, { ...stored, options } as never),
+    ).toBeUndefined();
+  });
+});
+
 it('leaves out Clan parts, but not parts of both sides', () => {
   const options = { allowClanEquipment: false };
   expect(ids()).toContain('clan-er-ppc');
@@ -175,4 +220,25 @@ it('refuses a saved order in a group closed before the save', () => {
       shoppingList: { items: [order] },
     }),
   ).toMatch(/do not allow buying common Armor/);
+});
+
+it('takes the units found for a stored order, whatever the options say now', () => {
+  const stored = {
+    ...campaign({ allowClanEquipment: false }),
+    shoppingList: { items: [{ id: 'a', partId: 'clan-er-ppc' }] },
+  };
+  const save = (splitFrom: string) =>
+    savedOrderRefusal(
+      stored as never,
+      {
+        ...stored,
+        shoppingList: {
+          items: [
+            { id: 'b', partId: 'clan-er-ppc', splitFrom, status: 'in_transit' },
+          ],
+        },
+      } as never,
+    );
+  expect(save('a')).toBeUndefined();
+  expect(save('never-ordered')).toMatch(/Clan/);
 });

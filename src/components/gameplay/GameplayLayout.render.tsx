@@ -44,9 +44,11 @@ import type {
 } from './TacticalActionDock';
 import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 
+import { BattleSidesProvider } from './battleSidesContext';
 import { C3NetworkOrder } from './C3NetworkOrder';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
 import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
+import { unitToFly } from './FlightOrders/flightOrders.model';
 import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
 import { RecordSheetOrInspector } from './GameplayLayout.desktopRightTray';
 import {
@@ -204,8 +206,12 @@ export function GameplayLayoutView(
   const choosing = !!liveControls && !!pendingInitiativeWinner(session);
   const activeId = phaseQueueProjection.activeUnitId;
   const busy = commandGate?.available === false || !isPlayerTurn;
+  const showsFlightOrders =
+    activeId === selectedUnitId && !!unitToFly(session, activeId, playerSide);
+  // The flight orders carry their own pass, "Fly Straight On".
   const passControl =
     liveControls &&
+    !showsFlightOrders &&
     viewerSideOf(view) &&
     activeId &&
     session.currentState.units[activeId]?.side === playerSide &&
@@ -401,59 +407,61 @@ export function GameplayLayoutView(
     />
   );
   return (
-    <TacticalCommandShell
-      viewerPlayerId={localFogPlayerId}
-      shellMode={shellMode}
-      sessionId={session.id}
-    >
-      <div
-        className={`bg-surface-base flex h-full min-h-0 flex-col ${liveControls ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'} ${className}`}
-        data-testid="gameplay-layout"
+    <BattleSidesProvider units={session.units}>
+      <TacticalCommandShell
+        viewerPlayerId={localFogPlayerId}
+        shellMode={shellMode}
+        sessionId={session.id}
       >
-        {liveControls ? (
-          <PlayableBattle
-            key={session.id}
-            fullscreen={fullscreen}
-            view={view}
-            board={board}
-            dock={dock}
-            inspectSheet={inspectSheet}
-            turnBar={turnBar}
-            choosing={choosing}
-            passControl={passControl}
-            history={eventLog}
-          />
-        ) : (
-          <>
-            <GameplayTopBand
-              projection={phaseQueueProjection}
-              session={session}
-              shellMode={shellMode}
-              playerSide={playerSide}
-              isHiddenFromViewer={isHiddenFromViewer}
-              selectedUnitId={selectedUnitId}
-              onUnitSelect={onUnitSelect}
-              isNarrow={isNarrow}
-              drawerOpen={drawerOpen}
-              onToggleDrawer={onToggleDrawer}
+        <div
+          className={`bg-surface-base flex h-full min-h-0 flex-col ${liveControls ? 'overflow-hidden' : 'overflow-x-hidden overflow-y-auto'} ${className}`}
+          data-testid="gameplay-layout"
+        >
+          {liveControls ? (
+            <PlayableBattle
+              key={session.id}
+              fullscreen={fullscreen}
+              view={view}
+              board={board}
+              dock={dock}
+              inspectSheet={inspectSheet}
+              turnBar={turnBar}
+              choosing={choosing}
               passControl={passControl}
-              phaseAdvanceControl={choosing ? undefined : phaseAdvanceControl}
+              history={eventLog}
             />
-            {turnBar}
-            {board}
-            <GameplayMobileRecordSheetDrawer
-              isNarrow={isNarrow}
-              drawerOpen={drawerOpen}
-              onToggleDrawer={onToggleDrawer}
-            >
-              {inspectSheet(selectedUnitId)}
-            </GameplayMobileRecordSheetDrawer>
-            {isNarrow && planningPanel}
-            {dock}
-            {isNarrow && eventLog}
-          </>
-        )}
-      </div>
-    </TacticalCommandShell>
+          ) : (
+            <>
+              <GameplayTopBand
+                projection={phaseQueueProjection}
+                session={session}
+                shellMode={shellMode}
+                playerSide={playerSide}
+                isHiddenFromViewer={isHiddenFromViewer}
+                selectedUnitId={selectedUnitId}
+                onUnitSelect={onUnitSelect}
+                isNarrow={isNarrow}
+                drawerOpen={drawerOpen}
+                onToggleDrawer={onToggleDrawer}
+                passControl={passControl}
+                phaseAdvanceControl={choosing ? undefined : phaseAdvanceControl}
+              />
+              {turnBar}
+              {board}
+              <GameplayMobileRecordSheetDrawer
+                isNarrow={isNarrow}
+                drawerOpen={drawerOpen}
+                onToggleDrawer={onToggleDrawer}
+              >
+                {inspectSheet(selectedUnitId)}
+              </GameplayMobileRecordSheetDrawer>
+              {isNarrow && planningPanel}
+              {dock}
+              {isNarrow && eventLog}
+            </>
+          )}
+        </div>
+      </TacticalCommandShell>
+    </BattleSidesProvider>
   );
 }

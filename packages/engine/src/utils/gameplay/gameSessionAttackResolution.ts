@@ -26,6 +26,7 @@ import {
   rollRotaryJams,
 } from './autocannonJam';
 import { lbxAmmunition, shotsOfMode } from './autocannonModes';
+import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
 import { struckArc } from './calledShots';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
@@ -60,11 +61,12 @@ import {
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
 import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
-import { resolveHexAttacks } from './hexAttackResolution';
+import { resolveHexAttacks, resolveLandedShells } from './hexAttackResolution';
 import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { hasGunneryAptitude, rollSkillCheck } from './naturalAptitude';
+import { sessionThroughFlight } from './sessionThroughFlight';
 import { sessionCombatState } from './unitRosterTypes';
 
 /** Optional live installation identities for old games without a complete manifest. */
@@ -95,10 +97,50 @@ export function resolveAttack(
 
 type CommitShot = (session: IGameSession) => IGameSession;
 
+/** Resolve one declaration, an aircraft in it shown where it passes. */
 function processDeclaration(
   session: IGameSession,
   attackEvent: IGameEvent,
-  diceRoller: DiceRoller = rollDice,
+  diceRoller: DiceRoller,
+  criticalD6Roller?: D6Roller,
+  weaponRosters?: WeaponRostersByUnit,
+  grid?: IHexGrid,
+  volley?: CommitShot[],
+  attackRolls?: ReadonlyMap<string, ReturnType<DiceRoller>>,
+  tagsOnly?: boolean,
+): IGameSession {
+  const { attackerId, targetId } =
+    attackEvent.payload as IAttackDeclaredPayload;
+  const through = (board: IGameSession, act: CommitShot) =>
+    sessionThroughFlight(board, attackerId, targetId, act);
+  const shots: CommitShot[] | undefined = volley && [];
+  const next = through(session, (shown) =>
+    resolveDeclaration(
+      shown,
+      attackEvent,
+      diceRoller,
+      criticalD6Roller,
+      weaponRosters,
+      grid,
+      shots,
+      attackRolls,
+      tagsOnly,
+    ),
+  );
+  volley?.push(
+    ...(shots ?? []).map(
+      (shot): CommitShot =>
+        (board) =>
+          through(board, shot),
+    ),
+  );
+  return next;
+}
+
+function resolveDeclaration(
+  session: IGameSession,
+  attackEvent: IGameEvent,
+  diceRoller: DiceRoller,
   criticalD6Roller?: D6Roller,
   weaponRosters?: WeaponRostersByUnit,
   grid?: IHexGrid,
@@ -563,8 +605,14 @@ export function resolveAllAttacks(
     }
   }
   // Before the reserved impacts, so ammunition is drawn from the same board.
+  const shells = currentSession.events.length;
   currentSession = resolveHexAttacks(currentSession, diceRoller, grid);
-  return volley
+  const resolved = volley
     ? volley.reduce((board, commit) => commit(board), currentSession)
     : currentSession;
+  return dislodgeFromDownedFlyers(
+    session,
+    resolveLandedShells(resolved, shells, diceRoller, grid),
+    d6RollerFromDice(diceRoller),
+  );
 }

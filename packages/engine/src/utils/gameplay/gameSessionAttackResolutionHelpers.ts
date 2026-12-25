@@ -193,6 +193,8 @@ export function emitCriticalEvents<Log extends ICombatLog>(
 
     if (event.type === 'pilot_hit') {
       const payload = event.payload;
+      if (currentSession.currentState.units[payload.unitId]?.hasEjected)
+        continue;
       currentSession = appendEvent(
         currentSession,
         createPilotHitEvent(
@@ -294,6 +296,8 @@ export function buildDamageStateFromUnit(
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,
+    crewType: unit.crewType,
+    crewSeats: unit.crewSeats,
     pilotAbilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     edgePointsRemaining: unit.edgePointsRemaining,

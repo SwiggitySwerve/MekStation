@@ -3,6 +3,7 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
+import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   GameEventType,
   type IPhysicalAttackDeclaredPayload,
@@ -10,6 +11,7 @@ import {
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
   createPhysicalGrid,
   runPhase,
@@ -93,9 +95,14 @@ it('applies active TSM to runner physical damage', () => {
   });
 });
 
-it('derives underwater physical damage from water terrain', () => {
+it.each([
+  { wet: 'target', damage: 13 },
+  { wet: 'attacker', damage: 7 },
+])('a kick with the $wet in water does $damage', ({ wet, damage }) => {
   const { events } = runPhase('kick', {
-    grid: createPhysicalGrid({ waterTarget: true }),
+    grid: createPhysicalGrid(
+      wet === 'target' ? { waterTarget: true } : { waterAttackerDepth: 1 },
+    ),
   });
 
   expect(resolvedPayload(events)).toMatchObject({
@@ -103,7 +110,7 @@ it('derives underwater physical damage from water terrain', () => {
     roll: 8,
     toHitNumber: 3,
     hit: true,
-    damage: 6,
+    damage,
   });
 });
 
@@ -153,12 +160,21 @@ it('does not automatically select charge after a backward running approach', () 
   });
 });
 
+// A DFA hurts its maker too, so the computer takes it over a kick only when the
+// limbs cannot do as much; here hips and shoulders are gone.
 it('automatically selects death from above after a jumping approach', () => {
   const { events } = runAutomaticPhase({
     early: true,
     attacker: {
       movementThisTurn: MovementType.Jump,
       hexesMovedThisTurn: 4,
+      componentDamage: {
+        ...DEFAULT_COMPONENT_DAMAGE,
+        actuators: {
+          [ActuatorType.HIP]: true,
+          [ActuatorType.SHOULDER]: true,
+        },
+      },
     },
   });
 

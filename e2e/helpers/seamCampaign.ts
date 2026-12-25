@@ -115,7 +115,7 @@ export async function addMirroredCanonicalRefRosterUnits(
     await page.getByTestId('add-pilot-btn').click();
   }
 
-  const unitPilotSelects = page.locator('select');
+  const unitPilotSelects = page.getByLabel(/^Assign pilot to /);
   await expect(unitPilotSelects).toHaveCount(totalUnits);
   for (let index = 0; index < totalUnits; index += 1) {
     await unitPilotSelects.nth(index).selectOption({ index: index + 1 });

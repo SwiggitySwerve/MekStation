@@ -10,14 +10,22 @@ import type {
   CommandAvailability,
   IGameSession,
   IMovementCapability,
+  IRuntimeMovementStateChangedPayload,
 } from '@/types/gameplay';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
-import { GamePhase, GameSide, GameStatus, UNIT_ORDERS } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+  MOVEMENT_STATE_ORDERS,
+  UNIT_ORDERS,
+} from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -49,6 +57,7 @@ export interface IServerBattleProps {
   readonly paused?: boolean;
   /** Set for somebody who only watches: shown instead of the orders. */
   readonly watching?: React.ReactNode;
+  readonly detailsAction?: React.ReactNode;
   readonly details: React.ReactNode;
   readonly notice?: React.ReactNode;
 }
@@ -103,6 +112,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
           return;
       } else if (
         order.kind === 'Concede' ||
+        order.kind === 'DeclareResult' ||
         !actor ||
         ('attackerId' in order ? order.attackerId : order.unitId) !== actor
       )
@@ -130,7 +140,18 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       playerAdapted?.find((unit) => unit.id === id)?.weapons ?? [],
     [playerAdapted],
   );
-  const store = useServerOrders(session, actor, key, send, weaponsOf);
+  const tonnageOf = useCallback(
+    (id: string) => playerAdapted?.find((unit) => unit.id === id)?.tonnage,
+    [playerAdapted],
+  );
+  const store = useServerOrders(
+    session,
+    actor,
+    key,
+    send,
+    weaponsOf,
+    tonnageOf,
+  );
   return (
     <BattleDraftContext.Provider value={store}>
       <ProjectedBattle
@@ -157,6 +178,7 @@ function ProjectedBattle({
   mode,
   paused,
   watching,
+  detailsAction,
   details,
   notice,
   activeUnitId,
@@ -262,6 +284,9 @@ function ProjectedBattle({
     isHidden: (id) => isUnitHiddenFromViewer(viewer, id),
     tonnageByUnit: tonnage,
     weapons: actor ? display.unitWeapons[actor] : undefined,
+    attackerJumpMP: actor
+      ? source.getMovementCapability(actor)?.jumpMP
+      : undefined,
     send,
   });
   return (
@@ -274,6 +299,7 @@ function ProjectedBattle({
         commandedBy,
         paused,
         watching,
+        detailsAction,
         source,
         details,
         detailsLabel: mode === 'hosted' ? 'Match Details' : 'Campaign',
@@ -325,6 +351,15 @@ function ProjectedBattle({
             unitId: actor,
             weaponId: payload.weaponId,
           });
+        // The server is told the direction, never an altitude or a cost.
+        if (id === 'runtime-movement-state' && actor) {
+          const direction = orderedAltitudeDirection(
+            state.units[actor],
+            payload as Omit<IRuntimeMovementStateChangedPayload, 'unitId'>,
+          );
+          if (direction)
+            send({ kind: 'ChangeAltitude', unitId: actor, direction });
+        }
         if (id === 'activate-masc' && actor)
           send({
             kind: 'ActivateMovementEnhancement',
@@ -350,7 +385,9 @@ function ProjectedBattle({
               ? { weaponId: payload.weaponId }
               : {}),
           });
-        const order = UNIT_ORDERS.find((each) => each === payload?.order);
+        const order = [...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS].find(
+          (each) => each === payload?.order,
+        );
         if (
           id === 'choose-c3-network' &&
           typeof payload?.unitId === 'string' &&

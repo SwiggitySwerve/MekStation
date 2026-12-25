@@ -49,6 +49,7 @@ import {
   WARM_RECONNECT_GM,
   WARM_RECONNECT_GUEST,
   WARM_RECONNECT_MATCH_ID,
+  seatHost,
 } from './warmReconnectMatch.test-helpers';
 import { journalRevision } from './warmReconnectStorage.test-helpers';
 
@@ -404,6 +405,7 @@ describe('ServerMatchHost stream generation across rewinds', () => {
         expect(recovered.failed).toEqual([]);
         const next = recovered.hosts.get(MATCH_ID);
         if (!next) throw new Error('Recovery built no host');
+        seatHost(next);
         expect(next.servedBranchId()).toBe(branch);
         expect(await reopened.getEvents(MATCH_ID)).toEqual(committed);
         expect(await counts(reopened, next)).toEqual(

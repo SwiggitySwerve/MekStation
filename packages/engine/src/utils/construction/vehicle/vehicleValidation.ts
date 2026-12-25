@@ -75,9 +75,6 @@ export const VEHICLE_VALIDATION_RULE_IDS = [
   'VAL-VEHICLE-WEIGHT',
 ] as const;
 
-export type VehicleValidationRuleId =
-  (typeof VEHICLE_VALIDATION_RULE_IDS)[number];
-
 // =============================================================================
 // Validation Input
 // =============================================================================

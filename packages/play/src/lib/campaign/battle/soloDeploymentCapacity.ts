@@ -1,7 +1,6 @@
 /**
- * How many units one solo deployment can field. The opponent always fields
- * as many units as the player, so one count sizes both formations and both
- * deployment halves. Client-safe: the deployment form and the server's
+ * How many units one solo deployment can field. The check gives both sides the
+ * same count; a drawn opponent is held to a count that passes it. Client-safe: the deployment form and the server's
  * review share these checks, so the form never proposes a review that the
  * formation or the launch placement must refuse.
  */

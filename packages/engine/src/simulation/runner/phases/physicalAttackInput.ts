@@ -1,5 +1,6 @@
 import type { IGameState, IHexGrid } from '@/types/gameplay';
 
+import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
@@ -21,6 +22,7 @@ import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/eleva
 import { frontLegsFired } from '@/utils/gameplay/physicalAttacks/kickLeg';
 import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
+import { hasMagneticClaws } from '@/utils/gameplay/physicalAttacks/unitState';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
@@ -82,6 +84,7 @@ export function buildPhysicalAttackInput(options: {
       twoHandedZweihander: selection.declaredTwoHandedZweihander,
       hexesMoved: selection.movement.hexesMoved,
       attackerProne: unit.prone ?? false,
+      attackerHullDown: unit.hullDown,
       attackerStuck: unit.isStuck ?? false,
       weaponsFiredFromArm: weaponsFiredFromPhysicalAttackArm({
         attackType,
@@ -135,6 +138,7 @@ export function buildPhysicalAttackInput(options: {
       attackerIsGrappleAttacker: unit.isGrappleAttacker,
       targetIsGrappleAttacker: target.isGrappleAttacker,
       attackerChainWhipGrappled: unit.isChainWhipGrappled,
+      ...chainWhipInputFields(unit, target),
       targetInFrontArc: isTargetInFrontArc(
         unit.position,
         unit.facing,
@@ -169,6 +173,7 @@ export function buildPhysicalAttackInput(options: {
       attackerWaterDepth: physicalAttackWaterDepth(grid, unit),
       targetWaterDepth: physicalAttackWaterDepth(grid, target),
       targetTonnage: target.tonnage ?? DEFAULT_TONNAGE,
+      defenderHasMagneticClaws: hasMagneticClaws(target),
       targetEvading: target.isEvading,
       targetEvasionBonus: target.evasionBonus,
       targetMovementComplete: true,

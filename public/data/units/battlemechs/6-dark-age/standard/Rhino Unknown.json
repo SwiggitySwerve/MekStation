@@ -70,6 +70,21 @@
     {
       "id": "er-medium-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_TORSO",
+      "slots": [3]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_TORSO",
+      "slots": [3]
+    },
+    {
+      "id": "spikes",
+      "location": "CENTER_TORSO",
+      "slots": [11]
     }
   ],
   "criticalSlots": {

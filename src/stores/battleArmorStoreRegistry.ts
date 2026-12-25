@@ -15,6 +15,7 @@ import {
   CreateBattleArmorOptions,
 } from '@/unit-editor/battleArmorState';
 import { logger } from '@/utils/logger';
+import { smallUnitQuirks } from '@/utils/serialization/smallUnitQuirks';
 
 import {
   createBattleArmorStore,
@@ -86,6 +87,7 @@ export function duplicateBattleArmor(
   const mergedState: BattleArmorState = {
     ...newState,
     ...pickUnitTechBaseIdentity(sourceState),
+    ...smallUnitQuirks(sourceState),
     motionType: sourceState.motionType,
     groundMP: sourceState.groundMP,
     jumpMP: sourceState.jumpMP,

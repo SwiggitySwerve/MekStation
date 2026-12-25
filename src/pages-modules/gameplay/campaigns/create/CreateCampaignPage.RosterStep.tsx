@@ -1,14 +1,37 @@
+import dynamic from 'next/dynamic';
+
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, Button, IconButton, Notice, Select } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  IconButton,
+  LoadingState,
+  Notice,
+  Select,
+} from '@/components/ui';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
+import { CREW_TRADES } from '@/lib/campaign/personnel/tradeTraining';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import { listCampaignRosterDesigns } from '@/services/units/listCampaignRosterDesigns';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type { RosterStepProps } from './CreateCampaignPage.types';
 
-import { getAssignedUnitIdForPilot } from './CreateCampaignPage.utils';
+import {
+  getAssignedUnitIdForPilot,
+  unitYearProblem,
+} from './CreateCampaignPage.utils';
+
+/** Apart from the page: its pictures need the list of every miniature. */
+const CatalogSection = dynamic(
+  () =>
+    import('./CreateCampaignPage.CatalogSection').then(
+      (section) => section.CatalogSection,
+    ),
+  { loading: () => <LoadingState message="Loading catalog…" /> },
+);
 
 /** Test id kept stable for e2e helpers: `add-unit-light-mech`, etc. */
 function stockTemplateTestId(weightClass: string): string {
@@ -24,9 +47,13 @@ export function RosterStep({
   onAddPilot,
   onRemovePilot,
   onAssignPilot,
+  startDate,
+  onSelectTrade,
   loadSavedDesignIndex = listCampaignRosterDesigns,
   enrollmentRefusal = null,
 }: RosterStepProps): React.ReactElement {
+  const startYear = Number(startDate.slice(0, 4));
+  const yearProblem = unitYearProblem(selectedUnits, startDate);
   return (
     <CampaignPanel
       title="Configure Roster"
@@ -39,6 +66,7 @@ export function RosterStep({
         </h3>
 
         {enrollmentRefusal ? <Notice>{enrollmentRefusal}</Notice> : null}
+        {yearProblem ? <Notice>{yearProblem}</Notice> : null}
 
         {selectedUnits.length > 0 ? (
           <ul className="space-y-2">
@@ -88,7 +116,8 @@ export function RosterStep({
           </ul>
         ) : (
           <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
-            No units yet. Add a stock template or a saved design below.
+            No units yet. Add a stock template, a catalog unit or a saved design
+            below.
           </p>
         )}
 
@@ -97,7 +126,9 @@ export function RosterStep({
         </h3>
         {/* Rows, not choice cards: each press adds another copy. */}
         <ul className="grid gap-2 sm:grid-cols-2">
-          {WIZARD_REPRESENTATIVE_UNITS.map((representativeUnit) => (
+          {WIZARD_REPRESENTATIVE_UNITS.filter(
+            ({ year }) => year <= startYear,
+          ).map((representativeUnit) => (
             <CampaignRow
               key={representativeUnit.unitRef}
               level={4}
@@ -124,6 +155,7 @@ export function RosterStep({
                       representativeUnit.unitRef,
                       'canonical',
                       CANONICAL_LIBRARY_SOURCE_VERSION,
+                      representativeUnit.year,
                     )
                   }
                   data-testid={stockTemplateTestId(
@@ -137,10 +169,20 @@ export function RosterStep({
           ))}
         </ul>
 
+        <CatalogSection latestYear={startYear} onAdd={onAddTemplateUnit} />
+
         <SavedDesignPicker
           loadSavedDesignIndex={loadSavedDesignIndex}
-          onAdd={(name, tonnage, unitRef, sourceVersion) =>
-            onAddTemplateUnit(name, tonnage, unitRef, 'custom', sourceVersion)
+          latestYear={startYear}
+          onAdd={(name, tonnage, unitRef, sourceVersion, year) =>
+            onAddTemplateUnit(
+              name,
+              tonnage,
+              unitRef,
+              'custom',
+              sourceVersion,
+              year,
+            )
           }
         />
       </div>
@@ -183,11 +225,32 @@ export function RosterStep({
                     )
                   }
                   actions={
-                    <IconButton
-                      icon="trash"
-                      label={`Remove ${pilot.name} from roster`}
-                      onClick={() => onRemovePilot(pilot.id)}
-                    />
+                    <>
+                      {!assignedUnitId && (
+                        <div className="w-52">
+                          <Select
+                            variant="compact"
+                            aria-label={`Trade of ${pilot.name}`}
+                            value={pilot.trade ?? CampaignPersonnelRole.PILOT}
+                            onChange={(event) => {
+                              const trade = CREW_TRADES.find(
+                                (one) => one === event.target.value,
+                              );
+                              if (trade) onSelectTrade(pilot.id, trade);
+                            }}
+                            options={CREW_TRADES.map((trade) => ({
+                              value: trade,
+                              label: trade,
+                            }))}
+                          />
+                        </div>
+                      )}
+                      <IconButton
+                        icon="trash"
+                        label={`Remove ${pilot.name} from roster`}
+                        onClick={() => onRemovePilot(pilot.id)}
+                      />
+                    </>
                   }
                 />
               );

@@ -17,7 +17,7 @@ export const DEFAULT_STARMAP_TRAVEL_RULES: IStarmapTravelRules = Object.freeze({
   routeAssumptions: Object.freeze([
     'Each K-F jump is capped at 30 light-years.',
     'The route is the quickest one the company may take: the fewest recharge hours, then the fewest jumps and the shortest way.',
-    'The JumpShip recharges at each stop between start and end by its star, at most 176 hours at a recharge station.',
+    'The JumpShip recharges at each stop between start and end by its star, at most 176 hours at a recharge station and 10 on a command circuit.',
     'Travel time is the way out to the jump point, those waits and the way in at the destination, rounded up to whole days.',
     'Travel fees are charged before daily upkeep and repair progress are projected.',
   ]),

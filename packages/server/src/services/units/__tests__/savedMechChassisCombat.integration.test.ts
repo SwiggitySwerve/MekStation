@@ -1,5 +1,5 @@
 /**
- * A player opens a catalog quad, tripod or LAM in the editor and saves it to
+ * A player opens a catalog quad, tripod, QuadVee or LAM in the editor and saves it to
  * the production library. After a restart the server lists the saved design
  * for combat and adapts it to the battle unit of the catalog original: armor,
  * structure, weapons, critical slot manifest, movement and Battle Value.
@@ -85,6 +85,10 @@ function battleFacts(adapted: IAdaptedUnit, unitId: string) {
     movement: [adapted.walkMP, adapted.runMP, adapted.jumpMP],
     isQuad: adapted.isQuad,
     isTripod: adapted.isTripod,
+    unitType: adapted.unitType,
+    conversionMode: adapted.conversionMode,
+    movementMode: adapted.movementMode,
+    crewSlots: adapted.crewSlots,
   };
   return JSON.parse(
     JSON.stringify(facts, (key, value: unknown) =>
@@ -105,6 +109,10 @@ it.each([
   ['standard LAM', 'stinger-lam-stg-a5'],
   ['standard LAM', 'phoenix-hawk-lam-phx-hk2'],
   ['bimodal LAM', 'shadow-hawk-lam-shd-x1'],
+  ['QuadVee on wheels', 'arion-unknown'],
+  ['QuadVee on tracks', 'harpagos-unknown'],
+  ['QuadVee', 'notos-prime'],
+  ['QuadVee', 'boreas-prime'],
 ])(
   'fights a saved %s as its catalog original (%s)',
   async (_kind, catalogRef) => {
@@ -148,13 +156,20 @@ function byWeapon(adapted: IAdaptedUnit, unitId: string) {
   };
 }
 
-it('plays a turn with a saved quad and replays it', async () => {
-  const ref = saveEditorCopy('scorpion-scp-1n');
-  const session = openSession(await adaptPinned(ref), ref, 'Scorpion copy');
-  const turn = playPlayerTurn(session);
-  expect(turn.weapons.length).toBeGreaterThan(0);
-  expectReplayRebuildsPlayer(session);
-}, 60_000);
+it.each([
+  ['quad', 'scorpion-scp-1n'],
+  ['QuadVee', 'harpagos-unknown'],
+])(
+  'plays a turn with a saved %s and replays it',
+  async (_kind, id) => {
+    const ref = saveEditorCopy(id);
+    const session = openSession(await adaptPinned(ref), ref, 'Copy');
+    const turn = playPlayerTurn(session);
+    expect(turn.weapons.length).toBeGreaterThan(0);
+    expectReplayRebuildsPlayer(session);
+  },
+  60_000,
+);
 
 it.each([
   ['Tripod', 'ares-ars-v1-zeus'],
