@@ -42,6 +42,9 @@ const OSTEON = 'battlemechs/5-civil-war/standard/Osteon A';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const PLATOON = 'infantry/foot-platoon-rifle';
 
+/** Two Clan Mech Mortar 4 and their shaped-charge rounds. */
+const ANTLION = 'battlemechs/6-dark-age/standard/Antlion LK-3D';
+
 /** Heavy woods that block the line of a battle at 8 hexes. */
 const WOODS = [
   { q: -2, r: 1 },
@@ -54,7 +57,7 @@ const payloads = <T>(events: readonly IGameEvent[], type: GameEventType) =>
     .map(({ payload }) => payload as T);
 
 const mortarOf = ({ attacker }: ICatalogBattle) =>
-  attacker.weapons.find(({ name }) => /Mortar 8/.test(name))!.id;
+  attacker.weapons.find(({ name }) => /Mortar \d/.test(name))!.id;
 
 const named = (modifiers: readonly IToHitModifier[], name: string) =>
   modifiers.find((modifier) => modifier.name === name)?.value;
@@ -224,4 +227,30 @@ describe("'Mech Mortar 8 in the simulator", () => {
     expect(named(lobbed, 'Indirect fire')).toBe(3);
     expect(names(lobbed).filter((name) => /terrain/i.test(name))).toEqual([]);
   });
+});
+
+// One ammunition type per size, whoever built the gun or the round
+// (AmmoType.java:17147-17156).
+describe.each([1, 2, 4, 8])("the rounds of the 'Mech Mortar %d", (size) => {
+  const ROUNDS = ['IS Ammo SC', 'Clan Ammo SC', 'IS Ammo SG'];
+  it.each(['IS', 'Clan'].flatMap((gun) => ROUNDS.map((round) => [gun, round])))(
+    'an %s mortar fires %s, 2 points a shell',
+    (gun, round) => {
+      const unit = JSON.parse(
+        JSON.stringify(readCatalogUnit(ANTLION))
+          .replaceAll('Clan Mech Mortar-4', `${gun} Mech Mortar-${size}`)
+          .replaceAll('"mech-mortar-4"', `"mech-mortar-${size}"`)
+          .replaceAll('Clan Ammo SC Mortar-4', `${round} Mortar-${size}`),
+      ) as CatalogUnitFile;
+      const { resolved, hits, refused } = fireMortar(
+        catalogBattle(unit, 8),
+        [6, 6, 6, 6],
+      );
+      expect(refused).toEqual([]);
+      expect(resolved?.ammoBinId).toContain(
+        `${round.toLowerCase().replaceAll(' ', '-')}-mortar-${size}`,
+      );
+      expect(hits).toEqual(Array(size).fill(2));
+    },
+  );
 });

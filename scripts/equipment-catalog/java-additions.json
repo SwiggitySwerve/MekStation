@@ -6912,8 +6912,7 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SC Mortar-8",
         "Java ammoType:rackSize MEK_MORTAR:8",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: IS Mech Mortar-8"
+        "Java munitions: M_STANDARD"
       ],
       "battleValue": 7.2,
       "weight": 1,
@@ -6925,7 +6924,11 @@
       "shotsPerTon": 4,
       "kgPerShot": 250,
       "isExplosive": true,
-      "compatibleWeaponIds": ["clan-mech-mortar-8-registry"]
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-8-registry",
+        "clan-mech-mortar-8",
+        "mech-mortar-8"
+      ]
     },
     "java": {
       "javaClass": "megamek.common.equipment.AmmoType",
@@ -11969,8 +11972,7 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SC Mortar-1",
         "Java ammoType:rackSize MEK_MORTAR:1",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: Clan Mech Mortar-1"
+        "Java munitions: M_STANDARD"
       ],
       "battleValue": 1.2,
       "weight": 1,
@@ -11982,7 +11984,11 @@
       "shotsPerTon": 24,
       "kgPerShot": 41.666666666666664,
       "isExplosive": true,
-      "compatibleWeaponIds": ["is-mech-mortar-1-registry"]
+      "compatibleWeaponIds": [
+        "is-mech-mortar-1-registry",
+        "mech-mortar-1",
+        "clan-mech-mortar-1"
+      ]
     },
     "java": {
       "javaClass": "megamek.common.equipment.AmmoType",
@@ -12025,8 +12031,7 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SC Mortar-2",
         "Java ammoType:rackSize MEK_MORTAR:2",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: Clan Mech Mortar-2"
+        "Java munitions: M_STANDARD"
       ],
       "battleValue": 2.4,
       "weight": 1,
@@ -12038,7 +12043,11 @@
       "shotsPerTon": 12,
       "kgPerShot": 83.33333333333333,
       "isExplosive": true,
-      "compatibleWeaponIds": ["is-mech-mortar-2-registry"]
+      "compatibleWeaponIds": [
+        "is-mech-mortar-2-registry",
+        "mech-mortar-2",
+        "clan-mech-mortar-2"
+      ]
     },
     "java": {
       "javaClass": "megamek.common.equipment.AmmoType",
@@ -12081,8 +12090,7 @@
       "special": [
         "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SC Mortar-8",
         "Java ammoType:rackSize MEK_MORTAR:8",
-        "Java munitions: M_STANDARD",
-        "Unrepresented compatible Java weapons: IS Mech Mortar-8"
+        "Java munitions: M_STANDARD"
       ],
       "battleValue": 7.2,
       "weight": 1,
@@ -12094,7 +12102,11 @@
       "shotsPerTon": 4,
       "kgPerShot": 250,
       "isExplosive": true,
-      "compatibleWeaponIds": ["clan-mech-mortar-8-registry"]
+      "compatibleWeaponIds": [
+        "clan-mech-mortar-8-registry",
+        "mech-mortar-8",
+        "clan-mech-mortar-8"
+      ]
     },
     "java": {
       "javaClass": "megamek.common.equipment.AmmoType",

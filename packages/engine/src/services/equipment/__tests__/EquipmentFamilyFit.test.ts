@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { EquipmentCategory } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   createAmmoWeaponMatcher,
   isWeaponCategory,
 } from '@/utils/equipment/ammunitionCompatibility';
-import { ROUNDS_WITHOUT_RULE } from '@/utils/equipment/roundsWithoutRule';
 
 import { getEquipmentLoader } from '../EquipmentLoaderService';
 import {
@@ -171,15 +170,19 @@ it.each(['long-tom', 'sniper', 'thumper'])(
   },
 );
 
-it('offers no unit a round whose rule is not built', () => {
-  expect(ROUNDS_WITHOUT_RULE.size).toBe(1);
-  for (const id of ROUNDS_WITHOUT_RULE) {
-    expect(getEquipmentLookupService().getById(id)?.category).toBe(
-      EquipmentCategory.AMMUNITION,
-    );
-    expect([id, offeredTo(id, true)]).toEqual([id, []]);
-  }
-});
+it.each([1, 2, 4, 8])(
+  "offers both rounds of the 'Mech Mortar %d to BattleMechs and vehicles",
+  (size) => {
+    for (const round of [
+      `is-ammo-sg-mortar-${size}`,
+      `is-ammo-sc-mortar-${size}-registry`,
+      `clan-ammo-sc-mortar-${size}-registry`,
+    ])
+      expect(offeredTo(round, true)).toEqual(
+        expect.arrayContaining([BATTLEMECH, VEHICLE]),
+      );
+  },
+);
 
 // MegaMek has no such weapons, so a unit's file would lose them.
 it.each(['improved-small-laser', 'improved-medium-laser'])(
@@ -259,6 +262,29 @@ it('offers a weapon that the catalog also keeps as a misc record once', () => {
     EquipmentCategory.PHYSICAL_WEAPON,
   ]);
 });
+
+// AmmoType.java:17147-17156: one ammunition type per size for both tech bases.
+it.each([1, 2, 4, 8])(
+  "shows every round of its size to each 'Mech Mortar %d",
+  (size) => {
+    const items = getEquipmentLookupService().getAllEquipment();
+    const isRound = ({ category }: IEquipmentItem) =>
+      category === EquipmentCategory.AMMUNITION;
+    const ofSize = (pattern: RegExp) =>
+      items.map(({ id }) => id).filter((id) => pattern.test(id));
+    const rounds = ofSize(new RegExp(`-s[cg]-mortar-${size}(-registry)?$`));
+    expect(rounds).toHaveLength(3);
+    const guns = ofSize(new RegExp(`mech-mortar-${size}(-registry)?$`));
+    expect(guns.length).toBeGreaterThan(1);
+    for (const gun of guns) {
+      const fires = createAmmoWeaponMatcher([gun], items);
+      const fired = items
+        .filter((item) => isRound(item) && fires(item))
+        .map(({ id }) => id);
+      expect([gun, fired.sort()]).toEqual([gun, rounds.sort()]);
+    }
+  },
+);
 
 describe('battle armor rounds', () => {
   const offered = () =>

@@ -9,7 +9,6 @@ import {
   normalizeEquipmentSignalKey,
   normalizedWithoutTechPrefix,
 } from '@/utils/equipment/equipmentNameKeys';
-import { ROUNDS_WITHOUT_RULE } from '@/utils/equipment/roundsWithoutRule';
 
 import type {
   AmmoLookup,
@@ -226,7 +225,7 @@ export function buildAmmoLookupFromCatalogFiles(
   for (const file of files) {
     for (const raw of file.items ?? []) {
       const ammo = readCatalogAmmoStats(raw);
-      if (ammo === null || ROUNDS_WITHOUT_RULE.has(ammo.id)) continue;
+      if (ammo === null) continue;
 
       byId.set(ammo.id, ammo);
       if (!isLegacyEquipmentId(ammo.id)) continue;

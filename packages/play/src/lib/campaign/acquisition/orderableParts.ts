@@ -40,7 +40,6 @@ import {
   getEquipmentEntry,
 } from '@/utils/construction/equipmentBV/resolution';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
-import { ROUNDS_WITHOUT_RULE } from '@/utils/equipment/roundsWithoutRule';
 
 import { looseRoundsId, partIdFor } from '../partIdentity';
 import { unitPartOrder } from '../repair/supplyPrice';
@@ -185,12 +184,6 @@ const asRounds = (ammo: EquipmentCatalogEntry): EquipmentCatalogEntry => ({
   id: looseRoundsId(ammo.id),
 });
 
-const roundsWithoutRule: ReadonlySet<string> = new Set(
-  Array.from(ROUNDS_WITHOUT_RULE, looseRoundsId),
-);
-const isRoundWithoutRule = ({ id }: EquipmentCatalogEntry): boolean =>
-  roundsWithoutRule.has(id);
-
 /** The catalog ammunition of a `looseRoundsId` part. */
 function looseRounds(id: string): EquipmentCatalogEntry | undefined {
   const prefix = looseRoundsId('');
@@ -223,8 +216,6 @@ export function partOrderRefusal(
 ): string | undefined {
   const id = partIdFor(partId);
   const part = getEquipmentEntry(id) ?? looseRounds(id);
-  if (part && isRoundWithoutRule(part))
-    return `${part.name} cannot be used in battles yet.`;
   if (part) return entryRefusal(campaign, part);
   const rule = buyingRule(campaign, id);
   return rule.group && !rule.mayBuy
@@ -293,7 +284,7 @@ const FAMILY_AMMO: ReadonlySet<string> = new Set(
 );
 
 const isNoBinsAmmo = ({ id }: EquipmentCatalogEntry): boolean =>
-  FAMILY_AMMO.has(id) || id.includes('-capable') || ROUNDS_WITHOUT_RULE.has(id);
+  FAMILY_AMMO.has(id) || id.includes('-capable');
 
 function readCatalog(): readonly ICatalogPart[] {
   const onePerName = (entries: Iterable<EquipmentCatalogEntry>) => {

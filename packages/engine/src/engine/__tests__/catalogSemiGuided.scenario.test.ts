@@ -40,6 +40,8 @@ import {
 const SLING = 'battlemechs/2-star-league/advanced/Sling SL-1G';
 /** A BattleMech with three Mech Mortar 8. */
 const OSTEON = 'battlemechs/5-civil-war/standard/Osteon A';
+/** A BattleMech with two Clan Mech Mortar 4. */
+const ANTLION = 'battlemechs/6-dark-age/standard/Antlion LK-3D';
 /** A BattleMech with a Guardian ECM suite. */
 const RAVEN = 'battlemechs/3-succession-wars/advanced/Raven RVN-3L';
 
@@ -286,13 +288,16 @@ describe('semi-guided LRMs with TAG, indirect fire', () => {
   });
 });
 
-describe('semi-guided mortar rounds with TAG', () => {
+describe.each([
+  [8, OSTEON],
+  [4, ANTLION],
+])("semi-guided rounds of the 'Mech Mortar %d with TAG", (size, unit) => {
   /** The unit's shaped-charge rounds replaced by the semi-guided ones. */
   const carrier = (): CatalogUnitFile =>
     JSON.parse(
-      JSON.stringify(readCatalogUnit(OSTEON)).replaceAll(
-        'Clan Ammo SC Mortar-8',
-        'IS Ammo SG Mortar-8',
+      JSON.stringify(readCatalogUnit(unit)).replaceAll(
+        `Clan Ammo SC Mortar-${size}`,
+        `IS Ammo SG Mortar-${size}`,
       ),
     ) as CatalogUnitFile;
   const WOODS = [
@@ -306,7 +311,7 @@ describe('semi-guided mortar rounds with TAG', () => {
       woods: blocked ? WOODS : [],
     });
     targetWalksThree(battle);
-    const mortar = weaponId(battle, /Mortar 8/);
+    const mortar = weaponId(battle, new RegExp(`Mortar ${size}`));
     const from = battle.session.getSession().events.length;
     if (tagged)
       battle.session.applyAttack('friend', battle.target.id, [
@@ -328,7 +333,7 @@ describe('semi-guided mortar rounds with TAG', () => {
 
   it('fires them from their own bin, like any other shell without a mark', () => {
     const { declared, toHitNumber, ammoBinId } = shot(false, false);
-    expect(ammoBinId).toMatch(/sg-mortar-8/);
+    expect(ammoBinId).toContain(`sg-mortar-${size}`);
     expect(toHitNumber).toBe(total(declared));
   });
 

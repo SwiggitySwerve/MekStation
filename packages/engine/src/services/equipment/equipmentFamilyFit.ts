@@ -21,7 +21,6 @@
 import { type IEquipmentItem, EquipmentCategory } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isProtoMechCatalogEquipment } from '@/utils/construction/protomech/equipmentLegality';
-import { ROUNDS_WITHOUT_RULE } from '@/utils/equipment/roundsWithoutRule';
 
 type Exclusion = readonly [families: readonly UnitType[], ids: string];
 
@@ -244,10 +243,7 @@ function byId(
 function loadsAmmo(item: IEquipmentItem, unitType: UnitType): boolean {
   if (unitType === UnitType.BATTLE_ARMOR && item.allowedUnitTypes === undefined)
     return false;
-  return (
-    !ROUNDS_WITHOUT_RULE.has(item.id) &&
-    !AMMO_EXCLUSIONS.get(item.id)?.includes(unitType)
-  );
+  return !AMMO_EXCLUSIONS.get(item.id)?.includes(unitType);
 }
 
 /**

@@ -1,8 +1,8 @@
 /**
- * The special artillery and mortar rounds of the catalog, on a saved design:
+ * The artillery and mortar rounds added to the catalog, on a saved design:
  * MegaMek's values, and the same round after a download and an import. MegaMek
  * 48fcb2f64a1b, AmmoType.java:1342-1355, 1500-1512, 1614-1675, 1837-1848 and
- * 2834-2855; mines' Battle Value TWRulesAmmo.java:215-222.
+ * 2834-2855, 11974-12101; mines' Battle Value TWRulesAmmo.java:215-222.
  */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { UnitData } from '@/utils/construction/validate-bv-types';
@@ -31,7 +31,6 @@ import {
 import { getAmmunitionEntry } from '@/utils/construction/equipmentBV/resolution';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { ammoTypeAndRack } from '@/utils/construction/nativeAmmoGroup';
-import { ROUNDS_WITHOUT_RULE } from '@/utils/equipment/roundsWithoutRule';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { importMTFDefinition } from '../importMTFDefinition';
@@ -59,6 +58,10 @@ const THUMPER = ['isthumper-registry', 'THUMPER:15'];
 const ARROW = ['arrow-iv-launcher', 'ARROW_IV:20'];
 const CLAN_ARROW = ['clan-arrow-iv-launcher', 'ARROW_IV:20'];
 const mortar = (size: number) => [`mech-mortar-${size}`, `MEK_MORTAR:${size}`];
+const clanMortar = (size: number) => [
+  `clan-mech-mortar-${size}`,
+  `MEK_MORTAR:${size}`,
+];
 
 /** Id, name in a MegaMek file, launcher, shots, price, Battle Value, year. */
 const ROUNDS = [
@@ -188,6 +191,42 @@ const ROUNDS = [
     7.2,
     3050,
   ],
+  [
+    'is-ammo-sc-mortar-4-registry',
+    'IS Ammo SC Mortar-4',
+    mortar(4),
+    6,
+    28000,
+    3.6,
+    2521,
+  ],
+  [
+    'clan-ammo-sc-mortar-1-registry',
+    'Clan Ammo SC Mortar-1',
+    clanMortar(1),
+    24,
+    28000,
+    1.2,
+    2830,
+  ],
+  [
+    'clan-ammo-sc-mortar-2-registry',
+    'Clan Ammo SC Mortar-2',
+    clanMortar(2),
+    12,
+    28000,
+    2.4,
+    2830,
+  ],
+  [
+    'clan-ammo-sc-mortar-4-registry',
+    'Clan Ammo SC Mortar-4',
+    clanMortar(4),
+    6,
+    28000,
+    3.6,
+    2830,
+  ],
 ] as const;
 
 describe.each(ROUNDS)(
@@ -238,7 +277,9 @@ describe.each(ROUNDS)(
         costPerTon: price,
         battleValue,
         introductionYear: year,
-        rulesLevel: RulesLevel.ADVANCED,
+        rulesLevel: id.includes('-sc-')
+          ? RulesLevel.STANDARD
+          : RulesLevel.ADVANCED,
         isExplosive: true,
       });
       expect(lookup.getById(id)?.compatibleWeaponIds).toContain(launcher);
@@ -269,7 +310,13 @@ describe.each(ROUNDS)(
       if (result.status !== 'ready') throw new Error(JSON.stringify(result));
       expect(result.caveats).toEqual([]);
       expect(result.readBackMatches).toBe(true);
-      expect(result.file.content.split('\n')).toContain(nativeName);
+      // MegaMek reads this display name as the Inner Sphere round, the first
+      // one of that name (EquipmentType.java:888-892).
+      expect(result.file.content.split('\n')).toContain(
+        id.startsWith('is-ammo-sc-')
+          ? 'Shaped Charge Mortar 4 Ammo'
+          : nativeName,
+      );
 
       const imported = await importMTFDefinition(result.file.content);
       if (!imported.success) throw new Error(JSON.stringify(imported.error));
@@ -284,13 +331,10 @@ describe.each(ROUNDS)(
       expect(bv(opened)).toBe(bv(state));
     });
 
-    // Without its rule a gun would fire it as a standard shell.
-    it('is loaded in a battle only when its rule is built', () => {
-      const loads = !ROUNDS_WITHOUT_RULE.has(id);
+    it('is loaded in a battle', () => {
       const lookupRound = defaultCatalogAmmoLookup();
-      const inBattle = ammoStatsForCriticalSlot(nativeName, lookupRound);
-      expect(inBattle !== null).toBe(loads);
-      expect(lookupRound(id) !== null).toBe(loads);
+      expect(ammoStatsForCriticalSlot(nativeName, lookupRound)?.id).toBe(id);
+      expect(lookupRound(id)?.id).toBe(id);
     });
   },
 );
