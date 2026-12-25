@@ -618,7 +618,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       ({ pilotId: _pilotId, ...unit }) => unit,
     );
     render(<CoopMissionLaunchPage />);
-    const link = await screen.findByRole('link', { name: 'Assign pilot' });
+    const link = await screen.findByRole('link', { name: 'Assign Pilot' });
     expect(link).toHaveAttribute(
       'href',
       '/gameplay/campaigns/campaign-coop-1/personnel?intent=assign-pilot&unit=atlas-as7-d',

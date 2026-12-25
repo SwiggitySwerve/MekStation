@@ -86,9 +86,8 @@ export function SoloDeploymentForm({
     desk.forces.find((force) => force.unitIds.length > 0) ?? desk.forces[0];
   const [offerId, setOfferId] = useState(desk.offers[0]?.id ?? '');
   const [forceId, setForceId] = useState(firstForce?.id ?? '');
-  const [chosenUnitIds, setChosenUnitIds] = useState<readonly string[]>(() =>
-    defaultSelection(forceUnits(desk, firstForce?.id ?? '')),
-  );
+  // Until the player picks, the first unit that can go there.
+  const [pickedUnitIds, setPickedUnitIds] = useState<readonly string[]>();
   const [terrain, setTerrain] = useState<TerrainPreset>(
     SOLO_DEPLOYMENT_DEFAULTS.terrain,
   );
@@ -113,6 +112,7 @@ export function SoloDeploymentForm({
   );
   const airRefusals = useAirRefusals(rosterUnits, harmfulAir(planet));
   const candidates = withAirRefusals(forceUnits(desk, forceId), airRefusals);
+  const chosenUnitIds = pickedUnitIds ?? defaultSelection(candidates);
   const rosterUnitIds = chosenUnitIds.filter((id) => !airRefusals?.has(id));
   const radiusMessage = radiusError(radius);
   const turnMessage = turnLimitError(turnLimit);
@@ -161,18 +161,16 @@ export function SoloDeploymentForm({
 
   function chooseForce(next: string): void {
     setForceId(next);
-    setChosenUnitIds(
-      defaultSelection(withAirRefusals(forceUnits(desk, next), airRefusals)),
-    );
+    setPickedUnitIds(undefined);
   }
 
   function toggle(unitId: string): void {
-    setChosenUnitIds((current) =>
-      current.includes(unitId)
-        ? current.filter((id) => id !== unitId)
+    setPickedUnitIds(
+      chosenUnitIds.includes(unitId)
+        ? chosenUnitIds.filter((id) => id !== unitId)
         : candidates
             .map((unit) => unit.unit.unitId)
-            .filter((id) => id === unitId || current.includes(id)),
+            .filter((id) => id === unitId || chosenUnitIds.includes(id)),
     );
   }
 
