@@ -250,6 +250,43 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     );
   });
 
+  it('previews kill XP from the kills on the campaign roster', () => {
+    const store = seedUnloadedVault(200);
+    const { campaign } = store.getState();
+    store.getState().updateCampaign({
+      options: {
+        ...campaign!.options,
+        scenarioXP: 0,
+        killsForXP: 4,
+        killXPAward: 7,
+      },
+    });
+    const outcome = makeOutcome();
+    const unit = {
+      unitId: 'unit-1',
+      side: GameSide.Player,
+      designation: 'Unit 1',
+      damageDealt: 0,
+      damageReceived: 0,
+      kills: 1,
+      heatProblems: 0,
+      physicalAttacks: 0,
+      xpPending: true as const,
+    };
+    store.setState({
+      pendingBattleOutcomes: [
+        { ...outcome, report: { ...outcome.report, units: [unit] } },
+      ],
+    });
+    useCampaignRosterStore
+      .getState()
+      .applyPilotPatches(new Map([[PILOT, { campaignKills: 3 }]]));
+    render(<PostBattleReviewPage />);
+    expect(screen.getByTestId('pilot-row-unit-1')).toHaveTextContent(
+      'XP Gain: +7',
+    );
+  });
+
   it('loads the vault, then applies: the roster and the record each move by one, and the record is saved', async () => {
     seedUnloadedVault(200);
     render(<PostBattleReviewPage />);

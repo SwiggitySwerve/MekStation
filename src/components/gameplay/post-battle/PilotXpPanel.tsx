@@ -34,6 +34,8 @@ export interface PilotXpPanelProps {
   readonly playerSide?: GameSide;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
+  /** Each unit's pilot's career kills before this battle; 0 when left out. */
+  readonly careerKills?: Readonly<Record<string, number>>;
   /** The campaign's options; its XP amounts default as the apply step's do. */
   readonly options?: ICampaignOptions;
 }
@@ -65,15 +67,19 @@ function xpGain(
   outcome: ICombatOutcome,
   delta: IUnitCombatDelta,
   options: ICampaignOptions,
+  campaignKills: number,
 ): number {
   const kills = outcome.report.units.find(
     (u) => u.unitId === delta.unitId,
   )?.kills;
-  return battleXP({ pilotId: delta.pilotRef ?? delta.unitId }, options, {
-    killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
-    won: outcome.report.winner === delta.side,
-    kills: kills ?? 0,
-  });
+  return battleXP(
+    { pilotId: delta.pilotRef ?? delta.unitId, campaignKills },
+    options,
+    {
+      killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
+      kills: kills ?? 0,
+    },
+  );
 }
 
 function unnamedPilot(outcome: ICombatOutcome, delta: IUnitCombatDelta) {
@@ -85,16 +91,18 @@ function PilotRow({
   outcome,
   delta,
   pilotNames,
+  careerKills,
   options,
 }: {
   readonly outcome: ICombatOutcome;
   readonly delta: IUnitCombatDelta;
   readonly pilotNames: Readonly<Record<string, string>>;
+  readonly careerKills: Readonly<Record<string, number>>;
   readonly options: ICampaignOptions;
 }): React.ReactElement {
   const { variant, label } = pilotStatusBadge(delta.pilotState.finalStatus);
   const displayName = pilotNames[delta.unitId] ?? unnamedPilot(outcome, delta);
-  const xp = xpGain(outcome, delta, options);
+  const xp = xpGain(outcome, delta, options, careerKills[delta.unitId] ?? 0);
   const isKia = delta.pilotState.finalStatus === PilotFinalStatus.KIA;
   // Clamp wounds to the 0..6 tracker capacity so junk data never
   // produces 7+ filled dots.
@@ -155,6 +163,7 @@ export function PilotXpPanel({
   outcome,
   playerSide = GameSide.Player,
   pilotNames = {},
+  careerKills = {},
   options = createDefaultCampaignOptions(),
 }: PilotXpPanelProps): React.ReactElement {
   const playerDeltas = outcome.unitDeltas.filter((d) => d.side === playerSide);
@@ -177,6 +186,7 @@ export function PilotXpPanel({
                 outcome={outcome}
                 delta={delta}
                 pilotNames={pilotNames}
+                careerKills={careerKills}
                 options={options}
               />
             ))}

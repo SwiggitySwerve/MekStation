@@ -69,6 +69,8 @@ export interface PostBattleReviewScreenProps {
   readonly employerName?: string | null;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
+  /** Career kills before this battle, keyed by unit id. */
+  readonly careerKills?: Readonly<Record<string, number>>;
   /** Side this UI player controls. Defaults to Player. */
   readonly playerSide?: GameSide;
   /** The campaign's options, which the XP preview reads. */
@@ -105,6 +107,7 @@ export function PostBattleReviewScreen({
   contractStatus = null,
   employerName = null,
   pilotNames = {},
+  careerKills,
   playerSide = GameSide.Player,
   campaignOptions,
   onApply,
@@ -142,6 +145,7 @@ export function PostBattleReviewScreen({
             outcome={outcome}
             playerSide={playerSide}
             pilotNames={pilotNames}
+            careerKills={careerKills}
             options={campaignOptions}
           />
           <SalvagePanel report={salvageReport} />
@@ -236,6 +240,22 @@ function rosterPilotNames(outcome: ICombatOutcome): Record<string, string> {
     if (pilot) names[unitId] = pilot.pilotName;
   }
   return names;
+}
+
+/** Each unit's pilot's kills before this battle, which counts once applied. */
+function rosterCareerKills(
+  outcome: ICombatOutcome,
+  applied: boolean,
+): Record<string, number> {
+  const { pilots } = useCampaignRosterStore.getState();
+  const kills: Record<string, number> = {};
+  for (const { unitId, pilotRef } of outcome.unitDeltas) {
+    const pilot = pilots.find((p) => p.pilotId === (pilotRef ?? unitId));
+    if (!pilot) continue;
+    const now = outcome.report.units.find((u) => u.unitId === unitId)?.kills;
+    kills[unitId] = pilot.campaignKills - (applied ? (now ?? 0) : 0);
+  }
+  return kills;
 }
 
 export default function PostBattleReviewPage(): React.ReactElement {
@@ -492,6 +512,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
             : preview?.contractStatus
         }
         pilotNames={rosterPilotNames(outcome)}
+        careerKills={rosterCareerKills(outcome, outcomeApplied)}
         campaignOptions={campaign?.options}
         onApply={handleApply}
         isApplying={isApplying}

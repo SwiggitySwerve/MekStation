@@ -118,7 +118,6 @@ export function applyPilotDelta(context: {
   readonly matchId: string;
   readonly pilotId: string;
   readonly delta: IUnitCombatDelta;
-  readonly outcomeWonByPlayer: boolean;
   readonly entry: ICampaignRosterEntry | null;
   readonly pilot: IPilot | null;
   readonly killCount?: number;
@@ -128,7 +127,6 @@ export function applyPilotDelta(context: {
     matchId,
     pilotId,
     delta,
-    outcomeWonByPlayer,
     entry,
     pilot,
     killCount = 0,
@@ -144,7 +142,6 @@ export function applyPilotDelta(context: {
   // pilot earns XP too.
   const xpDelta = battleXP(entry, campaign.options, {
     killed: delta.pilotState.finalStatus === PilotFinalStatus.KIA,
-    won: delta.side === GameSide.Player && outcomeWonByPlayer,
     kills: killCount,
   });
 

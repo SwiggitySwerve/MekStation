@@ -49,44 +49,28 @@ export function awardScenarioXP(
 // =============================================================================
 
 /**
- * Awards XP for kills with threshold logic, to every roster entry.
- *
- * Returns null if killCount < threshold.
- * Otherwise: amount = Math.floor(killCount / threshold) * award
- *
- * @param entry - The roster entry receiving XP
- * @param killCount - Number of kills in this action
- * @param options - Campaign options (uses killsForXP, killXPAward)
- * @returns XP award event or null if below threshold
- *
- * @example
- * // With threshold=2, award=1, killCount=5:
- * // amount = Math.floor(5/2) * 1 = 2
- * const event = awardKillXP(entry, 5, options);
- * // { personId: 'p1', source: 'kill', amount: 2, description: '5 kills' }
- *
- * // With threshold=2, killCount=1:
- * const event = awardKillXP(entry, 1, options);
- * // null (below threshold)
+ * XP for a pilot's kills: `killXPAward` for every `killsForXP`-th kill of the
+ * career, counted from the kills on the roster before this battle. Null when
+ * these kills reach no such mark. As MekHQ, either option at 0 turns it off
+ * (`Campaign.addKill`, Campaign.java:5252-5264).
  */
 export function awardKillXP(
-  entry: Pick<ICampaignRosterEntry, 'pilotId'>,
+  entry: Pick<ICampaignRosterEntry, 'pilotId' | 'campaignKills'>,
   killCount: number,
   options: ICampaignOptions,
 ): IXPAwardEvent | null {
-  // Kill XP applies to all roster entries (PCs and NPCs).
-  const threshold = options.killsForXP ?? 1;
+  const needed = options.killsForXP ?? 1;
   const award = options.killXPAward ?? 1;
+  if (needed <= 0 || award <= 0) return null;
 
-  if (killCount < threshold) {
-    return null;
-  }
-
-  const amount = Math.floor(killCount / threshold) * award;
+  const before = entry.campaignKills;
+  const marks =
+    Math.floor((before + killCount) / needed) - Math.floor(before / needed);
+  if (marks <= 0) return null;
   return {
     personId: entry.pilotId,
     source: 'kill',
-    amount,
+    amount: marks * award,
     description: `${killCount} kills`,
   };
 }
@@ -99,22 +83,18 @@ export function awardKillXP(
  * What one applied battle adds to a player's crew member; the post-battle
  * apply step and its review panel both read this. As MekHQ: the dead get no
  * scenario XP (`PersonStatus.getXP`, ResolveScenarioTracker.java:2667-2672)
- * and still get XP for their kills (`Campaign.addKill`, Campaign.java:5252-5264).
- * Kill XP is given only for a won battle.
+ * and still get XP for their kills, whichever side won (`awardKillXP`).
  */
 export function battleXP(
-  entry: Pick<ICampaignRosterEntry, 'pilotId'>,
+  entry: Pick<ICampaignRosterEntry, 'pilotId' | 'campaignKills'>,
   options: ICampaignOptions,
   battle: {
     readonly killed: boolean;
-    readonly won: boolean;
     readonly kills: number;
   },
 ): number {
   const scenario = battle.killed ? null : awardScenarioXP(entry, options);
-  const kill = battle.won
-    ? awardKillXP(entry, Math.max(0, battle.kills), options)
-    : null;
+  const kill = awardKillXP(entry, Math.max(0, battle.kills), options);
   return (scenario?.amount ?? 0) + (kill?.amount ?? 0);
 }
 
