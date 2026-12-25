@@ -500,6 +500,7 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
         campaign.currentDate,
       ),
       contractMarket: {
+        ...market,
         offers: nextOffers,
         declinedOfferIds: (market?.declinedOfferIds ?? []).filter(
           (id) => id !== contractId,
@@ -546,6 +547,7 @@ export function declineContractOffer(contractId: string): ICommandActionResult {
     result = { applied: true };
     return {
       contractMarket: {
+        ...market,
         offers,
         declinedOfferIds: [...declined, contractId],
       },

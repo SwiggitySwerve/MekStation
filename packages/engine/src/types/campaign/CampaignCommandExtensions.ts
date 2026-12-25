@@ -25,6 +25,9 @@ export interface ICampaignContractMarket {
 
   /** Ids of offers the player declined this market cycle. */
   readonly declinedOfferIds: readonly string[];
+
+  /** The campaign day (YYYY-MM-DD) the offers were drawn; older saves lack it. */
+  readonly drawnOn?: string;
 }
 
 /**
