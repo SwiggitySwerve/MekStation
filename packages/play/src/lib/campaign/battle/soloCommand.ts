@@ -9,7 +9,10 @@ import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 
 import { campaignActionSchema } from '@/lib/campaign/battle/campaignAction';
-import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
+import {
+  soloAssignmentSchema,
+  soloUnassignmentSchema,
+} from '@/types/campaign/SoloAssignment';
 import {
   setHouseRulesSchema,
   soloRequestIdSchema,
@@ -21,7 +24,9 @@ import {
   soloOperationSchema,
   type ISoloOperationDesk,
 } from '@/types/campaign/SoloOperations';
+import { soloOptionsSchema } from '@/types/campaign/SoloOptions';
 import { soloRecoverySchema } from '@/types/campaign/SoloRecovery';
+import { soloUnitPurchaseSchema } from '@/types/campaign/SoloUnitPurchase';
 
 const position = {
   matchId: soloRequestIdSchema,
@@ -35,7 +40,10 @@ export const soloCommandSchema = z.discriminatedUnion('kind', [
   }),
   setHouseRulesSchema,
   soloAssignmentSchema,
+  soloUnassignmentSchema,
   soloHiringSchema,
+  soloUnitPurchaseSchema,
+  soloOptionsSchema,
   soloRecoverySchema,
   z.strictObject({ kind: z.literal('Prepare'), input: soloOperationSchema }),
   z.strictObject({ kind: z.literal('Cancel'), launchId: soloRequestIdSchema }),

@@ -34,7 +34,8 @@ A vehicle's motive system and its wounded crew positions are component tickets w
 Lost troopers are replaced by unnamed ones between battles (owner decision of 24 December 2026). MekHQ keeps a person for each trooper and hires another in place of the dead (`Unit.java:6546-6554`); here no trooper has a name or a record, and only the unit's named crew earns experience or wounds.
 
 - A platoon is one location whose structure is its troopers. Each one lost needs a `replacement-trooper`, priced as a recruit: two months of a soldier's salary (`RecruitmentCosts.java:42`, `CampaignOptions.java:159-160`), under `payForRecruitment` and not the repair switches.
-- Each trooper of a squad is a location. A dead one needs a [battle suit](../../../../../engine/src/lib/unit-cost/smallUnitParts.ts) of the same design and the full armor of one suit, as two tickets. Together they cost what MekHQ asks for a new suit (`BattleArmorSuit.java`, `initializeExtraCostsAndTons`; `BattleArmor.java:1175`), without the training and Clan multipliers of a whole new squad. The wearer costs nothing extra.
+- Each trooper of a squad is a location. A dead one needs a [battle suit](../../../../../engine/src/lib/unit-cost/smallUnitParts.ts) of the same design and the full armor of one suit, as two tickets. Together they cost what MekHQ asks for a new suit (`BattleArmorSuit.java`, `initializeExtraCostsAndTons`; `BattleArmor.java:1175`), without the training and Clan multipliers of a whole new squad.
+- Each new suit also pays for the recruit who wears it: two months of a battle armor trooper's salary (`RecruitmentCosts.java:42`), under `payForRecruitment`. A suit sold from stores brings only the suit's share.
 - A suit fits only squads that carry the same design name (`MissingBattleArmorSuit.java`, `isAcceptableReplacement`), of any squad size.
 - The hours are those of a point of structure and of armor on any unit.
 - The unit is lost only with its last trooper, also on a field the player held. Until then it can fight, however few are left (`Unit.java:1012-1105` asks nothing of infantry).
@@ -50,7 +51,7 @@ Part ids do not name the unit. A part bought at one unit's price fits any repair
 
 [`isBeyondRepair`](beyondRepair.ts) is the one answer to whether a unit can ever be repaired. Orders, reconciliation and battle loss compensation ask it.
 
-- A destroyed player unit on a field the player did not hold stays there and is lost (`ResolveScenarioTracker.java:637`), as is a unit whose pilot ejected there.
+- A destroyed player unit on a field the player did not hold stays there and is lost (`ResolveScenarioTracker.java:637`), as is a unit whose pilot ejected there. It is saved with `leftOnField` and stays on the roster as a record, but it can be neither sold nor refitted (`wreckClaimRefusal`). A record from before 24 December 2026 has no such mark and can still be sold.
 - A recovered 'Mech is lost without its center torso. A vehicle is lost without any location but a turret, the rotor or the body (`Unit.java:1073-1100`). Engine hits, a dead pilot or an ammunition explosion do not lose a unit whose frame holds.
 - A recovered wreck is saved with `wreckRecovered` and cannot deploy until no location, part or structure point is missing; armor and ammunition may stay short, as on any damaged unit. With nothing broken (only the pilot was lost) it can fight at once.
 - A record that cannot fight and has no `wreckRecovered` is written off, which keeps every unit destroyed in an older save lost, paid or not.

@@ -284,14 +284,20 @@ it.each(PRODUCERS)(
     expect(logOf(engine, producer).length).toBeGreaterThan(targetRevision);
     _setCombatJournalAuthorityModeForTests('enabled');
     await store.createMatch(m);
-    expect(
-      await store.appendCommandBatch(m.matchId, {
-        commandId: 'opening-log',
-        actorId: 'host',
-        expectedRevision: 0,
-        events: logOf(engine, producer),
-      }),
-    ).toMatchObject({ kind: 'committed' });
+    // Two orders, so the rewind target is where one order ends.
+    const log = logOf(engine, producer);
+    for (const [commandId, expectedRevision, events] of [
+      ['opening-log', 0, log.slice(0, targetRevision)],
+      ['after-target', targetRevision, log.slice(targetRevision)],
+    ] as const)
+      expect(
+        await store.appendCommandBatch(m.matchId, {
+          commandId,
+          actorId: 'host',
+          expectedRevision,
+          events,
+        }),
+      ).toMatchObject({ kind: 'committed' });
     const db = getSQLiteService().getDatabase(),
       branches = new SQLiteEventHistoryBranchStore(db),
       stream = matchStreamRef(m.matchId);

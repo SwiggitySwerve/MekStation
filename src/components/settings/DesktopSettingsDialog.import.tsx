@@ -38,8 +38,6 @@ type State =
       readonly current: ICounted;
       /** Solo campaigns in the file that this computer will own. */
       readonly soloCampaigns: number;
-      /** The page data as it is now, kept for the backup. */
-      readonly pageData: string;
     }
   | { readonly step: 'failed'; readonly error: string };
 
@@ -99,7 +97,6 @@ async function review(picked: Ready): Promise<State> {
     },
     current: { ...picked.current, windowRecords: records(pageData) },
     soloCampaigns: picked.soloCampaigns,
-    pageData,
   };
 }
 
@@ -125,11 +122,12 @@ export function ImportData({
     }
   };
 
-  const replace = async (pageData: string) => {
+  const replace = async () => {
     if (!api) return;
     setState({ step: 'starting' });
     try {
-      const result = await api.applyImport(pageData);
+      // Read again: other windows share this storage and may have written.
+      const result = await api.applyImport(await readBrowserData());
       if (result.status === 'failed') {
         setState({ step: 'failed', error: result.error });
       }
@@ -186,7 +184,8 @@ export function ImportData({
           <p>
             Importing replaces everything stored in MekStation with what the
             file holds. The two are not merged. Your current data is saved to an
-            export file first, and MekStation restarts.
+            export file first, then every MekStation window closes and
+            MekStation restarts.
           </p>
           {state.soloCampaigns > 0 && (
             <Notice tone="info">
@@ -201,10 +200,7 @@ export function ImportData({
             already has are kept.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="danger-confirm"
-              onClick={() => replace(state.pageData)}
-            >
+            <Button variant="danger-confirm" onClick={replace}>
               Replace Everything
             </Button>
             <Button variant="secondary" onClick={cancel}>

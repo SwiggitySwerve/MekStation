@@ -73,10 +73,11 @@ export function swarmFacts(
       noAntiMekGear: platoon.hasAntiMechTraining ? undefined : true,
       activeTroopers: platoon.survivingTroopers,
       magneticClaws: false,
-      // The platoons barred from leg attacks are barred from swarming too
-      // (TestInfantry.java:678-692, InfantryMount.java:50-52).
+      // What bars leg attacks bars swarming; very large beasts bar only
+      // swarming (TestInfantry.java:678-692, InfantryMount.java:49-53).
       cannotClimb:
         platoon.cannotLegAttack === true ||
+        platoon.cannotSwarm === true ||
         platoon.damagePerTrooper === undefined,
       swims: platoon.motion === 'umu',
     };
@@ -163,6 +164,7 @@ export function calculateSwarmAttackToHit(
     modifiers.push({ name, value, source });
   };
   if (facts.magneticClaws) add('Magnetic claws', -1, 'other');
+  if (facts.targetVehicle) add('Vehicle target', -2, 'target');
   if ((input.targetTonnage ?? 0) > 100) add('Superheavy target', -1, 'target');
   if (input.targetProne) add('Target prone', -2, 'target');
   if (input.targetImmobile) add('Target immobile', -4, 'target');

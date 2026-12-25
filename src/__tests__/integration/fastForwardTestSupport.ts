@@ -132,12 +132,20 @@ function createTestWeapon(id: string): IWeapon {
   };
 }
 
-/** Build the mocked `adaptUnit` return value for one of the four canonical refs. Returns `null` for anything else. */
+/**
+ * The mocked `adaptUnit` value for one of the four canonical refs. A drawn
+ * opponent can be any design, which fights with the Locust's sheet; any other
+ * unknown ref returns `null`.
+ */
 export function makeAdaptedUnit(
   unitRef: string,
   side: GameSide,
 ): IAdaptedUnit | null {
-  const sheet = CANONICAL_COMBAT_SHEETS[unitRef];
+  const sheet =
+    CANONICAL_COMBAT_SHEETS[unitRef] ??
+    (side === GameSide.Opponent
+      ? CANONICAL_COMBAT_SHEETS['locust-lct-1v']
+      : undefined);
   if (!sheet) return null;
   return {
     id: unitRef,

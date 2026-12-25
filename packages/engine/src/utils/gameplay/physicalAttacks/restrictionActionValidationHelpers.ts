@@ -22,6 +22,7 @@ export {
   eitherZweihanderHandActuatorDestroyed,
   grappleSelectsLeft,
   grappleSelectsRight,
+  armActuatorDown,
   selectedArmActuatorDestroyed,
   selectedArmCarryingCargo,
   selectedArmShieldRaised,

@@ -1,4 +1,5 @@
 import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
+import type { MechCrewRole } from '@/types/pilot/MechCrewType';
 
 import type {
   AttackVisualCategory,
@@ -71,6 +72,8 @@ export interface IAttackDeclaredPayload {
    * compatibility.
    */
   readonly firingArc?: 'front' | 'left' | 'right' | 'rear';
+  /** Part of an aircraft's strafing run, which has one of these per target. */
+  readonly strafing?: true;
 }
 
 export interface ISelectedAMSWeaponMountData {
@@ -128,6 +131,10 @@ export interface IWeaponAttackData {
   readonly mediumRange?: number;
   /** Per-weapon override; absent legacy events use the volley target number. */
   readonly toHitNumber?: number;
+  /** Indirect artillery comes down after the movement of this turn. */
+  readonly landsTurn?: number;
+  /** An artillery round that follows a TAG mark. */
+  readonly homing?: true;
   /** Modifier details for a per-weapon target number. */
   readonly modifiers?: readonly IToHitModifier[];
   /** Friendly Nemesis-podded units these missiles go for first, in order. */
@@ -139,6 +146,10 @@ export interface IWeaponAttackData {
 }
 
 export type {
+  BombingKind,
+  HexTargetKind,
+  IArtilleryFiredPayload,
+  IBombLoad,
   IHexAttackDeclaredPayload,
   IHexAttackResolvedPayload,
 } from './GameSessionHexAttackEvents';
@@ -315,6 +326,8 @@ export interface IDamageAppliedPayload extends IHitLocationEdgeSpend {
   readonly phaseDamage?: number;
   /** Damage a Cowl quirk stopped in front of the armor. */
   readonly cowlDamage?: number;
+  /** 2d6 against the location's directional mount; 9 or more jams it. */
+  readonly mountJamRoll?: number;
   /** What shields took of the hit; each costs its shield 1 capacity. */
   readonly shieldAbsorbed?: readonly import('./CombatDamageTypes').IShieldAbsorbedEntry[];
   /** Armor remaining after damage (hardened armor can keep a half point) */
@@ -353,6 +366,7 @@ export interface IHeatPayload {
     | 'weapons'
     | 'engine_hit'
     | 'stealth_armor'
+    | 'emp_interference'
     | 'flawed_cooling'
     | 'environment'
     | 'dissipation'
@@ -413,14 +427,20 @@ export interface IPilotHitPayload {
   readonly source:
     | 'head_hit'
     | 'ammo_explosion'
+    | 'crew_critical'
     | 'mech_destruction'
     | 'fall'
     | 'heat'
-    | 'neural_feedback';
+    | 'neural_feedback'
+    | 'myomer_booster'
+    | 'suffocation'
+    | 'ejection';
   /** Consciousness check required? */
   readonly consciousnessCheckRequired: boolean;
   /** Consciousness check result (if required) */
   readonly consciousnessCheckPassed?: boolean;
+  /** Of a crew of several: those this hit knocked out. */
+  readonly knockedOutRoles?: readonly MechCrewRole[];
   /**
    * Optional trigger-specific Edge metadata. `edgeSuperseded` marks an
    * original failed roll that was replaced by a legal Edge reroll, while
@@ -468,7 +488,7 @@ export interface IAmmoExplosionPayload {
   /** The most the structure takes; only in a battle with capped explosions. */
   readonly reducedTo?: number;
   /** Why the bin exploded */
-  /** `DumpingHit`: a rear torso hit on a unit dumping the bin. */
+  /** `DumpingHit`: a rear (torso) hit on a unit dumping the bin. */
   readonly source: 'HeatInduced' | 'CritInduced' | 'DumpingHit';
 }
 
@@ -551,6 +571,11 @@ export interface ICriticalHitResolvedPayload {
   readonly destroyed: boolean;
   /** A turret jam the crew can clear; older jams were locks. */
   readonly clearableTurretJam?: boolean;
+  /**
+   * A vehicle's ammunition whose blast is in the events that follow; an older
+   * ammunition critical wrecked the vehicle by itself.
+   */
+  readonly blastFollows?: boolean;
   readonly missing?: boolean;
   readonly breached?: boolean;
   /** Remaining Edge points after a critical-slot Edge replacement. */
@@ -622,6 +647,8 @@ interface IPSRResolvedDetails {
   readonly edgePointsRemaining?: number;
   /** Set on an aircraft's control roll: how it flies after the roll. */
   readonly outOfControl?: boolean;
+  /** Altitudes an aircraft lost with its control. */
+  readonly altitudeLost?: number;
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): the two d6 that
    * compose `roll`. OPTIONAL — see `IInitiativeRolledPayload.rolls`.
@@ -734,6 +761,9 @@ export type PhysicalAttackEventType =
   | 'pheromone-gas'
   | 'swarm'
   | 'stop-swarm'
+  | 'frenzy'
+  | 'find-club'
+  | 'club'
   | 'hatchet'
   | 'sword'
   | 'mace'
@@ -752,6 +782,10 @@ export type PhysicalAttackEventType =
   | 'chain-whip'
   | 'vibroblade';
 
+/** What a 'Mech can take out of its own hex and swing as a club. */
+export const IMPROVISED_CLUB_TYPES = ['tree', 'girder', 'limb'] as const;
+export type ImprovisedClubType = (typeof IMPROVISED_CLUB_TYPES)[number];
+
 /** What a physical attack strikes with; torsos hold industrial tools. */
 export const PHYSICAL_ATTACK_LIMBS = [
   'leftArm',
@@ -762,6 +796,16 @@ export const PHYSICAL_ATTACK_LIMBS = [
   'rightTorso',
   'centerTorso',
 ] as const;
+
+/**
+ * What an order may name: a limb, or both arms for one punch with each
+ * (PunchAttackAction.BOTH). The record then holds a punch per arm.
+ */
+export const PHYSICAL_ORDER_LIMBS = [
+  ...PHYSICAL_ATTACK_LIMBS,
+  'bothArms',
+] as const;
+export type PhysicalOrderLimb = (typeof PHYSICAL_ORDER_LIMBS)[number];
 
 export type PhysicalAttackINarcPodSelection = Pick<
   IINarcPodState,
@@ -882,6 +926,20 @@ export interface IPhysicalAttackResolvedPayload {
   readonly automaticHit?: boolean;
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
+  /**
+   * Set on a chain whip's grapple of a limb, and with `check: 'hold'` on the
+   * later roll that keeps it. The arms are each unit's own; no `targetArm` is
+   * a ProtoMech held by its legs.
+   */
+  readonly chainWhipGrapple?: {
+    readonly attackerArm: 'left' | 'right';
+    readonly targetArm?: 'left' | 'right';
+    readonly check?: 'hold';
+  };
+  /** The club a find-club order picked up. */
+  readonly foundClub?: ImprovisedClubType;
+  /** Set when the swing broke or dropped the attacker's club. */
+  readonly clubLost?: true;
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): consumed d6s for
    * the to-hit + hit-location rolls (location omitted on miss). OPTIONAL.

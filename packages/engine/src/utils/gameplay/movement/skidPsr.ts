@@ -53,16 +53,17 @@ const movementBeforeSkidModifiers: readonly (readonly [number, number])[] = [
  * hex (`isMoveAndTurn`, Entity.java:9512,9524-9527), so a final-facing turn never skids
  * there. This is the existing MekStation turn-step model.
  *
+ * Turns made before the first hex entered after standing up never skid
+ * (`Entity.java:9479`; `GetUpStep.java:63` sets `hasJustStood`,
+ * `MoveStep.java:1002` copies it through turns, `MoveStep.java:575` clears it
+ * on the next hex entered).
+ *
  * Producers 1-3 check every turn step. Producer 4 (`sequencedTurnSkids`)
  * follows MegaMek more closely:
  * - The consecutive turn steps made in one hex take one check, on the last of
  *   them. `MovePathHandler.java:5164-5167` updates `prevFacing` only when the
  *   unit changes hex, so `checkSkid` sees one facing change per hex left.
  *   Turns that movement separates keep a check each.
- * - Turns made before the first hex entered after standing up never skid
- *   (`Entity.java:9478-9480`; `GetUpStep.java:63` sets `hasJustStood`,
- *   `MoveStep.java:1002` copies it through turns, `MoveStep.java:575` clears
- *   it on the next hex entered).
  * - Pavement, a bridge and a paved road all count as pavement
  *   (`Hex.java:528-545`, `MoveStep.java:1122-1127`).
  */
@@ -78,10 +79,9 @@ export function planSkiddingPSRs(
       terrainFeaturesFromTag(terrainAt(context.grid, context.step.at)),
       sequenced,
     ) ||
-    (sequenced &&
-      (continuesTurnInSameHex(context.steps, context.step) ||
-        (context.startsAfterStanding === true &&
-          countHexesMovedBeforeStep(context.steps, context.step.index) === 0)))
+    (context.startsAfterStanding === true &&
+      countHexesMovedBeforeStep(context.steps, context.step.index) === 0) ||
+    (sequenced && continuesTurnInSameHex(context.steps, context.step))
   ) {
     return [];
   }

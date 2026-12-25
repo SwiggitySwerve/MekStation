@@ -42,9 +42,11 @@ import {
   calculateSecondaryTargetModifier,
   calculateSensorDamageModifier,
   calculateActuatorDamageModifier,
+  calculateProtoArmModifier,
   calculateShieldModifier,
   calculateAttackerProneModifier,
   calculateOutOfControlModifier,
+  calculateAircraftSystemModifiers,
   calculateSpottingAttackerModifier,
   calculateIndirectFireModifier,
   calculateCalledShotModifier,
@@ -278,6 +280,19 @@ function collectHeatAndTargetDefenseModifiers({
       description: 'Target is stuck in swamp: -2',
     });
   }
+  // A shot at a unit in a chain whip grip: its partner is caught in it too
+  // (ComputeTargetToHitMods.java:148-167).
+  if (target.chainWhipGripped) {
+    const value = attacker.chainWhipGripped ? -2 : 1;
+    modifiers.push({
+      name: 'Chain Whip Grip',
+      value,
+      source: 'other',
+      description: attacker.chainWhipGripped
+        ? 'Target is in the same chain whip grip: -2'
+        : 'Target is in a chain whip grip: +1',
+    });
+  }
   // Ground-map combat only. An absent flight state does not prove a landing.
   // MegaMek 48fcb2f64, ComputeTargetToHitMods.java:313-319,
   // SmallCraft.java:157-160, Dropship.java:149-152.
@@ -330,6 +345,15 @@ function collectHeatAndTargetDefenseModifiers({
       value: -1,
       source: 'other',
       description: 'Large target: -1',
+    });
+  }
+  // ComputeTargetToHitMods.java:331-334.
+  if (target.mountSizeToHit) {
+    modifiers.push({
+      name: 'Mount Size',
+      value: target.mountSizeToHit,
+      source: 'other',
+      description: `Beast mount size: ${target.mountSizeToHit}`,
     });
   }
 
@@ -391,6 +415,12 @@ function collectAttackerConditionModifiers({
   );
   appendModifier(
     modifiers,
+    calculateProtoArmModifier(
+      weaponId ? attacker.protoArmCriticalsByWeapon?.[weaponId] : undefined,
+    ),
+  );
+  appendModifier(
+    modifiers,
     calculateShieldModifier(
       weaponId ? attacker.shieldToHitByWeapon?.[weaponId] : undefined,
     ),
@@ -418,6 +448,7 @@ function collectAttackerConditionModifiers({
     modifiers,
     calculateOutOfControlModifier(attacker.outOfControl),
   );
+  modifiers.push(...calculateAircraftSystemModifiers(attacker.aircraftHits));
 
   return modifiers;
 }

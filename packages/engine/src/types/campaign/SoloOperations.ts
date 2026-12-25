@@ -12,8 +12,11 @@ import {
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
+import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 
+import type { ICampaignOptions } from './CampaignOptions';
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
+import type { IUnitDelivery, IUnitMarketOffer } from './markets/marketTypes';
 import type { IPersonnelMarketOffer } from './markets/marketTypes';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageReport } from './Salvage';
@@ -23,6 +26,7 @@ import type {
   SerializedTransaction,
 } from './SerializedCampaign';
 import type { SoloLaunch } from './SoloEncounter';
+import type { ISoloOptions } from './SoloOptions';
 import type { ISoloRecoveryQuote } from './SoloRecovery';
 import type { SoloSettlementReceipt } from './SoloSettlement';
 import type { IUnitCombatState, IUnitMaxState } from './UnitCombatState';
@@ -45,6 +49,8 @@ export const soloOperationSchema = z.strictObject({
   turnLimit: battleTurnLimitSchema(1),
   opponentRef: soloRequestIdSchema.optional(),
   minefields: minefieldSettingSchema.optional(),
+  /** What the battle is fought over; without one, the enemy force. */
+  mission: encounterMissionSchema.optional(),
 });
 export type SoloOperation = z.infer<typeof soloOperationSchema>;
 export interface ISoloOffer {
@@ -82,6 +88,8 @@ export interface ISoloRosterUnit extends IUnitReadiness {
   readonly limits?: IUnitMaxState;
   /** The trade its crew needs; absent when not known. */
   readonly crewRole?: CampaignPersonnelRole;
+  /** A vehicle's full crew; absent for other units and while not known. */
+  readonly crewSize?: number;
 }
 export interface ISoloOperationDesk {
   readonly campaignId: string;
@@ -104,11 +112,25 @@ export interface ISoloOperationDesk {
   }[];
   readonly missions: readonly SerializedCampaignRosterMissionRecord[];
   readonly repairs: readonly IRepairTicket[];
+  /** Only between deployments, when the owner can change them. */
+  readonly options?: ISoloOptions;
   /** Only available between deployments on a source that supports recovery. */
   readonly recovery?: readonly ISoloRecoveryQuote[];
   readonly recoveryUnavailable?: string;
   /** Who can be hired; only between deployments. */
   readonly hiring?: readonly IPersonnelMarketOffer[];
+  /**
+   * The unit market; only between deployments, and absent for a campaign
+   * saved without one.
+   */
+  readonly unitMarket?: {
+    readonly offers: readonly IUnitMarketOffer[];
+    readonly onTheWay: readonly IUnitDelivery[];
+    readonly options: Pick<
+      ICampaignOptions,
+      'payForUnits' | 'instantUnitMarketDelivery' | 'qualityNamesReversed'
+    >;
+  };
   readonly transactions: readonly SerializedTransaction[];
   readonly salvage: Readonly<Record<string, ISalvageReport>>;
   readonly receipts: readonly SoloSettlementReceipt[];

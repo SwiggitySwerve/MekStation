@@ -14,10 +14,12 @@ import type {
   IInterventionLedgerCommand,
 } from '@/types/interventions';
 
+import { plural } from '@/utils/formatting/plural';
 import { nextPhase } from '@/utils/gameplay/gamePhaseTransitions';
 
 import type { InterventionLedger } from './InterventionLedger';
 
+import { ammoBinLabel } from '../campaign/repair/partDisplayName';
 import { createGmCascadePreview } from './GmCascadePreviewPipeline';
 import {
   GM_ROLL_INITIATIVE_PUBLIC_SUMMARY,
@@ -49,14 +51,6 @@ type CombatCorrectionBuilder = <TState>(
   input: ICreateGmTacticalCommandPreviewInput<TState>,
 ) => GmCombatInterventionCorrection;
 type PublicSummaryBuilder = (unitName: string) => string;
-
-export interface IGmTacticalCommandIntent {
-  readonly commandId: GmTacticalCommandId;
-  readonly activeUnitId: string | null;
-  readonly selectedUnitId: string | null;
-  readonly targetUnitId: string | null;
-  readonly phase: GamePhase;
-}
 
 export interface ICreateGmTacticalCommandPreviewInput<TState> {
   readonly ledger: InterventionLedger<TState>;
@@ -372,6 +366,13 @@ function defaultPublicSummary<TState>(
     planGmSequencedAdvancePhase(input.session)?.kind === 'roll-initiative'
   ) {
     return GM_ROLL_INITIATIVE_PUBLIC_SUMMARY;
+  }
+  // The one command corrects heat or a bin, so a bin is named here.
+  if (correction.family === 'heat-ammo' && correction.ammoState) {
+    const bins = Object.values(correction.ammoState).map(
+      (bin) => `${ammoBinLabel(bin)}, ${plural(bin.remainingRounds, 'round')}`,
+    );
+    return `GM correction of ammunition for ${unitNameForSummary(input.session, correction.unitId)}: ${bins.join('; ')}.`;
   }
   return DEFAULT_PUBLIC_SUMMARY_BY_COMMAND[input.commandId](
     'unitId' in correction

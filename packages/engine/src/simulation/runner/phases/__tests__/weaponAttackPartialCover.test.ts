@@ -97,13 +97,13 @@ describe('resolveWeaponHit — partial cover leg-hit conversion', () => {
       (event) => event.type === GameEventType.TerrainChanged,
     );
     expect(terrainChanged?.payload).toMatchObject({
-      terrain: TerrainType.Clear,
+      terrain: TerrainType.Rubble,
       reason: 'damageable_cover_hit',
       previousTerrain: expect.any(String),
       sourceUnitId: 'attacker',
     });
-    expect(result.terrainOverrides?.['0,1']?.terrain).toBe(TerrainType.Clear);
-    expect(grid.hexes.get('0,1')?.terrain).toBe(TerrainType.Clear);
+    expect(result.terrainOverrides?.['0,1']?.terrain).toBe(TerrainType.Rubble);
+    expect(grid.hexes.get('0,1')?.terrain).toBe(TerrainType.Rubble);
     expect(result.units.target.armor.right_leg).toBe(41);
   });
 

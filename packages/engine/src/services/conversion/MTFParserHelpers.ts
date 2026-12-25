@@ -2,7 +2,8 @@ import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import { itemAt } from '@/utils/indexed';
 
-import { normalizeEquipmentId, normalizeLocation } from './MTFParser.mapping';
+import { normalizeLocation } from './MTFLocations';
+import { normalizeEquipmentId } from './MTFParser.mapping';
 import {
   findMtfLine,
   javaTrim,

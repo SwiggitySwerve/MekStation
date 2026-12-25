@@ -26,7 +26,7 @@ const fullUnit = atlas as unknown as IFullUnit;
 
 function corpusHydration(): ReadonlyMap<string, IHydratedUnitData> {
   const hydration = new Map<string, IHydratedUnitData>();
-  for (const side of [GameSide.Player, GameSide.Opponent]) {
+  for (const side of [GameSide.Player, GameSide.Opponent] as const) {
     for (
       let index = 1;
       index <= RUNNER_REPLAY_CONFIG.unitCount[side];

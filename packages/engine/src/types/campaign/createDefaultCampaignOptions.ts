@@ -14,6 +14,11 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     tougherHealing: true,
     maxPatientsPerDoctor: 25,
     doctorsUseAdministration: false,
+    useMASHTheatres: false,
+    mashTheatreCapacity: 25,
+    rentedHospitalPrice: 0,
+    rentedKitchenPrice: 0,
+    rentedGuardPrice: 0,
     xpPerMission: 1,
     xpPerKill: 1,
     xpCostMultiplier: 1.0,
@@ -74,6 +79,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     unrepairablePartsValueMultiplier: 0.1,
     cancelledOrderRefundMultiplier: 0.5,
     allowInnerSpherePurchases: true,
+    publishedRefitsOnly: false,
     clanAcquisitionPenalty: 0,
     innerSphereAcquisitionPenalty: 0,
     maxAcquisitions: 0,
@@ -100,6 +106,14 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     contractBattleLossMultiplier: 1,
     contractTransportMultiplier: 1,
     contractSalvageMultiplier: 1,
+    useNonNegotiableTerms: true,
+    repaySalvageOverage: false,
+    // MekHQ starts both of these on (CampaignOption.java:1053 and 1099).
+    useClanSalvageClause: false,
+    restrictPartsByMission: false,
+    personnelMarketApplicantMultiplier: 1,
+    variableContractLength: true,
+    contractSearchRadius: 800,
     // MekHQ e7adc2c6f CampaignOption.java, lines in options/supplyOptions.ts
     // and options/payOptions.ts.
     // MekHQ starts at 'Tech' with a hired staff; a company here starts without one.
@@ -107,13 +121,21 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     partSearchPeople: 'support',
     partSearchWaitDays: 7,
     noExtinctParts: false,
+    variableTechLevel: false,
     partSearchJumps: 2,
     noClanTradeWithOthers: true,
     reportEveryPlanetSearched: false,
     holdDeliveriesInTransit: false,
     techniciansMaintainInfantry: false,
+    usePlanetaryCostReductions: false,
+    planetaryCostReductionsOnContract: false,
+    planetaryCostReductionsForMaintenance: false,
+    // MekHQ starts at 4 (CampaignOption.java:117); a check here has always
+    // taken the time of 1, which a new campaign keeps until it chooses.
+    defaultMaintenanceTime: 1,
     maintenanceCheckModifier: -1,
     maintenanceByQuality: true,
+    useEraMods: false,
     gentleMaintenanceDamage: false,
     logMaintenance: false,
     qualityNamesReversed: false,
@@ -148,6 +170,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     contractPayBySaleValue: false,
     contractPayDiminishing: false,
     contractPayWithoutInfantry: false,
+    contractPayByUnitType: false,
     battleLossPaysSaleValue: false,
     standingChangesHousing: true,
     standingChangesUnitMarket: true,
@@ -158,6 +181,8 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     autoEject: true,
     playWithoutQuirks: false,
     calledShots: false,
+    startingFires: false,
+    fuelConsumption: false,
     cappedAmmoExplosions: false,
     coreLegDamage: false,
     coreImmobileCharge: false,
@@ -169,6 +194,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     atmGroupsOfSix: false,
     proneFireWithOneArm: false,
     ecmLineEndsOnly: false,
+    probesSeeThroughWoods: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,
@@ -199,11 +225,17 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
 
     useFatigue: false,
     fatigueRate: 1,
+    fatigueLeaveThreshold: 13,
+    fatigueUndeploymentThreshold: 9,
+    fieldKitchenCapacity: 150,
+    fieldKitchenIgnoreNonCombatants: true,
 
     trackFactionStanding: true,
     regardChangeMultiplier: 1.0,
     // MekHQ CampaignOption.java:1199-1200 useFactionStandingOutlawed.
     standingClosesSystems: true,
+    // MekHQ CampaignOption.java:1171-1172 useFactionStandingCommandCircuit.
+    standingCommandCircuit: true,
 
     useAcquisitionSystem: false,
     planetAffectsParts: false,

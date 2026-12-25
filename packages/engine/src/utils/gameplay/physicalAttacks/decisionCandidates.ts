@@ -7,14 +7,12 @@ import type {
 import { carriedPhysicalWeapons, isTorsoLimb } from './carriedWeapons';
 import {
   calculateBrushOffDamage,
-  calculateChargeDamageToTarget,
-  calculateDFADamageToTarget,
   calculateJumpJetAttackDamage,
   calculateKickDamage,
   calculatePunchDamage,
   calculateThrashDamage,
 } from './damage';
-import { calculatePhysicalDamage } from './physicalDamage';
+import { calculatePhysicalDamage, netPhysicalDamage } from './physicalDamage';
 import {
   canBrushOffPhysical,
   canBreakGrapplePhysical,
@@ -164,6 +162,16 @@ function appendPunchCandidate(
   });
 }
 
+/** A charge or Death From Above that hurts its maker as much is no choice. */
+function pushWorthwhile(
+  candidates: IPhysicalAttackCandidate[],
+  type: 'charge' | 'dfa',
+  input: IPhysicalAttackInput,
+): void {
+  const expectedDamage = netPhysicalDamage(input);
+  if (expectedDamage > 0) candidates.push({ type, expectedDamage });
+}
+
 function appendDfaCandidate(
   candidates: IPhysicalAttackCandidate[],
   baseInput: IPhysicalAttackInput,
@@ -176,12 +184,7 @@ function appendDfaCandidate(
     attackType: 'dfa',
     attackerJumpedThisTurn: true,
   };
-  if (canDFA(input).allowed) {
-    candidates.push({
-      type: 'dfa',
-      expectedDamage: calculateDFADamageToTarget(input),
-    });
-  }
+  if (canDFA(input).allowed) pushWorthwhile(candidates, 'dfa', input);
 }
 
 function appendChargeCandidate(
@@ -199,12 +202,7 @@ function appendChargeCandidate(
     attackerRanThisTurn: true,
     attackerMovedBackwardThisTurn: options.attackerMovedBackwardThisTurn,
   };
-  if (canCharge(input).allowed) {
-    candidates.push({
-      type: 'charge',
-      expectedDamage: calculateChargeDamageToTarget(input),
-    });
-  }
+  if (canCharge(input).allowed) pushWorthwhile(candidates, 'charge', input);
 }
 
 function appendMeleeWeaponCandidate(

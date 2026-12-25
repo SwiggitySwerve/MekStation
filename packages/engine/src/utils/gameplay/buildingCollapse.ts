@@ -1,0 +1,336 @@
+/**
+ * What harms the units in a building hex: an attack on the building itself,
+ * which reaches the infantry inside, and its collapse. Rules and limits:
+ * buildingOccupants.RULES.md. MegaMek 48fcb2f64a1b.
+ */
+import type {
+  IGameEvent,
+  IHexCoordinate,
+  IHexGrid,
+  ITerrainChangedPayload,
+  IUnitGameState,
+} from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
+import { FiringArc, GameEventType } from '@/types/gameplay';
+
+import type { D6Roller } from './diceTypes';
+
+import {
+  builtClass,
+  firedThroughOneBuilding,
+  floorOf,
+  isInside,
+  standingBuildingOf,
+} from './buildingShelter';
+import { struckInGroupsEvents } from './fallOnUnit';
+import { appendEvent } from './gameSessionEvents';
+import { coordToKey } from './hexMath';
+import {
+  platoonCasualties,
+  platoonDamagePoints,
+} from './infantry/platoonDamage';
+import {
+  InfantryDamageClass,
+  infantryDamageClassFor,
+} from './infantry/weaponDamageClass';
+import { resolveNativeMeleeHitEvents } from './nativeAttackHitEvents';
+import { getUnitLifecycle } from './unitOperability';
+
+/** Battle armor and 'Mechs and vehicles take such damage five points at a time. */
+const GROUP = 5;
+
+/**
+ * The share of an attack on a building that reaches the infantry inside: light,
+ * medium, heavy, hardened (IBuilding.java:349-371).
+ */
+const SHARE_REACHING_INSIDE = [0.75, 0.5, 0.25, 0];
+
+function groupsOf(damage: number, size: number): number[] {
+  const groups: number[] = [];
+  for (let left = damage; left > 0; left -= size)
+    groups.push(Math.min(size, left));
+  return groups;
+}
+
+function unitsIn(
+  log: ICombatLog,
+  hex: IHexCoordinate,
+): readonly IUnitGameState[] {
+  const key = coordToKey(hex);
+  return Object.values(log.currentState.units).filter(
+    (unit) =>
+      coordToKey(unit.position) === key &&
+      getUnitLifecycle(unit).standing.kind === 'onField',
+  );
+}
+
+/**
+ * Damage in groups to infantry in a building. A building is not open ground, so
+ * a platoon's losses are never doubled for it, standing or fallen.
+ */
+function strikeInfantry<Log extends ICombatLog>(
+  log: Log,
+  blow: {
+    readonly targetId: string;
+    readonly sourceId: string;
+    readonly groups: readonly number[];
+  },
+  d6Roller: D6Roller,
+  grid: IHexGrid | undefined,
+): Log {
+  let next = log;
+  for (const damage of blow.groups) {
+    const target = next.currentState.units[blow.targetId];
+    if (!target || target.destroyed) break;
+    const events = resolveNativeMeleeHitEvents({
+      gameId: next.id,
+      turn: next.currentState.turn,
+      phase: next.currentState.phase,
+      history: next.events,
+      roster: next.units,
+      attackerId: blow.sourceId,
+      attackerPosition: target.position,
+      targetState: target,
+      damage,
+      hitArc: FiringArc.Front,
+      fromFront: true,
+      d6Roller,
+      grid,
+      // A platoon's losses skip the open-ground doubling.
+      gas: true,
+    });
+    next = (events ?? []).reduce(appendEvent, next);
+  }
+  return next;
+}
+
+/** An attack on the building in `hex`, as it was before the attack. */
+export interface IAttackOnBuilding {
+  readonly hex: IHexCoordinate;
+  readonly attackerId: string;
+  readonly damage: number;
+  readonly weaponId: string;
+  readonly weaponName: string;
+  /** The board before the attack, which may bring the building down. */
+  readonly board: IHexGrid;
+}
+
+/**
+ * The damage in groups that `unit` takes of an attack on the building in its
+ * hex: the building class's share, for infantry inside it only. Battle armor
+ * takes it in groups of 5; a platoon by the weapon's row of TW p. 216, with
+ * burst fire as direct fire. Nothing for a shooter in the same building
+ * (IBuilding.java:366-371, WeaponHandler.java:1917-1920).
+ */
+function groupsReaching(
+  log: ICombatLog,
+  attack: IAttackOnBuilding,
+  unit: IUnitGameState,
+  d6Roller: D6Roller,
+): readonly number[] {
+  const { hex, attackerId, board } = attack;
+  const building = standingBuildingOf(
+    board.hexes.get(coordToKey(hex))?.terrain,
+  );
+  const attacker = log.currentState.units[attackerId];
+  if (!building || !isInside(unit, building.level)) return [];
+  const scene = {
+    events: log.events,
+    turn: log.currentState.turn,
+    phase: log.currentState.phase,
+    board,
+  };
+  if (attacker && firedThroughOneBuilding(scene, attacker, hex)) return [];
+  const fraction =
+    SHARE_REACHING_INSIDE[
+      builtClass(log.events, hex, building.constructionFactor) - 1
+    ] ?? 0;
+  const share = Math.round(attack.damage * fraction);
+  const combat = unit.combatState;
+  if (combat?.kind === 'squad')
+    return combat.state.swarmingUnitId ? [] : groupsOf(share, GROUP);
+  if (combat?.kind !== 'platoon' || share <= 0) return [];
+  const damageClass = infantryDamageClassFor({
+    weaponId: attack.weaponId,
+    weaponName: attack.weaponName.replace(/\s*\(\d+\)$/, ''),
+  });
+  return [
+    platoonDamagePoints({
+      damage: share,
+      damageClass: damageClass.startsWith('burst')
+        ? InfantryDamageClass.DirectFire
+        : damageClass,
+      mechanized: combat.state.mechanized,
+      attackerIsConventionalInfantry: false,
+      d6Roller,
+    }),
+  ];
+}
+
+/**
+ * What an attack on the building does to `unit` inside it on average: points to
+ * a squad, troopers to a platoon.
+ */
+export function averageHarmInside(
+  log: ICombatLog,
+  attack: IAttackOnBuilding,
+  unit: IUnitGameState,
+): number {
+  const points = groupsReaching(log, attack, unit, () => 3.5).reduce(
+    (sum, group) => sum + group,
+    0,
+  );
+  return unit.combatState?.kind === 'platoon'
+    ? Math.min(
+        unit.combatState.state.survivingTroopers,
+        platoonCasualties({
+          points,
+          inOpen: false,
+          damageDivisor: unit.combatState.state.damageDivisor,
+          areaEffect: false,
+        }),
+      )
+    : points;
+}
+
+/**
+ * Every infantry unit inside takes its share of an attack on the building, each
+ * in full (BuildingOccupantDamageHandler.java:88-200).
+ */
+export function harmInfantryInBuilding<Log extends ICombatLog>(
+  log: Log,
+  attack: IAttackOnBuilding,
+  d6Roller: D6Roller,
+): Log {
+  let next = log;
+  for (const unit of unitsIn(log, attack.hex)) {
+    const groups = groupsReaching(log, attack, unit, d6Roller);
+    if (groups.length === 0) continue;
+    next = strikeInfantry(
+      next,
+      { targetId: unit.id, sourceId: attack.attackerId, groups },
+      d6Roller,
+      attack.board,
+    );
+  }
+  return next;
+}
+
+/** A hex whose building the events since `since` brought down. */
+interface ICollapse {
+  readonly hex: IHexCoordinate;
+  readonly constructionFactor: number;
+  readonly floors: number;
+}
+
+/**
+ * The buildings that stood before the event at index `since` and are gone
+ * after the last one, each with the factor it had then.
+ */
+export function collapsedSince(
+  events: readonly IGameEvent[],
+  since: number,
+): readonly ICollapse[] {
+  const hexes = new Map<
+    string,
+    { first: ITerrainChangedPayload; last: ITerrainChangedPayload }
+  >();
+  for (const event of events.slice(since)) {
+    if (event.type !== GameEventType.TerrainChanged) continue;
+    const payload = event.payload as ITerrainChangedPayload;
+    const key = coordToKey(payload.hex);
+    hexes.set(key, {
+      first: hexes.get(key)?.first ?? payload,
+      last: payload,
+    });
+  }
+  return Array.from(hexes.values()).flatMap(({ first, last }) => {
+    const building = standingBuildingOf(first.previousTerrain);
+    return building && !standingBuildingOf(last.terrain)
+      ? [
+          {
+            hex: first.hex,
+            constructionFactor: building.constructionFactor,
+            floors: building.level,
+          },
+        ]
+      : [];
+  });
+}
+
+/** One unit under a building that came down. */
+function crush<Log extends ICombatLog>(
+  log: Log,
+  unit: IUnitGameState,
+  { constructionFactor, floors }: ICollapse,
+  d6Roller: D6Roller,
+  grid: IHexGrid | undefined,
+): Log {
+  const combat = unit.combatState;
+  const elevation = floorOf(unit);
+  if (unit.isAirborne || elevation > floors) return log;
+  // A unit on the roof counts as on the top floor.
+  const floor = elevation === floors ? floors - 1 : elevation;
+  const base = Math.ceil((constructionFactor * (floors - floor)) / 10);
+  if (base <= 0) return log;
+
+  const blow = { targetId: unit.id, sourceId: unit.id };
+  if (combat?.kind === 'platoon') {
+    const damage = base * (combat.state.mechanized ? 2 : 3);
+    return strikeInfantry(log, { ...blow, groups: [damage] }, d6Roller, grid);
+  }
+  if (combat?.kind === 'squad') {
+    if (combat.state.swarmingUnitId) return log;
+    return strikeInfantry(
+      log,
+      { ...blow, groups: groupsOf(base * 2, GROUP) },
+      d6Roller,
+      grid,
+    );
+  }
+  const groups =
+    !combat || combat.kind === 'vehicle' ? groupsOf(base, GROUP) : [base];
+  return struckInGroupsEvents(
+    log,
+    {
+      ...blow,
+      groups,
+      arc: FiringArc.Front,
+      fromFront: true,
+      table: elevation === floors ? 'normal' : 'punch',
+    },
+    { d6Roller, grid },
+  ).reduce(appendEvent, log);
+}
+
+/**
+ * Bring down every building lost since the event at index `since`: each unit in
+ * the hex, in it or on its roof, takes a tenth of the factor the building had,
+ * times the floors above the unit, rounded up, doubled for battle armor and
+ * mechanized infantry and tripled for other infantry, the highest unit first
+ * (BuildingCollapseHandler.java:309-478). Damage goes in groups of 5 on a
+ * 'Mech, vehicle or squad, from the front, on the punch table below the roof.
+ * Without a lost building nothing is rolled or appended. Call it once for each
+ * stretch of events, when the phase that damaged the building is over
+ * (TWPhaseEndManager.java:155-303, FireProcessor.java:133-139).
+ */
+export function collapseBuildings<Log extends ICombatLog>(
+  log: Log,
+  since: number,
+  d6Roller: D6Roller,
+  grid: IHexGrid | undefined,
+): Log {
+  let next = log;
+  for (const collapse of collapsedSince(log.events, since)) {
+    const inHex = [...unitsIn(next, collapse.hex)].sort(
+      (a, b) => floorOf(b) - floorOf(a),
+    );
+    for (const { id } of inHex) {
+      const unit = next.currentState.units[id];
+      if (unit && !unit.destroyed)
+        next = crush(next, unit, collapse, d6Roller, grid);
+    }
+  }
+  return next;
+}

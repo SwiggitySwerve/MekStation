@@ -213,5 +213,8 @@
   },
   "mulId": 8449,
   "role": "Striker",
-  "source": "RG24"
+  "source": "RG24",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
+  "clanName": "Skinwalker"
 }

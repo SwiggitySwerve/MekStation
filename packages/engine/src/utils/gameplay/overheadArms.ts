@@ -15,6 +15,13 @@ const ARM_LOCATIONS: ReadonlySet<string> = new Set([
   'ra',
 ]);
 
+/** Whether a weapon in this location is on an arm. */
+export function isArmLocation(location: string | undefined): boolean {
+  return ARM_LOCATIONS.has(
+    location?.toLowerCase().replace(/[^a-z]/g, '') ?? '',
+  );
+}
+
 /** `sight` as the weapon in `location` sees it; `raised` traces a level up. */
 export function overheadArmsSight(
   attacker: Pick<IUnitGameState, 'unitQuirks' | 'prone'> | undefined,
@@ -22,12 +29,11 @@ export function overheadArmsSight(
   sight: ILOSResult,
   raised: () => ILOSResult,
 ): ILOSResult {
-  const arm = location?.toLowerCase().replace(/[^a-z]/g, '');
   if (
     !attacker?.unitQuirks?.includes('overhead_arms') ||
     attacker.prone === true ||
     !sight.hasLOS ||
-    !ARM_LOCATIONS.has(arm ?? '')
+    !isArmLocation(location)
   ) {
     return sight;
   }

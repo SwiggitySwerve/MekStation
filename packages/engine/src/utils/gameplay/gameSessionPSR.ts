@@ -34,7 +34,7 @@ export function checkAndQueueDamagePSRs<Log extends ICombatLog>(
 
   for (const unitId of unitIds) {
     const unitState = entryAt(currentSession.currentState.units, unitId);
-    if (unitState.destroyed) continue;
+    if (unitState.destroyed || unitState.hasEjected) continue;
 
     const damagePSR = checkPhaseDamagePSR(unitState);
     if (damagePSR) {

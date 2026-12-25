@@ -14,6 +14,8 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
+import { GamePhase } from '@/types/gameplay';
+import { atmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
 import {
   checkTACTrigger,
@@ -25,7 +27,9 @@ import {
   hardenedCriticalModifier,
   phaseDamageOf,
   resolveDamage,
+  takeOffLocation,
 } from '@/utils/gameplay/damage';
+import { withImpHits } from '@/utils/gameplay/damage/improvedMagneticPulse';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
 import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
@@ -45,12 +49,14 @@ import {
   applyDamageResultToState,
   buildDamageState,
 } from '../SimulationRunnerState';
+import { rollMountJam } from './mountJam';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { appendAttackResolvedEvent } from './utils';
 import {
   applyCritAmmoExplosions,
   applyDumpingAmmoExplosions,
 } from './weaponAttackAmmoExplosions';
+import { shelterRunnerBlows } from './weaponAttackDamageableCover';
 import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
 import {
   type DestructionCause,
@@ -167,8 +173,59 @@ export function resolveWeaponHit(options: {
     });
   }
 
-  const native = tryResolveNativeRunnerHit(options);
-  if (native) return native;
+  // A building takes its part of a hit on a unit inside it, before that unit's
+  // own damage. The 'Mech path does it once cover has had its say.
+  const shelter = (damage: number) => {
+    if (!(damage > 0) || options.mode === 'Heat') return damage;
+    const sheltered = shelterRunnerBlows({
+      state: currentState,
+      events,
+      gameId,
+      grid,
+      phase: GamePhase.WeaponAttack,
+      attackerId: unitId,
+      targetId,
+      damages: [damage],
+    });
+    currentState = sheltered.state;
+    return sheltered.damages[0] ?? damage;
+  };
+  const native = entryAt(currentState.units, targetId).combatState;
+  const reaching = native ? shelter(weapon.damage) : weapon.damage;
+  if (native && reaching === 0 && weapon.damage > 0) {
+    appendAttackResolvedEvent({
+      events,
+      gameId,
+      turn: currentState.turn,
+      payload: {
+        attackerId: unitId,
+        targetId,
+        weaponId,
+        roll: attackRoll,
+        toHitNumber,
+        hit: true,
+        damage: 0,
+        heat: weapon.heat,
+        attackerArc: firingArc,
+      },
+      actorId: unitId,
+    });
+    return consumeWeaponAmmo({
+      currentState,
+      events,
+      gameId,
+      attackerId: unitId,
+      weapon,
+      ammoWeaponType,
+      ammoSpent: options.ammoSpent,
+    });
+  }
+  const nativeState = tryResolveNativeRunnerHit({
+    ...options,
+    currentState,
+    weapon: { ...weapon, damage: reaching },
+  });
+  if (nativeState) return nativeState;
 
   const { calledShotDirection: called } = options;
   const hitOptions = {
@@ -235,28 +292,32 @@ export function resolveWeaponHit(options: {
       projectileCount,
     });
 
+  const damageReaching = shelter(shotDamage);
+  const stopped = shotDamage > 0 && damageReaching === 0;
+
   // Before the hit's own damage (TWDamageManager.java:950-960).
-  currentState = applyDumpingAmmoExplosions(
-    {
-      events,
-      gameId,
-      targetId,
-      unitId,
-      d6Roller,
-      weaponsByUnit,
-      manifestsByUnit,
-      optionalRules,
-    },
-    currentState,
-    [location],
-  );
+  if (!stopped)
+    currentState = applyDumpingAmmoExplosions(
+      {
+        events,
+        gameId,
+        targetId,
+        unitId,
+        d6Roller,
+        weaponsByUnit,
+        manifestsByUnit,
+        optionalRules,
+      },
+      currentState,
+      [location],
+    );
 
   const targetBefore = entryAt(currentState.units, targetId);
   const { damage, targetHeat } = hitEffect(
     {
       weaponId: weapon.id,
       weaponName: weapon.name,
-      damage: shotDamage,
+      damage: damageReaching,
       mode: options.mode,
     },
     targetBefore,
@@ -264,6 +325,35 @@ export function resolveWeaponHit(options: {
     d6Roller,
     optionalRules,
   );
+  // The building stopped all of it: nothing is struck, though heat still lands.
+  if (stopped) {
+    appendWeaponHitResolvedEvent({
+      events,
+      gameId,
+      turn: currentState.turn,
+      unitId,
+      targetId,
+      weaponId,
+      attackRoll,
+      toHitNumber,
+      location,
+      damage,
+      targetHeat,
+      heat: weapon.heat,
+      projectileCount,
+      firingArc,
+      hitLocationResult,
+    });
+    return consumeWeaponAmmo({
+      currentState: withTargetHeat(currentState, targetId, targetHeat),
+      events,
+      gameId,
+      attackerId: unitId,
+      weapon,
+      ammoWeaponType,
+      ammoSpent: options.ammoSpent,
+    });
+  }
   const damageState = buildDamageState(
     targetBefore,
     currentState.units[unitId]?.position,
@@ -321,6 +411,7 @@ export function resolveWeaponHit(options: {
   // A hit without damage lists no location and scores no critical
   // (TWDamageManager.java:796).
   const extraRolls: (readonly [CombatLocation, number])[] = [];
+  let { locationDamages } = damageResult.result;
   if (tacLocation && firstHit && !armorNegatedHit(firstHit))
     extraRolls.push([
       tacLocation,
@@ -353,6 +444,11 @@ export function resolveWeaponHit(options: {
     manifestAfterCriticals = tacResult.updatedManifest;
     componentDamageAfterCriticals = tacResult.updatedComponentDamage;
     criticalEventsAfterDamage.push(...tacResult.events);
+    if (firstHit && (tacResult.locationBlownOff || tacResult.headDestroyed)) {
+      const takenOff = takeOffLocation(damageStateAfterCriticals, firstHit);
+      damageStateAfterCriticals = takenOff.state;
+      locationDamages = [takenOff.hit, ...locationDamages.slice(1)];
+    }
     if (tacResult.edgePointsRemaining !== undefined) {
       damageStateAfterCriticals = {
         ...damageStateAfterCriticals,
@@ -375,6 +471,7 @@ export function resolveWeaponHit(options: {
 
   const damageResultForCriticals = {
     ...damageResult,
+    result: { ...damageResult.result, locationDamages },
     neuralFeedbackPilotDamage,
     state: damageStateAfterCriticals,
     manifest: manifestAfterCriticals,
@@ -423,6 +520,7 @@ export function resolveWeaponHit(options: {
   };
 
   currentState = withTargetHeat(currentState, targetId, targetHeat);
+  currentState = withImpHits(currentState, targetId, options.roundBin, damage);
 
   // Per `combat-resolution` delta: emit `AttackResolved` AFTER the
   // roll resolves. Hit-location is included only on hits per the
@@ -439,6 +537,11 @@ export function resolveWeaponHit(options: {
     location,
     damage,
     targetHeat,
+    // A replayed pulse hit is known by the bin its round came from.
+    impBinId:
+      options.roundBin && atmRound(options.roundBin) === 'imp'
+        ? options.roundBin.binId
+        : undefined,
     heat: weapon.heat,
     projectileCount,
     firingArc,
@@ -465,6 +568,13 @@ export function resolveWeaponHit(options: {
     damageResultForCriticals.state.destroyedLocations.filter(
       (loc) => !preDestroyedSet.has(loc),
     );
+  const mount = rollMountJam(
+    currentState,
+    targetId,
+    damageResultForCriticals.result.locationDamages[0],
+    d6Roller,
+  );
+  currentState = mount.state;
   emitDamageChainEvents({
     events,
     gameId,
@@ -473,6 +583,7 @@ export function resolveWeaponHit(options: {
     targetId,
     damageResult: damageResultForCriticals,
     newlyDestroyed,
+    jam: mount.jam,
   });
 
   // Per `add-combat-fidelity-suite` Phase 3: emit the crit chain
@@ -587,6 +698,7 @@ interface IAppendWeaponHitResolvedEventInput {
   readonly location: string;
   readonly damage: number;
   readonly targetHeat: number | undefined;
+  readonly impBinId?: string;
   readonly heat: number;
   readonly projectileCount: number | undefined;
   readonly firingArc: 'front' | 'left' | 'right' | 'rear';
@@ -620,6 +732,7 @@ function buildWeaponHitResolvedPayload(
     heat: options.heat,
     attackerArc: options.firingArc,
     ...optionalAttackResolvedField('targetHeat', options.targetHeat),
+    ...optionalAttackResolvedField('ammoBinId', options.impBinId),
     ...optionalAttackResolvedField('projectileCount', options.projectileCount),
     ...buildWeaponHitEdgePayload(options.hitLocationResult),
   };

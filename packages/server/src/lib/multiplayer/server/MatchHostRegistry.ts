@@ -278,6 +278,12 @@ export class MatchHostRegistry {
     typeof repairHostedEncounterCompletions
   > => repairHostedEncounterCompletions(this.store);
 
+  /** Writes the replays of finished matches the library does not have yet. */
+  retryUnsavedReplays = async (): Promise<void> => {
+    const { retryUnsavedReplays } = await import('./publishMatchReplay');
+    await retryUnsavedReplays(this.store);
+  };
+
   /** Number of currently-tracked hosts (open or otherwise). */
   size = (): number => {
     return this.hosts.size;
@@ -418,6 +424,8 @@ export async function bootstrapMultiplayerServer(
   );
   // After recovery: it closes ended active matches; this finishes closed ones.
   await getMatchHostRegistry().repairHostedEncounters();
+  // After both: an ended match is closed and its encounter link settled.
+  await getMatchHostRegistry().retryUnsavedReplays();
   if (result.recovered > 0 || result.failed > 0) {
     logger.info(
       `[mp-boot] recovered ${result.recovered} active match(es)` +

@@ -140,19 +140,36 @@ export function linkBattleEncounter<T extends IMission>(
 }
 
 /**
- * Records which match decided a battle. A single-player result names the
- * encounter it was fought in; a hosted one names the battle itself.
+ * Whether a result naming `scenarioId` is this battle's. A single-player
+ * result names the encounter it was fought in; a hosted one names the battle.
  */
+const isResultOf = (
+  { id, encounterId }: IContractBattle,
+  scenarioId: string | null,
+): boolean => !!scenarioId && (id === scenarioId || encounterId === scenarioId);
+
+/**
+ * The battle's result among those not yet applied to the campaign. While there
+ * is one the battle was fought, though it still reads as open.
+ */
+export const waitingResult = <T extends { readonly scenarioId: string | null }>(
+  battle: IContractBattle,
+  pending: readonly T[],
+): T | undefined =>
+  pending.find(({ scenarioId }) => isResultOf(battle, scenarioId));
+
+/** Why a battle with a waiting result can be neither fought nor declined. */
+export const ALREADY_FOUGHT =
+  'This battle was fought. Its result is waiting to be applied.';
+
+/** Records which match decided a battle. */
 export function settleBattle(
   contract: IContract,
   outcome: { readonly matchId: string; readonly scenarioId: string | null },
 ): IContract {
   const { matchId, scenarioId } = outcome;
   const battle = contract.battles?.find(
-    (one) =>
-      one.matchId === undefined &&
-      scenarioId &&
-      (one.id === scenarioId || one.encounterId === scenarioId),
+    (one) => one.matchId === undefined && isResultOf(one, scenarioId),
   );
   return battle ? updateBattle(contract, battle.id, { matchId }) : contract;
 }

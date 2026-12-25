@@ -11,7 +11,7 @@ import {
   chooseGearOrders,
   type GearOrder,
 } from '@/simulation/ai/AISwitchedGear';
-import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
+import { homingGunsLast } from '@/simulation/ai/AITagMarks';
 import {
   GamePhase,
   type GameSide,
@@ -19,7 +19,11 @@ import {
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { declareBombing } from '@/utils/gameplay/bombAttack';
+import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import {
   createRetreatTriggeredEvent,
   createUnitRetreatedEvent,
@@ -33,20 +37,34 @@ import {
   canActInPhysicalAttack,
   lockPhysicalAttack,
 } from '@/utils/gameplay/gameSessionCore';
+import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
+import { hasReachedEdge } from '@/utils/gameplay/mapEdge';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import { physicalAttackDeclarationsForTurn } from '@/utils/gameplay/physicalAttacks';
+import {
+  physicalAttackDeclarationsForTurn,
+  physicalAttacksSpent,
+} from '@/utils/gameplay/physicalAttacks';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
+import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
 
+import type { IAntiMekOrder } from './aiLegAttack';
+
+import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
+import { chooseAIBombing } from './aiBombing';
 import { giveGearOrder } from './aiGearOrders';
-import { prefersLegAttack } from './aiLegAttack';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
-import { declareAIPhysicalAttack } from './aiPhysicalAttack';
+import {
+  chooseAIAntiMekOrder,
+  declareAIAntiMekOrder,
+  declareAIPhysicalAttack,
+} from './aiPhysicalAttack';
+import { chooseShelterFire } from './aiShelterFire';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 
@@ -121,8 +139,9 @@ function runInteractiveSessionMovementAI(
 ): void {
   let session = context.getSession();
   const setSession = (next: IGameSession): void => {
-    session = next;
     context.setSession(next);
+    // The commit may have added events of its own.
+    session = context.getSession();
   };
 
   for (const [unitId, unit, unitSide] of sortedEntries) {
@@ -130,6 +149,8 @@ function runInteractiveSessionMovementAI(
       unitSide !== context.side ||
       unit.destroyed ||
       swarmHostId(unit) !== undefined ||
+      unit.layingCharges !== undefined ||
+      isHeldByChainWhip(unit) ||
       isActivationComplete(unit)
     ) {
       continue;
@@ -196,20 +217,42 @@ type AttackChoiceContext = Pick<
 export function chooseInteractiveWeaponAttack(
   context: AttackChoiceContext,
   unit: IUnitGameState,
-  { canTwist = true }: { readonly canTwist?: boolean } = {},
+  options: { readonly canTwist?: boolean } = {},
 ): IAttackEvent | null {
   // A charging unit has no weapon fire (`physicalAttacks/chargeAndFire.ts`).
   if (unit.madeMovementAttackThisTurn) return null;
-  const session = context.getSession();
+  const { shooter, enemies } = shooterAndEnemies(context, unit, options);
+  return context.botPlayer.playAttackPhase(
+    shooter,
+    enemies,
+    undefined,
+    context.grid,
+  );
+}
+
+/** The computer's view of its unit and of the enemies it may shoot at. */
+function shooterAndEnemies(
+  context: AttackChoiceContext,
+  unit: IUnitGameState,
+  { canTwist = true }: { readonly canTwist?: boolean } = {},
+): { readonly shooter: IAIUnitState; readonly enemies: IAIUnitState[] } {
+  const { session, mayTarget } = sessionFireChoice(
+    context.getSession(),
+    unit.id,
+  );
+  const shown = session.currentState.units[unit.id] ?? unit;
   const aiUnit = {
     ...toAIUnitState(
-      { ...unit, shieldModes: undefined },
+      { ...unit, ...placeOf(shown), shieldModes: undefined },
       context.weaponsByUnit.get(unit.id) ?? [],
       context.gunneryByUnit.get(unit.id) ?? 4,
     ),
     ...(canTwist ? {} : { torsoTwistRange: undefined }),
   };
-  const enemies = buildEnemyAIUnits(context, context.side);
+  const enemies = buildEnemyAIUnits(
+    { ...context, getSession: () => session },
+    context.side,
+  ).filter(({ unitId }) => mayTarget(unitId));
   const shooter = withAttackSight(aiUnit, enemies, context.grid, {
     currentState: session.currentState,
     events: session.events,
@@ -217,12 +260,7 @@ export function chooseInteractiveWeaponAttack(
     environmentalConditions: session.config.environmentalConditions,
     optionalRules: session.config.optionalRules,
   });
-  return context.botPlayer.playAttackPhase(
-    shooter,
-    enemies,
-    undefined,
-    context.grid,
-  );
+  return { shooter, enemies };
 }
 
 /**
@@ -250,23 +288,63 @@ export function chooseInteractiveGearOrders(
   });
 }
 
+/** The computer's leg, swarm or letting-go order in place of `volley`. */
+export function chooseInteractiveAntiMekOrder(
+  context: Omit<AttackChoiceContext, 'botPlayer'> & {
+    readonly pilotingByUnit: ReadonlyMap<string, number>;
+  },
+  unit: IUnitGameState,
+  volley: IAttackEvent | null,
+): IAntiMekOrder | null {
+  return chooseAIAntiMekOrder(...antiMekTurn(context, unit, volley));
+}
+
+function antiMekTurn(
+  context: Parameters<typeof chooseInteractiveAntiMekOrder>[0],
+  unit: IUnitGameState,
+  volley: IAttackEvent | null,
+): Parameters<typeof chooseAIAntiMekOrder> {
+  const session = context.getSession();
+  const known = isSmallUnit(unit)
+    ? viewerKnownSessionUnits(session, context.grid, context.side)
+    : {};
+  return [
+    { ...context, session, unit },
+    Object.values(known).filter(({ side }) => side !== context.side),
+    volley,
+  ];
+}
+
 function runInteractiveSessionWeaponAI(
   context: IInteractiveSessionAIContext,
   sortedEntries: readonly InteractiveSessionAIUnitEntry[],
 ): void {
   let session = context.getSession();
   const setSession = (next: IGameSession): void => {
-    session = next;
     context.setSession(next);
+    // The commit may have added events of its own.
+    session = context.getSession();
   };
 
-  for (const [unitId, unit, unitSide] of sortedEntries) {
+  for (const [unitId, unit, unitSide] of homingGunsLast(
+    sortedEntries,
+    ([, entry]) => entry,
+  )) {
     if (
       unitSide !== context.side ||
       !canUnitAct(unit) ||
-      swarmHostId(unit) !== undefined ||
       isActivationComplete(unit)
     ) {
+      continue;
+    }
+    if (unit.layingCharges) {
+      setSession(lockAttack(session, unitId));
+      continue;
+    }
+    // An attached squad hits its host without an order; it may let go.
+    if (swarmHostId(unit) !== undefined) {
+      const letGo = declareAIAntiMekOrder(...antiMekTurn(context, unit, null));
+      setSession(lockAttack(letGo ?? session, unitId));
       continue;
     }
 
@@ -279,22 +357,35 @@ function runInteractiveSessionWeaponAI(
     if (!refreshedUnit || !canUnitAct(refreshedUnit)) {
       continue;
     }
+    const bombing = chooseAIBombing(session, unitId, context.grid);
+    if (bombing) {
+      setSession(declareBombing(session, bombing));
+      continue;
+    }
     const volley = chooseInteractiveWeaponAttack(context, refreshedUnit);
-    const holdsFire =
-      isSmallUnit(refreshedUnit) &&
-      prefersLegAttack({
-        unit: refreshedUnit,
-        enemies: Object.values(
-          viewerKnownSessionUnits(session, context.grid, context.side),
-        ).filter(({ side }) => side !== context.side),
-        attack: volley,
-        weapons,
-        gunnery,
-        piloting: context.pilotingByUnit.get(unitId),
-        tonnageByUnit: context.tonnageByUnit,
-        grid: context.grid,
-      });
-    const atkEvt = holdsFire ? null : volley;
+    const antiMek = declareAIAntiMekOrder(
+      ...antiMekTurn(context, refreshedUnit, volley),
+    );
+    if (antiMek) {
+      setSession(lockAttack(antiMek, unitId));
+      continue;
+    }
+    const shelling = refreshedUnit.madeMovementAttackThisTurn
+      ? undefined
+      : chooseShelterFire({
+          ...shooterAndEnemies(context, refreshedUnit),
+          session,
+          grid: context.grid,
+          unit: refreshedUnit,
+          weapons,
+          botPlayer: context.botPlayer,
+          attack: volley,
+        });
+    if (shelling) {
+      setSession(declareHexAttack(session, shelling, weapons, context.grid));
+      continue;
+    }
+    const atkEvt = volley;
     for (const order of chooseInteractiveGearOrders(
       context,
       refreshedUnit,
@@ -314,7 +405,17 @@ function runInteractiveSessionWeaponAI(
         }),
       );
     }
-    setSession((atkEvt ? lockAttack : lockHeldFire)(session, unitId));
+    const shelled = withArtilleryOrder({
+      session,
+      unitId,
+      weapons,
+      weaponsByUnit: context.weaponsByUnit,
+      grid: context.grid,
+      known: viewerKnownSessionUnits(session, context.grid, context.side),
+    });
+    const fires = atkEvt || shelled !== session;
+    if (shelled !== session) setSession(shelled);
+    setSession((fires ? lockAttack : lockHeldFire)(session, unitId));
   }
 }
 
@@ -324,8 +425,9 @@ function runInteractiveSessionPhysicalAI(
 ): void {
   let session = context.getSession();
   const setSession = (next: IGameSession): void => {
-    session = next;
     context.setSession(next);
+    // The commit may have added events of its own.
+    session = context.getSession();
   };
 
   for (const [unitId, unit, unitSide] of sortedEntries) {
@@ -349,7 +451,7 @@ function runInteractiveSessionPhysicalAI(
       unitId,
     );
     const attackLimit = physicalAttackLimit(session.currentState, unit);
-    while (declared.length < attackLimit) {
+    while (!physicalAttacksSpent(declared, attackLimit)) {
       const next = declareAIPhysicalAttack({
         ...context,
         session,
@@ -413,6 +515,8 @@ function emitUnitRetreatedIfNeeded(
   if (
     !postMoveUnit ||
     postMoveUnit.destroyed ||
+    // An aircraft leaves by its flight (gameSessionControlRolls.ts).
+    isInFlight(postMoveUnit) ||
     postMoveUnit.hasEjected ||
     !postMoveUnit.isRetreating ||
     postMoveUnit.hasRetreated ||

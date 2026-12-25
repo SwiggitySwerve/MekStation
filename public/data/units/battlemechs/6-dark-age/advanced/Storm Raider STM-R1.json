@@ -54,6 +54,11 @@
     {
       "id": "ac-10",
       "location": "LEFT_ARM"
+    },
+    {
+      "id": "mace",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

@@ -244,6 +244,10 @@ export interface IUnitTokenBase {
   readonly secondaryFacing?: Facing;
   /** Hexsides each directional torso mount weapon is turned, by weapon id. */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** A 'Mech's arms are flipped to the rear. */
+  readonly armsFlipped?: boolean;
+  /** In a chain whip grip: its partner is in every arc. */
+  readonly chainWhipGripped?: boolean;
   /** Fog display state for redacted or last-known enemy contacts. */
   readonly fogStatus?: UnitFogStatus;
   /** Sensor range in hexes; HexMapDisplay draws a ring when present. */
@@ -410,6 +414,8 @@ export interface IProtoMechToken extends IUnitTokenBase {
   readonly isGlider: boolean;
   /** Has main gun equipped. Projected from combatState. */
   readonly hasMainGun: boolean;
+  /** Four-legged: only its main gun turns. Projected from combatState. */
+  readonly onlyMainGunTurns?: boolean;
 }
 
 /**

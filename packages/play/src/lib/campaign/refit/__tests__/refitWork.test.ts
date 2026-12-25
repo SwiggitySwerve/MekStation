@@ -19,7 +19,7 @@ import { createHeatSinkEquipmentList } from '@/utils/equipment/heatSinkEquipment
 
 import { refitPartsCost } from '../refitParts';
 import { refitPartLimits } from '../refitPipeline';
-import { refitSupply } from '../refitStores';
+import { refitSupply, takeFromStores } from '../refitStores';
 import { refitWork } from '../refitWork';
 
 type Item = UnitState['equipment'][number];
@@ -447,6 +447,45 @@ describe('parts from stores', () => {
       'Engine',
     ])
       expect(supply(xl, lot(other, 1)).fromStores).toEqual([]);
+  });
+
+  it('include an actuator that says it came off a unit of this weight', () => {
+    const noHand: Partial<UnitState> = {
+      armActuators: { [LEFT_ARM]: { lowerArm: true, hand: false } } as never,
+    };
+    const fitHand = (...stored: ReturnType<typeof lot>[]) =>
+      refitSupply(refitWork({ ...base, ...noHand }, base).parts, stored)
+        .fromStores;
+    const hand = (unitTonnage?: number) => ({
+      ...lot('hand-actuator', 1),
+      ...(unitTonnage !== undefined && { unitTonnage }),
+    });
+    const fromStores = fitHand(hand(50));
+    expect(fromStores).toMatchObject([{ partId: 'hand-actuator' }]);
+    // The lot of that weight is the one taken.
+    const other = { ...hand(55), inventoryId: 'heavier' };
+    expect(takeFromStores([other, hand(50)], fromStores)).toEqual({
+      inventory: [other],
+      lots: [hand(50)],
+    });
+    expect(fitHand(hand(55))).toEqual([]);
+    // Saved before lots recorded a weight.
+    expect(fitHand(hand())).toEqual([]);
+  });
+
+  it('include rounds of the same ammunition, whatever bin held them', () => {
+    const bin = mount('ammo-lrm-20', 'LRM 20 Ammo', RIGHT_TORSO, 1, {
+      category: EquipmentCategory.AMMUNITION,
+    });
+    const after = { equipment: [bin] };
+    const rounds = (partId: string, quantity: number) =>
+      supply(after, lot(partId, quantity));
+    const { fromStores, toBuy, parts } = rounds('ammo-ct-3-ammo-lrm-20', 4);
+    expect(fromStores).toMatchObject([{ quantity: 4 }]);
+    // A ton holds 6, so a third of it is bought.
+    expect(toBuy[0].value).toBeCloseTo(parts[0].value / 3);
+    expect(rounds('ammo-ct-3-ammo-lrm-20', 10).toBuy).toEqual([]);
+    expect(rounds('ammo-ct-3-ammo-lrm-15', 10).fromStores).toEqual([]);
   });
 
   it('never a gyro, which does not say what it fits', () => {

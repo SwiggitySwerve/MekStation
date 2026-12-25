@@ -12,7 +12,10 @@ import type { IEncounter } from '@/types/encounter';
 import type { IGameSession } from '@/types/gameplay';
 
 import { GameEngine } from '@/engine/GameEngine';
-import { createGridFromTerrainPreset } from '@/engine/GameEngine.helpers';
+import {
+  createEncounterGrid,
+  createGridFromTerrainPreset,
+} from '@/engine/GameEngine.helpers';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
@@ -35,6 +38,7 @@ import {
   type IForce,
 } from '@/types/force';
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
@@ -46,6 +50,7 @@ import { usePreparedQuickSimBattle } from '../quickSimPage.helpers';
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
   getCanonicalUnitService: () => ({
+    getIndex: async () => [],
     getById: jest.fn(async (id: string) =>
       id === 'atlas-as7-d' ? { ...atlas, id } : null,
     ),
@@ -334,6 +339,42 @@ describe('encounter Quick Resolve forecast — campaign encounters', () => {
     // A forecast is not a launch: no campaign linkage is stamped.
     expect(session.config.campaignId).toBeNull();
     expect(session.config.encounterId).toBeNull();
+  });
+
+  it('forecasts on the encounter’s loaded board', async () => {
+    loadCampaign();
+    const encounter = campaignEncounter();
+    const board = {
+      name: 'Ridge',
+      radius: 5,
+      width: 11,
+      height: 11,
+      hexesOutside: 30,
+      hexes: [
+        {
+          coordinate: { q: 0, r: 0 },
+          elevation: 3,
+          features: [{ type: TerrainType.Rough, level: 2 }],
+        },
+      ],
+      leftOut: [],
+      simplified: [],
+    };
+    const hook = detailHook({
+      encounter: {
+        ...encounter,
+        mapConfig: { ...encounter.mapConfig, board },
+      },
+      playerForce: linkedPlayer(),
+      opponentForce: opfor(),
+    });
+    await settle();
+
+    await act(async () => hook.result.current.openQuickResolveModal());
+
+    expect(hook.result.current.battle!.engineConfig!.grid).toEqual(
+      createEncounterGrid({ radius: 5, board }),
+    );
   });
 
   it('refuses when the roster assignment drifted from the force slot', async () => {

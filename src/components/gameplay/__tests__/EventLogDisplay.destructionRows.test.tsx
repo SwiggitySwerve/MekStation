@@ -3,10 +3,9 @@
  * different result from a component loss, component rows must name the
  * unit and the lost component, and a miss keeps its muted readout.
  *
- * Events come from the real factories. Fog-of-war delivers a hidden
- * wreck as `{ unitId }` only and drops component events for unseen
- * units (`filterUnitDestroyedForViewer`, `filterObserverVisibleEvent`),
- * so rows may only show what the delivered payload holds.
+ * Events come from the real factories. A row may only show what the delivered
+ * payload holds, so a destruction without a cause must not be given one. (Fog
+ * of war delivers no destruction at all for a unit the viewer does not know.)
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
@@ -66,8 +65,8 @@ const miss = createAttackResolvedEvent({
   toHitNumber: 8,
   hit: false,
 });
-/** What fog delivers for a wreck the viewer cannot see. */
-const hiddenWreck: IGameEvent = {
+/** A destruction that records no cause. */
+const causelessWreck: IGameEvent = {
   ...createUnitDestroyedEvent({
     gameId: 'g',
     sequence: 5,
@@ -161,11 +160,11 @@ describe('EventLogDisplay destruction rows', () => {
     expect(iconType(missRow)).not.toBe(iconType(rowFor(componentDestroyed)));
   });
 
-  it('shows a fogged wreck as destroyed without an invented cause', () => {
-    renderLog([hiddenWreck]);
-    const row = rowFor(hiddenWreck);
+  it('shows a wreck with no recorded cause without inventing one', () => {
+    renderLog([causelessWreck]);
+    const row = rowFor(causelessWreck);
 
-    expect(hiddenWreck.type).toBe(GameEventType.UnitDestroyed);
+    expect(causelessWreck.type).toBe(GameEventType.UnitDestroyed);
     expect(row).toHaveTextContent(/ATL-7K destroyed$/);
     expect(spokenText(row)).not.toMatch(
       /center torso|ct destroyed|ammo|damage|component/i,

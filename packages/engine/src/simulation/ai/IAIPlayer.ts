@@ -21,7 +21,7 @@ import type {
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
@@ -50,7 +50,7 @@ export type {
 /** One way to attack hand to hand; no limb for a charge and the like. */
 export interface IPhysicalAttackOrder {
   readonly attackType: PhysicalAttackType;
-  readonly limb?: PhysicalAttackLimb;
+  readonly limb?: PhysicalOrderLimb;
   /** Swing with both hands (Zweihander). */
   readonly twoHandedZweihander?: boolean;
 }
@@ -67,6 +67,10 @@ export interface IPhysicalAttackChoice {
    * attack gives them up, so the computer makes one only when it is worth more.
    */
   readonly shootingStillAhead?: readonly IWeapon[];
+  /** Target weights, which set what a charge does to the one who makes it. */
+  readonly targetTonnages?: ReadonlyMap<string, number>;
+  /** The attacker's quirks: reinforced legs halve a jump attack's own damage. */
+  readonly attackerQuirks?: readonly string[];
   /** The attacker's critical slots, which tell the size of a vibroblade. */
   readonly criticalSlots?: CriticalSlotManifest;
   /**

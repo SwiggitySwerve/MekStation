@@ -317,8 +317,8 @@ describe('G9(a): shared Mek chassis tokens and fall/skid eligibility in terrainP
           grid: buildingGrid,
           unitId: 'u1',
           unit,
-          movementType: MovementType.Walk,
-          steps: forwardStep,
+          movementType: MovementType.Jump,
+          steps: [{ kind: 'jump', index: 0, from: ORIGIN, to: NORTH_1 }],
         }),
       ).toMatchObject([
         { kind: 'psr', psr: { reasonCode: PSRTrigger.BuildingCollapse } },
@@ -843,7 +843,7 @@ describe('G9(b): proven Quad front limbs and QuadVee vehicle/conversion hip chec
     const arionMek = makeCatalogSession('arion-mek', arionCatalog, {
       componentDamage: frontLeftHip,
     });
-    expect(arionMek.mover.isQuad).toBeUndefined();
+    expect(arionMek.mover.isQuad).toBe(true);
     expect(arionMek.capability.unitHeightProfile).toMatchObject({
       kind: 'quadvee',
     });

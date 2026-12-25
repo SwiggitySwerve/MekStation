@@ -10,6 +10,7 @@ import type {
 } from './types';
 
 import { isRepresentedAerospaceAirborne } from '../combatAirborne';
+import { isImpEcmAffected } from '../damage/improvedMagneticPulse';
 import {
   isActiveProbeCriticalComponent,
   isECMCriticalComponent,
@@ -37,6 +38,18 @@ export function electronicWarfareFromUnits(
   const activeProbes: IActiveProbe[] = [];
 
   for (const unit of Object.values(units)) {
+    // A unit under Improved Magnetic Pulse is jammed in its own hex by a
+    // field no side owns (ComputeECM.java:508-514).
+    if (!unit.destroyed && isImpEcmAffected(unit))
+      ecmSuites.push({
+        type: 'guardian',
+        mode: 'ecm',
+        operational: true,
+        teamId: 'imp-pulse',
+        position: unit.position,
+        range: 0,
+        entityId: `imp:${unit.id}`,
+      });
     if (!unit.ecmSuites && !unit.activeProbes) continue;
     if (!canRunElectronics(unit)) continue;
     const lost = lostEquipment(unit);
@@ -135,6 +148,15 @@ export function intactECMSuites(
   return unit.ecmSuites.filter((mount) => !isECMSuiteLost(mount, lost));
 }
 
+/** The unit's active probes that are still there. */
+export function workingActiveProbes(
+  unit: IUnitGameState,
+): readonly IActiveProbeMount[] {
+  if (!unit.activeProbes?.length) return [];
+  const lost = lostEquipment(unit);
+  return unit.activeProbes.filter((mount) => !isActiveProbeLost(mount, lost));
+}
+
 /** A 'Mech, vehicle or fighter; battle armor's stealth is a different rule. */
 export function hasSwitchableStealthArmor(unit: IUnitGameState): boolean {
   return (
@@ -186,13 +208,9 @@ export function hasECMSuiteForStealth(unit: IUnitGameState): boolean {
  */
 export function stealthSecondaryTargetBlockedReason(
   target: IUnitGameState | undefined,
-  targetId: string,
-  primaryTargetId: string | null | undefined,
+  isSecondary: boolean,
 ): string | undefined {
-  return primaryTargetId &&
-    primaryTargetId !== targetId &&
-    target &&
-    isStealthArmorActive(target)
+  return isSecondary && target && isStealthArmorActive(target)
     ? 'A unit with active stealth armor cannot be a secondary target'
     : undefined;
 }

@@ -10,9 +10,9 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { hashState } from '@/utils/events/hashUtils';
@@ -29,12 +29,15 @@ import {
   validatePersistedCoopRoster,
 } from './coopMissionAdmission';
 import { sameCoopBoundDesigns } from './coopMissionAssignedDesign';
+import { readCurrentCoopMission } from './coopMissionOutcome';
+import { hidesInformation } from './fogMatchAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 import {
   buildMatchHostBootstrapFromMeta,
   MatchUnitReferenceError,
 } from './matchUnitBootstrap';
+import { namesOfPlayers } from './playerNames';
 import { buildHostSession } from './ServerMatchHostBootstrap';
 
 export function isCoopMissionBody(
@@ -125,13 +128,13 @@ async function runCoopMissionCreate(
   if (actorId !== entry.hostPlayerId) {
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
   }
+  // Its units keep their campaign ids, which could name what is hidden.
+  if (hidesInformation(body.config)) {
+    throw new CoopMissionRefusal(400, 'COOP_MISSION_FOG_UNSUPPORTED');
+  }
+  // Admission draws the enemy from the tables that come with the map.
+  await loadStarMap();
   const store = getDefaultMatchStore();
-  const matchId = coopMissionMatchId(
-    mission.campaignId,
-    mission.sessionId,
-    mission.missionId,
-    coopBattlesFought(mission),
-  );
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
   const created = await entry.host.runBatchExclusive(async () => {
     requireCoopMissionMember(mission, actorId);
@@ -149,13 +152,19 @@ async function runCoopMissionCreate(
           }),
         )
         .digest('hex');
-    let meta = await readMission(store, matchId);
+    const current = await readCurrentCoopMission(store, {
+      ...mission,
+      battlesFought: coopBattlesFought(mission),
+    });
+    const { matchId } = current;
+    let meta = current.match;
     if (!meta) {
       const admitted = admitCoopMission(body, entry, actorId);
       const fingerprint = fingerprintFor(
         admitted.unitBootstrap,
         admitted.houseRules,
       );
+      const names = await namesOfPlayers(admitted.playerIds);
       const now = new Date().toISOString();
       const proposed: IMatchMeta = {
         matchId,
@@ -189,6 +198,7 @@ async function runCoopMissionCreate(
               ),
             ).sort(),
           ),
+          playerNames: Object.fromEntries(names),
           ...(admitted.assignedCatalogUnits === undefined
             ? {}
             : { assignedCatalogUnits: admitted.assignedCatalogUnits }),

@@ -33,7 +33,12 @@ import type {
 } from '@/types/gameplay';
 import type { PlayerId } from '@/types/gameplay/TacticalShellInterfaces';
 
-import { GameSide, LockState, MovementType } from '@/types/gameplay';
+import {
+  GameSide,
+  LockState,
+  MovementType,
+  type SideRecord,
+} from '@/types/gameplay';
 
 import { TacticalUnitInspector } from '../TacticalUnitInspector';
 
@@ -114,7 +119,7 @@ function makeWeapon(
 function makeSession(
   units: IGameUnit[],
   unitStates: IUnitGameState[],
-  sideOwners?: Record<GameSide, string>,
+  sideOwners?: SideRecord<string>,
 ): IGameSession {
   const stateMap: Record<string, IUnitGameState> = {};
   for (const us of unitStates) {

@@ -10,7 +10,7 @@ import {
 import { WeightClass } from '@/types/enums/WeightClass';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { calculateAerospaceAmmoBV } from '@/utils/construction/aerospace/aerospaceBVCalculations';
+import { calculateAerospaceAmmoBVPools } from '@/utils/construction/aerospace/aerospaceBVCalculations';
 import { calculateAerospaceBV } from '@/utils/construction/aerospace/aerospaceBVCalculator';
 import {
   getFixedWingSupportLimits,
@@ -539,14 +539,14 @@ it('keeps explicit FWS ammo identity when a catalog id is shared with a weapon',
   expect(result.weaponFirePoolBV).toBe(112);
   expect(result.ammoBV).toBe(112);
   expect(
-    calculateAerospaceAmmoBV(
+    calculateAerospaceAmmoBVPools(
       [
         { id: 'mrm-20', location: 'Nose' },
         { id: 'mrm-20', location: 'Aft', isAmmo: true },
       ],
       [{ id: 'mrm-20', weaponType: 'MRM 20 Ammo', bv: 200 }],
       true,
-    ),
+    ).total,
   ).toBe(112);
 });
 it.each(fwsSources)('uses native FWS BAR armor BV: $path', (row) => {

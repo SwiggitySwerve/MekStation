@@ -1,6 +1,7 @@
 /**
- * Swarm attacks of battle armor and platoons: who is attached, what it does
- * each turn and where it lands (MegaMek 48fcb2f64). The attack roll is in
+ * Swarm attacks of battle armor and platoons: who is attached and where it
+ * hits (MegaMek 48fcb2f64). What it does each turn is in `swarmDamage.ts`,
+ * apart because match lists and reports read this file. The attack roll is in
  * `physicalAttacks/swarmAttack.ts`, the battle's events in `swarmSession.ts`.
  */
 
@@ -10,8 +11,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
-import { hasSPA } from '../spaModifiers/canonicalize';
-import { getSurvivingTroopers } from './state';
+import { chainWhipPartnerId, isHeldByChainWhip } from '../chainWhipHold';
 
 /** The 'Mech or vehicle the squad is attached to, if it is. */
 export function swarmHostId(
@@ -24,22 +24,30 @@ export function swarmHostId(
 }
 
 /**
- * Whether an attached squad has no turn in this phase: it moves with its host
- * and cannot fire elsewhere. Its one order, letting go, is a melee order.
+ * Whether an attached squad has no turn in this phase: it moves with its host.
+ * Its one order, letting go, is given in the weapon phase, where it cannot
+ * fire at anything else.
  */
 export function swarmSitsOutPhase(
   unit: Pick<IUnitGameState, 'combatState'>,
   phase: GamePhase | undefined,
 ): boolean {
   return (
-    (phase === GamePhase.Movement || phase === GamePhase.WeaponAttack) &&
+    (phase === GamePhase.Movement || phase === GamePhase.PhysicalAttack) &&
     swarmHostId(unit) !== undefined
   );
 }
 
-/** Who swarms whom, for a unit's details. */
-export function swarmStatusLines(
-  unit: Pick<IUnitGameState, 'combatState' | 'swarmedByUnitId'>,
+/** Who swarms whom and who holds whom in a chain whip, for a unit's details. */
+export function holdStatusLines(
+  unit: Pick<
+    IUnitGameState,
+    | 'combatState'
+    | 'swarmedByUnitId'
+    | 'grappledUnitId'
+    | 'isGrappleAttacker'
+    | 'isChainWhipGrappled'
+  >,
   roster: readonly { readonly id: string; readonly name: string }[],
 ): readonly string[] {
   // `roster` holds the units the viewer may be told of; others stay unsaid.
@@ -50,36 +58,13 @@ export function swarmStatusLines(
   return [
     ...line('Swarming', swarmHostId(unit)),
     ...line('Swarmed by', unit.swarmedByUnitId),
+    ...line(
+      isHeldByChainWhip(unit)
+        ? 'Held by the chain whip of'
+        : 'Chain whip holds',
+      chainWhipPartnerId(unit),
+    ),
   ];
-}
-
-/**
- * One turn's damage of an attached squad, all to one location: its weapons
- * that are not missiles, body mounted or infantry arms (a squad weapon once per
- * active trooper), two per suit for a myomer booster, one per vibro claw and
- * one per suit for TSM implants (BattleArmor.java:1463-1501,
- * SwarmWeaponAttackHandler.java:65-74). A platoon does its weapons' fire.
- */
-export function swarmDamage(unit: IUnitGameState): number {
-  // Every trooper of a platoon hits (InfantryWeaponHandler.java:110-119).
-  if (unit.combatState?.kind === 'platoon') {
-    const { damagePerTrooper = 0, survivingTroopers } = unit.combatState.state;
-    return Math.round(damagePerTrooper * survivingTroopers);
-  }
-  if (unit.combatState?.kind !== 'squad') return 0;
-  const squad = unit.combatState.state;
-  const active = getSurvivingTroopers(squad);
-  if (active === 0) return 0;
-  const { perTrooper = 0, flat = 0 } = squad.swarmDamage ?? {};
-  const perSuit =
-    (squad.hasMyomerBooster ? 2 : 0) +
-    (hasSPA(unit.abilities ?? [], 'tsm_implant') ? 1 : 0);
-  return (
-    perTrooper * active +
-    flat +
-    squad.vibroClawCount +
-    perSuit * squad.squadSize
-  );
 }
 
 /** The swarm hit table, 2D6 from 2 to 12 (Mek.java:3014-3058). */

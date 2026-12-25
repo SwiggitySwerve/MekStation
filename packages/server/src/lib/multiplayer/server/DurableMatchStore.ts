@@ -29,7 +29,8 @@
  *     `sequence >= fromSeq`, ordered ascending, with no gaps.
  *   - `closeMatch` is idempotent.
  *   - Finished matches and their replays stay until the player deletes
- *     them; `removeStaleLobbies()` removes only lobbies that never started.
+ *     them (`deleteFinishedMatch()`); `removeStaleLobbies()` removes only
+ *     lobbies that never started.
  *
  * Why a separate DB file from `mekstation.db`: the multiplayer match
  * store has a very different write profile (hot `appendEvent` path) and
@@ -49,6 +50,7 @@ import type {
   IHistoryBranchStoreReadiness,
   IParticipantDeliveryCursorPort,
 } from '@/lib/events/storeCapabilityPorts';
+import type { DoorRecordAnswer } from '@/lib/multiplayer/homeDoorGame';
 import type {
   IMatchCommandBatch,
   IMatchCommandReceipt,
@@ -59,6 +61,7 @@ import type {
   IMatchJournalAuthorityStarted,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type {
+  IIntactMatchPart,
   IMatchRecordState,
   IMatchRecordStretch,
   MatchRecordCatchUp,
@@ -78,6 +81,7 @@ import {
   RoomCodeCollisionError,
   MatchNotFoundError,
   MatchStoreSequenceCollisionError,
+  type IHomeGuestBook,
   type IMatchMeta,
   type IMatchMetaPatch,
   type IMatchCombatOutcomeOutbox,
@@ -114,6 +118,7 @@ import {
   serializeEvent,
 } from '@/utils/gameplay/gameEvents/serialization';
 import { itemAt } from '@/utils/indexed';
+import { logger } from '@/utils/logger';
 
 import type { ICapabilityDatabaseHandle } from './durableCapabilityPorts';
 
@@ -142,7 +147,11 @@ import {
   MatchRecordBook,
   migrateMatchRecords,
 } from './DurableMatchStore.record';
-import { MatchRecordExchange } from './DurableMatchStore.recordExchange';
+import {
+  MatchRecordExchange,
+  type IAdoptedMatchRecord,
+} from './DurableMatchStore.recordExchange';
+import { MatchReplayMarks } from './DurableMatchStore.replays';
 import {
   COMBAT_OUTCOME_COLUMNS,
   EVENTS_SUPERSEDED_TABLE,
@@ -163,6 +172,7 @@ import {
   sameStoredEvents,
 } from './history/activatedRewindPath';
 import { matchStreamRef } from './history/GmCombatRewindPreview';
+import { SqliteHomeGuestBook } from './homeGuestBook';
 import {
   importLegacyMatchEvents,
   type IImportLegacyMatchEventsDeps,
@@ -199,6 +209,20 @@ import { digestCommandPostState } from './ServerMatchHostDecision';
  * limit.
  */
 export const STALE_LOBBY_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Removes matches with all their rows. The foreign keys cascade from
+ * `mp_matches`; the superseded rows are deleted by name as well. The caller
+ * holds the transaction.
+ */
+function removeMatchRows(
+  db: Database.Database,
+  matchIds: readonly string[],
+): void {
+  deleteSupersededRowsForMatches(db, matchIds);
+  const remove = db.prepare('DELETE FROM mp_matches WHERE match_id = ?');
+  for (const matchId of matchIds) remove.run(matchId);
+}
 
 /**
  * Default on-disk location for the multiplayer match database.
@@ -286,9 +310,6 @@ const STALE_LOBBY_SQL = `
   WHERE status = 'lobby' AND updated_at < ?
     AND json_extract(meta_json, '$.coopCampaign') IS NULL
     AND json_extract(meta_json, '$.coopMission') IS NULL
-    AND json_extract(meta_json, '$.config.encounterId') IS NULL
-    AND json_extract(meta_json, '$.config.contractId') IS NULL
-    AND json_extract(meta_json, '$.config.scenarioId') IS NULL
     AND NOT EXISTS (
       SELECT 1 FROM mp_match_events AS e
       WHERE e.match_id = m.match_id
@@ -680,6 +701,9 @@ export class DurableMatchStore
   private readonly db: Database.Database;
   private readonly record: MatchRecordBook;
   private readonly exchange: MatchRecordExchange;
+  readonly homeGuests: IHomeGuestBook;
+  /** Which finished matches the Replay Library already has. */
+  readonly replayMarks: MatchReplayMarks;
 
   /**
    * Open (and migrate) the SQLite-backed match store. The constructor
@@ -714,6 +738,8 @@ export class DurableMatchStore
     migrateMatchRecords(this.db, ['mp_match_events', EVENTS_SUPERSEDED_TABLE]);
     this.record = new MatchRecordBook(this.db);
     this.exchange = new MatchRecordExchange(this.db, this.record);
+    this.homeGuests = new SqliteHomeGuestBook(this.db);
+    this.replayMarks = new MatchReplayMarks(this.db);
     // Capability tables are not in this.db — see durableCapabilityPorts.
     bindDurableCapabilityPorts(this, options);
   }
@@ -1191,6 +1217,27 @@ export class DurableMatchStore
         reason = 'capability-db-unavailable';
       } else {
         const db = this.capabilityDatabase();
+        // The journal has no head, yet this order is not the first of the
+        // battle: mirroring it would start a history in the middle.
+        if (
+          mode === 'enabled' &&
+          batch.expectedRevision > 0 &&
+          readEffectiveStreamHead(
+            db,
+            new SQLiteEventHistoryBranchStore(db),
+            matchStreamRef(matchId),
+          ).revision === 0
+        ) {
+          // A battle never admitted to the journal is played without one,
+          // whoever gives the order. An admitted one must first recover its
+          // opening, which the retry of this command does.
+          if (
+            !batch.journalAuthorityCommand ||
+            this.getJournalAuthorityBaseline(matchId) === null
+          )
+            return;
+          throw new Error('journal-opening-missing');
+        }
         // An exact store retry must offer the original expectation so
         // the journal recognises its command identity if the first
         // mirror committed before a post-commit failure.
@@ -1297,30 +1344,69 @@ export class DurableMatchStore
         }
         return;
       }
-      this.db
-        .prepare(
-          `INSERT INTO mp_command_receipts
-             (match_id, command_id, actor_id, first_revision, last_revision,
-              event_count, fingerprint, post_digest, committed_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(
-          matchId,
-          batch.commandId,
-          batch.actorId,
-          itemAt(batch.events, 0).sequence,
-          itemAt(batch.events, batch.events.length - 1).sequence,
-          batch.events.length,
-          matchCommandFingerprint(batch),
-          batch.expectedPostStateDigest,
-          committedAt,
-        );
+      this.insertServerReceipt(matchId, batch, committedAt);
     })();
 
     // The receipt commits first. If the second database is unavailable,
     // restart recovery now has the trusted identity needed to finish.
     await this.mirrorCommittedBatch(matchId, batch, true);
   };
+
+  /** The receipt of events the server itself wrote, not a player's order. */
+  private insertServerReceipt(
+    matchId: string,
+    batch: IMatchCommandBatch,
+    committedAt: string,
+  ): void {
+    this.db
+      .prepare(
+        `INSERT INTO mp_command_receipts
+           (match_id, command_id, actor_id, first_revision, last_revision,
+            event_count, fingerprint, post_digest, committed_at,
+            served_branch_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        matchId,
+        batch.commandId,
+        batch.actorId,
+        itemAt(batch.events, 0).sequence,
+        itemAt(batch.events, batch.events.length - 1).sequence,
+        batch.events.length,
+        matchCommandFingerprint(batch),
+        batch.expectedPostStateDigest,
+        committedAt,
+        batch.servedBranchId ?? null,
+      );
+  }
+
+  /**
+   * One receipt for the newest `added` entries, which came from another
+   * device without any. The journal catches up from receipts at the next
+   * start. A match whose earlier entries have none gets none here either.
+   */
+  private receiptForReceivedEntries(matchId: string, added: number): void {
+    const last = readLastCommandReceipt(this.db, matchId);
+    const events = this.storedEvents(matchId, 0);
+    const first = events.length - added;
+    if (last?.lastRevision !== first - 1) return;
+    this.insertServerReceipt(
+      matchId,
+      {
+        commandId: `match-record:${matchId}:${first}`,
+        actorId: last.actorId,
+        ...(last.servedBranchId === undefined
+          ? {}
+          : { servedBranchId: last.servedBranchId }),
+        expectedRevision: first,
+        events: events.slice(first),
+        expectedPostStateDigest: digestCommandPostState(
+          foldMatchSession(matchId, events),
+        ),
+      },
+      new Date().toISOString(),
+    );
+  }
 
   recoverJournalBatches = async (
     matchId: string,
@@ -1382,6 +1468,27 @@ export class DurableMatchStore
     // preserves pre-U43 streams whose opening batch predates create receipts.
     if (head.revision === events.length) return { kind: 'unchanged' };
 
+    // A battle begun before battles were recorded here has no journal and was
+    // never admitted to it. If its receipts cannot rebuild one (none for the
+    // opening, or a state this version computes otherwise), it is played to
+    // the end from the match log, without a rewind.
+    const neverJournaled =
+      head.revision === 0 &&
+      servedBranchId == null &&
+      this.getJournalAuthorityBaseline(matchId) === null;
+    const cannotCatchUp = (evidence: string): JournalBatchRecovery => {
+      if (!neverJournaled)
+        return {
+          kind: 'blocked',
+          reason: 'partial-history',
+          evidence: [evidence],
+        };
+      logger.info(
+        `[DurableMatchStore] match ${matchId} stays without a journal: ${evidence}`,
+      );
+      return { kind: 'unchanged' };
+    };
+
     const receipts = readCommandReceipts(this.db, matchId, head.revision);
     const journal = new SQLiteEventJournalWriter(db);
     const batches: IMatchCommandBatch[] = [];
@@ -1417,47 +1524,31 @@ export class DurableMatchStore
         receipt.expectedPostStateDigest != null &&
         receipt.expectedPostStateDigest.length > 0;
       if (!valid) {
-        return {
-          kind: 'blocked',
-          reason: 'partial-history',
-          evidence: [
-            `stored receipt '${receipt.commandId || '<empty>'}' does not identify revisions ${nextRevision}..${receipt.lastRevision}`,
-          ],
-        };
+        return cannotCatchUp(
+          `stored receipt '${receipt.commandId || '<empty>'}' does not identify revisions ${nextRevision}..${receipt.lastRevision}`,
+        );
       }
       const postState = foldMatchSession(matchId, batchEvents, reconstructed);
       const postDigest = digestCommandPostState(postState);
       if (!verifyAppliedDigest(postDigest, receipt.expectedPostStateDigest)) {
-        return {
-          kind: 'blocked',
-          reason: 'partial-history',
-          evidence: [
-            `stored receipt '${receipt.commandId}' has a corrupt post-state digest`,
-          ],
-        };
+        return cannotCatchUp(
+          `stored receipt '${receipt.commandId}' has a corrupt post-state digest`,
+        );
       }
       reconstructed = postState;
       batches.push(batch);
       nextRevision = receipt.lastRevision + 1;
     }
     if (nextRevision !== events.length) {
-      return {
-        kind: 'blocked',
-        reason: 'partial-history',
-        evidence: [
-          `stored receipts cover missing revisions ${head.revision}..${nextRevision - 1}; match log holds ${events.length} events`,
-        ],
-      };
+      return cannotCatchUp(
+        `stored receipts cover missing revisions ${head.revision}..${nextRevision - 1}; match log holds ${events.length} events`,
+      );
     }
 
     if (batches[0]?.expectedRevision !== head.revision) {
-      return {
-        kind: 'blocked',
-        reason: 'partial-history',
-        evidence: [
-          `journal head revision ${head.revision} splits a stored command batch`,
-        ],
-      };
+      return cannotCatchUp(
+        `journal head revision ${head.revision} splits a stored command batch`,
+      );
     }
     try {
       for (const batch of batches) {
@@ -1729,6 +1820,10 @@ export class DurableMatchStore
     if (!this.getMatchRow(matchId)) {
       throw new MatchNotFoundError(matchId);
     }
+    return this.storedEvents(matchId, fromSeq);
+  };
+
+  private storedEvents(matchId: string, fromSeq: number): IGameEvent[] {
     const rows = this.db
       .prepare(
         `SELECT event_json FROM mp_match_events
@@ -1737,7 +1832,7 @@ export class DurableMatchStore
       )
       .all(matchId, fromSeq <= 0 ? 0 : fromSeq) as IEventRow[];
     return rows.map((r) => JSON.parse(r.event_json) as IGameEvent);
-  };
+  }
 
   checkMatchRecord = (matchId: string): MatchRecordCheck =>
     this.record.check(matchId);
@@ -1759,11 +1854,35 @@ export class DurableMatchStore
       .transaction(() => {
         const result = this.exchange.receive(matchId, stretch);
         const match = this.getMatchRow(matchId);
-        if (match && result.kind === 'accepted' && result.added > 0)
+        if (match && result.kind === 'accepted' && result.added > 0) {
           this.touchMatch(matchId, match.meta_json);
+          this.receiptForReceivedEntries(matchId, result.added);
+        }
         return result;
       })
       .immediate();
+
+  /** Begins to keep, or catches up, the record of a match another device leads. */
+  adoptMatchRecord = (input: IAdoptedMatchRecord): MatchRecordCatchUp =>
+    this.db
+      .transaction(() => this.exchange.adopt(input, this.receiveMatchRecord))
+      .immediate();
+
+  intactMatchPart = (matchId: string): IIntactMatchPart | null =>
+    this.record.intactPart(matchId);
+
+  /** One page of `copyMatchRecord`, as the home door answers it. */
+  matchRecordPage = (matchId: string, from: number): DoorRecordAnswer =>
+    this.exchange.page(matchId, from);
+
+  /** The public key this computer signs its records with. */
+  recordKey = (): string => this.record.publicKey();
+
+  /** Deletes a kept copy; never a match that is led here. */
+  forgetKeptRecord = (matchId: string): void => this.exchange.forget(matchId);
+
+  /** Where a kept record was taken from; null for a match led here. */
+  keptFrom = (matchId: string): string | null => this.record.keptFrom(matchId);
 
   readMatchRecordState = (matchId: string): IMatchRecordState | null =>
     this.record.lastState(matchId);
@@ -1903,11 +2022,14 @@ export class DurableMatchStore
   /**
    * Remove the lobbies that never started and whose last change is more than
    * `STALE_LOBBY_AGE_MS` old, with their rows. Returns how many. Kept: every
-   * other status; a co-op campaign session or mission; a lobby that names an
-   * encounter, contract or scenario; and one holding any event besides the
-   * opening, a rewound event or a battle result. The immediate transaction
-   * reads status and age under the write lock, so a lobby launched meanwhile
-   * stays.
+   * other status; a co-op campaign session or mission; and a lobby holding any
+   * event besides the opening, a rewound event or a battle result. The
+   * immediate transaction reads status and age under the write lock, so a
+   * lobby launched meanwhile stays.
+   *
+   * A lobby may name an encounter, contract or scenario and is removed all the
+   * same: nothing refers back to it, because the hosted encounter link takes
+   * only an active co-op mission (`hostedEncounterLinkRoute.ts`).
    */
   removeStaleLobbies = (now: number = Date.now()): number => {
     const cutoff = new Date(now - STALE_LOBBY_AGE_MS).toISOString();
@@ -1918,15 +2040,40 @@ export class DurableMatchStore
             match_id: string;
           }>
         ).map((row) => row.match_id);
-        deleteSupersededRowsForMatches(this.db, stale);
-        // The foreign keys cascade to the match's other rows.
-        const remove = this.db.prepare(
-          'DELETE FROM mp_matches WHERE match_id = ?',
-        );
-        for (const matchId of stale) remove.run(matchId);
+        removeMatchRows(this.db, stale);
         return stale.length;
       })
       .immediate();
+  };
+
+  /**
+   * Remove one closed match with all its rows, in one transaction. False, and
+   * nothing changes, when there is no closed match with this id. Who may ask,
+   * and which closed matches are kept, is `matchHistory.ts`.
+   */
+  deleteFinishedMatch = (matchId: string): boolean =>
+    this.db
+      .transaction(() => {
+        if (this.getMatchRow(matchId)?.status !== 'completed') return false;
+        removeMatchRows(this.db, [matchId]);
+        return true;
+      })
+      .immediate();
+
+  /** When the stored events say the battle ended, or null. One query. */
+  readGameEndedAt = (matchId: string): string | null => {
+    const row = this.db
+      .prepare(
+        `SELECT json_extract(event_json, '$.timestamp') AS endedAt
+           FROM mp_match_events
+          WHERE match_id = ?
+            AND CASE WHEN json_valid(event_json)
+              THEN json_extract(event_json, '$.type') END
+              = '${GameEventType.GameEnded}'
+          ORDER BY sequence DESC LIMIT 1`,
+      )
+      .get(matchId) as { endedAt: string } | undefined;
+    return row?.endedAt ?? null;
   };
 
   /** Number of matches currently tracked. Test/observability only. */

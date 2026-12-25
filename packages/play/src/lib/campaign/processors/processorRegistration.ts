@@ -15,6 +15,7 @@ import { factionStandingProcessor } from './factionStandingProcessor';
 import { createFinancialProcessor } from './financialProcessor';
 import { createHealingProcessor } from './healingProcessor';
 import { createInventoryProjectionProcessor } from './inventoryProjectionProcessor';
+import { createLapsedCommanderProcessor } from './lapsedCommanderProcessor';
 import {
   createContractMarketProcessor,
   personnelMarketProcessor,
@@ -24,7 +25,7 @@ import { moraleProcessor } from './moraleProcessor';
 import { createPostBattleProcessor } from './postBattleProcessor';
 import { createProfitShareProcessor } from './profitShareProcessor';
 import { createRandomEventsProcessor } from './randomEventsProcessor';
-import { refitProcessor } from './refitProcessor';
+import { createRefitProcessor } from './refitProcessor';
 import { repairProgressProcessor } from './repairProgressProcessor';
 import { repairQueueBuilderProcessor } from './repairQueueBuilderProcessor';
 import { salvageProcessor } from './salvageProcessor';
@@ -119,7 +120,7 @@ export function builtinProcessors(
     // the morale processor runs in DayPhase.EVENTS, after the battle-effects
     // block and daily costs so the day's victory/defeat/pay/desertion
     // signals are settled before morale is evaluated.
-    refitProcessor,
+    createRefitProcessor(stores),
     moraleProcessor,
     // Per audit finding D-2: vocational training (phase EVENTS per the
     // module's own contract) registers after morale — it is independent
@@ -144,6 +145,8 @@ export function builtinProcessors(
     factionStandingProcessor,
     scenarioEncounterBridgeProcessor,
     createInventoryProjectionProcessor(stores),
+    // After every step that changes a person's status.
+    createLapsedCommanderProcessor(stores),
   ];
 }
 

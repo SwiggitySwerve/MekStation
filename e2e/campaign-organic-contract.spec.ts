@@ -4,13 +4,15 @@
  * Browser-drives the first release-signoff segment of the campaign loop:
  * create a campaign through the wizard, build a minimal roster, browse the
  * real contract market, accept an offer, and prove the accepted contract
- * survives a route reload.
+ * survives a route reload. A second journey settles a contract battle without
+ * playing it, reviews the result and applies it.
  *
  * @tags @campaign @economy @strict
  */
 
 import { expect, test, type Page } from '@playwright/test';
 
+import { saveCampaignInContext } from './fixtures/campaign';
 import { withBrowserDiagnostics } from './helpers';
 
 interface CampaignContractSnapshot {
@@ -55,7 +57,10 @@ async function createCampaignViaWizard(page: Page): Promise<string> {
   await expect(page.getByText('Configure Roster')).toBeVisible();
   await page.getByTestId('add-unit-light-mech').click();
   await page.getByTestId('add-pilot-btn').click();
-  await page.locator('select').first().selectOption({ index: 1 });
+  await page
+    .getByLabel(/^Assign pilot to /)
+    .first()
+    .selectOption({ index: 1 });
 
   await page.getByTestId('wizard-next-btn').click();
   await expect(page.getByText('Review Campaign')).toBeVisible();
@@ -378,5 +383,91 @@ test.describe('organic campaign contract acceptance', () => {
           encounterId,
         ]);
       }),
+  );
+
+  test(
+    'settles a battle without playing it and changes nothing until the result is applied',
+    { tag: ['@campaign', '@strict'] },
+    async ({ page }) => {
+      const campaignId = await createCampaignViaWizard(page);
+      const missions = `/gameplay/campaigns/${campaignId}/missions`;
+      await page.goto(`/gameplay/campaigns/${campaignId}/contract-market`);
+      await page.locator('[data-testid^="offer-accept-"]').first().click();
+
+      // Contracts roll their battles on Mondays. This one is put there, so the
+      // test does not depend on the dice.
+      await page.evaluate(async () => {
+        type Contract = { targetId: string };
+        type Campaign = {
+          campaign: {
+            missions: Map<string, Contract>;
+            rootForceId: string;
+            currentDate: Date;
+          };
+          updateCampaign: (changes: object) => Promise<unknown>;
+        };
+        const state = (
+          window as unknown as {
+            __ZUSTAND_STORES__: { campaign: { getState: () => Campaign } };
+          }
+        ).__ZUSTAND_STORES__.campaign.getState();
+        const { campaign } = state;
+        const all = new Map(campaign.missions);
+        const [id, contract] = Array.from(all).at(-1)!;
+        const signed = {
+          ...contract,
+          battles: [
+            {
+              id: 'e2e-battle',
+              forceId: campaign.rootForceId,
+              role: 'frontline',
+              enemy: contract.targetId,
+              scenarioType: 'probe',
+              conditions: {
+                light: 'daylight',
+                weather: 'clear',
+                wind: 'none',
+                gravity: 1,
+                temperature: 20,
+                atmosphere: 'standard',
+              },
+              strengthPercent: 100,
+              offeredOn: campaign.currentDate.toISOString().slice(0, 10),
+              dueOn: '3999-01-01',
+            },
+          ],
+        };
+        all.set(id, signed);
+        await state.updateCampaign({ missions: all });
+      });
+      await saveCampaignInContext(page);
+
+      await page.goto(missions);
+      await page.getByTestId('contract-battle-settle-e2e-battle').click();
+      await expect(page.getByText('Units to Send')).toBeVisible();
+      await page.getByTestId('contract-battle-settle-confirm').click();
+      await page.waitForURL(/\/gameplay\/games\//, { timeout: 60_000 });
+
+      // The result waits: the contract still counts no battle.
+      const record = page
+        .locator('dt', { hasText: 'Battles Won / Lost' })
+        .locator('xpath=following-sibling::dd');
+      const review = page.getByRole('link', { name: 'Review Result' });
+      await page.goto(missions);
+      await expect(record).toHaveText('0 / 0');
+      await review.click();
+      await expect(page.getByTestId('settlement-preview-note')).toBeVisible();
+      await page.getByTestId('apply-outcome-cta').click();
+      await page.waitForURL(/\/gameplay\/campaigns\//);
+
+      await page.goto(missions);
+      await page.reload();
+      await expect(record).toBeVisible();
+      await expect(review).toHaveCount(0);
+      await expect(
+        page.getByTestId('contract-battle-settle-e2e-battle'),
+      ).toHaveCount(0);
+      await expect(page.getByText('Probe', { exact: true })).toHaveCount(0);
+    },
   );
 });

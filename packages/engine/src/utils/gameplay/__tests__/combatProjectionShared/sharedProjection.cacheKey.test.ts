@@ -213,7 +213,7 @@ describe('shared projection cache key (perf P5)', () => {
   it('separates primary-target and spotter histories for the same state snapshot', () => {
     const base = baseInput();
     const first = deriveSharedCombatRangeHexes(base);
-    const next = { ...base, primaryTargetId: 'enemy-c' };
+    const next = { ...base, firedTargetIds: ['enemy-c'] };
     const secondary = deriveSharedCombatRangeHexes(next);
     expect(secondary).not.toBe(first);
     expect(secondary).toStrictEqual(deriveCombatRangeHexes(next));
@@ -318,10 +318,13 @@ describe('shared projection cache key (perf P5)', () => {
       facing: Facing.North,
       secondaryFacing: Facing.Southeast,
       mountFacings: { 'er-large-laser-1': 3 },
+      // False: the frozen reference predates arm flips.
+      armsFlipped: false,
       fogStatus: 'hidden',
       sensorRange: 7,
       isDestroyed: true,
       isProne: true,
+      chainWhipGripped: true,
       designation: 'ZZZ',
       unitType: TokenUnitType.Vehicle,
       weightClass: 'assault',
@@ -345,6 +348,7 @@ describe('shared projection cache key (perf P5)', () => {
       protoCount: 5,
       isGlider: true,
       hasMainGun: true,
+      onlyMainGunTurns: true,
     };
 
     // enemy-c is a last-known ghost so its lastKnownPosition is read.

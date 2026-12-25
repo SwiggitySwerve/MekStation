@@ -83,6 +83,8 @@ export interface IHostIntentRouterAdapter {
   ) => void;
   /** Apply a host-owned voluntary prone action. */
   readonly goProne: (unitId: string) => void;
+  /** Apply a host-owned Climb or Descend order. */
+  readonly changeAltitude: (unitId: string, direction: 'up' | 'down') => void;
   /** Apply a host-owned MASC/Supercharger activation. */
   readonly activateMovementEnhancement: (
     unitId: string,
@@ -187,6 +189,16 @@ export function createHostIntentRouter(
           };
         case 'goProne':
           adapter.goProne(translation.command.unitId);
+          return {
+            outcome: 'applied',
+            events: [],
+            command: translation.command,
+          };
+        case 'changeAltitude':
+          adapter.changeAltitude(
+            translation.command.unitId,
+            translation.command.direction,
+          );
           return {
             outcome: 'applied',
             events: [],

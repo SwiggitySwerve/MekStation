@@ -206,3 +206,31 @@ it('says before the click what a cancelled order gives back', () => {
     /refund/i,
   );
 });
+
+it('says a failed roll started the work over, and pays nothing back', () => {
+  render(
+    <RefitOrdersPanel
+      refundOf={(paid) => paid}
+      orders={[{ ...order, hoursCompleted: 0, failedCheck: true, price: 1000 }]}
+      onCancel={jest.fn()}
+    />,
+  );
+  const row = screen.getByTestId('refit-order-first');
+  expect(row).toHaveTextContent('so the work started over');
+  expect(row).toHaveTextContent('No refund: work has started.');
+});
+
+it('says which parts an order waits for and when they arrive', () => {
+  render(
+    <RefitOrdersPanel
+      refundOf={(paid) => paid}
+      orders={[{ ...order, hoursCompleted: 0 }]}
+      waitFor={() => ({ parts: ['2 × PPC'], arrivesOn: '3025-03-01' })}
+      onCancel={jest.fn()}
+    />,
+  );
+  const row = screen.getByTestId('refit-order-first');
+  expect(row).toHaveTextContent('Waiting For Parts');
+  expect(row).toHaveTextContent('2 × PPC');
+  expect(row).toHaveTextContent('3025-03-01');
+});

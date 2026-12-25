@@ -2,8 +2,9 @@ import type { ILocationDamage } from '@/types/gameplay';
 /**
  * Hardened, Ferro-Lamellor, Impact-Resistant and Reflective armor: the one
  * owner of what they do to a hit, for BattleMechs, vehicles and aircraft.
- * ProtoMechs get none of it (:3228-3249). MegaMek
- * 48fcb2f64 TWDamageManager.java:3482-3745 (applyEntityArmorDamage). The heat
+ * Impact resistance works on 'Mechs alone (:3237-3238). ProtoMechs get none of
+ * it (:3228-3249). MegaMek 48fcb2f64 TWDamageManager.java:3482-3745
+ * (applyEntityArmorDamage). The heat
  * that reflective armor keeps out is in targetHeat.ts.
  *
  * Hardened armor loses half a point per point of damage. MegaMek stores that
@@ -11,11 +12,17 @@ import type { ILocationDamage } from '@/types/gameplay';
  * fractional (7.5 is MegaMek's 8 with the flag set).
  *
  * Armor-piercing autocannon rounds are not reduced by hardened or
- * Ferro-Lamellor armor (:3485-3490,3615-3619).
+ * Ferro-Lamellor armor (:3485-3490,3615-3619). Anti-armor missiles do 3 to
+ * the armor their acid eats, which then reduces nothing (:3313-3328,3486-3490).
  */
 import type { IAmmoSlotState } from '@/types/gameplay';
 
 import { isEnergyWeapon } from '../ammoTracking/weapons';
+import {
+  ANTI_ARMOR_MISSILE_DAMAGE,
+  antiArmorRaisesDamage,
+  isAntiArmorBin,
+} from '../antiArmorMissiles';
 import { isArmorPiercingBin } from '../armorPiercing';
 import { weaponTypeText } from '../weaponTypeText';
 import { isPlasmaCannon, isPlasmaRifle } from './plasmaCannon';
@@ -24,10 +31,16 @@ type SpecialArmor = 'hardened' | 'ferrolamellor';
 
 /**
  * What a hit is, where armor cares: a hit of an energy or heat weapon, an
- * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), or
- * an armor-piercing round (ACAPHandler.java:66). Every other hit has no kind.
+ * impact such as a punch, a kick, a charge or a fall (HitData.java:231-233), an
+ * armor-piercing round (ACAPHandler.java:66), an anti-armor missile
+ * (SRMAXHandler.java:60) or an artillery blast. Every other hit has no kind.
  */
-export type ArmorHitKind = 'energy' | 'physical' | 'armor-piercing';
+export type ArmorHitKind =
+  | 'energy'
+  | 'physical'
+  | 'armor-piercing'
+  | 'anti-armor'
+  | 'area-effect';
 
 /** Armor type names per location, in catalog or display spelling. */
 export type ArmorTypeByLocation = Readonly<Record<string, string>>;
@@ -62,7 +75,7 @@ export function hitKindArmorFor(
 }
 
 /**
- * The kind of a weapon's hit: armor-piercing by the bin its round came from,
+ * The kind of a weapon's hit: armor-piercing or anti-armor by the bin its round came from,
  * energy for weapons that fire without ammunition and for plasma weapons. A
  * re-engineered laser ignores armor reductions
  * (ReengineeredLaserWeaponHandler.java:54), so it has no kind.
@@ -73,6 +86,7 @@ export function weaponHitKind(
   bin?: Pick<IAmmoSlotState, 'munition'> | null,
 ): ArmorHitKind | undefined {
   if (isArmorPiercingBin(bin)) return 'armor-piercing';
+  if (isAntiArmorBin(bin)) return 'anti-armor';
   const text = weaponTypeText(weaponId, weaponName);
   if (/re-?engineered/i.test(text)) return undefined;
   return isEnergyWeapon(text) ||
@@ -88,8 +102,20 @@ export function absorbWithArmor(
   damage: number,
   armorType?: string,
   hitKind?: ArmorHitKind,
+  /** False for a unit that is no 'Mech. */
+  isMek = true,
 ): IArmorAbsorption {
   if (armor <= 0) return { armorDamage: 0, remainingDamage: damage };
+
+  if (hitKind === 'anti-armor' && antiArmorRaisesDamage(armorType, isMek)) {
+    // Never more than the armor left, so nothing goes on (:3322).
+    const armorDamage = Math.min(armor, ANTI_ARMOR_MISSILE_DAMAGE);
+    return {
+      armorDamage,
+      remainingDamage: 0,
+      ...(armorDamage === damage ? {} : { armorPhaseDamage: armorDamage }),
+    };
+  }
 
   const special = specialArmorFor(armorType);
   if (special !== undefined && hitKind === 'armor-piercing') {
@@ -114,7 +140,7 @@ export function absorbWithArmor(
   }
 
   const resistance = hitKindArmorFor(armorType);
-  if (hitKind === 'physical' && resistance === 'impactresistant') {
+  if (hitKind === 'physical' && resistance === 'impactresistant' && isMek) {
     // Two points for every three, at least one (TWRulesArmor.java:163).
     const reduced = Math.max(1, 2 * Math.floor(damage / 3) + (damage % 3));
     const armorDamage = Math.min(armor, reduced);
@@ -124,8 +150,12 @@ export function absorbWithArmor(
       armorPhaseDamage: armorDamage,
     };
   }
-  if (hitKind === 'physical' && resistance === 'reflective') {
-    // An impact hurts more, by up to half the armor left (:3520-3534).
+  if (
+    (hitKind === 'physical' || hitKind === 'area-effect') &&
+    resistance === 'reflective'
+  ) {
+    // An impact or a blast hurts more, by up to half the armor left
+    // (:3520-3547).
     const raised = damage + Math.min(damage, Math.floor(armor / 2));
     if (armor >= raised) {
       return {

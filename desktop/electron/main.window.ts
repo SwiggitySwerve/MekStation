@@ -3,27 +3,36 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 
 import type { EmbeddedServer } from './main.server';
+import type { AppWindows } from './main.windows';
 
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
 import { pendingPageData, restartApp, undoImport } from './main.import';
 import { MATCHES_DIR, prepareMatchStorage } from './main.matchStorage';
-import { getEmbeddedServer, SERVER_READY_TIMEOUT_MS } from './main.server';
+import {
+  getEmbeddedServer,
+  isEmbeddedServerReady,
+  SERVER_READY_TIMEOUT_MS,
+} from './main.server';
 import { buildSecurityHeaders } from './securityPolicy';
 
-interface ICreateMainWindowContext {
+interface IAppWindowContext {
   readonly appPath: string;
   readonly config: IDesktopAppConfig;
   readonly getAppIcon: () => string;
-  readonly onClosed: () => void;
-  readonly recentFilesService: RecentFilesService | null;
-  readonly sendToRenderer: (channel: string, ...args: unknown[]) => void;
   readonly settingsService: SettingsService | null;
   readonly userDataPath: string;
+  readonly windows: AppWindows;
+}
+
+interface ICreateMainWindowContext extends IAppWindowContext {
+  readonly recentFilesService: RecentFilesService | null;
 }
 
 export const PACKAGED_APP_ORIGIN = 'http://127.0.0.1:3001';
+/** How far a new window sits from the one in front. */
+const NEW_WINDOW_OFFSET = 30;
 /** The bare page that writes imported browser storage; see main.import.ts. */
 const RESTORE_PATH = '/data-restore';
 const LOADING_PAGE_URL = `data:text/html;charset=utf-8,${encodeURIComponent(
@@ -37,31 +46,210 @@ const LOADING_PAGE_URL = `data:text/html;charset=utf-8,${encodeURIComponent(
 
 let securityHeadersInstalled = false;
 
-export async function createMainWindow({
-  appPath,
-  config,
-  getAppIcon,
-  onClosed,
-  recentFilesService,
-  sendToRenderer,
-  settingsService,
-  userDataPath,
-}: ICreateMainWindowContext): Promise<BrowserWindow> {
+/** The window opened at start, and again on macOS once all are closed. */
+export async function createMainWindow(
+  context: ICreateMainWindowContext,
+): Promise<BrowserWindow> {
+  const { appPath, config, recentFilesService, settingsService } = context;
+  const { userDataPath } = context;
   console.log('Creating main window...');
-  const appOrigin = config.developmentMode
-    ? 'http://localhost:3600'
-    : PACKAGED_APP_ORIGIN;
+  const appOrigin = originOf(config);
 
   installDesktopSecurityHeaders(config.developmentMode);
   const restoring =
     !config.developmentMode && (await pendingPageData(userDataPath)) !== null;
 
+  const savedBounds = savedWindowBounds(settingsService);
+  const mainWindow = buildAppWindow(context, startBounds(config, savedBounds));
+
+  if (savedBounds?.isMaximized) {
+    mainWindow.maximize();
+  }
+
+  if (settingsService && recentFilesService) {
+    const currentSettings = settingsService.getAll();
+    if (currentSettings.reopenLastUnit && !restoring) {
+      const lastUnit = recentFilesService.getMostRecent();
+      if (lastUnit) {
+        // The packaged window first shows a local loading page; wait for the app.
+        const onLoad = (): void => {
+          if (!mainWindow.webContents.getURL().startsWith(appOrigin)) return;
+          mainWindow.webContents.off('did-finish-load', onLoad);
+          setTimeout(() => {
+            if (mainWindow.isDestroyed()) return;
+            mainWindow.webContents.send('open-unit', lastUnit.id);
+          }, 1000);
+        };
+        mainWindow.webContents.on('did-finish-load', onLoad);
+      }
+    }
+  }
+
+  mainWindow.once('ready-to-show', () => {
+    const startMinimized = settingsService?.get('startMinimized') ?? false;
+    if (!startMinimized) showAndFocus(mainWindow);
+  });
+
+  if (config.developmentMode) {
+    await mainWindow.loadURL(appOrigin);
+    mainWindow.webContents.openDevTools();
+  } else {
+    // Not awaited: tray and IPC setup must not wait for the server cold start.
+    void loadPackagedUi(mainWindow, packagedServer(appPath, userDataPath), {
+      startUrl: restoring
+        ? `${PACKAGED_APP_ORIGIN}${RESTORE_PATH}`
+        : PACKAGED_APP_ORIGIN,
+      // An imported database the server cannot start on is taken out again.
+      onStartFailed: async (error) => {
+        const undone = await undoImport(userDataPath, error);
+        if (undone) restartApp();
+        return undone;
+      },
+    });
+  }
+
+  console.log('Main window created successfully');
+  return mainWindow;
+}
+
+/**
+ * Another window on the server already running: no restore, no reopened unit.
+ * Null, with a message, while an import is replacing the data.
+ */
+export async function openAppWindow(
+  context: IAppWindowContext,
+  url: string = originOf(context.config),
+): Promise<BrowserWindow | null> {
+  const { appPath, config, settingsService, userDataPath, windows } = context;
+  const restoring =
+    !config.developmentMode && (await pendingPageData(userDataPath)) !== null;
+  if (restoring || windows.held) {
+    void dialog.showMessageBox({
+      type: 'info',
+      title: 'New Window',
+      message:
+        'MekStation cannot open another window while an import is unfinished.',
+      buttons: ['OK'],
+      noLink: true,
+    });
+    return null;
+  }
+
+  const front = windows.main;
+  const window = buildAppWindow(
+    context,
+    front
+      ? offsetBounds(front.getBounds())
+      : startBounds(config, savedWindowBounds(settingsService)),
+  );
+  window.once('ready-to-show', () => showAndFocus(window));
+
+  if (config.developmentMode || isEmbeddedServerReady()) {
+    void window.loadURL(url).catch((error: unknown) => {
+      console.warn('Failed to load the new window:', error);
+      // A page that never renders must not leave a window nobody can see.
+      if (!window.isDestroyed()) showAndFocus(window);
+    });
+  } else {
+    void loadPackagedUi(window, packagedServer(appPath, userDataPath), {
+      startUrl: url,
+    });
+  }
+  return window;
+}
+
+/** The one place an app window is made, so all have the same limits. */
+function buildAppWindow(
+  context: IAppWindowContext,
+  bounds: Partial<Electron.Rectangle>,
+): BrowserWindow {
+  const { config, getAppIcon, settingsService, windows } = context;
+  const appOrigin = originOf(config);
+  const window = new BrowserWindow({
+    width: bounds.width,
+    height: bounds.height,
+    x: bounds.x,
+    y: bounds.y,
+    minWidth: config.windowBounds.minWidth,
+    minHeight: config.windowBounds.minHeight,
+    webPreferences: {
+      nodeIntegration: false,
+      contextIsolation: true,
+      preload: path.join(__dirname, 'preload.js'),
+      sandbox: true,
+      webSecurity: !config.developmentMode,
+    },
+    icon: getAppIcon(),
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    show: false,
+  });
+  windows.add(window);
+
+  // The bounds of the window closed last are the ones kept.
+  window.on('close', () => {
+    if (!settingsService) return;
+    const { x, y, width, height } = window.getBounds();
+    const isMaximized = window.isMaximized();
+    windows.saveBounds(() =>
+      settingsService.updateWindowBounds({
+        x,
+        y,
+        width,
+        height,
+        isMaximized,
+      }),
+    );
+  });
+
+  window.webContents.on('will-navigate', (event, url) => {
+    if (!isAllowedAppNavigation(url, appOrigin)) {
+      event.preventDefault();
+    }
+  });
+
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    // Printing a record sheet writes the sheet into a blank popup.
+    if (url === 'about:blank') return { action: 'allow' };
+    // The prefix, not the origin: a blob: address has the app's origin too.
+    if (url.startsWith(`${appOrigin}/`)) {
+      void openAppWindow(context, url);
+    } else if (isAllowedExternalUrl(url)) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+  window.webContents.on('did-create-window', (popup) => {
+    popup.setMenuBarVisibility(false);
+    popup.webContents.on('will-navigate', (event) => event.preventDefault());
+    popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  });
+
+  return window;
+}
+
+function originOf({ developmentMode }: IDesktopAppConfig): string {
+  return developmentMode ? 'http://localhost:3600' : PACKAGED_APP_ORIGIN;
+}
+
+function showAndFocus(window: BrowserWindow): void {
+  window.show();
+  if (process.platform === 'darwin') {
+    app.dock?.show();
+  }
+  window.focus();
+}
+
+function savedWindowBounds(settingsService: SettingsService | null) {
   const settings = settingsService?.getAll();
-  const savedBounds = settings?.rememberWindowState
-    ? settings.windowBounds
-    : null;
+  return settings?.rememberWindowState ? settings.windowBounds : null;
+}
+
+/** The saved bounds, centred when their corner is on no display. */
+function startBounds(
+  config: IDesktopAppConfig,
+  savedBounds: ReturnType<typeof savedWindowBounds>,
+): Partial<Electron.Rectangle> {
   const windowBounds = {
-    ...config.windowBounds,
     x: savedBounds?.x,
     y: savedBounds?.y,
     width: savedBounds?.width || config.windowBounds.width,
@@ -90,115 +278,26 @@ export async function createMainWindow({
     }
   }
 
-  const mainWindow = new BrowserWindow({
-    width: windowBounds.width,
-    height: windowBounds.height,
-    x: windowBounds.x,
-    y: windowBounds.y,
-    minWidth: config.windowBounds.minWidth,
-    minHeight: config.windowBounds.minHeight,
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-      preload: path.join(__dirname, 'preload.js'),
-      sandbox: true,
-      webSecurity: !config.developmentMode,
-    },
-    icon: getAppIcon(),
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    show: false,
-  });
+  return windowBounds;
+}
 
-  if (savedBounds?.isMaximized) {
-    mainWindow.maximize();
-  }
-
-  if (settingsService && recentFilesService) {
-    const currentSettings = settingsService.getAll();
-    if (currentSettings.reopenLastUnit && !restoring) {
-      const lastUnit = recentFilesService.getMostRecent();
-      if (lastUnit) {
-        // The packaged window first shows a local loading page; wait for the app.
-        const onLoad = (): void => {
-          if (!mainWindow.webContents.getURL().startsWith(appOrigin)) return;
-          mainWindow.webContents.off('did-finish-load', onLoad);
-          setTimeout(() => {
-            sendToRenderer('open-unit', lastUnit.id);
-          }, 1000);
-        };
-        mainWindow.webContents.on('did-finish-load', onLoad);
-      }
-    }
-  }
-
-  mainWindow.once('ready-to-show', () => {
-    const startMinimized = settingsService?.get('startMinimized') ?? false;
-    if (startMinimized) {
-      return;
-    }
-
-    mainWindow.show();
-    if (process.platform === 'darwin') {
-      app.dock?.show();
-    }
-    mainWindow.focus();
-  });
-
-  mainWindow.on('closed', onClosed);
-
-  mainWindow.on('close', async () => {
-    if (settingsService) {
-      const bounds = mainWindow.getBounds();
-      await settingsService.updateWindowBounds({
-        x: bounds.x,
-        y: bounds.y,
-        width: bounds.width,
-        height: bounds.height,
-        isMaximized: mainWindow.isMaximized(),
-      });
-    }
-  });
-
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!isAllowedAppNavigation(url, appOrigin)) {
-      event.preventDefault();
-    }
-  });
-
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    // Printing a record sheet writes the sheet into a blank popup.
-    if (url === 'about:blank') return { action: 'allow' };
-    if (isAllowedExternalUrl(url)) {
-      void shell.openExternal(url);
-    }
-    return { action: 'deny' };
-  });
-  mainWindow.webContents.on('did-create-window', (popup) => {
-    popup.setMenuBarVisibility(false);
-    popup.webContents.on('will-navigate', (event) => event.preventDefault());
-    popup.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  });
-
-  if (config.developmentMode) {
-    await mainWindow.loadURL(appOrigin);
-    mainWindow.webContents.openDevTools();
-  } else {
-    // Not awaited: tray and IPC setup must not wait for the server cold start.
-    void loadPackagedUi(mainWindow, packagedServer(appPath, userDataPath), {
-      startUrl: restoring
-        ? `${PACKAGED_APP_ORIGIN}${RESTORE_PATH}`
-        : PACKAGED_APP_ORIGIN,
-      // An imported database the server cannot start on is taken out again.
-      onStartFailed: async (error) => {
-        const undone = await undoImport(userDataPath, error);
-        if (undone) restartApp();
-        return undone;
-      },
-    });
-  }
-
-  console.log('Main window created successfully');
-  return mainWindow;
+/** The same size, a step down and right, kept on the display. */
+function offsetBounds(front: Electron.Rectangle): Electron.Rectangle {
+  const area = screen.getDisplayMatching(front).workArea;
+  const width = Math.min(front.width, area.width);
+  const height = Math.min(front.height, area.height);
+  const within = (value: number, from: number, to: number): number =>
+    Math.max(from, Math.min(value, to));
+  return {
+    x: within(front.x + NEW_WINDOW_OFFSET, area.x, area.x + area.width - width),
+    y: within(
+      front.y + NEW_WINDOW_OFFSET,
+      area.y,
+      area.y + area.height - height,
+    ),
+    width,
+    height,
+  };
 }
 
 function installDesktopSecurityHeaders(developmentMode: boolean): void {
@@ -223,10 +322,18 @@ function isAllowedAppNavigation(url: string, expectedOrigin: string): boolean {
   }
 }
 
+/** The one-time way into a game on a friend's computer at home (homeDoor.ts). */
+const HOME_DOOR_LINK =
+  /^http:\/\/(10\.\d+|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d+\.\d+:\d{4,5}\/door\/enter\?pass=[\w-]+$/;
+
 function isAllowedExternalUrl(url: string): boolean {
   try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'mailto:';
+    const { href, protocol } = new URL(url);
+    return (
+      protocol === 'https:' ||
+      protocol === 'mailto:' ||
+      HOME_DOOR_LINK.test(href)
+    );
   } catch {
     return false;
   }

@@ -4,7 +4,7 @@ import type { ICommitPhysicalAttackArgs } from '@/stores/useGameplayStore.combat
 import type {
   IPhysicalAttackInput,
   IPhysicalAttackOption,
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -16,6 +16,9 @@ import {
   type IINarcPodState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { chainWhipInputFields } from '@/utils/gameplay/chainWhipHold';
+import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
+import { limbsOfOrder } from '@/utils/gameplay/physicalAttacks/bothArms';
 import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import {
@@ -280,8 +283,9 @@ export function buildPhysicalAttackForecastInput({
     pilotAbilities: selected.state.abilities,
     componentDamage: selected.state.componentDamage ?? emptyDamage,
     attackType: physicalAttackPlan.attackType,
+    // The first arm's punch stands for both; the preview adds the other.
     limb:
-      physicalAttackPlan.limb ??
+      limbsOfOrder(physicalAttackPlan.limb ?? undefined)[0] ??
       carriedWeaponLimb(
         selected.state.criticalSlotManifest,
         physicalAttackPlan.attackType,
@@ -295,6 +299,16 @@ export function buildPhysicalAttackForecastInput({
     attackerHeight: physicalAttackUnitHeight(selected.state),
     targetHeight: physicalAttackUnitHeight(targetState),
     attackerProne: selected.state.prone,
+    attackerCarriedClub: selected.state.carriedClub,
+    limbsInAttackerHex:
+      session?.currentState.limbsInHex?.[coordToKey(selected.state.position)],
+    attackerHullDown: selected.state.hullDown,
+    attackerGrappledTargetId: selected.state.grappledUnitId,
+    attackerChainWhipGrappled: selected.state.isChainWhipGrappled,
+    ...(targetState && chainWhipInputFields(selected.state, targetState)),
+    targetDistance: targetState
+      ? hexDistance(selected.state.position, targetState.position)
+      : undefined,
     attackerUnitType: selected.unit.unitType,
     attackerMovementMode: selected.unit.movementMode,
     attackerConversionMode: selected.state.conversionMode,
@@ -386,7 +400,7 @@ interface SelectPhysicalAttackTargetArgs {
   setPhysicalAttackTarget: (unitId: string | null) => void;
   setPhysicalAttackType: (
     attackType: PhysicalAttackType | null,
-    limb?: PhysicalAttackLimb | null,
+    limb?: PhysicalOrderLimb | null,
   ) => void;
   setPhysicalAttackINarcPod: (pod: IINarcPodState | undefined) => void;
   clearIntent: () => void;
@@ -427,7 +441,7 @@ interface StagePhysicalAttackOptionArgs {
   targetINarcPods: readonly IINarcPodState[];
   setPhysicalAttackType: (
     attackType: PhysicalAttackType | null,
-    limb?: PhysicalAttackLimb | null,
+    limb?: PhysicalOrderLimb | null,
   ) => void;
   setPhysicalAttackTwoHandedZweihander: (enabled: boolean) => void;
   setPhysicalAttackINarcPod: (pod: IINarcPodState | undefined) => void;
@@ -473,8 +487,10 @@ export function eligiblePhysicalAttackOptionCount(
 export function showZweihanderToggleFor(
   attackType: PhysicalAttackType | null,
   abilities: readonly string[] | undefined,
+  limb?: PhysicalOrderLimb | null,
 ): boolean {
   return (
+    limb !== 'bothArms' &&
     isZweihanderPhysicalAttackType(attackType) &&
     hasSPA(abilities ?? [], 'zweihander')
   );

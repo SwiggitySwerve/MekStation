@@ -3,8 +3,10 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import {
+  ALREADY_FOUGHT,
   openBattles,
   refuseBattle,
+  waitingResult,
 } from '@/lib/campaign/contracts/contractBattles';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
 import { ForceRole } from '@/types/campaign/enums';
@@ -57,8 +59,12 @@ export function declineContractBattle(
 ): ICommandActionResult {
   return applyHostChoice((campaign) => {
     const contract = campaign.missions.get(contractId);
-    if (!contract || !openBattles(contract).some(({ id }) => id === battleId))
-      return 'This battle is no longer open.';
+    const battle = openBattles(contract).find(({ id }) => id === battleId);
+    if (!contract || !battle) return 'This battle is no longer open.';
+    if (
+      waitingResult(battle, getCampaignStore().getState().pendingBattleOutcomes)
+    )
+      return ALREADY_FOUGHT;
     return {
       missions: new Map(campaign.missions).set(
         contractId,

@@ -50,7 +50,18 @@
     "walk": 16,
     "jump": 0
   },
-  "equipment": [],
+  "equipment": [
+    {
+      "id": "spikes",
+      "location": "LEFT_TORSO",
+      "slots": [10]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_TORSO",
+      "slots": [8]
+    }
+  ],
   "criticalSlots": {
     "FRONT_LEFT_LEG": [
       "Hip",

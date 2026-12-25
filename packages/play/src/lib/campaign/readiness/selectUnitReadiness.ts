@@ -19,8 +19,10 @@ import type {
 
 import { projectRepairBay } from '@/lib/campaign/inventory/projectCampaignInventory';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import { guardUnitIds } from '@/lib/campaign/prisoners/guardDuty';
 import { isActiveRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 
@@ -69,6 +71,8 @@ export type ReadinessCampaignFacts = Partial<
 > & {
   readonly refitOrders?: readonly Pick<IRefitOrder, 'unitId' | 'status'>[];
   readonly campaignInventory?: Pick<ICampaignInventory, 'repairBay'>;
+  /** The campaign's forces, or the pairs of its saved body. */
+  readonly forces?: Parameters<typeof guardUnitIds>[0];
 };
 
 export interface ISelectUnitReadinessInput {
@@ -91,7 +95,8 @@ function repairDetailHref(
   return `${baseCampaignHref}/repair-bay?unit=${encodeURIComponent(unitId)}`;
 }
 
-function pilotAssignmentHref(
+/** Opens the Personnel page with this unit's seats on top. */
+export function pilotAssignmentHref(
   baseCampaignHref: string | undefined,
   unitId: string,
 ): string | undefined {
@@ -237,7 +242,7 @@ export function selectUnitReadiness({
         code: 'pilot_unavailable',
         severity: 'blocker',
         subjectId: unit.unitId,
-        message: `${pilot.pilotName} ${pilot.departureReason ? `has ${pilot.departureReason}` : `is ${pilot.status}`} and cannot deploy.`,
+        message: `${pilot.pilotName} ${pilot.departureReason ? `has ${pilot.departureReason}` : `is ${pilot.status === CampaignPilotStatus.OnLeave ? 'on leave' : pilot.status}`} and cannot deploy.`,
       });
     }
   } else {
@@ -250,6 +255,15 @@ export function selectUnitReadiness({
       message: 'No pilot assigned. Assign one before launch.',
       actionLabel: 'Assign pilot',
       actionHref: pilotAssignmentHref(baseCampaignHref, unit.unitId),
+    });
+  }
+
+  if (guardUnitIds(campaign?.forces).has(unit.unitId)) {
+    reasons.push({
+      code: 'guard_duty',
+      severity: 'blocker',
+      subjectId: unit.unitId,
+      message: 'Unit is on guard duty with a security force and cannot deploy.',
     });
   }
 

@@ -12,7 +12,6 @@ import type {
   ITargetState,
   IUnitToken,
   IWeaponStatus,
-  WeaponFireMode,
 } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import type {
@@ -100,14 +99,6 @@ export function movementPlanMetrics(
     mpCost,
     jumpHexes: movementType === MovementType.Jump ? mpCost : undefined,
   };
-}
-
-export function selectedWeaponModesForUnit(
-  weaponModesByUnitId: Record<string, Readonly<Record<string, WeaponFireMode>>>,
-  selected: ISelectedUnitProjection | null,
-): Readonly<Record<string, WeaponFireMode>> {
-  if (!selected) return {};
-  return weaponModesByUnitId[selected.id] ?? {};
 }
 
 export function combatProjectionForAttackTarget({

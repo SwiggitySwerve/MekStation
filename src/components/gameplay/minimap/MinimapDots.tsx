@@ -6,11 +6,13 @@ import type { UnitFogStatus } from '@/types/gameplay';
 import { hexToPixel } from '@/constants/hexMap';
 import { GameSide, TokenUnitType } from '@/types/gameplay';
 
+import { useBattleSides } from '../battleSidesContext';
 import {
   isTokenVisibleToViewer,
   viewerKnownTokenPosition,
 } from '../fogVisibility';
 import { generateHexesInRadius, hexPath } from '../HexMapDisplay/renderHelpers';
+import { sideColor, sideName } from '../sideLook';
 import {
   type IWorldBounds,
   minimapFrameSize,
@@ -74,33 +76,15 @@ function dotRadiusForUnitType(unitType: TokenUnitType | undefined): number {
 }
 
 function dotColorForSide(side: GameSide): string {
-  switch (side) {
-    case GameSide.Player:
-      return MINIMAP_COLORS.player;
-    case GameSide.Opponent:
-      return MINIMAP_COLORS.opponent;
-    default:
-      return MINIMAP_COLORS.neutral;
-  }
-}
-
-function sideLabel(side: GameSide): string {
-  switch (side) {
-    case GameSide.Player:
-      return 'Player';
-    case GameSide.Opponent:
-      return 'Opponent';
-    default:
-      return 'Neutral';
-  }
+  return sideColor(side, MINIMAP_COLORS.player, MINIMAP_COLORS.opponent);
 }
 
 /** A contact the viewer no longer sees is named only by its side. */
 const CONTACT_NAME = 'Contact';
 
-function tooltipText(dot: MinimapDotModel): string {
+function tooltipText(dot: MinimapDotModel, sides: readonly GameSide[]): string {
   const contact = dot.fogStatus !== 'visible' ? ' (last known)' : '';
-  return `${dot.name} — ${sideLabel(dot.side)}${contact}`;
+  return `${dot.name} — ${sideName(dot.side, sides)}${contact}`;
 }
 
 type MinimapPlacement = (hex: { readonly q: number; readonly r: number }) => {
@@ -144,6 +128,7 @@ export function MinimapDots({
   dots,
   onHoverUnit,
 }: MinimapDotsProps): React.ReactElement {
+  const sides = useBattleSides();
   return (
     <g data-testid="minimap-dots">
       {dots.map((dot) => {
@@ -170,12 +155,12 @@ export function MinimapDots({
             data-testid={`minimap-dot-${dot.unitId}`}
             data-fog-status={dot.fogStatus}
             data-side={dot.side}
-            aria-label={!onHoverUnit ? tooltipText(dot) : undefined}
+            aria-label={!onHoverUnit ? tooltipText(dot, sides) : undefined}
             onMouseEnter={() => onHoverUnit?.(dot.unitId)}
             onMouseLeave={() => onHoverUnit?.(null)}
             style={{ cursor: 'pointer' }}
           >
-            {onHoverUnit && <title>{tooltipText(dot)}</title>}
+            {onHoverUnit && <title>{tooltipText(dot, sides)}</title>}
           </circle>
         );
       })}
@@ -187,6 +172,7 @@ export function MinimapTooltip({
   dots,
   hoveredUnitId,
 }: MinimapTooltipProps): React.ReactElement | null {
+  const sides = useBattleSides();
   const dot = dots.find((item) => item.unitId === hoveredUnitId);
   if (!dot) return null;
 
@@ -196,7 +182,7 @@ export function MinimapTooltip({
       data-testid="minimap-tooltip"
       role="tooltip"
     >
-      {tooltipText(dot)}
+      {tooltipText(dot, sides)}
     </div>
   );
 }

@@ -15,6 +15,8 @@ import { isCustomCombatReference } from '@/types/contracts/CustomCombatSnapshot'
 import {
   assertCombatFamily,
   assertFamilyCanBattle,
+  assertPlatoonCanFight,
+  assertSurvivesVacuum,
   UnsupportedBattleUnitError,
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
@@ -74,19 +76,31 @@ export function nameMatchUnits(
 }
 
 /** Why a hosted battle cannot take this unit, or undefined. */
-async function refusal(unitRef: string): Promise<string | undefined> {
+async function refusal(
+  unitRef: string,
+  temperature?: string,
+  atmosphere?: string,
+): Promise<string | undefined> {
   const { family } = parseUnitReference(unitRef);
   const name = catalogName(unitRef) ?? 'This unit';
   try {
     assertFamilyCanBattle(name, family);
     assertCombatFamily(family);
+    let adapted;
     if (isCustomCombatReference(unitRef)) {
-      await adaptUnit(unitRef, {}, readServerCustomCombatDefinition);
-      return undefined;
+      adapted = await adaptUnit(unitRef, {}, readServerCustomCombatDefinition);
+    } else {
+      const unit = getNodeCanonicalUnitService().getByIdSync(unitRef);
+      if (!unit) return NOT_IN_CATALOG;
+      adapted = adaptUnitFromData(unit, family ? { family } : {});
     }
-    const unit = getNodeCanonicalUnitService().getByIdSync(unitRef);
-    if (!unit) return NOT_IN_CATALOG;
-    adaptUnitFromData(unit, family ? { family } : {});
+    assertSurvivesVacuum(name, adapted?.vacuumDoom, atmosphere);
+    if (adapted?.infantryInit)
+      assertPlatoonCanFight(
+        name,
+        temperature,
+        adapted.infantryInit.temperatureProtection,
+      );
     return undefined;
   } catch (error) {
     if (error instanceof UnsupportedBattleUnitError) return error.message;
@@ -98,14 +112,17 @@ async function refusal(unitRef: string): Promise<string | undefined> {
 /**
  * The units of a new match, named by their designs. Throws
  * `MatchUnitsRefusedError` with every unit that does not exist or cannot be
- * used, so the player hears it before the match exists.
+ * used in a battle of this temperature and air, so the player hears it before the
+ * match exists.
  */
 export async function admitMatchUnits(
   entries: readonly IMatchUnitBootstrapEntry[],
+  temperature?: string,
+  atmosphere?: string,
 ): Promise<readonly IMatchUnitBootstrapEntry[]> {
   const refused: IMatchUnitRefusal[] = [];
   for (const { unitId, unitRef } of entries) {
-    const error = await refusal(unitRef);
+    const error = await refusal(unitRef, temperature, atmosphere);
     if (error) refused.push({ unitId, error });
   }
   if (refused.length > 0) throw new MatchUnitsRefusedError(refused);

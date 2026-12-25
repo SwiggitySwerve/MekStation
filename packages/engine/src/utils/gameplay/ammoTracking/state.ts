@@ -151,11 +151,12 @@ function ammunitionTypeOf(key: string): IAmmunitionType {
 }
 
 /**
- * The bins a weapon draws from. A one-shot launcher has its own round and
- * takes no other (Entity.java:5117-5175 and 5455-5460, 48fcb2f64); every other
- * weapon takes any bin of its type, the exact spelling first.
+ * The bins a weapon draws from, in the order it draws. A one-shot launcher has
+ * its own round and takes no other (Entity.java:5117-5175 and 5455-5460,
+ * 48fcb2f64); every other weapon takes any bin of its type, a bin chosen for it
+ * (`ammoFeedChoice.ts`) first, then the exact spelling.
  */
-function binsFor(
+export function binsFor(
   ammoState: Readonly<Record<string, IAmmoSlotState>>,
   weaponType: string,
   weaponId?: string,
@@ -175,7 +176,10 @@ function binsFor(
     if (normalizeAmmoWeaponType(bin.weaponType) === normalized) exact.push(bin);
     else if (isSameAmmunition(type, bin.weaponType)) sameType.push(bin);
   }
-  return [...exact, ...sameType];
+  const all = [...exact, ...sameType];
+  const chosen = (bin: IAmmoSlotState) =>
+    weaponId !== undefined && bin.feeds?.includes(weaponId) === true;
+  return [...all.filter(chosen), ...all.filter((bin) => !chosen(bin))];
 }
 
 const PRIMITIVE_AC_MOUNT = /(?:^|-)ac-(\d+)p(?:-\d+)?$/i;
@@ -211,6 +215,21 @@ export function isInfernoBin(bin: Pick<IAmmoSlotState, 'weaponType'>): boolean {
   return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
 }
 
+export type AtmRound = 'he' | 'er' | 'iiw' | 'imp';
+
+/**
+ * The round of an ATM bin that does not hold standard ones: High-Explosive or
+ * Extended-Range, and for an improved ATM also Improved Inferno or Improved
+ * Magnetic Pulse (AmmoType.java:7722,7847, MegaMek 48fcb2f64). The bin's own
+ * type names it, `clan-ammo-iatm-3-iiw`.
+ */
+export function atmRound(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): AtmRound | undefined {
+  const round = /atm-?\d+-(he|er|iiw|imp)(?![a-z])/i.exec(bin.weaponType)?.[1];
+  return round?.toLowerCase() as AtmRound | undefined;
+}
+
 /** Tubes of a standard SRM launcher; a Streak launcher fires no infernos. */
 function srmTubes(weaponType: string): number | undefined {
   const tubes = /^SRM:(\d+)$/.exec(ammunitionTypeOf(weaponType).group)?.[1];
@@ -235,19 +254,29 @@ export function roundsInBin(
   return Math.floor(bin.remainingRounds / takenPerRound(bin, weaponType));
 }
 
+/**
+ * The round the bin holds as modes tell rounds apart: `slug` or `cluster`, the
+ * missile of an MML, an iNarc pod; none for any other bin.
+ */
+export function heldRound(binType: string): string | undefined {
+  const type = ammunitionTypeOf(binType);
+  return (
+    type.round ??
+    (LBX_GROUP.test(type.group)
+      ? 'slug'
+      : INARC_GROUP.test(type.group)
+        ? 'homing'
+        : undefined)
+  );
+}
+
 /** Whether the bin's ammunition fits the weapon. */
 function isSameAmmunition(weaponType: string, binType: string): boolean {
   if (isInfernoBin({ weaponType: binType }))
     return srmTubes(weaponType) !== undefined;
   const a = ammunitionTypeOf(weaponType);
   const b = ammunitionTypeOf(binType);
-  const held =
-    b.round ??
-    (LBX_GROUP.test(b.group)
-      ? 'slug'
-      : INARC_GROUP.test(b.group)
-        ? 'homing'
-        : undefined);
+  const held = heldRound(binType);
   return a.group === b.group && (!a.round || !held || a.round === held);
 }
 

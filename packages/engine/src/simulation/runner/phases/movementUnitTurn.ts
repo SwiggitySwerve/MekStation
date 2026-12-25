@@ -13,15 +13,15 @@ import {
   type IMovementDeclaredPayload,
   MovementType,
 } from '@/types/gameplay';
+import { flyByComputer } from '@/utils/gameplay/aerospace/flightAction';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
-import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
-import { createSwarmDismountedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
+import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
   canUnitGoProne,
   getGoProneMpCost,
 } from '@/utils/gameplay/gameSessionProne';
-import {} from '@/utils/gameplay/movement/calculations';
 import { movementInvalidReasonFromValidation } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -49,6 +49,7 @@ import {
   resolveRunnerStandUps,
 } from './movementStandUp';
 import { applyRunnerCombatLog } from './runnerUnitFall';
+import { shakeOffRunnerSwarm } from './swarmTurn';
 import { createGameEvent } from './utils';
 import { orderJamCleared } from './weaponAttackJams';
 
@@ -93,6 +94,16 @@ export function runMovementUnitTurn(
   let { currentState } = options;
   let unit = currentState.units[unitId];
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
+  if (isInFlight(unit)) {
+    const enemies = Object.values(currentState.units).filter(
+      ({ side }) => side !== unit?.side,
+    );
+    return applyRunnerCombatLog(currentState, options, unitId, (log) =>
+      flyByComputer(log, unitId, enemies, options.grid).events.slice(
+        log.events.length,
+      ),
+    );
+  }
   // A unit that clears a jam still moves, at a walk at most.
   if (shouldClearRotaryJams(unit, weaponsByUnit?.get(unitId) ?? [])) {
     currentState = orderJamCleared(currentState, events, gameId, unitId);
@@ -111,6 +122,15 @@ export function runMovementUnitTurn(
     unit,
     movementCapabilitiesByUnit?.get(unitId),
   );
+  const shaken = shakeOffRunnerSwarm(
+    currentState,
+    { ...options, grid },
+    unitId,
+    capabilityContext.capability,
+    d6Roller,
+    movementCapabilitiesByUnit,
+  );
+  if (shaken) return shaken;
   const aiUnit = toAIUnitState(unit, weaponsByUnit?.get(unitId));
   const moveEvent = requestAIMovement(
     botPlayer,
@@ -269,7 +289,10 @@ function shouldSkipMovementUnit(unit: MovementUnit): boolean {
     unit.hasRetreated ||
     unit.hasEjected ||
     unit.shutdown ||
-    !unit.pilotConscious
+    !unit.pilotConscious ||
+    isHeldByChainWhip(unit) ||
+    // It moves with its host.
+    swarmHostId(unit) !== undefined
   );
 }
 
@@ -303,7 +326,7 @@ function resolveGoProneMovement(options: {
   if (!canUnitGoProne(unit)) return currentState;
 
   const payload = createGoPronePayload(unitId, unit);
-  let nextState = applyMovementEvent(currentState, unitId, {
+  const nextState = applyMovementEvent(currentState, unitId, {
     to: payload.to,
     facing: payload.facing,
     movementType: payload.movementType,
@@ -322,13 +345,6 @@ function resolveGoProneMovement(options: {
       unitId,
     ),
   );
-  nextState = clearGoProneSwarmers({
-    currentState: nextState,
-    events,
-    gameId,
-    hostId: unitId,
-  });
-
   return nextState;
 }
 
@@ -360,44 +376,6 @@ function createGoPronePayload(
       },
     ],
   };
-}
-
-function clearGoProneSwarmers(options: {
-  currentState: IGameState;
-  events: IGameEvent[];
-  gameId: string;
-  hostId: string;
-}): IGameState {
-  const { currentState, events, gameId, hostId } = options;
-  const host = currentState.units[hostId];
-  if (host?.unitType !== 'BattleMech') return currentState;
-
-  let units = currentState.units;
-  let changed = false;
-
-  for (const [swarmerId, swarmer] of Object.entries(currentState.units)) {
-    if (swarmHostId(swarmer) !== hostId) {
-      continue;
-    }
-
-    units = releaseSwarm(units, swarmerId);
-    changed = true;
-
-    events.push(
-      createSwarmDismountedEvent(
-        gameId,
-        events.length,
-        currentState.turn,
-        GamePhase.Movement,
-        swarmerId,
-        hostId,
-        'go_prone_dislodgement',
-        0,
-      ),
-    );
-  }
-
-  return changed ? { ...currentState, units } : currentState;
 }
 
 function emitInvalidMovementEvent(options: {

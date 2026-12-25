@@ -2,35 +2,21 @@ import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   type CombatLocation,
   type IComponentDamageState,
-  type ITacticalCommandContext,
   type MovementConversionMode,
   type MovementUnitHeightProfile,
 } from '@/types/gameplay';
 import { isHeavyDutyGyro } from '@/utils/gameplay/gyroRules';
+import { quadVeeConversionCost } from '@/utils/gameplay/movement/quadVee';
 import {
   normalizedConversionMode,
   type RuntimeConversionMode,
 } from '@/utils/gameplay/movement/runtimeConversionMode';
 import { parseWaterDepth } from '@/utils/gameplay/waterDepth';
 
+import type { MovementStateContext } from './movementStateContext';
+
 const ARM_LOCATIONS: readonly CombatLocation[] = ['left_arm', 'right_arm'];
 const LEG_LOCATIONS: readonly CombatLocation[] = ['left_leg', 'right_leg'];
-const QUADVEE_CONVERSION_DAMAGE_LOCATIONS = [
-  'right_arm',
-  'right_leg',
-  'left_arm',
-  'left_leg',
-] as const satisfies readonly CombatLocation[];
-const QUADVEE_CONVERSION_ACTUATORS = [
-  ActuatorType.SHOULDER,
-  ActuatorType.UPPER_ARM,
-  ActuatorType.LOWER_ARM,
-  ActuatorType.HAND,
-  ActuatorType.HIP,
-  ActuatorType.UPPER_LEG,
-  ActuatorType.LOWER_LEG,
-  ActuatorType.FOOT,
-] as const;
 
 export interface IRuntimeConversionCommandMetadata {
   readonly conversionStepCount: number;
@@ -38,7 +24,7 @@ export interface IRuntimeConversionCommandMetadata {
 }
 
 export function runtimeConversionActionUnavailableReason(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   conversionMode: MovementConversionMode,
 ): string | null {
   const profile = ctx.movementCapability?.unitHeightProfile;
@@ -67,7 +53,7 @@ export function runtimeConversionActionUnavailableReason(
   }
 
   if (profile.kind === 'quadvee') {
-    const conversionCost = quadVeeConversionCost(ctx.activeUnitComponentDamage);
+    const conversionCost = quadVeeConversionCost(ctx.activeUnitCriticalSlots);
     const runMP = ctx.movementCapability?.runMP ?? 0;
     if (conversionCost > runMP) {
       return `QuadVee conversion needs ${conversionCost} MP, but only ${runMP} run MP is available.`;
@@ -79,7 +65,7 @@ export function runtimeConversionActionUnavailableReason(
 }
 
 export function runtimeConversionCommandMetadata(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   conversionMode: MovementConversionMode,
 ): IRuntimeConversionCommandMetadata {
   const profile = ctx.movementCapability?.unitHeightProfile;
@@ -97,13 +83,13 @@ export function runtimeConversionCommandMetadata(
     ),
     conversionMpCost:
       profile?.kind === 'quadvee'
-        ? quadVeeConversionCost(ctx.activeUnitComponentDamage)
+        ? quadVeeConversionCost(ctx.activeUnitCriticalSlots)
         : 0,
   };
 }
 
 export function runtimeLamAirMekAutomaticLandingPatch(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   conversionMode: MovementConversionMode,
 ): { readonly lamAirMekAltitude: number } | Record<string, never> {
   const profile = ctx.movementCapability?.unitHeightProfile;
@@ -143,7 +129,7 @@ function normalizeNonNegativeInteger(value: number | undefined): number {
 }
 
 function lamConversionUnavailableReason(
-  ctx: ITacticalCommandContext,
+  ctx: MovementStateContext,
   currentMode: ReturnType<typeof normalizedCommandConversionMode>,
   targetMode: ReturnType<typeof normalizedCommandConversionMode>,
 ): string | null {
@@ -180,7 +166,7 @@ function lamConversionUnavailableReason(
   return null;
 }
 
-function isUnderwaterConversionContext(ctx: ITacticalCommandContext): boolean {
+function isUnderwaterConversionContext(ctx: MovementStateContext): boolean {
   return (
     parseWaterDepth(ctx.activeUnitTerrain ?? '') > 0 &&
     (ctx.activeUnitElevation ?? 0) < 0
@@ -218,46 +204,6 @@ function requiresTwoLamConversionSteps(
   return (
     isDirectStandardLamMekFighterConversion(currentMode, targetMode) ||
     (currentMode === 'airmek' && targetMode === 'mek')
-  );
-}
-
-function quadVeeConversionCost(
-  componentDamage: IComponentDamageState | undefined,
-): number {
-  const representedDamage = componentDamage?.actuatorsByLocation
-    ? countLocationActuatorDamage(
-        componentDamage,
-        QUADVEE_CONVERSION_DAMAGE_LOCATIONS,
-        QUADVEE_CONVERSION_ACTUATORS,
-      )
-    : countGlobalActuatorDamage(componentDamage, QUADVEE_CONVERSION_ACTUATORS);
-  return 2 + representedDamage;
-}
-
-function countLocationActuatorDamage(
-  componentDamage: IComponentDamageState,
-  locations: readonly CombatLocation[],
-  actuators: readonly ActuatorType[],
-): number {
-  let count = 0;
-  for (const location of locations) {
-    const damage = componentDamage.actuatorsByLocation?.[location];
-    if (!damage) continue;
-    for (const actuator of actuators) {
-      if (damage[actuator]) count++;
-    }
-  }
-  return count;
-}
-
-function countGlobalActuatorDamage(
-  componentDamage: IComponentDamageState | undefined,
-  actuators: readonly ActuatorType[],
-): number {
-  if (!componentDamage) return 0;
-  return actuators.reduce(
-    (count, actuator) => count + (componentDamage.actuators[actuator] ? 1 : 0),
-    0,
   );
 }
 

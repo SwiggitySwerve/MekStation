@@ -62,6 +62,7 @@ function applyOutcome(
     campaign,
     outcome,
     roster: stores.roster.getState().pilots,
+    units: stores.roster.getState().units,
     pilots: stores.vault.getState().pilots,
     nowIso: new Date().toISOString(),
     writesVault: writesPilotVault(campaign),

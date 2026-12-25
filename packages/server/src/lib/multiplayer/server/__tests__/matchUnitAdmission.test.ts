@@ -90,6 +90,21 @@ it.each([
   expect(await refusals(unit('a', unitRef))).toEqual({});
 });
 
+it('refuses a platoon whose gear cannot stand the temperature', async () => {
+  const units = [
+    unit('a', 'infantry:foot-platoon-rifle'),
+    unit('b', 'infantry:foot-platoon-laser-heavy-xct'),
+    unit('c', 'griffin-grf-1n'),
+  ];
+
+  await expect(admitMatchUnits(units, 'extreme_heat')).rejects.toMatchObject({
+    units: [
+      { unitId: 'a', error: expect.stringMatching(/cannot fight in extreme/) },
+    ],
+  });
+  await expect(admitMatchUnits(units, 'normal')).resolves.toHaveLength(3);
+});
+
 it('refuses a capital ship', async () => {
   expect((await refusals(unit('a', 'capital:any'))).a).toMatch(
     /^This unit cannot be used in a hosted battle yet/,

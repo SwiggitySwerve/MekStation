@@ -11,6 +11,7 @@ import { GamePhase } from '@/types/gameplay';
 import { isOperationalWeaponStatus } from '@/utils/gameplay/combatProjection';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { loadedStatus } from '@/utils/gameplay/mmlRounds';
 import { representedWeaponMountArcs } from '@/utils/gameplay/weaponMountArcs';
 import {
   firingArcToUiArc,
@@ -38,8 +39,11 @@ export function useSelectedCombatProjectionState({
 }): SelectedCombatProjectionState {
   const selectedUnitWeapons = useMemo(() => {
     if (!selectedToken) return [];
-    return unitWeapons[selectedToken.unitId] ?? [];
-  }, [selectedToken, unitWeapons]);
+    const { unitId } = selectedToken;
+    return (unitWeapons[unitId] ?? []).map((weapon) =>
+      loadedStatus(weapon, combatState?.units[unitId]?.ammoState),
+    );
+  }, [combatState, selectedToken, unitWeapons]);
   const projectedCombatWeapons = useMemo(
     () => selectCombatProjectionWeapons(selectedUnitWeapons, selectedWeaponIds),
     [selectedUnitWeapons, selectedWeaponIds],

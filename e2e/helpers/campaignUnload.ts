@@ -175,7 +175,9 @@ export async function reloadAtOffset(
   controlTrial: string | null = null,
   outcomeMatchId: string | null = null,
 ): Promise<ReloadTiming> {
-  const navigation = page.waitForNavigation({ waitUntil: 'domcontentloaded' });
+  // Not waitForNavigation: that also ends when the router rewrites the address
+  // of the document that is still open, before the reload has happened.
+  const navigation = page.waitForEvent('domcontentloaded');
   const trigger = (async () => {
     await page.evaluate(
       ({ offsetMs, controlTrial, outcomeMatchId, timingKey }) => {

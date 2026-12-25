@@ -31,6 +31,7 @@ import {
 import { checkAndQueueDamagePSRs } from '../gameSessionPSR';
 import { coordToKey } from '../hexMath';
 import { effectiveSessionGrid } from '../sessionTerrain';
+import { appendMineImplantReaction } from '../suicideImplants';
 import {
   enterMinedHex,
   enterMinedSteps,
@@ -40,7 +41,9 @@ import {
 import { revealRepresentedMinefield } from './mineState';
 import {
   type IVehicleMineInput,
-  vehicleMineBlow,
+  mineBlow,
+  mineInfernoSalvo,
+  vehicleMineInferno,
   vehicleMineMotive,
 } from './vehicleMineEvents';
 
@@ -110,8 +113,23 @@ export function appendMineEffects<Log extends ICombatLog>(
     settleMech: () => {
       current = checkAndQueueDamagePSRs(current);
     },
-    strikeVehicle: (unitId, damage) => {
-      current = vehicleMineBlow(vehicleInput(unitId), damage).reduce(
+    strikeUnit: (unitId, damage, hex) => {
+      const blow = mineBlow(vehicleInput(unitId), damage, hex);
+      current = appendMineImplantReaction(
+        blow.reduce(appendEvent, current),
+        blow,
+        { d6Roller, grid },
+        hex ?? entryAt(current.currentState.units, unitId).position,
+      );
+    },
+    infernoVehicle: (unitId) => {
+      current = vehicleMineInferno(vehicleInput(unitId)).reduce(
+        appendEvent,
+        current,
+      );
+    },
+    infernoSalvo: (unitId, missiles) => {
+      current = mineInfernoSalvo(vehicleInput(unitId), missiles).reduce(
         appendEvent,
         current,
       );

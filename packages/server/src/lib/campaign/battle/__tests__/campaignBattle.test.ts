@@ -49,7 +49,7 @@ function eventRolls(event: IGameEvent): readonly number[] {
   return (event.payload as { rolls?: number[] }).rolls ?? [];
 }
 
-it('shares only the sealed opening with a scratch decision and refuses divergent live settings', () => {
+it('decides on the held state without a replay, leaves the live battle alone and refuses divergent live settings', () => {
   const { session } = open();
   const before = JSON.stringify(session);
   const deps = { randomSeed: 1, diceSeed: 2 };
@@ -57,14 +57,11 @@ it('shares only the sealed opening with a scratch decision and refuses divergent
     decideCommandBatch(
       { getSession: () => session },
       (scratch) => {
-        const copy = scratch.getSession();
-        expect(copy.events[0].payload).toBe(session.events[0].payload);
-        expect(copy.events[0]).not.toBe(session.events[0]);
-        expect(copy.events[1].payload).not.toBe(session.events[1].payload);
-        expect(copy.currentState.units[playerId]).not.toBe(
-          session.currentState.units[playerId],
-        );
+        expect(scratch.getSession().currentState).toBe(session.currentState);
         scratch.advancePhase();
+        expect(scratch.getSession().events.length).toBeGreaterThan(
+          session.events.length,
+        );
       },
       deps,
     );

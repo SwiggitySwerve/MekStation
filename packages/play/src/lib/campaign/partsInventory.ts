@@ -7,20 +7,24 @@ import type { IRepairPartRequirement } from '@/types/campaign/RepairTicket';
 import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
 
 import { takeCompatibleAmmo } from './compatibleAmmunition';
-import { partIdFor } from './partIdentity';
+import { ammoIdOf, looseRoundsId, partIdFor } from './partIdentity';
 
 /** An engine stored without a rating, by any of the names saves have used. */
 const UNRATED_ENGINE = /(?:^|-)engine$/;
 
 /**
  * The stock ids that fill a need for `partId`, the one to use first ahead: the
- * part itself and, for a rated engine, then the engines of unknown rating,
- * which fit any unit.
+ * part itself and then, for a rated engine, the engines of unknown rating,
+ * which fit any unit, or, for a bin's rounds, the stores' rounds of the same
+ * ammunition.
  */
 function fittingIds(
   partId: string,
   stocked: Iterable<string>,
 ): readonly string[] {
+  const ammo = ammoIdOf(partId);
+  if (ammo !== undefined)
+    return Array.from(new Set([partId, looseRoundsId(ammo)]));
   if (!ratedEngine(partId)) return [partId];
   return [
     partId,
@@ -42,14 +46,15 @@ export function countFitting(
 /**
  * Takes what fills `quantity` of `partId` out of `counts` and returns how many
  * are still short. With `compatibleAmmo` (the campaign option), ammunition the
- * bin's own stock does not cover comes from other stored ammunition that fits.
+ * bin's own stock does not cover comes from other stored ammunition that fits;
+ * with `'same'` (a refit, `refitStores.ts`) only the same kind from any bin.
  * This is the one place that decides what stores can fill a need.
  */
 export function takeFromCounts(
   counts: Map<string, number>,
   partId: string,
   quantity: number,
-  compatibleAmmo = false,
+  compatibleAmmo: boolean | 'same' = false,
 ): number {
   let short = quantity;
   for (const id of fittingIds(partId, counts.keys())) {
@@ -58,7 +63,9 @@ export function takeFromCounts(
     counts.set(id, (counts.get(id) ?? 0) - taken);
     short -= taken;
   }
-  return compatibleAmmo ? takeCompatibleAmmo(counts, partId, short) : short;
+  return compatibleAmmo
+    ? takeCompatibleAmmo(counts, partId, short, compatibleAmmo !== 'same')
+    : short;
 }
 
 /**
@@ -154,7 +161,7 @@ export function hasRequiredParts(
 export function consumeRequiredParts(
   inventory: IPartsInventory | undefined,
   requirements: readonly IRepairPartRequirement[],
-  compatibleAmmo = false,
+  compatibleAmmo: boolean | 'same' = false,
 ): IPartsInventory {
   let next: IPartsInventory = [...(inventory ?? [])];
   for (const requirement of requirements) {

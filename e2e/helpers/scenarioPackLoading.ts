@@ -32,6 +32,7 @@ import {
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { LIFECYCLE_RULES_REQUEST_HEADER } from '../../packages/engine/src/types/campaign/ContractLifecycleRules';
 import { HOSTED_COOP_MATCH_KEY_PREFIX } from '../../packages/play/src/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { MATCH_LOG_DB_VERSION } from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 import {
@@ -406,7 +407,11 @@ export async function loadCampaignPack(
 
   const putResponse = await page.request.put(
     `/api/campaigns/${encodeURIComponent(ids.campaignId)}`,
-    { data: { envelope: stamped, baseVersion: 0 } },
+    {
+      data: { envelope: stamped, baseVersion: 0 },
+      // Named as the app names it: a pack minted today uses contract rules 2.
+      headers: { [LIFECYCLE_RULES_REQUEST_HEADER]: '2' },
+    },
   );
   if (!putResponse.ok()) {
     throw new Error(

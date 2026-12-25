@@ -66,6 +66,16 @@
     {
       "id": "er-medium-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_LEG",
+      "slots": [5]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_LEG",
+      "slots": [5]
     }
   ],
   "criticalSlots": {

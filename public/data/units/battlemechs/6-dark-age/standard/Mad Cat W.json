@@ -190,5 +190,8 @@
   },
   "mulId": 7518,
   "role": "Juggernaut",
-  "source": "RG05"
+  "source": "RG05",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
+  "clanName": "Timber Wolf"
 }

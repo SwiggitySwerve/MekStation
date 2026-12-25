@@ -12,6 +12,7 @@ import { useStore } from 'zustand';
 
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IContract } from '@/types/campaign/Mission';
+import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { ToastProvider } from '@/components/shared/Toast';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
@@ -22,6 +23,7 @@ import {
 } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
+import { prepareContractBattleSettlement } from '@/pages-modules/gameplay/campaigns/settleContractBattle';
 import campaignHandler from '@/pages/api/campaigns/[id]';
 import battleRulesHandler from '@/pages/api/encounters/[id]/battle-rules';
 import encountersHandler from '@/pages/api/encounters/index';
@@ -44,6 +46,8 @@ import { PilotType } from '@/types/pilot';
 import { resetWorld } from './fastForwardTestSupport';
 
 const mockPush = jest.fn(async (_href: string) => true);
+/** The next save of a finished battle's session fails once. */
+let failNextCompletion = false;
 jest.mock('next/router', () => ({
   useRouter: () => ({ push: mockPush, query: {}, asPath: '/' }),
 }));
@@ -146,6 +150,9 @@ async function respond(
 
 beforeEach(async () => {
   resetWorld();
+  // Every test uses one campaign id: drop what the last one saved under it.
+  window.localStorage.clear();
+  useCampaignPersistenceStore.getState().reset();
   initializeInProcessApiDatabase();
   matchLogStorage.close();
   Object.defineProperty(globalThis, 'indexedDB', {
@@ -154,6 +161,7 @@ beforeEach(async () => {
     value: new IDBFactory(),
   });
   mockPush.mockClear();
+  failNextCompletion = false;
   const disk = getNodeCanonicalUnitService();
   jest
     .spyOn(getCanonicalUnitService(), 'getById')
@@ -161,6 +169,19 @@ beforeEach(async () => {
   const api = createInProcessApiFetch();
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'http://localhost');
+    if (
+      failNextCompletion &&
+      init?.method === 'PATCH' &&
+      url.pathname.endsWith('/session')
+    ) {
+      failNextCompletion = false;
+      return {
+        ok: false,
+        status: 500,
+        headers: new Headers(),
+        json: async () => ({ success: false, error: 'The disk is full.' }),
+      } as Response;
+    }
     const rules = /^\/api\/encounters\/([^/]+)\/battle-rules$/.exec(
       url.pathname,
     );
@@ -206,7 +227,11 @@ afterEach(async () => {
   resetWorld();
 });
 
-function seedCampaign(): { campaignId: string; contract: IContract } {
+/** `forceSize` puts that many roster units into the battle's force. */
+function seedCampaign(forceSize = 1): {
+  campaignId: string;
+  contract: IContract;
+} {
   const fixture = buildFastForwardFixture({
     useRoleBasedSalaries: false,
     combatTeamCount: 4,
@@ -222,11 +247,41 @@ function seedCampaign(): { campaignId: string; contract: IContract } {
       installments: { paidThrough: 0, creditedCents: 0 },
     },
   };
+  const ids = Array.from(
+    { length: forceSize },
+    (_, index) => `ff-roster-unit-${index + 1}`,
+  );
   const campaign = {
     ...fixture.campaign,
     missions: new Map([[contract.id, contract]]),
+    forces:
+      forceSize === 1
+        ? fixture.campaign.forces
+        : new Map(
+            Array.from(fixture.campaign.forces, ([id, force]) => [
+              id,
+              { ...force, unitIds: id === BATTLE.forceId ? ids : [] },
+            ]),
+          ),
   };
   establishFastForwardCampaign(campaign);
+  // The fixture has four units; a larger force gets copies of the first.
+  useCampaignRosterStore.setState(({ pilots, units }) => ({
+    pilots: pilots.concat(
+      ids.slice(units.length).map((_, index) => ({
+        ...pilots[0],
+        pilotId: `vault-pilot-extra-${index}`,
+        pilotName: `Fixture Pilot ${units.length + index + 1}`,
+      })),
+    ),
+    units: units.concat(
+      ids.slice(units.length).map((unitId, index) => ({
+        ...units[0],
+        unitId,
+        pilotId: `vault-pilot-extra-${index}`,
+      })),
+    ),
+  }));
   // The fixture's pilot ids are made up; a force slot needs a saved pilot.
   const saved = new Map(
     useCampaignRosterStore.getState().pilots.map(({ pilotId, pilotName }) => [
@@ -250,20 +305,56 @@ function seedCampaign(): { campaignId: string; contract: IContract } {
   return { campaignId: campaign.id, contract };
 }
 
+function renderCard(campaignId: string, contract: IContract): void {
+  render(
+    <ToastProvider>
+      <Card campaignId={campaignId} id={contract.id} />
+    </ToastProvider>,
+  );
+}
+
+const confirmButton = () =>
+  screen.getByTestId('contract-battle-settle-confirm');
+
+/** Opens the dialog and waits for the force's units to be listed. */
+async function openSettle(): Promise<void> {
+  fireEvent.click(screen.getByText('Settle Without Playing'));
+  await screen.findAllByRole('checkbox');
+}
+
+const unitBox = (pilot: number) =>
+  screen.getByRole('checkbox', {
+    name: new RegExp(`Fixture Pilot ${pilot}\\b`),
+  });
+
+const playerRefs = () =>
+  useCampaignStore()
+    .getState()
+    .pendingBattleOutcomes.flatMap(({ unitDeltas }) =>
+      unitDeltas.filter(({ side }) => side === 'player'),
+    )
+    .map(({ unitRef }) => unitRef);
+
+const markDestroyed = (unitId: string) =>
+  useCampaignRosterStore.setState(({ units }) => ({
+    units: units.map((unit) =>
+      unit.unitId === unitId
+        ? { ...unit, readiness: 'Destroyed' as const }
+        : unit,
+    ),
+  }));
+
 it('takes a contract battle to a result the campaign records', async () => {
   const { campaignId, contract } = seedCampaign();
   await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
   const before = useCampaignStore().getState().campaign!;
   expect(before.unitCombatStates?.['ff-roster-unit-1']).toBeUndefined();
 
-  render(
-    <ToastProvider>
-      <Card campaignId={campaignId} id={contract.id} />
-    </ToastProvider>,
-  );
-  fireEvent.click(screen.getByText('Settle Without Playing'));
+  renderCard(campaignId, contract);
+  await openSettle();
   expect(screen.getByText(/The result is final/)).toBeInTheDocument();
-  fireEvent.click(screen.getByTestId('contract-battle-settle-confirm'));
+  expect(unitBox(1)).toBeChecked();
+  fireEvent.click(confirmButton());
 
   await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
     timeout: 60_000,
@@ -274,7 +365,20 @@ it('takes a contract battle to a result the campaign records', async () => {
   expect(pending.map(({ matchId }) => matchId)).toEqual([session.id]);
   // The card now leads to the result, not to a second battle.
   expect(screen.queryByText('Settle Without Playing')).toBeNull();
+  expect(screen.queryByText('Fight')).toBeNull();
+  expect(screen.queryByText('Decline')).toBeNull();
   expect(screen.getByText('Review Result')).toBeInTheDocument();
+
+  // Nor does a launch of it from an older page.
+  await expect(
+    prepareContractBattleSettlement({
+      campaign: useCampaignStore().getState().campaign!,
+      missionId: contract.id,
+      battle: BATTLE,
+      selectedRosterUnitIds: ['ff-roster-unit-1'],
+      router: { push: mockPush } as never,
+    }),
+  ).rejects.toThrow('Its result is waiting to be applied.');
 
   const outcome = pending[0];
   const own = outcome.unitDeltas.filter(({ side }) => side === 'player');
@@ -310,17 +414,13 @@ it('says so when nobody in the assigned force can deploy', async () => {
     units: units.map((unit) => ({ ...unit, readiness: 'Destroyed' as const })),
   }));
 
-  render(
-    <ToastProvider>
-      <Card campaignId={campaignId} id={contract.id} />
-    </ToastProvider>,
-  );
-  fireEvent.click(screen.getByText('Settle Without Playing'));
-  fireEvent.click(screen.getByTestId('contract-battle-settle-confirm'));
+  renderCard(campaignId, contract);
+  await openSettle();
 
   expect(
-    await screen.findByText(/Nobody in Fixture Patrol Team 1 can deploy\./),
+    screen.getByText(/Nobody in Fixture Patrol Team 1 can deploy\./),
   ).toBeInTheDocument();
+  expect(confirmButton()).toBeDisabled();
   expect(mockPush).not.toHaveBeenCalled();
   expect(useCampaignStore().getState().pendingBattleOutcomes).toEqual([]);
 });
@@ -340,4 +440,157 @@ it('is not offered in a co-op campaign', () => {
   );
   expect(screen.getByText('Fight')).toBeInTheDocument();
   expect(screen.queryByText('Settle Without Playing')).toBeNull();
+});
+
+it('sends the units the player chose, and only those', async () => {
+  const { campaignId, contract } = seedCampaign(2);
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  renderCard(campaignId, contract);
+  await openSettle();
+  expect(unitBox(1)).toBeChecked();
+  expect(unitBox(2)).toBeChecked();
+
+  fireEvent.click(unitBox(1));
+  fireEvent.click(confirmButton());
+
+  await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+    timeout: 60_000,
+  });
+  expect(playerRefs()).toEqual(['marauder-mad-3r']);
+}, 120_000);
+
+it('ticks four by default and sends none or five to nobody', async () => {
+  const { campaignId, contract } = seedCampaign(5);
+  renderCard(campaignId, contract);
+  await openSettle();
+  for (const pilot of [1, 2, 3, 4]) expect(unitBox(pilot)).toBeChecked();
+  expect(unitBox(5)).not.toBeChecked();
+  expect(confirmButton()).toBeEnabled();
+
+  fireEvent.click(unitBox(5));
+  expect(confirmButton()).toBeDisabled();
+  expect(
+    screen.getByText('Select no more than 4 units for this mission.'),
+  ).toBeInTheDocument();
+
+  for (const pilot of [1, 2, 3, 4, 5]) fireEvent.click(unitBox(pilot));
+  expect(confirmButton()).toBeDisabled();
+  expect(
+    screen.getByText('Select at least 1 deployable unit before launch.'),
+  ).toBeInTheDocument();
+});
+
+it('cannot choose a unit that is unable to go', async () => {
+  const { campaignId, contract } = seedCampaign(2);
+  markDestroyed('ff-roster-unit-1');
+  renderCard(campaignId, contract);
+  await openSettle();
+
+  expect(unitBox(1)).toBeDisabled();
+  expect(unitBox(1)).not.toBeChecked();
+  expect(unitBox(2)).toBeChecked();
+  expect(
+    screen.getByText('Unit is destroyed and cannot deploy.'),
+  ).toBeInTheDocument();
+  expect(confirmButton()).toBeEnabled();
+});
+
+it('refuses a chosen unit that became unable to go, without swapping it', async () => {
+  const { campaignId, contract } = seedCampaign(5);
+  renderCard(campaignId, contract);
+  await openSettle();
+  markDestroyed('ff-roster-unit-1');
+
+  fireEvent.click(confirmButton());
+
+  expect(
+    await screen.findByText(
+      /atlas-as7-d: Unit is destroyed and cannot deploy\./,
+      undefined,
+      { timeout: 30_000 },
+    ),
+  ).toBeInTheDocument();
+  expect(mockPush).not.toHaveBeenCalled();
+  expect(useCampaignStore().getState().pendingBattleOutcomes).toEqual([]);
+  // The list is read again: the unit can be taken off, and nobody replaced it.
+  await waitFor(() => expect(unitBox(1)).toBeEnabled());
+  expect(unitBox(1)).toBeChecked();
+  expect(unitBox(5)).not.toBeChecked();
+  expect(confirmButton()).toBeDisabled();
+  fireEvent.click(unitBox(1));
+  expect(confirmButton()).toBeEnabled();
+}, 60_000);
+
+it('gives the reason when the only unit became unable to go', async () => {
+  const { campaignId, contract } = seedCampaign();
+  renderCard(campaignId, contract);
+  await openSettle();
+  markDestroyed('ff-roster-unit-1');
+
+  fireEvent.click(confirmButton());
+
+  expect(
+    await screen.findByText(
+      /atlas-as7-d: Unit is destroyed and cannot deploy\./,
+      undefined,
+      { timeout: 30_000 },
+    ),
+  ).toBeInTheDocument();
+  expect(mockPush).not.toHaveBeenCalled();
+}, 60_000);
+
+it('keeps the units of a started battle when it is tried again', async () => {
+  const { campaignId, contract } = seedCampaign(2);
+  await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+  renderCard(campaignId, contract);
+  await openSettle();
+  fireEvent.click(unitBox(1));
+  failNextCompletion = true;
+  fireEvent.click(confirmButton());
+  expect(
+    await screen.findByText('The disk is full.', undefined, {
+      timeout: 60_000,
+    }),
+  ).toBeInTheDocument();
+
+  // Closing and opening the dialog does not unlock the choice either.
+  fireEvent.click(screen.getByTestId('cancel-delete-btn'));
+  await openSettle();
+  expect(unitBox(1)).toBeDisabled();
+  expect(unitBox(1)).not.toBeChecked();
+  expect(unitBox(2)).toBeDisabled();
+  expect(unitBox(2)).toBeChecked();
+  expect(
+    screen.getByText(/The battle has started with these units\./),
+  ).toBeInTheDocument();
+
+  fireEvent.click(confirmButton());
+  await waitFor(() => expect(mockPush).toHaveBeenCalled(), {
+    timeout: 60_000,
+  });
+  expect(useCampaignStore().getState().pendingBattleOutcomes).toHaveLength(1);
+  expect(playerRefs()).toEqual(['marauder-mad-3r']);
+}, 120_000);
+
+it('leaves a guest only Review Result while a result waits', () => {
+  const { campaignId, contract } = seedCampaign();
+  useCampaignStore().setState(({ campaign }) => ({
+    campaign: {
+      ...campaign!,
+      coopSession: {
+        ...createHostCoopSession('host', 'match'),
+        mode: 'guest',
+      },
+    },
+    pendingBattleOutcomes: [
+      { matchId: 'match-1', scenarioId: BATTLE.id } as ICombatOutcome,
+    ],
+  }));
+  renderCard(campaignId, contract);
+  expect(screen.getByText('Review Result')).toHaveAttribute(
+    'href',
+    '/gameplay/games/match-1/review',
+  );
+  expect(screen.queryByText('Fight')).toBeNull();
+  expect(screen.queryByText('Decline')).toBeNull();
 });

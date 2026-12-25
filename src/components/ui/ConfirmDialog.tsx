@@ -18,6 +18,8 @@ interface ConfirmDialogProps {
   tone?: 'danger' | 'primary';
   /** The action runs: both buttons are off and the dialog stays. */
   busy?: boolean;
+  /** The action cannot run yet: `children` say why. */
+  confirmDisabled?: boolean;
   /** Why the action failed. */
   error?: string | null;
   /** Above another dialog. */
@@ -35,6 +37,7 @@ export function ConfirmDialog({
   onCancel,
   tone = 'danger',
   busy = false,
+  confirmDisabled = false,
   error,
   topLayer,
   confirmTestId = 'confirm-delete-btn',
@@ -64,6 +67,7 @@ export function ConfirmDialog({
             variant={tone === 'danger' ? 'danger-confirm' : tone}
             onClick={onConfirm}
             isLoading={busy}
+            disabled={confirmDisabled}
             data-testid={confirmTestId}
           >
             {confirmLabel}

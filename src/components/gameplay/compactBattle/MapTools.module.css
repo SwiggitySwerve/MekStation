@@ -146,7 +146,7 @@ section.flyout[data-battle-panel] {
 .parents button,
 .flyout .tools button,
 .flyout .actions > button,
-.flyout .actions > [role='group'] > button,
+.flyout .actions > [role='group'] > :is(button, a),
 .flyout
   .danger
   button:is(
@@ -193,7 +193,7 @@ section.flyout[data-battle-panel] {
 }
 .lens button > svg,
 .spin button > svg,
-.flyout .actions button > svg,
+.flyout .actions :is(button, a) > svg,
 .parents button > svg,
 .flyout .tools button > svg {
   width: 20px;
@@ -214,7 +214,8 @@ section.flyout[data-battle-panel] {
   .lens button:enabled:hover,
   .spin button:enabled:hover,
   .parents button:enabled:hover,
-  .flyout button:enabled:hover {
+  .flyout button:enabled:hover,
+  .flyout .actions > [role='group'] > a:hover {
     background-color: var(--tactical-surface-raised);
   }
 }
@@ -261,7 +262,7 @@ section.flyout[data-battle-panel] {
 }
 @media (prefers-reduced-motion: no-preference) {
   .flyout .tools button,
-  .flyout .actions > [role='group'] > button {
+  .flyout .actions > [role='group'] > :is(button, a) {
     animation: reveal 0.13s ease-out;
   }
 }

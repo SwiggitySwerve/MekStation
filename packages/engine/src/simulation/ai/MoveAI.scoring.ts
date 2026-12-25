@@ -4,15 +4,16 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay';
 
-import { FiringArc, MovementType } from '@/types/gameplay';
+import { FiringArc, MovementType, TerrainType } from '@/types/gameplay';
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import { normalizeFacing } from '@/utils/gameplay/gameSessionTorsoTwist';
+import { isBurning } from '@/utils/gameplay/hexFire';
 import { getHex } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import { canFireInSameHex } from '@/utils/gameplay/infantry/ranged';
-import { calculateLOS } from '@/utils/gameplay/lineOfSight';
 import { terrainTagOffersCover } from '@/utils/gameplay/terrainCover';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { weaponUsesSecondaryFacing } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IElectronicWarfareContext } from './AIElectronicWarfareAdvisor';
@@ -28,6 +29,8 @@ import type { IVisionContext } from './AIVisionAdvisor';
 import type { IAIUnitState, IMove } from './types';
 
 import { adviseDestination as adviseEcmDestination } from './AIElectronicWarfareAdvisor';
+import { plannedLineOfSight } from './AILineOfSight';
+import { missionGoalScore } from './AIMissionGoal';
 import { adviseDestination as adviseVisionDestination } from './AIVisionAdvisor';
 import {
   attackerArcContextFromAIUnit,
@@ -180,7 +183,8 @@ export function scoreDestination(move: IMove, ctx: IScoreMoveContext): number {
     (u) => !u.destroyed && u.unitId !== attacker.unitId,
   );
   const anyEnemyHasLOS = livingEnemies.some(
-    (enemy) => calculateLOS(enemy.position, move.destination, grid).hasLOS,
+    (enemy) =>
+      plannedLineOfSight(enemy, attacker, grid, move.destination).hasLOS,
   );
   if (anyEnemyHasLOS) score += 1000;
 
@@ -193,12 +197,28 @@ export function scoreDestination(move: IMove, ctx: IScoreMoveContext): number {
       : -100 * hexDistance(move.destination, MAP_CENTER);
 
   score -= move.heatGenerated;
+  score += fireScore(move, ctx);
   score += terrainAwareScore(move, ctx);
   score += cohesionScore(move, ctx);
   score += objectiveScore(move, ctx);
+  score += missionGoalScore(attacker.missionGoal, move.destination);
   score += advancedScore(move, ctx);
 
   return score;
+}
+
+/** Worse than any place out of the fire that the unit can shoot from. */
+const BURNS_UP = 2000;
+/** Five points of heat: worth a step aside, not a lost shot. */
+const HOT_FEET = 250;
+
+/** What ending the move in a burning hex costs (hexFire.RULES.md). */
+function fireScore(move: IMove, { attacker, grid }: IScoreMoveContext): number {
+  const terrain = getHex(grid, move.destination)?.terrain;
+  if (!terrain?.includes(TerrainType.Fire)) return 0;
+  if (!isBurning(terrainFeaturesFromString(terrain))) return 0;
+  if (attacker.canBurn) return -BURNS_UP;
+  return attacker.tracksHeat === false ? 0 : -HOT_FEET;
 }
 
 function advancedScore(move: IMove, ctx: IScoreMoveContext): number {
@@ -296,7 +316,7 @@ function cohesionScore(move: IMove, ctx: IScoreMoveContext): number {
   );
   const destInEnemyLOS = livingEnemies.some((enemy) => {
     if (lancemates.some((m) => m.unitId === enemy.unitId)) return false;
-    return calculateLOS(enemy.position, move.destination, grid).hasLOS;
+    return plannedLineOfSight(enemy, attacker, grid, move.destination).hasLOS;
   });
   if (destInEnemyLOS) {
     const hasNearbyLancemate = lancemates.some(
@@ -329,10 +349,11 @@ function terrainAwareScore(move: IMove, ctx: IScoreMoveContext): number {
     highestThreatTarget &&
     !highestThreatTarget.destroyed
   ) {
-    const threatLOS = calculateLOS(
-      highestThreatTarget.position,
-      move.destination,
+    const threatLOS = plannedLineOfSight(
+      highestThreatTarget,
+      ctx.attacker,
       grid,
+      move.destination,
     );
     if (!threatLOS.hasLOS) delta += tierMovement.losDenialWeight;
   }

@@ -6,6 +6,7 @@ import {
   type IGameState,
   type IHexGrid,
 } from '@/types/gameplay';
+import { fireCrossingHeat } from '@/utils/gameplay/fireCrossing';
 import {
   declaredMovementHeatForUnit,
   standUpTryHeat,
@@ -69,7 +70,7 @@ export function runHeatPhase(options: {
 
   for (const unitId of Object.keys(currentState.units)) {
     const unit = entryAt(currentState.units, unitId);
-    if (unit.destroyed) {
+    if (unit.destroyed || unit.hasEjected) {
       continue;
     }
 
@@ -78,7 +79,8 @@ export function runHeatPhase(options: {
       unit,
       unitId,
       declaredMovementHeat: declaredMovementHeatForUnit(turnEvents, unitId),
-      standUpHeat: standUpTryHeat(turnEvents, unitId),
+      standUpHeat: standUpTryHeat(turnEvents, unit),
+      fireCrossingHeat: fireCrossingHeat(turnEvents, unitId, grid),
       pulsedWeaponIds: pulsedWeaponIds(turnEvents, unitId),
       weaponsByUnit,
       grid,

@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import {
-  createGridFromTerrainPreset,
+  createEncounterGrid,
   seedHexTerrainFromGrid,
 } from '@/engine/GameEngine.helpers';
 import {
@@ -47,6 +47,8 @@ import {
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { entryAt } from '@/utils/indexed';
 
@@ -199,10 +201,11 @@ async function launch(
       if (final.ownerId !== first.ownerId)
         throw new Error('Solo owner changed during launch');
       const { config, encounter } = final;
-      const grid = createGridFromTerrainPreset(
-        config.mapRadius,
-        encounter.mapConfig.terrain,
-      );
+      const grid = createEncounterGrid({
+        radius: config.mapRadius,
+        terrain: encounter.mapConfig.terrain,
+        board: encounter.mapConfig.board,
+      });
       const battle = createCampaignBattle({
         sequencedTurns: true,
         deployment,
@@ -215,6 +218,11 @@ async function launch(
           grid,
           final.config.seed,
           encounter.mapConfig.minefields,
+        ),
+        ...battleMissionOpening(
+          recordedMission(config.victoryConditions),
+          grid,
+          deployment.gameUnits,
         ),
       });
       const { session } = battle;

@@ -148,7 +148,8 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
   });
 
   /**
-   * One complete match: durable meta and four real events committed at
+   * One complete match: durable meta and four real events, in three orders
+   * so revisions 1 and 2 are both rewind targets, committed at
    * combat journal mode `enabled`, so the S1 mirror writes the journal
    * history, head and genesis branch the preview reads (U21).
    */
@@ -162,13 +163,15 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
         config: { mapRadius: 4, turnLimit: 5, ...config },
       }),
     );
-    const committed = await store.appendCommandBatch(matchId, {
-      commandId: `seed-${matchId}`,
-      actorId: host.playerId,
-      expectedRevision: 0,
-      events: [0, 1, 2, 3].map((sequence) => gameEvent(sequence, matchId)),
-    });
-    expect(committed.kind).toBe('committed');
+    for (const sequences of [[0], [1], [2, 3]]) {
+      const committed = await store.appendCommandBatch(matchId, {
+        commandId: `seed-${matchId}-${sequences[0]}`,
+        actorId: host.playerId,
+        expectedRevision: sequences[0],
+        events: sequences.map((sequence) => gameEvent(sequence, matchId)),
+      });
+      expect(committed.kind).toBe('committed');
+    }
     expect(liveHead(matchId)).toMatchObject({
       branchId: MATCH_BASELINE_BRANCH_ID,
       revision: HEAD_REVISION,

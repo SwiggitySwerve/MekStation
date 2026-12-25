@@ -473,8 +473,10 @@ describe('launchCoopMission - authenticated shared mission creation', () => {
 
 describe('launchCoopMission browser HTTP default', () => {
   it('creates the shared match first, then links the encounter to it instead of a second session', async () => {
+    let linked = false;
     missionFetch.mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.endsWith('/hosted-link')) linked = true;
       if (url === '/api/multiplayer/matches')
         return {
           ok: true,
@@ -490,12 +492,8 @@ describe('launchCoopMission browser HTTP default', () => {
           encounter: {
             ...BASE_ENCOUNTER,
             id: 'http-encounter-1',
-            status:
-              init?.method === 'GET'
-                ? EncounterStatus.Launched
-                : EncounterStatus.Ready,
-            gameSessionId:
-              init?.method === 'GET' ? 'shared-mission-1' : undefined,
+            status: linked ? EncounterStatus.Launched : EncounterStatus.Ready,
+            gameSessionId: linked ? 'shared-mission-1' : undefined,
           },
         }),
       } as Response;
@@ -533,6 +531,8 @@ describe('launchCoopMission browser HTTP default', () => {
     ).toEqual([
       'POST /api/multiplayer/matches',
       'POST /api/encounters',
+      // The match may already have its encounter, so it is read first.
+      'GET /api/encounters/http-encounter-1',
       'PATCH /api/encounters/http-encounter-1',
       'PUT /api/encounters/http-encounter-1/player-force',
       'POST /api/encounters/http-encounter-1/hosted-link',
@@ -604,7 +604,12 @@ describe('launchCoopMission — blocked launch', () => {
     const fetchImpl = jest.fn() as unknown as typeof fetch;
     await expect(
       materializeCampaignMissionEncounter({
-        campaign: { id: 'c1', name: 'Gray Dawn', missions: new Map() },
+        campaign: {
+          id: 'c1',
+          name: 'Gray Dawn',
+          currentDate: new Date('3025-01-03T00:00:00.000Z'),
+          missions: new Map(),
+        },
         missionId: 'm1',
         rosterUnits: [
           // oxfmt-ignore

@@ -15,6 +15,11 @@
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -141,6 +146,13 @@ async function flush(): Promise<void> {
     await Promise.resolve();
   }
 }
+
+// Hosted battles are journaled, and the journal lives in the SQLite service.
+beforeEach(() => {
+  resetSQLiteService();
+  getSQLiteService({ path: ':memory:' }).initialize();
+});
+afterEach(() => resetSQLiteService());
 
 // =============================================================================
 // Active Match Recovery on Startup
@@ -574,7 +586,12 @@ describe('M2 — Intent Rate-Limiting', () => {
 // Replay-Attack Protection
 // =============================================================================
 
-describe('M2 — Replay-Attack Protection', () => {
+// A journaled host acknowledges an exact resend instead (intentReplayWindow);
+// DUPLICATE_INTENT is the answer of a battle begun before the journal.
+describe('M2 — Replay-Attack Protection, host without a journal', () => {
+  beforeEach(() => _setCombatJournalAuthorityModeForTests('off'));
+  afterEach(() => _setCombatJournalAuthorityModeForTests(null));
+
   it('a re-sent intent envelope is rejected with DUPLICATE_INTENT and appends no event', async () => {
     const store = new DurableMatchStore({ path: ':memory:' });
     const matchId = 'replay-1';

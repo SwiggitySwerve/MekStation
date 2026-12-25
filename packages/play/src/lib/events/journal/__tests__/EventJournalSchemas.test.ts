@@ -9,7 +9,6 @@ import {
 
 import {
   AppendEventBatchSchema,
-  AppendEventCommandSchema,
   ReadCommittedQuerySchema,
   ReadEntityHistoryQuerySchema,
   ReadEventHistoryQuerySchema,
@@ -68,33 +67,31 @@ const batch: IAppendEventBatch = {
   },
 };
 describe('event journal command boundaries', () => {
-  it('accepts an untrusted command without server-owned fields', () => {
-    expect(AppendEventCommandSchema.parse(command)).toEqual(command);
+  it('accepts an appended batch without server-owned fields', () => {
     expect(AppendEventBatchSchema.parse(batch)).toEqual(batch);
   });
   it.each(prohibitedClientFields)('rejects caller-assigned %s', (field) => {
     expect(
-      AppendEventCommandSchema.safeParse({ ...command, [field]: 'caller' })
-        .success,
+      AppendEventBatchSchema.safeParse({ ...batch, [field]: 'caller' }).success,
     ).toBe(false);
     expect(
-      AppendEventCommandSchema.safeParse({
-        ...command,
+      AppendEventBatchSchema.safeParse({
+        ...batch,
         events: [{ ...event, [field]: 'caller' }],
       }).success,
     ).toBe(false);
   });
   it.each([
-    [{ ...command, streamId: '' }],
+    [{ ...batch, streamId: '' }],
     // A NAMED branch is no longer a schema error (task 16.2 widened
     // `expectedBranchId` off `z.literal`); what refuses one that is not
     // the stream's effective branch is the rule above the journal, in
     // `JournalCampaignEventStore`. The schema still refuses a non-id.
-    [{ ...command, expectedBranchId: '   ' }],
-    [{ ...command, expectedRevision: -1 }],
-    [{ ...command, events: [{ ...event, eventVersion: 0 }] }],
+    [{ ...batch, expectedBranchId: '   ' }],
+    [{ ...batch, expectedRevision: -1 }],
+    [{ ...batch, events: [{ ...event, eventVersion: 0 }] }],
   ])('rejects an invalid command identity or version', (candidate) => {
-    expect(AppendEventCommandSchema.safeParse(candidate).success).toBe(false);
+    expect(AppendEventBatchSchema.safeParse(candidate).success).toBe(false);
   });
   it.each([
     [{ ...batch, principal: { ...batch.principal, actorId: '' } }],

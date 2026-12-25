@@ -19,6 +19,10 @@ import {
   mayMoveBackward,
 } from '@/utils/gameplay/movement/backwardMove';
 
+import {
+  AntiMekOrders,
+  type IAntiMekOrdersProps,
+} from '../AttackIntentComposer/AntiMekOrders';
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
 import { backwardLabel } from '../movementTypeLabels';
@@ -215,7 +219,10 @@ export interface IWeaponControlsProps {
 }
 
 export function WeaponControls(
-  props: IWeaponControlsProps & { readonly declaring?: boolean },
+  props: IWeaponControlsProps & {
+    readonly declaring?: boolean;
+    readonly antiMekOptions?: IAntiMekOrdersProps['optionsByTargetId'];
+  },
 ): React.ReactElement {
   const { targets, targetId, weapons, weaponIds, busy } = props;
   const legal = weaponIds.filter((id) =>
@@ -269,6 +276,24 @@ export function WeaponControls(
           </label>
         ))}
       </fieldset>
+      <div className="flex flex-wrap gap-2 empty:hidden">
+        <AntiMekOrders
+          optionsByTargetId={props.antiMekOptions}
+          targetName={(id) =>
+            targets.find((target) => target.unitId === id)?.name ?? id
+          }
+          disabled={busy}
+          onOrder={(target, attackType) =>
+            props.onAction({
+              kind: 'Physical',
+              attackerId: props.unitId,
+              targetId: target,
+              attackType,
+            })
+          }
+          buttonClassName={optionClass}
+        />
+      </div>
       {legal.length > 0 && (
         <p className="text-text-theme-secondary text-xs" aria-live="polite">
           {plural(legal.length, 'weapon')} · +{heat} heat
@@ -300,6 +325,33 @@ function physicalOptionKey(option: IPhysicalAttackOption): string {
   return option.limb
     ? `${option.attackType}:${option.limb}`
     : option.attackType;
+}
+
+/** The roll of one blow and what a hit does. */
+function PhysicalFigures({
+  option,
+}: {
+  readonly option: IPhysicalAttackOption;
+}): React.ReactElement {
+  return (
+    <>
+      <RollText
+        text={
+          option.toHit.automaticHit
+            ? 'Automatic hit'
+            : `TN ${option.toHit.finalToHit}`
+        }
+      />{' '}
+      {!dealsNoDamage(option.attackType) && option.damage.targetDamage > 0 && (
+        <>
+          · <RollText text={`${option.damage.targetDamage} dmg`} />
+        </>
+      )}
+      <PhysicalAttackEffect attackType={option.attackType} separator="· " />
+      {option.damage.damageOnSpikes !== undefined &&
+        ` (${option.damage.damageOnSpikes} on spikes)`}
+    </>
+  );
 }
 
 export interface IPhysicalControlsProps {
@@ -348,30 +400,14 @@ export function PhysicalControls(
             label: (
               <span className="flex w-full flex-wrap justify-between gap-x-2">
                 <span>{attackTypeLabel(option.attackType, option.limb)}</span>
-                {!needsNoRoll(option.attackType) && (
+                {!needsNoRoll(option.attackType, option.toHit.finalToHit) && (
                   <span className="text-text-theme-secondary text-xs">
-                    <RollText
-                      text={
-                        option.toHit.automaticHit
-                          ? 'Automatic hit'
-                          : `TN ${option.toHit.finalToHit}`
-                      }
-                    />{' '}
-                    {!dealsNoDamage(option.attackType) &&
-                      option.damage.targetDamage > 0 && (
-                        <>
-                          ·{' '}
-                          <RollText
-                            text={`${option.damage.targetDamage} dmg`}
-                          />
-                        </>
-                      )}
-                    <PhysicalAttackEffect
-                      attackType={option.attackType}
-                      separator="· "
-                    />
-                    {option.damage.damageOnSpikes !== undefined &&
-                      ` (${option.damage.damageOnSpikes} on spikes)`}
+                    {(option.arms ?? [option]).map((blow, index) => (
+                      <React.Fragment key={physicalOptionKey(blow)}>
+                        {index > 0 && ' + '}
+                        <PhysicalFigures option={blow} />
+                      </React.Fragment>
+                    ))}
                   </span>
                 )}
               </span>

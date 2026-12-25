@@ -6,9 +6,14 @@ import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 import type { SoloCommand, SoloReply } from '@/lib/campaign/battle/soloCommand';
 
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
-import { assignSoloPilot } from '@/lib/campaign/authority/soloAssignment';
+import {
+  assignSoloPilot,
+  unassignSoloPilot,
+} from '@/lib/campaign/authority/soloAssignment';
 import { hireSoloRecruit } from '@/lib/campaign/authority/soloHiring';
+import { setSoloOptions } from '@/lib/campaign/authority/soloOptions';
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
+import { buySoloUnit } from '@/lib/campaign/authority/soloUnitPurchase';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { publishSoloReplay } from '@/lib/campaign/battle/publishSoloReplay';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
@@ -51,8 +56,17 @@ export async function executeSoloRequest(
     case 'AssignPilot':
       assignSoloPilot(access, command);
       break;
+    case 'UnassignPilot':
+      unassignSoloPilot(access, command);
+      break;
     case 'Hire':
       hireSoloRecruit(access, command);
+      break;
+    case 'Buy':
+      buySoloUnit(access, command);
+      break;
+    case 'SetOptions':
+      setSoloOptions(access, command);
       break;
     case 'Recover':
       recoverSoloCampaign(access, command);

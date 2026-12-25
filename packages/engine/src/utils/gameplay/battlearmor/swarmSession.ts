@@ -4,16 +4,19 @@
  * (MegaMek 48fcb2f64). The host's fall is in `swarmDislodge.ts`.
  */
 
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 import {
   GameEventType,
   MovementType,
   GamePhase,
   type CombatLocation,
-  type IGameSession,
   type IHexGrid,
   type IMovementDeclaredPayload,
+  type IPhysicalAttackDeclaredPayload,
   type IPendingPSR,
 } from '@/types/gameplay';
+import { getTransferCombatLocation } from '@/types/gameplay/CombatLocationHelpers';
 
 import type { D6Roller } from '../diceTypes';
 
@@ -39,13 +42,18 @@ import {
 import { effectiveSessionGrid } from '../sessionTerrain';
 import { pilotingTargetFor } from '../unitFall';
 import { getUnitOperability } from '../unitOperability';
-import { swarmDamage, swarmHitLocation, swarmHostId } from './swarm';
-import { appendSwarmEnd, dislodgeByJump } from './swarmDislodge';
+import { swarmHitLocation, swarmHostId } from './swarm';
+import { swarmDamage } from './swarmDamage';
+import {
+  appendSwarmEnd,
+  dislodgeByJump,
+  dislodgeFromDownedFlyers,
+} from './swarmDislodge';
 import { appendVehicleSwarmHit } from './swarmVehicle';
 
 /** The record of a melee roll that attached a squad or let it go. */
-export function appendSwarmOrderEvents(
-  session: IGameSession,
+export function appendSwarmOrderEvents<Log extends ICombatLog>(
+  session: Log,
   attack: {
     readonly attackerId: string;
     readonly targetId: string;
@@ -56,7 +64,7 @@ export function appendSwarmOrderEvents(
     readonly roll: number;
     readonly toHitNumber: number;
   },
-): IGameSession {
+): Log {
   if (!result.hit) return session;
   if (attack.attackType === 'stop-swarm') {
     return appendSwarmEnd(session, attack.attackerId, 'let_go');
@@ -88,18 +96,17 @@ export function appendSwarmOrderEvents(
 }
 
 /** The attached squads, in the order the battle lists its units. */
-function swarmers(session: IGameSession) {
-  return session.units.flatMap(({ id }) => {
-    const squad = session.currentState.units[id];
+function swarmers({ currentState }: ICombatLog) {
+  return Object.values(currentState.units).flatMap((squad) => {
     const hostId = swarmHostId(squad);
-    const host = hostId ? session.currentState.units[hostId] : undefined;
-    return squad && host ? [{ squad, host }] : [];
+    const host = hostId ? currentState.units[hostId] : undefined;
+    return host ? [{ squad, host }] : [];
   });
 }
 
 /** One lot of swarm damage on the swarm table, recorded and applied. */
-function appendSwarmHit(
-  session: IGameSession,
+function appendSwarmHit<Log extends ICombatLog>(
+  session: Log,
   hit: {
     readonly squadId: string;
     readonly hostId: string;
@@ -107,7 +114,7 @@ function appendSwarmHit(
     readonly damage: number;
     readonly d6Roller: D6Roller;
   },
-): IGameSession {
+): Log {
   const { squadId, hostId, location, damage, d6Roller } = hit;
   const { units, turn } = session.currentState;
   const phase = GamePhase.WeaponAttack;
@@ -152,13 +159,30 @@ function appendSwarmHit(
  * location and no extra critical roll (InfantryWeaponHandler.java:100-119).
  * A vehicle takes its hits on its own table (`swarmVehicle.ts`).
  */
-export function resolveSwarmDamage(
-  session: IGameSession,
+export function resolveSwarmDamage<Log extends ICombatLog>(
+  session: Log,
   d6Roller: D6Roller,
   grid?: IHexGrid,
-): IGameSession {
+  /** Who flies, for a log without a roster. */
+  flies?: (squadId: string) => boolean,
+): Log {
   let current = session;
+  // Letting go is the squad's only attack of the turn.
+  const lettingGo = new Set(
+    session.events.flatMap((event) => {
+      if (
+        event.type !== GameEventType.PhysicalAttackDeclared ||
+        event.turn !== session.currentState.turn ||
+        event.phase !== GamePhase.WeaponAttack
+      ) {
+        return [];
+      }
+      const order = event.payload as IPhysicalAttackDeclaredPayload;
+      return order.attackType === 'stop-swarm' ? [order.attackerId] : [];
+    }),
+  );
   for (const { squad, host } of swarmers(session)) {
+    if (lettingGo.has(squad.id)) continue;
     const { units } = current.currentState;
     const attacker = units[squad.id];
     const target = units[host.id];
@@ -195,7 +219,14 @@ export function resolveSwarmDamage(
         d6Roller,
       });
       if (platoon) continue;
-      const hit = location.replace('_rear', '') as CombatLocation;
+      // Where that location was gone already, the roll passes inward with the
+      // damage (Mek.java:3153-3167).
+      let hit = location.replace('_rear', '') as CombatLocation;
+      while (struck.destroyedLocations.includes(hit)) {
+        const inward = getTransferCombatLocation(hit);
+        if (!inward) break;
+        hit = inward;
+      }
       if (
         current.currentState.units[host.id]?.destroyedLocations.includes(hit)
       ) {
@@ -214,11 +245,11 @@ export function resolveSwarmDamage(
       });
     }
   }
-  return current;
+  return dislodgeFromDownedFlyers(session, current, d6Roller, flies);
 }
 
 /** MP the host spent on this turn's jump, from its movement record. */
-function jumpMpUsed(session: IGameSession, unitId: string): number {
+function jumpMpUsed(session: ICombatLog, unitId: string): number {
   for (let index = session.events.length - 1; index >= 0; index -= 1) {
     const event = session.events[index];
     if (!event || event.turn !== session.currentState.turn) break;
@@ -234,18 +265,21 @@ function jumpMpUsed(session: IGameSession, unitId: string): number {
  * piloting check with its hex's terrain modifier and +4, +5 against magnetic
  * claws (MovePathHandler.java:1704-1770).
  */
-export function resolveJumpShakeOff(
-  session: IGameSession,
+export function resolveJumpShakeOff<Log extends ICombatLog>(
+  session: Log,
   input: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
-): IGameSession {
+): Log {
   let current = session;
   for (const { squad, host } of swarmers(session)) {
     const unit = current.currentState.units[host.id];
-    const gameUnit = current.units.find(({ id }) => id === host.id);
+    // The simulator's log has no roster; its units carry the skill.
+    const piloting =
+      current.units?.find(({ id }) => id === host.id)?.piloting ??
+      unit?.piloting;
     const combat = squad.combatState;
     if (
       !unit ||
-      !gameUnit ||
+      piloting === undefined ||
       unit.movementThisTurn !== MovementType.Jump ||
       !getUnitOperability(unit).onField
     ) {
@@ -267,7 +301,7 @@ export function resolveJumpShakeOff(
     };
     const targetNumber = pilotingTargetFor(
       unit,
-      gameUnit.piloting,
+      piloting,
       check,
       current.config.optionalRules,
     );
@@ -284,7 +318,7 @@ export function resolveJumpShakeOff(
         unitId: unit.id,
         targetNumber,
         roll,
-        modifiers: targetNumber - gameUnit.piloting,
+        modifiers: targetNumber - piloting,
         passed,
         reason: check.reason,
       }),

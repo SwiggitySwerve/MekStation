@@ -42,6 +42,8 @@ export interface ICustomUnitIndexEntry {
   /** Present when the design mixes both technologies. */
   readonly isMixedTech?: true;
   readonly era: Era;
+  /** The year the design is first built; absent when it names none. */
+  readonly year?: number;
   readonly rulesLevel: RulesLevel;
   readonly unitType: string;
   readonly weightClass: WeightClass;

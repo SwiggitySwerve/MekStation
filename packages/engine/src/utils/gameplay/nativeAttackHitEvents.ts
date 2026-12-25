@@ -23,6 +23,7 @@ import {
   rollGroundedDropshipHit,
 } from './aerospace/groundedDropshipHit';
 import { groundedDropshipTarget } from './aerospace/groundedDropshipTarget';
+import { calledFacing } from './calledShots';
 import { type D6Roller, type DiceRoller, roll2d6 } from './diceTypes';
 import {
   emitAerospaceAttackHit,
@@ -54,6 +55,8 @@ export interface INativeAttackHit {
   readonly weaponData: IWeaponAttackData;
   readonly attackRollTotal: number;
   readonly toHitNumber: number;
+  /** A later group of a shot whose first group has hit already. */
+  readonly laterHit?: boolean;
   readonly attackDirection: VehicleAttackDirection;
   readonly ammoBinId?: string | null;
   readonly diceRoller: DiceRoller;
@@ -62,6 +65,11 @@ export interface INativeAttackHit {
   readonly physical?: boolean;
   /** A gas cloud, which open ground does not double on a platoon. */
   readonly gas?: boolean;
+  /**
+   * A blast, which harms a platoon twice as much and every trooper of a squad.
+   * It finds a platoon in the open always, or as the ground has it.
+   */
+  readonly areaEffect?: 'open' | 'terrain';
   /** A lance blow, which may pierce the armor it leaves. */
   readonly lance?: boolean;
   /** A melee blow that takes off the rotor of a VTOL it hits. */
@@ -156,7 +164,8 @@ export function resolveGroundedDropshipCoverHit(input: {
           sourceUnitId: attackerId,
           state: target.state,
           arc: hit.arc,
-          isTAC: hit.isTAC,
+          location: { direction: hit.direction, total: hit.roll.total },
+          unit: ship,
           damage,
           diceRoller: d6Roller,
         },
@@ -190,7 +199,7 @@ export function resolveNativeAttackHitEvents(
   }
   if (combat?.kind === 'proto') {
     return buildNativeDamageBatch(input, (output) =>
-      emitProtoMechAttackHit(input, combat.state, output, input.history),
+      emitProtoMechAttackHit(input, combat.state, output),
     );
   }
   if (combat?.kind === 'aero') {
@@ -206,6 +215,7 @@ export function resolveNativeAttackHitEvents(
       }
       shipHit = rollGroundedDropshipHit({
         ...ship,
+        facing: calledFacing(ship.facing, input.weaponData.calledShotDirection),
         attackerPosition: input.attackerPosition,
         d6Roller: input.d6Roller,
       });
@@ -247,6 +257,7 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly lance?: boolean;
   readonly gas?: boolean;
   readonly fromFront?: boolean;
+  readonly areaEffect?: INativeAttackHit['areaEffect'];
   readonly destroysRotor?: boolean;
   /** The physical phase when left out. */
   readonly phase?: GamePhase;

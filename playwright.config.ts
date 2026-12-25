@@ -272,18 +272,6 @@ export default defineConfig({
       MULTIPLAYER_STORE: 'durable',
       MULTIPLAYER_DB_PATH: `${e2eRuntimeDir}/multiplayer-matches.db`,
       DATABASE_PATH: `${e2eRuntimeDir}/mekstation.db`,
-      // Fixture-only combat journal authority. Playwright's webServer.env
-      // is a whitelist, so the QC plan's opt-in never reaches server.js
-      // unless it is forwarded here, under a presence guard. It is passed
-      // through rather than hardcoded so the plan owns the mode value
-      // ('shadow' or 'enabled'); absent the key, combat stays on the
-      // hardcoded 'off' cutover mode.
-      ...(process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE
-        ? {
-            MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE:
-              process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-          }
-        : {}),
     },
   },
 });

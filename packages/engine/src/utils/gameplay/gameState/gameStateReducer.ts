@@ -8,6 +8,7 @@ import {
   LockState,
 } from '@/types/gameplay';
 import { HISTORICAL_RANGED_RULES } from '@/types/gameplay/HouseRules';
+import { lastSideStanding } from '@/utils/gameplay/battleSides';
 import { evaluateObjectiveOutcome } from '@/utils/gameplay/objectives/objectiveEngine';
 import {
   hasReachedTurnLimit,
@@ -17,6 +18,8 @@ import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { itemAt } from '@/utils/indexed';
 
 import { swarmSitsOutPhase } from '../battlearmor/swarm';
+import { chainWhipSitsOutPhase } from '../chainWhipHold';
+import { demolitionSitsOutPhase } from '../demolitionState';
 import { applyEvent } from './eventDispatch';
 import {
   foldRevisionMatches,
@@ -27,6 +30,7 @@ import {
   createInitialGameState,
   createInitialUnitState,
 } from './initialization';
+import { hasReinforcementsComing } from './reinforcementState';
 
 export { applyEvent };
 
@@ -151,7 +155,10 @@ export function getUnitsAwaitingAction(
 export function allUnitsLocked(state: IGameState): boolean {
   const activeUnits = Object.values(state.units).filter(
     (unit) =>
-      getUnitOperability(unit).canAct && !swarmSitsOutPhase(unit, state.phase),
+      getUnitOperability(unit).canAct &&
+      !swarmSitsOutPhase(unit, state.phase) &&
+      !demolitionSitsOutPhase(unit, state.phase) &&
+      !chainWhipSitsOutPhase(unit, state.phase),
   );
 
   return activeUnits.every(
@@ -169,32 +176,6 @@ export function isGameOver(state: IGameState): boolean {
   );
 }
 
-function getSurvivingUnitsForSide(
-  state: IGameState,
-  side: GameSide,
-): readonly IUnitGameState[] {
-  // Per `add-bot-retreat-behavior` § 7.4: a unit that has emitted
-  // `UnitRetreated` (i.e., crossed a map edge during retreat) is
-  // considered withdrawn and SHALL NOT count toward its side's
-  // remaining-unit total — even though `destroyed` stays false so that
-  // post-battle summaries can distinguish withdrawal from combat loss.
-  // `onField` is the shared "still in the fight" read (not destroyed,
-  // retreated or ejected). The engine winner check
-  // (`GameEngine.determineWinnerFromState`) and the outcome calculator
-  // (`GameOutcomeCalculator`) count survivors with the same one.
-  return Object.values(state.units).filter(
-    (unit) => getUnitOperability(unit).onField && unit.side === side,
-  );
-}
-
-function countSurvivingUnits(state: IGameState, side: GameSide): number {
-  return getSurvivingUnitsForSide(state, side).length;
-}
-
-function isSideEliminated(state: IGameState, side: GameSide): boolean {
-  return countSurvivingUnits(state, side) === 0;
-}
-
 export function checkVictoryConditions(
   state: IGameState,
   config: IGameConfig,
@@ -210,20 +191,8 @@ export function checkVictoryConditions(
     return objectiveOutcome.winningSide;
   }
 
-  const playerEliminated = isSideEliminated(state, GameSide.Player);
-  const opponentEliminated = isSideEliminated(state, GameSide.Opponent);
-
-  if (playerEliminated && opponentEliminated) {
-    return 'draw';
-  }
-
-  if (playerEliminated) {
-    return GameSide.Opponent;
-  }
-
-  if (opponentEliminated) {
-    return GameSide.Player;
-  }
+  const survivor = lastSideStanding(state);
+  if (survivor !== null) return survivor;
 
   if (hasReachedTurnLimit(state, config.turnLimit, 'after')) {
     return resolveTurnLimitWinner(state);

@@ -1,9 +1,13 @@
 import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
+import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { IPilot } from '@/types/pilot';
 
 import { buildSlotId, seatLayoutSpec } from '@/types/multiplayer/Lobby';
+import { ALL_GAME_SIDES, isFreeForAll } from '@/utils/gameplay/battleSides';
+import { freeForAllPlacements } from '@/utils/gameplay/freeForAllPlacement';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
+import { itemAt } from '@/utils/indexed';
 
 type BootstrapSide = IMatchUnitBootstrapEntry['side'];
 
@@ -30,7 +34,7 @@ export interface IMatchRosterSeatRow extends IMatchRosterSeatInput {
 }
 
 function sideForSeatSide(sideIndex: number): BootstrapSide {
-  return sideIndex === 0 ? 'player' : 'opponent';
+  return itemAt(ALL_GAME_SIDES, sideIndex);
 }
 
 function defaultUnitRefForSide(side: BootstrapSide): string {
@@ -130,7 +134,13 @@ export function buildMatchRoster(
   inputs: Readonly<Record<string, Partial<IMatchRosterSeatInput>>>,
   mapRadius: number,
 ): readonly IMatchUnitBootstrapEntry[] {
-  return buildRosterSeatRows(layout, inputs).map((row) => ({
+  const rows = buildRosterSeatRows(layout, inputs);
+  const sides = rows.map(({ side }) => ({ side: side as GameSide }));
+  // Three sides or more stand on a ring; two face each other.
+  const ring = isFreeForAll(sides.map(({ side }) => side))
+    ? freeForAllPlacements(sides, mapRadius)
+    : null;
+  return rows.map((row, index) => ({
     unitId: `${row.side}-${row.sideSeatIndex}-${row.unitRef}`,
     unitRef: row.unitRef,
     side: row.side,
@@ -138,6 +148,8 @@ export function buildMatchRoster(
     gunnery: row.gunnery,
     piloting: row.piloting,
     ...savedPilotAbilities(row.savedPilot),
-    startHex: startHexFor(row.side, row.sideSeatIndex, mapRadius),
+    startHex:
+      ring?.[index]?.position ??
+      startHexFor(row.side, row.sideSeatIndex, mapRadius),
   }));
 }

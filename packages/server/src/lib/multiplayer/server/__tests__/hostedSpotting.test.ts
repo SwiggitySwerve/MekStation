@@ -9,7 +9,12 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { hostedBattleIntent } from '@/lib/multiplayer/hostedBattleIntent';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  TerrainType,
+  type IHexGrid,
+} from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
 import {
@@ -37,8 +42,8 @@ afterEach(async () => {
 const log = () => battle.store.getEvents(CREW_MATCH);
 
 /** The first unit to shoot in a match of two teams, its player and an enemy. */
-async function open() {
-  battle = await CrewBattle.open({ authority: false, teams: true });
+async function open(terrain?: (grid: IHexGrid) => void) {
+  battle = await CrewBattle.open({ teams: true, terrain });
   await battle.untilPhase(GamePhase.WeaponAttack);
   const unitId = battle.activeUnitId!;
   const { units } = battle.state;
@@ -80,12 +85,11 @@ it('spots for the team, and the unit then still fires', async () => {
 });
 
 it('refuses a target behind woods, and tells the player why', async () => {
-  const { order, player } = await open();
-  const session = Reflect.get(battle.host, 'session') as InteractiveSession;
-  const { hexes } = session.getGrid();
-  for (const [key, hex] of hexes)
-    if (Math.abs(hex.coord.r) <= 1)
-      hexes.set(key, { ...hex, terrain: TerrainType.HeavyWoods });
+  const { order, player } = await open(({ hexes }) => {
+    for (const [key, hex] of hexes)
+      if (Math.abs(hex.coord.r) <= 1)
+        hexes.set(key, { ...hex, terrain: TerrainType.HeavyWoods });
+  });
   const warn = jest.spyOn(logger, 'warn');
   const before = await log();
   expect(refusals(await battle.order(player, order))).toHaveLength(1);

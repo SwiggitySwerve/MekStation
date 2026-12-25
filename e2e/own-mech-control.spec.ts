@@ -1,7 +1,7 @@
 /**
  * Two people on one side of a hosted match. Each orders only their own
- * 'Mech, a forged order for the other's is refused, and the host takes over
- * for a player who dropped out until that player returns.
+ * 'Mech, a forged order for the other's is refused, the host corrects a value,
+ * and takes over for a player who dropped out until that player returns.
  */
 import {
   expect,
@@ -22,6 +22,7 @@ import {
   seedIdentity,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { sendOrder } from './helpers/gmTwoPlayerOrders';
 import {
   battleAdvance,
   closeBattlePanel,
@@ -136,13 +137,9 @@ test('each player commands their own unit and the host can take over', async ({
       matchId: string;
       playerId: string;
     };
-    beaSocket.inject({
-      kind: 'Intent',
-      matchId: joined.matchId,
-      playerId: joined.playerId,
-      ts: new Date().toISOString(),
-      intentId: 'forged-pass',
-      intent: { kind: 'Pass', unitId: 'dana-atlas' },
+    sendOrder({ tap: beaSocket, ...joined }, 'forged-pass', {
+      kind: 'Pass',
+      unitId: 'dana-atlas',
     });
     await expect
       .poll(() => beaSocket.frames)
@@ -162,6 +159,24 @@ test('each player commands their own unit and the host can take over', async ({
     await openBattleDetails(dana, 'Match Details');
     await expect(dana.getByTestId('concede-button')).toBeDisabled();
     await picture(dana, info, 'match-details');
+
+    // The host corrects a teammate's 'Mech, and the opponent reads it too.
+    const fix = dana.getByTestId('networked-gm-correction');
+    await fix.getByText('Correct a Value').click();
+    await fix.getByLabel('Unit', { exact: true }).selectOption('bea-locust');
+    await fix.getByLabel('Location').selectOption('left_arm');
+    await fix.getByLabel('Armor').fill('2');
+    await picture(dana, info, 'correct-a-value');
+    await fix.getByTestId('gm-correction-apply').click();
+    await expect(fix.getByTestId('gm-correction-status')).toHaveText(
+      'Corrected. Every player sees the new value.',
+    );
+    await cal.getByTestId('compact-menu').click();
+    await cal.getByTestId('event-log-toggle').click();
+    await expect(cal.getByTestId('event-log-content')).toContainText(
+      /Left Arm: armor 2, structure \d+ \(GM\)/,
+    );
+    await closeBattlePanel(cal);
     await closeBattlePanel(dana);
 
     await pass(dana).click();

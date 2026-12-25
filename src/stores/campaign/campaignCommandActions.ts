@@ -68,7 +68,6 @@ import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -265,9 +264,11 @@ export function removeAcquisitionRequest(
       campaign.partsInventory,
     ) ?? { items: [] };
     const request = shoppingList.items.find((item) => item.id === requestId);
-    const refusal = request
-      ? orderChangeRefusal(campaign)
-      : 'Acquisition request not found';
+    const refusal = !request
+      ? 'Acquisition request not found'
+      : request.refitOrderId && request.status !== 'delivered'
+        ? 'A refit is waiting for this part. Cancel the refit in the Mech Bay.'
+        : orderChangeRefusal(campaign);
     if (refusal || !request) {
       result = { applied: false, reason: refusal };
       return null;
@@ -354,8 +355,6 @@ export function hireCandidate(offerId: string): ICommandActionResult {
     };
   }
   useCampaignPersistenceStore.getState().markDirty();
-  // Gives the recruit a pilot record; a mission launch tries again if it fails.
-  void syncCampaignPilotRecords();
   return { applied: true };
 }
 

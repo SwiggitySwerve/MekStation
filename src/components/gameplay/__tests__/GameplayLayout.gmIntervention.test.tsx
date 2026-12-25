@@ -9,6 +9,14 @@ import type {
 
 import * as H from './addInteractiveCombatCoreUI.smoke.test-helpers';
 
+let mockRoute = {
+  pathname: '/',
+  query: {} as Record<string, string>,
+};
+jest.mock('next/router', () => ({
+  useRouter: () => ({ push: jest.fn(), ...mockRoute }),
+}));
+
 const { GamePhase, fireEvent, renderLayout, screen } = H;
 
 type GmPreview = IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>;
@@ -97,7 +105,10 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     expect(dialog).toHaveAttribute('data-gm-preview-status', 'ready');
     expect(
       within(dialog).getByTestId('gm-intervention-private-detail'),
-    ).toHaveTextContent('Private correction because imported armor was stale.');
+    ).toHaveTextContent('Hidden GM-only table note.');
+    expect(dialog).not.toHaveTextContent(
+      'Private correction because imported armor was stale.',
+    );
     expect(
       within(dialog).getByTestId('gm-intervention-public-effect'),
     ).toHaveTextContent('Atlas armor corrected by the GM.');
@@ -118,6 +129,37 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
     );
     expect(playerLog).not.toHaveTextContent(
       'The stale armor total would remain in combat.',
+    );
+  });
+
+  it('leads back from the tools to the battle', () => {
+    mockRoute = {
+      pathname: '/gameplay/games/[id]',
+      query: { id: 'battle-1', mode: 'gm' },
+    };
+    renderLayout({ session: H.createDemoSession(), shellMode: 'gm' });
+    expect(
+      screen.getByRole('link', { name: 'Close Game Master Tools' }),
+    ).toHaveAttribute('href', '/gameplay/games/battle-1');
+  });
+
+  it('corrects any selected unit, also one whose turn it is not', () => {
+    const preview = jest.fn(() => makePreview());
+    const session = H.createDemoSession();
+    renderLayout({
+      session: {
+        ...session,
+        currentState: { ...session.currentState, sequencedTurns: true },
+      },
+      selectedUnitId: 'unit-opponent-1',
+      shellMode: 'gm',
+      gmIntervention: { preview, approve: jest.fn() },
+    });
+    fireEvent.click(screen.getByTestId('command-btn-gm.set-damage'));
+    expect(preview).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        ctx: expect.objectContaining({ selectedUnitId: 'unit-opponent-1' }),
+      }),
     );
   });
 });

@@ -10,7 +10,7 @@ import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMoveme
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
-import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
+import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 
 import {
   hasPendingAltitudeControlMovementCost,
@@ -89,7 +89,7 @@ export function validateCommitReadiness(input: {
   }
 
   const immobileReason =
-    representedUnitImmobileReason(input.unit) ??
+    representedUnitMoveRefusal(input.unit) ??
     (isStuckMovementBlocked(input.unit, input.movementType)
       ? 'Unit is stuck'
       : null);
@@ -150,6 +150,7 @@ export function buildCommittedMovementContext(input: {
     reservedCost,
     reservedCostLabel: movementReservedCostLabel(
       mpSpentBeforeFall(input.unit),
+      input.unit.combatState?.kind === 'vehicle' ? 'sideslip' : 'fall',
       standingCost,
       pendingConversion,
       pendingAltitudeControl,
@@ -228,12 +229,13 @@ export function committedMovementDeclaredReserveOptions(
 
 function movementReservedCostLabel(
   spentBeforeFall: number,
+  cutShortBy: 'fall' | 'sideslip',
   standingCost: number,
   pendingConversion: IPendingConversionMovementCost,
   pendingAltitudeControl: IPendingAltitudeControlMovementCost,
 ): string {
   const parts: string[] = [];
-  if (spentBeforeFall > 0) parts.push('the move before the fall');
+  if (spentBeforeFall > 0) parts.push(`the move before the ${cutShortBy}`);
   if (standingCost > 0) parts.push('stand-up');
   if (pendingConversion.stepCount > 0 || pendingConversion.mpCost > 0) {
     parts.push('conversion');
