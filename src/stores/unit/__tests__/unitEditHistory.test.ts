@@ -167,7 +167,7 @@ it('retains recovery after a failed draft write and does not publish unchanged c
     .mockImplementation(() => {
       throw new DOMException('Full', 'QuotaExceededError');
     });
-  expect(() => store.getState().setYear(3040)).toThrow('Full');
+  expect(() => store.getState().setYear(3040)).toThrow('storage is full');
   expect(store.getState().year).toBe(3040);
   expect(history.getState().canUndo).toBe(true);
   write.mockRestore();
