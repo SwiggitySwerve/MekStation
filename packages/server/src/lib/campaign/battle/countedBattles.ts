@@ -31,7 +31,7 @@ import { deriveCombatOutcomeConsequences } from '@/lib/multiplayer/server/Campai
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
-import type { ICampaignHostRegistryEntry } from '../../multiplayer/server/CampaignHostRegistry';
+import type { CampaignHostRegistry } from '../../multiplayer/server/CampaignHostRegistry';
 
 import {
   readCombatOutcomeReceipt,
@@ -130,28 +130,35 @@ export function countedBattles(
  * For a campaign whose saved row is its authority, whose save does not write
  * to the log: brings the battles `next` newly counts to the players of the
  * session, ahead of the save. Throws when one cannot be shared, so that the
- * save is refused and the next one brings both.
+ * save is refused and the next one brings both. A session opened for this is
+ * let go again: an open one makes the campaign count as being played.
  */
 export async function shareCountedBattles(
-  openSession: (
-    sessionId: string,
-  ) => Promise<ICampaignHostRegistryEntry | null>,
+  registry: Pick<
+    CampaignHostRegistry,
+    'get' | 'getOrCreate' | 'releaseUnattended'
+  >,
   stored: SerializedCampaignBody,
   { campaignId, body }: SerializedCampaign,
 ): Promise<void> {
   const outcomes = newlyCountedOutcomes(stored, body);
   const sessionId = getCoopMatchId(body.coopSession);
   if (outcomes.length === 0 || !sessionId) return;
-  const session = await openSession(sessionId);
-  // The host ended the session, so there is nobody to share with.
-  if (!session) return;
-  for (const outcome of outcomes) {
-    const shared = await reconcileCoopBattle(
-      session.host,
-      battleConsequences(campaignId, body, outcome),
-    );
-    // A battle that hurt nobody and left no wreck has nothing to share.
-    if (!shared.ok && shared.error !== 'empty-outcome-consequences')
-      throw new Error(shared.error ?? 'The battle was not shared');
+  const wasOpen = registry.get(sessionId) !== null;
+  try {
+    const session = await registry.getOrCreate(sessionId);
+    // The host ended the session, so there is nobody to share with.
+    if (!session) return;
+    for (const outcome of outcomes) {
+      const shared = await reconcileCoopBattle(
+        session.host,
+        battleConsequences(campaignId, body, outcome),
+      );
+      // A battle that hurt nobody and left no wreck has nothing to share.
+      if (!shared.ok && shared.error !== 'empty-outcome-consequences')
+        throw new Error(shared.error ?? 'The battle was not shared');
+    }
+  } finally {
+    if (!wasOpen) registry.releaseUnattended(sessionId);
   }
 }

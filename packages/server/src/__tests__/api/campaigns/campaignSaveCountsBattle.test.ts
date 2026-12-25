@@ -21,6 +21,10 @@ import {
   getCampaignHostRegistry,
   type ICampaignHostRegistryEntry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import {
+  _resetDefaultMatchStore,
+  getDefaultMatchStore,
+} from '@/lib/multiplayer/server/getDefaultMatchStore';
 import correctionHandler from '@/pages/api/campaigns/[id]/battle-corrections';
 import {
   readCampaign,
@@ -115,10 +119,12 @@ function countingPut(
     base = record(),
     kept = battles,
     day,
+    signedIn = true,
   }: {
     base?: SerializedCampaign;
     kept?: readonly ICombatOutcome[];
     day?: string;
+    signedIn?: boolean;
   } = {},
 ): ReturnType<typeof callId> {
   const { body } = base;
@@ -146,7 +152,7 @@ function countingPut(
       },
       baseVersion: base.version,
     },
-    hostBearer.wire,
+    signedIn ? hostBearer.wire : undefined,
   );
 }
 
@@ -441,5 +447,55 @@ describe('an old campaign whose saved row is its authority', () => {
 
     expect(share).toHaveBeenCalledTimes(2);
     expect(entry.host.getState().salvagePool).toBe(WRECK);
+  });
+
+  describe('with a session the match store knows and nobody has opened', () => {
+    beforeEach(async () => {
+      _resetDefaultMatchStore();
+      const at = '2026-12-24T00:00:00.000Z';
+      await getDefaultMatchStore().createMatch({
+        matchId: SESSION,
+        hostPlayerId: hostBearer.playerId,
+        playerIds: [hostBearer.playerId],
+        sideAssignments: [],
+        status: 'lobby',
+        createdAt: at,
+        updatedAt: at,
+        roomCode: 'ABC234',
+        config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },
+        coopCampaign: {
+          campaignId: ID,
+          state: authoritativeStateFromSerializedCampaign(record()),
+          arbitrationMode: 'host-review',
+        },
+      });
+    });
+    afterEach(() => _resetDefaultMatchStore());
+
+    // A host page without a sign-in for the session can save only while the
+    // campaign does not count as being played.
+    const save = async (battles: readonly ICombatOutcome[]) =>
+      (await countingPut(battles, { signedIn: false })).status;
+    const isPlayed = () => getCampaignHostRegistry().liveEntryFor(ID) !== null;
+
+    it('lets the session go after sharing, and the salvage stays', async () => {
+      expect(await save([wonBattle('m-1')])).toBe(200);
+      expect(isPlayed()).toBe(false);
+      expect(await save([])).toBe(200);
+
+      const entry = await getCampaignHostRegistry().getOrCreate(SESSION);
+      expect(entry?.host.getState().salvagePool).toBe(WRECK);
+      expect(receipts()).toEqual(['m-1']);
+    });
+
+    it('lets the session go when the battle cannot be shared', async () => {
+      jest.mocked(readDurableCampaignArtifactUse).mockImplementationOnce(() => {
+        throw new Error('the disk is busy');
+      });
+      expect(await save([wonBattle('m-1')])).toBe(500);
+      expect(isPlayed()).toBe(false);
+      expect(await save([wonBattle('m-1')])).toBe(200);
+      expect(receipts()).toEqual(['m-1']);
+    });
   });
 });
