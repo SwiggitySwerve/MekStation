@@ -34,8 +34,8 @@ export function OfferStart({
       {unreachable
         ? `No JumpShip can reach ${contract.systemId} now. The contract starts only when the company gets there.`
         : days === 0
-          ? 'Your company is there already, so the contract starts the day you sign.'
-          : `${plural(days, 'day')} of travel from here. Sign today and the contract starts on ${start}, when your company can be there.`}
+          ? 'No travel, starts the day you sign'
+          : `${plural(days, 'day')} of travel, starts ${start}`}
     </p>
   );
 }

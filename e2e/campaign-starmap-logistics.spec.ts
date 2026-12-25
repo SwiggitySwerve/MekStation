@@ -346,7 +346,7 @@ test.describe('campaign starmap logistics', () => {
           'at destination',
         );
         await expect(page.getByTestId('starmap-arrival-date')).toContainText(
-          '3025-04-26 (now)',
+          '4/26/3025 (now)',
         );
         await expect(page.getByTestId('starmap-travel-btn')).toBeDisabled();
         await expect(page.getByTestId('starmap-travel-btn')).toContainText(
