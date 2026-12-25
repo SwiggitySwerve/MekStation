@@ -256,6 +256,7 @@ function landShell<Log extends IHexFireLog>(
         ...(spotter.commImplant && { commImplant: true as const }),
       },
     }),
+    ...(shot.round && { round: shot.round }),
     ...(landed && { landed }),
   };
   return appendEvent(log, {

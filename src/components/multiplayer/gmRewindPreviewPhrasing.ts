@@ -203,7 +203,7 @@ const ARMED: IGmRewindArm = Object.freeze({
 });
 
 export const PREVIEW_UNBUILT_REASON =
-  'This build cannot ask the server for a rewind preview yet.';
+  'Going back is not possible in this battle yet.';
 export const CONFIRM_UNBUILT_REASON =
   'This build can show the effect of a rewind but cannot apply one yet.';
 export const CONFIRM_NEEDS_PREVIEW_REASON =

@@ -113,9 +113,10 @@ describe('MTF original era, validationYear, and custom design integration', () =
     expect(noOrig.parsed.mtfSource.originalBuildYear).toBeUndefined();
     expect(noOrig.state.originalBuildYear).toBeUndefined();
     expect(noOrig.projected.originalBuildYear).toBeUndefined();
-    expect(noOrig.introErrors).toContainEqual(
+    expect(noOrig.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Medium X-Pulse Laser has intro date of 3057',
+        message:
+          'Medium X-Pulse Laser exists from 3057, this design is from 3051',
       }),
     );
 
@@ -125,7 +126,7 @@ describe('MTF original era, validationYear, and custom design integration', () =
     expect(origPass.parsed.mtfSource.originalBuildYear).toBe(3052);
     expect(origPass.state.originalBuildYear).toBe(3052);
     expect(origPass.projected.originalBuildYear).toBe(3052);
-    expect(origPass.introErrors).toEqual([]);
+    expect(origPass.introWarnings).toEqual([]);
 
     const origFail = await importLoadAndValidate(
       `${withXPulse.trimEnd()}\noriginal era:3051\n`,
@@ -133,9 +134,10 @@ describe('MTF original era, validationYear, and custom design integration', () =
     expect(origFail.parsed.mtfSource.originalBuildYear).toBe(3051);
     expect(origFail.state.originalBuildYear).toBe(3051);
     expect(origFail.projected.originalBuildYear).toBe(3051);
-    expect(origFail.introErrors).toContainEqual(
+    expect(origFail.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Medium X-Pulse Laser has intro date of 3057',
+        message:
+          'Medium X-Pulse Laser exists from 3057, this design is from 3051',
       }),
     );
   });
@@ -158,7 +160,7 @@ describe('MTF original era, validationYear, and custom design integration', () =
       campaignYear: -1,
     });
     expect(sentinelCampaign.eraErrors).toEqual([]);
-    expect(sentinelCampaign.introErrors).toEqual([]);
+    expect(sentinelCampaign.introWarnings).toEqual([]);
     expect(sentinelCampaign.validation.isValid).toBe(true);
 
     // Explicit validationYear < unit era (2954) does not make unit year illegal
@@ -166,7 +168,7 @@ describe('MTF original era, validationYear, and custom design integration', () =
       validationYear: 2900,
     });
     expect(explicitValidationOnly.eraErrors).toEqual([]);
-    expect(explicitValidationOnly.introErrors).toEqual([]);
+    expect(explicitValidationOnly.introWarnings).toEqual([]);
     expect(explicitValidationOnly.validation.isValid).toBe(true);
 
     // Genuine positive campaignYear < unit era (2954) still fails VAL-UNIV-011
@@ -184,9 +186,9 @@ describe('MTF original era, validationYear, and custom design integration', () =
       nova.replace(/^era:.*$/m, 'era:2843'),
     );
     expect(failRun.projected.isOmni).toBe(true);
-    expect(failRun.introErrors).toContainEqual(
+    expect(failRun.introWarnings).toContainEqual(
       expect.objectContaining({
-        message: 'Omni technology has intro date of 2849',
+        message: 'Omni technology exists from 2849, this design is from 2843',
       }),
     );
 
@@ -196,7 +198,7 @@ describe('MTF original era, validationYear, and custom design integration', () =
     );
     expect(passWithValidationYear.eraErrors).toEqual([]);
     expect(
-      passWithValidationYear.introErrors.some((e) =>
+      passWithValidationYear.introWarnings.some((e) =>
         e.message.includes('Omni'),
       ),
     ).toBe(false);

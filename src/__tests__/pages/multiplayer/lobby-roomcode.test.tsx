@@ -1251,6 +1251,44 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     expect(screen.queryByText(/MATCH_PAUSED/)).toBeNull();
   });
 
+  it('shows the home network code above the board only until they are back', async () => {
+    mockFetch();
+    const server = global.fetch;
+    global.fetch = jest.fn(async (input: RequestInfo | URL) =>
+      String(input) === '/api/multiplayer/home-door'
+        ? ({
+            ok: true,
+            json: async () => ({
+              addresses: [{ name: 'eno1', address: '192.168.1.20' }],
+              status: {
+                open: true,
+                url: 'http://192.168.1.20:3816',
+                code: 'ABCDEFGH',
+                matchId: 'match-1',
+                guests: [{ displayName: 'Guest', connected: true }],
+                designs: [],
+              },
+            }),
+          } as Response)
+        : server(input),
+    ) as unknown as typeof fetch;
+    mockSession = paused(PLAYER_ID);
+    const { rerender } = render(<LobbyPage />);
+    await unlockVault();
+    expect(await screen.findByText('ABCD EFGH')).toBeVisible();
+
+    mockSession = baseSession('active');
+    rerender(<LobbyPage />);
+    await waitFor(() =>
+      expect(screen.getByText('ABCD EFGH')).not.toBeVisible(),
+    );
+    const side = await openBattleMenu();
+    expect(within(side).getByText('ABCD EFGH')).toBeVisible();
+    expect(
+      within(side).getByRole('button', { name: 'Turn Off' }),
+    ).toBeVisible();
+  });
+
   it('does not offer it to a player who is not the host', async () => {
     mockSession = paused('pid_someone_else');
     render(<LobbyPage />);

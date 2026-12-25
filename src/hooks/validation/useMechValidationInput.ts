@@ -20,7 +20,7 @@ export function useMechValidationInput(): IValidatableUnit {
         totalStructuralWeight: structuralWeight,
         equipmentRegistryReady: isReady,
         equipmentCatalog: isReady
-          ? getEquipmentLookupService().getAllEquipment()
+          ? getEquipmentLookupService().getDesignEquipment()
           : [],
       }),
     [state, structuralWeight, isReady],

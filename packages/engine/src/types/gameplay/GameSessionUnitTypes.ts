@@ -379,6 +379,7 @@ export interface IGameUnit {
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
+  readonly mineDispensers?: IUnitGameState['mineDispensers'];
   /** The mode a convertible unit starts the battle in. */
   readonly conversionMode?: IUnitGameState['conversionMode'];
   /**
@@ -625,6 +626,8 @@ export interface IGameUnit {
     readonly altitude?: number;
     /** Carries an armored motive system. */
     readonly armoredMotiveSystem?: true;
+    /** A support vehicle whose armor has a barrier rating (BAR) under 5. */
+    readonly thinArmor?: true;
     /** Mounts CASE, which a vehicle has once, in its body. */
     readonly hasCase?: true;
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;

@@ -6,9 +6,11 @@ const mockDockShow = jest.fn();
 const mockApp: {
   dock?: { show: jest.Mock };
   isPackaged: boolean;
+  quit: jest.Mock;
 } = {
   dock: { show: mockDockShow },
   isPackaged: false,
+  quit: jest.fn(),
 };
 
 const mockWebContents = {
@@ -109,6 +111,26 @@ describe('desktop main window security boundaries', () => {
       }),
     );
     expect(mockOnHeadersReceived).toHaveBeenCalledWith(expect.any(Function));
+  });
+
+  // macOS keeps an app running without windows. A page that closes itself
+  // gives its window only `closed`, never `close`.
+  it('ends the app when the page of an unfinished import is closed', async () => {
+    await createMainWindow(context());
+    const emit = (from: { on: jest.Mock }, name: string, ...args: unknown[]) =>
+      from.on.mock.calls
+        .filter(([event]) => event === name)
+        .forEach(([, handler]) => handler(...args));
+    const showThenClose = (page: string) => {
+      const url = `http://127.0.0.1:3001${page}`;
+      emit(mockWebContents, 'did-navigate', {}, url);
+      emit(mockWindow, 'closed');
+    };
+
+    showThenClose('/');
+    expect(mockApp.quit).not.toHaveBeenCalled();
+    showThenClose('/data-restore');
+    expect(mockApp.quit).toHaveBeenCalledTimes(1);
   });
 
   it('blocks renderer navigation away from the expected app origin', async () => {

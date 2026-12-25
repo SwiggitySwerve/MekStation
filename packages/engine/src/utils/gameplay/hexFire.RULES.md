@@ -36,6 +36,10 @@ does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
 - End of the turn (`FireProcessor.java:103-262`): smoke drifts and thins out,
   burning buildings lose 2, a fire with nothing left goes out, fires from
   earlier turns spread, every fire makes smoke in the three hexes downwind.
+- The smoke of an artillery shell needs no Starting Fires. Each hex is a cloud of
+  its own. It neither drifts nor thins out in the turn it lands, then as other
+  smoke does, and is gone at the end of the third turn after
+  (`TWGameManager.java:7164-7195`, `FireProcessor.java:540-565`).
 - A fire heats a 'Mech in it by 5 from the turn after it was lit
   (`HeatResolver.java:253-270`).
 - Walking out of a burning hex heats a 'Mech by 2; a jump only leaves the hex it
