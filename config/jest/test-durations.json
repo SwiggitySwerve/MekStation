@@ -1,4 +1,6 @@
 {
+  "packages/server/src/lib/multiplayer/server/__tests__/failedReadDelivery.test.ts": 8000,
+  "packages/server/src/lib/multiplayer/server/__tests__/sealedDetonation.test.ts": 3500,
   "packages/engine/src/engine/__tests__/mountedInfantry.scenario.test.ts": 1500,
   "packages/server/src/lib/multiplayer/server/__tests__/secretDemolition.test.ts": 3900,
   "packages/engine/src/engine/__tests__/battleMission.scenario.test.ts": 7000,
