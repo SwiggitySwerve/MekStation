@@ -34,20 +34,24 @@ export function writePage(
   );
 }
 
-/** The code form. `problem` is one of the door's own sentences. */
+/**
+ * The code form. `problem` is one of the door's own sentences; `code` comes
+ * from a scanned link (`scannedCode`), so it holds only letters and digits.
+ */
 export function writeEntryPage(
   res: ServerResponse,
   status: number,
   problem = '',
+  code = '',
 ): void {
   writePage(
     res,
     status,
     `<h1>Join a Game</h1>
-<p>Ask the host for the code on their screen.</p>
+<p>${code ? 'The code is filled in. Type your name to join.' : 'Ask the host for the code on their screen.'}</p>
 ${problem ? `<p class="problem" role="alert">${problem}</p>` : ''}
 <form method="post" action="/door">
-<label for="code">Code</label><input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16">
+<label for="code">Code</label><input id="code" name="code" autocomplete="off" autocapitalize="characters" required maxlength="16"${code && ` value="${code}"`}>
 <label for="name">Your Name</label><input id="name" name="name" autocomplete="nickname" required maxlength="64">
 <button type="submit">Join Game</button>
 </form>
