@@ -266,6 +266,20 @@ export function clearStoredClaim(campaignId: string): void {
   });
 }
 
+/**
+ * Whether the browser storage holds edits of a campaign that the server has not
+ * taken and this window does not hold.
+ */
+export function holdsForeignEdits(campaignId: string): boolean {
+  const writer = read<IWriter>(WRITER_KEY);
+  return (
+    (writer?.unsaved === true &&
+      writer.campaignId === campaignId &&
+      !isOwn(writer)) ||
+    clientSafeStorage.getItem(unsavedKey(campaignId)) !== null
+  );
+}
+
 /** Deletes the copy put aside for a campaign. */
 export function forgetUnsavedCopy(campaignId: string): void {
   clientSafeStorage.removeItem(unsavedKey(campaignId));

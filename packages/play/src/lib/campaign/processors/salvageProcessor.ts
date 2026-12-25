@@ -23,7 +23,6 @@ import type {
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ISalvageAllocation,
-  ISalvageCandidate,
   ISalvageReport,
 } from '@/types/campaign/Salvage';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -51,6 +50,7 @@ import {
   type SalvageNewPrices,
   type UnitMetadataLookup,
 } from '../salvage/salvageEngine';
+import { withoutRecovery } from '../salvage/unreadSalvageRecords';
 import { wreckFacts } from '../salvage/wreckDesigns';
 
 /**
@@ -257,17 +257,6 @@ function payExchangedSalvage(
       description: 'Share of the salvage, paid in cash by the employer',
     }),
   };
-}
-
-/**
- * The candidates without the wrecks' combat records. A record is large, and
- * only an award's is read (`salvageUnitEnrollment.ts`), so the campaign stores
- * it there and nowhere else. Older saves also hold it in the pool and report.
- */
-function withoutRecovery(
-  candidates: readonly ISalvageCandidate[],
-): readonly ISalvageCandidate[] {
-  return candidates.map(({ recovery: _record, ...candidate }) => candidate);
 }
 
 /** Turn an allocation into the persisted UI-facing report shape. */
