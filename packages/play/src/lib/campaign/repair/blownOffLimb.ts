@@ -7,6 +7,8 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 
+import { getArmForSideTorso } from '@/utils/gameplay/torsoLoss';
+
 const HEAD = 'head';
 
 /** What the ticket that puts it back on is called. */
@@ -50,13 +52,50 @@ export function withLimbsLeftBehind(delta: IUnitCombatDelta): IUnitCombatDelta {
   };
 }
 
+/** Whether the ticket puts a limb back on that was blown off. */
+export const reattachesLimb = ({
+  componentName,
+  location,
+}: IRepairTicket): boolean =>
+  location !== undefined && componentName === blownOffName(location);
+
+/**
+ * The destroyed side torso that has to be rebuilt before this ticket can put
+ * the arm back on or rebuild it, as in MekHQ e7adc2c6f (MekLocation.java:708-711,
+ * MissingMekLocation.java:227-235).
+ */
+export function torsoToRebuildFirst(
+  { destroyedLocations }: Pick<IUnitCombatState, 'destroyedLocations'>,
+  ticket: IRepairTicket,
+): string | undefined {
+  const { kind, location } = ticket;
+  return location &&
+    destroyedLocations.includes(location) &&
+    (kind === 'structure' || reattachesLimb(ticket))
+    ? destroyedLocations.find((place) => getArmForSideTorso(place) === location)
+    : undefined;
+}
+
+/**
+ * The locations still lost once this structure ticket is done. Work on the
+ * structure of a limb that lies beside the unit does not put it back on.
+ */
+export const lostAfterStructure = (
+  state: IUnitCombatState,
+  { location }: IRepairTicket,
+): readonly string[] =>
+  location && !blownOffLimbs(state).includes(location)
+    ? state.destroyedLocations.filter((place) => place !== location)
+    : state.destroyedLocations;
+
 /** The record with this ticket's limb back on; the same one for other work. */
 export function withLimbReattached(
   state: IUnitCombatState,
-  { componentName, location }: IRepairTicket,
+  ticket: IRepairTicket,
 ): IUnitCombatState {
+  const { location } = ticket;
   return location &&
-    componentName === blownOffName(location) &&
+    reattachesLimb(ticket) &&
     blownOffLimbs(state).includes(location)
     ? {
         ...state,

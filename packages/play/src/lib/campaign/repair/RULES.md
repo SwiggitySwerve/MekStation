@@ -79,6 +79,7 @@ An arm, leg or head taken off whole, by a critical roll of 12 or an arm with its
 - Whoever holds the field finds the limb, and what was mounted in it works again with it. Only what a hit broke before is repaired or replaced (`ResolveScenarioTracker.java:792-818`). The winner stands for whoever holds the field, as for wrecks.
 - Otherwise it is lost like a destroyed location: a new limb and new parts, also for a unit that got away.
 - Until then every battle starts without it.
+- An arm is put back on or rebuilt only once its side torso is ([`torsoToRebuildFirst`](blownOffLimb.ts); `MekLocation.java:708-711`, `MissingMekLocation.java:227-235`). Until then its order waits, and the Solo desk sells it only together with the torso.
 
 ## Battle wrecks
 
