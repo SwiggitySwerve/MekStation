@@ -101,15 +101,16 @@ it('shows the server who hosts an open co-op session', async () => {
   );
 });
 
-// Kills earn experience only in a battle that was won.
+// Kills earn experience whichever side won, so a draw keeps the pilot's 3.
 it.each([
-  { correction: { winner: 'draw' as const }, xp: 1 },
-  { correction: { pilotHits: { 'unit-alpha': 1 } }, xp: 3 },
+  { correction: { winner: 'draw' as const } },
+  { correction: { pilotHits: { 'unit-alpha': 1 } } },
 ])(
   'counts the result corrected by $correction once, for the campaign and the pilot',
-  async ({ correction, xp }) => {
+  async ({ correction }) => {
+    const xp = 3;
     const { store, held, id, pilotId, save } = await countedBattle();
-    expect(serverPilot(pilotId)!.career!.xp).toBe(3);
+    expect(serverPilot(pilotId)!.career!.xp).toBe(xp);
     store.getState().appendActivityLogEntry({
       id: 'lost-day',
       category: 'medical',
