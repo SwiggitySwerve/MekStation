@@ -1,11 +1,11 @@
 /**
  * Ten co-op missions of one campaign, one after another, through the screens:
- * the host is game master in Command HQ, the guest fights, the host concedes.
- * Along the way both browsers reload, the guest closes the page and comes
- * back, a launch is cut short, one campaign day passes, the game master
- * corrects the funds while a battle runs and the server is
- * killed three times: between missions, in mid-battle and as a concession
- * commits, before the battle is counted.
+ * the host is game master in Command HQ, two guests fight, the host concedes.
+ * Along the way the browsers reload, one guest drops out of a battle and the
+ * other commands for them until they come back, a launch is cut short, one
+ * campaign day passes, the game master corrects the funds and the date while a
+ * battle runs, and the server is killed three times: between missions, in
+ * mid-battle and as a concession commits, before the battle is counted.
  *
  * E2E-38: the finished battle reaches the campaign many times over (several
  * reads at once after the last kill, the browsers' own reads, every battle
@@ -13,10 +13,12 @@
  * E2E-54: after every mission the seats, forces, unit owners, journal chain,
  * receipts and the contract's count are read from the screens and, read-only,
  * from the run's own databases.
+ * E2E-52: so are both guests' places and the campaign's revision in the next
+ * mission.
  *
  * Needs scripts/e2e/relaunching-server.mjs and Linux (/proc) for the kills.
  *
- * @tags @restart-pack @coop @E2E-38 @E2E-54
+ * @tags @restart-pack @coop @E2E-38 @E2E-52 @E2E-54
  */
 
 import {
@@ -45,7 +47,7 @@ import {
   killAndRelaunchServer,
   readServerStartMs,
 } from './helpers/serverRestartEvidence';
-import { declineActivation } from './helpers/sharedBattle';
+import { battleAdvance, declineActivation } from './helpers/sharedBattle';
 
 interface ICampaignRecord {
   readonly body: {
@@ -53,6 +55,7 @@ interface ICampaignRecord {
     readonly gmInterventionEvents?: readonly {
       readonly publicSummary: string;
     }[];
+    readonly timeCascadeEvents?: readonly unknown[];
     readonly coopSession: { readonly matchId: string };
     readonly processedBattleIds?: readonly string[];
     readonly forces: readonly (readonly [
@@ -162,13 +165,25 @@ function openMatchId(sessionId: string): string {
   return open[0].match_id;
 }
 
-const gameEndings = (matchId: string): number =>
-  readRows<{ n: number }>(
+/** What the match's log holds of one type of event, oldest first. */
+const matchEvents = (
+  matchId: string,
+  type: string,
+): { readonly payload: Readonly<Record<string, unknown>> }[] =>
+  readRows<{ event_json: string }>(
     'multiplayer-matches.db',
-    `SELECT COUNT(*) AS n FROM mp_match_events
-     WHERE match_id = ? AND json_extract(event_json, '$.type') = 'game_ended'`,
+    `SELECT event_json FROM mp_match_events
+     WHERE match_id = ? AND json_extract(event_json, '$.type') = ?
+     ORDER BY sequence`,
     matchId,
-  )[0].n;
+    type,
+  ).map(
+    ({ event_json }) =>
+      JSON.parse(event_json) as { payload: Record<string, unknown> },
+  );
+
+const gameEndings = (matchId: string): number =>
+  matchEvents(matchId, 'game_ended').length;
 
 async function readCampaign(
   request: APIRequestContext,
@@ -189,7 +204,7 @@ async function readStanding(request: APIRequestContext, campaignId: string) {
       'mekstation.db',
       `SELECT participant_id, seat, session_id, revoked_at
        FROM campaign_session_participant
-       WHERE campaign_id = ? ORDER BY seat`,
+       WHERE campaign_id = ? ORDER BY bound_at`,
       campaignId,
     ),
     forces: body.forces.map(([id, force]) => ({
@@ -230,7 +245,7 @@ async function rejoinBattle(page: Page): Promise<void> {
   await expect(live).toBeVisible({ timeout: 30_000 });
 }
 
-test('ten co-op missions in a row survive reloads and server kills, each counted once @E2E-38 @E2E-54', async ({
+test('ten co-op missions in a row survive reloads and server kills, each counted once @E2E-38 @E2E-52 @E2E-54', async ({
   browser,
   request,
 }) => {
@@ -238,7 +253,9 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
   const hostContext: BrowserContext = await browser.newContext();
   const guestContext: BrowserContext = await browser.newContext();
   const host = await hostContext.newPage();
-  let guest = await guestContext.newPage();
+  const allyContext: BrowserContext = await browser.newContext();
+  const guest = await guestContext.newPage();
+  let ally = await allyContext.newPage();
   const hostFrames = { sent: [] as string[], received: [] as string[] };
   const guestFrames = { sent: [] as string[], received: [] as string[] };
   recordFrames(host, hostFrames);
@@ -250,6 +267,7 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       guest,
       request,
       'Ten Missions',
+      ally,
     );
     const { campaignId, launchPath, missionsPath, roomCode } = campaign;
     const sessionId = (await readCampaign(request, campaignId)).body.coopSession
@@ -262,49 +280,57 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
     }, sessionId);
     const asHost = { headers: { Authorization: `Bearer ${token}` } };
     const standing = await readStanding(request, campaignId);
-    expect(standing.seats.map(({ seat }) => seat)).toEqual(['gm', 'player']);
-    const [gm, player] = standing.seats.map((seat) => seat.participant_id);
-    const second = standing.forces.find(({ name }) => name === 'Second Lance')!;
-    expect(second.unitIds).toHaveLength(1);
-    const guestUnit = standing.units.find(
-      ({ unitId }) => unitId === second.unitIds[0],
-    )!;
+    expect(standing.seats.map(({ seat }) => seat)).toEqual([
+      'gm',
+      'player',
+      'player',
+    ]);
+    const [gm, ...players] = standing.seats.map((seat) => seat.participant_id);
+    // The guest fights with the second force, the ally with the third.
+    const fielded = ['Second Lance', 'Third Lance'].map((name, index) => {
+      const { unitIds } = standing.forces.find((force) => force.name === name)!;
+      expect(unitIds).toHaveLength(1);
+      const unit = standing.units.find(({ unitId }) => unitId === unitIds[0])!;
+      return { ...unit, ownerPlayerId: players[index] };
+    });
 
     const counted: string[] = [];
     let head = journal(campaignId);
     let acceptedRevision = 0;
 
-    /** Both players pick, the host launches; returns the new match's id. */
+    /** Everybody picks, the host launches; returns the new match's id. */
     const launch = async (): Promise<string> => {
-      await pickForces(host, guest, launchPath);
+      await pickForces(host, guest, launchPath, ally);
       await launchAndWatch(host);
       return openMatchId(sessionId);
     };
 
-    /** The guest goes to the Missions page and plays to their first move. */
-    const fight = async (): Promise<void> => {
-      await guest.goto(missionsPath);
-      await takeFirstTurn(guest);
+    /** Both guests open the battle; returns them in the order they move. */
+    const fight = async (): Promise<readonly Page[]> => {
+      await Promise.all([guest, ally].map((page) => page.goto(missionsPath)));
+      return takeFirstTurn(guest, ally);
     };
 
     /** Everything that must hold once the battle `matchId` is over. */
     const expectCounted = async (matchId: string): Promise<void> => {
       counted.push(matchId);
       const total = counted.length;
-      for (const page of [host, guest]) {
-        await page.goto(missionsPath);
-        await expect(
-          page.getByText(`0 / ${total}`, { exact: true }),
-        ).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByTestId(/^coop-battle-/)).toHaveCount(0);
-      }
+      await Promise.all(
+        [host, guest, ally].map(async (page) => {
+          await page.goto(missionsPath);
+          await expect(
+            page.getByText(`0 / ${total}`, { exact: true }),
+          ).toBeVisible({ timeout: 30_000 });
+          await expect(page.getByTestId(/^coop-battle-/)).toHaveCount(0);
+        }),
+      );
       const { body } = await readCampaign(request, campaignId);
       expect(body.processedBattleIds).toEqual(counted);
       expect(receipts(campaignId)).toEqual(counted);
-      // Only the guest's pilot fought, once in every mission.
+      // Only the two guests' pilots fought, once in every mission.
       for (const pilot of body.rosterProjection.pilots)
         expect(pilot.campaignMissions).toBe(
-          pilot.pilotId === guestUnit.pilotId ? total : 0,
+          fielded.some(({ pilotId }) => pilotId === pilot.pilotId) ? total : 0,
         );
       expect(await readStanding(request, campaignId)).toEqual(standing);
 
@@ -315,15 +341,16 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       expect(gameEndings(matchId)).toBe(1);
       const meta = JSON.parse(matches[total - 1].meta_json) as IMatchMeta;
       expect(meta.hostPlayerId).toBe(gm);
-      expect(meta.coopMission.deployingPlayerIds).toEqual([player]);
+      expect([...meta.coopMission.deployingPlayerIds].sort()).toEqual(
+        [...players].sort(),
+      );
       expect(
         meta.unitBootstrap.filter((unit) => unit.side === 'player'),
-      ).toEqual([
-        expect.objectContaining({
-          unitId: guestUnit.unitId,
-          ownerPlayerId: player,
-        }),
-      ]);
+      ).toHaveLength(fielded.length);
+      for (const { unitId, ownerPlayerId } of fielded)
+        expect(meta.unitBootstrap).toContainEqual(
+          expect.objectContaining({ unitId, ownerPlayerId, side: 'player' }),
+        );
       expect(meta.coopMission.acceptedHead.branchId).toBe('root');
       expect(meta.coopMission.acceptedHead.revision).toBeGreaterThan(
         acceptedRevision,
@@ -343,49 +370,87 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       head = events;
     };
 
-    /** The host concedes, the guest sees it, and it counts. */
+    /**
+     * The host concedes, both guests see it, and it counts. The server refuses
+     * it when the computer moved in the same moment, so the host tries again.
+     */
     const concedeAndCount = async (matchId: string): Promise<void> => {
-      await concede(host);
-      await expect(guest.getByText('Opponent wins')).toBeVisible();
+      await expect(async () => {
+        if (gameEndings(matchId) === 0) await concede(host, 2_000);
+        await expect
+          .poll(() => gameEndings(matchId), { timeout: 3_000 })
+          .toBe(1);
+      }).toPass({ timeout: 30_000 });
+      for (const page of [guest, ally])
+        await expect(page.getByText('Opponent wins')).toBeVisible();
       await expectCounted(matchId);
+    };
+
+    /**
+     * The player whose turn it is lets the unit stay put or hold its fire, and
+     * the server takes the order. A page a moment behind the server has its
+     * click refused, so it is given again until the order is in the log.
+     */
+    const pass = async (
+      matchId: string,
+      page: Page,
+      lock: 'movement_locked' | 'attack_locked' = 'movement_locked',
+    ): Promise<void> => {
+      const locks = () =>
+        matchEvents(matchId, lock).filter(({ payload }) =>
+          fielded.some(({ unitId }) => unitId === payload.unitId),
+        ).length;
+      const before = locks();
+      await expect(async () => {
+        if (locks() === before)
+          await declineActivation(page).click({ timeout: 2_000 });
+        expect(locks()).toBe(before + 1);
+      }).toPass({ timeout: 20_000 });
     };
 
     await test.step('mission 1: from launch to count', async () => {
       const matchId = await launch();
       await fight();
-      await expectOnlyHostCanConcede(guest);
+      for (const page of [guest, ally]) await expectOnlyHostCanConcede(page);
       await concedeAndCount(matchId);
     });
 
-    await test.step('mission 2: the guest reloads in mid-battle', async () => {
+    await test.step('mission 2: a guest reloads in mid-battle', async () => {
       const matchId = await launch();
-      await fight();
-      await guest.reload();
-      await expect(guest.getByText('Plot or stay')).toBeVisible();
+      const [mover] = await fight();
+      await mover.reload();
+      await expect(mover.getByText('Plot or stay')).toBeVisible();
       await concedeAndCount(matchId);
     });
 
-    await test.step('mission 3: both browsers reload between missions', async () => {
-      for (const page of [host, guest]) {
-        await page.goto(missionsPath);
-        await page.reload();
-      }
+    await test.step('mission 3: every browser reloads between missions', async () => {
+      await Promise.all(
+        [host, guest, ally].map(async (page) => {
+          await page.goto(missionsPath);
+          await page.reload();
+        }),
+      );
       const matchId = await launch();
       await fight();
       await concedeAndCount(matchId);
     });
 
-    await test.step('mission 4: the guest closes the page and returns', async () => {
+    await test.step('mission 4: the host reloads in mid-battle', async () => {
       const matchId = await launch();
-      await fight();
-      await guest.close();
-      guest = await guestContext.newPage();
-      recordFrames(guest, guestFrames);
-      // A new tab holds no sign-in: the way back is the room code.
-      await joinSession(guest, roomCode);
-      await guest.goto(missionsPath);
-      await guest.getByRole('link', { name: 'Open Battle' }).click();
-      await expect(guest.getByText('Plot or stay')).toBeVisible();
+      const [mover] = await fight();
+      await host.reload();
+      await expect(
+        host.getByText('You are watching this battle as game master', {
+          exact: false,
+        }),
+      ).toBeVisible();
+      // The reloaded page shows Concede enabled for a moment before a pause
+      // reaches it, so the proof is a guest order that the server takes.
+      await expect(
+        guest.getByText('Match Paused'),
+        'the game master is back on the battle page, so the battle runs on',
+      ).toHaveCount(0, { timeout: 30_000 });
+      await pass(matchId, mover);
       await concedeAndCount(matchId);
     });
 
@@ -398,19 +463,17 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
 
     await test.step('mission 6: the server is killed in mid-battle', async () => {
       const matchId = await launch();
-      await fight();
+      const order = await fight();
       await killAndRelaunchServer(request);
-      for (const page of [guest, host]) await rejoinBattle(page);
-      // The same move is still the guest's, and an order is taken.
-      await expect(guest.getByText('Plot or stay')).toBeVisible();
-      await declineActivation(guest).click();
-      await expect(guest.getByText('Plot or stay')).toBeHidden();
+      await Promise.all([guest, ally, host].map(rejoinBattle));
+      // The same move is still the same guest's, and orders are taken.
+      for (const page of order) await pass(matchId, page);
       expect(openMatchId(sessionId)).toBe(matchId);
       await concedeAndCount(matchId);
     });
 
     await test.step('mission 7: the launch is cut short and resumed', async () => {
-      await pickForces(host, guest, launchPath);
+      await pickForces(host, guest, launchPath, ally);
       await cutLaunchShort(host, guest, missionsPath);
       await launchAndWatch(host);
       const matchId = openMatchId(sessionId);
@@ -418,9 +481,9 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       await concedeAndCount(matchId);
     });
 
-    await test.step('one campaign day passes on both screens', async () => {
+    await test.step('one campaign day passes on every screen', async () => {
       await Promise.all(
-        [host, guest].map((page) =>
+        [host, guest, ally].map((page) =>
           page.goto(`/gameplay/campaigns/${campaignId}`),
         ),
       );
@@ -429,7 +492,7 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       const next = new Date(before);
       next.setUTCDate(next.getUTCDate() + 1);
       const day = next.toISOString().slice(0, 10);
-      for (const page of [host, guest])
+      for (const page of [host, guest, ally])
         await expect(date(page)).toHaveAttribute(
           'datetime',
           before.slice(0, 10),
@@ -437,7 +500,7 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       hostFrames.sent.length = 0;
       guestFrames.received.length = 0;
       await host.getByTestId('advance-day-btn').click();
-      for (const page of [host, guest])
+      for (const page of [host, guest, ally])
         await expect(date(page)).toHaveAttribute('datetime', day);
       await expect
         .poll(
@@ -460,9 +523,9 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       ).toHaveLength(1);
     });
 
-    await test.step('mission 8: the funds are corrected in mid-battle', async () => {
+    await test.step('mission 8: the funds and the date are corrected in mid-battle', async () => {
       const matchId = await launch();
-      await fight();
+      const order = await fight();
       const corrections = async () =>
         (await readCampaign(request, campaignId)).body.gmInterventionEvents ??
         [];
@@ -481,23 +544,39 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       await expect.poll(async () => (await corrections()).length).toBe(1);
       const [{ publicSummary }] = await corrections();
       expect(publicSummary).toContain('1,234');
+      const before = (await readCampaign(request, campaignId)).body.currentDate;
+      await host.getByTestId('gm-ledger-correction-type').selectOption('time');
+      await host.getByTestId('gm-ledger-days').fill('1');
+      await host.getByTestId('gm-ledger-reason').fill('Lost a day');
+      await host.getByTestId('gm-ledger-preview-btn').click();
+      await host.getByTestId('gm-ledger-approve-btn').click();
+      const day = new Date(before);
+      day.setUTCDate(day.getUTCDate() + 1);
+      await expect
+        .poll(async () => {
+          const { body } = await readCampaign(request, campaignId);
+          return [body.currentDate, body.timeCascadeEvents?.length];
+        })
+        .toEqual([day.toISOString(), 1]);
+      // The day has its own costs, so the balance is read after it.
       const funds = /[\d,]+(?= C-bills)/.exec(
         await host.getByTestId('gm-ledger-balance').innerText(),
       )?.[0];
       expect(funds).toBeTruthy();
-      // The guest's battle goes on meanwhile.
+      // The guests' battle goes on meanwhile.
       await expect(guest.getByText('Match Paused')).toHaveCount(0);
-      await declineActivation(guest).click();
-      await expect(guest.getByText('Plot or stay')).toBeHidden();
+      for (const page of order) await pass(matchId, page);
       await host.goto(missionsPath);
       await host.getByRole('link', { name: 'Open Battle' }).click();
       await concedeAndCount(matchId);
-      for (const page of [host, guest]) {
-        await page.goto(`/gameplay/campaigns/${campaignId}/finances`);
-        await expect(page.getByTestId('finances-balance')).toContainText(
-          funds!,
-        );
-      }
+      await Promise.all(
+        [host, guest, ally].map(async (page) => {
+          await page.goto(`/gameplay/campaigns/${campaignId}/finances`);
+          await expect(page.getByTestId('finances-balance')).toContainText(
+            funds!,
+          );
+        }),
+      );
     });
 
     await test.step('mission 9: the server dies before the battle is counted', async () => {
@@ -518,8 +597,8 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
         ].map((path) => request.get(path, asHost)),
       );
       expect(reads.map((read) => read.status())).toEqual([200, 200, 200, 200]);
-      // Both battle pages are shown the end; the host's page records it too.
-      for (const page of [guest, host]) {
+      // Every battle page is shown the end; the host's page records it too.
+      for (const page of [guest, ally, host]) {
         const retry = page.getByRole('button', { name: 'Try again' });
         const over = page.getByText(
           /This hosted mission has finished|Opponent wins/,
@@ -531,24 +610,51 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       await expectCounted(matchId);
     });
 
-    // Last of the ten, so that a fault here does not hide the others.
-    await test.step('mission 10: the host reloads in mid-battle', async () => {
+    // Last: a fault here hides no other mission, and it fights on, so a wounded
+    // MechWarrior might not deploy again.
+    await test.step('mission 10: the ally drops, the guest commands for them, the ally returns', async () => {
       const matchId = await launch();
-      await fight();
-      await host.reload();
+      const order = await fight();
+      const allyUnit = fielded[1].unitId;
+      const commanders = () =>
+        matchEvents(matchId, 'unit_control_changed').map(({ payload }) => [
+          payload.unitId,
+          payload.controllerPlayerId,
+          payload.reason,
+        ]);
+      await ally.close();
+      await expect(guest.getByText('Match Paused')).toBeVisible();
+      // The match waits a minute for the ally.
+      await expect(guest.getByText('Match Paused')).toHaveCount(0, {
+        timeout: 75_000,
+      });
+      const takenOver = [allyUnit, players[0], 'owner-disconnected'];
+      expect(commanders()).toEqual([takenOver]);
+      await pass(matchId, guest);
+      ally = await allyContext.newPage();
+      // A new tab holds no sign-in: the way back is the room code.
+      await joinSession(ally, roomCode);
+      await ally.goto(missionsPath);
+      await ally.getByRole('link', { name: 'Open Battle' }).click();
       await expect(
-        host.getByText('You are watching this battle as game master', {
-          exact: false,
-        }),
+        ally.getByText('Tactical match is up to date.'),
       ).toBeVisible();
-      // The reloaded page shows Concede enabled for a moment before a pause
-      // reaches it, so the proof is a guest order that the server takes.
-      await expect(
-        guest.getByText('Match Paused'),
-        'the game master is back on the battle page, so the battle runs on',
-      ).toHaveCount(0, { timeout: 30_000 });
-      await declineActivation(guest).click();
-      await expect(guest.getByText('Plot or stay')).toBeHidden();
+      await pass(matchId, guest);
+      // The unit is its owner's again from the next phase on.
+      await battleAdvance(guest).click();
+      await expect
+        .poll(commanders)
+        .toEqual([takenOver, [allyUnit, players[1], 'owner-returned']]);
+      // Where the computer closed in, an early melee comes before the weapons.
+      const phase = () =>
+        matchEvents(matchId, 'phase_changed').at(-1)?.payload.toPhase;
+      await expect(async () => {
+        if (phase() === 'physical_attack')
+          await battleAdvance(guest).click({ timeout: 2_000 });
+        expect(phase()).toBe('weapon_attack');
+      }).toPass({ timeout: 20_000 });
+      for (const page of order)
+        await pass(matchId, page === guest ? guest : ally, 'attack_locked');
       await concedeAndCount(matchId);
     });
 
@@ -594,6 +700,8 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
       ).toHaveLength(1);
     });
   } finally {
-    await Promise.all([hostContext.close(), guestContext.close()]);
+    await Promise.all(
+      [hostContext, guestContext, allyContext].map((each) => each.close()),
+    );
   }
 });
