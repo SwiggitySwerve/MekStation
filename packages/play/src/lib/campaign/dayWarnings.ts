@@ -138,6 +138,31 @@ export const battlesLostUnseen = (
 ): readonly IDayWarning[] =>
   battleWarnings(campaign, 1, queuedOutcomes, askedAbout);
 
+/**
+ * Whether `after` waits for an answer of the player that `before` did not: to
+ * a battle, a ransom offer or a prisoner matter.
+ */
+export function opensMatter(before: ICampaign, after: ICampaign): boolean {
+  const known = openBattleIds(before, []);
+  const isNew = (now?: string, then?: string): boolean =>
+    now !== undefined && now !== then;
+  return (
+    [...openBattleIds(after, [])].some((id) => !known.has(id)) ||
+    isNew(
+      after.prisonerRansomOffer?.offeredOn,
+      before.prisonerRansomOffer?.offeredOn,
+    ) ||
+    isNew(
+      after.capturedRansomOffer?.offeredOn,
+      before.capturedRansomOffer?.offeredOn,
+    ) ||
+    isNew(
+      after.prisonerCustody?.decision?.openedOn,
+      before.prisonerCustody?.decision?.openedOn,
+    )
+  );
+}
+
 /** The bills of the coming days, from the processors that will charge them. */
 function moneyWarnings(
   campaign: ICampaign,
