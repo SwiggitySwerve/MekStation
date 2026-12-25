@@ -13,6 +13,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { createUnitFellEvent } from '@/utils/gameplay/gameEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -370,6 +371,34 @@ describe('the computer against infantry in a building', () => {
     battle.load(Array.from({ length: 60 }, () => 6));
     battle.session.advancePhase();
     expect(taken(battle).length).toBeGreaterThan(0);
+    expectReplay(battle);
+  });
+
+  // PhysicalCalculator.java:319-322.
+  it('kicks a building next door for the platoon in it, and fires as well', () => {
+    const battle = catalogBattle(ATLAS, 1, PLATOON);
+    build(battle, [at(battle, 'target').position], 1, 90);
+    battle.session.runAITurn(GameSide.Player);
+    const orders = payloads<{ weaponAttacks: { weaponId: string }[] }>(
+      battle,
+      GameEventType.HexAttackDeclared,
+    );
+    expect(orders).toHaveLength(1);
+    const ids = orders[0].weaponAttacks.map(({ weaponId }) => weaponId);
+    expect(ids.filter(isStrikeId)).toEqual([
+      expect.stringMatching(/^strike:kick:/),
+    ]);
+    expect(ids.length).toBeGreaterThan(1);
+    battle.load(Array.from({ length: 200 }, () => 3));
+    battle.session.advancePhase();
+    battle.session.advancePhase();
+    expect(
+      payloads<{ weaponId: string }>(
+        battle,
+        GameEventType.HexAttackResolved,
+      ).filter(({ weaponId }) => isStrikeId(weaponId)),
+    ).toHaveLength(1);
+    expect(declared(battle, GameEventType.PhysicalAttackDeclared)).toEqual([]);
     expectReplay(battle);
   });
 

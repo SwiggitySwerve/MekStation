@@ -50,8 +50,14 @@ With Starting Fires a hex can also be lit: [hexFire.RULES.md](hexFire.RULES.md).
 What the building does for the units inside it, and to them:
 [buildingOccupants.RULES.md](buildingOccupants.RULES.md).
 
-Limits. No charge or death from above at a building; the computer strikes
-none. No magma clearing, building armour or
+- No charge or death from above at a building: MegaMek refuses every target that
+  is not a unit (`ChargeAttackAction.java:127`, `DfaAttackAction.java:241`).
+- The computer strikes a building next door for the infantry in it, with its
+  shots at that building or alone (`PhysicalCalculator.java:319-322`,
+  `aiShelterFire.ts`).
+
+Limits. The computer strikes no building while an enemy stands next door in the
+open, where MegaMek takes the blow that does more. No magma clearing, building armour or
 damage scaling, or fuel tanks. Ice breaks under shots, and under a unit that
 moves or lands on it (`gameSessionIceStep.ts`), but not from a blast. Hot guns
 melt it: [hexFire.RULES.md](hexFire.RULES.md). Ultra heavy woods do not exist here, but
