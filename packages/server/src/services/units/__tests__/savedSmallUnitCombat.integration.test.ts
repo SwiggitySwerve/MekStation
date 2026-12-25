@@ -10,14 +10,13 @@ import { join } from 'node:path';
 import type { IAdaptedUnit } from '@/engine/types';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import {
-  quickGameTonnage,
-  resolveQuickGameDefinitionBV,
-} from '@/lib/battle-session/quickGameBV';
+import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
+import { quickGameTonnage } from '@/lib/battle-session/quickGameTonnage';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { readSavedDesignEligibility } from '@/services/units/savedDesignEligibility';
 import { listServerCustomCombatRefs } from '@/services/units/serverCustomCombatDefinition';
+import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import { mapFamilyState } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitContract } from '@/types/contracts';
 import {
@@ -53,17 +52,25 @@ beforeAll(async () => {
 
 const restart = useRestartableLibrary('saved-small-units-');
 
-type SmallFamily = 'infantry' | 'battlearmor';
+type SmallFamily = 'infantry' | 'battlearmor' | 'protomechs';
 
 /** Save the editor's copy of a catalog unit and return its combat ref. */
 function saveEditorCopy(family: SmallFamily, id: string): string {
   const source = catalog(formatUnitReference(id, family));
-  const loaded = mapFamilyState(family, UnitContract.parse(source), {
-    source: 'canonical',
-    id,
-    family,
-  });
-  if (loaded.store !== 'infantry' && loaded.store !== 'battlearmor')
+  const loaded = mapFamilyState(
+    UNIT_DEFINITION_FAMILIES[family].store,
+    UnitContract.parse(source),
+    {
+      source: 'canonical',
+      id,
+      family,
+    },
+  );
+  if (
+    loaded.store !== 'infantry' &&
+    loaded.store !== 'battlearmor' &&
+    loaded.store !== 'protomech'
+  )
     throw new Error('Wrong fixture family');
   const { chassis, model } = source as unknown as Record<string, string>;
   return saveToLibrary(
@@ -94,6 +101,9 @@ it.each([
   ['infantry', 'clan-jump-point-er-laser-advanced'],
   ['battlearmor', 'buraq-fast-battle-armor-supportsqd5'],
   ['battlearmor', 'achileus-light-battle-armor-[david]sqd4'],
+  ['protomechs', 'procyon-quad'],
+  ['protomechs', 'gorgon-6'],
+  ['protomechs', 'svartalfa'],
 ] as const)(
   'fights a saved %s unit as its catalog original (%s)',
   async (family, id) => {
@@ -104,7 +114,7 @@ it.each([
     expect(listServerCustomCombatRefs()).toEqual([ref]);
     expect(readSavedDesignEligibility(libraryId)).toMatchObject({
       combat: { eligible: true },
-      solo: { eligible: true },
+      solo: { eligible: family !== 'protomechs' },
     });
 
     const source = catalog(formatUnitReference(id, family));
@@ -115,13 +125,16 @@ it.each([
     expect(resolveQuickGameDefinitionBV(saved.customUnitDefinition)).toBe(
       resolveQuickGameDefinitionBV(source),
     );
-    expect(quickGameTonnage(ref, saved.customUnitDefinition?.tonnage)).toBe(0);
+    expect(quickGameTonnage(ref, saved.customUnitDefinition?.tonnage)).toBe(
+      family === 'protomechs' ? source.tonnage : 0,
+    );
   },
 );
 
 it.each([
   ['infantry', 'clan-jump-point-er-laser-advanced'],
   ['battlearmor', 'buraq-fast-battle-armor-supportsqd5'],
+  ['protomechs', 'procyon-quad'],
 ] as const)(
   'plays a turn with a saved %s unit and replays it',
   async (family, id) => {

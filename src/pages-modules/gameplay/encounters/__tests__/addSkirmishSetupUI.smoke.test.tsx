@@ -274,12 +274,13 @@ describe('authored scenario rules editor smoke test', () => {
     });
   });
 
-  it('offers only the conditions a battle judges', () => {
-    render(
+  it('offers the custom objective and asks for its description', () => {
+    const onChange = jest.fn();
+    const { rerender } = render(
       <ScenarioRulesEditor
         victoryConditions={victoryConditions}
         optionalRules={[]}
-        onChange={jest.fn()}
+        onChange={onChange}
       />,
     );
     const offered = within(
@@ -289,8 +290,35 @@ describe('authored scenario rules editor smoke test', () => {
       'Destroy All Enemies',
       'Cripple Enemy Force',
       'Force Enemy Retreat',
+      'Base Assault',
+      'Base Defense',
+      'Breakthrough',
+      'Control Points',
+      'Custom Objective',
     ]);
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
+
+    rerender(
+      <ScenarioRulesEditor
+        victoryConditions={[{ type: VictoryConditionType.Custom }]}
+        optionalRules={[]}
+        onChange={onChange}
+      />,
+    );
+    const description = screen.getByTestId('custom-objective-input');
+    expect(description).toBeRequired();
+    expect(description).toHaveAccessibleDescription(
+      /Describe the custom objective/,
+    );
+    fireEvent.change(description, { target: { value: 'Take the tower' } });
+    expect(onChange).toHaveBeenLastCalledWith({
+      victoryConditions: [
+        {
+          type: VictoryConditionType.Custom,
+          description: 'Take the tower',
+        },
+      ],
+    });
   });
 
   it.each([
@@ -313,7 +341,7 @@ describe('authored scenario rules editor smoke test', () => {
         label,
       );
       expect(screen.getByRole('note')).toHaveTextContent(
-        'The last side standing wins',
+        'People decide when it is met',
       );
       fireEvent.change(screen.getByTestId('turn-limit-input'), {
         target: { value: '12' },

@@ -523,32 +523,42 @@ describe('a battle saved before battles were recorded in the journal', () => {
     return opening;
   }
 
-  it('opens, takes orders and opens again, without a partial journal', async () => {
-    const opening = await savedWithoutJournal();
-    coldReopen();
-    const first = await recoverActiveMatches(store);
-    expect(first.blocked).toEqual([]);
-    expect(first.hosts.get(MATCH_ID)?.isJournalAuthorityEnabled()).toBe(false);
+  it.each([
+    ['a player', undefined],
+    // The computer always commits as a journal command.
+    ['the computer', true],
+  ] as const)(
+    'opens, takes an order of %s and opens again, without a partial journal',
+    async (_, journalAuthorityCommand) => {
+      const opening = await savedWithoutJournal();
+      coldReopen();
+      const first = await recoverActiveMatches(store);
+      expect(first.blocked).toEqual([]);
+      expect(first.hosts.get(MATCH_ID)?.isJournalAuthorityEnabled()).toBe(
+        false,
+      );
 
-    const next = tailEvent(opening.length);
-    const committed = await store.appendCommandBatch!(MATCH_ID, {
-      commandId: 'old-battle-order',
-      actorId: 'p1',
-      expectedRevision: opening.length,
-      events: [next],
-    });
-    expect(committed.kind).toBe('committed');
-    // The journal would hold this order as the first of the battle.
-    expect(journalState()).toEqual({ head: null, rows: 0 });
+      const next = tailEvent(opening.length);
+      const committed = await store.appendCommandBatch!(MATCH_ID, {
+        commandId: 'old-battle-order',
+        actorId: 'p1',
+        expectedRevision: opening.length,
+        events: [next],
+        journalAuthorityCommand,
+      });
+      expect(committed.kind).toBe('committed');
+      // The journal would hold this order as the first of the battle.
+      expect(journalState()).toEqual({ head: null, rows: 0 });
 
-    coldReopen();
-    const second = await recoverActiveMatches(store);
-    expect(second.blocked).toEqual([]);
-    expect(second.hosts.get(MATCH_ID)?.getSessionForTests().events).toEqual([
-      ...opening,
-      next,
-    ]);
-  });
+      coldReopen();
+      const second = await recoverActiveMatches(store);
+      expect(second.blocked).toEqual([]);
+      expect(second.hosts.get(MATCH_ID)?.getSessionForTests().events).toEqual([
+        ...opening,
+        next,
+      ]);
+    },
+  );
 
   it('keeps a battle whose receipts describe another state in this version', async () => {
     _setCombatJournalAuthorityModeForTests('off');
@@ -562,6 +572,20 @@ describe('a battle saved before battles were recorded in the journal', () => {
     expect(recovered.hosts.get(MATCH_ID)?.getSessionForTests().events).toEqual(
       opening,
     );
+    expect(journalState()).toEqual({ head: null, rows: 0 });
+  });
+
+  it('refuses an order that would start the journal of an admitted battle midway', async () => {
+    const opening = await createAndSeed(false);
+    await expect(
+      store.appendCommandBatch!(MATCH_ID, {
+        commandId: 'admitted-battle-order',
+        actorId: 'p1',
+        expectedRevision: opening.length,
+        events: [tailEvent(opening.length)],
+        journalAuthorityCommand: true,
+      }),
+    ).rejects.toThrow('journal-mirror');
     expect(journalState()).toEqual({ head: null, rows: 0 });
   });
 

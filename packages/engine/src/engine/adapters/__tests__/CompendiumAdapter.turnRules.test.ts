@@ -8,10 +8,8 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { toMovementCapability } from '../../GameEngine.helpers';
-import { adaptUnitFromData } from '../CompendiumAdapter';
 import {
   catalogTurnUnit,
-  catalogUnit,
   NOT_CATALOG_UNITS,
   UNITS,
 } from './catalogTurnUnit.test-support';
@@ -21,12 +19,6 @@ function turnsAreFree(rel: string): boolean | undefined {
 }
 
 describe('adapted turnsAreFree', () => {
-  it('refuses unsupported full combat construction for a ProtoMech', () => {
-    expect(() =>
-      adaptUnitFromData(catalogUnit('protomechs/Basilisk 2.json')),
-    ).toThrow(/unsupported combat unit family/i);
-  });
-
   it('BattleArmor turn free', () => {
     expect(
       turnsAreFree('battlearmor/Achileus Light Battle Armor (WoB)(Sqd4).json'),

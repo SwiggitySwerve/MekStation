@@ -226,7 +226,7 @@ export function standUpCapabilityFromUnitData(
   const chassisIdentity = mekChassisIdentityFromUnitData(unitData);
   const standUpLegProfile =
     explicitStandUpLegProfile ??
-    (chassisIdentity === 'quad'
+    (chassisIdentity === 'quad' || chassisIdentity === 'quadvee'
       ? 'quad'
       : chassisIdentity === 'tripod'
         ? 'tripod'

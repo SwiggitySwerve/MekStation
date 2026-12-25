@@ -186,15 +186,24 @@ import {
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
 import { ServerMatchHostCapture } from './ServerMatchHostCapture';
-import { digestCommandPostState } from './ServerMatchHostDecision';
+import {
+  decideCommandBatch,
+  digestCommandPostState,
+} from './ServerMatchHostDecision';
 import {
   broadcastEvent as broadcastEventWithContext,
   broadcastUndeliveredEvent as broadcastUndeliveredEventWithContext,
   persistInitialEvents,
 } from './ServerMatchHostEvents';
 import { handleIntent as handleIntentWithContext } from './ServerMatchHostIntent';
-import { resumeCommittedCommand } from './ServerMatchHostJournalAuthority';
-import { handleLobbyIntent as handleLobbyIntentWithContext } from './ServerMatchHostLobbyIntents';
+import {
+  commitJournalAuthorityCommand,
+  resumeCommittedCommand,
+} from './ServerMatchHostJournalAuthority';
+import {
+  concedeSides,
+  handleLobbyIntent as handleLobbyIntentWithContext,
+} from './ServerMatchHostLobbyIntents';
 import { resumePendingPublications } from './ServerMatchHostPublication';
 import {
   readEffectiveRewindBranchId,
@@ -353,8 +362,6 @@ export class ServerMatchHost {
    */
   private pendingRewindRebuild: IRewindRebuildRequest | null = null;
   private readonly openingSaved: Promise<void>;
-  /** True for a host rebuilt from the store after a server restart. */
-  private readonly restarted: boolean;
 
   /**
    * Construct directly from an existing `InteractiveSession`. Used by
@@ -385,7 +392,6 @@ export class ServerMatchHost {
     } = {},
   ) {
     this.session = session;
-    this.restarted = options.recovered === true;
     this.campaignGmHost = bindCampaignGmHostProbe(store);
     this.deliveryCursors = new ViewerDeliveryCursors(
       bindViewerDeliveryPersist(matchId, store),
@@ -1083,6 +1089,45 @@ export class ServerMatchHost {
     return true;
   };
 
+  /** Commit a server-made end of the game like any other order. */
+  private async commitConcession(
+    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    sides: readonly GameSide[],
+    connectionKey?: string,
+  ): Promise<readonly IServerMessage[] | null> {
+    if (!this.journalAuthorityEnabled) return null;
+    const result = await commitJournalAuthorityCommand(
+      buildIntentContext(this.internals(false, connectionKey)),
+      envelope,
+      (deps) =>
+        decideCommandBatch(
+          this.session,
+          (scratch) => concedeSides(scratch, sides),
+          deps,
+        ),
+    );
+    return result.messages;
+  }
+
+  /**
+   * The reconnect time of a player ran out and nobody stands in: with two or
+   * more other sides left, theirs leaves and the battle goes on.
+   */
+  private leaveFreeForAll = (playerId: string): boolean => {
+    if (!this.unitControl.sideLeaving(playerId)) return false;
+    void this.queueCommand(async () => {
+      // Orders queued before this one may have thinned the field.
+      const side = this.unitControl.sideOf(playerId);
+      if (side) await this.unitControl.concede(side);
+      if (!this.maybeResume() && this.isPaused && !this.closed)
+        this.broadcastPauseState();
+      await this.driveOpponent();
+    }).catch((error) => {
+      logger.error('[ServerMatchHost] side removal failed', error);
+    });
+    return true;
+  };
+
   /** The host does not wait for the reconnect time of an awaited teammate. */
   private takeOverSeat = async (
     playerId: string,
@@ -1103,19 +1148,17 @@ export class ServerMatchHost {
   }
 
   /**
-   * Start the reconnect time of each absent commander who had been in this
-   * battle and has none running (see `unannouncedAbsentees`). A player who
-   * never opened the battle is waited for without one.
+   * Start the reconnect time of each absent commander who is due one and has
+   * none running (see `unannouncedAbsentees`). A rewind drops the delivery
+   * numbers, so after one everybody counts as having opened the battle.
    */
   private async startMissingReconnectTimes(): Promise<void> {
     for (const playerId of this.unitControl.unannouncedAbsentees(
-      this.restarted,
+      (id) =>
+        this.rewindReplayCeiling !== null ||
+        this.deliveryCursors.issued(id) > 0,
     ))
-      if (
-        !this.pendingPeers.isPending(playerId) &&
-        (this.rewindReplayCeiling !== null ||
-          this.deliveryCursors.issued(playerId) > 0)
-      )
+      if (!this.pendingPeers.isPending(playerId))
         await this.maybeMarkPlayerPending(playerId);
   }
 
@@ -1928,11 +1971,20 @@ export class ServerMatchHost {
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
       takeOverUnits: this.takeOverUnits,
+      leaveFreeForAll: this.leaveFreeForAll,
       takeOverSeat: this.takeOverSeat,
-      noteSeatReplaced: async (playerId) => {
-        this.unitControl.noteLost(playerId, () => true);
-        await this.unitControl.load();
-      },
+      noteSeatReplaced: this.unitControl.noteSeatReplaced,
+      commitConcession: (envelope, sides) =>
+        this.commitConcession(envelope, sides, connectionKey),
+      queueTimeout: (run) =>
+        void this.queueCommand(async () => {
+          if (this.closed) return;
+          await this.retryPendingRewindRebuild();
+          await this.retryPendingPublication();
+          await run();
+        }).catch((error) => {
+          logger.error('[ServerMatchHost] reconnect timeout failed', error);
+        }),
       unattendedSlots: this.unitControl.unattendedSlots(),
       isConnected: this.lifecycle.hasPlayer,
       installFreshCapture: () => this.installFreshCapture(),

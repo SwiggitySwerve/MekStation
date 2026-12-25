@@ -201,7 +201,7 @@ jest.mock('../PilotRepository', () => ({
   },
 }));
 
-import { getAllSPAs, getPurchasableSPAs, isOfferedSPA } from '@/lib/spa';
+import { getAllSPAs, isOfferedSPA } from '@/lib/spa';
 
 // Import AFTER mock so PilotService binds to it.
 import { PilotService, resetPilotService } from '../PilotService';
@@ -223,8 +223,9 @@ function makePilot(startingXp: number): IPilot {
 
 // Pull the cheapest purchasable SPA so XP arithmetic stays predictable.
 function getCheapPurchasable() {
-  return getPurchasableSPAs()
+  return getAllSPAs()
     .filter((s) => s.xpCost !== null && s.xpCost > 0 && !s.isOriginOnly)
+    .filter((s) => !s.isFlaw)
     .filter((s) => isOfferedSPA(s) && !s.requiresDesignation)
     .sort((a, b) => (a.xpCost ?? 0) - (b.xpCost ?? 0))[0];
 }

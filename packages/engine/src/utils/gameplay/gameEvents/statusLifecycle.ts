@@ -13,7 +13,11 @@ import { createEventBase } from './base';
 
 type PilotHitEdgeOptions = Pick<
   IPilotHitPayload,
-  'edgeReroll' | 'edgeSuperseded' | 'edgeTrigger' | 'edgePointsRemaining'
+  | 'knockedOutRoles'
+  | 'edgeReroll'
+  | 'edgeSuperseded'
+  | 'edgeTrigger'
+  | 'edgePointsRemaining'
 >;
 
 export interface ICreatePilotHitEventInput extends IGameplayEventContext {
@@ -88,6 +92,9 @@ export function createPilotHitEvent(
     source: eventInput.source,
     consciousnessCheckRequired: eventInput.consciousnessCheckRequired,
     consciousnessCheckPassed: eventInput.consciousnessCheckPassed,
+    ...(eventInput.edge?.knockedOutRoles?.length
+      ? { knockedOutRoles: eventInput.edge.knockedOutRoles }
+      : {}),
     ...(eventInput.edge?.edgeReroll !== undefined
       ? { edgeReroll: eventInput.edge.edgeReroll }
       : {}),
@@ -175,6 +182,7 @@ export function createPilotWakeUpRolledEvent(
     targetNumber: input.targetNumber,
     roll: input.roll,
     awake: input.awake,
+    ...(input.crewRole && { crewRole: input.crewRole }),
   };
   return {
     ...createEventBase(

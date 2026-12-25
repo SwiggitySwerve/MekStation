@@ -116,6 +116,10 @@ describe('scoped-perspective UI', () => {
     );
 
     expect(screen.getByTestId('gm-scope-audit')).toBeInTheDocument();
+    // Events are named in words, not by the type they are stored under.
+    expect(screen.getByTestId('gm-scope-audit-row-1')).toHaveTextContent(
+      'Funds Changed',
+    );
     expect(screen.getByTestId('gm-scope-audit-scope-1')).toHaveTextContent(
       'Whole Campaign',
     );

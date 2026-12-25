@@ -325,7 +325,8 @@ async function dispatchEnvelope({
         envelope.deliveryCursor,
         envelope.replayFidelityReaderMaxVersion,
         envelope.streamGeneration,
-        envelope.rulesFingerprint,
+        // A page from before builds named their rules has other ones.
+        envelope.rulesFingerprint ?? '',
       );
       finishJoin();
       logger.log(

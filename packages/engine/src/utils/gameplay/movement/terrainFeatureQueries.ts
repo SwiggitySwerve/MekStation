@@ -37,6 +37,26 @@ export function terrainPilotingModifier(
   }, 0);
 }
 
+/**
+ * The ground's modifier to a vehicle's driving roll: swamp costs a vehicle 2,
+ * and a hovercraft or WiGE (`floats`) takes nothing from ice or mud (MegaMek
+ * 48fcb2f64 Terrain.java:342-378).
+ */
+export function vehicleTerrainModifier(
+  terrainFeatures: readonly ITerrainFeature[],
+  floats: boolean,
+): number {
+  const felt = floats
+    ? terrainFeatures.filter(
+        ({ type }) => type !== TerrainType.Ice && type !== TerrainType.Mud,
+      )
+    : terrainFeatures;
+  return (
+    terrainPilotingModifier(felt) +
+    (hasTerrainFeature(terrainFeatures, TerrainType.Swamp) ? 1 : 0)
+  );
+}
+
 /** Terrain-feature queries shared by the movement and displacement PSR producers. */
 
 export function terrainAt(

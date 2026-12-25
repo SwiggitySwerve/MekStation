@@ -13,6 +13,7 @@ import { parseUnitReference } from '@/types/unit/UnitIndex';
 import {
   battleArmorSnapshot,
   infantrySnapshot,
+  protoMechSnapshot,
 } from './CustomCombatSnapshot.smallUnits';
 import { UnitContract } from './generated/unit.zod';
 
@@ -110,8 +111,8 @@ export const customCombatSnapshotSchema = mech
   .extend({
     unitType: z.literal('BattleMech'),
     // Each configuration fights as its catalog units do. A LAM also records
-    // its type (below). QuadVees are not accepted.
-    configuration: z.enum(['Biped', 'Quad', 'Tripod']),
+    // its type (below).
+    configuration: z.enum(['Biped', 'Quad', 'Tripod', 'QuadVee']),
     equipment: mech.shape.equipment.element.extend(recordedFacing).array(),
     // The generated engine enum is shared with vehicles; NONE and STEAM
     // (BLKFile.java:88,90) are vehicle-only and refused on a BattleMech.
@@ -245,6 +246,7 @@ const snapshotSchemas = [
   aerospaceSnapshot,
   infantrySnapshot,
   battleArmorSnapshot,
+  protoMechSnapshot,
 ] as const;
 export const recordedCustomCombatSnapshotSchema = z.union(snapshotSchemas);
 // Saved BattleMechs may carry boolean false for the optional RISC heat sink
@@ -288,6 +290,7 @@ const librarySchemas = [
   savedAerospace,
   infantrySnapshot,
   battleArmorSnapshot,
+  protoMechSnapshot,
 ];
 export type CustomCombatSnapshot = z.infer<
   typeof recordedCustomCombatSnapshotSchema

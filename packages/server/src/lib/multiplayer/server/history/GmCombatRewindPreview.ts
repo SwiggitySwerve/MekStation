@@ -72,6 +72,7 @@ import {
   readRewindBoundary,
   rewindBoundaryRefusal,
 } from './CombatRewindBoundary';
+import { splitsAnOrder } from './gmRewindPoints';
 
 /** The stream a match's authoritative history lives on. */
 export function matchStreamRef(matchId: string): IEventHistoryStreamRef {
@@ -214,6 +215,20 @@ export async function previewGmCombatRewind(
     return refuse(
       'rewind-target-below-branch-base',
       `Revision ${request.targetRevision} precedes branch '${branch.branchId}' base revision ${branch.baseRevision}`,
+    );
+  }
+  if (
+    splitsAnOrder(
+      deps.db,
+      deps.branches,
+      stream,
+      branch.branchId,
+      request.targetRevision,
+    )
+  ) {
+    return refuse(
+      'rewind-target-inside-order',
+      `Revision ${request.targetRevision} lies inside an order`,
     );
   }
 

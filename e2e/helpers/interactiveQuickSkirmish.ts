@@ -3,6 +3,7 @@
 import { expect, type Page } from '@playwright/test';
 
 import { makeAdvanceFixturePhase } from './advanceFixturePhase';
+import { fixQuickSkirmishOpponent } from './quickSkirmishOpponents';
 
 export async function startInteractiveQuickSkirmish(
   page: Page,
@@ -47,6 +48,7 @@ export async function startInteractiveQuickSkirmish(
   await expect(page.getByTestId('interactive-skirmish-btn')).toBeEnabled({
     timeout: 20_000,
   });
+  await fixQuickSkirmishOpponent(page, battleModifiers === 0);
   await beforeLaunch?.(page);
   await page.getByTestId('interactive-skirmish-btn').click();
 

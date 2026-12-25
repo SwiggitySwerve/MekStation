@@ -9,10 +9,7 @@ import type { IMedicalBayItem } from '@/types/campaign/CampaignInventory';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IInjury } from '@/types/campaign/Person';
 
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { itemAt } from '@/utils/indexed';
-
-import { advancedHealingDays, type BattleInjuryType } from './advancedMedical';
 
 /** Days one battle wound takes to heal with rest alone. */
 export const DAYS_PER_WOUND = 7;
@@ -31,7 +28,7 @@ export interface IHealedPatient {
 }
 
 /** The days until the last healable injury is gone, all healing at once. */
-function longestInjury(injuries: readonly IInjury[]): number {
+export function longestInjury(injuries: readonly IInjury[]): number {
   return Math.max(
     0,
     ...injuries.filter((one) => !one.permanent).map((one) => one.daysToHeal),
@@ -55,7 +52,9 @@ export function withInjuryDays(
 /**
  * Take `days` off the patient's injuries and off the recovery time. With
  * `atOnce` every injury loses the days, and the recovery time is that of the
- * longest one left; otherwise the injuries share the days in order. People
+ * longest one left; otherwise the injuries share the days in order, and the
+ * recovery time is never less than what they still need together (after a
+ * switch from a system that heals side by side). People
  * from older saves have wounds no injury stands for; their recovery time
  * counts on beside the injuries.
  */
@@ -81,33 +80,36 @@ export function healInjuries(
     patient.injuries?.some((one) => !one.permanent) &&
     patient.wounds <= patient.injuries.length;
   const rest = Math.max(0, patient.recoveryTime - days);
+  const together = injuries.reduce(
+    (sum, one) => sum + (one.permanent ? 0 : one.daysToHeal),
+    0,
+  );
   return {
     injuries,
-    recoveryTime: !atOnce
-      ? rest
-      : Math.max(longestInjury(injuries), isRecorded ? 0 : rest),
+    recoveryTime: Math.max(
+      atOnce ? longestInjury(injuries) : together,
+      atOnce && isRecorded ? 0 : rest,
+    ),
     wounds: Math.max(0, patient.wounds - healed.length),
     healed,
   };
 }
 
-const BATTLE_INJURIES: readonly (readonly [
-  type: BattleInjuryType,
-  location: string,
-])[] = [
-  ['Concussion', 'Head'],
-  ['Broken Collarbone', 'Chest'],
-  ['Torn Muscle', 'Back'],
-  ['Broken Arm', 'Left Arm'],
-  ['Broken Arm', 'Right Arm'],
-  ['Broken Leg', 'Left Leg'],
-  ['Broken Leg', 'Right Leg'],
-];
+const BATTLE_INJURIES: readonly (readonly [type: string, location: string])[] =
+  [
+    ['Concussion', 'Head'],
+    ['Broken Collarbone', 'Chest'],
+    ['Torn Muscle', 'Back'],
+    ['Broken Arm', 'Left Arm'],
+    ['Broken Arm', 'Right Arm'],
+    ['Broken Leg', 'Left Leg'],
+    ['Broken Leg', 'Right Leg'],
+  ];
 
 /**
- * One injury for each wound a battle caused. The ids come from the battle, so
- * applying the same battle again gives the same injuries. Under Advanced
- * Medical each takes its type's time, on one more roll; otherwise a week.
+ * Standard Medical: one week-long injury for each wound a battle caused. The
+ * ids come from the battle, so applying the same battle again gives the same
+ * injuries. The other systems are in `battleDamage.ts`.
  */
 export function battleInjuries({
   matchId,
@@ -115,17 +117,12 @@ export function battleInjuries({
   wounds,
   date,
   random,
-  medicalSystem,
-  abilities = [],
 }: {
   readonly matchId: string;
   readonly pilotId: string;
   readonly wounds: number;
   readonly date: Date;
   readonly random: () => number;
-  readonly medicalSystem?: MedicalSystem;
-  /** The wounded pilot's ability ids. */
-  readonly abilities?: readonly string[];
 }): IInjury[] {
   return Array.from({ length: wounds }, (_, index) => {
     const [type, location] = itemAt(
@@ -137,10 +134,7 @@ export function battleInjuries({
       type,
       location,
       severity: 1,
-      daysToHeal:
-        medicalSystem === MedicalSystem.ADVANCED
-          ? advancedHealingDays(type, abilities, random)
-          : DAYS_PER_WOUND,
+      daysToHeal: DAYS_PER_WOUND,
       permanent: false,
       acquired: date,
     };

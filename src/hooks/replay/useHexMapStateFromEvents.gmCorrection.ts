@@ -34,19 +34,22 @@ function setCorrectedPip(
     ([, state]) => state === 'destroyed',
   )?.[0];
   if (!pip) return;
-  const corrected = applyDamageAppliedToPips(
-    undefined,
-    acc.mechArchetype,
-    {
-      unitId: acc.unitId,
-      location,
-      damage: 1,
-      armorRemaining: armor,
-      structureRemaining: structure,
-      locationDestroyed: false,
-    },
-    acc.initialStructureByCode,
-  );
+  const corrected =
+    structure === 0
+      ? marked
+      : applyDamageAppliedToPips(
+          undefined,
+          acc.mechArchetype,
+          {
+            unitId: acc.unitId,
+            location,
+            damage: 1,
+            armorRemaining: armor,
+            structureRemaining: structure,
+            locationDestroyed: false,
+          },
+          acc.initialStructureByCode,
+        );
   if (!corrected) return;
   const value = Object.entries(corrected.locations).find(
     ([name]) => name === pip,

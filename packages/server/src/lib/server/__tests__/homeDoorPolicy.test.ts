@@ -9,7 +9,8 @@ import {
   sameSubnet,
 } from '../homeDoorPolicy';
 
-const battle = { roomCode: 'ABC234' };
+const battle = { matchId: 'match-1', roomCode: 'ABC234' };
+const ME = 'pid_guest';
 
 describe('home door addresses', () => {
   it.each(['10.0.0.5', '172.16.0.1', '172.31.255.254', '192.168.1.20'])(
@@ -112,7 +113,7 @@ describe('home door headers', () => {
 
 describe('home door routes', () => {
   const route = (method: string, target: string) =>
-    allowedDoorRoute(method, target, battle);
+    allowedDoorRoute(method, target, battle, ME);
 
   it('allows the battle page, its code lookup, its identity and public files', () => {
     expect(route('GET', '/multiplayer/lobby/ABC234')).toBe('app');
@@ -164,6 +165,75 @@ describe('home door routes', () => {
     ['POST', '/api/multiplayer/auth/local-seats'],
     ['GET', '/api/multiplayer/socket'],
     ['GET', '/api/door/identity'],
+  ])('refuses %s %s', (method, target) =>
+    expect(route(method, target)).toBeNull(),
+  );
+});
+
+describe('home door routes of a co-op campaign', () => {
+  const route = (method: string, target: string) =>
+    allowedDoorRoute(
+      method,
+      target,
+      { matchId: 'session-1', roomCode: 'ABC234', campaignId: 'camp-1' },
+      ME,
+    );
+  const own = '/api/campaigns/camp-1';
+
+  it.each([
+    ['GET', '/gameplay/campaigns/camp-1'],
+    ['GET', '/gameplay/campaigns/camp-1/repair-bay?unit=a%20b'],
+    ['GET', '/gameplay/campaigns/camp-1/missions/contract-1-x/launch'],
+    ['GET', '/gameplay/encounters/enc-1/pre-battle?campaignId=camp-1'],
+    ['GET', '/api/multiplayer/invites/ABC234?campaignIdentity=1'],
+    ['GET', `${own}/activity?sessionId=session-1&participantId=${ME}`],
+    ['POST', `${own}/battle-rules?sessionId=session-1`],
+    ['GET', '/api/encounters/enc-1/battle-rules?campaignId=camp-1'],
+    ['GET', '/api/units?includeBV=true'],
+    ['GET', '/api/encounters'],
+  ])('allows %s %s', (method, target) =>
+    expect(route(method, target)).toBe('app'),
+  );
+
+  it('sends a guest who asks for the start page to the campaign', () => {
+    for (const page of ['/', '/multiplayer', '/gameplay/campaigns'])
+      expect(route('GET', page)).toBe('home');
+  });
+
+  it.each([
+    ['GET', '/multiplayer/lobby/ABC234'],
+    ['GET', '/gameplay/campaigns/camp-2'],
+    ['GET', '/gameplay/campaigns/camp-1/gm-ledger'],
+    ['GET', '/gameplay/campaigns/camp-1/operations'],
+    ['GET', '/gameplay/campaigns/camp-1?__nextDataReq=1'],
+    ['POST', '/gameplay/campaigns/camp-1'],
+    ['GET', '/gameplay/encounters'],
+    ['GET', '/api/campaigns'],
+    ['GET', '/api/campaigns/camp-2'],
+    ['PUT', own],
+    ['DELETE', own],
+    ['GET', `${own}?x=1`],
+    ['POST', `${own}/commands`],
+    ['GET', `${own}/grants`],
+    ['GET', `${own}/activity?sessionId=session-1&participantId=pid_host`],
+    ['GET', `${own}/activity?sessionId=other&participantId=${ME}`],
+    [
+      'GET',
+      `${own}/activity?sessionId=session-1&participantId=${ME}&participantId=pid_host`,
+    ],
+    ['POST', `${own}/battle-rules?sessionId=other`],
+    ['POST', '/api/encounters'],
+    ['PUT', '/api/encounters/enc-1'],
+    ['GET', '/api/encounters/enc-1/session'],
+    ['GET', '/api/encounters/enc-1/battle-rules?campaignId=camp-2'],
+    ['GET', '/api/forces'],
+    ['GET', '/api/pilots'],
+    ['GET', '/api/units/custom'],
+    ['GET', '/api/multiplayer/matches/session-1'],
+    ['GET', '/api/multiplayer/matches'],
+    ['GET', '/api/multiplayer/invites/ABC234'],
+    ['GET', '/api/multiplayer/invites/ZZZ999?campaignIdentity=1'],
+    ['POST', '/api/multiplayer/home-door'],
   ])('refuses %s %s', (method, target) =>
     expect(route(method, target)).toBeNull(),
   );

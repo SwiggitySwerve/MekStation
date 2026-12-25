@@ -1,6 +1,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IUnitGameState } from '@/types/gameplay';
 import type { IWeaponFirepower } from '@/types/gameplay/GameSessionUnitTypes';
+import type { AerospaceArc } from '@/types/unit/AerospaceArcTypes';
 
 import { CockpitType } from '@/types/construction/CockpitType';
 import {
@@ -82,11 +83,13 @@ function countedDamage(weapon: IWeapon): number {
 
 /**
  * The facts a battle's opening records for this rule. `ammo` lists the weapons
- * that draw on ammunition (`ammoFromWeapons`).
+ * that draw on ammunition (`ammoFromWeapons`); `arcOf`, given for an aircraft,
+ * also records each gun's name and arc.
  */
 export function weaponFirepowerFromWeapons(
   weapons: readonly IWeapon[],
   ammo: Readonly<Record<string, number>>,
+  arcOf?: (weapon: IWeapon) => AerospaceArc,
 ): Readonly<Record<string, IWeaponFirepower>> | undefined {
   if (weapons.length === 0) return undefined;
   return Object.fromEntries(
@@ -98,6 +101,7 @@ export function weaponFirepowerFromWeapons(
         ...(ammo[weapon.id] !== undefined && {
           ammoType: weapon.ammoWeaponType ?? weapon.name,
         }),
+        ...(arcOf && { name: weapon.name, arc: arcOf(weapon) }),
       },
     ]),
   );

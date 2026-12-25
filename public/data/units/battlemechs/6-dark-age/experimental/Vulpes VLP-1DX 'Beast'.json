@@ -70,6 +70,21 @@
     {
       "id": "risc-advanced-point-defense-system",
       "location": "LEFT_TORSO"
+    },
+    {
+      "id": "talons",
+      "location": "LEFT_LEG",
+      "slots": [4, 5]
+    },
+    {
+      "id": "claw",
+      "location": "LEFT_ARM",
+      "slots": [3, 4, 5, 6]
+    },
+    {
+      "id": "claw",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4, 5, 6]
     }
   ],
   "criticalSlots": {

@@ -885,7 +885,7 @@ describe('SoloBattleBoard', () => {
     for (const kick of kicks)
       expect(kick.closest('label')).toHaveTextContent('16 dmg');
     for (const punch of punches)
-      expect(punch.closest('label')).toHaveTextContent('8 dmg');
+      expect(punch.closest('label')).toHaveTextContent(' 8 dmg');
   });
 
   it('opens a live battle at the top of its scrolling page without taking focus, then never moves on actions, re-renders or focused orders', () => {

@@ -249,6 +249,12 @@ const ECONOMY: readonly ICampaignOptionMeta[] = [
     'Multiplies the share of the salvage the company keeps. 1 is normal.',
     SHARE,
   ),
+  // 907.
+  toggle(
+    'useNonNegotiableTerms',
+    'Non-Negotiable Terms',
+    'Employers hold some terms of a new offer fixed, neither raised nor lowered.',
+  ),
   // 941.
   toggle(
     'repaySalvageOverage',

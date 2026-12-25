@@ -166,11 +166,25 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     roll: 4,
     failed: true,
   },
+  aircraft_crashed: {
+    unitId: 'fighter-1',
+    position: { q: 1, r: 2 },
+    landing: { targetNumber: 9, roll: 5, passed: false },
+    damage: 30,
+    displacements: [],
+    lost: 'water',
+  },
   cooling_flaw_checked: {
     unitId: 'player-1-atlas-as7-d',
     reason: 'damage',
     roll: 10,
     active: true,
+  },
+  searchlight_checked: {
+    unitId: 'player-1-atlas-as7-d',
+    location: 'left_torso',
+    roll: 8,
+    destroyed: true,
   },
 });
 

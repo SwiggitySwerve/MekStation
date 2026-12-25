@@ -12,6 +12,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { hashState } from '@/utils/events/hashUtils';
@@ -36,6 +37,7 @@ import {
   buildMatchHostBootstrapFromMeta,
   MatchUnitReferenceError,
 } from './matchUnitBootstrap';
+import { namesOfPlayers } from './playerNames';
 import { buildHostSession } from './ServerMatchHostBootstrap';
 
 export function isCoopMissionBody(
@@ -130,6 +132,8 @@ async function runCoopMissionCreate(
   if (hidesInformation(body.config)) {
     throw new CoopMissionRefusal(400, 'COOP_MISSION_FOG_UNSUPPORTED');
   }
+  // Admission draws the enemy from the tables that come with the map.
+  await loadStarMap();
   const store = getDefaultMatchStore();
   const config = { ...body.config, fogOfWar: body.config.fogOfWar ?? false };
   const created = await entry.host.runBatchExclusive(async () => {
@@ -160,6 +164,7 @@ async function runCoopMissionCreate(
         admitted.unitBootstrap,
         admitted.houseRules,
       );
+      const names = await namesOfPlayers(admitted.playerIds);
       const now = new Date().toISOString();
       const proposed: IMatchMeta = {
         matchId,
@@ -193,6 +198,7 @@ async function runCoopMissionCreate(
               ),
             ).sort(),
           ),
+          playerNames: Object.fromEntries(names),
           ...(admitted.assignedCatalogUnits === undefined
             ? {}
             : { assignedCatalogUnits: admitted.assignedCatalogUnits }),

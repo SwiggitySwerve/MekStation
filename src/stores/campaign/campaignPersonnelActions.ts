@@ -3,15 +3,22 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { leaveRefusal } from '@/lib/campaign/fatigue/fatigue';
 import {
   surgeryRefusal,
   workingDoctors,
 } from '@/lib/campaign/medical/doctorCapacity';
+import { hasCrewTrade } from '@/lib/campaign/personnel/crewTrade';
+import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import {
   isRosterPilotDeployable,
   isRosterPilotSalaryEligible,
 } from '@/lib/campaign/personnel/statusRules';
 import { secondJobsFor } from '@/lib/campaign/personnel/supportSkills';
+import {
+  learnableTrades,
+  tradeCost,
+} from '@/lib/campaign/personnel/tradeTraining';
 import { staffTraining } from '@/lib/campaign/progression/serviceExperience';
 import {
   leadershipRefusal,
@@ -19,6 +26,7 @@ import {
 } from '@/lib/campaign/turnover/leadership';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type { ICommandActionResult } from './campaignCommandActions';
@@ -101,6 +109,24 @@ export function orderSurgery(
   });
 }
 
+/** Send someone on leave, or call them back. */
+export function setLeave(
+  pilotId: string,
+  onLeave: boolean,
+): ICommandActionResult {
+  return changePerson(pilotId, (entry, { campaign }) => {
+    if (!onLeave)
+      return entry.status === CampaignPilotStatus.OnLeave
+        ? { status: CampaignPilotStatus.Active }
+        : 'They are not on leave.';
+    return (
+      leaveRefusal(entry, campaign) ?? {
+        status: CampaignPilotStatus.OnLeave,
+      }
+    );
+  });
+}
+
 /**
  * Name the commander, who must be on active duty. There is one at most, so
  * the title leaves whoever had it.
@@ -135,13 +161,20 @@ export function chooseSecondJob(
   pilotId: string,
   job: CampaignPersonnelRole | undefined,
 ): ICommandActionResult {
-  return changePerson(pilotId, (entry) =>
-    !isRosterPilotSalaryEligible(entry)
-      ? 'They no longer serve here.'
-      : job === undefined || secondJobsFor(entry).includes(job)
-        ? { secondaryRole: job }
-        : 'They cannot take that second job.',
-  );
+  return changePerson(pilotId, (entry, { campaign }) => {
+    if (!isRosterPilotSalaryEligible(entry))
+      return 'They no longer serve here.';
+    if (job !== undefined && !secondJobsFor(entry).includes(job))
+      return 'They cannot take that second job.';
+    const { units } = useCampaignRosterStore.getState();
+    const seat = units.find((unit) => crewOf(unit).includes(pilotId));
+    const trade = seat && campaign.unitMaxStates?.[seat.unitId]?.crewRole;
+    return trade &&
+      hasCrewTrade(entry, trade) &&
+      !hasCrewTrade({ ...entry, secondaryRole: job }, trade)
+      ? `They crew ${seat.unitName} as ${trade}. Take them out of it first.`
+      : { secondaryRole: job };
+  });
 }
 
 /** Spend a staff member's experience on the next level of their profession. */
@@ -158,8 +191,8 @@ export function trainStaff(pilotId: string): ICommandActionResult {
   });
 }
 
-/** People whose Leadership price is on its way to their pilot record. */
-const payingForLeadership = new Set<string>();
+/** People whose training price is on its way to their pilot record. */
+const payingForTraining = new Set<string>();
 
 /**
  * Spend experience on the next Leadership level. Someone with a pilot record
@@ -169,7 +202,7 @@ const payingForLeadership = new Set<string>();
 export async function trainLeadership(
   pilotId: string,
 ): Promise<ICommandActionResult> {
-  let record: ILeadershipPrice | undefined;
+  let record: ITrainingPrice | undefined;
   const result = changePerson(pilotId, (entry, { campaign, pilots }) => {
     const refusal = leadershipRefusal(entry);
     if (refusal) return refusal;
@@ -177,12 +210,14 @@ export async function trainLeadership(
     if (!next) return 'Their Leadership is as high as it goes.';
     if (pilots.has(pilotId)) {
       record = {
-        level: entry.leadership ?? 0,
         cost: next.cost,
-        terms: {
-          xpCostMultiplier: campaign.options.xpCostMultiplier,
-          traits: entry.traits,
+        route: 'train-leadership',
+        request: {
+          level: entry.leadership ?? 0,
+          campaign: priceTerms(campaign, entry),
         },
+        gain: () => ({ leadership: next.level }),
+        refused: 'Leadership was not raised.',
       };
       return 'Paying from the pilot record.';
     }
@@ -193,32 +228,81 @@ export async function trainLeadership(
   return record ? payFromRecord(pilotId, record) : result;
 }
 
-interface ILeadershipPrice {
-  readonly level: number;
+/**
+ * Learn a further crew trade, paid from the pilot record. It becomes their
+ * second job unless they have one.
+ */
+export async function learnTrade(
+  pilotId: string,
+  trade: CampaignPersonnelRole,
+): Promise<ICommandActionResult> {
+  let record: ITrainingPrice | undefined;
+  const result = changePerson(pilotId, (entry, { campaign, pilots }) => {
+    const pilot = pilots.get(pilotId);
+    if (
+      !pilot ||
+      !isRosterPilotSalaryEligible(entry) ||
+      !learnableTrades(entry).includes(trade)
+    )
+      return 'They cannot learn that trade.';
+    const terms = priceTerms(campaign, entry);
+    const { primaryRole, secondaryRole, trades } = entry;
+    record = {
+      cost: tradeCost(entry, trade, pilot.skills, terms),
+      route: 'learn-trade',
+      request: {
+        trade,
+        person: { primaryRole, secondaryRole, trades },
+        campaign: terms,
+      },
+      gain: (now) => ({
+        trades: [...(now.trades ?? []), trade],
+        secondaryRole: now.secondaryRole ?? trade,
+      }),
+      refused: 'The trade was not learned.',
+    };
+    return 'Paying from the pilot record.';
+  });
+  return record ? payFromRecord(pilotId, record) : result;
+}
+
+const priceTerms = (
+  { options }: ICampaign,
+  { traits }: ICampaignRosterEntry,
+) => ({ xpCostMultiplier: options.xpCostMultiplier, traits });
+
+interface ITrainingPrice {
   readonly cost: number;
-  readonly terms: object;
+  /** Under `/api/pilots/[id]/`. */
+  readonly route: string;
+  readonly request: object;
+  /** What the roster entry gets for it. */
+  readonly gain: (entry: ICampaignRosterEntry) => Partial<ICampaignRosterEntry>;
+  /** Said when the server gives no reason. */
+  readonly refused: string;
 }
 
 const recordXp = (pilotId: string) =>
   usePilotStore.getState().pilots.find(({ id }) => id === pilotId)?.career?.xp;
 
 /**
- * Have the server take the price, then give the roster entry the level and
- * save it. When the answer is lost, the pilot record shows whether the price
+ * Have the server take the price, then give the roster entry what it paid for
+ * and save it. When the answer is lost, the pilot record shows whether the price
  * was taken.
  */
 async function payFromRecord(
   pilotId: string,
-  { level, cost, terms }: ILeadershipPrice,
+  { cost, route, request, gain, refused }: ITrainingPrice,
 ): Promise<ICommandActionResult> {
-  if (payingForLeadership.has(pilotId))
+  if (payingForTraining.has(pilotId))
     return { applied: false, reason: 'Already being paid for.' };
-  payingForLeadership.add(pilotId);
+  payingForTraining.add(pilotId);
   const { campaignId } = useCampaignRosterStore.getState();
-  const giveLevel = async (): Promise<ICommandActionResult> => {
+  const giveGain = async (): Promise<ICommandActionResult> => {
     const roster = useCampaignRosterStore.getState();
     if (roster.campaignId === campaignId) {
-      roster.applyPilotPatches(new Map([[pilotId, { leadership: level + 1 }]]));
+      const entry = roster.pilots.find((one) => one.pilotId === pilotId);
+      if (entry) roster.applyPilotPatches(new Map([[pilotId, gain(entry)]]));
       useCampaignPersistenceStore.getState().markDirty();
       await useCampaignPersistenceStore.getState().saveCampaign();
     }
@@ -226,25 +310,25 @@ async function payFromRecord(
   };
   const before = recordXp(pilotId);
   try {
-    const response = await fetch(`/api/pilots/${pilotId}/train-leadership`, {
+    const response = await fetch(`/api/pilots/${pilotId}/${route}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ level, campaign: terms }),
+      body: JSON.stringify(request),
     });
     const answer = (await response.json()) as { error?: string };
     if (!response.ok)
       return {
         applied: false,
-        reason: answer.error ?? 'Leadership was not raised.',
+        reason: answer.error ?? refused,
       };
     await usePilotStore.getState().loadPilots();
-    return await giveLevel();
+    return await giveGain();
   } catch {
     await usePilotStore.getState().loadPilots();
     if (before !== undefined && recordXp(pilotId) === before - cost)
-      return giveLevel();
+      return giveGain();
     return { applied: false, reason: 'The pilot record could not be reached.' };
   } finally {
-    payingForLeadership.delete(pilotId);
+    payingForTraining.delete(pilotId);
   }
 }

@@ -192,6 +192,7 @@ function buildPartCandidates(
   damageLevel: DamageLevel,
   priceOptions: Partial<ICampaignOptions>,
   design: IDesignTechnology,
+  unitTonnage: number | undefined,
 ): ISalvageCandidate[] {
   const candidates: ISalvageCandidate[] = [];
   for (const name of delta.destroyedComponents) {
@@ -208,6 +209,7 @@ function buildPartCandidates(
     candidates.push({
       source: 'part',
       unitId: delta.unitId,
+      ...(unitTonnage !== undefined && { unitTonnage }),
       designation: name,
       destroyedFromBattle: matchId,
       finalStatus: deltaToFinalStatus(delta),
@@ -342,6 +344,7 @@ export function aggregateSalvageCandidates(
           damageLevel,
           priceOptions,
           price ?? meta ?? {},
+          meta?.tonnage,
         ),
       );
     }

@@ -1,6 +1,6 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -18,11 +18,12 @@ import {
   type MovementEnhancementActivationKind,
   type UnitOrder,
 } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
+import { ejectionEvents } from '@/utils/gameplay/ejection';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
-import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
   appendEvent,
@@ -67,7 +68,7 @@ export interface IGameplayActionPayload {
   readonly unitId?: string;
   readonly targetUnitId?: string;
   readonly attackType?: PhysicalAttackType;
-  readonly limb?: PhysicalAttackLimb;
+  readonly limb?: PhysicalOrderLimb;
   readonly weaponId?: string;
   readonly on?: boolean;
   readonly order?: UnitOrder;
@@ -193,17 +194,9 @@ function handleEjectAction(context: GameplayActionContext): void {
 
   clearSelectedUnit(
     context,
-    appendEvent(
-      session,
-      createUnitEjectedEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        session.currentState.phase,
-        selectedUnitId,
-        'player_declared',
-      ),
-    ),
+    ejectionEvents(session, selectedUnitId, {
+      reason: 'player_declared',
+    }).reduce(appendEvent, session),
   );
 }
 
@@ -531,6 +524,8 @@ function handleLockAction(context: GameplayActionContext): void {
   const { session, ui, phase } = context;
   const unitId = ui.selectedUnitId;
   if (!unitId || phase !== GamePhase.Movement) return;
+  // An aircraft cannot stand still: it takes flight orders or passes.
+  if (isInFlight(session.currentState.units[unitId])) return;
 
   context.set({ session: lockMovement(session, unitId) });
 }

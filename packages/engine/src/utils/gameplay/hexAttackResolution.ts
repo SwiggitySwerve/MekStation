@@ -1,21 +1,38 @@
 /**
- * Resolve the declared fire at hexes: dice, ammunition, heat and terrain.
+ * Resolve the declared fire at hexes: dice, ammunition, heat and terrain. What
+ * an artillery shell does where it lands follows in `artillery/blastDamage.ts`.
  * Without such a declaration nothing is rolled or appended.
  */
 import type {
-  IGameSession,
+  HexTargetKind,
+  IGameEvent,
   IHexAttackDeclaredPayload,
+  IHexAttackResolvedPayload,
   IHexGrid,
   IUnitGameState,
   IWeaponAttackData,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
+import { isBombing } from './aerospace/bombs';
 import { isApolloGuided } from './apolloGuidance';
+import { isSupportShot } from './artillery/artillerySupport';
+import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
+import { landingHex } from './artillery/blast';
+import { artilleryBlastEvents } from './artillery/blastDamage';
+import { HOMING_SPLASH } from './artillery/homing';
+import {
+  landArtillery,
+  landHomingRounds,
+  launchShell,
+  strikeWithHomingRound,
+} from './artilleryFlight';
 import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
 import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
+import { resolveBomb } from './bombAttack';
 import { harmInfantryInBuilding } from './buildingCollapse';
 import { isStrikeId } from './buildingStrikeOrder';
 import {
@@ -25,8 +42,10 @@ import {
 } from './clusterWeapons';
 import { damageAtRange } from './damage/rangeDamage';
 import { iNarcRoundDamage } from './designatorMarkers';
-import { d6RollerFromDice, type DiceRoller } from './diceTypes';
+import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { loseChargedPpcOnTwo } from './equipmentSwitch';
+import { struckInGroupsEvents } from './fallOnUnit';
+import { calculateFiringArc } from './firingArc';
 import {
   createAmmoConsumedEvent,
   createTerrainChangedEvent,
@@ -47,6 +66,7 @@ import { missileHitModifier } from './missileGuidance';
 import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
 import { effectiveSessionGrid } from './sessionTerrain';
 import { smallUnitDamageGroups } from './smallUnitFire';
+import { hasSPA } from './spaModifiers';
 import { getPilotClusterModifier } from './specialWeaponMechanics';
 import { weaponTypeText } from './weaponTypeText';
 
@@ -121,20 +141,50 @@ function hexShotDamage(input: {
 }
 
 /** One weapon of one declaration. */
-function resolveHexShot(
-  start: IGameSession,
-  declared: IHexAttackDeclaredPayload,
+function resolveHexShot<Log extends ICombatLog>(
+  start: Log,
+  declared: IHexAttackDeclaredPayload & { readonly targetKind: HexTargetKind },
   shot: IWeaponAttackData,
   diceRoller: DiceRoller,
   grid: IHexGrid | undefined,
-): IGameSession {
+): Log {
   const { attackerId, hex, targetKind, range } = declared;
   const { weaponId, weaponName } = shot;
   const { turn } = start.currentState;
   const attacker = entryAt(start.currentState.units, attackerId);
-  const drawn = drawHexShotAmmo(attackerId, attacker, weaponId, weaponName);
+  const drawn = isSupportShot(shot)
+    ? undefined
+    : drawHexShotAmmo(attackerId, attacker, weaponId, weaponName, shot.homing);
   // The bin was emptied or destroyed after the declaration: nothing fires.
   if (drawn && !drawn.length) return start;
+  const spendAmmo = (log: Log): Log =>
+    (drawn ?? []).reduce(
+      (board, { event }) =>
+        appendEvent(
+          board,
+          createAmmoConsumedEvent(
+            board.id,
+            board.events.length,
+            turn,
+            GamePhase.WeaponAttack,
+            attackerId,
+            event.binId,
+            event.weaponType,
+            event.roundsConsumed,
+            event.roundsRemaining,
+          ),
+        ),
+      log,
+    );
+  // Its attack roll is made when the shell lands.
+  if (shot.landsTurn !== undefined)
+    return launchShell(spendAmmo(start), attackerId, shot, shot.landsTurn);
+  if (shot.homing)
+    return strikeWithHomingRound(
+      spendAmmo(start),
+      { attackerId, hex, shot },
+      diceRoller,
+    );
 
   const roll = rollSkillCheck(
     diceRoller,
@@ -180,45 +230,45 @@ function resolveHexShot(
   if (session !== intact) hit = false;
 
   const spends = hit || missSpendsAmmoAndHeat(weaponId, weaponName);
-  if (spends) {
-    for (const { event } of drawn ?? []) {
-      session = appendEvent(
-        session,
-        createAmmoConsumedEvent(
-          session.id,
-          session.events.length,
-          turn,
-          GamePhase.WeaponAttack,
-          attackerId,
-          event.binId,
-          event.weaponType,
-          event.roundsConsumed,
-          event.roundsRemaining,
-        ),
-      );
-    }
-  }
+  const shell =
+    targetKind === 'artillery' && session === intact
+      ? artilleryWeapon(weaponId, weaponName)
+      : undefined;
+  if (spends) session = spendAmmo(session);
   const board = effectiveSessionGrid(session, grid);
+  const landed =
+    shell &&
+    landingHex({
+      shell,
+      hex,
+      hit,
+      // A target number under 2 counts as 2.
+      marginOfFailure: Math.max(2, toHitNumber) - roll,
+      oblique: hasSPA(attacker.abilities ?? [], 'oblique_artillery'),
+      d6Roller: d6,
+      board,
+    });
   // A shot to light a hex does it no damage, but infernos do 4 a missile to
   // woods, twice a missile's damage (WeaponHandler.java:1218-1221,
   // TWGameManager.java:7458-7490).
   const inferno = drawsInfernos(attacker, drawn);
   const lights = targetKind === 'ignite';
-  const damage =
-    hit && (!lights || inferno)
-      ? hexShotDamage({
-          shot,
-          attacker,
-          ammoBinId: drawn?.[0]?.event.binId,
-          distance: range,
-          allShotsHit: hexTargetAllShotsHit(
-            targetKind,
-            range,
-            board?.hexes.get(coordToKey(hex)),
-          ),
-          diceRoller,
-        }) * (inferno && targetKind !== 'building' ? 2 : 1)
-      : 0;
+  let damage = 0;
+  if (shell) damage = shot.damage;
+  else if (targetKind !== 'artillery' && hit && (!lights || inferno))
+    damage =
+      hexShotDamage({
+        shot,
+        attacker,
+        ammoBinId: drawn?.[0]?.event.binId,
+        distance: range,
+        allShotsHit: hexTargetAllShotsHit(
+          targetKind,
+          range,
+          board?.hexes.get(coordToKey(hex)),
+        ),
+        diceRoller,
+      }) * (inferno && targetKind !== 'building' ? 2 : 1);
   // Only a shot at the hex to light it, or an inferno, starts a fire
   // (WeaponHandler.java:1887-1891, TWGameManager.java:7458-7490).
   const number =
@@ -255,12 +305,14 @@ function resolveHexShot(
       damage,
       heat: spends ? shot.heat : 0,
       shotsFired: 1,
+      ...(landed && { landed }),
       ...(ignition?.roll === undefined ? {} : { ignitionRoll: ignition.roll }),
       ...(ignition ? { ignitionNumber: ignition.needed } : {}),
     },
   });
   const change =
     board &&
+    targetKind !== 'artillery' &&
     computeHexTargetTerrainChange({
       grid: board,
       hex,
@@ -292,20 +344,104 @@ function resolveHexShot(
   return ignition?.lit ? lightHex(session, hex, attackerId, grid) : session;
 }
 
-/** Every declaration at a hex this turn that has not been resolved yet. */
-export function resolveHexAttacks(
-  session: IGameSession,
+/**
+ * The artillery shells that landed from event `since` on do their damage, after
+ * all fire of the phase so that a unit shoots back before it is hit.
+ */
+export function resolveLandedShells<Log extends ICombatLog>(
+  session: Log,
+  since: number,
   diceRoller: DiceRoller,
   grid: IHexGrid | undefined,
-): IGameSession {
+): Log {
+  const d6Roller = d6RollerFromDice(diceRoller);
+  return session.events.slice(since).reduce((board, event) => {
+    if (event.type !== GameEventType.HexAttackResolved) return board;
+    const payload = event.payload as IHexAttackResolvedPayload;
+    const { landed, weaponId, weaponName, attackerId } = payload;
+    const shell = landed && artilleryWeapon(weaponId, weaponName);
+    if (!shell) return board;
+    const struck = payload.homing && payload.hit && payload.homing.targetId;
+    const direct = struck
+      ? homingHitEvents(board, attackerId, struck, payload.damage, {
+          d6Roller,
+          grid,
+        }).reduce(appendEvent, board)
+      : board;
+    return artilleryBlastEvents(
+      direct,
+      {
+        shell: payload.homing
+          ? HOMING_SPLASH
+          : shellOfShot(shell, payload.damage),
+        center: landed,
+        sourceId: attackerId,
+        ...(struck && { spares: struck }),
+      },
+      { d6Roller, grid },
+    ).reduce(appendEvent, direct);
+  }, session);
+}
+
+/** The marked unit takes the round in one group, from the side of the gun. */
+function homingHitEvents(
+  log: ICombatLog,
+  sourceId: string,
+  targetId: string,
+  damage: number,
+  options: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
+): readonly IGameEvent[] {
+  const target = entryAt(log.currentState.units, targetId);
+  const from = entryAt(log.currentState.units, sourceId).position;
+  return struckInGroupsEvents(
+    log,
+    {
+      targetId,
+      sourceId,
+      groups: [damage],
+      arc: calculateFiringArc(from, target.position, target.facing),
+      table: 'normal',
+    },
+    options,
+  );
+}
+
+/** The indirect shells of this turn come down and do their damage. */
+export function resolveIncomingArtillery<Log extends ICombatLog>(
+  log: Log,
+  diceRoller: () => DiceRoller,
+  grid: IHexGrid | undefined,
+): Log {
+  const since = log.events.length;
+  const landed = landArtillery(log, diceRoller, grid);
+  return landed === log
+    ? log
+    : resolveLandedShells(landed, since, diceRoller(), grid);
+}
+
+/**
+ * Every declaration at a hex this turn that has not been resolved yet, and the
+ * homing rounds that arrive. TAG has marked its targets by now.
+ */
+export function resolveHexAttacks<Log extends ICombatLog>(
+  session: Log,
+  diceRoller: DiceRoller,
+  grid: IHexGrid | undefined,
+): Log {
   const { turn } = session.currentState;
   const thisTurn = session.events.filter((event) => event.turn === turn);
   const resolved = new Set(
     thisTurn
-      .filter((event) => event.type === GameEventType.HexAttackResolved)
+      .filter(
+        ({ type, payload }) =>
+          type === GameEventType.ArtilleryFired ||
+          // A shell of an earlier turn answers no order of this one.
+          (type === GameEventType.HexAttackResolved &&
+            (payload as IHexAttackResolvedPayload).firedTurn === undefined),
+      )
       .map((event) => event.actorId),
   );
-  return thisTurn
+  const fired = thisTurn
     .filter(
       (event) =>
         event.type === GameEventType.HexAttackDeclared &&
@@ -313,13 +449,29 @@ export function resolveHexAttacks(
     )
     .reduce((board, event) => {
       const declared = event.payload as IHexAttackDeclaredPayload;
+      const { targetKind } = declared;
       // A strike waits for the melee phase (resolveBuildingStrikes).
       return declared.weaponAttacks
         .filter(({ weaponId }) => !isStrikeId(weaponId))
         .reduce(
           (next, shot) =>
-            resolveHexShot(next, declared, shot, diceRoller, grid),
+            isBombing(targetKind)
+              ? resolveBomb(
+                  next,
+                  { ...declared, targetKind },
+                  shot,
+                  diceRoller,
+                  grid,
+                )
+              : resolveHexShot(
+                  next,
+                  { ...declared, targetKind },
+                  shot,
+                  diceRoller,
+                  grid,
+                ),
           board,
         );
     }, session);
+  return landHomingRounds(fired, diceRoller);
 }

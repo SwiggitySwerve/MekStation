@@ -92,6 +92,18 @@ async function withCatalogFetch<T>(run: () => Promise<T>): Promise<T> {
   }
 }
 
+/**
+ * Connect the host's seat with a socket that reads nothing. The host's orders
+ * go straight to `handleIntent` here, and a seated player who is not connected
+ * would pause the battle.
+ */
+export function seatHost(host: ServerMatchHost): void {
+  host.attachSocket(
+    { send: () => undefined, close: () => undefined, readyState: 1 },
+    WARM_RECONNECT_GM,
+  );
+}
+
 export interface IRewindableDuel {
   readonly host: ServerMatchHost;
   /** Opening revision, in Initiative; the rewind target. */
@@ -126,6 +138,8 @@ export async function startRewindableDuel(
   await turns.step(host, 'play');
   expect(host.getSessionForTests().currentState.phase).toBe(GamePhase.Movement);
   expect(canAdvancePhase(host.getSessionForTests())).toBe(true);
+  // Last, so that the silent seat collects no frames while the duel is set up.
+  seatHost(host);
   return { host, targetRevision };
 }
 
@@ -172,6 +186,8 @@ export async function commitRewind(
     effectiveRevision: targetRevision,
     effectiveGeneration: result.effectiveGeneration,
   });
+  // The rebuild drops a socket that declared no reader version.
+  seatHost(host);
   expect(host.servedBranchId()).toBe(result.activatedBranchId);
   expect(await store.getEvents(WARM_RECONNECT_MATCH_ID)).toHaveLength(
     targetRevision,

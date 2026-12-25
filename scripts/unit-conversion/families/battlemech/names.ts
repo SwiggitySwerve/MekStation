@@ -6,10 +6,8 @@ import type { ContractTechSide } from '@/types/formats/ArmorTechSide';
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587. The app's MTF parser reads
  * some names more leniently (MTFVocabulary.ts), so only its tables are used.
  */
-import {
-  MTF_LOCATION_CODES,
-  mapStructureType,
-} from '@/services/conversion/MTFParser.mapping';
+import { MTF_LOCATION_CODES } from '@/services/conversion/MTFLocations';
+import { mapStructureType } from '@/services/conversion/MTFParser.mapping';
 import { armorCodeOfType } from '@/services/conversion/MTFVocabulary';
 import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';

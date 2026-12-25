@@ -8,6 +8,7 @@ import { canBrushOff } from './brushOffEligibility';
 import { canGrapple } from './grappleEligibility';
 import { canJumpJetAttack } from './jumpJetAttackEligibility';
 import {
+  armActuatorDown,
   attackerHasWorkingThrashArmOrLeg,
   attackerLocationDestroyed,
   grappleSelectsLeft,
@@ -20,6 +21,7 @@ import {
   mapJumpJetAttackInvalidReason,
   mapThrashInvalidReason,
   mapTripInvalidReason,
+  selectedArmActuatorDestroyed,
   selectedArmCarryingCargo,
   selectedBrushOffArm,
   selectedBrushOffArmMissing,
@@ -64,7 +66,10 @@ export function canBrushOffPhysical(
     armsFlipped: input.attackerArmsFlipped,
     selectedArmMissing: selectedBrushOffArmMissing(input),
     noMinimalArmsQuirk: hasNoArms(input.unitQuirks ?? []),
-    shoulderWorking: !input.componentDamage.actuators[ActuatorType.SHOULDER],
+    shoulderWorking: !selectedArmActuatorDestroyed(
+      input,
+      ActuatorType.SHOULDER,
+    ),
     armWeaponFiredThisTurn: (input.weaponsFiredFromArm?.length ?? 0) > 0,
     targetMakingDfa: input.targetIsMakingDFA,
     attackerProne: input.attackerProne,
@@ -126,10 +131,10 @@ export function canGrapplePhysical(
       !attackerLocationDestroyed(input, 'right_arm'),
     leftShoulderWorking:
       !grappleSelectsLeft(grappleSide) ||
-      !input.componentDamage.actuators[ActuatorType.SHOULDER],
+      !armActuatorDown(input, 'left', ActuatorType.SHOULDER),
     rightShoulderWorking:
       !grappleSelectsRight(grappleSide) ||
-      !input.componentDamage.actuators[ActuatorType.SHOULDER],
+      !armActuatorDown(input, 'right', ActuatorType.SHOULDER),
     counterGrapple,
     targetDistance: input.targetDistance,
     elevationDifference: input.elevationDifference,

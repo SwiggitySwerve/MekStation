@@ -191,5 +191,8 @@
   },
   "mulId": 3175,
   "role": "Missile Boat",
-  "source": "TR:CI"
+  "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
+  "clanName": "Summoner"
 }

@@ -81,6 +81,11 @@ export const UNIT_ORDER_TEXT: Readonly<
     detail:
       "Every trooper goes before this turn's fire and the unit is destroyed. A platoon also damages every unit in its hex, friend or foe.",
   },
+  'detonate-half': {
+    label: 'Detonate Half',
+    detail:
+      "Half the troopers go before this turn's fire; the rest stay in the battle but make no attack. A platoon also damages every unit in its hex, friend or foe.",
+  },
   'lay-charges': {
     label: 'Lay Charges',
     detail:

@@ -49,6 +49,7 @@ export interface EditorVehicleSourceFacts extends IUnitTechBaseIdentity {
   readonly cruiseMP: number;
   readonly jumpMP?: number;
   readonly year: number;
+  readonly rulesLevel?: string;
   readonly techBase: TechBase;
   readonly engineType: VehicleEngineType;
   readonly engineRating: number;
@@ -122,6 +123,7 @@ export function projectEditorVehicleSourceRuleInput(
     armorType: sourceArmorCode(facts),
     ...(armorTechLevel === undefined ? {} : { armorTechLevel }),
     techBase: techBaseText(facts),
+    ...(facts.rulesLevel ? { rulesLevel: facts.rulesLevel } : {}),
     metadata: { year: facts.year },
     transporters: facts.transporters ?? [],
     extraCrewSeats: facts.extraCrewSeats ?? 0,

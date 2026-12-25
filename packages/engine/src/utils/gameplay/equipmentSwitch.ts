@@ -1,3 +1,5 @@
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 /**
  * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
  * or turn a directional torso mount.
@@ -25,7 +27,10 @@ import {
 import type { DiceRoller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
+import { ammoFeedOrders } from './ammoFeedChoice';
+import { armFlipOrders } from './armFlip';
 import { getLiveWeaponLegality } from './attackLegality';
+import { bloodStalkerOrders } from './bloodStalker';
 import { mountOrders } from './directionalTorsoMounts';
 import { createEventBase } from './gameEvents/base';
 import { createCriticalHitResolvedEvent } from './gameEvents/statusCritical';
@@ -48,6 +53,7 @@ import {
   radicalHeatSinksDamaged,
   radicalHeatSinkTarget,
 } from './radicalHeatSinks';
+import { litByOrder, searchlightOrders } from './searchlights';
 import { armShields, shieldCapacity } from './shields';
 import { getUnitOperability } from './unitOperability';
 
@@ -255,19 +261,27 @@ function activationOrders(
       detail: 'Takes effect next turn.',
     });
   }
-  // A mount turns when torsos twist: before the unit declares its fire.
-  const mounts =
+  // Mounts, arms and feeds are ordered in the weapon phase, before the fire
+  // they change.
+  const declared = declaredWeaponIds(log, unit.id);
+  const aiming =
     phase === GamePhase.WeaponAttack
-      ? mountOrders(unit, declaredWeaponIds(log, unit.id))
+      ? [
+          ...mountOrders(unit, declared),
+          ...armFlipOrders(unit, declared),
+          ...ammoFeedOrders(unit, declared),
+          ...bloodStalkerOrders(log, unit, declared),
+        ]
       : [];
   return [
+    ...searchlightOrders(log, unit),
     ...shield,
     ...radicalHeatSinkOrders(unit),
     ...ammoDumpOrders(unit),
     ...shieldOrders(unit),
     ...capacitorOrders(log, unit),
     ...vibrobladeOrders(unit),
-    ...mounts,
+    ...aiming,
   ];
 }
 
@@ -307,6 +321,7 @@ export function equipmentSwitchedEvent(
   );
   if (!allowed) return undefined;
   const { turn, phase } = log.currentState;
+  const litUnitIds = litByOrder(log, unitId, weaponId);
   return {
     ...createEventBase(
       log.id,
@@ -316,7 +331,12 @@ export function equipmentSwitchedEvent(
       phase,
       unitId,
     ),
-    payload: { unitId, on, ...(weaponId ? { weaponId } : {}) },
+    payload: {
+      unitId,
+      on,
+      ...(weaponId ? { weaponId } : {}),
+      ...(litUnitIds ? { litUnitIds } : {}),
+    },
   };
 }
 
@@ -376,12 +396,12 @@ export function chargedPpcLossEvent(
 }
 
 /** The session with a charged PPC lost to an attack roll of 2. */
-export function loseChargedPpcOnTwo(
-  session: IGameSession,
+export function loseChargedPpcOnTwo<Log extends ICombatLog>(
+  session: Log,
   unitId: string,
   weaponId: string,
   attackRoll: number,
-): IGameSession {
+): Log {
   const event = chargedPpcLossEvent(session, unitId, weaponId, attackRoll);
   return event ? appendEvent(session, event) : session;
 }

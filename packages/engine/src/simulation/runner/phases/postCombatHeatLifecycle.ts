@@ -8,6 +8,10 @@ import {
 } from '@/types/gameplay';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
 import {
+  techOfficerHeatModifier,
+  wokenPilot,
+} from '@/utils/gameplay/crewSeats';
+import {
   buildDefaultCriticalSlotManifest,
   type CriticalHitEvent,
   type CriticalSlotManifest,
@@ -19,7 +23,7 @@ import {
   rollRadicalHeatSinks,
   withRadicalHeatSinksChecked,
 } from '@/utils/gameplay/gameState/radicalHeatSinks';
-import { rollPilotWakeUp } from '@/utils/gameplay/pilotWakeUp';
+import { rollPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { getHeatShutdownCheck } from '@/utils/gameplay/shutdownStartup';
 import { entryAt } from '@/utils/indexed';
 
@@ -62,18 +66,18 @@ export function wakePilotIfConsciousnessReturns(options: {
   const { emission, turn, unit } = options;
   if (!emission) return unit;
   const { d6Roller, events, gameId } = emission;
-  const roll = rollPilotWakeUp(unit, events, turn, d6Roller);
-  if (!roll) return unit;
-  events.push(
-    createPilotWakeUpRolledEvent({
-      gameId,
-      sequence: events.length,
-      turn,
-      phase: GamePhase.Heat,
-      ...roll,
-    }),
-  );
-  return roll.awake ? { ...unit, pilotConscious: true } : unit;
+  return rollPilotWakeUps(unit, events, turn, d6Roller).reduce((now, roll) => {
+    events.push(
+      createPilotWakeUpRolledEvent({
+        gameId,
+        sequence: events.length,
+        turn,
+        phase: GamePhase.Heat,
+        ...roll,
+      }),
+    );
+    return roll.awake ? wokenPilot(now, roll.crewRole) : now;
+  }, unit);
 }
 
 export function applyHeatStartup(options: {
@@ -110,7 +114,10 @@ export function applyHeatShutdownCheck(options: {
   const { emission, heat, hotDogTargetNumberModifier, turn, unit, unitId } =
     options;
   let shutdown = unit.shutdown ?? false;
-  const shutdownTargetNumber = getShutdownTN(heat, hotDogTargetNumberModifier);
+  const shutdownTargetNumber = getShutdownTN(
+    heat,
+    hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
+  );
 
   if (
     unit.shutdown ||

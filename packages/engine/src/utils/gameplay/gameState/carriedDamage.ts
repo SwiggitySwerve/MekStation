@@ -21,7 +21,12 @@ function applyCarriedHit(
   hit: CarriedCriticalHit,
 ): IUnitGameState {
   const { combatState } = unit;
-  if (combatState?.kind === 'aero')
+  // An aircraft's destroyed gun or heat sink folds as any unit's does.
+  if (
+    combatState?.kind === 'aero' &&
+    hit.componentType !== 'weapon' &&
+    hit.componentType !== 'heat_sink'
+  )
     return {
       ...unit,
       combatState: {

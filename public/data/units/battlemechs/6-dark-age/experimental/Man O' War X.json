@@ -215,5 +215,8 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 16,
+  "clanName": "Gargoyle"
 }

@@ -70,6 +70,10 @@ const SHOTS_PER_BIN = new Map(
   ),
 );
 
+/** Rounds in a ton of this ammunition, when the catalog says. */
+export const shotsPerTon = (ammoId: string): number | undefined =>
+  SHOTS_PER_BIN.get(ammoId);
+
 export type SupplyKind = keyof typeof SUPPLY_RATES;
 
 /**

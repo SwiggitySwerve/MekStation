@@ -94,12 +94,21 @@ export const MAP_SENSOR_EDGE = '#38bdf8';
 /** Minefields that have gone off. */
 export const MAP_MINE_PAINT = { fill: '#fb923c', edge: '#431407' } as const;
 
+/** Hexes the player's own artillery is still falling on. */
+export const MAP_ARTILLERY_PAINT = {
+  fill: '#fda4af',
+  edge: '#4c0519',
+} as const;
+
 /** Hexes that burn, and hexes under smoke. */
 export const MAP_FIRE_PAINT = { fill: '#fde047', edge: '#7f1d1d' } as const;
 export const MAP_SMOKE_PAINT = { fill: '#e2e8f0', edge: '#334155' } as const;
 
 /** A player's own pins, unlike any side, order or objective colour. */
 export const MAP_PIN_PAINT = { fill: '#f0abfc', edge: '#701a75' } as const;
+
+/** The board edge a mission sends units over; no side's colour. */
+export const MAP_EXIT_PAINT = { fill: '#38bdf8', edge: '#0369a1' } as const;
 
 export const MAP_OBJECTIVE_PAINT = {
   neutral: { fill: '#94a3b8', edge: '#475569' },

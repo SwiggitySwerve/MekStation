@@ -123,6 +123,7 @@ import {
   type IDayEvent,
   PERSONNEL_NEWS,
 } from './dayPipeline';
+import { theatreBeds } from './facilities/theatres';
 import { processHealing } from './healingProcessing';
 import { createDailyRandom } from './utils/campaignRng';
 import { buildPilotLookup } from './utils/pilotLookup';
@@ -187,6 +188,7 @@ export function advanceDay(
     entries: rosterEntries,
     pilots: buildPilotLookup(stores.vault.getState().pilots),
     random: createDailyRandom(campaign, processedDate, 'healing'),
+    beds: theatreBeds(campaign, stores.roster.getState()),
   });
   if (healingResult.patches.size > 0) {
     stores.roster.getState().applyPilotPatches(healingResult.patches);

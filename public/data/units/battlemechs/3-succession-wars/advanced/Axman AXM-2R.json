@@ -70,6 +70,11 @@
     {
       "id": "srm-6",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "hatchet",
+      "location": "RIGHT_ARM",
+      "slots": [6, 7, 8, 9, 10]
     }
   ],
   "criticalSlots": {

@@ -43,6 +43,8 @@ const SECRETS: Readonly<Record<string, string>> = {
   solo_campaign_owners:
     'UPDATE solo_campaign_owners SET credential_hash = NULL',
   mp_device_signing_key: 'DELETE FROM mp_device_signing_key',
+  mp_home_guests: 'DELETE FROM mp_home_guests',
+  mp_away_games: `UPDATE mp_away_games SET session = ''`,
 };
 
 const ALWAYS_LEFT_OUT = [
@@ -50,6 +52,8 @@ const ALWAYS_LEFT_OUT = [
   'Share link codes',
   'Campaign sign-ins',
   'The key this computer signs battle records with',
+  'Keys of friends who joined your games over the home network',
+  'Your sign-ins to games on a friend’s computer',
   'Window position, folder locations and recent files',
 ];
 
@@ -222,6 +226,14 @@ const RESTORES: Readonly<Record<string, (columns: string) => string>> = {
   mp_device_signing_key: (columns) =>
     `INSERT OR IGNORE INTO main.mp_device_signing_key (${columns})
      SELECT ${columns} FROM before.mp_device_signing_key`,
+  mp_away_games: (columns) =>
+    `INSERT OR REPLACE INTO main.mp_away_games (${columns})
+     SELECT ${columns} FROM before.mp_away_games`,
+  // Only for games the imported data holds.
+  mp_home_guests: (columns) =>
+    `INSERT OR IGNORE INTO main.mp_home_guests (${columns})
+     SELECT ${columns} FROM before.mp_home_guests
+     WHERE match_id IN (SELECT match_id FROM main.mp_matches)`,
 };
 
 /**

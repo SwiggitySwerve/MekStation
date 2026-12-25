@@ -19,6 +19,7 @@ import {
   type IPhysicalAttackInput,
   type PhysicalAttackINarcPodSelection,
   type PhysicalAttackLimb,
+  type PhysicalOrderLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
@@ -81,6 +82,12 @@ export interface PhysicalAttackSelection {
   readonly movement: PhysicalAttackMovementContext;
 }
 
+/** What the unit chose: one blow, or a punch with both arms. */
+export type PhysicalAttackOrder = Omit<
+  PhysicalAttackSelection,
+  'declaredLimb'
+> & { readonly declaredLimb?: PhysicalOrderLimb };
+
 export function isInactivePhysicalAttackUnit(
   unit: PhysicalAttackUnit,
 ): boolean {
@@ -138,8 +145,8 @@ export function selectPhysicalAttack(options: {
   /** The weapons still to fire this turn, before the weapon phase. */
   readonly shootingStillAhead?: readonly IWeapon[];
   /** The number a selected attack needs to hit, null when it is refused. */
-  readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
-}): PhysicalAttackSelection | undefined {
+  readonly toHitFor?: (selection: PhysicalAttackOrder) => number | null;
+}): PhysicalAttackOrder | undefined {
   const componentDamage =
     options.unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
   // A Streak that found no lock still counts as fired (StreakHandler.java:181-185).
@@ -221,8 +228,8 @@ function botPhysicalAttackSelection(options: {
   readonly movement: PhysicalAttackMovementContext;
   readonly attackTypes?: readonly PhysicalAttackType[];
   readonly shootingStillAhead?: readonly IWeapon[];
-  readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
-}): PhysicalAttackSelection | undefined {
+  readonly toHitFor?: (selection: PhysicalAttackOrder) => number | null;
+}): PhysicalAttackOrder | undefined {
   const { componentDamage, movement, toHitFor, weaponUsage } = options;
   const declaration = options.botPlayer.playPhysicalAttackPhase(
     toAIUnitState(options.unit),
@@ -289,8 +296,8 @@ function automaticPhysicalAttackSelection(options: {
   readonly componentDamage: PhysicalAttackComponentDamage;
   readonly weaponUsage: PhysicalAttackWeaponUsage;
   readonly movement: PhysicalAttackMovementContext;
-  readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
-}): PhysicalAttackSelection | undefined {
+  readonly toHitFor?: (selection: PhysicalAttackOrder) => number | null;
+}): PhysicalAttackOrder | undefined {
   const target = itemAt(
     options.enemies,
     options.random.nextInt(options.enemies.length),

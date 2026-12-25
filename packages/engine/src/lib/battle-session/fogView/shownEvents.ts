@@ -9,6 +9,7 @@ import type { IFogEventAudience } from './stateView';
 
 import { ATTACK_RULES } from './shownEvents.attack';
 import { BATTLE_RULES } from './shownEvents.battle';
+import { HEX_ATTACK_RULES } from './shownEvents.hexAttack';
 import { MOVEMENT_RULES } from './shownEvents.movement';
 import { cutRecord, type IRule } from './shownEvents.rule';
 import { UNIT_RULES } from './shownEvents.unit';
@@ -18,6 +19,7 @@ export const EVENT_RULES = {
   ...BATTLE_RULES,
   ...MOVEMENT_RULES,
   ...ATTACK_RULES,
+  ...HEX_ATTACK_RULES,
   ...UNIT_RULES,
 } satisfies Record<GameEventType, IRule | null>;
 

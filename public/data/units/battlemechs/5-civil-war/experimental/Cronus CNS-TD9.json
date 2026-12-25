@@ -62,6 +62,16 @@
     {
       "id": "small-vsp-laser",
       "location": "LEFT_TORSO"
+    },
+    {
+      "id": "claw",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7]
+    },
+    {
+      "id": "claw",
+      "location": "RIGHT_ARM",
+      "slots": [4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

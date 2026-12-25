@@ -4,6 +4,7 @@ import {
   GamePhase,
   type IConvertModeStep,
   type IGameEvent,
+  type IFlownMove,
   type IGoProneStep,
   type IHexCoordinate,
   type IMovementDeclaredPayload,
@@ -46,6 +47,8 @@ export interface IMovementDeclaredEventOptions {
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turns in its hex and stays prone. */
+  readonly stayProne?: boolean;
   readonly hullDownExitAttempt?: boolean;
   readonly afterFall?: true;
   readonly hullDownEntryAttempt?: boolean;
@@ -56,6 +59,7 @@ export interface IMovementDeclaredEventOptions {
   readonly altitudeControlMpCost?: number;
   /** Hexes entered along the path (MegaMek `delta_distance`). */
   readonly hexesMoved?: number;
+  readonly flight?: IFlownMove;
 }
 
 interface ICreateMovementDeclaredEventInput extends MovementEventContext {
@@ -153,6 +157,7 @@ export function movementDeclaredPayload(
     ...(options?.hexesMoved !== undefined
       ? { hexesMoved: options.hexesMoved }
       : {}),
+    ...(options?.flight ? { flight: options.flight } : {}),
     ...(options?.standUpAttempt ? { standUpAttempt: true } : {}),
     ...(options?.standUpAttempt && options.standUpSucceeded !== undefined
       ? { standUpSucceeded: options.standUpSucceeded }
@@ -160,6 +165,7 @@ export function movementDeclaredPayload(
     ...(options?.standUpAttempt && options.standUpMode
       ? { standUpMode: options.standUpMode }
       : {}),
+    ...(options?.stayProne ? { stayProne: true as const } : {}),
     ...(options?.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
     ...(options?.afterFall ? { afterFall: true as const } : {}),
     ...(options?.hullDownEntryAttempt

@@ -9,7 +9,6 @@ import {
   StorageError,
   FileError,
   ConfigurationError,
-  isServiceError,
 } from '@/services/core/errors';
 
 describe('Service Errors', () => {
@@ -150,62 +149,6 @@ describe('Service Errors', () => {
     it('should extend ServiceError', () => {
       const error = new ConfigurationError('Failed');
       expect(error instanceof ServiceError).toBe(true);
-    });
-  });
-
-  // ============================================================================
-  // isServiceError type guard
-  // ============================================================================
-  describe('isServiceError', () => {
-    it('should return true for ServiceError', () => {
-      const error = new ServiceError('Test', 'TEST');
-      expect(isServiceError(error)).toBe(true);
-    });
-
-    it('should return true for NotFoundError', () => {
-      const error = new NotFoundError('Unit', 'id');
-      expect(isServiceError(error)).toBe(true);
-    });
-
-    it('should return true for ValidationError', () => {
-      const error = new ValidationError('Failed', []);
-      expect(isServiceError(error)).toBe(true);
-    });
-
-    it('should return true for StorageError', () => {
-      const error = new StorageError('Failed');
-      expect(isServiceError(error)).toBe(true);
-    });
-
-    it('should return true for FileError', () => {
-      const error = new FileError('Failed');
-      expect(isServiceError(error)).toBe(true);
-    });
-
-    it('should return true for ConfigurationError', () => {
-      const error = new ConfigurationError('Failed');
-      expect(isServiceError(error)).toBe(true);
-    });
-
-    it('should return false for regular Error', () => {
-      const error = new Error('Regular error');
-      expect(isServiceError(error)).toBe(false);
-    });
-
-    it('should return false for null', () => {
-      expect(isServiceError(null)).toBe(false);
-    });
-
-    it('should return false for undefined', () => {
-      expect(isServiceError(undefined)).toBe(false);
-    });
-
-    it('should return false for plain object', () => {
-      expect(isServiceError({ message: 'error' })).toBe(false);
-    });
-
-    it('should return false for string', () => {
-      expect(isServiceError('error')).toBe(false);
     });
   });
 });

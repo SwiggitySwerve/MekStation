@@ -244,6 +244,9 @@ function unitStatusLabel(
         text: <UnitEndSign code="withdrawn" word="Withdrawn" />,
         color: 'text-amber-400',
       };
+    // The battle ended before its turn came.
+    if (unit.arrivesOnTurn !== undefined)
+      return { text: 'Never Arrived', color: 'text-text-theme-secondary' };
     return { text: 'Survived', color: 'text-emerald-400' };
   }
 

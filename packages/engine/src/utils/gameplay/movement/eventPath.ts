@@ -22,6 +22,7 @@ import {
   groundTurnMpCost,
   shortestRotation,
   turnRunMpCost,
+  turnsFreeIntoOnlyHex,
 } from './groundTurnPricing';
 import { movementModeForPath } from './mode';
 import { findPath } from './pathfinding';
@@ -186,7 +187,10 @@ export function prepareGroundPathTurningMpCost(params: {
         ? oppositeFacing(travel)
         : travel;
     if (requiredFacing !== null) {
-      if (!turnsAreFree) {
+      const intoOnlyHex =
+        path.length === 2 &&
+        turnsFreeIntoOnlyHex(currentFacing, requiredFacing, turnRules);
+      if (!turnsAreFree && !intoOnlyHex) {
         turningMpCost += turnRunMpCost(
           shortestRotation(currentFacing, requiredFacing),
           turnRules,
