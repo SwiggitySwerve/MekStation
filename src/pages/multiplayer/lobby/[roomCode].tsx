@@ -545,8 +545,8 @@ export default function LobbyPage(): React.ReactElement {
             (seat) =>
               seat.kind === 'spectator' && seat.occupant?.playerId === playerId,
           )}
-          onRevealUnit={(unitId, detail) =>
-            session.sendIntent({ kind: 'RevealUnit', unitId, detail })
+          onRevealUnit={(unitId, detail, toSide) =>
+            session.sendIntent({ kind: 'RevealUnit', unitId, detail, toSide })
           }
           status={session.status}
           pausedInfo={session.pausedInfo}

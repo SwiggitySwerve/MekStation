@@ -5,12 +5,17 @@ import type { FogAudience, IFogView } from '@/types/gameplay/FogView';
 
 import { GameEngine } from '@/engine/GameEngine';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { InteractiveSession } from '@/engine/InteractiveSession';
+import { LocalRandomRecorder } from '@/engine/InteractiveSession.localRandom';
+import { finishSpectatorBattle } from '@/engine/spectatorTurn';
+import { SeededRandom } from '@/simulation/core';
 import { GameEventType, GameSide, LockState } from '@/types/gameplay';
 import {
   Facing,
   MovementType,
   type IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 
 import { FogViewFold, type IFogViewFrame } from '../fold';
 import { applyViewChanges } from '../viewPatch';
@@ -122,9 +127,12 @@ export function fogBattle(): readonly IGameEvent[] {
   return recorded;
 }
 
-/** The recording as a match with hidden information would hold it. */
-export function hostedFogBattle(gameId: string): readonly IGameEvent[] {
-  return fogBattle().map((event) => {
+/** A recording as a match with hidden information would hold it. */
+export function hostedFogBattle(
+  gameId: string,
+  battle = fogBattle(),
+): readonly IGameEvent[] {
+  return battle.map((event) => {
     const {
       aiDraws: _ai,
       diceDraws: _dice,
@@ -139,6 +147,53 @@ export function hostedFogBattle(gameId: string): readonly IGameEvent[] {
       payload: payload as unknown as IGameEvent['payload'],
     };
   });
+}
+
+const recordedOf = new Map<number, readonly IGameEvent[]>();
+
+/** Everyone against everyone, from as many corners of an open map. */
+export function severalSidedBattle(sides: 3 | 4): readonly IGameEvent[] {
+  const held = recordedOf.get(sides);
+  if (held) return held;
+  const at = { q: 0, r: 0 };
+  const mine = ['blue-1', 'blue-2'].map((id) =>
+    fighter(id, GameSide.Player, at),
+  );
+  const others = [
+    ...['red-1', 'red-2'].map((id) => fighter(id, GameSide.Opponent, at)),
+    ...['green-1', 'green-2'].map((id) => fighter(id, GameSide.Third, at)),
+    ...(sides === 4
+      ? ['gold-1', 'gold-2'].map((id) => fighter(id, GameSide.Fourth, at))
+      : []),
+  ];
+  const random = new SeededRandom(7);
+  const recorder = new LocalRandomRecorder(random, new SeededRandom(7));
+  const { events } = finishSpectatorBattle(
+    new InteractiveSession(
+      12,
+      16,
+      random,
+      createMinimalGrid(12),
+      mine,
+      others,
+      [...mine, ...others].map(rosterUnit),
+      {},
+      recorder.d6Roller,
+      [],
+      ['elimination'],
+      7,
+      undefined,
+      undefined,
+      {
+        sequencedTurns: true,
+        suppressOutcomePublication: true,
+        hidden: { deployRow: hiddenDeployRow(12, sides) },
+      },
+      recorder,
+    ),
+  );
+  recordedOf.set(sides, events);
+  return events;
 }
 
 export const AUDIENCES: readonly FogAudience[] = [

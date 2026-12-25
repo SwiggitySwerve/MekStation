@@ -17,8 +17,9 @@ import type {
 } from '@/types/gameplay/FogView';
 import type { VisibilityState } from '@/utils/gameplay/visibility';
 
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { GameEventType } from '@/types/gameplay';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
 import { buildVisibilityState } from '@/utils/gameplay/visibility';
 
@@ -62,8 +63,6 @@ interface IHeldEvent {
   readonly event: IGameEvent;
   readonly held: boolean;
 }
-
-const SIDES = [GameSide.Player, GameSide.Opponent] as const;
 
 export class FogViewFold {
   private readonly log: IGameEvent[] = [];
@@ -230,6 +229,7 @@ export class FogViewFold {
     const opening = this.opening;
     return {
       audience,
+      sides: battleSides(units),
       owns,
       detail,
       sees: (id) => owns(id) || contacts[id]?.seen === true,
@@ -240,9 +240,11 @@ export class FogViewFold {
         if (!unit || !opening) return false;
         const state = this.visibility(opening);
         // Watchers see a unit where every other side does.
-        return SIDES.filter((side) =>
-          audience === 'watcher' ? side !== unit.side : side === audience,
-        ).every((side) => sideSeesHex(side, id, hex, state));
+        return battleSides(units)
+          .filter((side) =>
+            audience === 'watcher' ? side !== unit.side : side === audience,
+          )
+          .every((side) => sideSeesHex(side, id, hex, state));
       },
     };
   }

@@ -132,6 +132,7 @@ function usualPlacements(
       units,
       battleRadiusSchema.parse(fitRadius),
       occupancy,
+      deployRow,
     );
   let playerIndex = 0;
   let opponentIndex = 0;
