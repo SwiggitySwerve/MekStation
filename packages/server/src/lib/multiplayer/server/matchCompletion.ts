@@ -5,6 +5,7 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { MatchRecordCheck } from '@/lib/multiplayer/server/matchRecordTypes';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
@@ -94,12 +95,16 @@ function completeLinkedEncounterForMatch(
  * live (`getEvents`). A rewound stream ends at its effective journal head,
  * even while the old tail still waits for the fold to move it aside; any
  * other stream is bounded the way restart recovery bounds it.
+ *
+ * `record` is the check of the signed record, by default a full one.
  */
 export async function readEffectiveCommittedEvents(
   store: IMatchStore,
   matchId: string,
+  record: MatchRecordCheck | null | undefined = store.checkMatchRecord?.(
+    matchId,
+  ),
 ): Promise<readonly IGameEvent[] | null> {
-  const record = store.checkMatchRecord?.(matchId);
   if (record?.kind === 'broken') {
     logger.error(
       `[matchCompletion] the record of match ${matchId} is damaged: ${record.message}`,
