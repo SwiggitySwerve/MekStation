@@ -578,6 +578,7 @@
   "packages/engine/src/services/equipment/__tests__/ProtoSRMCatalog.test.ts",
   "packages/engine/src/services/equipment/__tests__/UnitEquipmentValidation.test.ts",
   "packages/engine/src/services/equipment/__tests__/VariableEquipment.validation.test.ts",
+  "packages/engine/src/services/equipment/__tests__/designEquipment.test.ts",
   "packages/engine/src/services/equipment/__tests__/nativeIdentity.test.ts",
   "packages/engine/src/services/equipment/__tests__/physicalSizing.test.ts",
   "packages/engine/src/services/equipment/__tests__/retiredEquipment.test.ts",

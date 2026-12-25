@@ -90,7 +90,7 @@ export function captureMechValidity(
       totalStructuralWeight: calculations.totalStructuralWeight,
       equipmentRegistryReady: ready,
       equipmentCatalog: ready
-        ? getEquipmentLookupService().getAllEquipment()
+        ? getEquipmentLookupService().getDesignEquipment()
         : [],
     });
     stage = 'mtf-validator';

@@ -98,7 +98,7 @@
       },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3020,
+      "introductionYear": 3015,
       "special": ["Variable weight"],
       "extinctionYear": 3069
     },
@@ -192,7 +192,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3068,
+      "introductionYear": 3061,
       "special": ["Variable weight"]
     },
     {
@@ -220,7 +220,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3085,
+      "introductionYear": 3067,
       "special": ["Variable weight"]
     },
     {
@@ -287,7 +287,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3135,
+      "introductionYear": 3125,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -401,7 +401,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 2880,
       "battleValue": 0,
-      "introductionYear": 2820,
+      "introductionYear": 2805,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -619,7 +619,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 5800,
       "battleValue": 0,
-      "introductionYear": 3047,
+      "introductionYear": 3040,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -634,7 +634,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1800,
       "battleValue": 0,
-      "introductionYear": 3045,
+      "introductionYear": 3039,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -649,7 +649,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 920,
       "battleValue": 0,
-      "introductionYear": 3065,
+      "introductionYear": 3057,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -732,7 +732,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 450,
       "battleValue": 0,
-      "introductionYear": 3050,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -762,7 +762,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 4280,
       "battleValue": 0,
-      "introductionYear": 2830,
+      "introductionYear": 2825,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -777,7 +777,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 360,
       "battleValue": 0,
-      "introductionYear": 2625,
+      "introductionYear": 2620,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -792,7 +792,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 750,
       "battleValue": 0,
-      "introductionYear": 2330,
+      "introductionYear": 2325,
       "special": [],
       "extinctionYear": 3035,
       "allowedUnitTypes": ["Infantry"]
@@ -808,7 +808,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1040,
       "battleValue": 0,
-      "introductionYear": 3030,
+      "introductionYear": 3025,
       "special": [],
       "extinctionYear": 3070,
       "allowedUnitTypes": ["Infantry"]
@@ -824,7 +824,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 2080,
       "battleValue": 0,
-      "introductionYear": 3067,
+      "introductionYear": 3065,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -839,7 +839,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 360,
       "battleValue": 0,
-      "introductionYear": 3040,
+      "introductionYear": 3035,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -854,7 +854,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 950,
       "battleValue": 0,
-      "introductionYear": 2290,
+      "introductionYear": 2280,
       "special": [],
       "extinctionYear": 3050,
       "allowedUnitTypes": ["Infantry"]
@@ -870,7 +870,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1830,
       "battleValue": 0,
-      "introductionYear": 3035,
+      "introductionYear": 3030,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -885,7 +885,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 650,
       "battleValue": 0,
-      "introductionYear": 2425,
+      "introductionYear": 2420,
       "special": [],
       "extinctionYear": 3067,
       "allowedUnitTypes": ["Infantry"]
@@ -901,7 +901,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 730,
       "battleValue": 0,
-      "introductionYear": 3060,
+      "introductionYear": 3058,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -916,7 +916,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 400,
       "battleValue": 0,
-      "introductionYear": 2610,
+      "introductionYear": 2600,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -931,7 +931,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 1580,
       "battleValue": 0,
-      "introductionYear": 3049,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -961,7 +961,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 370,
       "battleValue": 0,
-      "introductionYear": 3047,
+      "introductionYear": 3045,
       "special": [],
       "allowedUnitTypes": ["Infantry"]
     },
@@ -976,7 +976,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 4300,
       "battleValue": 0,
-      "introductionYear": 3055,
+      "introductionYear": 3053,
       "special": [],
       "extinctionYear": 3081,
       "allowedUnitTypes": ["Infantry"]
@@ -1033,7 +1033,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2800,
+      "introductionYear": 2780,
       "special": [],
       "extinctionYear": 2845,
       "reintroductionYear": 3045,
@@ -1174,7 +1174,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 120000,
       "battleValue": 5.175,
-      "introductionYear": 3084,
+      "introductionYear": 3071,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -1219,7 +1219,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3022,
+      "introductionYear": 3010,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -1261,7 +1261,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 2420,
+      "introductionYear": 2395,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -1275,7 +1275,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 50000,
       "battleValue": 50,
-      "introductionYear": 3079,
+      "introductionYear": 3067,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -1290,7 +1290,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 5 },
       "costCBills": 100000,
       "battleValue": 135,
-      "introductionYear": 3079,
+      "introductionYear": 3067,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -1305,7 +1305,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 7 },
       "costCBills": 300000,
       "battleValue": 263,
-      "introductionYear": 3079,
+      "introductionYear": 3067,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -1320,7 +1320,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 0,
       "battleValue": 4,
-      "introductionYear": 3082,
+      "introductionYear": 3051,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -1335,7 +1335,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": null },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3058,
+      "introductionYear": 3045,
       "special": ["Variable weight", "Variable critical slots"]
     },
     {
@@ -1363,7 +1363,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 150000,
       "battleValue": 12,
-      "introductionYear": 3091,
+      "introductionYear": 3065,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -1378,7 +1378,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 400000,
       "battleValue": 17,
-      "introductionYear": 3091,
+      "introductionYear": 3065,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -1393,7 +1393,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 4 },
       "costCBills": 750000,
       "battleValue": 24,
-      "introductionYear": 3091,
+      "introductionYear": 3065,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -1450,7 +1450,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 2476,
+      "introductionYear": 2452,
       "special": [],
       "extinctionYear": 2840,
       "reintroductionYear": 3036,
@@ -1476,7 +1476,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 150000,
       "battleValue": 0,
-      "introductionYear": 2452,
+      "introductionYear": 2447,
       "special": [],
       "extinctionYear": 2476,
       "allowedUnitTypes": [
@@ -1582,7 +1582,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 250000,
       "battleValue": 0,
-      "introductionYear": 3055,
+      "introductionYear": 3052,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -1645,7 +1645,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 3140,
+      "introductionYear": 3120,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -1980,7 +1980,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3072,
+      "introductionYear": 3067,
       "special": ["Variable weight"],
       "extinctionYear": 3078,
       "reintroductionYear": 3082,
@@ -2226,7 +2226,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 60000,
       "battleValue": 0,
-      "introductionYear": 2586,
+      "introductionYear": 2581,
       "special": [],
       "extinctionYear": 2590,
       "allowedUnitTypes": [
@@ -2351,7 +2351,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 550000,
       "battleValue": 0,
-      "introductionYear": 3055,
+      "introductionYear": 3040,
       "special": [],
       "allowedUnitTypes": [
         "VTOL",
@@ -2455,7 +2455,7 @@
       "vehicleSlots": { "tank": 0, "supportVehicle": 1 },
       "costCBills": 100000,
       "battleValue": 0,
-      "introductionYear": 2598,
+      "introductionYear": 2592,
       "special": [],
       "extinctionYear": 2855,
       "reintroductionYear": 3035,
@@ -2486,7 +2486,7 @@
       "vehicleSlots": { "tank": 0, "supportVehicle": 1 },
       "costCBills": 100000,
       "battleValue": 0,
-      "introductionYear": 2592,
+      "introductionYear": 2587,
       "special": [],
       "extinctionYear": 2612,
       "reintroductionYear": 3035,
@@ -2546,7 +2546,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 125000,
       "battleValue": 0,
-      "introductionYear": 3071,
+      "introductionYear": 3060,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -2605,7 +2605,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 3000,
       "battleValue": 0,
-      "introductionYear": 3079,
+      "introductionYear": 3058,
       "special": []
     },
     {
@@ -2619,7 +2619,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 6000,
       "battleValue": 0,
-      "introductionYear": 3079,
+      "introductionYear": 3058,
       "special": []
     },
     {
@@ -2633,7 +2633,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 18000,
       "battleValue": 0,
-      "introductionYear": 2559,
+      "introductionYear": 2554,
       "special": [],
       "extinctionYear": 2567
     },
@@ -2648,7 +2648,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 30000,
       "battleValue": 0,
-      "introductionYear": 3022,
+      "introductionYear": 3017,
       "special": [],
       "extinctionYear": 3040
     },
@@ -2663,7 +2663,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 3 },
       "costCBills": 250000,
       "battleValue": 0,
-      "introductionYear": 3122,
+      "introductionYear": 3090,
       "special": [],
       "allowedUnitTypes": [
         "BattleMech",
@@ -3903,7 +3903,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 240000,
       "battleValue": -1,
-      "introductionYear": 3120,
+      "introductionYear": 3115,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -3918,7 +3918,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 360000,
       "battleValue": -2,
-      "introductionYear": 3137,
+      "introductionYear": 3132,
       "special": [],
       "allowedUnitTypes": ["BattleMech", "OmniMech", "IndustrialMech"]
     },
@@ -3984,7 +3984,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 7 },
       "costCBills": 1400000,
       "battleValue": 0,
-      "introductionYear": 2630,
+      "introductionYear": 2610,
       "special": [],
       "extinctionYear": 2790,
       "reintroductionYear": 3110
@@ -4208,7 +4208,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 7 },
       "costCBills": 2000000,
       "battleValue": 0,
-      "introductionYear": 3085,
+      "introductionYear": 3070,
       "special": []
     },
     {
@@ -4275,7 +4275,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 3077,
+      "introductionYear": 3067,
       "special": [],
       "allowedUnitTypes": ["ProtoMech"]
     },
@@ -4290,7 +4290,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 70000,
       "battleValue": 0,
-      "introductionYear": 3072,
+      "introductionYear": 3061,
       "special": [],
       "allowedUnitTypes": ["ProtoMech"]
     },
@@ -4502,7 +4502,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 12 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3045,
+      "introductionYear": 3030,
       "special": []
     },
     {
@@ -4516,7 +4516,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 6 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3028,
+      "introductionYear": 3023,
       "special": [],
       "extinctionYear": 3050
     },
@@ -5310,7 +5310,8 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 10000,
       "battleValue": 0,
-      "introductionYear": 2860,
+      "introductionYear": 3050,
+      "clanIntroductionYear": 2860,
       "special": []
     },
     {
@@ -5504,7 +5505,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 0 },
       "costCBills": 0,
       "battleValue": 0,
-      "introductionYear": 3060,
+      "introductionYear": 3047,
       "special": []
     },
     {
@@ -5548,7 +5549,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 2500,
       "battleValue": 1,
-      "introductionYear": 3062,
+      "introductionYear": 3052,
       "special": []
     },
     {
@@ -5590,7 +5591,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 1 },
       "costCBills": 50000,
       "battleValue": 0,
-      "introductionYear": 3053,
+      "introductionYear": 3046,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
@@ -5710,7 +5711,7 @@
       "vehicleSlots": { "tank": 1, "supportVehicle": 2 },
       "costCBills": 20000,
       "battleValue": 8,
-      "introductionYear": 3062,
+      "introductionYear": 3052,
       "special": [],
       "allowedUnitTypes": ["Battle Armor"]
     },
