@@ -103,7 +103,7 @@ export async function removeHostedLeg(page: Page): Promise<void> {
   await expect(marker).toHaveCount(0);
   await expect(page.getByTestId('waypoint-route-total')).toHaveCount(0);
   await expect(page.getByTestId('movement-lock-in-btn')).toHaveAccessibleName(
-    /Hold position/,
+    /Hold Position/,
   );
 }
 

@@ -226,6 +226,13 @@ describe('pre-battle ForceCard — family-qualified identity and missing referen
     expect(rows[2]).toHaveTextContent("Tomahawk 'C'");
     expect(rows[3]).toHaveTextContent('Tomahawk Tank-C');
     expect(rows[4]).toHaveTextContent('AA Jump Infantry 292nd League Regulars');
+    expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual([
+      'Commander',
+      'Executive',
+      'Lead',
+      'Member',
+      'Scout',
+    ]);
     expect(screen.queryByText(/^Slot \d+$/)).not.toBeInTheDocument();
   });
 

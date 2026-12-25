@@ -32,6 +32,7 @@ import { logger } from '@/utils/logger';
 import {
   correctionEventRefusal,
   currentValueCorrection,
+  NOT_IN_PLAY,
   type IPreviewedCommand,
 } from './gmTacticalValueCorrections';
 
@@ -104,11 +105,12 @@ export function useGmTacticalInterventionSurface({
         interactiveSession,
         networked,
       );
-      return correctionBlockReason && previewResult.status !== 'rejected'
+      return correctionBlockReason
         ? {
             ...previewResult,
             status: 'blocked' as const,
             reason: correctionBlockReason,
+            conflicts: [],
             publicEffect: undefined,
             projectedEvents: [],
           }
@@ -128,9 +130,7 @@ export function useGmTacticalInterventionSurface({
       previewResult: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>,
     ): IGmTacticalInterventionApprovalResult => {
       if (!session) {
-        return blockedApprovalResult(
-          'Cannot approve a GM intervention without an active game session.',
-        );
+        return blockedApprovalResult(NOT_IN_PLAY);
       }
 
       const previewed = commandByPreviewId.current.get(
@@ -138,7 +138,7 @@ export function useGmTacticalInterventionSurface({
       );
       if (!previewed) {
         return blockedApprovalResult(
-          'Cannot approve an unrecognized GM intervention preview.',
+          'This correction is out of date. Open the tool again.',
         );
       }
       const { commandId, correction } = previewed;
@@ -159,22 +159,21 @@ export function useGmTacticalInterventionSurface({
       const payload = correction && toGmCorrectionPayload(correction);
       if (commandId !== 'gm.advance-phase' && !payload) {
         return blockedApprovalResult(
-          'This GM command has no event-backed live-session commit path.',
+          'This tool does not work in a battle yet.',
         );
       }
 
       if (!interactiveSession) {
-        return blockedApprovalResult(
-          'Cannot approve a GM intervention without a live interactive engine session.',
-        );
+        return blockedApprovalResult(NOT_IN_PLAY);
       }
 
-      const logBlocked = (reason: string) => {
+      const logBlocked = (reason: string, detail?: string) => {
         logger.warn('[gm-intervention:approval-blocked]', {
           service: 'gm-intervention',
           event: 'approval-blocked',
           interventionId: previewResult.interventionId,
           reason,
+          detail,
         });
         return blockedApprovalResult(reason);
       };
@@ -194,7 +193,8 @@ export function useGmTacticalInterventionSurface({
         else if (payload) interactiveSession.applyGmCorrection(payload);
       } catch (error) {
         return logBlocked(
-          `The live engine did not apply the GM intervention: ${error instanceof Error ? error.message : String(error)}`,
+          'The battle could not apply this correction.',
+          error instanceof Error ? error.message : String(error),
         );
       }
       const approval = recordGmCascadeApproval({
@@ -299,7 +299,7 @@ function buildUnavailablePreview(
     affectedStateRefs: [],
     projectedEvents: [],
     conflicts: [],
-    reason: `Cannot preview ${request.commandId} without an active game session.`,
+    reason: NOT_IN_PLAY,
   };
 }
 
@@ -316,9 +316,7 @@ function blockedApprovalResult(
 function nonReadyApprovalResult(
   previewResult: IGmCascadePreview<IGmPrivateMetadata, IGmPublicEffect>,
 ): IGmTacticalInterventionApprovalResult {
-  const reason =
-    previewResult.reason ??
-    `Cannot approve GM cascade preview with status "${previewResult.status}".`;
+  const reason = previewResult.reason ?? 'This correction cannot be approved.';
   if (
     previewResult.status === 'deferred' ||
     previewResult.status === 'unsupported'

@@ -1,6 +1,7 @@
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { promisify } from 'node:util';
 
 const root = path.resolve(__dirname, '../..');
 const read = (file: string): string =>
@@ -61,37 +62,32 @@ describe('TypeScript compiler gates', () => {
     }
   });
 
-  it('leaves no TypeScript file outside every project', () => {
-    const run = (command: string, args: string[]): string[] => {
-      const result = spawnSync(command, args, {
+  it('leaves no TypeScript file outside every project', async () => {
+    // Rejects when the command fails.
+    const run = async (command: string, args: string[]): Promise<string[]> => {
+      const { stdout } = await promisify(execFile)(command, args, {
         cwd: root,
-        encoding: 'utf8',
         maxBuffer: 64 * 1024 * 1024,
       });
-      expect(result.status).toBe(0);
-      return result.stdout.split(/\r?\n/).filter(Boolean);
+      return stdout.split(/\r?\n/).filter(Boolean);
     };
     const posix = (file: string): string =>
       path.relative(root, path.resolve(root, file)).split(path.sep).join('/');
-    const checked = new Set(
-      ['tsconfig.json', 'scripts/tsconfig.json', 'scripts/tsconfig.test.json']
-        .flatMap((project) =>
-          run(process.execPath, [
-            'node_modules/tsrs/bin/tsrs',
-            '-p',
-            project,
-            '--listFilesOnly',
-          ]),
-        )
-        .map(posix),
-    );
-    const tracked = run('git', [
-      'ls-files',
-      '*.ts',
-      '*.tsx',
-      '*.mts',
-      '*.cts',
-    ]).filter(
+    const listProject = (project: string) =>
+      run(process.execPath, [
+        'node_modules/tsrs/bin/tsrs',
+        '-p',
+        project,
+        '--listFilesOnly',
+      ]);
+    const [sources, ...projects] = await Promise.all([
+      run('git', ['ls-files', '*.ts', '*.tsx', '*.mts', '*.cts']),
+      listProject('tsconfig.json'),
+      listProject('scripts/tsconfig.json'),
+      listProject('scripts/tsconfig.test.json'),
+    ]);
+    const checked = new Set(projects.flat().map(posix));
+    const tracked = sources.filter(
       (file) =>
         // Desktop has its own compiler and projects. The miniature tests move
         // to their own repository.

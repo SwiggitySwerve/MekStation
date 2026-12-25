@@ -13,6 +13,7 @@ import {
 import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 import { plural } from '@/utils/formatting/plural';
+import { titleWords } from '@/utils/formatting/titleWords';
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
@@ -200,7 +201,7 @@ export function ForceCard({
                     )}
                   </div>
                   <div className="text-text-theme-muted text-xs">
-                    {assignment.position}
+                    {titleWords(assignment.position)}
                   </div>
                 </div>
               ))}

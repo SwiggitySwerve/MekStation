@@ -11,7 +11,7 @@ import GuidedBattlePage, { getStaticProps } from '@/pages/gameplay/demo';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 
 function seek(fraction: number) {
-  const slider = screen.getByRole('slider', { name: 'Step progress' });
+  const slider = screen.getByRole('slider', { name: 'Step Progress' });
   fireEvent.change(slider, {
     target: { value: String(fraction * Number(slider.getAttribute('max'))) },
   });
@@ -34,7 +34,7 @@ describe('Guided Battle integration on a wide display', () => {
     ).toHaveAttribute('href', '/gameplay');
     const board = screen.getByTestId('demo-board');
     expect(within(board).getAllByTestId('tabletop-mech')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next Step' }));
     seek(0.37);
     expect(within(board).getByTestId('demo-moving-unit')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '4 vs 4' }));
@@ -49,7 +49,7 @@ describe('Guided Battle integration on a wide display', () => {
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('slider', { name: 'Step progress' })).toHaveValue(
+    expect(screen.getByRole('slider', { name: 'Step Progress' })).toHaveValue(
       '0',
     );
     view.unmount();
@@ -60,7 +60,7 @@ describe('Guided Battle integration on a wide display', () => {
     const { props } = await getStaticProps();
     render(<GuidedBattlePage {...props} />);
     const board = await screen.findByTestId('demo-board');
-    const action = screen.getByRole('region', { name: 'Current action' });
+    const action = screen.getByRole('region', { name: 'Current Action' });
     const timeline = screen.getByRole('tabpanel', { name: 'Timeline' });
     const steps = createDemoScenario(1, props.catalog).steps;
     function go(test: (s: (typeof steps)[number]) => boolean) {
@@ -82,7 +82,7 @@ describe('Guided Battle integration on a wide display', () => {
     expect(within(board).getAllByTestId('movement-arrow')).toHaveLength(2);
     seek(0.51);
     expect(within(board).queryByTestId('movement-arrow')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Go to Early melee' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Early Melee' }));
     seek(1);
     const punch = within(action).getByRole('heading', {
       name: /Bramble attacks Lantern/,
@@ -94,7 +94,7 @@ describe('Guided Battle integration on a wide display', () => {
     expect(action).not.toHaveTextContent('Street Fighter');
     expect(within(board).getByTestId('demo-melee')).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Go to Declare shots' }),
+      screen.getByRole('button', { name: 'Go to Declare Shots' }),
     );
     seek(1);
     expect(board.querySelector('[data-demo-flight]')).toBeNull();
@@ -110,10 +110,10 @@ describe('Guided Battle integration on a wide display', () => {
     seek(0.52);
     expect(units).toHaveTextContent('Destroyed');
     expect(action).toHaveTextContent(/together/);
-    fireEvent.click(screen.getByRole('button', { name: 'Go to Shot review' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Shot Review' }));
     seek(0.51);
-    expect(action).toHaveTextContent('Shot review');
-    expect(units).toHaveTextContent('Shot review');
+    expect(action).toHaveTextContent('Shot Review');
+    expect(units).toHaveTextContent('Shot Review');
     expect(action).toHaveTextContent('Volley already settled');
     expect(within(action).getByTitle(/return fire/)).toHaveTextContent(
       'LRM 10',
@@ -131,11 +131,11 @@ describe('Guided Battle integration on a wide display', () => {
     )!;
     const record = step.shot!.payload;
     const target = step.before.find((u) => u.token.unitId === record.targetId)!;
-    fireEvent.change(screen.getByLabelText('Jump to effect'), {
+    fireEvent.change(screen.getByLabelText('Jump to Effect'), {
       target: { value: step.id },
     });
     fireEvent.click(screen.getByRole('tab', { name: 'Units' }));
-    const narration = screen.getByRole('region', { name: 'Current action' });
+    const narration = screen.getByRole('region', { name: 'Current Action' });
     const board = screen.getByTestId('demo-board');
     const roster = screen.getByRole('tabpanel', { name: 'Units' });
     const unit = () =>
@@ -159,7 +159,7 @@ describe('Guided Battle integration on a wide display', () => {
     ).toHaveAttribute('title', 'Bramble destroyed');
     expect(narration).toHaveTextContent(`Rolled ${record.roll} vs 8+`);
     expect(narration).toHaveTextContent('CT destroyed');
-    expect(within(narration).getByTitle('Center torso')).toHaveTextContent(
+    expect(within(narration).getByTitle('Center Torso')).toHaveTextContent(
       'CT',
     );
     expect(
