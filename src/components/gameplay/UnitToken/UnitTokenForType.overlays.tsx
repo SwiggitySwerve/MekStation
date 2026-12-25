@@ -3,6 +3,7 @@ import React from 'react';
 import type { ITabletopProjection } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 import type { Facing } from '@/types/gameplay';
 
+import { PulseGroup } from '@/components/gameplay/effects/PulseGroup';
 import { tabletopHeadingDegrees } from '@/components/gameplay/HexMapDisplay/tabletopProjection';
 
 import type { IsometricVisibilityRule } from './UnitTokenForType.effects';
@@ -81,25 +82,19 @@ export function TokenOverlayBadges({
         isometricVisibilityRuleReason,
       )}
       {isSpotter && (
-        <circle
-          cx={0}
-          cy={0}
-          r={HEX_SPOTTER_RING_RADIUS}
-          fill="none"
-          stroke="#facc15"
-          strokeWidth={2.5}
-          strokeDasharray="4 3"
-          opacity={0.85}
-          pointerEvents="none"
-          data-testid={`spotter-ring-${unitId}`}
-        >
-          <animate
-            attributeName="opacity"
-            values="0.85;0.45;0.85"
-            dur="1.6s"
-            repeatCount="indefinite"
+        <PulseGroup active from={0.85} to={0.45} seconds={1.6}>
+          <circle
+            cx={0}
+            cy={0}
+            r={HEX_SPOTTER_RING_RADIUS}
+            fill="none"
+            stroke="#facc15"
+            strokeWidth={2.5}
+            strokeDasharray="4 3"
+            pointerEvents="none"
+            data-testid={`spotter-ring-${unitId}`}
           />
-        </circle>
+        </PulseGroup>
       )}
     </>
   );
