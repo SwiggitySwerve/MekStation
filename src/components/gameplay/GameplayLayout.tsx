@@ -28,17 +28,11 @@ import {
   GameSide,
   type MovementType,
 } from '@/types/gameplay';
-import {
-  declaredAttacksForTurn,
-  declaredWeaponIdsForTurn,
-} from '@/utils/gameplay/attackLegality';
+import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
 import { skillsInBattle } from '@/utils/gameplay/crewSeats';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
+import { heatToCome } from '@/utils/gameplay/heatToCome';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
-import {
-  declaredMovementHeatForUnit,
-  standUpTryHeat,
-} from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -711,9 +705,6 @@ export function GameplayLayout({
     const unit = selectedUnitModel.selectedUnit;
     const attackerId = selectedUnitId ?? null;
     const sessionUnit = selectedUnitModel.selectedUnitFromSession;
-    const turnEvents = session.events.filter(
-      ({ turn }) => turn === currentState.turn,
-    );
     return {
       active: Boolean(
         currentState.phase === GamePhase.WeaponAttack &&
@@ -733,13 +724,7 @@ export function GameplayLayout({
         attackerId && unit && sessionUnit
           ? recordSheetHeatDissipation(heatSinks[attackerId], sessionUnit, unit)
           : 0,
-      movementHeat: unit
-        ? (declaredMovementHeatForUnit(turnEvents, unit.id) ?? 0) +
-          standUpTryHeat(turnEvents, unit) +
-          [...declaredAttacksForTurn(session, unit.id)]
-            .flatMap(({ weaponAttacks }) => weaponAttacks ?? [])
-            .reduce((sum, shot) => sum + shot.heat, 0)
-        : 0,
+      movementHeat: unit ? heatToCome(session, unit.id) : 0,
       viewerTokens: tokens,
       antiMekOptionsByTargetId: physicalAttackOptionsByTargetId,
     };
@@ -747,7 +732,6 @@ export function GameplayLayout({
     physicalAttackOptionsByTargetId,
     actionContext.activeUnitId,
     currentState.phase,
-    currentState.turn,
     isPlayerTurn,
     selectedUnitId,
     selectedUnitModel.selectedUnit,
