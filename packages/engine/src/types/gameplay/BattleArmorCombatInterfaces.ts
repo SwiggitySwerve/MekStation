@@ -53,6 +53,8 @@ export type BattleArmorStealthKind =
  *   `troopers`, `swarmingUnitId`, `legAttackCommitted`, `mimeticActiveThisTurn`.
  */
 export interface IBattleArmorCombatState {
+  /** A squad that may land: 0 landed, 1 flying. Absent means flying. */
+  readonly altitude?: number;
   readonly unitId: string;
   /** Squad size at construction; troopers.length === squadSize at start. */
   readonly squadSize: number;
