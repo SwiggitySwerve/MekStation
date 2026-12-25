@@ -186,14 +186,13 @@ export function buildMechBVWeapons(
     if (!res.resolved || res.battleValue === 0) unresolvedWeapons.push(eq.id);
 
     const wid = eq.id.toLowerCase();
-    // ISTSEMPOneShot.java:56 (48fcb2f64) already prices this mount at 98.
-    // The older tsemp-one-shot alias still resolves to the full-price cannon.
-    const isIOS =
+    // A one-shot launcher is worth 1/5 of the plain one. A record of its own
+    // carries that price already (ISTSEMPOneShot.java:56 at 48fcb2f64); a name
+    // that resolves to the plain launcher still needs the reduction.
+    const takesPlainPrice =
       isOneShotMissileBVWeapon(eq.id) &&
-      getEquipmentEntry(resolveId)?.id !== 'tsemp-one-shot-registry';
-
-    // IOS weapons use 1/5 of base weapon BV (aliases must point to BASE weapon entries)
-    const effectiveBV = isIOS
+      !isOneShotBVWeapon(getEquipmentEntry(resolveId)?.id ?? '');
+    const effectiveBV = takesPlainPrice
       ? Math.round(res.battleValue / 5.0)
       : res.battleValue;
 
