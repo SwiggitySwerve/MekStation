@@ -149,6 +149,8 @@ are of quality F (UnitMarketType.java:181).
   (286-314). Price modifier -4. A Clan campaign that does not name its Clan has
   no factory. No Clan small craft is listed, so the factory offers none.
 
+A system nobody holds has no factory. MekHQ lets an "abandoned" owner sell there.
+
 The factory rolls after every other offer, from dice of its own keyed by the
 day, so it changes no other offer. It appears with the next monthly refresh; the
 offers of a save stay as they are.
