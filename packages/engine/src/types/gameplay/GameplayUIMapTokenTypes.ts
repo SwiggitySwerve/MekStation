@@ -219,8 +219,6 @@ export interface IUnitTokenBase {
   readonly designName?: string;
   /** Side (for coloring) */
   readonly side: GameSide;
-  /** The computer plays it for its side (`IGameUnit.playedBy`). */
-  readonly playedBy?: 'computer';
   /** Current position */
   readonly position: IHexCoordinate;
   /** Last visible position for fog-of-war placeholder rendering. */

@@ -524,7 +524,7 @@ test.describe('organic campaign contract acceptance', () => {
 
       await expect(
         page.getByRole('button', {
-          name: /^Focus on Griffin GRF-1N, allied, played by the computer/,
+          name: /^Griffin GRF-1N, played by the computer — /,
         }),
       ).toBeVisible();
       const ally = page.getByRole('group', { name: /^Unit Griffin GRF-1N;/ });
