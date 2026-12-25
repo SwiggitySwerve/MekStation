@@ -36,7 +36,8 @@ export async function offerBattleBesideAlly(page: Page): Promise<void> {
           forceId: campaign.rootForceId,
           role: 'frontline',
           enemy: contract.targetId,
-          scenarioType: 'probe',
+          // Lost only with its last unit: one lucky hit does not end it.
+          scenarioType: 'standup',
           conditions: {
             light: 'daylight',
             weather: 'clear',
