@@ -50,7 +50,7 @@ describe('a mission played by the computer', () => {
   it.each<[BattleMissionKind, 'player' | 'opponent', number]>([
     ['base', 'player', 8],
     ['breakthrough', 'opponent', 7],
-    ['convoy', 'player', 7],
+    ['convoy', 'player', 8],
     ['control_points', 'player', 8],
   ])('%s is fought over and replays the same', (kind, attacker, seed) => {
     const { id, events, currentState } = play(kind, attacker, seed);

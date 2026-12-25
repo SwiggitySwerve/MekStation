@@ -94,7 +94,7 @@ export function visibleOpponents(
         unit,
         weaponsByUnit.get(unit.id) ?? [],
         unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4,
-        { opening },
+        { opening, mission: session.currentState.mission },
       ),
     );
 }
