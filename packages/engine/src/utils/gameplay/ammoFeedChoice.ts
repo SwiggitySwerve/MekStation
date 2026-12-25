@@ -15,6 +15,7 @@ import type {
 } from '@/types/gameplay';
 
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
+import { plainRoundNote } from '@/utils/equipment/roundBattleNote';
 import { plural } from '@/utils/formatting/plural';
 
 import {
@@ -26,7 +27,7 @@ import {
   atmRound,
   binsFor,
   heldRound,
-  isInfernoBin,
+  isLooseInfernoBin,
   roundsInBin,
 } from './ammoTracking/state';
 import { isAMSMount } from './amsEligibility';
@@ -48,7 +49,9 @@ const ROUND_WORD: Readonly<Record<string, string>> = {
 const kindOf = (bin: IAmmoSlotState): string =>
   [
     ROUND_WORD[heldRound(bin.weaponType) ?? ''] ??
-      (isInfernoBin(bin) ? 'Inferno' : (atmRound(bin)?.toUpperCase() ?? '')),
+      (isLooseInfernoBin(bin)
+        ? 'Inferno'
+        : (atmRound(bin)?.toUpperCase() ?? '')),
     bin.munition ? titleCase(bin.munition, '-') : '',
   ]
     .filter(Boolean)
@@ -124,8 +127,12 @@ export function ammoFeedOrders(
         weaponId: `${AMMO_FEED_ORDER_PREFIX}${weaponId}:${bin.binId}`,
         on: true,
         label: `Feed ${name} from ${from}, ${plural(roundsInBin(bin, ammoType), 'round')}`,
-        detail:
+        detail: [
           'The weapon draws from this bin until it is empty or another is chosen.',
+          plainRoundNote(bin.munition),
+        ]
+          .filter(Boolean)
+          .join(' '),
       };
     });
   });
