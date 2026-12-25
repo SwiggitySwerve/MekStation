@@ -736,6 +736,7 @@ export interface ITerrainChangedPayload {
     | 'battlefield_wreckage'
     | 'damageable_cover_hit'
     | 'weapons_fire'
+    | 'ice_broken'
     | 'fire'
     | 'smoke';
   readonly sourceEventId?: string;

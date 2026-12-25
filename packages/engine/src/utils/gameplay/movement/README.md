@@ -111,7 +111,12 @@ callers pass the unit's motive mode when they know it.
 The rules follow MegaMek 48fcb2f64: a water roll for every step into a water
 hex (`Entity.checkWaterMove`, no exit roll), `+1` for ultra-rubble (rubble
 level above 5), and ice as reckless movement (`Entity.checkRecklessMove`): one
-roll per non-jump step taken in an ice hex. There is no running-through-rough
+roll per non-jump step taken in an ice hex. Ice over water may also break under
+any unit but infantry (`iceStep.ts`, `../gameSessionIceStep.ts`): on a 6 for a
+step, after the mines of that hex, and on 4 or more for a jump that lands on it.
+When it holds under a jump, a 'Mech rolls to keep its feet, 4 harder for the
+ice, and if it falls the ice breaks on a 6 (`MovePathHandler.java:1580-1612`,
+`:4193-4225`). The order forecast shows only the piloting roll. There is no running-through-rough
 roll. `planDisplacementTerrainPSRs` is the single producer for a unit forced
 into a hex (domino today): bog-down and water entry only
 (`TWGameManager.java:9694-9971`), with no movement-step stamp.
