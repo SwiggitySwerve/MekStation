@@ -11,6 +11,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
 import type { DataColumn } from '@/components/ui/DataTable';
+import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
@@ -30,6 +31,8 @@ import { DataTable } from '@/components/ui/DataTable';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { KindSign } from '@/components/ui/LogKind';
 import { PageError } from '@/components/ui/PageLayout';
+import { encounterHome } from '@/lib/encounters/encounterRouteIdentity';
+import { GameEventType } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
 import { assertReadableBattleHistory } from '@/utils/gameplay/battleOpening';
 import {
@@ -70,8 +73,7 @@ function MatchReportError({
       <PageError
         title="Could not load match report"
         message={message ?? 'unknown error'}
-        backLink="/gameplay/encounters"
-        backLabel="Back to Encounter Hub"
+        {...encounterHome(null)}
       />
     </div>
   );
@@ -225,21 +227,33 @@ function EventLogSection({
   );
 }
 
+/** The campaign the battle was fought for, from its first event. */
+function reportCampaignId(report: IPostBattleReport): string | null {
+  for (const event of report.log) {
+    if (event.type === GameEventType.GameCreated)
+      return (event.payload as IGameCreatedPayload).config.campaignId ?? null;
+  }
+  return null;
+}
+
 function MatchReportFooter({
+  campaignId,
   matchId,
   showQuickGameResults,
 }: {
+  readonly campaignId: string | null;
   readonly matchId: string;
   readonly showQuickGameResults: boolean;
 }): React.ReactElement {
+  const home = encounterHome(campaignId);
   return (
     <div className="mt-10 flex flex-col items-center justify-center gap-3">
       <Link
-        href="/gameplay/encounters"
+        href={home.backLink}
         className="bg-accent text-on-accent hover:bg-accent-hover inline-flex min-h-[44px] items-center rounded-lg px-6 py-3 text-base font-medium"
         data-testid="match-report-back"
       >
-        Back to Encounter Hub
+        {home.backLabel}
       </Link>
       <PostBattleResultLinks
         matchId={matchId}
@@ -329,6 +343,7 @@ export default function MatchReportPage(): React.ReactElement {
               onToggle={() => setEventLogOpen((open) => !open)}
             />
             <MatchReportFooter
+              campaignId={reportCampaignId(report)}
               matchId={matchId}
               showQuickGameResults={isActiveQuickGameMatch}
             />

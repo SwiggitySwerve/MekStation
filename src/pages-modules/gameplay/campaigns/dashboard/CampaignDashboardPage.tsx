@@ -39,7 +39,7 @@ import {
 } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
-import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 import { CampaignLoadFailurePage } from '@/pages-modules/gameplay/campaigns/CampaignLoadFailure';
 import {
   CampaignLoadingState,
@@ -300,7 +300,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       );
 
       await router.push(
-        buildEncounterDetailHref(result.encounterId, {
+        buildEncounterPreBattleHref(result.encounterId, {
           campaignId: currentCampaign.id,
           missionId,
         }),

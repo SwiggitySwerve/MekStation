@@ -1018,7 +1018,7 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
         }),
       );
       expect(mockRouterPush).toHaveBeenCalledWith(
-        '/gameplay/encounters/encounter-solo-1?campaignId=campaign-coop-1&missionId=mission-alpha',
+        '/gameplay/encounters/encounter-solo-1/pre-battle?campaignId=campaign-coop-1&missionId=mission-alpha',
       );
     });
     expect(mockSaveCampaign).toHaveBeenCalledTimes(1);

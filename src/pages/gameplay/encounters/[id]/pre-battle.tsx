@@ -6,7 +6,7 @@ import type { NextRouter } from 'next/router';
 
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
@@ -24,10 +24,15 @@ import {
 import {
   buildEncounterBreadcrumbs,
   buildEncounterDetailHref,
+  encounterHome,
   encounterRouteIdentityFromRouter,
 } from '@/lib/encounters/encounterRouteIdentity';
 import { isModeDisabled } from '@/lib/multiplayer/modeAvailability';
 import { useSyncRoomSelector } from '@/lib/p2p/useSyncRoomStore';
+import {
+  hasBattleBegun,
+  useIsContractBattle,
+} from '@/pages-modules/gameplay/encounters/campaignBattle';
 import {
   EncounterBattleRules,
   useEncounterBattleRules,
@@ -67,20 +72,34 @@ import { SCENARIO_TEMPLATES } from '@/types/encounter';
 import { buildPreBattleForceSummaries } from '@/utils/gameplay/forceSummaryBuilder';
 import { logger } from '@/utils/logger';
 
+/**
+ * Loads what the page shows. A battle that had begun before the page opened
+ * is `leave`d instead: nothing is set up here any more.
+ */
 function usePreBattleInitialization(
   loadEncounters: () => Promise<void> | void,
   loadForces: () => Promise<void> | void,
   loadPilots: () => Promise<void> | void,
+  hadBegun: () => boolean,
+  leave: () => void,
 ): boolean {
   const [isInitialized, setIsInitialized] = useState(false);
+  const latest = useRef({ hadBegun, leave });
+  latest.current = { hadBegun, leave };
 
   useEffect(() => {
+    let open = true;
     const initialize = async () => {
       await Promise.all([loadEncounters(), loadForces(), loadPilots()]);
-      setIsInitialized(true);
+      if (!open) return;
+      if (latest.current.hadBegun()) latest.current.leave();
+      else setIsInitialized(true);
     };
 
     void initialize();
+    return () => {
+      open = false;
+    };
   }, [loadEncounters, loadForces, loadPilots]);
 
   return isInitialized;
@@ -228,11 +247,22 @@ export default function PreBattlePage(): React.ReactElement {
   const setSpectatorMode = useGameplaySelector((s) => s.setSpectatorMode);
   const createSyncRoom = useSyncRoomSelector((state) => state.createRoom);
 
+  // Return with the route's own campaign and mission, even if the list failed.
+  const encounterHref = encounterId
+    ? buildEncounterDetailHref(encounterId, { campaignId, missionId })
+    : '/gameplay/encounters';
+  const getEncounter = useEncounterSelector((state) => state.getEncounter);
   const isInitialized = usePreBattleInitialization(
     loadEncounters,
     loadForces,
     loadPilots,
+    () => {
+      const loaded = encounterId ? getEncounter(encounterId) : undefined;
+      return !!loaded && hasBattleBegun(loaded);
+    },
+    () => void router.replace(encounterHref),
   );
+  const isContractBattle = useIsContractBattle(encounterId);
   const [isResolving, setIsResolving] = useState(false);
   const [unfinished, setUnfinished] = useState<ILaunchRetry | null>(null);
   const retry = unfinished?.encounterId === encounterId ? unfinished : null;
@@ -345,10 +375,6 @@ export default function PreBattlePage(): React.ReactElement {
     return <PreBattleLoading backLink="/gameplay/encounters" />;
   }
 
-  // Return with the route's own campaign and mission, even if the list failed.
-  const encounterHref = encounterId
-    ? buildEncounterDetailHref(encounterId, { campaignId, missionId })
-    : '/gameplay/encounters';
   if (encounterError) {
     return (
       <PreBattleLoadError
@@ -362,7 +388,7 @@ export default function PreBattlePage(): React.ReactElement {
   }
 
   if (!encounter) {
-    return <PreBattleNotFound />;
+    return <PreBattleNotFound home={encounterHome(campaignId)} />;
   }
 
   const edited = withEdits(encounter);
@@ -382,10 +408,14 @@ export default function PreBattlePage(): React.ReactElement {
           change({ mapConfig: { ...edited.mapConfig, arrivals } }),
       }),
   };
-  const breadcrumbs = buildEncounterBreadcrumbs(encounter.name, {
-    label: 'Pre-Battle',
-    encounterHref,
-  });
+  const breadcrumbs = buildEncounterBreadcrumbs(
+    encounter.name,
+    resolvedCampaign.campaignId,
+    {
+      label: 'Pre-Battle',
+      encounterHref,
+    },
+  );
 
   return (
     <>
@@ -456,10 +486,15 @@ export default function PreBattlePage(): React.ReactElement {
             <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
               Scenario Rules
             </h3>
+            {isContractBattle && (
+              <p className="text-text-theme-muted mb-3 text-sm">
+                The contract sets the objective, and the campaign its rules.
+              </p>
+            )}
             <ScenarioRulesEditor
               victoryConditions={edited.victoryConditions}
               optionalRules={edited.optionalRules}
-              disabled={settingsLocked}
+              disabled={settingsLocked || isContractBattle}
               onChange={change}
             />
           </div>

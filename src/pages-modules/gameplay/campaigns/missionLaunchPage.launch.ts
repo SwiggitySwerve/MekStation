@@ -36,7 +36,7 @@ import {
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
-import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
+import { buildEncounterPreBattleHref } from '@/lib/encounters/encounterRouteIdentity';
 import { commandRoster } from '@/stores/campaign/campaignForceActions';
 import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
 import { withRoomAdvice } from '@/stores/campaign/campaignStorageFull';
@@ -350,7 +350,7 @@ async function launchSinglePlayerMissionFromPage({
       store,
     });
     await router.push(
-      buildEncounterDetailHref(encounterId, {
+      buildEncounterPreBattleHref(encounterId, {
         campaignId: campaignKey,
         missionId: missionKey,
       }),

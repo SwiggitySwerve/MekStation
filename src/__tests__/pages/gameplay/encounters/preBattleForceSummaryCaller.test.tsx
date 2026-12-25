@@ -89,7 +89,7 @@ jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
 
 jest.mock('@/stores/campaign/useCampaignStore', () => ({
   useCampaignStore: () => ({
-    getState: () => ({ campaign: { id: 'camp-1' } }),
+    getState: () => ({ campaign: { id: 'camp-1', missions: new Map() } }),
     subscribe: () => () => undefined,
   }),
 }));

@@ -358,10 +358,14 @@ test.describe('organic campaign contract acceptance', () => {
             url.searchParams.get('missionId') === offerId,
           { timeout: 30_000 },
         );
-        await expect(page.getByTestId('encounter-detail-page')).toBeVisible({
+        await expect(page.getByTestId('pre-battle-page')).toBeVisible({
           timeout: 20_000,
         });
-        await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
+        // The contract sets the objective.
+        await expect(
+          page.getByTestId('victory-condition-select'),
+        ).toBeDisabled();
+        await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
           timeout: 20_000,
         });
 
@@ -446,7 +450,7 @@ test.describe('organic campaign contract acceptance', () => {
           .match(/\/gameplay\/encounters\/([^/?#]+)/)?.[1];
         expect(replacementEncounterId).toBeTruthy();
         expect(replacementEncounterId).not.toBe(encounterId);
-        await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
+        await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
           timeout: 20_000,
         });
 
@@ -557,7 +561,7 @@ test.describe('organic campaign contract acceptance', () => {
       await launch.click();
       await page.getByTestId('launch-mission-direct').click();
       await page.waitForURL(/\/gameplay\/encounters\//, { timeout: 30_000 });
-      await expect(page.getByTestId('launch-encounter-btn')).toBeEnabled({
+      await expect(page.getByTestId('auto-resolve-btn')).toBeEnabled({
         timeout: 20_000,
       });
     },

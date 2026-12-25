@@ -45,6 +45,7 @@ import { previewBattleSettlement } from '@/lib/campaign/processors/previewBattle
 import { withDriversRolled } from '@/lib/campaign/processors/vehicleCrewFate';
 import { salvageReport } from '@/lib/campaign/salvage/storedSalvage';
 import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
+import { encounterHome } from '@/lib/encounters/encounterRouteIdentity';
 import { isOutcomeApplied } from '@/stores/campaign/campaignBattleOutcomeState';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { openCampaignFromServer } from '@/stores/campaign/campaignResultKeeping';
@@ -65,6 +66,8 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 export interface PostBattleReviewScreenProps {
   /** Hand-off shape from the engine. */
   readonly outcome: ICombatOutcome;
+  /** The campaign the result is part of, which the page leads back to. */
+  readonly campaignId?: string;
   /** The salvage report, recorded or previewed; null when there is none. */
   readonly salvageReport?: ISalvageReport | null;
   /** This battle's repair tickets; null when they could not be worked out. */
@@ -111,6 +114,7 @@ export interface PostBattleReviewScreenProps {
  */
 export function PostBattleReviewScreen({
   outcome,
+  campaignId,
   salvageReport = null,
   repairTickets = null,
   previewNote = null,
@@ -130,6 +134,7 @@ export function PostBattleReviewScreen({
   isRetrying = false,
 }: PostBattleReviewScreenProps): React.ReactElement {
   const appliedNoteId = useId();
+  const home = encounterHome(campaignId);
   return (
     <div
       className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
@@ -218,11 +223,11 @@ export function PostBattleReviewScreen({
           )}
           <Link
             prefetch={false}
-            href="/gameplay/encounters"
+            href={home.backLink}
             className={buttonClasses('ghost')}
             data-testid="review-back-link"
           >
-            Back to Encounters
+            {home.backLabel}
           </Link>
         </div>
       </div>
@@ -334,8 +339,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
         <PageError
           title="Nothing to Review"
           message="No battle result is waiting here. It may already be part of the campaign."
-          backLink="/gameplay/encounters"
-          backLabel="Back to Encounters"
+          {...encounterHome(store.getState().campaign?.id)}
         />
       </div>
     );
@@ -452,6 +456,7 @@ export default function PostBattleReviewPage(): React.ReactElement {
       </Head>
       <PostBattleReviewScreen
         outcome={campaign ? withDriversRolled(campaign, outcome) : outcome}
+        campaignId={campaign?.id}
         playerSide={GameSide.Player}
         salvageReport={recordedReport ?? previewReport}
         repairTickets={

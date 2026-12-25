@@ -830,7 +830,6 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
 
     await page.reload();
     await page.getByTestId('generate-mission-btn').click();
-    await page.getByTestId('launch-encounter-btn').click();
     await page.getByTestId('auto-resolve-btn').click();
     await expect(page.getByTestId('game-completed')).toBeVisible({
       timeout: 60_000,
