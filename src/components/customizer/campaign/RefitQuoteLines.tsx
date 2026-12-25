@@ -39,6 +39,22 @@ export function RefitQuoteLines({
               : 'Work starts when these and the parts you buy have arrived.'}
         </p>
       ) : null}
+      {!quote.refusal && quote.leftOver.length > 0 ? (
+        <p
+          className="text-text-theme-primary mt-0.5 text-xs"
+          data-testid="campaign-refit-left-over"
+        >
+          Armor and ammunition are bought in whole lots. Left over for your
+          stores:{' '}
+          {partList(
+            quote.leftOver.map(({ partName, quantity }) => ({
+              name: partName,
+              quantity,
+            })),
+          )}
+          .
+        </p>
+      ) : null}
       {!quote.refusal && quote.barred.length > 0 ? (
         <p
           className="mt-0.5 text-xs text-amber-200"
