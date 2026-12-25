@@ -9,9 +9,11 @@ import {
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { isValidLocationForEquipment } from '@/types/equipment/EquipmentPlacement';
 import { isWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
+import { hasFixedFrameSlots } from '@/utils/equipment/frameSlots';
 
 import type { SlotAssignment } from './types';
 
+import { spreadPlacement, spreadPlan } from './spreadAllocation';
 import { findContiguousSlotStarts } from './topology';
 
 /** Mek.getInnerLocation (Mek.java:489-496); quad legs map like arms. */
@@ -39,6 +41,34 @@ export function splitPartners(location: MechLocation): MechLocation[] {
   return inner ? [inner, ...outer] : outer;
 }
 
+/** The legs a four-legged 'Mech has where a biped has arms and legs. */
+const LEG_FOR: readonly (readonly [MechLocation, MechLocation])[] = [
+  [MechLocation.LEFT_ARM, MechLocation.FRONT_LEFT_LEG],
+  [MechLocation.RIGHT_ARM, MechLocation.FRONT_RIGHT_LEG],
+  [MechLocation.LEFT_LEG, MechLocation.REAR_LEFT_LEG],
+  [MechLocation.RIGHT_LEG, MechLocation.REAR_RIGHT_LEG],
+];
+
+/** Whether both name the same place, on a biped or a four-legged 'Mech. */
+export function isSamePlace(a: MechLocation, b: MechLocation): boolean {
+  return (
+    a === b || LEG_FOR.some((pair) => pair.includes(a) && pair.includes(b))
+  );
+}
+
+/** Whether this item may go there: a Stealth pair only to its own place. */
+export function isOpenTo(
+  item: Pick<IMountedEquipmentInstance, 'equipmentId' | 'location'>,
+  location: MechLocation,
+): boolean {
+  return (
+    isValidLocationForEquipment(item.equipmentId, location) &&
+    (!item.location ||
+      isSamePlace(item.location, location) ||
+      !hasFixedFrameSlots(item.equipmentId))
+  );
+}
+
 /** WeaponType.isSplittableOverCriticalSlots (WeaponType.java:2619-2621). */
 export function isSplittable(item: IMountedEquipmentInstance): boolean {
   return (
@@ -59,11 +89,21 @@ export function findEquipmentSlotAssignment(
   const locations = configuration
     ? getLocationsForConfig(configuration)
     : [...freeByLocation.keys()];
-  if (
-    !locations.includes(location) ||
-    !isValidLocationForEquipment(item.equipmentId, location)
-  )
+  if (!locations.includes(location) || !isOpenTo(item, location))
     return undefined;
+  const plan = configuration && spreadPlan(item.equipmentId, configuration);
+  if (plan) {
+    const placement = spreadPlacement(plan, location, (part) => {
+      const [start] = findContiguousSlotStarts(
+        freeByLocation.get(part) ?? [],
+        plan.slotsEach,
+      );
+      return start === undefined
+        ? undefined
+        : Array.from({ length: plan.slotsEach }, (_, offset) => start + offset);
+    });
+    return placement && { instanceId: item.instanceId, ...placement };
+  }
   const free = freeByLocation.get(location) ?? [];
   const count = item.criticalSlots;
   const assignment = (start: number, size: number): SlotAssignment => ({
