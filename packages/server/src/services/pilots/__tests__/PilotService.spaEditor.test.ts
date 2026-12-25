@@ -1,19 +1,4 @@
-/**
- * PilotService — SPA editor (Phase 5 Wave 2a) unit tests.
- *
- * Covers `purchaseSPA` + `removeSPA` per `add-pilot-spa-editor-integration`
- * task list section 10. The repository is mocked in-memory so the tests
- * run without SQLite and validate the service logic + error codes
- * end-to-end.
- *
- * Scenarios pinned here:
- *   - Standard purchase deducts XP from the pool.
- *   - Insufficient XP rejects with the right error code.
- *   - Flaw purchase credits XP without inflating totalXpEarned.
- *   - Origin-only purchase outside creation flow is rejected.
- *   - Removal outside creation flow is rejected.
- *   - Removal inside creation flow refunds the recorded XP.
- */
+/** `purchaseSPA` and `removeSPA` over an in-memory repository, without SQLite. */
 
 import {
   type IPilot,
@@ -24,14 +9,6 @@ import {
 } from '@/types/pilot';
 
 import { type IPilotOperationResult, PilotErrorCode } from '../PilotRepository';
-
-// =============================================================================
-// In-memory repository mock
-// =============================================================================
-//
-// Hoisted alongside the existing PilotService.test mock so we don't have
-// to duplicate the SQLiteService bootstrap. Implements only the methods
-// `purchaseSPA` / `removeSPA` reach for.
 
 const mockPilots = new Map<string, IPilot>();
 let idCounter = 0;

@@ -84,7 +84,6 @@ describe('half-ton MG ammo matches the pinned Java half-ton types', () => {
       lo: name.toLowerCase(),
       loc: 'RT',
       ml: null,
-      unitTechBase: name.startsWith('Clan') ? 'CLAN' : 'INNER_SPHERE',
     });
     expect(r.ammo.map((a) => a.bv)).toEqual([0.5]);
   });
@@ -107,7 +106,6 @@ describe('half-ton MG ammo matches the pinned Java half-ton types', () => {
       lo: name.toLowerCase(),
       loc: 'RT',
       ml: null,
-      unitTechBase: tech,
     });
     expect(r.ammo.map((a) => a.bv)).toEqual([bv]);
   });
@@ -120,7 +118,6 @@ describe('half-ton MG ammo matches the pinned Java half-ton types', () => {
       lo: 'is ammo mg - full',
       loc: 'RT',
       ml: null,
-      unitTechBase: 'INNER_SPHERE',
     });
     expect(r.ammo.map((a) => a.bv)).toEqual([1]);
   });

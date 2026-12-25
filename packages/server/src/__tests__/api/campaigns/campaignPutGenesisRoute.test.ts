@@ -5,10 +5,6 @@
  * baseVersion 0 appends the genesis snapshot, writes a journal-native
  * marker with no imported baseline and leaves exactly one effective
  * campaign branch row.
- *
- * Red on the baseline before U35d: the constant was false and only the
- * deleted e2e fixture arm could open the create's genesis, so the marker
- * read not_found with no event and no branch row.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

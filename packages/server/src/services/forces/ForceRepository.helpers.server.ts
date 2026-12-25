@@ -7,6 +7,7 @@ import {
   unitBVCache,
 } from '@/services/forces/ForceRepository.bvCache.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { resolveDesignFamily } from '@/services/units/designFamily';
 import {
   parseUnitReference,
   unitFamilyKey,
@@ -27,24 +28,10 @@ import {
   type MissingUnitStats,
   calculateSavedDesignStats,
   missingUnitStats,
-  resolveSavedDesignFamily,
   validateCalculatedStats,
 } from './ForceRepository.helpers';
 
 let installedRepository: ForceRepository | null = null;
-
-function assertServerRuntime(): void {
-  const isJestRuntime =
-    typeof process !== 'undefined' &&
-    (process.env.NODE_ENV === 'test' ||
-      process.env.JEST_WORKER_ID !== undefined);
-
-  if (typeof window !== 'undefined' && !isJestRuntime) {
-    throw new Error(
-      'ForceRepository.helpers.server is server-only and cannot be imported into a browser bundle.',
-    );
-  }
-}
 
 function isDesignRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -101,7 +88,7 @@ function resolveAssignedUnitStats(
   }
 
   const requestedFamily: UnitFamily = reference.family ?? 'battlemechs';
-  const designFamily = resolveSavedDesignFamily(parsedDesign);
+  const designFamily = resolveDesignFamily(parsedDesign);
   if (designFamily !== undefined && designFamily !== requestedFamily) {
     return missingUnitStats(unitId);
   }
@@ -160,7 +147,6 @@ export const resolveNodeCanonicalUnitStats: CanonicalUnitStatsResolver = (
   unitId: string,
   link,
 ) => {
-  assertServerRuntime();
   const reference = parseUnitReference(unitId);
   if (link) {
     return resolveAssignedUnitStats(unitId, reference, link);
@@ -221,7 +207,6 @@ export const resolveNodeCanonicalUnitStats: CanonicalUnitStatsResolver = (
 };
 
 export function installNodeCanonicalUnitStatsResolver(): void {
-  assertServerRuntime();
   const repository = getForceRepository();
   if (installedRepository !== repository) {
     unitBVCache.clear();
