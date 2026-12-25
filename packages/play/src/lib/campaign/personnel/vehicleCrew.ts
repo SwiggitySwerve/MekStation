@@ -42,7 +42,13 @@ import type { SeatTrade } from './crewTrade';
 import type { TradeSkillRule } from './tradeTraining';
 
 import { roll2d6 } from '../utils/campaignDice';
-import { isVessel, lacksSeats, mechCrewOf, vesselCrewOf } from './knownSeats';
+import {
+  crewRoleOf,
+  isVessel,
+  lacksSeats,
+  mechCrewOf,
+  vesselCrewOf,
+} from './knownSeats';
 import {
   crewOf,
   unseatPilot,
@@ -426,7 +432,7 @@ export function launchCrewSkills<E extends CrewCondition & CrewTrades>(
   rule: TradeSkillRule,
 ): ILaunchSkills | undefined {
   const driver = entries.find((entry) => entry.pilotId === unit?.pilotId);
-  const skillsOf: SkillsOf<E> = (entry, trade = limits?.crewRole) => {
+  const skillsOf: SkillsOf<E> = (entry, trade = crewRoleOf(limits)) => {
     const record = recordOf(entry);
     return record && skillsInTrade(entry, trade, record, rule);
   };

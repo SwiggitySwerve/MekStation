@@ -64,32 +64,37 @@ async function renameForce(
 /** What everybody has as a 'Mech pilot, their second trade, in the first mission. */
 const AS_MEK_PILOT = { gunnery: 2, piloting: 7 };
 
-/** Makes everybody a Vehicle Driver by first trade, as the host, and saves it. */
-async function giveSecondTrades(host: Page): Promise<void> {
-  const saved = await host.evaluate(async ({ gunnery, piloting }) => {
-    const { campaign, campaignRoster, campaignPersistence } =
-      window.__ZUSTAND_STORES__!;
-    const state = campaign.getState();
-    await state.updateCampaign({
-      options: { ...state.campaign!.options, useTradeSkills: true },
-    });
-    const roster = campaignRoster.getState();
-    roster.applyPilotPatches(
-      new Map(
-        roster.pilots.map(({ pilotId }) => [
-          pilotId,
-          {
-            primaryRole: 'Vehicle Driver',
-            secondaryRole: 'Pilot',
-            tradeSkills: { 'Gunnery/Mek': gunnery, 'Piloting/Mek': piloting },
-          } as Partial<(typeof roster.pilots)[number]>,
-        ]),
-      ),
-    );
-    campaignPersistence.getState().markDirty();
-    return (await campaignPersistence.getState().saveCampaign()).status;
-  }, AS_MEK_PILOT);
-  expect(saved).toBe('saved');
+/** Makes everybody a Vehicle Driver by first trade, as the host. Returns how many units there are. */
+async function giveSecondTrades(host: Page): Promise<number> {
+  const { status, units } = await host.evaluate(
+    async ({ gunnery, piloting }) => {
+      const { campaign, campaignRoster, campaignPersistence } =
+        window.__ZUSTAND_STORES__!;
+      const state = campaign.getState();
+      await state.updateCampaign({
+        options: { ...state.campaign!.options, useTradeSkills: true },
+      });
+      const roster = campaignRoster.getState();
+      roster.applyPilotPatches(
+        new Map(
+          roster.pilots.map(({ pilotId }) => [
+            pilotId,
+            {
+              primaryRole: 'Vehicle Driver',
+              secondaryRole: 'Pilot',
+              tradeSkills: { 'Gunnery/Mek': gunnery, 'Piloting/Mek': piloting },
+            } as Partial<(typeof roster.pilots)[number]>,
+          ]),
+        ),
+      );
+      campaignPersistence.getState().markDirty();
+      const { status } = await campaignPersistence.getState().saveCampaign();
+      return { status, units: roster.units.length };
+    },
+    AS_MEK_PILOT,
+  );
+  expect(status).toBe('saved');
+  return units;
 }
 
 /** Notes the skills of every player unit the server tells this page of. */
@@ -216,14 +221,15 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     const { campaignId, launchPath, missionsPath } =
       await startCoopMissionCampaign(host, guest, request, 'Co-op Mission');
     await changeForceBeforeGuest(host, guest, campaignId);
-    await giveSecondTrades(host);
+    const units = await giveSecondTrades(host);
     const told = [host, guest].map(notePlayerSkills);
     await pickForces(host, guest, launchPath);
     await cutLaunchShort(host, guest, missionsPath);
     await launchAndWatch(host);
     await takeFirstTurn(guest);
-    // Both fight with the skills of the trade the 'Mechs ask for.
-    expect(told[0].size).toBeGreaterThan(0);
+    // Everybody, the guest's crew too, fights with the skills of the trade the
+    // 'Mechs ask for, on both screens.
+    expect(told[0].size).toBe(units);
     for (const skills of told[0].values()) expect(skills).toEqual(AS_MEK_PILOT);
     expect(told[1]).toEqual(told[0]);
 

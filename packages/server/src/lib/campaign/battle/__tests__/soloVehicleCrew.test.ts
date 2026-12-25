@@ -93,12 +93,17 @@ it('fights with the crew and credits each of them once', async () => {
   expect(getPilotRepository().getById(mate)!.battleRecords).toHaveLength(1);
 });
 
+const { PILOT, VEHICLE_DRIVER } = CampaignPersonnelRole;
+
 it.each([
-  [true, 6, 7],
-  [false, 2, 4],
+  [true, VEHICLE_DRIVER, 6, 7],
+  [false, VEHICLE_DRIVER, 2, 4],
+  // Saved before the trade was kept: the design, a 'Mech, has it.
+  [true, undefined, 6, 7],
+  [false, undefined, 2, 4],
 ])(
-  'fights with the skills of the unit’s trade only with the option (%s)',
-  async (useTradeSkills, gunnery, piloting) => {
+  'fights with the skills of the unit’s trade only with the option (%s, saved trade %s)',
+  async (useTradeSkills, crewRole, gunnery, piloting) => {
     const { access, selection, unitId } = setupSolo('snapshot');
     const db = soloDatabase();
     db.transaction(() => {
@@ -111,18 +116,25 @@ it.each([
         unitMaxStates: {
           [unitId]: {
             unitId,
-            maxArmorPerLocation: {},
+            // Seats are remembered by the limits, so not those of a later test.
+            maxArmorPerLocation: { HEAD: 9 },
             maxStructurePerLocation: {},
             maxAmmoPerBin: {},
-            crewRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+            ...(crewRole && { crewRole }),
           },
         },
         rosterProjection: {
           ...roster,
           pilots: roster.pilots.map((pilot) => ({
             ...pilot,
-            secondaryRole: CampaignPersonnelRole.VEHICLE_DRIVER,
-            tradeSkills: { 'Gunnery/Vehicle': 6, 'Piloting/Ground': 7 },
+            primaryRole: crewRole ? PILOT : VEHICLE_DRIVER,
+            secondaryRole: crewRole ?? PILOT,
+            tradeSkills: crewRole
+              ? { 'Gunnery/Vehicle': 6, 'Piloting/Ground': 7 }
+              : ({ 'Gunnery/Mek': 6, 'Piloting/Mek': 7 } as Record<
+                  string,
+                  number
+                >),
           })),
         },
       });
