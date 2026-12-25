@@ -81,7 +81,7 @@ healingRateMultiplier healingWaitingPeriod maxPatientsPerDoctor doctorsUseAdmini
 tougherHealing useToughness useSupportEdge permanentInjuries taskXP nTasksXP adminXP adminXPPeriod missionFailXP
 missionSuccessXP missionOutstandingXP awardVeterancyAbilities useAgingEffects
 personnelMarketStyle useTurnover turnoverCheckFrequency turnoverFixedTargetNumber
-turnoverPayoutMultiplier turnoverCommanderImmune automaticAwards useHRStrain useFactionModifiers rankSystemCode
+turnoverPayoutMultiplier turnoverCommanderImmune automaticAwards useHRStrain useFactionModifiers useRecentPromotionModifier rankSystemCode
 maxUnitsPerLance allowMixedFormations enforceFormationRules playWithoutQuirks useAtBScenarios
 difficultyMultiplier useContractEvents usePrisonerEvents allowPilotCapture
 trackFactionStanding regardChangeMultiplier contractMarketMethod useRandomEvents
@@ -121,6 +121,25 @@ describe('the list of options', () => {
 
   it('finds nothing changed in a new campaign', () => {
     expect(changedIds()).toEqual([]);
+  });
+
+  it('does not call an option changed that an older campaign never had', () => {
+    const { useRecentPromotionModifier: _, ...older } = live().options;
+    campaignStore().getState().updateCampaign({ options: older });
+    const bonus = () =>
+      fields().find(({ id }) => id === 'useRecentPromotionModifier');
+    expect(bonus()).toMatchObject({ value: true, defaultValue: false });
+    expect(changedIds()).toEqual([]);
+
+    // Resetting leaves such a campaign as it was.
+    resetCampaignOptions(fields().map((field) => field.id));
+    expect(live().options).not.toHaveProperty('useRecentPromotionModifier');
+
+    // Once the player sets it, it is like any other.
+    changeCampaignOption('useRecentPromotionModifier', false);
+    expect(changedIds()).toEqual([]);
+    changeCampaignOption('useRecentPromotionModifier', true);
+    expect(changedIds()).toEqual(['useRecentPromotionModifier']);
   });
 });
 

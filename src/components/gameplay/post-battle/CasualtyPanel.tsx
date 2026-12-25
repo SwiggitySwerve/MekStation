@@ -31,13 +31,14 @@ import { plural } from '@/utils/formatting/plural';
 
 import { humanLocation } from '../damageFeedback';
 import { recordedUnitName } from '../recordedUnitName';
+import { useNamedReport } from './useNamedReport';
 
 export interface CasualtyPanelProps {
   /** Hand-off shape from the engine. */
   readonly outcome: ICombatOutcome;
   /** Side this UI player controls. Defaults to Player. */
   readonly playerSide?: GameSide;
-  /** Unit name lookup keyed by unit id; the recorded name when left out. */
+  /** Unit name lookup keyed by unit id; design and pilot when left out. */
   readonly unitNames?: Readonly<Record<string, string>>;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
@@ -82,9 +83,12 @@ const EXIT_LABEL = { ejected: 'Ejected', retreated: 'Retreated' } as const;
  * composed Phase 1 report. The delta only carries the unit id; the
  * report carries the designation that was on the record sheet.
  */
-function designationFor(outcome: ICombatOutcome, unitId: string): string {
-  const report = outcome.report.units.find((u) => u.unitId === unitId);
-  return recordedUnitName(report?.designation ?? unitId);
+function designationFor(
+  { units }: ICombatOutcome['report'],
+  unitId: string,
+): string {
+  const unit = units.find((one) => one.unitId === unitId);
+  return recordedUnitName(unit?.designation ?? unitId);
 }
 
 /**
@@ -94,15 +98,18 @@ function designationFor(outcome: ICombatOutcome, unitId: string): string {
 function CasualtyRow({
   outcome,
   delta,
-  unitName = designationFor(outcome, delta.unitId),
+  unitName,
   pilotName,
 }: {
   readonly outcome: ICombatOutcome;
   readonly delta: IUnitCombatDelta;
-  readonly unitName: string | undefined;
+  readonly unitName: string;
   readonly pilotName: string | undefined;
 }): React.ReactElement {
   const exitReason = readDeltaExitReason(outcome, delta);
+  // A unit the roster does not have is named by, or with, its pilot.
+  const pilotBelow =
+    pilotName && unitName !== pilotName && !unitName.endsWith(`(${pilotName})`);
   return (
     <li
       className="border-border-theme-subtle border-b py-3 last:border-b-0"
@@ -111,7 +118,7 @@ function CasualtyRow({
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="text-text-theme-primary font-medium">{unitName}</div>
-          {pilotName && pilotName !== unitName && (
+          {pilotBelow && (
             <div className="text-text-theme-secondary text-xs">{pilotName}</div>
           )}
         </div>
@@ -186,6 +193,7 @@ export function CasualtyPanel({
   unitNames = {},
   pilotNames = {},
 }: CasualtyPanelProps): React.ReactElement {
+  const report = useNamedReport(outcome.report);
   // Player-side units that took meaningful damage or left the battle by
   // ejecting or retreating. Intact units that stayed don't belong here.
   const casualties = outcome.unitDeltas.filter(
@@ -213,7 +221,10 @@ export function CasualtyPanel({
                 key={delta.unitId}
                 outcome={outcome}
                 delta={delta}
-                unitName={unitNames[delta.unitId]}
+                unitName={
+                  unitNames[delta.unitId] ??
+                  designationFor(report, delta.unitId)
+                }
                 pilotName={pilotNames[delta.unitId]}
               />
             ))}

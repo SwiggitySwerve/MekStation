@@ -174,26 +174,16 @@ export const isBattleEncounter = (
   isContract(mission) &&
   !!mission.battles?.some((battle) => battle.encounterId === encounterId);
 
-/**
- * The employer's units in a battle. None in a co-op campaign, whose missions
- * have no place for them, not even in a battle offered before it was shared.
- */
-export const battleAllies = (
-  campaign: Pick<ICampaign, 'coopSession'>,
-  battle: IContractBattle | undefined,
-): readonly IBattleAlly[] =>
-  campaign.coopSession ? [] : (battle?.allies ?? []);
-
 /** The employer's units in the battle an encounter was opened for. */
 export function encounterAllies(
-  campaign: Pick<ICampaign, 'coopSession' | 'missions'>,
+  campaign: Pick<ICampaign, 'missions'>,
   encounterId: string,
 ): readonly IBattleAlly[] {
   for (const mission of campaign.missions.values()) {
     const battle =
       isContract(mission) &&
       mission.battles?.find((one) => one.encounterId === encounterId);
-    if (battle) return battleAllies(campaign, battle);
+    if (battle) return battle.allies ?? [];
   }
   return [];
 }

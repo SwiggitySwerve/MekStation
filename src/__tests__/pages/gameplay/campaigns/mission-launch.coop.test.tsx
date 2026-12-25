@@ -2152,6 +2152,74 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     );
   });
 
+  it('opens the battle for a guest who waits here when the host launches', async () => {
+    let battles: readonly object[] = [];
+    const battle = {
+      matchId: 'battle-1',
+      missionId: 'mission-alpha',
+      encounterId: 'enc-1',
+      state: 'fighting',
+    };
+    const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(
+      async (url) =>
+        ({
+          ok: String(url).endsWith(`/matches/${MATCH}/battles`),
+          status: 200,
+          json: async () => ({ battles }),
+        }) as Response,
+    );
+    storeCoopCampaignToken({
+      matchId: MATCH,
+      playerId: 'pid-guest-1',
+      wireToken: 'wire',
+      displayName: 'Guest',
+    });
+    mockGetCampaign.mockReturnValue({
+      ...makeSoloLaunchCampaign('Guest waits'),
+      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+    });
+    const launched = async (missionId: string) => {
+      battles = [{ ...battle, missionId }];
+      await act(async () =>
+        sockets[0].inject({
+          kind: 'CampaignEvent',
+          matchId: MATCH,
+          ts: TS,
+          event: {
+            type: 'CampaignMissionLaunched',
+            sequence: 7,
+            campaignId: CAMPAIGN,
+            ts: TS,
+            authorPlayerId: 'pid-gm-1',
+            scope: 'campaign',
+            payload: { missionId },
+          },
+        }),
+      );
+      await settle();
+    };
+    try {
+      await act(async () => render(<CoopMissionLaunchPage />));
+      sockets[0].open();
+      await settle();
+      expect(screen.getByText('The host starts this mission.')).toBeVisible();
+
+      await launched('another-mission');
+      expect(screen.queryByText('Battle in Progress')).toBeNull();
+      expect(screen.getByTestId('coop-join-mission')).toBeVisible();
+
+      await launched('mission-alpha');
+      expect(screen.getByRole('link', { name: 'Open Battle' })).toHaveAttribute(
+        'href',
+        '/gameplay/encounters/enc-1?campaignId=campaign-coop-1&missionId=mission-alpha',
+      );
+      expect(screen.queryByTestId('coop-join-mission')).toBeNull();
+      expect(screen.queryByText('The host starts this mission.')).toBeNull();
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it('forgets a removed player, so nobody waits for them', async () => {
     await mountHost();
     const socket = sockets[0];

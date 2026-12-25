@@ -953,7 +953,7 @@ describe('while the browser storage is full', () => {
         (sum, key) => sum + key.length + localStorage.getItem(key)!.length,
         0,
       );
-    const room = used() + 20_000;
+    const room = used() + 2_000;
     const write = Storage.prototype.setItem;
     return jest
       .spyOn(Storage.prototype, 'setItem')

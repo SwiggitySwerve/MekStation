@@ -323,8 +323,11 @@ it('tires a crew that got away once', async () => {
   await launch(id);
   const tired = fatigue();
   expect(tired).toBeGreaterThan(0);
-  await opened(await launch(id));
+  const { units } = await opened(await launch(id));
   expect(fatigue()).toBe(tired);
+  // Its rounds count from its arrival; those of the crew on the map from round 1.
+  expect(units.get('unit-guest')?.crewFatigue?.fromArrival).toBe(true);
+  expect(units.get('unit-host')?.crewFatigue).not.toHaveProperty('fromArrival');
 });
 
 it('rolls nothing for a launch that is refused', async () => {

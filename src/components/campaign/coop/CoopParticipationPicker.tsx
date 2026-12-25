@@ -1,12 +1,11 @@
 /**
- * CoopParticipationPicker — the pre-launch participation choice (CO2).
+ * CoopParticipationPicker — the pre-launch participation choice.
  *
  * Before a co-op mission launches, each player chooses a
- * `CoopParticipationChoice` of `deploy` or `command-hq` (design D2).
+ * `CoopParticipationChoice` of `deploy` or `command-hq`.
  * This component presents that choice for one player and surfaces the
  * launch-blocking rule: a launch where NO player chose `deploy` has no
- * one to fight it and is blocked (design D2 / spec scenario "Mission
- * with no deploying player is blocked").
+ * one to fight it and is blocked.
  *
  * The component is presentational — the choice is owned by the caller.
  * It renders the two options and, when given the OTHER player's choice,
@@ -88,7 +87,7 @@ export function CoopParticipationPicker({
 }: CoopParticipationPickerProps): React.ReactElement {
   const noForceId = useId();
   // A launch is blocked when BOTH players chose `command-hq` — there is
-  // no one to fight the mission (design D2).
+  // no one to fight the mission.
   const wouldBlockLaunch =
     value === 'command-hq' && otherPlayerChoice === 'command-hq';
 

@@ -8,7 +8,7 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { convertToLegacyDayReport } from '@/lib/campaign/dayAdvancement';
-import { unitMarketProcessor } from '@/lib/campaign/processors/marketProcessors';
+import { createUnitMarketProcessor } from '@/lib/campaign/processors/marketProcessors';
 import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -147,7 +147,10 @@ describe('standing changes the unit market', () => {
 
 describe('the line about new units', () => {
   const day = (campaign: ICampaign) => {
-    const result = unitMarketProcessor.process(campaign, campaign.currentDate);
+    const result = createUnitMarketProcessor().process(
+      campaign,
+      campaign.currentDate,
+    );
     const made = result.campaign as ICampaignWithCommand;
     const { news } = convertToLegacyDayReport({
       ...result,
