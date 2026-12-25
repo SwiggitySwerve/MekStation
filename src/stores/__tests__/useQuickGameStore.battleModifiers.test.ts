@@ -37,7 +37,7 @@ import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
 import { useQuickGameStore } from '../useQuickGameStore';
-import * as quickGameHelpers from '../useQuickGameStore.helpers';
+import * as quickGameUnits from '../useQuickGameStore.units';
 
 jest.mock('@/engine/InteractiveSession.persistence', () => ({
   ...jest.requireActual<
@@ -46,10 +46,10 @@ jest.mock('@/engine/InteractiveSession.persistence', () => ({
   persistInteractiveLaunchRecoveryLog: jest.fn(async () => {}),
 }));
 
-jest.mock('../useQuickGameStore.helpers', () => {
+jest.mock('../useQuickGameStore.units', () => {
   const actual = jest.requireActual<
-    typeof import('../useQuickGameStore.helpers')
-  >('../useQuickGameStore.helpers');
+    typeof import('../useQuickGameStore.units')
+  >('../useQuickGameStore.units');
   return { __esModule: true, ...actual };
 });
 
@@ -178,7 +178,7 @@ describe('Quick Game battle modifiers reach the battle', () => {
       isLoading: false,
     });
     jest
-      .spyOn(quickGameHelpers, 'adaptUnits')
+      .spyOn(quickGameUnits, 'adaptUnits')
       .mockImplementation(async (units, side) =>
         units.map((unit) => laserMech(unit.instanceId, side)),
       );

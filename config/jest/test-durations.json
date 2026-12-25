@@ -547,6 +547,7 @@
   "src/__tests__/pages/gameplay/miniatureWorkshop.test.tsx": 1520,
   "src/__tests__/pages/gameplay/miniatureWorkshopStock.test.tsx": 1340,
   "src/__tests__/pages/gameplay/pilots/[id].test.tsx": 1570,
+  "src/__tests__/pages/gameplay/quick.firstLoad.test.tsx": 2000,
   "src/__tests__/pages/gameplay/quick.repeatGame.test.tsx": 4600,
   "src/__tests__/pages/multiplayer/lobby-roomcode.test.tsx": 11270,
   "src/__tests__/pages/multiplayer/spectate.reRegister.test.tsx": 1100,

@@ -37,12 +37,12 @@ import {
 } from '@/utils/gameplay/gameSession';
 
 import { useQuickGameStore } from '../useQuickGameStore';
-import * as quickGameHelpers from '../useQuickGameStore.helpers';
+import * as quickGameUnits from '../useQuickGameStore.units';
 
-jest.mock('../useQuickGameStore.helpers', () => {
+jest.mock('../useQuickGameStore.units', () => {
   const actual = jest.requireActual<
-    typeof import('../useQuickGameStore.helpers')
-  >('../useQuickGameStore.helpers');
+    typeof import('../useQuickGameStore.units')
+  >('../useQuickGameStore.units');
   return {
     __esModule: true,
     ...actual,
@@ -201,7 +201,7 @@ describe('Quick Game force admission', () => {
         });
         const before = useQuickGameStore.getState().game;
         const adapt = jest
-          .spyOn(quickGameHelpers, 'adaptUnits')
+          .spyOn(quickGameUnits, 'adaptUnits')
           .mockResolvedValue([]);
         const run = jest
           .spyOn(GameEngine.prototype, 'runToCompletion')
@@ -238,7 +238,7 @@ describe('Quick Game force admission', () => {
       });
       const session = engine.createInteractiveSession([], [], []);
       const adapt = jest
-        .spyOn(quickGameHelpers, 'adaptUnits')
+        .spyOn(quickGameUnits, 'adaptUnits')
         .mockResolvedValue([]);
       const run = jest
         .spyOn(GameEngine.prototype, 'runToCompletion')
@@ -472,7 +472,7 @@ describe('Quick Game completion projection equivalence', () => {
         totalBV: sampleUnit.bv,
         totalTonnage: sampleUnit.tonnage,
       };
-      jest.spyOn(quickGameHelpers, 'adaptUnits').mockResolvedValue([]);
+      jest.spyOn(quickGameUnits, 'adaptUnits').mockResolvedValue([]);
       useQuickGameStore.setState({
         game,
         isLoading: false,
