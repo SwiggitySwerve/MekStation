@@ -37,7 +37,7 @@ const yearErrors = (equipmentId: string, introductionYear: number) => {
     techBase: TechBase.INNER_SPHERE,
     options: {},
     cache: new Map(),
-  }).errors.map(({ message }) => message);
+  }).warnings.map(({ message }) => message);
 };
 
 it("lists every item the 'Mech picker offers, and each id once", () => {

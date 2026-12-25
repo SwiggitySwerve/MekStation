@@ -96,7 +96,7 @@ describe('MTF original era, validationYear, and custom design integration', () =
     });
     const resFail = validateUnit(projectedFail);
     expect(
-      resFail.results.find((r) => r.ruleId === 'VAL-BM-011')?.errors,
+      resFail.results.find((r) => r.ruleId === 'VAL-BM-011')?.warnings,
     ).toContainEqual(
       expect.objectContaining({
         message: 'Omni technology has intro date of 3052',
@@ -112,8 +112,8 @@ describe('MTF original era, validationYear, and custom design integration', () =
     });
     expect(
       validateUnit(projectedPass).results.find((r) => r.ruleId === 'VAL-BM-011')
-        ?.passed,
-    ).toBe(true);
+        ?.warnings,
+    ).toEqual([]);
 
     // 2. Custom Clan BattleMech mounting an official BOTH item (isbpod-registry, intro 3060)
     const bPodItem = catalog.find((item) => item.id === 'isbpod-registry');
@@ -135,7 +135,7 @@ describe('MTF original era, validationYear, and custom design integration', () =
     });
     expect(
       validateUnit(projectedClan).results.find((r) => r.ruleId === 'VAL-BM-011')
-        ?.errors,
+        ?.warnings,
     ).toContainEqual(
       expect.objectContaining({
         message: 'Anti-BattleArmor Pods (B-Pods) has intro date of 3060',
@@ -144,8 +144,8 @@ describe('MTF original era, validationYear, and custom design integration', () =
     // Raising validationYear to 3055 makes it pass without VAL-UNIV-011 issues
     const relaxedClan = validateUnit(projectedClan, { validationYear: 3055 });
     expect(
-      relaxedClan.results.find((r) => r.ruleId === 'VAL-BM-011')?.passed,
-    ).toBe(true);
+      relaxedClan.results.find((r) => r.ruleId === 'VAL-BM-011')?.warnings,
+    ).toEqual([]);
     expect(
       relaxedClan.results.find((r) => r.ruleId === 'VAL-UNIV-011')?.errors ??
         [],

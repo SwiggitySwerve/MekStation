@@ -154,6 +154,7 @@ function getMechComponentIntroductionDates(
 
 // MegaMek 48fcb2f64 TestEntity.java:1471-1622. The verifier's margin is
 // separate from the effective introduction dates owned by each definition.
+// MegaMek refuses the design; here a year only warns, so that it can be saved.
 export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
   id: 'VAL-BM-011',
   name: 'Component Introduction Years',
@@ -193,7 +194,7 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
     );
     const maxAllowedIntroYear =
       Math.max(...validationYears) + INTRO_YEAR_MARGIN;
-    const errors = getMechComponentIntroductionDates(unit)
+    const warnings = getMechComponentIntroductionDates(unit)
       .filter(
         (e): e is { name: string; introductionYear: number } =>
           e.introductionYear !== undefined &&
@@ -206,7 +207,7 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
       .map((e) =>
         createRuleError(
           this,
-          UnitValidationSeverity.ERROR,
+          UnitValidationSeverity.WARNING,
           `${e.name} has intro date of ${e.introductionYear}`,
           {
             field: 'introductionYear',
@@ -215,6 +216,6 @@ export const BattleMechIntroductionYear: IUnitValidationRuleDefinition = {
           },
         ),
       );
-    return createRuleResult(this, { errors });
+    return createRuleResult(this, { warnings });
   },
 };
