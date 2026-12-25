@@ -124,6 +124,14 @@ describe('shownEvent over every event kind', () => {
     ).toBeNull();
   });
 
+  it('tells of a unit revealed to one side only that side', () => {
+    const told = { unitId: 'foe-lost', detail: 'contact' };
+    const to = (toSide: GameSide) =>
+      shown(GameEventType.UnitRevealed, { ...told, toSide });
+    expect(to(SIGHT.audience as GameSide)).toMatchObject(told);
+    expect(to(GameSide.Third)).toBeNull();
+  });
+
   it.each(NAMES_NO_HIDDEN_UNIT)('%s names no hidden unit', (type) => {
     const rule = EVENT_RULES[type];
     if (!rule) {

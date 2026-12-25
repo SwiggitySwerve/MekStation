@@ -21,6 +21,7 @@ import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 export const MATCH = 'fog-match';
 export const BLUE = 'blue-player';
 export const RED = 'red-player';
+export const GREEN = 'green-player';
 export const EYES = 'watching-player';
 export const NOW = '2026-12-24T00:00:00.000Z';
 

@@ -1,16 +1,16 @@
 import React, { useMemo, useRef } from 'react';
 
-import type { IGameSession } from '@/types/gameplay';
+import type { GameSide, IGameSession } from '@/types/gameplay';
 
 import { Button } from '@/components/ui/Button';
 import { Disclosure } from '@/components/ui/Disclosure';
 import { KnowledgeTrail } from '@/lib/battle-session/fogView/knowledgeTrail';
-import { GameSide } from '@/types/gameplay';
 import {
   FOG_DETAILS,
   type FogDetail,
   type IFogContact,
 } from '@/types/gameplay/FogView';
+import { battleSides } from '@/utils/gameplay/battleSides';
 
 const DETAIL_LABEL: Readonly<Record<FogDetail, string>> = {
   contact: 'Position',
@@ -36,15 +36,19 @@ function newsFor(contact: IFogContact | undefined): readonly FogDetail[] {
 interface GameMasterRevealProps {
   /** The whole battle: the game master sees everything. */
   readonly session: IGameSession;
-  /** The names of the two sides in this match. */
+  /** The names of the sides in this match. */
   readonly sideNames: Readonly<Partial<Record<GameSide, string>>>;
   readonly disabled: boolean;
-  readonly onReveal: (unitId: string, detail: FogDetail) => void;
+  readonly onReveal: (
+    unitId: string,
+    detail: FogDetail,
+    toSide: GameSide,
+  ) => void;
 }
 
 /**
  * For the host who runs a match with hidden information without a side: what
- * each side knows about the units of the other, and more to tell them.
+ * each side knows about the units of the others, and more to tell them.
  */
 export function GameMasterReveal({
   session,
@@ -72,11 +76,11 @@ export function GameMasterReveal({
           Reveal Units
         </h3>
         <p className="text-text-theme-secondary text-sm">
-          You run this battle and see everything. What you reveal is told to the
-          other side at once and stays in the record.
+          You run this battle and see everything. What you reveal is told to
+          that side at once and stays in the record.
         </p>
       </div>
-      {[GameSide.Player, GameSide.Opponent].map((learner) => {
+      {battleSides(session.units).map((learner) => {
         const units = session.units.filter(
           ({ id, side }) =>
             side !== learner &&
@@ -94,7 +98,7 @@ export function GameMasterReveal({
               return (
                 <Disclosure
                   key={unit.id}
-                  data-testid={`reveal-${unit.id}`}
+                  data-testid={`reveal-${learner}-${unit.id}`}
                   title={
                     <span className="flex min-w-0 flex-1 flex-wrap justify-between gap-x-3">
                       <span className="text-text-theme-primary">
@@ -113,7 +117,7 @@ export function GameMasterReveal({
                         <Button
                           key={detail}
                           disabled={disabled}
-                          onClick={() => onReveal(unit.id, detail)}
+                          onClick={() => onReveal(unit.id, detail, learner)}
                         >
                           {DETAIL_LABEL[detail]}
                         </Button>

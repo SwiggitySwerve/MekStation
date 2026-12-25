@@ -273,11 +273,13 @@ export const BATTLE_RULES = {
     when: ({ audience, payload }: ICut): boolean =>
       audience.audience !== 'watcher' &&
       typeof payload.unitId === 'string' &&
-      !audience.owns(payload.unitId),
-    fields: { unitId: 'open', detail: 'open' } satisfies Record<
-      keyof IUnitRevealedPayload,
-      Field
-    >,
+      !audience.owns(payload.unitId) &&
+      (payload.toSide ?? audience.audience) === audience.audience,
+    fields: {
+      unitId: 'open',
+      detail: 'open',
+      toSide: 'open',
+    } satisfies Record<keyof IUnitRevealedPayload, Field>,
   },
   [GameEventType.GmCorrectionApplied]: gmCorrectionRule,
 };

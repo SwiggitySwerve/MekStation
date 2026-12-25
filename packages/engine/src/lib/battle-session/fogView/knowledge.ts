@@ -71,11 +71,17 @@ function nextDetail(detail: FogDetail, most: FogDetail): FogDetail {
     : (FOG_DETAILS[FOG_DETAILS.indexOf(detail) + 1] ?? detail);
 }
 
-/** What the game master tells of `unitId` with this event, if anything. */
-function toldBy(event: IGameEvent, unitId: string): FogDetail | undefined {
+/** What the game master tells `side` of `unitId` with this event, if anything. */
+function toldBy(
+  event: IGameEvent,
+  side: GameSide,
+  unitId: string,
+): FogDetail | undefined {
   if (event.type !== GameEventType.UnitRevealed) return undefined;
   const payload = event.payload as IUnitRevealedPayload;
-  return payload.unitId === unitId ? payload.detail : undefined;
+  return payload.unitId === unitId && (payload.toSide ?? side) === side
+    ? payload.detail
+    : undefined;
 }
 
 function contactAfter(
@@ -144,7 +150,7 @@ export function knowledgeAfter(
           event,
           state,
           most,
-          tells ? toldBy(event, unit.id) : undefined,
+          tells ? toldBy(event, side, unit.id) : undefined,
         );
         return contact ? [[unit.id, contact]] : [];
       }),

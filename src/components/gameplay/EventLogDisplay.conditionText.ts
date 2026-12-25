@@ -639,7 +639,8 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.UnitRevealed]: condition<IUnitRevealedPayload>(
     'Revealed by the game master',
-    (p) => REVEALED[p.detail],
+    (p, _unitName, sides) =>
+      `${REVEALED[p.detail]}${p.toSide ? ` to ${turnSideLabel(p.toSide, sides)}` : ''}`,
   ),
   [GameEventType.UnitRetreated]: condition<IUnitRetreatedPayload>(
     'Left the battlefield',

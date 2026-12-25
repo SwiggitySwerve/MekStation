@@ -334,7 +334,7 @@ test('a host without a seat runs the battle and reveals a unit by hand', async (
     expect(told(guest)).not.toMatch(/warhammer/i);
 
     await master.page.getByRole('button', { name: /Reveal Units/ }).click();
-    const row = master.page.getByTestId(`reveal-${MINE}`);
+    const row = master.page.getByTestId(`reveal-opponent-${MINE}`);
     await expect(row).toContainText('Not Found');
     await row.locator('summary').click();
     await shot(master.page, 'reveal-1440');
