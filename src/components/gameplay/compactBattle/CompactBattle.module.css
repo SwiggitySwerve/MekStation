@@ -103,12 +103,14 @@
   [data-testid='compact-targets'] {
   visibility: hidden;
 }
-/* In landscape the open dump orders reach over the map key as well, which
-   makes way in the same manner. */
+/* In landscape both reach over the map key as well, which makes way in the
+   same manner. */
 @container battle (orientation: landscape) {
   .field
     [data-testid='map-paint-key']:has(
-      ~ .controls .systems:not([hidden]) details[open]
+      ~ .controls
+        .systems:not([hidden])
+        :is([data-order-confirmation], details[open])
     ) {
     visibility: hidden;
   }
@@ -706,6 +708,15 @@ section.panel[data-battle-panel='orders'] {
   border: 0;
   padding: 0;
 }
+/* A long order, such as an ammunition dump, takes a second line. */
+.orderBody [data-testid='tactical-action-dock'] [data-command-id] {
+  white-space: normal;
+  text-align: start;
+}
+/* Its list of locked orders opens inside the panel, which would cut it. */
+.orderBody [data-testid='tactical-action-dock-locked-panel'] {
+  width: min(19rem, 100cqw - 4.5rem);
+}
 /* In a column the hint's preferred width would become its height. */
 .orderBody [data-testid='tactical-action-dock-instruction'] {
   flex: none;
@@ -811,9 +822,10 @@ section.panel[data-battle-panel='orders'] {
   color: var(--tactical-warning);
   font-size: 14px;
 }
-/* The pill stays centred, so on a narrow phone it leaves room for the count
-   between itself and the menu button. */
-@media (max-width: 379px) {
+/* The pill stays centred, so on a narrow battle, as on a phone inside the
+   mission page, it leaves room for the count between itself and the menu
+   button. */
+@container battle (max-width: 379px) {
   .controls .row .status {
     max-width: calc(100cqw - 204px);
     padding-inline: 10px;
@@ -825,6 +837,10 @@ section.panel[data-battle-panel='orders'] {
 @media (max-width: 339px) {
   .controls .row .status {
     max-width: calc(100cqw - 196px);
+  }
+}
+@container battle (max-width: 339px) {
+  .controls .row .status {
     padding-inline: 8px;
   }
   .controls .status :is(small, strong) {
