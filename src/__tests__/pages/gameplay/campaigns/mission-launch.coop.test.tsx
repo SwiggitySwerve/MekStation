@@ -1409,6 +1409,67 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(screen.getByTestId('mission-force-own')).toHaveValue('force-guest');
   });
 
+  it('tells a guest which other guest picked what', async () => {
+    const others = ['Ann', 'Bo'].map((name, index) => ({
+      participantId: `pid-guest-${index + 2}`,
+      isGameMaster: false,
+      displayName: name,
+      connected: true,
+    }));
+    const member = { isGameMaster: false, displayName: 'Me', connected: true };
+    const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(
+      async (url) =>
+        ({
+          ok: String(url).endsWith(`/matches/${MATCH}/participants`),
+          status: 200,
+          json: async () => ({
+            campaignId: CAMPAIGN,
+            participants: [
+              { ...member, participantId: 'pid-gm-1', isGameMaster: true },
+              { ...member, participantId: 'pid-guest-1' },
+              ...others,
+            ],
+          }),
+        }) as Response,
+    );
+    storeCoopCampaignToken({
+      matchId: MATCH,
+      playerId: 'pid-guest-1',
+      wireToken: 'wire',
+      displayName: 'Me',
+    });
+    mockGetCampaign.mockReturnValue({
+      ...makeSoloLaunchCampaign('Two guests'),
+      forces: new Map([
+        ['force-guest', makeForce('force-guest', ['u-guest-1'])],
+      ]),
+      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+    });
+    try {
+      await act(async () => {
+        render(<CoopMissionLaunchPage />);
+      });
+      act(() =>
+        publishCoopParticipation({
+          matchId: MATCH,
+          playerId: 'pid-guest-3',
+          role: 'guest',
+          missionId: 'mission-alpha',
+          choice: 'deploy',
+          forceId: 'force-guest',
+        }),
+      );
+      const forces = await screen.findByTestId('mission-forces');
+      await waitFor(() =>
+        expect(forces).toHaveTextContent('Bo: Force force-guest'),
+      );
+      expect(forces).toHaveTextContent('Ann: Not Picked Yet');
+      expect(forces).not.toHaveTextContent(/The Other Player|Me:/);
+    } finally {
+      fetchMock.mockRestore();
+    }
+  });
+
   it('forgets a removed player, so nobody waits for them', async () => {
     await mountHost();
     const socket = sockets[0];
