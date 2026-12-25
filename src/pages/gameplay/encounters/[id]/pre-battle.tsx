@@ -249,9 +249,10 @@ export default function PreBattlePage(): React.ReactElement {
     playerForce,
     opponentForce,
   );
-  const { withEdits, change, isSaving } = useEncounterEdits(async (edit) => {
-    if (encounterId) await updateEncounter(encounterId, edit);
-  });
+  const { withEdits, change, isSaving } = useEncounterEdits(
+    encounterId ?? '',
+    (edit) => updateEncounter(encounterId ?? '', edit),
+  );
   const rules = useEncounterBattleRules(encounter?.id, resolvedCampaign);
   const launchGameConfig = encounter
     ? buildGameConfigFromEncounter(encounter, launchLinkage)
