@@ -124,7 +124,7 @@ function salvageFrom(
     matchId,
     contractId: 'contract-1',
     capturedAt: NOW,
-    report: { log: [] },
+    report: { winner: GameSide.Player, log: [] },
     unitDeltas: [wreck('opponent-1-enemy', destroyedComponents)],
   } as unknown as ICombatOutcome;
   const contract = createContract({

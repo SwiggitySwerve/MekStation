@@ -1,6 +1,5 @@
 /**
  * Game session movement event payloads
- * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
 import type {
@@ -55,7 +54,7 @@ export interface IMovementDeclaredPayload {
   /** Movement type used */
   readonly movementType: MovementType;
   /**
-   * Phase 7 animation mode. Optional so legacy event streams that only
+   * Animation mode. Optional so legacy event streams that only
    * serialized `movementType` continue to replay.
    */
   readonly mode?: MovementAnimationMode;
@@ -95,37 +94,33 @@ export interface IMovementDeclaredPayload {
   readonly altitudeControlStepCount?: number;
   readonly altitudeControlMpCost?: number;
   /**
-   * Per `enrich-movement-declared-with-chain-and-displacement` (movement-system
-   * delta — Movement Decomposition Fields): total hex transitions in the
-   * move (`path.length - 1`; in a mixed move only those since the last change
-   * between forwards and backwards). Equals the count of forward + backward +
-   * lateral + jump steps that result in a hex-position change. Optional
-   * for legacy event-stream compat.
+   * Total hex transitions in the move (`path.length - 1`; in a mixed move only
+   * those since the last change between forwards and backwards). Equals the
+   * count of forward + backward + lateral + jump steps that result in a
+   * hex-position change. Optional for legacy event-stream compat.
    */
   readonly hexesMoved?: number;
   /**
-   * Per the same delta: hexes entered without a facing change in the
-   * same step (forward + backward + lateral, excluding turns and
-   * stand-up / go-prone steps). Used by the readable-companion formatter
-   * to render `mp=N(s<sh>+t<th>)` with the straight-vs-turning split.
+   * Hexes entered without a facing change in the same step (forward + backward
+   * + lateral, excluding turns and stand-up / go-prone steps). Used by the
+   * readable-companion formatter to render `mp=N(s<sh>+t<th>)` with the
+   * straight-vs-turning split.
    */
   readonly straightHexes?: number;
   /**
-   * Per the same delta: MP spent on facing changes only. Equals
-   * `mpUsed - straightHexes - sum(jumpMpCost) - sum(specialStepMpCost)`.
+   * MP spent on facing changes only. Equals `mpUsed - straightHexes -
+   * sum(jumpMpCost) - sum(specialStepMpCost)`.
    */
   readonly turningMpCost?: number;
   /**
-   * Per the same delta: `hexDistance(from, to)` — straight-line distance
-   * from start to end regardless of path. Already used for TMM elsewhere;
-   * just denormalized onto the event payload.
+   * `hexDistance(from, to)` — straight-line distance from start to end
+   * regardless of path. Already used for TMM elsewhere; just denormalized onto
+   * the event payload.
    */
   readonly netDisplacement?: number;
   /**
-   * Per `enrich-movement-declared-with-chain-and-displacement` (movement-system
-   * delta — Movement Phase Step Chain Emission). The chain of micro-moves
-   * the unit executed in commit order. Optional for legacy event-stream
-   * compat. Discriminated union keyed on `kind`.
+   * The chain of micro-moves the unit executed in commit order. Optional for
+   * legacy event-stream compat. Discriminated union keyed on `kind`.
    */
   readonly steps?: readonly IMovementStep[];
   /** Set when an aircraft flew this move. */
@@ -182,13 +177,10 @@ export interface IMovementInvalidPayload {
 }
 
 /**
- * Per `enrich-movement-declared-with-chain-and-displacement` (movement-system
- * delta — Movement Phase Step Chain Emission): a single micro-move
- * within a committed move. The `IMovementStep` union covers the
- * BattleMech ground-combat subset of MegaMek's `MoveStepType`
+ * A single micro-move within a committed move. The `IMovementStep` union covers
+ * the BattleMech ground-combat subset of MegaMek's `MoveStepType`
  * (`E:/Projects/megamek/megamek/src/megamek/common/enums/MoveStepType.java`).
- * Aerospace / infantry / battle-armor step types are out-of-scope
- * follow-ons named in `proposal.md`.
+ * Aerospace, infantry and battle-armor step types are not covered.
  */
 export interface IForwardStep {
   readonly kind: 'forward';

@@ -197,7 +197,7 @@ function adaptedCombatSeedPatch(
     }));
   }
   appendVehicleCriticalAvailabilitySeed(patch, unit, adapted);
-  appendRecordedCustomCombatSnapshot(patch, unit, adapted);
+  Object.assign(patch, recordedCustomCombatSnapshotPatch(unit, adapted));
 
   return Object.keys(patch).length > 0 ? patch : null;
 }
@@ -220,18 +220,6 @@ function isMekUnitTypeValue(
     unitType === UnitType.OMNIMECH ||
     unitType === UnitType.INDUSTRIALMECH
   );
-}
-
-function appendRecordedCustomCombatSnapshot(
-  patch: MutableGameUnitPatch,
-  unit: IGameUnit,
-  adapted: IAdaptedUnit,
-): void {
-  const recorded = recordedCustomCombatSnapshotPatch(unit, adapted);
-  if (recorded === null) {
-    return;
-  }
-  patch.customUnitDefinition = recorded.customUnitDefinition;
 }
 
 function appendAdaptedArmorSeeds(

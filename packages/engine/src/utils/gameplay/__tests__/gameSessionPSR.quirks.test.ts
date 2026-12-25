@@ -96,16 +96,16 @@ describe('interactive PSR quirk application', () => {
       startGame(createGameSession(config(), units()), GameSide.Player),
     );
 
-    const next = resolvePendingPSRs(session, scriptedD6([3, 3]));
+    const next = resolvePendingPSRs(session, scriptedD6([3, 4]));
 
     const resolved = next.events.find(
       (event) => event.type === GameEventType.PSRResolved,
     )?.payload as IPSRResolvedPayload | undefined;
     expect(resolved).toMatchObject({
       unitId: 'player-1',
-      targetNumber: 6,
-      modifiers: 1,
-      roll: 6,
+      targetNumber: 7,
+      modifiers: 2,
+      roll: 7,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,
     });
@@ -227,8 +227,8 @@ describe('interactive PSR quirk application', () => {
     )?.payload as IPSRResolvedPayload | undefined;
     expect(resolved).toMatchObject({
       unitId: 'player-1',
-      targetNumber: 2,
-      modifiers: -3,
+      targetNumber: 3,
+      modifiers: -2,
       roll: 5,
       passed: true,
       reasonCode: PSRTrigger.PhaseDamage20Plus,

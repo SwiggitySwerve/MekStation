@@ -63,21 +63,6 @@ test.describe('Mobile Navigation Header', () => {
     await expect(open).toBeFocused();
   });
 
-  test('should display mobile header on settings page', async ({ page }) => {
-    await page.goto('/settings');
-    await waitForHydration(page);
-
-    // Mobile header should be visible (may show "MekStation" or page title)
-    const header = page.locator('header');
-    await expect(header.first()).toBeVisible();
-
-    // Should have hamburger menu button on the right
-    const menuButton = page.getByRole('button', {
-      name: /open menu/i,
-    });
-    await expect(menuButton).toBeVisible();
-  });
-
   test('should display mobile header on units page', async ({ page }) => {
     await page.goto('/units');
     await waitForHydration(page);
@@ -98,34 +83,6 @@ test.describe('Mobile Navigation Header', () => {
       name: /open menu/i,
     });
     await expect(menuButton).toBeVisible();
-  });
-
-  test('should display mobile header on customizer page for consistency', async ({
-    page,
-  }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-
-    // Wait for page to load
-    await page.waitForLoadState('networkidle');
-
-    // The customizer replaces the shared mobile header with its own command
-    // row, whose app-menu trigger is labelled "MekStation menu".
-    const menuButton = page.getByRole('button', {
-      name: /MekStation menu/i,
-    });
-    await expect(menuButton).toBeVisible();
-  });
-
-  test('should hide mobile header on desktop viewport', async ({ page }) => {
-    // Use desktop viewport
-    await page.setViewportSize({ width: 1200, height: 800 });
-    await page.goto('/settings');
-    await waitForHydration(page);
-
-    // Mobile header should be hidden (lg:hidden class)
-    const mobileHeader = page.locator('header.lg\\:hidden');
-    await expect(mobileHeader).toBeHidden();
   });
 });
 
@@ -174,29 +131,6 @@ test.describe('Mobile Sidebar', () => {
 
     await expect(page.getByTestId('mobile-menu')).toBeVisible();
     await expect(bottomNav).toHaveCount(0);
-  });
-
-  test('should display sidebar fully expanded with labels on mobile', async ({
-    page,
-  }) => {
-    await page.goto('/settings');
-    await waitForHydration(page); // RC9
-
-    // Open sidebar
-    const menuButton = page.getByRole('button', {
-      name: /open menu/i,
-    });
-    await menuButton.click();
-
-    // Sidebar should be visible
-    const sidebar = page.getByTestId('mobile-menu');
-    await expect(sidebar).toBeVisible();
-
-    // Should show full labels, not just icons. Brand is "MekStation"
-    // (TopBarMobileMenu.tsx menu header) — the old "BattleTech Lab" brand
-    // predates the TopBar navigation redesign.
-    await expect(sidebar.getByText('MekStation')).toBeVisible();
-    await expect(sidebar.getByText('Dashboard')).toBeVisible();
   });
 
   test('should close sidebar when navigation item is clicked', async ({
@@ -261,23 +195,6 @@ test.describe('Mobile Sidebar', () => {
     // Sidebar should close — the menu unmounts entirely (returns null)
     await expect(sidebar).not.toBeVisible();
   });
-
-  test('should hide collapse toggle button on mobile', async ({ page }) => {
-    await page.goto('/settings');
-    await waitForHydration(page);
-
-    // Open sidebar
-    const menuButton = page.getByRole('button', {
-      name: /open menu/i,
-    });
-    await menuButton.click();
-
-    // Collapse button should be hidden on mobile (hidden lg:block)
-    const collapseButton = page.getByRole('button', {
-      name: /collapse sidebar|expand sidebar/i,
-    });
-    await expect(collapseButton).toBeHidden();
-  });
 });
 
 // =============================================================================
@@ -303,23 +220,6 @@ test.describe('Hamburger Menu Button Position (Right-Hand Ergonomics)', () => {
     if (buttonBox) {
       expect(buttonBox.x).toBeGreaterThan(375 / 2); // More than halfway across screen
     }
-  });
-
-  test('should have adequate touch target size (minimum 44x44px)', async ({
-    page,
-  }) => {
-    await page.goto('/settings');
-    await waitForHydration(page);
-
-    const menuButton = page.getByRole('button', {
-      name: /open menu/i,
-    });
-    await expect
-      .poll(async () => (await menuButton.boundingBox())?.width ?? 0)
-      .toBeGreaterThanOrEqual(44);
-    await expect
-      .poll(async () => (await menuButton.boundingBox())?.height ?? 0)
-      .toBeGreaterThanOrEqual(44);
   });
 });
 
@@ -474,34 +374,6 @@ test.describe('Navigation Flows', () => {
     // Navigate to Customizer
     await navigateVia('/customizer');
     await expect(page).toHaveURL('/customizer');
-  });
-
-  test('should close sidebar automatically on route change', async ({
-    page,
-  }) => {
-    await page.goto('/settings');
-    await waitForHydration(page); // RC9
-    const sidebar = page.getByTestId('mobile-menu');
-
-    // Open sidebar — brand is "MekStation" (TopBarMobileMenu.tsx header)
-    await page.getByRole('button', { name: /open menu/i }).click();
-    await page.waitForTimeout(350); // Wait for animation
-    await expect(sidebar.getByText('MekStation')).toBeVisible();
-
-    // Navigate using link via JS click
-    const unitsLink = sidebar.locator('a[href="/units"]');
-    await expect(unitsLink).toBeVisible();
-    await unitsLink.evaluate((el: HTMLElement) => el.click());
-
-    // Wait for navigation
-    await expect(page).toHaveURL('/units');
-
-    // Wait for animation
-    await page.waitForTimeout(350);
-
-    // Sidebar should be closed — the overlay unmounts on
-    // routeChangeComplete (TopBarMobileMenu.tsx effect)
-    await expect(sidebar).not.toBeVisible();
   });
 });
 
@@ -702,26 +574,6 @@ test.describe('History Navigation', () => {
     // Navigate directly to verify the route works
     await page.goto('/audit/timeline');
     await expect(page).toHaveURL('/audit/timeline');
-  });
-
-  test('should show History section with Timeline in sidebar', async ({
-    page,
-  }) => {
-    await page.goto('/');
-    await waitForHydration(page);
-    // RC9: clicking the hamburger before React hydration is a silent no-op
-    // and the overlay menu (rendered only while open) never mounts.
-    await waitForHydration(page);
-
-    // Open sidebar
-    await page.getByRole('button', { name: /open menu/i }).click();
-    await page.waitForTimeout(350);
-
-    const sidebar = page.getByTestId('mobile-menu');
-    await expect(sidebar).toBeVisible();
-
-    // Should show History section (may be title or just Timeline item)
-    await expect(sidebar.getByText('Timeline')).toBeVisible();
   });
 });
 

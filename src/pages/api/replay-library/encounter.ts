@@ -22,9 +22,7 @@
  *
  * The checks shared with `quick.ts` are in `replayPersistRequest`.
  *
- * Server-side only — `persistEncounterGame` is Node-only by design. The
- * shouldPersistToDisk three-gate guard inside it falls through cleanly
- * when called from this handler under `next dev` or production.
+ * Server-side only — `persistEncounterGame` is Node-only by design.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

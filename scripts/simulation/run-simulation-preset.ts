@@ -44,7 +44,6 @@ export async function runPresetMode(): Promise<void> {
         lastProgress = progress;
       }
     },
-    undefined,
     createDefaultInvariantRunner(),
   );
 

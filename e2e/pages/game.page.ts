@@ -17,10 +17,6 @@ export class GameListPage extends BasePage {
   async clickNewGameButton(): Promise<void> {
     await this.clickAndWaitForNavigation(this.getByTestId('new-game-btn'));
   }
-
-  async clickGameCard(id: string): Promise<void> {
-    await this.clickAndWaitForNavigation(this.getByTestId(`game-card-${id}`));
-  }
 }
 
 /**
@@ -31,10 +27,6 @@ export class GameListReadPage extends BasePage {
     const cards = this.page.locator('[data-testid^="game-card-"]');
     return cards.count();
   }
-
-  async isEmptyStateVisible(): Promise<boolean> {
-    return this.isVisibleByTestId('games-empty-state');
-  }
 }
 
 /**
@@ -42,18 +34,12 @@ export class GameListReadPage extends BasePage {
  */
 export class GameSessionPage extends BasePage {
   readonly status: GameSessionStatusPage;
-  readonly turn: GameSessionTurnPage;
   readonly map: GameSessionMapPage;
-  readonly commands: GameSessionCommandPage;
-  readonly units: GameSessionUnitPage;
 
   constructor(page: Page) {
     super(page);
     this.status = new GameSessionStatusPage(page);
-    this.turn = new GameSessionTurnPage(page);
     this.map = new GameSessionMapPage(page);
-    this.commands = new GameSessionCommandPage(page);
-    this.units = new GameSessionUnitPage(page);
   }
 
   async navigate(id: string = 'demo'): Promise<void> {
@@ -78,31 +64,6 @@ export class GameSessionStatusPage extends BasePage {
 
   async hasError(): Promise<boolean> {
     return this.isVisibleByTestId('game-error');
-  }
-
-  async clickRetry(): Promise<void> {
-    await this.clickByTestId('game-retry-btn');
-  }
-
-  async isCompleted(): Promise<boolean> {
-    return this.isVisibleByTestId('game-completed');
-  }
-}
-
-/**
- * Game session turn rail readers.
- */
-export class GameSessionTurnPage extends BasePage {
-  async getPhaseName(): Promise<string> {
-    return this.getTextByTestId('phase-name');
-  }
-
-  async getTurnNumber(): Promise<string> {
-    return this.getTextByTestId('turn-number');
-  }
-
-  async getTurnIndicator(): Promise<string> {
-    return this.getTextByTestId('turn-indicator');
   }
 }
 
@@ -138,52 +99,16 @@ export class GameSessionMapPage extends BasePage {
 }
 
 /**
- * Tactical action dock helpers.
- */
-export class GameSessionCommandPage extends BasePage {
-  async isActionBarVisible(): Promise<boolean> {
-    return this.isVisibleByTestId('tactical-action-dock');
-  }
-
-  async clickAction(commandId: string): Promise<void> {
-    await this.clickByTestId(`command-btn-${commandId}`);
-  }
-
-  async isActionVisible(commandId: string): Promise<boolean> {
-    return this.isVisibleByTestId(`command-btn-${commandId}`);
-  }
-}
-
-/**
- * Unit token and record-sheet selection helpers.
- */
-export class GameSessionUnitPage extends BasePage {
-  async clickUnitToken(unitId: string): Promise<void> {
-    await this.clickByTestId(`unit-token-${unitId}`);
-  }
-
-  async isUnitTokenVisible(unitId: string): Promise<boolean> {
-    return this.isVisibleByTestId(`unit-token-${unitId}`);
-  }
-
-  async isNoUnitSelectedVisible(): Promise<boolean> {
-    return this.isVisibleByTestId('no-unit-selected');
-  }
-}
-
-/**
  * Page object for the game replay page (/gameplay/games/[id]/replay).
  */
 export class GameReplayPage extends BasePage {
   readonly read: GameReplayReadPage;
   readonly controls: GameReplayControlsPage;
-  readonly timeline: GameReplayTimelinePage;
 
   constructor(page: Page) {
     super(page);
     this.read = new GameReplayReadPage(page);
     this.controls = new GameReplayControlsPage(page);
-    this.timeline = new GameReplayTimelinePage(page);
   }
 
   async navigate(id: string): Promise<void> {
@@ -212,10 +137,6 @@ export interface IReplayCursorView {
  * Read-only replay page helpers.
  */
 export class GameReplayReadPage extends BasePage {
-  async getTitle(): Promise<string> {
-    return this.getTextByTestId('replay-title');
-  }
-
   async getEventCount(): Promise<string> {
     return this.getTextByTestId('replay-event-count');
   }
@@ -226,10 +147,6 @@ export class GameReplayReadPage extends BasePage {
     const match = /^(\d+) events$/.exec(text.trim());
     if (!match) throw new Error('Unreadable replay event count: ' + text);
     return Number(match[1]);
-  }
-
-  async areControlsVisible(): Promise<boolean> {
-    return this.isVisibleByTestId('replay-controls');
   }
 
   /**
@@ -291,34 +208,5 @@ export class GameReplayControlsPage extends BasePage {
       | 'skip-forward',
   ): Locator {
     return this.getByTestId('replay-btn-' + name);
-  }
-
-  async clickPlayPause(): Promise<void> {
-    await this.clickByTestId('replay-btn-play-pause');
-  }
-
-  async clickStop(): Promise<void> {
-    await this.clickByTestId('replay-btn-stop');
-  }
-
-  async clickStepForward(): Promise<void> {
-    await this.clickByTestId('replay-btn-step-forward');
-  }
-
-  async clickStepBackward(): Promise<void> {
-    await this.clickByTestId('replay-btn-step-back');
-  }
-}
-
-/**
- * Replay timeline jump controls.
- */
-export class GameReplayTimelinePage extends BasePage {
-  async clickSkipToStart(): Promise<void> {
-    await this.clickByTestId('replay-btn-skip-back');
-  }
-
-  async clickSkipToEnd(): Promise<void> {
-    await this.clickByTestId('replay-btn-skip-forward');
   }
 }
