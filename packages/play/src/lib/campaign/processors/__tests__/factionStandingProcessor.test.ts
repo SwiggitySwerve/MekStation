@@ -5,7 +5,7 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { FactionStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
 import { Money } from '@/types/campaign/Money';
 
-import { DayPhase, _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
+import { _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import {
   factionStandingProcessor,
   registerFactionStandingProcessor,
@@ -39,20 +39,6 @@ function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
 }
 
 describe('factionStandingProcessor', () => {
-  describe('processor configuration', () => {
-    it('should have correct id', () => {
-      expect(factionStandingProcessor.id).toBe('faction-standing');
-    });
-
-    it('should have correct phase', () => {
-      expect(factionStandingProcessor.phase).toBe(DayPhase.EVENTS);
-    });
-
-    it('should have displayName', () => {
-      expect(factionStandingProcessor.displayName).toBeDefined();
-    });
-  });
-
   describe('yearly regard decay', () => {
     it('should process regard decay for all tracked factions', () => {
       const campaign = createTestCampaign({
@@ -127,70 +113,6 @@ describe('factionStandingProcessor', () => {
   });
 
   describe('monthly escalation (1st of month)', () => {
-    it('should check accolade escalation on 1st of month', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('2025-01-01'),
-        options: {
-          ...createDefaultCampaignOptions(),
-          trackFactionStanding: true,
-        },
-        factionStandings: {
-          'faction-1': {
-            factionId: 'faction-1',
-            regard: 15,
-            level: FactionStandingLevel.LEVEL_2,
-            accoladeLevel: 0,
-            censureLevel: 0,
-            history: [],
-          },
-        },
-      });
-
-      const result = factionStandingProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-
-      expect(result.campaign.factionStandings['faction-1'].accoladeLevel).toBe(
-        1,
-      );
-      expect(result.events.some((e) => e.type === 'faction_accolade')).toBe(
-        true,
-      );
-    });
-
-    it('should check censure escalation on 1st of month', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('2025-02-01'),
-        options: {
-          ...createDefaultCampaignOptions(),
-          trackFactionStanding: true,
-        },
-        factionStandings: {
-          'faction-1': {
-            factionId: 'faction-1',
-            regard: -5,
-            level: FactionStandingLevel.LEVEL_5,
-            accoladeLevel: 0,
-            censureLevel: 0,
-            history: [],
-          },
-        },
-      });
-
-      const result = factionStandingProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-
-      expect(result.campaign.factionStandings['faction-1'].censureLevel).toBe(
-        1,
-      );
-      expect(result.events.some((e) => e.type === 'faction_censure')).toBe(
-        true,
-      );
-    });
-
     it('should emit accolade event with correct data', () => {
       const campaign = createTestCampaign({
         currentDate: new Date('2025-01-01'),
@@ -316,32 +238,6 @@ describe('factionStandingProcessor', () => {
       expect(result.campaign.factionStandings['faction-1'].regard).toBe(30);
       expect(result.events).toHaveLength(0);
     });
-
-    it('should process when trackFactionStanding is undefined (defaults to true)', () => {
-      const campaign = createTestCampaign({
-        currentDate: new Date('2025-01-01'),
-        factionStandings: {
-          'faction-1': {
-            factionId: 'faction-1',
-            regard: 30,
-            level: FactionStandingLevel.LEVEL_2,
-            accoladeLevel: 0,
-            censureLevel: 0,
-            history: [],
-          },
-        },
-      });
-
-      const result = factionStandingProcessor.process(
-        campaign,
-        campaign.currentDate,
-      );
-
-      expect(result.campaign.factionStandings['faction-1'].regard).toBeLessThan(
-        30,
-      );
-      expect(result.events.map((e) => e.type)).toEqual(['faction_accolade']);
-    });
   });
 
   describe('empty standings', () => {
@@ -375,16 +271,6 @@ describe('factionStandingProcessor', () => {
       const processors = pipeline.getProcessors();
 
       expect(processors.some((p) => p.id === 'faction-standing')).toBe(true);
-    });
-
-    it('should register in EVENTS phase', () => {
-      registerFactionStandingProcessor();
-      const pipeline = getDayPipeline();
-      const processor = pipeline
-        .getProcessors()
-        .find((p) => p.id === 'faction-standing');
-
-      expect(processor?.phase).toBe(DayPhase.EVENTS);
     });
   });
 

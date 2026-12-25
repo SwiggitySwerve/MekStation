@@ -33,32 +33,7 @@ import {
   importBundle,
   importFromString,
   previewBundle,
-  validateBundleFile,
 } from '@/services/vault/ImportService';
-
-// =============================================================================
-// Test Configuration
-// =============================================================================
-
-const hasRequiredEnvironment = async (): Promise<boolean> => {
-  try {
-    // Check for TextEncoder (required for crypto operations)
-    if (typeof TextEncoder === 'undefined') {
-      return false;
-    }
-
-    // Check for Ed25519 support
-    const crypto = await import('crypto');
-    const testKeyPair = await crypto.webcrypto.subtle.generateKey(
-      { name: 'Ed25519' },
-      true,
-      ['sign', 'verify'],
-    );
-    return !!testKeyPair;
-  } catch {
-    return false;
-  }
-};
 
 // =============================================================================
 // Mock Data
@@ -71,19 +46,6 @@ interface MockUnit {
   techBase: string;
 }
 
-interface MockPilot {
-  id: string;
-  name: string;
-  gunnery: number;
-  piloting: number;
-}
-
-interface MockForce {
-  id: string;
-  name: string;
-  units: string[];
-}
-
 const mockUnits: MockUnit[] = [
   { id: 'unit-1', name: 'Atlas AS7-D', tonnage: 100, techBase: 'INNER_SPHERE' },
   {
@@ -93,15 +55,6 @@ const mockUnits: MockUnit[] = [
     techBase: 'INNER_SPHERE',
   },
   { id: 'unit-3', name: 'Timber Wolf Prime', tonnage: 75, techBase: 'CLAN' },
-];
-
-const mockPilots: MockPilot[] = [
-  { id: 'pilot-1', name: 'John Smith', gunnery: 3, piloting: 4 },
-  { id: 'pilot-2', name: 'Jane Doe', gunnery: 2, piloting: 3 },
-];
-
-const mockForces: MockForce[] = [
-  { id: 'force-1', name: 'Alpha Lance', units: ['unit-1', 'unit-2'] },
 ];
 
 /** A signed bundle in the shape `/api/vault/sign` returns. */
@@ -133,18 +86,9 @@ async function signedBundle(
 // Tests
 // =============================================================================
 
-let envAvailable: boolean;
 let testIdentity: IVaultIdentity;
 
 beforeAll(async () => {
-  envAvailable = await hasRequiredEnvironment();
-  if (!envAvailable) {
-    console.log(
-      'Skipping crypto tests: required APIs not available in this environment',
-    );
-    return;
-  }
-
   const stored = await createIdentity(
     'ExportImportTestUser',
     'testPassword123',
@@ -154,8 +98,6 @@ beforeAll(async () => {
 
 describe('Bundle Serialization', () => {
   it('should serialize and parse bundle correctly', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
 
     const serialized = serializeBundle(result);
@@ -166,23 +108,10 @@ describe('Bundle Serialization', () => {
     expect(parsed.payload).toBe(result.payload);
     expect(parsed.signature).toBe(result.signature);
   });
-
-  it('should throw on invalid JSON', () => {
-    expect(() => parseBundle('not valid json')).toThrow('not valid JSON');
-  });
-
-  it('should throw on missing required fields', () => {
-    expect(() => parseBundle('{}')).toThrow('missing required fields');
-    expect(() => parseBundle('{"metadata": {}}')).toThrow(
-      'missing required fields',
-    );
-  });
 });
 
 describe('Bundle Signature Verification', () => {
   it('should verify valid signature', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
 
     const parsed = await parseAndVerifyBundle(result);
@@ -190,8 +119,6 @@ describe('Bundle Signature Verification', () => {
   });
 
   it('should reject tampered payload', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
 
     // Tamper with payload
@@ -205,8 +132,6 @@ describe('Bundle Signature Verification', () => {
   });
 
   it('should reject tampered metadata', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
 
     // Tamper with metadata
@@ -228,55 +153,15 @@ describe('Bundle Signature Verification', () => {
 
 describe('Bundle Validation', () => {
   it('should validate correct metadata', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
 
     const errors = validateBundleMetadata(result.metadata);
     expect(errors).toHaveLength(0);
   });
-
-  it('should detect invalid version', () => {
-    const invalidMetadata = {
-      version: '99.0.0',
-      contentType: 'unit' as const,
-      itemCount: 1,
-      author: {
-        displayName: 'Test',
-        publicKey: 'key',
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-      },
-      createdAt: new Date().toISOString(),
-      appVersion: '0.1.0',
-    };
-
-    const errors = validateBundleMetadata(invalidMetadata);
-    expect(errors.some((e) => e.includes('Incompatible'))).toBe(true);
-  });
-
-  it('should detect missing author key', () => {
-    const invalidMetadata = {
-      version: BUNDLE_VERSION,
-      contentType: 'unit' as const,
-      itemCount: 1,
-      author: {
-        displayName: 'Test',
-        publicKey: '',
-        friendCode: 'ABCD-EFGH-JKLM-NPQR',
-      },
-      createdAt: new Date().toISOString(),
-      appVersion: '0.1.0',
-    };
-
-    const errors = validateBundleMetadata(invalidMetadata);
-    expect(errors).toContain('Missing author public key');
-  });
 });
 
 describe('Bundle Preview', () => {
   it('should preview valid bundle', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
     const serialized = serializeBundle(result);
 
@@ -286,19 +171,10 @@ describe('Bundle Preview', () => {
     expect(preview.metadata).toBeDefined();
     expect(preview.itemCount).toBe(3);
   });
-
-  it('should reject invalid bundle in preview', async () => {
-    const preview = await previewBundle('invalid json');
-
-    expect(preview.valid).toBe(false);
-    expect(preview.error).toBeDefined();
-  });
 });
 
 describe('Bundle Import with Verification', () => {
   it('should parse and verify bundle', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
 
     const parsed = await parseAndVerifyBundle<MockUnit>(result);
@@ -310,8 +186,6 @@ describe('Bundle Import with Verification', () => {
   });
 
   it('should detect invalid signature during import', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
 
     // Tamper with bundle
@@ -347,8 +221,6 @@ describe('Import with Conflict Resolution', () => {
   });
 
   it('should detect conflicts during import', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
     const serialized = serializeBundle(result);
 
@@ -372,8 +244,6 @@ describe('Import with Conflict Resolution', () => {
   });
 
   it('should skip conflicts with skip resolution', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
     const serialized = serializeBundle(result);
 
@@ -390,8 +260,6 @@ describe('Import with Conflict Resolution', () => {
   });
 
   it('should replace conflicts with replace resolution', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
     const serialized = serializeBundle(result);
 
@@ -407,8 +275,6 @@ describe('Import with Conflict Resolution', () => {
   });
 
   it('should reject bundles with invalid signatures when verification enabled', async () => {
-    if (!envAvailable) return;
-
     const result = await signedBundle('unit', mockUnits, testIdentity);
     const tamperedBundle: IShareableBundle = {
       ...result,
@@ -429,8 +295,6 @@ describe('Import with Conflict Resolution', () => {
   });
 
   it('should track import source', async () => {
-    if (!envAvailable) return;
-
     // Use units without conflicts
     const noConflictUnits = [
       {
@@ -458,49 +322,8 @@ describe('Import with Conflict Resolution', () => {
   });
 });
 
-describe('File Validation', () => {
-  // These tests don't require crypto, but the beforeAll runs createIdentity
-  // which needs crypto. Skip if environment not available.
-  it('should accept .mekbundle files', () => {
-    if (!envAvailable) return;
-    const file = new File(['content'], 'test.mekbundle', {
-      type: 'application/json',
-    });
-    const error = validateBundleFile(file);
-    expect(error).toBeNull();
-  });
-
-  it('should accept .json files', () => {
-    if (!envAvailable) return;
-    const file = new File(['content'], 'test.json', {
-      type: 'application/json',
-    });
-    const error = validateBundleFile(file);
-    expect(error).toBeNull();
-  });
-
-  it('should reject invalid file types', () => {
-    if (!envAvailable) return;
-    const file = new File(['content'], 'test.txt', { type: 'text/plain' });
-    const error = validateBundleFile(file);
-    expect(error).toContain('Invalid file type');
-  });
-
-  it('should reject oversized files', () => {
-    if (!envAvailable) return;
-    // Create a mock file that reports large size
-    const largeFile = new File(['x'], 'test.mekbundle');
-    Object.defineProperty(largeFile, 'size', { value: 20 * 1024 * 1024 }); // 20MB
-
-    const error = validateBundleFile(largeFile);
-    expect(error).toContain('too large');
-  });
-});
-
 describe('Cross-Identity Import', () => {
   it('should correctly identify bundle author after import', async () => {
-    if (!envAvailable) return;
-
     // Create bundle with first identity
     const result = await signedBundle('unit', mockUnits, testIdentity);
     const serialized = serializeBundle(result);

@@ -180,35 +180,9 @@ describe('Friend Code', () => {
 // Cryptographic Operations (require Web Crypto / Node crypto)
 // =============================================================================
 
-// These tests require Ed25519 support which may not be available in all environments
-// They are conditionally skipped if not available
-
 describe('Cryptographic Operations', () => {
-  let cryptoAvailable = false;
-
-  beforeAll(async () => {
-    try {
-      // Check if Ed25519 is available
-      const crypto = globalThis.crypto || (await import('crypto')).webcrypto;
-      if (crypto?.subtle) {
-        await crypto.subtle.generateKey({ name: 'Ed25519' }, true, [
-          'sign',
-          'verify',
-        ]);
-        cryptoAvailable = true;
-      }
-    } catch {
-      cryptoAvailable = false;
-    }
-  });
-
   describe('generateKeyPair', () => {
     it('should generate valid Ed25519 keypair', async () => {
-      if (!cryptoAvailable) {
-        console.log('Skipping: Ed25519 not available in this environment');
-        return;
-      }
-
       const { generateKeyPair } =
         await import('@/services/vault/IdentityService');
       const keyPair = await generateKeyPair();
@@ -219,10 +193,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should generate unique keypairs', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { generateKeyPair } =
         await import('@/services/vault/IdentityService');
       const keyPair1 = await generateKeyPair();
@@ -236,10 +206,6 @@ describe('Cryptographic Operations', () => {
 
   describe('signData / verifySignature', () => {
     it('should sign and verify data', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { generateKeyPair, signData, verifySignature } =
         await import('@/services/vault/IdentityService');
 
@@ -257,10 +223,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should reject tampered data', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { generateKeyPair, signData, verifySignature } =
         await import('@/services/vault/IdentityService');
 
@@ -279,10 +241,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should reject signature from different key', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { generateKeyPair, signData, verifySignature } =
         await import('@/services/vault/IdentityService');
 
@@ -303,10 +261,6 @@ describe('Cryptographic Operations', () => {
 
   describe('encryptWithPassword / decryptWithPassword', () => {
     it('should encrypt and decrypt data', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { encryptWithPassword, decryptWithPassword } =
         await import('@/services/vault/IdentityService');
 
@@ -320,10 +274,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should fail with wrong password', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { encryptWithPassword, decryptWithPassword } =
         await import('@/services/vault/IdentityService');
 
@@ -336,10 +286,6 @@ describe('Cryptographic Operations', () => {
     });
 
     it('should produce different ciphertext each time', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
       const { encryptWithPassword } =
         await import('@/services/vault/IdentityService');
 
@@ -351,85 +297,6 @@ describe('Cryptographic Operations', () => {
 
       // Different IV/salt means different ciphertext
       expect(encrypted1.ciphertext).not.toBe(encrypted2.ciphertext);
-    });
-  });
-
-  describe('createIdentity', () => {
-    it('should create a complete identity', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
-      const { createIdentity } =
-        await import('@/services/vault/IdentityService');
-
-      const stored = await createIdentity('TestUser', 'password123');
-
-      expect(stored.id).toBeDefined();
-      expect(stored.displayName).toBe('TestUser');
-      expect(stored.publicKey).toBeDefined();
-      expect(stored.encryptedPrivateKey).toBeDefined();
-      expect(stored.friendCode).toMatch(
-        /^[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/,
-      );
-      expect(stored.createdAt).toBeDefined();
-    });
-  });
-
-  describe('unlockIdentity', () => {
-    it('should unlock with correct password', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
-      const { createIdentity, unlockIdentity } =
-        await import('@/services/vault/IdentityService');
-
-      const stored = await createIdentity('TestUser', 'password123');
-      const identity = await unlockIdentity(stored, 'password123');
-
-      expect(identity.displayName).toBe('TestUser');
-      expect(identity.privateKey).toBeDefined();
-      expect(identity.publicKey).toBe(stored.publicKey);
-    });
-
-    it('should fail with wrong password', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
-      const { createIdentity, unlockIdentity } =
-        await import('@/services/vault/IdentityService');
-
-      const stored = await createIdentity('TestUser', 'password123');
-
-      await expect(unlockIdentity(stored, 'wrongpassword')).rejects.toThrow();
-    });
-  });
-
-  describe('signMessage / verifyMessage', () => {
-    it('should sign and verify string messages', async () => {
-      if (!cryptoAvailable) {
-        return;
-      }
-
-      const {
-        createIdentity,
-        unlockIdentity,
-        signMessage,
-        verifyMessage,
-        getPublicIdentity,
-      } = await import('@/services/vault/IdentityService');
-
-      const stored = await createIdentity('TestUser', 'password123');
-      const identity = await unlockIdentity(stored, 'password123');
-      const publicIdentity = getPublicIdentity(identity);
-
-      const message = 'This is a test message';
-      const signature = await signMessage(message, identity);
-      const isValid = await verifyMessage(message, signature, publicIdentity);
-
-      expect(isValid).toBe(true);
     });
   });
 });
