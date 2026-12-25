@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import React from 'react';
 import '@testing-library/jest-dom';
 import type { IGameEvent } from '@/types/gameplay';
@@ -335,24 +335,28 @@ describe('DamageMatrix', () => {
       expect(screen.getByTestId('damage-matrix')).toBeInTheDocument();
     });
 
-    it('provides title attributes with full unit names', () => {
-      const longNameUnit = createMockUnit({
-        instanceId: 'unit-1',
-        name: 'Battlemaster BLR-1G',
-      });
-      const targetUnit = createMockUnit({
-        instanceId: 'unit-2',
-        name: 'Atlas AS7-D',
-      });
-
-      const events = [createDamageEvent('unit-1', 'unit-2', 10, 'dmg-1')];
-
-      render(
-        <DamageMatrix events={events} units={[longNameUnit, targetUnit]} />,
+    it('labels each value for a phone and leaves out units that were not hit', () => {
+      const units = ['Atlas', 'Locust'].map((name, i) =>
+        createMockUnit({ instanceId: `unit-${i}`, name }),
       );
+      const events = [
+        createDamageEvent('unit-0', 'unit-1', 10, 'dmg-1'),
+        createDamageEvent('unit-1', 'unit-0', 4, 'dmg-2'),
+      ];
 
-      expect(screen.getByTitle('Battlemaster BLR-1G')).toBeInTheDocument();
-      expect(screen.getByTitle('Atlas AS7-D')).toBeInTheDocument();
+      render(<DamageMatrix events={events} units={units} />);
+
+      const row = screen
+        .getByRole('rowheader', { name: 'Atlas' })
+        .closest('tr')!;
+      const hit = within(row)
+        .getAllByRole('cell')
+        .filter((cell) => !cell.className.includes(':hidden'))
+        .map((cell) => [cell.getAttribute('data-label'), cell.textContent]);
+      expect(hit).toEqual([
+        ['Damage to Locust', '10'],
+        ['Total Dealt', '10'],
+      ]);
     });
   });
 });

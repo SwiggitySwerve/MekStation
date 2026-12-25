@@ -22,10 +22,7 @@ import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
-import {
-  UNIT_RESULT_COLUMNS,
-  UNIT_RESULT_TABLE_CLASS,
-} from '@/components/gameplay/post-battle/unitResultColumns';
+import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
 import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { DataTable } from '@/components/ui/DataTable';
@@ -146,7 +143,7 @@ function UnitSummaryTable({
     >
       <DataTable
         label="Unit Results"
-        className={UNIT_RESULT_TABLE_CLASS}
+        blocks
         columns={columns}
         rows={report.units}
         rowKey={(unit) => unit.unitId}
