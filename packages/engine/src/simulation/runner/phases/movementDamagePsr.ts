@@ -81,18 +81,18 @@ export function queueMovementDamagePSRs(
   for (const psr of psrs) {
     currentState = queuePendingPSR(currentState, unitId, psr);
     events.push(
-      createPSRTriggeredEvent(
+      createPSRTriggeredEvent({
         gameId,
-        events.length,
-        currentState.turn,
-        GamePhase.Movement,
+        sequence: events.length,
+        turn: currentState.turn,
+        phase: GamePhase.Movement,
         unitId,
-        psr.reason,
-        psr.additionalModifier,
-        psr.triggerSource,
-        currentState.units[unitId]?.piloting,
-        psr.reasonCode,
-      ),
+        reason: psr.reason,
+        additionalModifier: psr.additionalModifier,
+        triggerSource: psr.triggerSource,
+        basePilotingSkill: currentState.units[unitId]?.piloting,
+        reasonCode: psr.reasonCode,
+      }),
     );
   }
 

@@ -21,8 +21,9 @@ import { withFireModes } from '../ai/AIWeaponFireModes';
 import { facingForPositionedUnit } from '../deployment';
 import { createGridFromMapPreset } from '../presetTerrain';
 
-export { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 export { createMinimalGrid };
+import { BASE_HEAT_SINKS } from '@/constants/heat';
+
 import {
   MEDIUM_LASER_DAMAGE,
   MEDIUM_LASER_HEAT,
@@ -32,10 +33,7 @@ import {
   DEFAULT_GUNNERY,
   DEFAULT_PILOTING,
   DEFAULT_COMPONENT_DAMAGE,
-  BASE_HEAT_SINKS,
 } from './SimulationRunnerConstants';
-
-export { rangeBracketForLimits as getRangeBracket } from '@/utils/gameplay/range';
 
 export function createRunnerBoard(
   config: Pick<ISimulationConfig, 'mapRadius' | 'mapPreset' | 'seed'>,

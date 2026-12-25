@@ -5,11 +5,6 @@
  * custom designs, and canonical units with strict family and duplicate-ID
  * isolation.
  *
- * The 5 pure reference normalization, assigned-set, identity equality, and
- * non-negative stat helpers live in the neutral dependency-free owner
- * `@/types/unit/UnitReference` and are re-exported here for source
- * compatibility.
- *
  * Server-free: never imports SQLite, `fs`, `NodeCanonicalUnitService`, or
  * server repositories.
  */
@@ -42,14 +37,6 @@ import {
 } from '@/types/unit/UnitIndex';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import { itemAt } from '@/utils/indexed';
-
-export {
-  buildNormalizedUnitReferenceSet,
-  isUnitReferenceAssigned,
-  normalizeUnitReferenceSafe,
-  sameNormalizedUnitIdentity,
-  toKnownNonNegativeStat,
-} from '@/types/unit/UnitReference';
 
 export type CampaignDesignReader = (
   unit: AssignedDesignUnit,

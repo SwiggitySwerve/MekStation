@@ -7,7 +7,7 @@ import {
   getPersonMonthlySalaryWithRank,
   getNumShares,
 } from '@/lib/campaign/ranks/rankPay';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { createRanks } from '@/types/campaign/ranks/rankTypes';

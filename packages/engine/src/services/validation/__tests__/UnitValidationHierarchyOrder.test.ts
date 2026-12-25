@@ -14,9 +14,9 @@ import {
   resetUnitValidationRegistry,
   UnitValidationRegistry,
 } from '@/services/validation/UnitValidationRegistry';
-import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { Era } from '@/types/temporal/Era';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {

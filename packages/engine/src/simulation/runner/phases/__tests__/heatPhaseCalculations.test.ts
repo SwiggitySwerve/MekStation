@@ -1,12 +1,12 @@
-import { GameSide, type IUnitGameState, MovementType } from '@/types/gameplay';
-
 import {
   EVADE_HEAT_BONUS,
   JUMP_HEAT,
   RUN_HEAT,
   SPRINT_HEAT,
   WALK_HEAT,
-} from '../../SimulationRunnerConstants';
+} from '@/constants/heat';
+import { GameSide, type IUnitGameState, MovementType } from '@/types/gameplay';
+
 import { createMinimalUnitState } from '../../SimulationRunnerSupport';
 import { computeMovementHeat } from '../heatPhaseCalculations';
 

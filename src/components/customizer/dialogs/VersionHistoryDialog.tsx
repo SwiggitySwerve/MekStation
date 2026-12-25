@@ -12,16 +12,16 @@ import { LogRow, LogSign } from '@/components/ui/Log';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { Notice } from '@/components/ui/Notice';
 import { IVersionWithData } from '@/services/units/CustomUnitApiService';
-import { getUnitEra } from '@/types/enums/Era';
 import { IVersionMetadata } from '@/types/persistence/UnitPersistence';
-
-import { DerivedValue } from '../shared/EditorParts';
+import { getUnitEra } from '@/types/temporal/Era';
 import {
   formatNativeUnitMass,
   getNativeMassLabel,
   smallSupportMassContextFromRecord,
   usesSmallSupportKilogramReadout,
-} from '../shared/unitMassFormatting';
+} from '@/utils/physical/unitMassFormatting';
+
+import { DerivedValue } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 import { useVersionHistoryDialog } from './useVersionHistoryDialog';
 

@@ -61,14 +61,14 @@ export function rollStuckRecoveryPSR(options: {
   readonly d6Roller: D6Roller;
 }): IPSRResult {
   const { componentDamage, d6Roller, piloting, psr, unit } = options;
-  return resolvePSR(
-    piloting,
+  return resolvePSR({
+    pilotingSkill: piloting,
     psr,
     componentDamage,
-    unit.pilotWounds,
-    d6Roller,
-    buildPsrUnitModifierInputs(unit),
-  );
+    pilotWounds: unit.pilotWounds,
+    diceRoller: d6Roller,
+    ...buildPsrUnitModifierInputs(unit),
+  });
 }
 
 function swampLevelAt(

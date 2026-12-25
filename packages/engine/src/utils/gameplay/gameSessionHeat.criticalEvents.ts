@@ -108,18 +108,18 @@ export function emitHeatCriticalEvents(
       const psrUnit = currentSession.units.find((u) => u.id === payload.unitId);
       currentSession = appendEvent(
         currentSession,
-        createPSRTriggeredEvent(
-          currentSession.id,
+        createPSRTriggeredEvent({
+          gameId: currentSession.id,
           sequence,
           turn,
-          GamePhase.Heat,
-          payload.unitId,
-          payload.reason,
-          payload.additionalModifier,
-          payload.triggerSource,
-          psrUnit?.piloting,
-          payload.reasonCode,
-        ),
+          phase: GamePhase.Heat,
+          unitId: payload.unitId,
+          reason: payload.reason,
+          additionalModifier: payload.additionalModifier,
+          triggerSource: payload.triggerSource,
+          basePilotingSkill: psrUnit?.piloting,
+          reasonCode: payload.reasonCode,
+        }),
       );
       continue;
     }

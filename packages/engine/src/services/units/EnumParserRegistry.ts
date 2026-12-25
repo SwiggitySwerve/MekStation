@@ -21,9 +21,9 @@ import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
-import { ALL_ERAS, Era, isYearInEra } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { ALL_ERAS, Era, isYearInEra } from '@/types/temporal/Era';
 
 import { getUnitIndexWeightClass } from './unitWeightClass';
 

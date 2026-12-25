@@ -1,3 +1,4 @@
+import { isAvailableInYear } from '@/types/core/ITemporalEntity';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
 import {
@@ -10,7 +11,6 @@ import {
   isOfTechBase,
 } from '@/utils/equipment/equipmentTechSide';
 import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 import type {
   EquipmentFilters,

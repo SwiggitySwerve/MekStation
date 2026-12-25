@@ -1,3 +1,4 @@
+import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
@@ -11,7 +12,6 @@ import {
   selectRandomAmmoBin,
   getTotalAmmo,
   isEnergyWeapon,
-  type IAmmoConstructionData,
   resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';
 

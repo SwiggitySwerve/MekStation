@@ -66,17 +66,6 @@ export function getVehicleArmorEditorLayout(profile: IVehicleArmorProfile): {
 }
 
 /**
- * Read optional BAR material rating from a vehicle store/state slice without
- * breaking callers before or after `VehicleState` declares `barMaterialRating`.
- */
-export function selectVehicleBarMaterialRating(state: {
-  readonly barRating: number | null;
-  readonly barMaterialRating?: number;
-}): number | undefined {
-  return state.barMaterialRating;
-}
-
-/**
  * Format the BAR Armor Type option label, keeping material separate from
  * protection (`barRating`) whenever they differ or material is invalid/absent.
  */

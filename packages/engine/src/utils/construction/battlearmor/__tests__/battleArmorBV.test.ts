@@ -77,7 +77,7 @@ describe('calculateBADefensiveBV', () => {
     expect(b.total).toBeCloseTo(17.55, 10);
     expect(b.total).toBeCloseTo(b.armorBV + b.moveBV + b.jumpBV, 10);
   });
-  it('uses the highest movement TMM and ignores clamps and weight class', () => {
+  it('uses the highest movement TMM and ignores clamps', () => {
     const b = calculateBADefensiveBV(baseInput({ umuMP: 4 }));
     expect(b.total).toBeCloseTo(16.2, 10);
     expect(
@@ -86,7 +86,6 @@ describe('calculateBADefensiveBV', () => {
           jumpMP: 2,
           umuMP: 4,
           hasMagneticClamp: true,
-          weightClass: BAWeightClass.ASSAULT,
         }),
       ).total,
     ).toBeCloseTo(b.total, 10);

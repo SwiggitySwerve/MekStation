@@ -54,7 +54,6 @@ import {
   getAerospaceVerifierFamily,
   resolveAerospaceChassisFamily,
 } from './sourceFamily';
-export { resolveAerospaceChassisFamily as resolveAerospacePayloadFamily } from './sourceFamily';
 
 /**
  * Pure typed aerospace/capital BLK mounted payload lookup and additive mass

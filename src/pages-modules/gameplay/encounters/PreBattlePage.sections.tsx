@@ -12,6 +12,7 @@ import {
 } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
+import { plural } from '@/utils/formatting/plural';
 import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
@@ -411,14 +412,3 @@ export function MapConfigEditor({
     </Card>
   );
 }
-
-/** BV imbalance threshold above which a warning is shown (spec § 8). */
-
-export { ModeSelection } from './ModeSelection';
-export {
-  ScenarioRulesEditor,
-  SCENARIO_OPTIONAL_RULES,
-} from './ScenarioRulesEditor';
-import { plural } from '@/utils/formatting/plural';
-export { ScenarioTemplateCard } from './ScenarioTemplateCard';
-export { SkirmishLauncher } from './SkirmishLauncher';

@@ -25,7 +25,7 @@ import {
   PersistentEffectsLayer,
 } from '@/components/gameplay/effects/PersistentEffectsLayer';
 import { SmokePuff } from '@/components/gameplay/effects/SmokePuff';
-import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay';
+import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import { TokenUnitType } from '@/types/gameplay';
 import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';

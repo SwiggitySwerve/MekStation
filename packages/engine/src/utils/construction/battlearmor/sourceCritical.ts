@@ -34,7 +34,6 @@ import {
 import {
   battleArmorTrooperWeaponLimits,
   evaluateBattleArmorCriticalsCore,
-  getBattleArmorMountSlotCapacities,
   type BattleArmorSourceCriticalResult,
   type BattleArmorWeaponLimit,
 } from './sourceCriticalRules';
@@ -53,8 +52,6 @@ import {
   BATTLE_ARMOR_DEFAULT_WEIGHT_CLASS_CODE,
   battleArmorWeightClassToCode,
 } from './weightClass';
-
-export { getBattleArmorMountSlotCapacities };
 
 /** Parse one `<slotless_equipment>` line (`BLKFile.java:425-475`) at `LOC_NONE` (-1). */
 function parseSlotlessBattleArmorLine(rawLine: string): ParsedBAMountLine {

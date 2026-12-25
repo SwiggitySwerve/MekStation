@@ -121,8 +121,6 @@ export interface BAManipulatorConfig {
  * calculator accepts a single trooper's configuration plus the squad size.
  */
 export interface IBattleArmorBVInput {
-  /** Retained input for compatibility; defense does not depend on class. */
-  weightClass: BAWeightClass;
   /** Number of troopers (1–6). */
   squadSize: number;
 

@@ -15,7 +15,7 @@ export function generateEventId(): string {
  * `createGameEvent`'s `actorId` → `side` derivation here so the
  * non-runner emit paths (lifecycle / status / movement helpers) also land
  * with `side` populated on the envelope. The two builders use the same
- * `'player-'` / `'opponent-'` prefix rules; legacy `MetricsCollector.sideFromUnitId`
+ * `'player-'` / `'opponent-'` prefix rules; `sideFromUnitId` (`simulation/core/sideFromActor`)
  * remains the fallback for replaying NDJSON streams written before this
  * change.
  */

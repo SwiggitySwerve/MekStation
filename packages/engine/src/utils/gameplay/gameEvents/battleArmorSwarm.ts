@@ -94,40 +94,9 @@ interface ICreateSwarmDismountedEventInput extends IBattleArmorEventContext {
   readonly dismountDamage: number;
 }
 
-type SwarmDismountedLegacyArgs = [
-  sequence: number,
-  turn: number,
-  phase: GamePhase,
-  unitId: string,
-  targetUnitId: string,
-  cause: ISwarmDismountedPayload['cause'],
-  dismountDamage: number,
-];
-
-function swarmDismountedInput(
-  input: ICreateSwarmDismountedEventInput | string,
-  legacy: [] | SwarmDismountedLegacyArgs,
-): ICreateSwarmDismountedEventInput {
-  if (typeof input !== 'string') return input;
-  const [sequence, turn, phase, unitId, targetUnitId, cause, dismountDamage] =
-    legacy as SwarmDismountedLegacyArgs;
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    phase,
-    unitId,
-    targetUnitId,
-    cause,
-    dismountDamage,
-  };
-}
-
 export function createSwarmDismountedEvent(
-  input: ICreateSwarmDismountedEventInput | string,
-  ...legacy: [] | SwarmDismountedLegacyArgs
+  eventInput: ICreateSwarmDismountedEventInput,
 ): IGameEvent {
-  const eventInput = swarmDismountedInput(input, legacy);
   const payload: ISwarmDismountedPayload = {
     unitId: eventInput.unitId,
     targetUnitId: eventInput.targetUnitId,

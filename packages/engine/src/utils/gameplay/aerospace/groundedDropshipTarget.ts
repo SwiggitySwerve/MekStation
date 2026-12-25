@@ -4,8 +4,7 @@ import type { IGroundedDropshipIncomingDirectionInput } from './groundedDropship
 import type { IAerospaceCombatState } from './state';
 
 import { isRepresentedAerospaceAirborne } from '../combatAirborne';
-import { isUnitActiveOnMap } from '../lineOfSight.occupied';
-import { isDropShipUnit } from '../lineOfSight.terrain';
+import { isUnitActiveOnMap, isDropShipUnit } from '../unitFootprint';
 import { resolveDropshipIsSpheroid } from './groundedDropshipHit';
 
 /** The sight footprint alone cannot establish the hull shape or side armor. */

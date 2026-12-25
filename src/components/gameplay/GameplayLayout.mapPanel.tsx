@@ -51,7 +51,7 @@ import {
   withholdUnmarkedFogTokens,
 } from './fogVisibility';
 import { HitChancePanel, MapOverlayChildren } from './GameplayLayout.sections';
-import { HexMapDisplay } from './HexMapDisplay';
+import { HexMapDisplay } from './HexMapDisplay/HexMapDisplay';
 import { useSelectedToken } from './HexMapDisplay/HexMapDisplay.derivedStateHooks';
 import { buildEffectiveHexTerrainFromProjectionFrame } from './HexMapDisplay/HexMapDisplay.stateDefaults';
 import { IncomingArtilleryLayer } from './HexMapDisplay/IncomingArtilleryLayer';

@@ -63,7 +63,7 @@ import type { ICombatTeam } from '@/types/campaign/scenario/scenarioTypes';
 import { isMonday } from '@/lib/campaign/dayPipeline';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';

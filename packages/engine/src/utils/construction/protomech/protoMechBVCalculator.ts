@@ -9,10 +9,7 @@
  */
 import type { IProtoMechBVBreakdown } from '@/types/unit/BVBreakdownTypes';
 import type { IProtoMech } from '@/types/unit/PersonnelInterfaces';
-import type {
-  IProtoMechUnit,
-  ProtoChassis,
-} from '@/types/unit/ProtoMechInterfaces';
+import type { IProtoMechUnit } from '@/types/unit/ProtoMechInterfaces';
 
 import { getPilotSkillModifier } from '@/types/validation/BattleValue';
 
@@ -39,11 +36,6 @@ const DEFAULT_GUNNERY = 4;
 
 /** ProtoMech BV ignores crew Piloting, including an explicit caller value. */
 const PROTO_BV_PILOTING = 5;
-
-/** Neutral compatibility output; chassis effects belong to component rules. */
-export function getProtoChassisMultiplier(_chassis: ProtoChassis): number {
-  return 1;
-}
 
 /**
  * The handler's `IProtoMech` stores `cruiseMP` and the booster flag but no Run.
@@ -81,7 +73,8 @@ export function calculateProtoMechBV(
 
   const baseBV = calculateBaseBV(defensive.defensiveBV, offensive.offensiveBV);
 
-  const chassisMultiplier = getProtoChassisMultiplier(unit.chassisType);
+  // Always 1: MegaMek has no generic chassis modifier (see the file header).
+  const chassisMultiplier = 1;
 
   const gunnery = options.gunnery ?? DEFAULT_GUNNERY;
   const pilotMultiplier = getPilotSkillModifier(gunnery, PROTO_BV_PILOTING);

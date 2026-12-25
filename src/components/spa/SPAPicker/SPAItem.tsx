@@ -21,7 +21,6 @@ import {
   getDesignationOptions,
   SPA_CATEGORY_COLORS,
   SPA_CATEGORY_LABELS,
-  type SPADesignation,
   type SPAPickerMode,
 } from './types';
 
@@ -33,7 +32,7 @@ interface SPAItemProps {
   /** True when the pilot cannot afford this SPA in purchase mode. */
   unaffordable: boolean;
   /** Fires after Select, and after Confirm when designation is needed. */
-  onSelect: (spa: ISPADefinition, designation?: SPADesignation) => void;
+  onSelect: (spa: ISPADefinition, designation?: ISPADesignation) => void;
 }
 
 type DesignationOptionSet = ReturnType<typeof getDesignationOptions>;

@@ -12,19 +12,17 @@ import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customCombatVersionReader } from '@/services/units/customCombatVersionReader';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapCustomUnitIndexEntry } from '@/services/units/unitIndexMapper';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
-import {
-  UNIT_TEMPLATES,
-  useTabManagerStore,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { MechLocation } from '@/types/construction';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 import { calculateWalkMP } from '@/utils/construction/engineCalculations';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 

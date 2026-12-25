@@ -25,7 +25,6 @@ import { panelClass, remainingStructure } from '../soloUnitDisplay';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import { turnInstruction, turnStage } from '../turnSequence/turnPresentation';
 
-export { panelClass } from '../soloUnitDisplay';
 const headingClass = 'text-text-theme-primary text-sm font-semibold';
 
 const OWNER_TONE: Record<SoloActivationOwner, string> = {

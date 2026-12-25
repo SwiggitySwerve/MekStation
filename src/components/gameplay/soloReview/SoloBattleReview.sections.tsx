@@ -10,6 +10,7 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { UnitEndSign } from '@/components/ui/LogKind';
 import { formatCBills } from '@/types/campaign/Money';
+import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 import { plural } from '@/utils/formatting/plural';
 
 import {
@@ -17,9 +18,7 @@ import {
   type PilotOrCrewState,
 } from '../recordSheetLiveFacts';
 import { cellClass, panelClass } from '../soloUnitDisplay';
-import { sideLabel, unitStatusLabel, OUTCOME_LABEL } from './soloReviewModel';
-
-export { panelClass } from '../soloUnitDisplay';
+import { sideLabel, unitStatusLabel } from './soloReviewModel';
 
 export function ReviewTableViewport({
   label,
@@ -176,7 +175,7 @@ export function SettlementReceiptPanel({
 }): ReactElement {
   const headingId = useId();
   const entries: readonly (readonly [string, string])[] = [
-    ['Result', OUTCOME_LABEL[receipt.result]],
+    ['Result', BATTLE_RESULT_LABEL[receipt.result]],
     ['Payment', formatCBills(receipt.payment)],
     ['Salvage Value', formatCBills(receipt.salvageValue)],
     ['Repair Tickets', String(receipt.repairTickets)],

@@ -61,7 +61,6 @@ describe('buildCommandPreviewInputs', () => {
       hitChance: 72,
     });
 
-    expect(inputs.weaponStatuses).toEqual([weapon]);
     expect(inputs.hitChance).toBe(72);
     expect(inputs.combatInfo).toMatchObject({
       hex: { q: 2, r: 0 },
@@ -74,7 +73,7 @@ describe('buildCommandPreviewInputs', () => {
     expect(inputs.combatInfo?.toHitNumber).toBe(4);
   });
 
-  it('keeps all weapon statuses while projecting only selected weapons', () => {
+  it('projects only the selected weapons', () => {
     const grid = createMinimalGrid(3);
     const attacker = makeToken({
       unitId: 'a1',
@@ -111,7 +110,6 @@ describe('buildCommandPreviewInputs', () => {
       hitChance: 72,
     });
 
-    expect(inputs.weaponStatuses).toEqual([shortWeapon, longWeapon]);
     expect(inputs.combatInfo).toMatchObject({
       hex: { q: 2, r: 0 },
       targetUnitIds: ['t1'],
@@ -263,7 +261,6 @@ describe('buildCommandPreviewInputs', () => {
     });
 
     expect(inputs).toEqual({
-      weaponStatuses: [weapon],
       hitChance: 55,
     });
   });

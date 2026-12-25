@@ -25,7 +25,7 @@ import celerity from '../../../../../../../public/data/units/battlemechs/6-dark-
 import scarecrowFile from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import uni from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';
 import { mapTechBase, mapTechBaseMode } from '../componentMappers';
-import { getCriticalSlotsForLocation } from '../criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '../criticalSlotGrid';
 import { mapEquipment, mapEquipmentWithDiagnostics } from '../equipmentMapping';
 import { parseUnit } from '../unitContractAdapter';
 import {

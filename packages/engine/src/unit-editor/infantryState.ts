@@ -545,14 +545,3 @@ export function infantryStateBVForDisplay(
     };
   }
 }
-
-export {
-  buildInfantryAntiMechPatch,
-  buildInfantryArmorKitPatch,
-  buildInfantryAugmentedPatch,
-  buildInfantryBeastMountPatch,
-  buildInfantryDamageDivisorPatch,
-  buildInfantryMotionTypePatch,
-  buildInfantryMotivePatch,
-  buildInfantrySpecializationPatch,
-} from './infantryStatePatches';

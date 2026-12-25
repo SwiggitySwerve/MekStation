@@ -4,15 +4,6 @@
  * Single source-of-truth for the ammo-bin construction shape used by
  * `IGameUnit.ammoConstruction` (session-start bin seeding) and the
  * `ammoTracking` utility module (consumption / explosion logic).
- *
- * Prior to PR6 this shape lived in two parallel definitions —
- * `IAmmoConstructionInit` in `types/gameplay/GameSessionInterfaces.ts`
- * and `IAmmoConstructionData` in `utils/gameplay/ammoTracking/types.ts`
- * — explicitly to "avoid a circular import from the types package into
- * the gameplay utils." The cycle the comment guarded against doesn't
- * actually exist (the types package never imports from utils), so the
- * duplication is now collapsed into this leaf module which both sides
- * re-export.
  */
 
 /** What a bin's rounds are made to do, where that changes how they resolve. */
@@ -47,16 +38,6 @@ export interface IAmmoConstructionData {
   /** The guidance its missiles take. Absent on every other round. */
   readonly munition?: AmmoMunition;
 }
-
-/**
- * Legacy alias. Older call-sites in `GameSessionInterfaces.ts` referred to
- * the same shape as `IAmmoConstructionInit`; the alias keeps those imports
- * compiling while the canonical name converges on `IAmmoConstructionData`.
- *
- * @deprecated Use `IAmmoConstructionData`. Will be removed once all
- *   consumers migrate.
- */
-export type IAmmoConstructionInit = IAmmoConstructionData;
 
 /**
  * Only physical bins have capacity. Mount totals can count the same rounds

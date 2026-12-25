@@ -30,7 +30,7 @@ import {
   MISSING_INFANTRY_BEAST_REASON,
   resolveEffectiveInfantryMotion,
   resolveEffectiveSpecializationMask,
-} from './infantryEffectiveFacts';
+} from './infantryMotionFacts';
 import {
   infantryEditedEquipment,
   isAntiMekGearName,
@@ -48,12 +48,6 @@ import {
   computeInfantrySourceConstruction,
   type InfantrySourceConstructionResult,
 } from './sourceWeight';
-
-export type {
-  InfantryCarryingWeightStateInput,
-  InfantryCarryingWeightContractInput,
-  InfantryCarryingWeightUnitInput,
-} from './carryingWeightTypes';
 
 type MotionResolution =
   | { readonly ok: true; readonly motion: string }

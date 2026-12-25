@@ -8,10 +8,8 @@ import React from 'react';
 
 import { CustomizerLoadingSkeleton } from '@/components/customizer/CustomizerLoadingSkeleton';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import {
-  registerCapitalShipView,
-  type CapitalShipUnitType,
-} from '@/services/units/unitLoaderService/capitalShipView';
+import { type CapitalShipUnitType } from '@/services/units/unitLoaderService/capitalShipView';
+import { registerCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { hydrateOrCreateAerospace } from '@/stores/aerospaceStoreRegistry';
 import { hydrateOrCreateBattleArmor } from '@/stores/battleArmorStoreRegistry';
 import { hydrateOrCreateInfantry } from '@/stores/infantryStoreRegistry';

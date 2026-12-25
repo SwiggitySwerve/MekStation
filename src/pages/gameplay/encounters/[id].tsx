@@ -13,21 +13,20 @@ import { useToast } from '@/components/shared/Toast';
 import { PageLayout } from '@/components/ui';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionEntry';
 import {
+  buildEncounterBreadcrumbs,
   buildEncounterForceSelectionHref,
   buildEncounterPreBattleHref,
+  buildEncounterQuickSimHref,
   encounterRouteIdentityFromRouter,
 } from '@/lib/encounters/encounterRouteIdentity';
 import { applyGeneratedScenario } from '@/pages-modules/gameplay/encounters/applyGeneratedScenario';
 import { CoopMissionTacticalPanel } from '@/pages-modules/gameplay/encounters/CoopMissionTacticalPanel';
 import {
-  buildEncounterBreadcrumbs,
-  buildEncounterQuickSimHref,
   EncounterDetailBody,
   EncounterDetailHeaderActions,
   findForceById,
   getEncounterTemplate,
   handleQuickResolveComplete,
-  useQuickResolveEncounterPrep,
 } from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import {
   EncounterDetailLoadingState,
@@ -39,13 +38,12 @@ import {
   usePilotsMissing,
 } from '@/pages-modules/gameplay/encounters/PilotsNotLoadedNotice';
 import { encounterEditsStored } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
+import { useQuickResolveEncounterPrep } from '@/pages-modules/gameplay/encounters/useQuickResolveEncounterPrep';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
 import { useForceSelector } from '@/stores/useForceStore';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import { EncounterStatus } from '@/types/encounter';
 import { logger } from '@/utils/logger';
-
-export { buildEncounterPreBattleHref };
 
 export default function EncounterDetailPage(): React.ReactElement {
   const router = useRouter();

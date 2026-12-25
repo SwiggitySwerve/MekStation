@@ -20,7 +20,7 @@ import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitD
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitSearchService } from '@/services/units/UnitSearchService';
 import { UnitContract } from '@/types/contracts';
-import { Era } from '@/types/enums/Era';
+import { Era } from '@/types/temporal/Era';
 import { UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { logger } from '@/utils/logger';
 

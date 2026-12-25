@@ -10,7 +10,6 @@ import {
   type IAttackResolvedPayload,
   type IPSRTriggeredPayload,
   type IUnitDestroyedPayload,
-  type ReplaySource,
 } from '@/types/gameplay';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
@@ -50,7 +49,7 @@ export function resetPhaseDamage(state: IGameState): IGameState {
  * Returns `undefined` for ids that don't match either prefix (system
  * events with no actor, or test fixtures with synthetic ids); the
  * envelope omits the field in that case so consumers can fall back to
- * `MetricsCollector.sideFromUnitId` if they need to derive it from
+ * `sideFromUnitId` (`../../core/sideFromActor`) if they need to derive it from
  * `payload.unitId` instead.
  */
 function deriveSide(actorId: string | undefined): GameSide | undefined {
@@ -60,18 +59,13 @@ function deriveSide(actorId: string | undefined): GameSide | undefined {
   return undefined;
 }
 
-export interface ICreateGameEventInput {
-  readonly gameId: string;
-  readonly sequence: number;
-  readonly type: GameEventType;
-  readonly turn: number;
-  readonly phase: GamePhase;
-  readonly payload: IGameEvent['payload'];
-  readonly actorId?: string;
-  readonly replaySource?: ReplaySource;
-}
-
-type LegacyCreateGameEventArgs = readonly [
+/**
+ * Single chokepoint for emitting `IGameEvent` records: builds the envelope id
+ * from the game id and sequence, stamps the time, and adds `actorId` and the
+ * derived `side` only when they are defined. `SimulationRunner` adds
+ * `replaySource` to its events after a run.
+ */
+export function createGameEvent(
   gameId: string,
   sequence: number,
   type: GameEventType,
@@ -79,56 +73,7 @@ type LegacyCreateGameEventArgs = readonly [
   phase: GamePhase,
   payload: IGameEvent['payload'],
   actorId?: string,
-  replaySource?: ReplaySource,
-];
-
-type CreateGameEventArgs =
-  | readonly [input: ICreateGameEventInput]
-  | LegacyCreateGameEventArgs;
-
-function normalizeCreateGameEventInput(
-  args: CreateGameEventArgs,
-): ICreateGameEventInput {
-  if (args.length === 1) {
-    return args[0];
-  }
-
-  const [gameId, sequence, type, turn, phase, payload, actorId, replaySource] =
-    args;
-  return {
-    gameId,
-    sequence,
-    type,
-    turn,
-    phase,
-    payload,
-    ...(actorId !== undefined ? { actorId } : {}),
-    ...(replaySource !== undefined ? { replaySource } : {}),
-  };
-}
-
-/**
- * Single chokepoint for emitting `IGameEvent` records. Per add-replay-library
- * (game-event-system delta — Event Envelope Replay Source Discriminator):
- * accepts an optional `replaySource` that flows onto the envelope so
- * consumers (replay viewer, library page, backfill scan) can route events
- * by origin without filename archaeology.
- *
- * `replaySource` is optional for back-compat: callers from legacy code
- * paths that haven't been threaded yet pass nothing, the field is omitted,
- * and consumers fall back to inferring from filesystem location.
- */
-export function createGameEvent(...args: CreateGameEventArgs): IGameEvent {
-  const {
-    gameId,
-    sequence,
-    type,
-    turn,
-    phase,
-    payload,
-    actorId,
-    replaySource,
-  } = normalizeCreateGameEventInput(args);
+): IGameEvent {
   const side = deriveSide(actorId);
   return {
     id: `${gameId}-evt-${sequence}`,
@@ -141,7 +86,6 @@ export function createGameEvent(...args: CreateGameEventArgs): IGameEvent {
     payload,
     ...(actorId !== undefined ? { actorId } : {}),
     ...(side !== undefined ? { side } : {}),
-    ...(replaySource !== undefined ? { replaySource } : {}),
   };
 }
 
@@ -167,15 +111,15 @@ export function appendUnitDestroyedEvent(
       : {}),
   };
   options.events.push(
-    createGameEvent({
-      gameId: options.gameId,
-      sequence: options.events.length,
-      type: GameEventType.UnitDestroyed,
-      turn: options.turn,
-      phase: options.phase,
+    createGameEvent(
+      options.gameId,
+      options.events.length,
+      GameEventType.UnitDestroyed,
+      options.turn,
+      options.phase,
       payload,
-      ...(options.actorId !== undefined ? { actorId: options.actorId } : {}),
-    }),
+      options.actorId,
+    ),
   );
 }
 
@@ -211,15 +155,15 @@ export function appendPsrTriggeredEvent(
   };
 
   options.events.push(
-    createGameEvent({
-      gameId: options.gameId,
-      sequence: options.events.length,
-      type: GameEventType.PSRTriggered,
-      turn: options.turn,
-      phase: options.phase,
+    createGameEvent(
+      options.gameId,
+      options.events.length,
+      GameEventType.PSRTriggered,
+      options.turn,
+      options.phase,
       payload,
-      ...(options.actorId !== undefined ? { actorId: options.actorId } : {}),
-    }),
+      options.actorId,
+    ),
   );
 }
 
@@ -235,15 +179,15 @@ export function appendAttackResolvedEvent(
   options: IAppendAttackResolvedEventInput,
 ): void {
   options.events.push(
-    createGameEvent({
-      gameId: options.gameId,
-      sequence: options.events.length,
-      type: GameEventType.AttackResolved,
-      turn: options.turn,
-      phase: GamePhase.WeaponAttack,
-      payload: options.payload,
-      ...(options.actorId !== undefined ? { actorId: options.actorId } : {}),
-    }),
+    createGameEvent(
+      options.gameId,
+      options.events.length,
+      GameEventType.AttackResolved,
+      options.turn,
+      GamePhase.WeaponAttack,
+      options.payload,
+      options.actorId,
+    ),
   );
 }
 

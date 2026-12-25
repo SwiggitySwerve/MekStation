@@ -14,7 +14,6 @@ import {
   type AppearancePersisted,
 } from '@/stores/utils/persistedStoreSchemas';
 import { createZodPersistMerge } from '@/stores/utils/zodPersistMerge';
-export { ACCENT_COLOR_CSS, FONT_SIZE_CSS } from '@/constants/appearance';
 
 /**
  * Global UI theme variants

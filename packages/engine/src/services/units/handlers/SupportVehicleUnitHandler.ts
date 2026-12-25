@@ -35,7 +35,7 @@ import {
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { hasNativeBlkHeader } from '@/utils/construction/blkSourceMass';
-import { getSupportVehicleMaxTotalArmor } from '@/utils/construction/vehicle/armor';
+import { getSupportVehicleMaxTotalArmor } from '@/utils/construction/vehicle/armorLimits';
 import { deriveVehicleCrew } from '@/utils/construction/vehicle/crew';
 import {
   computeFlankMP,
@@ -46,12 +46,12 @@ import {
   getPrimaryVehicleTurretConfiguration,
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
+import { validateVehicleSourceRules } from '@/utils/construction/vehicle/sourceRules';
 import { resolveSupportBlkFuelTonnage } from '@/utils/construction/vehicle/supportFuelRules';
 import {
   extractSupportPatchworkArmor,
   type SupportPatchworkLocationArmor,
 } from '@/utils/construction/vehicle/supportPatchworkArmor';
-import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import { mapTechBaseMode } from '../unitLoaderService/componentMappers';
@@ -59,6 +59,7 @@ import {
   AbstractUnitTypeHandler,
   createFailureResult,
 } from './AbstractUnitTypeHandler';
+import { resolveNativeVehicleMounts } from './combatVehicleWeightMeasure';
 import {
   supportVehicleCharge,
   supportVehicleWeightErrors,
@@ -78,10 +79,7 @@ import {
   calculateGroundVehicleHandlerBV,
   resolveSupportVehicleBarSource,
 } from './vehicleHandlerBV';
-import {
-  resolveNativeVehicleMounts,
-  nativeVehicleTechnology,
-} from './vehicleHandlerWeight';
+import { nativeVehicleTechnology } from './vehicleHandlerWeight';
 
 // ============================================================================
 // Constants

@@ -5,14 +5,12 @@ import {
   getMechDiagnosticAmmoBVGroup,
   getNativeAmmoBVGroup,
   normalizeMechBVSourceName,
+  normalizeWeaponKey,
   resolveNativeAmmoBin,
 } from './battleValueAmmo';
 import { isNonExplosiveAmmo } from './battleValueExplosivePenalties';
 import { getAmmunitionEntry, resolveAmmoBV } from './equipmentBVResolver';
-import {
-  normalizeWeaponKey,
-  resolveAmmoByPattern,
-} from './validate-bv-ammo-resolution';
+import { resolveAmmoByPattern } from './validate-bv-ammo-resolution';
 
 export function processCritAmmoSlot(args: {
   r: CritScan;

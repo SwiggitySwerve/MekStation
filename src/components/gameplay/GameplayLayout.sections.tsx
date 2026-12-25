@@ -98,20 +98,11 @@ export function useResponsiveRecordSheet(): {
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
     const mq = window.matchMedia('(max-width: 1023.98px)');
     const update = () => setIsNarrow(mq.matches);
     update();
-    if (typeof mq.addEventListener === 'function') {
-      mq.addEventListener('change', update);
-      return () => mq.removeEventListener('change', update);
-    }
-    const legacy = mq as MediaQueryList & {
-      addListener?: (cb: () => void) => void;
-      removeListener?: (cb: () => void) => void;
-    };
-    legacy.addListener?.(update);
-    return () => legacy.removeListener?.(update);
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
   }, []);
 
   useEffect(() => {

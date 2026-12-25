@@ -14,6 +14,7 @@ export { EraAvailability } from './EraAvailability';
 export { RulesLevelCompliance } from './RulesLevelCompliance';
 
 export { WeightOverflowValidation } from './WeightOverflowValidation';
+export { ArmorAllocationValidation } from './ArmorAllocationValidation';
 export { CriticalSlotOverflowValidation } from './CriticalSlotOverflowValidation';
 export { FailedEquipmentValidation } from './FailedEquipmentValidation';
 
@@ -53,5 +54,3 @@ export const UNIVERSAL_VALIDATION_RULES: readonly IUnitValidationRuleDefinition[
     CriticalSlotOverflowValidation,
     FailedEquipmentValidation,
   ];
-
-export const ArmorAllocationWarning = ArmorAllocationValidation;

@@ -12,6 +12,7 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { isAvailableInYear } from '@/types/core/ITemporalEntity';
 import {
   EquipmentCategory,
   type IEquipmentItem,
@@ -29,7 +30,6 @@ import {
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 import { logger } from '@/utils/logger';
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 import type { IEquipmentQueryCriteria } from '../core/types';
 

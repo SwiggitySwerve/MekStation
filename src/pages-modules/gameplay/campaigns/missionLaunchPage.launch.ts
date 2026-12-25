@@ -53,11 +53,6 @@ import { campaignEncounterHref } from './missionLaunchPage.helpers';
 
 export { syncLaunchedMission };
 export type CampaignPageStore = ReturnType<typeof useCampaignStore>;
-export {
-  hasCoopSession,
-  coopLaunchReadiness,
-} from '@/lib/campaign/coop/coopMissionLaunchAttempt';
-export type { CoopCampaign } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 export interface ILaunchMissionInput {
   readonly campaign: ICampaign | null;
   readonly campaignKey: string | null;

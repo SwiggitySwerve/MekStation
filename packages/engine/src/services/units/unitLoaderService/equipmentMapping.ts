@@ -15,12 +15,12 @@ import { logger } from '@/utils/logger';
 
 import { mapMechLocation } from './componentMappers';
 import {
-  getCriticalSlotsForLocation,
   restoreCriticalSlotEquipmentWithDiagnostics,
-  serializedHeatSinkType,
   type ICriticalSlotEquipmentResult,
-  type CriticalSlotSystemContext,
 } from './criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from './criticalSlotGrid';
+import { type CriticalSlotSystemContext } from './criticalSlotRecognitionTypes';
+import { serializedHeatSinkType } from './criticalSlotResolution';
 import {
   getMountedEquipmentSourceToken,
   parseCriticalSlotToken,

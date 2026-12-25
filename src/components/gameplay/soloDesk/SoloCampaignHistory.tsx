@@ -31,9 +31,9 @@ import {
 import { TRANSACTION_TYPE_SIGN } from '@/lib/campaign/fastForward/invariants/ledger';
 import { formatCBills } from '@/types/campaign/Money';
 import { DamageLevel } from '@/types/campaign/Salvage';
+import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 
-import { OUTCOME_LABEL } from '../soloReview/soloReviewModel';
-import { panelClass } from './deployment/SoloDeploymentSections';
+import { panelClass } from '../soloUnitDisplay';
 import { plural } from './roster/soloRosterModel';
 
 interface IHistoryProps {
@@ -208,7 +208,7 @@ export function SoloCampaignHistory({
                   word={
                     mission.result === 'pending'
                       ? 'Pending'
-                      : OUTCOME_LABEL[mission.result]
+                      : BATTLE_RESULT_LABEL[mission.result]
                   }
                   text={
                     <h3 className="inline font-semibold">{mission.name}</h3>

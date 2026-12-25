@@ -3,6 +3,7 @@
  * Initialization, consumption, availability checks, bin selection, totals, and queries.
  */
 
+import type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
 import type {
   IAmmoSlotState,
   IAmmoConsumedPayload,
@@ -18,7 +19,7 @@ import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
 import { itemAt } from '@/utils/indexed';
 import { RecentCache } from '@/utils/recentCache';
 
-import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
+import type { IAmmoConsumeResult } from './types';
 
 const WEAPON_TYPE_SPELLINGS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^(?:auto-cannon|autocannon|ac)-?(\d+)$/, 'ac-$1'],

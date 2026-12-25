@@ -18,12 +18,12 @@ import {
   getCanonicalUnitService,
   resetCanonicalUnitService,
 } from '@/services/units/CanonicalUnitService';
+import { mapCapitalDefinitionToView } from '@/services/units/unitLoaderService/capitalShipView';
 import {
   getCapitalShipView,
-  mapCapitalDefinitionToView,
   registerCapitalShipView,
   releaseCapitalShipView,
-} from '@/services/units/unitLoaderService/capitalShipView';
+} from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { UnsupportedUnitConfigurationError } from '@/services/units/unitLoaderService/movementConfiguration';
 import { getAerospaceStore } from '@/stores/aerospaceStoreRegistry';
 import { getUnitStore } from '@/stores/unitStoreRegistry';

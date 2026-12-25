@@ -1,5 +1,7 @@
 import type { MovementUnitHeightProfile } from '@/types/gameplay/HexGridInterfaces';
 
+import { isLamUnitType, isMekUnitType } from '@/utils/unit/mekUnitTypeTokens';
+
 import {
   lamConversionModeFromUnitData,
   quadVeeConversionModeFromUnitData,
@@ -15,9 +17,7 @@ import {
   isAirborneRepresentedUnit,
   isConventionalInfantryUnitType,
   isDropshipUnitType,
-  isLamUnitType,
   isLargeTankUnitType,
-  isMekUnitType,
   isQuadVeeUnitData,
   isSmallCraftUnitType,
   isSuperHeavyRepresentedUnit,

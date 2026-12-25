@@ -520,9 +520,7 @@ export function verifyCatalogUnit(
     } else if (family === 'infantry') {
       const config = mapInfantryDefinition(source);
       const state = { ...createDefaultInfantryState(config), ...config };
-      data = service.extractData(
-        buildInfantryUnitObject({ ...state, source: state }),
-      );
+      data = service.extractData(buildInfantryUnitObject(state));
       if (data.unitType !== 'infantry') throw new Error('Wrong sheet family');
       check(
         'BV',

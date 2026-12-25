@@ -38,11 +38,6 @@ import {
   type BattleArmorWeightClassCode,
 } from './weightClass';
 
-export {
-  computeBattleArmorStructureWeightTons,
-  computeBattleArmorTurretWeightTons,
-};
-
 /** Structural parsed-BLK input satisfied directly by `IBlkDocument`. */
 export type BattleArmorBlkSource = Pick<
   IBlkDocument,

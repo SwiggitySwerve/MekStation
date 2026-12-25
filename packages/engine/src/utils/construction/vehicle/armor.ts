@@ -459,8 +459,3 @@ function getVehicleLocationMaxArmor(
     profile: { ...profile, hasTurret, isVTOL },
   });
 }
-
-export {
-  getTankMaxTotalArmor,
-  getSupportVehicleMaxTotalArmor,
-} from './armorLimits';

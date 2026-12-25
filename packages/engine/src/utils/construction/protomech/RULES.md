@@ -128,9 +128,9 @@ state migration is introduced.
 `ProtoMekBVCalculator` inherits the empty `BVCalculator.processWeight`,
 `processTypeModifier` and `processOffensiveTypeModifier` methods. There is no
 tonnage-only offensive term or generic Glider/Ultraheavy final multiplier.
-`physicalWeaponBV` remains exactly 0; `getProtoChassisMultiplier` and the
-breakdown's `chassisMultiplier` remain 1 for API compatibility. Chassis effects
-in structure, armor and defensive movement retain their own owners.
+`physicalWeaponBV` remains exactly 0 and the breakdown's `chassisMultiplier` is
+always 1. Chassis effects in structure, armor and defensive movement retain
+their own owners.
 
 `BVCalculator.bvMultiplier` fixes ProtoMek Piloting at 5. The existing shared
 skill table owns its values; this calculator supplies Gunnery (default 4) and

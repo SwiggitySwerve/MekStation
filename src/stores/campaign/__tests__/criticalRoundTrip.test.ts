@@ -28,7 +28,7 @@
  * PASSES post-PR4 (status round-trips to Critical).
  */
 
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 

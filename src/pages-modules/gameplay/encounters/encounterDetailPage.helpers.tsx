@@ -26,16 +26,7 @@ import { EncounterStatus, SCENARIO_TEMPLATES } from '@/types/encounter';
 import { getStatusColor, getStatusLabel } from '@/utils/encounterStatus';
 import { logger } from '@/utils/logger';
 
-import {
-  useQuickResolveEncounterPrep,
-  type QuickResolvePrepResult,
-} from './useQuickResolveEncounterPrep';
-
-export { useQuickResolveEncounterPrep };
-export {
-  buildEncounterBreadcrumbs,
-  buildEncounterQuickSimHref,
-} from '../../../lib/encounters/encounterRouteIdentity';
+import type { QuickResolvePrepResult } from './useQuickResolveEncounterPrep';
 
 type RawForceIds = {
   readonly playerForceId: string | null;

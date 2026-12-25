@@ -19,13 +19,9 @@ import {
   AerospaceStore,
   type AerospaceStoreSet,
   CreateAerospaceOptions,
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
   aerospaceHeatSinkPool,
-  aerospaceSafeThrustForRating,
   createDefaultAerospaceState,
   createAerospaceMountedEquipment,
-  engineTypeForAerospaceEngine,
   unitTypeForAerospaceSubType,
 } from '@/unit-editor/aerospaceState';
 import {
@@ -45,6 +41,10 @@ import {
   modifiedPatch,
 } from '@/unit-editor/unitStoreIdentityActions';
 import {
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
+  aerospaceSafeThrustForRating,
+  engineTypeForAerospaceEngine,
   normalizeAerospaceEngineRating,
   resolveAerospaceEngineRatingFamily,
 } from '@/utils/construction/aerospace/engineRating';

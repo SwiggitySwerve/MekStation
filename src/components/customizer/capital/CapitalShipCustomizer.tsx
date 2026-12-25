@@ -25,10 +25,10 @@ import {
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
-  getCapitalShipView,
   type ICapitalShipRow,
   type ICapitalShipView,
 } from '@/services/units/unitLoaderService/capitalShipView';
+import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { PaperSize } from '@/types/printing';
 

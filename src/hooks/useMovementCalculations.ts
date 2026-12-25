@@ -22,14 +22,9 @@ import {
   JumpJetType,
   calculateRunMP,
   getMaxJumpMP,
-  calculateEnhancedMaxRunMP,
+  calculateMaxRunMPWithModifiers,
+  getMovementModifiersFromEquipment,
 } from '@/utils/construction/movementCalculations';
-export {
-  getWalkMPRange,
-  MAX_ENGINE_RATING,
-  MIN_ENGINE_RATING,
-} from '@/utils/construction/mechWalkRange';
-
 // =============================================================================
 // Types
 // =============================================================================
@@ -134,7 +129,10 @@ export function useMovementCalculations(
   // Calculate enhanced max Run MP (when enhancement is active)
   const maxRunMP = useMemo(() => {
     if (!enhancement) return undefined;
-    return calculateEnhancedMaxRunMP(walkMP, enhancement);
+    return calculateMaxRunMPWithModifiers(
+      walkMP,
+      getMovementModifiersFromEquipment([enhancement]),
+    );
   }, [enhancement, walkMP]);
 
   // Calculate max Jump MP based on walk MP and jump jet type

@@ -84,9 +84,6 @@ const NATIVE_CREW_CONFIGURATION: Readonly<
   lam: MechConfiguration.LAM,
 };
 
-export type { IUnitConfig };
-export type { RecordSheetPrintableData } from '@/services/printing/recordsheet/dispatchTarget';
-
 /** The PDF page in points. A4 is 210 x 297 mm, not the whole 595 x 842. */
 const PDF_PAGE_BOXES = {
   [PaperSize.LETTER]: PAPER_DIMENSIONS[PaperSize.LETTER],

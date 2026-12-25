@@ -239,14 +239,14 @@ function resolveBatchedPsr(
   session: IGameSession,
   context: IPsrUnitResolutionContext,
 ): IGameSession {
-  const batchResult = resolveAllPSRs(
-    context.unit.piloting,
-    context.pendingPSRs,
-    context.componentDamage,
-    context.unitState.pilotWounds,
-    context.d6Roller,
-    buildPsrUnitModifierInputs(context.unitState, context.unit),
-  );
+  const batchResult = resolveAllPSRs({
+    pilotingSkill: context.unit.piloting,
+    pendingPSRs: context.pendingPSRs,
+    componentDamage: context.componentDamage,
+    pilotWounds: context.unitState.pilotWounds,
+    diceRoller: context.d6Roller,
+    ...buildPsrUnitModifierInputs(context.unitState, context.unit),
+  });
 
   let currentSession = appendBatchedPsrResults(session, context, batchResult);
   currentSession = appendClearedPsrResults(

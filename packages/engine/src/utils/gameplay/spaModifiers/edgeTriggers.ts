@@ -193,7 +193,7 @@ export function canUseEdge(
 /**
  * Use an Edge point. Returns the new Edge state.
  */
-function spendEdgePoint(
+export function spendEdgePoint(
   edgeState: IEdgeState,
   trigger: EdgeTriggerType,
   turn: number,
@@ -213,8 +213,6 @@ function spendEdgePoint(
     ],
   };
 }
-
-export const useEdge = spendEdgePoint;
 
 /**
  * Resolve the shared "does this BattleMech Edge trigger spend a point now?"

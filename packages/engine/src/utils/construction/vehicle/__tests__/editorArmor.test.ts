@@ -81,13 +81,6 @@ describe('pinned MML vehicle armor limits (62bf193 UnitUtil.java:769-795,900-916
     }
   });
 
-  it('keeps the positional facade without its invented cap', () => {
-    expect(
-      getMaxVehicleArmorForLocation(50, VehicleLocation.TURRET, true, false),
-    ).toBeNull();
-    expect(getMaxVehicleArmor(50, false, false)).toBe(215);
-  });
-
   it.each([
     [50, {}, 215],
     [90, {}, 355],

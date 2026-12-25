@@ -180,7 +180,7 @@ export interface IQuickGameScenarioConfig {
   readonly optionalRules?: readonly string[];
   /** Biome preference */
   readonly biome?: string;
-  /** Campaign year for unit filtering (optional). When set, units are filtered by introduction/extinction dates. Defaults to 3025 (Late Succession Wars). See isAvailableInYear() in availabilityUtils for filtering logic. */
+  /** Campaign year for unit filtering (optional). When set, units are filtered by introduction/extinction dates. Defaults to 3025 (Late Succession Wars). See isAvailableInYear() in types/core/ITemporalEntity for filtering logic. */
   readonly year?: number;
 }
 

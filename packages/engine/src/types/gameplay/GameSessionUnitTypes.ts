@@ -14,7 +14,7 @@ import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { AerospaceArc } from '../unit/AerospaceArcTypes';
 import type { GroundMotionType } from '../unit/BaseUnitInterfaces';
 import type { TurretType } from '../unit/VehicleInterfaces';
-import type { IAmmoConstructionInit } from './AmmoTypes';
+import type { IAmmoConstructionData } from './AmmoTypes';
 import type { ICrewFatigue } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { FogDetail } from './FogView';
@@ -362,7 +362,7 @@ export interface IGameUnit {
    * `InteractiveSession`) populate this from catalog / construction
    * data per `wire-ammo-consumption`.
    */
-  readonly ammoConstruction?: readonly IAmmoConstructionInit[];
+  readonly ammoConstruction?: readonly IAmmoConstructionData[];
   /**
    * Optional catalog-hydrated critical-slot manifest for interactive combat.
    * Synthetic fixtures can omit it and keep the legacy default manifest.
@@ -605,10 +605,3 @@ export interface IGameUnit {
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;
   };
 }
-
-// `IAmmoConstructionInit` is imported at the top of this module (so
-// `IGameUnit.ammoConstruction` can reference it) AND re-exported here so
-// existing `import { IAmmoConstructionInit } from '@/types/gameplay/...'`
-// call-sites keep working after the PR6 collapse. Source-of-truth lives in
-// `./AmmoTypes` (also exposed via `@/types/gameplay/AmmoTypes`).
-export type { IAmmoConstructionInit };

@@ -5,39 +5,43 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { isClanSourceChassis } from '@/services/units/handlers/unitHandlerShared';
+import { parseMtfWeaponQuirkLines } from '@/utils/serialization/weaponQuirkParsing';
 import {
   evaluateMtfFailedEquipment,
   extractMtfNoCritLines,
 } from '@/utils/validation/failedEquipment';
 
-import { parseStructure } from './MTFParser.components';
-import { mapConfiguration } from './MTFParser.mapping';
-import { appendSourceWeapons } from './MTFParser.sourceEquipment';
 import {
-  MtfNumberFormatError,
-  findMtfLine,
-  javaTrim,
-  parseMtfInteger,
-} from './MTFParser.types';
+  parseArmor,
+  parseEngine,
+  parseHeatSinks,
+  parseStructure,
+} from './MTFParser.components';
 import {
   generateUnitId,
   mapArmorType,
   mapCockpitType,
+  mapConfiguration,
   mapEngineType,
   mapEraFromYear,
   mapGyroType,
   mapHeatSinkType,
   mapRulesLevel,
   mapTechBase,
-  parseArmor,
-  parseCriticalSlots,
-  parseEngine,
+} from './MTFParser.mapping';
+import { appendSourceWeapons } from './MTFParser.sourceEquipment';
+import {
+  MtfNumberFormatError,
+  findMtfLine,
+  javaTrim,
   parseField,
+  parseMtfInteger,
+} from './MTFParser.types';
+import {
+  parseCriticalSlots,
   parseFluff,
   parseHeader,
-  parseHeatSinks,
   parseQuirks,
-  parseWeaponQuirks,
   parseWeapons,
 } from './MTFParserHelpers';
 import { mixedEngineSide, parseUnlocatedEquipment } from './MTFVocabulary';
@@ -125,7 +129,7 @@ export class MTFParserService {
       // reads every line (MtfFile.java:737).
       const trimmedLines = lines.map(javaTrim);
       const quirks = parseQuirks(trimmedLines);
-      const weaponQuirks = parseWeaponQuirks(trimmedLines);
+      const weaponQuirks = parseMtfWeaponQuirkLines(trimmedLines);
       const fluff = parseFluff(trimmedLines);
 
       const id = generateUnitId(header.chassis, header.model);

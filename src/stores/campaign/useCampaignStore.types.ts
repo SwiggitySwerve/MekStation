@@ -1,9 +1,9 @@
 import type { StateCreator, StoreApi } from 'zustand';
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { ICampaignCacheKey } from '@/lib/campaign/persistence/campaignCacheKey';
 import type { IPendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
-import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';

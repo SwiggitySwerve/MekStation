@@ -2,7 +2,6 @@ import {
   extractWeaponTypeFromAmmoId,
   normalizeWeaponKey,
 } from './battleValueAmmo';
-export { normalizeWeaponKey } from './battleValueAmmo';
 import { AMMUNITION_CATALOG_FILES } from './equipmentBVCatalogData';
 import { normalizeEquipmentId } from './equipmentBVResolver';
 import {

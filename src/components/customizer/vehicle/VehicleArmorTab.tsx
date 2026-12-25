@@ -7,7 +7,6 @@ import {
   getVehicleArmorEditorLayout,
   getVehicleArmorEditorFigures,
   getMaxVehicleArmorForLocation,
-  selectVehicleBarMaterialRating,
   type VehicleArmorLocation,
 } from '@/utils/construction/vehicle/editorArmor';
 import { isValidWeight } from '@/utils/physical/weightUtils';
@@ -53,7 +52,7 @@ export function VehicleArmorTab({
   const armorType = useVehicleStore((s) => s.armorType);
   const usesBarArmor = useVehicleStore((s) => s.usesBarArmor);
   const barRating = useVehicleStore((s) => s.barRating);
-  const barMaterialRating = useVehicleStore(selectVehicleBarMaterialRating);
+  const barMaterialRating = useVehicleStore((s) => s.barMaterialRating);
   const armorTechRating = useVehicleStore((s) => s.armorTechRating);
   const armorTonnage = useVehicleStore((s) => s.armorTonnage);
   const armorAllocation = useVehicleStore((s) => s.armorAllocation);

@@ -59,17 +59,18 @@ export function queueHeavyGaussRecoil<
   if (!psr) return session;
   return appendEvent(
     session,
-    createPSRTriggeredEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      GamePhase.WeaponAttack,
-      attackerId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.reasonCode ?? psr.triggerSource,
-      session.units?.find((unit) => unit.id === attackerId)?.piloting,
-      psr.reasonCode,
-    ),
+    createPSRTriggeredEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: session.currentState.turn,
+      phase: GamePhase.WeaponAttack,
+      unitId: attackerId,
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.reasonCode ?? psr.triggerSource,
+      basePilotingSkill: session.units?.find((unit) => unit.id === attackerId)
+        ?.piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 }

@@ -12,7 +12,7 @@ import {
   getCanonicalUnitService,
   resetCanonicalUnitService,
 } from '@/services/units/CanonicalUnitService';
-import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipView';
+import { getCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import {
   clearAllAerospaceStores,
   getAerospaceStore,

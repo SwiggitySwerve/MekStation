@@ -7,7 +7,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { captureOwnPeople } from '@/lib/campaign/prisoners/captives';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';

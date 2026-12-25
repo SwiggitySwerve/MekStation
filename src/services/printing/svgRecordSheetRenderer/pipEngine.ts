@@ -23,7 +23,8 @@
  * see `TemplateRecordSheetRenderer.mount()`.
  */
 
-import { ArmorPipLayout, Bounds } from '../ArmorPipLayout';
+import { ArmorPipLayout } from '../ArmorPipLayout';
+import { Bounds } from '../ArmorPipLayout.types';
 import { createPipMark, DEFAULT_PIP_STROKE, FILL_WHITE } from '../pipMark';
 import {
   BATTLEARMOR_TEMPLATE_IDS,

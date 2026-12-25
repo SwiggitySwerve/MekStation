@@ -20,18 +20,10 @@ import {
 } from './sourceEquipment';
 import { resolveBattleArmorMount } from './sourceEquipmentMass';
 import {
-  computeBattleArmorStructureWeightTons,
-  computeBattleArmorTurretWeightTons,
   parseBattleArmorBlkHeader,
   type BattleArmorBlkSource,
 } from './sourceHeader';
 import { battleArmorCodeToBAWeightClass } from './weightClass';
-
-export {
-  computeBattleArmorStructureWeightTons,
-  computeBattleArmorTurretWeightTons,
-  type BattleArmorBlkSource,
-};
 
 export type BattleArmorSourceQuantityKey =
   | 'weightDesign'

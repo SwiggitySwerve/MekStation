@@ -35,11 +35,9 @@ import {
   type VehicleMountedWeightState,
   type VehicleMountedWeightBreakdown,
 } from './mountedWeight';
+import { ceilSupportWeight } from './supportRounding';
 import { computeSupportTransportWeights } from './supportTransport';
-import {
-  ceilSupportWeight,
-  computeSupportStructureWeight,
-} from './supportWeight';
+import { computeSupportStructureWeight } from './supportWeight';
 export type {
   EquipmentResolver,
   TestTankMountedEquipmentTerms,

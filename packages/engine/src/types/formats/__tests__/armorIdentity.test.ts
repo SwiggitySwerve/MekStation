@@ -1,7 +1,7 @@
 import { encodeBlkArmorType } from '@/services/conversion/BlkArmorCodes';
 import { getMTFArmorIdentities } from '@/services/conversion/MTFVocabulary';
 import { parseArmorType as registryParse } from '@/services/units/EnumParserRegistry';
-import { ARMOR_CODES as CAPITAL_ARMOR_CODES } from '@/services/units/unitLoaderService/capitalShipView';
+import { ARMOR_CODES as CAPITAL_ARMOR_CODES } from '@/services/units/unitLoaderService/capitalShipConstructionSource';
 import {
   mapArmorType as loaderMap,
   resolveArmorType as loaderResolve,

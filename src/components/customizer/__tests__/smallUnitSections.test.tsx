@@ -194,7 +194,7 @@ test('a weapon that names nothing keeps the sheet and explains how to restore BV
   expect(source.bvUnavailableWeapon?.field).toBe(
     InfantryBVWeaponField.Secondary,
   );
-  const input = buildInfantryUnitObject({ ...source, source });
+  const input = buildInfantryUnitObject(source);
   expect(input.battleValue).toBeUndefined();
   const sheet = service.extractData(input);
   if (sheet.unitType !== 'infantry') throw Error('Expected an infantry sheet');
@@ -221,9 +221,9 @@ test('a weapon that names nothing keeps the sheet and explains how to restore BV
   const corrected = store.getState();
   expect(corrected.bvUnavailableWeapon).toBeUndefined();
   expect(corrected.bvBreakdown?.final).toBeGreaterThan(0);
-  expect(
-    buildInfantryUnitObject({ ...corrected, source: corrected }).battleValue,
-  ).toBe(corrected.bvBreakdown?.final);
+  expect(buildInfantryUnitObject(corrected).battleValue).toBe(
+    corrected.bvBreakdown?.final,
+  );
 });
 test('a new platoon counts the weapons picked in the editor', () => {
   const store = createInfantryStore(

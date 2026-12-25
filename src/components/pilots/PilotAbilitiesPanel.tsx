@@ -23,8 +23,8 @@
 
 import React, { useCallback, useId, useMemo, useState } from 'react';
 
-import type { SPADesignation } from '@/components/spa/SPAPicker/types';
 import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
+import type { ISPADesignation } from '@/types/pilot/SPADesignation';
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
 import { useToast } from '@/components/shared/Toast';
@@ -211,7 +211,7 @@ export function PilotAbilitiesPanel({
   const handleSelect = useCallback(
     async (
       spa: ISPADefinition,
-      designation?: SPADesignation,
+      designation?: ISPADesignation,
     ): Promise<void> => {
       // The picker only shows affordable rows in purchase mode, but the
       // service still validates — guard the toast UX here too.

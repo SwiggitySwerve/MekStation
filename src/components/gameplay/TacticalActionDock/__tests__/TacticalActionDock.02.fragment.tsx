@@ -11,7 +11,6 @@ const {
   makeCtx,
   makeMovementInfo,
   makePhysicalOption,
-  makeWeapon,
   render,
   screen,
 } = H;
@@ -56,16 +55,6 @@ describe('TacticalActionDock', () => {
             availableWeaponDamage: 10,
             expectedDamage: 4.2,
           }),
-          weaponStatuses: [
-            makeWeapon({ heat: 12 }),
-            makeWeapon({
-              id: 'ac-5',
-              name: 'AC/5',
-              heat: 8,
-              damage: 5,
-              ammoRemaining: 8,
-            }),
-          ],
         }}
       />,
     );
@@ -104,7 +93,6 @@ describe('TacticalActionDock', () => {
         onAction={onAction}
         previewInputs={{
           combatInfo: makeCombatInfo(),
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );
@@ -136,7 +124,6 @@ describe('TacticalActionDock', () => {
             blockedReason: 'Blocked by building at (1, 0)',
             toHitNumber: undefined,
           }),
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );
@@ -186,7 +173,6 @@ describe('TacticalActionDock', () => {
         onAction={onAction}
         previewInputs={{
           combatInfo,
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );
@@ -229,7 +215,6 @@ describe('TacticalActionDock', () => {
             blockedReason,
             toHitNumber: undefined,
           }),
-          weaponStatuses: [makeWeapon()],
         }}
       />,
     );

@@ -8,7 +8,6 @@ import {
   catalogUnit,
   movementOnlyUnit,
 } from '@/engine/adapters/__tests__/catalogTurnUnit.test-support';
-import { toMovementCapability } from '@/engine/GameEngine.helpers';
 import {
   Facing,
   MovementType,
@@ -17,6 +16,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   calculateMovementHeat,

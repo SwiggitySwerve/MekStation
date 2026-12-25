@@ -44,10 +44,8 @@ import {
   decodeBlkUnitTechnology,
   UnitTechnologyDecodeError,
 } from '../unitTechnology';
-import {
-  getSupportVehicleMaxTotalArmor,
-  resolveVehicleClanArmor,
-} from '../vehicle/armor';
+import { resolveVehicleClanArmor } from '../vehicle/armor';
+import { getSupportVehicleMaxTotalArmor } from '../vehicle/armorLimits';
 import { validateSupportVehicleArmorRules } from '../vehicle/supportArmorRules';
 import { supportPatchworkPointsPerTon } from '../vehicle/supportPatchworkArmor';
 import { projectAerospaceEditorMassDocument } from './editorMassDocument';

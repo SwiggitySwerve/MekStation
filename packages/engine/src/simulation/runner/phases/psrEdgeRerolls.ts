@@ -48,14 +48,14 @@ export function resolveRunnerPSRs(options: {
   });
 
   for (const [i, psr] of options.pendingPSRs.entries()) {
-    const result: IPSRResult = resolvePSR(
-      options.pilotingSkill,
+    const result: IPSRResult = resolvePSR({
+      pilotingSkill: options.pilotingSkill,
       psr,
-      options.componentDamage,
-      options.unit.pilotWounds,
-      options.d6Roller,
-      unitInputs,
-    );
+      componentDamage: options.componentDamage,
+      pilotWounds: options.unit.pilotWounds,
+      diceRoller: options.d6Roller,
+      ...unitInputs,
+    });
     results.push(result);
 
     if (result.passed) {

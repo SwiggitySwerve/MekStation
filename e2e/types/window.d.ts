@@ -12,10 +12,8 @@ import { useForceStore } from '@/stores/useForceStore';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
-import {
-  UNIT_TEMPLATES,
-  useTabManagerStore,
-} from '@/stores/useTabManagerStore';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
+import { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
 
 declare global {
   interface Window {

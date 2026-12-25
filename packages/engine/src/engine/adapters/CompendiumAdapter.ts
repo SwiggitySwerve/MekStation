@@ -41,6 +41,7 @@ import {
   formatUnitReference,
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
+import { ammoFromWeapons } from '@/utils/gameplay/ammoTracking/weapons';
 import { mekCrewType } from '@/utils/gameplay/crewFatigue';
 
 import type {
@@ -87,18 +88,12 @@ import {
 } from './CompendiumAdapter.vehicle';
 import {
   ammoConstructionFromState,
-  ammoFromWeapons,
   battleWeapons,
   type AdaptableEquipmentItem,
   extractWeapons,
   vehiclePods,
 } from './CompendiumAdapter.weapons';
 import { mekWeaponTechnology } from './CompendiumAdapter.weaponTechnology';
-
-export {
-  canonicalizeWeaponId,
-  getWeaponData,
-} from './CompendiumAdapter.weaponData';
 
 function adaptedUnitOptionalState(
   movement: AdaptedMovementState,

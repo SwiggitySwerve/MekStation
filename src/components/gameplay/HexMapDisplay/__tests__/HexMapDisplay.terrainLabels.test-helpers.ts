@@ -25,12 +25,12 @@ import {
   terrainFeatureLevelsAttribute,
 } from '../HexCell.labels';
 import { HexMapDisplay } from '../HexMapDisplay';
+import { type MapInteractionState } from '../useMapInteraction';
 import {
   FOCUS_BUMP_ZOOM,
-  type MapInteractionState,
   ZOOM_MAX,
   ZOOM_MIN,
-} from '../useMapInteraction';
+} from '../useMapInteraction.constants';
 
 const TERRAIN_COORDS: readonly IHexCoordinate[] = [
   { q: 0, r: -2 },

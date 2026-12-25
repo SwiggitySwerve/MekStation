@@ -14,7 +14,7 @@ import {
   ExpiredContractEvent,
   DailyCostBreakdown,
   TurnoverDepartureEvent,
-} from '@/lib/campaign/dayAdvancement';
+} from '@/lib/campaign/dayReportTypes';
 import { Money } from '@/types/campaign/Money';
 
 import { TurnoverReportPanel } from './TurnoverReportPanel';

@@ -12,12 +12,9 @@ import { render, act } from '@testing-library/react';
 import React from 'react';
 
 import { GlobalStyleProvider } from '@/components/GlobalStyleProvider';
+import { ACCENT_COLOR_CSS, FONT_SIZE_CSS } from '@/constants/appearance';
 import { useAccessibilityStore } from '@/stores/useAccessibilityStore';
-import {
-  useAppearanceStore,
-  ACCENT_COLOR_CSS,
-  FONT_SIZE_CSS,
-} from '@/stores/useAppearanceStore';
+import { useAppearanceStore } from '@/stores/useAppearanceStore';
 
 // Reset stores before each test (appearance + accessibility are the only
 // slices GlobalStyleProvider reads from after the PR3 store retirement).

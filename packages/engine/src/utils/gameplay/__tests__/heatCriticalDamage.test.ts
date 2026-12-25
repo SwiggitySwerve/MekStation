@@ -1,5 +1,5 @@
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   getMaxTechHeatCriticalLocation,
   resolveMaxTechHeatCriticalDamage,

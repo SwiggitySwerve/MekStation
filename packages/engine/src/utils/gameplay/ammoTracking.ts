@@ -33,7 +33,6 @@ export { firesWithoutAmmo, isEnergyWeapon } from './ammoTracking/weapons';
 export type {
   CASEProtectionLevel,
   UnitCASEConfig,
-  IAmmoConstructionData,
   IAmmoConsumeResult,
   IAmmoExplosionResult,
 } from './ammoTracking/types';

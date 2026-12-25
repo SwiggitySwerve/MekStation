@@ -2,8 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 import { MechLocation } from '@/types/construction';
 
-import type { LocationData } from '../criticalSlotTypes';
-
+import { type LocationData, slotsToCritEntries } from '../criticalSlotTypes';
 import { PhoneLocationNavigation } from '../PhoneLocationNavigation';
 
 const locations = [MechLocation.RIGHT_ARM, MechLocation.RIGHT_TORSO];
@@ -22,7 +21,9 @@ const props = {
   getLocationData: (location: MechLocation): LocationData => ({
     location,
     slots: [{ index: 0, type: 'system', name: 'Shoulder' }],
-    entries: [],
+    entries: slotsToCritEntries([
+      { index: 0, type: 'system', name: 'Shoulder' },
+    ]),
     isSuperheavy: false,
   }),
   getAssignableSlots: () => [] as number[],
@@ -123,7 +124,9 @@ it('shows displayed used occupancy in a single tablist, counting paired entries 
     location: MechLocation.HEAD,
     isSuperheavy: false,
     slots: [{ index: 0, type: 'system', name: 'Life Support' }],
-    entries: [],
+    entries: slotsToCritEntries([
+      { index: 0, type: 'system', name: 'Life Support' },
+    ]),
   };
   const torso: LocationData = {
     location: MechLocation.CENTER_TORSO,

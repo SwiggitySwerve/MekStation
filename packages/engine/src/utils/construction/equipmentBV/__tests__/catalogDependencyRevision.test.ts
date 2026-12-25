@@ -12,13 +12,13 @@ import {
   getEquipmentDependencyRevision,
   getLowerMappingsCache,
   getNameMappingsCache,
+  getOrBuildLowerMappings,
   initializeCatalog,
   loadAmmunitionCatalog,
   loadEquipmentCatalog,
   loadNameMappings,
   resetCatalogCache,
 } from '../catalogLoader';
-import { getOrBuildLowerMappings } from '../normalization';
 
 function makeEntry(
   id: string,

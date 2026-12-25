@@ -4,15 +4,14 @@
  * Tests for armor visualization color constants and utility functions.
  */
 
+import { ARMOR_STATUS } from '@/constants/armorStatus';
+
 import {
-  ARMOR_STATUS,
   SELECTED_COLOR,
   SELECTED_STROKE,
   FRONT_ARMOR_COLOR,
   REAR_ARMOR_COLOR,
   MEGAMEK_COLORS,
-  FRONT_RATIO,
-  REAR_RATIO,
   getArmorStatusColor,
   getMegaMekStatusColor,
   getMegaMekFrontStatusColor,
@@ -91,17 +90,6 @@ describe('Color Constants', () => {
     expect(MEGAMEK_COLORS.CRITICAL).toMatch(hexPattern);
     expect(MEGAMEK_COLORS.OUTLINE).toMatch(hexPattern);
     expect(MEGAMEK_COLORS.SHADOW).toMatch(hexPattern);
-  });
-});
-
-describe('Armor Ratios', () => {
-  it('should have correct front/rear ratio values', () => {
-    expect(FRONT_RATIO).toBe(0.75);
-    expect(REAR_RATIO).toBe(0.25);
-  });
-
-  it('should sum to 1.0', () => {
-    expect(FRONT_RATIO + REAR_RATIO).toBe(1.0);
   });
 });
 

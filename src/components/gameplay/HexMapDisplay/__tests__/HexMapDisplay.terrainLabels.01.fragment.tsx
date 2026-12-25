@@ -285,7 +285,7 @@ describe('HexMapDisplay terrain and elevation labels', () => {
       '0',
     );
     expect(screen.getByTestId('hex-1-0')).toHaveAttribute(
-      'data-elevation-layers',
+      'data-elevation-rendered-layers',
       '3',
     );
     expect(screen.getByTestId('hex-elevation-stack-1-0')).toBeInTheDocument();

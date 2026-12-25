@@ -10,7 +10,6 @@ import {
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import { formatTons } from '@/utils/formatting';
-import { plural } from '@/utils/formatting/plural';
 import { getTabLabel } from '@/utils/validation/validationNavigation';
 
 import {
@@ -52,8 +51,6 @@ const ITEM_LABEL = Object.fromEntries(
 ) as Record<BuildStatusKind, string>;
 
 export type { ValidationNote };
-
-export { plural };
 
 const SEVERITY_ORDER: Record<ValidationIconSeverity, number> = {
   error: 0,

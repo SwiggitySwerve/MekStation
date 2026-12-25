@@ -32,7 +32,7 @@ import {
 } from '@/services/units/unitLoaderService';
 import { nativeLaserArm } from '@/services/units/unitLoaderService/__tests__/mixedTechEquipmentIdentity.test-helpers';
 import { unitStateBV as ammoIdentityBV } from '@/services/units/unitLoaderService/__tests__/unitStateBV.helpers';
-import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { parseCriticalSlotToken } from '@/services/units/unitLoaderService/equipmentResolution';
 import { UnitRepository } from '@/services/units/UnitRepository';

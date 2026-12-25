@@ -16,7 +16,6 @@ import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import { buildFieldGun, resolveMountedFieldGunEntry } from './fieldGuns';
-import { getInfantryKitDivisor } from './infantryBVAdapter';
 import { parseInfantryMount } from './infantryMounts';
 import {
   hasTroopersAntiMekGear,
@@ -33,6 +32,7 @@ import {
   SPEC_SCUBA,
   specializationBitFor,
 } from './libraryMappingHelpers';
+import { getInfantryKitDivisor } from './nativeArmorKits';
 import { squadMotionTypeForMotive } from './platoonComposition';
 
 export const MISSING_INFANTRY_BEAST_REASON =

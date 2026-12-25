@@ -28,7 +28,7 @@ import {
   type IGroundMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { getTankMaxTotalArmor } from '@/utils/construction/vehicle/armor';
+import { getTankMaxTotalArmor } from '@/utils/construction/vehicle/armorLimits';
 import {
   computeEngineRating,
   computeFlankMP,
@@ -37,7 +37,7 @@ import {
   getVehicleMountFlags,
   getPrimaryVehicleTurretConfiguration,
 } from '@/utils/construction/vehicle/equipmentMounts';
-import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicleValidation';
+import { validateVehicleSourceRules } from '@/utils/construction/vehicle/sourceRules';
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 import { itemAt } from '@/utils/indexed';
 

@@ -3,10 +3,8 @@
  * travel day runs as a campaign day, and the jump is logged on arrival.
  */
 
-import {
-  departForSystem,
-  type IStarmapTravelPreview,
-} from '@/lib/starmap/starmapTravelPreview';
+import { departForSystem } from '@/lib/starmap/starmapTravelPreview';
+import { type IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
 import type { ICampaignAdvance, IComputedDay } from './campaignDayCompute';
 import type { CampaignGet } from './useCampaignStore.types';

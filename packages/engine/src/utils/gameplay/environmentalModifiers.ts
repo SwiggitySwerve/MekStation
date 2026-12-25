@@ -18,16 +18,6 @@ import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 
 import { hasSPA } from './spaModifiers/canonicalize';
 
-export type {
-  AtmosphereCondition,
-  FogCondition,
-  IEnvironmentalConditions,
-  LightCondition,
-  PrecipitationCondition,
-  TemperatureCondition,
-  WindCondition,
-} from '@/types/gameplay/EnvironmentalConditions';
-
 // =============================================================================
 // Constants
 // =============================================================================

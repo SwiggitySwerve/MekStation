@@ -46,12 +46,9 @@ export function PhoneLocationNavigation({
   }
 
   const summaries = locations.map((location) => {
-    const data = getLocationData(location);
     // Count displayed occupied rows, including fixed systems, rather than
     // estimating availability from equipment sizes or construction rules.
-    const used = data.entries.length
-      ? countOccupiedEntries(data.entries)
-      : data.slots.filter((slot) => slot.type !== 'empty').length;
+    const used = countOccupiedEntries(getLocationData(location).entries);
     const total = LOCATION_SLOT_COUNTS[location];
     return {
       location,

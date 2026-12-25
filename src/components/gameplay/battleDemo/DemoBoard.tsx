@@ -6,7 +6,7 @@
  */
 import React, { useCallback, useMemo } from 'react';
 
-import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay';
+import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { GameSide } from '@/types/gameplay';
 
 import type { IDemoClock, IDemoScenario, IDemoStep } from './types';

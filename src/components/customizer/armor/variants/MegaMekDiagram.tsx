@@ -14,9 +14,13 @@ import React from 'react';
 
 import type { MechConfigType } from '@/types/construction/MechConfigType';
 
+import {
+  ArmorStatusLegend,
+  ArmorDiagramInstructions,
+} from '@/components/armor/shared/ArmorStatusLegend';
+
 import type { ConfigurableArmorDiagramProps } from '../shared/ArmorVariantRenderHelpers';
 
-import { ArmorStatusLegend, ArmorDiagramInstructions } from '../shared';
 import { ArmorDiagramSvgFrame } from '../shared/ArmorDiagramSvgFrame';
 import {
   getArmorLocationsForConfig,

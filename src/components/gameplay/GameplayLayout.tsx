@@ -5,7 +5,6 @@
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 
-import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { buildEventWeaponLookup } from '@/lib/battle-session/battleWeaponNames';
@@ -38,7 +37,10 @@ import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
-import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
+import {
+  copySessionGrid,
+  hexTerrainFromGrid,
+} from '@/utils/gameplay/sessionTerrain';
 import { applyTerrainOverridesToGrid } from '@/utils/gameplay/terrainState';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import {

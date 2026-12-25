@@ -3,10 +3,10 @@
  * Orchestrates complete scenario generation including templates, OpFor, and modifiers.
  */
 
+import type { IGeneratedMap } from '@/types/gameplay/TerrainTypes';
+
 import { itemAt } from '@/utils/indexed';
 import { generateUUID } from '@/utils/uuid';
-
-import type { IGeneratedMap } from '../../utils/gameplay/terrainGenerator';
 
 import { getMapPresetsByBiome } from '../../constants/scenario/mapPresets';
 import {

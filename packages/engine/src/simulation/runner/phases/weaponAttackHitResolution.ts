@@ -17,6 +17,7 @@ import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 import { GamePhase } from '@/types/gameplay';
 import { atmRound } from '@/utils/gameplay/ammoTracking/state';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   checkTACTrigger,
   processTAC,
@@ -33,7 +34,6 @@ import { withImpHits } from '@/utils/gameplay/damage/improvedMagneticPulse';
 import { resolveNeuralFeedback } from '@/utils/gameplay/damage/neuralFeedback';
 import { weaponHitKind } from '@/utils/gameplay/damage/specialArmor';
 import { hitEffect, withTargetHeat } from '@/utils/gameplay/damage/targetHeat';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   determineCalledHitLocation,
   determineHitLocation,

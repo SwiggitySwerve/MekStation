@@ -1,12 +1,8 @@
 /**
  * SPAPicker — local types and constants.
  *
- * Wave 2b replaced the original stub `SPADesignation = { kind, value }`
- * with the canonical typed discriminated union `ISPADesignation` exported
- * from `@/types/pilot/SPADesignation`. The picker emits the typed
- * variant directly; downstream consumers (Wave 2a editor, Wave 2c
- * read-only sheet) keep the same prop signatures because we re-alias the
- * old type name here.
+ * The picker emits the typed discriminated union `ISPADesignation` from
+ * `@/types/pilot/SPADesignation`.
  *
  * Deprecation notes:
  *   - `STUB_DESIGNATION_OPTIONS` was removed; the live registry lives in
@@ -20,14 +16,6 @@ import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
 import { getDesignationOptions as getRealDesignationOptions } from '@/lib/spa/designation';
 
-/**
- * Typed designation payload — the picker now emits the real
- * `ISPADesignation` variant declared in `@/types/pilot/SPADesignation`.
- * Aliased here so consumers can keep importing `SPADesignation` from the
- * picker's barrel without churn.
- */
-export type SPADesignation = ISPADesignation;
-
 /** Filter mode for the picker — affects price label + origin-only handling. */
 export type SPAPickerMode = 'browse' | 'purchase';
 
@@ -38,7 +26,7 @@ export type SPAPickerMode = 'browse' | 'purchase';
  */
 export interface SPAPickerProps {
   /** Fires when the user picks an SPA (with designation when applicable). */
-  onSelect: (spa: ISPADefinition, designation?: SPADesignation) => void;
+  onSelect: (spa: ISPADefinition, designation?: ISPADesignation) => void;
   /** Fires when the user dismisses the picker (e.g. Esc). Optional. */
   onCancel?: () => void;
   /** SPAs the pilot already owns — rendered disabled with "Already owned". */

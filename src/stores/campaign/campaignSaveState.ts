@@ -20,11 +20,9 @@ import type {
 } from './campaignSaveState.types';
 
 export {
-  type CampaignFlushSkipReason,
   type CampaignSaveEvent,
   type CampaignSaveSnapshot,
   type CampaignSaveState,
-  type ICampaignFlushSkip,
   type ICampaignSaveConflict,
   type ICampaignSaveRefusal,
 } from './campaignSaveState.types';

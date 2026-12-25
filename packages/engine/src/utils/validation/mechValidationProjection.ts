@@ -4,10 +4,10 @@ import type { IComponentSelections } from '@/unit-editor/multiUnitTabs';
 import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { getTotalAllocatedArmor } from '@/types/construction/ArmorAllocation';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { RulesLevel, Era, getEraForYear, TechBase } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { getTotalAllocatedArmor } from '@/unit-editor/unitState';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
 import { resolveEditorInstallation } from '@/utils/construction/editorMechWeight';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';

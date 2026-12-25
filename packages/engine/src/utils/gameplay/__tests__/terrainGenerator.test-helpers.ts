@@ -1,13 +1,18 @@
+import type {
+  TerrainGeneratorConfig,
+  BiomeType,
+  IFeatureDirective,
+} from '@/utils/gameplay/terrainGeneratorTypes';
+
 import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
+import {
+  presetFeaturesToDirectives,
+  type IPresetFeature,
+} from '@/utils/gameplay/terrainFeatures';
 import {
   generateTerrain,
   generateTerrainMap,
-  presetFeaturesToDirectives,
-  type TerrainGeneratorConfig,
-  type BiomeType,
   BIOME_WEIGHTS,
-  type IFeatureDirective,
-  type IPresetFeature,
 } from '@/utils/gameplay/terrainGenerator';
 
 describe('grid dimensions', () => {

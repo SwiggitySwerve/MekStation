@@ -38,12 +38,6 @@ import { getObliqueAttackerBonus, hasSPA } from './spaModifiers';
 import { groundedDropShipOccupant } from './unitFootprint';
 import { weaponTypeText } from './weaponTypeText';
 
-export { resolveSemiGuidedLRM } from './indirectFireSemiGuided';
-export type {
-  ISemiGuidedContext,
-  ISemiGuidedResult,
-} from './indirectFireSemiGuided';
-
 // =============================================================================
 // Types
 // =============================================================================

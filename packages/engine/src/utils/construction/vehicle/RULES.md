@@ -701,7 +701,7 @@ Rear Left/Rear on the six-side layouts, so their weapons keep full BV.
 This preserves the pinned inherited index check, not a physical turret claim.
 The existing construction owner supplies the hull classification.
 
-Vehicles call weaponLinks.linkAerospaceMachineGunArrayBVWeapons, the shared
+Vehicles call weaponLinks.linkMachineGunArrayBVWeapons, the shared
 AERO-RES2 owner, for source-order/location/caliber selection and derived array
 BV. The vehicle consumer projects that value before its direction/fire-control
 modifiers; arrays receive no TC bonus. BVCalculator.java:807-816 and
@@ -1112,12 +1112,10 @@ BV and printing paths agree.
 
 ## Native-handler validation ownership
 
-`vehicleValidation.ts` exports `validateVehicleSourceRules` as the public vehicle
-validation boundary. `sourceRules.ts` owns the existing Tank, VTOL and support
-handler predicates; handlers pass their plain domain facts and keep service
-mass-resolution warnings and cargo information at their existing boundary.
-`equipmentValidation.ts` owns the equipment predicates formerly declared in the
-facade. Every existing public equipment export remains available through it.
+`sourceRules.ts` exports `validateVehicleSourceRules` and owns the existing
+Tank, VTOL and support handler predicates; handlers pass their plain domain facts
+and keep service mass-resolution warnings and cargo information at their
+existing boundary. `equipmentValidation.ts` exports the equipment predicates.
 
 The shared `unitTonnage.ts` and `unitWeight.ts` helpers own the range and
 total-weight comparisons, guards and diagnostic formatting.

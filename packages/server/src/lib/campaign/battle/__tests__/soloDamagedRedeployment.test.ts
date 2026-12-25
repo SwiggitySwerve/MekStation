@@ -17,7 +17,7 @@ import {
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { GameSide, GameStatus } from '@/types/gameplay';
 
 import { campaignOutcome } from '../campaignBattle';

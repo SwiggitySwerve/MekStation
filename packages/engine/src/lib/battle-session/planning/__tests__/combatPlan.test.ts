@@ -12,7 +12,7 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,

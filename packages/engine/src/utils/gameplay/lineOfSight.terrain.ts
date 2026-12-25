@@ -25,12 +25,6 @@ import { terrainBlocksNonDiagramLOS } from './lineOfSight.geometry';
 import { terrainFeaturesFromString } from './terrainEncoding';
 import { isDropShipUnit, isGroundedUnit } from './unitFootprint';
 
-export {
-  groundedDropShipFootprint,
-  isDropShipUnit,
-  isGroundedUnit,
-} from './unitFootprint';
-
 export const GROUNDED_DROPSHIP_COVER_HEIGHT = 10;
 
 /**

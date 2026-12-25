@@ -17,10 +17,11 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import type { SoloActivationOwner } from './soloBattleBoard.model';
 
+import { panelClass } from '../soloUnitDisplay';
 import { advanceLabel, turnStage } from '../turnSequence/turnPresentation';
 import { InitiativeDecision } from '../turnSequence/TurnReadout';
 import { AdvanceControls, OpponentControls } from './SoloBattleControls';
-import { advanceDetail, panelClass } from './SoloBattlePanels';
+import { advanceDetail } from './SoloBattlePanels';
 
 const CONTROL_TITLE: Partial<Record<GamePhase, string>> = {
   [GamePhase.Movement]: 'Movement Orders',

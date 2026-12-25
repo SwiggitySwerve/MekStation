@@ -19,16 +19,6 @@ export type CASEProtectionLevel = 'none' | 'case' | 'case_ii';
 export type UnitCASEConfig = Partial<Record<string, CASEProtectionLevel>>;
 
 /**
- * Construction data for initializing ammo bins at game start.
- *
- * Re-exported from the single source-of-truth definition in
- * `@/types/gameplay/AmmoTypes` (PR6 collapse). The duplicate that lived
- * here was kept for "circular import avoidance," but no real cycle ever
- * existed — types/gameplay never imports from utils/gameplay.
- */
-export type { IAmmoConstructionData } from '@/types/gameplay/AmmoTypes';
-
-/**
  * Result of consuming ammo.
  */
 export interface IAmmoConsumeResult {

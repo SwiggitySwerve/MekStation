@@ -3,8 +3,8 @@ import React from 'react';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Select } from '@/components/ui/Input';
 import { Stepper } from '@/components/ui/Stepper';
-import { MAX_ENGINE_RATING } from '@/hooks/useMovementCalculations';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import { MAX_ENGINE_RATING } from '@/utils/construction/mechWalkRange';
 import {
   JumpJetType,
   JUMP_JET_DEFINITIONS,

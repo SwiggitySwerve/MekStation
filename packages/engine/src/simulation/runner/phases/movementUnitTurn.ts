@@ -390,19 +390,19 @@ function emitInvalidMovementEvent(options: {
   heatGenerated: number;
 }): void {
   options.events.push(
-    createMovementInvalidEvent(
-      options.gameId,
-      options.events.length,
-      options.currentState.turn,
-      options.unitId,
-      options.unit.position,
-      options.payload.to,
-      options.payload.facing as Facing,
-      options.payload.movementType,
-      movementInvalidReasonFromValidation(options.error),
-      options.error,
-      options.mpCost,
-      options.heatGenerated,
-    ),
+    createMovementInvalidEvent({
+      gameId: options.gameId,
+      sequence: options.events.length,
+      turn: options.currentState.turn,
+      unitId: options.unitId,
+      from: options.unit.position,
+      to: options.payload.to,
+      facing: options.payload.facing as Facing,
+      movementType: options.payload.movementType,
+      reason: movementInvalidReasonFromValidation(options.error),
+      details: options.error,
+      mpCost: options.mpCost,
+      heatGenerated: options.heatGenerated,
+    }),
   );
 }

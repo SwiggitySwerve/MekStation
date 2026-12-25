@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 
-import type { DayReport } from '@/lib/campaign/dayAdvancement';
+import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { Money } from '@/types/campaign/Money';

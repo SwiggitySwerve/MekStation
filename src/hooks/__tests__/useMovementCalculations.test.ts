@@ -6,13 +6,15 @@ import { renderHook } from '@testing-library/react';
 
 import {
   useMovementCalculations,
-  getWalkMPRange,
   getEnhancementOptions,
-  MAX_ENGINE_RATING,
-  MIN_ENGINE_RATING,
 } from '@/hooks/useMovementCalculations';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { calculateEngineRating } from '@/utils/construction/engineCalculations';
+import {
+  getWalkMPRange,
+  MAX_ENGINE_RATING,
+  MIN_ENGINE_RATING,
+} from '@/utils/construction/mechWalkRange';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 
 describe('useMovementCalculations', () => {

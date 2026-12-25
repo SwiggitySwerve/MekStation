@@ -8,10 +8,12 @@ import { Facing, GameSide, TerrainType, TokenUnitType } from '@/types/gameplay';
 
 import {
   buildIsometricSceneItems,
-  getCameraFacingExtrusionFaces,
-  ISOMETRIC_ELEVATION_UNIT,
   type IsometricSceneItem,
 } from '../HexMapDisplay.isometric';
+import {
+  getCameraFacingExtrusionFaces,
+  ISOMETRIC_ELEVATION_UNIT,
+} from '../HexMapDisplay.isometricGeometry';
 import {
   deriveIsometricTerrainOcclusionInfoByUnit,
   deriveIsometricTerrainOccluderInfo,

@@ -13,7 +13,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 
 import { BattleSidesProvider } from './battleSidesContext';
-import { HexMapDisplay } from './HexMapDisplay';
+import { HexMapDisplay } from './HexMapDisplay/HexMapDisplay';
 import {
   buildSpectatorTokens,
   buildUnitInfoLookup,

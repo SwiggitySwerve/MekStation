@@ -12,7 +12,7 @@ import {
   BattleValueNonNegative,
   EraAvailability,
   RulesLevelCompliance,
-  ArmorAllocationWarning,
+  ArmorAllocationValidation,
   WeightOverflowValidation,
   CriticalSlotOverflowValidation,
 } from '@/services/validation/rules/universal/UniversalValidationRules';
@@ -352,7 +352,7 @@ describe('UniversalValidationRules', () => {
         mapArmorAllocation(locust.armor.allocation),
         locust.tonnage,
       );
-      const result = ArmorAllocationWarning.validate(
+      const result = ArmorAllocationValidation.validate(
         createContext(createBaseUnit({ armorByLocation })),
       );
       expect(result.errors).toEqual([]);
@@ -373,7 +373,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 100,
         armorByLocation: createFullArmorAllocation(10, 10),
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
       expect(result.warnings).toHaveLength(0);
@@ -392,7 +392,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 80,
         armorByLocation,
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
       expect(result.warnings).toHaveLength(2);
@@ -408,7 +408,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 90,
         armorByLocation,
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
       expect(result.warnings).toHaveLength(1);
@@ -422,7 +422,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 44,
         armorByLocation,
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
       expect(result.warnings).toHaveLength(0);
@@ -431,7 +431,7 @@ describe('UniversalValidationRules', () => {
     it('should skip validation when armorByLocation is undefined', () => {
       const unit = createBaseUnit({ totalArmorPoints: 50 });
       const context = createContext(unit);
-      expect(ArmorAllocationWarning.canValidate!(context)).toBe(false);
+      expect(ArmorAllocationValidation.canValidate!(context)).toBe(false);
     });
 
     it('should validate when armorByLocation is defined', () => {
@@ -440,7 +440,7 @@ describe('UniversalValidationRules', () => {
         armorByLocation: createFullArmorAllocation(5, 10),
       });
       const context = createContext(unit);
-      expect(ArmorAllocationWarning.canValidate!(context)).toBe(true);
+      expect(ArmorAllocationValidation.canValidate!(context)).toBe(true);
     });
 
     it('should handle quad mech locations', () => {
@@ -475,7 +475,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 99,
         armorByLocation: quadArmorAllocation,
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
     });
@@ -513,7 +513,7 @@ describe('UniversalValidationRules', () => {
         totalArmorPoints: 109,
         armorByLocation: tripodArmorAllocation,
       });
-      const result = ArmorAllocationWarning.validate(createContext(unit));
+      const result = ArmorAllocationValidation.validate(createContext(unit));
       expect(result.passed).toBe(true);
       expect(result.errors).toHaveLength(0);
     });

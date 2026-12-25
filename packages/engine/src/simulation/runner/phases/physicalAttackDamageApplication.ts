@@ -8,6 +8,7 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
 import {
   buildDefaultCriticalSlotManifest,
   type CriticalHitEvent,
@@ -20,7 +21,6 @@ import {
   resolveInternalDamage,
 } from '@/utils/gameplay/damage';
 import { mountJamRoll } from '@/utils/gameplay/directionalTorsoMounts';
-import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 import {
   applyPhysicalEquipmentCriticalEvents,
   physicalEquipmentLifecycleEventsFromManifest,

@@ -9,7 +9,7 @@ import type {
 import type { IRawSerializedUnit } from './types';
 
 import { mapTechBase, mapTechBaseMode } from './componentMappers';
-import { getCriticalSlotsForLocation } from './criticalSlotEquipment';
+import { getCriticalSlotsForLocation } from './criticalSlotGrid';
 import { classifyCriticalSlotNoticeIdentity } from './criticalSlotNoticeEffects';
 import {
   parseCriticalSlotToken,

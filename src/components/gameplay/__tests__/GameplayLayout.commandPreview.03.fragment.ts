@@ -183,7 +183,6 @@ describe('buildCommandPreviewInputs', () => {
     });
 
     expect(inputs).toMatchObject({
-      weaponStatuses: [weapon],
       hitChance: null,
       movementInfo,
       highlightPath: [],

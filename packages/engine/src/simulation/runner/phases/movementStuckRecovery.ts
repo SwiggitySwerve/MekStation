@@ -57,18 +57,18 @@ function rollStuckRecovery(options: {
   const psr = createStuckRecoveryPSR(grid, unitId, unit);
 
   events.push(
-    createPSRTriggeredEvent(
+    createPSRTriggeredEvent({
       gameId,
-      events.length,
-      currentState.turn,
-      GamePhase.Movement,
+      sequence: events.length,
+      turn: currentState.turn,
+      phase: GamePhase.Movement,
       unitId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.triggerSource,
-      piloting,
-      psr.reasonCode,
-    ),
+      reason: psr.reason,
+      additionalModifier: psr.additionalModifier,
+      triggerSource: psr.triggerSource,
+      basePilotingSkill: piloting,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
   const result = rollStuckRecoveryPSR({
@@ -79,19 +79,22 @@ function rollStuckRecovery(options: {
     d6Roller,
   });
   events.push(
-    createPSRResolvedEvent(
+    createPSRResolvedEvent({
       gameId,
-      events.length,
-      currentState.turn,
-      GamePhase.Movement,
+      sequence: events.length,
+      turn: currentState.turn,
+      phase: GamePhase.Movement,
       unitId,
-      result.targetNumber,
-      result.roll,
-      result.modifiers.reduce((total, modifier) => total + modifier.value, 0),
-      result.passed,
-      psr.reason,
-      psr.reasonCode,
-    ),
+      targetNumber: result.targetNumber,
+      roll: result.roll,
+      modifiers: result.modifiers.reduce(
+        (total, modifier) => total + modifier.value,
+        0,
+      ),
+      passed: result.passed,
+      reason: psr.reason,
+      reasonCode: psr.reasonCode,
+    }),
   );
 
   if (!result.passed) return currentState;

@@ -28,11 +28,6 @@ import {
   prepareEncounterBattle,
   type EncounterBattleConfig,
 } from './prepareEncounterBattle';
-export {
-  buildGameSessionRoute,
-  publishAutoResolvedCampaignOutcome,
-  type BattleMode,
-} from './preBattleLaunchCommit';
 
 export interface ILaunchRetry {
   readonly encounterId: string;
