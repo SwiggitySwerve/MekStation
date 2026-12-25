@@ -3,11 +3,15 @@
  * validates it and records one use, and no rendered control creates links.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import React from 'react';
 
+import type { ISharedItem } from '@/services/vault/sharedItems';
 import type { IShareLink } from '@/types/vault';
 
 import { fetchShareLinksList } from '@/pages-modules/share/pageHelpers';
+import { sharedItemPath } from '@/pages-modules/shared/pageHelpers';
 import ManageShareLinksPage from '@/pages/share';
 import ShareLinkPage from '@/pages/share/[token]';
 import SharedPage from '@/pages/shared';
@@ -64,6 +68,17 @@ function mockRedeemResponse(body: unknown): void {
     json: async () => body,
   }) as unknown as typeof fetch;
 }
+
+describe('shared item view link', () => {
+  it.each(['unit', 'pilot', 'force', 'encounter'] as const)(
+    'leads to the page of a shared %s',
+    (type) => {
+      const path = sharedItemPath({ type, id: 'abc' } as ISharedItem);
+      const page = path.replace(/abc$/, '[id].tsx');
+      expect(existsSync(join(__dirname, '../../pages', page))).toBe(true);
+    },
+  );
+});
 
 describe('share link redeem page', () => {
   beforeEach(() => mockPush.mockClear());

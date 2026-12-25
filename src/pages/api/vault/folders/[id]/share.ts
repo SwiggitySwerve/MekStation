@@ -80,11 +80,11 @@ export default async function handler(
 
     switch (req.method) {
       case 'GET':
-        return handleList(id, res, vaultService);
+        return await handleList(id, res, vaultService);
       case 'POST':
-        return handleShare(id, req, res, vaultService);
+        return await handleShare(id, req, res, vaultService);
       case 'DELETE':
-        return handleUnshare(id, req, res, vaultService);
+        return await handleUnshare(id, req, res, vaultService);
     }
   } catch (error) {
     sendLoggedApiError(res, 'Folder share API error:', error);
@@ -129,12 +129,11 @@ async function handleShare(
           return false;
         }
         try {
-          await vaultService.shareFolderWithContact(
+          return await vaultService.shareFolderWithContact(
             folderId,
             contact.friendCode,
             contact.level,
           );
-          return true;
         } catch {
           return false;
         }
@@ -158,7 +157,14 @@ async function handleShare(
     return res.status(400).json({ error: 'Invalid permission level' });
   }
 
-  await vaultService.shareFolderWithContact(folderId, contactFriendCode, level);
+  const shared = await vaultService.shareFolderWithContact(
+    folderId,
+    contactFriendCode,
+    level,
+  );
+  if (!shared) {
+    return res.status(500).json({ error: 'The folder could not be shared' });
+  }
 
   return res.status(200).json({ success: true });
 }

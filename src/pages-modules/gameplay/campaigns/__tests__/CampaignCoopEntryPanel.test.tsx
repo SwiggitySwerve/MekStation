@@ -481,6 +481,29 @@ describe('CampaignCoopEntryPanel onboarding affordances', () => {
     ).toHaveAttribute('href', '/settings#vault');
   });
 
+  it('stays open on Escape or a backdrop click while the join runs', async () => {
+    mockFetch.mockReturnValue(new Promise(() => undefined));
+    render(<CampaignCoopEntryPanel />);
+    fireEvent.click(screen.getByTestId('join-coop-campaign-btn'));
+    fireEvent.change(screen.getByTestId('join-coop-room-code-input'), {
+      target: { value: 'ABCDEF' },
+    });
+    fireEvent.change(screen.getByTestId('join-coop-password-input'), {
+      target: { value: 'vault-password' },
+    });
+    fireEvent.click(screen.getByTestId('join-coop-submit-btn'));
+    const dialog = screen.getByTestId('join-coop-dialog');
+
+    fireEvent.keyDown(screen.getByTestId('join-coop-room-code-input'), {
+      key: 'Escape',
+    });
+    // The backdrop is the dialog's parent.
+    fireEvent.mouseDown(dialog.parentElement!);
+    fireEvent.click(dialog.parentElement!);
+
+    expect(screen.queryByTestId('join-coop-dialog')).toBeInTheDocument();
+  });
+
   it('keeps the join error generic when invite lookup fails after minting', async () => {
     mockFetch.mockImplementation(async (url: string) => {
       if (url === '/api/multiplayer/auth/token') {

@@ -35,9 +35,16 @@ export async function revokeSharedItem(
   if (!response.ok) throw new Error('Failed to revoke sharing');
 }
 
+const SHARED_ITEM_PAGES: Record<ISharedItem['type'], string> = {
+  unit: '/units',
+  pilot: '/gameplay/pilots',
+  force: '/gameplay/forces',
+  encounter: '/gameplay/encounters',
+  folder: '/folders',
+};
+
 export function sharedItemPath(item: ISharedItem): string {
-  const basePath = item.type === 'folder' ? '/folders' : `/${item.type}s`;
-  return `${basePath}/${item.id}`;
+  return `${SHARED_ITEM_PAGES[item.type]}/${item.id}`;
 }
 
 export function withoutSharedItem(

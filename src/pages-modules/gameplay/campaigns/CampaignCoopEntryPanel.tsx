@@ -373,6 +373,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         isOpen={joinOpen}
         onClose={handleCloseJoinCoop}
         title="Join Co-op Campaign"
+        preventClose={joinBusy}
         hideCloseButton
         className="max-w-md"
         data-testid="join-coop-dialog"

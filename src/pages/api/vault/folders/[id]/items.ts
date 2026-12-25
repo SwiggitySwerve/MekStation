@@ -78,11 +78,11 @@ export default async function handler(
 
     switch (req.method) {
       case 'GET':
-        return handleList(id, res, vaultService);
+        return await handleList(id, res, vaultService);
       case 'POST':
-        return handleAdd(id, req, res, vaultService);
+        return await handleAdd(id, req, res, vaultService);
       case 'DELETE':
-        return handleRemove(id, req, res, vaultService);
+        return await handleRemove(id, req, res, vaultService);
     }
   } catch (error) {
     sendLoggedApiError(res, 'Folder items API error:', error);

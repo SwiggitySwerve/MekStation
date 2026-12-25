@@ -17,23 +17,23 @@ export async function shareFolderWithContact(
   contactFriendCode: string,
   level: PermissionLevel,
 ): Promise<boolean> {
-  await folderRepo.setFolderShared(folderId, true);
-
   const contactRepo = getContactRepository();
   const contact = await contactRepo.getByFriendCode(contactFriendCode);
   const contactName = contact
     ? contact.nickname || contact.displayName
     : contactFriendCode;
 
-  await permissionService.grant({
+  const { success } = await permissionService.grant({
     granteeId: contactFriendCode,
     granteeName: contactName,
     scopeType: 'folder',
     scopeId: folderId,
     level,
   });
+  // Only a stored grant marks the folder shared.
+  if (success) await folderRepo.setFolderShared(folderId, true);
 
-  return true;
+  return success;
 }
 
 export async function shareItemWithContact(
@@ -49,7 +49,7 @@ export async function shareItemWithContact(
     ? contact.nickname || contact.displayName
     : contactFriendCode;
 
-  await permissionService.grant({
+  const { success } = await permissionService.grant({
     granteeId: contactFriendCode,
     granteeName: contactName,
     scopeType: 'item',
@@ -57,7 +57,7 @@ export async function shareItemWithContact(
     level,
   });
 
-  return true;
+  return success;
 }
 
 export async function shareCategoryWithContact(
@@ -72,7 +72,7 @@ export async function shareCategoryWithContact(
     ? contact.nickname || contact.displayName
     : contactFriendCode;
 
-  await permissionService.grant({
+  const { success } = await permissionService.grant({
     granteeId: contactFriendCode,
     granteeName: contactName,
     scopeType: 'category',
@@ -80,7 +80,7 @@ export async function shareCategoryWithContact(
     level,
   });
 
-  return true;
+  return success;
 }
 
 export async function unshareFolder(

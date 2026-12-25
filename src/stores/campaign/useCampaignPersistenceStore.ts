@@ -1848,6 +1848,7 @@ function resolveConflictTakeServerAction(
       migrated.campaignId,
       migrated.body.rosterProjection,
     );
+    writeCachedCampaignKey(migrated);
     dispatchSaveEvent(set, {
       type: 'conflict-record-taken',
       record: migrated,

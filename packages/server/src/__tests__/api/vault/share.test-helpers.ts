@@ -135,6 +135,26 @@ describe('/api/vault/share', () => {
   // Index Handler (GET/POST)
   // ===========================================================================
 
+  it.each([{ maxUses: 0 }, { expiresAt: 'soon' }, { isActive: 'yes' }])(
+    'saves no field of a PATCH refused for %j',
+    async (bad) => {
+      mockGetById.mockResolvedValue(mockShareLink);
+      mockUpdateLabel.mockResolvedValue({ success: true });
+      mockUpdateExpiry.mockResolvedValue({ success: true });
+      mockUpdateMaxUses.mockResolvedValue({ success: true });
+      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+        method: 'PATCH',
+        query: { id: 'link-test-123' },
+        body: { label: 'New', ...bad },
+      });
+
+      await idHandler(req, res);
+
+      expect(res._getStatusCode()).toBe(400);
+      expect(mockUpdateLabel).not.toHaveBeenCalled();
+    },
+  );
+
   describe('GET /api/vault/share', () => {
     it('should list all share links', async () => {
       mockGetAllLinks.mockResolvedValue([mockShareLink]);
