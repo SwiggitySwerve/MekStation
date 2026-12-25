@@ -7,6 +7,8 @@ export interface ISemiGuidedTagToHitContext {
   readonly targetTagDesignated?: boolean;
   readonly isIndirectFire?: boolean;
   readonly indirectFirePenalty?: number;
+  /** A mortar that nobody spots for (`indirectFire.ts`). */
+  readonly isBlindLob?: boolean;
   /** The shot's penalty holds +1 for a spotter that attacks. */
   readonly spotterAttacked?: boolean;
 }
@@ -62,13 +64,18 @@ const TERRAIN_LINES =
  * (ComputeTerrainMods.java:164-191) and the intervening terrain
  * (ComputeToHit.java:472-474), and takes -1 for the indirect +1 in place of
  * every spotter modifier (ComputeToHit.java:1662-1689).
+ * Terrain does not hinder a mortar without a spotter, marked target or not
+ * (ComputeTerrainMods.java:176-191).
  */
 export function applySemiGuidedTag<
   T extends Pick<IToHitModifierDetail, 'name' | 'value'>,
 >(
   context: ISemiGuidedTagToHitContext | undefined,
-  modifiers: readonly T[],
+  declared: readonly T[],
 ): readonly (T | IToHitModifierDetail)[] {
+  const modifiers = context?.isBlindLob
+    ? declared.filter(({ name }) => !TERRAIN_LINES.test(name))
+    : declared;
   if (!isSemiGuidedTagActive(context)) {
     // Any other shot only stops paying for a spotter that attacks
     // (ComputeToHit.java:1694-1699).

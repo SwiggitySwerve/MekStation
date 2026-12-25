@@ -15,6 +15,7 @@ import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { appendAttackInvalid } from '@/utils/gameplay/gameSessionAttackResolutionValidation';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { isRepresentedVehicleAttacker } from '@/utils/gameplay/hullDownRestrictions';
+import { isMortar } from '@/utils/gameplay/indirectFire';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { sessionThroughFlight } from '@/utils/gameplay/sessionThroughFlight';
 import {
@@ -32,6 +33,7 @@ import {
   attackerArcContextFromUnitState,
   resolveAttackerSummaryArc,
 } from '@/utils/gameplay/weaponMountFiringArc';
+import { itemAt } from '@/utils/indexed';
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
 
@@ -324,6 +326,7 @@ function declareAttackGroup(
         }))
       : usableWeaponAttacks,
   );
+  const firstShot = itemAt(declaredWeapons, 0);
   let session = declareAttack(
     input.session,
     input.attackerId,
@@ -336,7 +339,7 @@ function declareAttackGroup(
     targetPartialCover,
     directLos?.hasLOS
       ? directLos.interveningTerrainEffects
-      : input.grid
+      : input.grid && !isMortar(firstShot.weaponId, firstShot.weaponName)
         ? indirectInterveningTerrainEffects({
             targetId: input.targetId,
             session: input.session,

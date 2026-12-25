@@ -216,6 +216,7 @@ export function noLineOfSightInvalidSession({
     indirectAllowed:
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
+    basis: indirectFireResolution?.basis,
     usableWeaponAttacks,
     weaponModesByWeaponId: input.weaponModesByWeaponId,
     losDetails,

@@ -113,6 +113,7 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
   isRepresentedVehicleAttacker,
 } from './hullDownRestrictions';
+import { directMortarModifiers } from './indirectFire';
 import { resolveRepresentedIndirectFire } from './indirectFireResolution';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { mmlAmmunition } from './mmlRounds';
@@ -685,12 +686,22 @@ export function previewHexAttack(
         optionalRules: session.config.optionalRules,
       },
     );
+    const added = [
+      ...pods,
+      ...directMortarModifiers(
+        { id: weapon.weaponId, name: weapon.weaponName },
+        lob !== undefined,
+      ),
+    ];
     const aim = {
       rules: session.currentState.rangedRules,
-      attacker: pods.length
+      attacker: added.length
         ? {
             ...base,
-            damageModifiers: combineAttackModifiers(base.damageModifiers, pods),
+            damageModifiers: combineAttackModifiers(
+              base.damageModifiers,
+              added,
+            ),
           }
         : base,
       range: distance,

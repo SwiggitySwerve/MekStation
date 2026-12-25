@@ -13,7 +13,10 @@ import type { D6Roller } from './diceTypes';
 
 import { resolveSquadWeaponHits } from './battlearmor/squadFire';
 import { getSurvivingTroopers } from './battlearmor/state';
-import { machineGunArraySize } from './clusterWeapons/missileRack';
+import {
+  machineGunArraySize,
+  mechMortarShells,
+} from './clusterWeapons/missileRack';
 import { impDisabledTroopers } from './damage/improvedMagneticPulse';
 import { damageAtRange } from './damage/rangeDamage';
 import { sameHexFire } from './infantry/closeCombat';
@@ -181,7 +184,8 @@ function pointsOnPlatoon(
     mode: clusterRound ? 'cluster' : shotsFired > 1 ? 'double' : undefined,
   });
   const points = platoonDamagePoints({
-    damage,
+    // A mortar counts its shells, not their damage (MekMortarHandler.java:121-128).
+    damage: mechMortarShells(weapon.id, weapon.name) ? damage / 2 : damage,
     damageClass,
     mechanized,
     attackerIsConventionalInfantry: false,
