@@ -51,20 +51,22 @@ function aggregateCosts(reports: DayReport[]): DailyCostBreakdown {
   };
 }
 
+/**
+ * One entry per person over several days: every injury healed, and whether the
+ * latest of their events put them back on duty.
+ */
 function collectHealedPersonnel(reports: DayReport[]): HealedPersonEvent[] {
-  const seen = new Set<string>();
-  const result: HealedPersonEvent[] = [];
+  const people = new Map<string, HealedPersonEvent>();
 
-  for (const report of reports) {
-    for (const evt of report.healedPersonnel) {
-      if (!seen.has(evt.personId)) {
-        seen.add(evt.personId);
-        result.push(evt);
-      }
-    }
+  for (const evt of reports.flatMap((report) => report.healedPersonnel)) {
+    const earlier = people.get(evt.personId)?.healedInjuries ?? [];
+    people.set(evt.personId, {
+      ...evt,
+      healedInjuries: [...earlier, ...evt.healedInjuries],
+    });
   }
 
-  return result;
+  return Array.from(people.values());
 }
 
 function collectExpiredContracts(reports: DayReport[]): ExpiredContractEvent[] {
