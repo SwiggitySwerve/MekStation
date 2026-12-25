@@ -109,8 +109,7 @@ function appendAttackerFollowThrough(
 }
 
 /**
- * Per `implement-physical-attack-phase` Resolved Q1 (charge miss): on
- * miss, the attacker is displaced to one of the two side hexes 60° off
+ * Charge miss: the attacker is displaced to one of the two side hexes 60° off
  * the charge direction (`(facing + 1) % 6` or `(facing + 5) % 6`) from
  * the attacker's pre-charge source position. The higher-elevation hex
  * is preferred; on tie, the seeded RNG picks. If neither side hex is
@@ -161,8 +160,7 @@ export function computeMissedChargeDisplacement(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 8.3 + Resolved Q3:
- * compute the push destination — one hex in the attacker's facing
+ * Compute the push destination — one hex in the attacker's facing
  * direction from the target's current position. Returns the destination
  * coordinate (which may be off-map; caller validates via
  * `isValidDisplacement`).

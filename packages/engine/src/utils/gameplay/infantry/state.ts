@@ -12,9 +12,7 @@ import type { InfantryArmorKit } from '../../../types/unit/PersonnelInterfaces';
 
 import { SquadMotionType } from '../../../types/unit/BaseUnitInterfaces';
 
-// ============================================================================
 // Morale enum
-// ============================================================================
 
 /**
  * Morale status tracked across the battle. `normal` is the default; `shaken`
@@ -28,9 +26,7 @@ export enum InfantryMorale {
   ROUTED = 'routed',
 }
 
-// ============================================================================
 // Combat state
-// ============================================================================
 
 /**
  * Infantry platoon combat state.
@@ -119,9 +115,7 @@ const SPECIAL_MOTION: Partial<
   [SquadMotionType.VTOL]: 'vtol',
 };
 
-// ============================================================================
 // State construction
-// ============================================================================
 
 /**
  * Parameters for building a fresh combat state.
@@ -211,9 +205,7 @@ export function createInfantryCombatStateFromUnit(
   };
 }
 
-// ============================================================================
 // Derived helpers
-// ============================================================================
 
 /**
  * The 25% morale threshold — when `survivingTroopers` drops below this value

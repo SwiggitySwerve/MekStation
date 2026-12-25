@@ -1,45 +1,40 @@
 /**
- * Scenario Pack Id Stamping — the graph-aware remap machinery (design D4
- * + D11).
+ * Scenario Pack Id Stamping — the graph-aware remap machinery.
  *
  * Two halves, sharing one mechanism:
  *
  * - **Load side** (`stampPackIds`): per test-worker load, rewrites a
  *   pack's row-external id (campaign id / match id) to a fresh
  *   `${packId}-w${workerIndex}-${uuid}` template so parallel workers
- *   never share a persisted row (design D4, template deviation from the
+ *   never share a persisted row (template deviation from the
  *   `${workerIndex}-${Date.now()}` e2e convention — a uuid never
  *   collides inside one millisecond).
  * - **Mint side** (`canonicalizePackPayload`): at mint time, rewrites the
  *   captured wall-clock production id graph to deterministic,
  *   pack-scoped template ids (`pack:<packId>:<role>[:<NN>]`) and strips
  *   the two verified cross-store references
- *   (`SerializedCampaignRosterMissionRecord.encounterId`/`gameSessionId`,
- *   design D11.2) so payloads become true id-templates: two mints of the
- *   same deterministic state carry identical id graphs.
+ *   (`SerializedCampaignRosterMissionRecord.encounterId`/`gameSessionId`)
+ *   so payloads become true id-templates: two mints of the same
+ *   deterministic state carry identical id graphs.
  *
  * Both halves apply an enumerated, per-field remap and then run the
- * **zero-residue scan** (design D4.3) over the ENTIRE resulting
- * payload — a mechanical backstop that fails loud, naming the JSON
- * path, when a remapped-from id survives anywhere the enumeration
- * doesn't (yet) know about, rather than silently widening the
- * enumeration or pretending it is complete forever.
+ * **zero-residue scan** over the ENTIRE resulting payload — a mechanical
+ * backstop that fails loud, naming the JSON path, when a remapped-from id
+ * survives anywhere the enumeration doesn't (yet) know about, rather than
+ * silently widening the enumeration or pretending it is complete forever.
  *
- * Remap-family scope (deliberately bounded — design D4.1's
- * "self-contained graph" escape hatch): only the **row-external** id
- * (campaign id / match id) and the roster-projection mission ids (which
- * D11's own worked example canonicalizes: `pack:…:mission:01`) are
- * tracked. Force ids, unit ids, and body-level mission ids never leave
- * a single campaign row and never collide across rows, so they MAY keep
- * their minted values (design D4.1) — this implementation exercises
- * that allowance rather than remapping them.
+ * Remap-family scope (deliberately bounded, the graph being
+ * self-contained): only the **row-external** id (campaign id / match id)
+ * and the roster-projection mission ids (canonicalized like
+ * `pack:…:mission:01`) are tracked. Force ids, unit ids, and body-level
+ * mission ids never leave a single campaign row and never collide across
+ * rows, so they MAY keep their minted values — this implementation
+ * exercises that allowance rather than remapping them.
  */
 
 import type { CampaignPackPayload, EncounterPackPayload } from './packSchemas';
 
-// =============================================================================
 // Shared types
-// =============================================================================
 
 export interface StampOptions {
   readonly packId: string;
@@ -69,11 +64,11 @@ export interface EncounterPackResult {
 }
 
 /**
- * Thrown by the zero-residue scan (design D4.3) when a remapped-from id
- * survives anywhere in the stamped/canonicalized payload outside the
- * locations the targeted remap touched. Naming the exact path is the
- * point — this is the mechanical backstop for R3's "half-stamped id
- * graph" risk, not a soft warning.
+ * Thrown by the zero-residue scan when a remapped-from id survives
+ * anywhere in the stamped/canonicalized payload outside the locations the
+ * targeted remap touched. Naming the exact path is the point — this is
+ * the mechanical backstop against a half-stamped id graph, not a soft
+ * warning.
  */
 export class PackIdResidueError extends Error {
   constructor(
@@ -88,9 +83,7 @@ export class PackIdResidueError extends Error {
   }
 }
 
-// =============================================================================
 // Shared helpers
-// =============================================================================
 
 /**
  * Deep-clones a JSON-safe payload. Pack payloads are, by contract,
@@ -107,10 +100,9 @@ function cloneJsonPayload<T>(payload: T): T {
 
 /**
  * Mints a fresh, collision-resistant id segment. Prefers
- * `crypto.randomUUID()` (design D4's chosen template component — it
- * cannot collide inside one millisecond the way the legacy
- * `${workerIndex}-${Date.now()}` e2e convention can); falls back to a
- * timestamp + random-base36 pair when unavailable (mirrors
+ * `crypto.randomUUID()` (it cannot collide inside one millisecond the way
+ * the legacy `${workerIndex}-${Date.now()}` e2e convention can); falls
+ * back to a timestamp + random-base36 pair when unavailable (mirrors
  * `packages/play/src/lib/campaign/persistence/deviceId.ts`'s `mintUuid` — jsdom does
  * not reliably expose `crypto.randomUUID`).
  */
@@ -171,8 +163,8 @@ function findFirstResiduePath(
 }
 
 /**
- * The zero-residue guarantee (design D4.3): after a targeted remap is
- * applied, the serialized payload SHALL contain zero occurrences of any
+ * The zero-residue guarantee: after a targeted remap is applied, the
+ * serialized payload SHALL contain zero occurrences of any
  * id the remap table maps from. Throws `PackIdResidueError` naming the
  * offending path on the first hit.
  */
@@ -208,10 +200,6 @@ function readAtDottedPath(root: unknown, path: string): unknown {
   return current;
 }
 
-// =============================================================================
-// Type guards
-// =============================================================================
-
 function isCampaignPackPayload(
   payload: CampaignPackPayload | EncounterPackPayload,
 ): payload is CampaignPackPayload {
@@ -235,13 +223,11 @@ function isEncounterPackPayload(
   );
 }
 
-// =============================================================================
 // Load-side stamping (`stampPackIds`)
-// =============================================================================
 
 /**
  * Stamps fresh, parallel-safe ids into a pack payload before any PUT or
- * IndexedDB seed (design D4). Reads the CURRENT id value(s) present at
+ * IndexedDB seed. Reads the CURRENT id value(s) present at
  * the known remap-family locations — this makes stamping compose
  * cleanly on top of `canonicalizePackPayload`'s output (whatever the
  * canonical template id is becomes the "from" value, same as a raw
@@ -272,7 +258,7 @@ export function stampPackIds(
 }
 
 /**
- * Every value in the campaignId family (design D4.1: envelope.campaignId,
+ * Every value in the campaignId family (envelope.campaignId,
  * body.id, rosterProjection.campaignId, every rosterProjection mission
  * record's campaignId). Even if a malformed input carries divergent values
  * across these locations, every one of them is a remap-from candidate.
@@ -290,7 +276,7 @@ function campaignIdsIn(payload: CampaignPackPayload): Set<string> {
 }
 
 /**
- * A clone of `payload` whose matchId family (design D4.2: the top-level
+ * A clone of `payload` whose matchId family (the top-level
  * matchId, which is the row key, plus every event's `gameId`) is
  * `newMatchId`, after the zero-residue scan. Session-scoped deployed unit ids
  * (`${side}-${slot}-${unitRef}` composites, living inside
@@ -367,13 +353,11 @@ function stampEncounterPackIds(
   );
 }
 
-// =============================================================================
-// Mint-side canonicalization (`canonicalizePackPayload`, design D11)
-// =============================================================================
+// Mint-side canonicalization (`canonicalizePackPayload`)
 
 /**
  * Canonicalizes a captured pack payload's id graph to deterministic,
- * pack-scoped template ids (design D11) and strips the cross-store
+ * pack-scoped template ids and strips the cross-store
  * references that do not travel with a campaign pack. Uses the SAME
  * remap-and-zero-residue-scan mechanism as `stampPackIds` so the two
  * halves compose: `stampPackIds` run on this function's output remaps
@@ -381,9 +365,8 @@ function stampEncounterPackIds(
  *
  * Pure and deterministic — no `crypto.randomUUID()`, no `Date.now()`:
  * two calls against the same captured payload for the same `packId`
- * produce byte-identical output (design D11's "true id-templates"
- * property, and the recapture job's invariant-level id-graph
- * comparison, design D7).
+ * produce byte-identical output (true id-templates, as the recapture
+ * job's invariant-level id-graph comparison needs).
  */
 export function canonicalizePackPayload(
   payload: CampaignPackPayload,
@@ -410,9 +393,9 @@ export function canonicalizePackPayload(
 
 /**
  * Strips the matchId-shaped fields that live on otherwise
- * campaign-internal state (design D11.2's expanded strip inventory, task
- * 1.2): `unitCombatStates[unitId].lastCombatOutcomeId` (nulled — the
- * interface's own "untouched" sentinel, `UnitCombatState.ts`),
+ * campaign-internal state: `unitCombatStates[unitId].lastCombatOutcomeId`
+ * (nulled — the interface's own "untouched" sentinel,
+ * `UnitCombatState.ts`),
  * `repairQueue[].matchId` (nulled — `RepairTicket.ts` already types it
  * `string | null` for a manual/maintenance ticket, so nulling matches a
  * legal production shape rather than inventing one), and
@@ -422,8 +405,8 @@ export function canonicalizePackPayload(
  * never resolve for a pack-loaded campaign). Every field is optional on
  * its interface, so absence/nulling is the legal pre-link shape — no
  * schema violence, mirroring the existing `encounterId`/`gameSessionId`
- * strip above. A no-op for flow-checkpoint packs (groups 3/4), which
- * never populate any of these three fields.
+ * strip above. A no-op for flow-checkpoint packs, which never populate
+ * any of these three fields.
  */
 function stripDanglingMatchReferences(clone: CampaignPackPayload): void {
   const body = clone.body as
@@ -486,12 +469,10 @@ function canonicalizeCampaignPackPayload(
     clonedRosterProjection.campaignId = canonicalCampaignId;
 
     // Mission ids canonicalize to role-ordinal template ids in
-    // missionNumber order (design D11's own worked example:
-    // `pack:…:mission:01`). This is the one campaign-internal id family
-    // D11 explicitly canonicalizes — mission ids never leave a single
-    // campaign row, but D11's worked example still names them, so the
-    // mint pass makes two mints of the same state carry identical
-    // mission-id graphs too, not just the campaign id.
+    // missionNumber order (`pack:…:mission:01`). Mission ids never leave
+    // a single campaign row, but canonicalizing them makes two mints of
+    // the same state carry identical mission-id graphs too, not just the
+    // campaign id.
     const missionIdMap = new Map<string, string>();
     const orderedMissions = [...(clonedRosterProjection.missions ?? [])].sort(
       (a, b) => a.missionNumber - b.missionNumber,
@@ -508,7 +489,7 @@ function canonicalizeCampaignPackPayload(
         mission.id = canonicalMissionId;
       }
       mission.campaignId = canonicalCampaignId;
-      // Cross-store reference stripping (design D11.2): these fields
+      // Cross-store reference stripping: these fields
       // reference rows in the encounter store / match-log IndexedDB
       // that do NOT travel with a campaign pack — remapping cannot fix
       // them (the referenced rows don't exist in the loading browser),

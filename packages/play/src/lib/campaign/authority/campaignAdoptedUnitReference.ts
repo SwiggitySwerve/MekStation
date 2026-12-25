@@ -1,5 +1,5 @@
 /**
- * Canonical adoption of a roster unit reference (umbrella task 10.2).
+ * Canonical adoption of a roster unit reference.
  *
  * A campaign's roster projection carries only display identity plus the
  * catalog reference (`unitRef` / `unitSource` / `sourceVersion`, the
@@ -55,7 +55,7 @@ import {
 } from '@/services/units/customCombatRevision';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
-/** The two tactical seats a co-op campaign admits (design D2). */
+/** The two tactical seats a co-op campaign admits. */
 export type TacticalPlayerSlot = 1 | 2;
 
 /**

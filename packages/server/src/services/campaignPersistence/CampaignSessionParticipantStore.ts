@@ -1,5 +1,5 @@
 /**
- * Durable campaign-session membership store (umbrella task 6.1).
+ * Durable campaign-session membership store.
  *
  * The socket layer decides admission per connection today. This is the
  * record that outlives the connection, so membership survives a restart
@@ -301,9 +301,8 @@ export function revokeCampaignSessionParticipant(input: {
  * A missing row and an active row are both "not revoked". The
  * campaign socket needs that distinction: activeCampaignSessionMembership
  * reports a revoked member as absent, so a newcomer and a revoked
- * member look identical through that lens. This query used to live
- * inline in campaignSessionMembershipPort; it lives here so that port
- * stops opening SQLite itself.
+ * member look identical through that lens. This query lives
+ * here so that campaignSessionMembershipPort does not open SQLite itself.
  */
 export function isRevokedCampaignSessionParticipant(
   campaignId: string,

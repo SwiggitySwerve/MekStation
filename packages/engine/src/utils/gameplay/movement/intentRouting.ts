@@ -1,12 +1,12 @@
 /**
  * Waypoint routing engine for the Movement Intent Composer (change
- * `tactical-movement-intent-composer`, design D2).
+ * `tactical-movement-intent-composer`).
  *
  * This is the pure engine surface phase 3's map interaction sits on top of.
  * It routes and prices one leg by delegating to EXISTING `movement-system`
  * code paths — there is NO UI-local movement math here:
  *
- *  - D2 (task 2.1 / 2.2): route the cheapest legal leg between two consecutive
+ *  - D2: route the cheapest legal leg between two consecutive
  *    Locomotion Path anchors using entry-only A* (`findPath`) plus the
  *    authoritative turn-aware ground search (`TurnAwareGroundSearch` /
  *    `findCheaperTurnAwareGroundPath`, MegaMek `48fcb2f64`
@@ -74,9 +74,7 @@ export {
   type ISingleStepForwardLateralEnvelopeParams,
 };
 
-// ---------------------------------------------------------------------------
-// Leg routing (D2, tasks 2.1 / 2.2)
-// ---------------------------------------------------------------------------
+// Leg routing
 
 /**
  * A single Locomotion Path anchor: the hex the leg starts from and the unit's
@@ -408,12 +406,10 @@ function movementCostContextKey(context: IMovementCostContext): string {
   ]);
 }
 
-// ---------------------------------------------------------------------------
-// Memoized leg routing (D2 risk mitigation, task 2.1)
-// ---------------------------------------------------------------------------
+// Memoized leg routing
 
 /**
- * Build the memo key for a leg route. Per design D2 the memo is keyed on
+ * Build the memo key for a leg route. The memo is keyed on
  * (unitId, mode, remainingMp, terrain revision); the leg endpoints, movement
  * mode, resolved movement cost context, jump clearance budget, `startsMove`,
  * and turn options are folded in so distinct routing contexts never collide.

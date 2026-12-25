@@ -9,7 +9,7 @@
  * from the raw constructor arguments + campaign linkage.
  *
  * Both functions are pure with respect to their inputs. Behaviour is
- * preserved exactly — the Phase 1 tonnage stand-in (65t) and the
+ * preserved exactly — the 65t tonnage stand-in and the
  * `victoryConditions: ['elimination']` default are unchanged.
  */
 
@@ -397,11 +397,11 @@ function mergeVehicleCriticalAvailability(
 
 /**
  * Assemble the `IGameConfig` from the raw constructor arguments and the
- * campaign linkage. The Wave 5 round-trip identifiers are stamped onto
+ * campaign linkage. The round-trip identifiers are stamped onto
  * the config so any later consumer of `IGameSession` (review UI,
  * persistence layer) can read them without keeping a parallel map.
  *
- * Per `add-sp-combat-determinism` design D3: `seed` is stamped verbatim
+ * `seed` is stamped verbatim
  * (undefined when the constructor's trailing arg was omitted) so
  * recovery can later read `config.seed` to re-seed deterministically.
  */

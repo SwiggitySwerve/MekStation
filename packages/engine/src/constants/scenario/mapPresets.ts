@@ -10,9 +10,7 @@
 
 import { BiomeType, type IMapPreset } from '../../types/scenario';
 
-// =============================================================================
 // Plains Biome Presets
-// =============================================================================
 
 /**
  * Open plains - minimal terrain.
@@ -47,9 +45,7 @@ const ROLLING_HILLS: IMapPreset = {
   temperatureRange: { min: 10, max: 25 },
 };
 
-// =============================================================================
 // Forest Biome Presets
-// =============================================================================
 
 /**
  * Light forest - scattered woods.
@@ -86,9 +82,7 @@ export const DENSE_FOREST: IMapPreset = {
   temperatureRange: { min: 5, max: 20 },
 };
 
-// =============================================================================
 // Urban Biome Presets
-// =============================================================================
 
 /**
  * Small town - scattered buildings.
@@ -141,9 +135,7 @@ const MEGACITY: IMapPreset = {
   temperatureRange: { min: 15, max: 35 },
 };
 
-// =============================================================================
 // Desert Biome Presets
-// =============================================================================
 
 /**
  * Open desert - flat, minimal terrain.
@@ -177,9 +169,7 @@ export const DESERT_CANYON: IMapPreset = {
   temperatureRange: { min: 25, max: 45 },
 };
 
-// =============================================================================
 // Badlands Biome Presets
-// =============================================================================
 
 /**
  * Rocky badlands - rough terrain.
@@ -213,9 +203,7 @@ const VOLCANIC_WASTELAND: IMapPreset = {
   temperatureRange: { min: 35, max: 60 },
 };
 
-// =============================================================================
 // Arctic Biome Presets
-// =============================================================================
 
 /**
  * Frozen tundra - open ice fields.
@@ -251,9 +239,7 @@ const GLACIER_FIELD: IMapPreset = {
   temperatureRange: { min: -50, max: -20 },
 };
 
-// =============================================================================
 // Swamp Biome Presets
-// =============================================================================
 
 /**
  * Marshland - water and woods.
@@ -272,9 +258,7 @@ export const MARSHLAND: IMapPreset = {
   temperatureRange: { min: 15, max: 30 },
 };
 
-// =============================================================================
 // Jungle Biome Presets
-// =============================================================================
 
 /**
  * Tropical jungle - dense vegetation.
@@ -294,9 +278,7 @@ const TROPICAL_JUNGLE: IMapPreset = {
   temperatureRange: { min: 25, max: 40 },
 };
 
-// =============================================================================
 // Mountain Biome Presets
-// =============================================================================
 
 /**
  * Mountain pass - restricted terrain.
@@ -332,10 +314,6 @@ const ALPINE_VALLEY: IMapPreset = {
   elevationVariance: 0.6,
   temperatureRange: { min: -5, max: 20 },
 };
-
-// =============================================================================
-// Exports
-// =============================================================================
 
 /**
  * All available map presets.

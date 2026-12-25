@@ -8,9 +8,6 @@
  * pure, dependency-light, importing nothing from the rendering layer. The
  * rendering module re-exports from here so existing rendering call sites are
  * unchanged.
- *
- * Per `add-ai-terrain-aware-movement` design D1 — Extract `getTerrainMovementCost`
- * into a shared sim utility.
  */
 
 import type { IHex, IHexTerrain, MovementTravelMode } from '@/types/gameplay';
@@ -38,10 +35,9 @@ function getPrimaryTerrainFeatureFromFeatures(
 /**
  * Get the primary terrain feature (highest layer order) for a hex.
  *
- * Moved verbatim from `renderHelpers.ts` per design D1 — when a hex carries
- * multiple stacked features (e.g. woods over rough), the one drawn on top
- * (highest `TERRAIN_LAYER_ORDER`) is treated as the primary feature for
- * cost / cover purposes. Returns `null` for an empty or absent hex.
+ * When a hex carries multiple stacked features (e.g. woods over rough), the one
+ * drawn on top (highest `TERRAIN_LAYER_ORDER`) is treated as the primary
+ * feature for cost / cover purposes. Returns `null` for an empty or absent hex.
  */
 export function getPrimaryTerrainFeature(
   terrain: IHexTerrain | undefined,
@@ -104,11 +100,11 @@ export function getTerrainFeatureMovementCostModifier(
 /**
  * Movement-point cost to enter a hex given its terrain features.
  *
- * Moved verbatim from `renderHelpers.ts` per design D1. Open ground (no
- * features) costs `1`; the primary terrain feature adds its level-aware walk
- * modifier on top of the base `1` (e.g. heavy woods adds `2`, total `3`).
- * Used as the edge weight for the AI terrain-cost pathfinder — a documented
- * primary-feature simplification of the rules engine's full per-feature sum.
+ * Open ground (no features) costs `1`; the primary terrain feature adds its
+ * level-aware walk modifier on top of the base `1` (e.g. heavy woods adds `2`,
+ * total `3`). Used as the edge weight for the AI terrain-cost pathfinder — a
+ * documented primary-feature simplification of the rules engine's full
+ * per-feature sum.
  */
 export function getTerrainMovementCost(
   terrain: IHexTerrain | undefined,

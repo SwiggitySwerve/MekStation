@@ -1,6 +1,5 @@
 /**
- * Campaign and GM lifecycle postures in the shared vocabulary
- * (umbrella 19.1 / 19.2).
+ * Campaign and GM lifecycle postures in the shared vocabulary.
  *
  * The campaign guest surface already had a sync posture, in its own
  * private vocabulary (`resyncing` / `retrying` / `catching-up`). The GM
@@ -14,7 +13,7 @@
  * wire when a progression commit is attempted while a retained
  * participant is behind the log head; `PROJECTION_REBUILDING` from the
  * command-admission gate while a correction lease rebuilds; and the
- * staleness family from the expected-head guard and task 8.4's typed
+ * staleness family from the expected-head guard and the typed
  * conflict. `PROJECTION_REWOUND` is emitted by nothing and is the one
  * that stays reserved - declared and routed so the day something emits it
  * is a server change rather than new UI, and guarded so nothing live can
@@ -35,7 +34,7 @@
  * verbatim through `serverAction`, rendered beside the control - never as
  * the control's label, because no client here can carry either
  * instruction out: the only handler any of these controls has clears a
- * local hint so the server answers again (finding #93). Paraphrasing the
+ * local hint so the server answers again. Paraphrasing the
  * server would eventually paraphrase it wrongly; labelling a button with
  * it promises a movement the press cannot perform. Both are avoided by
  * keeping the two sentences apart.
@@ -133,7 +132,7 @@ export interface IGmRecoveryAction {
    * server answers again - it resyncs nothing and rebases nothing. The
    * server's own action strings are `resync-to-active-head` and
    * `rebase-onto-active-head`, so putting one on the button would have it
-   * promise a movement the press cannot perform (finding #93). The
+   * promise a movement the press cannot perform. The
    * instruction is still worth showing - it is the only real recovery
    * anyone has named - so it is carried here and rendered as information
    * beside the control rather than as the control's promise.
@@ -277,7 +276,7 @@ const REFUSAL_MESSAGES: Readonly<Record<CampaignLifecycleRefusalCode, string>> =
  *     reasoning that it was the human rendering of the server's own
  *     `resync-to-active-head`. It was not: it was a promise about a
  *     movement the button does not perform, and the description repeated
- *     it (finding #93). What distinguishes the refusals lives in
+ *     it. What distinguishes the refusals lives in
  *     `REFUSAL_MESSAGES` and in the descriptions below, where a sentence
  *     can explain a situation without claiming to change it.
  *   - rebuilding -> `Wait for rebuild`, and NOT actionable. The head a
@@ -298,7 +297,7 @@ const REFUSAL_MESSAGES: Readonly<Record<CampaignLifecycleRefusalCode, string>> =
  * Every actionable recovery on both surfaces is wired to `onClearRefusal`,
  * which clears a local hint so the SERVER answers again. One handler, one
  * label: naming them differently would be describing one action three ways,
- * and two of those descriptions would be wrong (finding #93).
+ * and two of those descriptions would be wrong.
  */
 const CLEAR_HINT_LABEL = 'Check again';
 

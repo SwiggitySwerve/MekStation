@@ -4,7 +4,7 @@
  * Resolves a terrain `(type, level)` pair to a visual key identifying the
  * art asset.
  *
- * Design note (D1): the `TerrainType` enum has single `Building` and
+ * Design note: the `TerrainType` enum has single `Building` and
  * `Water` entries with a numeric `level` field; we derive density-based
  * visual keys from (type, level) so we don't have to widen the enum.
  * Building level 1 -> light, 2 -> medium, 3 -> heavy, 4+ -> hardened.
@@ -88,9 +88,9 @@ const SIMPLE_TERRAIN_VISUAL_KEYS: Readonly<
 /**
  * Resolve a terrain feature's visual key from `(type, level)`.
  *
- * Returns `null` for terrain types this change does not ship art for
- * (sand, mud, snow, ice, swamp, road, bridge, fire, smoke). Callers
- * should fall back to the Phase 1 MVP flat color for those types.
+ * Returns `null` for terrain types with no art (sand, mud, snow, ice,
+ * swamp, road, bridge, fire, smoke). Callers should fall back to the flat
+ * color for those types.
  */
 export function visualKeyFor(
   type: TerrainType,

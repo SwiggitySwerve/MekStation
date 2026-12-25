@@ -12,9 +12,7 @@ import { itemAt } from '@/utils/indexed';
 
 import { hexDistance } from './hexMath';
 
-// =============================================================================
 // Range Bracket Determination
-// =============================================================================
 
 /**
  * Determine the range bracket for a given distance.
@@ -39,9 +37,7 @@ export function getRangeModifier(bracket: RangeBracket): number {
   return RANGE_BRACKET_DEFINITIONS[bracket].modifier;
 }
 
-// =============================================================================
 // Weapon Range Checking
-// =============================================================================
 
 /**
  * Weapon range profile.
@@ -192,9 +188,7 @@ export function strictestApplicableMinimumRange(
   }, 0);
 }
 
-// =============================================================================
 // Range Helpers
-// =============================================================================
 
 /**
  * Check if two positions are adjacent (distance 1).

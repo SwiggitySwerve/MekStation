@@ -21,9 +21,7 @@ import {
   type InfantryEvent,
 } from './events';
 
-// ============================================================================
 // Input / result types
-// ============================================================================
 
 type FieldGunRangeBand = 'short' | 'medium' | 'long';
 
@@ -72,9 +70,7 @@ type IFieldGunFireResult =
       readonly events: readonly InfantryEvent[];
     };
 
-// ============================================================================
 // Predicate: can the field gun fire right now?
-// ============================================================================
 
 /**
  * Return the reason the field gun may NOT fire this turn, or `null` if it can.
@@ -93,9 +89,7 @@ export function fieldGunCannotFireReason(
   return null;
 }
 
-// ============================================================================
 // Resolver
-// ============================================================================
 
 /**
  * Attempt to fire the field gun. Returns a discriminated result: `fired: true`

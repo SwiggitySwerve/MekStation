@@ -1,6 +1,5 @@
 /**
- * A match's events, read as a branch segment
- * (add-authoritative-history-branches; umbrella 13.5).
+ * A match's events, read as a branch segment.
  *
  * FINDING #48: combat is journal-authority-CAPABLE - the baseline,
  * branches, correction leases and the command admission all key on

@@ -43,18 +43,17 @@ let registered = false;
  *
  * The pipeline executes processors sorted by `phase` (ascending), so
  * registration order here is purely cosmetic — the canonical execution
- * order is determined by each processor's `phase` value. The Wave 5
+ * order is determined by each processor's `phase` value. The
  * rule "Day Advancement Applies Pending Outcomes" requires:
  *
  *   1. postBattleProcessor       (phase = MISSIONS - 50 = 350)
  *   2. salvageProcessor          (phase = MISSIONS - 25 = 375)
- *   3. repairQueueBuilderProcessor (phase = MISSIONS - 10 = 390) [Wave 5]
+ *   3. repairQueueBuilderProcessor (phase = MISSIONS - 10 = 390)
  *   4. contractProcessor         (phase = MISSIONS = 400)
  *      contractMoraleProcessor   (phase = MISSIONS + 10 = 410, monthly)
  *      contractEventsProcessor   (phase = MISSIONS + 20 = 420, monthly)
  *   5. healingProcessor          (phase = PERSONNEL = 100, runs earlier
- *      because it doesn't depend on combat outcomes — pre-Wave-5 order
- *      preserved)
+ *      because it doesn't depend on combat outcomes)
  *   6. dailyCostsProcessor       (phase = FINANCES = 700)
  *   7. randomEventsProcessor / market processors (phase = EVENTS = 800)
  *
@@ -104,7 +103,7 @@ export function builtinProcessors(
     // Orders for stores are placed before the day's orders are looked for.
     restockProcessor,
     createAcquisitionProcessor(stores),
-    // Per `add-campaign-refit-and-prestige` design D5/D9: the refit
+    // The refit
     // processor runs in DayPhase.UNITS (alongside maintenance/repair work);
     // the morale processor runs in DayPhase.EVENTS, after the battle-effects
     // block and daily costs so the day's victory/defeat/pay/desertion
@@ -120,7 +119,7 @@ export function builtinProcessors(
     unitMarketProcessor,
     personnelMarketProcessor,
     createContractMarketProcessor(stores),
-    // Per `add-campaign-combat-loop`: scenario generation (phase EVENTS)
+    // Scenario generation (phase EVENTS)
     // emits `scenario_generated`; the bridge (phase EVENTS + 10) consumes
     // those events into launchable encounters. Both are registered here
     // so the campaign combat loop is wired by default. The inventory

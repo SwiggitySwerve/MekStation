@@ -40,7 +40,7 @@ import {
  * Each active loan repays `min(dailyRepayment, remainingBalance)` — the
  * final day repays only the residual so a loan never overpays. A loan
  * whose balance reaches zero settles to `repaid` and stops contributing
- * to the daily cost (design D4).
+ * to the daily cost.
  *
  * @param loans - the campaign's loan ledger (may be empty/undefined)
  * @returns the repaid C-bill total and the updated loan ledger
@@ -82,7 +82,7 @@ function applyLoanRepayments(loans: readonly ICampaignLoan[] | undefined): {
  *
  * Calculates:
  * - Flat salary, and maintenance, when role-based salaries are disabled
- * - Loan repayment: sum of every active loan's `dailyRepayment` (design D4)
+ * - Loan repayment: sum of every active loan's `dailyRepayment`
  *
  * Role-based salaries and their maintenance are charged by financialProcessor;
  * campaign loans are serviced here regardless of the salary mode.
@@ -107,7 +107,7 @@ export function processDailyCosts(
   let finances = campaign.finances;
 
   // Count billable personnel for salary — from the roster
-  // (canonical source per PR4 of `wire-iperson-hard-cutover`).
+  // (the canonical source).
   // Injury and MIA statuses still draw salary; deaths, departures
   // and bondsmen do not.
   const personnelCount = rosterEntries.filter(isRosterPilotPaid).length;
@@ -158,7 +158,7 @@ export function processDailyCosts(
   }
 
   // Service campaign loans — sum and debit each active loan's daily
-  // repayment, then decrement the loan balances (design D4). Loans are
+  // repayment, then decrement the loan balances. Loans are
   // an additive optional campaign extension; a campaign with no loans
   // produces a zero repayment and an unchanged (empty) ledger.
   const campaignLoans = (campaign as ICampaignWithCommand).loans;

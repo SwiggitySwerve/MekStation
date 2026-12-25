@@ -43,9 +43,7 @@ import {
   rollMotiveDamage,
 } from './motiveDamage';
 
-// =============================================================================
 // Hit Location → Vehicle Location mapping
-// =============================================================================
 
 /**
  * Map a hit-location table result onto the location that carries the armor.
@@ -79,9 +77,7 @@ export function vehicleHitLocationToArmorKey(
   }
 }
 
-// =============================================================================
 // Location Damage Application
-// =============================================================================
 
 /**
  * Apply `damage` to a vehicle location's armor then structure. No transfer to
@@ -174,9 +170,7 @@ export function applyVehicleDamageToLocation(
   };
 }
 
-// =============================================================================
 // Damage Resolution Orchestrator
-// =============================================================================
 
 export interface IVehicleResolveDamageOptions {
   /** Rolls the motive damage this hit causes. */
@@ -299,9 +293,7 @@ export function vehicleResolveDamage(
   };
 }
 
-// =============================================================================
 // State Constructors
-// =============================================================================
 
 /**
  * Create an initial combat state for a ground vehicle.

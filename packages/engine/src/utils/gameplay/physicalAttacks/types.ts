@@ -156,7 +156,7 @@ export function physicalTargetObjectTypeForUnitType(
 }
 
 /**
- * Per `implement-physical-attack-phase` task 2.1: canonical declaration
+ * Canonical declaration
  * shape emitted by players (human UI + bot). `limb` is required for
  * `punch` and `kick` (which arm / leg) and may be supplied for club
  * attacks. Other attack types ignore `limb`.
@@ -170,7 +170,7 @@ export interface IPhysicalAttackDeclaration {
 }
 
 /**
- * Per `implement-physical-attack-phase` task 2.3: `limb` is required
+ * `limb` is required
  * for `punch` and `kick`. We model it as arm-only / leg-only /
  * either to keep the restriction validator narrow.
  */
@@ -185,7 +185,7 @@ export type PhysicalAttackINarcPodSelection = Pick<
   Partial<Pick<IINarcPodState, 'location'>>;
 
 /**
- * Per `implement-physical-attack-phase` task 3.8: enumerated rejection
+ * Enumerated rejection
  * reasons returned by the restriction validator. Upstream consumers
  * (UI, replay) can switch on these without parsing free-form strings.
  */
@@ -334,7 +334,7 @@ export interface IPhysicalToHitResult {
   readonly allowed: boolean;
   readonly restrictionReason?: string;
   /**
-   * Per `implement-physical-attack-phase` task 3.8: typed rejection
+   * Typed rejection
    * reason matching the `IPhysicalAttackRestriction.reasonCode`.
    */
   readonly restrictionReasonCode?: PhysicalAttackInvalidReason;
@@ -389,7 +389,7 @@ export interface IPhysicalAttackRestriction {
   allowed: boolean;
   reason?: string;
   /**
-   * Per `implement-physical-attack-phase` task 3.8: typed rejection
+   * Typed rejection
    * reason. Optional for backward-compat — existing callers read the
    * free-form `reason`; new code should branch on `reasonCode`.
    */

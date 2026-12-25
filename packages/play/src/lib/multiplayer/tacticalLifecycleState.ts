@@ -21,7 +21,7 @@ import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
 import { itemAt } from '@/utils/indexed';
 
 /**
- * Aliased to the shared vocabulary (umbrella 19.1) rather than redeclared.
+ * Aliased to the shared vocabulary rather than redeclared.
  * The campaign and GM surfaces name their postures from the same union, and
  * the compiler is what keeps the three from drifting apart - a name added or
  * renamed here is added or renamed everywhere, which is the whole point of
@@ -31,7 +31,7 @@ import { itemAt } from '@/utils/indexed';
 export type TacticalLifecycleState = Exclude<LifecycleState, 'paused'>;
 
 /**
- * Owned by `add-authoritative-history-branches`; half of it is now LIVE.
+ * Of the two branch projection signals, one is LIVE.
  *
  * `PROJECTION_REBUILDING` is a real server refusal: the match stream
  * refuses an engine-mutating intent while a correction lease rebuilds

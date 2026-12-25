@@ -7,7 +7,7 @@
  * All returned pilots are PilotType.Statblock so they do not touch the
  * persistent store.
  *
- * @design D6 — template-synthesis, no store writes
+ * @design template-synthesis, no store writes
  */
 
 import type { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -22,9 +22,7 @@ import {
 
 import { type IPilotSkillTemplate, resolveBand } from './pilotSkillBands';
 
-// =============================================================================
 // Public Types
-// =============================================================================
 
 /**
  * Options for the random pilot generator.
@@ -56,9 +54,7 @@ export interface IRandomPilotResult {
   readonly pilots: readonly IPilot[];
 }
 
-// =============================================================================
 // Internal Helpers
-// =============================================================================
 
 /**
  * Draw a uniform integer in [min, max] inclusive.
@@ -105,12 +101,10 @@ function synthesizePilot(
   };
 }
 
-// =============================================================================
 // Public Generator
-// =============================================================================
 
 /**
- * Generate a set of IPilot objects (D6).
+ * Generate a set of IPilot objects.
  *
  *   Creates `count` brand-new Statblock pilots with gunnery and piloting
  *   drawn uniformly from the template's ranges. The template may be an

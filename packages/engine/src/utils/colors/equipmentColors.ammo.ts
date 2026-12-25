@@ -10,9 +10,7 @@ import {
   type CategoryColorDefinition,
 } from './equipmentColors.types';
 
-// =============================================================================
 // Ammunition Sub-Types
-// =============================================================================
 
 export type AmmoSubType = 'missile' | 'ballistic' | 'generic';
 

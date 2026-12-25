@@ -14,7 +14,7 @@
  * This runner mirrors that chain step for step, synthesizing a
  * `CampaignMissionSource` one-mission view per bridged scenario and
  * driving `materializeCampaignMissionEncounter` UNCHANGED through the
- * in-process router (design D3). Trade-off recorded (D2): the
+ * in-process router. Trade-off recorded: the
  * materializer stamps its own deterministic OpFor/map/victory config —
  * NOT the bridge's BV-matched `opForConfig` or scenario-derived
  * conditions — so fast-forwarded battles are campaign-linkage-faithful
@@ -127,11 +127,11 @@ export interface IFastForwardCampaignStores {
 
 export interface FastForwardCombatRunnerOptions {
   readonly stores: IFastForwardCampaignStores;
-  /** Defaults to a fresh `createInProcessApiFetch()` (design D3). */
+  /** Defaults to a fresh `createInProcessApiFetch()`. */
   readonly fetchImpl?: FetchImpl;
   readonly catalog?: CanonicalCombatCatalogSnapshot;
   /**
-   * The head this run is entitled to launch from (umbrella 10.3).
+   * The head this run is entitled to launch from.
    *
    * Supplied by the caller rather than read here, and deliberately so:
    * a runner that read the head immediately before each battle would
@@ -519,7 +519,7 @@ export async function runFastForwardBattle(
     handoff.scenarioId,
   );
   // Flags and conditions from the read-back encounter; map and victory stay
-  // default (D2).
+  // default.
   const { mapConfig, optionalRules } = materializedEncounter;
   const engine = createLiveBattleEngine({
     seed,
@@ -552,14 +552,14 @@ export async function runFastForwardBattle(
     `match-${handoff.scenarioId}`,
   );
 
-  // Task 3.3(f): derive + publish through the lib/engine layer (design
-  // D5) — never through `usePreBattleLaunch` (the component layer).
+  // Derive + publish through the lib/engine layer — never through
+  // `usePreBattleLaunch` (the component layer).
   const outcome = deriveCombatOutcome(session, {
     contractId: handoff.contractId,
     scenarioId: handoff.scenarioId,
   });
 
-  // Task 4.1: the standing damage-invariant tripwire (design D6),
+  // The standing damage-invariant tripwire,
   // applied unconditionally to every completed fast-forward battle
   // BEFORE it goes anywhere near the production bus.
   assertSessionInflictedDamage(session, outcome);

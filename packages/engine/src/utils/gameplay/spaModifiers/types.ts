@@ -3,9 +3,7 @@
  * Shared types and interfaces for SPA system.
  */
 
-// =============================================================================
 // Edge Trigger System Types
-// =============================================================================
 
 /**
  * MegaMek-style Edge trigger options. Edge is not a generic critical
