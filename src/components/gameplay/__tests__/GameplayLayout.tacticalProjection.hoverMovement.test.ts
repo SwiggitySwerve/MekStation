@@ -5,16 +5,28 @@
  * `movementModeOptions`) as both a range entry and the hover row; the legacy
  * hover re-derives one mode with its own cost breakdown.
  */
+import { renderHook } from '@testing-library/react';
+
 import type {
   IGameState,
   IHexCoordinate,
+  IHexTerrain,
   IMovementRangeHex,
 } from '@/types/gameplay';
 
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
-import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameSide,
+  MovementType,
+  TerrainType,
+} from '@/types/gameplay';
+import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
 
-import { buildGameplayTacticalProjectionFrame } from '../GameplayLayout.tacticalProjection';
+import {
+  buildGameplayTacticalProjectionFrame,
+  useGameplayTacticalProjection,
+} from '../GameplayLayout.tacticalProjection';
 import {
   movementOptionCostsAttribute,
   movementOptionStatesAttribute,
@@ -139,5 +151,99 @@ describe('GameplayLayout tactical projection hover movement', () => {
     });
     const hovered = projectedMovement(envelope, outside, { q: 4, r: 0 });
     expect(hovered).toEqual(outside);
+  });
+});
+
+describe('useGameplayTacticalProjection against a full rebuild', () => {
+  const woods = (hex: IHexCoordinate, elevation: number): IHexTerrain => ({
+    coordinate: hex,
+    elevation,
+    features: [{ type: TerrainType.HeavyWoods, level: 2 }],
+  });
+  const terrain = [woods(FIRST, 1), woods({ q: 0, r: 2 }, 0)];
+  const changed = [woods(FIRST, 3), woods({ q: 0, r: 3 }, 2)];
+  const envelope = [envelopeRow(FIRST), envelopeRow(SECOND)];
+  const other = [envelopeRow({ q: 0, r: 2 })];
+  const blocked = row({ q: 0, r: 3 }, MovementType.Walk, 9, {
+    reachable: false,
+    blockedReason: 'Too steep',
+  });
+  const steps: readonly {
+    readonly movementRange: readonly IMovementRangeHex[];
+    readonly hoverMovementInfo?: IMovementRangeHex;
+    readonly hexTerrain: readonly IHexTerrain[];
+  }[] = [
+    { movementRange: envelope, hexTerrain: terrain },
+    {
+      movementRange: envelope,
+      hexTerrain: terrain,
+      hoverMovementInfo: envelope[0],
+    },
+    {
+      movementRange: envelope,
+      hexTerrain: terrain,
+      hoverMovementInfo: blocked,
+    },
+    {
+      movementRange: envelope,
+      hexTerrain: terrain,
+      hoverMovementInfo: row({ q: 40, r: 0 }, MovementType.Walk, 1),
+    },
+    { movementRange: other, hexTerrain: terrain, hoverMovementInfo: blocked },
+    { movementRange: other, hexTerrain: changed, hoverMovementInfo: other[0] },
+    { movementRange: [], hexTerrain: changed },
+  ];
+
+  it('gives every hex the facts a rebuild from nothing gives it', () => {
+    const currentState = {
+      phase: GamePhase.Movement,
+      units: {},
+    } as unknown as IGameState;
+    const { result, rerender } = renderHook(
+      (step: (typeof steps)[number]) =>
+        useGameplayTacticalProjection({
+          sessionId: 'hover-movement',
+          mapRadius: 8,
+          currentState,
+          selectedUnitId: 'wolverine',
+          activeTargetId: null,
+          playerSide: GameSide.Player,
+          tokens: [],
+          grid: null,
+          unitWeapons: {},
+          ...step,
+        }),
+      { initialProps: steps[0]! },
+    );
+    for (const step of steps) {
+      rerender(step);
+      const { lookup } = result.current.tacticalProjectionFrame;
+      const key = (hex: IHexCoordinate) => `${hex.q},${hex.r}`;
+      const hovered = step.hoverMovementInfo;
+      const movement = new Map(
+        step.movementRange.map((each) => [key(each.hex), each]),
+      );
+      if (hovered) {
+        const merged = projectedMovement(
+          step.movementRange,
+          hovered,
+          hovered.hex,
+        );
+        if (merged) movement.set(key(hovered.hex), merged);
+      }
+      const rebuilt = buildTacticalMapHexProjectionLookup({
+        hexes: Array.from(lookup.values(), ({ hex }) => hex),
+        terrainLookup: new Map(
+          step.hexTerrain.map((each) => [key(each.coordinate), each]),
+        ),
+        movementRangeLookup: movement,
+        combatRangeLookup: new Map(),
+      });
+      expect(lookup.size).toBe(217);
+      expect(lookup).toEqual(rebuilt);
+      expect(result.current.movementProjectionByHex).toEqual(
+        Object.fromEntries(movement),
+      );
+    }
   });
 });

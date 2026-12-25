@@ -87,15 +87,6 @@ function useUnitSaveState(unitId: string, unitType?: UnitType): UnitSaveState {
   };
 }
 
-/**
- * The one-line save state: the library words first, because they are what
- * Save changes, then "Draft Saved" once the browser copy is written
- * ("Not in Library · Draft Saved"). The long wording is in the tooltip.
- */
-export function unitSaveLine({ first, second }: UnitSaveLines): string {
-  return second ? `${second} · ${DRAFT_SHORT_LABEL.saved}` : first;
-}
-
 function saveStateTitle({ library, draft }: UnitSaveState): string {
   const draftNote = draft === 'saved' ? ` ${DRAFT_LABEL.saved}.` : '';
   return `${librarySaveExplanation(library.state, library.version)}${draftNote} ${SAVE_STATE_EXPLANATION}`;
@@ -111,7 +102,7 @@ function SettledCheck(): React.ReactElement {
   );
 }
 
-/** The save-state words in one of three shapes; a failed draft is red with Retry. */
+/** The save-state words as one line or a panel; a failed draft is red with Retry. */
 function UnitSaveLinesView({
   unitId,
   unitType,
@@ -121,7 +112,7 @@ function UnitSaveLinesView({
   unitId: string;
   unitType?: UnitType;
   state: UnitSaveState;
-  layout: 'stacked' | 'inline' | 'panel';
+  layout: 'inline' | 'panel';
 }): React.ReactElement {
   const pulse = useDraftSavePulse(unitId, unitType);
   if (state.failed)
@@ -136,6 +127,8 @@ function UnitSaveLinesView({
   // Each automatic save lands here instead of in a toast: "Draft Saved" and
   // its check brighten to the OK green for a moment, then settle back. The
   // check stays at rest so the flash never shifts the line.
+  // The one line reads the library words first, because they are what Save
+  // changes, then "Draft Saved" once the browser copy is written.
   if (layout === 'inline')
     return (
       <span
@@ -166,23 +159,15 @@ function UnitSaveLinesView({
         </span>
       </span>
     );
-  // Beside Save, the library words are what Save changes, so they read in
-  // primary text at 13px; a settled draft line above them stays secondary.
-  const panel = layout === 'panel';
   return (
-    <span
-      data-save-lines
-      className={`flex min-w-0 flex-col ${panel ? 'gap-0.5 text-sm' : 'text-[13px] leading-[18px] whitespace-nowrap'}`}
-    >
-      <span
-        className={`inline-flex min-w-0 items-center gap-1 ${panel || !second ? 'text-text-theme-primary' : 'text-text-theme-secondary'} ${panel ? 'font-medium' : ''}`}
-      >
+    <span data-save-lines className="flex min-w-0 flex-col gap-0.5 text-sm">
+      <span className="text-text-theme-primary inline-flex min-w-0 items-center gap-1 font-medium">
         {settled && <SettledCheck />}
         <span className="min-w-0 truncate">{first}</span>
       </span>
       {second && (
         <span
-          className={`min-w-0 truncate ${panel ? 'text-text-theme-secondary' : 'text-text-theme-primary'} ${settled ? 'pl-[18px]' : ''}`}
+          className={`text-text-theme-secondary min-w-0 truncate ${settled ? 'pl-[18px]' : ''}`}
         >
           {second}
         </span>
@@ -218,7 +203,7 @@ export function UnitSaveLabel({
           unitId={unitId}
           unitType={unitType}
           state={state}
-          layout="stacked"
+          layout="inline"
         />
       </span>
     );

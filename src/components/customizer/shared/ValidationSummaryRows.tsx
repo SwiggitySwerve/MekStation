@@ -173,15 +173,7 @@ export function ValidationPanelHeader({
   return (
     <div className="border-border-theme flex min-h-[44px] shrink-0 items-center justify-between gap-[6px] border-b pl-[16px]">
       <h3 id={titleId} className="sr-only">
-        <span
-          title={unitName}
-          className="text-text-theme-muted block truncate text-xs leading-4"
-        >
-          {unitName}
-        </span>{' '}
-        <span className="text-text-theme-primary block text-sm leading-5 font-semibold">
-          Build Status
-        </span>
+        {unitName} Build Status
       </h3>
       {children}
       <IconButton
@@ -250,8 +242,8 @@ export function ValidationSummaryLine({
   );
 }
 /**
- * Label above each severity group in the panel: the group name in its
- * severity color, then the one-line meaning of the group.
+ * Screen-reader heading of each severity group in the panel: the group name,
+ * then the one-line meaning of the group.
  */
 export function ValidationGroupHeading({
   kind,
@@ -261,14 +253,7 @@ export function ValidationGroupHeading({
   const group = BUILD_STATUS_GROUPS.find((entry) => entry.kind === kind)!;
   return (
     <h4 data-severity-group={kind} className="sr-only">
-      <span
-        className={`text-xs font-semibold tracking-wider uppercase ${BUILD_STATUS_KIND_TEXT_CLASS[kind]}`}
-      >
-        {group.title}
-      </span>{' '}
-      <span className="text-text-theme-secondary">
-        {'\u2014'} {group.definition}
-      </span>
+      {group.title} {'\u2014'} {group.definition}
     </h4>
   );
 }

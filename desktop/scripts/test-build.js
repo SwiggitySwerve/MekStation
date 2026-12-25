@@ -13,6 +13,7 @@
 const { execFileSync, execSync } = require('child_process');
 const path = require('path');
 const fs = require('fs');
+const { findExecutable } = require('./smoke-packaged-app');
 
 const PLATFORM =
   process.platform === 'win32'
@@ -39,51 +40,6 @@ const packagedSocketScript = path.join(
   'server',
   'validate-multiplayer-packaged-socket.mjs',
 );
-
-function resolvePackagedRuntime(platform, releaseDir) {
-  const candidates =
-    platform === 'win'
-      ? [path.join(releaseDir, 'win-unpacked', 'MekStation.exe')]
-      : platform === 'mac'
-        ? [
-            path.join(
-              releaseDir,
-              'mac',
-              'MekStation.app',
-              'Contents',
-              'MacOS',
-              'MekStation',
-            ),
-            path.join(
-              releaseDir,
-              'mac-arm64',
-              'MekStation.app',
-              'Contents',
-              'MacOS',
-              'MekStation',
-            ),
-            path.join(
-              releaseDir,
-              'mac-universal',
-              'MekStation.app',
-              'Contents',
-              'MacOS',
-              'MekStation',
-            ),
-          ]
-        : [
-            path.join(releaseDir, 'linux-unpacked', 'mekstation'),
-            path.join(releaseDir, 'linux-unpacked', 'MekStation'),
-          ];
-
-  const runtimePath = candidates.find((candidate) => fs.existsSync(candidate));
-  if (!runtimePath) {
-    throw new Error(
-      `Packaged Electron runtime not found. Checked: ${candidates.join(', ')}`,
-    );
-  }
-  return runtimePath;
-}
 
 function resolvePackagedStandaloneDir(platform, releaseDir) {
   const candidates =
@@ -250,7 +206,7 @@ try {
         },
       );
       console.log('\nRunning packaged multiplayer socket smoke...');
-      const packagedRuntime = resolvePackagedRuntime(PLATFORM, releaseDir);
+      const packagedRuntime = findExecutable(releaseDir);
       const packagedStandaloneDir = resolvePackagedStandaloneDir(
         PLATFORM,
         releaseDir,

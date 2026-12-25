@@ -7,7 +7,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -18,10 +17,9 @@ import {
 } from '@/types/unit/CapitalShipInterfaces';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import type { ITransportBayTypeRule } from './transportBayParsing';
+
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
   DROPSHIP_ARC_ALIASES,
@@ -163,15 +161,6 @@ export class DropShipUnitHandler extends AbstractUnitTypeHandler<IDropShip> {
       unit.motionType,
       unit.rulesLevel,
     );
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<IDropShip> {
-    return createFailureResult([
-      'DropShip deserialization not yet implemented',
-    ]);
   }
 
   /**

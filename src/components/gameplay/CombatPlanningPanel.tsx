@@ -32,7 +32,6 @@ import type { MovementHeatProfile } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 
 import {
-  createMovementPlan,
   isMovementPlanReady,
   movementPlanMetrics,
 } from '@/lib/battle-session/planning/combatPlan';
@@ -40,7 +39,7 @@ import {
   useGameplaySelector,
   useSelectedUnit,
 } from '@/stores/useGameplayStore';
-import { Facing, GamePhase, MovementType } from '@/types/gameplay';
+import { Facing, GamePhase } from '@/types/gameplay';
 
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
@@ -91,9 +90,6 @@ export function CombatPlanningPanel({
   const plannedMovement = useGameplaySelector((s) => s.plannedMovement);
   const attackPlan = useGameplaySelector((s) => s.attackPlan);
   const setPlannedMovement = useGameplaySelector((s) => s.setPlannedMovement);
-  const clearPlannedMovement = useGameplaySelector(
-    (s) => s.clearPlannedMovement,
-  );
   const commitPlannedMovement = useGameplaySelector(
     (s) => s.commitPlannedMovement,
   );
@@ -107,19 +103,6 @@ export function CombatPlanningPanel({
   // ---------------------------------------------------------------------------
   // Movement-phase callbacks
   // ---------------------------------------------------------------------------
-
-  const handleTypeChange = useCallback(
-    (type: MovementType) => {
-      // Switching types invalidates the destination + facing the
-      // player picked under the previous type — clear the plan and
-      // immediately seed an empty plan with the new type so the
-      // overlay knows which color to paint reachable hexes.
-      clearPlannedMovement();
-      const nextPlan = createMovementPlan(type, selected);
-      if (nextPlan) setPlannedMovement(nextPlan);
-    },
-    [clearPlannedMovement, setPlannedMovement, selected],
-  );
 
   const handleFacingSelect = useCallback(
     (facing: Facing) => {
@@ -160,7 +143,6 @@ export function CombatPlanningPanel({
         mpCost={mpCost}
         jumpHexes={jumpHexes}
         movementHeatProfile={movementHeatProfile}
-        onTypeChange={handleTypeChange}
         onFacingSelect={handleFacingSelect}
         onCommit={commitPlannedMovement}
       />

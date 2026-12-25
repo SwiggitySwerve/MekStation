@@ -455,8 +455,7 @@ test.describe('campaign journal authority: revocation and redaction across two p
  * NOT DRIVEN HERE, deliberately:
  *
  * - A campaign created before the flag. This campaign is journal-native
- *   from its create; the authority CLI's `cutover` command for a campaign
- *   with no marker is not driven.
+ *   from its create.
  * - The single-player path. `/commands` and the seat gate both refuse a
  *   campaign with no co-op session (finding #29); every principal here
  *   holds a real seat bound by a shipped route.

@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
@@ -216,23 +216,39 @@ describe('useCampaignRouteLoader route identity boundary', () => {
     expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
   });
 
-  it('does not repeat a failed load by itself', async () => {
-    mockPersistenceState.saveState = 'error';
-    window.history.replaceState({}, '', '/gameplay/campaigns/gone-campaign');
+  it('waits five seconds before it asks again after any other error', async () => {
+    jest.useFakeTimers();
+    try {
+      mockPersistenceState.saveState = 'error';
+      const { rerender, unmount } = renderHook(() =>
+        useCampaignRouteLoader({
+          campaign: null,
+          isClient: true,
+          router: {
+            query: { id: 'refused-campaign' },
+            asPath: '/gameplay/campaigns/refused-campaign',
+          },
+        }),
+      );
+      rerender();
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
 
-    const { rerender } = renderHook(() =>
-      useCampaignRouteLoader({
-        campaign: null,
-        isClient: true,
-        router: {
-          query: { id: 'gone-campaign' },
-          asPath: '/gameplay/campaigns/gone-campaign',
-        },
-      }),
-    );
-    rerender();
+      await act(() => jest.advanceTimersByTimeAsync(4_999));
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
+      await act(() => jest.advanceTimersByTimeAsync(1));
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(2);
 
-    expect(mockLoadCampaign).toHaveBeenCalledTimes(1);
+      // Each failure starts one new wait; leaving the page ends it.
+      mockPersistenceState.saveState = 'idle';
+      rerender();
+      mockPersistenceState.saveState = 'error';
+      rerender();
+      unmount();
+      await jest.advanceTimersByTimeAsync(20_000);
+      expect(mockLoadCampaign).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('falls through a placeholder query id to a concrete path', async () => {

@@ -20,6 +20,7 @@ import { isOverWeightCap } from '@/utils/validation/unitWeight';
 
 import { getEquipmentEntry } from '../equipmentBV';
 import { getProtoArmorDefinition, isProtoEDPArmorMount } from './armorType';
+import { compactId } from './compactId';
 import { getProtoMountWeight } from './weight';
 import { PROTO_MAX_STANDARD_TONNAGE } from './weightClass';
 
@@ -129,12 +130,8 @@ export function getProtoLocationWeightLimit(
  */
 const NON_SLOT = /ammo|jumpjet|eiinterface|myomerbooster|umu/;
 
-function compact(equipmentId: string): string {
-  return equipmentId.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
 export function protoMountTakesSlot(equipmentId: string): boolean {
-  return !NON_SLOT.test(compact(equipmentId));
+  return !NON_SLOT.test(compactId(equipmentId));
 }
 
 /**

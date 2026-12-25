@@ -24,6 +24,7 @@ import type Database from 'better-sqlite3';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEvent';
+import { tableExists } from '@/services/persistence/tableExists';
 
 import {
   COMMAND_RECEIPT_COLUMNS,
@@ -103,15 +104,6 @@ const SUPERSESSION_SIBLING_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_mp_command_receipts_superseded_command
     ON ${RECEIPTS_SUPERSEDED_TABLE}(command_id, match_id);
 `;
-
-function tableExists(db: Database.Database, table: string): boolean {
-  const row = db
-    .prepare(
-      `SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?`,
-    )
-    .get(table) as { ok: number } | undefined;
-  return row !== undefined;
-}
 
 /**
  * A rewind needs every sibling table and compatible receipt columns.

@@ -12,8 +12,9 @@
  * opens the catalog or library design a battle would load for it: a finished
  * refit becomes the unit's design, so a template would strip its weapons.
  *
- * - `legacy`: the unit has no design reference. Only these keep the legacy
- *   template editor.
+ * - `legacy`: the unit has no design reference. The caller opens the template
+ *   editor on the configuration the campaign recorded for the unit, and
+ *   refuses the refit when none is recorded.
  * - `assigned`: an editor state built from the unit's design.
  * - `refused`: the design is missing, invalid or of a family the refit editor
  *   cannot open. Nothing is built and nothing is written.
@@ -183,7 +184,7 @@ export async function loadCampaignRefitDesign(
       sourceVersion: unit.sourceVersion,
     });
   } catch (error) {
-    return refused(`assigned design request failed: ${errorMessage(error)}`);
+    return refused(`Assigned design request failed: ${errorMessage(error)}`);
   }
 
   if (result.kind === 'refused') return refused(result.message);

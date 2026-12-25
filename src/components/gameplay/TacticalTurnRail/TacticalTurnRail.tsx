@@ -68,8 +68,6 @@ export function getPhaseBgClass(phase: GamePhase): string {
       return 'bg-orange-700';
     case GamePhase.Heat:
       return 'bg-yellow-700';
-    case GamePhase.End:
-      return 'bg-surface-raised';
     default:
       return 'bg-surface-raised';
   }
@@ -208,7 +206,6 @@ export function TacticalTurnRail({
       : 'sm:grid-cols-2';
   const moraleReadout = battleMorale ? (
     <MoraleIndicator
-      variant="compact"
       battleMorale={battleMorale}
       sideOrder={forces.map((force) => force.side)}
       sideLabels={Object.fromEntries(

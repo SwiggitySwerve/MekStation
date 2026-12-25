@@ -186,12 +186,6 @@ interface CampaignMirrorActions {
    * that arrived interleaved with live events still converges.
    */
   applyEvent: (event: ICampaignEvent) => ICampaignAuthoritativeFold | null;
-  /**
-   * Apply an ordered batch of events (a replay stream or a resync
-   * tail). Each event funnels through `applyEvent`, so the same
-   * ordering and de-duplication guarantees hold.
-   */
-  applyEvents: (events: readonly ICampaignEvent[]) => void;
   /** Mark the session paused — the host disconnected (design D6). */
   pause: () => void;
   /** Reset the mirror (leaving a campaign / test teardown). */
@@ -277,17 +271,6 @@ export const useCampaignMirrorStore = create<CampaignMirrorStore>()((set) => ({
       };
     });
     return accepted;
-  },
-
-  applyEvents: (events: readonly ICampaignEvent[]): void => {
-    // Apply in ascending sequence order so an interleaved replay burst
-    // still converges. `applyEvent` de-dupes per-event.
-    const ordered = [...events].sort(
-      (left, right) => left.sequence - right.sequence,
-    );
-    for (const event of ordered) {
-      useCampaignMirrorStore.getState().applyEvent(event);
-    }
   },
 
   pause: (): void => {

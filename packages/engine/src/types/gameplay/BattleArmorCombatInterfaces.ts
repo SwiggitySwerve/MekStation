@@ -5,7 +5,7 @@
  * combat pipeline (squad damage distribution, anti-mech leg / swarm attacks,
  * vibro-claw melee, mimetic / stealth to-hit penalties).
  *
- * Kept separate from the construction `IBattleArmorUnit` so the unit itself
+ * Kept separate from the construction data so the unit itself
  * remains immutable and the combat engine can manage per-trooper state here.
  */
 

@@ -1,7 +1,7 @@
 /**
  * Aerospace Construction Validation Rules (VAL-AERO-*)
  *
- * Implements the VAL-AERO-* rule group registered in the validation registry.
+ * Implements the VAL-AERO-* rule group.
  * Each rule returns a ValidationError[] — empty means the unit is legal.
  *
  * Rules:
@@ -320,23 +320,6 @@ export function validateCrew(
 
   return errors;
 }
-
-// ============================================================================
-// Registry
-// ============================================================================
-
-/** All registered VAL-AERO-* rule IDs. */
-export const AERO_VALIDATION_RULE_IDS = [
-  'VAL-AERO-TONNAGE',
-  'VAL-AERO-THRUST',
-  'VAL-AERO-SI',
-  'VAL-AERO-FUEL',
-  'VAL-AERO-ARC-MAX',
-  'VAL-AERO-ARMOR-TOTAL',
-  'VAL-AERO-CREW',
-  'VAL-AERO-WING-HEAVY',
-  'VAL-AERO-BOMB-BAY',
-] as const;
 
 // ============================================================================
 // Full Validation Runner

@@ -116,7 +116,8 @@ export function calculateTraitMultiplier(
 /**
  * Gets the base skill improvement cost from the skill catalog.
  *
- * Uses the skill's cost array where costs[N] is the XP cost to advance from level N to N+1.
+ * Uses the skill's cost array, where costs[N] is the XP price of reaching level N
+ * (MekHQ Skill.getCostToImprove reads the level reached).
  * If the skill is not found or the level is out of range, returns a default formula.
  *
  * @param skillId - The skill ID
@@ -134,9 +135,9 @@ function getSkillImprovementCost(
   }
 
   // Use the skill's cost array
-  // costs[N] = XP cost to advance from level N to N+1
-  if (currentLevel >= 0 && currentLevel < skillType.costs.length) {
-    return itemAt(skillType.costs, currentLevel);
+  const reached = currentLevel + 1;
+  if (reached >= 1 && reached < skillType.costs.length) {
+    return itemAt(skillType.costs, reached);
   }
 
   // Fallback for levels beyond the cost array
@@ -160,13 +161,13 @@ function getSkillImprovementCost(
  * @returns The XP cost to improve the skill (minimum 1)
  *
  * @example
- * // Base cost is 20 XP, entry has Slow Learner (+20%)
+ * // Reaching level 2 costs 8 XP, entry has Slow Learner (+20%)
  * getSkillImprovementCostWithTraits('gunnery', 1, entry);
- * // Returns: Math.round(20 * 1.2) = 24
+ * // Returns: Math.round(8 * 1.2) = 10
  *
- * // Base cost is 5 XP, entry has Fast Learner (-20%)
+ * // Reaching level 1 costs 8 XP, entry has Fast Learner (-20%)
  * getSkillImprovementCostWithTraits('gunnery', 0, entry);
- * // Returns: Math.max(1, Math.round(5 * 0.8)) = 4
+ * // Returns: Math.max(1, Math.round(8 * 0.8)) = 6
  */
 export function getSkillImprovementCostWithTraits(
   skillId: string,

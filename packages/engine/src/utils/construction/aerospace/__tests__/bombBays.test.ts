@@ -14,7 +14,6 @@ import {
   BOMB_BAY_TONNAGE_FRACTION,
   maxBombBayTons,
   totalBombBayTons,
-  totalBombCapacity,
   validateBombBays,
   type IBombBay,
 } from '../bombBays';
@@ -39,7 +38,7 @@ describe('bayTons (single bay)', () => {
   });
 });
 
-describe('totalBombBayTons / totalBombCapacity', () => {
+describe('totalBombBayTons', () => {
   const bays: IBombBay[] = [
     { id: 'a', capacityBombs: 5 },
     { id: 'b', capacityBombs: 3 },
@@ -48,10 +47,6 @@ describe('totalBombBayTons / totalBombCapacity', () => {
   it('sums per-bay tonnage', () => {
     // 6 + 4 = 10 t
     expect(totalBombBayTons(bays)).toBe(10);
-  });
-
-  it('sums per-bay bomb capacity (excluding structure overhead)', () => {
-    expect(totalBombCapacity(bays)).toBe(8);
   });
 });
 

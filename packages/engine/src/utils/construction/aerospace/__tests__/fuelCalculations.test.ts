@@ -12,7 +12,6 @@ import {
 
 import {
   calculateFuelPoints,
-  FUEL_BURN_PER_THRUST_POINT,
   FUEL_MINIMUM_TONS,
   FUEL_POINTS_PER_TON,
   minFuelTons,
@@ -36,12 +35,6 @@ describe('FUEL_POINTS_PER_TON (engine contract)', () => {
   it('uses 40 pts/ton for ICE and 60 for fuel cell', () => {
     expect(FUEL_POINTS_PER_TON[AerospaceEngineType.ICE]).toBe(40);
     expect(FUEL_POINTS_PER_TON[AerospaceEngineType.FUEL_CELL]).toBe(60);
-  });
-});
-
-describe('FUEL_BURN_PER_THRUST_POINT', () => {
-  it('exposes the canonical 1-fuel-per-thrust constant', () => {
-    expect(FUEL_BURN_PER_THRUST_POINT).toBe(1);
   });
 });
 

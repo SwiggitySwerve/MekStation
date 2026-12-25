@@ -1,6 +1,5 @@
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import type {
   ISupportVehicle,
   IVehicleMountedEquipment,
@@ -55,10 +54,7 @@ import { validateVehicleSourceRules } from '@/utils/construction/vehicle/vehicle
 import { getVehicleWeightClass } from '@/utils/construction/vehicle/weightClass';
 
 import { mapTechBaseMode } from '../unitLoaderService/componentMappers';
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import {
   supportVehicleCharge,
   supportVehicleWeightErrors,
@@ -470,15 +466,6 @@ export class SupportVehicleUnitHandler extends AbstractUnitTypeHandler<ISupportV
       `Support Vehicle (${unit.sizeClass})`,
       unit.rulesLevel,
     );
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<ISupportVehicle> {
-    return createFailureResult([
-      'Support Vehicle deserialization not yet implemented',
-    ]);
   }
 
   /**

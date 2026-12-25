@@ -2,15 +2,13 @@
  * A campaign branch segment, read from the branch the segment names
  * (umbrella 16.2, Seam C1c-ii).
  *
- * `journalBranchSegmentReader` still answers only `root`. That was
- * honest when the journal stored one branch. A candidate now has its
- * own events (and its own head), and answering a candidate segment
- * with root rows would let `materializeBranchPath` accept a path whose
+ * A candidate has its own events and its own head. Answering a candidate
+ * segment with root rows would let `materializeBranchPath` accept a path whose
  * suffix never happened - or refuse a path that did, depending on
  * which root revisions happened to overlap the window.
  *
- * The SQL is the parent reader's: `SQLiteEventJournal.readStream`
- * already binds `WHERE stream_type = ? AND stream_id = ? AND
+ * `SQLiteEventJournal.readStream` binds `WHERE stream_type = ? AND
+ * stream_id = ? AND
  * branch_id = ? AND stream_revision > ?`. This wrapper passes the
  * segment's own `branchId` through that bind. It never substitutes
  * root. Column mapping stays `SQLITE_EVENT_JOURNAL_EVENT_COLUMNS`

@@ -191,14 +191,3 @@ export type ExtractRecordSheetData = {
     pilotAbilities?: readonly IPilotAbilityRef[],
   ): IRecordSheetData;
 };
-
-export type ExtractRecordSheetDataByType = {
-  (
-    target: IRecordSheetDispatchTarget,
-    pilotAbilities?: readonly IPilotAbilityRef[],
-  ): IRecordSheetData;
-  (
-    unit: IRecordSheetUnitInput,
-    pilotAbilities?: readonly IPilotAbilityRef[],
-  ): IRecordSheetData;
-};

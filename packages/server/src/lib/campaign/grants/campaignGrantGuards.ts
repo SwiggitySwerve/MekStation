@@ -19,7 +19,6 @@ import {
   type ICampaignGrant,
   type IIssueCampaignGrant,
 } from '@/lib/campaign/grants/ICampaignGrantStore';
-import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 import {
   isCampaignEventScope,
   type CampaignEventScope,
@@ -47,15 +46,6 @@ export function isNonempty(value: string): boolean {
 /** True when value is a 32-char lowercase hex opaque grant id. */
 export function isOpaqueGrantId(value: string): boolean {
   return CAMPAIGN_GRANT_ID_PATTERN.test(value);
-}
-
-/**
- * True for SQLite UNIQUE failures on this table. Delegates to the shared
- * realm-safe predicate: an `instanceof Error` gate lets a cross-realm
- * constraint error escape untyped.
- */
-export function isUniqueViolation(error: unknown): boolean {
-  return isSqliteUniqueConstraintError(error);
 }
 
 /**

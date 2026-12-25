@@ -12,32 +12,16 @@ import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 
 import type { EffectPoint } from './primitives';
 
-interface AttackGeometryHints {
-  readonly from?: IHexCoordinate;
-  readonly to?: IHexCoordinate;
-  readonly origin?: IHexCoordinate;
-  readonly target?: IHexCoordinate;
-}
-
 interface ClusterVisualHints {
   readonly hitProjectiles?: number;
-  readonly projectilesHit?: number;
-  readonly missilesHit?: number;
-  readonly clusterHitCount?: number;
-  readonly missedProjectiles?: number;
-  readonly projectilesMissed?: number;
-  readonly missilesMissed?: number;
-  readonly clusterMissCount?: number;
 }
 
 export type AttackLayerPayload = IAttackResolvedPayload &
   AttackEffectPayloadHints &
-  AttackGeometryHints &
   ClusterVisualHints;
 
 export type PhysicalLayerPayload = IPhysicalAttackResolvedPayload &
   PhysicalAttackEffectPayload &
-  AttackGeometryHints &
   ClusterVisualHints;
 
 export interface AttackGeometry {
@@ -74,12 +58,8 @@ export function resolveGeometry(
   tokenById: ReadonlyMap<string, IUnitToken>,
   hexCenter: EffectHexCenter = hexToPixel,
 ): AttackGeometry | null {
-  const fromHex =
-    payload.from ??
-    payload.origin ??
-    tokenById.get(payload.attackerId)?.position;
-  const toHex =
-    payload.to ?? payload.target ?? tokenById.get(payload.targetId)?.position;
+  const fromHex = tokenById.get(payload.attackerId)?.position;
+  const toHex = tokenById.get(payload.targetId)?.position;
   if (!fromHex || !toHex) return null;
 
   const overshootHexCoord = overshootHex(fromHex, toHex);
@@ -125,42 +105,14 @@ export function projectileBreakdown(
 ): ProjectileBreakdown {
   if (!payload.hit) return { hitCount: 0, missCount: projectileCount };
 
-  const explicitHitCount = firstIntegerInRange(
-    [
-      payload.hitProjectiles,
-      payload.projectilesHit,
-      payload.missilesHit,
-      payload.clusterHitCount,
-    ],
-    projectileCount,
-  );
-  const hitCount = explicitHitCount ?? projectileCount;
-  const explicitMissCount = firstIntegerInRange(
-    [
-      payload.missedProjectiles,
-      payload.projectilesMissed,
-      payload.missilesMissed,
-      payload.clusterMissCount,
-    ],
-    projectileCount,
-  );
-  const missCount =
-    explicitMissCount ?? Math.max(0, projectileCount - hitCount);
+  const explicit = payload.hitProjectiles;
+  const hitCount =
+    explicit !== undefined && Number.isFinite(explicit)
+      ? Math.max(0, Math.min(projectileCount, Math.floor(explicit)))
+      : projectileCount;
 
   return {
     hitCount,
-    missCount,
+    missCount: Math.max(0, projectileCount - hitCount),
   };
-}
-
-function firstIntegerInRange(
-  values: readonly (number | undefined)[],
-  max: number,
-): number | null {
-  for (const value of values) {
-    if (value === undefined) continue;
-    if (!Number.isFinite(value)) continue;
-    return Math.max(0, Math.min(max, Math.floor(value)));
-  }
-  return null;
 }

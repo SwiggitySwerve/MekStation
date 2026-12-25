@@ -329,35 +329,4 @@ describe('JumpShipUnitHandler', () => {
       expect(serializeResult.data?.serialized?.configuration).toBe('JumpShip');
     });
   });
-
-  describe('deserialization', () => {
-    it('should return not implemented error', () => {
-      const result = handler.deserialize({
-        id: 'jumpship-test',
-        chassis: 'Invader',
-        model: 'Standard',
-        tonnage: 152000,
-        unitType: 'JUMPSHIP',
-        configuration: 'JumpShip',
-        techBase: 'Inner Sphere',
-        rulesLevel: 'Standard',
-        era: 'Star League',
-        year: 2631,
-        engine: { type: 'Standard', rating: 100 },
-        gyro: { type: 'Standard' },
-        cockpit: 'Standard',
-        structure: { type: 'Standard' },
-        armor: { type: 'Standard', allocation: {} },
-        heatSinks: { type: 'Single', count: 100 },
-        movement: { walk: 0, jump: 0 },
-        equipment: [],
-        criticalSlots: {},
-      });
-
-      expect(result.success).toBe(false);
-      expect(
-        result.error!.errors.some((e) => e.includes('not yet implemented')),
-      ).toBe(true);
-    });
-  });
 });

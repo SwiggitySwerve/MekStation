@@ -1,10 +1,13 @@
 import React from 'react';
 
+/** Shows why the unit cannot be refit; with no reason, names the unit. */
 export function CampaignUnitUnavailableState({
   onReturn,
+  reason,
   unitId,
 }: {
   readonly onReturn: () => void;
+  readonly reason: string | null;
   readonly unitId: string;
 }): React.ReactElement {
   return (
@@ -12,7 +15,8 @@ export function CampaignUnitUnavailableState({
       <div className="text-text-theme-secondary p-8 text-center">
         <p className="mb-2 text-lg">Campaign unit unavailable</p>
         <p className="mb-4 text-sm">
-          The campaign unit {unitId} could not be loaded for refit.
+          {reason ??
+            `The campaign unit ${unitId} could not be loaded for refit.`}
         </p>
         <button
           onClick={onReturn}

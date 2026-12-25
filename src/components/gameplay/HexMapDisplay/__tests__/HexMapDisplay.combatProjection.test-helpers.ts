@@ -472,19 +472,12 @@ function assertMixedMovementCombatTooltip() {
 export {
   Facing,
   FiringArc,
-  GamePhase,
   GameSide,
-  GameStatus,
   HEX_COLORS,
   HexMapDisplay,
   MovementType,
   TerrainType,
   TokenUnitType,
-  addC3Network,
-  createAerospaceCombatState,
-  createC3MasterSlaveNetwork,
-  createC3Unit,
-  createEmptyC3State,
   fireEvent,
   getToHitModifierRow,
   makeAerospaceCombatState,
@@ -497,5 +490,3 @@ export {
   render,
   screen,
 };
-
-export type { IGameState, IUnitToken, IWeaponStatus };

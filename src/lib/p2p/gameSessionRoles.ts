@@ -27,43 +27,10 @@ export type GameSessionAwarenessMatchStatus =
   | 'guestPending'
   | 'hostPending';
 
-export type GameSessionLifecycleEvent =
-  | {
-      readonly type: 'HostPromoted';
-      readonly peerId: string;
-      readonly role: 'host';
-      readonly timestamp: string;
-    }
-  | {
-      readonly type: 'GuestJoined';
-      readonly peerId: string;
-      readonly role: 'guest';
-      readonly timestamp: string;
-    };
-
-type LifecycleListener = (event: GameSessionLifecycleEvent) => void;
-
-const lifecycleListeners = new Set<LifecycleListener>();
-
-export function onGameSessionLifecycleEvent(
-  listener: LifecycleListener,
-): () => void {
-  lifecycleListeners.add(listener);
-  return () => {
-    lifecycleListeners.delete(listener);
-  };
-}
-
 export function promoteLocalPeerToHost(
   options: IGameSessionRoleOptions = {},
 ): IGameSessionAwarenessState {
   const metadata = setLocalGameSessionRole('host', options);
-  emitLifecycleEvent({
-    type: 'HostPromoted',
-    peerId: metadata.peerId,
-    role: 'host',
-    timestamp: metadata.assignedAt,
-  });
   return metadata;
 }
 
@@ -85,12 +52,6 @@ export function joinLocalPeerAsGuest(
     ...options,
     awareness,
     localPeerId,
-  });
-  emitLifecycleEvent({
-    type: 'GuestJoined',
-    peerId: metadata.peerId,
-    role: 'guest',
-    timestamp: metadata.assignedAt,
   });
   return metadata;
 }
@@ -212,12 +173,6 @@ function readGameSessionAwarenessState(
 
 function isGameSessionPeerRole(value: unknown): value is GameSessionPeerRole {
   return value === 'host' || value === 'guest';
-}
-
-function emitLifecycleEvent(event: GameSessionLifecycleEvent): void {
-  lifecycleListeners.forEach((listener) => {
-    listener(event);
-  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

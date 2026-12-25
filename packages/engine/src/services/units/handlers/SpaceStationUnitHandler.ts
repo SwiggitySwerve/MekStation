@@ -7,7 +7,6 @@
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 
 import { CapitalShipLocation } from '@/types/construction/UnitLocation';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -17,10 +16,7 @@ import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightCl
 import type { ISpaceStation } from './SpaceStationUnitHandler.types';
 
 import { capitalDocumentJumpFields } from '../capitalBlkBlocks';
-import {
-  AbstractUnitTypeHandler,
-  createFailureResult,
-} from './AbstractUnitTypeHandler';
+import { AbstractUnitTypeHandler } from './AbstractUnitTypeHandler';
 import { calculateLargeAerospaceHandlerBV } from './capitalShipBVAdapter';
 import {
   parseCapitalArmorByArc,
@@ -179,15 +175,6 @@ export class SpaceStationUnitHandler extends AbstractUnitTypeHandler<ISpaceStati
       `Space Station (${unit.stationType})`,
       unit.rulesLevel,
     );
-  }
-
-  /**
-   * Deserialize from standard format
-   */
-  deserialize(_serialized: ISerializedUnit): IUnitParseResult<ISpaceStation> {
-    return createFailureResult([
-      'Space Station deserialization not yet implemented',
-    ]);
   }
 
   protected validateTypeSpecificRules(

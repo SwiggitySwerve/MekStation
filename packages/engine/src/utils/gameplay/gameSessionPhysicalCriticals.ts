@@ -99,6 +99,7 @@ export function appendPhysicalCriticalChecks<Log extends ICombatLog>(
         turn: current.currentState.turn,
         unitId: options.unitId,
         criticalHitModifier: options.criticalHitModifier,
+        gyroType: unit.gyroType,
       },
     );
     current = emitCriticalEvents(

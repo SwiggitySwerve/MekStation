@@ -156,19 +156,6 @@ function defaultTurnText(
 }
 
 /**
- * Per `add-interactive-combat-core-ui` § 1.3: on screens narrower than
- * `lg:` (1024px) the record-sheet pane collapses into a drawer. The
- * banner hosts the toggle so the drawer control is always in the
- * persistent HUD. Optional — omitting the handler hides the button
- * and preserves the legacy banner shape for callers (PhaseBanner
- * tests, e2e) that don't opt in.
- */
-export interface PhaseBannerDrawerToggle {
-  readonly isDrawerOpen: boolean;
-  readonly onToggleDrawer: () => void;
-}
-
-/**
  * Phase banner showing current game state.
  */
 export function PhaseBanner({
@@ -182,10 +169,7 @@ export function PhaseBanner({
   statusText,
   className = '',
   compact = false,
-  drawer,
-}: PhaseBannerProps & {
-  readonly drawer?: PhaseBannerDrawerToggle;
-}): React.ReactElement {
+}: PhaseBannerProps): React.ReactElement {
   const sides = useBattleSides();
   const phaseColor = getPhaseColor(phase);
   const turnText =
@@ -262,18 +246,6 @@ export function PhaseBanner({
           <span className="sr-only">Turn </span>
           <span data-testid="turn-number">{turn}</span>
         </span>
-        {drawer && (
-          <button
-            type="button"
-            onClick={drawer.onToggleDrawer}
-            className="bg-surface-base hover:bg-surface-deep focus-visible:outline-accent h-6 shrink-0 rounded px-2 text-[11px] font-semibold tracking-wide uppercase focus-visible:outline focus-visible:outline-2 lg:hidden"
-            data-testid="record-sheet-drawer-toggle"
-            aria-expanded={drawer.isDrawerOpen}
-            aria-controls="record-sheet-drawer"
-          >
-            {drawer.isDrawerOpen ? 'Close Sheet' : 'Record Sheet'}
-          </button>
-        )}
       </div>
     );
   }
@@ -322,18 +294,6 @@ export function PhaseBanner({
         >
           {turn}
         </span>
-        {drawer && (
-          <button
-            type="button"
-            onClick={drawer.onToggleDrawer}
-            className="ml-2 rounded bg-black/25 px-3 py-1 text-xs font-semibold tracking-wide uppercase hover:bg-black/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white lg:hidden"
-            data-testid="record-sheet-drawer-toggle"
-            aria-expanded={drawer.isDrawerOpen}
-            aria-controls="record-sheet-drawer"
-          >
-            {drawer.isDrawerOpen ? 'Close Sheet' : 'Record Sheet'}
-          </button>
-        )}
       </div>
     </div>
   );

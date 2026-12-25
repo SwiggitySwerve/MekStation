@@ -96,7 +96,7 @@ beforeEach(() => {
 /** Renders the diagram the descriptor registry maps to `unitType`. */
 function DescriptorArmorDiagram({ unitType }: { unitType: UnitType }) {
   const { ArmorDiagramComponent } = getCustomizerDescriptor(unitType);
-  return <ArmorDiagramComponent />;
+  return ArmorDiagramComponent ? <ArmorDiagramComponent /> : null;
 }
 
 describe('customizer descriptor armor diagrams', () => {

@@ -1,5 +1,3 @@
-import type { IPilotService } from '@/services/pilots/PilotService.types';
-
 import {
   campaignSkillUpgradeCost,
   type CampaignSkillTerms,
@@ -10,7 +8,7 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { canTransitionPilotStatus } from '@/services/pilots/pilotStatus';
+import { pilotNotFound } from '@/services/pilots/PilotRepository.types';
 import {
   type IPilot,
   type IPilotWithHistory,
@@ -18,20 +16,13 @@ import {
   type ICreatePilotOptions,
   type IPilotIdentity,
   type IPilotSkills,
-  type IPilotStatblock,
-  type ISPADesignation,
   PilotType,
   PilotStatus,
   PilotExperienceLevel,
   PILOT_TEMPLATES,
   getGunneryImprovementCost,
   getPilotingImprovementCost,
-  isValidSkillValue,
   validatePilotSkills,
-  isValidWoundsValue,
-  MIN_SKILL_VALUE,
-  MAX_SKILL_VALUE,
-  XP_AWARDS,
 } from '@/types/pilot';
 
 import {
@@ -39,13 +30,14 @@ import {
   type IPilotOperationResult,
   PilotErrorCode,
 } from './PilotRepository';
-import {
-  getPilotSPADesignation,
-  purchasePilotSPA,
-  removePilotSPA,
-} from './PilotService.spa';
-export type { IPilotService } from '@/services/pilots/PilotService.types';
-export class PilotService implements IPilotService {
+import { purchasePilotSPA, removePilotSPA } from './PilotService.spa';
+
+interface ISkillImprovement {
+  readonly canImprove: boolean;
+  readonly cost: number | null;
+}
+
+export class PilotService {
   private repo = getPilotRepository();
   createPilot = (options: ICreatePilotOptions): IPilotOperationResult => {
     const errors = this.validateCreateOptions(options);
@@ -101,26 +93,6 @@ export class PilotService implements IPilotService {
       abilityIds,
     });
   };
-  createStatblock = (statblock: IPilotStatblock): IPilot => {
-    const now = new Date().toISOString();
-    return {
-      id: `statblock-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-      name: statblock.name,
-      type: PilotType.Statblock,
-      status: PilotStatus.Active,
-      skills: {
-        gunnery: statblock.gunnery,
-        piloting: statblock.piloting,
-      },
-      wounds: 0,
-      abilities: (statblock.abilityIds || []).map((id) => ({
-        abilityId: id,
-        acquiredDate: now,
-      })),
-      createdAt: now,
-      updatedAt: now,
-    };
-  };
   updatePilot = (
     id: string,
     updates: Partial<IPilot>,
@@ -139,10 +111,14 @@ export class PilotService implements IPilotService {
   listActivePilots = (): readonly IPilot[] => {
     return this.repo.listByStatus(PilotStatus.Active);
   };
-  canImproveGunnery = (pilot: IPilot, terms?: CampaignSkillTerms) =>
-    this.canImprove('gunnery', pilot, terms);
-  canImprovePiloting = (pilot: IPilot, terms?: CampaignSkillTerms) =>
-    this.canImprove('piloting', pilot, terms);
+  canImproveGunnery = (
+    pilot: IPilot,
+    terms?: CampaignSkillTerms,
+  ): ISkillImprovement => this.canImprove('gunnery', pilot, terms);
+  canImprovePiloting = (
+    pilot: IPilot,
+    terms?: CampaignSkillTerms,
+  ): ISkillImprovement => this.canImprove('piloting', pilot, terms);
   improveGunnery = (
     pilotId: string,
     terms?: CampaignSkillTerms,
@@ -156,7 +132,7 @@ export class PilotService implements IPilotService {
     skill: keyof IPilotSkills,
     pilot: IPilot,
     terms?: CampaignSkillTerms,
-  ): { canImprove: boolean; cost: number | null } {
+  ): ISkillImprovement {
     const rating = pilot.skills[skill];
     const cost = terms
       ? (campaignSkillUpgradeCost(skill, rating, terms) ?? null)
@@ -175,13 +151,7 @@ export class PilotService implements IPilotService {
     terms?: CampaignSkillTerms,
   ): IPilotOperationResult {
     const pilot = this.repo.getById(pilotId);
-    if (!pilot) {
-      return {
-        success: false,
-        error: `Pilot ${pilotId} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
+    if (!pilot) return pilotNotFound(pilotId);
     const { canImprove, cost } = this.canImprove(skill, pilot, terms);
     if (cost === null) {
       return {
@@ -205,75 +175,6 @@ export class PilotService implements IPilotService {
     if (!saved.success) this.repo.refundXp(pilotId, cost);
     return saved;
   }
-  awardMissionXp = (
-    pilotId: string,
-    outcome: 'victory' | 'defeat' | 'draw',
-    kills: number,
-    bonuses?: { firstBlood?: boolean; higherBVOpponent?: boolean },
-  ): IPilotOperationResult => {
-    let totalXp = XP_AWARDS.missionSurvival;
-    totalXp += kills * XP_AWARDS.kill;
-    if (outcome === 'victory') {
-      totalXp += XP_AWARDS.victoryBonus;
-    }
-    if (bonuses?.firstBlood) {
-      totalXp += XP_AWARDS.firstBlood;
-    }
-    if (bonuses?.higherBVOpponent) {
-      totalXp += XP_AWARDS.higherBVOpponent;
-    }
-    return this.repo.recordMission(pilotId, {
-      gameId: `mission-${Date.now()}`,
-      missionName: 'Combat Mission',
-      outcome,
-      xpEarned: totalXp,
-      kills,
-    });
-  };
-  applyWound = (pilotId: string): IPilotOperationResult => {
-    const pilot = this.repo.getById(pilotId);
-    if (!pilot) {
-      return {
-        success: false,
-        error: `Pilot ${pilotId} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
-    const newWounds = pilot.wounds + 1;
-    if (newWounds >= 6) {
-      return this.repo.update(pilotId, {
-        wounds: 6,
-        status: PilotStatus.KIA,
-      });
-    }
-    const newStatus = newWounds >= 3 ? PilotStatus.Injured : pilot.status;
-    return this.repo.update(pilotId, {
-      wounds: newWounds,
-      status: newStatus,
-    });
-  };
-  healWounds = (pilotId: string): IPilotOperationResult => {
-    const pilot = this.repo.getById(pilotId);
-    if (!pilot) {
-      return {
-        success: false,
-        error: `Pilot ${pilotId} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
-    if (!canTransitionPilotStatus(pilot.status, PilotStatus.Active)) {
-      return {
-        success: false,
-        error: 'Cannot heal a KIA pilot',
-        errorCode: PilotErrorCode.ValidationError,
-      };
-    }
-    return this.repo.update(pilotId, {
-      wounds: 0,
-      status: PilotStatus.Active,
-    });
-  };
-
   purchaseSPA = (
     pilotId: string,
     spaId: string,
@@ -284,34 +185,6 @@ export class PilotService implements IPilotService {
   removeSPA = (pilotId: string, spaId: string): IPilotOperationResult => {
     return removePilotSPA(this.repo, pilotId, spaId);
   };
-  getPilotDesignation = (
-    pilot: IPilot,
-    spaId: string,
-  ): ISPADesignation | undefined => {
-    return getPilotSPADesignation(pilot, spaId);
-  };
-  validatePilot = (pilot: Partial<IPilot>): string[] => {
-    const errors: string[] = [];
-    if (pilot.skills) {
-      if (!isValidSkillValue(pilot.skills.gunnery)) {
-        errors.push(
-          `Gunnery must be between ${MIN_SKILL_VALUE} and ${MAX_SKILL_VALUE}`,
-        );
-      }
-      if (!isValidSkillValue(pilot.skills.piloting)) {
-        errors.push(
-          `Piloting must be between ${MIN_SKILL_VALUE} and ${MAX_SKILL_VALUE}`,
-        );
-      }
-    }
-    if (pilot.wounds !== undefined && !isValidWoundsValue(pilot.wounds)) {
-      errors.push('Wounds must be between 0 and 6');
-    }
-    if (pilot.name !== undefined && pilot.name.trim().length === 0) {
-      errors.push('Pilot name is required');
-    }
-    return errors;
-  };
   private validateCreateOptions(options: ICreatePilotOptions): string[] {
     const errors: string[] = [];
     if (!options.identity.name || options.identity.name.trim().length === 0) {
@@ -321,18 +194,7 @@ export class PilotService implements IPilotService {
       const refusal = spaOfferRefusal(abilityId);
       if (refusal) errors.push(refusal);
     }
-    if (options.skills) {
-      if (!isValidSkillValue(options.skills.gunnery)) {
-        errors.push(
-          `Gunnery must be between ${MIN_SKILL_VALUE} and ${MAX_SKILL_VALUE}`,
-        );
-      }
-      if (!isValidSkillValue(options.skills.piloting)) {
-        errors.push(
-          `Piloting must be between ${MIN_SKILL_VALUE} and ${MAX_SKILL_VALUE}`,
-        );
-      }
-    }
+    if (options.skills) errors.push(...validatePilotSkills(options.skills));
     return errors;
   }
   private rollSkill(): number {

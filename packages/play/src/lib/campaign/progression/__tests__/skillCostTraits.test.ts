@@ -212,6 +212,18 @@ describe('getSkillImprovementCostWithTraits', () => {
     expect(cost).toBeGreaterThanOrEqual(1);
   });
 
+  // MekHQ Skill.getCostToImprove reads the price of the level reached.
+  it.each([
+    [0, 8],
+    [2, 12],
+    [3, 16],
+    [9, 120],
+  ])('prices the gunnery step from level %i at %i XP', (level, cost) => {
+    expect(
+      getSkillImprovementCostWithTraits('gunnery', level, makeEntry()),
+    ).toBe(cost);
+  });
+
   it('should increase cost at higher skill levels', () => {
     const entry = makeEntry();
     const costLevel0 = getSkillImprovementCostWithTraits('gunnery', 0, entry);

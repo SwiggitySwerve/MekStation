@@ -292,11 +292,7 @@ export function resolveFwsEditorArmorProjection(
     };
   }
   const usesBarArmor = isFwsStateUsingBarArmor(state);
-  const gaps: {
-    readonly code: 'missing-fws-bar-rating';
-    readonly field: string;
-    readonly message: string;
-  }[] = [];
+  const gaps: FwsEditorArmorProjectionResult['gaps'][number][] = [];
   let armorType: number | undefined;
   let barRating: number | undefined;
 

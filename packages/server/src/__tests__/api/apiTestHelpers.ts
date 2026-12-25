@@ -153,7 +153,7 @@ export function parseImportResponse(res: MockResponseLike): ImportResponse {
  *
  * Usage:
  * ```typescript
- * const mockService = createMockImplementation<ISQLiteService>({
+ * const mockService = createMockImplementation<SQLiteService>({
  *   initialize: jest.fn(),
  *   getDatabase: jest.fn(),
  *   // other required methods...

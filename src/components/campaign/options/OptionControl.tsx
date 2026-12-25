@@ -2,7 +2,7 @@
  * The control of a number or of a choice. A choice is saved at once, a number
  * when the player leaves its field or presses Enter.
  */
-import React, { useState } from 'react';
+import React from 'react';
 
 import type {
   CampaignOptionValue,
@@ -10,6 +10,8 @@ import type {
 } from '@/types/campaign/options/workingOptions';
 
 import { Input, Select } from '@/components/ui';
+
+import { useTypedNumber } from './useTypedNumber';
 
 export interface OptionControlProps {
   readonly field: ICampaignOptionField;
@@ -29,15 +31,7 @@ function NumberField({
   refusal,
   onChange,
 }: OptionControlProps): React.ReactElement {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState<string | undefined>();
-  const [saved, setSaved] = useState(value);
-  // A reset or a preset changed the value: what was typed no longer counts.
-  if (saved !== value) {
-    setSaved(value);
-    setDraft(null);
-    setError(undefined);
-  }
+  const { draft, setDraft, error, setError } = useTypedNumber(value);
   const commit = (): void => {
     if (draft === null) return;
     const next = draft.trim() === '' ? Number.NaN : Number(draft);

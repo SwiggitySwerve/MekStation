@@ -190,19 +190,3 @@ export const BATTLEMECH_QUAD_LAYOUT: MechLayoutConfig = layoutConfig({
   constraints: QUAD_CONSTRAINTS,
   minGap: 4,
 });
-
-// ============================================================================
-// All Quad Layouts
-// ============================================================================
-
-const QUAD_LAYOUTS: MechLayoutConfig[] = [
-  GEOMETRIC_QUAD_LAYOUT,
-  BATTLEMECH_QUAD_LAYOUT,
-];
-
-/**
- * Get a quad layout by ID
- */
-export function getQuadLayout(id: string): MechLayoutConfig | undefined {
-  return QUAD_LAYOUTS.find((layout) => layout.id === id);
-}

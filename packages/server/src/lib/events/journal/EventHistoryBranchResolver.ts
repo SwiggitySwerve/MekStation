@@ -35,11 +35,7 @@ import type {
   IEventHistoryStreamRef,
   IEventHistoryBranch,
 } from '@/lib/events/journal/EventHistoryBranchContract';
-import type {
-  IEntityEventRef,
-  IEventJournal,
-  IStoredEvent,
-} from '@/lib/events/journal/EventJournalContract';
+import type { IEntityEventRef } from '@/lib/events/journal/EventJournalContract';
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 
 import {
@@ -47,10 +43,6 @@ import {
   EVENT_HISTORY_GENESIS_REVISION,
   EventHistoryBranchError,
 } from '@/lib/events/journal/EventHistoryBranchContract';
-import {
-  EVENT_JOURNAL_MAX_PAGE_SIZE,
-  ROOT_EVENT_BRANCH_ID,
-} from '@/lib/events/journal/EventJournalContract';
 import { itemAt } from '@/utils/indexed';
 
 /**
@@ -211,11 +203,8 @@ export async function materializeBranchPath<TEvent extends IBranchEventView>(
   };
   for (const segment of path.segments) {
     assertSegmentAnchor(segment, anchor);
-    // An empty segment asks for no events, so there is nothing to read and
-    // nothing a reader could answer. Skipping the call matters beyond the
-    // round trip: a candidate anchored at its parent's head contributes an
-    // empty suffix, and the journal reader refuses any branch but `root`
-    // by name - so reading here would refuse a question nobody asked.
+    // An empty segment asks for no events: a candidate anchored at its
+    // parent's head contributes an empty suffix, so nothing is read.
     if (segment.throughRevision === segment.fromRevision) continue;
     const events = await readSegment(reader, path, segment);
     verifySegment(segment, events, anchor, seenEventIds);
@@ -226,47 +215,6 @@ export async function materializeBranchPath<TEvent extends IBranchEventView>(
     }
   }
   return Object.freeze(materialized);
-}
-
-/**
- * Production reader over the real journal.
- *
- * The journal stores exactly one branch, so this refuses any other id
- * rather than quietly answering with root events under a candidate's name.
- * PR 2's candidate storage is what will make other branches readable.
- */
-export function journalBranchSegmentReader<TPayload>(
-  journal: IEventJournal<TPayload>,
-): IBranchSegmentReader<IStoredEvent<TPayload>> {
-  return {
-    read: async (stream, segment) => {
-      if (segment.branchId !== ROOT_EVENT_BRANCH_ID) {
-        throw new EventHistoryBranchError(
-          'unknown-branch',
-          `The journal stores only the '${ROOT_EVENT_BRANCH_ID}' branch; '${segment.branchId}' has no events`,
-        );
-      }
-      const collected: IStoredEvent<TPayload>[] = [];
-      let after = segment.fromRevision;
-      while (after < segment.throughRevision) {
-        const page = await journal.readStream({
-          streamType: stream.streamType,
-          streamId: stream.streamId,
-          branchId: ROOT_EVENT_BRANCH_ID,
-          afterRevision: after,
-          limit: Math.min(
-            EVENT_JOURNAL_MAX_PAGE_SIZE,
-            segment.throughRevision - after,
-          ),
-        });
-        const last = page[page.length - 1];
-        if (!last) break;
-        collected.push(...page);
-        after = last.streamRevision;
-      }
-      return collected;
-    },
-  };
 }
 
 async function readSegment<TEvent extends IBranchEventView>(

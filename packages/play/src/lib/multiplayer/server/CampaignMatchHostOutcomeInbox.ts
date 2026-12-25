@@ -42,6 +42,16 @@ export async function commitCampaignOutcomeConsequences(
     return { kind: 'rejected', reason: 'campaign-mismatch' };
   }
 
+  const outcomeVersion = consequences.outcomeVersion ?? 1;
+  const commandId = `campaign-outcome:${host.campaignId}:${consequences.matchId}:${outcomeVersion}`;
+  // A redelivery is answered from the log: its debit is already in the
+  // balance, so judging it again could refuse it as unaffordable.
+  const accepted = await host.eventStore.getCommandReceipt?.(
+    host.campaignId,
+    commandId,
+  );
+  if (accepted) return { kind: 'duplicate', events: [] };
+
   const derived = deriveCombatOutcomeConsequences(host, consequences);
   if (derived.kind === 'rejected') return derived;
   if (derived.events.length === 0) {
@@ -57,11 +67,10 @@ export async function commitCampaignOutcomeConsequences(
   );
   const expected = applyAll(host.readState(), sequenced);
   const expectedDigest = computeCampaignStateDigest(expected);
-  const outcomeVersion = consequences.outcomeVersion ?? 1;
   const appended = await appendCombatOutcomeBatch(host.campaignId, {
     outcomeId: consequences.matchId,
     outcomeVersion,
-    commandId: `campaign-outcome:${host.campaignId}:${consequences.matchId}:${outcomeVersion}`,
+    commandId,
     events: sequenced,
     expectedPostStateDigest: expectedDigest,
   });
