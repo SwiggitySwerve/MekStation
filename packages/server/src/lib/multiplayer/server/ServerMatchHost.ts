@@ -4,38 +4,19 @@
  * Responsibilities:
  *   - Own the lifetime of one `InteractiveSession` per active match.
  *   - Accept `Intent` envelopes, validate, dispatch into the engine.
- *   - Compute the *diff* of new events produced by the engine call,
- *     append each one to the `IMatchStore` (write-through), and
- *     broadcast `Event` envelopes to every connected socket for this
- *     match (including the originator — clients drive their state from
- *     broadcasts, not local optimism).
- *   - Manage per-socket heartbeats (server pings every 20s; missing
- *     inbound traffic for >60s is treated as a dead connection).
- *   - Expose `closeMatch` for clean shutdown (clears sockets, kills
- *     heartbeats, marks the store closed).
+ *   - Store the new events of an order, then send them to every connected
+ *     socket, including the originator: clients drive their state from
+ *     these frames, not from local optimism.
+ *   - Own the dice. The engine rolls through a stable callback into the
+ *     host's `IServerDiceRoller` (crypto-backed, or seeded for a debug
+ *     match), and each order's rolls are stamped onto its events.
+ *   - Expose `closeMatch` for clean shutdown.
  *
- * Wave 3a — authoritative roll arbitration:
- *   - The host owns a single `IServerDiceRoller` (crypto-backed by
- *     default, `SeededDiceRoller` when the debug `?seed=N` query was
- *     supplied) and exposes it to `InteractiveSession` via a stable
- *     indirection callback. Per-intent, the host swaps in a fresh
- *     `RollCapture` so every d6 the engine consumes lands in a buffer
- *     scoped to the intent. After the engine returns, the host stamps
- *     the captured rolls onto the new event payloads (via `payload.rolls`)
- *     and ALSO rejects any inbound intent whose payload smuggles dice
- *     fields (zod refinement on `IntentSchema`).
- *
- * Architecture: this class is a thin orchestrator. The heavy concerns
- * live in co-located collaborators — `ServerMatchSocketLifecycle`,
- * `ServerMatchBroadcaster`, `ServerMatchHostCapture` (roll capture),
- * `ServerMatchHostOutcomePublisher` (Wave 5 publish safety net), and
- * the `ServerMatchHost*` free-function modules for replay / intent /
- * lobby / reconnect logic. `ServerMatchHostContexts` assembles the
- * plain context objects those free functions consume.
- *
- * Out of scope for this wave:
- *   - Lobby intents (Wave 3b)
- *   - Outcome bus passthrough (Wave 5 wires it).
+ * The heavy concerns live beside it: `ServerMatchSocketLifecycle`
+ * (heartbeats), `ServerMatchBroadcaster`, `ServerMatchHostCapture`,
+ * `ServerMatchHostOutcomePublisher` and the `ServerMatchHost*` function
+ * modules for replay, intents, lobby and reconnects.
+ * `ServerMatchHostContexts` assembles the contexts those functions take.
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
@@ -218,21 +199,9 @@ type PendingPeerSnapshot = {
   readonly slotId: string;
 };
 
-// =============================================================================
-// Socket abstraction
-// =============================================================================
-
 // Re-exported for external consumers (e.g. websocket upgrade handler) so the
 // canonical home (`ServerMatchSocketTypes`) doesn't force a path change.
 export type { IMatchSocket } from './ServerMatchSocketTypes';
-
-// =============================================================================
-// Engine bootstrap input — Wave 1 keeps it minimal
-// =============================================================================
-
-// =============================================================================
-// Host
-// =============================================================================
 
 import {
   AuthorizedViewerError,
@@ -254,7 +223,7 @@ export class ServerMatchHost {
   private readonly lifecycle: ServerMatchSocketLifecycle;
   private readonly fogFrames: FogFrames;
   private readonly fogStreamChanges: FogStreamChanges;
-  /** Per-viewer gapless delivery numbering (umbrella 11.1). */
+  /** Per-viewer gapless delivery numbering. */
   private readonly deliveryCursors: ViewerDeliveryCursors;
   private session: InteractiveSession;
   private lastBroadcastSeq: number;
@@ -266,10 +235,8 @@ export class ServerMatchHost {
   private admissionRefusal: IJournalAuthorityAdmissionRefusal | null;
   private readonly rollbackBlockReason: MatchRollbackBlockedReason | null;
   /**
-   * Where a terminal command refusal is recorded (umbrella 18.2).
-   * Resolved once per host: the selection reads process configuration,
-   * not per-match state, and a host that outlives a database swap is
-   * not a case this codebase has.
+   * Where a terminal command refusal is recorded. Resolved once per host: the
+   * selection reads process configuration, not per-match state.
    */
   private readonly commandRejectionAudit: ICommandRejectionAuditPort | null;
   private readonly journalRandomSeed: number;
@@ -277,15 +244,14 @@ export class ServerMatchHost {
   private journalPlayerUnits: readonly IAdaptedUnit[];
   private journalOpponentUnits: readonly IAdaptedUnit[];
   /**
-   * Wave 3b: cache of `playerId -> IPlayerRef` so OccupySeat intents
-   * can resolve a display name. `admitSocket` fills it from the name the
-   * player signed in with.
+   * Cache of `playerId -> IPlayerRef` so OccupySeat intents can resolve a
+   * display name. `admitSocket` fills it from the name the player signed in
+   * with.
    */
   private readonly playerRefs = new Map<string, IPlayerRef>();
 
   /**
-   * Wave 4: per-pending-player grace timer registry. Owns the 120s
-   * timeout per disconnected human seat. Cleared on reconnect, on
+   * Grace timers, one per disconnected human seat. Cleared on reconnect, on
    * `MarkSeatAi`, or on `closeMatch` (the last via `clearAll`).
    */
   private readonly pendingPeers = new PendingPeerTracker();
@@ -299,10 +265,10 @@ export class ServerMatchHost {
   private readonly campaignGmHost: ICampaignGmHostProbe;
 
   /**
-   * Wave 4: when at least one human seat is `pending`, the host pauses
+   * While at least one human seat is `pending`, the host pauses
    * engine-mutating intents (`Move`, `Attack`, `AdvancePhase`,
-   * `Concede`). Lobby intents — including the `MarkSeatAi`/
-   * `ForfeitMatch` host overrides — are still allowed.
+   * `Concede`). Lobby intents, including the `MarkSeatAi`/`ForfeitMatch`
+   * host overrides, are still allowed.
    */
   private isPaused = false;
   private opponentEpoch = 0;
@@ -310,34 +276,28 @@ export class ServerMatchHost {
   private campaignPause: CampaignSyncSession | null = null;
   private releaseCampaignPause: (() => void) | undefined;
 
-  /**
-   * Wave 3a: the roll-capture cluster (source roller + per-intent
-   * `RollCapture` swap + per-event stamping). A dedicated collaborator
-   * so the host stays a thin orchestrator.
-   */
+  /** Source roller, per-intent `RollCapture` swap and per-event stamping. */
   private capture: ServerMatchHostCapture;
   /** Only an explicitly seeded debug host may reseed its dice after rewind. */
   private readonly seededRewindDice: boolean;
 
   /**
-   * Wave 5: server-side `CombatOutcomeReady` publish safety net. A
-   * dedicated collaborator owning the idempotency guard; the host
-   * calls `tryPublish()` from `closeMatch` and the `ForfeitMatch` path.
+   * Safety net for the server-side `CombatOutcomeReady` publish, at most once
+   * per match. The host calls `tryPublish()` from `closeMatch` and the
+   * `ForfeitMatch` path.
    */
   private outcomePublisher: ServerMatchHostOutcomePublisher;
 
   /**
-   * harden-multiplayer-transport (M2), design D6 — per-connection
-   * token-bucket intent rate limiter. One limiter per host; each
-   * connection gets its own bucket keyed by socket identity.
+   * Token-bucket intent rate limiter. Each connection gets its own bucket
+   * keyed by socket identity.
    */
   private readonly rateLimiter = new IntentRateLimiter();
 
   /**
-   * harden-multiplayer-transport (M2), design D7 — per-match
-   * accepted-intent-id set for replay-attack detection. Reconstructed
-   * from the event log when a match is recovered on server restart so
-   * the replay window does not reopen.
+   * Accepted intent ids, for replay-attack detection. Rebuilt from the event
+   * log when a match is recovered on server restart so the replay window does
+   * not reopen.
    */
   private acceptedIntents = new AcceptedIntentTracker();
   /** Viewers who must resync from the rewound head, ignoring lastSeq. */
@@ -351,7 +311,7 @@ export class ServerMatchHost {
    */
   private liveServedBranchId: string | null = null;
   /**
-   * M-H4: a committed rewind whose live rebuild failed before the host
+   * A committed rewind whose live rebuild failed before the host
    * claimed the branch. The next command or join retries it; a restart
    * heals it through the boot fold, so it is never persisted.
    */
@@ -364,15 +324,13 @@ export class ServerMatchHost {
   private opensAtLaunch: boolean;
 
   /**
-   * Construct directly from an existing `InteractiveSession`. Used by
-   * tests + by the registry once it has a session ready.
+   * Construct directly from an existing `InteractiveSession`. Used by tests
+   * and by the factories once they have a session ready.
    *
-   * Per Wave 3a: when the caller pre-built the session, they are
-   * responsible for wiring the host's `dispatchD6Roller` into the
-   * `InteractiveSession` constructor (or accepting that the engine will
-   * fall back to its default `Math.random`). For the production code
-   * path, prefer `ServerMatchHost.create()` which threads the dice
-   * plumbing automatically.
+   * A caller that pre-built the session is responsible for wiring the host's
+   * `dispatchD6Roller` into the `InteractiveSession` constructor, or the
+   * engine falls back to its default `Math.random`. Prefer
+   * `ServerMatchHost.create()`, which threads the dice plumbing.
    */
   constructor(
     public readonly matchId: string,
@@ -446,15 +404,11 @@ export class ServerMatchHost {
       broadcaster: this.broadcaster,
       onLastSocketDropped: (playerId) => {
         if (this.closed) return;
-        // Fire-and-forget — meta lookup is async but socket close is
-        // sync. Failures here just skip the degradation path; the match
-        // keeps running rather than crashing.
-        // harden-multiplayer-transport (M2): a host-connection loss
-        // runs BOTH paths — host migration (design D4, privilege
-        // reassignment to a survivor) AND the grace path (design D5,
-        // pause-not-abort). They are independent: migration keeps
-        // privileged ops available while the pause waits out the
-        // dropped seat's grace window.
+        // Fire-and-forget: the metadata lookup is async but socket close is sync.
+        // A failure here just skips the degradation path; the match keeps running.
+        // A lost host connection runs two independent paths: host migration keeps
+        // privileged operations available, while the pause waits out the dropped
+        // seat's grace window.
         this.opponentEpoch += 1;
         void this.queueCommand(() => this.handleSocketDropped(playerId)).catch(
           (error) => {
@@ -464,11 +418,9 @@ export class ServerMatchHost {
       },
     });
     if (options.recovered) {
-      // Recovery path (design D3): the session was rebuilt by replaying
-      // the durable event log, so the store already holds every event.
-      // Do NOT re-persist — set the broadcast cursor to the tail and
-      // reconstruct the replay-attack window from the stored log so a
-      // restart does not reopen it (design D7).
+      // Recovery: the session was rebuilt from the durable event log, so the
+      // store already holds every event. Do NOT re-persist: set the broadcast
+      // cursor to the tail and rebuild the replay-attack window from the log.
       this.lastBroadcastSeq =
         sessionEvents.length > 0
           ? itemAt(sessionEvents, sessionEvents.length - 1).sequence
@@ -566,14 +518,11 @@ export class ServerMatchHost {
   whenOpeningSaved = (): Promise<void> => this.openingSaved;
 
   /**
-   * Convenience factory: build a `ServerMatchHost` from a bootstrap
-   * blob without forcing the caller to import `InteractiveSession`.
-   *
-   * Per Wave 3a: this is THE production code path for spinning up a
-   * server-authoritative session. Sets up the dice plumbing
-   * (crypto-backed by default; `SeededDiceRoller` if `bootstrap.diceSeed`
-   * is set) and threads a stable indirection callback into the engine
-   * so per-intent `RollCapture` swaps stay invisible to resolvers.
+   * Builds a `ServerMatchHost` from a bootstrap blob; the production path for
+   * a new match. Sets up the dice (crypto-backed by default;
+   * `SeededDiceRoller` if `bootstrap.diceSeed` is set) and threads a stable
+   * indirection callback into the engine so per-intent `RollCapture` swaps
+   * stay invisible to resolvers.
    */
   static create(
     matchId: string,
@@ -601,19 +550,13 @@ export class ServerMatchHost {
   }
 
   /**
-   * harden-multiplayer-transport (M2), design D3 — recovery factory.
+   * Build a `ServerMatchHost` for a match recovered from the durable store on
+   * server startup. The caller has already replayed the stored event log into
+   * `session`. The initial-event persist is skipped (the events are stored)
+   * and the replay-attack window is rebuilt from the log.
    *
-   * Build a `ServerMatchHost` for a match recovered from the durable
-   * store on server startup. The caller has already replayed the
-   * stored event log into `session` (via `hydrateGameSessionFromEvents`
-   * wrapped in an `InteractiveSession`). This constructor variant skips
-   * the initial-event persist (the events are already durably stored)
-   * and reconstructs the replay-attack window from the log so a
-   * restart does not reopen it.
-   *
-   * A reconnecting client's `SessionJoin` with its `lastSeq` then
-   * streams the missing events through the already-built replay path —
-   * recovery does not need to do anything special for that.
+   * A reconnecting client's `SessionJoin` with its `lastSeq` then gets the
+   * missing events through the ordinary replay path.
    */
   static async recover(
     matchId: string,
@@ -711,7 +654,7 @@ export class ServerMatchHost {
    * Rebuild the live engine from the activated rewind branch. The
    * commit route calls this after `kind === 'committed'`. A failure
    * still rejects; one before the branch claim leaves the rebuild
-   * pending (M-H4).
+   * pending.
    */
   rebuildFromActivatedBranch = (
     input: IRewindRebuildRequest,
@@ -720,7 +663,7 @@ export class ServerMatchHost {
     return this.queueCommand(async () => {
       // A closed host serves nobody and a restart folds the branch, so
       // a rebuild here would only rewrite a dead session. Checked inside
-      // the queue: the host may close while this waits its turn (D-2b).
+      // the queue: the host may close while this waits its turn.
       if (this.closed) return;
       await this.runRewindRebuild(input);
       await this.settleUnitControl();
@@ -752,7 +695,7 @@ export class ServerMatchHost {
   }
 
   /**
-   * M-H4: inside the command queue, retry a pending rebuild the same
+   * Inside the command queue, retry a pending rebuild the same
    * way the commit route ran it. A pending branch the stream has since
    * left is dropped (that correction's own rebuild owns it). A failed
    * retry stays pending and the admission keeps answering STALE_BRANCH.
@@ -802,7 +745,7 @@ export class ServerMatchHost {
    * Make these viewers' next join replay from the rebuilt head, ignoring
    * the `lastSeq` they quote: it names the superseded stream. The mark
    * lives in memory, so boot recovery sets it again for a host it
-   * folds onto an activated branch (D-2c).
+   * folds onto an activated branch.
    */
   markViewersForResync = (playerIds: readonly string[]): void => {
     this.rewindResyncViewers.clear();
@@ -968,27 +911,16 @@ export class ServerMatchHost {
     if (socket.readyState === 1) socket.close();
   }
 
-  // ---------------------------------------------------------------------------
-  // Socket management
-  // ---------------------------------------------------------------------------
-
   /**
-   * Attach a socket to this match. Spins up the per-socket heartbeat
-   * timer. Caller is responsible for sending the replay stream
-   * (`ReplayStart` + `ReplayChunk` + `ReplayEnd`) right after — the
-   * host doesn't send replay automatically because the WebSocket
-   * upgrade handler also needs to react to `BAD_ENVELOPE` rejections
-   * before then.
-   */
-  /**
-   * Membership-gated admission (authority-audit PR 2): the ONLY
+   * Membership-gated admission: the ONLY
    * production path onto the socket registry. The resolver must return
    * an active authorized viewer for this match session BEFORE the
    * socket attaches - no baseline, replay, lobby, or event payload is
    * ever sent to an unadmitted socket. Client-supplied role/ownership
    * fields play no part: the upgrade handler's verified player id is
    * the identity, and the durable seat/roster row is the authority.
-   * Failure sends a typed AUTH_REJECTED and closes.
+   * Failure sends a typed AUTH_REJECTED and closes. The replay stream is
+   * not sent here; it answers the socket's `SessionJoin`.
    */
   admitSocket = async (
     socket: IMatchSocket,
@@ -1050,7 +982,7 @@ export class ServerMatchHost {
 
   /**
    * Re-validates every attached socket's membership after a lobby
-   * mutation (authority-audit PR 2): revocation closes subsequent
+   * mutation: revocation closes subsequent
    * publication and reconnect access at the moment membership changes,
    * while unaffected members stay attached.
    */
@@ -1093,12 +1025,10 @@ export class ServerMatchHost {
       socket.close();
       return;
     }
-    // Wave 4: a (re)connecting socket whose playerId was on the
-    // pending list resolves the pause (or at least one slot of it).
-    // Clear the timer here; the actual MatchResumed broadcast happens
-    // in `handleSessionJoin` after we've re-bound the seat metadata,
-    // so the order matches the proposal: replay → LobbyUpdated →
-    // MatchResumed.
+    // A reconnecting player who was on the pending list fills one slot of the
+    // pause. Clear the timer here; `handleSessionJoin` broadcasts
+    // MatchResumed after re-binding the seat, so clients see replay →
+    // LobbyUpdated → MatchResumed.
     this.pendingPeers.clearPending(playerId);
     this.unitControl.noteReturned(playerId);
     this.lifecycle.attach(socket, playerId);
@@ -1219,9 +1149,9 @@ export class ServerMatchHost {
   }
 
   /**
-   * Wave 4: look up whether `playerId` occupies a `human` seat in an
-   * `active` match. If so, register the grace timer and broadcast
-   * `MatchPaused` (idempotent — broadcast only on first pending peer).
+   * Look up whether `playerId` occupies a `human` seat in an `active` match.
+   * If so, register the grace timer and broadcast `MatchPaused` (idempotent:
+   * broadcast only on first pending peer).
    */
   private async maybeMarkPlayerPending(playerId: string): Promise<void> {
     await maybeMarkPlayerPending(
@@ -1231,17 +1161,16 @@ export class ServerMatchHost {
   }
 
   /**
-   * harden-multiplayer-transport (M2): a socket fully dropping for
-   * `playerId` runs two independent paths:
-   *   - design D4 — if the dropped player held `hostPlayerId`, host
-   *     migration promotes the longest-connected surviving human seat
-   *     so privileged operations stay available. Campaign GM hosts
-   *     refuse that promotion; `hostPlayerId` stays the GM.
-   *   - design D5 — the dropped seat enters the pending/grace path so
-   *     the match pauses rather than aborting. GM refusal still takes
-   *     this path so the session reaches the durable paused state.
-   * Migration runs first so a privileged op issued during the pause
-   * window is authorized against the already-migrated host.
+   * The last socket of `playerId` dropped. Two independent paths run:
+   *   - If the player held `hostPlayerId`, host migration promotes the
+   *     longest-connected surviving human seat so privileged operations stay
+   *     available. Campaign GM hosts refuse that promotion; `hostPlayerId`
+   *     stays the GM.
+   *   - The dropped seat enters the pending/grace path so the match pauses
+   *     rather than aborting. GM refusal still takes this path so the session
+   *     reaches the durable paused state.
+   * Migration runs first so a privileged op issued during the pause is
+   * authorized against the already-migrated host.
    */
   private async handleSocketDropped(playerId: string): Promise<void> {
     if (this.closed || this.lifecycle.snapshotConnectedSince().has(playerId))
@@ -1308,10 +1237,10 @@ export class ServerMatchHost {
   }
 
   /**
-   * Design D4 — promote a survivor to `hostPlayerId` when the host's
-   * connection is lost. A no-op when `playerId` was not the host, when
-   * no human seat survives, or when the dropped host is the campaign GM
-   * (the grace path then pauses the match with hostPlayerId unchanged).
+   * Promote a survivor to `hostPlayerId` when the host's connection is lost. A
+   * no-op when `playerId` was not the host, when no human seat survives, or
+   * when the dropped host is the campaign GM (the grace path then pauses the
+   * match with hostPlayerId unchanged).
    */
   private async migrateHostIfNeeded(
     playerId: string,
@@ -1328,9 +1257,7 @@ export class ServerMatchHost {
     );
   }
 
-  /**
-   * Wave 4: resolve the pause when the last pending peer reconnects.
-   */
+  /** Resolve the pause when the last pending peer reconnects. */
   private maybeResume(): boolean {
     return maybeResume({
       matchId: this.matchId,
@@ -1346,7 +1273,7 @@ export class ServerMatchHost {
   }
 
   /**
-   * M-H3: one snapshot across every pause cause - pending peers, an
+   * One snapshot across every pause cause - pending peers, an
    * absent campaign GM, and a faulted server opponent.
    */
   private pauseSnapshot = (): IMatchPaused | null =>
@@ -1369,7 +1296,7 @@ export class ServerMatchHost {
     );
   }
 
-  /** M-H3: broadcast the snapshot, or `MatchResumed` once no cause remains. */
+  /** Broadcast the snapshot, or `MatchResumed` once no cause remains. */
   private broadcastPauseState(): void {
     this.broadcast(
       this.pauseSnapshot() ?? {
@@ -1380,7 +1307,7 @@ export class ServerMatchHost {
     );
   }
 
-  /** M-H3: human players and the GM may retry a faulted opponent. */
+  /** Human players and the GM may retry a faulted opponent. */
   private async isSeatedParticipant(playerId: string): Promise<boolean> {
     try {
       const meta = await this.store.getMatchMeta(this.matchId);
@@ -1399,10 +1326,6 @@ export class ServerMatchHost {
   noteInbound = (socket: IMatchSocket): void => {
     this.lifecycle.noteInbound(socket);
   };
-
-  // ---------------------------------------------------------------------------
-  // Replay
-  // ---------------------------------------------------------------------------
 
   /**
    * Stream the event history >= `fromSeq` to one socket. Delegates to
@@ -1619,7 +1542,7 @@ export class ServerMatchHost {
             await this.store.getMatchMeta(this.matchId),
             playerId,
           );
-        // M-H3 fault exit: a seated participant's join retries a faulted
+        // Fault exit: a seated participant's join retries a faulted
         // opponent once. A spectator's join leaves the fault latched.
         const retry =
           this.opponentFaulted && (await this.isSeatedParticipant(playerId));
@@ -1631,35 +1554,15 @@ export class ServerMatchHost {
       }
     });
 
-  // ---------------------------------------------------------------------------
-  // Intent dispatch
-  // ---------------------------------------------------------------------------
-
   /**
-   * Apply an intent. Returns published events and private refusal replies.
-   * Refusals are sent only to the submitting connection. Returning
-   * them lets tests assert without reaching into the socket mock.
-   *
-   * `connectionKey` identifies the inbound socket so the per-connection
-   * rate limiter (design D6) debits the right bucket. The WebSocket
-   * upgrade handler passes the per-socket identity; tests may pass any
-   * stable string (or omit it for a shared bucket).
-   *
-   * `verifiedPrincipalId` is required on the production socket path
-   * (the binder passes the connection's admitted player id). Direct
-   * host.handleIntent test callers may omit it; the intent module then
-   * uses SERVER_INTERNAL_INTENT_CALLER so those in-process callers keep
-   * working. That marker is not a wire grant of authority.
-   */
-  /**
-   * Umbrella 4.1 - one serialized executor per match. Every intent -
+   * One serialized executor per match. Every intent -
    * validation, reducer execution, batch creation, publication - runs
    * to completion before the next begins, so concurrent player intents
    * cannot interleave inside a command's async windows. The chain is
    * per-host, so unrelated matches progress independently, and it
    * survives a rejected intent: each link resolves its own errors into
    * frames, and the tail swallows rejections so one failure cannot wedge
-   * every later command (the same law as the campaign save chain).
+   * every later command.
    */
   private intentChain: Promise<unknown> = Promise.resolve();
 
@@ -1726,7 +1629,7 @@ export class ServerMatchHost {
     this.campaignPause = entry.syncSession;
     this.releaseCampaignPause = entry.syncSession.onPauseChanged(() => {
       this.opponentEpoch += 1;
-      // M-H3: players learn the GM left or returned.
+      // Players learn the GM left or returned.
       if (!this.closed) this.broadcastPauseState();
       if (!this.isPausedForReconnect())
         void this.queueCommand(() => this.driveOpponent()).catch((error) => {
@@ -1754,6 +1657,22 @@ export class ServerMatchHost {
     });
   };
 
+  /**
+   * Apply an intent. Returns published events and private refusal replies.
+   * Refusals are sent only to the submitting connection. Returning
+   * them lets tests assert without reaching into the socket mock.
+   *
+   * `connectionKey` identifies the inbound socket so the per-connection
+   * rate limiter debits the right bucket. The WebSocket
+   * upgrade handler passes the per-socket identity; tests may pass any
+   * stable string (or omit it for a shared bucket).
+   *
+   * `verifiedPrincipalId` is required on the production socket path
+   * (the binder passes the connection's admitted player id). Direct
+   * host.handleIntent test callers may omit it; the intent module then
+   * uses SERVER_INTERNAL_INTENT_CALLER so those in-process callers keep
+   * working. That marker is not a wire grant of authority.
+   */
   handleIntent = async (
     envelope: IIntent,
     connectionKey?: string,
@@ -1854,8 +1773,7 @@ export class ServerMatchHost {
   };
 
   /**
-   * harden-multiplayer-transport (M2) test/observability: drop a
-   * connection's rate-limit bucket. The WebSocket upgrade handler calls
+   * Drop a connection's rate-limit bucket. The WebSocket upgrade handler calls
    * this on socket detach so per-socket state is not retained forever.
    */
   releaseConnection = (connectionKey: string): void => {
@@ -1866,10 +1784,6 @@ export class ServerMatchHost {
   /** Test/observability: number of accepted intent ids retained. */
   acceptedIntentCount = (): number => this.acceptedIntents.size();
 
-  // ---------------------------------------------------------------------------
-  // Lifecycle
-  // ---------------------------------------------------------------------------
-
   /**
    * Close the match: drop all sockets, kill heartbeats, mark the store.
    * Idempotent.
@@ -1879,17 +1793,12 @@ export class ServerMatchHost {
     this.closed = true;
     clearTimeout(this.unsentRetry);
     this.releaseCampaignPause?.();
-    // Wave 4: cancel every pending grace timer so a finished match
-    // doesn't keep Node alive (and so a delayed timer doesn't fire a
-    // SeatTimedOut envelope on a closed host).
+    // Cancel every pending grace timer so a finished match does not keep Node
+    // alive or send a SeatTimedOut envelope from a closed host.
     this.pendingPeers.clearAll();
-    // Wave 5: last-chance publish before we tear everything down.
-    // If the match ended naturally (engine reached Completed) the bus
-    // already fired through `InteractiveSession.tryFinalizeAndPublish`
-    // and the publisher's `hostOutcomePublished` guard makes this a
-    // no-op. If the match was force-closed mid-fight (host crash, admin
-    // kill) and the win-condition predicate happens to trip, this
-    // catches it.
+    // Last-chance publish before teardown. If the match ended naturally the
+    // session already published and the publisher's guard makes this a no-op.
+    // It catches a match force-closed mid-fight whose win condition is met.
     this.tryPublishOutcome();
     this.dropAllSockets();
     await this.store.closeMatch(this.matchId);
@@ -1929,8 +1838,8 @@ export class ServerMatchHost {
   }
 
   /**
-   * Wave 5: delegate to the outcome-publisher safety net. Kept as a
-   * host method so the context builders can pass a stable callback.
+   * Delegate to the outcome-publisher safety net. A host method so the context
+   * builders can pass a stable callback.
    */
   private tryPublishOutcome = (): void => {
     if (!this.opensAtLaunch) this.outcomePublisher.tryPublish();
@@ -1994,28 +1903,22 @@ export class ServerMatchHost {
   /** Whether `closeMatch` has run. */
   isClosed = (): boolean => this.closed;
 
-  /** Wave 4 test/observability: is the match currently paused? */
+  /** Test/observability: is the match currently paused? */
   isPausedForReconnect = (): boolean =>
     this.isPaused || this.opponentFaulted || this.isGmAwaited();
 
-  /** Wave 4 test/observability: snapshot pending peers (slot+player). */
+  /** Test/observability: snapshot pending peers (slot+player). */
   getPendingPeersForTests = (): ReadonlyArray<PendingPeerSnapshot> =>
     this.pendingPeers.getAllPending().map((p) => ({
       playerId: p.playerId,
       slotId: p.slotId,
     }));
 
-  // ---------------------------------------------------------------------------
-  // Internals
-  // ---------------------------------------------------------------------------
-
   /**
    * Assemble the `IServerMatchHostInternals` port the context builders
-   * consume. A fresh object per call so the `closed` / `isPaused`
-   * fields are captured by value at the moment a context is built —
-   * matching the prior inline `*Context()` semantics exactly. All
-   * callbacks are bound arrows so the free-function modules can hold
-   * stable references without `this` rebinding.
+   * consume. A fresh object per call so the `closed` / `isPaused` fields are
+   * captured by value when a context is built. All callbacks are bound arrows
+   * so the function modules can hold them without `this` rebinding.
    */
   private internals(
     internalCommand = false,
@@ -2173,7 +2076,7 @@ export class ServerMatchHost {
   }
 
   /**
-   * Undelivered-only broadcast (umbrella 7.1): identical recipient
+   * Undelivered-only broadcast: identical recipient
    * selection and boundary, but a viewer whose delivery cursor already
    * records the frame is skipped. The outbox drains route through this
    * so a resumed frame never assigns fresh numbers to viewers who
@@ -2203,14 +2106,12 @@ export class ServerMatchHost {
   }
 
   /**
-   * Persist a participant's delivery acknowledgement (umbrella 5.1).
+   * Persist a participant's delivery acknowledgement.
    *
-   * The playerId is the connection's VERIFIED principal - the envelope
-   * carries no player field at all, so an ack can only ever move its
-   * own sender's receipt. Monotonicity lives in the store's SQL; a
-   * stale or replayed ack is a durable no-op. A store without the
-   * capability ignores acks entirely - the client keeps working off
-   * its in-memory cursor exactly as before the frame existed.
+   * The playerId is the connection's VERIFIED principal: the envelope carries
+   * no player field, so an ack can only ever move its own sender's receipt.
+   * Monotonicity lives in the store's SQL; a stale or replayed ack is a
+   * durable no-op. A store without the capability ignores acks entirely.
    */
   handleDeliveryAck = async (
     playerId: string,
@@ -2258,8 +2159,8 @@ export class ServerMatchHost {
   };
 
   /**
-   * Drain publications a previous run committed but never sent
-   * (umbrella 7.1). The registry bootstrap calls this after recovery
+   * Drain publications a previous run committed but never sent.
+   * The registry bootstrap calls this after recovery
    * restores the viewer delivery cursors - the cursors are what let the
    * undelivered-only broadcast skip viewers who already hold a frame.
    * Safe to call any time; a store without the outbox is a no-op.
@@ -2280,10 +2181,6 @@ export class ServerMatchHost {
    */
   private safeSend = (socket: IMatchSocket, message: IServerMessage): void =>
     void this.broadcaster.safeSend(socket, message);
-
-  // ---------------------------------------------------------------------------
-  // Wave 3b — lobby intent handlers
-  // ---------------------------------------------------------------------------
 
   /** Remember a player's name for the seat they take. */
   registerPlayerRef = ({ playerId, displayName }: IPlayerRef): void =>
@@ -2320,11 +2217,11 @@ export class ServerMatchHost {
       !messages.some((message) => message.kind === 'Error')
     )
       await this.tellOwnPicks(envelope.playerId);
-    // Authority-audit PR 2: seats may have changed - revoked members
+    // Seats may have changed - revoked members
     // lose publication + reconnect access immediately.
     await this.revalidateAttachedViewers();
     if (envelope.intent.kind === 'ForfeitMatch') {
-      // M-H3: only a forfeit that ended the match lifts its pause. A
+      // Only a forfeit that ended the match lifts its pause. A
       // refused one (non-host, engine refusal) leaves every cause intact.
       if (!messages.some((message) => message.kind === 'Error')) {
         this.isPaused = false;
@@ -2342,10 +2239,10 @@ export class ServerMatchHost {
 }
 
 /**
- * Recovery's rollback-reader decision, exported so the fail-closed
- * boundary it now owns is assertable directly: `isJournalAuthorityEnabled()`
- * collapses `legacy-compatible` and `blocked` into the same `false`, and
- * those two are exactly the outcomes this function must not confuse.
+ * Recovery's rollback-reader decision, exported so the fail-closed boundary
+ * is assertable directly: `isJournalAuthorityEnabled()` collapses
+ * `legacy-compatible` and `blocked` into the same `false`, and those two
+ * are exactly the outcomes this function must not confuse.
  */
 export async function selectRecoveredMatchRollbackReader(
   matchId: string,
@@ -2359,31 +2256,15 @@ export async function selectRecoveredMatchRollbackReader(
     const derived = deriveMatchJournalAuthorityStartedHead(store, matchId);
     const events = session.getSession().events;
 
-    // ONE SOURCE OF "STARTED" (task 1.3, sub-prefix 3). The mirrored
-    // effective head is it. S3-b's transition rule kept the
-    // `mp_journal_authority_started` marker as a fallback wherever no
-    // head could be read; that arm is gone here, and with it the second
-    // fact that could disagree with the first. A marker row left behind
-    // by the older, still-off task-2.3/2.4 path is now inert: it is not
-    // read, and nothing writes one any more.
+    // The mirrored effective head alone says whether the journal started. A
+    // `mp_journal_authority_started` row of an older version is not read.
     //
-    // AN UNREADABLE HEAD STILL READS AS NO HEAD, AND THAT IS STILL
-    // TEMPORARY - BUT IT IS NOW S7-d's TO CLOSE, NOT THIS SLICE'S. A
-    // store that could journal but has no open capability database
-    // cannot say whether a head exists, and there is no
-    // capability-db-independent record of whether this stream was ever
-    // MIRRORED to discriminate on. `mp_journal_authority_baseline` is
-    // not that record: it says the match was ADMITTED, and admission
-    // and mirroring diverge in exactly this process state, because
-    // `DurableMatchStore.mirrorCommittedBatch` returns early when the
-    // capability database is closed. Refusing on the admission record
-    // would block a match that is legitimately legacy-readable, which
-    // task 1.7's own text protects. The durable per-match migration
-    // state S7-d owes is the record that makes the refusal decidable;
-    // the row "still selects the legacy reader for an admitted match
-    // whose head is unreadable" in
-    // matchMarkerRetirementRecovery.sqlite.test.ts pins today's answer
-    // so that slice turns it red on purpose.
+    // An unreadable head reads as no head: while the capability database is
+    // closed nothing can say whether one exists.
+    // `mp_journal_authority_baseline` cannot stand in for it, because it says
+    // the match was ADMITTED, and a match can be admitted while its events
+    // never reached the journal. Refusing on it would block a match whose log
+    // is readable. matchMarkerRetirementRecovery.sqlite.test.ts pins this.
     const startedHead: IMatchJournalAuthorityStartedHead | null =
       derived.kind === 'started' ? derived.head : null;
 
