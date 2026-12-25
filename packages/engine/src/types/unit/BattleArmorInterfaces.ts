@@ -91,6 +91,7 @@ export const BA_EXTRA_MP_MASS_KG: Readonly<Record<BAWeightClass, number>> = {
  * - `EntityWeightClass.java:77` (`BAWeightLimits = { 0.4, 0.75, 1, 1.5, 2 }` t)
  * - `BattleArmor.java:1592-1600` (`getMaximumArmorPoints`: 2 / 6 / 10 / 14 / 18)
  * - `TestBattleArmor.java:576-588` (`correctArmor`)
+ * - `TestBattleArmor.java:366-372` (`maxVtolMP`: no VTOL above Medium)
  */
 export const BA_WEIGHT_CLASS_LIMITS: Readonly<
   Record<BAWeightClass, BAWeightClassLimits>
@@ -101,7 +102,7 @@ export const BA_WEIGHT_CLASS_LIMITS: Readonly<
     maxArmorPoints: 2,
     maxGroundMP: 3,
     maxJumpMP: 3,
-    vtolAllowed: false,
+    vtolAllowed: true,
     maxUmuMP: 3,
   },
   [BAWeightClass.LIGHT]: {

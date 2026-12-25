@@ -231,7 +231,22 @@ describe('Movement MP caps (VAL-BA-MP / VAL-BA-MOVE-TYPE)', () => {
     expect(result.errors[0]).toMatch(/VAL-BA-MP/);
   });
 
-  test('VTOL rejected on PA(L) — VAL-BA-MOVE-TYPE fires', () => {
+  // MegaMek 48fcb2f64 TestBattleArmor.java:366-372: no VTOL above Medium.
+  test('VTOL rejected on Heavy — VAL-BA-MOVE-TYPE fires', () => {
+    const result = validateMovement(
+      BAMovementType.VTOL,
+      0,
+      0,
+      0,
+      BAWeightClass.HEAVY,
+    );
+    expect(result.isValid).toBe(false);
+    expect(result.errors.some((e) => e.includes('VAL-BA-MOVE-TYPE'))).toBe(
+      true,
+    );
+  });
+
+  test('VTOL allowed on PA(L)', () => {
     const result = validateMovement(
       BAMovementType.VTOL,
       0,
@@ -239,10 +254,7 @@ describe('Movement MP caps (VAL-BA-MP / VAL-BA-MOVE-TYPE)', () => {
       0,
       BAWeightClass.PA_L,
     );
-    expect(result.isValid).toBe(false);
-    expect(result.errors.some((e) => e.includes('VAL-BA-MOVE-TYPE'))).toBe(
-      true,
-    );
+    expect(result.isValid).toBe(true);
   });
 
   test('VTOL allowed on Light', () => {

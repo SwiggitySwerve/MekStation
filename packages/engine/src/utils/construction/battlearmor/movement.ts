@@ -101,10 +101,10 @@ export interface MovementValidationResult {
  * Validate that the chosen movement type is legal for the weight class.
  *
  * Rules:
- * - VTOL requires Light or Medium class (VAL-BA-MOVE-TYPE)
+ * - VTOL requires PA(L), Light or Medium class (VAL-BA-MOVE-TYPE)
  * - JUMP with mp > 0 is forbidden for Assault (VAL-BA-MP via maxJumpMP = 0)
  */
-function validateMovementType(
+export function validateMovementType(
   movementType: BAMovementType,
   weightClass: BAWeightClass,
 ): MovementValidationResult {
@@ -113,7 +113,7 @@ function validateMovementType(
 
   if (movementType === BAMovementType.VTOL && !limits.vtolAllowed) {
     errors.push(
-      `${BA_VALIDATION_RULES.VAL_BA_MOVE_TYPE}: VTOL movement requires Light or Medium class`,
+      `${BA_VALIDATION_RULES.VAL_BA_MOVE_TYPE}: VTOL movement requires PA(L), Light or Medium class`,
     );
   }
 

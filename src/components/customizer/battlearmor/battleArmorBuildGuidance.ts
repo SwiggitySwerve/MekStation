@@ -7,12 +7,15 @@
 import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
+import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { BAMovementType } from '@/types/unit/BattleArmorInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { validateArmor } from '@/utils/construction/battlearmor/armor';
 import { validateTrooperMass } from '@/utils/construction/battlearmor/mass';
 import {
   validateGroundMP,
   validateJumpMP,
+  validateMovementType,
   validateUmuMP,
 } from '@/utils/construction/battlearmor/movement';
 import { battleArmorWeaponLimits } from '@/utils/construction/battlearmor/sourceCritical';
@@ -34,6 +37,7 @@ export type BattleArmorGuidanceInput = Pick<
   | 'groundMP'
   | 'jumpMP'
   | 'umuMP'
+  | 'motionType'
   | 'weightPerTrooper'
   | 'chassisType'
   | 'techBaseMode'
@@ -70,6 +74,12 @@ const BA_FIELDS = {
     tabLabel: 'Chassis',
     fieldLabel: 'Weight/Trooper',
     selector: '#ba-weight-per-trooper',
+  },
+  motionType: {
+    tabId: 'jumpUMU',
+    tabLabel: 'Jump/UMU',
+    fieldLabel: 'Motion Type',
+    selector: '#ba-motion-type',
   },
   groundMP: {
     tabId: 'jumpUMU',
@@ -186,6 +196,16 @@ export function getBattleArmorBuildGuidance(
   ] as const;
   return [
     ...result,
+    ...issues(
+      state.motionType === SquadMotionType.VTOL
+        ? validateMovementType(BAMovementType.VTOL, weightClass).errors
+        : [],
+      'error',
+      'VAL-BA-MOVE-TYPE',
+      ValidationCategory.MOVEMENT,
+      BA_FIELDS.motionType,
+      'Choose another motion type or a lighter weight class.',
+    ),
     ...issues(
       validateArmor(state.armorPerTrooper, state.baArmorType, weightClass)
         .errors,
