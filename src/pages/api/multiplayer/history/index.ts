@@ -14,6 +14,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { IMatchHistory } from '@/lib/multiplayer/matchHistoryTypes';
 
 import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
+import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { readMatchHistory } from '@/lib/multiplayer/server/matchHistory';
@@ -27,11 +28,7 @@ async function handler(
   req: NextApiRequest,
   res: NextApiResponse<IMatchHistory | IErrorResponse>,
 ): Promise<void> {
-  if (req.method !== 'GET') {
-    res.setHeader('Allow', ['GET']);
-    res.status(405).json({ error: `Method ${req.method} Not Allowed` });
-    return;
-  }
+  if (rejectUnexpectedMethod(req, res, ['GET'])) return;
 
   const auth = await authenticateRequest(req);
   if (!auth.ok) {

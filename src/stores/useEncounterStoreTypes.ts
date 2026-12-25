@@ -1,3 +1,4 @@
+import type { IRawForceIds } from '@/services/encounter/encounterBrokenRefs';
 import type {
   ICreateEncounterInput,
   IEncounter,
@@ -17,13 +18,7 @@ import type { IGameSession } from '@/types/gameplay';
  * hydrated encounter array so the list page can detect broken-pill state
  * without an extra round-trip.
  */
-export type RawForceIdsByEncounterId = Record<
-  string,
-  {
-    readonly playerForceId: string | null;
-    readonly opponentForceId: string | null;
-  }
->;
+type RawForceIdsByEncounterId = Record<string, IRawForceIds>;
 
 export interface ListEncountersResponse {
   encounters: IEncounter[];

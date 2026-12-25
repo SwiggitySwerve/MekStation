@@ -149,11 +149,11 @@ export default async function handler(
 
   switch (req.method) {
     case 'GET':
-      return handleGet(req, res, service, id);
+      return handleGet(res, service, id);
     case 'PATCH':
       return handlePatch(req, res, service, id);
     case 'DELETE':
-      return handleDelete(req, res, service, id);
+      return handleDelete(res, service, id);
     default:
       res.setHeader('Allow', ['GET', 'PATCH', 'DELETE']);
       return res.status(405).json({ error: 'Method not allowed' });
@@ -164,7 +164,6 @@ export default async function handler(
  * GET - Get share link details
  */
 async function handleGet(
-  _req: NextApiRequest,
   res: NextApiResponse,
   service: ShareLinkService,
   id: string,
@@ -232,7 +231,6 @@ async function handlePatch(
  * DELETE - Delete share link
  */
 async function handleDelete(
-  _req: NextApiRequest,
   res: NextApiResponse,
   service: ShareLinkService,
   id: string,

@@ -9,6 +9,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { IVersionSnapshot, ShareableContentType } from '@/types/vault';
 
 import { sendLoggedSuccessApiError } from '@/api-routes/routeHelpers';
+import { isShareableContentType } from '@/api-routes/shareableContentType';
 import { getVersionHistoryService } from '@/services/vault/VersionHistoryService';
 
 // =============================================================================
@@ -81,7 +82,7 @@ export default async function handler(
         .json({ success: false, error: 'itemId is required' });
     }
 
-    if (!isValidContentType(contentType)) {
+    if (!isShareableContentType(contentType)) {
       return res
         .status(400)
         .json({ success: false, error: 'Invalid contentType' });
@@ -109,12 +110,4 @@ export default async function handler(
     sendLoggedSuccessApiError(res, 'Version rollback API error:', error);
     return;
   }
-}
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function isValidContentType(type: unknown): type is ShareableContentType {
-  return ['unit', 'pilot', 'force', 'encounter'].includes(type as string);
 }

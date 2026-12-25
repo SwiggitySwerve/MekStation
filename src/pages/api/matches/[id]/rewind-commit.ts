@@ -30,7 +30,6 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IRewindRebuildRequest } from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
 import type { IGmAuthorityContext } from '@/types/interventions';
@@ -42,6 +41,11 @@ import {
   readEffectiveRevision,
   REWIND_COMMIT_REASON,
 } from '@/api-routes/rewindCommitDeps';
+import {
+  refused,
+  refuseReplacementEvents,
+  statusForRefusal,
+} from '@/api-routes/rewindPreviewRouteSupport';
 import {
   initializeApiDatabase,
   rejectMissingQueryString,
@@ -67,28 +71,6 @@ import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/G
 import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { logger } from '@/utils/logger';
-
-function refused(
-  res: NextApiResponse,
-  status: number,
-  result: GmCombatRewindCommitResult,
-): void {
-  res.status(status).json(result);
-}
-
-/** 403 for the authority arms, 404 for a stream we hold nothing for. */
-function statusForRefusal(
-  reason: Extract<GmCombatRewindCommitResult, { kind: 'refused' }>['reason'],
-): number {
-  if (
-    reason === 'gm-role-required' ||
-    reason === 'actor-mismatch' ||
-    reason === 'state-not-owned'
-  ) {
-    return 403;
-  }
-  return reason === 'no-authoritative-history' ? 404 : 409;
-}
 
 /**
  * Rebuild the live host on the activated branch. True means the commit
@@ -138,20 +120,7 @@ export default async function handler(
   }
 
   const body = req.body as unknown;
-  // Refused, never stripped: a client that sent replacement events and
-  // got a commit back would believe they had been applied.
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'replacementEvents' in body
-  ) {
-    res.status(400).json({
-      error:
-        'this rewind truncates history; replacement events are not accepted',
-      reason: 'replacement-events-unsupported',
-    });
-    return;
-  }
+  if (refuseReplacementEvents(body, res)) return;
   if (!isRewindCommitBody(body)) {
     res.status(400).json({
       error:

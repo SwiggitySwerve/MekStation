@@ -17,6 +17,7 @@ import {
   sendLoggedApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { isShareableContentType } from '@/api-routes/shareableContentType';
 import { getVersionHistoryService } from '@/services/vault/VersionHistoryService';
 
 // =============================================================================
@@ -83,7 +84,7 @@ async function handleList(
     return res.status(400).json({ error: 'itemId is required' });
   }
 
-  if (!isValidContentType(contentType)) {
+  if (!isShareableContentType(contentType)) {
     return res.status(400).json({ error: 'Invalid or missing contentType' });
   }
 
@@ -107,7 +108,7 @@ async function handleCreate(
   const { contentType, itemId, content, createdBy, message } =
     req.body as CreateVersionRequest;
 
-  if (!isValidContentType(contentType)) {
+  if (!isShareableContentType(contentType)) {
     return res.status(400).json({ error: 'Invalid contentType' });
   }
 
@@ -137,12 +138,4 @@ async function handleCreate(
   }
 
   return res.status(201).json({ version });
-}
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function isValidContentType(type: unknown): type is ShareableContentType {
-  return ['unit', 'pilot', 'force', 'encounter'].includes(type as string);
 }

@@ -72,6 +72,7 @@ import {
   isPreviewBody,
   readEffectiveRevision,
   refused,
+  refuseReplacementEvents,
   statusForRefusal,
   viewerIdsFor,
 } from '@/api-routes/rewindPreviewRouteSupport';
@@ -131,20 +132,7 @@ export default async function handler(
   }
 
   const body = req.body as unknown;
-  // Refused, never stripped: a client that sent replacement events and
-  // got a preview back would believe they had been previewed.
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'replacementEvents' in body
-  ) {
-    res.status(400).json({
-      error:
-        'this rewind truncates history; replacement events are not accepted',
-      reason: 'replacement-events-unsupported',
-    });
-    return;
-  }
+  if (refuseReplacementEvents(body, res)) return;
   if (!isPreviewBody(body)) {
     res.status(400).json({ error: 'missing or invalid request body' });
     return;

@@ -16,6 +16,7 @@ import {
   sendLoggedApiError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { isShareableContentType } from '@/api-routes/shareableContentType';
 import { getVaultService } from '@/services/vault/VaultService';
 
 // =============================================================================
@@ -119,7 +120,7 @@ async function handleAdd(
   if ('items' in body && Array.isArray(body.items)) {
     const results = await Promise.all(
       body.items.map(async (item) => {
-        if (!isValidContentType(item.itemType)) {
+        if (!isShareableContentType(item.itemType)) {
           return false;
         }
         return vaultService.addItemToFolder(
@@ -143,7 +144,7 @@ async function handleAdd(
     return res.status(400).json({ error: 'Item ID is required' });
   }
 
-  if (!isValidContentType(itemType)) {
+  if (!isShareableContentType(itemType)) {
     return res.status(400).json({ error: 'Invalid item type' });
   }
 
@@ -168,7 +169,7 @@ async function handleRemove(
     return res.status(400).json({ error: 'Item ID is required' });
   }
 
-  if (!isValidContentType(itemType)) {
+  if (!isShareableContentType(itemType)) {
     return res.status(400).json({ error: 'Invalid item type' });
   }
 
@@ -179,12 +180,4 @@ async function handleRemove(
   );
 
   return res.status(success ? 200 : 404).json({ success });
-}
-
-// =============================================================================
-// Helpers
-// =============================================================================
-
-function isValidContentType(type: unknown): type is ShareableContentType {
-  return ['unit', 'pilot', 'force', 'encounter'].includes(type as string);
 }
