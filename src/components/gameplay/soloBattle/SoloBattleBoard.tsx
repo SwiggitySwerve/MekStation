@@ -40,6 +40,7 @@ import { DeclareResultControl } from '../DeclareResultControl';
 import { EventLogDisplay } from '../EventLogDisplay';
 import { FlightOrders } from '../FlightOrders/FlightOrders';
 import { draftedPath, unitToFly } from '../FlightOrders/flightOrders.model';
+import { RunwayObstacleMark } from '../FlightOrders/LandingOrder';
 import { TakeOffOrder } from '../FlightOrders/TakeOffOrder';
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 /**
@@ -539,12 +540,15 @@ function LegacySoloBoard({
               </div>
             }
             svgOverlayChildren={
-              <SoloMovementOverlay
-                session={session}
-                capabilities={movementByUnit}
-                grid={grid}
-                moverId={flier ? null : moverId}
-              />
+              <>
+                <SoloMovementOverlay
+                  session={session}
+                  capabilities={movementByUnit}
+                  grid={grid}
+                  moverId={flier ? null : moverId}
+                />
+                <RunwayObstacleMark session={session} unit={flier} />
+              </>
             }
             hexTerrain={hexTerrain}
             selectedHex={destination?.hex ?? null}

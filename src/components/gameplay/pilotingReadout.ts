@@ -40,6 +40,7 @@ export function checkName(reasonCode?: string, reason?: string): string {
   if (reasonCode === PSRTrigger.StructuralStress) return 'Structure check';
   if (reasonCode === PSRTrigger.GForces) return 'G-force check';
   if (reasonCode === PSRTrigger.TakeOff) return 'Take-off roll';
+  if (reasonCode === PSRTrigger.Landing) return 'Landing roll';
   if (reasonCode === PSRTrigger.BombBayHit) return 'Bomb bay';
   if (reasonCode === PSRTrigger.FuelAirBlast) return 'Infantry survival';
   return boosterCheckName(reasonCode) ?? 'Piloting check';

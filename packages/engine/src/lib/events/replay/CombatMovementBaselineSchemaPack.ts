@@ -94,6 +94,13 @@ const takeOffSchema = z
   })
   .strict();
 
+const landingSchema = z
+  .object({
+    kind: z.enum(['runway', 'vertical']),
+    gearHit: z.literal(true).optional(),
+  })
+  .strict();
+
 // IMovementStep discriminated union (12 kinds)
 
 const forwardStepSchema = z
@@ -276,6 +283,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       steps: z.array(movementStepSchema).optional(),
       flight: flownSchema.optional(),
       takeOff: takeOffSchema.optional(),
+      landing: landingSchema.optional(),
     })
     .strict(),
   [GameEventType.MovementInvalid]: z
@@ -462,6 +470,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       damage: finiteInt,
       displacements: z.array(physicalDisplacementSchema).optional(),
       lost: z.enum(['water', 'off-map']).optional(),
+      gearHit: z.literal(true).optional(),
     })
     .strict(),
   [GameEventType.FacingChanged]: z

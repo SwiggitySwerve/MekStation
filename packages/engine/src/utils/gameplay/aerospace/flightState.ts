@@ -7,6 +7,7 @@ import type {
   IBombLoad,
   IHexCoordinate,
   IHexGrid,
+  ILandingMove,
   IMovementDeclaredPayload,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -45,6 +46,8 @@ export interface IAircraftOrders extends IFlightOrders {
   readonly bayBombs?: IBombLoad;
   /** Leave the ground this way; velocity, altitude and turns are then fixed. */
   readonly takeOff?: 'vertical';
+  /** Set down this way; velocity, altitude and turns then count for nothing. */
+  readonly landing?: ILandingMove['kind'];
 }
 
 type Aircraft = Pick<
@@ -183,17 +186,38 @@ export function flightRecord(
   };
 }
 
+/** The aircraft at rest after a landing or a crash. */
+export function onTheGround(
+  state: IAerospaceCombatState,
+  { gearHit }: { readonly gearHit?: true },
+): IAerospaceCombatState {
+  const { flight: _, outOfControl: __, ...held } = state;
+  return {
+    ...held,
+    altitude: 0,
+    currentVelocity: 0,
+    nextVelocity: 0,
+    airborneState: 'grounded',
+    cameDown: true,
+    ...(gearHit ? { gearHit } : {}),
+  };
+}
+
 /** The unit's combat state after the flight `payload` records. */
 export function flownCombatState(
   payload: Pick<
     IMovementDeclaredPayload,
-    'flight' | 'path' | 'mpUsed' | 'takeOff'
+    'flight' | 'path' | 'mpUsed' | 'takeOff' | 'landing'
   >,
   unit: Pick<IUnitGameState, 'combatState' | 'position'>,
 ): Pick<IUnitGameState, 'combatState'> {
   const state = aeroState(unit);
-  const { flight } = payload;
+  const { flight, landing } = payload;
   if (!state) return {};
+  if (landing)
+    return {
+      combatState: { kind: 'aero', state: onTheGround(state, landing) },
+    };
   const { returning: _, ...held } = {
     ...state,
     ...(payload.takeOff?.gearHit ? { gearHit: true as const } : {}),

@@ -37,6 +37,7 @@ import {
 } from '@/utils/gameplay/aerospace/flightState';
 import { isInFlight, isOffMap } from '@/utils/gameplay/aerospace/flightStatus';
 import { strainChecks } from '@/utils/gameplay/aerospace/flightStrain';
+import { landingStrip } from '@/utils/gameplay/aerospace/landing';
 import { isAirborneGameUnit } from '@/utils/gameplay/groundToGround';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { hexDistance, hexEquals, hexNeighbor } from '@/utils/gameplay/hexMath';
@@ -341,12 +342,19 @@ export function flightPlan(
   };
 }
 
-/** The hexes the drafted flight crosses; none while it is refused. */
+/**
+ * The hexes on the map the drafted flight crosses, none while it is refused, or
+ * those a landing needs, even when something is in the way.
+ */
 export function draftedPath(
   unit: IUnitGameState,
   grid: IHexGrid,
   draft: IAircraftOrders | null,
 ): readonly IHexCoordinate[] {
+  if (draft?.landing)
+    return [unit.position, ...landingStrip(unit, draft.landing)].filter((hex) =>
+      isInBounds(grid, hex),
+    );
   const planned = planFlight(unit, draft ?? defaultOrders(unit, grid), grid);
   return planned.ok ? planned.flight.path : [];
 }

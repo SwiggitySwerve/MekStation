@@ -123,6 +123,7 @@ export const aerospaceCombatStateSchema = z
     dogfightWith: z.string().optional(),
     spheroid: z.literal(true).optional(),
     vstol: z.literal(true).optional(),
+    stol: z.literal(true).optional(),
     cameDown: z.literal(true).optional(),
     flight: flightStateSchema.optional(),
     returning: z.literal(true).optional(),

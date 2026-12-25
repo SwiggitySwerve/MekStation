@@ -181,7 +181,7 @@ export function applyMovementEvent(
     hexesMoved?: number;
     steps?: readonly IMovementStep[];
     hullDownExitAttempt?: boolean;
-  } & Pick<IMovementDeclaredPayload, 'path' | 'flight' | 'takeOff'>,
+  } & Pick<IMovementDeclaredPayload, 'path' | 'flight' | 'takeOff' | 'landing'>,
 ): IGameState {
   const unit = state.units[unitId];
   if (!unit) return state;

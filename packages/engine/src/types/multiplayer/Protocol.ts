@@ -229,7 +229,7 @@ export const UnitOrderIntentSchema = z.object({
     .optional(),
 });
 
-/** The flight or take-off orders of an aircraft (`IAircraftOrders`). */
+/** The flight, take-off or landing orders of an aircraft (`IAircraftOrders`). */
 export const FlyIntentSchema = z.object({
   kind: z.literal('Fly'),
   unitId: z.string().min(1),
@@ -260,6 +260,7 @@ export const FlyIntentSchema = z.object({
       bombs: bombLoad.strict().optional(),
       bayBombs: bombLoad.strict().optional(),
       takeOff: z.literal('vertical').optional(),
+      landing: z.enum(['runway', 'vertical']).optional(),
     })
     .strict(),
 });

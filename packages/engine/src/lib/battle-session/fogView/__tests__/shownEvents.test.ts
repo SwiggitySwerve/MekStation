@@ -517,6 +517,13 @@ describe('a unit and its moves', () => {
     ).toBeNull();
   });
 
+  it('tells that an enemy landed, not what it did to its gear', () => {
+    const landing = { kind: 'runway', gearHit: true };
+    const seen = shown(GameEventType.MovementDeclared, { ...move, landing });
+    expect(seen).toMatchObject({ landing: { kind: 'runway' } });
+    expect(seen).not.toHaveProperty('landing.gearHit');
+  });
+
   it('keeps an own move whole but for a target out of sight', () => {
     const own = {
       ...move,

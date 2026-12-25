@@ -571,8 +571,10 @@ export interface IGameUnit {
     readonly dogfightWith?: string;
     /** A small craft that hovers instead of flying forwards. */
     readonly spheroid?: true;
-    /** A conventional fighter that can take off straight up. */
+    /** A conventional fighter that can take off and land straight up. */
     readonly vstol?: true;
+    /** A support aircraft that needs a short runway only. */
+    readonly stol?: true;
     /** Bombs it can be loaded with; absent for none. */
     readonly bombCapacity?: number;
     /** Bombs its bomb bay holds; absent without the quirk for it. */

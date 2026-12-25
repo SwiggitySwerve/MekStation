@@ -15,12 +15,11 @@ import { FiringArc, MovementType, PSRTrigger } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import type { D6Roller } from '../diceTypes';
 import type { IAircraftOrders } from './flightState';
 import type { IAerospaceCombatState } from './state';
 
-import { roll2d6, type D6Roller } from '../diceTypes';
 import { struckInGroupsEvents } from '../fallOnUnit';
-import { createPSRResolvedEvent } from '../gameEvents';
 import { createMovementDeclaredEvent } from '../gameEvents/movementDeclared';
 import { appendEvent } from '../gameSessionEvents';
 import { getHex } from '../hexGrid';
@@ -31,6 +30,7 @@ import { loadBlockedReason, withBombs } from './bombs';
 import { controlRollTarget } from './controlRoll';
 import { flightRecord } from './flightState';
 import { aeroState, isInFlight } from './flightStatus';
+import { appendPilotingRoll } from './pilotingRoll';
 import { effectiveSafeThrust } from './state';
 
 /** Thrust a vertical take-off calls for (IAero.java:771). */
@@ -152,27 +152,17 @@ export function appendVerticalTakeOff<Log extends ICombatLog>(
   if (!unit) return { ok: false, reason: 'Unknown unit' };
   const plan = planVerticalTakeOff(unit, orders, grid);
   if (!plan.ok) return plan;
-  const { phase, turn } = log.currentState;
+  const { turn } = log.currentState;
   let current = log;
   const roll = (targetNumber: number, reason: string): number => {
-    const { total } = roll2d6(d6Roller);
-    current = appendEvent(
+    const rolled = appendPilotingRoll(
       current,
-      createPSRResolvedEvent({
-        gameId: current.id,
-        sequence: current.events.length,
-        turn,
-        phase,
-        unitId,
-        reasonCode: PSRTrigger.TakeOff,
-        reason,
-        targetNumber,
-        roll: total,
-        modifiers: targetNumber - (unit.piloting ?? 5),
-        passed: total >= targetNumber,
-      }),
+      unit,
+      { reasonCode: PSRTrigger.TakeOff, reason, targetNumber },
+      d6Roller,
     );
-    return targetNumber - total;
+    current = rolled.log;
+    return rolled.margin;
   };
 
   const margin = roll(plan.targetNumber, 'vertical take-off');

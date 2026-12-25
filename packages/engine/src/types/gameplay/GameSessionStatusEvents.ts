@@ -957,6 +957,8 @@ export interface IAircraftCrashedPayload {
   readonly displacements?: readonly IPhysicalDisplacement[];
   /** It is lost whatever the damage: in water or off the map. */
   readonly lost?: 'water' | 'off-map';
+  /** Rough ground or rubble broke its landing gear. */
+  readonly gearHit?: true;
 }
 
 /**

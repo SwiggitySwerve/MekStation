@@ -36,6 +36,7 @@ import {
   velocityLimits,
   type IFlightSummary,
 } from './flightOrders.model';
+import { LANDING_LABELS, LandingOrder } from './LandingOrder';
 
 export interface IFlightOrdersProps {
   readonly session: IGameSession;
@@ -143,6 +144,19 @@ export function FlightOrders({
   const orders = draft ?? defaultOrders(unit, grid);
   const change = (patch: Partial<IAircraftOrders>) =>
     setDraft(clampOrders({ ...orders, ...patch }));
+  if (orders.landing)
+    return frame(
+      <LandingOrder
+        session={session}
+        grid={grid}
+        unit={unit}
+        kind={orders.landing}
+        disabled={disabled}
+        describedBy={describedBy}
+        onCommit={() => commit(orders)}
+        onBack={() => change({ landing: undefined })}
+      />,
+    );
   const plan = flightPlan(session, grid, unit, orders);
   const spheroid = orders.hexes !== undefined;
   const speeds = spheroid ? null : velocityLimits(unit, grid, orders);
@@ -336,6 +350,16 @@ export function FlightOrders({
           Fly
         </Button>
         {passButton}
+        {(['runway', 'vertical'] as const).map((landing) => (
+          <Button
+            key={landing}
+            type="button"
+            disabled={disabled}
+            onClick={() => change({ landing })}
+          >
+            {LANDING_LABELS[landing]}
+          </Button>
+        ))}
       </div>
     </>,
   );

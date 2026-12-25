@@ -22,6 +22,7 @@ import {
 } from './flightState';
 import { aircraftSitsOut, isInFlight, isOffMap } from './flightStatus';
 import { appendFlightStrain } from './flightStrain';
+import { appendLanding } from './landing';
 import { appendVerticalTakeOff, chooseTakeOff } from './takeOff';
 
 export type FlownLog<Log> =
@@ -85,6 +86,8 @@ export function flyAircraft<Log extends ICombatLog>(
   if (hasFlown(unit)) return { ok: false, reason: 'It has flown this turn' };
   if (orders.takeOff)
     return appendVerticalTakeOff(log, unitId, orders, grid, d6Roller);
+  if (orders.landing)
+    return appendLanding(log, unitId, orders.landing, grid, d6Roller);
   const planned = planFlight(unit, orders, grid);
   return planned.ok
     ? {

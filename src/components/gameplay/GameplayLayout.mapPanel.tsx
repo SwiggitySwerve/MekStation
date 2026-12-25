@@ -46,6 +46,7 @@ import {
 } from './compactBattle/BattleShotLayers';
 import { useBattleSurface, BattleOutlet } from './compactBattle/BattleSurface';
 import { useMapMenu } from './compactBattle/MapMenu';
+import { RunwayObstacleMark } from './FlightOrders/LandingOrder';
 import {
   useMoveOriginWitness,
   withholdUnmarkedFogTokens,
@@ -436,6 +437,7 @@ export function GameplayMapPanel({
             <MovementBands cells={bands} />
             <BattleAimLine />
             <MovementTraces traces={traces} />
+            <RunwayObstacleMark session={session} unit={selectedUnit} />
             {physicalAttackIntent ? (
               <PhysicalAttackIntentArrow
                 {...physicalAttackIntent}

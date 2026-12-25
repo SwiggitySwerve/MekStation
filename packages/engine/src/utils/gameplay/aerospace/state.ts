@@ -188,8 +188,10 @@ export interface IAerospaceCombatState {
   dogfightWith?: string;
   /** A small craft that hovers instead of flying forwards. */
   readonly spheroid?: true;
-  /** A conventional fighter that can take off straight up. */
+  /** A conventional fighter that can take off and land straight up. */
   readonly vstol?: true;
+  /** A support aircraft that needs a short runway only. */
+  readonly stol?: true;
   /** It flew in this battle and is on the ground again. */
   cameDown?: true;
   /** Absent until the first flight, and in battles recorded without flight. */
@@ -332,6 +334,7 @@ export function createAerospaceCombatState(params: {
   readonly dogfightWith?: string;
   readonly spheroid?: true;
   readonly vstol?: true;
+  readonly stol?: true;
   readonly bombCapacity?: number;
   readonly bayCapacity?: number;
   readonly bombStock?: IBombLoad;
@@ -363,6 +366,7 @@ export function createAerospaceCombatState(params: {
     dogfightWith: params.dogfightWith,
     ...(params.spheroid ? { spheroid: true as const } : {}),
     ...(params.vstol ? { vstol: true as const } : {}),
+    ...(params.stol ? { stol: true as const } : {}),
     ...(params.bombCapacity ? { bombCapacity: params.bombCapacity } : {}),
     ...(params.bayCapacity ? { bayCapacity: params.bayCapacity } : {}),
     ...((params.bombCapacity || params.bayCapacity) && params.bombStock

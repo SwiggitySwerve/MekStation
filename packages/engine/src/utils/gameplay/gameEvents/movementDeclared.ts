@@ -8,6 +8,7 @@ import {
   type IGoProneStep,
   type IHexCoordinate,
   type IMovementDeclaredPayload,
+  type ILandingMove,
   type ITakeOffMove,
   MovementType,
   type StandUpMode,
@@ -62,6 +63,7 @@ export interface IMovementDeclaredEventOptions {
   readonly hexesMoved?: number;
   readonly flight?: IFlownMove;
   readonly takeOff?: ITakeOffMove;
+  readonly landing?: ILandingMove;
 }
 
 interface ICreateMovementDeclaredEventInput extends MovementEventContext {
@@ -159,6 +161,7 @@ export function movementDeclaredPayload(
       : {}),
     ...(options?.flight ? { flight: options.flight } : {}),
     ...(options?.takeOff ? { takeOff: options.takeOff } : {}),
+    ...(options?.landing ? { landing: options.landing } : {}),
     ...(options?.standUpAttempt ? { standUpAttempt: true } : {}),
     ...(options?.standUpAttempt && options.standUpSucceeded !== undefined
       ? { standUpSucceeded: options.standUpSucceeded }

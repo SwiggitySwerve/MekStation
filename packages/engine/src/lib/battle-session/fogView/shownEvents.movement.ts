@@ -6,6 +6,7 @@ import type {
   IFacingChangedPayload,
   IForcedWithdrawalTriggeredPayload,
   IMovementDeclaredPayload,
+  ILandingMove,
   ITakeOffMove,
   IMovementEnhancementActivatedPayload,
   IMovementInterruptedPayload,
@@ -117,6 +118,16 @@ const TAKE_OFF: IRule = {
   } satisfies Record<keyof ITakeOffMove, Field>,
 };
 
+/** So is a landing. */
+const LANDING: IRule = {
+  roles: {},
+  when: () => true,
+  fields: {
+    kind: 'contact',
+    gearHit: 'exact',
+  } satisfies Record<keyof ILandingMove, Field>,
+};
+
 /** The owner's steps, less any aimed at a unit it does not see. */
 const ownSteps: Field = (value, cut) =>
   cut.reads('unit', 'owner') && Array.isArray(value)
@@ -190,6 +201,7 @@ export const MOVEMENT_RULES = {
     steps: ownSteps,
     flight: one(FLIGHT),
     takeOff: one(TAKE_OFF),
+    landing: one(LANDING),
   } satisfies Record<keyof IMovementDeclaredPayload, Field>),
   [GameEventType.MovementInterrupted]: moveRule({
     unitId: 'contact',
