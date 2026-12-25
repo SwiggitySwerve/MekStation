@@ -20,10 +20,7 @@ import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/cal
 import { isMekStyleHullDownExitCapability } from '@/utils/gameplay/movement/hullDownExit';
 import { orderOfTheTurn } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import {
-  inPlaceStandUpPlan,
-  standInPlaceOrder,
-} from '@/utils/gameplay/movement/standInPlace';
+import { standInPlaceOrder } from '@/utils/gameplay/movement/standInPlace';
 import { isStuckMovementBlocked } from '@/utils/gameplay/movement/stuckState';
 import {
   canStand,
@@ -242,13 +239,7 @@ function recordRunnerStand(
   succeeded: boolean,
 ): IGameState {
   const { events, gameId, unitId } = options;
-  const plan = inPlaceStandUpPlan(before, capability);
-  const order = standInPlaceOrder(
-    before,
-    capability,
-    { movementType: plan.movementType, mpUsed: plan.standingCost },
-    succeeded,
-  );
+  const order = standInPlaceOrder(before, capability, succeeded);
   const { heatGenerated, ...ofTheTurn } = orderOfTheTurn(
     { events, currentState: state },
     before,
