@@ -34,11 +34,8 @@ function logDay(
   report: Partial<DayReport> = {},
 ): IActivityLogEntry[] {
   const entries: IActivityLogEntry[] = [];
-  const get = (() => ({
-    appendActivityLogEntry: (entry: IActivityLogEntry) => entries.push(entry),
-  })) as unknown as CampaignGet;
   emitDailyActivityEntries(
-    get,
+    (entry) => entries.push(entry),
     {
       campaign,
       date: DATE,
