@@ -40896,17 +40896,17 @@
   },
   {
     "file": "miscellaneous/other.json",
-    "index": 177,
+    "index": 295,
     "id": "cargo",
-    "sha256": "6ed9dc988d38a76246df9ad28d59eb7809100dda3e91c3a2626687de56c3a259",
+    "sha256": "8da371400e79a283de1f93bdcec51a2f3e7131c44bac56e3965ac3f94b6e617e",
     "item": {
       "id": "cargo",
-      "name": "Cargo",
+      "name": "Cargo (1 ton)",
       "category": "Miscellaneous",
       "techBase": "BOTH",
       "rulesLevel": "STANDARD",
-      "weight": 0,
-      "criticalSlots": 0,
+      "weight": 1,
+      "criticalSlots": 1,
       "vehicleSlots": {
         "tank": 1,
         "supportVehicle": null
@@ -40914,7 +40914,17 @@
       "costCBills": 0,
       "battleValue": 0,
       "introductionYear": 1950,
-      "special": ["Variable weight", "Variable critical slots"]
+      "special": ["industrial"],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter"
+      ]
     }
   },
   {
