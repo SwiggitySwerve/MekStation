@@ -234,7 +234,7 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Combat,
     label: 'Mixed Enemy Lances',
     description:
-      "How often an enemy lance mixes 'Mechs and vehicles. The enemy stays as strong as before. With this and the next number at 0, enemies bring 'Mechs only.",
+      "How often an enemy lance mixes 'Mechs and vehicles. The enemy stays about as strong as without vehicles, so a strong company meets fewer of them than the numbers say. With this and the next number at 0, enemies bring 'Mechs only.",
     type: 'number',
     min: 0,
     max: 10,
@@ -246,7 +246,7 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Combat,
     label: 'All-Vehicle Enemy Lances',
     description:
-      'How often an enemy lance is all vehicles. Pirates and minor powers bring them more often than the numbers say.',
+      'How often an enemy lance is all vehicles. Pirates and minor powers bring them more often than the numbers say. Vehicles alone cannot match a strong company, so with the other two numbers at 0 the enemy can be weaker.',
     type: 'number',
     min: 0,
     max: 10,

@@ -41,7 +41,7 @@ function shares(
   lances = MIX,
   equipment?: number,
 ) {
-  const size = /Clan|Wolf/.test(faction) ? 5 : 4;
+  const size = /Clan|Wolf|Marian/.test(faction) ? 5 : 4;
   const kinds = rollEnemyKinds({
     faction,
     year,
@@ -81,6 +81,22 @@ describe('the kinds of the lances', () => {
       expected({ mechs: 2, mixed: 3, vehicles: 2 }),
     );
     expect(shares('', 3025)).toEqual(shares('Pirates', 3025));
+  });
+
+  it.each([
+    ['Marian Hegemony', 5],
+    ['ComStar', 6],
+    ['Kurita', 4],
+  ])('come in lances of the faction’s size: %s %i', (faction, size) => {
+    const kinds = rollEnemyKinds({
+      faction,
+      year: 3060,
+      equipment: undefined,
+      lances: MIX,
+      units: 1,
+      random: dice(),
+    });
+    expect(kinds).toHaveLength(size);
   });
 
   it('are the Clans’ own before the late Republic', () => {

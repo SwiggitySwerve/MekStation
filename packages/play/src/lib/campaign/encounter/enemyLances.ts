@@ -5,7 +5,9 @@
  *
  * Differences: with no weight on vehicles there are none at all, not even for
  * pirates and Clans, so that a campaign can stay as it was; and nobody brings
- * ProtoMechs, which no campaign can field.
+ * ProtoMechs, which no campaign can field. MekHQ rolls each lance once and has no
+ * limit on units; `selectBattleOpponents` has one and rolls again for a force as
+ * strong as it should be, so a strong company meets fewer vehicles than rolled.
  *
  * Needs the star map (loadStarMap).
  */
@@ -82,7 +84,8 @@ export function rollEnemyKinds({
   const codes = factionCodesOf(faction);
   const is = (...wanted: readonly string[]): boolean =>
     codes.some((code) => wanted.includes(code));
-  const size = isClan ? 5 : is('CS', 'WOB') ? 6 : 4;
+  // formationBaseSize in mm-data's data/universe/factions.
+  const size = isClan || is('MH') ? 5 : is('CS', 'WOB') ? 6 : 4;
   const die = (): number => 1 + Math.floor(random() * 6);
 
   let { mechs, mixed, vehicles } = lances;
