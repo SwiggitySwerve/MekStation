@@ -181,7 +181,7 @@ export function useGmTacticalInterventionSurface({
         // Every change the engine takes here is a battle event.
         if (previewed.commandId === 'gm.advance-phase')
           interactiveSession.advancePhase();
-        else payloads.forEach(interactiveSession.applyGmCorrection);
+        else interactiveSession.applyGmCorrection(...payloads);
       } catch (error) {
         return logBlocked(
           'The battle could not apply this correction.',

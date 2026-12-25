@@ -55,7 +55,9 @@ interface INetworkedGmCorrectionProps {
   readonly unitNames: ReadonlyMap<string, { readonly full: string }>;
   /** The battle waits, or this page catches up. Nothing is sent then. */
   readonly paused: boolean;
-  readonly onCorrect: (correction: IGmCorrectionAppliedPayload) => void;
+  readonly onCorrect: (
+    corrections: readonly IGmCorrectionAppliedPayload[],
+  ) => void;
 }
 
 export function NetworkedGmCorrection(
@@ -104,11 +106,9 @@ function CorrectionForm({
     null;
   const ctx = { selectedUnitId: unitId, activeUnitId: null };
   const correction = entered ?? currentValueCorrection(session, commandId, ctx);
-  const {
-    payloads: [payload],
-    refusal,
-  } = plannedCorrection({ commandId, correction }, (value) =>
-    getGmCorrectionRefusal(session, grid, value),
+  const { payloads, refusal } = plannedCorrection(
+    { commandId, correction },
+    (value) => getGmCorrectionRefusal(session, grid, value),
   );
   const choose = (change: () => void): void => {
     setEntered(undefined);
@@ -152,7 +152,6 @@ function CorrectionForm({
             key={`${commandId}:${unitId}`}
             request={{ commandId, ctx }}
             session={session}
-            oneAtATime
             onChange={(value) => {
               setSent(false);
               setEntered(value);
@@ -175,11 +174,10 @@ function CorrectionForm({
             type="button"
             variant="primary"
             className="self-start"
-            disabled={paused || !payload}
+            disabled={paused || payloads.length === 0}
             onClick={() => {
-              if (!payload) return;
               setSent(true);
-              onCorrect(payload);
+              onCorrect(payloads);
             }}
             data-testid="gm-correction-apply"
           >

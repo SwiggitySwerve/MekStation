@@ -9,6 +9,7 @@ import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
 import {
   advancePhase,
@@ -160,6 +161,53 @@ it('sends the value the host entered for a unit of the other side', async () => 
     'Corrected. Every player sees the new value.',
   );
   expect(apply).toBeDisabled();
+});
+
+it('sends the heat and the rounds of a bin in one order', async () => {
+  const user = userEvent.setup();
+  const bin = {
+    binId: 'left_torso-0-ac-20-ammo',
+    weaponType: 'ac-20',
+    location: 'left_torso',
+    maxRounds: 5,
+    damagePerRound: 20,
+    isExplosive: true,
+  };
+  const session = battle({ ammoConstruction: [bin] });
+  const { rerender } = render(surface(session.events));
+  await user.click(screen.getByText('Correct a Value'));
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Heat or Ammo');
+  for (const [field, value] of [
+    ['Heat', '9'],
+    ['Rounds', '2'],
+  ]) {
+    await user.clear(screen.getByLabelText(field));
+    await user.type(screen.getByLabelText(field), value);
+  }
+  await user.click(screen.getByRole('button', { name: 'Correct' }));
+  const correction = [
+    { family: 'heat', unitId: 'player-1', heat: 9 },
+    {
+      family: 'ammo',
+      unitId: 'player-1',
+      binId: bin.binId,
+      remainingRounds: 2,
+    },
+  ] as const;
+  expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+  const order = toServerIntent(onSendGameIntent.mock.calls.flat()[0]);
+  expect(order).toEqual({ kind: 'GmCorrection', correction });
+  // A server from before the pair reads one value, and refuses this order.
+  expect(gmCorrectionSchema.safeParse(correction).success).toBe(false);
+  const corrected = correction.reduce(
+    (log, value) =>
+      appendEvent(log, createGmCorrectionAppliedEvent(log, value)),
+    session,
+  );
+  rerender(surface(corrected.events));
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'Corrected. Every player sees the new value.',
+  );
 });
 
 it('offers only hits that can be taken back, and sends the one chosen', async () => {

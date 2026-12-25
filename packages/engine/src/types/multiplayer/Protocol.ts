@@ -37,7 +37,7 @@ import {
   MOVEMENT_STATE_ORDERS,
   UNIT_ORDERS,
 } from '@/types/gameplay/GameSessionMovementEvents';
-import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
+import { gmCorrectionOrderSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -372,10 +372,10 @@ export const ConcedeIntentSchema = z.object({
   side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
 });
 
-/** GmCorrection: host only. Sets one value in the battle, on either side. */
+/** GmCorrection: host only. Sets a value in the battle, on either side. */
 export const GmCorrectionIntentSchema = z.object({
   kind: z.literal('GmCorrection'),
-  correction: gmCorrectionSchema,
+  correction: gmCorrectionOrderSchema,
 });
 
 /** A custom objective's result (`objectives/customVictory.ts`). */
