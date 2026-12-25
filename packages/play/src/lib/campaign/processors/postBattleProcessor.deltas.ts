@@ -19,13 +19,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
-import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import {
-  fightingCrew,
-  rollWreckHits,
-  seatState,
-} from '@/lib/campaign/personnel/vehicleCrew';
-import { createKeyedRandom } from '@/lib/campaign/utils/campaignRng';
+import { fightingCrew, seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
@@ -43,6 +37,7 @@ import {
   recordSkippedLocation,
   type ISkippedNonFiniteUnitLocation,
 } from './postBattleProcessor.helpers';
+import { crewMemberState } from './vehicleCrewFate';
 
 /** What one applied campaign battle did for one vault pilot. */
 function buildBattleRecord(
@@ -85,40 +80,6 @@ function buildBattleRecord(
     ...(result === 'victory' &&
       enemies >= 2 * team.length && { wonOutnumbered: true }),
     ...(result === 'victory' && soleSurvivor && { soleSurvivorWin: true }),
-  };
-}
-
-/**
- * How a member of a vehicle's crew other than its driver came out. The battle
- * tracks the driver only; the others are hurt when the vehicle is destroyed
- * or its crew killed (`ResolveScenarioTracker.java:995-1062`). The roll is
- * the match's and the person's own, so it repeats.
- */
-function crewState(
-  campaign: ICampaign,
-  matchId: string,
-  pilotId: string,
-  delta: IUnitCombatDelta,
-): IUnitCombatDelta['pilotState'] {
-  const hits =
-    delta.destroyed || (delta.crewState ?? delta.pilotState).killed
-      ? rollWreckHits(
-          createKeyedRandom(campaign, `wreck-crew:${matchId}:${pilotId}`),
-          // Alternate counts as advanced here (`CampaignOptions.java:316`).
-          campaign.options.medicalSystem === MedicalSystem.ADVANCED ||
-            campaign.options.medicalSystem === MedicalSystem.ALTERNATE,
-        )
-      : 0;
-  const killed = hits >= 6;
-  return {
-    conscious: !killed,
-    wounds: hits,
-    killed,
-    finalStatus: killed
-      ? PilotFinalStatus.KIA
-      : hits > 0
-        ? PilotFinalStatus.Wounded
-        : PilotFinalStatus.Active,
   };
 }
 
@@ -275,7 +236,7 @@ export function applyOutcomeDeltas({
       if (!member || trackedIds.has(memberId)) continue;
       const state = isMech
         ? seatState(newHits(delta.crewState ?? delta.pilotState), place + 1)
-        : crewState(campaign, outcome.matchId, memberId, delta);
+        : crewMemberState(campaign, outcome.matchId, memberId, delta);
       crewDeltas.push({ ...delta, pilotRef: memberId, pilotState: state });
       const record = pilotsByPilotId.get(memberId) ?? null;
       const result = applyPilotDelta({

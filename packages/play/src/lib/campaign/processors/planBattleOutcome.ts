@@ -49,6 +49,7 @@ import { unappliedDeltaEffects } from '../unappliedDeltaEffects';
 import { applyContractClosure } from './contractClosure';
 import { applyOutcomeDeltas } from './postBattleProcessor.deltas';
 import { applyContractDelta, playerWon } from './postBattleProcessor.helpers';
+import { withDriversRolled } from './vehicleCrewFate';
 
 export interface IPostBattleCampaignExtensions {
   readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
@@ -135,13 +136,14 @@ const NO_EFFECTS: IBattleOutcomeEffects = {
 
 export function planBattleOutcome({
   campaign,
-  outcome,
+  outcome: fought,
   roster,
   units,
   pilots,
   nowIso,
   writesVault,
 }: IPlanBattleOutcomeInput): IBattleOutcomePlan {
+  const outcome = withDriversRolled(campaign, fought);
   if (isBattleOutcomeApplied(campaign, outcome.matchId)) {
     return {
       campaign,
