@@ -505,7 +505,7 @@ function resolveShotOnBoard(
     facts: attackerBefore.smallUnitWeaponsById?.[weaponId],
     weapon: shotWeapon,
     shotsFired,
-    clusterRound: selectedMode?.id === 'cluster',
+    clusterRound: selectedMode?.id === 'Cluster',
     distance,
     d6Roller,
   });

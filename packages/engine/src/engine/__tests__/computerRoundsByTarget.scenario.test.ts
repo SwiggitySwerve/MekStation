@@ -7,6 +7,7 @@ import {
   GameEventType,
   GameSide,
   type IAmmoConsumedPayload,
+  type IDamageAppliedPayload,
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -17,6 +18,7 @@ import {
   type CatalogUnitFile,
   readCatalogUnit,
 } from './catalogBattle';
+import { computerShot } from './computerShot';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** An LB 10-X with slugs and cluster rounds, and an SRM 6. */
@@ -202,3 +204,22 @@ describe("the missiles of a computer's improved ATM", () => {
     expect(fired(battle)).toEqual([missiles]);
   });
 });
+
+// WeaponType.java:2325-2372: a tenth of the damage, and one more for
+// cluster; twice as many in the open.
+it.each([
+  ['Direct', 2],
+  ['Cluster', 4],
+] as const)(
+  'has a %s round of the computer kill %i troopers in the open',
+  (mode, troopers) => {
+    const battle = catalogBattle(CHAMPION, 4, PLATOON);
+    const cannon = battle.attacker.weapons.find(({ name }) =>
+      /LB 10/.test(name),
+    );
+    const hits = computerShot(battle, cannon!.id, mode)
+      .filter(({ type }) => type === GameEventType.DamageApplied)
+      .map(({ payload }) => (payload as IDamageAppliedPayload).damage);
+    expect(hits).toEqual([troopers]);
+  },
+);
