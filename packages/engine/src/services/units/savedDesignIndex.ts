@@ -8,6 +8,8 @@ export interface SavedDesignOption {
   readonly tonnage: number;
   /** Absent when the row cannot prove which saved revision it lists. */
   readonly currentVersion?: number;
+  /** The year the design is first built; absent when it names none. */
+  readonly year?: number;
 }
 export type SavedDesignRejection = {
   readonly reason: 'empty-id' | 'empty-name' | 'invalid-tonnage';
@@ -36,6 +38,7 @@ function mapRow(
     ...(isSavedDesignVersion(row.currentVersion)
       ? { currentVersion: row.currentVersion }
       : {}),
+    ...(typeof row.year === 'number' ? { year: row.year } : {}),
   };
 }
 /** Rows a player may pick from. The caller has already chosen the families. */

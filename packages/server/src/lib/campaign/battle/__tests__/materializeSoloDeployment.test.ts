@@ -258,12 +258,11 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     ]);
 
     const opposing = opponent.assignments.filter((slot) => slot.unitId);
-    // Two Awesomes and an Atlas are worth 5,107; these three 5,157.
-    expect(opposing.map((slot) => slot.unitId)).toEqual([
-      'marauder-mad-3r',
-      'atlas-as7-d',
-      'atlas-as7-d',
-    ]);
+    // The mission's enemy of the day, as strong as the units that go.
+    const ratio =
+      (opponent.stats.totalBV ?? 0) / (player.stats.totalBV ?? Infinity);
+    expect(ratio).toBeGreaterThan(0.7);
+    expect(ratio).toBeLessThan(1.3);
     const campaignPilots = new Set(Object.values(pilots));
     for (const slot of opposing) {
       expect(slot.rosterUnitId).toBeUndefined();
@@ -273,7 +272,9 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
         skills: { gunnery: 4, piloting: 5 },
       });
     }
-    expect(new Set(opposing.map((slot) => slot.pilotId)).size).toBe(3);
+    expect(new Set(opposing.map((slot) => slot.pilotId)).size).toBe(
+      opposing.length,
+    );
   });
 
   it('refuses a unit with a broken cockpit and says why', () => {
@@ -356,7 +357,15 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(
       assigned(encounter.playerForce!.forceId).map((slot) => slot.rosterUnitId),
     ).toEqual(rosterUnitIds);
-    expect(assigned(encounter.opponentForce!.forceId)).toHaveLength(2);
+    // Sized by Battle Value: at most two more units than the two that go.
+    const opponents = assigned(encounter.opponentForce!.forceId);
+    expect(opponents.length).toBeLessThanOrEqual(4);
+    const worth = (id: string) => forces.getForceById(id)!.stats.totalBV ?? 0;
+    const ratio =
+      worth(encounter.opponentForce!.forceId) /
+      worth(encounter.playerForce!.forceId);
+    expect(ratio).toBeGreaterThan(0.7);
+    expect(ratio).toBeLessThan(1.3);
   });
 
   it('fields a requested representative opponent at the same size', () => {
@@ -468,7 +477,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     expect(counts()).toEqual(before);
   });
 
-  it('deploys a full battalion against an opponent of the same size', () => {
+  it('deploys a full battalion against a drawn enemy of at most a company', () => {
     const { access } = setupCampaign(mode, 33);
     const rosterUnitIds = [...lance, ...extraUnitIds(33)];
     const selection = inCaller(() =>
@@ -486,8 +495,8 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
         .filter((slot) => slot.unitId)
         .map((slot) => slot.rosterUnitId),
     ).toEqual(rosterUnitIds);
-    expect(opponent.forceType).toBe(ForceType.Battalion);
-    expect(opponent.assignments.filter((slot) => slot.unitId)).toHaveLength(36);
+    expect(opponent.forceType).toBe(ForceType.Company);
+    expect(opponent.assignments.filter((slot) => slot.unitId)).toHaveLength(12);
   });
 
   it('refuses more units than the largest formation holds and says how to fix it, without writing anything', () => {
@@ -551,8 +560,10 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
         expect(counts()).toEqual({
           encounters: before.encounters + 1,
           forces: before.forces + 2,
-          pilots: before.pilots + 3,
+          // One each for the drawn enemy, however many that is.
+          pilots: expect.any(Number),
         });
+        expect(counts().pilots).toBeGreaterThan(before.pilots);
         throw new Error('final preview refused');
       }),
     ).toThrow('final preview refused');

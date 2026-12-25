@@ -8,6 +8,7 @@ import type {
   IEquipmentSwitchedPayload,
   IGameEvent,
   IHexAttackDeclaredPayload,
+  BombingKind,
   HexTargetKind,
   IHexAttackResolvedPayload,
   IHexCoordinate,
@@ -30,6 +31,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { isBombing } from '@/utils/gameplay/aerospace/bombs';
 import { isAmmoFeedOrder } from '@/utils/gameplay/ammoFeedOrder';
 import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
@@ -41,6 +43,17 @@ import {
 } from '@/utils/gameplay/searchlights';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
+
+/** What a unit aims at a hex. */
+function aimedNoun({
+  targetKind,
+  weaponAttacks,
+}: IHexAttackDeclaredPayload): string {
+  if (isBombing(targetKind)) return 'bomb';
+  return weaponAttacks.some(({ weaponId }) => isStrikeId(weaponId))
+    ? 'attack'
+    : 'weapon';
+}
 
 type SystemRow = Pick<
   IReplayLogRow,
@@ -89,6 +102,8 @@ const rolled = (roll: number, target?: number): string =>
   rollComparison(roll, target).trim();
 
 function hexShotResult(p: IHexAttackResolvedPayload): string {
+  if (isBombing(p.targetKind) && !p.hit)
+    return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
   if (!p.hit) return 'Miss';
   if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
   const { ignitionNumber, ignitionRoll } = p;
@@ -99,8 +114,14 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
 }
 
 /** The ground a shot was aimed at, with its hex. */
-const GROUND_NAME = { woods: 'Woods', building: 'Building', ignite: 'Hex' };
-const ground = (kind: HexTargetKind, hex: IHexCoordinate) => ({
+const GROUND_NAME = {
+  woods: 'Woods',
+  building: 'Building',
+  ignite: 'Hex',
+  'dive-bomb': 'Hex',
+  'altitude-bomb': 'Hex',
+};
+const ground = (kind: HexTargetKind | BombingKind, hex: IHexCoordinate) => ({
   name: `${GROUND_NAME[kind]} ${hex.q},${hex.r}`,
 });
 
@@ -207,12 +228,7 @@ function buildRow(
       return {
         icon: 'attack',
         actor: unit(p.attackerId),
-        text: `Aimed ${plural(
-          p.weaponAttacks.length,
-          p.weaponAttacks.some(({ weaponId }) => isStrikeId(weaponId))
-            ? 'attack'
-            : 'weapon',
-        )}`,
+        text: `Aimed ${plural(p.weaponAttacks.length, aimedNoun(p))}`,
         target: ground(p.targetKind, p.hex),
       };
     }

@@ -153,6 +153,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly skiddedThisTurn?: boolean;
   readonly isAirborne?: boolean;
   readonly outOfControl?: boolean;
+  /** An aircraft's sensor and fire control system hits. */
+  readonly aircraftHits?: { readonly sensor: number; readonly fcs: number };
   readonly heat: number;
   readonly damageModifiers: readonly IToHitModifierDetail[];
   readonly pilotWounds?: number;

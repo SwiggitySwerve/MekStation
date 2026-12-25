@@ -53,7 +53,8 @@ export type CombatMovementEventType =
   | GameEventType.BlueShieldChecked
   | GameEventType.SearchlightChecked
   | GameEventType.RadicalHeatSinksChecked
-  | GameEventType.CoolingFlawChecked;
+  | GameEventType.CoolingFlawChecked
+  | GameEventType.AircraftCrashed;
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -65,6 +66,22 @@ const movementTypeSchema = z.nativeEnum(MovementType);
 const movementAnimationModeSchema = z.enum(['walk', 'run', 'jump']);
 
 const standUpModeSchema = z.enum(['normal', 'careful']);
+
+/** What an aircraft flew. Absent on every other move. */
+const flownSchema = z
+  .object({
+    velocity: finiteInt,
+    altitude: finiteInt,
+    facings: z.array(facingSchema),
+    straightHexes: finiteInt,
+    thrustInOneHex: finiteInt,
+    overThrust: z.literal(true).optional(),
+    fuel: finiteInt.optional(),
+    exit: z.enum(['return', 'for-good']).optional(),
+    entered: z.literal(true).optional(),
+    bombs: z.object({ he: finiteInt, cluster: finiteInt }).strict().optional(),
+  })
+  .strict();
 
 // =============================================================================
 // IMovementStep discriminated union (12 kinds)
@@ -250,6 +267,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       turningMpCost: finiteNumber.optional(),
       netDisplacement: finiteNumber.optional(),
       steps: z.array(movementStepSchema).optional(),
+      flight: flownSchema.optional(),
     })
     .strict(),
   [GameEventType.MovementInvalid]: z
@@ -378,6 +396,23 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       reason: z.enum(['damage', 'fall', 'struck']),
       roll: finiteInt,
       active: z.boolean(),
+    })
+    .strict(),
+  [GameEventType.AircraftCrashed]: z
+    .object({
+      unitId: z.string(),
+      position: hexCoordinateSchema,
+      landing: z
+        .object({
+          targetNumber: finiteInt,
+          roll: finiteInt,
+          passed: z.boolean(),
+        })
+        .strict()
+        .optional(),
+      damage: finiteInt,
+      displacements: z.array(physicalDisplacementSchema).optional(),
+      lost: z.enum(['water', 'off-map']).optional(),
     })
     .strict(),
   [GameEventType.FacingChanged]: z

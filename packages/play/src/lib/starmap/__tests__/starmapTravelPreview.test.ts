@@ -1,6 +1,7 @@
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { createCampaign, createContract } from '@/types/campaign/Campaign';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
@@ -406,6 +407,8 @@ describe('starmap travel preview', () => {
     });
     const campaign = {
       ...makeCampaign(),
+      // Own space is low risk to a House command only.
+      campaignType: CampaignType.HOUSE_COMMAND,
       missions: new Map([[contract.id, contract]]),
     };
 

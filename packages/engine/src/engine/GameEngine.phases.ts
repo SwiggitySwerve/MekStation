@@ -8,6 +8,8 @@ import type {
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
+import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import {
@@ -23,10 +25,14 @@ import {
   lockHeldFire,
   resolveAllPhysicalAttacks,
 } from '@/utils/gameplay/gameSession';
-import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
+import {
+  isActivationComplete,
+  phaseAlternation,
+} from '@/utils/gameplay/gameSessionActivation';
 import { declareHexAttack } from '@/utils/gameplay/hexAttack';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { entryAt } from '@/utils/indexed';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
@@ -60,7 +66,11 @@ export function runMovementPhase(
     gunneryByUnit,
   );
 
-  for (const unitId of Object.keys(updatedSession.currentState.units)) {
+  for (const unitId of phaseAlternation(
+    updatedSession.currentState,
+    Object.keys(updatedSession.currentState.units),
+    [],
+  )) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (unit.destroyed) {
       updatedSession = lockMovement(updatedSession, unitId);
@@ -105,6 +115,7 @@ export function runMovementPhase(
     if (
       postMoveUnit &&
       !postMoveUnit.destroyed &&
+      !isInFlight(postMoveUnit) &&
       !postMoveUnit.hasEjected &&
       postMoveUnit.isRetreating &&
       !postMoveUnit.hasRetreated &&
@@ -195,14 +206,26 @@ export function runAttackPhase(
 
     const weapons = weaponsByUnit.get(unitId) ?? [];
     const gunnery = gunneryByUnit.get(unitId) ?? 4;
-    const aiUnit = toAIUnitState(unit, weapons, gunnery);
-    const enemies = allAIUnits.filter((a) => {
-      const target = entryAt(updatedSession.currentState.units, a.unitId);
-      return canUnitBeTargeted(target) && target.side !== unit.side;
-    });
+    // An aircraft fires, and is fired at, where it passes.
+    const { session: shown, mayTarget } = sessionFireChoice(
+      updatedSession,
+      unitId,
+    );
+    const shownUnits = shown.currentState.units;
+    const aiUnit = toAIUnitState(entryAt(shownUnits, unitId), weapons, gunnery);
+    const enemies = allAIUnits
+      .filter((a) => {
+        const target = entryAt(updatedSession.currentState.units, a.unitId);
+        return (
+          canUnitBeTargeted(target) &&
+          target.side !== unit.side &&
+          mayTarget(a.unitId)
+        );
+      })
+      .map((a) => ({ ...a, ...placeOf(entryAt(shownUnits, a.unitId)) }));
 
     const shooter = withAttackSight(aiUnit, enemies, grid, {
-      currentState: updatedSession.currentState,
+      currentState: shown.currentState,
       events: updatedSession.events,
       rosterUnits: updatedSession.units,
       environmentalConditions: updatedSession.config.environmentalConditions,

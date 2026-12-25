@@ -119,7 +119,8 @@ export function applyDamageApplied(
     ...withMountJam(unit, payload.location, payload.mountJamRoll),
     armor: aerospace ? { ...aerospace.armorByArc } : newArmor,
     structure: aerospace ? { si: aerospace.currentSI } : newStructure,
-    ...(aerospace ? { destroyed: aerospace.destroyed } : {}),
+    // The aircraft's own state does not know of a pilot's death.
+    ...(aerospace ? { destroyed: unit.destroyed || aerospace.destroyed } : {}),
     startingInternalStructure: newStartingStructure,
     destroyedLocations: newDestroyedLocations,
     ...addCowlDamage(unit, [payload]),

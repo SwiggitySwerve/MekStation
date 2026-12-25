@@ -2,6 +2,7 @@
  * Optional rules a player can switch on for a battle, as ids in
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
+import { FUEL_CONSUMPTION } from '@/utils/gameplay/aerospace/fuelId';
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
 import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
@@ -155,12 +156,20 @@ export const PROBES_THROUGH_WOODS: IBattleSetupRule = {
     "A shot through woods, or at a target in woods, gets -1 to hit when the shooter's active probe, or one in its C3 network, reaches the target and no enemy ECM is on the line.",
 };
 
+export const FUEL_COUNTS: IBattleSetupRule = {
+  id: FUEL_CONSUMPTION,
+  label: 'Aircraft Burn Fuel',
+  description:
+    'Each point of thrust burns 1 fuel, above safe thrust 2. An aircraft without fuel can only glide until it falls.',
+};
+
 /** What a hosted match offers besides the Core rules. */
 export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
   CALLED_SHOTS_OPTION,
   PROBES_THROUGH_WOODS,
   STARTING_FIRES,
+  FUEL_COUNTS,
   USE_DESIGN_QUIRKS,
 ];
 

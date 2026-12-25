@@ -18,6 +18,7 @@ import {
   type MovementEnhancementActivationKind,
   type UnitOrder,
 } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { ejectionEvents } from '@/utils/gameplay/ejection';
@@ -523,6 +524,8 @@ function handleLockAction(context: GameplayActionContext): void {
   const { session, ui, phase } = context;
   const unitId = ui.selectedUnitId;
   if (!unitId || phase !== GamePhase.Movement) return;
+  // An aircraft cannot stand still: it takes flight orders or passes.
+  if (isInFlight(session.currentState.units[unitId])) return;
 
   context.set({ session: lockMovement(session, unitId) });
 }

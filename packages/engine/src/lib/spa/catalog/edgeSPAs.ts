@@ -50,15 +50,13 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
   }),
   edge({
     id: 'edge_when_aero_alt_loss',
-    missingSystem: 'aircraft_maneuvers',
     displayName: 'Edge: Aero Altitude Loss',
-    description: 'Reroll an atmospheric altitude-loss check.',
+    description: 'Reroll an altitude loss that would crash the aircraft.',
   }),
   edge({
     id: 'edge_when_aero_explosion',
-    missingSystem: 'aircraft_criticals',
     displayName: 'Edge: Aero Critical Explosion',
-    description: 'Reroll an aero critical explosion.',
+    description: 'Reroll an explosion of fuel or a gun aboard an aircraft.',
   }),
   edge({
     id: 'edge_when_aero_ko',
@@ -67,9 +65,8 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
   }),
   edge({
     id: 'edge_when_aero_lucky_crit',
-    missingSystem: 'aircraft_criticals',
     displayName: 'Edge: Aero Lucky Crit',
-    description: 'Reroll an aerospace crit triggered by a natural 12.',
+    description: 'Avoid the critical hits of an attack roll of 12.',
   }),
   edge({
     id: 'edge_when_aero_nuke_crit',

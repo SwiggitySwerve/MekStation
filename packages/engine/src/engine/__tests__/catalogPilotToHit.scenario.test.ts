@@ -312,7 +312,7 @@ describe('Other ranged abilities', () => {
   });
 
   it('Shaky Stick protects an airborne target', () => {
-    const shot = { target: FIGHTER };
+    const shot = { target: FIGHTER, distance: 1 };
     expect(change({ abilities: ['shaky_stick'] }, shot, 'targetPilot')).toBe(1);
   });
 

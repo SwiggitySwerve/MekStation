@@ -198,6 +198,8 @@ const AIRCRAFT_SYSTEMS: Partial<Record<AerospaceCritCategory, string>> = {
   avionics: 'Avionics',
   controlSurfaces: 'Control Surfaces',
   engine: 'Engine',
+  sensor: 'Sensors',
+  fcs: 'Fire Control',
 };
 
 /** The systems one hit damaged on an aircraft. */
@@ -208,6 +210,8 @@ function aircraftSystemHits({
   if (!isAerospaceHitArc(location)) return [];
   return aerospaceEvents.flatMap((event) => {
     if (event.type !== AerospaceEventType.COMPONENT_DESTROYED) return [];
+    // A control hit that only called for a roll left nothing to repair.
+    if (event.noLastingDamage) return [];
     const componentName = AIRCRAFT_SYSTEMS[event.component];
     return componentName
       ? [

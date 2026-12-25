@@ -236,7 +236,11 @@ export function resolveCampaignAction(
     if (actor !== side)
       throw new CampaignActionRefused('A player cannot act for the opponent');
   }
-  if (action.kind === 'Attack' || action.kind === 'HexAttack') {
+  if (
+    action.kind === 'Attack' ||
+    action.kind === 'HexAttack' ||
+    action.kind === 'Strafe'
+  ) {
     const shooter = [
       ...deployment.playerAdapted,
       ...deployment.opponentAdapted,

@@ -259,6 +259,8 @@ export interface IAIUnitState {
    * back to `unitType`.
    */
   readonly combatStateKind?: string;
+  /** An aircraft's: its altitude and flight are part of every range. */
+  readonly combatState?: IUnitGameState['combatState'];
 
   /** False for a unit without a heat scale (`tracksHeat`); omitted = it has one. */
   readonly tracksHeat?: boolean;

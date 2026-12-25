@@ -48,8 +48,10 @@ See `WeaponHandler.java:1607–1641,1716`.
 ## Local limits
 
 - **No invented hull shape / no default RNG:** `isSpheroid` (`boolean`) and `d6Roller` (`D6Roller`) are required. `resolveDropshipIsSpheroid` returns `undefined` for missing or non-hull motion strings (such as landed `'Wheeled'`); callers must resolve unit shape explicitly before calling `rollGroundedDropshipHit`.
-- **Local SI and critical handling retained:** `aerospaceResolveDamage` retains MekStation's local `Math.floor(excess / 10)` SI conversion and local `isTAC || siWasExposed` critical pipeline (`damage.ts`, `criticalHits.ts`). `rollGroundedDropshipHit` reports `isTAC: roll.total === 2 || roll.total === 12` (matching `damage.ts`). MegaMek's `potCrit` / `getThresh(loc)` / `rolledBoxCars` critical system and `Math.round(damage / 2.0)` SI formula are intentionally out of scope.
-- The local aerospace critical table has no equivalent of the glancing
-  −2 on the absorbing ship's critical check. See `WeaponHandler.java:1758–1764`
+- **Structure and criticals:** as for every aircraft. Damage past the armor is
+  halved, and each of three causes brings a critical roll: a natural 12 to hit,
+  damage above the threshold and structure damage ([damage.ts](damage.ts)). A
+  location roll of 2 or 12 brings none by itself.
+- The glancing −2 on a critical roll is not made. See `WeaponHandler.java:1758–1764`
   and `TWGameManager.java:23015–23145`.
 - **Unsupported/out-of-scope hit tables:** Physical `HIT_KICK`/`HIT_PUNCH` (`Dropship.java:660-735`), `HIT_ABOVE`/`HIT_BELOW` (`SmallCraft.java:431-485`), `HIT_SPHEROID_CRASH`, airborne/rolled DropShips, and spaceborne DropShips are not handled by this grounded `HIT_NORMAL` owner.

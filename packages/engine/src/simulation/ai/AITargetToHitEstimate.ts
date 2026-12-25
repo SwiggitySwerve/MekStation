@@ -28,7 +28,7 @@ import type {
   RangeBracket,
 } from '@/types/gameplay';
 
-import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
+import { flightAttackModifier } from '@/utils/gameplay/aerospace/flightAttack';
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
 import {
   iNarcHomingModifier,
@@ -186,12 +186,19 @@ function evaluateShot(
       targetUnit: { ...target, heat: ctx.target.heat },
     }),
   ];
-  const altitude = calculateGroundToAirAltitudeModifier(shooter, target);
-  if (altitude) modifiers.push(altitude);
   const probeRelief = ctx.usesIndirectFire
     ? indirect?.probeRelief
     : ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.probeRelief;
   if (probeRelief) modifiers.push(probeRelief);
+  const flight = flightAttackModifier(
+    {
+      ...shooter,
+      position: ctx.attacker.position,
+      abilities: ctx.attacker.abilities ?? base?.abilities,
+    },
+    { ...target, position: ctx.target.position, facing: ctx.target.facing },
+  );
+  if (flight) modifiers.push(flight);
   if (weapon) {
     const { side, ammoState, narcHelpsToHit = false } = ctx.attacker;
     const { iNarcHomingTeams = [], narcPodTeams = [] } = ctx.target;

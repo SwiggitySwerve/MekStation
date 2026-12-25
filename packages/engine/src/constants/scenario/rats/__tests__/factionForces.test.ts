@@ -1,0 +1,129 @@
+/** Reading the faction forces, and facts the committed file has to keep. */
+import fs from 'node:fs';
+import path from 'node:path';
+
+import {
+  createFactionForces,
+  factionForceEntries,
+  isFactionForcesLoaded,
+  loadFactionForces,
+} from '../factionForces';
+import { encodeShare } from '../factionForcesFile';
+
+const catalog = new Map(
+  (
+    JSON.parse(
+      fs.readFileSync(
+        path.resolve(process.cwd(), 'public/data/units/battlemechs/index.json'),
+        'utf8',
+      ),
+    ) as { units: { id: string; techBase: string }[] }
+  ).units.map((unit) => [unit.id, unit]),
+);
+
+const table = (code: string, year: number) => {
+  const entries = factionForceEntries(code, year);
+  const total = entries.reduce((sum, { weight }) => sum + weight, 0);
+  const share = (is: (entry: (typeof entries)[number]) => boolean): number =>
+    entries.filter(is).reduce((sum, { weight }) => sum + weight, 0) / total;
+  return { entries, total, share };
+};
+
+it('runs in a straight line between data years and holds the ends', () => {
+  const small = createFactionForces({
+    notice: [],
+    source: {},
+    years: [3000, 3010],
+    designs: [
+      ['old', 'Old', 'A', 50, 1000, 2900],
+      ['new', 'New', 'B', 50, 1000, 3006],
+    ],
+    factions: {
+      PP: [
+        [0, 0, encodeShare(10) + encodeShare(50)],
+        [1, 0, encodeShare(10) + encodeShare(10)],
+      ],
+      TWIN: 'PP',
+    },
+  });
+  const weights = (code: string, year: number): Record<string, number> =>
+    Object.fromEntries(
+      small
+        .entries(code, year)
+        .map(({ sourceUnitId, weight }) => [
+          sourceUnitId,
+          Math.round(weight / 10),
+        ]),
+    );
+  expect(weights('PP', 2990)).toEqual({ old: 1 });
+  expect(weights('PP', 3005)).toEqual({ old: 3 });
+  expect(weights('PP', 3006)).toEqual({ old: 4, new: 1 });
+  expect(weights('PP', 3050)).toEqual({ old: 5, new: 1 });
+  expect(weights('TWIN', 3050)).toEqual(weights('PP', 3050));
+  expect(weights('PP.DRR', 3050)).toEqual(weights('PP', 3050));
+  expect(small.entries('NOBODY', 3000)).toEqual([]);
+});
+
+describe('the committed file', () => {
+  beforeAll(async () => {
+    expect(isFactionForcesLoaded()).toBe(false);
+    expect(() => factionForceEntries('DC', 3025)).toThrow('not loaded');
+    await loadFactionForces();
+  });
+
+  it('gives Kurita of 3025 Dragons and no Clan or later design', () => {
+    const { entries } = table('DC', 3025);
+    expect(entries.map(({ chassis }) => chassis)).toContain('Dragon');
+    expect(
+      entries.filter(
+        ({ sourceUnitId, introductionYear }) =>
+          (introductionYear ?? 0) > 3025 ||
+          catalog.get(sourceUnitId)?.techBase !== 'INNER_SPHERE',
+      ),
+    ).toEqual([]);
+  });
+
+  it('gives Clan Wolf of 3052 mostly Clan designs', () => {
+    const { share } = table('CW', 3052);
+    expect(
+      share(
+        ({ sourceUnitId }) => catalog.get(sourceUnitId)?.techBase === 'CLAN',
+      ),
+    ).toBeGreaterThan(0.6);
+  });
+
+  it('gives Word of Blake of 3070 nothing from later, and no Celestial', () => {
+    const { entries } = table('WOB', 3070);
+    expect(entries.length).toBeGreaterThan(30);
+    // The data zero the Celestials for WOB; only its Shadow Divisions
+    // (WOB.SD), which hold no system, field them.
+    expect(
+      entries.filter(
+        ({ chassis, introductionYear }) =>
+          (introductionYear ?? 0) > 3070 ||
+          /^(Archangel|Deva|Grigori|Malak|Preta|Seraph)$/.test(chassis),
+      ),
+    ).toEqual([]);
+  });
+
+  it.each(['FWL', 'CC', 'CS', 'MERC'])(
+    'gives %s a varied table in 3050',
+    (code) => {
+      const { entries, total } = table(code, 3050);
+      expect(entries.length).toBeGreaterThanOrEqual(30);
+      // Rounding and dropped rarities leave the shares near 100.
+      expect(total).toBeGreaterThan(85);
+      expect(total).toBeLessThan(115);
+    },
+  );
+
+  it('names only units of the catalog', () => {
+    const file = JSON.parse(
+      fs.readFileSync(
+        path.join(__dirname, '../seed/faction-forces.json'),
+        'utf8',
+      ),
+    ) as { designs: [string][] };
+    expect(file.designs.filter(([id]) => !catalog.has(id))).toEqual([]);
+  });
+});

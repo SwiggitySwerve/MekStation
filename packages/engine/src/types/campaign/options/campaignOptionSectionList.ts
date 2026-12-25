@@ -190,6 +190,11 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'battleLossPaysSaleValue', about: ['units'] },
       { key: 'contractTransportMultiplier', ...on.contractsOffered },
       { key: 'contractSalvageMultiplier', ...on.contractsOffered },
+      {
+        key: 'useNonNegotiableTerms',
+        whenAbsent: true,
+        ...on.contractsOffered,
+      },
       { key: 'rentedHospitalPrice', whenAbsent: 0, ...on.theatres },
       { key: 'rentedKitchenPrice', whenAbsent: 0, ...on.tires },
       { key: 'rentedGuardPrice', whenAbsent: 0, ...on.prisoners },
@@ -210,6 +215,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       },
       { key: 'standingChangesContractPay', ...on.standing },
       { key: 'standingClosesSystems', ...on.standing },
+      { key: 'standingCommandCircuit', ...on.standing },
     ],
   },
   {
@@ -235,6 +241,7 @@ export const CAMPAIGN_OPTION_SECTIONS: readonly IOptionSection[] = [
       { key: 'calledShots' },
       { key: 'probesSeeThroughWoods' },
       { key: 'startingFires' },
+      { key: 'fuelConsumption' },
     ],
   },
   {

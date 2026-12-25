@@ -93,16 +93,14 @@ describe('spaModifiers', () => {
         'edge_when_risc_fail',
         'edge_when_eject_fails',
       ]);
-      // The knock-out roll exists for every unit; the other aircraft rolls
-      // do not.
       expect(BATTLE_EDGE_TRIGGERS).toEqual([
         ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
         'edge_when_aero_ko',
-      ]);
-      expect(OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS).toEqual([
         'edge_when_aero_alt_loss',
         'edge_when_aero_explosion',
         'edge_when_aero_lucky_crit',
+      ]);
+      expect(OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS).toEqual([
         'edge_when_aero_nuke_crit',
         'edge_when_aero_unit_cargo_lost',
       ]);
@@ -141,7 +139,7 @@ describe('spaModifiers', () => {
         ]),
       ).toBe(2);
       expect(
-        deriveEdgePointCountFromPilotAbilities(['edge_when_aero_alt_loss']),
+        deriveEdgePointCountFromPilotAbilities(['edge_when_aero_nuke_crit']),
       ).toBeUndefined();
     });
 

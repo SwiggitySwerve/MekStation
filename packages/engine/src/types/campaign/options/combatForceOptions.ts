@@ -2,6 +2,7 @@ import {
   ATM_GROUPS,
   BACKWARDS_BETWEEN_LEVELS,
   CALLED_SHOTS_OPTION,
+  FUEL_COUNTS,
   STARTING_FIRES,
   ECM_ENDS_ONLY,
   CAPPED_EXPLOSIONS,
@@ -63,6 +64,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: STARTING_FIRES.description,
     type: 'boolean',
     defaultValue: defaults.startingFires ?? false,
+  },
+  fuelConsumption: {
+    key: 'fuelConsumption',
+    group: OptionGroupId.Combat,
+    label: FUEL_COUNTS.label,
+    description: FUEL_COUNTS.description,
+    type: 'boolean',
+    defaultValue: defaults.fuelConsumption ?? false,
   },
   cappedAmmoExplosions: {
     key: 'cappedAmmoExplosions',

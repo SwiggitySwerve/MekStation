@@ -81,9 +81,7 @@ export type SPADesignationType =
  */
 export const SPA_MISSING_SYSTEM_LABELS = {
   artillery: 'artillery fire',
-  bombing: 'bombing',
   aircraft_maneuvers: 'aircraft maneuvers',
-  aircraft_criticals: 'aircraft lucky hits or fuel explosions',
   sensors: 'sensor detection',
   lifting: 'lifting or carrying of objects',
 } as const;

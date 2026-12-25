@@ -7,6 +7,8 @@ import {
   type IPhaseChangedPayload,
   LockState,
 } from '@/types/gameplay';
+import { afterStrike } from '@/utils/gameplay/aerospace/flightAttack';
+import { aircraftNewRound } from '@/utils/gameplay/aerospace/flightState';
 import { withoutLostQuarry } from '@/utils/gameplay/bloodStalker';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import {
@@ -34,11 +36,13 @@ export function applyPhaseChanged(
   const entersMovement = payload.toPhase === GamePhase.Movement;
   const units = { ...phaseState.units };
   for (const [unitId, held] of Object.entries(units)) {
-    // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
-    // which shooting may split in two.
-    const { isDodging, ...rest } = withoutSearchlightGlare(
+    const kept = withoutSearchlightGlare(
       withoutLostQuarry(held, phaseState.units),
     );
+    const { isDodging, ...rest } =
+      state.phase === GamePhase.WeaponAttack ? afterStrike(kept) : kept;
+    // A dodge lasts for the turn's physical attacks (TWGameManager.java:1578),
+    // which shooting may split in two.
     const unit =
       isDodging &&
       (payload.toPhase === GamePhase.WeaponAttack ||
@@ -100,7 +104,7 @@ export function applyStampedPhase(
     const unit =
       phase === GamePhase.WeaponAttack
         ? afterMovementRadicalHeatSinks(dark)
-        : dark;
+        : afterStrike(dark);
     units[unitId] = unit.damageThisPhase
       ? { ...unit, damageThisPhase: 0 }
       : unit;
@@ -123,10 +127,14 @@ export function applyTurnStarted(
     // if a caller advanced past End without resolving, a stale queue
     // would carry into a fresh turn). TW p.52: PSRs do not persist
     // across turn boundaries.
-    // advanceVehicleCrewStun (C14) is its own once-per-round step, not part of
-    // the shared per-turn unit fields.
+    // advanceVehicleCrewStun (C14) and aircraftNewRound are once-per-round
+    // steps of their own, not part of the shared per-turn unit fields.
     units[unitId] = advanceVehicleCrewStun(
-      advanceDemolition(resetPerTurnUnitFields(held, { presence: 'explicit' })),
+      advanceDemolition(
+        resetPerTurnUnitFields(aircraftNewRound(held, event.turn), {
+          presence: 'explicit',
+        }),
+      ),
     );
     // A new round counts toward a tired crew's fatigue (Entity.java:8224).
     if (held.crewFatigue)

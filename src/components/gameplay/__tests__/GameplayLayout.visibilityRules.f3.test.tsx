@@ -209,6 +209,7 @@ function buildWeaponAttackSession(options: {
 function makeFakeInteractiveSession(grid: IHexGrid): InteractiveSession {
   return {
     getGrid: () => grid,
+    getSession: () => null,
     isGameOver: () => false,
     getMovementCapability: () => null,
   } as unknown as InteractiveSession;
