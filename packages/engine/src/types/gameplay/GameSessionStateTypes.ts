@@ -1084,6 +1084,8 @@ export interface IGameState {
   readonly meleeDamageOnce?: true;
   /** From the opening; see `IGameCreatedPayload.minesMetOnTheWay`. */
   readonly minesMetOnTheWay?: true;
+  /** From the opening; see `IGameCreatedPayload.movementHeatWaits`. */
+  readonly movementHeatWaits?: true;
   /** Derived only from the recorded live turn release. Absent for older battles. */
   readonly sequencedTurns?: true;
   /** Immutable projection of the opening choices, never an editable encounter option. */
