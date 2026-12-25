@@ -256,6 +256,7 @@
   "packages/engine/src/engine/__tests__/computerSwitchedGear.scenario.test.ts",
   "packages/engine/src/engine/__tests__/computerTargetCondition.scenario.test.ts",
   "packages/engine/src/engine/__tests__/computerTorsoTwist.test.ts",
+  "packages/engine/src/engine/__tests__/coreConsciousness.scenario.test.ts",
   "packages/engine/src/engine/__tests__/crewBattle.test.ts",
   "packages/engine/src/engine/__tests__/crewHits.scenario.test.ts",
   "packages/engine/src/engine/__tests__/customCombatRecovery.recordedSnapshot.test.ts",

@@ -25,6 +25,7 @@ export {
 } from './statusHeat';
 export type { ICreateHeatGeneratedEventInput } from './statusHeat';
 export {
+  createConsciousnessRolledEvent,
   createPilotHitEvent,
   createPilotWakeUpRolledEvent,
   createUnitDestroyedEvent,

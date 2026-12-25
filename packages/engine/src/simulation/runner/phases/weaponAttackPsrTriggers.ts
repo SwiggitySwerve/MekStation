@@ -5,6 +5,7 @@ import { GamePhase, type IGameEvent, type IGameState } from '@/types/gameplay';
 import { heavyGaussRecoilPsr } from '@/utils/gameplay/heavyGaussRecoil';
 import { isLegLocation } from '@/utils/gameplay/hitLocation';
 import { createLegDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
+import { withPendingPsr } from '@/utils/gameplay/pilotingSkillRolls/pendingRolls';
 
 import { appendPsrTriggeredEvent } from './utils';
 
@@ -133,18 +134,18 @@ export function applyCriticalPSRTriggers(
         ...updatedState.units,
         [payload.unitId]: {
           ...unit,
-          pendingPSRs: [
-            ...(unit.pendingPSRs ?? []),
-            {
-              entityId: payload.unitId,
-              reason: payload.reason,
-              additionalModifier: payload.additionalModifier,
-              triggerSource: payload.triggerSource,
-              ...(payload.reasonCode !== undefined
-                ? { reasonCode: payload.reasonCode }
-                : {}),
-            },
-          ],
+          pendingPSRs: withPendingPsr(unit.pendingPSRs, {
+            entityId: payload.unitId,
+            reason: payload.reason,
+            additionalModifier: payload.additionalModifier,
+            triggerSource: payload.triggerSource,
+            ...(payload.reasonCode !== undefined
+              ? { reasonCode: payload.reasonCode }
+              : {}),
+            ...(payload.actuatorLeg !== undefined
+              ? { actuatorLeg: payload.actuatorLeg }
+              : {}),
+          }),
         },
       },
     };

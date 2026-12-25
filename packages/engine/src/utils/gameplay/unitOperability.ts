@@ -4,6 +4,7 @@ import { aircraftSitsOut } from './aerospace/flightStatus';
 import { swarmSitsOutPhase } from './battlearmor/swarm';
 import { chainWhipSitsOutPhase } from './chainWhipHold';
 import { demolitionSitsOutPhase } from './demolitionState';
+import { clearingTakesAttacks } from './movement/jamClearingMove';
 
 /**
  * How a unit left the battle without being destroyed. MegaMek removes an
@@ -119,7 +120,7 @@ export function isPhaseActivationEligible(
     // Clearing a jam takes the unit's fire and its physical attack
     // (TWRulesWeapons.java:55, TWRulesGame.java:72-77).
     !(
-      unit.clearingJams &&
+      clearingTakesAttacks(unit) &&
       (phase === GamePhase.WeaponAttack || phase === GamePhase.PhysicalAttack)
     ) &&
     !swarmSitsOutPhase(unit, phase) &&

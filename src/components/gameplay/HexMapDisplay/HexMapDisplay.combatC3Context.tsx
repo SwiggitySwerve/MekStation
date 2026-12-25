@@ -23,7 +23,8 @@ export function formatCombatC3Label(
   const spotter = combatInfo.c3SpotterId ?? 'unknown';
   const range = formatSpotterRange(combatInfo.c3SpotterRange);
   const bracket = combatInfo.rangeBracket.replace(/_/g, ' ');
-  return `C3: spotter ${spotter} at ${range} improves to ${bracket} range`;
+  const halved = combatInfo.c3UnderEcm ? ', halved by enemy ECM' : '';
+  return `C3: spotter ${spotter} at ${range} improves to ${bracket} range${halved}`;
 }
 
 export function CombatC3ContextRows(

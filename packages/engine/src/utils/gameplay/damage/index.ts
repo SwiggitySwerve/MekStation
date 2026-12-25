@@ -6,6 +6,7 @@ export {
 export { takeOffLocation } from './finalize';
 export {
   applyPilotDamage,
+  consciousnessOptions,
   consciousnessTargetForHits,
   resolvePilotConsciousnessCheck,
   resolvePilotWakeUpCheck,

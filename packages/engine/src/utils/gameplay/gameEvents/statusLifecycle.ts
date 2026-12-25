@@ -1,6 +1,7 @@
 import {
   GameEventType,
   type GamePhase,
+  type IConsciousnessRolledPayload,
   type IGameEvent,
   type IPilotHitPayload,
   type IPilotWakeUpRolledPayload,
@@ -196,6 +197,26 @@ export function createPilotWakeUpRolledEvent(
       turn,
       phase,
       unitId,
+    ),
+    payload,
+  };
+}
+
+export function createConsciousnessRolledEvent({
+  gameId,
+  sequence,
+  turn,
+  phase,
+  ...payload
+}: IGameplayEventContext & IConsciousnessRolledPayload): IGameEvent {
+  return {
+    ...createEventBase(
+      gameId,
+      sequence,
+      GameEventType.ConsciousnessRolled,
+      turn,
+      phase,
+      payload.unitId,
     ),
     payload,
   };
