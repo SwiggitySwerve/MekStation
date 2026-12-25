@@ -206,7 +206,7 @@ describe.each([
   it('records a refused kick after a hip critical without declaring an impossible target number', async () => {
     const { result, gameId } = await findBattle({
       needs: 'a unit that tries to kick after losing a hip actuator',
-      firstSeed: 8,
+      firstSeed: 12,
       play: (seed) => sampleFor(seed, alwaysKicks),
       fits: ({ result }) => refusedKick(result.events) !== undefined,
     });
