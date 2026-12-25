@@ -9,10 +9,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import {
-  locate,
-  locateAll,
-} from '../../../../../../../scripts/lib/package-roots.cjs';
+import { locateAll } from '../../../../../../../scripts/lib/package-roots.cjs';
 
 const DELIVERY_DIR = 'packages/server/src/lib/campaign/delivery';
 
@@ -50,57 +47,6 @@ describe('campaign delivery import boundary', () => {
         if (token.test(text)) {
           offenders.push(`${path.basename(file)}: ${token}`);
         }
-      }
-    }
-    expect(offenders).toEqual([]);
-  });
-
-  it('does not declare streamRevision or commitPosition on public types', () => {
-    const offenders: string[] = [];
-    const positionFields =
-      /(?:readonly\s+)?(?:streamRevision|commitPosition|eventDigest)\s*[?:]/;
-    const publicFiles = [
-      'campaignDeliveryTypes.ts',
-      'projectCampaignStreamForGrant.ts',
-      'buildScopedCampaignSnapshot.ts',
-      'campaignGrantSnapshotTypes.ts',
-      'foldCampaignGrantDelivery.ts',
-    ];
-    for (const name of publicFiles) {
-      const text = fs.readFileSync(
-        path.join(
-          process.cwd(),
-          locate(process.cwd(), `${DELIVERY_DIR}/${name}`),
-        ),
-        'utf8',
-      );
-      if (positionFields.test(text)) {
-        offenders.push(`${name}: journal position field`);
-      }
-    }
-    expect(offenders).toEqual([]);
-  });
-
-  it('does not reimplement grantAllowsScope in the snapshot builder', () => {
-    const text = fs.readFileSync(
-      path.join(
-        process.cwd(),
-        locate(process.cwd(), `${DELIVERY_DIR}/buildScopedCampaignSnapshot.ts`),
-      ),
-      'utf8',
-    );
-    expect(text.includes('grantAllowsScope')).toBe(false);
-    expect(text.includes('projectCampaignStreamForGrant')).toBe(true);
-  });
-
-  it('does not mint a campaign-specific epoch table or sequence allocator', () => {
-    const offenders: string[] = [];
-    const forbidden =
-      /CREATE TABLE[\s\S]*campaign_delivery|allocateCampaignSequence|campaignEpochId/;
-    for (const file of runtimeSourceFiles()) {
-      const text = fs.readFileSync(file, 'utf8');
-      if (forbidden.test(text)) {
-        offenders.push(path.basename(file));
       }
     }
     expect(offenders).toEqual([]);

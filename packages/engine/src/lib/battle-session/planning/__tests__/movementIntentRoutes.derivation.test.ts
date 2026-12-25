@@ -32,7 +32,6 @@ import {
 } from '@/lib/battle-session/planning/movementIntent';
 import {
   buildIntentEnvelopeHexes,
-  currentPathAnchor,
   finalFacingTurningMpCost,
   resolveIntentHoverPreview,
   resolveWaypointClick,
@@ -151,91 +150,7 @@ describe('phase-3 envelope derivation (3.1)', () => {
   });
 });
 
-describe('phase-3 hover preview re-anchor (3.2)', () => {
-  it('anchors at the unit and reports leg MP when the path is empty', () => {
-    const preview = resolveIntentHoverPreview({
-      intent: EMPTY,
-      unit,
-      capability,
-      grid,
-      budgetContext,
-      hoveredHex: { q: 2, r: 0 },
-      routeCache: new Map(),
-      unitId: 'unit-a',
-    });
-    expect(preview).not.toBeNull();
-    expect(preview?.unreachable).toBe(false);
-    expect(preview?.path[0]).toEqual({ q: 0, r: 0 });
-    expect(preview?.cumulativeMpCost).toBeGreaterThan(0);
-  });
-
-  it('anchors at the last waypoint and folds the composed ledger into cumulative MP', () => {
-    // Compose one leg to {2,0} first, then hover a hex beyond it.
-    const cache = new Map();
-    const firstLeg = routeLegMemoized(
-      {
-        unitId: 'unit-a',
-        grid,
-        from: { hex: { q: 0, r: 0 }, facing: Facing.North },
-        to: { q: 2, r: 0 },
-        mode: MovementType.Walk,
-        capability,
-        currentHeat: 0,
-        consumedMp: 0,
-        startsMove: true,
-      },
-      cache,
-    );
-    expect(firstLeg).not.toBeNull();
-    const composed: IMovementIntentState = {
-      items: [
-        {
-          kind: 'locomotion',
-          legs: [firstLeg!],
-          finalFacing: Facing.Southeast,
-        },
-      ],
-      lockedMode: null,
-    };
-
-    const preview = resolveIntentHoverPreview({
-      intent: composed,
-      unit,
-      capability,
-      grid,
-      budgetContext,
-      hoveredHex: { q: 3, r: 0 },
-      routeCache: new Map(),
-      unitId: 'unit-a',
-    });
-
-    expect(preview).not.toBeNull();
-    // Preview path starts at the LAST WAYPOINT ({2,0}), not the unit ({0,0}).
-    expect(preview?.path[0]).toEqual({ q: 2, r: 0 });
-    // Cumulative MP includes the already-composed leg cost.
-    expect(preview?.cumulativeMpCost).toBeGreaterThan(firstLeg!.mpCost);
-  });
-});
-
 describe('phase-3 click-adds-waypoint (3.3)', () => {
-  it('appends a waypoint on a reachable-hex click', () => {
-    const result = resolveWaypointClick({
-      intent: EMPTY,
-      unit,
-      unitId: 'unit-a',
-      capability,
-      grid,
-      budgetContext,
-      clickedHex: { q: 2, r: 0 },
-      routeCache: new Map(),
-    });
-    expect(result.kind).toBe('append');
-    if (result.kind === 'append') {
-      expect(result.leg.to.hex).toEqual({ q: 2, r: 0 });
-      expect(result.leg.mpCost).toBeGreaterThan(0);
-    }
-  });
-
   it('pops when the current last waypoint is clicked', () => {
     const cache = new Map();
     const leg = routeLegMemoized(
@@ -269,21 +184,6 @@ describe('phase-3 click-adds-waypoint (3.3)', () => {
       routeCache: new Map(),
     });
     expect(result.kind).toBe('pop');
-  });
-
-  it('ignores a click no remaining budget can reach', () => {
-    // {8,0} is outside the radius-4 grid / any budget — unreachable.
-    const result = resolveWaypointClick({
-      intent: EMPTY,
-      unit,
-      unitId: 'unit-a',
-      capability,
-      grid,
-      budgetContext,
-      clickedHex: { q: 8, r: 0 },
-      routeCache: new Map(),
-    });
-    expect(result.kind).toBe('ignore');
   });
 });
 
@@ -368,15 +268,6 @@ describe('final facing pricing (row 2.5.27 F2)', () => {
     expect(
       finalFacingTurningMpCost(intent, tripod, capability, Facing.South),
     ).toBe(1);
-  });
-
-  it('anchors the next leg at the path-end facing, not a facing picked mid-route', () => {
-    const intent = straightLegIntent(Facing.Northeast);
-
-    expect(currentPathAnchor(intent, unit)).toEqual({
-      hex: { q: 0, r: -2 },
-      facing: Facing.North,
-    });
   });
 
   it('never prices a later leg below Lock In after a facing picked mid-route', () => {

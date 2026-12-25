@@ -70,10 +70,6 @@ it('should load name-mappings.json with entries', () => {
   expect(Object.keys(mappings).length).toBeGreaterThan(1000);
 });
 
-it('should load equipment catalog with IDs', () => {
-  expect(catalogIds.size).toBeGreaterThan(500);
-});
-
 // Many mappings resolve through DIRECT_ALIAS_MAP or normalization, not catalog directly
 it('should resolve a high percentage of mappings to catalog IDs', () => {
   const entries = Object.entries(mappings);

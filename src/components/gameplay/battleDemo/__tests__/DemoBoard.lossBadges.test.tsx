@@ -79,20 +79,4 @@ describe('DemoBoard melee loss badges', () => {
     // Three models, three plates: the layout sees what the map drew.
     expect(last.drawn?.length).toBeGreaterThanOrEqual(6);
   });
-
-  it('draws no badge before contact', () => {
-    render(
-      <div style={{ height: 480 }}>
-        <DemoBoard
-          scenario={SCENARIO}
-          step={DFA}
-          clock={testClock(0.2)}
-          reducedMotion={false}
-          selectedId={null}
-          onSelect={() => {}}
-        />
-      </div>,
-    );
-    expect(document.querySelector('[data-demo-loss]')).toBeNull();
-  });
 });

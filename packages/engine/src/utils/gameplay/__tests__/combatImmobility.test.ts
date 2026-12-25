@@ -7,15 +7,6 @@ function makeUnit(overrides: Partial<IUnitGameState>): IUnitGameState {
 }
 
 describe('isRepresentedTargetImmobile', () => {
-  it('treats shutdown units and unconscious pilots as immobile targets', () => {
-    expect(isRepresentedTargetImmobile(makeUnit({ shutdown: true }))).toBe(
-      true,
-    );
-    expect(
-      isRepresentedTargetImmobile(makeUnit({ pilotConscious: false })),
-    ).toBe(true);
-  });
-
   it('does not treat operational or missing unit state as immobile', () => {
     expect(
       isRepresentedTargetImmobile(

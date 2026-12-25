@@ -18,6 +18,8 @@ import {
   runAutomaticPhase,
   damageEventsFor,
   resolvedPayload,
+  declaredByPlayer1,
+  meleeEventsOfPlayer1,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('does not automatically select physical attacks against different-board targets', () => {
@@ -32,14 +34,7 @@ it('does not automatically select physical attacks against different-board targe
     },
   });
 
-  expect(
-    events.filter(
-      (event) =>
-        event.actorId === 'player-1' &&
-        (event.type === GameEventType.PhysicalAttackDeclared ||
-          event.type === GameEventType.PhysicalAttackResolved),
-    ),
-  ).toEqual([]);
+  expect(meleeEventsOfPlayer1(events)).toEqual([]);
 });
 
 it('does not automatically select charge against targets making displacement attacks', () => {
@@ -53,12 +48,7 @@ it('does not automatically select charge against targets making displacement att
     },
   });
 
-  const declared = events.find(
-    (event) =>
-      event.type === GameEventType.PhysicalAttackDeclared &&
-      (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
-        'player-1',
-  )?.payload as IPhysicalAttackDeclaredPayload | undefined;
+  const declared = declaredByPlayer1(events);
 
   expect(declared).toMatchObject({
     attackerId: 'player-1',

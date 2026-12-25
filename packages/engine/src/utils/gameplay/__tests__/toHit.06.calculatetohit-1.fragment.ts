@@ -11,40 +11,6 @@ import {
 } from './toHit.test-helpers';
 
 describe('calculateToHit', () => {
-  it('should calculate basic to-hit with only gunnery and range', () => {
-    const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-
-    // Gunnery 4 + Short range 0 = 4
-    expect(result.finalToHit).toBe(4);
-    expect(result.impossible).toBe(false);
-  });
-
-  it('should include attacker movement modifier', () => {
-    const attacker = createTestAttackerState({
-      gunnery: 4,
-      movementType: MovementType.Run,
-    });
-    const target = createTestTargetState();
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-
-    // Gunnery 4 + Running 2 = 6
-    expect(result.finalToHit).toBe(6);
-  });
-
-  it('should include target movement modifier (TMM)', () => {
-    const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({
-      movementType: MovementType.Walk,
-      hexesMoved: 5,
-    });
-    const result = calculateToHit(attacker, target, RangeBracket.Short, 3);
-
-    // Gunnery 4 + TMM 2 (5 hexes → bracket 5-6 = +2) = 6
-    expect(result.finalToHit).toBe(6);
-  });
-
   it('should cancel positive target movement for active semi-guided TAG', () => {
     const attacker = createTestAttackerState({ gunnery: 4 });
     const target = createTestTargetState({

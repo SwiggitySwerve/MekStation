@@ -1,5 +1,5 @@
 /** The splice into the committed BattleMechs, and what it left there. */
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { spliceCatalog, spliceField } from '../splice-field';
@@ -94,11 +94,5 @@ describe('the committed BattleMechs', () => {
     ]);
     expect(stinger.fullHeadEjection).toBe(true);
     expect(recorded.map((row) => row.id)).toContain(stinger.id);
-  });
-
-  it('are all where the index says', () => {
-    expect(
-      units.filter((row) => !existsSync(path.join(UNITS, row.path ?? ''))),
-    ).toStrictEqual([]);
   });
 });

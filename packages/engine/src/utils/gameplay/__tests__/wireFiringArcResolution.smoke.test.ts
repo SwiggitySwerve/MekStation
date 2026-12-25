@@ -10,7 +10,6 @@
 import { describe, it, expect } from '@jest/globals';
 
 import {
-  FiringArc,
   GameEventType,
   GameSide,
   type IAttackResolvedPayload,
@@ -261,18 +260,5 @@ describe('wire-firing-arc-resolution — smoke test', () => {
     expect(invalid).toHaveLength(1);
     const payload = invalid[0].payload as { reason: string };
     expect(payload.reason).toBe('SameHex');
-  });
-
-  it('regression guard: no hardcoded FiringArc.Front literal in attack-resolution path', () => {
-    // This assertion codifies the spec task 9.6 regression guard in-test:
-    // the only places `FiringArc.Front` may appear in production code are
-    // the arc-helper files themselves (firingArcs.ts) and fallMechanics.ts
-    // (fall-direction table). Any new occurrence in attack-resolution
-    // would be a regression of wire-firing-arc-resolution.
-    //
-    // This test passes if the imports this file can resolve stay clean —
-    // the real regression guard is the code review + grep. Left here as
-    // documentation; the enum is still present so the import resolves.
-    expect(FiringArc.Front).toBe('front');
   });
 });

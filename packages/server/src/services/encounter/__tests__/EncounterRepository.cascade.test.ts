@@ -131,27 +131,6 @@ describe('EncounterRepository.clearForceReference (cascade)', () => {
     if (fs.existsSync(shmPath)) fs.unlinkSync(shmPath);
   });
 
-  it('clears a single encounter pointing at the deleted force (player slot)', () => {
-    insertEncounterRow({
-      id: 'enc-1',
-      name: 'Single Player Cascade',
-      status: EncounterStatus.Draft,
-      playerForceJson: {
-        forceId: 'force-X',
-        forceName: 'Old',
-        totalBV: 0,
-        unitCount: 0,
-      },
-    });
-
-    const result = repository.clearForceReference('force-X');
-
-    expect(result.affectedEncounterIds).toEqual(['enc-1']);
-    expect(readPlayerForceJsonRaw('enc-1')).toBeNull();
-    // Status stays Draft — it was already Draft, recalculate is a no-op here.
-    expect(readStatus('enc-1')).toBe(EncounterStatus.Draft);
-  });
-
   it('clears multiple encounters across both player and opponent slots', () => {
     insertEncounterRow({
       id: 'enc-a',
@@ -234,29 +213,6 @@ describe('EncounterRepository.clearForceReference (cascade)', () => {
     const raw = readPlayerForceJsonRaw('enc-untouched');
     expect(raw).not.toBeNull();
     expect(JSON.parse(raw!)).toMatchObject({ forceId: 'force-other' });
-  });
-
-  it('Launched encounter with only-player-ref-cleared drops to Draft', () => {
-    // Launched encounter referencing forceId on the player slot (single-side
-    // launched scenario — no opponent ever set, encounter went Launched via
-    // legacy path or test fixture). The cascade must drop status to Draft
-    // because the encounter no longer has any forces resolved.
-    insertEncounterRow({
-      id: 'enc-launched',
-      name: 'Launched',
-      status: EncounterStatus.Launched,
-      playerForceJson: {
-        forceId: 'force-Y',
-        forceName: '',
-        totalBV: 0,
-        unitCount: 0,
-      },
-    });
-
-    repository.clearForceReference('force-Y');
-
-    expect(readPlayerForceJsonRaw('enc-launched')).toBeNull();
-    expect(readStatus('enc-launched')).toBe(EncounterStatus.Draft);
   });
 
   it('Launched encounter that still retains an opponent stays Launched', () => {

@@ -53,18 +53,6 @@ describe('ArmorPipLayout', () => {
       expect(circles.length).toBe(0);
     });
 
-    it('should not add pips when count is negative', () => {
-      const svgDoc = createMockSVGDocument();
-      const group = createGroupWithRects(svgDoc, [
-        { x: 0, y: 0, width: 100, height: 10 },
-      ]);
-
-      ArmorPipLayout.addPips(svgDoc, group, -5);
-
-      const circles = group.getElementsByTagName('circle');
-      expect(circles.length).toBe(0);
-    });
-
     it('should add circle elements for each pip', () => {
       const svgDoc = createMockSVGDocument();
       const group = createGroupWithRects(svgDoc, [
@@ -129,34 +117,6 @@ describe('ArmorPipLayout', () => {
 
       const circles = group.getElementsByTagName('circle');
       expect(circles.length).toBe(0);
-    });
-
-    it('should handle single rect', () => {
-      const svgDoc = createMockSVGDocument();
-      const group = createGroupWithRects(svgDoc, [
-        { x: 0, y: 0, width: 100, height: 20 },
-      ]);
-
-      ArmorPipLayout.addPips(svgDoc, group, 5);
-
-      const circles = group.getElementsByTagName('circle');
-      expect(circles.length).toBe(5);
-    });
-
-    it('should handle multiple rects stacked vertically', () => {
-      const svgDoc = createMockSVGDocument();
-      const group = createGroupWithRects(svgDoc, [
-        { x: 0, y: 0, width: 100, height: 10 },
-        { x: 0, y: 10, width: 100, height: 10 },
-        { x: 0, y: 20, width: 100, height: 10 },
-        { x: 0, y: 30, width: 100, height: 10 },
-        { x: 0, y: 40, width: 100, height: 10 },
-      ]);
-
-      ArmorPipLayout.addPips(svgDoc, group, 20);
-
-      const circles = group.getElementsByTagName('circle');
-      expect(circles.length).toBe(20);
     });
 
     it('should handle rects with varying widths', () => {

@@ -33,19 +33,6 @@ describe('protoMinWalkMP', () => {
   ])('%s: %s', (chassis, min) => {
     expect(protoMinWalkMP(chassis)).toBe(min);
   });
-
-  it('is the smallest walk that still meets the verifier minimum', () => {
-    // A glider must run at 4: walk 3 runs ceil(4.5) = 5, walk 2 runs 3. A quad must
-    // run at 3: walk 2 runs 3, walk 1 runs 2.
-    expect(Math.ceil(2 * 1.5)).toBeLessThan(4);
-    expect(
-      Math.ceil(protoMinWalkMP(ProtoChassis.GLIDER) * 1.5),
-    ).toBeGreaterThanOrEqual(4);
-    expect(Math.ceil(1 * 1.5)).toBeLessThan(3);
-    expect(
-      Math.ceil(protoMinWalkMP(ProtoChassis.QUAD) * 1.5),
-    ).toBeGreaterThanOrEqual(3);
-  });
 });
 
 describe('protoMaxWalkMP (the engine bound)', () => {

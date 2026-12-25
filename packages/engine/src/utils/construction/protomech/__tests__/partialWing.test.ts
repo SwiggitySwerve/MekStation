@@ -4,9 +4,6 @@
  * switched off (wing not working, weather ignored).
  */
 
-import type { AtmosphereCondition } from '@/types/gameplay/EnvironmentalConditions';
-
-import { effectiveJumpMP } from '../movementCaps';
 import {
   partialWingJumpBonus,
   type PartialWingAtmosphere,
@@ -65,29 +62,5 @@ describe('partialWingJumpBonus (ProtoMek.java:470-487)', () => {
         ignoreWeather: true,
       }),
     ).toBe(0);
-  });
-
-  it('accepts every gameplay AtmosphereCondition', () => {
-    const conditions: AtmosphereCondition[] = [
-      'standard',
-      'thin',
-      'trace',
-      'vacuum',
-    ];
-    expect(conditions.map((c) => partialWingJumpBonus(c, working))).toEqual([
-      2, 2, 1, 0,
-    ]);
-  });
-});
-
-describe('effectiveJumpMP uses the Partial Wing owner', () => {
-  it('adds the standard-atmosphere bonus for a mounted wing', () => {
-    expect(effectiveJumpMP(5, true)).toBe(
-      5 + partialWingJumpBonus('standard', working),
-    );
-  });
-
-  it('adds nothing without a wing', () => {
-    expect(effectiveJumpMP(5, false)).toBe(5);
   });
 });

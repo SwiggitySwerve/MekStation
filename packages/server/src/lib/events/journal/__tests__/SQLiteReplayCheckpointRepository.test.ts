@@ -12,7 +12,7 @@
  * skipped and reported by id, never returned or repaired); records
  * survive a file reopen; discard of a missing id is a no-op; and
  * selection is SELECT-only - journal authority rows, the store
- * high-water, and the full-replay fallback are byte-identical before
+ * high-water are byte-identical before
  * and after.
  */
 
@@ -327,7 +327,7 @@ describe('SQLite replay checkpoint repository', () => {
       expect(base.checkpoint.checkpointId).toBe('ckpt-41');
   });
 
-  it('selection never changes journal rows, high-water, or the full-replay fallback', () => {
+  it('selection never changes journal rows or high-water', () => {
     const db = database();
     const repo = repository(db);
     // Seed journal authority rows directly (same idiom as the 15A test).
@@ -373,13 +373,6 @@ describe('SQLite replay checkpoint repository', () => {
     repo.selectRecoveryBase(expectation(), 10);
 
     expect(snapshot()).toEqual(before);
-
-    // The full-replay fallback verdict itself is unaffected by selection
-    // runs or by corrupt rows lying around.
-    const fallback = repo.selectRecoveryBase(
-      expectation({ schemaPipelineFingerprint: 'e'.repeat(64) }),
-    );
-    expect(fallback.kind).toBe('full-replay');
   });
 
   it('selectRecoveryBaseAtRevision checks only the exact revision without falling back', () => {

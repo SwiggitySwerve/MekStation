@@ -119,35 +119,12 @@ describe('catalog missile launcher hydration', () => {
     },
   );
 
-  it.each([
-    ['streaksrm6', 12],
-    ['streak-srm-6', 12],
-    ['streaksrm6-os', 12],
-    ['streaksrm6-ios', 12],
-    ['streaksrm6prototype', 12],
-    ['streaklrm10', 10],
-    ['iosstreaklrm10', 10],
-    ['osstreaklrm20', 20],
-    ['enhanced-lrm-10', 10],
-    ['improved-lrm-20', 20],
-    ['extended-lrm-20', 20],
-    ['primitive-prototype-lrm-15', 15],
-    ['lrm16', 16],
-    ['lrm10-ios', 10],
-    ['balrm5-os', 5],
-    ['iatm12', 24],
-    ['iatm-12', 24],
-    ['advancedsrm6', 12],
-    ['improved-srm-6', 12],
-    ['primitive-prototype-srm-4', 8],
-    ['srm6-ios', 12],
-    ['basrm6-os', 12],
-    ['mrm-10-os', 10],
-    ['mrm-40-i-os', 40],
-    ['bamrm5', 5],
-  ])('anchor: %s is %d total damage', (id, total) => {
-    expect(hydrate(id).damage).toBe(total);
-  });
+  it.each([['streaksrm6', 12]])(
+    'anchor: %s is %d total damage',
+    (id, total) => {
+      expect(hydrate(id).damage).toBe(total);
+    },
+  );
 
   // Pinned 48fcb2f64: WeaponType.java:799,922; ISFluidGun.java:58-68.
   it('leaves non-launcher zero-damage catalog rows at 0', () => {

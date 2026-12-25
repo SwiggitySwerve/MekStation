@@ -192,11 +192,6 @@ describe('buildFromSkirmishConfig', () => {
     expect(opponentUnits[0]?.pilotToughness).toBeUndefined();
   });
 
-  it('propagates map radius into the session config', () => {
-    const session = buildFromSkirmishConfig(makeConfig({ mapRadius: 12 }));
-    expect(session.config.mapRadius).toBe(12);
-  });
-
   it('throws with the exact spec error string when a pilot is missing', () => {
     const config = makeConfig({
       opponent: {

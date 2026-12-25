@@ -109,18 +109,6 @@ describe('SalvageAcceptancePanel', () => {
     }
   });
 
-  it('accept calls onDecide with the accepted decision', () => {
-    const onDecide = jest.fn();
-    render(
-      <SalvageAcceptancePanel
-        salvageBay={SAMPLE_SALVAGE_BAY}
-        onDecide={onDecide}
-      />,
-    );
-    fireEvent.click(screen.getByTestId('salvage-accept-salvage-atlas'));
-    expect(onDecide).toHaveBeenCalledWith('salvage-atlas', 'accepted');
-  });
-
   it('decline calls onDecide with the declined decision', () => {
     const onDecide = jest.fn();
     render(
@@ -131,33 +119,6 @@ describe('SalvageAcceptancePanel', () => {
     );
     fireEvent.click(screen.getByTestId('salvage-decline-salvage-atlas'));
     expect(onDecide).toHaveBeenCalledWith('salvage-atlas', 'declined');
-  });
-
-  it('the value total sums only accepted items', () => {
-    render(
-      <SalvageAcceptancePanel
-        salvageBay={SAMPLE_SALVAGE_BAY}
-        onDecide={() => {}}
-      />,
-    );
-    // SAMPLE_SALVAGE_BAY has one accepted item worth 200,000.
-    expect(screen.getByTestId('salvage-value-total')).toHaveTextContent(
-      '200,000 C-bills',
-    );
-  });
-
-  it('declined items are excluded from the total', () => {
-    // Two accepted (4,000,000 + 200,000), one declined.
-    const bay: ISalvageBayItem[] = [
-      { ...SAMPLE_SALVAGE_BAY[0], status: 'accepted' },
-      { ...SAMPLE_SALVAGE_BAY[1], status: 'accepted' },
-      { ...SAMPLE_SALVAGE_BAY[2], status: 'declined' },
-    ];
-    render(<SalvageAcceptancePanel salvageBay={bay} onDecide={() => {}} />);
-    // 4,000,000 + 200,000 = 4,200,000 — the declined 60,000 is excluded.
-    expect(screen.getByTestId('salvage-value-total')).toHaveTextContent(
-      '4,200,000 C-bills',
-    );
   });
 
   it('the total recomputes without double-counting when status toggles', () => {

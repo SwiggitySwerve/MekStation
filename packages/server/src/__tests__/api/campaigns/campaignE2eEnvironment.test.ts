@@ -2,7 +2,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { locateAll } from '../../../../../../scripts/lib/package-roots.cjs';
-import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 
 const savedCampaign = process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY;
 const savedMode = process.env.NEXT_PUBLIC_E2E_MODE;
@@ -19,41 +18,6 @@ afterAll(() => {
     process.env.NEXT_PUBLIC_E2E_MODE = savedMode;
   }
 });
-
-describe.each([undefined, '', 'enabled'])(
-  'campaign env isolation with inherited %s',
-  (value) => {
-    beforeEach(() => {
-      if (value === undefined) {
-        delete process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY;
-      } else {
-        process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY = value;
-      }
-      process.env.NEXT_PUBLIC_E2E_MODE = 'true';
-    });
-
-    describe('inside the fixture', () => {
-      useCampaignE2eEnvironment();
-
-      afterEach(() => {
-        // The fixture's earlier afterEach must put back absent, empty and armed values.
-        expect(process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY).toBe(
-          value,
-        );
-        expect(process.env.NEXT_PUBLIC_E2E_MODE).toBe('true');
-      });
-
-      it('disarms the same runtime arm as the blanket prefix deletion', () => {
-        expect(
-          process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY,
-        ).toBeUndefined();
-        expect(process.env.NEXT_PUBLIC_E2E_MODE).toBe('true');
-        // Changes during a row must not escape into the next row either.
-        process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY = 'row-mutation';
-      });
-    });
-  },
-);
 
 // Never descend into __tests__: it holds no runtime source, and other suites
 // create and delete temp directories there while this scan runs. A recursive

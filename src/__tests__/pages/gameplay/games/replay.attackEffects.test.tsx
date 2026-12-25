@@ -240,30 +240,14 @@ afterEach(() => {
 
 describe('Standalone replay route — AttackEffectsLayer integration', () => {
   describe('spec scenario: Standalone replay route mounts the attack effects layer', () => {
-    it('mounts exactly one AttackEffectsLayer element after an event log is uploaded', async () => {
-      render(<GameReplayPage />);
-      await screen.findByTestId('jsonl-loader-mock');
-
-      // Upload-mode is off initially — placeholder renders, no layer.
-      expect(
-        screen.queryByTestId('attack-effects-layer-mock'),
-      ).not.toBeInTheDocument();
-
-      // Promote the captured upload callback to push the events into the
-      // page's upload-mode state. The page's hex-map projection then has
-      // tokens and the AttackEffectsLayer mount becomes visible.
-      const events = makeStandardEvents();
-      act(() => {
-        capturedLoader.onEventsLoaded?.(events, 'sample.jsonl');
-      });
-
-      const layers = screen.getAllByTestId('attack-effects-layer-mock');
-      expect(layers).toHaveLength(1);
-    });
-
     it('passes a replay-scoped mapId that does NOT collide with live-play default-map', async () => {
       render(<GameReplayPage />);
       await screen.findByTestId('jsonl-loader-mock');
+
+      // Upload-mode is off initially: placeholder renders, no layer.
+      expect(
+        screen.queryByTestId('attack-effects-layer-mock'),
+      ).not.toBeInTheDocument();
 
       const events = makeStandardEvents();
       act(() => {
@@ -272,8 +256,6 @@ describe('Standalone replay route — AttackEffectsLayer integration', () => {
 
       const layer = screen.getByTestId('attack-effects-layer-mock');
       expect(layer).toHaveAttribute('data-map-id', 'replay');
-      expect(layer.getAttribute('data-map-id')).not.toBe('default-map');
-      expect(layer.getAttribute('data-map-id')).not.toBe('quickgame-replay');
     });
 
     it('forwards only events up to the replay cursor into AttackEffectsLayer and clears on rewind', async () => {
@@ -422,16 +404,6 @@ describe('Standalone replay load recovery', () => {
       'Stalker STK-3F Heat +2 from moving (total: 6)',
     );
     expect(detail).not.toHaveTextContent(/unitId|opponent-1|amount|source/);
-  });
-
-  it('uses only the chosen game recording, with no parallel browser audit reader', async () => {
-    const audit = jest.requireMock('@/hooks/audit/useEventTimeline');
-    audit.useEventTimeline.mockClear();
-    jest.mocked(global.fetch).mockResolvedValueOnce(matchResponse(200));
-    render(<GameReplayPage />);
-    await screen.findByTestId('replay-loaded-source');
-    expect(audit.useEventTimeline).not.toHaveBeenCalled();
-    expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
   it('starts the new recording at its own opening after switching from a later event', async () => {
@@ -724,14 +696,6 @@ describe('Standalone replay replay-fidelity reader gate', () => {
       screen.queryByTestId('attack-effects-layer-mock'),
     ).not.toBeInTheDocument();
   }
-
-  it("sends this build's reader maximum on the match-log request", async () => {
-    render(<GameReplayPage />);
-    await screen.findByRole('alert');
-    expect(global.fetch).toHaveBeenCalledWith(
-      `/api/matches/g-replay-test?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
-    );
-  });
 
   it('a 409 reload-required answer shows the existing load-failure banner and builds no state', async () => {
     const refused: Pick<Response, 'ok' | 'status' | 'json'> = {

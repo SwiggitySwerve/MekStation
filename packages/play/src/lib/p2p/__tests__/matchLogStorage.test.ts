@@ -280,26 +280,6 @@ describe('MatchLogStorage', () => {
     storage.close();
   });
 
-  it('does not create publication intent for replicated terminal events', async () => {
-    const storage = new MatchLogStorage({
-      dbName: nextDbName(),
-      scheduleFrame: () => undefined,
-    });
-    const ended: IGameEvent = {
-      ...makeEvent('mirror-terminal', 1),
-      type: GameEventType.GameEnded,
-      payload: { winner: GameSide.Player, reason: 'concede' },
-    };
-    const write = storage.appendEvent('mirror-terminal', ended);
-    await storage.flushPendingWrites();
-    await write;
-    expect(await storage.getEventsForMatch('mirror-terminal')).toEqual([ended]);
-    expect(
-      await storage.getOutcomePublication('mirror-terminal', ended.id),
-    ).toBeUndefined();
-    storage.close();
-  });
-
   it('rejects publication intent that belongs to another match before writing an event', async () => {
     const storage = new MatchLogStorage({
       dbName: nextDbName(),

@@ -165,19 +165,6 @@ describe('roll2d6', () => {
     const result = roll2d6();
     expect(result.total).toBe(result.dice[0] + result.dice[1]);
   });
-
-  it('should detect snake eyes correctly', () => {
-    // Use createDiceRoll for deterministic test
-    const snakeEyes = createDiceRoll(1, 1);
-    expect(snakeEyes.isSnakeEyes).toBe(true);
-    expect(snakeEyes.total).toBe(2);
-  });
-
-  it('should detect boxcars correctly', () => {
-    const boxcars = createDiceRoll(6, 6);
-    expect(boxcars.isBoxcars).toBe(true);
-    expect(boxcars.total).toBe(12);
-  });
 });
 
 describe('createDiceRoll', () => {

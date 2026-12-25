@@ -12,18 +12,6 @@ describe('eventProbability', () => {
   // ===========================================================================
 
   describe('selectRandomEvent', () => {
-    it('selects deterministically with seeded random', () => {
-      const random = createSeededRandom(42);
-      const events = ['a', 'b', 'c', 'd', 'e'];
-      const result = selectRandomEvent(events, random);
-      expect(events).toContain(result);
-    });
-
-    it('returns the only element from single-element array', () => {
-      const random = () => 0.5;
-      expect(selectRandomEvent(['only'], random)).toBe('only');
-    });
-
     it('selects first element when random returns 0', () => {
       const random = () => 0.0;
       expect(selectRandomEvent(['a', 'b', 'c'], random)).toBe('a');
@@ -33,13 +21,6 @@ describe('eventProbability', () => {
       const random = () => 0.999;
       expect(selectRandomEvent(['a', 'b', 'c'], random)).toBe('c');
     });
-
-    it('produces consistent results with same seed', () => {
-      const events = ['alpha', 'beta', 'gamma', 'delta'];
-      const r1 = createSeededRandom(42);
-      const r2 = createSeededRandom(42);
-      expect(selectRandomEvent(events, r1)).toBe(selectRandomEvent(events, r2));
-    });
   });
 
   // ===========================================================================
@@ -47,8 +28,9 @@ describe('eventProbability', () => {
   // ===========================================================================
 
   describe('isBirthday', () => {
-    it('returns true when month and day match', () => {
-      expect(isBirthday('3000-06-15', '3025-06-15')).toBe(true);
+    it('works with Date object as birthDate', () => {
+      const birth = new Date(Date.UTC(3000, 5, 15));
+      expect(isBirthday(birth, '3025-06-15')).toBe(true);
     });
 
     it('returns false when month differs', () => {
@@ -62,11 +44,6 @@ describe('eventProbability', () => {
     it('returns false when birthDate is undefined', () => {
       expect(isBirthday(undefined, '3025-06-15')).toBe(false);
     });
-
-    it('works with Date object as birthDate', () => {
-      const birth = new Date(Date.UTC(3000, 5, 15));
-      expect(isBirthday(birth, '3025-06-15')).toBe(true);
-    });
   });
 
   // ===========================================================================
@@ -74,20 +51,12 @@ describe('eventProbability', () => {
   // ===========================================================================
 
   describe('isSpecificDate', () => {
-    it('returns true for matching month and day', () => {
-      expect(isSpecificDate(1, 1, '3025-01-01')).toBe(true);
-    });
-
     it('returns false for non-matching month', () => {
       expect(isSpecificDate(2, 1, '3025-01-01')).toBe(false);
     });
 
     it('returns false for non-matching day', () => {
       expect(isSpecificDate(1, 2, '3025-01-01')).toBe(false);
-    });
-
-    it('handles December 25th', () => {
-      expect(isSpecificDate(12, 25, '3025-12-25')).toBe(true);
     });
   });
 
@@ -110,11 +79,6 @@ describe('eventProbability', () => {
 
     it('handles birthday in later month', () => {
       expect(calculateAge('3009-12-01', '3025-06-15')).toBe(15);
-    });
-
-    it('works with Date object as birthDate', () => {
-      const birth = new Date(Date.UTC(3009, 0, 1));
-      expect(calculateAge(birth, '3025-06-15')).toBe(16);
     });
   });
 

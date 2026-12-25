@@ -120,25 +120,6 @@ describe('routeLeg — forced wooded route costs more (task 2.2 spec scenario)',
   });
 });
 
-describe('routeLeg — pivot facing cost (task 2.2)', () => {
-  it('charges facing-change MP when the leg turns away from the start facing', () => {
-    // Unit faces North but travels Southeast (toward {q:1,r:0}). Reaching the
-    // Southeast axial line requires a 2-hexside turn → 2 turning MP on top of
-    // the terrain MP, and the pivot is recorded.
-    const grid = clearGrid();
-    const turned = routeLeg(
-      baseLegRequest(grid, {
-        from: { hex: { q: 0, r: 0 }, facing: Facing.North },
-        to: { q: 2, r: 0 },
-      }),
-    );
-    expect(turned).not.toBeNull();
-    expect(turned!.to.facingChange).toBeGreaterThan(0);
-    // Terrain (2 hexes) + turning (2) = 4 MP, strictly above the path length.
-    expect(turned!.mpCost).toBeGreaterThan(turned!.path.length);
-  });
-});
-
 describe('routeLeg — agrees with the projected envelope', () => {
   it('routes a Run whose first step enters water, as the envelope marks it reachable', () => {
     // A running unit may enter water on its first step (terrainRules

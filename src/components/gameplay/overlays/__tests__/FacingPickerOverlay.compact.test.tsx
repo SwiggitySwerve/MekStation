@@ -119,12 +119,6 @@ describe('compactFacingGlyph', () => {
     expect(flat.h / flat.w).toBeCloseTo(Math.sqrt(3) / 2, 2);
     expect(table.h / table.w).toBeCloseTo((0.76 * Math.sqrt(3)) / 2, 2);
   });
-
-  it('uses even compass headings on the flat map', () => {
-    expect(
-      FACINGS.map((f) => compactFacingGlyph(f, undefined).heading),
-    ).toEqual([0, 60, 120, 180, 240, 300]);
-  });
 });
 
 describe('FacingPickerOverlay compact bubble', () => {

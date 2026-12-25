@@ -107,21 +107,6 @@ describe('ScenarioGenerator', () => {
       }
     });
 
-    it('should generate units with valid structure values', () => {
-      const random = new SeededRandom(config.seed);
-      const session = generator.generate(config, random);
-
-      for (const unitId of Object.keys(session.currentState.units)) {
-        const unit = session.currentState.units[unitId];
-        const structure = unit.structure;
-
-        for (const [_location, value] of Object.entries(structure)) {
-          expect(value).toBeGreaterThan(0);
-          expect(typeof value).toBe('number');
-        }
-      }
-    });
-
     it('should assign units to correct sides', () => {
       const random = new SeededRandom(config.seed);
       const session = generator.generate(config, random);

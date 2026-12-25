@@ -5,7 +5,6 @@ import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipm
 import sources from '@/services/units/handlers/__tests__/fixtures/source-load-legality.json';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
-import { getCatalogHeatNeutralWeaponHeat } from '@/utils/construction/vehicle/supportPayload';
 
 import {
   computeProtoWeight,
@@ -122,33 +121,5 @@ describe('pinned ProtoMech component mass', () => {
     expect(computeProtoWeightBreakdown(unknown).minimum).toBeLessThanOrEqual(
       reference.total,
     );
-  });
-
-  it('uses the exported heat adapter for ammunition-fed lasers and plasma', () => {
-    const item = {
-      id: 'probe',
-      name: 'Medium Chemical Laser',
-      category: 'Energy',
-      heat: 2,
-      special: ['Requires ammo'],
-      battleValue: 0,
-      techBase: 'Clan',
-    };
-    expect(getCatalogHeatNeutralWeaponHeat(item)).toBe(0);
-    expect(
-      getCatalogHeatNeutralWeaponHeat({
-        ...item,
-        name: 'Plasma Cannon',
-        heat: 7,
-      }),
-    ).toBe(7);
-    expect(
-      getCatalogHeatNeutralWeaponHeat({
-        ...item,
-        name: 'ER Medium Laser',
-        heat: 5,
-        special: [],
-      }),
-    ).toBe(5);
   });
 });

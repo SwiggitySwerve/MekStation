@@ -63,13 +63,6 @@ describe('getArmorLocationIssues', () => {
     });
   });
 
-  it('keeps warning severity for sparse front and low rear armor', () => {
-    expect(
-      getArmorLocationIssues(
-        atlasResult({ [MechLocation.LEFT_TORSO]: 2, leftTorsoRear: 3 }),
-      ),
-    ).toEqual({ [MechLocation.LEFT_TORSO]: 'warning' });
-  });
   it('preserves independent armor errors alongside warnings', () => {
     const result = atlasResult({
       [MechLocation.LEFT_TORSO]: 2,

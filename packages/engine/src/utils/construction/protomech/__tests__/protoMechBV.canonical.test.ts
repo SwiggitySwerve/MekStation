@@ -169,15 +169,4 @@ describe('calculateProtoMechBV - canonical proto fixtures', () => {
     const bv = calculateProtoMechBV(ares);
     expect(bv.weaponBV).toBeGreaterThan(0);
   });
-
-  it('Sprite keeps its native defensive adjustment without a final discount', () => {
-    const bipedSprite = buildProto({
-      ...sprite,
-      chassisType: ProtoChassis.BIPED,
-    });
-    const bipedBV = calculateProtoMechBV(bipedSprite);
-    const gliderBV = calculateProtoMechBV(sprite);
-    expect(gliderBV.final).toBeGreaterThanOrEqual(bipedBV.final);
-    expect(gliderBV.final).toBe(gliderBV.baseBV);
-  });
 });

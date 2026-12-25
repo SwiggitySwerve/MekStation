@@ -261,7 +261,7 @@ describe('the mirror can represent a real match launch', () => {
     );
   });
 
-  it('mirrors a real launch batch without throwing and lands every event', async () => {
+  it('mirrors the event in exactly the form the store persists', async () => {
     const events = await launchEvents();
 
     const mirrored = await mirrorMatchBatchToJournal(primary(), {
@@ -271,21 +271,7 @@ describe('the mirror can represent a real match launch', () => {
       expected: storeExpectedRevision(0),
       events,
     });
-
     expect(mirrored).toEqual({ kind: 'mirrored' });
-    expect(mirroredPayloads()).toHaveLength(events.length);
-  });
-
-  it('mirrors the event in exactly the form the store persists', async () => {
-    const events = await launchEvents();
-
-    await mirrorMatchBatchToJournal(primary(), {
-      matchId: MATCH_ID,
-      commandId: `create:${MATCH_ID}`,
-      actorId: 'p1',
-      expected: storeExpectedRevision(0),
-      events,
-    });
 
     // `DurableMatchStore` writes `JSON.stringify(event)` and reads it
     // back with `JSON.parse`, so this IS the store's durable form. The

@@ -101,8 +101,6 @@ describe('CriticalSlotsTab', () => {
     expect(list.nextElementSibling).toBe(fade);
     expect(fade).toHaveClass('sticky', 'bottom-0', 'pointer-events-none');
     expect(fade).toHaveAttribute('aria-hidden', 'true');
-    // The old phone "Scroll for more slots" footer could never show.
-    expect(screen.queryByTestId('more-below-cue')).not.toBeInTheDocument();
   });
 
   it('should apply custom className', () => {

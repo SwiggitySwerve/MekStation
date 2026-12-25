@@ -4,7 +4,7 @@
  * stubbed: persistence is not the subject and fake-indexeddb leaks handles.
  *
  * y-webrtc 10.3.0 emits `status {connected:false}` only from an explicit
- * `disconnect()` call (see yWebrtcContract.test.ts), so the retry's only
+ * `disconnect()` call, so the retry's only
  * triggers are (a) our own teardown and (b) an external `disconnect()`.
  */
 

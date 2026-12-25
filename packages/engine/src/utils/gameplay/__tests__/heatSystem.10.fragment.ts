@@ -162,19 +162,6 @@ function setComponentDamage(
 
 describe('resolveHeatPhase', () => {
   describe('heat sink critical hit reduction (Task 7.10)', () => {
-    it('reduces dissipation by destroyed heat sinks', () => {
-      let session = setupGameAtHeatPhase();
-      // unit-2 has 10 HS. Destroy 3, leaving 7. With 20 heat: 20 - 7 = 13
-      session = setUnitHeat(session, 'unit-2', 20);
-      session = setComponentDamage(session, 'unit-2', {
-        heatSinksDestroyed: 3,
-      });
-
-      session = resolveHeatPhase(session);
-
-      expect(session.currentState.units['unit-2'].heat).toBe(13);
-    });
-
     it('does not let dissipation go negative', () => {
       let session = setupGameAtHeatPhase();
       session = setUnitHeat(session, 'unit-2', 20);

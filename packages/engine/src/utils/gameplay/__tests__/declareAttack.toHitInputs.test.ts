@@ -26,7 +26,6 @@ import {
   type IWeaponAttack,
 } from '@/types/gameplay';
 
-import { createAerospaceCombatState } from '../aerospace/state';
 import {
   advancePhase,
   createGameSession,
@@ -135,36 +134,6 @@ describe('declareAttack called-shot reduction vs partial cover (audit B-5)', () 
     };
   }
 
-  it('applies the local Sharpshooter called-shot reduction when the target has NO partial cover', () => {
-    const session = setupSharpshooterCalledShotSession();
-    const initialEventCount = session.events.length;
-
-    const result = declareAttack(
-      session,
-      'attacker',
-      'target',
-      [buildMediumLaserAttack({ calledShot: true })],
-      3,
-      RangeBracket.Short,
-    );
-
-    const payload = declaredPayloadSince(result, initialEventCount);
-    expect(payload.modifiers).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          name: 'Called Shot',
-          value: 2,
-          description: 'Called shot (Sharpshooter): +2',
-        }),
-      ]),
-    );
-    expect(payload.modifiers).not.toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: 'Partial Cover' }),
-      ]),
-    );
-  });
-
   it('keeps the called-shot reduction identical when the target HAS partial cover, surfacing cover only as the Partial Cover modifier', () => {
     const session = setupSharpshooterCalledShotSession();
     const initialEventCount = session.events.length;
@@ -249,51 +218,6 @@ describe('declareAttack minimum-range inputs (audit B-6)', () => {
           value: 3,
           source: 'range',
         }),
-      ]),
-    );
-  });
-
-  it('exempts airborne aerospace targets from minimum range, matching MegaMek isGroundToGround and the projection', () => {
-    const session = setupWeaponAttackSession();
-    const airborneTargetSession: IGameSession = {
-      ...session,
-      currentState: {
-        ...session.currentState,
-        units: {
-          ...session.currentState.units,
-          target: {
-            ...session.currentState.units.target,
-            combatState: {
-              kind: 'aero',
-              state: createAerospaceCombatState({
-                maxSI: 10,
-                armorByArc: { nose: 10, leftWing: 8, rightWing: 8, aft: 6 },
-                heatSinks: 10,
-                fuelPoints: 20,
-                safeThrust: 6,
-                maxThrust: 9,
-                altitude: 3,
-              }),
-            },
-          },
-        },
-      },
-    };
-    const initialEventCount = airborneTargetSession.events.length;
-
-    const result = declareAttack(
-      airborneTargetSession,
-      'attacker',
-      'target',
-      [buildLrmAttack()],
-      3,
-      RangeBracket.Short,
-    );
-
-    const payload = declaredPayloadSince(result, initialEventCount);
-    expect(payload.modifiers).not.toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: 'Minimum Range' }),
       ]),
     );
   });

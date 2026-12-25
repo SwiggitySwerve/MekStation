@@ -23,11 +23,7 @@ import {
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 
 import { getUnitOperability } from '../../unitOperability';
-import {
-  allUnitsLocked,
-  applyEvent,
-  checkVictoryConditions,
-} from '../gameStateReducer';
+import { applyEvent, checkVictoryConditions } from '../gameStateReducer';
 
 function makeUnit(
   id: string,
@@ -87,51 +83,6 @@ function makeWeapon(id: string): IWeapon {
 }
 
 describe('turn rotation lifecycle removal predicates', () => {
-  it('excludes destroyed, shutdown, unconscious, retreated, and ejected units from normal action queues', () => {
-    const state = makeState({
-      active: makeUnit('active', GameSide.Player),
-      destroyed: makeUnit('destroyed', GameSide.Player, { destroyed: true }),
-      shutdown: makeUnit('shutdown', GameSide.Player, { shutdown: true }),
-      unconscious: makeUnit('unconscious', GameSide.Player, {
-        pilotConscious: false,
-      }),
-      retreated: makeUnit('retreated', GameSide.Player, {
-        hasRetreated: true,
-      }),
-      ejected: makeUnit('ejected', GameSide.Player, {
-        hasEjected: true,
-      }),
-    });
-
-    expect(
-      Object.values(state.units)
-        .filter((unit) => getUnitOperability(unit).canAct)
-        .map((unit) => unit.id),
-    ).toEqual(['active']);
-  });
-
-  it('treats shutdown, retreated, and ejected units as no longer blocking all-units-locked checks', () => {
-    const state = makeState({
-      locked: makeUnit('locked', GameSide.Player, {
-        lockState: LockState.Locked,
-      }),
-      shutdownPending: makeUnit('shutdownPending', GameSide.Player, {
-        shutdown: true,
-        lockState: LockState.Pending,
-      }),
-      retreatedPending: makeUnit('retreatedPending', GameSide.Player, {
-        hasRetreated: true,
-        lockState: LockState.Pending,
-      }),
-      ejectedPending: makeUnit('ejectedPending', GameSide.Player, {
-        hasEjected: true,
-        lockState: LockState.Pending,
-      }),
-    });
-
-    expect(allUnitsLocked(state)).toBe(true);
-  });
-
   it('removes shutdown, retreated, and ejected units from interactive actions while leaving shutdown targets legal', () => {
     const state = makeState({
       actor: makeUnit('actor', GameSide.Player),

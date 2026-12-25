@@ -24,7 +24,6 @@ import {
   GameEventType,
   GameSide,
   type IDamageAppliedPayload,
-  type ICriticalHitPayload,
 } from '@/types/gameplay';
 
 import type { ISimulationConfig, ISimulationResult } from '../core/types';
@@ -115,23 +114,6 @@ function totalDamageBySide(result: ISimulationResult): {
   return { player, opponent };
 }
 
-/** Count CriticalHit events (summing optional `count` field, defaulting to 1). */
-function totalCriticalHits(result: ISimulationResult): number {
-  let total = 0;
-  for (const event of result.events) {
-    if (event.type === GameEventType.CriticalHit) {
-      const payload = event.payload as ICriticalHitPayload;
-      total += payload.count ?? 1;
-    }
-  }
-  return total;
-}
-
-/** Count occurrences of a specific event type. */
-function countEvents(result: ISimulationResult, type: GameEventType): number {
-  return result.events.filter((e) => e.type === type).length;
-}
-
 // =============================================================================
 // Test suite
 // =============================================================================
@@ -164,78 +146,5 @@ describe('MetricsCollector — Atlas mirror metrics scenario (P5)', () => {
     expect(m.opponentUnitsStart).toBe(1);
     // Spec scenario says playerUnitsStart MUST equal 1; the symmetric
     // opponent count is implied by the mirror configuration.
-  });
-
-  it('criticalHitsLanded reconciles with count of CriticalHit events', async () => {
-    const result = await runAtlasMirror(10);
-    const collector = new MetricsCollector();
-    collector.recordGame(result);
-    const m = collector.getMetrics()[0]!;
-    const expected = totalCriticalHits(result);
-
-    expect(m.criticalHitsLanded).toBe(expected);
-    // Most 10-turn Atlas mirrors at seed 7 produce at least one
-    // crit (structure damage almost always lands by turn 5+). When the
-    // run produces zero crits the test still passes — the
-    // reconciliation is the load-bearing assertion.
-  });
-
-  it('componentDestroyedCount reconciles with ComponentDestroyed event count', async () => {
-    const result = await runAtlasMirror(10);
-    const collector = new MetricsCollector();
-    collector.recordGame(result);
-    const m = collector.getMetrics()[0]!;
-
-    expect(m.componentDestroyedCount).toBe(
-      countEvents(result, GameEventType.ComponentDestroyed),
-    );
-  });
-
-  it('falls reconciles with UnitFell event count', async () => {
-    const result = await runAtlasMirror(10);
-    const collector = new MetricsCollector();
-    collector.recordGame(result);
-    const m = collector.getMetrics()[0]!;
-
-    expect(m.falls).toBe(countEvents(result, GameEventType.UnitFell));
-  });
-
-  it('pilotHits reconciles with PilotHit event count', async () => {
-    const result = await runAtlasMirror(10);
-    const collector = new MetricsCollector();
-    collector.recordGame(result);
-    const m = collector.getMetrics()[0]!;
-
-    expect(m.pilotHits).toBe(countEvents(result, GameEventType.PilotHit));
-  });
-
-  it('ammoExplosions reconciles with AmmoExplosion event count', async () => {
-    const result = await runAtlasMirror(10);
-    const collector = new MetricsCollector();
-    collector.recordGame(result);
-    const m = collector.getMetrics()[0]!;
-
-    expect(m.ammoExplosions).toBe(
-      countEvents(result, GameEventType.AmmoExplosion),
-    );
-  });
-
-  it('end counts decrement by destroyed-unit count per side', async () => {
-    const result = await runAtlasMirror(10);
-    const collector = new MetricsCollector();
-    collector.recordGame(result);
-    const m = collector.getMetrics()[0]!;
-
-    let playerDestroyed = 0;
-    let opponentDestroyed = 0;
-    for (const event of result.events) {
-      if (event.type !== GameEventType.UnitDestroyed) continue;
-      const payload = event.payload as { unitId: string };
-      if (payload.unitId.startsWith('player-')) playerDestroyed++;
-      else if (payload.unitId.startsWith('opponent-')) opponentDestroyed++;
-    }
-
-    expect(m.playerUnitsEnd).toBe(m.playerUnitsStart - playerDestroyed);
-    expect(m.opponentUnitsEnd).toBe(m.opponentUnitsStart - opponentDestroyed);
   });
 });

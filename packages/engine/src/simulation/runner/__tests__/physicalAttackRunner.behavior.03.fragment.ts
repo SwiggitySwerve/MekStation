@@ -13,6 +13,7 @@ import {
   runPhase,
   damageEventsFor,
   resolvedPayload,
+  expectUnmoved,
 } from './physicalAttackRunner.behavior.test-helpers';
 
 it('rejects injected thrash declarations in non-clear same-hex terrain before side effects', () => {
@@ -53,8 +54,7 @@ it('rejects injected physical declarations against passenger targets before side
   });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('removes ejected units from runner physical target selection', () => {
@@ -65,8 +65,7 @@ it('removes ejected units from runner physical target selection', () => {
   expect(events).toHaveLength(0);
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('removes retreated units from runner physical target selection', () => {
@@ -77,8 +76,7 @@ it('removes retreated units from runner physical target selection', () => {
   expect(events).toHaveLength(0);
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected physical declarations against swarming targets before side effects', () => {
@@ -96,8 +94,7 @@ it('rejects injected physical declarations against swarming targets before side 
   });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected physical declarations against targets making DFA before side effects', () => {
@@ -115,8 +112,7 @@ it('rejects injected physical declarations against targets making DFA before sid
   });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected charge declarations against targets making displacement attacks before side effects', () => {
@@ -140,8 +136,7 @@ it('rejects injected charge declarations against targets making displacement att
   expect(damageEventsFor(events, 'player-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
   expect(result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected push declarations against targets pushing another unit before side effects', () => {
@@ -166,8 +161,7 @@ it('rejects injected push declarations against targets pushing another unit befo
   expect(damageEventsFor(events, 'player-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
   expect(result.units['player-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected physical declarations against targets inside another building before side effects', () => {
@@ -185,8 +179,7 @@ it('rejects injected physical declarations against targets inside another buildi
   });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('rejects injected physical declarations against airborne targets before side effects', () => {
@@ -204,8 +197,7 @@ it('rejects injected physical declarations against airborne targets before side 
   });
   expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 0 });
-  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
+  expectUnmoved(result);
 });
 
 it('hydrates runner jump MP for DFA reach against airborne VTOL targets', () => {

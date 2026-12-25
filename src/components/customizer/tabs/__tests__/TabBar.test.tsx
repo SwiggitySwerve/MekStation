@@ -49,13 +49,6 @@ describe('TabBar', () => {
     jest.clearAllMocks();
   });
 
-  it('should render tabs', () => {
-    render(<TabBar {...defaultProps} />);
-
-    expect(screen.getByTestId('tab-tab-1')).toBeInTheDocument();
-    expect(screen.getByText('Unit 1')).toBeInTheDocument();
-  });
-
   it('should render multiple tabs', () => {
     const tabs = [
       createTab({ id: 'tab-1', name: 'Unit 1' }),

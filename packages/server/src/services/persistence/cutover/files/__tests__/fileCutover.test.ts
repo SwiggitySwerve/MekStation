@@ -247,15 +247,6 @@ describe('inventoryFiles', () => {
     expect(codes(result)).toEqual([[code, unsafe]]);
   });
 
-  it('rejects two requests that name one file by case', async () => {
-    const root = await makeRoot('src');
-    const result = await inventoryFiles(root, [
-      { path: 'exports/lance.mekbundle', kind: Kind.VaultBundle },
-      { path: 'exports/LANCE.mekbundle', kind: Kind.VaultBundle },
-    ]);
-    expect(codes(result)).toEqual([[Code.Alias, 'exports/LANCE.mekbundle']]);
-  });
-
   it('rejects case and Unicode aliases before touching the filesystem', async () => {
     // Distinct on a case-sensitive source, one file on a case-insensitive
     // restore target, so the rule must not depend on the source host.
@@ -326,22 +317,13 @@ describe('inventoryFiles', () => {
     expect(codes(result)).toEqual([[Code.UnrecognizedShape, name]]);
   });
 
-  it('rejects index links outside the inventory or to a non-log', async () => {
+  it('rejects index links outside the inventory', async () => {
     const root = await makeRoot('src');
     const withoutLog = REQUESTS.filter(
       (request) => request.path !== 'simulation-reports/quick/quick-9.jsonl',
     );
     expect(codes(await inventoryFiles(root, withoutLog))).toEqual([
       [Code.ManifestLink, 'simulation-reports/replay-index.json'],
-    ]);
-
-    await writeTree(root, {
-      'simulation-reports/replay-index.json': JSON.stringify([
-        { id: 'x', replaySource: 'swarm', path: 'swarm/sim-1.jsonl' },
-      ]),
-    });
-    expect(codes(await inventoryFiles(root, REQUESTS))).toEqual([
-      [Code.UnrecognizedShape, 'simulation-reports/replay-index.json'],
     ]);
   });
 

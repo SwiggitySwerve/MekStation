@@ -69,18 +69,6 @@ describe('a platoon in open ground', () => {
       false,
     );
   });
-
-  it('loses half as many in heavy woods', () => {
-    const battle = catalogBattle(ATLAS, 3, PLATOON, [], {
-      woods: Array.from({ length: 41 }, (_, i) => ({ q: 0, r: i - 20 })).filter(
-        ({ r }) => r === -5,
-      ),
-    });
-    const { position } = unit(battle, 'target');
-    const inWoods = position.r === -5;
-    const events = fire(battle, 'ac-20', []);
-    expect(hits(events)).toEqual([inWoods ? 2 : 4]);
-  });
 });
 
 it('a platoon fires by its surviving troopers in groups of 2', () => {

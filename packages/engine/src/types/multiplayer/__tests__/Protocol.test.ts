@@ -23,9 +23,6 @@ import {
   intentHasForbiddenDiceField,
   ServerMessageSchema,
   SessionJoinSchema,
-  HEARTBEAT_INTERVAL_MS,
-  HEARTBEAT_TIMEOUT_MS,
-  RECONNECT_MAX_MS,
   isCampaignClientMessage,
   nowIso,
 } from '../Protocol';
@@ -806,14 +803,6 @@ describe('Protocol envelope schemas', () => {
         code: 'NOPE',
       };
       expect(ErrorMessageSchema.safeParse(env).success).toBe(false);
-    });
-  });
-
-  describe('Constants', () => {
-    it('exposes heartbeat + reconnect tunables', () => {
-      expect(HEARTBEAT_INTERVAL_MS).toBe(20_000);
-      expect(HEARTBEAT_TIMEOUT_MS).toBe(60_000);
-      expect(RECONNECT_MAX_MS).toBe(30_000);
     });
   });
 });

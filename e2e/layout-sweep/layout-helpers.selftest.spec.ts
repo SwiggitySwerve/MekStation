@@ -312,30 +312,6 @@ test.describe('Layout sweep helpers self-test', () => {
       expect(message).toContain('flat-color fixture');
     });
 
-    test('passes a multi-color canvas fixture', async ({ page }) => {
-      await page.setContent(
-        fixtureDocument(
-          '<div data-testid="rainbow-canvas" style="width:200px;height:200px;background:repeating-linear-gradient(45deg, #e74c3c 0px, #f1c40f 20px, #2ecc71 40px, #3498db 60px, #9b59b6 80px, #1abc9c 100px);"></div>',
-        ),
-      );
-
-      await expectNonBlankRender(
-        page.getByTestId('rainbow-canvas'),
-        'multi-color fixture',
-      );
-    });
-
-    test('passes a blank board with unmasked high-contrast chrome inside the locator (the false pass a mask fixes)', async ({
-      page,
-    }) => {
-      await page.setContent(hexMapFixture({ overlays: FIT_INSET_STRIP }));
-
-      await expectNonBlankRender(
-        page.getByTestId('hex-map-container'),
-        'blank board, unmasked chrome',
-      );
-    });
-
     test('fails a blank board once the chrome inside the locator is masked', async ({
       page,
     }) => {

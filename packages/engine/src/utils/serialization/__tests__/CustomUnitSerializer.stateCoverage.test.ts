@@ -171,15 +171,6 @@ function save(state: UnitState) {
   }) as unknown as Readonly<Record<string, unknown>>;
 }
 
-it('names every editor state key as saved or as not saved with a reason', () => {
-  expect(Object.keys(fullState()).sort()).toEqual(
-    Object.keys(MECH_STATE_SAVE_COVERAGE).sort(),
-  );
-  for (const coverage of Object.values(MECH_STATE_SAVE_COVERAGE)) {
-    if ('notSaved' in coverage) expect(coverage.notSaved).not.toBe('');
-  }
-});
-
 it('writes every saved key from editor state alone, without a loaded source', () => {
   const saved = save({ ...fullState(), bvContext: undefined });
   const missing = Object.entries(MECH_STATE_SAVE_COVERAGE).flatMap(

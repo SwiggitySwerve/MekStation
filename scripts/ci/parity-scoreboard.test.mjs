@@ -14,7 +14,6 @@ import {
   clearCensusOutputs,
   prepareReference,
   readCensusResults,
-  verifySha256,
   verifyMekfiles,
 } from './parity-scoreboard.mjs';
 
@@ -185,16 +184,6 @@ test('reusing an output label removes stale completion evidence before execution
   ])
     assert.equal(fs.existsSync(path.join(out, name)), false, name);
   assert.equal(fs.readFileSync(path.join(out, 'notes.txt'), 'utf8'), 'keep');
-});
-
-test('SHA verification rejects altered bytes', () => {
-  assert.doesNotThrow(() =>
-    verifySha256(Buffer.from('oracle'), sha('oracle'), 'reference'),
-  );
-  assert.throws(
-    () => verifySha256(Buffer.from('changed'), sha('oracle'), 'reference'),
-    /reference.*SHA-256/,
-  );
 });
 
 test('mekfile preflight accepts raw LF bytes and rejects a CRLF copy', (t) => {

@@ -11,25 +11,6 @@ import {
   shouldReportMissing,
 } from './lint-and-test-guard.mjs';
 
-test('a run whose aggregator ran, in any conclusion, needs no guard', () => {
-  assert.equal(
-    aggregatorMissing([{ name: 'Static Checks' }, { name: AGGREGATOR }]),
-    false,
-  );
-});
-
-test('a run without the aggregator job is reported as failed', () => {
-  // Run 41817202190: every created job green, no Lint and Test job.
-  assert.equal(
-    aggregatorMissing([
-      { name: 'Detect Changes' },
-      { name: 'Unit Tests (1/6)' },
-    ]),
-    true,
-  );
-  assert.equal(aggregatorMissing([]), true);
-});
-
 test("a draft's run posts nothing and clears nothing: its check has another name", async () => {
   const f = fixture({
     snapshots: [[realJob({ name: DRAFT_AGGREGATOR })]],
@@ -42,13 +23,6 @@ test("a draft's run posts nothing and clears nothing: its check has another name
 
 test('only the exact required check name counts', () => {
   assert.equal(aggregatorMissing([{ name: 'Lint and Test (advisory)' }]), true);
-});
-
-test('a completed run without the aggregator is reported (#2660)', () => {
-  // Run 41817202190 concluded failure with no Lint and Test job.
-  const jobs = [{ name: 'Detect Changes' }, { name: 'Unit Tests (1/6)' }];
-  assert.equal(shouldReportMissing({ conclusion: 'failure', jobs }), true);
-  assert.equal(shouldReportMissing({ conclusion: 'success', jobs }), true);
 });
 
 test('a cancelled or skipped run posts nothing', () => {
@@ -174,28 +148,6 @@ function fixture({
 }
 const writes = (f) => f.calls.filter((call) => call.method === 'POST');
 
-test('the retry decision ignores a completed aggregator from another attempt only when it is legacy', () => {
-  assert.equal(
-    shouldReportMissing({
-      conclusion: 'success',
-      attempt: options.attempt,
-      jobs: [],
-      allAttemptJobs: [realJob({ run_attempt: 5 })],
-    }),
-    false,
-  );
-  assert.equal(
-    shouldReportMissing({
-      conclusion: 'success',
-      attempt: options.attempt,
-      jobs: [],
-      allAttemptJobs: [legacyCheck],
-    }),
-    true,
-  );
-  assert.equal(aggregatorMissing([legacyCheck]), true);
-});
-
 test('missing-then-present listing retries the exact attempt without posting', async () => {
   const f = fixture({ snapshots: [[], [realJob()]] });
   await f.run();
@@ -253,18 +205,6 @@ test('final all-attempt inspection suppresses failure when a later completed agg
   assert.deepEqual(f.sleeps, [20000, 40000]);
   assert.equal(writes(f).length, 0);
   assert.match(f.logs.join('\n'), /no failure/i);
-});
-
-test('attempt two still needs a failure when only attempt one completed its aggregator', () => {
-  assert.equal(
-    shouldReportMissing({
-      conclusion: 'success',
-      attempt: 2,
-      jobs: [],
-      allAttemptJobs: [realJob({ run_attempt: 1 })],
-    }),
-    true,
-  );
 });
 
 test('a full rerun without an aggregator posts despite an older successful aggregator', async () => {

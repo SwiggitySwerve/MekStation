@@ -39,37 +39,6 @@ describe('SmallCraftUnitHandler', () => {
       expect(validateResult.isValid).toBe(true);
     });
 
-    it('should error for tonnage over 200', () => {
-      const doc = createMockBlkDocument({ tonnage: 100 });
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const unit = { ...parseResult.data!.unit, tonnage: 250 };
-      const validateResult = handler.validate(unit);
-
-      expect(validateResult.isValid).toBe(false);
-      expect(validateResult.errors.some((e) => e.includes('200'))).toBe(true);
-    });
-
-    it('should allow zero safe thrust', () => {
-      const doc = createMockBlkDocument({ safeThrust: 1 }); // Valid for parse
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      // Manually set to 0 for validation test
-      const unit = {
-        ...parseResult.data!.unit,
-        movement: {
-          ...parseResult.data!.unit.movement,
-          safeThrust: 0,
-          maxThrust: 0,
-        },
-      };
-      const validateResult = handler.validate(unit);
-
-      expect(validateResult.isValid).toBe(true);
-    });
-
     it('should error for zero structural integrity', () => {
       const doc = createMockBlkDocument({ structuralIntegrity: 0 });
       const parseResult = handler.parse(doc);

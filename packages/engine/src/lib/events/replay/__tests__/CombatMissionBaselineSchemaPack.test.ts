@@ -2,18 +2,16 @@
  * Combat terrain/mission/morale/withdrawal baseline schema pack contract
  * (replay-safety PR 9B).
  *
- * Pins: the pack's discriminants exactly equal the frozen
- * schema-pack-inventory row for task/PR 9B (runtime `GameEventType`
- * values); every variant has a valid fixture that parses at baseline v1
- * plus a missing/extra/ill-typed mutation matrix — the command-result
- * mutations reach the projected envelope, and the JSON-value grammar's
- * bound is proven (a function inside `publicEffect` is rejected);
- * unknown discriminants fail closed; the pack's runtime module graph
- * imports no catalog, clock, or RNG surface.
+ * Pins: the pack is frozen and every variant refuses a
+ * missing/extra/ill-typed mutation matrix, the command-result mutations
+ * reach the projected envelope, and the JSON-value grammar's bound is
+ * proven (a function inside `publicEffect` is rejected).
+ *
+ * Valid fixtures are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts, unknown types and versions in
+ * ReplaySchemaRegistry.test.ts; the runtime import boundary in
+ * ReplayDependencyBoundary.test.ts.
  */
-
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 import { VALID_COMBAT_MISSION_EVENT_PAYLOADS } from '../__fixtures__/CombatMissionBaselineSchemaPack.fixture';
 import {
@@ -24,26 +22,6 @@ import {
   ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
-
-/** The frozen task/PR-9B inventory row as runtime discriminant values. */
-const INVENTORY_MISSION_DISCRIMINANTS = [
-  'command_result_published',
-  'terrain_changed',
-  'minefield_changed',
-  'emp_minefield_effect_applied',
-  'retreat_triggered',
-  'unit_retreated',
-  'unit_ejected',
-  'objective_captured',
-  'objective_lost',
-  'objective_progress',
-  'victory_points_scored',
-  'unit_arrived',
-  'victory_proposal_changed',
-  'morale_shifted',
-  'withdrawal_declared',
-  'forced_withdrawal_triggered',
-] as const;
 
 type MutablePayload = Record<string, unknown>;
 
@@ -144,31 +122,11 @@ describe('combat terrain/mission/morale/withdrawal baseline schema pack', () => 
     events: COMBAT_MISSION_BASELINE_SCHEMA_PACK,
   });
 
-  it('registers discriminants exactly equal to the frozen PR-9B inventory row', () => {
-    const packTypes = [...COMBAT_MISSION_EVENT_TYPES].sort();
-    expect(packTypes).toEqual([...INVENTORY_MISSION_DISCRIMINANTS].sort());
-    expect(
-      [...COMBAT_MISSION_BASELINE_SCHEMA_PACK.map((e) => e.eventType)].sort(),
-    ).toEqual(packTypes);
+  it('registers a frozen pack', () => {
     expect(Object.isFrozen(COMBAT_MISSION_BASELINE_SCHEMA_PACK)).toBe(true);
   });
 
-  it.each(INVENTORY_MISSION_DISCRIMINANTS)(
-    '%s parses its valid fixture at baseline v1 and round-trips deterministically',
-    (eventType) => {
-      const fixture = VALID_COMBAT_MISSION_EVENT_PAYLOADS[eventType];
-      const first = registry.upcast(eventType, 1, fixture);
-      const second = registry.upcast(eventType, 1, fixture);
-
-      expect(first.eventType).toBe(eventType);
-      expect(first.schemaVersion).toBe(1);
-      expect(first.payload).toEqual(fixture);
-      expect(second.payload).toEqual(first.payload);
-      expect(Object.isFrozen(first.payload)).toBe(true);
-    },
-  );
-
-  it.each(INVENTORY_MISSION_DISCRIMINANTS)(
+  it.each(COMBAT_MISSION_EVENT_TYPES)(
     '%s rejects its missing/extra/ill-typed mutation matrix',
     (eventType) => {
       const mutations = MUTATIONS[eventType];
@@ -203,43 +161,5 @@ describe('combat terrain/mission/morale/withdrawal baseline schema pack', () => 
       else throw error;
     }
     expect(code).toBe('invalid-payload');
-  });
-
-  it('fails closed on unknown discriminants and unknown versions', () => {
-    expect(() => registry.upcast('objective_abandoned', 1, {})).toThrow(
-      UnsupportedReplayHistoryError,
-    );
-    expect(() =>
-      registry.upcast(
-        'morale_shifted',
-        2,
-        VALID_COMBAT_MISSION_EVENT_PAYLOADS['morale_shifted'],
-      ),
-    ).toThrow(UnsupportedReplayHistoryError);
-  });
-
-  it('imports no catalog, clock, or RNG surface (pure-data validation)', () => {
-    const repoRoot = process.cwd();
-    const text = fs.readFileSync(
-      path.join(
-        repoRoot,
-        'packages/engine/src/lib/events/replay/CombatMissionBaselineSchemaPack.ts',
-      ),
-      'utf8',
-    );
-    const imports = Array.from(
-      text.matchAll(/^import\s+(type\s+)?[\s\S]*?from\s+['"]([^'"]+)['"]/gm),
-    );
-    expect(imports.length).toBeGreaterThan(0);
-    for (const match of imports) {
-      const isTypeOnly = Boolean(match[1]);
-      const specifier = match[2];
-      if (isTypeOnly) continue;
-      expect(
-        specifier === 'zod' ||
-          specifier.startsWith('@/types/') ||
-          specifier.startsWith('./'),
-      ).toBe(true);
-    }
   });
 });

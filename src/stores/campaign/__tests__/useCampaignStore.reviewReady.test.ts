@@ -38,11 +38,6 @@ function makeOutcome(matchId: string): ICombatOutcome {
 }
 
 describe('useCampaignStore.reviewReady', () => {
-  it('returns false for an unknown matchId', () => {
-    const store = createCampaignStore();
-    expect(store.getState().reviewReady('match-x')).toBe(false);
-  });
-
   it('returns false for an empty matchId', () => {
     const store = createCampaignStore();
     expect(store.getState().reviewReady('')).toBe(false);

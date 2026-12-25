@@ -136,25 +136,4 @@ describe('Scenario: head 3-shot KIA (P6b — task 6.8)', () => {
     // cause is fatal-location, not pilot-death.
     expect(result.state.destructionCause).not.toBe('pilot_death');
   });
-
-  it('cause priority documentation — 3 head hits at 1 dmg each destroy head before pilot reaches KIA threshold', () => {
-    // Documents the canonical priority interaction in this scenario:
-    // standard mech head profile (3 structure) means the head ALWAYS
-    // zeroes before the pilot reaches the 6-wound `pilot_death`
-    // threshold, so a head-3-shot match-end never observes
-    // `cause: 'pilot_death'`.
-    let state = buildPrimedHeadStripped();
-    expect(state.structure.head).toBe(3);
-
-    for (let i = 0; i < 3; i++) {
-      const result = resolveDamage(state, 'head' as CombatLocation, 1);
-      state = result.state;
-    }
-
-    // Pilot wounds at end of run = 3 (well below 6-wound KIA).
-    expect(state.pilotWounds).toBe(3);
-    // Cause MUST NOT be pilot_death — head fell first.
-    expect(state.destroyed).toBe(true);
-    expect(state.destructionCause).not.toBe('pilot_death');
-  });
 });

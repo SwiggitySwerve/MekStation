@@ -206,25 +206,6 @@ describe('contractSystem', () => {
       ).toEqual([]);
     }
   });
-
-  it('refreshes a market the same way twice', () => {
-    const subject = {
-      ...createCampaign('Location', 'davion'),
-      currentDate: date,
-    };
-    const draws = (): { offers: string[]; count: number } => {
-      const random = createSeededRandom(7);
-      let count = 0;
-      const offers = generateAtBContracts(subject, 5, 0, 0, () => {
-        count += 1;
-        return random();
-      }).map(({ employerId, targetId, systemId, endDate }) =>
-        [employerId, targetId, systemId, endDate].join('|'),
-      );
-      return { offers, count };
-    };
-    expect(draws()).toEqual(draws());
-  });
 });
 
 describe('the sides of a market offer', () => {

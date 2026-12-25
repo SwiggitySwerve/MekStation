@@ -517,9 +517,8 @@ describe('M2 — Intent Rate-Limiting', () => {
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_host');
 
-    const seqBefore = (await store.getEvents(matchId)).length;
-    // Drain the bucket, then assert a rejected intent produced nothing.
-    let lastRejected = false;
+    // Drain the bucket, and hold every rejected intent to an unchanged log.
+    let rejected = 0;
     for (let i = 0; i < 200; i++) {
       const intent: IIntent = {
         kind: 'Intent',
@@ -529,16 +528,16 @@ describe('M2 — Intent Rate-Limiting', () => {
         intent: { kind: 'AdvancePhase' },
         intentId: `r-${i}`,
       };
+      const before = (await store.getEvents(matchId)).length;
       const broadcasts = await host.handleIntent(intent, 'conn-x');
-      lastRejected = broadcasts.some(
-        (b) => b.kind === 'Error' && b.code === 'RATE_LIMITED',
-      );
+      if (
+        broadcasts.some((b) => b.kind === 'Error' && b.code === 'RATE_LIMITED')
+      ) {
+        rejected += 1;
+        expect((await store.getEvents(matchId)).length).toBe(before);
+      }
     }
-    expect(lastRejected).toBe(true);
-    const seqAfter = (await store.getEvents(matchId)).length;
-    // Any events came from accepted intents only — a rejected intent
-    // never appended. The final rejected intent in particular added 0.
-    expect(seqAfter).toBeGreaterThanOrEqual(seqBefore);
+    expect(rejected).toBeGreaterThan(0);
     store.close();
   });
 

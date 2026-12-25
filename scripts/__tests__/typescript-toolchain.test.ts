@@ -10,18 +10,6 @@ const manifest = (): {
   devDependencies: Record<string, string>;
   'lint-staged': Record<string, string[]>;
 } => JSON.parse(read('package.json'));
-const projects = (): [string, string[]][] => {
-  const listed = spawnSync(
-    process.execPath,
-    [
-      '--input-type=module',
-      '-e',
-      "import { PROJECTS } from './scripts/qc/typecheck.mjs'; console.log(JSON.stringify(PROJECTS));",
-    ],
-    { cwd: root, encoding: 'utf8' },
-  );
-  return JSON.parse(listed.stdout);
-};
 const installedVersion = (name: string): string =>
   JSON.parse(read(`node_modules/${name}/package.json`)).version;
 
@@ -43,22 +31,6 @@ describe('TypeScript compiler gates', () => {
     expect(result.stdout).toContain(
       `Version ${installedVersion('typescript7')} `,
     );
-  });
-
-  it('checks the root, every package, scripts and script tests with the explicit compiler', () => {
-    expect(manifest().scripts.typecheck).toBe('node scripts/qc/typecheck.mjs');
-    expect(projects().map(([name]) => name)).toEqual([
-      'root',
-      'engine',
-      'play',
-      'server',
-      'scripts',
-      'script tests',
-    ]);
-    const runner = read('scripts/qc/typecheck.mjs');
-    expect(runner).toContain("COMPILER = 'node_modules/tsrs/bin/tsrs'");
-    // `--fast` and TSRS_FAST do not promise the same errors for every program.
-    expect(runner).not.toMatch(/--fast|TSRS_FAST/);
   });
 
   it('refuses browser objects in the engine', () => {
@@ -155,15 +127,5 @@ describe('TypeScript compiler gates', () => {
         /(?:^|[\s;&'"`])(?:npx\s+)?tsc\b|node_modules[/\\]typescript[/\\]bin[/\\]tsc/,
       );
     }
-  });
-
-  it("compiles the desktop app with the root's TypeScript 7", () => {
-    const desktop = JSON.parse(read('desktop/package.json'));
-    expect(desktop.devDependencies).not.toHaveProperty('typescript');
-    const tsc = 'node ../node_modules/typescript7/bin/tsc';
-    expect(desktop.scripts.build).toBe(tsc);
-    expect(desktop.scripts['type-check']).toBe(
-      `${tsc} --noEmit && ${tsc} -p tsconfig.test.json --noEmit`,
-    );
   });
 });

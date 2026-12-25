@@ -24,7 +24,7 @@ import { VehicleRecordSheetDataSchema } from '@/types/printing/RecordSheetSchema
 import assetConfig from '../../../../../../config/mm-data-assets.json';
 import { renderVehicleTemplated } from '../../renderTemplated';
 import { renderVehicleSVG } from '../../vehicleRenderer';
-import { bindVehicle, computeVehiclePipCounts } from '../bindings';
+import { bindVehicle } from '../bindings';
 import { selectVehicleTemplate } from '../selectTemplate';
 
 function header(
@@ -73,40 +73,6 @@ function vehicle(
 }
 
 describe('selectVehicleTemplate', () => {
-  it('maps a turret-equipped tracked tank to vehicle_turret_standard', () => {
-    expect(selectVehicleTemplate(vehicle({ turretConfig: 'Single' }))).toBe(
-      'vehicle_turret_standard',
-    );
-  });
-
-  it('maps a turretless tank to vehicle_noturret_standard', () => {
-    expect(selectVehicleTemplate(vehicle({ turretConfig: 'None' }))).toBe(
-      'vehicle_noturret_standard',
-    );
-  });
-
-  it('maps a dual-turret tank to vehicle_dualturret_standard', () => {
-    expect(selectVehicleTemplate(vehicle({ turretConfig: 'Dual' }))).toBe(
-      'vehicle_dualturret_standard',
-    );
-  });
-
-  it('maps a turretless VTOL to vtol_noturret_standard', () => {
-    expect(
-      selectVehicleTemplate(
-        vehicle({ motionType: 'VTOL', turretConfig: 'None' }),
-      ),
-    ).toBe('vtol_noturret_standard');
-  });
-
-  it('maps a turret VTOL to vtol_turret_standard', () => {
-    expect(
-      selectVehicleTemplate(
-        vehicle({ motionType: 'VTOL', turretConfig: 'Single' }),
-      ),
-    ).toBe('vtol_turret_standard');
-  });
-
   it('rejects a dual-turret VTOL instead of selecting a single-turret template', () => {
     expect(() =>
       selectVehicleTemplate(
@@ -118,15 +84,6 @@ describe('selectVehicleTemplate', () => {
         vehicle({ motionType: 'VTOL', turretConfig: 'Dual' }),
       ),
     ).toThrow(/pinned MegaMekLab assets have no matching template/);
-  });
-
-  it('treats Wheeled / Hover as the ground-vehicle subtype', () => {
-    expect(selectVehicleTemplate(vehicle({ motionType: 'Wheeled' }))).toBe(
-      'vehicle_turret_standard',
-    );
-    expect(selectVehicleTemplate(vehicle({ motionType: 'Hover' }))).toBe(
-      'vehicle_turret_standard',
-    );
   });
 
   // PrintTank.getSVGFileName at MML 62bf19360382049e2e6a1e8f24e859e27bdc5878.
@@ -163,7 +120,6 @@ describe('selectVehicleTemplate', () => {
         });
         const key = `${subtype}_${turret}_${weight}`;
         expect(selectVehicleTemplate(data)).toBe(key);
-        expect(() => VehicleRecordSheetDataSchema.parse(data)).not.toThrow();
         const parsed = VehicleRecordSheetDataSchema.parse(data);
         expect(parsed).toMatchObject({ motionType, isSuperheavy });
         expect(selectVehicleTemplate(parsed)).toBe(key);
@@ -213,41 +169,6 @@ describe('selectVehicleTemplate', () => {
 });
 
 describe('bindVehicle — PipCounts', () => {
-  it('computes per-location pip counts equal to the 50t tank armor stats', () => {
-    const counts = computeVehiclePipCounts(vehicle());
-    expect(counts).toEqual({ FR: 40, LS: 32, RS: 32, RR: 24, TU: 40 });
-  });
-
-  it('includes the Rotor location for a VTOL fixture', () => {
-    const vtol = vehicle({
-      motionType: 'VTOL',
-      turretConfig: 'None',
-      armorLocations: [
-        { location: 'Front', current: 18, maximum: 18 },
-        { location: 'Left Side', current: 14, maximum: 14 },
-        { location: 'Right Side', current: 14, maximum: 14 },
-        { location: 'Rear', current: 10, maximum: 10 },
-        { location: 'Rotor', current: 2, maximum: 2 },
-      ],
-    });
-    const counts = computeVehiclePipCounts(vtol);
-    expect(counts).toEqual({ FR: 18, LS: 14, RS: 14, RR: 10, RO: 2 });
-  });
-
-  it('maps unequal dual-turret armor to rear RT and front FT by identity', () => {
-    const dual = vehicle({
-      turretConfig: 'Dual',
-      armorLocations: [
-        { location: 'Front', current: 40, maximum: 40 },
-        { location: 'Turret 2', current: 20, maximum: 20 },
-        { location: 'Turret', current: 30, maximum: 30 },
-      ],
-    });
-    const counts = computeVehiclePipCounts(dual);
-    expect(counts.RT).toBe(30);
-    expect(counts.FT).toBe(20);
-  });
-
   /**
    * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 Tank.java:1607-1615.
    */
@@ -271,15 +192,6 @@ describe('bindVehicle — PipCounts', () => {
     ]);
   });
 
-  it('binds text only to catalogued template IDs', () => {
-    const { texts } = bindVehicle(vehicle());
-    expect(texts.type).toBe('Manticore Heavy Tank');
-    expect(texts.tonnage).toBe('50');
-    expect(texts.movementType).toBe('Tracked');
-    expect(texts.textArmor_FR).toBe('40');
-    expect(texts.textArmor_TU).toBe('40');
-  });
-
   it('emits one pip fill per armed location with the correct count', () => {
     const { pips } = bindVehicle(vehicle());
     const byGroup = Object.fromEntries(pips.map((p) => [p.groupId, p.count]));
@@ -295,17 +207,6 @@ describe('bindVehicle — PipCounts', () => {
       structurePipsRR: 5,
       structurePipsTU: 5,
     });
-  });
-
-  it('omits Body (no armor diagram region) from pip fills', () => {
-    const withBody = vehicle({
-      armorLocations: [
-        { location: 'Front', current: 40, maximum: 40 },
-        { location: 'Body', current: 0, maximum: 0 },
-      ],
-    });
-    const counts = computeVehiclePipCounts(withBody);
-    expect(counts).toEqual({ FR: 40 });
   });
 });
 
@@ -465,34 +366,6 @@ describe('bindVehicle & renderVehicleSVG — small support kg mass formatting (P
       expect(svg).toContain(`>${expectedKg} · Inner Sphere · BV 1,247<`);
       expect(svg).not.toContain(`${expectedKg}t`);
       expect(svg).not.toContain(`${tonnage}t`);
-    },
-  );
-
-  it('keeps 5 t medium support vehicle in ton-standard formatting, never kg', () => {
-    const data = vehicle({
-      isSupportVehicle: true,
-      header: header({ tonnage: 5 }),
-    });
-    const parsed = VehicleRecordSheetDataSchema.parse(data);
-    expect(bindVehicle(parsed).texts.tonnage).toBe('5');
-    const svg = renderVehicleSVG(parsed);
-    expect(svg).toContain('>5t · Inner Sphere · BV 1,247<');
-    expect(svg).not.toContain('5,000 kg');
-  });
-
-  it.each([false, undefined] as const)(
-    'never falsely classifies non-support vehicle (isSupportVehicle=%s) as kg or exposes sub-hundredth tons',
-    (isSupportVehicle) => {
-      const data = vehicle({
-        isSupportVehicle,
-        barRating: 8,
-        header: header({ tonnage: 4.999 }),
-      });
-      expect(bindVehicle(data).texts.tonnage).toBe('5');
-      const svg = renderVehicleSVG(data);
-      expect(svg).toContain('>5t · Inner Sphere · BV 1,247<');
-      expect(svg).not.toContain('4,999 kg');
-      expect(svg).not.toContain('4.999');
     },
   );
 

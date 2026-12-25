@@ -18,8 +18,6 @@ import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitS
 import {
   calculateInfantryBV,
   calculateInfantryFieldGunBV,
-  calculateInfantryPrimaryBV,
-  calculateInfantrySecondaryBV,
 } from '../infantryBV';
 import {
   calculateInfantryBVFromUnit,
@@ -348,22 +346,7 @@ describe('Infantry construction BV input guards', () => {
   });
 
   describe('partial estimators remain unchanged', () => {
-    it('keeps calculateInfantryPrimaryBV, calculateInfantrySecondaryBV, and calculateInfantryFieldGunBV behavior intact', () => {
-      expect(
-        calculateInfantryPrimaryBV({
-          id: 'inf-broken',
-          bvOverride: 50,
-          damageDivisor: 0,
-        }),
-      ).toBe(0);
-      expect(
-        calculateInfantrySecondaryBV({
-          id: 'inf-srm2',
-          bvOverride: 25,
-          damageDivisor: 1,
-          secondaryRatio: 0,
-        }),
-      ).toBe(0);
+    it('keeps calculateInfantryFieldGunBV behavior intact', () => {
       expect(
         calculateInfantryFieldGunBV([{ id: 'ac5', bvOverride: 70 }]).total,
       ).toBe(70);

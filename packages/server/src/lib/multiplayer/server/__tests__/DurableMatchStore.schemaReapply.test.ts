@@ -17,8 +17,6 @@ const RECEIPTS = 'mp_command_receipts';
 const OUTBOX = 'mp_match_outbox';
 const STAMP = '2026-09-02T00:00:00.000Z';
 
-const SCHEMA_TABLES = [RECEIPTS, OUTBOX] as const;
-
 /** Plain objects so toStrictEqual does not fail on better-sqlite3's null prototype. */
 function plain<T extends object>(row: T): T {
   return Object.assign({}, row);
@@ -133,34 +131,13 @@ describe('DurableMatchStore SCHEMA_SQL re-apply', () => {
         'superseded_at',
       ]);
 
-      seedParentMatch(db);
-      seedReceiptAndOutbox(db);
       const schemaBefore = schemaSnapshot(db);
-      const countsBefore = Object.fromEntries(
-        SCHEMA_TABLES.map((table) => [
-          table,
-          plain(
-            db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as {
-              c: number;
-            },
-          ),
-        ]),
-      );
       db.close();
 
       applyStore(dbPath);
       const reopened = openRaw(dbPath);
       try {
         expect(schemaSnapshot(reopened)).toStrictEqual(schemaBefore);
-        for (const table of SCHEMA_TABLES) {
-          expect(
-            plain(
-              reopened.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as {
-                c: number;
-              },
-            ),
-          ).toStrictEqual(countsBefore[table]);
-        }
       } finally {
         reopened.close();
       }

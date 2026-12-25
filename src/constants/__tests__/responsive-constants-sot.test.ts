@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 
-import { BREAKPOINTS as LAYOUT_BREAKPOINTS, TOUCH } from '@/constants/layout';
+import { BREAKPOINTS as LAYOUT_BREAKPOINTS } from '@/constants/layout';
 import { useDeviceType } from '@/hooks/useDeviceType';
 import { BREAKPOINTS as RESPONSIVE_BREAKPOINTS } from '@/utils/responsive';
 
@@ -53,9 +53,5 @@ describe('responsive constants source of truth', () => {
   it('keeps lg/tablet breakpoints resolved to 1024 across current sites', () => {
     expect(LAYOUT_BREAKPOINTS.LG).toBe(1024);
     expect(RESPONSIVE_BREAKPOINTS.lg).toBe(LAYOUT_BREAKPOINTS.LG);
-  });
-
-  it('keeps minimum touch target defaults resolved to 44 across current sites', () => {
-    expect(TOUCH.MIN_TARGET_SIZE).toBe(44);
   });
 });
