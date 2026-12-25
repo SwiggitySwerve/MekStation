@@ -21,7 +21,6 @@ import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequi
 import { RoomCode } from '@/components/multiplayer/RoomCode';
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
-import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
 import {
@@ -29,7 +28,7 @@ import {
   LobbyMatchHeader,
   MatchPageHeader,
   sessionErrorNotice,
-  SIGN_IN_EXPIRED_TEXT,
+  signInEndedText,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
 import {
   clearMultiplayerTokenCredential,
@@ -443,15 +442,15 @@ export default function LobbyPage(): React.ReactElement {
   )?.slotId;
   const [lastSeat, setLastSeat] = useState(ownSeat);
   if (ownSeat !== undefined && ownSeat !== lastSeat) setLastSeat(ownSeat);
-  const signInExpired = session.closedInfo?.code === SIGN_IN_EXPIRED;
+  const signInEnded = signInEndedText(session.closedInfo?.code);
   useEffect(() => {
-    if (!roomCode || !signInExpired) {
+    if (!roomCode || !signInEnded) {
       return;
     }
     clearMultiplayerTokenCredential(roomCode);
     setTokenState(null);
-    setAuthError(SIGN_IN_EXPIRED_TEXT);
-  }, [roomCode, signInExpired]);
+    setAuthError(signInEnded);
+  }, [roomCode, signInEnded]);
 
   const { rewindPoints, onPreviewRewind, onConfirmRewind } =
     useGmRewindProducers({

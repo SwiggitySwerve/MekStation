@@ -43,14 +43,14 @@ export async function driveMatch({
     refused: {},
   };
 
-  /** The status of an upgrade that must not open. */
+  /** The status or close code of an upgrade that must not be served. */
   const refusal = (address, protocols, options) =>
     new Promise((resolve) => {
       const ws = new WebSocket(address, protocols, options);
       ws.once('open', () => {
-        ws.terminate();
-        resolve('OPENED');
+        setTimeout(() => resolve('OPENED'), 2_000).unref();
       });
+      ws.once('close', (code) => resolve(code));
       ws.once('unexpected-response', (_req, res) => {
         resolve(res.statusCode);
         ws.terminate();
