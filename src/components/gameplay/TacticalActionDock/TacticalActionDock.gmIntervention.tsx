@@ -15,7 +15,7 @@ import type {
 
 import { Button } from '@/components/ui/Button';
 import { LogSign } from '@/components/ui/Log';
-import { KindSign } from '@/components/ui/LogKind';
+import { KindLogRow } from '@/components/ui/LogKind';
 import { Notice } from '@/components/ui/Notice';
 
 import { BattleLogWords, openingSign } from '../battleLog/BattleLogWords';
@@ -229,10 +229,13 @@ export function GmInterventionPlayerLog({
       data-testid="gm-intervention-player-log"
     >
       {records.map((record) => (
-        <article key={record.id} data-gm-log-record-id={record.id}>
-          <KindSign kind="gameMaster" />{' '}
-          <CorrectionWords summary={record.publicEffect.summary} />
-        </article>
+        <KindLogRow
+          key={record.id}
+          kind="gameMaster"
+          title={record.publicEffect.summary}
+          text={<CorrectionWords summary={record.publicEffect.summary} />}
+          data-gm-log-record-id={record.id}
+        />
       ))}
     </section>
   );

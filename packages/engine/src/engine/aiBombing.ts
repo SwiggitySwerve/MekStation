@@ -1,13 +1,10 @@
 /**
- * How the computer loads and drops bombs, in a player's and a hosted battle
- * alike. MegaMek 48fcb2f64. It never strafes, as MegaMek's computer does not.
+ * How the computer loads and drops bombs, in a player's battle, a hosted one
+ * and the simulator alike. MegaMek 48fcb2f64. It never strafes, as MegaMek's computer does not.
  */
-import type {
-  IBombLoad,
-  IGameSession,
-  IHexGrid,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IBombLoad, IUnitGameState } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+import type { IHexFireLog } from '@/utils/gameplay/hexAttack';
 
 import { bombTargets } from '@/lib/battle-session/planning/bombRuns';
 import { bombsToLoad, carriedBombs } from '@/utils/gameplay/aerospace/bombs';
@@ -27,7 +24,7 @@ const LEAST_THRUST = 3;
  * (TeamLoadOutGenerator.java:2173-2226).
  */
 export function chooseAIBombs(
-  { currentState }: IGameSession,
+  { currentState }: Pick<ICombatLog, 'currentState'>,
   unit: IUnitGameState,
 ): IBombLoad | undefined {
   if (unit.combatState?.kind !== 'aero') return undefined;
@@ -53,14 +50,15 @@ export function chooseAIBombs(
  * MegaMek weighs that against its guns; a load of bombs outweighs those.
  */
 export function chooseAIBombing(
-  session: IGameSession,
+  session: IHexFireLog,
   attackerId: string,
-  grid: IHexGrid,
+  /** The units its side sees. */
+  known: Readonly<Record<string, IUnitGameState>>,
 ): IBombOrder | undefined {
   const attacker = session.currentState.units[attackerId];
   const load = carriedBombs(attacker);
   if (!attacker || !load) return undefined;
-  const [target] = bombTargets(session, grid, attacker);
+  const [target] = bombTargets(known, attacker);
   const foes = target?.units.filter(({ side }) => side !== attacker.side);
   if (!target || !foes || foes.length * 2 <= target.units.length)
     return undefined;

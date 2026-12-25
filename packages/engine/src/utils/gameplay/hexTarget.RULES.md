@@ -42,6 +42,6 @@ Limits. No charge or death from above at a building; the computer strikes
 none. No ice or magma clearing, building armour or
 damage scaling, or fuel tanks. Ultra heavy woods do not exist here, but
 ultra heavy jungle does (`foliage.ts`). A shot at a
-hex is never indirect and has no chosen fire mode. Aircraft cannot shoot at a
-hex. A strike ends the unit's fire. Artillery at a hex has its own rules:
+hex is never indirect and has no chosen fire mode. An aircraft
+shoots at a hex only in a strafing run or with bombs. A strike ends the unit's fire. Artillery at a hex has its own rules:
 [artillery](artillery/RULES.md).

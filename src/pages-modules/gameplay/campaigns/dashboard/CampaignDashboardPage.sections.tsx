@@ -13,8 +13,10 @@ import {
 } from '@/components/campaign/RosterStateCards';
 import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { KindSign } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { BATTLE_RESULT_LABEL } from '@/types/gameplay/BattleResult';
 
 import type {
   CampaignMissionHistoryItem,
@@ -173,11 +175,15 @@ export function CampaignOperationsCard({
                 <Badge
                   variant={getMissionResultBadge(mission.result)}
                   size="sm"
-                  className="capitalize"
                 >
-                  {mission.result === 'pending'
-                    ? 'In Progress'
-                    : mission.result}
+                  {mission.result === 'pending' ? (
+                    'In Progress'
+                  ) : (
+                    <KindSign
+                      kind={mission.result}
+                      word={BATTLE_RESULT_LABEL[mission.result]}
+                    />
+                  )}
                 </Badge>
               }
             />
