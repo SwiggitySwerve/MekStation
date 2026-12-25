@@ -15,6 +15,13 @@ import { runPipeline } from '../unit-bv-pipeline';
 import * as provenance from '../unit-bv-provenance';
 import * as sourceManifest from '../unit-bv-source-manifest';
 
+jest.mock('../../ci/import-closure.cjs', () =>
+  jest
+    .requireActual<typeof import('./importClosureOnce.test-helpers')>(
+      './importClosureOnce.test-helpers',
+    )
+    .importClosureOnce(),
+);
 jest.mock('../unit-bv-family-worker', () => ({ runCommand: jest.fn() }));
 jest.mock('../unit-bv-provenance', () => {
   const actual = jest.requireActual('../unit-bv-provenance');

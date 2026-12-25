@@ -69,8 +69,9 @@ async function advanceDay(): Promise<void> {
   });
 }
 
+// The row's title is the whole message; an icon stands for some of its words.
 const deliveries = () =>
-  screen.queryAllByText((text) => text.includes(DELIVERY));
+  screen.queryAllByTitle((title) => title.includes(DELIVERY));
 
 beforeEach(() => {
   window.localStorage.clear();

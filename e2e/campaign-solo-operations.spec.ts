@@ -129,7 +129,11 @@ async function checkSoloHistory(page: Page, layout: 'desktop' | 'phone') {
   await expect(drawer.getByTestId('event-log-search-count')).toHaveText(
     '1 of 1',
   );
-  await expect(drawer.locator('mark').first()).toBeInViewport();
+  // The found word is drawn as the icon of its row.
+  await expect(drawer.locator('mark')).toHaveText('Forces deployed');
+  await expect(
+    drawer.getByTitle('Forces deployed', { exact: true }),
+  ).toBeInViewport();
   await page.screenshot({
     path: test.info().outputPath('solo-history-' + layout + '.png'),
     animations: 'disabled',

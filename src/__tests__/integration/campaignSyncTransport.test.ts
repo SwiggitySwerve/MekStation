@@ -581,6 +581,37 @@ describe('a join the campaign has no seat for', () => {
       'This campaign is full: it already has its game master and two players.',
     );
   });
+
+  it('says that the game master is away when that is why nothing comes', async () => {
+    const sockets = makeSocketFactory();
+    const seat = {
+      matchId: 'paused-room',
+      campaignId: 'campaign-paused',
+      playerId: 'guest',
+      role: 'guest',
+    } as const;
+    connectCampaignSyncTransport({
+      expectedCampaignId: seat.campaignId,
+      matchId: seat.matchId,
+      playerId: seat.playerId,
+      role: seat.role,
+      wireToken: 'token',
+      socketFactory: sockets.factory,
+    });
+    const joined = seatModule().waitForSeatCampaignSnapshot(
+      seat,
+      new AbortController().signal,
+      50,
+    );
+    sockets.lastSocket().inject({
+      kind: 'MatchPaused',
+      matchId: seat.matchId,
+      ts: new Date().toISOString(),
+      reason: 'gm-absent',
+      pendingSlots: [],
+    });
+    await expect(joined).rejects.toThrow('The game master is away.');
+  });
 });
 
 describe('G2-RESEAT-1 registry invalidation and seat following', () => {

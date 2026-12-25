@@ -11,7 +11,6 @@ import type {
   CampaignGrantNullCursorBackfill,
   CampaignGrantProjectionPosition,
   ICampaignGrantDeliveryItem,
-  IProjectCampaignStreamPage,
 } from '@/lib/campaign/delivery/campaignDeliveryTypes';
 import type { IScopedCampaignSnapshot } from '@/lib/campaign/delivery/campaignGrantSnapshotTypes';
 import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
@@ -19,7 +18,6 @@ import type {
   IDeliveryCursor,
   IDeliveryEpochBaseline,
 } from '@/lib/multiplayer/server/delivery/IDeliveryEpochStore';
-import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import type { IErrorCode, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import {
@@ -62,19 +60,6 @@ export interface ICampaignGrantChannelSessionDeps {
    * silently replace the full-stream join proven by task 3.3.
    */
   readonly nullCursorBackfill: CampaignGrantNullCursorBackfill;
-  /**
-   * Server-side only, never sent: the public committed rules each projected
-   * page carried (`page.houseRules`) at the cursor the page leaves. Called
-   * for a quiet page too, because a withheld rules commit delivers no item.
-   */
-  readonly onCommittedRules?: (rules: ICampaignGrantCommittedRules) => void;
-}
-
-/** A page's public committed rules at the delivery cursor it leaves. */
-export interface ICampaignGrantCommittedRules {
-  readonly deliveryEpochId: string;
-  readonly afterSequence: number;
-  readonly houseRules: CampaignHouseRules | undefined;
 }
 
 /**
@@ -290,22 +275,7 @@ class CampaignGrantChannelSession {
     if (built.tail.length > 0) {
       this.advanceCursor(built.page.deliveryEpochId, built.tail);
     }
-    this.reportCommittedRules(built.page);
     return 'page';
-  }
-
-  /**
-   * Hands the page's public committed rules, at the cursor it leaves, to
-   * the server-side observer. Nothing here reaches the socket.
-   */
-  private reportCommittedRules(page: IProjectCampaignStreamPage): void {
-    const observe = this.deps.onCommittedRules;
-    if (observe === undefined || this.cursor === null) return;
-    observe({
-      deliveryEpochId: this.cursor.deliveryEpochId,
-      afterSequence: this.cursor.afterSequence,
-      houseRules: page.houseRules,
-    });
   }
 
   /**
@@ -369,7 +339,6 @@ class CampaignGrantChannelSession {
       );
       this.sentJoinDelivery = true;
     }
-    this.reportCommittedRules(projected);
     return 'page';
   }
 

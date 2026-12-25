@@ -157,8 +157,8 @@ function hasNamedLauncher(
  * and its name decide first. A round without a list whose name finds no
  * launcher in the whole catalog ("Extended-Range ATM/6 Ammo") goes to the
  * launchers of its tech base, ammunition type and rack size
- * (AmmoType.java:17147-17156, 48fcb2f64). Only such a round: the type is read from names, and "Sniper Rifle" is no
- * artillery piece. One-shot launchers take no bin.
+ * (AmmoType.java:17147-17156, 48fcb2f64). Only such a round: the type is read
+ * from names, and "Sniper Rifle" is no artillery piece. One-shot launchers take no bin.
  */
 export function createAmmoWeaponMatcher(
   weaponIds: readonly string[],

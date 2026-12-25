@@ -294,7 +294,7 @@ it('refuses an edit that overlaps a read-only position', async () => {
   state.updateEquipmentLocation(item.instanceId, MechLocation.LEFT_ARM, [5]);
   await expect(saveTab(tab.id, 'HCA-6P')).resolves.toMatchObject({
     kind: 'refused',
-    reason: expect.stringContaining('Left Arm [5]'),
+    reason: expect.stringContaining('Left Arm, slot 6'),
   });
   expect(writes).toEqual([]);
 });

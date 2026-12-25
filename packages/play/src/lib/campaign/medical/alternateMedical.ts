@@ -5,8 +5,8 @@
  * the day back. The roll on the last day decides how it ends.
  *
  * Line numbers are at MekHQ e7adc2c6f, in `AdvancedMedicalAlternateHealing.java`
- * unless named. MekHQ's Edge reroll, its healing abilities for doctors and its
- * option for fewer permanent injuries are left out: nobody here has them.
+ * unless named. MekHQ's option for fewer permanent injuries is left out, and
+ * so is what a doctor's Cybernetics skill does for implants: nobody has it.
  *
  * @module campaign/medical/alternateMedical
  */
@@ -34,6 +34,7 @@ import {
   injurySeverity,
   primaryLocation,
 } from './alternateInjuries';
+import { type DoctorAbilityId, hasDoctorAbility } from './doctorAbilities';
 import { longestInjury } from './healing';
 
 /** MekHQ's score for someone with no Body of their own (`Attributes.java:94`). */
@@ -80,9 +81,10 @@ export function bodyScore(
 /**
  * One roll for one injury. A doctor needs their Surgery number; without one the
  * patient needs 12 less Body, 3 less again (`:33-35`; MekHQ adds the -3 to the
- * number to roll). Every injury beyond the person's Toughness, which is 0 here,
- * makes it harder (`:232`), an implant in the same limb by 4 (`:147-151`), and
- * the Toughness ability makes it 1 easier (`:106`). `margin` is the roll less
+ * number to roll). Every injury beyond the person's Toughness score makes it
+ * harder (`:324`), an implant in the same limb by 4, and a doctor's abilities
+ * take 1 off either (`getMiscPenalty`). The Toughness ability, which is not
+ * the score, makes it 1 easier (`getSPAModifiers`). `margin` is the roll less
  * the number needed, within 10 (`ActionCheck.java`, `resolve`).
  */
 export function alternateMedicalCheck(
@@ -92,6 +94,7 @@ export function alternateMedicalCheck(
   doctorPilot: IPilot | null,
   options: ICampaignOptions,
   random: RandomFn,
+  toughness = 0,
 ): IMedicalCheckResult {
   const modifiers: { name: string; value: number }[] = doctor
     ? [{ name: 'Surgery Skill', value: medicineTarget(doctor, doctorPilot) }]
@@ -102,7 +105,11 @@ export function alternateMedicalCheck(
       ];
   if (patient.traits?.toughness)
     modifiers.push({ name: 'Toughness', value: -1 });
-  const severity = injurySeverity(patient);
+  // Someone nobody treats is their own healer.
+  const healer = doctor ?? patient;
+  const eased = (id: DoctorAbilityId) => (hasDoctorAbility(healer, id) ? 1 : 0);
+  const severity =
+    Math.max(0, injurySeverity(patient) - toughness) - eased('trauma_surgeon');
   if (severity > 0) modifiers.push({ name: 'Injuries', value: severity });
   const limb = primaryLocation(injury.location);
   if (
@@ -110,7 +117,10 @@ export function alternateMedicalCheck(
       (one) => one.hasProsthetic && primaryLocation(one.location) === limb,
     )
   )
-    modifiers.push({ name: 'Prosthetic', value: PROSTHETIC_PENALTY });
+    modifiers.push({
+      name: 'Prosthetic',
+      value: PROSTHETIC_PENALTY - eased('prosthesis_technician'),
+    });
 
   const targetNumber = modifiers.reduce((sum, { value }) => sum + value, 0);
   const roll = roll2d6(random);
@@ -149,6 +159,10 @@ export interface IAlternateDay {
   readonly date: Date;
   readonly doctorPilot: IPilot | null;
   readonly abilities: readonly string[];
+  /** The patient's Toughness score; absent means 0. */
+  readonly toughness?: number;
+  /** Uses a point of the healer's Edge; false when none is left. */
+  readonly spendEdge?: () => boolean;
   readonly random: RandomFn;
 }
 
@@ -174,7 +188,15 @@ export interface IAlternateDayResult {
 export function alternateDay(
   patient: ICampaignRosterEntry,
   doctor: ICampaignRosterEntry | null,
-  { options, date, doctorPilot, abilities, random }: IAlternateDay,
+  {
+    options,
+    date,
+    doctorPilot,
+    abilities,
+    toughness,
+    spendEdge,
+    random,
+  }: IAlternateDay,
 ): IAlternateDayResult {
   const before = patient.injuries ?? [];
   let injuries = [...before];
@@ -188,19 +210,32 @@ export function alternateDay(
   const unrecorded = Math.max(0, patient.wounds - before.length);
   const isRecorded = before.some((one) => !one.permanent) && unrecorded === 0;
 
+  const holistic = hasDoctorAbility(doctor ?? patient, 'holistic_care');
   // Unassisted healing only moves on Mondays (`:223-228`).
   for (const injury of doctor || isMonday(date) ? before : []) {
     if (injury.permanent) continue;
-    const { margin } = alternateMedicalCheck(
-      { ...patient, wounds: injuries.length + unrecorded, injuries },
-      injury,
-      doctor,
-      doctorPilot,
-      options,
-      random,
-    );
+    const state = {
+      ...patient,
+      wounds: injuries.length + unrecorded,
+      injuries,
+    };
+    const check = () =>
+      alternateMedicalCheck(
+        state,
+        injury,
+        doctor,
+        doctorPilot,
+        options,
+        random,
+        toughness,
+      ).margin;
+    // One day in 20 counts twice with Expert Holistic Care (`:326`).
+    const twice = holistic && Math.floor(random() * 20) === 0;
+    const left = injury.daysToHeal - (twice ? 2 : 1);
+    let margin = check();
+    // Edge only averts what would be permanent, on the last day (`:337-345`).
+    if (left <= 0 && margin < -2 && spendEdge?.()) margin = check();
     const at = injuries.findIndex(({ id }) => id === injury.id);
-    const left = injury.daysToHeal - 1;
     if (left > 0) {
       injuries[at] = { ...injury, daysToHeal: margin < 0 ? left + 1 : left };
       continue;
@@ -235,6 +270,7 @@ export function alternateDay(
           id: `${injury.id}:complication`,
           date,
           abilities,
+          toughness,
           random,
         }),
       ];

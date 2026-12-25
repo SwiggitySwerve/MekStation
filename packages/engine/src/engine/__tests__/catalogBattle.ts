@@ -109,9 +109,8 @@ export interface ICatalogBattle {
   readonly nextWeaponPhase: () => void;
 }
 
-const WATER = terrainStringFromFeatures([
-  { type: TerrainType.Water, level: 1 },
-]);
+const waterTerrain = (level: number) =>
+  terrainStringFromFeatures([{ type: TerrainType.Water, level }]);
 
 export interface ICatalogBattleSetting {
   /** A second unit of the attacker's side, which stays where it deploys. */
@@ -123,8 +122,8 @@ export interface ICatalogBattleSetting {
   readonly lightWoods?: readonly IHexCoordinate[];
   /** Hexes raised one level, or by `level`. */
   readonly hills?: readonly (IHexCoordinate & { readonly level?: number })[];
-  /** Hexes with water of depth 1. */
-  readonly water?: readonly IHexCoordinate[];
+  /** Hexes with water of depth 1, or of `depth`. */
+  readonly water?: readonly (IHexCoordinate & { readonly depth?: number })[];
   /** Hexes with a one-story building of this construction factor. */
   readonly buildings?: readonly (IHexCoordinate & { readonly cf: number })[];
   /** Pilot abilities by unit id. */
@@ -138,6 +137,8 @@ export interface ICatalogBattleSetting {
   readonly turnLimit?: number;
   /** What decides the battle; elimination when left out. */
   readonly victoryConditions?: readonly string[];
+  /** Each side sees only what its units see. */
+  readonly fogOfWar?: boolean;
   /** Minefields on the map from the opening, by `q,r`. */
   readonly minefields?: IGameCreatedPayload['minefields'];
 }
@@ -155,7 +156,9 @@ function gridWith(setting: ICatalogBattleSetting): IHexGrid {
   for (const [coord, terrain] of [
     ...woods.map((at) => [at, TerrainType.HeavyWoods] as const),
     ...lightWoods.map((at) => [at, TerrainType.LightWoods] as const),
-    ...water.map((at) => [at, WATER] as const),
+    ...water.map(
+      ({ q, r, depth = 1 }) => [{ q, r }, waterTerrain(depth)] as const,
+    ),
     ...buildings.map(
       ({ q, r, cf }) =>
         [
@@ -281,7 +284,10 @@ export function catalogBattle(
     7,
     setting.conditions,
     undefined,
-    { minefields: setting.minefields },
+    {
+      minefields: setting.minefields,
+      hidden: { fogOfWar: setting.fogOfWar },
+    },
   );
   const reach = (phase: GamePhase): void => {
     let phases = 0;

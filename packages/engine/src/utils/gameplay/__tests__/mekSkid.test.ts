@@ -152,6 +152,24 @@ describe("a 'Mech that fails its skid roll", () => {
     expect(replayed).toEqual(live);
   });
 
+  it('counts as a run again once it slides, after a fall that was a walk', () => {
+    const { session } = run({ dice: [1, 1] });
+
+    expect(
+      interrupted(session).map(({ movementType, heatChange }) => [
+        movementType,
+        heatChange,
+      ]),
+    ).toEqual([
+      [MovementType.Walk, -1],
+      [MovementType.Run, 1],
+    ]);
+    expect(session.currentState.units.m1).toMatchObject({
+      movementThisTurn: MovementType.Run,
+      heat: 2,
+    });
+  });
+
   it('shows the route to where the slide ended, not to the fall', () => {
     const { session, past, far } = run({ dice: [1, 1] });
     const declared = of(session, GameEventType.MovementDeclared)[0]!;

@@ -1699,6 +1699,10 @@ export class DurableMatchStore
   ): Extract<MatchRecordCheck, { kind: 'broken' }> | null =>
     this.record.recheck(matchId);
 
+  /** Does the slow part of `recheckMatchRecord` while other requests run. */
+  checkMatchRecordAhead = (matchId: string): Promise<void> =>
+    this.record.checkAhead(matchId);
+
   /** This device's record from entry `from` on, for another device. */
   copyMatchRecord = (matchId: string, from = 0): MatchRecordCopy =>
     this.exchange.copy(matchId, from);

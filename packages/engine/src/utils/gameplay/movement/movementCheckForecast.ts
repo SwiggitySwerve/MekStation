@@ -55,7 +55,7 @@ export function projectMovementCheckForecast(
     if (!hex) {
       throw new Error(`Movement step ${step.index} has no hex`);
     }
-    if (effect.kind === 'stuck') {
+    if (effect.kind === 'stuck' || effect.kind === 'roof') {
       return {
         reason: effect.reason,
         reasonCode: effect.reasonCode,
