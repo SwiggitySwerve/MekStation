@@ -33,7 +33,7 @@ import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from './aerospace/groundToAir';
 import { isStrafing } from './aerospace/strafing';
-import { isSecondaryTarget } from './attackTargets';
+import { fireTargetsThisTurn, isSecondaryTarget } from './attackTargets';
 import { swarmHostId } from './battlearmor/swarm';
 import {
   chainWhipArm,
@@ -592,6 +592,7 @@ function invalidTargetFailure(
 }
 
 export function evaluateAttackDeclaration(input: {
+  readonly volleyTargetIds?: readonly string[];
   readonly session: Pick<IGameSession, 'events' | 'currentState'>;
   readonly attackerId: string;
   readonly targetId: string;
@@ -633,9 +634,11 @@ export function evaluateAttackDeclaration(input: {
         input.targetId,
         strafes
           ? []
-          : [...declaredAttacksForTurn(input.session, input.attackerId)]
-              .filter((fire) => !landsLater(fire))
-              .map(({ targetId }) => targetId),
+          : fireTargetsThisTurn(
+              input.session,
+              input.attackerId,
+              input.volleyTargetIds,
+            ),
         primaryTargetLimit(input.attackerUnit),
       ),
     );
@@ -664,6 +667,7 @@ export function evaluateAttackDeclaration(input: {
 }
 
 export function evaluateInitialAttackLiveLegality(input: {
+  readonly volleyTargetIds?: readonly string[];
   readonly session: Pick<IGameSession, 'events' | 'currentState'>;
   readonly attackerId: string;
   readonly targetId: string;
