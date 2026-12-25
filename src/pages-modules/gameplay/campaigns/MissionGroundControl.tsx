@@ -1,7 +1,12 @@
+import type { IMapConfiguration } from '@/types/encounter';
+
+import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
-import { Select } from '@/components/ui';
+import { Notice, Select } from '@/components/ui';
 import { Disclosure } from '@/components/ui/Disclosure';
+import { isCrowded } from '@/lib/campaign/encounter/buildEncounterFromScenario';
 import { TerrainPreset } from '@/types/encounter';
+import { plural } from '@/utils/formatting/plural';
 import { titleWords } from '@/utils/formatting/titleWords';
 import { boardWords } from '@/utils/gameplay/terrainSummary';
 
@@ -18,12 +23,18 @@ export function groundWords(ground: MissionGround): string {
 export function MissionGroundControl({
   ground,
   own,
+  map,
+  playerUnits,
   disabled,
   onChange,
 }: {
   readonly ground: MissionGround | null;
   /** The ground the mission has when the host chooses nothing. */
   readonly own: string;
+  /** The map as it is now, with the ground above. */
+  readonly map: IMapConfiguration;
+  /** Units the players send, 0 until all have picked. */
+  readonly playerUnits: number;
   readonly disabled: boolean;
   /** `null` returns to the mission's own ground. */
   readonly onChange: (ground: MissionGround | null) => void;
@@ -31,39 +42,51 @@ export function MissionGroundControl({
   const board = ground && 'board' in ground ? ground.board : null;
   const terrain = ground && 'terrain' in ground ? ground.terrain : '';
   return (
-    <Disclosure
-      title={`Ground · ${ground ? groundWords(ground) : own}`}
-      className="border-border-theme-subtle max-w-xl rounded border"
-      data-testid="coop-mission-ground"
-    >
-      <div className="space-y-3">
-        <Select
-          id="coop-ground-terrain"
-          label="Terrain"
-          variant="compact"
-          disabled={disabled || !!board}
-          value={terrain}
-          onChange={(event) =>
-            onChange(
-              event.target.value
-                ? { terrain: event.target.value as TerrainPreset }
-                : null,
-            )
-          }
-          options={[
-            { value: '', label: `From the Mission (${own})` },
-            ...Object.values(TerrainPreset).map((value) => ({
-              value,
-              label: titleWords(value),
-            })),
-          ]}
-        />
-        <MapBoardControl
-          board={board}
-          disabled={disabled}
-          onChange={(next) => onChange(next && { board: next })}
-        />
-      </div>
-    </Disclosure>
+    <>
+      <Disclosure
+        title={`Ground · ${ground ? groundWords(ground) : own}`}
+        className="border-border-theme-subtle max-w-xl rounded border"
+        data-testid="coop-mission-ground"
+      >
+        <div className="space-y-3">
+          <Select
+            id="coop-ground-terrain"
+            label="Terrain"
+            variant="compact"
+            disabled={disabled || !!board}
+            value={terrain}
+            onChange={(event) =>
+              onChange(
+                event.target.value
+                  ? { terrain: event.target.value as TerrainPreset }
+                  : null,
+              )
+            }
+            options={[
+              { value: '', label: `From the Mission (${own})` },
+              ...Object.values(TerrainPreset).map((value) => ({
+                value,
+                label: titleWords(value),
+              })),
+            ]}
+          />
+          <MapBoardControl
+            board={board}
+            disabled={disabled}
+            onChange={(next) => onChange(next && { board: next })}
+          />
+          <DeploymentZonePreview
+            radius={map.radius}
+            preset={map.terrain}
+            board={map.board}
+          />
+        </div>
+      </Disclosure>
+      {board && isCrowded(board.radius, playerUnits) && (
+        <Notice tone="warning" className="max-w-xl">
+          This board is small for the {plural(playerUnits, 'unit')} you send.
+        </Notice>
+      )}
+    </>
   );
 }

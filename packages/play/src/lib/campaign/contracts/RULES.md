@@ -61,13 +61,30 @@ CampaignNewDayManager.java:2230-2258).
   success; full pay for no fighting is what the option is there to end.
 - **The enemy** is sized at launch: the saved percentage of the units the player
   sends (`selectBattleOpponents`), from the enemy faction's table where there is
-  one. The percentage is the difficulty option times 85 to 120%, plus 5 points
-  for each level of enemy morale (our own rule). The enemy may have half as many
-  units again as the player, and at least two more (`largestEnemy`, our own
-  rule; MekHQ adds lances until the strength is met). A co-op mission with more
-  than nine player units gets a larger map (`missionMapRadius`).
+  one, at the contract's equipment rating. The percentage is the difficulty
+  option times 85 to 120%, plus 5 points for each level of enemy morale (our own
+  rule). The enemy may have half as many units again as the player, and at least
+  two more (`largestEnemy`, our own rule; MekHQ adds lances until the strength is
+  met). A co-op mission with more than nine player units gets a larger map
+  (`missionMapRadius`).
+- **The employer's units** (`employerAllies.ts`) are drawn when a mercenary
+  company is offered a battle and saved with it: one 'Mech under House command, two under
+  Integrated, medium ones, or light ones for a force on patrol or in training.
+  The computer plays them. They do not count towards the enemy's strength, and
+  nothing that happens to them reaches the roster, the pay or the salvage. Each one
+  destroyed takes 1 from the contract's score (`destroyedAllies`). In a
+  breakthrough they count among the units that must leave the map.
 - **An engagement of the player's own** can still be launched while no battle is
-  open, and counts like any other.
+  open, and counts like any other. Nothing limits how many are fought in a day.
+- **A convoy to interdict** (`convoyInterdiction.ts`) is ordered by the player
+  where an engagement of their own can be launched, on a contract with weekly
+  battles. It is then a battle like the others, against an enemy as strong as
+  the units sent and four Flatbed Trucks on top, and is won once three trucks
+  are destroyed. Two that leave over the far edge lose it. Both sides start on
+  opposite edges, as in MekHQ, and a road crosses the map. There is no turn
+  limit, calling it off costs nothing, and ordering it again on the same day
+  brings the same battle. MekHQ e7adc2c starts it only by the player's order too
+  (`StratConRulesManager.startInterdictionScenario`).
 - **Enemy morale** is checked on the 1st of the month
   (`contractMoraleProcessor.ts`). A rout ends the contract the next day with the
   whole payment. On garrison work the contract stays and the enemy returns after
@@ -77,6 +94,10 @@ CampaignNewDayManager.java:2230-2258).
   worse enemy breaks more easily and an Elite one less; minor powers, rebels,
   pirates and mercenaries break more easily, Clans less. A contract from before
   keeps 0. A follow-up keeps the skill of the contract it came from.
+- **The enemy's equipment** (same file) is rated with it, F to A\*, except that
+  attacking adds nothing and a Clan has no floor. A better rating draws newer and
+  rarer designs, not a stronger force: that is still sized by Battle Value. A
+  contract from before meets an ordinary force: C, or a Clan's front line.
 
 Solo operations close after one battle and keep the old rules.
 

@@ -40,6 +40,7 @@ import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import {
+  enemyEquipmentOf,
   missionBattleTerms,
   selectBattleOpponents,
 } from '@/lib/campaign/encounter/battleOpponents';
@@ -67,6 +68,7 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import {
   projectAssignedPilotAbilities,
@@ -506,7 +508,7 @@ export function admitCoopMission(
   const { rngSeed } = campaign.record.body;
   if (body.config?.fogOfWar && rngSeed === undefined)
     throw new CoopMissionRefusal(409, 'COOP_MISSION_FOG_WITHOUT_SEED');
-  const opponents = selectBattleOpponents({
+  const enemies = selectBattleOpponents({
     battle:
       battle ??
       missionBattleTerms(
@@ -514,6 +516,7 @@ export function admitCoopMission(
         stored,
         campaign.record.body.currentDate,
       ),
+    equipment: enemyEquipmentOf(stored),
     playerBV,
     playerUnits: owners.size,
     canFight: opponentCanFight(body.config?.environmentalConditions),
@@ -522,7 +525,8 @@ export function admitCoopMission(
     seed: body.config?.fogOfWar
       ? `${drawnFrom}:${resolveCampaignSeed({ id: mission.campaignId, rngSeed })}`
       : drawnFrom,
-  }).map(
+  });
+  const opponents = [...enemies, ...convoyTrucksIn(battle)].map(
     (unit, index): IMatchUnitBootstrapEntry => ({
       unitId: `coop-opponent:${createHash('sha256')
         .update(JSON.stringify([mission.campaignId, mission.missionId, index]))

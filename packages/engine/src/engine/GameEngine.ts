@@ -22,9 +22,11 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import { weaponsAboard } from '@/utils/gameplay/aerospace/podWeapons';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { ALL_GAME_SIDES, lastSideStanding } from '@/utils/gameplay/battleSides';
 import { collapseBuildings } from '@/utils/gameplay/buildingCollapse';
+import { convoyDeployRow } from '@/utils/gameplay/convoy/convoy';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   checkAndQueueDamagePSRs,
@@ -53,6 +55,7 @@ import {
   forcedWithdrawalApplies,
   runMoraleAndWithdrawalPass,
 } from '@/utils/gameplay/morale';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { settlePhaseEnd } from '@/utils/gameplay/phaseEnd';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import {
@@ -150,7 +153,11 @@ export class GameEngine {
           this.grid,
           this.seed,
           config.minefieldSetting,
-          config.hidden?.deployRow,
+          config.hidden?.deployRow ??
+            convoyDeployRow(
+              recordedMission(this.victoryConditions),
+              this.mapRadius,
+            ),
         ),
     };
     this.optionalRules = [...(config.optionalRules ?? [])];
@@ -192,7 +199,7 @@ export class GameEngine {
     }
     const grid = copySessionGrid(this.grid);
     const {
-      weaponsByUnit,
+      weaponsByUnit: builtWeapons,
       movementByUnit,
       gunneryByUnit,
       pilotingByUnit,
@@ -246,6 +253,11 @@ export class GameEngine {
       withHullBreaches(next, session.events.length, d6Roller);
 
     for (let turn = 0; turn < autoResolveTurnLimit; turn++) {
+      // Ask again after movement once the computer takes off or lands.
+      const weaponsByUnit = weaponsAboard(
+        builtWeapons,
+        session.currentState.units,
+      );
       session = rollInitiative(session, undefined, d6Roller);
       session = advancePhase(session);
       session = rollSessionStuckRecovery(session, grid, d6Roller);

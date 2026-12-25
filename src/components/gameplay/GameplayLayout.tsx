@@ -29,6 +29,7 @@ import {
   type MovementType,
 } from '@/types/gameplay';
 import { declaredWeaponIdsForTurn } from '@/utils/gameplay/attackLegality';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { skillsInBattle } from '@/utils/gameplay/crewSeats';
 import { choosesGhostTarget } from '@/utils/gameplay/electronicWarfare/ghostTargets';
 import { heatToCome } from '@/utils/gameplay/heatToCome';
@@ -176,6 +177,14 @@ export function GameplayLayout({
     : localPhysicalPlan;
   const phaseQueueProjection = usePhaseQueueProjection(session);
   const source = serverBattle?.source ?? interactiveSession;
+  const othersCommand = serverBattle?.commandedBy;
+  const commandedBy = useCallback(
+    (unitId: string) =>
+      isComputerPlayed(session, unitId)
+        ? 'The computer'
+        : othersCommand?.(unitId),
+    [session, othersCommand],
+  );
   const { layout, containerRef, startDragging, handleEventLogCollapsedChange } =
     useGameplayLayoutPanelState(currentState.phase);
   const [mapInteraction, setMapInteraction] =
@@ -600,6 +609,7 @@ export function GameplayLayout({
     available: commandGate?.available !== false && !serverBattle?.paused,
     advance,
     onOpponent: serverBattle?.onOpponent,
+    commandedBy,
     onPass: (unitId) => onAction('pass-activation', { unitId }),
     hasMeleeOption: (unitId) =>
       (unitId === actingUnitId
@@ -628,7 +638,7 @@ export function GameplayLayout({
     grid: combatGrid,
     side: shellMode === 'combat' ? playerSide : null,
     open: commandGate?.available !== false && !serverBattle?.paused,
-    commandedBy: serverBattle?.commandedBy,
+    commandedBy,
     onAction,
     onHexClick: hexAttack.onHexClick,
   });
@@ -758,6 +768,7 @@ export function GameplayLayout({
   const battleScreen = (
     <GameplayLayoutView
       serverBattle={serverBattle}
+      commandedBy={commandedBy}
       compact={compact}
       phoneLayout={phoneLayout}
       className={className}

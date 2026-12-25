@@ -29,7 +29,9 @@ import { GameLoading } from '@/pages-modules/gameplay/games/GameSessionPage.stat
 import { useGmTacticalInterventionSurface } from '@/pages-modules/gameplay/games/gmTacticalInterventionSurface';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
+import { withWeaponsAboard } from '@/stores/weaponStatus';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { isComputerPlayed } from '@/utils/gameplay/computerPlayed';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 function useGameplayBindings() {
@@ -118,9 +120,16 @@ export default function GameSessionPage(): React.ReactElement {
     standActiveUnit,
     ui,
     unitSpas,
-    unitWeapons,
+    unitWeapons: listedWeapons,
     validTargetIds,
   } = bindings;
+  const unitWeapons = useMemo(
+    () =>
+      session
+        ? withWeaponsAboard(listedWeapons, session.currentState.units)
+        : listedWeapons,
+    [listedWeapons, session],
+  );
 
   const isCompletedForRedirect =
     session?.currentState.status === GameStatus.Completed;
@@ -157,6 +166,12 @@ export default function GameSessionPage(): React.ReactElement {
   );
   const phase = session?.currentState.phase;
   const phaseQueueProjection = usePhaseQueueProjection();
+  const { activeSide, activeUnitId } = phaseQueueProjection;
+  // The computer also plays some units on the player's side.
+  const isComputersUnit =
+    !!session && !!activeUnitId && isComputerPlayed(session, activeUnitId);
+  const isPlayersActivation =
+    activeSide === GameSide.Player && !isComputersUnit;
   const pendingWinner = session ? pendingInitiativeWinner(session) : null;
   // Several unseen enemies may act in a row, each in a new view.
   const unseenTurn =
@@ -177,13 +192,13 @@ export default function GameSessionPage(): React.ReactElement {
     }
     if (
       isInteractive &&
-      phaseQueueProjection.activeUnitId &&
-      phaseQueueProjection.activeSide === GameSide.Opponent &&
+      activeUnitId &&
+      (activeSide === GameSide.Opponent || isComputersUnit) &&
       (phase === GamePhase.Movement ||
         phase === GamePhase.WeaponAttack ||
         phase === GamePhase.PhysicalAttack)
     ) {
-      runAITurn(phaseQueueProjection.activeUnitId);
+      runAITurn(activeUnitId);
     }
   }, [
     isInteractive,
@@ -191,8 +206,9 @@ export default function GameSessionPage(): React.ReactElement {
     pendingWinner,
     unseenTurn,
     allowLocalAi,
-    phaseQueueProjection.activeSide,
-    phaseQueueProjection.activeUnitId,
+    activeSide,
+    activeUnitId,
+    isComputersUnit,
     runAITurn,
   ]);
   // Select once per local activation. Later inspection or closing the tray
@@ -201,11 +217,11 @@ export default function GameSessionPage(): React.ReactElement {
     isInteractive &&
     session?.currentState.sequencedTurns &&
     phase === GamePhase.Movement &&
-    phaseQueueProjection.activeSide === GameSide.Player &&
+    isPlayersActivation &&
     !routeContext.isSpectatorMode &&
     !spectatorMode?.enabled &&
     commandGate === undefined
-      ? phaseQueueProjection.activeUnitId
+      ? activeUnitId
       : null;
   // After a fall the same unit may be up again, with less MP each time.
   const mpBeforeFall =
@@ -258,11 +274,7 @@ export default function GameSessionPage(): React.ReactElement {
     });
   const handleGameplayUnitSelect = (unitId: string | null): void => {
     if (phase !== GamePhase.PhysicalAttack) return handleTokenClick(unitId);
-    if (
-      unitId === null ||
-      (unitId === phaseQueueProjection.activeUnitId &&
-        phaseQueueProjection.activeSide === GameSide.Player)
-    ) {
+    if (unitId === null || (unitId === activeUnitId && isPlayersActivation)) {
       selectUnit(unitId);
     }
   };
@@ -297,8 +309,9 @@ export default function GameSessionPage(): React.ReactElement {
     isPlayerControlled:
       movement.isPlayerControlled &&
       (!session.currentState.sequencedTurns ||
-        (ui.selectedUnitId !== null &&
-          ui.selectedUnitId === phaseQueueProjection.activeUnitId)),
+        (isPlayersActivation &&
+          ui.selectedUnitId !== null &&
+          ui.selectedUnitId === activeUnitId)),
     phase,
   });
 
@@ -331,7 +344,7 @@ export default function GameSessionPage(): React.ReactElement {
             isPlayerTurn={
               (phaseQueueProjection.unresolvedUnits.length === 0 &&
                 !unseenTurn) ||
-              phaseQueueProjection.activeSide === GameSide.Player
+              isPlayersActivation
             }
             unitWeapons={unitWeapons}
             unitTonnageFallback={unitTonnageFallback}

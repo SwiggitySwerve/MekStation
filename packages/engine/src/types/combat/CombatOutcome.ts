@@ -103,6 +103,8 @@ export interface IUnitCombatDelta {
   readonly pilotRef?: string | null;
   /** Side the unit fought on. */
   readonly side: GameSide;
+  /** An ally the computer played (`IGameUnit.playedBy`), not the company's. */
+  readonly playedBy?: 'computer';
   /**
    * A ground vehicle or VTOL, whose people roll to survive its loss. Omitted
    * for every other unit and on outcomes from before it was recorded.

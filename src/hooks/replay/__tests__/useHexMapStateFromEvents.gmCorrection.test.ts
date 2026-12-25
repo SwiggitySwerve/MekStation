@@ -1,6 +1,17 @@
-import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  type IGameEvent,
+  type IGameUnit,
+} from '@/types/gameplay';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { deriveHexMapStateFromEvents } from '../useHexMapStateFromEvents';
+import {
+  correctTroopers,
+  seedAccumulator,
+} from '../useHexMapStateFromEvents.tokens';
 
 const event = (
   sequence: number,
@@ -158,4 +169,90 @@ it('takes the mark of a critical hit off the replay map with the hit', () => {
   expect(leftArm(3)).toBe(whole);
   // The same slot is hit again afterwards.
   expect(leftArm(5)).toBe('structure');
+});
+
+it('shows corrected troopers on the replay tokens', () => {
+  const created = {
+    ...event(1, {
+      config: { mapRadius: 5 },
+      units: [
+        {
+          id: 'squad',
+          name: 'Elemental',
+          side: 'player',
+          unitType: 'Battle Armor',
+          battleArmorInit: { squadSize: 5, armorPointsPerTrooper: 10 },
+        },
+        {
+          id: 'platoon',
+          name: 'Rifles',
+          side: 'player',
+          unitType: 'Infantry',
+          infantryInit: { platoonStrength: 28, fieldGuns: [] },
+        },
+      ],
+    }),
+    type: GameEventType.GameCreated,
+  } as IGameEvent;
+  const damage = (
+    sequence: number,
+    unitId: string,
+    location: string,
+    structure: number,
+  ) =>
+    event(sequence, {
+      family: 'damage',
+      unitId,
+      location,
+      armor: 0,
+      structure,
+    });
+  const hit = {
+    ...event(2, {
+      unitId: 'squad',
+      location: 'trooper_1',
+      damage: 11,
+      armorRemaining: 0,
+      structureRemaining: 0,
+      locationDestroyed: true,
+    }),
+    type: GameEventType.DamageApplied,
+  } as IGameEvent;
+  const killed = {
+    ...event(3, { unitId: 'squad', trooperIndex: 0, survivingTroopers: 4 }),
+    type: GameEventType.TrooperKilled,
+  } as IGameEvent;
+  const events = [
+    created,
+    hit,
+    killed,
+    damage(4, 'squad', 'trooper_2', 1),
+    damage(5, 'squad', 'trooper_1', 1),
+    damage(6, 'squad', 'trooper_3', 0),
+    damage(7, 'platoon', 'platoon', 12),
+  ];
+  const at = (sequence: number) =>
+    deriveHexMapStateFromEvents(events, sequence).tokens;
+  const troopers = [3, 4, 5, 6].map((sequence) => {
+    const [squad] = at(sequence);
+    return 'trooperCount' in squad && squad.trooperCount;
+  });
+  expect(troopers).toEqual([4, 4, 5, 4]);
+  expect(at(7)[1]).toMatchObject({ infantryCount: 12 });
+});
+
+it('counts a trooper who was dead before the battle when a correction brings him back', () => {
+  const squad = seedAccumulator({
+    id: 'squad',
+    name: 'Elemental',
+    side: GameSide.Player,
+    unitType: UnitType.BATTLE_ARMOR,
+    battleArmorInit: { squadSize: 5, armorPointsPerTrooper: 10 },
+    campaignCondition: { structure: { trooper_4: 1, trooper_5: 0 } },
+  } as unknown as IGameUnit);
+  expect(squad.perType?.trooperCount).toBe(4);
+  correctTroopers(squad, 'trooper_4', 1);
+  expect(squad.perType?.trooperCount).toBe(4);
+  correctTroopers(squad, 'trooper_5', 1);
+  expect(squad.perType?.trooperCount).toBe(5);
 });

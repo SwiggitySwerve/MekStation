@@ -15,7 +15,7 @@ import type {
 } from '@/types/gameplay';
 
 import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
-import { bombCount } from './bombs';
+import { bombPoints } from './bombs';
 
 // Arc → armor map
 
@@ -242,7 +242,7 @@ export function aircraftEngineHeat(
   return hasSides(state) ? 0 : 2 * (state.engineHits ?? 0);
 }
 
-/** Bombs that cost an aircraft one thrust (AeroSpaceFighter.java:66-68). */
+/** Bomb points that cost an aircraft one thrust (AeroSpaceFighter.java:66-68). */
 export const BOMBS_PER_THRUST = 5;
 
 /** Safe thrust after engine hits, bombs outside the bay and this turn's penalties (floor 0). */
@@ -255,7 +255,9 @@ export function effectiveSafeThrust(
   return Math.max(
     0,
     thrustAfterEngineHits(state, state.baseSafeThrust) -
-      Math.ceil((state.bombs ? bombCount(state.bombs) : 0) / BOMBS_PER_THRUST) -
+      Math.ceil(
+        (state.bombs ? bombPoints(state.bombs) : 0) / BOMBS_PER_THRUST,
+      ) -
       state.thrustPenalty,
   );
 }
@@ -268,6 +270,19 @@ export function arcArmorKey(
 ): keyof IAerospaceArcArmor {
   return (arc.charAt(0).toLowerCase() +
     arc.slice(1)) as keyof IAerospaceArcArmor;
+}
+
+const ARC_ARMOR_KEYS: ReadonlySet<string> = new Set(
+  Object.values(AerospaceArc)
+    .filter((arc) => arc !== AerospaceArc.FUSELAGE)
+    .map(arcArmorKey),
+);
+
+/** Whether a location of a battle's armor record is an aircraft's arc. */
+export function isArcArmorKey(
+  location: string,
+): location is keyof IAerospaceArcArmor {
+  return ARC_ARMOR_KEYS.has(location);
 }
 
 /**

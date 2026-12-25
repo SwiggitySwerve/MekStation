@@ -4,7 +4,8 @@
  * MovePathHandler.java:3636-3690). The fall is the mid-move handler's; the
  * slide is the one vehicles take. A QuadVee on its tracks or wheels slides
  * without a fall (QuadVee.java:401-405) and takes no skid damage
- * (TWGameManager.java:5470-5472).
+ * (TWGameManager.java:5470-5472). One that changes back to its legs falls, but
+ * is on its tracks until the move is over (MovePathHandler.java:1811-1853).
  */
 import type {
   Facing,
@@ -25,6 +26,7 @@ import {
   duringItsMove,
   hasQuadVeeWheels,
   isDrivingQuadVee,
+  rollsOnDrives,
 } from './movement/quadVee';
 import { isRuntimeConversionInProgress } from './movement/runtimeConversionMode';
 
@@ -116,6 +118,7 @@ export function slidingAfter(fall: MidMoveCheckHandler): MidMoveCheckHandler {
         },
         mode: 'walk',
         isMek: true,
+        isHurt: !rollsOnDrives(duringItsMove(unit)),
         altitude: 0,
       },
     );

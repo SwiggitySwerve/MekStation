@@ -16,16 +16,16 @@ import {
 } from '../mountStyle';
 
 const RECORDED = {
-  total: 1683,
-  basis: { id: 1024, name: 11, category: 648, fallback: 0 },
+  total: 1692,
+  basis: { id: 1024, name: 11, category: 657, fallback: 0 },
   byCategory: {
-    Ammunition: 443,
+    Ammunition: 452,
     'Ballistic Weapon': 4,
     'Energy Weapon': 1,
     'Misc Equipment': 209,
     'Missile Weapon': 2,
   },
-  ammoDrift: 86,
+  ammoDrift: 95,
 };
 /** Non-ammunition items whose identity alone draws differently from the live mount. */
 const ID_ONLY_DRIFT = [

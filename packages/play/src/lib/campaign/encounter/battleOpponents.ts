@@ -2,7 +2,9 @@
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectUnitsFromRAT } from '@/constants/scenario/rats';
+import { factionTitle } from '@/lib/campaign/contracts/contractSelection';
 import { largestEnemy } from '@/lib/campaign/coop/missionPlaces';
+import { factionName } from '@/lib/campaign/factionName';
 import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
 import { OPFOR_BV_TOLERANCE } from '@/services/generators/OpForGeneratorService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -31,8 +33,23 @@ export function missionBattleTerms(
   };
 }
 
+/** How well equipped a mission's enemy is; undefined for an ordinary one. */
+export const enemyEquipmentOf = (
+  mission: IMission | undefined,
+): number | undefined =>
+  mission && isContract(mission) ? mission.enemyEquipment : undefined;
+
+/** The enemy force's name: its faction, "House Kurita", or pirates. */
+export function enemyForceName(enemy: string): string {
+  // Older contracts keep the faction in lower case.
+  const name = enemy === enemy.toLowerCase() ? factionName(enemy) : enemy;
+  return factionTitle(name) || 'Pirates';
+}
+
+/** Needs `loadStarMap`, and `loadRatedForces` for an enemy with a rating. */
 export function selectBattleOpponents({
   battle,
+  equipment,
   playerBV,
   playerUnits,
   unitLimit = Infinity,
@@ -43,6 +60,8 @@ export function selectBattleOpponents({
     IContractBattle,
     'id' | 'enemy' | 'strengthPercent' | 'offeredOn'
   >;
+  /** `enemyEquipmentOf` the mission. */
+  readonly equipment: number | undefined;
   readonly playerBV: number;
   readonly playerUnits: number;
   /** The most units the map can hold, where that is known. */
@@ -54,8 +73,8 @@ export function selectBattleOpponents({
   const target = (playerBV * battle.strengthPercent) / 100;
   const year = Number(battle.offeredOn.slice(0, 4));
   const fielded = (faction: string) =>
-    fieldedUnitTable(faction, year).entries.filter(({ sourceUnitId }) =>
-      canFight(sourceUnitId),
+    fieldedUnitTable(faction, year, equipment).entries.filter(
+      ({ sourceUnitId }) => canFight(sourceUnitId),
     );
   const table = { entries: fielded(battle.enemy) };
   const random = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));

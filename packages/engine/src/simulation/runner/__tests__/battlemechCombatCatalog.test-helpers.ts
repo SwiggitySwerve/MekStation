@@ -138,6 +138,9 @@ const ABSENT_ROTARY_AC_10_20_WEAPON_IDS = [
 
 const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
   'battlemech-ammo-missing-compatible-weapon-refs': [
+    // Aircraft carry the bombs, the pods and the air-to-air missiles on bomb
+    // points; no weapon fires them.
+    'air-to-air-arrow',
     'ammo-lrm-10',
     'ammo-lrm-15',
     'ammo-lrm-20',
@@ -145,9 +148,16 @@ const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
     'ammo-srm-2',
     'ammo-srm-4',
     'ammo-srm-6',
-    // Aircraft drop these; no weapon fires them.
     'bomb-cluster',
+    'bomb-fuel-air-large',
+    'bomb-fuel-air-small',
     'bomb-he',
+    'bomb-inferno',
+    'bomb-laser-guided',
+    'bomb-thunder',
+    'light-air-to-air',
+    'rocket-pod',
+    'tag-pod',
   ],
   'unsupported-rotary-ac-10-20-ammo': ['rotaryac10', 'rotaryac20'],
   'duplicate-runtime-id': [
@@ -1274,7 +1284,9 @@ function ammoCompatibilityGapClass(
   }
   if (
     ammo.category === 'Artillery' ||
-    /\barrow|long tom|sniper|thumper/i.test(text)
+    // The air-to-air Arrow hangs on a bomb point; it is no artillery round.
+    (ammo.id !== 'air-to-air-arrow' &&
+      /\barrow|long tom|sniper|thumper/i.test(text))
   ) {
     return 'unsupported-artillery-ammo';
   }
