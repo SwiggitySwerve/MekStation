@@ -272,9 +272,9 @@ export function buildFieldGun(
  * gun from a loaded file shows none; its bins are mounted rows of their own.
  */
 export function fieldGunAmmoLines(
-  guns: readonly Pick<IInfantryFieldGun, 'weaponId' | 'ammoRounds'>[],
+  guns: readonly { readonly weaponId: string; readonly ammoRounds?: number }[],
 ): string[] {
-  return guns.flatMap(({ weaponId, ammoRounds }) => {
+  return guns.flatMap(({ weaponId, ammoRounds = 0 }) => {
     const { ammoName, defaultAmmoRounds: full } =
       findFieldGunById(weaponId) ?? {};
     if (!ammoName || !full || !(ammoRounds > 0)) return [];

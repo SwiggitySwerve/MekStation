@@ -32,7 +32,6 @@ import {
 import { unmountedManipulators } from '@/utils/construction/battlearmor/manipulators';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 import { findCatalogInfantryWeapon } from '@/utils/construction/infantry/catalogInfantryWeapon';
-import { fieldGunAmmoLines } from '@/utils/construction/infantry/fieldGuns';
 import {
   resolveEffectiveInfantryMotion,
   resolveEffectiveSpecializationMask,
@@ -347,7 +346,6 @@ function asWrittenPlatoon(platoon: InfantryState): Record<string, unknown> {
         ({ id, name = id, location }) =>
           location === 'FIELD_GUNS' ? [exportedItemName(id, name)] : [],
       ),
-      ...fieldGunAmmoLines(fieldGuns),
     ],
     primaryWeapon: named(platoon.primaryWeapon, platoon.primaryWeaponId),
     primaryWeaponId: undefined,
