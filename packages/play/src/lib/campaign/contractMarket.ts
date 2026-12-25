@@ -58,6 +58,7 @@ import {
   contractFieldsFromTerms,
   rollContractTerms,
 } from './contracts/contractTerms';
+import { contractEnemySkill } from './contracts/enemySkill';
 import {
   getContractNegotiationModifier,
   getContractPayMultiplier,
@@ -165,6 +166,12 @@ export function generateAtBContracts(
       ...contract,
       ...terms,
       atbContractType: atbType,
+      enemySkill: contractEnemySkill(campaign.currentDate, {
+        employer,
+        target,
+        system,
+        type: atbType,
+      }),
     };
 
     contracts.push(atbContract);
