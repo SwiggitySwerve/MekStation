@@ -645,7 +645,8 @@ export function GameplayLayout({
     onHexClick,
   });
   const controls = useGameplayLayoutControls({
-    compact,
+    // A phone has no room for the minimap in the older layout either.
+    compact: compact || phoneLayout,
     battleLayout,
     tokens,
     selectedUnitId,
