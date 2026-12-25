@@ -26,6 +26,7 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { registerCampaignStoreAccessor } from '@/stores/campaign/campaignStoreAccessor';
 import {
   __resetCampaignPersistenceCoordinationForTests,
+  CAMPAIGN_BLOCKED,
   useCampaignPersistenceStore,
 } from '@/stores/campaign/useCampaignPersistenceStore';
 import {
@@ -182,6 +183,16 @@ describe('CampaignSaveStatusCard launch resync', () => {
       'is refused',
       403,
       { kind: 'refused', code: 'HOST_SESSION_REQUIRED', error: 'host only' },
+      'campaign-save-refused',
+    ],
+    [
+      'meets a damaged history',
+      409,
+      {
+        kind: 'blocked',
+        reason: 'journal-damaged',
+        error: "Step 3 of the 8 in this campaign's history is missing.",
+      },
       'campaign-save-refused',
     ],
   ])(
@@ -370,6 +381,25 @@ describe('CampaignSaveStatusCard refusal block (CAMPAIGN-LIVE-WRITE-1)', () => {
     expect(screen.getByText('Save failed')).toBeInTheDocument();
     expect(screen.queryByText('Saved')).not.toBeInTheDocument();
     expect(screen.queryByText(/playing offline/i)).not.toBeInTheDocument();
+  });
+
+  it('says what is missing from a damaged history, without a code', () => {
+    useCampaignPersistenceStore.setState({
+      saveState: 'error',
+      dirty: true,
+      saveRefusal: {
+        code: CAMPAIGN_BLOCKED,
+        reason: 'journal-damaged',
+        message:
+          "Step 3 of the 8 in this campaign's history is missing. New changes cannot be saved.",
+      },
+    });
+
+    render(<CampaignSaveStatusCard />);
+
+    expect(screen.getByTestId('campaign-save-refused')).toHaveTextContent(
+      /^Step 3 of the 8 in this campaign's history is missing\. New changes cannot be saved\. Your unsaved changes are kept in this window\.$/,
+    );
   });
 
   it('still says "playing offline" for a plain failure (pinned)', () => {

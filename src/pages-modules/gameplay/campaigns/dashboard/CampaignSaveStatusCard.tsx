@@ -60,7 +60,10 @@ import {
   subscribeOutdatedTabNotices,
 } from '@/lib/campaign/persistence/lifecycleStorage';
 import { isPendingWriteConflict } from '@/stores/campaign/campaignSaveState';
-import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import {
+  CAMPAIGN_BLOCKED,
+  useCampaignPersistenceStore,
+} from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 type PersistenceState = ReturnType<typeof useCampaignPersistenceStore.getState>;
@@ -342,8 +345,10 @@ export function CampaignSaveStatusCard({
         ))}
         {saveState === 'error' && saveRefusal && !rulesRefusal && (
           <Notice data-testid="campaign-save-refused">
-            Save refused ({saveRefusal.code}): {saveRefusal.message}. Your
-            unsaved changes are kept in this window.
+            {saveRefusal.code === CAMPAIGN_BLOCKED
+              ? saveRefusal.message
+              : `Save refused (${saveRefusal.code}): ${saveRefusal.message}.`}{' '}
+            Your unsaved changes are kept in this window.
           </Notice>
         )}
         {status.unsentDetail && (

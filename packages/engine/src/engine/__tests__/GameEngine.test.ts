@@ -642,8 +642,8 @@ describe('GameEngine', () => {
         }
         expect(digestReplayCheckpointState(strippedEvents)).toBe(
           seed === 42
-            ? '8f7b03be393d5f9517fc55f42fe61bc1266885d23353da58cdf174d95073fbd4'
-            : '8239f9da271c678ff278b848092770c1fcca07a6eb18eac79f9fd63f96801a8d',
+            ? '31031938892397cd1d1b8ffd3c299659f46ba248b6fe882e7987589a1a846353'
+            : '502fe684b9ecb8cc2f72eac3c4d45bd630961f0e6f0658fbc2c1e3f75c639ff6',
         );
         const actual = {
           seed,
@@ -681,22 +681,24 @@ describe('GameEngine', () => {
         // one hit in a vital part no longer makes a 'Mech leave, so it fights on
         // to the turn limit. Seed 108 took the place of 111, which now loses
         // a torso, and the two rule versions count its rear armor differently.
+        // Both again: an engine hit asks for no piloting roll
+        // (TWGameManager.java:21040-21063).
         expect(actual).toEqual(
           {
             '42': {
               seed: 42,
               declarations: 54,
               events:
-                'da919251f9081ad94f44dd2dbef46f7ecbcf784c8f7aac2b21d562cc333a3cec',
+                '2d29bb1ae74fc181e3aca10608e7f6f8e7b50eeab2ad0fe170907f7e3aea4d37',
               outcome: { winner: 'draw', reason: 'turn_limit', turns: 20 },
               units:
-                '882a63f16ee37a490ca0c2d96a5518db6268f0beab6ffb13828d2beeda8488f1',
+                '3587a5ff1f8a0da768f6e08d081778d8479a69dabc1e794fbea1b828cc56bfc6',
             },
             '108': {
               seed: 108,
               declarations: 21,
               events:
-                '3bbd03c09b0d5d8d543de794eddee20e7f890e8cfd1f18f1dee2610aab160659',
+                '25f2b907d1d2d2cf873027fd5de0b3e8a13bcbdfdc8c40b33416b51b84115996',
               outcome: { winner: 'opponent', reason: 'destruction', turns: 8 },
               units:
                 'f2435e7c6c0f31b0f9e0c28aae48643c3de27ba63110857d7d34ba8571568a50',

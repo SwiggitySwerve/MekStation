@@ -28,15 +28,6 @@ export interface BattleArmorArmorSelectionInput {
   readonly librarySource?: Pick<IUnitContract, 'armor'>;
 }
 
-export interface BattleArmorArmorSelectionOptions {
-  /**
-   * Normalize legacy new-draft numeric code `0` to `T_ARMOR_BA_STANDARD` (`28`).
-   * Mass projection requires `28..38` (`sourceArmor.ts`), whereas BLK export
-   * preserves raw native numeric codes (`0`, `1`, `28..38`).
-   */
-  readonly normalizeLegacyZeroToStandard?: boolean;
-}
-
 export interface BattleArmorArmorSelection {
   readonly armorTypeCode: number;
   readonly armorEdited: boolean;
@@ -85,19 +76,18 @@ function tryResolveLibrarySourceArmor(
 /**
  * Resolve BA `armor_type` code and whether armor diverged from its baseline,
  * guarding typed (`baArmorType`) vs legacy numeric (`armorType`) edits while
- * preserving intentional caller differences (raw numeric codes `0`/`1`/unknown
+ * preserving intentional caller differences (raw numeric codes `1`/unknown
  * vs editor defaults).
  */
 export function resolveBattleArmorArmorSelection(
   unit: BattleArmorArmorSelectionInput,
-  options: BattleArmorArmorSelectionOptions = {},
 ): BattleArmorArmorSelection {
   const numeric = unit.armorType;
   const typed = unit.baArmorType;
+  // A new draft holds 0, which is 'Mech standard armor in MegaMek
+  // (EquipmentType.java:85). A suit starts as 28 there (BattleArmor.java:369).
   const normalizeCode = (code: number): number =>
-    options.normalizeLegacyZeroToStandard && code === 0
-      ? BA_STANDARD_ARMOR_CODE
-      : code;
+    code === 0 ? BA_STANDARD_ARMOR_CODE : code;
 
   // Native IBattleArmor and numeric-only callers have no typed `baArmorType`.
   if (typed === undefined) {

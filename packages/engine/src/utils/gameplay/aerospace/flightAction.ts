@@ -2,7 +2,7 @@
  * The move of an aircraft in the air, for a player, the computer and the
  * simulator alike. Its rolls come in the End phase (gameSessionControlRolls).
  */
-import type { IHexGrid, IUnitGameState } from '@/types/gameplay';
+import type { IBombLoad, IHexGrid, IUnitGameState } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import { MovementType } from '@/types/gameplay';
@@ -109,10 +109,12 @@ export function flyByComputer<Log extends ICombatLog>(
   unitId: string,
   enemies: readonly IUnitGameState[],
   grid: IHexGrid,
+  /** What it takes aboard before its first flight. */
+  bombs?: IBombLoad,
 ): Log {
   const unit = log.currentState.units[unitId];
   if (!unit || aircraftSitsOut(unit, log.currentState.phase)) return log;
-  const orders = chooseFlight(unit, enemies, grid);
+  const orders = chooseFlight(unit, enemies, grid, bombs);
   const flown = orders && flyAircraft(log, unitId, orders, grid);
   return flown?.ok ? flown.log : flyStraightOn(log, unitId, grid);
 }

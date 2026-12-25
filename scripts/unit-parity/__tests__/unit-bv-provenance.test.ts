@@ -12,6 +12,14 @@ import {
 } from '../unit-bv-source-manifest';
 import { main } from '../vehicle-aero-bv-delta-cli';
 
+jest.mock('../../ci/import-closure.cjs', () =>
+  jest
+    .requireActual<typeof import('./importClosureOnce.test-helpers')>(
+      './importClosureOnce.test-helpers',
+    )
+    .importClosureOnce(),
+);
+
 describe('reference runtime/settings trust before numerical work', () => {
   let root: string;
   const argv = process.argv;

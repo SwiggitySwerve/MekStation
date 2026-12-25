@@ -17,8 +17,10 @@ import {
   repairKindShortLabel,
   repairWorkLabel,
 } from '@/components/campaign/campaignStatusLabels';
+import { type AppIconName } from '@/components/ui/AppIcon';
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { LogSign } from '@/components/ui/Log';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
 import {
   type IRepairTicket,
@@ -61,6 +63,26 @@ function groupByWork(tickets: readonly IRepairTicket[]): readonly IWorkGroup[] {
     }
   }
   return Array.from(map.values());
+}
+
+const KIND_ICONS: Readonly<Record<RepairTicketKind, AppIconName>> = {
+  armor: 'shield',
+  structure: 'structure',
+  component: 'equipment',
+  ammo: 'ammo',
+  'heat-recovery': 'flame',
+};
+
+/** The work as its icon; a kind saved without one keeps its word. */
+function WorkSign({
+  group: { kind, label },
+}: {
+  readonly group: IWorkGroup;
+}): React.ReactElement {
+  if (!Object.hasOwn(KIND_ICONS, kind)) return <>{label}</>;
+  // A platoon's or squad's replacements are people, not structure.
+  const icon = label === 'Replacements' ? 'add-person' : KIND_ICONS[kind];
+  return <LogSign icon={icon} word={label} title={label} />;
 }
 
 function kindBadgeVariant(
@@ -163,10 +185,15 @@ export function RepairPreviewPanel({
               >
                 <div className="flex items-center gap-3">
                   <Badge variant={kindBadgeVariant(g.kind)} size="sm">
-                    {g.label}
+                    <WorkSign group={g} />
                   </Badge>
                   <span className="text-text-theme-secondary text-xs">
-                    {plural(g.count, 'ticket')}
+                    {g.count}{' '}
+                    <LogSign
+                      icon="repair"
+                      word={g.count === 1 ? 'ticket' : 'tickets'}
+                      title={g.count === 1 ? 'Ticket' : 'Tickets'}
+                    />
                   </span>
                 </div>
                 <div className="text-text-theme-primary font-mono text-sm">

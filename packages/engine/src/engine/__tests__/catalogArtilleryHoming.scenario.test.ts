@@ -234,6 +234,27 @@ describe('homing Arrow IV', () => {
     }
   });
 
+  it('in fog it answers alike for an enemy out of sight and for none', () => {
+    const answer = (chosen: string, fogOfWar: boolean) => {
+      // A hill stands in front of the foe, not of the target.
+      const battle = near({
+        foe: ATLAS,
+        fogOfWar,
+        hills: [{ q: -1, r: -4, level: 5 }],
+      });
+      try {
+        order(battle, unit(battle).position, true, chosen);
+        return 'accepted';
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+    expect(answer('target', true)).toBe('accepted');
+    expect(answer('foe', false)).toBe('accepted');
+    expect(answer('foe', true)).toBe(answer('nobody', true));
+    expect(answer('nobody', true)).toMatch(/enemy/);
+  });
+
   it('fired indirectly it waits for the TAG of the turn it lands', () => {
     const battle = catalogBattle(ATLAS_C3, 20);
     const { session } = battle;
