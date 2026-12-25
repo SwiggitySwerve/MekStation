@@ -168,6 +168,7 @@ function determineCriticalHits(
     input.location,
     input.diceRoller,
     criticalHitModifier + criticalRollModifier(target, struckLocation),
+    target.hasIndustrialStructure,
   );
   return { ...determination, critCount: determination.criticalHits };
 }

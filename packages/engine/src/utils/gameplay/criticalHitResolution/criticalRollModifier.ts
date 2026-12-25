@@ -8,13 +8,15 @@ export interface ICriticalRollTarget {
   /** The armor each location has left; a torso's rear has a key of its own. */
   readonly armor: Readonly<Partial<Record<string, number>>>;
   readonly armorTypeByLocation?: ArmorTypeByLocation;
+  /** An IndustrialMech; no other unit states it. */
+  readonly hasIndustrialStructure?: boolean;
 }
 
 /**
  * What the struck unit itself adds to a critical roll, whatever caused the
- * roll: its quirks, and -2 while the location still has Anti-Penetrative
- * Ablation armor. MegaMek 48fcb2f64 TWGameManager.java:23254-23264, the head of
- * `criticalEntity`.
+ * roll: its quirks, -2 while the location still has Anti-Penetrative Ablation
+ * armor, and +2 for an IndustrialMech. MegaMek 48fcb2f64 `criticalEntity`,
+ * TWGameManager.java:23254-23264 and 23292-23295.
  */
 export function criticalRollModifier(
   target: ICriticalRollTarget,
@@ -23,5 +25,9 @@ export function criticalRollModifier(
   const type = target.armorTypeByLocation?.[location] ?? '';
   const ablates =
     (target.armor[location] ?? 0) > 0 && /^anti[^a-z]?penetrative/i.test(type);
-  return getCriticalRollQuirkModifier(target.unitQuirks) + (ablates ? -2 : 0);
+  return (
+    getCriticalRollQuirkModifier(target.unitQuirks) +
+    (ablates ? -2 : 0) +
+    (target.hasIndustrialStructure ? 2 : 0)
+  );
 }

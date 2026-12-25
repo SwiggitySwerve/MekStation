@@ -95,7 +95,7 @@ roll. `getCriticalRollQuirkModifier` owns both through exact native membership; 
 
 `criticalHitResolution/criticalRollModifier.ts` adds them for every cause,
 together with the -2 of Anti-Penetrative Ablation armor while the location has
-armor left (:23261-23264). The BattleMech resolver asks it itself and its
+armor left (:23261-23264) and the +2 of an IndustrialMech (:23292-23295). The BattleMech resolver asks it itself and its
 callers must name the struck unit; vehicles and ProtoMechs ask it where they
 roll. Two rolls go past
 `criticalEntity` and have no quirks: the one of a vehicle standing in a fire

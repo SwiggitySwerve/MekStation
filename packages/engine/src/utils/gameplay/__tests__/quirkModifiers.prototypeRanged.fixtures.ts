@@ -73,6 +73,7 @@ export function prototypeSession(
   options: {
     readonly armor?: number;
     readonly armorType?: string;
+    readonly hasIndustrialStructure?: boolean;
     readonly unitType?: UnitType;
     readonly attackerQuirks?: readonly string[];
   } = {},
@@ -95,6 +96,7 @@ export function prototypeSession(
         side: GameSide.Opponent,
         unitType: options.unitType,
         unitQuirks: quirks,
+        hasIndustrialStructure: options.hasIndustrialStructure,
         armorByLocation: { center_torso: options.armor ?? 0 },
         ...(options.armorType
           ? { armorTypeByLocation: { center_torso: options.armorType } }

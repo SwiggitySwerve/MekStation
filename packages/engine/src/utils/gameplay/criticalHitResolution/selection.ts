@@ -20,10 +20,13 @@ interface ICriticalSlotSelectionResult {
   readonly edgePointsRemaining?: number;
 }
 
+/** An IndustrialMech's torso takes four criticals on a modified 14 or more
+ * (MegaMek 48fcb2f64 TWGameManager.java:23403-23406). */
 export function rollCriticalHits(
   location: CombatLocation,
   diceRoller: D6Roller,
   modifier = 0,
+  isIndustrial = false,
 ): ICriticalHitDeterminationResult {
   const roll = roll2d6(diceRoller);
   const modifiedTotal = roll.total + modifier;
@@ -83,7 +86,7 @@ export function rollCriticalHits(
 
   return {
     roll,
-    criticalHits: 3,
+    criticalHits: isIndustrial && modifiedTotal >= 14 ? 4 : 3,
     limbBlownOff: false,
     headDestroyed: false,
   };

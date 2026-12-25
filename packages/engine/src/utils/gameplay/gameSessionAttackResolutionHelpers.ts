@@ -257,6 +257,7 @@ export function buildDamageStateWithoutCriticals(
     destroyedLocations: unit.destroyedLocations as CombatLocation[],
     armorTypeByLocation: unit.armorTypeByLocation,
     unitQuirks: unit.unitQuirks,
+    hasIndustrialStructure: unit.hasIndustrialStructure,
     ...cowlArmorAgainst(unit, attackerPosition),
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,

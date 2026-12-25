@@ -50,6 +50,7 @@ export interface IUnitDamageState {
   /** Armor type per location; absent locations have standard armor. */
   readonly armorTypeByLocation?: ArmorTypeByLocation;
   readonly unitQuirks?: readonly string[];
+  readonly hasIndustrialStructure?: boolean;
   /** Points the Cowl quirk can still stop of a hit on the head. */
   readonly cowlArmor?: number;
   readonly pilotWounds: number;

@@ -8,6 +8,8 @@ import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
 import { applyPhysicalCriticalHits } from '@/simulation/runner/phases/physicalAttackDamage';
 
+import { buildDefaultComponentDamageState } from '../componentDamage';
+import { resolveCriticalHits } from '../criticalHitResolution';
 import { appendPhysicalCriticalChecks } from '../gameSessionPhysicalCriticals';
 import { unitFallEvents } from '../unitFall';
 import {
@@ -118,3 +120,50 @@ it.each(Object.entries(PHYSICAL))(
     expect(criticalEvents(play(bare, 8))).toHaveLength(1);
   },
 );
+
+/** TWGameManager.java:23292-23295 and 23403-23405. */
+describe('an IndustrialMech', () => {
+  it.each(Object.entries({ ...PHYSICAL, ...THROUGH_ARMOR, 'a fall': fall }))(
+    'adds 2 to a critical roll from %s',
+    (cause, play) => {
+      const count = (roll: number) =>
+        criticalEvents(
+          play(
+            prototypeSession([], {
+              armor: cause === 'a fall' ? 0 : 20,
+              hasIndustrialStructure: true,
+            }),
+            roll,
+          ),
+        ).length;
+      expect(count(5)).toBe(0);
+      expect(count(6)).toBe(1);
+    },
+  );
+
+  it.each([
+    [[5, 6], true, 'left_torso', 3],
+    [[6, 6], true, 'left_torso', 4],
+    [[6, 6], false, 'left_torso', 3],
+  ] as const)(
+    'on %j, industrial %s, a torso takes the right number of criticals',
+    (roll, hasIndustrialStructure, location, hits) => {
+      const slots = [0, 1, 2, 3, 4, 5].map((slotIndex) => ({
+        slotIndex,
+        componentType: 'heat_sink' as const,
+        componentName: 'Heat Sink',
+        destroyed: false,
+      }));
+      const result = resolveCriticalHits(
+        'target',
+        location,
+        { [location]: slots },
+        buildDefaultComponentDamageState(),
+        dice(...roll),
+        undefined,
+        { target: { armor: {}, hasIndustrialStructure } },
+      );
+      expect(result.hits).toHaveLength(hits);
+    },
+  );
+});
