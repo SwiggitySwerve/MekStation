@@ -304,6 +304,7 @@ describe('shared projection cache key (perf P5)', () => {
         isSecondaryTarget: token.unitId === 'enemy-c',
         attackInfeasibleReason: 'no weapon in arc',
         isActiveUnit: token.unitId === 'enemy-b',
+        plannedTorso: Facing.South,
       })),
     };
 
@@ -463,6 +464,7 @@ type InteractionFlag =
   | 'isActiveTarget'
   | 'isSecondaryTarget'
   | 'attackInfeasibleReason'
+  | 'plannedTorso'
   | 'isActiveUnit';
 type KeysOfUnion<T> = T extends unknown ? keyof T : never;
 type NonFlagTokenField = Exclude<KeysOfUnion<IUnitToken>, InteractionFlag>;

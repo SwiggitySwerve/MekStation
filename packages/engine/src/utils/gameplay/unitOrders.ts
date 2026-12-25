@@ -15,7 +15,7 @@ import {
 import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
-import { isInFlight } from './aerospace/flightState';
+import { isInFlight } from './aerospace/flightStatus';
 import { clearableRotaryJams, mayWorkOnJam } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';

@@ -29,7 +29,8 @@ export async function startInteractiveQuickSkirmish(
   if (await startQuickGame.isVisible()) await startQuickGame.click();
   await expect(selectUnits).toBeVisible({ timeout: 30_000 });
   for (const [index, name] of unitNames.entries()) {
-    await page.getByRole('button', { name }).click();
+    // Stock units come first. A copy saved by an earlier spec matches as well.
+    await page.getByRole('button', { name }).first().click();
     // A saved design loads asynchronously. Keep the chosen deployment order.
     await expect(
       page.getByRole('button', { name: 'Remove unit', exact: true }),

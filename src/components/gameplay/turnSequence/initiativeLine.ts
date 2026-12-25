@@ -26,7 +26,8 @@ export function actingOrderAfter(
 /**
  * "Charlie 4 · Alpha 6 · Bravo 9". Without a recorded order the sides stand
  * in seat order. A side that rolled again for a tie shows each roll ("7/3"),
- * or the order would look wrong.
+ * or the order would look wrong. A side that hides its modifier shows its
+ * bare roll.
  */
 export function freeForAllInitiativeLine(
   { sideRolls = [] }: IInitiativeRolledPayload,
@@ -34,7 +35,7 @@ export function freeForAllInitiativeLine(
 ): string {
   return [...sideRolls]
     .sort((a, b) => order.indexOf(a.side) - order.indexOf(b.side))
-    .map(({ side, rolls, modifier }) => {
+    .map(({ side, rolls, modifier = 0 }) => {
       const totals = rolls.map((roll) => roll + modifier).join('/');
       return `${freeForAllName(side)} ${totals}`;
     })

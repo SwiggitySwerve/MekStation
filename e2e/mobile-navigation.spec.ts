@@ -1,6 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 import { expectTouchTargets } from './helpers/compactLayout';
+
+const archer = JSON.parse(
+  readFileSync(
+    'public/data/units/battlemechs/1-age-of-war/standard/Archer ARC-2R.json',
+    'utf8',
+  ),
+) as { chassis: string };
 
 /**
  * Waits for React hydration. The hamburger's onClick is a React handler —
@@ -389,7 +397,18 @@ test.describe('Touch Interactions @mobile-touch', () => {
 
   test('draws every control of a page at least 44 px high', async ({
     page,
+    request,
   }) => {
+    // A saved design, so /units lists one whichever tests ran before.
+    const created = await request.post('/api/units/custom', {
+      data: {
+        chassis: archer.chassis,
+        variant: 'ARC-TOUCH',
+        data: { ...archer, model: 'ARC-TOUCH' },
+      },
+    });
+    if (created.status() !== 201)
+      expect(await created.text()).toContain('already exists');
     for (const path of [
       '/compendium/units',
       '/compendium/rules',
@@ -400,6 +419,10 @@ test.describe('Touch Interactions @mobile-touch', () => {
       await waitForHydration(page);
       const controls = page.locator('main').locator('a[href], button');
       await expect(controls.first()).toBeVisible();
+      if (path === '/units')
+        await expect(
+          controls.filter({ hasText: 'ARC-TOUCH' }).first(),
+        ).toBeVisible();
       const small = await controls.evaluateAll((all) =>
         all
           .filter((control) => control.checkVisibility())

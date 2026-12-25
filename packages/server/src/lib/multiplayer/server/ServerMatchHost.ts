@@ -87,6 +87,7 @@ import {
 } from '@/lib/multiplayer/server/reconnection/campaignGmHostProbe';
 import {
   migrateHostIfNeeded,
+  returnToFirstHost,
   type IHostMigrationResult,
 } from '@/lib/multiplayer/server/reconnection/HostMigration';
 import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
@@ -1270,6 +1271,33 @@ export class ServerMatchHost {
     );
   }
 
+  /**
+   * The first host has the role again when they are back in time. Too late,
+   * their page is told who hosts now.
+   */
+  private async settleReturnedHost(
+    socket: IMatchSocket,
+    playerId: string,
+  ): Promise<void> {
+    const hostPlayerId = await returnToFirstHost(
+      {
+        matchId: this.matchId,
+        store: this.store,
+        connectedSince: () => this.lifecycle.snapshotConnectedSince(),
+        broadcast: (message) => this.broadcast(message),
+      },
+      playerId,
+    );
+    if (hostPlayerId !== null)
+      this.safeSend(socket, {
+        kind: 'HostMigrated',
+        matchId: this.matchId,
+        ts: nowIso(),
+        previousHostPlayerId: playerId,
+        hostPlayerId,
+      });
+  }
+
   /** Resolve the pause when the last pending peer reconnects. */
   private maybeResume(): boolean {
     return maybeResume({
@@ -1344,6 +1372,33 @@ export class ServerMatchHost {
   notePong = (socket: IMatchSocket, data: unknown): void => {
     this.broadcaster.notePong(socket, data);
   };
+
+  /**
+   * The client sent a `Heartbeat`. If it answers ours and the connection
+   * still lacks events, its page has handled all it was handed and no receipt
+   * has started its catch-up. With nothing left to confirm, the last receipt
+   * came while the queue still looked full: the answer starts the catch-up
+   * instead. Otherwise, if that stays so, the receipts are lost, and it
+   * resumes on a new connection.
+   */
+  noteHeartbeat = (socket: IMatchSocket, ts: string): void => {
+    if (!this.broadcaster.claimAnswer(socket, ts)) return;
+    const playerId = this.lifecycle
+      .attachedSockets()
+      .find((attached) => attached.socket === socket)?.playerId;
+    if (playerId === undefined) return;
+    const confirmed = this.confirmedThrough(playerId);
+    if ((this.broadcaster.deliveredCursor(socket) ?? -1) <= confirmed)
+      void this.catchUpLackingTabs(playerId);
+    else if (this.broadcaster.isMute(socket, confirmed))
+      this.lifecycle.detach(socket);
+  };
+
+  /** The last delivery number this player confirmed, or -1. */
+  private confirmedThrough = (playerId: string): number =>
+    this.deliveryCursors.issued(playerId) -
+    1 -
+    this.deliveryCursors.unacked(playerId);
 
   /**
    * Stream the event history >= `fromSeq` to one socket. Delegates to
@@ -1606,6 +1661,7 @@ export class ServerMatchHost {
             await this.store.getMatchMeta(this.matchId),
             playerId,
           );
+        if (!catchUp) await this.settleReturnedHost(socket, playerId);
         // Fault exit: a seated participant's join retries a faulted
         // opponent once. A spectator's join leaves the fault latched.
         const retry =
@@ -1892,15 +1948,29 @@ export class ServerMatchHost {
     this.stopServing();
   };
 
-  /** The teardown of `closeMatch` without its write: the match stays open. */
-  private stopServing(refusal?: { code: IErrorCode; reason: string }): void {
+  /** For how long nobody has been connected; 0 while there is work to send. */
+  emptyFor = (): number =>
+    this.unsentRetry === undefined ? this.lifecycle.emptyFor() : 0;
+
+  /** Whether anybody is connected. */
+  hasConnections = (): boolean => this.lifecycle.count() > 0;
+
+  /** Somebody asked for this host, so it is not let go just now. */
+  noteWanted = (): void => this.lifecycle.noteWanted();
+
+  /**
+   * The teardown of `closeMatch` without its write: the stored row and events
+   * stay, and the next host is rebuilt from them.
+   */
+  stopServing = (refusal?: { code: IErrorCode; reason: string }): void => {
+    if (this.closed) return;
     this.closed = true;
     clearTimeout(this.unsentRetry);
     // A socket that dropped must not leave a grace timer behind.
     this.releaseCampaignPause?.();
     this.pendingPeers.clearAll();
     this.dropAllSockets(refusal);
-  }
+  };
 
   /**
    * Gives the battle to the server, which fights it itself: takes no more
@@ -2237,14 +2307,21 @@ export class ServerMatchHost {
         );
       }
     }
-    // Resume the same way a reconnect does, once little is unconfirmed and
-    // the connection has room. It starts after what this connection was
-    // handed, not after the receipt: the rest is still on its way, or the
-    // receipt is another tab's. A client that lost something on the way asks
-    // for it itself. A receipt for the last event a connection was handed
-    // resumes it however much is unconfirmed: no other receipt will follow.
+    await this.catchUpLackingTabs(playerId);
+  };
+
+  /**
+   * Resume this player's connections that lack events the same way a reconnect
+   * does, once little is unconfirmed and the connection has room. It starts
+   * after what the connection was handed, not after the last receipt: the rest
+   * is still on its way, or the receipt is another tab's. A client that lost
+   * something on the way asks for it itself. A connection whose last event is
+   * confirmed resumes however much is not: no other receipt will follow.
+   */
+  private async catchUpLackingTabs(playerId: string): Promise<void> {
     const fewUnconfirmed =
       this.deliveryCursors.unacked(playerId) < MAX_VIEWER_UNACKED;
+    const confirmed = this.confirmedThrough(playerId);
     const isolated = this.deliveryCursors.isIsolated(playerId);
     // Claimed together: a catch-up can publish the opponent's reply, which
     // must not overtake what this player's other tabs still lack.
@@ -2254,8 +2331,8 @@ export class ServerMatchHost {
         (attached) =>
           attached.playerId === playerId &&
           (fewUnconfirmed ||
-            this.broadcaster.deliveredCursor(attached.socket) ===
-              deliverySequence) &&
+            (this.broadcaster.deliveredCursor(attached.socket) ?? -1) <=
+              confirmed) &&
           this.broadcaster.claimCatchUp(attached.socket, isolated),
       );
     for (const { socket } of lacking) {
@@ -2281,7 +2358,7 @@ export class ServerMatchHost {
         this.tearDownRefusedJoin(socket);
       }
     }
-  };
+  }
 
   /**
    * A replay to one tab can number events that another tab of this player was

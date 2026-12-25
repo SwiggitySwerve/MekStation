@@ -32,11 +32,10 @@ import {
   flightRecord,
   flownCombatState,
   flyingAircraft,
-  isInFlight,
-  isOffMap,
   planFlight,
   straightOnOrders,
 } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight, isOffMap } from '@/utils/gameplay/aerospace/flightStatus';
 import { strainChecks } from '@/utils/gameplay/aerospace/flightStrain';
 import { isAirborneGameUnit } from '@/utils/gameplay/groundToGround';
 import { isInBounds } from '@/utils/gameplay/hexGrid';

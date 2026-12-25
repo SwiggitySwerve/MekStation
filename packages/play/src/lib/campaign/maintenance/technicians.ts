@@ -24,10 +24,11 @@ export function hiredTechnicians(
   );
 }
 
-/** What the best technician on duty needs on two dice, or the workshop. */
-export function bestTechnicianTarget(
+/** The hired technicians on duty, the most skilled first. */
+export function techniciansBySkill(
   roster: readonly ICampaignRosterEntry[],
-): number {
-  const targets = hiredTechnicians(roster).map(technicianTarget);
-  return targets.length > 0 ? Math.min(...targets) : WORKSHOP_SKILL;
+): ICampaignRosterEntry[] {
+  return hiredTechnicians(roster).sort(
+    (a, b) => technicianTarget(a) - technicianTarget(b),
+  );
 }

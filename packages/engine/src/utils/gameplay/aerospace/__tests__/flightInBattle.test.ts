@@ -26,12 +26,11 @@ import { appendAircraftCrash } from '../flightCrash';
 import { chooseFlight } from '../flightPilot';
 import {
   aircraftNewRound,
-  aircraftSitsOut,
   entryHexes,
-  isOffMap,
   planFlight,
   type IAircraftOrders,
 } from '../flightState';
+import { aircraftSitsOut, isOffMap } from '../flightStatus';
 
 const grid = createHexGrid({ radius: 8 });
 

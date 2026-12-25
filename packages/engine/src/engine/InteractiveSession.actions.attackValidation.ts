@@ -306,6 +306,7 @@ export function classifyInteractiveAttackWeapons({
         grid: input.grid,
         attackerPosition: attackerUnit.position,
         targetPosition: resolvedTargetHex,
+        attacker: attackerUnit,
         target: targetUnit,
         weapons: rangeAndArcWeaponAttacks,
       })
@@ -350,6 +351,7 @@ export function classifyInteractiveAttackWeapons({
             grid: input.grid,
             attackerPosition: attackerUnit.position,
             targetPosition: resolvedTargetHex,
+            attacker: attackerUnit,
             target: targetUnit,
             weapon,
           })

@@ -1,6 +1,10 @@
 import { z } from 'zod';
 
-import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
+import {
+  COOP_FORCE_UNIT_LIMIT,
+  COOP_MISSION_UNIT_LIMIT,
+  MISSION_DEPLOY_LIMIT,
+} from '@/lib/campaign/coop/missionPlaces';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
@@ -21,10 +25,7 @@ import {
   UnitPickSchema,
 } from '@/types/multiplayer/UnitPick';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
-import {
-  canHideInformation,
-  oneSideEachRefusal,
-} from '@/utils/gameplay/hiddenInformation';
+import { oneSideEachRefusal } from '@/utils/gameplay/hiddenInformation';
 import { importedBoardSchema } from '@/utils/gameplay/importedBoard';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
@@ -302,14 +303,6 @@ export const CreateMultiplayerMatchBodySchema =
       { message: 'A unit names a side with no seat', path: ['unitBootstrap'] },
     )
     .refine(
-      ({ layout, config }) =>
-        !config.fogOfWar || !layout || canHideInformation(layout),
-      {
-        message: 'Hidden information needs exactly two sides',
-        path: ['config', 'fogOfWar'],
-      },
-    )
-    .refine(
       ({ layout, config, unitBootstrap, coopCampaign }) =>
         !config.fogOfWar ||
         !layout ||
@@ -334,7 +327,10 @@ export const CreateMultiplayerMatchBodySchema =
 
 export const CreateCoopMissionMatchBodySchema =
   CreateMultiplayerMatchObjectSchema.extend({
-    unitBootstrap: z.array(CoopUnitBootstrapEntrySchema).min(1).max(24),
+    unitBootstrap: z
+      .array(CoopUnitBootstrapEntrySchema)
+      .min(1)
+      .max(COOP_MISSION_UNIT_LIMIT),
     coopCampaign: z
       .object({
         campaignId: MultiplayerEntityIdSchema,
@@ -361,7 +357,9 @@ export const CreateCoopMissionMatchBodySchema =
               .object({
                 forceId: MultiplayerEntityIdSchema,
                 choice: z.enum(['deploy', 'command-hq']),
-                unitIds: z.array(MultiplayerEntityIdSchema).max(8),
+                unitIds: z
+                  .array(MultiplayerEntityIdSchema)
+                  .max(COOP_FORCE_UNIT_LIMIT),
               })
               .strict(),
           )

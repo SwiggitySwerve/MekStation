@@ -32,6 +32,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { createUnitFellEvent } from '@/utils/gameplay/gameEvents/statusChecksUnitState';
 import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents/statusCritical';
+import { createHeatGeneratedEvent } from '@/utils/gameplay/gameEvents/statusHeat';
 import {
   advancePhase,
   appendEvent,
@@ -76,6 +77,8 @@ interface IScene {
   readonly optionalRules?: readonly string[];
   /** Route index the first order goes to. */
   readonly target?: number;
+  /** Heat `m1` begins its move with. */
+  readonly heat?: number;
 }
 
 /** `session` with that many gyro criticals on `m1`. */
@@ -111,6 +114,7 @@ function scene({
   water = [1],
   optionalRules = [],
   target = 2,
+  heat = 0,
 }: IScene = {}) {
   let session = createGameSession(
     {
@@ -129,6 +133,22 @@ function scene({
     session = chooseFirstMover(session, winner, GameSide.Player);
   }
   session = advancePhase(session);
+  if (heat > 0) {
+    const { id, events, currentState } = session;
+    session = appendEvent(
+      session,
+      createHeatGeneratedEvent(
+        id,
+        events.length,
+        currentState.turn,
+        currentState.phase,
+        'm1',
+        heat,
+        'external',
+        heat,
+      ),
+    );
+  }
   const { position, facing } = session.currentState.units.m1;
   const delta = AXIAL_DIRECTION_DELTAS[facing];
   const route = [0, 1, 2, 3, 4].map((i) => ({
@@ -238,6 +258,19 @@ describe('moving on after a fall', () => {
     expect(m1(ran).movementThisTurn).toBe(MovementType.Run);
     expect(m1(ran).hexesMovedThisTurn).toBe(4);
     expect(heatOf(ran)).toBe(2);
+  });
+
+  it('keeps the MP of the heat it began with, whatever the first move made', () => {
+    // 4 heat costs nothing; the walk's 1 more would cost an MP (Entity.java:3967).
+    const { fell, grid } = scene({ heat: 4 });
+    expect(m1(fell).heat).toBe(4);
+
+    const reached = deriveReachableHexes(m1(fell), MovementType.Walk, grid, {
+      walkMP: 6,
+      runMP: 9,
+      jumpMP: 0,
+    }).filter((hex) => hex.reachable);
+    expect(Math.max(...reached.map((hex) => hex.mpCost))).toBe(6);
   });
 
   it('ends the move when the unit only holds, keeping the turn so far', () => {

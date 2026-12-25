@@ -27,6 +27,7 @@ import {
 } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import {
   getGridTerrainHeatEffect,
+  getWaterCoolingBonus,
   legHeatSinkCapacity,
   workingHeatSinkCapacity,
   partialWingHeatCapacity,
@@ -39,6 +40,7 @@ import {
   radicalHeatSinkDamageHeat,
 } from '@/utils/gameplay/radicalHeatSinks';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
+import { unitWaterDepth } from '@/utils/gameplay/unitInWater';
 
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
@@ -182,20 +184,19 @@ export function computeHeatAccounting(options: {
   );
   const terrainHeatEffect =
     grid && !isRepresentedAerospaceAirborne(unit)
-      ? getGridTerrainHeatEffect(
-          grid,
-          unit.position,
-          baseDissipation,
-          unit.prone,
-          legHeatSinkCapacity(unit, options.manifest),
-        )
+      ? getGridTerrainHeatEffect(grid, unit.position)
       : 0;
   const heatArmor = hasIntactHeatDissipatingArmor(unit);
   // HeatResolver.java:416-427.
   const environmentHeat = Math.floor(
     Math.max(0, terrainHeatEffect) / (heatArmor ? 2 : 1),
   );
-  const waterBonus = Math.max(0, -terrainHeatEffect);
+  const waterBonus = getWaterCoolingBonus(
+    unitWaterDepth(grid, unit),
+    baseDissipation,
+    unit.prone,
+    legHeatSinkCapacity(unit, options.manifest),
+  );
   const environmentalModifier =
     environmentalConditions !== undefined
       ? calculateEnvironmentalHeatModifier(environmentalConditions, heatArmor)

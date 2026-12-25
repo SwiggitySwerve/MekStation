@@ -125,7 +125,10 @@ describe('M3 integration — spectate a fog-on match (task 8.2)', () => {
     );
 
     // The match shows up in the spectatable-match query.
-    const spectatable = await getSpectatableMatches(store);
+    const spectatable = await getSpectatableMatches(store, {
+      playerId: 'pid_watcher',
+      isAttended: () => true,
+    });
     expect(spectatable.map((s) => s.matchId)).toContain('mm-spec');
 
     // The spectator registers a seat (the spectate endpoint's mutation).
