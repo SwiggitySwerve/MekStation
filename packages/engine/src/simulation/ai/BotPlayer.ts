@@ -519,6 +519,7 @@ export class BotPlayer implements IAIPlayer {
       : undefined;
     const ammoFeeds = ammoFeedsAt(
       aimed,
+      target,
       volley,
       weaponAttackDistance(aimed, target),
     );
