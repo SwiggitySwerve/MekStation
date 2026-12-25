@@ -1,6 +1,7 @@
 import { EquipmentBehaviorFlag } from '@/types/enums/EquipmentFlag';
 import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getNativeAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
 
 /** Catalog naming convention, shared with the browser's one-shot filter. */
 export function isOneShotEquipment(
@@ -118,7 +119,73 @@ export function isBattleArmorRound(
   );
 }
 
+/** Used from the unit itself (Entity.java:6082, 48fcb2f64), so no weapon fires it. */
+export function needsNoLauncher(round: Pick<IEquipmentItem, 'id'>): boolean {
+  return round.id === 'coolant-pod-registry';
+}
+
+/** MegaMek's ammunition type and rack size, the same for launcher and round. */
+function rackOf(item: IEquipmentItem): string | undefined {
+  return getNativeAmmoBVGroup(item.id) ?? getNativeAmmoBVGroup(item.name);
+}
+
+/** The matcher of every weapon in a catalog, made once per catalog. */
+const catalogMatchers = new WeakMap<
+  readonly IEquipmentItem[],
+  (ammunition: IEquipmentItem) => boolean
+>();
+function hasNamedLauncher(
+  ammunition: IEquipmentItem,
+  equipment: readonly IEquipmentItem[],
+): boolean {
+  let matches = catalogMatchers.get(equipment);
+  if (!matches) {
+    const weapons = equipment.filter((item) => isWeaponCategory(item.category));
+    matches = createNamedAmmoMatcher(
+      weapons.map((item) => item.id),
+      equipment,
+    );
+    catalogMatchers.set(equipment, matches);
+  }
+  return matches(ammunition);
+}
+
+/**
+ * Whether one of the weapons fires a round. The round's own list of launchers
+ * and its name decide first. A round that finds no launcher in the whole
+ * catalog that way ("Extended-Range ATM/6 Ammo") goes to the launchers of its
+ * ammunition type and rack size (AmmoType.java:17147-17156, 48fcb2f64). Only
+ * such a round: the type is read from names, and "Sniper Rifle" is no
+ * artillery piece. One-shot launchers take no bin.
+ */
 export function createAmmoWeaponMatcher(
+  weaponIds: readonly string[],
+  equipment: readonly IEquipmentItem[],
+): (ammunition: IEquipmentItem) => boolean {
+  const isNamed = createNamedAmmoMatcher(weaponIds, equipment);
+  const mountedIds = new Set(weaponIds);
+  const racks = new Set(
+    equipment
+      .filter(
+        (item) =>
+          mountedIds.has(item.id) &&
+          isWeaponCategory(item.category) &&
+          !isOneShotEquipment(item),
+      )
+      .map(rackOf),
+  );
+  return (ammunition) => {
+    if (isNamed(ammunition)) return true;
+    const rack = rackOf(ammunition);
+    return (
+      rack !== undefined &&
+      racks.has(rack) &&
+      !hasNamedLauncher(ammunition, equipment)
+    );
+  };
+}
+
+function createNamedAmmoMatcher(
   weaponIds: readonly string[],
   equipment: readonly IEquipmentItem[],
 ): (ammunition: IEquipmentItem) => boolean {

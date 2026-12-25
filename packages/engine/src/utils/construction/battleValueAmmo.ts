@@ -510,6 +510,8 @@ function countsForDiagnosticAmmoCap(id: string): boolean {
 
 const NATIVE_AMMO_GROUP_PATTERNS: readonly (readonly [RegExp, string])[] = [
   [/^(?:ac|autocannon)(\d+)primitive/, 'AC_PRIMITIVE:$1'],
+  [/^lb(\d+)x(?:ac|cluster)thb$/, 'AC_LBX_THB:$1'],
+  [/^ultraac(\d+)thb$/, 'AC_ULTRA_THB:$1'],
   [/^(?:lb|lbxac)(\d+)(?:x)?/, 'AC_LBX:$1'],
   [/^(?:ultraac|uac)(\d+)/, 'AC_ULTRA:$1'],
   [/^(?:rotaryac|rac)(\d+)/, 'AC_ROTARY:$1'],
