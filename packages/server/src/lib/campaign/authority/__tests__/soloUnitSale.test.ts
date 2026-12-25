@@ -199,10 +199,33 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       expect(after.wrecks).toBeUndefined();
       return { before, after };
     };
-    const paid = choose(enroll(mode), 'money');
+    /** The other choice is no repeat of the saved one. */
+    const refuse = (
+      access: Access,
+      choice: 'money' | 'wreck',
+      unitId = 'alpha',
+    ) => {
+      const saved = body(access);
+      const { head: expected } = soloOperationDesk(access);
+      expect(() =>
+        chooseSoloWreck(access, {
+          kind: 'ChooseWreck',
+          expected,
+          unitId,
+          choice,
+        }),
+      ).toThrow('This offer is no longer open.');
+      expect(body(access)).toEqual(saved);
+    };
+    const taker = enroll(mode);
+    const paid = choose(taker, 'money');
     expect(paid.after.balance).toBe(paid.before.balance + 1_000_000);
     expect(paid.after.units).toHaveLength(1);
-    const kept = choose(enroll2(mode), 'wreck');
+    refuse(taker, 'wreck');
+    refuse(taker, 'money', 'bravo');
+    const keeper = enroll2(mode);
+    const kept = choose(keeper, 'wreck');
+    refuse(keeper, 'money');
     expect(kept.after.balance).toBe(kept.before.balance);
     expect(kept.after.sales![0]).toHaveProperty('quote.damaged', true);
   });

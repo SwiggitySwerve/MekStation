@@ -22,9 +22,15 @@ const GONE = 'This prisoner is no longer held.';
 const findPrisoner = (campaign: ICampaign, id: string): IPrisoner | undefined =>
   campaign.prisoners?.find((one) => one.id === id);
 
-/** Starts the id of the payment for captured people bought back on this day. */
+const dayOf = (date: Date): string => date.toISOString().slice(0, 10);
+
+/** Starts the id of the payment of the enemy's open offer on this day. */
 export const captiveRansomPrefix = (date: Date): string =>
-  `captive-ransom-${date.toISOString().slice(0, 10)}-`;
+  `captive-ransom-${dayOf(date)}-`;
+
+/** The id of the payment for one person bought back on this day. */
+export const buyBackPaymentId = (date: Date, pilotId: string): string =>
+  `captive-buy-back-${dayOf(date)}-${pilotId}`;
 
 /** Starts the id of the payment for the offer that arrived on this day. */
 export const prisonerRansomPrefix = (offeredOn: string): string =>
@@ -99,7 +105,9 @@ export function boughtBackPeople(
       finances: {
         ...campaign.finances,
         ...recordTransaction(campaign.finances, {
-          id: `${captiveRansomPrefix(campaign.currentDate)}${home[0]}`,
+          id: captive
+            ? buyBackPaymentId(campaign.currentDate, captive.pilotId)
+            : `${captiveRansomPrefix(campaign.currentDate)}${home[0]}`,
           type: TransactionType.Expense,
           amount: new Money(terms.amount),
           date: campaign.currentDate,

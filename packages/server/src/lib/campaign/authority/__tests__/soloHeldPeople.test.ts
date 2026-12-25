@@ -161,6 +161,22 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     );
   });
 
+  it('takes only the same choice for one already saved', () => {
+    const { access, pilotId } = enroll(mode);
+    decide(access, { kind: 'BuyBack', pilotId });
+    decide(access, { kind: 'Recruit', prisonerId: 'b' });
+    const saved = body(access);
+    const refused = (choice: SoloHeldPeopleChoice, reason: string) =>
+      expect(() => decide(access, choice)).toThrow(reason);
+    refused({ kind: 'PayRansom' }, 'no such offer');
+    refused(
+      { kind: 'BuyBack', pilotId: pilotId.slice(0, -1) },
+      'no such offer',
+    );
+    refused({ kind: 'Release', prisonerId: 'b' }, 'no longer held');
+    expect(body(access)).toEqual(saved);
+  });
+
   it('refuses what the rules refuse and writes nothing', () => {
     const { access, pilotId } = enroll(mode, 1);
     const before = soloOperationDesk(access);

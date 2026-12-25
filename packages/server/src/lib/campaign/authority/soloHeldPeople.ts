@@ -26,6 +26,7 @@ import { campaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotReco
 import { homecoming } from '@/lib/campaign/prisoners/captives';
 import {
   boughtBackPeople,
+  buyBackPaymentId,
   captiveRansomPrefix,
   prisonerRansomPrefix,
   ransomedPrisoners,
@@ -57,29 +58,31 @@ function isDecided(
 ): boolean {
   const paid = (prefix: string) =>
     body.finances.transactions.some(({ id }) => id.startsWith(prefix));
-  const today = captiveRansomPrefix(new Date(body.currentDate));
+  const today = new Date(body.currentDate);
   const held = (prisonerId: string) =>
     !!body.prisoners?.some(({ id }) => id === prisonerId);
+  const recruited = (prisonerId: string) =>
+    soloRoster(body).pilots.some(
+      ({ pilotId }) => pilotId === hiredPilotId(prisonerId),
+    );
   switch (choice.kind) {
     case 'PayRansom':
-      return !body.capturedRansomOffer && paid(today);
+      return !body.capturedRansomOffer && paid(captiveRansomPrefix(today));
     case 'BuyBack':
       return (
         !body.capturedPeople?.some(
           ({ pilotId }) => pilotId === choice.pilotId,
-        ) && paid(today + choice.pilotId)
+        ) &&
+        body.finances.transactions.some(
+          ({ id }) => id === buyBackPaymentId(today, choice.pilotId),
+        )
       );
     case 'AcceptRansom':
       return paid(prisonerRansomPrefix(choice.offeredOn));
     case 'Release':
-      return !held(choice.prisonerId);
+      return !held(choice.prisonerId) && !recruited(choice.prisonerId);
     case 'Recruit':
-      return (
-        !held(choice.prisonerId) &&
-        soloRoster(body).pilots.some(
-          ({ pilotId }) => pilotId === hiredPilotId(choice.prisonerId),
-        )
-      );
+      return !held(choice.prisonerId) && recruited(choice.prisonerId);
   }
 }
 

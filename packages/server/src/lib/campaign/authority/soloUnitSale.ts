@@ -21,6 +21,7 @@ import {
   soloRoster,
 } from '@/lib/campaign/authority/soloRoster';
 import {
+  isBattleLossPaid,
   keepBattleLossWreck,
   openBattleLossOffers,
   takeBattleLossMoney,
@@ -62,6 +63,9 @@ const refusalFor = (campaign: ICampaign, unitId: string) =>
     deployedUnitIds: [],
     battlePending: false,
   });
+
+const unitOf = (body: SerializedCampaignBody, unitId: string) =>
+  soloRoster(body).units.find((one) => one.unitId === unitId);
 
 /** What each unit sells for or why not, and the wrecks awaiting a choice. */
 export function soloUnitSales(
@@ -129,17 +133,15 @@ export function sellSoloUnit(
   input: unknown,
 ): void {
   const { expected, unitId, price } = soloUnitSaleSchema.parse(input);
-  const unitOf = (body: SerializedCampaignBody) =>
-    soloRoster(body).units.find((one) => one.unitId === unitId);
   commit(
     access,
     expected,
     (body) =>
-      !unitOf(body) &&
+      !unitOf(body, unitId) &&
       body.finances.transactions.some(({ id }) => id === unitSaleId(unitId)),
     (body) => {
       const campaign = deserializeCampaignBody(body);
-      const unit = unitOf(body);
+      const unit = unitOf(body, unitId);
       if (!unit) throw new SoloSaleRefused('This unit is not on the roster.');
       const refusal = refusalFor(campaign, unitId);
       if (refusal) throw new SoloSaleRefused(refusal);
@@ -167,7 +169,15 @@ export function chooseSoloWreck(
   commit(
     access,
     expected,
-    (body) => !offerOf(deserializeCampaignBody(body)),
+    // The other choice, or none, is no repeat: it is refused below.
+    (body) => {
+      const paid = isBattleLossPaid(body.finances.transactions, unitId);
+      const isHere = !!unitOf(body, unitId);
+      return (
+        !offerOf(deserializeCampaignBody(body)) &&
+        (choice === 'money' ? paid && !isHere : isHere && !paid)
+      );
+    },
     (body) => {
       const campaign = deserializeCampaignBody(body);
       const offer = offerOf(campaign);
