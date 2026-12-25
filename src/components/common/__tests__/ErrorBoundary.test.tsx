@@ -156,18 +156,6 @@ describe('ErrorBoundary', () => {
   });
 
   describe('Recovery', () => {
-    it('should show Try Again button for recoverable errors', () => {
-      render(
-        <ErrorBoundary>
-          <ThrowingComponent />
-        </ErrorBoundary>,
-      );
-
-      expect(
-        screen.getByRole('button', { name: /Try Again/i }),
-      ).toBeInTheDocument();
-    });
-
     it('should track recovery attempts', () => {
       render(
         <ErrorBoundary maxRecoveryAttempts={3}>

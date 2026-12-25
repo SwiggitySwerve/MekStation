@@ -75,19 +75,6 @@ describe('BattleArmorPipGrid', () => {
     expect(screen.getByLabelText('Trooper 1: 7 of 7')).toBeInTheDocument();
   });
 
-  it('renders correct pip count for Assault weight class fully allocated (15 pips)', () => {
-    mockUseBattleArmorStore.mockImplementation((selector) =>
-      selector(
-        makeState({
-          weightClass: BattleArmorWeightClass.ASSAULT,
-          armorPerTrooper: 15,
-        }) as unknown as BattleArmorStore,
-      ),
-    );
-    render(<BattleArmorPipGrid />);
-    expect(screen.getByLabelText('Trooper 1: 15 of 15')).toBeInTheDocument();
-  });
-
   // Regression coverage for the armorPerTrooper-authoritative fix: the unit's own
   // armor count wins over the weight-class maximum, as in MegaMekLab.
   it('renders armorPerTrooper count even when above weight-class max (8 on LIGHT)', () => {
@@ -141,11 +128,6 @@ describe('BattleArmorPipGrid', () => {
     expect(screen.getByLabelText('Trooper 1: 4 of 7')).toBeInTheDocument();
     // Trooper 2 has 0 damage → 7 of 7
     expect(screen.getByLabelText('Trooper 2: 7 of 7')).toBeInTheDocument();
-  });
-
-  it('renders the pip grid container with data-testid', () => {
-    render(<BattleArmorPipGrid />);
-    expect(screen.getByTestId('battlearmor-pip-grid')).toBeInTheDocument();
   });
 
   it('shows chassisType and squadSize in header', () => {

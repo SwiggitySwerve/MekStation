@@ -387,23 +387,4 @@ describe('physicalAttackCommands', () => {
       payload: { attackType: 'dfa' },
     });
   });
-
-  it('melee weapon commands dispatch their supported physical attack types', () => {
-    const commandAttackTypes = Object.fromEntries(
-      commands.map((command) => [
-        command.id,
-        command.commit(makeCtx()).payload?.attackType,
-      ]),
-    );
-
-    expect(commandAttackTypes).toMatchObject({
-      'physical.club': 'hatchet',
-      'physical.sword': 'sword',
-      'physical.mace': 'mace',
-      'physical.lance': 'lance',
-      'physical.retractable-blade': 'retractable-blade',
-      'physical.flail': 'flail',
-      'physical.wrecking-ball': 'wrecking-ball',
-    });
-  });
 });

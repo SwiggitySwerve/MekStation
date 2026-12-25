@@ -157,6 +157,7 @@ describe('Edge map view controls without a battle surface', () => {
         'data-desktop-controls-layout',
         layout,
       );
+      expect(screen.getByTestId('zoom-controls')).toHaveClass(layout);
       expect(stripButtons().map((b) => b.dataset.testid)).toEqual([
         ...STRIP_ORDER,
       ]);
@@ -385,23 +386,6 @@ describe('Edge map view controls without a battle surface', () => {
       expect(onOuterKeyDown).toHaveBeenCalledTimes(1);
     },
   );
-
-  it('uses a compact top-right row when the map is too short for the strip', () => {
-    const spy = jest
-      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
-      .mockReturnValue(200);
-    try {
-      renderControls();
-      const root = screen.getByTestId('zoom-controls');
-      expect(root).toHaveAttribute('data-desktop-controls-layout', 'row');
-      expect(root).toHaveClass('row');
-      expect(stripButtons().map((b) => b.dataset.testid)).toEqual([
-        ...STRIP_ORDER,
-      ]);
-    } finally {
-      spy.mockRestore();
-    }
-  });
 
   it.each([
     [0, 'strip'],

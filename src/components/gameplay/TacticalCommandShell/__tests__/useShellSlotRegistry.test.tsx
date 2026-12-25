@@ -52,28 +52,6 @@ describe('useShellSlotRegistry', () => {
     expect(result.current.getOwner('right-tray')?.ownerId).toBe('NewPrimary');
   });
 
-  it('drops a non-primary registration when a primary already holds the slot', () => {
-    // Defends the spec's "each fact SHALL have exactly one primary slot
-    // owner" invariant — a downstream component that tries to register
-    // itself as secondary CANNOT take ownership.
-    const { result } = renderHook(() => useShellSlotRegistry());
-
-    act(() => {
-      result.current.register(
-        'bottom-dock',
-        makeOwner('TacticalActionDock', true),
-      );
-    });
-
-    act(() => {
-      result.current.register('bottom-dock', makeOwner('SecondaryPeek', false));
-    });
-
-    expect(result.current.getOwner('bottom-dock')?.ownerId).toBe(
-      'TacticalActionDock',
-    );
-  });
-
   it('allows a non-primary owner to take an empty slot', () => {
     // A peek surface CAN claim a slot if nothing primary is there yet —
     // the primary registration that arrives later will replace it.

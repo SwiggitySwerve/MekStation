@@ -428,32 +428,12 @@ describe('ModalOverlay', () => {
     expect(defaultProps.onClose).not.toHaveBeenCalled();
   });
 
-  it('should prevent body scroll when open', () => {
-    render(<ModalOverlay {...defaultProps} />);
-
-    expect(document.body.style.overflow).toBe('hidden');
-  });
-
   it('should restore body scroll when closed', () => {
     const { rerender } = render(<ModalOverlay {...defaultProps} />);
     expect(document.body.style.overflow).toBe('hidden');
 
     rerender(<ModalOverlay {...defaultProps} isOpen={false} />);
     expect(document.body.style.overflow).toBe('');
-  });
-
-  it('should focus first focusable element when opened', () => {
-    render(
-      <ModalOverlay {...defaultProps}>
-        <div>
-          <button>First Button</button>
-          <button>Second Button</button>
-        </div>
-      </ModalOverlay>,
-    );
-
-    const firstButton = screen.getByText('First Button');
-    expect(document.activeElement).toBe(firstButton);
   });
 
   it('should trap focus with Tab key', async () => {

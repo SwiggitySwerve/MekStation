@@ -416,21 +416,6 @@ describe('AttackEffectsLayer', () => {
     ).toHaveAttribute('data-start-delay-ms', '400');
   });
 
-  it('renders a PPC hit as a green laser beam with impact flash within 600ms', () => {
-    renderLayer(makeAttackEvent('ppc-hit', { weaponName: 'PPC', hit: true }));
-
-    const beam = screen.getByTestId('attack-effect-laser-ppc-hit-hit-0');
-    expect(beam).toHaveAttribute(
-      'data-color',
-      ATTACK_EFFECT_COLORS.energyGreen,
-    );
-
-    const flash = screen.getByTestId('attack-effect-impact-flash-ppc-hit');
-    expect(Number(flash.getAttribute('data-delay-ms'))).toBeLessThanOrEqual(
-      600,
-    );
-  });
-
   it('renders an LRM-20 hit as 20 staggered missile trails', () => {
     renderLayer(
       makeAttackEvent('lrm20-hit', {

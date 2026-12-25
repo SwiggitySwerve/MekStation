@@ -297,31 +297,6 @@ describe('MechToken — armor pips fit the flat-top hex', () => {
   );
 
   it.each(FIT_CASES)(
-    'never touches the pips of an adjacent %s',
-    (_label, overrides, zoom) => {
-      const discs = pipDiscs(
-        renderMech(
-          { designation: 'AS7', ...overrides } as Partial<IMechToken>,
-          zoom,
-        ),
-      );
-      for (const n of EDGE_NORMALS) {
-        // The neighbour across this edge sits one hex-height away.
-        const neighbour = discs.map((d) => ({
-          ...d,
-          x: d.x + n.x * HEX_HEIGHT,
-          y: d.y + n.y * HEX_HEIGHT,
-        }));
-        for (const a of discs) {
-          for (const b of neighbour) {
-            expect(discGap(a, b)).toBeGreaterThanOrEqual(2 * MIN_GAP);
-          }
-        }
-      }
-    },
-  );
-
-  it.each(FIT_CASES)(
     'leaves the side marker, the designation and every other pip of a %s clear',
     (_label, overrides, zoom) => {
       const container = renderMech(

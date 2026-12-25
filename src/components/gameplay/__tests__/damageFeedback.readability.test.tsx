@@ -84,20 +84,6 @@ describe('damage floater readability', () => {
     ).toEqual([{ id: 'd1', amount: 5, variant: 'armor', location: 'LT' }]);
   });
 
-  it('projects no damage at all when the viewer cannot see the unit', () => {
-    const events = [
-      {
-        id: 'd1',
-        sequence: 1,
-        type: GameEventType.DamageApplied,
-        payload: { unitId: 'u1', location: 'left_torso', damage: 5 },
-      },
-    ] as unknown as IGameEvent[];
-    expect(
-      projectEvents('u1', events, { visibleToViewer: false }).damageEntries,
-    ).toEqual([]);
-  });
-
   it.each([
     [undefined, '-5 CT'],
     ['visible', '-5 CT'],

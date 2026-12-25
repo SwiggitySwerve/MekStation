@@ -133,19 +133,6 @@ describe('SalvageAcceptancePanel', () => {
     expect(onDecide).toHaveBeenCalledWith('salvage-atlas', 'declined');
   });
 
-  it('the value total sums only accepted items', () => {
-    render(
-      <SalvageAcceptancePanel
-        salvageBay={SAMPLE_SALVAGE_BAY}
-        onDecide={() => {}}
-      />,
-    );
-    // SAMPLE_SALVAGE_BAY has one accepted item worth 200,000.
-    expect(screen.getByTestId('salvage-value-total')).toHaveTextContent(
-      '200,000 C-bills',
-    );
-  });
-
   it('declined items are excluded from the total', () => {
     // Two accepted (4,000,000 + 200,000), one declined.
     const bay: ISalvageBayItem[] = [

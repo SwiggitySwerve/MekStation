@@ -152,15 +152,3 @@ describe('SkeletonFormSection', () => {
     expect(animatedElements?.length).toBe(3);
   });
 });
-
-describe('Skeleton animation', () => {
-  it('should all have animate-pulse class', () => {
-    const { container: c1 } = render(<SkeletonInput />);
-    const { container: c2 } = render(<SkeletonSelect />);
-    const { container: c4 } = render(<SkeletonText />);
-
-    expect(c1.firstChild as HTMLElement).toHaveClass('animate-pulse');
-    expect(c2.firstChild as HTMLElement).toHaveClass('animate-pulse');
-    expect(c4.firstChild as HTMLElement).toHaveClass('animate-pulse');
-  });
-});

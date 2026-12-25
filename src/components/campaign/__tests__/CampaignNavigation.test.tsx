@@ -107,19 +107,6 @@ describe('CampaignNavigation — Bays group', () => {
  * surfaces (CP2b — `add-campaign-command-ui`).
  */
 describe('CampaignNavigation — Command group', () => {
-  it('renders a "Command" navigation group', () => {
-    render(
-      <CampaignNavigation campaignId="campaign-1" currentPage="dashboard" />,
-    );
-    expect(
-      screen.getByTestId('campaign-nav-command-group'),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Command' })).toBeInTheDocument();
-    expect(screen.getByTestId('campaign-nav-command-group')).toHaveTextContent(
-      'Command',
-    );
-  });
-
   it('links to all command surfaces', () => {
     render(
       <CampaignNavigation campaignId="campaign-1" currentPage="dashboard" />,

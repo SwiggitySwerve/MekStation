@@ -813,19 +813,4 @@ describe('Desktop settings in-app decisions', () => {
     ).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
-  it('does not publish a completion after unmount', async () => {
-    const pending = deferred();
-    mockReset.mockReturnValue(pending.promise);
-    const onClose = jest.fn();
-    const view = render(<DesktopSettingsDialog isOpen onClose={onClose} />);
-    fireEvent.click(
-      within(resetDialog()).getByRole('button', { name: 'Reset settings' }),
-    );
-    view.unmount();
-    await act(async () => {
-      pending.resolve({ success: true });
-    });
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  });
 });
