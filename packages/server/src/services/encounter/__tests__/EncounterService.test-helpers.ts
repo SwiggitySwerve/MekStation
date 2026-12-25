@@ -159,7 +159,7 @@ function createMockEncounter(
 }
 
 function forceReferenceFromId(
-  forceId: string | undefined,
+  forceId: string | null | undefined,
 ): NonNullable<IEncounter['playerForce']> | undefined {
   if (!forceId) return undefined;
 
@@ -193,7 +193,9 @@ function resolveOpForConfig(
   encounter: IEncounter,
   input: IUpdateEncounterInput,
 ): IEncounter['opForConfig'] {
-  return 'opForConfig' in input ? input.opForConfig : encounter.opForConfig;
+  return 'opForConfig' in input
+    ? (input.opForConfig ?? undefined)
+    : encounter.opForConfig;
 }
 
 function encounterStatusFor(updated: IEncounter): EncounterStatus {

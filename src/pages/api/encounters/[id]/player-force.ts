@@ -10,6 +10,5 @@ import { encounterForceRoute } from '@/api-routes/encounterForceRoute';
 export default encounterForceRoute({
   side: 'player',
   set: (service, id, forceId) => service.setPlayerForce(id, forceId),
-  clear: (service, id) =>
-    service.updateEncounter(id, { playerForceId: undefined }),
+  clear: (service, id) => service.updateEncounter(id, { playerForceId: null }),
 });

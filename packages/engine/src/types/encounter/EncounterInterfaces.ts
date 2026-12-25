@@ -302,12 +302,12 @@ export interface IUpdateEncounterInput {
   readonly name?: string;
   /** Updated description */
   readonly description?: string;
-  /** Updated player force */
-  readonly playerForceId?: string;
-  /** Updated opponent force (explicit) */
-  readonly opponentForceId?: string;
-  /** Updated OpFor config */
-  readonly opForConfig?: IOpForConfig;
+  /** Updated player force; null takes it away */
+  readonly playerForceId?: string | null;
+  /** Updated opponent force (explicit); null takes it away */
+  readonly opponentForceId?: string | null;
+  /** Updated OpFor config; null takes it away */
+  readonly opForConfig?: IOpForConfig | null;
   /** Updated map config */
   readonly mapConfig?: Partial<IMapConfiguration>;
   /** Updated victory conditions */
