@@ -516,6 +516,7 @@ export function GameplayMapPanel({
           key={session.id}
           contacts={session.currentState.fogView.contacts}
           tokens={mapTokens}
+          locatedUnitIds={controls.locatedUnitIds}
           onShow={controls.centerOnUnit}
         />
       )}

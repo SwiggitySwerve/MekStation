@@ -20,10 +20,18 @@ const token = (id: string, name: string) =>
   makeToken({ unitId: id, name, side: GameSide.Opponent });
 const TOKENS = [token('red-1', 'Warhammer WHM-6R'), token('red-2', 'Contact')];
 
-function show(contacts: Readonly<Record<string, IFogContact>> = {}) {
+function show(
+  contacts: Readonly<Record<string, IFogContact>> = {},
+  locatedUnitIds: ReadonlySet<string> = new Set(['red-1', 'red-2']),
+) {
   const onShow = jest.fn();
   const notice = (now: Readonly<Record<string, IFogContact>>) => (
-    <RevealNotice contacts={now} tokens={TOKENS} onShow={onShow} />
+    <RevealNotice
+      contacts={now}
+      tokens={TOKENS}
+      locatedUnitIds={locatedUnitIds}
+      onShow={onShow}
+    />
   );
   const { rerender } = render(notice(contacts));
   return { onShow, tell: (now: typeof contacts) => rerender(notice(now)) };
@@ -49,6 +57,15 @@ describe('the notice that the game master showed a unit', () => {
     tell({ 'red-1': told(1, { detail: 'contact' }) });
     expect(notice()).toHaveTextContent('The game master shows you a unit');
     expect(notice()).not.toHaveTextContent('Warhammer');
+  });
+
+  it('offers no way to a unit the map cannot show, as in the 3D view', () => {
+    const { tell } = show({}, new Set());
+    tell({ 'red-1': told(1) });
+    expect(notice()).toHaveTextContent('Warhammer');
+    expect(screen.queryByRole('button', { name: 'Show on Map' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(notice()).not.toBeInTheDocument();
   });
 
   it('is not news what the battle opened with', () => {

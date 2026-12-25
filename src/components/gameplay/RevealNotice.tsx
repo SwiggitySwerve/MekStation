@@ -33,10 +33,13 @@ const newsIn = (contacts: IFogViewState['contacts']): readonly INews[] =>
 export function RevealNotice({
   contacts,
   tokens,
+  locatedUnitIds,
   onShow,
 }: {
   readonly contacts: IFogViewState['contacts'];
   readonly tokens: readonly IUnitToken[];
+  /** The units the map can move to; none in the 3D view. */
+  readonly locatedUnitIds: ReadonlySet<string>;
   /** Moves the map to the unit. */
   readonly onShow: (unitId: string) => void;
 }): React.ReactElement | null {
@@ -67,14 +70,16 @@ export function RevealNotice({
         {open.length > 1 && ` (1 of ${open.length})`}
       </span>
       <span className="ml-auto flex items-center gap-1">
-        <Button
-          onClick={() => {
-            onShow(unitId);
-            answer();
-          }}
-        >
-          Show on Map
-        </Button>
+        {locatedUnitIds.has(unitId) && (
+          <Button
+            onClick={() => {
+              onShow(unitId);
+              answer();
+            }}
+          >
+            Show on Map
+          </Button>
+        )}
         <IconButton icon="close" label="Close" onClick={answer} />
       </span>
     </div>
