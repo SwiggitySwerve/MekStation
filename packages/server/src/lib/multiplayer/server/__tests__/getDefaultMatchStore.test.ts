@@ -9,9 +9,9 @@ import { DurableMatchStore } from '../DurableMatchStore';
 import {
   _resetDefaultMatchStore,
   getDefaultMatchStore,
-  shouldUseDurableStore,
 } from '../getDefaultMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
+import { shouldUseDurableStore } from '../matchDatabaseFile';
 
 type IsolatedDefaultMatchStoreModule = Pick<
   typeof import('../getDefaultMatchStore'),

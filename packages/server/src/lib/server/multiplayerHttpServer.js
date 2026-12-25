@@ -280,13 +280,16 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
 }
 
 /**
- * Recover the multiplayer runtime, then listen. Resolves with the server once
- * listening has been requested.
+ * Recover the multiplayer runtime if there is anything to recover, then listen.
+ * Resolves with the server once listening has been requested.
  *
  *   - `loadSameHostGuard` returns sameHostGuard.ts. A server that cannot load
  *     the rule cannot enforce its boundary, so a failure stops the boot.
  *   - `loadServerRuntime` returns customServerRuntime.ts. A failure is logged
  *     and leaves HTTP up; the socket then answers `runtime-unavailable`.
+ *   - `loadSoloStart` returns soloStart.ts. With it the server runtime is loaded
+ *     at start only when a shared game waits for it, and otherwise by the first
+ *     player whose credential is good, or when the host opens the home door.
  *   - `guardEveryRequest` applies the same-host rule to every HTTP request,
  *     for a server with no pages. Otherwise only API requests are judged.
  *   - `handleRequest(req, res, parsedUrl)` answers every other HTTP request.
@@ -299,6 +302,7 @@ async function startMultiplayerHttpServer({
   packaged,
   loadSameHostGuard,
   loadServerRuntime,
+  loadSoloStart,
   guardEveryRequest = false,
   handleRequest,
   handleUpgrade = () => false,
@@ -314,8 +318,39 @@ async function startMultiplayerHttpServer({
 
   let multiplayerRuntime = null;
   function loadMultiplayerRuntime() {
-    multiplayerRuntime ??= prepareMultiplayerRuntime(loadServerRuntime());
+    if (!multiplayerRuntime) {
+      multiplayerRuntime = prepareMultiplayerRuntime(loadServerRuntime());
+      // Closed until the host opens it. Its guests reach the same handler and
+      // the same socket checks as this listener, after the door's own.
+      multiplayerRuntime.attachHomeDoor?.({
+        port: HOME_DOOR_PORT,
+        handleRequest: (req, res) =>
+          handleRequest(req, res, parseRequestUrl(req.url)),
+        acceptSocket: (req, socket, head, matchId, token) => {
+          configureMpUpgradeSocket(socket);
+          const url = parseRequestUrl(req.url);
+          attachVerifiedMpUpgrade(req, socket, head, url, matchId, token);
+        },
+      });
+    }
     return multiplayerRuntime;
+  }
+
+  // Set once recovery has run, which is before any socket is served.
+  let readyRuntime = null;
+  let runtimeLoad = null;
+  /**
+   * Load the runtime and recover its matches, once: callers at the same time
+   * share one load. A failure is logged, and the next caller tries again.
+   */
+  function loadRecoveredRuntime() {
+    runtimeLoad ??= recoverRuntime().catch((err) => {
+      runtimeLoad = null;
+      // eslint-disable-next-line no-console
+      console.error('[mp-boot] runtime load failed', err);
+      throw err;
+    });
+    return runtimeLoad;
   }
 
   /** Judge one request at the entry. Returns the refusal reason, or null. */
@@ -334,9 +369,11 @@ async function startMultiplayerHttpServer({
     return verdict.reason;
   }
 
-  // The boot sweep's queued checkpoint writes, run once we listen.
+  // The boot sweep's queued checkpoint writes, run once we listen. A sweep
+  // after that has no one waiting for the listener and writes as it goes.
+  let listening = false;
   let writeDeferredCheckpoints = null;
-  try {
+  async function recoverRuntime() {
     const runtime = loadMultiplayerRuntime();
     // Clear any fault sentinel left behind by an ABORTED earlier run
     // before anything can trip over it (finding #72). Sentinels are
@@ -352,13 +389,31 @@ async function startMultiplayerHttpServer({
     // Checkpoint writes wait for the listener (see listen below): they
     // are a cache, and recovery is what reconnecting players wait on.
     const boot = await runtime.bootstrapMultiplayerServer({
-      deferCheckpointWrites: true,
+      deferCheckpointWrites: !listening,
     });
     writeDeferredCheckpoints = boot?.writeDeferredCheckpoints ?? null;
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error('[mp-boot] runtime load failed', err);
+    readyRuntime = runtime;
   }
+
+  /** Start without the runtime when it has nothing to do yet. */
+  async function startWithoutRuntime() {
+    if (!loadSoloStart) return false;
+    try {
+      const soloStart = loadSoloStart();
+      if (!(await soloStart.startWithoutMatchServer())) return false;
+      soloStart.attachLateHomeDoor(loadRecoveredRuntime);
+      // eslint-disable-next-line no-console
+      console.log('[mp-boot] no shared game waits; match server on demand');
+      return true;
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[mp-boot] solo start failed', err);
+      return false;
+    }
+  }
+  // A failure is logged and leaves HTTP up.
+  if (!(await startWithoutRuntime()))
+    await loadRecoveredRuntime().catch(() => {});
 
   const server = createServer(async (req, res) => {
     try {
@@ -471,7 +526,8 @@ async function startMultiplayerHttpServer({
       });
     }
     try {
-      const runtime = loadMultiplayerRuntime();
+      const runtime = readyRuntime;
+      if (!runtime) throw new Error('the multiplayer runtime did not load');
       const bindPromise = isCampaignSync
         ? runtime.bindCampaignSyncConnection({
             socket: ws,
@@ -592,23 +648,25 @@ async function startMultiplayerHttpServer({
     if (debugSeed !== undefined) {
       req._mpDiceSeed = debugSeed;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit('connection', ws, req);
-    });
+    // Only now, behind a good credential, may a request load the runtime. The
+    // handshake waits for it, so no frame arrives before a handler is bound.
+    const dropSocket = () => socket.destroy();
+    socket.on('error', dropSocket);
+    loadRecoveredRuntime()
+      // The connection handler tells the player.
+      .catch(() => {})
+      .then(() => {
+        socket.off('error', dropSocket);
+        wss.handleUpgrade(req, socket, head, (ws) => {
+          wss.emit('connection', ws, req);
+        });
+      })
+      .catch((err) => {
+        // eslint-disable-next-line no-console
+        console.error('Upgrade error', err);
+        socket.destroy();
+      });
   }
-
-  // Closed until the host opens it. Its guests reach the same handler and the
-  // same socket checks as this listener, after the door's own.
-  multiplayerRuntime?.attachHomeDoor?.({
-    port: HOME_DOOR_PORT,
-    handleRequest: (req, res) =>
-      handleRequest(req, res, parseRequestUrl(req.url)),
-    acceptSocket: (req, socket, head, matchId, token) => {
-      configureMpUpgradeSocket(socket);
-      const url = parseRequestUrl(req.url);
-      attachVerifiedMpUpgrade(req, socket, head, url, matchId, token);
-    },
-  });
 
   server.on('upgrade', async (req, socket, head) => {
     try {
@@ -659,6 +717,7 @@ async function startMultiplayerHttpServer({
     }
   });
   server.listen({ port, host: hostname }, () => {
+    listening = true;
     if (packaged) {
       const addr = server.address();
       // prettier-ignore

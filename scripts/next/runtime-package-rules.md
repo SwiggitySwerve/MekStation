@@ -2,7 +2,7 @@
 
 The hydration script owns additions to Next's standalone image. Next owns its
 framework deployment. The custom `server.js` also loads the repository's
-TypeScript server modules. In a standalone image it loads them from two
+TypeScript server modules. In a standalone image it loads them from
 CommonJS bundles that hydration writes to `server-runtime/`; the entries and
 file names come from `packages/server/src/lib/server/serverRuntimeBundles.js`. Under
 `npm run dev` it loads the same sources through `tsx` instead. An image does not

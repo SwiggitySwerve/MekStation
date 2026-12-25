@@ -128,6 +128,13 @@ function writeStandaloneLayout(imageDir: string): void {
       'exports.getSQLiteService = () => ({ initialize() {} });',
     ].join('\n'),
   );
+  fs.writeFileSync(
+    path.join(bundles, 'solo-start.cjs'),
+    [
+      "exports.startWithoutMatchServer = async () => process.env.SHARED_GAME_WAITS !== '1';",
+      'exports.attachLateHomeDoor = () => {};',
+    ].join('\n'),
+  );
   // Next is not under test: a stub that prepares at once and answers 200.
   fs.writeFileSync(
     path.join(imageDir, 'preload.cjs'),
@@ -148,6 +155,7 @@ function writeStandaloneLayout(imageDir: string): void {
 // `exitCode` is null when the server was still running and had to be stopped.
 async function bootStandalone(
   imageDir: string,
+  extraEnv: Record<string, string> = {},
 ): Promise<{ output: string; exitCode: number | null }> {
   // A standalone server exits unless it binds exactly the configured port.
   const port = await new Promise<number>((resolve, reject) => {
@@ -165,6 +173,7 @@ async function bootStandalone(
     HOSTNAME: '127.0.0.1',
     PORT: String(port),
     NODE_PATH: path.join(repoRoot, 'node_modules'),
+    ...extraEnv,
   };
   delete env.MEKSTATION_FAULT_CONTROLS;
   delete env.npm_lifecycle_event;
@@ -208,7 +217,9 @@ function makeStandaloneLayout(): string {
 
 describe('prebuilt standalone server runtime', () => {
   it('boots a standalone server.js from the prebuilt bundles without tsx', async () => {
-    const { output, exitCode } = await bootStandalone(makeStandaloneLayout());
+    const { output, exitCode } = await bootStandalone(makeStandaloneLayout(), {
+      SHARED_GAME_WAITS: '1',
+    });
 
     expect(exitCode).toBeNull();
     expect(output).toContain('Ready on');
@@ -221,7 +232,17 @@ describe('prebuilt standalone server runtime', () => {
     expect(output).not.toContain('prebuilt server runtime missing');
   }, 60_000);
 
-  it.each(['multiplayer-runtime.cjs', 'same-host-guard.cjs'])(
+  it('boots without the multiplayer runtime when no shared game waits', async () => {
+    const { output, exitCode } = await bootStandalone(makeStandaloneLayout());
+
+    expect(exitCode).toBeNull();
+    expect(output).toContain('Ready on');
+    expect(output).not.toContain('PREBUILT_RUNTIME_BOOTSTRAPPED');
+    expect(output).not.toContain('failed');
+  }, 60_000);
+
+  // The runtime too, although a solo start does not load it.
+  it.each(['multiplayer-runtime.cjs', 'solo-start.cjs', 'same-host-guard.cjs'])(
     'stops a standalone image without its %s',
     async (bundle) => {
       const imageDir = makeStandaloneLayout();
@@ -254,6 +275,7 @@ describe('prebuilt standalone server runtime', () => {
     expect(undiscovered).toEqual([]);
     expect(written.map((file) => path.relative(imageDir, file))).toEqual([
       path.join('server-runtime', 'same-host-guard.cjs'),
+      path.join('server-runtime', 'solo-start.cjs'),
       path.join('server-runtime', 'multiplayer-runtime.cjs'),
     ]);
     expect(exportTypes(written[0])).toMatchObject({
@@ -261,6 +283,14 @@ describe('prebuilt standalone server runtime', () => {
       evaluateEntryRequest: 'function',
     });
     expect(exportTypes(written[1])).toEqual({
+      attachLateHomeDoor: 'function',
+      startWithoutMatchServer: 'function',
+    });
+    // What it is there to leave out: the match store brings the engine along.
+    const soloStart = fs.readFileSync(written[1], 'utf8');
+    expect(soloStart).toContain('matchServerWork.ts');
+    expect(soloStart).not.toMatch(/DurableMatchStore\.ts|ServerMatchHost\.ts/);
+    expect(exportTypes(written[2])).toEqual({
       attachHomeDoor: 'function',
       bindCampaignSyncConnection: 'function',
       bindMultiplayerSocketConnection: 'function',

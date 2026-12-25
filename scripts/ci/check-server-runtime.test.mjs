@@ -60,15 +60,16 @@ function run(...args) {
   return { status: result.status, out: result.stdout + result.stderr };
 }
 
-test('the server runtime has two bundles and one source map, so each check below covers all three', () => {
+test('the server runtime has three bundles and one source map, so each check below covers all four', () => {
   assert.deepEqual(outputs.sort(), [
     'multiplayer-runtime.cjs',
     'multiplayer-runtime.cjs.map',
     'same-host-guard.cjs',
+    'solo-start.cjs',
   ]);
 });
 
-test('passes when every packed app carries both bundles matching hydration', (t) => {
+test('passes when every packed app carries every bundle matching hydration', (t) => {
   const { release, standalone, images } = fixture(t);
   const result = run('--pack', release, '--expect', standalone);
   assert.equal(result.status, 0, result.out);

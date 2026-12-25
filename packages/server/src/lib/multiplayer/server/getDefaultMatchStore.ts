@@ -25,6 +25,7 @@ import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';
 
 import { DurableMatchStore } from './DurableMatchStore';
 import { InMemoryMatchStore } from './InMemoryMatchStore';
+import { shouldUseDurableStore } from './matchDatabaseFile';
 
 const MATCH_STORE_SINGLETON_KEY = Symbol.for(
   'mekstation.multiplayer.matchStore',
@@ -36,26 +37,6 @@ type GlobalMatchStoreRegistry = typeof globalThis & {
 
 function getGlobalMatchStoreRegistry(): GlobalMatchStoreRegistry {
   return globalThis as GlobalMatchStoreRegistry;
-}
-
-/**
- * True when the running process should use the durable SQLite store.
- *
- * Resolution order:
- *   1. `MULTIPLAYER_STORE` env var — explicit override
- *      (`durable` | `memory`). Lets a deploy or a stress test force a
- *      backend regardless of `NODE_ENV`.
- *   2. `NODE_ENV === 'production'` → durable; anything else → memory.
- *
- * Test runs (`NODE_ENV === 'test'`) always get the in-memory store
- * unless `MULTIPLAYER_STORE=durable` is set explicitly — the durable
- * store's own contract suite sets it per-test via direct construction.
- */
-export function shouldUseDurableStore(): boolean {
-  const override = process.env.MULTIPLAYER_STORE?.toLowerCase();
-  if (override === 'durable') return true;
-  if (override === 'memory') return false;
-  return process.env.NODE_ENV === 'production';
 }
 
 /**
