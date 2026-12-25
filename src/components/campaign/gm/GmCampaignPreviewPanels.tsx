@@ -1,5 +1,6 @@
 import React from 'react';
 
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
@@ -9,7 +10,7 @@ import { KindSign, type LogKind, LogMoney } from '@/components/ui/LogKind';
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
 
 import { campaignLogLine } from '../campaignLogLine';
-import { CampaignLogWords } from '../CampaignLogRow';
+import { CampaignLogWords, useReadableMessage } from '../CampaignLogRow';
 import {
   findFundsEffect,
   findTimeEffect,
@@ -19,12 +20,14 @@ import {
   jumpEventLines,
   newEntryTotals,
 } from './GmCampaignInterventionControlPlane.helpers';
+import { GmUnitConditionPreview } from './GmUnitConditionPreview';
 
 /** The campaign facts the preview was computed from. */
 export interface IGmPreviewBase {
   readonly balanceCents: number;
   readonly date: string;
   readonly transactions: readonly Transaction[];
+  readonly unitMaxStates?: ICampaign['unitMaxStates'];
 }
 
 /** Players read words for the engine's domain, kind and status names. */
@@ -67,6 +70,7 @@ export function GmPreviewPanel({
    */
   readonly approvedApplied?: boolean;
 }): React.ReactElement {
+  const readable = useReadableMessage();
   const fundsEffect = findFundsEffect(preview.projectedEvents);
   const timeEffect = findTimeEffect(preview.projectedEvents);
   // A time jump's balance is the one in the campaign the preview computed.
@@ -128,7 +132,7 @@ export function GmPreviewPanel({
         className="text-text-theme-primary mt-3 text-sm"
         data-testid="gm-ledger-preview-summary"
       >
-        {words(preview.publicEffect?.summary ?? preview.reason ?? '')}
+        {words(readable(preview.publicEffect?.summary ?? preview.reason ?? ''))}
       </p>
       {preview.beforeSummary || preview.afterSummary ? (
         <div
@@ -145,7 +149,11 @@ export function GmPreviewPanel({
           </p>
           <p>
             <span className="text-text-theme-primary font-medium">Result:</span>{' '}
-            {words(preview.resultingStateSummary ?? 'No public result summary')}
+            {words(
+              readable(
+                preview.resultingStateSummary ?? 'No public result summary',
+              ),
+            )}
           </p>
         </div>
       ) : null}
@@ -159,6 +167,10 @@ export function GmPreviewPanel({
           />
         </p>
       ) : null}
+      <GmUnitConditionPreview
+        events={preview.projectedEvents}
+        maxStates={base.unitMaxStates}
+      />
       {fundsEffect ? (
         <p
           className="text-text-theme-secondary mt-2 font-mono text-sm"

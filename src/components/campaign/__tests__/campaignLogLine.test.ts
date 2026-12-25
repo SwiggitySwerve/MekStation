@@ -397,6 +397,21 @@ describe('campaignLogLine', () => {
       'byHand',
       'A unit was<byHand corrected> by the GM',
     ],
+    [
+      'Repair of Rex Rent - Armor - Left Arm cancelled by the GM.',
+      'repair',
+      '<repair>Rex Rent - Armor - Left Arm<cancelled cancelled> by the GM',
+    ],
+    [
+      'Repair of Rex Rent - Armor - Left Arm added by the GM.',
+      'repair',
+      '<repair>Rex Rent - Armor - Left Arm added by the GM',
+    ],
+    [
+      'Rex Rent corrected by the GM: set ready; Head Armor 9 to 0.',
+      'byHand',
+      'Rex Rent<byHand corrected by the GM:><passed ready>; Head Armor 9 to 0.',
+    ],
     ['GM reversal of: Sold Rent', 'undone', '<undone>Sold Rent'],
   ] as const)('%s', (message, kind, shown) => {
     const line = campaignLogLine('technical', message);

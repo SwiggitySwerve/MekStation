@@ -205,7 +205,7 @@ describe('GmCampaignInterventionControlPlane', () => {
     expect(gmLog.getByText(/Table ruling/)).toBeInTheDocument();
   });
 
-  it('previews and approves repair, salvage, and unit reload corrections', async () => {
+  it('previews and approves repair, salvage, and unit condition corrections', async () => {
     const campaign = makeCampaignWithBaseFixes();
     const onApplyCampaignUpdate = jest.fn();
 
@@ -287,7 +287,7 @@ describe('GmCampaignInterventionControlPlane', () => {
       'Table ruling',
     );
 
-    previewCorrection('unit-reload');
+    previewCorrection('unit-condition');
 
     expect(
       screen.getByTestId('gm-ledger-preview-state-summary'),
@@ -303,7 +303,7 @@ describe('GmCampaignInterventionControlPlane', () => {
       onApplyCampaignUpdate.mock.calls[2][0].unitCombatStates['unit-1'],
     ).toMatchObject({
       combatReady: true,
-      lastUpdated: fixedNow(),
+      lastUpdated: campaign.currentDate.toISOString(),
     });
     await waitFor(() =>
       expect(screen.getByTestId('gm-ledger-player-log')).toHaveTextContent(
@@ -362,7 +362,7 @@ describe('GmCampaignInterventionControlPlane', () => {
 });
 
 describe('GmCampaignInterventionControlPlane control state (K11)', () => {
-  it.each(['funds', 'repair', 'salvage', 'unit-reload'])(
+  it.each(['funds', 'repair', 'salvage', 'unit-condition'])(
     'blocks stale %s approval and enables approval only after regeneration',
     async (kind) => {
       const campaign = makeCampaignWithBaseFixes();
@@ -614,7 +614,7 @@ describe('GmCampaignInterventionControlPlane control state (K11)', () => {
         const playerLog = screen.getByTestId('gm-ledger-player-log');
         expect(playerRowCount()).toBe(2);
         expect(playerLog).toHaveTextContent(/Repairs .* approved/);
-        expect(playerLog).toHaveTextContent(/Unit readiness .* approved/);
+        expect(playerLog).toHaveTextContent(/Unit condition .* approved/);
         expect(playerLog).not.toHaveTextContent('Table ruling');
       };
       assertEffects();

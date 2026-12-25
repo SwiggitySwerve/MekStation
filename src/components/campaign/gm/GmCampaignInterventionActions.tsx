@@ -9,6 +9,7 @@ import { plural } from '@/utils/formatting/plural';
 
 import type {
   GmRecordFixType,
+  GmUnitCondition,
   IGmFixTarget,
 } from './GmCampaignBaseFixCommands';
 
@@ -18,6 +19,11 @@ import {
   formatDate,
   formatSignedCents,
 } from './GmCampaignInterventionControlPlane.helpers';
+import {
+  conditionOf,
+  type ConditionDraft,
+  GmUnitConditionFields,
+} from './GmUnitConditionFields';
 
 type CorrectionType = 'funds' | 'time' | GmRecordFixType;
 
@@ -38,8 +44,14 @@ export type GmCorrectionRequest =
       readonly reason: string;
     }
   | {
-      readonly type: GmRecordFixType;
-      /** The repair ticket, salvage battle or unit the GM picked. */
+      readonly type: 'unit-condition';
+      readonly target: IGmFixTarget;
+      readonly condition: GmUnitCondition;
+      readonly reason: string;
+    }
+  | {
+      readonly type: 'repair' | 'salvage';
+      /** The repair ticket or salvage battle the GM picked. */
       readonly target: IGmFixTarget;
       readonly reason: string;
     };
@@ -53,7 +65,7 @@ const CORRECTION_OPTIONS: ReadonlyArray<{
   { value: 'funds', label: 'Funds Entry Reversal' },
   { value: 'repair', label: 'Repair Completion Fix' },
   { value: 'salvage', label: 'Salvage Allocation Fix' },
-  { value: 'unit-reload', label: 'Unit Reload Reconciliation' },
+  { value: 'unit-condition', label: 'Unit Condition Fix' },
   { value: 'time', label: 'Campaign Time Advance' },
 ];
 
@@ -69,9 +81,10 @@ const FIX_EFFECTS: Readonly<
     field: 'Salvage To Close',
     effect: 'Marks this salvage as handled. Nothing is added to your stores.',
   },
-  'unit-reload': {
-    field: 'Unit To Update',
-    effect: 'Marks the unit ready for battle. Its damage stays.',
+  'unit-condition': {
+    field: 'Unit To Correct',
+    effect:
+      'Structure at 0 destroys the location with its armor and equipment. Destroyed equipment and critical hits cannot be set here.',
   },
 };
 
@@ -142,6 +155,7 @@ export function GmCampaignInterventionActions({
   const [destinationId, setDestinationId] = useState('');
   const destination = systems.find(({ id }) => id === destinationId);
   const tripDays = destination && tripDaysTo(destination.id);
+  const [draft, setDraft] = useState<ConditionDraft>({});
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const reasonId = useId();
@@ -200,6 +214,14 @@ export function GmCampaignInterventionActions({
         type: 'time',
         days,
         destinationSystemId: destination?.id,
+        reason: why,
+      });
+    } else if (correctionType === 'unit-condition') {
+      if (!target?.condition) return;
+      onPreview({
+        type: correctionType,
+        target,
+        condition: conditionOf(draft, target.condition),
         reason: why,
       });
     } else if (target) {
@@ -280,13 +302,25 @@ export function GmCampaignInterventionActions({
                 label: note ? `${label} (${note})` : label,
               }))}
               value={target.id}
-              onChange={(event) => edit(() => setTargetId(event.target.value))}
+              onChange={(event) =>
+                edit(() => {
+                  setTargetId(event.target.value);
+                  setDraft({});
+                })
+              }
               data-testid="gm-ledger-target"
             />
           </div>
           <p className="text-text-theme-secondary w-full text-sm">
             {FIX_EFFECTS[fixType].effect}
           </p>
+          {target.condition ? (
+            <GmUnitConditionFields
+              condition={target.condition}
+              draft={draft}
+              onChange={(next) => edit(() => setDraft(next))}
+            />
+          ) : null}
         </>
       ) : null}
       {correctionType === 'time' ? (

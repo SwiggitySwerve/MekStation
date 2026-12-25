@@ -57,6 +57,16 @@ Part ids do not name the unit. A part bought at one unit's price fits any repair
 - A record that cannot fight and has no `wreckRecovered` is written off, which keeps every unit destroyed in an older save lost, paid or not.
 - A wreck the player keeps instead of the employer's money counts as recovered (`keepBattleLossWreck`), also from a lost field.
 
+## Conditions the game master sets
+
+The Unit Condition Fix of the GM Ledger ([rules](unitConditionCorrection.ts)) sets armor, structure, ammunition and readiness between battles. It is a table ruling of our own; MekHQ has no such form.
+
+- Values are whole numbers from 0 to the design's. Without known limits only readiness can be set. A unit in a battle that is not applied yet is refused.
+- Structure at 0 destroys the location as a battle does: the armor of both sides goes, a side torso takes its arm, and the next battle starts without its equipment. Structure above 0 brings the location back. Destroyed equipment and critical hits stay as they are.
+- A unit whose frame is lost cannot fight and has no open repairs. Another correction can bring it back, with "Set Ready For Battle".
+- An open repair of a changed place takes over what is missing now and keeps the hours worked; further ones for that place are cancelled, and a place without one gets a manual one. Repairs hold no money and no parts before they are finished, so nothing is paid back or paid twice.
+- The ledger stores the unit's new condition and the changed tickets, the kinds older versions already read.
+
 ## Lifecycle and pruning
 
 Active work is queued, in-progress or parts-needed. Completed and cancelled tickets are terminal. Terminal work is excluded from active bay rows, counts, totals and warnings immediately.

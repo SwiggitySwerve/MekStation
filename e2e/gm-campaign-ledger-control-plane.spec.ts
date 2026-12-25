@@ -27,6 +27,9 @@ async function generateCorrection(
   if (correctionType === 'time') {
     await page.getByTestId('gm-ledger-days').fill('2');
   }
+  if (correctionType === 'unit-condition') {
+    await page.getByTestId('gm-ledger-set-ready').check();
+  }
   await page.getByTestId('gm-ledger-reason').fill('Table ruling');
   await page.getByTestId('gm-ledger-preview-btn').click();
 }
@@ -698,7 +701,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
         'funds',
         'repair',
         'salvage',
-        'unit-reload',
+        'unit-condition',
         'time',
       ]) {
         await generateCorrection(page, kind);
@@ -1044,7 +1047,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
     }
   });
 
-  test('previews and applies repair, salvage, and unit reload corrections', async ({
+  test('previews and applies repair, salvage, and unit condition corrections', async ({
     page,
   }) => {
     let campaignId = '';
@@ -1095,7 +1098,7 @@ test.describe('GM campaign ledger control plane @gm-ledger', () => {
           salvageProcessed: true,
         });
 
-      await generateCorrection(page, 'unit-reload');
+      await generateCorrection(page, 'unit-condition');
       await expect(
         page.getByTestId('gm-ledger-preview-state-summary'),
       ).toContainText('Unit not ready');

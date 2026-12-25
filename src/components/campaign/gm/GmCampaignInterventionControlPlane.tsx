@@ -176,6 +176,7 @@ export function GmCampaignInterventionControlPlane({
         balanceCents: campaign.finances.balance.centsValue,
         date: campaign.currentDate.toISOString(),
         transactions: campaign.finances.transactions,
+        unitMaxStates: campaign.unitMaxStates,
       });
       dispatch({ type: 'preview-generated', preview: next });
     } catch (error) {

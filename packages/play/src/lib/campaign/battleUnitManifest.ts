@@ -69,6 +69,18 @@ export function battleUnitManifestFor(
   return campaign.battleUnitManifests?.[outcome.matchId];
 }
 
+/** Whether the unit is in a battle set up and not yet applied to the campaign. */
+export function isUnitInBattle(
+  { battleUnitManifests = {} }: Pick<ICampaign, 'battleUnitManifests'>,
+  unitId: string | undefined,
+): boolean {
+  return Object.values(battleUnitManifests).some(({ units }) =>
+    Object.values(units).some(
+      (unit) => 'rosterUnitId' in unit && unit.rosterUnitId === unitId,
+    ),
+  );
+}
+
 /** A player delta that will be written under a roster unit. */
 export interface IPlannedUnitWrite {
   readonly delta: IUnitCombatDelta;

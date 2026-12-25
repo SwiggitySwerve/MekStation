@@ -2185,6 +2185,7 @@
   "packages/play/src/lib/campaign/repair/__tests__/repairTicketLifecycle.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/smallUnitRepairs.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/supplyPrice.test.ts",
+  "packages/play/src/lib/campaign/repair/__tests__/unitConditionCorrection.test.ts",
   "packages/play/src/lib/campaign/repair/__tests__/unitPartOrder.test.ts",
   "packages/play/src/lib/campaign/replica/__tests__/campaignReplica.boundary.test.ts",
   "packages/play/src/lib/campaign/replica/__tests__/campaignSyncUxState.test.ts",
