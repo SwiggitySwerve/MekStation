@@ -378,6 +378,37 @@ describe('PostBattleReviewPage — salvage and repairs before the day advances',
     expect(store.getState().reviewReady('match-001')).toBe(true);
   });
 
+  // The badge shows what applying leaves the contract at.
+  it.each([
+    ['a turn-limit end', 1, CombatEndReason.TurnLimit, 'Partial Success'],
+    ['a staged contract', 2, CombatEndReason.Destruction, 'In Progress'],
+  ])('shows the contract status after %s', (_, rules, endReason, label) => {
+    const store = seedBattle();
+    const contract = store.getState().campaign!.missions.get('contract-1')!;
+    store.getState().updateCampaign({
+      missions: new Map([
+        [
+          contract.id,
+          {
+            ...contract,
+            lifecycleRulesVersion: rules,
+            lifecycle: {
+              termDays: 90,
+              results: [],
+              installments: { paidThrough: 0, creditedCents: 0 },
+            },
+          },
+        ],
+      ]),
+    });
+    const queued = store.getState().pendingBattleOutcomes[0];
+    store.setState({ pendingBattleOutcomes: [{ ...queued, endReason }] });
+
+    render(<PostBattleReviewPage />);
+
+    expect(screen.getByTestId('contract-status')).toHaveTextContent(label);
+  });
+
   it('shows the recorded report instead of a preview', () => {
     const store = seedBattle();
     store.getState().updateCampaign({

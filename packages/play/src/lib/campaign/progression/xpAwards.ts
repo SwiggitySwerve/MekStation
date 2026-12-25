@@ -2,8 +2,9 @@
  * Experience for a battle, for kills and for vocational training. Experience
  * for work and for contracts is in `serviceExperience.ts`.
  *
- * Scenario and kill experience go to every roster entry; vocational training
- * needs a vault pilot.
+ * Scenario and kill experience go to any roster entry, with or without a
+ * vault pilot (`battleXP` says who gets which); vocational training needs a
+ * vault pilot.
  *
  * @module campaign/progression/xpAwards
  */
@@ -18,7 +19,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
 // =============================================================================
 
 /**
- * Awards XP for scenario participation, to every roster entry.
+ * Awards XP for scenario participation.
  *
  * @param entry - The roster entry receiving XP
  * @param pilot - The vault pilot (unused: XP goes to every roster entry)
@@ -30,7 +31,7 @@ import type { IPilot } from '@/types/pilot/PilotInterfaces';
  * // { personId: 'p1', source: 'scenario', amount: 1, description: 'Scenario participation' }
  */
 export function awardScenarioXP(
-  entry: ICampaignRosterEntry,
+  entry: Pick<ICampaignRosterEntry, 'pilotId'>,
   _pilot: IPilot | null,
   options: ICampaignOptions,
 ): IXPAwardEvent | null {
@@ -72,7 +73,7 @@ export function awardScenarioXP(
  * // null (below threshold)
  */
 export function awardKillXP(
-  entry: ICampaignRosterEntry,
+  entry: Pick<ICampaignRosterEntry, 'pilotId'>,
   _pilot: IPilot | null,
   killCount: number,
   options: ICampaignOptions,
@@ -92,6 +93,33 @@ export function awardKillXP(
     amount,
     description: `${killCount} kills`,
   };
+}
+
+// =============================================================================
+// Battle XP
+// =============================================================================
+
+/**
+ * What one applied battle adds to a player's crew member; the post-battle
+ * apply step and its review panel both read this. As MekHQ: the dead get no
+ * scenario XP (`PersonStatus.getXP`, ResolveScenarioTracker.java:2667-2672)
+ * and still get XP for their kills (`Campaign.addKill`, Campaign.java:5252-5264).
+ * Kill XP is given only for a won battle.
+ */
+export function battleXP(
+  entry: Pick<ICampaignRosterEntry, 'pilotId'>,
+  options: ICampaignOptions,
+  battle: {
+    readonly killed: boolean;
+    readonly won: boolean;
+    readonly kills: number;
+  },
+): number {
+  const scenario = battle.killed ? null : awardScenarioXP(entry, null, options);
+  const kill = battle.won
+    ? awardKillXP(entry, null, Math.max(0, battle.kills), options)
+    : null;
+  return (scenario?.amount ?? 0) + (kill?.amount ?? 0);
 }
 
 // =============================================================================

@@ -17,6 +17,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useId, useMemo, useState } from 'react';
 
+import type { ICampaignOptions } from '@/types/campaign/Campaign';
+import type { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageReport } from '@/types/campaign/Salvage';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
@@ -63,11 +65,14 @@ export interface PostBattleReviewScreenProps {
   readonly previewNote?: string | null;
   /** Resolved contract metadata for the contract panel. */
   readonly contractName?: string | null;
+  readonly contractStatus?: MissionStatus | null;
   readonly employerName?: string | null;
   /** Pilot name lookup keyed by unit id. */
   readonly pilotNames?: Readonly<Record<string, string>>;
   /** Side this UI player controls. Defaults to Player. */
   readonly playerSide?: GameSide;
+  /** The campaign's options, which the XP preview reads. */
+  readonly campaignOptions?: ICampaignOptions;
   /** Click handler for "Apply Outcome" CTA. */
   readonly onApply?: () => void;
   /** True while the apply action is in flight. */
@@ -97,9 +102,11 @@ export function PostBattleReviewScreen({
   repairTickets = null,
   previewNote = null,
   contractName = null,
+  contractStatus = null,
   employerName = null,
   pilotNames = {},
   playerSide = GameSide.Player,
+  campaignOptions,
   onApply,
   isApplying = false,
   applyDisabled = false,
@@ -135,11 +142,12 @@ export function PostBattleReviewScreen({
             outcome={outcome}
             playerSide={playerSide}
             pilotNames={pilotNames}
+            options={campaignOptions}
           />
           <SalvagePanel report={salvageReport} />
           <ContractPanel
             outcome={outcome}
-            playerSide={playerSide}
+            contractStatus={contractStatus}
             contractName={contractName}
             employerName={employerName}
           />
@@ -477,7 +485,14 @@ export default function PostBattleReviewPage(): React.ReactElement {
             ? campaign?.missions.get(outcome.contractId)?.name
             : null
         }
+        // Once recorded the campaign has it; until then the preview does.
+        contractStatus={
+          recorded
+            ? campaign?.missions.get(outcome.contractId ?? '')?.status
+            : preview?.contractStatus
+        }
         pilotNames={rosterPilotNames(outcome)}
+        campaignOptions={campaign?.options}
         onApply={handleApply}
         isApplying={isApplying}
         applyDisabled={applied || outcomeApplied}

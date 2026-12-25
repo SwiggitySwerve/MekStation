@@ -401,6 +401,57 @@ describe('postBattleProcessor — Engine-Derived Outcome Pilot Attribution (D9)'
     expect(updated?.campaignKills).toBe(1);
   });
 
+  it('gives a pilot killed in the battle the kill XP and no scenario XP', () => {
+    const unitId = 'killed-pilot';
+    seedRosterEntry(unitId);
+    const campaign = createTestCampaign({
+      options: {
+        ...createDefaultCampaignOptions(),
+        scenarioXP: 1,
+        killsForXP: 1,
+        killXPAward: 2,
+      },
+    });
+    const outcome = createOutcome({
+      report: createTestReport('match-pilot-attribution', {
+        winner: GameSide.Player,
+        units: [
+          {
+            unitId,
+            side: GameSide.Player,
+            designation: `Pilot ${unitId}`,
+            damageDealt: 0,
+            damageReceived: 0,
+            kills: 1,
+            heatProblems: 0,
+            physicalAttacks: 0,
+            xpPending: true,
+          },
+        ],
+      }),
+      unitDeltas: [
+        createDelta(unitId, {
+          side: GameSide.Player,
+          pilotState: {
+            conscious: false,
+            wounds: 6,
+            killed: true,
+            finalStatus: PilotFinalStatus.KIA,
+          },
+        }),
+      ],
+    });
+
+    applyPostBattle(outcome, campaign, campaignDayStores);
+
+    const updated = useCampaignRosterStore
+      .getState()
+      .pilots.find((p) => p.pilotId === unitId);
+    expect(updated?.status).toBe(CampaignPilotStatus.KIA);
+    expect(updated?.xp).toBe(2);
+    expect(updated?.campaignXpEarned).toBe(2);
+  });
+
   it('resolves a null pilotRef the same as an absent one (falls back to unitId)', () => {
     seedRosterEntry('unit-B');
     const campaign = createTestCampaign();
