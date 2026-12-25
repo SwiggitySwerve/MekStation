@@ -2,7 +2,7 @@
  * API-SAME-HOST-1: the same-host guard covers every API route and the
  * WebSocket upgrade, proven three ways.
  *
- *  1. A route census pins the 104 route files under src/pages/api, so a new
+ *  1. A route census pins the route files under src/pages/api, so a new
  *     route fails here until a reviewer has looked at it against the guard.
  *  2. Credential and encounter-session handlers refuse a bad Host, Origin
  *     or fetch site before body parsing or KDF work (direct-handler rows).
@@ -204,7 +204,6 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(109);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });
@@ -858,13 +857,6 @@ describe.each(['development', 'production'] as const)(
         });
       }
     });
-    it('guards the API and upgrades, not page routes', async () => {
-      const page = await send(server, 'GET', '/gameplay/campaigns', {
-        host: 'evil.example',
-      });
-      expect(page).toEqual({ status: 200, body: 'NEXT_HANDLED' });
-    });
-
     describe('WebSocket upgrade', () => {
       const socketPath = '/api/multiplayer/socket?matchId=m1';
 

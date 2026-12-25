@@ -387,19 +387,19 @@ describe('PilotRepository', () => {
       expect(pilot?.wounds).toBe(3);
     });
 
-    it('should update updatedAt timestamp', () => {
+    it('should update updatedAt timestamp', async () => {
       const createResult = repository.create(createPilotOptions());
       const pilotBefore = repository.getById(createResult.id!);
 
       // updatedAt should be set and a valid ISO date
       expect(pilotBefore?.updatedAt).toBeDefined();
 
+      await new Promise((resolve) => setTimeout(resolve, 10));
       repository.update(createResult.id!, { name: 'Updated' });
 
       const pilotAfter = repository.getById(createResult.id!);
       expect(pilotAfter?.updatedAt).toBeDefined();
-      // updatedAt should be >= createdAt after update
-      expect(pilotAfter!.updatedAt >= pilotBefore!.createdAt).toBe(true);
+      expect(pilotAfter!.updatedAt > pilotBefore!.updatedAt).toBe(true);
     });
 
     it('should return success with no changes when no fields provided', () => {
@@ -524,14 +524,6 @@ describe('PilotRepository', () => {
       expect(pilots[0].name).toBe('Alpha Pilot');
       expect(pilots[1].name).toBe('Mike Pilot');
       expect(pilots[2].name).toBe('Zeta Pilot');
-    });
-
-    it('should return readonly array', () => {
-      repository.create(createPilotOptions());
-
-      const pilots = repository.list();
-
-      expect(Array.isArray(pilots)).toBe(true);
     });
   });
 

@@ -44,7 +44,6 @@ import {
   DELIVERED,
   EPOCH,
   type IDeliveryStorePaths,
-  LEGACY,
   MARKED,
   openDeliveryCopies,
   OUTCOME_COMMAND,
@@ -238,9 +237,6 @@ describe('verifyCopiedDelivery: valid histories', () => {
     expect(report.issues).toEqual([]);
     expect(report.clean).toBe(true);
     expect(report.counts.hosted).toMatchObject({
-      outboxPublished: expect.any(Number),
-      outboxPending: expect.any(Number),
-      outboxSuperseded: expect.any(Number),
       receiptsSuperseded: expect.any(Number),
       legacyMatches: 1,
       outcomesPending: 1,
@@ -417,7 +413,6 @@ describe('verifyCopiedDelivery: hosted publication outbox and receipts', () => {
     });
     expect(report.issues).toEqual([]);
     expect(report.counts.hosted.legacyMatches).toBe(2);
-    expect(LEGACY).toBeDefined();
   });
 });
 

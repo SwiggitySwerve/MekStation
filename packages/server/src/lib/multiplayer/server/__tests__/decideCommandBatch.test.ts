@@ -119,6 +119,7 @@ describe('decideCommandBatch', () => {
     const { session, captureRef } = makeLive();
     const before = snapshot(session);
     const captureBefore = captureRef.current;
+    const rollsBefore = captureBefore.getCaptured();
 
     decideCommandBatch(session, ADVANCE, DEPS);
 
@@ -128,9 +129,7 @@ describe('decideCommandBatch', () => {
     expect(after.eventIds).toEqual(before.eventIds);
     expect(after.sessionObject).toBe(before.sessionObject);
     expect(captureRef.current).toBe(captureBefore);
-    expect(captureRef.current.getCaptured()).toEqual(
-      captureBefore.getCaptured(),
-    );
+    expect(captureRef.current.getCaptured()).toEqual(rollsBefore);
   });
 
   it('SCRATCH FIDELITY: decide after several live commits still matches the live path', () => {

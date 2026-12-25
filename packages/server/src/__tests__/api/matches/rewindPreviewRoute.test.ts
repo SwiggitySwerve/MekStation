@@ -478,6 +478,7 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
   it('records nothing when a seated non-host or missing history is refused', async () => {
     const forbidden = await call({ bearer: guest.wire });
     expect(forbidden.status).toBe(403);
+    expect(forbidden.json).not.toHaveProperty('privateRefs');
     expect(loadGmDrafts()).toHaveLength(0);
 
     db.prepare(
@@ -485,6 +486,7 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
     ).run(MATCH_ID);
     const missing = await call({ bearer: host.wire });
     expect(missing.status).toBe(404);
+    expect(missing.json).not.toHaveProperty('privateRefs');
     expect(loadGmDrafts()).toHaveLength(0);
   });
 
@@ -516,20 +518,6 @@ describe('POST /api/matches/[id]/rewind-preview', () => {
     expect(json).not.toHaveProperty('payload');
     expect(JSON.stringify(json)).not.toContain('gm-draft');
     expect(JSON.stringify(json)).not.toContain(draft.derivedSummary);
-  });
-
-  it('gives a refused caller no handle, because it wrote no record', async () => {
-    const forbidden = await call({ bearer: guest.wire });
-    expect(forbidden.status).toBe(403);
-    expect(forbidden.json).not.toHaveProperty('privateRefs');
-
-    db.prepare(
-      `DELETE FROM event_history_effective_heads WHERE stream_id = ?`,
-    ).run(MATCH_ID);
-    const missing = await call({ bearer: host.wire });
-    expect(missing.status).toBe(404);
-    expect(missing.json).not.toHaveProperty('privateRefs');
-    expect(loadGmDrafts()).toHaveLength(0);
   });
 
   it('records two private previews for two successful calls', async () => {

@@ -260,6 +260,9 @@ describe('VaultService', () => {
       const result = await service.makePublic('unit-123', 'unit');
 
       expect(result).toBe(true);
+      expect(
+        await mockPermissionService.getGrantsForItem('item', 'unit:unit-123'),
+      ).toMatchObject([{ granteeId: 'public', level: 'read' }]);
     });
 
     it('should make folder public', async () => {
@@ -276,6 +279,11 @@ describe('VaultService', () => {
       const result = await service.makeCategoryPublic('units', 'read');
 
       expect(result).toBe(true);
+      expect(
+        await mockPermissionService.getGrantsForGrantee('public'),
+      ).toMatchObject([
+        { scopeType: 'category', scopeCategory: 'units', level: 'read' },
+      ]);
     });
 
     it('should remove public access from item', async () => {
@@ -291,6 +299,9 @@ describe('VaultService', () => {
       const result = await service.removePublicAccess('unit-123', 'unit');
 
       expect(result).toBe(true);
+      expect(await mockPermissionService.getGrantsForGrantee('public')).toEqual(
+        [],
+      );
     });
 
     it('should remove public access from folder', async () => {
@@ -307,6 +318,10 @@ describe('VaultService', () => {
       const result = await service.removeFolderPublicAccess(folder.id);
 
       expect(result).toBe(true);
+      expect(await mockPermissionService.getGrantsForGrantee('public')).toEqual(
+        [],
+      );
+      expect((await service.getFolder(folder.id))?.isShared).toBe(false);
     });
 
     it('should check if item is public', async () => {

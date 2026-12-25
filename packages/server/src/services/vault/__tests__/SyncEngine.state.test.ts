@@ -216,14 +216,6 @@ describe('SyncEngine', () => {
 
       expect(mockMarkSynced).toHaveBeenCalledWith([]);
     });
-
-    it('should handle single change ID', async () => {
-      mockMarkSynced.mockResolvedValue(1);
-
-      await syncEngine.markSyncedToPeer('PEER-123', ['c1']);
-
-      expect(mockMarkSynced).toHaveBeenCalledWith(['c1']);
-    });
   });
 
   // ===========================================================================

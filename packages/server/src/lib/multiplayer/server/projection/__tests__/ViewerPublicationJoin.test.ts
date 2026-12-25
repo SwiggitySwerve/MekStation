@@ -172,17 +172,11 @@ describe('viewer publication SessionJoin', () => {
 
     const kinds = socket.sent.map((row) => row.parsed.kind);
     expect(kinds).toEqual(['Close']);
-    expect(socket.sent[0]?.parsed.kind).toBe('Close');
     if (socket.sent[0]?.parsed.kind === 'Close') {
       // A stranger is an authorization REFUSAL, not a server fault
       // (PR 2/3 auth-vs-infra split).
       expect(socket.sent[0].parsed.code).toBe('AUTH_REJECTED');
     }
-    expect(kinds).not.toContain('ReplayStart');
-    expect(kinds).not.toContain('ReplayChunk');
-    expect(kinds).not.toContain('ReplayEnd');
-    expect(kinds).not.toContain('LobbyUpdated');
-    expect(kinds).not.toContain('Event');
   });
 
   it('a broken membership store closes join with INTERNAL_ERROR, never an auth verdict', async () => {

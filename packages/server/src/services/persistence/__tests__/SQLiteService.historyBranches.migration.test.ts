@@ -118,12 +118,9 @@ describe('event history branches SQLite migration', () => {
       db.prepare('SELECT MAX(version) AS version FROM migrations').get(),
     ).toEqual({ version: MIGRATION_HEAD });
     // This migration is no longer the head - later migrations follow it -
-    // so the pin is that it is IN the catalog at or below the head, and
-    // that the ladder actually applied it.
+    // so the pin is that it is IN the catalog and that the ladder actually
+    // applied it.
     expect(MIGRATIONS).toContain(EVENT_HISTORY_BRANCHES_MIGRATION);
-    expect(EVENT_HISTORY_BRANCHES_MIGRATION.version).toBeLessThanOrEqual(
-      MIGRATION_HEAD,
-    );
     expect(
       db
         .prepare('SELECT version FROM migrations WHERE version = ?')

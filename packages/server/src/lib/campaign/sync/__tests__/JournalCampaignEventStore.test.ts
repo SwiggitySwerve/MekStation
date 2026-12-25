@@ -699,9 +699,6 @@ describe('source-only private envelope (real SQLite reopen)', () => {
       schemaVersion: built.schemaVersion + 1,
     });
 
-    expect(() => campaignSourcePrivateOf(stored)).toThrow(
-      CampaignSourcePrivateReplayError,
-    );
     expect(refusalReasonOf(() => campaignSourcePrivateOf(stored))).toBe(
       'unsupported-schema',
     );
@@ -714,9 +711,6 @@ describe('source-only private envelope (real SQLite reopen)', () => {
       baseline: { ...built.baseline, sourceBodyDigest: 'f'.repeat(64) },
     });
 
-    expect(() => campaignSourcePrivateOf(stored)).toThrow(
-      CampaignSourcePrivateReplayError,
-    );
     expect(refusalReasonOf(() => campaignSourcePrivateOf(stored))).toBe(
       'source-identity-mismatch',
     );
@@ -754,9 +748,6 @@ describe('source-only private envelope (real SQLite reopen)', () => {
     // The compact wire projection is NOT an acceptable substitute here: it
     // does not carry these facts at all, so a silent fallback would report
     // "no contracts" for a campaign that may well have some.
-    expect(() => replayCampaignSourceContracts(rows)).toThrow(
-      CampaignSourcePrivateReplayError,
-    );
     expect(refusalReasonOf(() => replayCampaignSourceContracts(rows))).toBe(
       'no-private-payload',
     );

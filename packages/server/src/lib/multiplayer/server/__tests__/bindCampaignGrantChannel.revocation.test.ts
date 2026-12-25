@@ -105,7 +105,6 @@ describe('grant revocation stops delivery at the boundary', () => {
 
     // The owner withdraws access on an OPEN session.
     harness.grantStore.revokeGrant(player.grant.grantId, REVOKED_AT);
-    const afterRevoke = socket.sent.length;
 
     await appendCampaignEvent(
       harness,
@@ -120,9 +119,6 @@ describe('grant revocation stops delivery at the boundary', () => {
     // This event is squarely in scope for the grant - only revocation
     // withholds it - so its absence IS the assertion.
     expect(leakScan(socket.sent, [AFTER_REVOKE])).toEqual([]);
-    expect(JSON.stringify(socket.sent.slice(afterRevoke))).not.toContain(
-      AFTER_REVOKE,
-    );
   });
 
   it('control: without the revoke, that same second event does arrive', async () => {

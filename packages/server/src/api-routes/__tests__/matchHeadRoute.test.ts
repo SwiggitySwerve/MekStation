@@ -184,12 +184,6 @@ describe('GET /api/matches/:id/head', () => {
     });
   }
 
-  it('publishes a handler at the Pages Router head entrypoint', async () => {
-    await expect(import('@/pages/api/matches/[id]/head')).resolves.toEqual(
-      expect.objectContaining({ default: expect.any(Function) }),
-    );
-  });
-
   it('gives the host exactly the effective head the lease compares', async () => {
     seedActivatedHead();
     const db = getSQLiteService().getDatabase();

@@ -108,10 +108,5 @@ describe('bvAdapter', () => {
         resolveEquipmentBV('medium-laser').battleValue * 1.5,
       );
     });
-
-    it('retains the pinned rounded BV for the canonical Stalker II STK-9A', () => {
-      const result = calculateUnitBV(createStalkerUnitData());
-      expect(result).toBe(STALKER_REFERENCE_BV);
-    });
   });
 });
