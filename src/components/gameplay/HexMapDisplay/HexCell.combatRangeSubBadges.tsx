@@ -227,7 +227,7 @@ export function CombatMinimumRangeBadge({
 
   const title =
     combatInfo.minimumRangeReason ??
-    `Minimum range penalty +${combatInfo.minimumRangePenalty ?? 0}`;
+    `Minimum range penalty +${combatInfo.minimumRangePenalty}`;
   const offset = appliedCombatCoverModifier(combatInfo) > 0 ? 47 : 15;
   return (
     <g
@@ -277,7 +277,7 @@ export function CombatToHitBadge({
   if (combatInfo.toHitNumber === undefined) return null;
 
   const title =
-    combatInfo.toHitReason ?? `Target number ${combatInfo.toHitNumber ?? ''}`;
+    combatInfo.toHitReason ?? `Target number ${combatInfo.toHitNumber}`;
   return (
     <g
       data-testid={`hex-to-hit-badge-${hex.q}-${hex.r}`}

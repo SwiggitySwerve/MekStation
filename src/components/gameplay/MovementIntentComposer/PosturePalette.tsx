@@ -117,7 +117,7 @@ export function PostureButton({
         disabled={disabled}
         onClick={() => {
           if (onDrop) onDrop();
-          else if (!disabled) onAddPosture(entry.action, entry.mpCost);
+          else onAddPosture(entry.action, entry.mpCost);
         }}
         data-testid={testId}
         data-posture-action={entry.action}

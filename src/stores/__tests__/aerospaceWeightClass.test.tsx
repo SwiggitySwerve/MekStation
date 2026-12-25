@@ -42,6 +42,7 @@ function makeBlk(overrides: Partial<IBlkDocument>): IBlkDocument {
     tonnage: 50,
     safeThrust: 5,
     fuel: 400,
+    crew: 3,
     structuralIntegrity: 5,
     heatsinks: 10,
     sinkType: 0,

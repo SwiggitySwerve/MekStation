@@ -22,6 +22,7 @@ import {
 } from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
+import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   BattleArmorChassisType,
   BattleArmorWeightClass,
@@ -142,6 +143,28 @@ describe('Battle Armor build guidance', () => {
         }),
       }),
     ]);
+  });
+
+  // MegaMek 48fcb2f64 TestBattleArmor.java:366-372: no VTOL above Medium.
+  it.each([
+    [BattleArmorWeightClass.PA_L, false],
+    [BattleArmorWeightClass.MEDIUM, false],
+    [BattleArmorWeightClass.HEAVY, true],
+    [BattleArmorWeightClass.ASSAULT, true],
+  ])('judges VTOL movement for %s', (weightClass, refused) => {
+    const guidance = getBattleArmorBuildGuidance({
+      ...lightStore().getState(),
+      catalogReady: true,
+      weightClass,
+      motionType: SquadMotionType.VTOL,
+    });
+    expect(
+      guidance.some(
+        (issue) =>
+          issue.ruleId === 'VAL-BA-MOVE-TYPE' &&
+          issue.field?.selector === '#ba-motion-type',
+      ),
+    ).toBe(refused);
   });
 
   it('waits for the catalog before it judges weapon limits', () => {

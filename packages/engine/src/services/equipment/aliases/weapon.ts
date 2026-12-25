@@ -74,53 +74,52 @@ function addWeaponSlugAliases(
   isClan: boolean,
   nameToIdMap: Map<string, string>,
 ): void {
-  const prefix = isClan ? 'clan-' : '';
+  // An unprefixed slug is the Inner Sphere item, as in this project's ids
+  // (`uac-5`, `clan-uac-5`); a Clan item takes it only when no other item has.
+  const addSlug = (slug: string): void => {
+    if (isClan) nameToIdMap.set(`clan-${slug}`, id);
+    if (!isClan || !nameToIdMap.has(slug)) nameToIdMap.set(slug, id);
+  };
 
   // Ultra AC patterns: 'uac-5' should also match 'ultra-ac-5'
   const ultraMatch = id.match(/^(clan-)?uac-(\d+)$/);
   if (ultraMatch) {
     const num = ultraMatch[2];
-    nameToIdMap.set(`${prefix}ultra-ac-${num}`, id);
-    nameToIdMap.set(`ultra-ac-${num}`, id); // Also without prefix for fallback
+    addSlug(`ultra-ac-${num}`);
   }
 
   // Rotary AC patterns: 'rac-5' should also match 'rotary-ac-5'
   const rotaryMatch = id.match(/^(clan-)?rac-(\d+)$/);
   if (rotaryMatch) {
     const num = rotaryMatch[2];
-    nameToIdMap.set(`${prefix}rotary-ac-${num}`, id);
-    nameToIdMap.set(`rotary-ac-${num}`, id);
+    addSlug(`rotary-ac-${num}`);
   }
 
   // Light AC patterns: 'lac-5' should also match 'light-ac-5'
   const lightMatch = id.match(/^(clan-)?lac-(\d+)$/);
   if (lightMatch) {
     const num = lightMatch[2];
-    nameToIdMap.set(`${prefix}light-ac-${num}`, id);
-    nameToIdMap.set(`light-ac-${num}`, id);
+    addSlug(`light-ac-${num}`);
   }
 
   // LB-X AC patterns: 'lb-10x-ac' should also match 'lb-10-x-ac'
   const lbxMatch = id.match(/^(clan-)?lb-(\d+)x-ac$/);
   if (lbxMatch) {
     const num = lbxMatch[2];
-    nameToIdMap.set(`${prefix}lb-${num}-x-ac`, id);
-    nameToIdMap.set(`lb-${num}-x-ac`, id);
+    addSlug(`lb-${num}-x-ac`);
   }
 
   // ER Laser patterns: 'er-medium-laser' should match 'extended-range-medium-laser'
   const erMatch = id.match(/^(clan-)?er-(.+)-laser$/);
   if (erMatch) {
     const size = erMatch[2];
-    nameToIdMap.set(`${prefix}extended-range-${size}-laser`, id);
-    nameToIdMap.set(`extended-range-${size}-laser`, id);
+    addSlug(`extended-range-${size}-laser`);
   }
 
   // Pulse laser patterns with different naming
   const pulseMatch = id.match(/^(clan-)?(.+)-pulse-laser$/);
   if (pulseMatch) {
     const size = pulseMatch[2];
-    nameToIdMap.set(`${prefix}pulse-${size}-laser`, id);
-    nameToIdMap.set(`pulse-${size}-laser`, id);
+    addSlug(`pulse-${size}-laser`);
   }
 }

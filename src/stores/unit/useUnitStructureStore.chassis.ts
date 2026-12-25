@@ -36,7 +36,9 @@ import { fitArmorPatch } from './useUnitArmorStore';
 import {
   applyInternalStructureTypeChange,
   applyTonnageChange,
+  enhancementTechBase,
   fitHeatSinks,
+  refitJump,
 } from './useUnitStructureStore.helpers';
 
 export interface ChassisActions {
@@ -82,9 +84,13 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
           gyroType: state.gyroType,
           cockpitType: state.cockpitType,
           enhancement: state.enhancement,
-          techBase: state.techBase,
-          jumpMP: state.jumpMP,
-          jumpJetType: state.jumpJetType,
+          techBase: enhancementTechBase(state),
+        });
+        const jump = refitJump(state, {
+          equipment,
+          tonnage,
+          engineRating,
+          cockpitType: state.cockpitType,
         });
 
         const frankenStructure =
@@ -111,9 +117,11 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
                 ? GyroType.STANDARD
                 : state.gyroType,
           engineRating,
+          jumpMP: jump.jumpMP,
+          jumpJetType: jump.jumpJetType,
           // The new engine may hold more or fewer heat sinks.
           equipment: fitHeatSinks(
-            equipment,
+            jump.equipment,
             engineRating,
             state.engineType,
             state.heatSinkType,

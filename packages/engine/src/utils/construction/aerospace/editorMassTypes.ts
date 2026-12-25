@@ -2,13 +2,7 @@
  * Shared types for the live-editor aerospace construction mass adapter.
  */
 
-import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import type { EngineType } from '@/types/construction/EngineType';
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
-import type {
-  AerospaceEngineType,
-  ISmallCraftCrew,
-} from '@/types/unit/AerospaceInterfaces';
 import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 export type AerospaceEditorVerifier =
@@ -80,43 +74,10 @@ export type AerospaceEditorMassState = Pick<
 > &
   Partial<Pick<AerospaceState, 'armorTonnage'>>;
 
-/**
- * Optional source-only fallback facts for callers passing sparse states that
- * omit fields already modeled on `AerospaceState`. Typed live fields on
- * `AerospaceState` always win when present; fallback values are invalidated
- * immediately once matching editable fields diverge from baseline.
- */
-export interface AerospaceEditorSourceOnlyFacts {
-  readonly armorTypeCode?: number;
-  readonly armorTechLevel?: number;
-  readonly baselineArmorType?: ArmorTypeEnum;
-  readonly armorTechRating?: number;
-  readonly baseChassisFireConWeight?: number;
-  readonly transporters?: readonly string[];
-  readonly baselineCrew?: Pick<
-    ISmallCraftCrew,
-    'crew' | 'passengers' | 'marines'
-  > | null;
-  readonly baselineBayCount?: number;
-  readonly lifeBoat?: number;
-  readonly escapePod?: number;
-  readonly originalBuildYear?: number;
-  readonly designType?: 0 | 1;
-  readonly vstol?: boolean;
-  readonly quirks?: readonly string[];
-  readonly clanEngine?: boolean;
-  readonly baselineEngineType?: EngineType;
-  readonly baselineAerospaceEngineType?: AerospaceEngineType;
-}
-
 export interface ProjectedAerospaceEditorDocument {
   readonly verifier: AerospaceEditorVerifier;
   readonly document?: IBlkDocument;
   readonly gaps: readonly AerospaceEditorMassGap[];
-}
-
-export interface AerospaceEditorMassOptions {
-  readonly sourceOnly?: AerospaceEditorSourceOnlyFacts;
 }
 
 export interface AerospaceEditorMassAvailable {

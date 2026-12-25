@@ -8,6 +8,11 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignFact } from '@/components/campaign/CampaignRow';
+import {
+  pilotStatusDisplayLabel,
+  repairStatusDisplayLabel,
+  repairWorkLabel,
+} from '@/components/campaign/campaignStatusLabels';
 import { readinessStatusVariant } from '@/components/campaign/missionLaunchReadinessPanel';
 import { readinessVariant } from '@/components/campaign/RosterStateCards';
 import { Badge } from '@/components/ui/Badge';
@@ -17,11 +22,8 @@ import { MAX_WOUNDS } from '@/constants/PilotConstants';
 import {
   ELIGIBILITY_LABEL,
   isBelowLimit,
-  pilotStatusLabel,
   plural,
   repairHours,
-  repairKindLabel,
-  repairStatusLabel,
   repairTarget,
   unmatchedParts,
   variantSuffix,
@@ -39,7 +41,7 @@ export function PilotFacts({
 }): ReactElement {
   return (
     <span className="text-text-theme-secondary flex flex-wrap gap-x-3 gap-y-1 text-xs">
-      <span>{pilotStatusLabel(pilot)}</span>
+      <span>{pilotStatusDisplayLabel(pilot.status)}</span>
       <CampaignFact icon="wound" word="Wounds">
         {`${pilot.wounds} of ${MAX_WOUNDS}`}
       </CampaignFact>
@@ -202,7 +204,7 @@ export function RepairItems({
             className="bg-surface-raised/40 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-2 py-1 text-xs"
           >
             <span className="text-text-theme-primary font-medium">
-              {repairKindLabel(ticket)}
+              {repairWorkLabel(ticket)}
             </span>
             {showUnit ? (
               <span className="text-text-theme-secondary">{`Unit ${ticket.unitId}`}</span>
@@ -211,7 +213,7 @@ export function RepairItems({
               <span className="text-text-theme-secondary">{target}</span>
             ) : null}
             <span className="text-text-theme-primary">
-              {repairStatusLabel(ticket)}
+              {repairStatusDisplayLabel(ticket.status)}
             </span>
             <span className="text-text-theme-secondary tabular-nums">
               {repairHours(ticket)}

@@ -185,6 +185,31 @@ describe('Atlas-vs-Atlas mirror — multi-weapon AttackDeclared (P1, task 1.5)',
     expect(['player', 'opponent', 'draw', null]).toContain(result.winner);
   });
 
+  it('reports an alpha strike only for all of the weapons a unit has', async () => {
+    const hydration = await buildAtlasMirrorHydration();
+    const alphaStrikes = [1, 2, 3].flatMap((seed) =>
+      new SimulationRunner(
+        seed,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        hydration,
+      )
+        .run({
+          seed,
+          turnLimit: 10,
+          unitCount: { player: 1, opponent: 1 },
+          mapRadius: 4,
+        })
+        .keyMoments.filter((moment) => moment.type === 'alpha-strike'),
+    );
+
+    expect(
+      alphaStrikes.filter((moment) => moment.metadata?.weaponCount !== 7),
+    ).toEqual([]);
+  });
+
   it('falls back to synthetic single-ML when no hydration is supplied (legacy preset mode)', () => {
     // Negative test: SimulationRunner constructed without a hydration
     // arg MUST behave identically to pre-Phase-1 — the AI sees the

@@ -70,7 +70,7 @@ export class AerospaceUnitHandler extends AbstractUnitTypeHandler<IAerospace> {
     const { errors, warnings } = createParseMessages();
 
     const basics = parseAerospaceBasics(document, 10);
-    const rawTags = document.rawTags || {};
+    const rawTags = document.rawTags;
 
     if (basics.movement.safeThrust < 1) {
       errors.push('Aerospace fighters must have at least 1 safe thrust');

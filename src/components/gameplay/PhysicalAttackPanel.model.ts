@@ -156,8 +156,8 @@ export interface IPhysicalAttackTonnages {
 /**
  * The panel's one tonnage owner. Weights come from the engine's tonnage map
  * (`InteractiveSession.getUnitTonnage`, the entries the physical command
- * resolves with), so row, forecast and commit agree. A missing entry
- * uses the stand-in.
+ * resolves with), so row, forecast and commit agree. A missing entry uses
+ * the stand-in.
  */
 export function resolvePhysicalAttackTonnages({
   interactiveSession,

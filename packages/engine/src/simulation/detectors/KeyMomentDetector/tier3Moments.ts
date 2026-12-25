@@ -55,35 +55,48 @@ export function processCriticalHitTier3(
     }
   }
 
-  // 16. Weapons kill - track destroyed weapons
-  const unit = battleState.units.find((u) => u.id === payload.unitId);
-  if (unit && unit.weaponIds.includes(component)) {
-    if (!state.destroyedWeaponsPerUnit.has(payload.unitId)) {
-      state.destroyedWeaponsPerUnit.set(payload.unitId, new Set());
-    }
-    const destroyed = state.destroyedWeaponsPerUnit.get(payload.unitId)!;
-    destroyed.add(component);
+  return moments;
+}
 
-    if (
-      destroyed.size >= unit.weaponIds.length &&
-      !state.weaponsKillDetected.has(payload.unitId)
-    ) {
-      state.weaponsKillDetected.add(payload.unitId);
-
-      moments.push(
-        createMoment(
-          'weapons-kill',
-          event,
-          `All weapons destroyed on ${targetName}`,
-          relatedUnits,
-          state,
-          { destroyedWeapons: Array.from(destroyed) },
-        ),
-      );
-    }
+// 16. Weapons kill - every weapon of a unit destroyed by critical hits
+export function processWeaponsKill(
+  event: IGameEvent,
+  battleState: BattleState,
+  state: DetectorTrackingState,
+  createMoment: MomentFactory,
+): IKeyMoment[] {
+  const payload = getPayload(event, GameEventType.CriticalHitResolved);
+  const { destroyed: isDestroyed, unitId, weaponId } = payload;
+  const unit = battleState.units.find((u) => u.id === unitId);
+  if (!isDestroyed || !weaponId || !unit?.weaponIds.includes(weaponId)) {
+    return [];
   }
 
-  return moments;
+  if (!state.destroyedWeaponsPerUnit.has(unitId)) {
+    state.destroyedWeaponsPerUnit.set(unitId, new Set());
+  }
+  const destroyed = state.destroyedWeaponsPerUnit.get(unitId)!;
+  destroyed.add(weaponId);
+
+  if (
+    destroyed.size < unit.weaponIds.length ||
+    state.weaponsKillDetected.has(unitId)
+  ) {
+    return [];
+  }
+  state.weaponsKillDetected.add(unitId);
+
+  const attackerId = event.actorId;
+  return [
+    createMoment(
+      'weapons-kill',
+      event,
+      `All weapons destroyed on ${getUnitName(battleState.units, unitId)}`,
+      attackerId && attackerId !== unitId ? [attackerId, unitId] : [unitId],
+      state,
+      { destroyedWeapons: Array.from(destroyed) },
+    ),
+  ];
 }
 
 export function processHeatEffectApplied(

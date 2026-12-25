@@ -25,8 +25,6 @@ export interface FacingPickerProps {
   selected: Facing | null;
   /** Callback fired when a facing is picked */
   onSelect: (facing: Facing) => void;
-  /** Optional className */
-  className?: string;
   /**
    * Screen heading (degrees clockwise from screen up) of each facing in the
    * current view. When given, the picker becomes a dial whose arrows point
@@ -38,13 +36,7 @@ export interface FacingPickerProps {
 interface FacingButtonProps {
   facing: Facing;
   label: string;
-  arrow:
-    | 'north'
-    | 'northwest'
-    | 'northeast'
-    | 'southwest'
-    | 'southeast'
-    | 'south';
+  arrow: keyof typeof FACING_ARROW_PATHS;
   selected: boolean;
   onClick: () => void;
 }
@@ -82,7 +74,6 @@ function FacingButton({
 export function FacingPicker({
   selected,
   onSelect,
-  className = '',
   headingFor,
 }: FacingPickerProps): React.ReactElement {
   if (headingFor) {
@@ -91,7 +82,6 @@ export function FacingPicker({
         selected={selected}
         onSelect={onSelect}
         headingFor={headingFor}
-        className={className}
       />
     );
   }
@@ -101,7 +91,7 @@ export function FacingPicker({
   // the engine — see HexGridInterfaces).
   return (
     <div
-      className={`grid w-fit grid-cols-3 gap-1 ${className}`}
+      className="grid w-fit grid-cols-3 gap-1"
       role="group"
       aria-label="Facing direction"
       data-testid="facing-picker"

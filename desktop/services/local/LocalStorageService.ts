@@ -99,7 +99,7 @@ export class LocalStorageService implements IService {
 
       // Start cleanup timer
       this.cleanupTimer = setInterval(() => {
-        this.cleanup().catch(console.error);
+        this.runCleanup().catch(console.error);
       }, this.config.cleanupInterval);
 
       this.initialized = true;
@@ -111,7 +111,7 @@ export class LocalStorageService implements IService {
   }
 
   /**
-   * Cleanup resources
+   * Stop the periodic cleanup and run it one last time
    */
   async cleanup(): Promise<void> {
     if (this.cleanupTimer) {
@@ -119,6 +119,11 @@ export class LocalStorageService implements IService {
       this.cleanupTimer = null;
     }
 
+    await this.runCleanup();
+  }
+
+  /** Drop expired cache entries and save the metadata. */
+  private async runCleanup(): Promise<void> {
     // Clear expired cache entries
     this.clearExpiredCache();
 

@@ -588,7 +588,10 @@ export class SimulationRunner {
       haltedByCriticalAnomaly,
     });
 
-    const keyMomentBattleState = buildKeyMomentBattleState(currentState);
+    const keyMomentBattleState = buildKeyMomentBattleState(
+      currentState,
+      this.weaponsByUnit,
+    );
     const anomalyBattleState = buildAnomalyBattleState(currentState);
 
     const keyMoments = this.keyMomentDetector.detect(

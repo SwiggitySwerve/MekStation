@@ -23,7 +23,6 @@ export interface SelectedCombatProjectionState {
   readonly isWeaponCombatProjectionEnabled: boolean;
   readonly operationalWeapons: readonly IWeaponStatus[];
   readonly projectedCombatWeapons: readonly IWeaponStatus[];
-  readonly selectedUnitWeapons: readonly IWeaponStatus[];
 }
 
 export function useSelectedCombatProjectionState({
@@ -61,22 +60,12 @@ export function useSelectedCombatProjectionState({
     [projectedCombatWeapons],
   );
 
-  return useMemo(
-    () => ({
-      hasConfiguredWeaponList,
-      isWeaponCombatProjectionEnabled,
-      operationalWeapons,
-      projectedCombatWeapons,
-      selectedUnitWeapons,
-    }),
-    [
-      hasConfiguredWeaponList,
-      isWeaponCombatProjectionEnabled,
-      operationalWeapons,
-      projectedCombatWeapons,
-      selectedUnitWeapons,
-    ],
-  );
+  return {
+    hasConfiguredWeaponList,
+    isWeaponCombatProjectionEnabled,
+    operationalWeapons,
+    projectedCombatWeapons,
+  };
 }
 
 export function useSelectedWeaponMaxRange({

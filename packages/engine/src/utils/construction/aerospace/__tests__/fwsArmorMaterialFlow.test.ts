@@ -34,6 +34,7 @@ import {
 } from '@/types/unit/AerospaceSerialization';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { parseBlkOrThrow } from '@/utils/construction/aerospace/__tests__/editorMass.liveFidelity.test-helpers';
 import {
   buildFwsBlk,
   importFwsOrThrow,
@@ -42,14 +43,6 @@ import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/edito
 import { computeFixedWingSupportWeight } from '@/utils/construction/aerospace/fixedWingSupportWeight';
 
 const parser = new BlkParserService();
-
-function parseBlkOrThrow(blkText: string) {
-  const parsed = parser.parse(blkText);
-  if (!parsed.success) {
-    throw new Error(`BLK parse failed: ${parsed.error.errors.join('; ')}`);
-  }
-  return parsed.data.document;
-}
 
 describe('FixedWingSupport armor material, side, protection, and BAR split flow', () => {
   describe('non-BAR uniform materials, protection rating, and absence round-trip', () => {

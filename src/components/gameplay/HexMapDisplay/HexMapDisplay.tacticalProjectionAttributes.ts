@@ -1,3 +1,4 @@
+import type { IMovementRangeHex } from '@/types/gameplay';
 import type {
   ITacticalMapHexProjection,
   ITacticalMapProjectionSourceReference,
@@ -94,5 +95,23 @@ export function tacticalProjectionDataAttributes(
       : undefined,
     'data-tactical-projection-channel': metadata.channel,
     'data-tactical-rules-surface': metadata.channel ? rulesSurface : undefined,
+  };
+}
+
+/** The data attributes every movement context row of a tooltip carries. */
+export function movementSourceAttributes(
+  movementInfo: IMovementRangeHex,
+  projection?: ITacticalMapHexProjection,
+): TacticalProjectionDataAttributes {
+  const source = movementProjectionSourceMetadata(projection?.sourceReferences);
+
+  return {
+    ...tacticalProjectionDataAttributes(source),
+    'data-movement-reachable': movementInfo.reachable ? 'true' : 'false',
+    'data-movement-type': movementInfo.movementType,
+    'data-movement-mode': movementInfo.movementMode,
+    'data-movement-mp-cost': movementInfo.mpCost,
+    'data-movement-source-refs': source.sourceRefs,
+    'data-movement-rule-refs': source.ruleRefs,
   };
 }

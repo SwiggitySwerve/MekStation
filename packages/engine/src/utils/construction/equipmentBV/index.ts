@@ -11,7 +11,6 @@ export type {
 } from './types';
 
 export {
-  getArtemisBVMultiplier,
   getWeaponLinkBVMultiplier,
   getLargeAerospaceAmmoEntry,
   resolveEquipmentBV,

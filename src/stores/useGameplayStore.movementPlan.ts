@@ -18,7 +18,7 @@ import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 import type { GetFn, SetFn } from './useGameplayStore.combatFlowTypes';
 
-import { useAnimationQueue } from './useAnimationQueue';
+import { movementAnimationIdFor, useAnimationQueue } from './useAnimationQueue';
 import { InteractivePhase } from './useGameplayStore.helpers';
 import { allowIntentInPhase } from './useGameplayStore.phaseGuard';
 
@@ -429,7 +429,7 @@ function enqueueCommittedMovementAnimation(args: {
   if (!mode || path.length <= 1) return;
 
   useAnimationQueue.getState().enqueue({
-    id: `movement-${movementEvent.id}`,
+    id: movementAnimationIdFor(movementEvent.id),
     mapId: args.session.id,
     unitId: args.unitId,
     kind: 'movement',

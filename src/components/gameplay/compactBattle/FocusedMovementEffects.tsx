@@ -73,13 +73,11 @@ export interface IFocusedMovementEffectsProps {
   readonly view: IGameplayLayoutViewProps;
   /** A visible allied unit the parent already knows about, or none. */
   readonly unitId: string | null;
-  readonly className?: string;
 }
 
 export function FocusedMovementEffects({
   view,
   unitId,
-  className,
 }: IFocusedMovementEffectsProps): React.ReactElement | null {
   const items = useGameplaySelector(
     (state) => state.movementIntent.items.length,
@@ -97,7 +95,7 @@ export function FocusedMovementEffects({
       aria-label={statement}
       data-testid="focused-movement-effects"
       data-move-mode={effects.mode}
-      className={className ? `${styles.effects} ${className}` : styles.effects}
+      className={styles.effects}
     >
       {list.map(({ effect, icon, text, label }) => (
         <span

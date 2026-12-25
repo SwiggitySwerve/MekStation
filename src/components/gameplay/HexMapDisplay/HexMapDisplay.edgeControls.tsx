@@ -18,8 +18,8 @@ import {
   LayerToggle,
 } from './HexMapDisplay.layerToggles';
 import {
+  canTurnCamera,
   formatIsometricRotationDegrees,
-  supportsCameraRotation,
 } from './HexMapDisplay.projectionControls';
 import {
   OrbitOverlayHint,
@@ -35,13 +35,10 @@ import {
   ResetViewButton,
   returnToTabletop,
 } from './HexMapDisplay.viewControls';
-import { isIsometricProjection } from './projection';
 
 const DESKTOP_SURFACE_CLASS =
   'rounded-xl border border-tactical-border bg-tactical-surface/92 text-tactical-text-secondary shadow-lg shadow-black/40 backdrop-blur-sm';
 
-/** Maps shorter than this get the compact row, clear of the movement stack. */
-const COMPACT_ROW_BELOW_PX = 560;
 /** The cluster's top and bottom edges inside the map (12px each). */
 const CLUSTER_EDGES_PX = 24;
 
@@ -51,16 +48,10 @@ export type DesktopControlsLayout = 'strip' | 'row';
  * The desktop layout for a map `height` px tall: the right-edge strip, or
  * the compact top-right row on short maps. Unmeasured (0) keeps the strip.
  */
-export function desktopControlsLayout(
-  height: number,
-  reserveOrderSpace = true,
-): DesktopControlsLayout {
-  // Hosted orders use a single row in landscape. The strip (188px) and its
-  // edge spacing need to fit, leaving the middle clear on a short phone.
-  const required = reserveOrderSpace
-    ? COMPACT_ROW_BELOW_PX
-    : 188 + CLUSTER_EDGES_PX;
-  return height > 0 && height < required ? 'row' : 'strip';
+export function desktopControlsLayout(height: number): DesktopControlsLayout {
+  // The strip (188px) and its edge spacing need to fit, leaving the middle
+  // clear on a short phone.
+  return height > 0 && height < 188 + CLUSTER_EDGES_PX ? 'row' : 'strip';
 }
 
 /** The map container's height, followed as it resizes; 0 until measured. */
@@ -143,7 +134,6 @@ export function MapLayerButtons({
 /** View opens camera options. The Layers button stows the overlay icons
  * without changing the map. The icons themselves always act independently. */
 export function EdgeMapControls({
-  reserveOrderSpace,
   rememberFocus,
   showLayers,
   setShowLayers,
@@ -155,7 +145,6 @@ export function EdgeMapControls({
   view3dToggle,
   boardOverridden,
 }: MapControlsProps & {
-  readonly reserveOrderSpace: boolean;
   readonly rememberFocus: React.FocusEventHandler<HTMLElement>;
   readonly showLayers: boolean;
   readonly setShowLayers: (show: boolean) => void;
@@ -229,13 +218,10 @@ export function EdgeMapControls({
   }
 
   const cameraOnly = edgeControls === 'camera';
-  const layout = cameraOnly
-    ? 'strip'
-    : desktopControlsLayout(mapHeight, reserveOrderSpace);
+  const layout = cameraOnly ? 'strip' : desktopControlsLayout(mapHeight);
   const views = view3dToggle ? 'Tabletop, 2D, Orbit' : 'Tabletop, 2D';
   const mode = interaction.projectionMode;
-  const showRotation =
-    isIsometricProjection(mode) || supportsCameraRotation(mode);
+  const showRotation = canTurnCamera(mode);
   const headingDegrees = showRotation
     ? formatIsometricRotationDegrees(interaction.isometricRotationStep)
     : undefined;
@@ -243,7 +229,7 @@ export function EdgeMapControls({
 
   const viewTone = viewOpen ? 'layer-active' : 'idle';
   const layersVisible = showLayers && !viewOpen;
-  const layers = availableLayerToggles(interaction, layerAvailability);
+  const layers = availableLayerToggles(layerAvailability);
   const useLeftRail = fitsLayerRail(
     interaction.viewportSize?.width,
     mapHeight,

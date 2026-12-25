@@ -34,10 +34,7 @@ import {
 import { isValidWeight } from '@/utils/physical/weightUtils';
 import { assessWeightCap } from '@/utils/validation/unitWeight';
 
-import type {
-  AerospaceEditorMassState,
-  AerospaceEditorSourceOnlyFacts,
-} from './editorMassTypes';
+import type { AerospaceEditorMassState } from './editorMassTypes';
 import type { AerospaceValidationError } from './validationRules.types';
 
 import {
@@ -226,7 +223,7 @@ function sumApplicableArcArmor(
     number | undefined,
   ][]) {
     if (points === undefined) continue;
-    if (maxArcArmorPoints(arcKey, tonnage, subType) === 0) continue;
+    if (maxArcArmorPoints(arcKey, subType) === 0) continue;
     total += points;
   }
   return total;
@@ -266,7 +263,7 @@ export function validateArcArmor(
     number,
   ][]) {
     if (points === undefined) continue;
-    const arcCap = maxArcArmorPoints(arcKey, tonnage, subType);
+    const arcCap = maxArcArmorPoints(arcKey, subType);
     if (arcCap === 0) continue; // Inapplicable arc for this sub-type.
     total += points;
     const ceiling = arcCap ?? maxTotal;
@@ -330,7 +327,6 @@ export function validateCrew(
 
 export interface FixedWingSupportEditorInput {
   readonly state: AerospaceEditorMassState;
-  readonly sourceOnly?: AerospaceEditorSourceOnlyFacts;
 }
 
 export interface FighterArmorValidationInput {
@@ -352,7 +348,7 @@ export interface AerospaceValidationInput {
    */
   readonly fighterArmor?: FighterArmorValidationInput;
   /**
-   * Optional live Fixed-Wing Support editor state (and unedited sourceOnly facts)
+   * Optional live Fixed-Wing Support editor state
    * for fuel and armor validation through the native rule owners. When omitted
    * for `isFixedWingSupport`, FWS arc totals are still checked against
    * `TestSupportVehicle.maxArmorFactor` without fabricating missing armor facts.
@@ -410,10 +406,7 @@ export function validateAerospaceUnit(
       : validateFuel(input.fuelTons ?? Number.NaN, input.subType)),
     ...(input.isFixedWingSupport
       ? (input.fixedWingSupport
-          ? validateFixedWingSupportEditorArmor(
-              input.fixedWingSupport.state,
-              input.fixedWingSupport.sourceOnly,
-            )
+          ? validateFixedWingSupportEditorArmor(input.fixedWingSupport.state)
           : validateFixedWingSupportArcArmorTotals(
               input.arcArmor,
               input.tonnage,

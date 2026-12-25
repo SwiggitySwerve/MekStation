@@ -217,7 +217,6 @@ describe('isometric token label', () => {
       const label = formatIsometricSceneTokenLabel({
         token: { ...base, fogStatus, lastKnownPosition: HEX },
         displayPosition: HEX,
-        occlusionInfo: undefined,
         foregroundBoost: false,
         combatProjectionValidTarget: false,
       });
@@ -230,7 +229,6 @@ describe('isometric token label', () => {
     const label = formatIsometricSceneTokenLabel({
       token: { ...base, fogStatus: 'visible' },
       displayPosition: base.position,
-      occlusionInfo: undefined,
       foregroundBoost: false,
       combatProjectionValidTarget: true,
     });
