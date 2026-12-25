@@ -74,6 +74,41 @@ function renderLobby(
   return { onIntent, onLeave };
 }
 
+describe('a match with hidden information', () => {
+  const hidden = {
+    mapRadius: 8,
+    goal: 'Destroy All',
+    rules: [],
+    units: {},
+    hiddenInformation: true as const,
+  };
+  const ready = duel(
+    { kind: 'ai', occupant: null, ready: true },
+    { occupant: guest, ready: true },
+  );
+
+  it('tells a host with a seat how to run the battle instead', () => {
+    renderLobby('host', duel({}), hidden);
+    expect(screen.getByText(/leave your seat/)).toBeInTheDocument();
+  });
+
+  it('tells a host without a seat that they run the battle', () => {
+    renderLobby('host', ready, hidden);
+    expect(screen.getByText(/You have no seat/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Everybody is ready. You run the battle as game master.',
+    );
+    expect(screen.getByRole('button', { name: 'Launch Match' })).toBeEnabled();
+  });
+
+  it('says nothing of it to a guest, or in an open match', () => {
+    renderLobby('guest', ready, hidden);
+    expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
+    renderLobby('host', duel({}));
+    expect(screen.queryByText(/game master/)).not.toBeInTheDocument();
+  });
+});
+
 const openMenu = (seat: string): HTMLElement => {
   fireEvent.click(screen.getByRole('button', { name: `Manage ${seat}` }));
   return screen.getByRole('menu');

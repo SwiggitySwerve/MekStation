@@ -53,6 +53,7 @@ import { assertFamilyCanBattle } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { isFreeForAll } from '@/utils/gameplay/battleSides';
 import { facingMiddle } from '@/utils/gameplay/freeForAllPlacement';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import {
   layMinefields,
@@ -299,6 +300,9 @@ export async function buildMatchHostBootstrapFromMeta(
     .map((entry) => entry.adapted);
 
   const grid = createMinimalGrid(meta.config.mapRadius);
+  const deployRow = meta.config.fogOfWar
+    ? hiddenDeployRow(meta.config.mapRadius)
+    : undefined;
   // The simulation seed above is public and the same in every match, so the
   // fields take a private one, like the dice. They are drawn once: recovery
   // reads them from the stored opening.
@@ -307,6 +311,7 @@ export async function buildMatchHostBootstrapFromMeta(
         grid,
         options.diceSeed ?? randomInt(2 ** 32),
         minefieldSettingSchema.parse(meta.config.minefields),
+        deployRow,
         freeForAll ? adapted.map((entry) => entry.adapted.position) : undefined,
       )
     : undefined;
@@ -314,6 +319,13 @@ export async function buildMatchHostBootstrapFromMeta(
   return {
     sequencedTurns: true,
     ...(minefields && { minefields }),
+    ...(meta.config.fogOfWar && {
+      hidden: {
+        fogOfWar: true,
+        deployRow,
+        ...(meta.config.fogDetail && { fogDetail: meta.config.fogDetail }),
+      },
+    }),
     mapRadius: meta.config.mapRadius,
     turnLimit: meta.config.turnLimit,
     random: new SeededRandom(DEFAULT_SERVER_RANDOM_SEED),

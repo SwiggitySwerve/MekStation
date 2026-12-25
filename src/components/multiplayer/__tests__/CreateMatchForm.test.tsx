@@ -59,6 +59,32 @@ describe('CreateMatchForm', () => {
     expect(onChange).toHaveBeenLastCalledWith({ minefields: 'few' });
   });
 
+  it('offers how much a side may learn of the enemy', () => {
+    const { onChange } = renderForm();
+    const select = screen.getByLabelText('Hidden Information');
+    expect(Array.from(select.children, (option) => option.textContent)).toEqual(
+      [
+        'Off: Both Sides See Everything',
+        'On: Everything About Units You Find',
+        'On: Rough Condition of Units You Find',
+        'On: Only the Position of Units You Find',
+      ],
+    );
+    expect(select).toHaveValue('');
+    fireEvent.change(select, { target: { value: 'identified' } });
+    expect(onChange).toHaveBeenLastCalledWith({
+      hiddenInformation: 'identified',
+    });
+  });
+
+  it('hides nothing in a free-for-all, and says so', () => {
+    renderForm({ layout: 'ffa-3', hiddenInformation: 'exact' });
+    const select = screen.getByLabelText('Hidden Information');
+    expect(select).toBeDisabled();
+    expect(select).toHaveValue('');
+    expect(screen.getByText(/Not available in a free-for-all/)).toBeVisible();
+  });
+
   it('has the same fields for every team size', () => {
     const fields = (layout: IMatchDraft['layout']) => {
       const { container, unmount } = renderForm({ layout });

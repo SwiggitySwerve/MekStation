@@ -191,6 +191,9 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   Withdraw: (session, intent) => {
     session.declareWithdrawal(intent.unitId, intent.edge);
   },
+  RevealUnit: (session, intent) => {
+    session.revealUnit(intent.unitId, intent.detail);
+  },
   Concede: (session, intent) => {
     session.concede(intent.side as GameSide);
   },

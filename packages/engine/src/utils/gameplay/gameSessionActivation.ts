@@ -135,7 +135,12 @@ export function getPhaseActivationOrder(session: IActivationSource): string[] {
 }
 
 /** Lock state identifies unfinished work; a shrinking roster cannot skip it. */
-export function getActivePhaseUnitId(session: IGameSession): string | null {
+export function getActivePhaseUnitId(
+  session: IActivationSource,
+): string | null {
+  // A fogged view lacks units, so the server's answer replaces the count.
+  const { fogView } = session.currentState;
+  if (fogView) return fogView.activeUnitId;
   const { sequencedTurns, phase, status } = session.currentState;
   if (
     sequencedTurns &&

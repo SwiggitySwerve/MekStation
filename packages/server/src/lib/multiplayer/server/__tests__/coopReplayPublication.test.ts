@@ -27,6 +27,7 @@ import { nowIso } from '@/types/multiplayer/Protocol';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { logger } from '@/utils/logger';
 
+import { getDefaultMatchStore } from '../getDefaultMatchStore';
 import { markMatchCompleted } from '../matchCompletion';
 import {
   _resetMatchHostRegistry,
@@ -67,17 +68,12 @@ async function restart(): Promise<void> {
 }
 
 /** A mission match linked to its encounter, as the encounter page makes it. */
-async function mission(fogOfWar: boolean): Promise<string>;
-async function mission(
-  fogOfWar: boolean,
-  options: { linked: false },
-): Promise<{ matchId: string; link: () => void }>;
-async function mission(fogOfWar: boolean, options?: { linked: false }) {
-  const request = missionRequest(fixture.entry);
-  const response = await post(
-    { ...request, config: { ...request.config, fogOfWar } },
-    fixture.host,
-  );
+async function mission(): Promise<string>;
+async function mission(options: {
+  linked: false;
+}): Promise<{ matchId: string; link: () => void }>;
+async function mission(options?: { linked: false }) {
+  const response = await post(missionRequest(fixture.entry), fixture.host);
   assert.equal(response.status, 201, JSON.stringify(response.body));
   const { matchId } = MissionReplySchema.parse(response.body);
   const service = getEncounterService();
@@ -132,7 +128,7 @@ async function finish(matchId: string): Promise<void> {
 const unmarked = ({ replaySource: _, ...event }: IGameEvent) => event;
 
 it('lists a finished mission once, under its campaign, with its exact state', async () => {
-  const matchId = await mission(false);
+  const matchId = await mission();
   expect(await readReplayIndex()).toEqual([]);
 
   await finish(matchId);
@@ -176,7 +172,14 @@ it('lists a finished mission once, under its campaign, with its exact state', as
 });
 
 it('saves a mission fought in fog of war once it has ended', async () => {
-  const matchId = await mission(true);
+  const matchId = await mission();
+  // New ones are refused; an older server stored them.
+  const store = getDefaultMatchStore();
+  const read = store.getMatchMeta.bind(store);
+  jest.spyOn(store, 'getMatchMeta').mockImplementation(async (id) => {
+    const meta = await read(id);
+    return { ...meta, config: { ...meta.config, fogOfWar: true } };
+  });
   expect(await readReplayIndex()).toEqual([]);
 
   await finish(matchId);
@@ -191,7 +194,7 @@ it('saves a mission fought in fog of war once it has ended', async () => {
 });
 
 it('records the Battle Value of the designs that fought', async () => {
-  const matchId = await mission(false);
+  const matchId = await mission();
 
   await finish(matchId);
 
@@ -200,7 +203,7 @@ it('records the Battle Value of the designs that fought', async () => {
 });
 
 it('writes a replay that failed once on the next start, and only once', async () => {
-  const matchId = await mission(false);
+  const matchId = await mission();
   // The library folder cannot be made while a file holds its name.
   await writeFile(path.join(library, 'simulation-reports'), 'in the way');
   jest.spyOn(logger, 'error').mockImplementation(() => {});
@@ -222,7 +225,7 @@ it('writes a replay that failed once on the next start, and only once', async ()
 });
 
 it('saves the replay when the encounter is linked after the match closed', async () => {
-  const unlinked = await mission(false, { linked: false });
+  const unlinked = await mission({ linked: false });
   jest.spyOn(logger, 'warn').mockImplementation(() => {});
   await finish(unlinked.matchId);
   expect(await readReplayIndex()).toEqual([]);

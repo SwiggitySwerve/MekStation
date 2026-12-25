@@ -22,6 +22,12 @@ import {
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 import {
+  canHideInformation,
+  HIDDEN_INFORMATION_HELP,
+  HIDDEN_INFORMATION_NEEDS_TWO_SIDES,
+  HIDDEN_INFORMATION_OPTIONS,
+} from '@/utils/gameplay/hiddenInformation';
+import {
   MINEFIELD_HELP,
   MINEFIELD_OPTIONS,
 } from '@/utils/gameplay/minefields/minefieldSetting';
@@ -66,6 +72,7 @@ export function CreateMatchForm({
   secondary,
 }: ICreateMatchFormProps): React.ReactElement {
   const { layout, mapRadius, turnLimit, optionalRules } = draft;
+  const canHide = canHideInformation(layout);
   const ruleBox = (rule: IBattleSetupRule) => (
     <Checkbox
       key={rule.id}
@@ -135,6 +142,22 @@ export function CreateMatchForm({
         value={draft.minefields ?? ''}
         onChange={(e) => onChange({ minefields: e.target.value })}
         options={[...MINEFIELD_OPTIONS]}
+      />
+      <Select
+        id="cm-hiddenInformation"
+        label="Hidden Information"
+        description={
+          <span className="text-sm">
+            {canHide
+              ? HIDDEN_INFORMATION_HELP
+              : HIDDEN_INFORMATION_NEEDS_TWO_SIDES}
+          </span>
+        }
+        variant="compact"
+        disabled={!canHide}
+        value={canHide ? (draft.hiddenInformation ?? '') : ''}
+        onChange={(e) => onChange({ hiddenInformation: e.target.value })}
+        options={[...HIDDEN_INFORMATION_OPTIONS]}
       />
       <Disclosure
         title={ruleGroupTitle(

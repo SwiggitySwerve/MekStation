@@ -95,9 +95,15 @@ export function WaitingForOpponentIndicator(): React.ReactElement {
  */
 export function SpectatorIndicator({
   compact = false,
+  gameMaster = false,
 }: {
   readonly compact?: boolean;
+  /** The host who runs the battle without a side. */
+  readonly gameMaster?: boolean;
 }): React.ReactElement {
+  const watching = compact
+    ? 'Spectating'
+    : 'Spectating — you are watching this match';
   return (
     <div
       data-testid="spectator-indicator"
@@ -105,7 +111,7 @@ export function SpectatorIndicator({
       className="flex items-center gap-2 rounded border border-sky-700/60 bg-sky-900/20 px-3 py-2 text-sm text-sky-200"
     >
       <span className="h-2 w-2 rounded-full bg-sky-400" aria-hidden="true" />
-      {compact ? 'Spectating' : 'Spectating — you are watching this match'}
+      {gameMaster ? 'Game Master' : watching}
     </div>
   );
 }

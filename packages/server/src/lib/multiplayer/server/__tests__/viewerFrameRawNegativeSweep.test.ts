@@ -4,8 +4,8 @@
  *
  * Complements `viewerFrameAuthorityFieldLeak` (#1400: a removed field
  * is absent on live / replay / resync) and does NOT duplicate
- * `viewerSequenceConcealmentLeak` (inverted arithmetic on delivery
- * numbering). These rows scan the JSON the socket actually sends.
+ * `fogStreams` (delivery numbering and units not yet found over a whole
+ * battle). These rows scan the JSON the socket actually sends.
  */
 
 import type { IGameEvent } from '@/types/gameplay';
@@ -22,8 +22,6 @@ import {
   type IMembershipRecord,
   type IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
-import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
-import { projectEventForViewer } from '@/lib/multiplayer/server/projection/ViewerFrameProjector';
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
@@ -45,16 +43,6 @@ import {
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { commitThenPublish } from '../ServerMatchHostPublication';
-
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
 
 const SEQUENCE_KEY = /"sequence"\s*:/;
 const PRIVATE_REASON_SENTINEL = 'GM-PRIVATE-REASON-SENTINEL-11-4';
@@ -98,6 +86,8 @@ const PUBLIC_ID_SHAPED_KEYS: ReadonlySet<string> = new Set([
   'deliverySequences',
   'toDeliverySequence',
   'fromDeliverySequence',
+  // The view names whose turn it is, or null (`IFogViewState`).
+  'activeUnitId',
 ]);
 
 /**
@@ -235,6 +225,46 @@ function eventObjects(rawFrames: readonly string[]): unknown[] {
   return events;
 }
 
+interface IShown {
+  readonly id: string;
+  readonly sequence: number;
+}
+
+/** The events shown inside the frames, in delivery order. */
+function shownEvents(rawFrames: readonly string[]): IShown[] {
+  return eventObjects(rawFrames).flatMap(
+    (frame) => (frame as { payload: { events: IShown[] } }).payload.events,
+  );
+}
+
+/**
+ * Shown events are numbered by what this audience was shown, one after the
+ * other, so neither number nor id can count what it was not told.
+ */
+function expectOwnCount(rawFrames: readonly string[], matchId: string): void {
+  const shown = shownEvents(rawFrames);
+  expect(shown.length).toBeGreaterThan(0);
+  const first = shown[0].sequence;
+  expect(shown.map(({ sequence, id }) => [sequence, id])).toEqual(
+    shown.map((_, index) => [
+      first + index,
+      `${matchId}:shown:${first + index}`,
+    ]),
+  );
+}
+
+/** The message without the shown events' own numbers, checked separately. */
+function withoutShownSequence(raw: string): unknown {
+  const message = JSON.parse(raw) as { event?: unknown; events?: unknown[] };
+  for (const frame of message.events ?? [message.event]) {
+    const { payload } = (frame ?? {}) as {
+      payload?: { events?: { sequence?: number }[] };
+    };
+    for (const shown of payload?.events ?? []) delete shown.sequence;
+  }
+  return message;
+}
+
 function walkKeys(
   value: unknown,
   visit: (key: string, nested: unknown, parent: object) => void,
@@ -262,25 +292,39 @@ function unexpectedFrameKeys(frame: IServerMessage): string[] {
         ? frame.events
         : [];
   const publicRules = new Set<unknown>();
+  const changedKeys: string[] = [];
+  const admit = (config: unknown): void => {
+    const rules = (config as { houseRules?: unknown } | undefined)?.houseRules;
+    if (recordedHouseRulesSchema.safeParse(rules).success)
+      publicRules.add(rules);
+  };
   for (const entry of events) {
     const event = entry as {
       type?: unknown;
-      payload?: { config?: { houseRules?: unknown } };
+      payload?: {
+        config?: unknown;
+        changes?: { at: string[]; to?: unknown }[];
+      };
     };
-    if (event?.type !== GameEventType.GameCreated) continue;
-    const rules = event.payload?.config?.houseRules;
-    if (recordedHouseRulesSchema.safeParse(rules).success)
-      publicRules.add(rules);
+    if (event?.type === GameEventType.GameCreated) admit(event.payload?.config);
+    for (const { at, to } of event?.payload?.changes ?? []) {
+      changedKeys.push(...at);
+      if (at.join('.') === 'config') admit(to);
+    }
   }
   const unexpected: string[] = [];
-  walkKeys(frame, (key, _value, parent) => {
-    if (key === 'baseId' && publicRules.has(parent)) return;
+  const check = (key: string): void => {
     if (
       FORBIDDEN_METADATA_KEYS.has(key) ||
       (isIdShaped(key) && !PUBLIC_ID_SHAPED_KEYS.has(key))
     ) {
       unexpected.push(key);
     }
+  };
+  changedKeys.forEach(check);
+  walkKeys(frame, (key, _value, parent) => {
+    if (key === 'baseId' && publicRules.has(parent)) return;
+    check(key);
   });
   return unexpected;
 }
@@ -369,7 +413,7 @@ async function brandedViewer(
   );
 }
 
-async function makeFogHost(matchId: string): Promise<ServerMatchHost> {
+async function makeFogHost(matchId: string) {
   const store = new InMemoryMatchStore({ quiet: true });
   const now = '2026-06-30T12:00:00.000Z';
   await store.createMatch({
@@ -400,7 +444,7 @@ async function makeFogHost(matchId: string): Promise<ServerMatchHost> {
   });
   await Promise.resolve();
   await Promise.resolve();
-  return host;
+  return { host, store };
 }
 
 async function advance(host: ServerMatchHost, matchId: string): Promise<void> {
@@ -461,67 +505,63 @@ async function broadcast(
   });
 }
 
-interface IDrivenMatch {
-  readonly host: ServerMatchHost;
-  readonly matchId: string;
-  readonly player: IRawSocket;
-  readonly opponent: IRawSocket;
-  readonly stored: readonly IGameEvent[];
-  readonly hiddenFromPlayer: readonly IGameEvent[];
-}
-
-async function driveFogMatch(matchId: string): Promise<IDrivenMatch> {
-  const host = await makeFogHost(matchId);
+async function driveFogMatch(matchId: string) {
+  const { host, store } = await makeFogHost(matchId);
   const player = makeRawSocket();
   const opponent = makeRawSocket();
   host.attachSocket(player, 'pid_host');
   host.attachSocket(opponent, 'pid_opp');
   await advance(host, matchId);
   const stored = await host.getEventsFromSeq(0);
-  const playerIds = new Set(deliveredEventIds(projectionFrames(player)));
-  const hiddenFromPlayer = stored.filter((event) => !playerIds.has(event.id));
-  return { host, matchId, player, opponent, stored, hiddenFromPlayer };
+  return { host, store, matchId, player, opponent, stored };
+}
+
+/** A fresh socket that joins the running match and is replayed. */
+async function rejoin(
+  host: ServerMatchHost,
+  playerId: string,
+): Promise<IRawSocket> {
+  const socket = makeRawSocket();
+  host.attachSocket(socket, playerId);
+  await host.handleSessionJoin(
+    socket,
+    playerId,
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+  return socket;
 }
 
 describe('viewer frame raw-wire negative sweep', () => {
   describe('(a) authority sequence', () => {
-    it('puts no "sequence": key on player Event, ReplayChunk, or resync event objects', async () => {
-      const { host, player, opponent } = await driveFogMatch('m-raw-seq-live');
-
-      const livePlayer = projectionFrames(player);
-      const liveOpponent = projectionFrames(opponent);
-      expect(livePlayer.length).toBeGreaterThan(0);
-      expect(liveOpponent.length).toBeGreaterThan(0);
-      for (const raw of [...livePlayer, ...liveOpponent]) {
-        expect(raw).not.toMatch(SEQUENCE_KEY);
-      }
+    it('numbers player frames by what that player was shown, never by the record', async () => {
+      const { host, matchId, player, opponent } =
+        await driveFogMatch('m-raw-seq-live');
 
       const joiner = makeRawSocket();
       host.attachSocket(joiner, 'pid_opp');
       await host.sendReplay(joiner, 0, 'pid_opp');
-      const replayFrames = projectionFrames(joiner);
-      expect(replayFrames.some((raw) => parseKind(raw) === 'ReplayChunk')).toBe(
-        true,
-      );
-      for (const raw of replayFrames) {
-        expect(raw).not.toMatch(SEQUENCE_KEY);
-      }
+      expect(
+        projectionFrames(joiner).some(
+          (raw) => parseKind(raw) === 'ReplayChunk',
+        ),
+      ).toBe(true);
+      const resync = await rejoin(host, 'pid_host');
 
-      const resync = makeRawSocket();
-      host.attachSocket(resync, 'pid_host');
-      await host.handleSessionJoin(
-        resync,
-        'pid_host',
-        undefined,
-        undefined,
-        undefined,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
-      const resyncFrames = projectionFrames(resync);
-      expect(resyncFrames.length).toBeGreaterThan(0);
-      for (const raw of resyncFrames) {
-        expect(raw).not.toMatch(SEQUENCE_KEY);
+      for (const socket of [player, opponent, joiner, resync]) {
+        const frames = projectionFrames(socket);
+        expect(frames.length).toBeGreaterThan(0);
+        expectOwnCount(frames, matchId);
+        for (const raw of frames) {
+          expect(JSON.stringify(withoutShownSequence(raw))).not.toMatch(
+            SEQUENCE_KEY,
+          );
+        }
       }
+      // A replay starts at the beginning, so its count starts at zero.
+      expect(shownEvents(projectionFrames(resync))[0].sequence).toBe(0);
     });
 
     it('keeps "sequence": on a GM projection of a real host event', async () => {
@@ -574,7 +614,9 @@ describe('viewer frame raw-wire negative sweep', () => {
 
       const unexpected = new Set<string>();
       for (const raw of rawFrames) {
-        for (const key of unexpectedFrameKeys(JSON.parse(raw)))
+        for (const key of unexpectedFrameKeys(
+          withoutShownSequence(raw) as IServerMessage,
+        ))
           unexpected.add(key);
       }
       expect(Array.from(unexpected).sort()).toEqual([]);
@@ -653,66 +695,51 @@ describe('viewer frame raw-wire negative sweep', () => {
   });
 
   describe('(c) hidden metadata / GM-private reasons', () => {
-    it('does not put a concealed event type, id, reason, or payload literal on player frames', async () => {
-      const { host, matchId, player, opponent, hiddenFromPlayer } =
+    it('sends the other side nothing for a sealed order, and nobody its private reason', async () => {
+      const { host, store, matchId, player, opponent } =
         await driveFogMatch('m-raw-hidden');
+      const playerBefore = allFrames(player);
+      const opponentBefore = allFrames(opponent).length;
+      const replayBefore = shownEvents(
+        projectionFrames(await rejoin(host, 'pid_host')),
+      );
 
-      expect(hiddenFromPlayer.length).toBeGreaterThan(0);
-
-      // Deliberate unknown-key input belongs below host schema preflight.
-      // The audience filter decides who receives the event; the direct
-      // projector call decides which fields an admitted viewer receives.
-      const event = concealedActorOnlyEvent(matchId, host.highestSeq() + 1);
-      const state = {
-        ...host.getSessionForTests().currentState,
-        sideAssignments: [
-          { playerId: 'pid_host', side: 'player' },
-          { playerId: 'pid_opp', side: 'opponent' },
-        ],
+      // Frames are folded from the store, so the private fields are planted
+      // there. The publisher refuses an unknown payload key, so it is handed
+      // the same order without the reason.
+      const order = concealedActorOnlyEvent(matchId, host.highestSeq() + 1);
+      const { privateReason: _reason, ...publicPayload } =
+        order.payload as unknown as Record<string, unknown>;
+      const event = {
+        ...order,
+        privateRecordRef: PRIVATE_RECORD_REF_SENTINEL,
       };
-      const projected = await Promise.all(
-        ['pid_host', 'pid_opp'].map(async (principalId) => {
-          const viewer = await brandedViewer({ ...PLAYER_ROW, principalId });
-          const visible = filterEventForPlayer(event, principalId, state, {
-            fogOfWar: true,
-          });
-          return projectEventForViewer(viewer, visible);
-        }),
-      );
-      expect(projected[0].kind).toBe('failure');
-      expect(projected[1].kind).toBe('project');
-      const raw = projected.map((result) =>
-        result.kind === 'project' ? JSON.stringify(result.event) : '',
-      );
-      const playerJoined = [...allFrames(player), raw[0]].join('\n');
-      const opponentJoined = [...allFrames(opponent), raw[1]].join('\n');
+      await store.appendEvent(matchId, event);
+      await broadcast(host, matchId, {
+        ...order,
+        payload: publicPayload as unknown as IGameEvent['payload'],
+      });
 
-      expect(playerJoined).not.toContain(CONCEALED_EVENT_ID);
-      expect(playerJoined).not.toContain(PRIVATE_REASON_SENTINEL);
-      expect(playerJoined).not.toContain('privateReason');
-      expect(opponentJoined).toContain(CONCEALED_EVENT_ID);
-      expect(opponentJoined).toContain(PRIVATE_REASON_SENTINEL);
+      // The owner is told of the order, so it did reach the publisher.
+      const owners = allFrames(opponent).slice(opponentBefore).join('\n');
+      expect(owners).toContain(order.type);
+      expect(allFrames(player)).toEqual(playerBefore);
 
-      const visibleTypes = new Set(
-        eventObjects(projectionFrames(player)).map((event) => {
-          const type = (event as { type?: unknown }).type;
-          return typeof type === 'string' ? type : '';
-        }),
-      );
-      for (const hidden of hiddenFromPlayer) {
-        expect(playerJoined).not.toContain(hidden.id);
-        const payload = hidden.payload as Record<string, unknown> | undefined;
-        if (payload && typeof payload === 'object') {
-          for (const value of Object.values(payload)) {
-            if (typeof value === 'string' && value.length >= 8) {
-              if (visibleTypes.has(value)) continue;
-              expect(playerJoined).not.toContain(value);
-            }
-          }
-        }
-        if (!visibleTypes.has(hidden.type) && hidden.type.length >= 8) {
-          expect(playerJoined).not.toContain(hidden.type);
-        }
+      const resync = await rejoin(host, 'pid_host');
+      expect(shownEvents(projectionFrames(resync))).toEqual(replayBefore);
+      const wire = [player, opponent, resync].flatMap(allFrames).join('\n');
+      for (const secret of [
+        PRIVATE_REASON_SENTINEL,
+        'privateReason',
+        PRIVATE_RECORD_REF_SENTINEL,
+        'privateRecordRef',
+        CONCEALED_EVENT_ID,
+      ]) {
+        expect(wire).not.toContain(secret);
+      }
+      // No recorded id reaches a player: frames and shown events have their own.
+      for (const recorded of await host.getEventsFromSeq(0)) {
+        expect(wire).not.toContain(recorded.id);
       }
     });
   });
@@ -774,86 +801,46 @@ describe('viewer frame raw-wire negative sweep', () => {
 
   describe('(d) inferable concealment', () => {
     it('does not reconstruct a hidden authority position from any numeric field', async () => {
-      const { player, opponent, host, stored } =
-        await driveFogMatch('m-raw-infer');
+      const { player, host, matchId } = await driveFogMatch('m-raw-infer');
+      const resync = await rejoin(host, 'pid_host');
 
-      const livePlayerIds = deliveredEventIds(projectionFrames(player));
-      const liveOpponentIds = deliveredEventIds(projectionFrames(opponent));
-      expect(livePlayerIds).not.toEqual(liveOpponentIds);
-
-      const resync = makeRawSocket();
-      host.attachSocket(resync, 'pid_host');
-      await host.handleSessionJoin(
-        resync,
-        'pid_host',
-        undefined,
-        undefined,
-        undefined,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
-
-      const resyncIds = new Set(deliveredEventIds(projectionFrames(resync)));
-      expect(resyncIds.size).toBeGreaterThan(0);
-      const hiddenOnResync = stored.filter((event) => !resyncIds.has(event.id));
-      expect(hiddenOnResync.length).toBeGreaterThan(0);
-
-      const hiddenSequences = new Set(
-        hiddenOnResync
-          .map((event) => event.sequence)
-          .filter((sequence) => typeof sequence === 'number'),
-      );
-      expect(hiddenSequences.size).toBeGreaterThan(0);
-
-      const surfaces = [...allFrames(player), ...allFrames(resync)];
-      const leaks: string[] = [];
-      for (const raw of surfaces) {
-        const parsed = JSON.parse(raw) as unknown;
-        for (const { key, n } of collectNumbers(parsed)) {
-          if (!hiddenSequences.has(n)) continue;
-          if (!isPositionLikeKey(key)) continue;
-          leaks.push(`${key}=${n}`);
-        }
-      }
-      expect(leaks).toEqual([]);
-
-      for (const raw of allFrames(resync)) {
-        if (
-          parseKind(raw) !== 'ReplayStart' &&
-          parseKind(raw) !== 'ReplayEnd'
-        ) {
-          continue;
-        }
-        const parsed = JSON.parse(raw) as {
-          fromSeq?: number;
-          toSeq?: number;
-        };
-        if (typeof parsed.fromSeq === 'number') {
-          expect(hiddenSequences.has(parsed.fromSeq)).toBe(false);
-        }
-        if (typeof parsed.toSeq === 'number') {
-          expect(hiddenSequences.has(parsed.toSeq)).toBe(false);
-        }
+      // The frame ids count this audience's own frames, one after the other.
+      for (const socket of [player, resync]) {
+        const ids = deliveredEventIds(projectionFrames(socket));
+        expect(ids.length).toBeGreaterThan(0);
+        const first = Number(ids[0].split(':').at(-1));
+        expect(ids).toEqual(
+          ids.map((_, index) => `${matchId}:view:${first + index}`),
+        );
       }
 
-      let fromSeq: number | undefined;
-      let toSeq: number | undefined;
-      let totalEvents: number | undefined;
-      for (const raw of allFrames(resync)) {
-        const parsed = JSON.parse(raw) as {
-          kind?: string;
-          fromSeq?: number;
-          toSeq?: number;
-          totalEvents?: number;
-        };
-        if (parsed.kind === 'ReplayStart') {
-          fromSeq = parsed.fromSeq;
-          totalEvents = parsed.totalEvents;
+      // With the shown events' own count set aside, nothing names a position.
+      const positions: string[] = [];
+      for (const raw of [...allFrames(player), ...allFrames(resync)]) {
+        for (const { key, n } of collectNumbers(withoutShownSequence(raw))) {
+          if (isPositionLikeKey(key)) positions.push(`${key}=${n}`);
         }
-        if (parsed.kind === 'ReplayEnd') toSeq = parsed.toSeq;
       }
-      expect(fromSeq).toBeUndefined();
-      expect(toSeq).toBeUndefined();
-      expect(typeof totalEvents).toBe('number');
+      expect(positions).toEqual([]);
+
+      const bounds = allFrames(resync)
+        .map(
+          (raw) =>
+            JSON.parse(raw) as {
+              kind?: string;
+              fromSeq?: number;
+              toSeq?: number;
+              totalEvents?: number;
+            },
+        )
+        .filter(({ kind }) => kind === 'ReplayStart' || kind === 'ReplayEnd');
+      expect(bounds.map(({ kind }) => kind)).toEqual([
+        'ReplayStart',
+        'ReplayEnd',
+      ]);
+      expect(bounds[0].fromSeq).toBeUndefined();
+      expect(bounds[1].toSeq).toBeUndefined();
+      expect(typeof bounds[0].totalEvents).toBe('number');
     });
 
     it('FINDING: ReplayStart/End authority span does not let a player count withheld events', async () => {
@@ -908,62 +895,6 @@ describe('viewer frame raw-wire negative sweep', () => {
       expect(toDeliverySequence - fromDeliverySequence + 1 - totalEvents).toBe(
         0,
       );
-    });
-
-    it('characterizes the replay-span finding: delivery span equals items delivered; hidden count unrecoverable', async () => {
-      const { host, stored } = await driveFogMatch('m-raw-infer-span-char');
-      const resync = makeRawSocket();
-      host.attachSocket(resync, 'pid_host');
-      await host.handleSessionJoin(
-        resync,
-        'pid_host',
-        undefined,
-        undefined,
-        undefined,
-        REPLAY_FIDELITY_READER_MAX_VERSION,
-      );
-
-      const resyncIds = new Set(deliveredEventIds(projectionFrames(resync)));
-      const hiddenOnResync = stored.filter((event) => !resyncIds.has(event.id));
-      expect(hiddenOnResync.length).toBeGreaterThan(0);
-
-      let fromSeq: number | undefined;
-      let toSeq: number | undefined;
-      let fromDeliverySequence: number | undefined;
-      let toDeliverySequence: number | undefined;
-      let totalEvents: number | undefined;
-      for (const raw of allFrames(resync)) {
-        const parsed = JSON.parse(raw) as {
-          kind?: string;
-          fromSeq?: number;
-          toSeq?: number;
-          fromDeliverySequence?: number;
-          toDeliverySequence?: number;
-          totalEvents?: number;
-        };
-        if (parsed.kind === 'ReplayStart') {
-          fromSeq = parsed.fromSeq;
-          fromDeliverySequence = parsed.fromDeliverySequence;
-          totalEvents = parsed.totalEvents;
-        }
-        if (parsed.kind === 'ReplayEnd') {
-          toSeq = parsed.toSeq;
-          toDeliverySequence = parsed.toDeliverySequence;
-        }
-      }
-      expect(fromSeq).toBeUndefined();
-      expect(toSeq).toBeUndefined();
-      expect(typeof fromDeliverySequence).toBe('number');
-      expect(typeof toDeliverySequence).toBe('number');
-      expect(typeof totalEvents).toBe('number');
-      if (
-        typeof fromDeliverySequence !== 'number' ||
-        typeof toDeliverySequence !== 'number' ||
-        typeof totalEvents !== 'number'
-      ) {
-        return;
-      }
-      expect(toDeliverySequence - fromDeliverySequence + 1).toBe(totalEvents);
     });
 
     it('keeps ReplayStart.fromSeq and ReplayEnd.toSeq on a GM projection', async () => {

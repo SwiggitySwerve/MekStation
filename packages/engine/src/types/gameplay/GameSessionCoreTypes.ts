@@ -377,6 +377,11 @@ export enum GameEventType {
    * commander lost connection, and one when its owner gets it back.
    */
   UnitControlChanged = 'unit_control_changed',
+  /**
+   * The game master of a battle with hidden information told the other side
+   * something about a unit. The battle itself does not change.
+   */
+  UnitRevealed = 'unit_revealed',
 
   /**
    * A game master set values in the battle. The payload holds the exact new

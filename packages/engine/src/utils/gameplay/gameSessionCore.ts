@@ -9,6 +9,7 @@ import {
   type IGameCreatedPayload,
   type IGameEvent,
   type IGameSession,
+  type IGameState,
   type IGameUnit,
   type IHexGrid,
   type IHexTerrain,
@@ -67,6 +68,7 @@ export {
 } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
 import { allUnitsLocked, deriveFoldedState } from './gameState';
+import { markNotFolded } from './gameState/foldRevision';
 import { isPhaseActivationEligible } from './unitOperability';
 export { declareAttack } from './gameSessionCore.attack';
 export {
@@ -160,6 +162,18 @@ interface IGameSessionMirror {
   readonly continuation?: never;
 }
 
+/**
+ * What one side knows of a battle with hidden information. The events are only
+ * those it is shown and do not fold to its state: the server composed that.
+ * An append is refused, because a new fold would lose it.
+ */
+interface IGameSessionView {
+  readonly view: IGameState;
+  readonly mirror?: never;
+  readonly display?: never;
+  readonly continuation?: never;
+}
+
 function withoutSeed(payload: IGameCreatedPayload): IGameCreatedPayload {
   if (!Object.hasOwn(payload.config, 'seed')) return payload;
   const { seed: _seed, ...config } = payload.config;
@@ -175,7 +189,8 @@ export function hydrateGameSessionFromEvents(
         readonly mirror?: never;
       })
     | IGameSessionDisplay
-    | IGameSessionMirror,
+    | IGameSessionMirror
+    | IGameSessionView,
 ): IGameSession {
   if (events.length === 0) {
     throw new Error('Match log not found');
@@ -188,14 +203,17 @@ export function hydrateGameSessionFromEvents(
   }
 
   const original = createdEvent.payload as IGameCreatedPayload;
-  const payload = readBattleOpening(original);
+  const view = options && 'view' in options ? options.view : undefined;
+  if (view) markNotFolded(view);
+  // A view's opening leaves out the seed, so nothing can verify it.
+  const payload = view ? original : readBattleOpening(original);
   if (
     orderedEvents.some(
       (event, index) => index > 0 && event.type === GameEventType.GameCreated,
     )
   )
     throw new Error('Duplicate battle opening');
-  const recorded = battleRuleEnabled(payload, 'recordedHouseRules');
+  const recorded = !view && battleRuleEnabled(payload, 'recordedHouseRules');
   const mirror = options !== undefined && 'mirror' in options;
   if (mirror && (options.mirror !== true || 'continuation' in options))
     throw new Error('Invalid mirror mode for battle log');
@@ -211,13 +229,15 @@ export function hydrateGameSessionFromEvents(
     orderedEvents[0] = { ...createdEvent, payload };
   }
   const lastEvent = itemAt(orderedEvents, orderedEvents.length - 1);
-  const currentState = deriveFoldedState(
-    matchId,
-    orderedEvents,
-    options?.continuation
-      ? battleContinuationRules(payload, options.verifiedSource)
-      : undefined,
-  );
+  const currentState =
+    view ??
+    deriveFoldedState(
+      matchId,
+      orderedEvents,
+      options?.continuation
+        ? battleContinuationRules(payload, options.verifiedSource)
+        : undefined,
+    );
   // The display gets its own array, so its state is never the stamped fold
   // of the served log and an append cannot continue from it.
   const served = display ? withoutSeed(payload) : payload;

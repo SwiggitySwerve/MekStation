@@ -6,12 +6,14 @@ import {
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
+import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { seatLayoutSpec, TeamLayoutSchema } from '@/types/multiplayer/Lobby';
 import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
+import { canHideInformation } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
 const PASSWORD_MAX_LENGTH = 512;
@@ -128,6 +130,7 @@ const MatchConfigSchema = z
     crippleThreshold: z.number().int().min(1).max(100).optional(),
     forceRetreat: z.literal(true).optional(),
     fogOfWar: z.boolean().optional(),
+    fogDetail: z.enum(FOG_DETAILS).optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),
     minefields: minefieldSettingSchema.optional(),
@@ -244,6 +247,14 @@ export const CreateMultiplayerMatchBodySchema =
         return unitBootstrap.every(({ side }) => sides.includes(side));
       },
       { message: 'A unit names a side with no seat', path: ['unitBootstrap'] },
+    )
+    .refine(
+      ({ layout, config }) =>
+        !config.fogOfWar || !layout || canHideInformation(layout),
+      {
+        message: 'Hidden information needs exactly two sides',
+        path: ['config', 'fogOfWar'],
+      },
     );
 
 export const CreateCoopMissionMatchBodySchema =
