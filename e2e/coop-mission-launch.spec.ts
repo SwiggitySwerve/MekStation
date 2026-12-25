@@ -61,6 +61,60 @@ async function renameForce(
   );
 }
 
+/** What everybody has as a 'Mech pilot, their second trade, in the first mission. */
+const AS_MEK_PILOT = { gunnery: 2, piloting: 7 };
+
+/** Makes everybody a Vehicle Driver by first trade, as the host, and saves it. */
+async function giveSecondTrades(host: Page): Promise<void> {
+  const saved = await host.evaluate(async ({ gunnery, piloting }) => {
+    const { campaign, campaignRoster, campaignPersistence } =
+      window.__ZUSTAND_STORES__!;
+    const state = campaign.getState();
+    await state.updateCampaign({
+      options: { ...state.campaign!.options, useTradeSkills: true },
+    });
+    const roster = campaignRoster.getState();
+    roster.applyPilotPatches(
+      new Map(
+        roster.pilots.map(({ pilotId }) => [
+          pilotId,
+          {
+            primaryRole: 'Vehicle Driver',
+            secondaryRole: 'Pilot',
+            tradeSkills: { 'Gunnery/Mek': gunnery, 'Piloting/Mek': piloting },
+          } as Partial<(typeof roster.pilots)[number]>,
+        ]),
+      ),
+    );
+    campaignPersistence.getState().markDirty();
+    return (await campaignPersistence.getState().saveCampaign()).status;
+  }, AS_MEK_PILOT);
+  expect(saved).toBe('saved');
+}
+
+/** Notes the skills of every player unit the server tells this page of. */
+function notePlayerSkills(page: Page): Map<string, object> {
+  const told = new Map<string, object>();
+  const look = (value: unknown): void => {
+    if (!value || typeof value !== 'object') return;
+    const { id, side, gunnery, piloting } = value as Record<string, unknown>;
+    if (
+      typeof id === 'string' &&
+      side === 'player' &&
+      typeof gunnery === 'number'
+    )
+      told.set(id, { gunnery, piloting });
+    Object.values(value).forEach(look);
+  };
+  page.on('websocket', (socket) =>
+    socket.on('framereceived', ({ payload }) => {
+      const text = payload.toString();
+      if (text.startsWith('{')) look(JSON.parse(text));
+    }),
+  );
+  return told;
+}
+
 /** The guest stays on Forces while the host gives a force a new role and name. */
 async function changeForceBeforeGuest(
   host: Page,
@@ -162,10 +216,16 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     const { campaignId, launchPath, missionsPath } =
       await startCoopMissionCampaign(host, guest, request, 'Co-op Mission');
     await changeForceBeforeGuest(host, guest, campaignId);
+    await giveSecondTrades(host);
+    const told = [host, guest].map(notePlayerSkills);
     await pickForces(host, guest, launchPath);
     await cutLaunchShort(host, guest, missionsPath);
     await launchAndWatch(host);
     await takeFirstTurn(guest);
+    // Both fight with the skills of the trade the 'Mechs ask for.
+    expect(told[0].size).toBeGreaterThan(0);
+    for (const skills of told[0].values()) expect(skills).toEqual(AS_MEK_PILOT);
+    expect(told[1]).toEqual(told[0]);
 
     await expectOnlyHostCanConcede(guest);
     await concede(host);
