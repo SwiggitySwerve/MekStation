@@ -760,13 +760,22 @@ function NetworkedBattle({
       <NetworkedCommandResultFeed results={commandResults} />
     </>
   );
+  const gate = networkedOrderAvailability(crew.gate, paused);
+  const revealPanel = seesAll &&
+    onRevealUnit &&
+    receivedSession &&
+    !completed && (
+      <GameMasterReveal
+        session={receivedSession}
+        sideNames={unitOwners ? MISSION_SIDE_NAMES : sideNamesOf(seats)}
+        disabled={!gate.available}
+        onReveal={onRevealUnit}
+      />
+    );
   if (playerSession && (localSide || sharedWatcher)) {
     const boardSide = localSide ?? GameSide.Player;
-    const gate = networkedOrderAvailability(crew.gate, paused);
     const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
-    const reveals =
-      seesAll && onRevealUnit && !completed ? receivedSession : null;
     return (
       <section
         data-testid="networked-game-surface"
@@ -789,7 +798,7 @@ function NetworkedBattle({
               )
             }
             detailsAction={
-              reveals && (
+              revealPanel && (
                 <>
                   Reveal Units<small>Game Master</small>
                 </>
@@ -819,16 +828,7 @@ function NetworkedBattle({
                   </p>
                 )}
                 {!completed && !spectator && orders(undefined, true)}
-                {reveals && (
-                  <GameMasterReveal
-                    session={reveals}
-                    sideNames={sideNamesOf(seats)}
-                    disabled={!gate.available}
-                    onReveal={(unitId, detail, toSide) =>
-                      onRevealUnit?.(unitId, detail, toSide)
-                    }
-                  />
-                )}
+                {revealPanel}
                 {details}
               </aside>
             }
@@ -1007,6 +1007,7 @@ function NetworkedBattle({
           className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
         >
           {review}
+          {revealPanel}
           {details}
         </aside>
       </section>
@@ -1015,6 +1016,12 @@ function NetworkedBattle({
 }
 
 const NO_EVENTS: readonly IGameEvent[] = [];
+
+/** A mission has no lobby: the players are side by side against the computer. */
+const MISSION_SIDE_NAMES = {
+  [GameSide.Player]: 'Your Company',
+  [GameSide.Opponent]: 'The Enemy',
+};
 
 /** What the lobby calls the sides, for example Alpha and Bravo. */
 function sideNamesOf(

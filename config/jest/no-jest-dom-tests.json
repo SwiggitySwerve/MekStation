@@ -2748,6 +2748,8 @@
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionForces.staysHome.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionGmViewer.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/coopMissionHidden.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/coopMissionHiddenFrames.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionOutcome.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/coopTenMissions.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/coopUnitControl.test.ts",

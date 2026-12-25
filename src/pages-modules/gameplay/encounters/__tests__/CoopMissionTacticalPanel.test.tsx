@@ -17,6 +17,7 @@ import { EncounterStatus, type IEncounter } from '@/types/encounter';
 import { GameSide, GameStatus } from '@/types/gameplay/GameSessionInterfaces';
 
 const sessionCalls: unknown[][] = [];
+const sendIntent = jest.fn();
 const surfaceProps: Record<string, unknown>[] = [];
 let sessionStatus = 'ready';
 let sessionClosedInfo: { code?: string; reason?: string } | null = null;
@@ -49,7 +50,7 @@ jest.mock('@/hooks/useMultiplayerSession', () => ({
       lobbyState: null,
       events: [],
       error: null,
-      sendIntent: jest.fn(),
+      sendIntent: (intent: unknown) => sendIntent(intent),
       lastSeq: -1,
       mirrorSession: sessionMirror,
       mirrorEvents: [],
@@ -348,6 +349,25 @@ describe('CoopMissionTacticalPanel', () => {
     const props = surfaceProps[surfaceProps.length - 1];
     expect(props.spectator).toBe(true);
     expect(props.verifiedLocalSide).toBeUndefined();
+    (props.onRevealUnit as (...args: string[]) => void)(
+      'enemy-1',
+      'contact',
+      GameSide.Player,
+    );
+    expect(sendIntent).toHaveBeenLastCalledWith({
+      kind: 'RevealUnit',
+      unitId: 'enemy-1',
+      detail: 'contact',
+      toSide: GameSide.Player,
+    });
+  });
+
+  it('gives a player who fights no way to reveal units', async () => {
+    renderPanel({ ports: ports() });
+    await screen.findByTestId('networked-game-surface');
+    const props = surfaceProps[surfaceProps.length - 1];
+    expect(props.verifiedLocalSide).toBe(GameSide.Player);
+    expect(props.onRevealUnit).toBeUndefined();
   });
 
   it('hands the planner capabilities derived with the recorded assigned copies', async () => {

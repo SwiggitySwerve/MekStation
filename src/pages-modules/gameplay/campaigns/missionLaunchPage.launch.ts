@@ -66,6 +66,8 @@ export interface ILaunchMissionInput {
   readonly matchId: string | null;
   /** Co-op: the ground the host chose; absent, the weather's. */
   readonly ground?: MissionGround | null;
+  /** Co-op: what the battle hides, a value of the Hidden Information options. */
+  readonly hidden?: string;
   /** Every player who brings a force, when all players have picked. */
   readonly contributions?: readonly ICoopForceContribution[];
   readonly localChoice: CoopParticipationChoice;
