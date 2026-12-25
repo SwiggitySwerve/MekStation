@@ -148,7 +148,8 @@ function mayOrderECMMode(
  * Shutting down and starting up are the unit's movement
  * (MovementDisplay.java:4172-4197); infantry has neither. In the air a VTOL
  * or WiGE vehicle that shuts down is forced to land, and an aircraft is out of
- * control; an AirMech cannot shut down there. A dodge takes the place of the unit's physical attack, in
+ * control; an AirMech cannot shut down there: MegaMek
+ * takes the order but has no rule for what follows (TWGameManager.java:19256-19265). A dodge takes the place of the unit's physical attack, in
  * either part of the physical phase.
  *
  * Clearing a jammed Rotary autocannon is ordered as the unit moves and takes

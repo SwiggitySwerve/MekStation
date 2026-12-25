@@ -7,6 +7,9 @@ import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
+import { Money } from '@/types/campaign/Money';
+
 import type { CampaignGet } from '../useCampaignStore.types';
 
 import {
@@ -49,6 +52,23 @@ function logDay(
   );
   return entries;
 }
+
+it('says what the day cost and what for', () => {
+  const entries = logDay([], {
+    costs: {
+      salaries: new Money(300),
+      maintenance: Money.ZERO,
+      loanRepayment: new Money(200),
+      otherBills: [{ type: TransactionType.Rent, amount: new Money(50) }],
+      total: new Money(550),
+      personnelCount: 3,
+      unitCount: 1,
+    },
+  });
+  expect(entries.map(({ message }) => message)).toEqual([
+    'Daily costs: 550 C-bills (salaries 300 C-bills, loans 200 C-bills, other bills 50 C-bills)',
+  ]);
+});
 
 /** Each entry that has a cause, as "what <- what brought it". */
 function links(entries: readonly IActivityLogEntry[]): string[] {

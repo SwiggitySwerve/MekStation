@@ -162,6 +162,7 @@ test.describe('Campaign Creation @smoke @campaign', () => {
 
     // Click cancel
     await page.getByTestId('wizard-cancel-btn').click();
+    await page.getByRole('button', { name: 'Discard', exact: true }).click();
 
     // Should return to list
     await expect(page).toHaveURL(/\/gameplay\/campaigns$/);

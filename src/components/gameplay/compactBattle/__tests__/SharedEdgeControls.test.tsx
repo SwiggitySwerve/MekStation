@@ -49,6 +49,7 @@ function view(phoneLayout = false): IGameplayLayoutViewProps {
     playerSide: GameSide.Player,
     eventActorLookup: NAMES,
     isHiddenFromViewer: () => false,
+    commandedBy: () => undefined,
     selectedUnitId: null,
     phoneLayout,
     layout: { eventLogCollapsed: true },

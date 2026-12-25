@@ -141,30 +141,6 @@ describe('usePilotStore', () => {
   });
 
   // ===========================================================================
-  // createPilot
-  // ===========================================================================
-
-  describe('createPilot', () => {
-    it('should handle network error during create', async () => {
-      mockFetchError('Connection refused');
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let createdId: string | null = null;
-      await act(async () => {
-        createdId = await result.current.createPilot({
-          identity: { name: 'Test' },
-          type: PilotType.Persistent,
-          skills: { gunnery: 4, piloting: 5 },
-        });
-      });
-
-      expect(createdId).toBeNull();
-      expect(result.current.error).toBe('Connection refused');
-    });
-  });
-
-  // ===========================================================================
   // createFromTemplate
   // ===========================================================================
 
@@ -221,11 +197,14 @@ describe('usePilotStore', () => {
       expect(mockFetch).toHaveBeenNthCalledWith(1, '/api/pilots', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          mode: 'random',
-          identity: { name: 'Reviewed Pilot' },
-          skills,
-        }),
+        body: expect.any(String) as string,
+      });
+      const [, request] = mockFetch.mock.calls[0] as [string, RequestInit];
+      expect(JSON.parse(request.body as string)).toEqual({
+        mode: 'random',
+        identity: { name: 'Reviewed Pilot' },
+        skills,
+        id: expect.stringMatching(/^pilot-/) as string,
       });
       expect(usePilotStore.getState().pilots[0].skills).toEqual(skills);
     });

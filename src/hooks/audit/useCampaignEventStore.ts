@@ -8,6 +8,7 @@ import { useStore } from 'zustand';
 
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 
+import { activityDateOf } from '@/lib/campaign/activity/campaignActivityDisplay';
 import {
   EventStoreService,
   getEventStore,
@@ -22,28 +23,13 @@ const CATEGORY: Partial<Record<IActivityLogEntry['category'], EventCategory>> =
     technical: EventCategory.Repair,
   };
 
-const DAY_MS = 86_400_000;
-
-/**
- * The date of an entry. One saved without it counts from the campaign's first
- * day, and can be a day late: a finished day was counted as the next one.
- */
-function dateOf(entry: IActivityLogEntry, start?: Date): string | undefined {
-  if (entry.campaignDate) return entry.campaignDate;
-  return start
-    ? new Date(start.getTime() + entry.campaignDay * DAY_MS)
-        .toISOString()
-        .slice(0, 10)
-    : undefined;
-}
-
 /** One activity entry in the timeline's event shape; its id is kept. */
 function toEvent(
   entry: IActivityLogEntry,
   campaignId: string,
   start?: Date,
 ): Omit<IBaseEvent, 'sequence'> {
-  const campaignDate = dateOf(entry, start);
+  const campaignDate = activityDateOf(entry, start);
   return {
     id: entry.id,
     timestamp: entry.timestamp,

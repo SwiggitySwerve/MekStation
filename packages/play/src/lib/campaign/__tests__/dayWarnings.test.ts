@@ -60,10 +60,13 @@ it('warns of a battle only when its last day is among the days passing', () => {
 
 it('counts a battle whose result is waiting as fought, and says it waits', () => {
   const campaign = base({ missions: contract('3025-01-30') });
-  const outcome = { matchId: 'm', contractId: 'c', scenarioId: 'b' };
-  expect(ids(campaign, 1, [outcome as ICombatOutcome])).toEqual([
-    'battle-results',
-  ]);
+  const outcome = {
+    matchId: 'm',
+    contractId: 'c',
+    scenarioId: 'b',
+    unitDeltas: [] as ICombatOutcome['unitDeltas'],
+  } as ICombatOutcome;
+  expect(ids(campaign, 1, [outcome])).toEqual(['battle-results']);
 });
 
 it('warns when the contract ends with a battle still open', () => {

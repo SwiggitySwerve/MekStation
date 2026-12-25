@@ -51,7 +51,6 @@ import type {
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
-import { factionName } from '@/lib/campaign/factionName';
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import {
   PRIVATE_ACT_MESSAGE,
@@ -60,6 +59,8 @@ import {
 import { campaignViewerVisibleEvents } from '@/lib/campaign/sync/campaignViewerProjection';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { formatCBills } from '@/types/campaign/Money';
+
+import { acceptedContractMessage, hiredMessage } from './activityMessages';
 
 /**
  * One viewer's activity audience, as the two questions this projection
@@ -150,9 +151,7 @@ function describeCampaignFact(
       const { pilot, cost } = event.payload;
       return {
         category: 'personnel',
-        message: cost
-          ? `Hired ${pilot.name} for ${formatCBills(cost)}`
-          : `Hired ${pilot.name}`,
+        message: hiredMessage(pilot.name, cost ?? 0),
       };
     }
     case 'ContractAccepted': {
@@ -162,7 +161,10 @@ function describeCampaignFact(
       const { contract } = event.payload;
       return {
         category: 'finances',
-        message: `Accepted contract ${contract.name} for ${factionName(contract.employerFactionId)}`,
+        message: acceptedContractMessage(
+          contract.name,
+          contract.employerFactionId,
+        ),
       };
     }
     case 'RosterUnitChanged': {

@@ -289,13 +289,9 @@ export interface ITrainingPrice {
   readonly refused: string;
 }
 
-const recordXp = (pilotId: string) =>
-  usePilotStore.getState().pilots.find(({ id }) => id === pilotId)?.career?.xp;
-
 /**
  * Have the server take the price, then give the roster entry what it paid for
- * and save it. When the answer is lost, the pilot record shows whether the price
- * was taken.
+ * and save it.
  */
 export async function payFromRecord(
   pilotId: string,
@@ -305,7 +301,11 @@ export async function payFromRecord(
     return { applied: false, reason: 'Already being paid for.' };
   payingForTraining.add(pilotId);
   const { campaignId } = useCampaignRosterStore.getState();
-  const giveGain = async (): Promise<ICommandActionResult> => {
+  try {
+    const { success, error } = await usePilotStore
+      .getState()
+      .payFromPilot(pilotId, route, request, cost);
+    if (!success) return { applied: false, reason: error ?? refused };
     const roster = useCampaignRosterStore.getState();
     if (roster.campaignId === campaignId) {
       const entry = roster.pilots.find((one) => one.pilotId === pilotId);
@@ -314,18 +314,7 @@ export async function payFromRecord(
       await useCampaignPersistenceStore.getState().saveCampaign();
     }
     return { applied: true };
-  };
-  const before = recordXp(pilotId);
-  try {
-    const { success, error } = await usePilotStore
-      .getState()
-      .payFromPilot(pilotId, route, request);
-    if (!success) return { applied: false, reason: error ?? refused };
-    return await giveGain();
   } catch {
-    await usePilotStore.getState().loadPilots();
-    if (before !== undefined && recordXp(pilotId) === before - cost)
-      return giveGain();
     return { applied: false, reason: 'The pilot record could not be reached.' };
   } finally {
     payingForTraining.delete(pilotId);

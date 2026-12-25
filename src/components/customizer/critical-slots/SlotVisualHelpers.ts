@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react';
 
 import { EquipmentCategory } from '@/types/equipment';
 import {
-  classifyEquipmentByName,
-  getEquipmentSurfaceClassesByName,
+  getEquipmentSurfaceClasses,
+  isHeatSinkName,
 } from '@/utils/colors/equipmentColors';
 import {
   classifySystemComponent,
@@ -64,18 +64,19 @@ export function getSystemSlotClasses(type: SystemComponentType): string {
 }
 
 /** Ammunition adds stripes to its weapon's fill; every other category is solid. */
-function getEquipmentPatternClass(name: string): string {
-  return classifyEquipmentByName(name) === EquipmentCategory.AMMUNITION
-    ? styles.criticalAmmo
-    : '';
+function getEquipmentPatternClass(category: EquipmentCategory): string {
+  return category === EquipmentCategory.AMMUNITION ? styles.criticalAmmo : '';
 }
 
 /**
  * Equipment is tinted in its category hue. Ammunition takes its weapon's
  * colour and adds stripes.
  */
-export function getEquipmentSlotClasses(name: string): string {
-  return `${getEquipmentSurfaceClassesByName(name)} ${styles.criticalTintedSlot} ${getEquipmentPatternClass(name)}`;
+export function getEquipmentSlotClasses(
+  category: EquipmentCategory,
+  name: string,
+): string {
+  return `${getEquipmentSurfaceClasses(category, name)} ${styles.criticalTintedSlot} ${getEquipmentPatternClass(category)}`;
 }
 
 /** Join adjacent occupied rows without removing their individual hit targets. */
@@ -89,7 +90,7 @@ export function getSlotContentClasses(slot: SlotContent): string {
     return getSystemSlotClasses(classifySystemComponent(slot.name));
   }
   if (slot.type === 'equipment' && slot.name) {
-    return getEquipmentSlotClasses(slot.name);
+    return getEquipmentSlotClasses(slot.category, slot.name);
   }
   return 'bg-transparent border-border-theme-strong/60 border-dashed text-text-theme-muted';
 }
@@ -123,7 +124,7 @@ export function getSlotDisplayName(slot: SlotContent): string {
   if (slot.type === 'empty') return 'Available';
   if (isSlotContinuation(slot)) return '';
   if (!slot.name) return '';
-  return classifyEquipmentByName(slot.name) === 'heatsink'
+  return isHeatSinkName(slot.name)
     ? slot.name
     : abbreviateEquipmentName(slot.name);
 }

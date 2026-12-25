@@ -11,6 +11,7 @@ import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
+import { bombPoints } from '@/utils/gameplay/aerospace/bombs';
 import {
   declareBombing,
   planBombing,
@@ -18,7 +19,10 @@ import {
 } from '@/utils/gameplay/bombAttack';
 import { designatorMarkerPayload } from '@/utils/gameplay/designatorMarkers';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
-import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
+import {
+  createMinefieldChangedEvent,
+  createTerrainChangedEvent,
+} from '@/utils/gameplay/gameEvents/status';
 import {
   createUnitEjectedEvent,
   createUnitRetreatedEvent,
@@ -659,4 +663,201 @@ it('goes off at the level of an enemy over a building', () => {
   expect(drop(3)).toEqual({ vtol: true, building: false });
   // Too high for that: it goes off on the ground.
   expect(drop(4)).toEqual({ vtol: false, building: true });
+});
+
+describe('a fuel-air bomb', () => {
+  const PLATOON = 'infantry/bandit-motorized-point-rifle';
+  const SQUAD = 'battlearmor/Achileus Light Battle Armor [David](Sqd4)';
+  const small = order('dive-bomb', { hex: FOE, fuelAirSmall: 1 });
+  const large = order('dive-bomb', { hex: FOE, fuelAirLarge: 1 });
+  const fuelAir = (
+    foe?: string,
+    places: Parameters<typeof overflown>[1] = PLACES,
+    atmosphere: 'standard' | 'thin' | 'trace' = 'standard',
+  ) => {
+    const battle = overflown(4, places, {
+      foe,
+      bombs: { he: 0, cluster: 0, fuelAirSmall: 1, fuelAirLarge: 1 },
+    });
+    const held = battle as unknown as { session: IGameSession };
+    const { config } = held.session;
+    held.session = {
+      ...held.session,
+      config: {
+        ...config,
+        environmentalConditions: {
+          ...config.environmentalConditions!,
+          atmosphere,
+        },
+      },
+    };
+    return battle;
+  };
+  const survival = ({ events }: IGameSession) =>
+    events
+      .filter(
+        ({ type, payload }) =>
+          type === GameEventType.PSRResolved &&
+          (payload as { reasonCode?: string }).reasonCode === 'fuel_air_blast',
+      )
+      .map(({ payload }) => payload as { targetNumber: number; roll: number });
+
+  it.each([
+    [small, [20, 10, 5, 0]],
+    [large, [30, 20, 10, 5]],
+  ])('does less with each ring and 5 in the last (%#)', (given, damage) => {
+    for (const [ring, expected] of damage.entries()) {
+      const session = resolved(
+        fuelAir(undefined, { ...PLACES, friend: { q: ring, r: 0 } }),
+        given,
+      );
+      expect(harmTo(session.events, 'friend')).toBe(expected);
+    }
+  });
+
+  it('does half as much in thin air and nothing without air', () => {
+    const inAir = (atmosphere: 'thin' | 'trace') =>
+      resolved(fuelAir(undefined, PLACES, atmosphere), small);
+    expect(harmTo(inAir('thin').events, 'foe')).toBe(10);
+    expect(harm(inAir('trace').events)).toEqual([]);
+    expect(drops(inAir('trace'))[0]).toMatchObject({ hit: true, damage: 0 });
+  });
+
+  it.each([
+    [PLATOON, 9, true],
+    [PLATOON, 10, false],
+    [SQUAD, 6, true],
+    [SQUAD, 7, false],
+  ])('kills %s outright at 4 hexes on a total of %i: %s', (foe, sum, dies) => {
+    const roll = sum - 4;
+    const session = resolved(
+      fuelAir(foe, { ...PLACES, foe: { q: 4, r: 0 }, friend: { q: 5, r: 0 } }),
+      small,
+      [3, 4],
+      [1, 1],
+      [roll - 1, 1],
+    );
+    expect(survival(session)).toEqual([
+      expect.objectContaining({
+        roll,
+        targetNumber: foe === PLATOON ? 6 : 3,
+        passed: !dies,
+      }),
+    ]);
+    expect(session.currentState.units.foe?.destroyed ?? false).toBe(dies);
+    const stored = session.events.map((event) => JSON.stringify(event));
+    expect(loadReplayLibraryNdjson(stored.join('\n'), 'fuel-air').kind).toBe(
+      'loaded',
+    );
+  });
+
+  it('leaves infantry alone that no roll could kill', () => {
+    const far = { ...PLACES, foe: { q: 8, r: 0 } };
+    expect(survival(resolved(fuelAir(PLATOON, far), small))).toEqual([]);
+  });
+
+  it.each([
+    ['was built light', 15, 7],
+    ['was built heavier and stands at the same', 40, 10],
+  ])('hurts a building more only where it %s', (_, built, left) => {
+    const battle = fuelAir();
+    const terrain = (constructionFactor: number) =>
+      JSON.stringify([
+        { type: 'building', level: 1, buildingId: 'b', constructionFactor },
+      ]);
+    const bare = battle.getGrid();
+    const hex = { q: 2, r: 0 };
+    const tile = bare.hexes.get('2,0')!;
+    const grid = {
+      ...bare,
+      hexes: new Map(bare.hexes).set('2,0', {
+        ...tile,
+        terrain: terrain(built),
+      }),
+    };
+    const start = declareBombing(battle.getSession(), small);
+    const session = resolveHexAttacks(
+      appendEvent(
+        start,
+        createTerrainChangedEvent(
+          start.id,
+          start.events.length,
+          start.currentState.turn,
+          start.currentState.phase,
+          {
+            hex,
+            terrain: terrain(15),
+            elevation: tile.elevation,
+            previousTerrain: terrain(built),
+            previousElevation: tile.elevation,
+            reason: 'weapons_fire',
+          },
+        ),
+      ),
+      dice(),
+      grid,
+    );
+    const now = effectiveSessionGrid(session, grid)?.hexes.get('2,0')?.terrain;
+    expect(terrainFeaturesFromString(now ?? '')[0]?.constructionFactor).toBe(
+      left,
+    );
+  });
+
+  it('lights woods on 7 with Starting Fires on, and clears mines on 10', () => {
+    const battle = fuelAir();
+    const bare = battle.getGrid();
+    const grid = {
+      ...bare,
+      hexes: new Map(bare.hexes).set('2,0', {
+        ...bare.hexes.get('2,0')!,
+        terrain: TerrainType.LightWoods,
+      }),
+    };
+    const start = declareBombing(battle.getSession(), small);
+    const { turn, phase } = start.currentState;
+    const mined = appendEvent(
+      {
+        ...start,
+        config: { ...start.config, optionalRules: [START_FIRES] },
+      },
+      createMinefieldChangedEvent(start.id, start.events.length, turn, phase, {
+        operation: 'add',
+        hex: { q: 0, r: 1 },
+        minefield: { type: 'conventional', damagePerLeg: 0, density: 10 },
+        reason: 'laid',
+      }),
+    );
+    const after = (die: number) =>
+      resolveHexAttacks(
+        mined,
+        () => ({
+          dice: [die, die],
+          total: die * 2,
+          isSnakeEyes: false,
+          isBoxcars: die === 6,
+        }),
+        grid,
+      );
+    const burns = (session: IGameSession) =>
+      isBurning(
+        terrainFeaturesFromString(
+          effectiveSessionGrid(session, grid)?.hexes.get('2,0')?.terrain ?? '',
+        ),
+      );
+    expect(burns(after(3))).toBe(false);
+    expect(after(3).currentState.minefields?.['0,1']).toBeDefined();
+    expect(burns(after(5))).toBe(true);
+    expect(after(5).currentState.minefields?.['0,1']).toBeUndefined();
+  });
+
+  it('fills two bomb points when large', () => {
+    const battle = fuelAir();
+    expect(aircraft(battle.getSession()).bombs).toEqual({
+      he: 0,
+      cluster: 0,
+      fuelAirSmall: 1,
+      fuelAirLarge: 1,
+    });
+    expect(bombPoints(aircraft(battle.getSession()).bombs!)).toBe(3);
+  });
 });
