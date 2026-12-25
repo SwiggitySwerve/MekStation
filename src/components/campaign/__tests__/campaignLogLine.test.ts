@@ -329,7 +329,7 @@ describe('campaignLogLine', () => {
     [
       'Everyone earned 2 experience from the contract Sold.',
       'experience',
-      'Everyone earned 2<experience> from the contract Sold.',
+      'Everyone earned 2<experience XP> from the contract Sold.',
     ],
     [
       'Rex Rent is now a veteran and gained Sniper.',
@@ -439,7 +439,7 @@ describe('campaignLogLine', () => {
     [
       'Rex Rent earned 5 XP treating the wounded.',
       'experience',
-      'Rex Rent 5<experience as doctor>',
+      'Rex Rent 5<experience XP as doctor>',
     ],
     [
       'Rex Rent treated the wounded.',

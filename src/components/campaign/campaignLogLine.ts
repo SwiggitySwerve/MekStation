@@ -356,6 +356,7 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [
       /(?<=^Everyone earned \d+) experience(?= from the contract )/,
       'experience',
+      'XP',
     ],
     [
       /(?<=^(?:Gunnery|Piloting) \d+) training for /,
@@ -384,7 +385,11 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind | undefined, string?])[] =
     [/ is no longer fatigued\.$/, 'healed', 'rested'],
     [/ returned to active duty\.?$/, 'healed', 'back on duty'],
     [/ healed (?=\d+ injur(?:y|ies)\.?$)/, 'healed'],
-    [/(?<= earned \d+) XP treating the wounded\.$/, 'experience', 'as doctor'],
+    [
+      /(?<= earned \d+) XP treating the wounded\.$/,
+      'experience',
+      'XP as doctor',
+    ],
     [/ earned (?=\d+ XP treating the wounded\.$)/, undefined, ' '],
     [/ treated the wounded\.$/, 'medical', 'treated the wounded'],
     [/ has (?=\d+ days? of rest left\.$)/, 'wounded'],
