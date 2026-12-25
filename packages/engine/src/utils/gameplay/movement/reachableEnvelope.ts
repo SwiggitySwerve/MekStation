@@ -44,7 +44,12 @@ export function deriveReachableHexes(
   const resolvedCapability =
     resolveRuntimeMovementCapability(unit, capability) ?? capability;
 
-  if (mpType === MovementType.Stationary || movingOnRefusal(unit, mpType)) {
+  if (
+    mpType === MovementType.Stationary ||
+    movingOnRefusal(unit, mpType) ||
+    // No sprint after a separate stand (`sprintBlockedReason`).
+    (mpType === MovementType.Sprint && ruleOptions.hasJustStood && !unit.prone)
+  ) {
     return [];
   }
 

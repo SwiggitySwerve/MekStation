@@ -102,12 +102,13 @@ export function runPhysicalAttackPhase(options: {
     unitId: string,
     attackTypes?: readonly PhysicalAttackType[],
   ) => {
-    const declaration = declareRunnerPhysicalAttack({
+    const blows = declareRunnerPhysicalAttack({
       ...turnOptions(unitId),
       attackTypes,
     });
+    declarations.push(...blows);
+    const [declaration] = blows;
     if (declaration) {
-      declarations.push(declaration);
       // It now counts for the weapon phase, which follows the early window.
       const attacker = entryAt(currentState.units, unitId);
       const marked = withDeclaredMovementAttack(

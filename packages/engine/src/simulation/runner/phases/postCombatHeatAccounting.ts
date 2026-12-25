@@ -11,8 +11,12 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { isRepresentedAerospaceAirborne } from '@/utils/gameplay/combatAirborne';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
-import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
+import {
+  externalHeatTaken,
+  hasIntactHeatDissipatingArmor,
+} from '@/utils/gameplay/damage/targetHeat';
 import { empInterferenceHeat } from '@/utils/gameplay/empInterference';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
 import { flawedCoolingHeat } from '@/utils/gameplay/flawedCooling';
@@ -181,20 +185,25 @@ export function computeHeatAccounting(options: {
     unit.heatSinkType,
     componentDamage.heatSinksDestroyed,
   );
-  const terrainHeatEffect = grid
-    ? getGridTerrainHeatEffect(
-        grid,
-        unit.position,
-        baseDissipation,
-        unit.prone,
-        legHeatSinkCapacity(unit, options.manifest),
-      )
-    : 0;
-  const environmentHeat = Math.max(0, terrainHeatEffect);
+  const terrainHeatEffect =
+    grid && !isRepresentedAerospaceAirborne(unit)
+      ? getGridTerrainHeatEffect(
+          grid,
+          unit.position,
+          baseDissipation,
+          unit.prone,
+          legHeatSinkCapacity(unit, options.manifest),
+        )
+      : 0;
+  const heatArmor = hasIntactHeatDissipatingArmor(unit);
+  // HeatResolver.java:416-427.
+  const environmentHeat = Math.floor(
+    Math.max(0, terrainHeatEffect) / (heatArmor ? 2 : 1),
+  );
   const waterBonus = Math.max(0, -terrainHeatEffect);
   const environmentalModifier =
     environmentalConditions !== undefined
-      ? calculateEnvironmentalHeatModifier(environmentalConditions)
+      ? calculateEnvironmentalHeatModifier(environmentalConditions, heatArmor)
       : 0;
   const hotDogTargetNumberModifier = getHotDogHeatTargetNumberModifier(
     unit.abilities ?? [],

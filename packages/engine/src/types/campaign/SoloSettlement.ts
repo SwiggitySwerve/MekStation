@@ -11,6 +11,8 @@ export const settlementReceiptSchema = z.strictObject({
   salvageValue: z.number(),
   repairTickets: z.int().nonnegative(),
   pilotIds: z.array(z.string().min(1)),
+  /** A vehicle's other crew who fought, besides `pilotIds`; absent when none. */
+  crewIds: z.array(z.string().min(1)).optional(),
   unitIds: z.array(z.string().min(1)),
   /** Awards this battle earned; absent when none. */
   awards: z

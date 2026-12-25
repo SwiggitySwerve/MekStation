@@ -108,13 +108,16 @@ describe('POST /api/matches/[id]/rewind-commit private reason', () => {
     _setDefaultMatchStoreForTests(store);
     _setCombatJournalAuthorityModeForTests('enabled');
     await store.createMatch(activeMeta());
-    const committed = await store.appendCommandBatch(MATCH_ID, {
-      commandId: 'seed-reason',
-      actorId: host.playerId,
-      expectedRevision: 0,
-      events: [0, 1, 2, 3].map((sequence) => gameEvent(sequence)),
-    });
-    expect(committed.kind).toBe('committed');
+    // Two orders, the first ending at the revision the rows rewind to.
+    for (const first of [0, 2]) {
+      const committed = await store.appendCommandBatch(MATCH_ID, {
+        commandId: `seed-reason-${first}`,
+        actorId: host.playerId,
+        expectedRevision: first,
+        events: [first, first + 1].map((sequence) => gameEvent(sequence)),
+      });
+      expect(committed.kind).toBe('committed');
+    }
     expect(liveHead()).toMatchObject({
       branchId: MATCH_BASELINE_BRANCH_ID,
       revision: HEAD_REVISION,

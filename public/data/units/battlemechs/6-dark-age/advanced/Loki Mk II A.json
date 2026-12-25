@@ -202,5 +202,8 @@
   },
   "mulId": 6278,
   "role": "Brawler",
-  "source": "TR:3145:C,TR:DA"
+  "source": "TR:3145:C,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
+  "clanName": "Hel"
 }

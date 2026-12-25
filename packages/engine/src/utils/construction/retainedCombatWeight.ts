@@ -114,11 +114,3 @@ export function getRetainedCombatWeightBreakdown({
   }
   return { miscEquipment, ammo };
 }
-
-/** Count only the retained cells the shared owner found free of live mounts. */
-export function getRetainedCombatWeight(
-  input: RetainedEquipmentWeightInput,
-): number {
-  const { miscEquipment, ammo } = getRetainedCombatWeightBreakdown(input);
-  return miscEquipment + ammo;
-}

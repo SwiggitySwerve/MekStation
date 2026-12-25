@@ -2,7 +2,7 @@
  * The interactive movement planner applies the producer-4 skid rules to the
  * canonical decomposition of a declared move: a multi-hexside turn in one
  * hex is one check, and rotations made right after standing up do not skid.
- * Producers 1-3 keep their recorded checks. Pinned MegaMek
+ * Producers 1-3 keep one check per hexside. Pinned MegaMek
  * 48fcb2f64a1b3f2d575707ce5653dad64927b587:
  * - `megamek/src/megamek/server/totalWarfare/MovePathHandler.java:5164-5167`
  *   (`prevFacing` changes only when the unit changes hex)
@@ -172,7 +172,7 @@ describe('forecastMovementChecks: producer-4 skid grouping', () => {
     }
   });
 
-  it('does not skid on rotations made right after standing up in producer 4', () => {
+  it('does not skid on rotations made right after standing up', () => {
     for (const sequenced of [true, false]) {
       const session = sessionAtMovement(sequenced);
       const { position, facing } = session.currentState.units.m1;
@@ -188,8 +188,8 @@ describe('forecastMovementChecks: producer-4 skid grouping', () => {
         standUpSucceeded: true,
       });
 
-      expect(skidSteps(session, input)).toHaveLength(sequenced ? 0 : 1);
-      expect(committedSkidCount(session, input)).toBe(sequenced ? 0 : 1);
+      expect(skidSteps(session, input)).toEqual([]);
+      expect(committedSkidCount(session, input)).toBe(0);
     }
   });
 });

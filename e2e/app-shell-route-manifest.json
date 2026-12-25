@@ -229,13 +229,15 @@
       "patterns": [
         "/gameplay/lobby/[roomCode]",
         "/multiplayer/create",
+        "/multiplayer/joined/[matchId]",
         "/multiplayer/lobby/[roomCode]",
         "/multiplayer/spectate/[matchId]"
       ],
       "proofTests": [
         "e2e/playtest-mp-smoke.spec.ts",
         "e2e/playtest-coop-route-smoke.spec.ts",
-        "e2e/multiplayer-live-vault-auth.spec.ts"
+        "e2e/multiplayer-live-vault-auth.spec.ts",
+        "e2e/home-door-own-mekstation.spec.ts"
       ],
       "reason": "Lobby and spectate routes require room codes, signed vault identity, or live multiplayer runtime state."
     },

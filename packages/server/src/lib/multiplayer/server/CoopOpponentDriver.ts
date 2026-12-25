@@ -60,7 +60,7 @@ function serverPlayedForces(
   }
   const seats = (meta.seats ?? []).filter(isPlayingSeat);
   if (!seats.some((seat) => seat.kind === 'ai')) return null;
-  const battleSides = battleSidesOfSeats(seats);
+  const battleSides = battleSidesOfSeats(seats, session.units);
   const owned = unitsOfSeats(seats, session.units);
   const units = new Set(
     seats.flatMap((seat) =>
@@ -70,13 +70,10 @@ function serverPlayedForces(
     ),
   );
   const sides = new Set<GameSide>();
-  for (const side of [GameSide.Player, GameSide.Opponent]) {
+  for (const side of battleSides.values()) {
     const sideSeats = seats.filter(
-      (seat) =>
-        battleSides.get(seat.side) ===
-        (side === GameSide.Player ? 'player' : 'opponent'),
+      (seat) => battleSides.get(seat.side) === side,
     );
-    if (sideSeats.length === 0) continue;
     if (sideSeats.every((seat) => seat.kind === 'ai')) sides.add(side);
   }
   return {

@@ -70,7 +70,3 @@ export function exposeStoresForE2E(): void {
 
   logger.debug('[E2E] Stores exposed for testing');
 }
-
-export function isE2EMode(): boolean {
-  return typeof window !== 'undefined' && window.__E2E_MODE__ === true;
-}

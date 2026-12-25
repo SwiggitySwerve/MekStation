@@ -16,6 +16,7 @@ import path from 'node:path';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
+import { RulesLevel } from '@/types/enums/RulesLevel';
 
 import {
   calculateWeightBreakdown,
@@ -230,4 +231,31 @@ it.each(REQUIRED)('%s is INVALID with its exact reasons', (file, reasons) => {
   expect(result.isComplete).toBe(true);
   expect(result.isValid).toBe(false);
   expect(result.errors.map((e) => [e.ruleId, e.message])).toEqual(reasons);
+});
+
+it('refuses Clan equipment on an Introductory vehicle, and allows it at Standard', () => {
+  const file = 'public/data/units/vehicles/Bulldog Medium Tank.json';
+  const stock = mapToVehicleState(JSON.parse(fs.readFileSync(file, 'utf8')));
+  const reasons = (rulesLevel: RulesLevel) => {
+    const state = {
+      ...stock,
+      rulesLevel,
+      equipment: stock.equipment.map((mount, index) =>
+        index === 0
+          ? {
+              ...mount,
+              equipmentId: 'clan-er-medium-laser',
+              sourceIdentity: undefined,
+            }
+          : mount,
+      ),
+    };
+    return validateStatusBarState(
+      state,
+      calculateWeightBreakdown(state, true),
+    ).errors.map(({ message }) => message);
+  };
+  const refusal = expect.stringMatching(/is Clan technology/);
+  expect(reasons(RulesLevel.INTRODUCTORY)).toContainEqual(refusal);
+  expect(reasons(RulesLevel.STANDARD)).not.toContainEqual(refusal);
 });

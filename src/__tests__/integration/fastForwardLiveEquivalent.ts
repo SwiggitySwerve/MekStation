@@ -205,6 +205,7 @@ export async function fightBridgedScenarioLiveEquivalent(
   const campaignView = {
     id: campaign.id,
     name: campaign.name,
+    currentDate: campaign.currentDate,
     missions: new Map([[missionId, missionView]]),
   };
 

@@ -29,6 +29,7 @@ import {
   type IWeaponMountFacingProfile,
   resolveAttackerTorsoFacing,
   weaponMountCanFireAtHex,
+  armsHeld,
 } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IAIUnitState, IWeapon } from './types';
@@ -50,9 +51,12 @@ export function attackerArcContextFromAIUnit(
     secondaryFacing: attacker.secondaryFacing,
     frontTurretFacing: attacker.frontTurretFacing,
     torsoTwist: attacker.torsoTwist,
+    ...(attacker.mountFacings ? { mountFacings: attacker.mountFacings } : {}),
+    ...armsHeld(attacker),
     prone: attacker.prone === true,
     unitType: attacker.unitType,
     combatStateKind: attacker.combatStateKind,
+    onlyMainGunTurns: attacker.onlyMainGunTurns,
   };
 }
 

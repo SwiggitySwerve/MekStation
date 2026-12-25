@@ -83,7 +83,7 @@ export function isInfernoShot(shot: {
 }
 
 /** Every inferno missile is 2 points of the salvo that lands. */
-const DAMAGE_PER_INFERNO_MISSILE = 2;
+export const DAMAGE_PER_INFERNO_MISSILE = 2;
 
 /**
  * What inferno missiles do to a battle armor squad or a ProtoMech: every third
@@ -253,6 +253,29 @@ export function heatArmorFor(
   const name = armorType?.toLowerCase().replace(/[^a-z]/g, '') ?? '';
   if (name.endsWith('heatdissipating')) return 'heatdissipating';
   return hitKindArmorFor(armorType) === 'reflective' ? 'reflective' : undefined;
+}
+
+/**
+ * Whether a 'Mech's heat-dissipating armor keeps half the heat of hot air and
+ * burning ground off it: each location still has armor of that kind
+ * (Mek.java:7220-7228, HeatResolver.java:1376-1381).
+ */
+export function hasIntactHeatDissipatingArmor(
+  unit: Pick<IUnitGameState, 'armor' | 'armorTypeByLocation' | 'combatState'>,
+): boolean {
+  const front = Object.entries(unit.armor ?? {}).filter(
+    ([location]) => !location.endsWith('_rear'),
+  );
+  return (
+    !unit.combatState &&
+    front.length > 0 &&
+    front.every(
+      ([location, points]) =>
+        points > 0 &&
+        heatArmorFor(unit.armorTypeByLocation?.[location]) ===
+          'heatdissipating',
+    )
+  );
 }
 
 /**

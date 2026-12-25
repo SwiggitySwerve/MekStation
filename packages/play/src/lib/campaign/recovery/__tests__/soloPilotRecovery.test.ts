@@ -200,6 +200,19 @@ describe('recoverPilotOverTime', () => {
   );
 });
 
+it('heals nothing and sells no clinic care under Alternate Medical', () => {
+  const patient = wounded({ injuries: [injury] });
+  expect(recoverPilotOverTime(patient, 30, MedicalSystem.ALTERNATE)).toBe(
+    patient,
+  );
+  const [care] = soloPilotOrders(patient, pilot, {
+    ...options,
+    medicalSystem: MedicalSystem.ALTERNATE,
+  });
+  expect(care?.pilot).toBeUndefined();
+  expect(care?.blocked).toContain('Alternate Medical');
+});
+
 describe('resting under Advanced Medical', () => {
   const patient = wounded({
     recoveryTime: 30,

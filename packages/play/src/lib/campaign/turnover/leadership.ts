@@ -8,11 +8,12 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 
 import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
 import { calculateTraitMultiplier } from '@/lib/campaign/progression/skillCostTraits';
+import {
+  newSkillCost,
+  skillLevelCost,
+} from '@/lib/campaign/progression/skillLevelCosts';
 
 import { professionOf } from './modifiers/companyModifiers';
-
-/** MekHQ's price of each level from 0 to 10 (`SkillType.java:2327-2340`). */
-const LEVEL_COSTS = [20, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
 
 /** Why this person cannot raise Leadership at all, if they cannot. */
 export function leadershipRefusal(
@@ -34,9 +35,9 @@ export function leadershipTraining(
   { xpCostMultiplier = 1 }: Pick<CampaignSkillTerms, 'xpCostMultiplier'>,
 ): { level: number; cost: number } | undefined {
   const level = leadership + 1;
-  const price = LEVEL_COSTS[level];
+  const price = skillLevelCost(level);
   if (price === undefined) return undefined;
-  const base = level === 1 ? LEVEL_COSTS[0] + price : price;
+  const base = level === 1 ? newSkillCost(level) : price;
   const multiplier =
     xpCostMultiplier * calculateTraitMultiplier({ traits }, null, 'leadership');
   return { level, cost: Math.max(1, Math.round(base * multiplier)) };

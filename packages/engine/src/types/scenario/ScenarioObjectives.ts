@@ -30,11 +30,11 @@ export type HexKey = string;
 export type ObjectiveSide = 'player' | 'opponent' | 'neutral';
 
 /**
- * Control rule used to decide which side holds an objective hex.
- * Only `'sole-occupancy'` is supported today: a side
- * controls a hex when it has >=1 unit on it and the opposing side has 0.
+ * Who holds an objective hex. `sole-occupancy` gives it to a side alone on the
+ * hex and keeps the last holder otherwise; generated simulations use it.
+ * `majority` is the rule of battle missions (`objectives/battleMission.ts`).
  */
-export type ObjectiveControlRule = 'sole-occupancy';
+export type ObjectiveControlRule = 'sole-occupancy' | 'majority';
 
 /**
  * Hex-based objective types covered by this engine. `escort` / `recon`
@@ -86,7 +86,11 @@ export interface IObjectiveOutcome {
   /** Always `'objective'` — distinguishes from the destruction path. */
   readonly reason: 'objective';
   /** Objective type that produced the win. */
-  readonly objectiveType: ScenarioObjectiveType | 'cripple' | 'retreat';
+  readonly objectiveType:
+    | ScenarioObjectiveType
+    | 'cripple'
+    | 'retreat'
+    | 'mission';
 }
 
 /**

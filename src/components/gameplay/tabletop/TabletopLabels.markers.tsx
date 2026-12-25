@@ -2,6 +2,7 @@ import React from 'react';
 
 import { GameSide } from '@/types/gameplay';
 
+import { freeForAllName, isExtraSide } from '../sideLook';
 import { LABEL_TARGET_MARKER, type ILabelPlateMetrics } from './labelLayout';
 import { tabletopSideColor } from './TabletopLabels.headingTag';
 
@@ -25,6 +26,31 @@ export function SideGlyph({
   const cx = plate.glyphCx;
   const cy = plate.height / 2;
   const half = plate.glyphHalf;
+  // A third side or later: a square carrying its letter.
+  if (isExtraSide(side))
+    return (
+      <g data-testid="tabletop-label-side-other" data-side={side}>
+        <rect
+          x={cx - half}
+          y={cy - half}
+          width={half * 2}
+          height={half * 2}
+          fill={fill}
+        />
+        <text
+          x={cx}
+          y={cy}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontSize={half * 1.9}
+          fontWeight={800}
+          fill={TARGET_INK}
+          aria-hidden="true"
+        >
+          {freeForAllName(side).charAt(0)}
+        </text>
+      </g>
+    );
   return side === GameSide.Player ? (
     <circle
       data-testid="tabletop-label-side-allied"

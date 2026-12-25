@@ -1,4 +1,5 @@
 import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
+import type { MechCrewRole } from '@/types/pilot/MechCrewType';
 /**
  * Combat damage, critical-hit, and pilot-damage result types.
  */
@@ -238,7 +239,8 @@ export type PilotDamageSource =
   | 'fall'
   | 'physical_attack'
   | 'heat'
-  | 'neural_feedback';
+  | 'neural_feedback'
+  | 'myomer_booster';
 
 /**
  * Pilot damage result.
@@ -258,6 +260,8 @@ export interface IPilotDamageResult {
   readonly consciousnessTarget?: number;
   /** Did pilot remain conscious? */
   readonly conscious?: boolean;
+  /** Of a crew of several: those knocked out. */
+  readonly knockedOutRoles?: readonly MechCrewRole[];
   /**
    * Optional trigger-specific Edge metadata. `edgeSuperseded` marks an
    * original failed roll that was replaced by a legal Edge reroll, while

@@ -5,8 +5,10 @@
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
+import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 
 const STORAGE_KEY = 'mekstation.multiplayer.matchDraft';
@@ -30,6 +32,11 @@ const draftSchema = z.object({
   optionalRules: z.array(z.string()).readonly(),
   /** A Minefields select value; empty or absent is None. */
   minefields: z.string().optional(),
+  /** The battle conditions chosen; empty or absent is an ordinary day. */
+  conditions: environmentalConditionsSchema.partial().optional(),
+  /** An objective select value (`matchObjective.ts`); empty is Destroy All. */
+  objective: z.string().optional(),
+  customObjective: z.string().optional(),
   /** A Hidden Information select value; empty or absent is Off. */
   hiddenInformation: z.string().optional(),
   /** What the player changed, by seat; every other seat has the defaults. */
@@ -46,6 +53,9 @@ export interface IMatchDraft {
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
   readonly minefields?: string;
+  readonly conditions?: Partial<IEnvironmentalConditions>;
+  readonly objective?: string;
+  readonly customObjective?: string;
   readonly hiddenInformation?: string;
   readonly seats: Readonly<Record<string, MatchDraftSeat>>;
 }

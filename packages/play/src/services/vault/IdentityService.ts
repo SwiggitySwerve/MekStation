@@ -287,29 +287,6 @@ export function isValidFriendCode(friendCode: string): boolean {
   return pattern.test(friendCode);
 }
 
-/**
- * Check if a friend code matches a public key
- */
-export function friendCodeMatchesPublicKey(
-  friendCode: string,
-  publicKey: Uint8Array,
-): boolean {
-  try {
-    const decoded = decodeFriendCode(friendCode);
-    const prefix = publicKey.slice(0, 10);
-
-    if (decoded.length !== prefix.length) return false;
-
-    for (let i = 0; i < decoded.length; i++) {
-      if (decoded[i] !== prefix[i]) return false;
-    }
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // =============================================================================
 // Key Encryption (for storage at rest)
 // =============================================================================

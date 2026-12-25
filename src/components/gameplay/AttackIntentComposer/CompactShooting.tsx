@@ -29,6 +29,7 @@ import type {
 } from './composer.types';
 import type { TwistControlProps } from './TwistControl';
 
+import { ArtilleryOrderButton } from '../ArtilleryOrderButton';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { MapMenuOrders, type IMapMenuItem } from '../compactBattle/MapMenu';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
@@ -40,7 +41,7 @@ import { CompactShotStats, CompactVolleyLedger } from './CompactShotStats';
 import { CompactTorsoControl } from './CompactTorsoControl';
 import { WeaponWheel } from './WeaponWheel';
 
-interface ICompactShootingProps extends Omit<TwistControlProps, 'turret'> {
+interface ICompactShootingProps extends TwistControlProps {
   /** Set for a vehicle, whose turrets replace the torso control. */
   readonly turrets?: readonly ITurretControl[];
   readonly onSetTurret: (twist: Facing | null, turret: VehicleTurret) => void;
@@ -205,6 +206,7 @@ export function CompactShooting(
     groups,
     ledger,
     options,
+    turret,
     onSetTwist,
     turrets,
     onSetTurret,
@@ -322,6 +324,15 @@ export function CompactShooting(
           turrets={turrets}
           onSetTurret={onSetTurret}
         />
+      ) : turret ? (
+        <div className={styles.turrets} data-map-fit-inset>
+          <CompactTorsoControl
+            unit={unit}
+            options={options}
+            turret={turret}
+            onSetTwist={onSetTwist}
+          />
+        </div>
       ) : (
         <CompactTorsoControl
           unit={unit}
@@ -330,6 +341,7 @@ export function CompactShooting(
         />
       )}
       <div className={styles.queue} data-map-fit-inset>
+        <ArtilleryOrderButton context={context} targetId={target} />
         <AntiMekOrders
           optionsByTargetId={context.antiMekOptionsByTargetId}
           targetName={(id) => names.get(id) ?? id}

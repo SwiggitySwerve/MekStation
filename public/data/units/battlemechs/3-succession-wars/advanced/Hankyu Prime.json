@@ -191,5 +191,8 @@
   },
   "mulId": 1384,
   "role": "Striker",
-  "source": "TR:CI"
+  "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 9,
+  "clanName": "Arctic Cheetah"
 }

@@ -89,7 +89,7 @@ export function GameMasterReveal({
               What {name} Knows
             </h4>
             {units.map((unit) => {
-              const contact = knowledge[learner][unit.id];
+              const contact = knowledge[learner]?.[unit.id];
               const news = newsFor(contact);
               return (
                 <Disclosure

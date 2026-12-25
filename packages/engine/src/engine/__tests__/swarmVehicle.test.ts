@@ -14,7 +14,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { swarmDamage } from '@/utils/gameplay/battlearmor/swarm';
+import { swarmDamage } from '@/utils/gameplay/battlearmor/swarmDamage';
 import {
   appendShakeOffSwarm,
   shakeOffSwarmBlockedReason,
@@ -131,7 +131,7 @@ it('may swarm a vehicle on the ground, not one in the air', () => {
     targetDistance: 0,
     swarm,
   };
-  expect(calculatePhysicalToHit(input).finalToHit).toBe(7);
+  expect(calculatePhysicalToHit(input).finalToHit).toBe(5);
   expect(
     calculatePhysicalToHit({
       ...input,

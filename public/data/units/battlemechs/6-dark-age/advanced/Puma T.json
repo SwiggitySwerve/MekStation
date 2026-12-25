@@ -178,5 +178,8 @@
   },
   "mulId": 7478,
   "role": "Sniper",
-  "source": "RG03"
+  "source": "RG03",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8,
+  "clanName": "Adder"
 }

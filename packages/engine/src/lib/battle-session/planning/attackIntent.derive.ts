@@ -34,7 +34,11 @@ import type {
 import type { FiringArc } from '@/types/gameplay';
 import type { TorsoTwistDirection } from '@/utils/gameplay/firingArc';
 
-import { selectPrimaryTargetId } from '@/lib/battle-session/planning/attackIntent';
+import { selectTargetIds } from '@/lib/battle-session/planning/attackIntent';
+import {
+  flightAttackBlockedReason,
+  unitsPassing,
+} from '@/utils/gameplay/aerospace/flightAttack';
 import { secondaryTargetForPosition } from '@/utils/gameplay/attackTargets';
 import { fireModeHeat } from '@/utils/gameplay/autocannonModes';
 import {
@@ -204,7 +208,7 @@ export function deriveWeaponLegalityForTarget({
 type IntentTargetGeometry = Required<
   Pick<
     Parameters<typeof deriveWeaponLegalityForTarget>[0],
-    'attacker' | 'targetPosition' | 'rangeEndpoints'
+    'attacker' | 'targetPosition' | 'rangeEndpoints' | 'weaponRuleBlockedReason'
   >
 >;
 
@@ -226,11 +230,23 @@ export function intentWeaponGeometry(
   const attacker = attackerArcContextFromUnitState(attackerId, attackerUnit);
   return {
     attacker,
-    forTarget(target: IUnitGameState): IntentTargetGeometry {
+    forTarget(live: IUnitGameState): IntentTargetGeometry {
+      const target = withType(live);
+      const passing = unitsPassing(
+        { [attackerId]: attackerUnit, [target.id]: target },
+        attackerId,
+        target.id,
+      );
+      const from = passing[attackerId] ?? attackerUnit;
+      const to = passing[target.id] ?? target;
       return {
-        attacker,
-        targetPosition: target.position,
-        rangeEndpoints: { attacker: attackerUnit, target: withType(target) },
+        attacker:
+          from === attackerUnit
+            ? attacker
+            : attackerArcContextFromUnitState(attackerId, from),
+        targetPosition: to.position,
+        rangeEndpoints: { attacker: from, target: to },
+        weaponRuleBlockedReason: () => flightAttackBlockedReason(from, to),
       };
     },
   };
@@ -242,14 +258,16 @@ export function intentWeaponGeometry(
  * volley's non-primary targets take the secondary-target penalty — +1 in
  * the attacker's (twist-adjusted) front arc, +2 elsewhere — per
  * `secondary-target-tracking`, consumed as-is (D8). `undefined` for the
- * primary target (no modifier row at all).
+ * primary target and for those a crew's gunner fires at freely (no modifier
+ * row at all).
  */
 export function deriveSecondaryTargetContext(
   state: IAttackIntentState,
   targetId: string,
   attacker: IIntentAttackerGeometry,
   targetPosition: IHexCoordinate,
-  primaryTargetId: string | null = selectPrimaryTargetId(state),
+  primaryTargets?: number,
+  firedTargetIds: readonly string[] = selectTargetIds(state),
 ): ISecondaryTarget | undefined {
   return secondaryTargetForPosition(
     intentAttackerArcContext(
@@ -259,7 +277,8 @@ export function deriveSecondaryTargetContext(
     ),
     targetPosition,
     targetId,
-    primaryTargetId,
+    firedTargetIds,
+    primaryTargets,
   );
 }
 

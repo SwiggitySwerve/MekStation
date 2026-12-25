@@ -35,6 +35,7 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import { fightingCrew } from '@/lib/campaign/personnel/vehicleCrew';
 import {
   planBattleOutcome,
   type IBattleOutcomePlan,
@@ -48,6 +49,24 @@ import { hashState } from '@/utils/events/hashUtils';
 interface ISoloDeployment {
   readonly roster: SerializedCampaignRosterState;
   readonly unitMaxStates: Record<string, IUnitMaxState>;
+}
+
+/**
+ * The vehicle crew who fought beside the deployed drivers. The roster cannot
+ * change while an operation is open, so this is who deployed.
+ */
+export function soloCrewAboard(
+  body: SerializedCampaignBody,
+  deltas: ICampaignBattleOutcome['roster'],
+): ICampaignRosterEntry[] {
+  const roster = body.rosterProjection;
+  const people = (roster?.pilots ?? []).map(deserializeRosterEntry);
+  return deltas.flatMap(({ rosterUnitId }) =>
+    fightingCrew(
+      roster?.units.find((unit) => unit.unitId === rosterUnitId),
+      people,
+    ),
+  );
 }
 
 /** Compare the deployed units with the roster before any settlement effects. */
@@ -100,6 +119,8 @@ export function attributeSoloDeployment(
       delta.pilotState.wounds < condition.pilotWounds
     )
       throw new Error('Deployed unit or pilot no longer matches the roster');
+    if (unit.crewIds?.some((one) => pilots.get(one)?.assignedUnitId !== id))
+      throw new Error('Vehicle crew no longer matches the roster');
     const current = body.unitCombatStates[id];
     if (
       current &&
@@ -121,6 +142,13 @@ export function attributeSoloDeployment(
     unitMaxStates[id] = unitMaxStateFromAdapted(id, design, {
       ...(newPrice && { newPrice }),
       ...(prior?.crewRole && { crewRole: prior.crewRole }),
+      ...(prior?.crewSize && { crewSize: prior.crewSize }),
+      ...(prior?.fieldKitchens !== undefined && {
+        fieldKitchens: prior.fieldKitchens,
+      }),
+      ...(prior?.mashTheatres !== undefined && {
+        mashTheatres: prior.mashTheatres,
+      }),
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });
@@ -156,6 +184,7 @@ export function planSoloSettlement(
   );
   const campaign = deserializeCampaignBody(body);
   const roster = old.pilots.map(deserializeRosterEntry);
+  const crew = soloCrewAboard(body, outcome.roster);
   const plan = planBattleOutcome({
     campaign: {
       ...campaign,
@@ -171,6 +200,7 @@ export function planSoloSettlement(
     },
     outcome: combat,
     roster,
+    units: old.units,
     pilots,
     nowIso,
     writesVault: true,
@@ -179,7 +209,8 @@ export function planSoloSettlement(
     plan.summary.skippedDuplicate ||
     plan.summary.skippedNonFiniteLocations.length ||
     plan.effects.quarantineRecords.length ||
-    plan.battleRecords.size !== outcome.roster.length ||
+    plan.battleRecords.size !== outcome.roster.length + crew.length ||
+    crew.some(({ pilotId }) => !plan.battleRecords.has(pilotId)) ||
     plan.summary.unitsUpdated.length !== outcome.roster.length ||
     (combat.contractId && plan.summary.contractUpdated !== combat.contractId)
   )
@@ -267,7 +298,10 @@ export function planSoloSettlement(
     salvageValue: allocation.totalValueMercenary,
     repairTickets:
       queued?.filter((ticket) => ticket.matchId === matchId).length ?? 0,
-    pilotIds: [...plan.summary.pilotsUpdated],
+    pilotIds: plan.summary.pilotsUpdated.filter(
+      (id) => !crew.some(({ pilotId }) => pilotId === id),
+    ),
+    ...(crew.length > 0 && { crewIds: crew.map(({ pilotId }) => pilotId) }),
     unitIds: [...unitIds],
   };
   return {

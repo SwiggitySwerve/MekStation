@@ -16,14 +16,11 @@ export { ARMOR_STATUS };
 
 export const SELECTED_COLOR = '#3b82f6'; // blue-500
 export const SELECTED_STROKE = '#60a5fa'; // blue-400
-export const HOVER_LIGHTEN = 0.15;
 
 // Front/Rear armor colors: palette tones (cream front, secondary blue-grey
 // rear), never a hue that equipment or 'Mech systems own.
 export const FRONT_ARMOR_COLOR = 'var(--text-primary)';
 export const REAR_ARMOR_COLOR = 'var(--text-secondary)';
-export const FRONT_ARMOR_LIGHT = 'var(--text-primary)';
-export const REAR_ARMOR_LIGHT = 'var(--text-secondary)';
 
 /**
  * MegaMek-specific record sheet colors
@@ -133,38 +130,6 @@ export function getTorsoRearStatusColor(
 }
 
 /**
- * Get status color for a torso location based on total (front + rear) armor
- * For non-torso locations, use getArmorStatusColor instead
- */
-export function getTorsoStatusColor(
-  frontCurrent: number,
-  frontMax: number,
-  rearCurrent: number = 0,
-): string {
-  // Total max is frontMax (which is the full location max)
-  // Total current is front + rear
-  const totalCurrent = frontCurrent + rearCurrent;
-  const totalMax = frontMax;
-
-  return getArmorStatusColor(totalCurrent, totalMax);
-}
-
-/**
- * Calculate fill percentage for a torso location based on total (front + rear)
- */
-export function getTorsoFillPercent(
-  frontCurrent: number,
-  frontMax: number,
-  rearCurrent: number = 0,
-): number {
-  const totalCurrent = frontCurrent + rearCurrent;
-  const totalMax = frontMax;
-
-  if (totalMax === 0) return 0;
-  return Math.min(100, (totalCurrent / totalMax) * 100);
-}
-
-/**
  * Lighten a hex color
  */
 export function lightenColor(hex: string, amount: number): string {
@@ -184,23 +149,4 @@ export function darkenColor(hex: string, amount: number): string {
   const g = Math.max(0, ((num >> 8) & 0xff) - Math.round(255 * amount));
   const b = Math.max(0, (num & 0xff) - Math.round(255 * amount));
   return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
-}
-
-/**
- * Get gradient ID based on armor ratio
- */
-export function getArmorGradientId(
-  current: number,
-  maximum: number,
-  isSelected: boolean,
-): string {
-  if (isSelected) return 'url(#armor-gradient-selected)';
-  if (maximum === 0) return 'url(#armor-gradient-critical)';
-
-  const ratio = current / maximum;
-  if (ratio >= ARMOR_STATUS.HEALTHY.min) return 'url(#armor-gradient-healthy)';
-  if (ratio >= ARMOR_STATUS.MODERATE.min)
-    return 'url(#armor-gradient-moderate)';
-  if (ratio >= ARMOR_STATUS.LOW.min) return 'url(#armor-gradient-low)';
-  return 'url(#armor-gradient-critical)';
 }

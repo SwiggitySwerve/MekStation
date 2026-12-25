@@ -190,5 +190,7 @@
   },
   "mulId": 5831,
   "role": "Juggernaut",
-  "source": "WoR,TR:J,WoRS"
+  "source": "WoR,TR:J,WoRS",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

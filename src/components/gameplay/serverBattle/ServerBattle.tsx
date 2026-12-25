@@ -10,14 +10,22 @@ import type {
   CommandAvailability,
   IGameSession,
   IMovementCapability,
+  IRuntimeMovementStateChangedPayload,
 } from '@/types/gameplay';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
 
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { BattleDraftContext } from '@/stores/useGameplayStore';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
-import { GamePhase, GameSide, GameStatus, UNIT_ORDERS } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameSide,
+  GameStatus,
+  MOVEMENT_STATE_ORDERS,
+  UNIT_ORDERS,
+} from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
+import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -104,6 +112,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
           return;
       } else if (
         order.kind === 'Concede' ||
+        order.kind === 'DeclareResult' ||
         !actor ||
         ('attackerId' in order ? order.attackerId : order.unitId) !== actor
       )
@@ -342,6 +351,15 @@ function ProjectedBattle({
             unitId: actor,
             weaponId: payload.weaponId,
           });
+        // The server is told the direction, never an altitude or a cost.
+        if (id === 'runtime-movement-state' && actor) {
+          const direction = orderedAltitudeDirection(
+            state.units[actor],
+            payload as Omit<IRuntimeMovementStateChangedPayload, 'unitId'>,
+          );
+          if (direction)
+            send({ kind: 'ChangeAltitude', unitId: actor, direction });
+        }
         if (id === 'activate-masc' && actor)
           send({
             kind: 'ActivateMovementEnhancement',
@@ -367,7 +385,9 @@ function ProjectedBattle({
               ? { weaponId: payload.weaponId }
               : {}),
           });
-        const order = UNIT_ORDERS.find((each) => each === payload?.order);
+        const order = [...UNIT_ORDERS, ...MOVEMENT_STATE_ORDERS].find(
+          (each) => each === payload?.order,
+        );
         if (
           id === 'choose-c3-network' &&
           typeof payload?.unitId === 'string' &&

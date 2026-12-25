@@ -378,6 +378,7 @@ function movementCostContextKey(context: IMovementCostContext): string {
     context.isFirstStep ?? null,
     Boolean(context.backward),
     context.firstHexMaxMP ?? null,
+    Boolean(context.landedInfantry),
     context.movementTerrainProfile ?? null,
     context.pavementRoadBonusProfile ?? null,
     context.unitHeight ?? null,
@@ -397,12 +398,15 @@ function movementCostContextKey(context: IMovementCostContext): string {
     context.pilotAbilities ? [...context.pilotAbilities] : null,
     Boolean(context.animalMimicGait),
     context.environmentalSpecialty ?? null,
+    Boolean(context.searchlightOn),
+    context.vehicleTerrain ?? null,
     context.infantryTraits ?? null,
     water
       ? [
           Boolean(water.fullyAmphibious),
           Boolean(water.limitedAmphibious),
           Boolean(water.flotationHull),
+          Boolean(water.sealedDrive),
           Boolean(water.frogmanSpecialist),
         ]
       : null,

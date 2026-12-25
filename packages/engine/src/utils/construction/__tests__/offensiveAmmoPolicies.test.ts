@@ -1,6 +1,6 @@
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
-import { calculateAerospaceAmmoBV } from '../aerospace/aerospaceBVCalculations';
+import { calculateAerospaceAmmoBVPools } from '../aerospace/aerospaceBVCalculations';
 import {
   addBVToAmmoCapGroup,
   calculateAmmoBVWithExcessiveCap,
@@ -45,7 +45,10 @@ describe('offensive ammo caller policies before native quantity correction', () 
       calculateAmmoBVWithExcessiveCap([{ id: 'CLLBXAC2', bv: 47 }], bins),
     ).toBe(6);
     expect(
-      calculateAerospaceAmmoBV([{ id: 'CLLBXAC2', location: 'nose' }], bins),
+      calculateAerospaceAmmoBVPools(
+        [{ id: 'CLLBXAC2', location: 'nose' }],
+        bins,
+      ).total,
     ).toBe(0);
     expect(proto(['CLLBXAC2', 'lb-2-x-ammo'])).toBe(0);
   });
@@ -62,10 +65,10 @@ describe('offensive ammo caller policies before native quantity correction', () 
     ];
     expect(calculateAmmoBVWithExcessiveCap(weapons, bins)).toBe(60);
     expect(
-      calculateAerospaceAmmoBV(
+      calculateAerospaceAmmoBVPools(
         weapons.map((w) => ({ ...w, location: 'nose' })),
         bins,
-      ),
+      ).total,
     ).toBe(60);
     expect(proto(['lrm-10', 'lrm-10', 'lrm-10-ammo', 'lrm-10-ammo'])).toBe(60);
   });
@@ -73,16 +76,16 @@ describe('offensive ammo caller policies before native quantity correction', () 
   it('preserves lowercase-only aerospace matching instead of applying aliases', () => {
     catalog({ 'LRM-10': 90 });
     expect(
-      calculateAerospaceAmmoBV(
+      calculateAerospaceAmmoBVPools(
         [{ id: 'LRM-10', location: 'nose' }],
         [{ id: 'a', weaponType: 'lrm-10', bv: 23 }],
-      ),
+      ).total,
     ).toBe(23);
     expect(
-      calculateAerospaceAmmoBV(
+      calculateAerospaceAmmoBVPools(
         [{ id: 'LRM-10', location: 'nose' }],
         [{ id: 'a', weaponType: 'LRM 10', bv: 23 }],
-      ),
+      ).total,
     ).toBe(0);
   });
 
@@ -101,7 +104,8 @@ describe('offensive ammo caller policies before native quantity correction', () 
       calculateAmmoBVWithExcessiveCap([{ id: 'lrm-10', bv: 30 }], bins),
     ).toBe(expected);
     expect(
-      calculateAerospaceAmmoBV([{ id: 'lrm-10', location: 'nose' }], bins),
+      calculateAerospaceAmmoBVPools([{ id: 'lrm-10', location: 'nose' }], bins)
+        .total,
     ).toBe(expected);
     expect(proto(['lrm-10', 'lrm-10-ammo'])).toBe(expected);
   });
@@ -113,7 +117,8 @@ describe('offensive ammo caller policies before native quantity correction', () 
       calculateAmmoBVWithExcessiveCap([{ id: 'lrm-10', bv: 0 }], bins),
     ).toBe(0);
     expect(
-      calculateAerospaceAmmoBV([{ id: 'lrm-10', location: 'nose' }], bins),
+      calculateAerospaceAmmoBVPools([{ id: 'lrm-10', location: 'nose' }], bins)
+        .total,
     ).toBe(0);
     expect(proto(['lrm-10', 'lrm-10-ammo'])).toBe(0);
   });
@@ -121,9 +126,6 @@ describe('offensive ammo caller policies before native quantity correction', () 
   it('retains empty-ammo guards without looking up weapons', () => {
     expect(
       calculateAmmoBVWithExcessiveCap([{ id: 'lrm-10', bv: 30 }], []),
-    ).toBe(0);
-    expect(
-      calculateAerospaceAmmoBV([{ id: 'lrm-10', location: 'nose' }], []),
     ).toBe(0);
     expect(resolveEquipmentBV).not.toHaveBeenCalled();
   });

@@ -49,6 +49,7 @@ import {
   applyDamageResultToState,
   buildDamageState,
 } from '../SimulationRunnerState';
+import { rollMountJam } from './mountJam';
 import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { appendAttackResolvedEvent } from './utils';
 import {
@@ -567,6 +568,13 @@ export function resolveWeaponHit(options: {
     damageResultForCriticals.state.destroyedLocations.filter(
       (loc) => !preDestroyedSet.has(loc),
     );
+  const mount = rollMountJam(
+    currentState,
+    targetId,
+    damageResultForCriticals.result.locationDamages[0],
+    d6Roller,
+  );
+  currentState = mount.state;
   emitDamageChainEvents({
     events,
     gameId,
@@ -575,6 +583,7 @@ export function resolveWeaponHit(options: {
     targetId,
     damageResult: damageResultForCriticals,
     newlyDestroyed,
+    jam: mount.jam,
   });
 
   // Per `add-combat-fidelity-suite` Phase 3: emit the crit chain

@@ -3,6 +3,7 @@ import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 import type { IGroundTurnRules } from '@/utils/gameplay/movement/groundTurnRules';
 
+import { STAND_UP_HEAT } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
 import {
   calculateMovementHeat,
@@ -11,6 +12,7 @@ import {
   groundTurnRulesForUnit,
 } from '@/utils/gameplay/movement';
 import { resolveMovementCostContextForCapability } from '@/utils/gameplay/movement/costContext';
+import { getsUpForOrder } from '@/utils/gameplay/movement/declaredHeat';
 
 import type { SeededRandom } from '../core/SeededRandom';
 import type { IElectronicWarfareContext } from './AIElectronicWarfareAdvisor';
@@ -111,19 +113,16 @@ export function resolveAIMoveTurnOptions(
   const { turnRules, standingCost, startsAfterStanding } =
     resolveAIMovementPostureOptions(unit, capability, movementType);
 
-  if (
-    !turnRules.turnsAreFree &&
-    !turnRules.onlyFirstOfConsecutiveTurnsCosts &&
-    standingCost === 0 &&
-    !startsAfterStanding
-  ) {
+  const ownTurnRules =
+    turnRules.turnsAreFree ||
+    turnRules.onlyFirstOfConsecutiveTurnsCosts ||
+    turnRules.firstTurnIsFree === true;
+  if (!ownTurnRules && standingCost === 0 && !startsAfterStanding) {
     return undefined;
   }
 
   return {
-    ...(turnRules.turnsAreFree || turnRules.onlyFirstOfConsecutiveTurnsCosts
-      ? { turnRules }
-      : {}),
+    ...(ownTurnRules ? { turnRules } : {}),
     ...(standingCost > 0 ? { standingCost } : {}),
     ...(startsAfterStanding ? { startsAfterStanding: true } : {}),
   };
@@ -141,7 +140,10 @@ export function resolveBotMovementCostContext(
   capability: IMovementCapability,
   unit: Pick<
     IAIUnitState,
-    'abilities' | 'animalMimicGait' | 'environmentalSpecialty'
+    | 'abilities'
+    | 'animalMimicGait'
+    | 'environmentalSpecialty'
+    | 'vehicleTerrain'
   >,
   movementContext?: IMovementCostContext,
 ): IMovementCostContext {
@@ -153,6 +155,7 @@ export function resolveBotMovementCostContext(
       pilotAbilities: unit.abilities,
       animalMimicGait: unit.animalMimicGait,
       environmentalSpecialty: unit.environmentalSpecialty,
+      vehicleTerrain: unit.vehicleTerrain,
     },
   );
 }
@@ -167,8 +170,17 @@ export function selectMovementType(
 ): MovementType {
   const { unit, capability, heatBudget } = input;
   const rolled = rollMovementType(input);
+  // A try to get up this turn, past or to come, builds its own heat.
+  const standUpHeat = (type: MovementType): number =>
+    getsUpForOrder(unit, type) ||
+    (unit.hasJustStood && type !== MovementType.Jump)
+      ? (unit.heatPerStand ?? STAND_UP_HEAT)
+      : 0;
   const fits = (type: MovementType, hexes: number): boolean =>
-    unit.heat + calculateMovementHeat(type, hexes, capability) <= heatBudget;
+    unit.heat +
+      calculateMovementHeat(type, hexes, capability) +
+      standUpHeat(type) <=
+    heatBudget;
   if (rolled === MovementType.Walk || rolled === MovementType.Stationary)
     return rolled;
   if (rolled === MovementType.Jump && fits(rolled, capability.jumpMP))

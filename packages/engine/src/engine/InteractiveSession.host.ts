@@ -5,11 +5,9 @@
  * before any page runs. With none, as on the server, nothing is saved.
  */
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  GameEventType,
-  type IGameEvent,
-} from '@/types/gameplay/GameSessionInterfaces';
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
 import type {
   IOutcomePublicationRecord,

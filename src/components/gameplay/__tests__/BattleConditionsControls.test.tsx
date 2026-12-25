@@ -1,6 +1,5 @@
-/** Light, weather, wind and gravity chosen before a battle. */
-import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import React, { useState } from 'react';
 
@@ -11,6 +10,8 @@ import type {
 } from '@/types/quickgame';
 
 import { getModifierConditions } from '@/constants/scenario/modifiers';
+/** Light, weather, wind and gravity chosen before a battle. */
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { quickGameScenarioRequest } from '@/lib/quick-game/quickGameOpponent';
 import { scenarioGenerator } from '@/services/generators';
@@ -23,6 +24,8 @@ import { createQuickGameInstance } from '@/types/quickgame';
 
 import { MapConfigEditor } from '../../../pages-modules/gameplay/encounters/PreBattlePage.sections';
 import { BattleConditionsControls } from '../BattleConditionsControls';
+
+beforeAll(loadFactionForces);
 
 const pick = (name: string, option: string) =>
   userEvent.selectOptions(screen.getByRole('combobox', { name }), option);

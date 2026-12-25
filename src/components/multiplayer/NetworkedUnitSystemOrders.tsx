@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { C3NetworkOrder } from '@/components/gameplay/C3NetworkOrder';
 import {
   boosterOrdersFor,
   CLEAR_TURRET_JAM_ORDER,
@@ -11,6 +12,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import {
   activateMovementEnhancementIntent,
+  chooseC3NetworkIntent,
   clearTurretJamIntent,
   clearWeaponJamIntent,
   switchStealthArmorIntent,
@@ -46,8 +48,25 @@ export function UnitSystemOrders({
   };
   const armorOn = orderedStealthArmorOn(units[id]);
   const armor = stealthArmorOrder(armorOn ? 'off' : 'on');
+  const side = units[id]?.side;
   return (
     <>
+      {/* Only for the sender's own unit; the choice closes on turn 1. */}
+      {side && (session.sideOwners?.[side] ?? side) === authorPeerId && (
+        <C3NetworkOrder
+          session={session}
+          unitId={id}
+          playerSide={side}
+          disabled={!enabled}
+          onAction={(_, payload) => {
+            const peerId = payload?.peerId;
+            if (typeof peerId === 'string' || peerId === null)
+              onSendIntent(
+                chooseC3NetworkIntent(authorPeerId, { unitId: id, peerId }),
+              );
+          }}
+        />
+      )}
       {boosterOrdersFor(session, id).map((enhancement) => (
         <Button
           key={enhancement}

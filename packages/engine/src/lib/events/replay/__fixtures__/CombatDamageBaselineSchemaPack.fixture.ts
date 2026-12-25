@@ -109,6 +109,12 @@ export const VALID_COMBAT_DAMAGE_EVENT_PAYLOADS: Readonly<
     cascadedTo: 'LA',
     viaTransfer: false,
   },
+  location_breached: {
+    unitId: 'opponent-1-marauder-mad-3r',
+    location: 'left_torso',
+    roll: 11,
+    target: 10,
+  },
   transfer_damage: {
     unitId: 'opponent-1-marauder-mad-3r',
     fromLocation: 'LA',

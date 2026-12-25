@@ -6,7 +6,7 @@ A campaign is one record that the page saves whole. Days, repairs and trades are
 - **Purchase.** The unit was offered in the stored market and its price was paid, by the same `purchaseUnit` as in the page. A unit from the market without a payment is refused, unless the campaign gets units for free.
 - **Unit sale.** The unit was on the stored roster, has left it and brings no more than the design kept on the server is worth (`storedSalePrice`).
 - **Part sale.** It brings no more than the lots that left the stores.
-- **Order.** A part ordered on the stored day was paid at its price. The lower price counts when options or repairs changed in the same save.
+- **Order.** A part ordered on the stored day was paid at its price. The lower price counts when options or repairs changed in the same save. The parts a refit ordered are left out: the refit's price paid for them and they never enter stores.
 - **Refund.** It follows a payment of the same order, at the campaign's refund share, once, and the order is closed. Units found before the rest are a batch with a refund of their own; all refunds of one order stay within its payment.
 - **Recruit.** The person cost what the stored offer says.
 - **Training.** The step cost its price and the balance covers it. The experience is taken in the transaction that stores the save (`trainSavedPilots`), so neither happens without the other.

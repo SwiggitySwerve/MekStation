@@ -17,6 +17,7 @@ import {
   type IGameState,
   type IMoraleShiftedPayload,
   type MoraleLevel,
+  type SideRecord,
 } from '@/types/gameplay';
 import { createMoraleShiftedEvent } from '@/utils/gameplay/gameEvents/morale';
 import { applyEvent, createInitialGameState } from '@/utils/gameplay/gameState';
@@ -28,9 +29,11 @@ import {
 } from './moraleShift';
 
 /** Every side starts a battle at `STEADY`. */
-export const DEFAULT_BATTLE_MORALE: Readonly<Record<GameSide, MoraleLevel>> = {
-  [GameSide.Player]: 'STEADY',
-  [GameSide.Opponent]: 'STEADY',
+const STARTING_MORALE: MoraleLevel = 'STEADY';
+
+export const DEFAULT_BATTLE_MORALE: Readonly<SideRecord<MoraleLevel>> = {
+  [GameSide.Player]: STARTING_MORALE,
+  [GameSide.Opponent]: STARTING_MORALE,
 };
 
 /**
@@ -76,10 +79,7 @@ export function deriveAllMoraleShifts(
   events: readonly IGameEvent[],
 ): readonly IPendingMoraleEvent[] {
   const ordered = [...events].sort((a, b) => a.sequence - b.sequence);
-  const morale: Record<GameSide, MoraleLevel> = {
-    [GameSide.Player]: DEFAULT_BATTLE_MORALE[GameSide.Player],
-    [GameSide.Opponent]: DEFAULT_BATTLE_MORALE[GameSide.Opponent],
-  };
+  const morale: SideRecord<MoraleLevel> = { ...DEFAULT_BATTLE_MORALE };
   const vitalCritCounted = new Set<string>();
   const result: IPendingMoraleEvent[] = [];
 
@@ -100,7 +100,7 @@ export function deriveAllMoraleShifts(
     const shifts = computeMoraleShifts(priorState, event, vitalCritCounted);
     for (const shift of shifts) {
       if (shift.delta === 0) continue;
-      const from = morale[shift.side];
+      const from = morale[shift.side] ?? STARTING_MORALE;
       const to = shiftMoraleLevel(from, shift.delta);
       if (from === to) continue;
       morale[shift.side] = to;
@@ -132,11 +132,8 @@ export function deriveAllMoraleShifts(
  */
 export function deriveBattleMorale(
   events: readonly IGameEvent[],
-): Record<GameSide, MoraleLevel> {
-  const morale: Record<GameSide, MoraleLevel> = {
-    [GameSide.Player]: DEFAULT_BATTLE_MORALE[GameSide.Player],
-    [GameSide.Opponent]: DEFAULT_BATTLE_MORALE[GameSide.Opponent],
-  };
+): SideRecord<MoraleLevel> {
+  const morale: SideRecord<MoraleLevel> = { ...DEFAULT_BATTLE_MORALE };
   for (const event of events) {
     if (event.type !== GameEventType.MoraleShifted) continue;
     const payload = event.payload as IMoraleShiftedPayload;

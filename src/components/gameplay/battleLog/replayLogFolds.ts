@@ -11,7 +11,10 @@ import type {
   IPSRResolvedPayload,
 } from '@/types/gameplay';
 
-import { criticalOutcome } from '@/components/gameplay/damageFeedback';
+import {
+  criticalOutcome,
+  knockedOutWords,
+} from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { vehicleHitPlaceLabel } from '@/components/gameplay/recordSheetLiveFacts';
 import { GameEventType, GamePhase } from '@/types/gameplay';
@@ -68,15 +71,14 @@ const payloadOf = (event: IGameEvent | undefined): Payload =>
   (event?.payload ?? {}) as Payload;
 
 /** Pilot wounds as the log writes them: "2/6", then "unconscious" or "killed". */
-export function woundsAt({
-  totalWounds,
-  consciousnessCheckPassed,
-}: IPilotHitPayload): string {
+export function woundsAt({ totalWounds, ...hit }: IPilotHitPayload): string {
   return [
     `${totalWounds}/6`,
     totalWounds >= 6
       ? 'killed'
-      : consciousnessCheckPassed === false && 'unconscious',
+      : hit.knockedOutRoles?.length
+        ? `${knockedOutWords(hit)} unconscious`
+        : knockedOutWords(hit) && 'unconscious',
   ]
     .filter(Boolean)
     .join(' ');

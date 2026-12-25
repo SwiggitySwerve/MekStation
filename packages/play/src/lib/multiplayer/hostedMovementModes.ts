@@ -29,8 +29,12 @@ export function offeredMovementModes(
 export function maySprint(
   capability: IMovementCapability | undefined,
   optionalRules: readonly string[] | undefined,
+  stoodWithOwnOrder?: boolean,
 ): boolean {
-  return !!capability && !sprintBlockedReason(capability, optionalRules);
+  return (
+    !!capability &&
+    !sprintBlockedReason(capability, optionalRules, stoodWithOwnOrder)
+  );
 }
 
 /** One choice in the order's mode list. */
@@ -46,10 +50,13 @@ export interface IOfferedMove {
 export function offeredMoves(
   capability: IMovementCapability | undefined,
   optionalRules?: readonly string[],
+  stoodWithOwnOrder?: boolean,
 ): readonly IOfferedMove[] {
   const modes = [
     ...offeredMovementModes(capability),
-    ...(maySprint(capability, optionalRules) ? [MovementType.Sprint] : []),
+    ...(maySprint(capability, optionalRules, stoodWithOwnOrder)
+      ? [MovementType.Sprint]
+      : []),
   ];
   return modes.flatMap((movementType) => [
     { movementType, backward: false },

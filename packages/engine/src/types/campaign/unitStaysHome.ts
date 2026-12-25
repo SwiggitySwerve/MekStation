@@ -19,7 +19,7 @@
  * - an aircraft's safe thrust, by 2 for each engine hit, or by 1 on a small
  *   craft (Aero.java:477-481).
  * Limits saved without the value are not judged by it. A small craft takes six
- * engine hits (SmallCraft.java:809), but a battle here destroys it at three.
+ * engine hits (SmallCraft.java:809).
  * ProtoMechs (torso gone in MekHQ) cannot fight in a campaign, so they have no
  * record.
  *
@@ -32,7 +32,10 @@ import {
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
-import { MAX_ENGINE_HITS } from '@/utils/gameplay/aerospace/state';
+import {
+  MAX_ENGINE_HITS,
+  SMALL_CRAFT_MAX_ENGINE_HITS,
+} from '@/utils/gameplay/aerospace/state';
 import { ENGINE_DESTRUCTION_THRESHOLD } from '@/utils/gameplay/criticalHitResolution/constants';
 
 import {
@@ -60,7 +63,7 @@ const isSystem = (
 const STRUCTURAL_INTEGRITY = 'si';
 
 /** A vehicle can lose these and still be functional (VehicleLocations.java). */
-const TURRETS_AND_ROTOR: ReadonlySet<string> = new Set([
+export const TURRETS_AND_ROTOR: ReadonlySet<string> = new Set([
   VehicleLocation.TURRET,
   VehicleLocation.TURRET_2,
   VTOLLocation.ROTOR,
@@ -130,7 +133,10 @@ function whyAircraftStaysHome(
     safeThrust !== undefined &&
     engineHits > 0 &&
     engineHits * thrustPerEngineHit >= safeThrust;
-  return engineHits >= MAX_ENGINE_HITS || thrustGone
+  // A small craft loses 1 thrust for each hit where a fighter loses 2.
+  const lastHit =
+    thrustPerEngineHit === 1 ? SMALL_CRAFT_MAX_ENGINE_HITS : MAX_ENGINE_HITS;
+  return engineHits >= lastHit || thrustGone
     ? 'The engine of this aircraft is wrecked. Repair it before it goes out.'
     : undefined;
 }
