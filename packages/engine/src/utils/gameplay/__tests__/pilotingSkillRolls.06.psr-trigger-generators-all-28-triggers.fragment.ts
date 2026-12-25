@@ -10,7 +10,6 @@ import {
   createDFAMissPSR,
   createDFATargetPSR,
   createDamagePSR,
-  createEngineHitPSR,
   createEnteringWaterPSR,
   createExitingWaterPSR,
   createFlankingAndTurningPSR,
@@ -60,11 +59,6 @@ describe('Piloting Skill Rolls', () => {
         expectedMod: 0,
       },
       { fn: createGyroPSR, expectedSource: PSRTrigger.GyroHit, expectedMod: 0 },
-      {
-        fn: createEngineHitPSR,
-        expectedSource: PSRTrigger.EngineHit,
-        expectedMod: 0,
-      },
       {
         fn: createUpperLegActuatorPSR,
         expectedSource: PSRTrigger.UpperLegActuatorHit,
@@ -208,8 +202,8 @@ describe('Piloting Skill Rolls', () => {
       },
     );
 
-    it('should have exactly 31 trigger types (30 catalog entries + standing up)', () => {
-      expect(triggerTests).toHaveLength(31);
+    it('should list all 30 trigger generators', () => {
+      expect(triggerTests).toHaveLength(30);
     });
 
     it.each([

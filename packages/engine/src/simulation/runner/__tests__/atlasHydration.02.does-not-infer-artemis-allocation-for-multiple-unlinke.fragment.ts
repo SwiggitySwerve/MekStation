@@ -3,11 +3,12 @@ import type { IFullUnit } from './atlasHydration.test-helpers';
 import {
   ATLAS_CANONICAL_HEAT_SINKS,
   ATLAS_CANONICAL_TOTAL_ARMOR,
+  ATLAS_TONNAGE,
   catalogUnitById,
   hydrateArmorFromFullUnit,
   hydrateHeatSinksFromFullUnit,
   adaptUnitFromData,
-  hydrateStructureFromFullUnit,
+  mechStructureByLocation,
 } from './atlasHydration.test-helpers';
 
 it('hydrates prototype Artemis IV guidance from matching FCS and Artemis-capable ammo', () => {
@@ -85,7 +86,14 @@ it('hydrates Atlas internal structure: 100t profile (HD=3, CT=31, ST=21, arm=17,
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
-  const { structure, totalStructure } = hydrateStructureFromFullUnit(fullUnit);
+  const structure = mechStructureByLocation(
+    ATLAS_TONNAGE,
+    fullUnit.configuration,
+  );
+  const totalStructure = Object.values(structure).reduce(
+    (sum, points) => sum + points,
+    0,
+  );
   // 3 + 31 + 21*2 + 17*2 + 21*2 = 3 + 31 + 42 + 34 + 42 = 152.
   expect(totalStructure).toBe(152);
   expect(structure.head).toBe(3);

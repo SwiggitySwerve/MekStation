@@ -10,7 +10,6 @@ import {
   checkHeatAmmoExplosion,
   selectRandomAmmoBin,
   getTotalAmmo,
-  getAmmoBinsAtLocation,
   isEnergyWeapon,
   type IAmmoConstructionData,
   resolveBattleMechAmmoExplosionPilotDamage,
@@ -147,18 +146,6 @@ describe('getTotalAmmo', () => {
     expect(getTotalAmmo(ammoState, 'AC/10')).toBe(8);
     expect(getTotalAmmo(ammoState, 'SRM 6')).toBe(10);
     expect(getTotalAmmo(ammoState, 'LRM 20')).toBe(0);
-  });
-});
-
-describe('getAmmoBinsAtLocation', () => {
-  it('returns bins at specified location', () => {
-    const ammoState = {
-      'bin-1': makeAmmoBin({ binId: 'bin-1', location: 'right_torso' }),
-      'bin-2': makeAmmoBin({ binId: 'bin-2', location: 'left_torso' }),
-      'bin-3': makeAmmoBin({ binId: 'bin-3', location: 'right_torso' }),
-    };
-    const bins = getAmmoBinsAtLocation(ammoState, 'right_torso');
-    expect(bins).toHaveLength(2);
   });
 });
 

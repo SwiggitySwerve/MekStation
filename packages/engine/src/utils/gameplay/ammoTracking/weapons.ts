@@ -1,6 +1,6 @@
 /**
  * Weapon Utilities
- * Fireable weapons filtering and energy weapon detection.
+ * Energy weapon detection and the ammunition a weapon can fire from.
  */
 
 import type { IUnitGameState, IWeaponAttack } from '@/types/gameplay';
@@ -19,22 +19,6 @@ import {
   hasBinFor,
   normalizeAmmoWeaponType,
 } from './state';
-
-/**
- * Get all weapons that can currently fire (have ammo or are energy weapons).
- */
-export function getFireableWeapons(
-  ammoState: Record<string, IAmmoSlotState>,
-  weapons: readonly {
-    weaponId: string;
-    weaponType: string;
-    isEnergy: boolean;
-  }[],
-): readonly string[] {
-  return weapons
-    .filter((w) => hasAmmoForWeapon(ammoState, w.weaponType, w.isEnergy))
-    .map((w) => w.weaponId);
-}
 
 /**
  * Check if a weapon is an energy weapon by name: lasers, PPCs, flamers, the

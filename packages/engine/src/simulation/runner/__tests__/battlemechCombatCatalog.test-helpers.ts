@@ -35,17 +35,17 @@ import {
   hasAmmoForWeapon,
   initializeAmmoState,
 } from '@/utils/gameplay/ammoTracking';
+import {
+  isRotaryAutocannon,
+  isUltraAutocannon,
+} from '@/utils/gameplay/autocannonModes';
+import { isStreakLauncher } from '@/utils/gameplay/clusterWeapons';
 import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
-import { SPA_CATALOG } from '@/utils/gameplay/spaModifiers';
 import {
   isAMS,
   isLBXAC,
   isNarc,
-  isRotaryAC,
-  isStreakSRM,
   isTAG,
-  isUltraAC,
-  verifyStreakBehavior,
 } from '@/utils/gameplay/specialWeaponMechanics';
 
 import officialIndex from '../../../../../../public/data/equipment/official/index.json';
@@ -1403,7 +1403,6 @@ export {
   EXPECTED_UNOFFICIAL_EMPTY_COMPATIBLE_AMMO_IDS,
   EXPECTED_ZERO_DAMAGE_RANGED_WEAPON_IDS,
   GameSide,
-  SPA_CATALOG,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
   ABSENT_ROTARY_AC_10_20_WEAPON_IDS,
   WEAPON_DATABASE,
@@ -1426,11 +1425,11 @@ export {
   isAMS,
   isLBXAC,
   isNarc,
-  isRotaryAC,
-  isStreakSRM,
+  isRotaryAutocannon,
+  isStreakLauncher,
   isStringDamageWeapon,
   isTAG,
-  isUltraAC,
+  isUltraAutocannon,
   itemText,
   miscellaneousItems,
   officialIndex,
@@ -1446,7 +1445,6 @@ export {
   toAIUnitState,
   toAIWeapon,
   toCatalogAIUnitState,
-  verifyStreakBehavior,
   weaponCatalogIds,
   weaponLookup,
   zeroDamageClassification,

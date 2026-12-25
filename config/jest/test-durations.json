@@ -2201,7 +2201,6 @@
   "packages/server/src/lib/simulation-files/__tests__/eventLogPersistence.integration.test.ts": 520,
   "packages/engine/src/simulation/__tests__/improveBotBasicCombatCompetence.behavior.test.ts": 1450,
   "packages/engine/src/simulation/__tests__/improveBotBasicCombatCompetence.smoke.test.ts": 2070,
-  "packages/engine/src/simulation/__tests__/knownLimitations.test.ts": 660,
   "packages/engine/src/simulation/__tests__/mc-ammo-explosion-frequency.test.ts": 1850,
   "packages/engine/src/simulation/__tests__/moveAI.motiveModeAndContext.test.ts": 570,
   "packages/engine/src/simulation/__tests__/moveAI.turnRules.test.ts": 2730,

@@ -72,7 +72,7 @@ import {
   createDiceRoll,
   determineHitLocation,
   determineHitLocationFromRoll,
-  determineKickLocation,
+  resolveKickHitFromRoll,
   getLocationDisplayName,
   isLegLocation,
 } from '@/utils/gameplay/hitLocation';
@@ -268,22 +268,22 @@ describe('Tripod hit location tables (TripodMek.java:396-722)', () => {
 
   it('resolves tripod kick hit locations per arc (TripodMek.java:673-722)', () => {
     expect(
-      determineKickLocation(scriptedD6([3]), {
+      resolveKickHitFromRoll(3, {
         isTripod: true,
         arc: FiringArc.Front,
-      }).location,
+      }),
     ).toBe('center_leg');
     expect(
-      determineKickLocation(scriptedD6([2]), {
+      resolveKickHitFromRoll(2, {
         isTripod: true,
         arc: FiringArc.Left,
-      }).location,
+      }),
     ).toBe('center_leg');
     expect(
-      determineKickLocation(scriptedD6([5]), {
+      resolveKickHitFromRoll(5, {
         isTripod: true,
         arc: FiringArc.Right,
-      }).location,
+      }),
     ).toBe('center_leg');
     expect(
       determinePhysicalHitLocation('kick', scriptedD6([4]), {

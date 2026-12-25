@@ -10,8 +10,8 @@ import {
  * two shots left is treated exactly like one with forty. The bot empties an
  * autocannon early and is left with a dead-weight ton of nothing.
  *
- * `projectAmmoRunway` estimates, per ammo-dependent weapon, how many turns of
- * fire the remaining ammo supports at the bot's expected per-turn fire rate,
+ * `computeAmmoRunway` estimates, for an ammo-dependent weapon, how many turns
+ * of fire the remaining ammo supports at the bot's expected per-turn fire rate,
  * and derives a **conservation weight** in `[0, 1]`. When runway is short the
  * weight drops so the weapon's selection priority falls and the bot saves it
  * for a higher-value shot. When runway is long the weight is neutral (`1`).
@@ -124,34 +124,4 @@ export function computeAmmoRunway(
   }
 
   return { weaponId: weapon.id, turnsRemaining, conservationWeight };
-}
-
-/**
- * Project the ammo runway for every weapon in a fire list.
- *
- * Returns one `IAmmoRunway` per input weapon, keyed by `weaponId`. The
- * `conservationWeight` of each entry is what `AttackAI` multiplies into the
- * weapon's selection priority — energy weapons and abundant-ammo weapons
- * pass through neutral; scarce weapons drop.
- *
- * Pure and deterministic.
- *
- * @param weapons     the candidate fire list
- * @param ammoByWeaponId  remaining ammo keyed by weapon id (the
- *                        `IAIUnitState.ammo` map)
- * @param shotsPerTurnByWeaponId  optional per-weapon expected shots per turn;
- *                                weapons absent from the map default to `1`
- */
-export function projectAmmoRunway(
-  weapons: readonly IWeapon[],
-  ammoByWeaponId: Readonly<Record<string, number>>,
-  shotsPerTurnByWeaponId?: Readonly<Record<string, number>>,
-): readonly IAmmoRunway[] {
-  return weapons.map((weapon) =>
-    computeAmmoRunway(
-      weapon,
-      ammoByWeaponId[weapon.id],
-      shotsPerTurnByWeaponId?.[weapon.id] ?? 1,
-    ),
-  );
 }

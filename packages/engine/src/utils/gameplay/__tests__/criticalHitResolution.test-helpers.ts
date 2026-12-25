@@ -94,8 +94,6 @@ export {
   checkTACTrigger,
   processTAC,
   getActuatorToHitModifier,
-  actuatorPreventsAttack,
-  actuatorHalvesDamage,
 } from '../criticalHitResolution';
 export type {
   ICriticalSlotEntry,

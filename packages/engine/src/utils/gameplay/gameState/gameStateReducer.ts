@@ -116,33 +116,6 @@ export function deriveFoldedState(
   return state;
 }
 
-export function deriveStateAtSequence(
-  gameId: string,
-  events: readonly IGameEvent[],
-  sequence: number,
-): IGameState {
-  const eventsUpTo = events.filter((event) => event.sequence <= sequence);
-  return deriveState(gameId, eventsUpTo);
-}
-
-export function deriveStateAtTurn(
-  gameId: string,
-  events: readonly IGameEvent[],
-  turn: number,
-): IGameState {
-  const eventsUpTo = events.filter((event) => event.turn <= turn);
-  return deriveState(gameId, eventsUpTo);
-}
-
-export function getActiveUnits(
-  state: IGameState,
-  side: GameSide,
-): readonly IUnitGameState[] {
-  return Object.values(state.units).filter(
-    (unit) => unit.side === side && getUnitOperability(unit).canAct,
-  );
-}
-
 export function getUnitsAwaitingAction(
   state: IGameState,
 ): readonly IUnitGameState[] {

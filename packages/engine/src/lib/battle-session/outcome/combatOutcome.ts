@@ -28,7 +28,6 @@ import {
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 import {
   GameEventType,
-  GameStatus,
   type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
@@ -417,14 +416,4 @@ export function deriveCombatOutcome(
     unitDeltas,
     capturedAt: options.capturedAt ?? new Date().toISOString(),
   };
-}
-
-/**
- * Convenience guard for callers that want to refuse to derive outcomes
- * for active sessions. Mirrors the contract on
- * `InteractiveSession.getOutcome` but lives here so non-engine callers
- * can use it too.
- */
-export function isSessionCompleted(session: IGameSession): boolean {
-  return session.currentState.status === GameStatus.Completed;
 }
