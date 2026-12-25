@@ -51,9 +51,6 @@ export interface PremiumLocationModel extends ArmorValues {
   frontLabelY: number;
   frontLabelFontSize: string;
   frontBadgeSize: number;
-  showFrontDots: boolean;
-  frontDotCount: number;
-  frontDotSize: number;
   cornerRivetPoints: CornerRivetPoint[];
   rearBadgeSize: number;
 }
@@ -101,13 +98,6 @@ function getFrontBadgeSize(
   }
 
   return position.width < 50 ? 20 : 28;
-}
-
-function getFrontDotSize(
-  position: ResolvedPosition,
-  showRear: boolean,
-): number {
-  return showRear || position.width < 50 ? 3 : 4;
 }
 
 function getCornerRivetPoints(
@@ -176,9 +166,6 @@ export function buildPremiumLocationModel({
     frontLabelY: getFrontLabelY(position, isHead, showRear),
     frontLabelFontSize: getFrontLabelFontSize(isHead, showRear),
     frontBadgeSize: getFrontBadgeSize(position, isHead, showRear),
-    showFrontDots: !isHead,
-    frontDotCount: showRear ? 4 : 5,
-    frontDotSize: getFrontDotSize(position, showRear),
     cornerRivetPoints: getCornerRivetPoints(
       position,
       frontSectionHeight,

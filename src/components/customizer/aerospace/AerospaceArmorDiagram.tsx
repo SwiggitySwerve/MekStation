@@ -60,7 +60,7 @@ export function AerospaceArmorDiagram({
         data-testid="aerospace-si-bar"
       >
         <div className="flex items-baseline justify-between">
-          <span className="text-text-theme-secondary text-xs font-medium tracking-wide uppercase">
+          <span className="text-text-theme-secondary text-xs font-medium tracking-wide">
             Structural Integrity
           </span>
           <span className="font-mono text-xs text-amber-400 tabular-nums">

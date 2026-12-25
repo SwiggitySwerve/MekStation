@@ -105,18 +105,6 @@ describe('VariantLocationRenderer', () => {
       expect(circles.length).toBeGreaterThan(0);
     });
 
-    it('premium-material renders dot indicators', () => {
-      const props = makeProps({
-        variant: 'premium-material',
-        data: ARMOR_DATA_PARTIAL,
-        showRear: false,
-      });
-      const { container } = renderInSvg(props);
-      const circles = container.querySelectorAll('circle');
-      // Five dots, besides the three circles of the number badge.
-      expect(circles).toHaveLength(8);
-    });
-
     it('premium-material renders number badge', () => {
       const props = makeProps({
         variant: 'premium-material',

@@ -5,7 +5,7 @@ import { darkenColor } from '@/utils/armor/armorColors';
 import type { LocationContentProps } from './LocationTypes';
 
 import { getArmorFaceStatus } from './armorFaceStatus';
-import { NumberBadge, DotIndicator } from './LocationRenderer';
+import { NumberBadge } from './LocationRenderer';
 
 type ArmorPosition = LocationContentProps['pos'];
 
@@ -124,14 +124,6 @@ export function PremiumLocationContent({
             showRear ? (pos.width < 50 ? 18 : 22) : pos.width < 50 ? 20 : 28
           }
         />
-        <DotIndicator
-          x={center.x}
-          y={pos.y + frontSectionHeight - 10}
-          fillPercent={frontPercent}
-          color={frontColor}
-          dots={showRear ? 4 : 5}
-          dotSize={showRear ? 3 : pos.width < 50 ? 3 : 4}
-        />
       </g>
 
       {showRear && (
@@ -194,14 +186,6 @@ export function PremiumLocationContent({
             value={rear}
             color={rearColor}
             size={pos.width < 50 ? 14 : 18}
-          />
-          <DotIndicator
-            x={center.x}
-            y={dividerY + rearSectionHeight - 8}
-            fillPercent={rearPercent}
-            color={rearColor}
-            dots={4}
-            dotSize={2.5}
           />
         </>
       )}
