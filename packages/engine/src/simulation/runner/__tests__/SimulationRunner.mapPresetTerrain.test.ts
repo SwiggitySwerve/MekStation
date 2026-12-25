@@ -95,7 +95,7 @@ function runWithGridObserver(config: ISimulationConfig): {
       firstRandomDraw = random.next();
       const base = new StandStillAIPlayer();
       const observer: IAIPlayer = {
-        evaluateRetreat: (unit, session) => base.evaluateRetreat(unit, session),
+        evaluateRetreat: () => base.evaluateRetreat(),
         playMovementPhase: (unit, grid, capability, allUnits) => {
           if (!initialMoveGrid) {
             initialMoveGrid = {

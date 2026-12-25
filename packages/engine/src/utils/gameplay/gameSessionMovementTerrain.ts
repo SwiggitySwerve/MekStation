@@ -118,6 +118,7 @@ export function forecastMovementChecks(
   return projectMovementCheckForecast(planned, {
     state: input.mover,
     unit,
+    grid: input.grid,
     optionalRules: session.config.optionalRules,
   });
 }
@@ -183,6 +184,7 @@ export function appendInteractiveMovementTerrainEffects(
         unitId,
         planDeclaredExtremeGravity(session, input),
         d6Roller,
+        grid,
       ),
     },
     plan.terrainChecks,

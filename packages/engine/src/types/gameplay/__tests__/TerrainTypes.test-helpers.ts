@@ -480,6 +480,7 @@ describe('TerrainTypes', () => {
         TerrainType.Building,
         TerrainType.HeavyIndustrial,
         TerrainType.HeavyWoods,
+        TerrainType.Jungle,
         TerrainType.LightWoods,
         TerrainType.PlantedField,
         TerrainType.Smoke,
@@ -535,6 +536,7 @@ describe('TerrainTypes', () => {
       const terrainTypesToCheck = [
         TerrainType.LightWoods,
         TerrainType.HeavyWoods,
+        TerrainType.Jungle,
         TerrainType.Rough,
         TerrainType.Rubble,
         TerrainType.Sand,

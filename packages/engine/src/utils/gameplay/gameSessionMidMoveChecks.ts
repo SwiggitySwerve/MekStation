@@ -43,6 +43,7 @@ import { resolvePSRNow } from './gameSessionPSRResolution';
 import { resolveVehicleControl } from './gameSessionVehicleSlide';
 import { coordToKey } from './hexMath';
 import { minesMetOnTheWay } from './minefields/mineState';
+import { hexOfStep } from './movement/movementCheckForecast';
 
 /** The declared move being walked. */
 export interface IMidMove {
@@ -151,6 +152,7 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
       unitId,
       d6Roller: move.checkRoller ?? d6Roller,
       grid,
+      hex: hexOfStep(step),
       beforeFailure: stop.beforeFailure,
       fallOverride: stop.fallOverride,
     },

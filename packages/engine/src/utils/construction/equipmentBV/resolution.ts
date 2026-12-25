@@ -24,6 +24,10 @@ import {
   preferRegistryEquipment,
 } from '../equipmentBVCatalogData';
 import {
+  ammunitionIdOfMegaMekName,
+  equipmentIdOfMegaMekName,
+} from '../megaMekNames';
+import {
   loadCatalogForEquipmentId,
   loadAmmunitionCatalog,
   createCatalogIndex,
@@ -147,9 +151,9 @@ export const getEquipmentEntry = memoizeEquipmentLookup(
       equipmentId.toLowerCase().trim().replace(/\s+/g, '-'),
     );
     const pointDefense = alias ? catalog.get(alias) : undefined;
-    return pointDefense?.special?.includes('point-defense')
-      ? pointDefense
-      : undefined;
+    if (pointDefense?.special?.includes('point-defense')) return pointDefense;
+    const id = equipmentIdOfMegaMekName(equipmentId);
+    return id ? catalog.get(id) : undefined;
   },
 );
 
@@ -157,7 +161,11 @@ export function getAmmunitionEntry(
   ammoId: string,
 ): EquipmentCatalogEntry | undefined {
   const catalog = loadAmmunitionCatalog();
-  return catalog.get(normalizeEquipmentId(ammoId, catalog));
+  return catalog.get(
+    catalog.get(normalizeEquipmentId(ammoId, catalog))?.id ??
+      ammunitionIdOfMegaMekName(ammoId) ??
+      ammoId,
+  );
 }
 
 /** Native large-craft standard IS bins may carry an Artemis-capability label.

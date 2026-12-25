@@ -64,6 +64,7 @@ import {
   type IMatchSeat,
   type SeatKind,
 } from '@/types/multiplayer/Lobby';
+import { importedBoardError } from '@/utils/gameplay/importedBoard';
 import { logger } from '@/utils/logger';
 
 interface ICreateMatchResponse {
@@ -294,6 +295,12 @@ async function handler(
   applySecurityHeaders(res);
   if (rejectUnexpectedMethod(req, res, ['POST'])) return;
 
+  const board: unknown = req.body?.config?.board;
+  const boardError = board ? importedBoardError(board) : undefined;
+  if (boardError) {
+    res.status(400).json({ error: boardError });
+    return;
+  }
   const body =
     req.body?.coopCampaign?.missionId !== undefined
       ? parseBody(CreateCoopMissionMatchBodySchema, req, res)

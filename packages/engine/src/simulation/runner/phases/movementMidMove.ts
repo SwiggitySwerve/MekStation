@@ -145,6 +145,7 @@ export function walkRunnerMovementChecks(
               capability: options.capability,
             }),
             d6Roller,
+            grid,
           ),
         },
         planned,

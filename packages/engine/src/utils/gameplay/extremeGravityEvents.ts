@@ -4,6 +4,7 @@ import { DEFAULT_PILOTING } from '@/constants/PilotConstants';
 import {
   GamePhase,
   type IGameEvent,
+  type IHexGrid,
   type IUnitGameState,
   type IGameUnit,
 } from '@/types/gameplay';
@@ -29,6 +30,7 @@ interface IExtremeGravityRoll {
   readonly unitId: string;
   readonly check: IExtremeGravityCheck;
   readonly d6Roller: D6Roller;
+  readonly grid: IHexGrid;
 }
 
 /**
@@ -38,7 +40,7 @@ interface IExtremeGravityRoll {
  */
 export function extremeGravityEvents(
   log: ICombatLog,
-  { unitId, check, d6Roller }: IExtremeGravityRoll,
+  { unitId, check, d6Roller, grid }: IExtremeGravityRoll,
 ): readonly IGameEvent[] {
   const unit = log.currentState.units[unitId];
   if (!unit || unit.destroyed) return [];
@@ -67,7 +69,7 @@ export function extremeGravityEvents(
     }),
   );
   const result = rollCheck(
-    { unit, roster, piloting, optionalRules: log.config.optionalRules },
+    { unit, roster, piloting, grid, optionalRules: log.config.optionalRules },
     check,
     d6Roller,
   );
@@ -154,10 +156,11 @@ export function gravityRoll<Log extends ICombatLog>(
   unitId: string,
   check: IExtremeGravityCheck | null,
   d6Roller: D6Roller,
+  grid: IHexGrid,
 ): ((log: Log) => Log) | undefined {
   return check
     ? (log) =>
-        extremeGravityEvents(log, { unitId, check, d6Roller }).reduce(
+        extremeGravityEvents(log, { unitId, check, d6Roller, grid }).reduce(
           (next, event) => appendEvent(next, event),
           log,
         )
@@ -171,11 +174,13 @@ function rollCheck(
     unit,
     roster,
     piloting,
+    grid,
     optionalRules,
   }: {
     readonly unit: IUnitGameState;
     readonly roster?: IGameUnit;
     readonly piloting: number;
+    readonly grid: IHexGrid;
     readonly optionalRules: readonly string[] | undefined;
   },
   { psr }: IExtremeGravityCheck,
@@ -204,7 +209,7 @@ function rollCheck(
   )
     return failed;
   const result = resolvePSR({
-    ...buildPsrUnitModifierInputs(unit, roster),
+    ...buildPsrUnitModifierInputs(unit, { grid }, roster),
     pilotingSkill: piloting,
     optionalRules,
     psr,

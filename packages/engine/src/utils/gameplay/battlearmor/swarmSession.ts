@@ -34,11 +34,6 @@ import {
 } from '../gameSessionPhysicalLocationDamage';
 import { damageGroups } from '../infantry/platoonFire';
 import { fallWaterDepth } from '../movement/fallDrop';
-import {
-  terrainAt,
-  terrainFeaturesFromTag,
-  terrainPilotingModifier,
-} from '../movement/terrainFeatureQueries';
 import { effectiveSessionGrid } from '../sessionTerrain';
 import { pilotingTargetFor } from '../unitFall';
 import { getUnitOperability } from '../unitOperability';
@@ -286,18 +281,11 @@ export function resolveJumpShakeOff<Log extends ICombatLog>(
       continue;
     }
     const grid = effectiveSessionGrid(current, input.grid);
-    const ground = grid
-      ? terrainPilotingModifier(
-          terrainFeaturesFromTag(terrainAt(grid, unit.position)),
-          unit.abilities,
-        )
-      : 0;
     const check: IPendingPSR = {
       entityId: unit.id,
       reason: 'Shake off swarming infantry',
       additionalModifier:
-        ground +
-        (combat?.kind === 'squad' && combat.state.hasMagneticClaws ? 5 : 4),
+        combat?.kind === 'squad' && combat.state.hasMagneticClaws ? 5 : 4,
       triggerSource: squad.id,
     };
     const targetNumber = pilotingTargetFor(
@@ -305,6 +293,7 @@ export function resolveJumpShakeOff<Log extends ICombatLog>(
       piloting,
       check,
       current.config.optionalRules,
+      { grid },
     );
     const roll = input.d6Roller() + input.d6Roller();
     const passed = roll >= targetNumber;

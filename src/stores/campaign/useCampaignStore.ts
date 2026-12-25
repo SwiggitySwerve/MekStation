@@ -18,6 +18,7 @@ import {
 } from '@/engine/combatOutcomeBus';
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
 import { CAMPAIGN_STORE_PERSIST_NAME } from '@/lib/campaign/persistence/lifecycleStorage';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import {
   isActivityLogEntry,
   type IActivityLogEntry,
@@ -65,12 +66,14 @@ export function createCampaignStore(): StoreApi<CampaignStore> {
         campaign: null,
         rehydratedCampaignId: null,
         cachedCampaignKey: null,
+        // These two only describe the stored copy. The edit or the server answer
+        // they note stands without them, so a full storage must not undo it.
         setCachedCampaignKey: (key) => {
-          set({ cachedCampaignKey: key });
+          writeIfRoom(() => set({ cachedCampaignKey: key }));
         },
         pendingWrite: null,
         setPendingWrite: (marker) => {
-          set({ pendingWrite: marker });
+          writeIfRoom(() => set({ pendingWrite: marker }));
         },
         pendingBattleOutcomes: [],
         processedBattleIds: [],
