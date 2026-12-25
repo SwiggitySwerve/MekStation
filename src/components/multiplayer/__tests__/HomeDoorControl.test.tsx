@@ -64,6 +64,7 @@ it('asks which network when there are several, then shows the code', async () =>
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
   expect(screen.getByText('http://192.168.1.20:3816')).toBeInTheDocument();
   expect(screen.getByText(/Robin \(connected\)/)).toBeInTheDocument();
+  expect(screen.getByRole('img', { name: /Picture code/ })).toBeVisible();
   expect(fetchMock).toHaveBeenCalledWith(
     '/api/multiplayer/home-door',
     expect.objectContaining({
@@ -90,6 +91,23 @@ it('during the battle keeps to one row with the code and Turn Off', async () => 
   expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Turn Off' })).toBeEnabled();
   expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+  expect(screen.queryByRole('img')).not.toBeInTheDocument();
+});
+
+it('offers this game while the connection is open for another one', async () => {
+  current = {
+    ...openState,
+    addresses: addresses.slice(0, 1),
+    status: { ...openState.status, roomCode: 'XYZ789' },
+  };
+  render(control());
+  const start = await screen.findByRole('button', {
+    name: 'Let a Friend Join',
+  });
+  expect(screen.getByText(/still open for another game/)).toBeVisible();
+  expect(screen.queryByText('ABCD EFGH')).not.toBeInTheDocument();
+  fireEvent.click(start);
+  expect(await screen.findByText('ABCD EFGH')).toBeInTheDocument();
 });
 
 it('during the battle says why the door closed itself', async () => {
