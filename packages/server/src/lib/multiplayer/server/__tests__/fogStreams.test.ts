@@ -216,7 +216,13 @@ describe('a match with hidden information', () => {
     const mirror = buildMirrorSessionGated(events);
     if (mirror.kind !== 'view') throw new Error(mirror.kind);
     const view = deviceView(framesFor(AUDIENCE_OF[id]!, RECORD.slice(0, END)));
-    expect(mirror.session.currentState).toEqual(view.state);
+    // The turn's events are not sent twice: they are among those received.
+    const { turnEvents, ...state } = mirror.session.currentState;
+    expect({ ...state, turnEvents: [] }).toEqual(view.state);
+    expect(turnEvents.length).toBeGreaterThan(0);
+    expect(turnEvents).toEqual(
+      mirror.session.events.filter(({ turn }) => turn === state.turn),
+    );
     expect(mirror.session.units).toEqual(Object.values(view.roster));
   });
 

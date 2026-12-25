@@ -45,6 +45,7 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { _resetCampaignHostRegistry } from '../CampaignHostRegistry';
+import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
 import {
   _resetDefaultMatchStore,
@@ -57,6 +58,7 @@ import {
   buildMatchHostBootstrapFromMeta,
   recoverStoredMatchSession,
 } from '../matchUnitBootstrap';
+import { SeededDiceRoller } from '../RollCapture';
 import { ServerMatchHost } from '../ServerMatchHost';
 import { digestCommandPostState } from '../ServerMatchHostDecision';
 
@@ -171,6 +173,13 @@ export class CrewBattle {
   private dir = '';
   private orders = 0;
   private owners = OWNERS;
+  /**
+   * A recovered host rolls the server's private dice. They are seeded here like
+   * those of the first host, or chance could end a battle after a restart.
+   */
+  private readonly recoveredDice = jest
+    .spyOn(CryptoDiceRoller.prototype, 'd6')
+    .mockImplementation(new SeededDiceRoller(new SeededRandom(1)).asD6Roller());
 
   static async open(options: ICrewOptions = {}): Promise<CrewBattle> {
     const battle = new CrewBattle();
@@ -552,6 +561,7 @@ export class CrewBattle {
   }
 
   async dispose(): Promise<void> {
+    this.recoveredDice.mockRestore();
     await this.host.closeMatch();
     this.store.close();
     _resetCampaignHostRegistry();

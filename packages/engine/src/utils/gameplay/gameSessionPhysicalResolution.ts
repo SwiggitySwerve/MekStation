@@ -60,6 +60,7 @@ import { clubOutcome } from './physicalAttacks/clubs';
 import { withHeadHitEdge } from './physicalAttacks/resolution';
 import { zweihanderCriticalLocations } from './physicalAttacks/zweihander';
 import { physicalWindowStart } from './physicalTiming';
+import { appendDischarge } from './taserHits';
 
 type UnitState = IGameSession['currentState']['units'][string];
 
@@ -229,6 +230,13 @@ export function resolvePhysicalAttackDeclaration(options: {
     d6Roller,
     grid,
   });
+  if (result.hit && payload.attackType === 'frenzy')
+    currentSession = appendDischarge(
+      currentSession,
+      { ...payload, damage: result.targetDamage },
+      grid,
+      d6Roller,
+    );
   currentSession = appendPhysicalCriticalChecks(currentSession, {
     unitId: payload.attackerId,
     sourceUnitId: payload.attackerId,

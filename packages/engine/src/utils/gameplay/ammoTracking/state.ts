@@ -229,6 +229,13 @@ export function isLooseInfernoBin(
   return normalizeAmmoWeaponType(bin.weaponType) === 'srm-inferno';
 }
 
+/** A coolant pod, which no weapon draws from (`coolantPods.ts`). */
+export function isCoolantPodBin(
+  bin: Pick<IAmmoSlotState, 'weaponType'>,
+): boolean {
+  return bin.weaponType.includes('coolant-pod');
+}
+
 /** Whether the bin holds infernos, loose or for one size of rack. */
 export function isInfernoBin(
   bin: Pick<IAmmoSlotState, 'weaponType' | 'munition'>,

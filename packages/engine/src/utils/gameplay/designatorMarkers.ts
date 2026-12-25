@@ -13,6 +13,8 @@ import type {
 } from '@/types/gameplay';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+
 import { findAvailableAmmoBin } from './ammoTracking/state';
 import { hasActiveCommander } from './crewSeats';
 import {
@@ -540,7 +542,7 @@ export function boardNarcPodModifiers(
       electronicWarfareFromUnits(units),
     ),
     weapon,
-    ammoState: attacker.ammoState,
+    ammoState: usableAmmo(attacker),
   };
   return [
     ...own,

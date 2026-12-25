@@ -223,6 +223,7 @@ function buildProtoMechCombatState(
       hasMyomerBooster: init.hasMyomerBooster,
       hasPartialWing: init.hasPartialWing,
       meleeSystem: init.meleeSystem,
+      dischargeArmor: init.dischargeArmor,
     }),
   };
 }

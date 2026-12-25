@@ -11,6 +11,7 @@ export async function startInteractiveQuickSkirmish(
   seed?: number,
   beforeLaunch?: (page: Page) => Promise<void>,
   battleModifiers?: number,
+  hiddenInformation?: string,
 ): Promise<void> {
   // The engine seed only selects combat dice. Scenario generation reads the
   // clock for terrain, forces and deployment. Keep both repeatable in tests.
@@ -45,6 +46,10 @@ export async function startInteractiveQuickSkirmish(
     await page
       .getByLabel('Battle Modifiers', { exact: true })
       .fill(String(battleModifiers));
+  if (hiddenInformation !== undefined)
+    await page
+      .getByLabel('Hidden Information', { exact: true })
+      .selectOption(hiddenInformation);
   await page.getByTestId('generate-scenario-btn').click();
   await expect(page.getByTestId('interactive-skirmish-btn')).toBeEnabled({
     timeout: 20_000,

@@ -18,19 +18,18 @@ import type {
   IGameEvent,
   IUnitGameState,
 } from '@/types/gameplay';
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
   findAvailableAmmoBin,
   isEnergyWeapon,
   normalizeAmmoWeaponType,
 } from './ammoTracking';
+import { usableBins } from './ammoTracking/usableBins';
 import {
   countPriorAMSUsesThisTurn,
   hasAMSRemainingShotBudget,
 } from './amsEligibilityUsage';
 import {
-  canonicalWeaponMountLocation,
   getLiveWeaponLegality,
   type ILiveWeaponCandidate,
   type LiveWeaponLegalityUnitState,
@@ -126,83 +125,6 @@ export function checkReactiveAMSDefenderEligibility(
   return { eligible: true };
 }
 
-function collectDestroyedAmmoBinIds(
-  manifest: CriticalSlotManifest | undefined,
-  destroyedLocations?: ReadonlySet<string>,
-): ReadonlySet<string> {
-  const destroyedBins = new Set<string>();
-  if (!manifest) return destroyedBins;
-  for (const [location, slots] of Object.entries(manifest)) {
-    const canonicalLoc = canonicalWeaponMountLocation(location);
-    const locationDestroyed =
-      canonicalLoc !== undefined &&
-      destroyedLocations?.has(canonicalLoc) === true;
-    for (const slot of slots) {
-      if (
-        typeof slot.ammoBinId === 'string' &&
-        slot.ammoBinId.length > 0 &&
-        (slot.destroyed === true || slot.missing === true || locationDestroyed)
-      ) {
-        destroyedBins.add(slot.ammoBinId);
-      }
-    }
-  }
-  return destroyedBins;
-}
-
-/**
- * Filter `ammoState` to physically usable bins (`Mounted.java:986-991`,
- * `Entity.java:13871-13943`), excluding destroyed locations, destroyed crit
- * slots, and `destroyedEquipment` bin ids.
- */
-export function usableAMSAmmoState(
-  ammoState: Record<string, IAmmoSlotState> | undefined,
-  defender?: Pick<
-    LiveWeaponLegalityUnitState,
-    'destroyedLocations' | 'destroyedEquipment'
-  > &
-    Partial<Pick<IUnitGameState, 'criticalSlotManifest'>>,
-): Record<string, IAmmoSlotState> | undefined {
-  if (!ammoState) return undefined;
-  if (!defender) return ammoState;
-
-  const destroyedLocations = new Set(
-    (defender.destroyedLocations ?? [])
-      .map(canonicalWeaponMountLocation)
-      .filter((loc): loc is string => loc !== undefined),
-  );
-  const destroyedEquipment = new Set(defender.destroyedEquipment ?? []);
-  const destroyedManifestBins = collectDestroyedAmmoBinIds(
-    defender.criticalSlotManifest,
-    destroyedLocations,
-  );
-
-  if (
-    destroyedLocations.size === 0 &&
-    destroyedEquipment.size === 0 &&
-    destroyedManifestBins.size === 0
-  ) {
-    return ammoState;
-  }
-
-  const usable: Record<string, IAmmoSlotState> = {};
-  for (const [binKey, bin] of Object.entries(ammoState)) {
-    const canonicalLoc = canonicalWeaponMountLocation(bin.location);
-    if (canonicalLoc !== undefined && destroyedLocations.has(canonicalLoc)) {
-      continue;
-    }
-    if (
-      destroyedEquipment.has(bin.binId) ||
-      destroyedManifestBins.has(bin.binId)
-    ) {
-      continue;
-    }
-    usable[binKey] = bin;
-  }
-
-  return usable;
-}
-
 export function resolveAMSAmmoWeaponType(
   weaponId: string,
   weaponName: string,
@@ -277,7 +199,7 @@ export function getEligibleReactiveAMSMounts<
     return [];
   }
 
-  const usableAmmo = usableAMSAmmoState(
+  const usableAmmo = usableBins(
     targetAmmoState ?? targetState?.ammoState,
     targetState,
   );

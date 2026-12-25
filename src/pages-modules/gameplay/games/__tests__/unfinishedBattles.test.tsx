@@ -163,6 +163,19 @@ it('names a battle by its sides, with its turn, phase and last order', async () 
   expect(global.fetch).not.toHaveBeenCalled();
 });
 
+it('opens a battle the computer plays alone as watched again', async () => {
+  await store('watched');
+  await matchLogStorage.upsertMatchMetadata({
+    matchId: 'watched',
+    watched: true,
+  });
+  // A later order keeps the mark.
+  await matchLogStorage.upsertMatchMetadata({ matchId: 'watched' });
+  expect((await findUnfinishedBattles()).battles[0].href).toBe(
+    '/gameplay/games/watched?spectator=1',
+  );
+});
+
 it('leaves out a battle that ended, or whose start is missing', async () => {
   await store('ended', { ended: true });
   await store('headless', { headless: true });

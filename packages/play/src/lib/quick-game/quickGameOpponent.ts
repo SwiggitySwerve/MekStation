@@ -118,11 +118,12 @@ export function quickGameMinefields(
   { scenario }: Pick<IQuickGameInstance, 'scenario'>,
   grid: IHexGrid,
   seed: number,
+  deployRow?: number,
 ): IGameCreatedPayload['minefields'] {
   const laid = (scenario?.modifiers ?? [])
     .map(({ id }) => getModifierById(id)?.implementation.minefields)
     .find(Boolean);
-  return layMinefields(grid, seed, laid);
+  return layMinefields(grid, seed, laid, deployRow);
 }
 
 /** The generated enemy force as Quick Game units, valued with their pilots. */

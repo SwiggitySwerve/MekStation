@@ -478,6 +478,16 @@ describe('campaignLogLine', () => {
       '<maintenance>Atlas AS7-D<failed no technician time>',
     ],
     [
+      'No technician had time to maintain Dr. No. Maintenance lowered the quality of Dr. No from D to E.',
+      'maintenance',
+      '<maintenance>Dr. No<failed no technician time><worse quality>D →E.',
+    ],
+    [
+      'No technician had time to maintain Atlas. Maintenance lowered the quality of Atlas from D to E. A bad maintenance check damaged Atlas: 2 armor.',
+      'maintenance',
+      '<maintenance>Atlas<failed no technician time><worse quality>D →E.<damaged bad maintenance ·>2 armor.',
+    ],
+    [
       'A bad maintenance check damaged Atlas: 2 armor.',
       'damaged',
       '<damaged bad maintenance ·>Atlas: 2 armor.',

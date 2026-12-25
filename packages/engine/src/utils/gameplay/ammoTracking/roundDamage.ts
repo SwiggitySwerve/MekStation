@@ -4,7 +4,7 @@ import { getNativeAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
 import { itemAt } from '@/utils/indexed';
 
 import { roundsPerShot } from '../clusterWeapons/missileRack';
-import { drawsFromBin, isLooseInfernoBin } from './state';
+import { drawsFromBin, isCoolantPodBin, isLooseInfernoBin } from './state';
 
 interface IAmmunitionWeapon {
   readonly id: string;
@@ -32,6 +32,8 @@ export function explosionDamagePerRound(
   }
   // A missile explodes for its usual 2 points (AmmoMounted.java:89-131).
   if (isLooseInfernoBin(bin)) return 2;
+  // AmmoType.java:15418, AmmoMounted.java:89-131.
+  if (isCoolantPodBin(bin)) return 10;
   // A Long Tom shell is 25 points whether or not a gun aboard can fire it
   // (AmmoType.java:4175-4195, AmmoMounted.java:89-131).
   if (getNativeAmmoBVGroup(bin.weaponType) === 'LONG_TOM:25') return 25;

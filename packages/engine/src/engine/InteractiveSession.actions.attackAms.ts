@@ -12,13 +12,13 @@ import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { calculateFiringArc } from '@/utils/gameplay/firingArc';
 
 import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
+import { usableBins } from '@/utils/gameplay/ammoTracking/usableBins';
 import {
   checkReactiveAMSDefenderEligibility,
   countPriorAMSUsesThisTurn,
   hasAMSRemainingShotBudget,
   isAMSMount,
   resolveAMSAmmoWeaponType,
-  usableAMSAmmoState,
 } from '@/utils/gameplay/amsEligibility';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { isMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
@@ -76,7 +76,7 @@ export function buildSelectedAMSWeaponMounts(input: {
   >[string];
   const snapshots: Record<string, SelectedAMSMountSnapshot> = {};
   const reservedShotsByAMSId = new Map<string, number>();
-  let remainingUsableAmmo = usableAMSAmmoState(
+  let remainingUsableAmmo = usableBins(
     input.targetState.ammoState,
     input.targetState,
   );

@@ -2,6 +2,8 @@ import type { IUnitGameState } from '@/types/gameplay';
 
 import { HEAT_THRESHOLDS } from '@/constants/heat';
 
+import { earlyRestartNumber, heldDownByShock } from './tasers';
+
 /**
  * Shared heat-phase startup eligibility; event replay applies recorded results.
  * A unit shut down on purpose stays down (HeatResolver.java:630-671).
@@ -9,14 +11,15 @@ import { HEAT_THRESHOLDS } from '@/constants/heat';
 export function canAttemptHeatStartup(
   unit: Pick<
     IUnitGameState,
-    'shutdown' | 'empShutdownTurns' | 'manualShutdown'
+    'shutdown' | 'empShutdownTurns' | 'manualShutdown' | 'shock' | 'combatState'
   >,
   heat: number,
 ): boolean {
+  if (!unit.shutdown || heat > HEAT_THRESHOLDS.AUTO_SHUTDOWN - 1) return false;
+  if (earlyRestartNumber(unit) !== undefined) return true;
   if (
-    !unit.shutdown ||
     unit.manualShutdown ||
-    heat > HEAT_THRESHOLDS.AUTO_SHUTDOWN - 1 ||
+    heldDownByShock(unit) ||
     (unit.empShutdownTurns ?? 0) > 0
   ) {
     return false;
@@ -24,11 +27,22 @@ export function canAttemptHeatStartup(
   return true;
 }
 
+/**
+ * The number a start-up takes, 0 for none: the early start after the taser of a
+ * squad, which nobody has to be awake for, else that of the heat.
+ */
+export function heatStartupNumber(
+  unit: Pick<IUnitGameState, 'shock' | 'combatState'>,
+  heatNumber: number,
+): number {
+  return earlyRestartNumber(unit) ?? heatNumber;
+}
+
 /** Choose once before startup so a restart cannot immediately shut down again. */
 export function getHeatStartupShutdownAction(
   unit: Pick<
     IUnitGameState,
-    'shutdown' | 'empShutdownTurns' | 'manualShutdown'
+    'shutdown' | 'empShutdownTurns' | 'manualShutdown' | 'shock' | 'combatState'
   >,
   heat: number,
 ): 'startup' | 'shutdown-check' | 'none' {
@@ -62,10 +76,13 @@ export function getHeatShutdownCheck(
 
 /** Automatic startup needs no pilot action; a required roll needs a conscious pilot. */
 export function canRollHeatStartup(
-  unit: Pick<IUnitGameState, 'pilotConscious'>,
+  unit: Pick<IUnitGameState, 'pilotConscious' | 'shock' | 'combatState'>,
   targetNumber: number,
 ): boolean {
-  return targetNumber > 0 && unit.pilotConscious;
+  return (
+    targetNumber > 0 &&
+    (unit.pilotConscious || earlyRestartNumber(unit) !== undefined)
+  );
 }
 
 /** Advance the represented EMP shutdown timer once at a new turn. */

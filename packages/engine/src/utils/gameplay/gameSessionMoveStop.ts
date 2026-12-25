@@ -16,7 +16,7 @@ import { appendEvent } from './gameSessionEvents';
 import { coordToKey, hexDistance } from './hexMath';
 import { countedWhenStopped } from './movement/kindReached';
 import { hexesMovedSinceGearChange } from './movement/mixedMove';
-import { mpSpentBy, roadBonusAlong } from './movement/walkedMp';
+import { losesRoadBonus, mpSpentBy, roadBonusAlong } from './movement/walkedMp';
 import {
   appendDisplacedAftermath,
   appendLandingLosses,
@@ -36,7 +36,8 @@ export function walkedTo(
   readonly hexesMoved: number;
   readonly mpSpent: number;
   readonly facing: Facing;
-  readonly counted: ReturnType<typeof countedWhenStopped>;
+  readonly counted: ReturnType<typeof countedWhenStopped> &
+    Pick<IMovementInterruptedPayload, 'roadBonusLost'>;
 } {
   const { declared } = move;
   if (declared.movementType === MovementType.Jump) {
@@ -86,7 +87,20 @@ export function walkedTo(
     { mpSpent, hexesMoved, roadBonus },
     move.pricing,
   );
-  return { path, hexesMoved, mpSpent, facing, counted };
+  const roadBonusLost = losesRoadBonus(
+    path,
+    move.declared,
+    move.steps[0]?.kind === 'turn',
+    move.grid,
+    move.pricing,
+  );
+  return {
+    path,
+    hexesMoved,
+    mpSpent,
+    facing,
+    counted: { ...counted, ...(roadBonusLost && { roadBonusLost }) },
+  };
 }
 
 /** The failure half of a roll made on the way, for `resolvePSRNow`. */

@@ -30,6 +30,7 @@ import {
 import { flightAttackBlockedReason } from '@/utils/gameplay/aerospace/flightAttack';
 import { groundToAirIndirectWeaponBlockedReason } from '@/utils/gameplay/aerospace/groundToAir';
 import { spheroidGunBlockedReason } from '@/utils/gameplay/aerospace/spheroidGuns';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { amsAsWeaponBlockedReason } from '@/utils/gameplay/amsEligibility';
 import { artilleryAsGunBlockedReason } from '@/utils/gameplay/artillery/artilleryWeapons';
 import {
@@ -434,7 +435,7 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
     const baseWeapon = loadedWeapon(
       hydratedWeapon ?? createMinimalWeapon(weaponId),
       fireMode,
-      attacker.ammoState,
+      usableAmmo(attacker),
     );
     const preShot = evaluateRunnerMountPreShotLegality({
       currentState,

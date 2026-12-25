@@ -117,6 +117,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.TerrainChanged]: PUBLIC,
   [GameEventType.MinefieldChanged]: PUBLIC,
   [GameEventType.EmpMinefieldEffectApplied]: PUBLIC,
+  [GameEventType.UnitShocked]: PUBLIC,
   [GameEventType.AmmoExplosion]: PUBLIC,
   [GameEventType.CriticalHit]: PUBLIC,
   [GameEventType.CriticalHitResolved]: PUBLIC,

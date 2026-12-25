@@ -32,6 +32,16 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   ],
   [
     GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'coolant-pod:dump', on: true },
+    'Atlas uses a coolant pod this turn',
+  ],
+  [
+    GameEventType.AmmoConsumed,
+    { unitId: 'a', weaponType: 'coolant-pod-registry', roundsConsumed: 1 },
+    'Used a coolant pod',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
     { unitId: 'a', weaponId: 'stalk:b', on: true },
     'Atlas hunts Raven',
   ],

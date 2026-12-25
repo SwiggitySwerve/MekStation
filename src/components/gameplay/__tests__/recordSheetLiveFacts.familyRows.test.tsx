@@ -133,7 +133,7 @@ describe('aircraft rows', () => {
 
     expect(rowNames()).toEqual(['Nose', 'Left Wing', 'Right Wing', 'Aft']);
     expect(cell('location-armor-Nose')).toBe('0/20');
-    expect(cell('location-armor-LeftWing')).toBe('15/15');
+    expect(cell('location-armor-LeftWing')).toBe('15');
     // Half of the 2 points past the armor: 1 SI (Structural Integrity).
     expect(screen.getByTestId('structural-integrity')).toHaveTextContent(
       'Structural Integrity7/8',
@@ -142,9 +142,7 @@ describe('aircraft rows', () => {
       screen.queryByRole('columnheader', { name: 'Structure' }),
     ).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Rear' })).toBeNull();
-    expect(
-      screen.queryAllByTestId(/^(location-structure|structure-pips)-/),
-    ).toHaveLength(0);
+    expect(screen.queryAllByTestId(/^location-structure-/)).toHaveLength(0);
   });
 
   it('names the place of a weapon', () => {
@@ -173,7 +171,7 @@ describe('aircraft rows', () => {
       ),
     );
     expect(rowNames()).toEqual(['Nose', 'Left Side', 'Right Side', 'Aft']);
-    expect(cell('location-armor-RightSide')).toBe('15/15');
+    expect(cell('location-armor-RightSide')).toBe('15');
   });
 });
 
@@ -194,8 +192,8 @@ describe('ProtoMech rows', () => {
     ]);
     expect(cell('location-armor-Torso')).toBe('0/6');
     expect(cell('location-structure-Torso')).toBe('3/5');
-    expect(cell('location-armor-Legs')).toBe('4/4');
-    expect(cell('location-structure-Main Gun')).toBe('1/1');
+    expect(cell('location-armor-Legs')).toBe('4');
+    expect(cell('location-structure-Main Gun')).toBe('1');
     expect(screen.queryByTestId('structural-integrity')).toBeNull();
   });
 
@@ -244,13 +242,15 @@ describe('a damage event flashes its own row', () => {
     const { state, events } = hit(build(), damage, 3, 4);
     const view = render(sheet(build()));
     view.rerender(sheet(state, events));
+    const flashing = () =>
+      screen
+        .queryAllByTestId(/^location-armor-/)
+        .filter((armor) => armor.querySelector('[data-flashing]'));
     await waitFor(() =>
-      expect(screen.getByTestId(`armor-pips-${location}`)).toHaveAttribute(
-        'data-flashing',
-        'true',
-      ),
+      expect(flashing()).toEqual([
+        screen.getByTestId(`location-armor-${location}`),
+      ]),
     );
-    expect(screen.queryAllByTestId(/^armor-pips-.*-flash$/)).toHaveLength(1);
   });
 });
 
@@ -290,7 +290,9 @@ describe('small unit armor', () => {
     });
     const { state } = hit(squad, 3, 3);
     render(sheet(state, [], SAMPLE_BA_INIT.armorPointsPerTrooper));
-    expect(screen.getByTestId('trooper-row-3')).toHaveTextContent('5 / 8');
-    expect(screen.getByTestId('trooper-row-1')).toHaveTextContent('8 / 8');
+    expect(screen.getByTestId('trooper-row-3')).toHaveTextContent(/5\/8$/);
+    expect(screen.getByTestId('trooper-row-1')).toHaveTextContent(
+      /^Trooper 18$/,
+    );
   });
 });

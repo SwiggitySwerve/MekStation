@@ -133,13 +133,12 @@ export function createBattleLaunchCommit(
       linked = true;
     }
     if (!prepared) {
-      if (mode !== 'spectator' || linkage?.campaignId) {
-        await persistInteractiveLaunchRecoveryLog(
-          session,
-          undefined,
-          assignedCatalogUnits,
-        );
-      }
+      await persistInteractiveLaunchRecoveryLog(
+        session,
+        undefined,
+        assignedCatalogUnits,
+        mode === 'spectator' || undefined,
+      );
       const record = () =>
         recordCampaignLaunchManifest(session, linkage, unitManifest);
       // A settled battle is saved whole in a moment, on the server if need be.

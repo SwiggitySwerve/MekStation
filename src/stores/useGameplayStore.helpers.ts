@@ -101,6 +101,12 @@ export function runAITurnLogic(
         interactiveSession.runAITurn(side, unitId);
       else if (
         !unitId &&
+        current.currentState.fogView?.activeSide === GameSide.Opponent
+      )
+        // The player cannot see which unit acts; the battle knows.
+        interactiveSession.runAITurn(GameSide.Opponent);
+      else if (
+        !unitId &&
         current.currentState.phase === GamePhase.End &&
         canAdvancePhase(current)
       )
@@ -262,7 +268,11 @@ function deriveSelectableWeaponTargetIds(
     optionalRules: config?.optionalRules,
     environmentalConditions: config?.environmentalConditions,
     grid,
-    unitWeapons: withWeaponsAboard(storeState.unitWeapons, currentState.units),
+    unitWeapons: withWeaponsAboard(
+      storeState.unitWeapons,
+      currentState.units,
+      grid,
+    ),
   });
 }
 

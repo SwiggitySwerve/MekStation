@@ -2,6 +2,7 @@ const mockShowMessageBox = jest.fn();
 const mockAsk = jest.fn();
 const mockStopEmbeddedServer = jest.fn();
 const mockHandlers: Record<string, (...args: unknown[]) => unknown> = {};
+let mockWindows: { close: jest.Mock; destroy: jest.Mock }[] = [];
 const mockApp = {
   isPackaged: true,
   on: jest.fn((event: string, handler: (...args: unknown[]) => unknown) => {
@@ -14,7 +15,7 @@ const mockApp = {
 jest.mock('electron', () => ({
   app: mockApp,
   BrowserWindow: {
-    getAllWindows: jest.fn(() => []),
+    getAllWindows: jest.fn(() => mockWindows),
     fromWebContents: jest.fn(() => 'the window'),
   },
   dialog: { showMessageBox: mockShowMessageBox, showMessageBoxSync: mockAsk },
@@ -142,6 +143,48 @@ describe('desktop quit lifecycle', () => {
     expect(willQuit.preventDefault).not.toHaveBeenCalled();
     expect(mockStopEmbeddedServer).toHaveBeenCalled();
   });
+
+  // A page saves its last change as it closes, which needs the server.
+  it.each(['win32', 'darwin'])(
+    'closes the windows before it stops the server on %s',
+    async (value) => {
+      Object.defineProperty(process, 'platform', { value });
+      jest.useFakeTimers();
+      const cleanup = jest.fn(async () => undefined);
+      registerAppEvents({
+        cleanup,
+        createMainWindow: jest.fn(),
+        getMainWindow: () => null,
+      });
+      const page = { close: jest.fn(), destroy: jest.fn() };
+      mockWindows = [page];
+      const quit = () => {
+        const event = { preventDefault: jest.fn() };
+        mockHandlers['before-quit'](event);
+        return event.preventDefault.mock.calls.length > 0;
+      };
+
+      expect(quit()).toBe(true);
+      // Asked again meanwhile, it goes on as before.
+      expect(quit()).toBe(true);
+      expect(page.close).toHaveBeenCalledTimes(1);
+      expect(cleanup).not.toHaveBeenCalled();
+
+      // A page that does not answer cannot hold the app.
+      jest.runAllTimers();
+      expect(page.destroy).toHaveBeenCalledTimes(1);
+
+      mockWindows = [];
+      mockHandlers['window-all-closed']();
+      expect(mockApp.quit).toHaveBeenCalledTimes(1);
+      expect(quit()).toBe(true);
+      expect(cleanup).toHaveBeenCalledTimes(1);
+      jest.useRealTimers();
+      await flush();
+      expect(mockApp.quit).toHaveBeenCalledTimes(2);
+      expect(quit()).toBe(false);
+    },
+  );
 
   // Such a page, as one with a running battle, held the window of an app whose
   // server was gone already.

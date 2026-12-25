@@ -12,8 +12,9 @@ construction factor (CF) does any of this.
   the CF, rounded up, and the building takes that much
   (`IBuilding.java:325`, `WeaponHandler.java:1812-1827`). The CF is the one the
   phase began with. A shot that stays in one building from muzzle to target is
-  not lowered. Punches, kicks, charges, jump jet attacks and hand weapons are
-  lowered too (`TWGameManager.java:12514`, `:16116`). A flamer set to heat is
+  not lowered. Punches, kicks, charges, jump jet attacks, hand weapons and a
+  ProtoMech's frenzy are lowered too (`TWGameManager.java:12514`, `:16116`,
+  `:13259`). A flamer set to heat is
   not, and plasma heat still lands when the damage is stopped.
 - An attack on the building itself, by fire or in melee, also reaches each infantry unit inside: 75,
   50, 25 and 0 percent for light, medium, heavy and hardened
