@@ -40,8 +40,11 @@ import { DeclareResultControl } from '../DeclareResultControl';
 import { EventLogDisplay } from '../EventLogDisplay';
 import { FlightOrders } from '../FlightOrders/FlightOrders';
 import { draftedPath, unitToFly } from '../FlightOrders/flightOrders.model';
-import { RunwayObstacleMark } from '../FlightOrders/LandingOrder';
-import { TakeOffOrder } from '../FlightOrders/TakeOffOrder';
+import {
+  RunwayObstacleMark,
+  TakeOffButtons,
+} from '../FlightOrders/RunwayOrders';
+import { useFlightDraft } from '../FlightOrders/useFlightDraft';
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
 /**
  * SoloBattleBoard — the human side of an active solo campaign battle.
@@ -279,8 +282,9 @@ function LegacySoloBoard({
       ? playerUnitId
       : null;
   // An aircraft in flight takes flight orders instead of a destination.
-  const flier = unitToFly(session, moverId, GameSide.Player);
-  const flightOrders = useGameplaySelector((state) => state.flightOrders);
+  const flightDraft = useGameplaySelector((state) => state.flightOrders);
+  const flier = unitToFly(session, moverId, GameSide.Player, flightDraft);
+  const flightOrders = useFlightDraft(flier);
   const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   // The draft belongs to one activation, like the rest of this board's plan.
   useEffect(
@@ -447,16 +451,7 @@ function LegacySoloBoard({
               resolveRuntimeMovementCapability(attacker, movement),
             )}
           />
-          <TakeOffOrder
-            key={attacker.id}
-            session={session}
-            grid={grid}
-            unitId={attacker.id}
-            disabled={busy}
-            onCommit={(orders) =>
-              onAction({ kind: 'Fly', unitId: attacker.id, orders })
-            }
-          />
+          <TakeOffButtons unit={attacker} disabled={busy} />
         </>
       );
     if (phase === GamePhase.WeaponAttack)

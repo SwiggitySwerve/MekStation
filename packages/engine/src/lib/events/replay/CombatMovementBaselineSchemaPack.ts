@@ -88,7 +88,7 @@ const flownSchema = z
 
 const takeOffSchema = z
   .object({
-    kind: z.literal('vertical'),
+    kind: z.enum(['runway', 'vertical']),
     failed: z.literal(true).optional(),
     gearHit: z.literal(true).optional(),
   })

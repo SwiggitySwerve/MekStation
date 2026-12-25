@@ -43,7 +43,7 @@ export interface IFlownMove {
 
 /** An aircraft's try to leave the ground; without `failed` it is in the air. */
 export interface ITakeOffMove {
-  readonly kind: 'vertical';
+  readonly kind: 'runway' | 'vertical';
   readonly failed?: true;
   /** The attempt damaged its landing gear. */
   readonly gearHit?: true;

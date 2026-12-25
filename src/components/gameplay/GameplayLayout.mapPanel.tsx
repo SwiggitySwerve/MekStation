@@ -46,7 +46,7 @@ import {
 } from './compactBattle/BattleShotLayers';
 import { useBattleSurface, BattleOutlet } from './compactBattle/BattleSurface';
 import { useMapMenu } from './compactBattle/MapMenu';
-import { RunwayObstacleMark } from './FlightOrders/LandingOrder';
+import { RunwayObstacleMark } from './FlightOrders/RunwayOrders';
 import {
   useMoveOriginWitness,
   withholdUnmarkedFogTokens,

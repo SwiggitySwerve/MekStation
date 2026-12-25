@@ -11,6 +11,7 @@ import {
   draftedPath,
   unitToFly,
 } from '@/components/gameplay/FlightOrders/flightOrders.model';
+import { useFlightDraft } from '@/components/gameplay/FlightOrders/useFlightDraft';
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { composerHoverMovementInfo } from '@/lib/battle-session/planning/movementIntentRoutes.followOn';
 import {
@@ -147,18 +148,20 @@ export function useGameMovementPlanning({
   // An aircraft in flight has no movement range: it takes flight orders.
   const flying =
     phase === GamePhase.Movement && isInFlight(selectedUnitState ?? undefined);
+  const flightDraft = useGameplaySelector((state) => state.flightOrders);
+  const flier = useMemo(
+    () => unitToFly(session, selectedUnitId, playerSide, flightDraft),
+    [session, selectedUnitId, playerSide, flightDraft],
+  );
+  const flightOrders = useFlightDraft(flier);
   const canProjectMovement =
     !flying &&
+    !flier &&
     canProjectMovementForSelectedUnit({
       phase,
       isPlayerControlled,
       selectedUnitState,
     });
-  const flier = useMemo(
-    () => unitToFly(session, selectedUnitId, playerSide),
-    [session, selectedUnitId, playerSide],
-  );
-  const flightOrders = useGameplaySelector((state) => state.flightOrders);
   const plannedMovementForSelected = getPlannedMovementForSelectedUnit(
     plannedMovement,
     selectedUnitId,

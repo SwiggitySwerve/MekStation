@@ -25,7 +25,7 @@ import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
 import { GmToolsLink } from './compactBattle/GmToolsLink';
 import { FlightOrders } from './FlightOrders/FlightOrders';
 import { unitToFly, unitToMove } from './FlightOrders/flightOrders.model';
-import { TakeOffOrder } from './FlightOrders/TakeOffOrder';
+import { TakeOffButtons } from './FlightOrders/RunwayOrders';
 import { WithdrawalTrailingActions } from './GameplayLayout.sections';
 import {
   MovementIntentComposer,
@@ -97,26 +97,19 @@ export function GameplayActionDockSlot({
   readonly pendingUnitCount?: number;
 }): React.ReactElement {
   const surface = useBattleSurface();
+  const draft = useGameplaySelector((state) => state.flightOrders);
   // An aircraft in flight takes flight orders where the composer stands.
   const board = serverBattle?.source ?? interactiveSession;
   const flier =
     board && isPlayerTurn && !(surface && shellMode === 'gm')
-      ? unitToFly(board.getSession(), selectedUnit?.id, playerSide)
+      ? unitToFly(board.getSession(), selectedUnit?.id, playerSide, draft)
       : null;
-  const commitFlight = useGameplaySelector((state) => state.commitFlight);
   const mover =
     board && isPlayerTurn && !flier && !(surface && shellMode === 'gm')
       ? unitToMove(board.getSession(), selectedUnit?.id, playerSide)
       : null;
-  const takeOffOrder = board && mover && (
-    <TakeOffOrder
-      key={mover.id}
-      session={board.getSession()}
-      grid={board.getGrid()}
-      unitId={mover.id}
-      disabled={commandGate?.available === false}
-      onCommit={(orders) => commitFlight(mover.id, orders)}
-    />
+  const takeOffOrder = (
+    <TakeOffButtons unit={mover} disabled={commandGate?.available === false} />
   );
   const flightOrders =
     board && flier ? (

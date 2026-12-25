@@ -30,9 +30,10 @@ it('draws the drafted flight path and plans nothing on a click', () => {
   expect(hover().highlightPath).toHaveLength(17);
 
   act(() =>
-    useGameplayStore
-      .getState()
-      .setFlightOrders({ velocity: 0, altitude: 5, turns: [] }),
+    useGameplayStore.getState().setFlightOrders({
+      unitId: 'fighter',
+      orders: { velocity: 0, altitude: 5, turns: [] },
+    }),
   );
   expect(hover().highlightPath).toHaveLength(1);
 

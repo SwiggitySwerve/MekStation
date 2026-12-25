@@ -31,8 +31,11 @@ import {
   featuresAt,
   firstObstacle,
   hexesAhead,
+  isClear,
   isOpenWater,
+  isPaved,
   landingLength,
+  runwayRefusal,
   unitsKnownTo,
 } from './runway';
 import {
@@ -45,25 +48,6 @@ export type LandingKind = ILandingMove['kind'];
 
 /** The altitude above the ground from which an aircraft can set down. */
 const LANDING_ALTITUDE = 1;
-
-/** Terrain without which a hex is clear (Terrains.java:704-709). */
-const BASE_TERRAIN: ReadonlySet<TerrainType> = new Set([
-  TerrainType.LightWoods,
-  TerrainType.HeavyWoods,
-  TerrainType.Jungle,
-  TerrainType.Water,
-  TerrainType.Rough,
-  TerrainType.Rubble,
-  TerrainType.Sand,
-  TerrainType.PlantedField,
-  TerrainType.HeavyIndustrial,
-  TerrainType.Building,
-]);
-const PAVED: ReadonlySet<TerrainType> = new Set([
-  TerrainType.Pavement,
-  TerrainType.Road,
-  TerrainType.Bridge,
-]);
 
 /** What a terrain adds to the roll (Terrains.java:681-698). */
 function landingModifier(type: TerrainType, level: number): number {
@@ -108,9 +92,8 @@ function terrainModifier(
   for (const hex of hexes) {
     if (!getHex(grid, hex)) continue;
     const features = featuresAt(grid, hex);
-    const paved = features.some(({ type }) => PAVED.has(type));
-    if (!paved && !features.some(({ type }) => BASE_TERRAIN.has(type)))
-      modifiers.set('clear', 2);
+    const paved = isPaved(features);
+    if (!paved && isClear(features)) modifiers.set('clear', 2);
     const iced = features.some(({ type }) => type === TerrainType.Ice);
     for (const { type, level } of features) {
       if (paved && type !== TerrainType.Road) continue;
@@ -245,7 +228,7 @@ export function planLanding(
     return refused(
       vertical
         ? `It cannot land here: ${obstacle.what}`
-        : `It needs ${strip.length} hexes ahead, and at hex ${strip.indexOf(obstacle.hex) + 1} ${obstacle.what}`,
+        : runwayRefusal(strip, obstacle),
       obstacle,
     );
   return {

@@ -36,7 +36,8 @@ import {
   velocityLimits,
   type IFlightSummary,
 } from './flightOrders.model';
-import { LANDING_LABELS, LandingOrder } from './LandingOrder';
+import { LandingButtons, RunwayPanel } from './RunwayOrders';
+import { useFlightDraft } from './useFlightDraft';
 
 export interface IFlightOrdersProps {
   readonly session: IGameSession;
@@ -101,12 +102,14 @@ export function FlightOrders({
   describedBy,
   onCommit,
 }: IFlightOrdersProps): React.ReactElement | null {
-  const draft = useGameplaySelector((state) => state.flightOrders);
-  const setDraft = useGameplaySelector((state) => state.setFlightOrders);
+  const unit = session.currentState.units[unitId];
+  const draft = useFlightDraft(unit);
+  const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   const commitFlight = useGameplaySelector((state) => state.commitFlight);
   const [turnAt, setTurnAt] = useState(0);
-  const unit = session.currentState.units[unitId];
   if (!unit) return null;
+  const setDraft = (orders: IAircraftOrders | null) =>
+    setFlightOrders(orders && { unitId, orders });
 
   const commit =
     onCommit ??
@@ -132,6 +135,20 @@ export function FlightOrders({
     </div>
   );
 
+  if (draft?.landing || draft?.takeOff)
+    return frame(
+      <RunwayPanel
+        session={session}
+        grid={grid}
+        unit={unit}
+        orders={draft}
+        disabled={disabled}
+        describedBy={describedBy}
+        onChange={setDraft}
+        onCommit={() => commit(draft)}
+      />,
+    );
+
   const unsteerable = steeringRefusal(unit, grid);
   if (unsteerable)
     return frame(
@@ -144,19 +161,6 @@ export function FlightOrders({
   const orders = draft ?? defaultOrders(unit, grid);
   const change = (patch: Partial<IAircraftOrders>) =>
     setDraft(clampOrders({ ...orders, ...patch }));
-  if (orders.landing)
-    return frame(
-      <LandingOrder
-        session={session}
-        grid={grid}
-        unit={unit}
-        kind={orders.landing}
-        disabled={disabled}
-        describedBy={describedBy}
-        onCommit={() => commit(orders)}
-        onBack={() => change({ landing: undefined })}
-      />,
-    );
   const plan = flightPlan(session, grid, unit, orders);
   const spheroid = orders.hexes !== undefined;
   const speeds = spheroid ? null : velocityLimits(unit, grid, orders);
@@ -350,16 +354,10 @@ export function FlightOrders({
           Fly
         </Button>
         {passButton}
-        {(['runway', 'vertical'] as const).map((landing) => (
-          <Button
-            key={landing}
-            type="button"
-            disabled={disabled}
-            onClick={() => change({ landing })}
-          >
-            {LANDING_LABELS[landing]}
-          </Button>
-        ))}
+        <LandingButtons
+          disabled={disabled}
+          onChoose={(landing) => change({ landing })}
+        />
       </div>
     </>,
   );

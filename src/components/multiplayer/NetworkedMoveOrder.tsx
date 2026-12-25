@@ -5,7 +5,8 @@ import {
   useFacingHeading,
 } from '@/components/gameplay/FacingPicker.dial';
 import { FlightOrders } from '@/components/gameplay/FlightOrders/FlightOrders';
-import { TakeOffOrder } from '@/components/gameplay/FlightOrders/TakeOffOrder';
+import { TakeOffButtons } from '@/components/gameplay/FlightOrders/RunwayOrders';
+import { useFlightDraft } from '@/components/gameplay/FlightOrders/useFlightDraft';
 import {
   MOVEMENT_TYPE_LABEL,
   backwardLabel,
@@ -30,7 +31,6 @@ import {
   type IMovementCapability,
 } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
-import { isLandedAircraft } from '@/utils/gameplay/aerospace/takeOff';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidationContext';
 import { validateProneTurn } from '@/utils/gameplay/movement/proneTurn';
@@ -89,54 +89,38 @@ interface IMoveOrderProps {
   readonly draft?: IMoveDraftControl;
 }
 
-/** Flight orders for an aircraft in flight, movement buttons for the rest. */
+/**
+ * Flight orders for an aircraft in flight or about to take off, movement
+ * buttons for the rest.
+ */
 export function MoveOrder(props: IMoveOrderProps): React.ReactElement {
-  return isInFlight(props.context.session.currentState.units[props.id]) ? (
+  const { id, context } = props;
+  const { session } = context;
+  const unit = session.currentState.units[id];
+  const takesOff = useFlightDraft(unit)?.takeOff !== undefined;
+  const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
+  // This surface installs no session in the store, so the draft is dropped
+  // here when the turn or the unit changes.
+  useEffect(
+    () => () => setFlightOrders(null),
+    [session.id, session.currentState.turn, id, setFlightOrders],
+  );
+  return takesOff || isInFlight(unit) ? (
     <FlightOrder {...props} />
   ) : (
     <>
       <GroundMoveOrder {...props} />
-      {isLandedAircraft(props.context.session.currentState.units[props.id]) && (
-        <TakeOff {...props} />
-      )}
+      <TakeOffButtons unit={unit} disabled={!context.enabled} />
     </>
-  );
-}
-
-/** The take-off of an aircraft on the ground, sent to the server. */
-function TakeOff({ id, context }: IMoveOrderProps): React.ReactElement {
-  const { session, authorPeerId, onSendIntent, enabled } = context;
-  const grid = useMemo(
-    () => createRecoveredGridFromSession(session),
-    [session],
-  );
-  return (
-    <TakeOffOrder
-      key={id}
-      session={session}
-      grid={grid}
-      unitId={id}
-      disabled={!enabled}
-      onCommit={(orders) =>
-        onSendIntent(flyIntent(authorPeerId, { unitId: id, orders }))
-      }
-    />
   );
 }
 
 /** The flight panel, sending its orders to the server. */
 function FlightOrder({ id, context }: IMoveOrderProps): React.ReactElement {
   const { session, authorPeerId, onSendIntent, enabled, describedBy } = context;
-  const setFlightOrders = useGameplaySelector((state) => state.setFlightOrders);
   const grid = useMemo(
     () => createRecoveredGridFromSession(session),
     [session],
-  );
-  // This surface installs no session in the store, so the draft is dropped
-  // here when the turn or the unit changes.
-  useEffect(
-    () => () => setFlightOrders(null),
-    [session.id, session.currentState.turn, id, setFlightOrders],
   );
   return (
     <FlightOrders

@@ -9,20 +9,26 @@ import {
   type IAircraftCrashedPayload,
   type IDamageAppliedPayload,
   type IGameSession,
+  type IHexCoordinate,
+  type IHexGrid,
   type IMovementDeclaredPayload,
   type IPSRResolvedPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { applyAerospaceCritical } from '@/utils/gameplay/aerospace/criticalHits';
+import { flyAircraft } from '@/utils/gameplay/aerospace/flightAction';
 import { aeroState } from '@/utils/gameplay/aerospace/flightStatus';
 import {
   chooseTakeOff,
+  planRunwayTakeOff,
+  takeOffStrip,
   planVerticalTakeOff,
   takeOffDamage,
 } from '@/utils/gameplay/aerospace/takeOff';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 import { applyAircraftCrashed } from '@/utils/gameplay/gameState/aircraftCrash';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { createHexGrid, setTerrain } from '@/utils/gameplay/hexGrid';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 
@@ -228,12 +234,107 @@ it('takes no bombs aboard once it came down in the battle', () => {
   expect(planVerticalTakeOff(units.flier!, {}, flat).ok).toBe(true);
 });
 
+describe('a runway', () => {
+  const long = createHexGrid({ radius: 24 });
+  const session = landedBattle();
+  const unit = flierOf(session);
+  const strip = takeOffStrip(unit, 'runway');
+  /** The battle with the Atlas in `hex`. */
+  const withFoeAt = (hex: IHexCoordinate): IGameSession => {
+    const battle = session.getSession();
+    const { units } = battle.currentState;
+    const currentState = {
+      ...battle.currentState,
+      units: { ...units, foe: { ...units.foe!, position: hex } },
+    };
+    stampFoldRevision(currentState, battle.events);
+    return { ...battle, currentState };
+  };
+  const log = withFoeAt(hexNeighbor(strip[9]!, 1));
+  const plan = (grid: IHexGrid, flier = unit) =>
+    planRunwayTakeOff(log, flier, {}, grid);
+
+  it('is 20 hexes, or 10 with gear for short ones', () => {
+    expect(strip).toHaveLength(20);
+    expect(takeOffStrip(having(unit, { stol: true }), 'runway')).toHaveLength(
+      10,
+    );
+    expect(plan(long)).toEqual({ ok: true, strip });
+    expect(plan(flat)).toMatchObject({ ok: false });
+  });
+
+  it.each([
+    [TerrainType.LightWoods, false],
+    [TerrainType.Rough, false],
+    [TerrainType.Pavement, true],
+    [TerrainType.Swamp, true],
+  ] as const)('over %s: %s', (type, ok) => {
+    const made = plan(setTerrain(long, strip[4]!, type));
+    expect(made.ok).toBe(ok);
+    if (!made.ok)
+      expect(made).toMatchObject({
+        reason: 'It needs 20 hexes ahead, and at hex 5 the ground is not clear',
+        obstacle: { hex: strip[4] },
+      });
+  });
+
+  it('is blocked by a unit on it, not by one beside it', () => {
+    expect(
+      planRunwayTakeOff(withFoeAt(strip[9]!), unit, {}, long),
+    ).toMatchObject({ obstacle: { hex: strip[9] } });
+    expect(plan(long).ok).toBe(true);
+  });
+
+  it('is not for an aircraft without thrust', () => {
+    expect(plan(long, having(unit, { thrustPenalty: 20 }))).toMatchObject({
+      reason: 'It has no thrust',
+    });
+  });
+
+  it('is what the computer takes first', () => {
+    expect(chooseTakeOff(log, unit, long)).toEqual({
+      ...ORDERS,
+      takeOff: 'runway',
+    });
+  });
+
+  it('takes it into the air without a roll, past what stands beside', () => {
+    const flown = flyAircraft(
+      log,
+      'flier',
+      { ...ORDERS, takeOff: 'runway' },
+      long,
+      () => {
+        throw new Error('no die is rolled');
+      },
+    );
+    if (!flown.ok) throw new Error(flown.reason);
+    const after = flown.log.currentState.units.flier!;
+    expect(after.position).toEqual(strip.at(-1));
+    expect(aeroState(after)).toMatchObject({
+      altitude: 1,
+      currentVelocity: 1,
+      airborneState: 'airborne',
+      // It flew over nothing it could strike on the way.
+      flight: { path: [strip.at(-1)] },
+    });
+    // The Atlas was put aside by hand, so only the aircraft is compared.
+    expect(
+      hydrateGameSessionFromEvents(flown.log.id, flown.log.events).currentState
+        .units.flier,
+    ).toEqual(after);
+  });
+});
+
 describe('the computer', () => {
-  it('takes off at better than even odds only', () => {
-    const unit = flierOf(landedBattle());
-    expect(chooseTakeOff(unit, flat)).toEqual(ORDERS);
-    expect(chooseTakeOff({ ...unit, pilotWounds: 1 }, flat)).toBeUndefined();
-    expect(chooseTakeOff(having(unit, { altitude: 1 }), flat)).toBeUndefined();
+  it('takes off straight up at better than even odds only', () => {
+    const battle = landedBattle();
+    const unit = flierOf(battle);
+    const choose = (flier: IUnitGameState, grid: IHexGrid) =>
+      chooseTakeOff(battle.getSession(), flier, grid);
+    expect(choose(unit, flat)).toEqual(ORDERS);
+    expect(choose({ ...unit, pilotWounds: 1 }, flat)).toBeUndefined();
+    expect(choose(having(unit, { altitude: 1 }), flat)).toBeUndefined();
   });
 
   it('gets a landed fighter into the air in a whole battle', () => {

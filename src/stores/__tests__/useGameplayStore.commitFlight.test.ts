@@ -21,7 +21,7 @@ const draft = { velocity: 1, altitude: 4, turns: [] };
 beforeEach(() => {
   useAnimationQueue.getState().reset();
   loadIntoStore(flightBattle());
-  store().setFlightOrders(draft);
+  store().setFlightOrders({ unitId: 'fighter', orders: draft });
 });
 
 it('flies, animates the path and clears the selection and draft', () => {
@@ -39,7 +39,7 @@ it('keeps the draft and the selection when the engine refuses', () => {
   store().commitFlight('fighter', { velocity: 1, altitude: 10, turns: [] });
 
   expect(moves()).toHaveLength(0);
-  expect(store().flightOrders).toEqual(draft);
+  expect(store().flightOrders?.orders).toEqual(draft);
   expect(store().ui.selectedUnitId).toBe('fighter');
   expect(useAnimationQueue.getState().active).toHaveLength(0);
 });

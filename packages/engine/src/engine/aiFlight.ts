@@ -25,7 +25,7 @@ export function chooseAIFlight(
   const unit = units[unitId];
   if (!unit || aircraftSitsOut(unit, phase)) return undefined;
   if (!isInFlight(unit))
-    return chooseTakeOff(unit, grid, chooseAIBombs(session, unit));
+    return chooseTakeOff(session, unit, grid, chooseAIBombs(session, unit));
   const spared = sparedBy(session, unit.side);
   const enemies = Object.values(
     viewerKnownSessionUnits(session, grid, unit.side),

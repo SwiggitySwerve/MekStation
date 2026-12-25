@@ -10,16 +10,6 @@ import type { IActionControlContext } from '../NetworkedGameSurface.actionContex
 
 import { MoveOrder } from '../NetworkedMoveOrder';
 
-// jsdom has no `showModal` and no `close`.
-beforeAll(() => {
-  HTMLDialogElement.prototype.close = function () {
-    this.removeAttribute('open');
-  };
-  HTMLDialogElement.prototype.showModal = function () {
-    this.setAttribute('open', '');
-  };
-});
-
 it('sends flight orders, not a move, for an aircraft in flight', () => {
   const onSendIntent = jest.fn();
   const context = {
@@ -61,7 +51,8 @@ it('sends the take-off of an aircraft on the ground, which may also taxi', () =>
 
   expect(screen.getByTestId('declare-movement-button')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Vertical Take-Off' }));
-  fireEvent.click(screen.getByTestId('take-off-confirm'));
+  expect(screen.queryByTestId('declare-movement-button')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Vertical Take-Off' }));
 
   const [[sent]] = onSendIntent.mock.calls;
   // The server's own schema accepts it.

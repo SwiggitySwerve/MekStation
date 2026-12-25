@@ -23,7 +23,7 @@ import {
 import { aircraftSitsOut, isInFlight, isOffMap } from './flightStatus';
 import { appendFlightStrain } from './flightStrain';
 import { appendLanding } from './landing';
-import { appendVerticalTakeOff, chooseTakeOff } from './takeOff';
+import { appendTakeOff, chooseTakeOff } from './takeOff';
 
 export type FlownLog<Log> =
   | { readonly ok: true; readonly log: Log }
@@ -84,8 +84,7 @@ export function flyAircraft<Log extends ICombatLog>(
   const unit = log.currentState.units[unitId];
   if (!unit) return { ok: false, reason: 'Unknown unit' };
   if (hasFlown(unit)) return { ok: false, reason: 'It has flown this turn' };
-  if (orders.takeOff)
-    return appendVerticalTakeOff(log, unitId, orders, grid, d6Roller);
+  if (orders.takeOff) return appendTakeOff(log, unitId, orders, grid, d6Roller);
   if (orders.landing)
     return appendLanding(log, unitId, orders.landing, grid, d6Roller);
   const planned = planFlight(unit, orders, grid);
@@ -144,7 +143,7 @@ export function flyByComputer<Log extends ICombatLog>(
   if (!unit || aircraftSitsOut(unit, log.currentState.phase)) return log;
   const orders = isInFlight(unit)
     ? chooseFlight(unit, enemies, grid, bombs)
-    : chooseTakeOff(unit, grid, bombs);
+    : chooseTakeOff(log, unit, grid, bombs);
   const flown = orders && flyAircraft(log, unitId, orders, grid, d6Roller);
   return flown?.ok ? flown.log : flyStraightOn(log, unitId, grid, d6Roller);
 }

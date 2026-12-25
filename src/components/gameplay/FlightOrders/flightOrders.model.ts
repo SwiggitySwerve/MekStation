@@ -4,6 +4,7 @@
  * (`planFlight`, `strainChecks`, `aerospaceControlChecks`, `aircraftNewRound`,
  * `flightAttackBlockedReason`); nothing here repeats a flight rule.
  */
+import type { IFlightDraft } from '@/stores/useGameplayStore';
 import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
 
 import { mayActNow } from '@/hooks/gameplay/phaseQueueProjection';
@@ -38,6 +39,10 @@ import {
 import { isInFlight, isOffMap } from '@/utils/gameplay/aerospace/flightStatus';
 import { strainChecks } from '@/utils/gameplay/aerospace/flightStrain';
 import { landingStrip } from '@/utils/gameplay/aerospace/landing';
+import {
+  isLandedAircraft,
+  takeOffStrip,
+} from '@/utils/gameplay/aerospace/takeOff';
 import { isAirborneGameUnit } from '@/utils/gameplay/groundToGround';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { hexDistance, hexEquals, hexNeighbor } from '@/utils/gameplay/hexMath';
@@ -66,14 +71,22 @@ export function unitToMove(
   return unit.side === side && mayActNow(session, unit) ? unit : null;
 }
 
-/** The aircraft in flight of `side` that waits for its flight orders now. */
+/**
+ * The aircraft of `side` that waits for its flight orders now: one in flight,
+ * or one on the ground while `draft` holds its take-off.
+ */
 export function unitToFly(
   session: IGameSession | null,
   unitId: string | null | undefined,
   side: GameSide,
+  draft: IFlightDraft | null,
 ): IUnitGameState | null {
   const unit = unitToMove(session, unitId, side);
-  return unit && isInFlight(unit) ? unit : null;
+  const takesOff =
+    draft?.unitId === unitId &&
+    draft?.orders.takeOff !== undefined &&
+    isLandedAircraft(unit ?? undefined);
+  return unit && (isInFlight(unit) || takesOff) ? unit : null;
 }
 
 export interface IEntryChoice {
@@ -344,17 +357,19 @@ export function flightPlan(
 
 /**
  * The hexes on the map the drafted flight crosses, none while it is refused, or
- * those a landing needs, even when something is in the way.
+ * those a landing or take-off needs, even when something is in the way.
  */
 export function draftedPath(
   unit: IUnitGameState,
   grid: IHexGrid,
   draft: IAircraftOrders | null,
 ): readonly IHexCoordinate[] {
-  if (draft?.landing)
-    return [unit.position, ...landingStrip(unit, draft.landing)].filter((hex) =>
-      isInBounds(grid, hex),
-    );
+  if (draft?.landing || draft?.takeOff) {
+    const strip = draft.landing
+      ? landingStrip(unit, draft.landing)
+      : takeOffStrip(unit, draft.takeOff ?? 'vertical');
+    return [unit.position, ...strip].filter((hex) => isInBounds(grid, hex));
+  }
   const planned = planFlight(unit, draft ?? defaultOrders(unit, grid), grid);
   return planned.ok ? planned.flight.path : [];
 }

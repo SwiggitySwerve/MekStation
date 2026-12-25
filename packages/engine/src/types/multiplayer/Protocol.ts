@@ -259,7 +259,7 @@ export const FlyIntentSchema = z.object({
       leaveForGood: z.literal(true).optional(),
       bombs: bombLoad.strict().optional(),
       bayBombs: bombLoad.strict().optional(),
-      takeOff: z.literal('vertical').optional(),
+      takeOff: z.enum(['runway', 'vertical']).optional(),
       landing: z.enum(['runway', 'vertical']).optional(),
     })
     .strict(),

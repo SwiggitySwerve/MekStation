@@ -8,6 +8,7 @@ import type {
   IHexCoordinate,
   IHexGrid,
   ILandingMove,
+  ITakeOffMove,
   IMovementDeclaredPayload,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -45,7 +46,7 @@ export interface IAircraftOrders extends IFlightOrders {
   readonly bombs?: IBombLoad;
   readonly bayBombs?: IBombLoad;
   /** Leave the ground this way; velocity, altitude and turns are then fixed. */
-  readonly takeOff?: 'vertical';
+  readonly takeOff?: ITakeOffMove['kind'];
   /** Set down this way; velocity, altitude and turns then count for nothing. */
   readonly landing?: ILandingMove['kind'];
 }
@@ -240,7 +241,10 @@ export function flownCombatState(
         ...(flight.bombs ? { bombs: flight.bombs } : {}),
         ...(flight.bayBombs ? { bayBombs: flight.bayBombs } : {}),
         flight: {
-          path: payload.path ?? [unit.position],
+          // Nothing it passed on the ground was flown over.
+          path: payload.takeOff
+            ? (payload.path ?? []).slice(-1)
+            : (payload.path ?? [unit.position]),
           facings: flight.facings,
           straightHexes: flight.straightHexes,
           thrust: payload.mpUsed,

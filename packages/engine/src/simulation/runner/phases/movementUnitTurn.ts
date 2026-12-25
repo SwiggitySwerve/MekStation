@@ -110,7 +110,8 @@ export function runMovementUnitTurn(
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
   const spared = sparedBy({ currentState, events }, unit.side);
   const bombs = chooseAIBombs({ currentState }, unit);
-  if (isInFlight(unit) || chooseTakeOff(unit, options.grid, bombs)) {
+  const before = { id: gameId, currentState, events };
+  if (isInFlight(unit) || chooseTakeOff(before, unit, options.grid, bombs)) {
     const enemies = Object.values(currentState.units).filter(
       ({ id, side }) => side !== unit?.side && !spared.has(id),
     );

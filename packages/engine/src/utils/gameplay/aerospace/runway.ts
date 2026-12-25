@@ -30,12 +30,46 @@ export function featuresAt(
   return terrainFeaturesFromString(getHex(grid, hex)?.terrain ?? '');
 }
 
+/** Terrain without which a hex is clear (Terrains.java:704-709). */
+const BASE_TERRAIN: ReadonlySet<TerrainType> = new Set([
+  TerrainType.LightWoods,
+  TerrainType.HeavyWoods,
+  TerrainType.Jungle,
+  TerrainType.Water,
+  TerrainType.Rough,
+  TerrainType.Rubble,
+  TerrainType.Sand,
+  TerrainType.PlantedField,
+  TerrainType.HeavyIndustrial,
+  TerrainType.Building,
+]);
+const PAVED: ReadonlySet<TerrainType> = new Set([
+  TerrainType.Pavement,
+  TerrainType.Road,
+  TerrainType.Bridge,
+]);
+
+/** A road, a bridge or pavement carries it whatever else is there. */
+export const isPaved = (features: readonly ITerrainFeature[]): boolean =>
+  features.some(({ type }) => PAVED.has(type));
+
+/** Nothing but level ground in the hex (Hex.java:710-731). */
+export const isClear = (features: readonly ITerrainFeature[]): boolean =>
+  !features.some(({ type }) => BASE_TERRAIN.has(type));
+
 /** Hexes it needs to come to a halt (IAero.java:727-732). */
 export const landingLength = ({
   stol,
   vstol,
 }: Pick<IAerospaceCombatState, 'stol' | 'vstol'>): number =>
   stol || vstol ? 5 : 8;
+
+/** Hexes it needs to get into the air (IAero.java:720-725). */
+export const takeOffLength = ({
+  stol,
+  vstol,
+}: Pick<IAerospaceCombatState, 'stol' | 'vstol'>): number =>
+  stol || vstol ? 10 : 20;
 
 /** The `length` hexes in front of `from`, the nearest first. */
 export function hexesAhead(
@@ -98,20 +132,34 @@ export interface IRunwayObstacle {
   readonly what: string;
 }
 
-/** The first hex of `strip` that `unit` cannot slide over, and why. */
+/** Why an order over `strip` is refused. */
+export const runwayRefusal = (
+  strip: readonly IHexCoordinate[],
+  { hex, what }: IRunwayObstacle,
+): string =>
+  `It needs ${strip.length} hexes ahead, and at hex ${strip.indexOf(hex) + 1} ${what}`;
+
+/**
+ * The first hex of `strip` that `unit` cannot slide over, and why. Only a
+ * take-off needs clear or paved ground.
+ */
 export function firstObstacle(
   unit: IUnitGameState,
   strip: readonly IHexCoordinate[],
   units: readonly IUnitGameState[],
   grid: IHexGrid,
+  takesOff = false,
 ): IRunwayObstacle | undefined {
   const level = getHex(grid, unit.position)?.elevation;
   for (const hex of strip) {
     if (!isInBounds(grid, hex)) return { hex, what: 'the map ends' };
-    if (featuresAt(grid, hex).some(({ type }) => type === TerrainType.Building))
+    const features = featuresAt(grid, hex);
+    if (features.some(({ type }) => type === TerrainType.Building))
       return { hex, what: 'a building is in the way' };
     if (groundUnitsAt(units, hex, unit.id).length > 0)
       return { hex, what: 'a unit is in the way' };
+    if (takesOff && !isPaved(features) && !isClear(features))
+      return { hex, what: 'the ground is not clear' };
     if (getHex(grid, hex)?.elevation !== level)
       return { hex, what: 'the ground changes level' };
   }
