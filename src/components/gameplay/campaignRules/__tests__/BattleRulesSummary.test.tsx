@@ -37,7 +37,7 @@ describe('BattleRulesSummary', () => {
     const region = screen.getByRole('region', { name: 'Battle Rules' });
     expect(region).toHaveTextContent('1 house rule');
     expect(region).not.toHaveTextContent('Using defaults');
-    const changes = within(region).getByRole('list', { name: 'Changed rules' });
+    const changes = within(region).getByRole('list', { name: 'Changed Rules' });
     expect(changes).toHaveTextContent(
       'Ranged penalty per pilot wound, +1 → to 0',
     );

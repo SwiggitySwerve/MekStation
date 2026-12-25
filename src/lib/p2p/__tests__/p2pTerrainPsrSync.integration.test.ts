@@ -134,7 +134,7 @@ describe('P2P sync of interactive terrain PSRs', () => {
     const router = createHostIntentRouter({
       getSession: () => hostSession,
       getTranslationAuthority: () => ({
-        movementGrid: grid,
+        grid,
         movementByUnit: new Map([
           ['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }],
         ]),

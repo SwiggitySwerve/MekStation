@@ -6,8 +6,13 @@ import React from 'react';
 
 import { getAerospaceBuildGuidance } from '@/components/customizer/aerospace/aerospaceBuildGuidance';
 import { useAerospaceValidationErrors } from '@/components/customizer/aerospace/useAerospaceValidationErrors';
+import {
+  calculateWeightBreakdown,
+  validateStatusBarState,
+} from '@/components/customizer/vehicle/VehicleStatusBar';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import {
   initializeUnitValidationRules,
   resetUnitValidationRules,
@@ -18,6 +23,7 @@ import {
   createNewAerospaceStore,
 } from '@/stores/useAerospaceStore';
 import { createUnitStore } from '@/stores/useUnitStore';
+import { createVehicleStore } from '@/stores/useVehicleStore';
 import { TechBase } from '@/types/enums';
 import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { projectMechValidation } from '@/utils/validation/mechValidationProjection';
@@ -70,6 +76,33 @@ it.each([
   expect(errors).toEqual(
     networks.map((n) => `Only one C3 network can be mounted, not ${n}.`),
   );
+});
+
+it.each([
+  ['a tank', 'AC-2 Carrier.json'],
+  ['a VTOL', 'Aeron Strike VTOL.json'],
+  ['a support vehicle', 'Adelante Passenger-Cargo Train.json'],
+])('refuses %s with a C3 slave and C3i in the editor', (_kind, file) => {
+  const loaded = mapToVehicleState(
+    JSON.parse(
+      readFileSync(
+        join(process.cwd(), 'public/data/units/vehicles', file),
+        'utf8',
+      ),
+    ),
+  );
+  const networkErrors = (ids: string[]) => {
+    const store = createVehicleStore(loaded);
+    ids.forEach((id) => store.getState().addEquipment(item(id)));
+    const state = store.getState();
+    return validateStatusBarState(state, calculateWeightBreakdown(state, true))
+      .errors.map(({ message }) => message)
+      .filter((message) => message.includes('C3 network'));
+  };
+  expect(networkErrors(['c3-slave'])).toEqual([]);
+  expect(networkErrors(['c3-slave', 'c3i'])).toEqual([
+    'Only one C3 network can be mounted, not C3 slave and C3i.',
+  ]);
 });
 
 function novaCraft(isSmallCraft: boolean) {

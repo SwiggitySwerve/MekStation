@@ -9,9 +9,9 @@
 
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 
+import { roll2d6 } from '../../utils/campaignDice';
 import {
   calculateAcquisitionTN,
-  roll2d6,
   performAcquisitionRoll,
   type IAcquisitionModifier,
   type RandomFn,

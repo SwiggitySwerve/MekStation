@@ -281,8 +281,9 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     id: 'oversized',
     name: 'Oversized',
     category: 'defensive',
-    pipelines: ['to-hit', 'damage'],
-    combatEffect: 'Gets no partial cover as a target',
+    pipelines: ['to-hit', 'damage', 'psr'],
+    combatEffect:
+      'Gets no partial cover as a target; +1 to the roll to break through a wall',
     isPositive: false,
   },
   scout_bike: {

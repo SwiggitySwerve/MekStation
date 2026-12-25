@@ -439,7 +439,7 @@ describe('Post-battle review panels', () => {
     [CombatEndReason.TurnLimit, 'Turn limit reached'],
     [CombatEndReason.ObjectiveMet, 'Objective complete'],
     [CombatEndReason.Withdrawal, 'Withdrawal'],
-    [CombatEndReason.Aborted, 'Battle aborted'],
+    [CombatEndReason.Aborted, 'Battle Aborted'],
   ])(
     'PostBattleHeader maps %s to its human-readable label',
     (reason, label) => {

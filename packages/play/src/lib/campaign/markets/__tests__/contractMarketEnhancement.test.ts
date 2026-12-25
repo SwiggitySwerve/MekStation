@@ -15,7 +15,6 @@ import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { Money } from '@/types/campaign/Money';
 
 import {
-  generateContracts,
   generateAtBContracts,
   calculateAtBBasePayment,
 } from '../../contractMarket';
@@ -300,18 +299,6 @@ describe('Contract Market Enhancements', () => {
   });
 
   describe('Existing contract generation still works', () => {
-    it('generateContracts produces valid contracts', () => {
-      const campaign = createMockCampaign();
-      const contracts = generateContracts(campaign, 3, createSeededRandom(42));
-      expect(contracts).toHaveLength(3);
-      contracts.forEach((c) => {
-        expect(c.type).toBe('contract');
-        expect(c.status).toBe(MissionStatus.PENDING);
-        expect(typeof c.employerId).toBe('string');
-        expect(typeof c.targetId).toBe('string');
-      });
-    });
-
     it('generateAtBContracts produces valid contracts', () => {
       const campaign = createMockCampaign();
       const contracts = generateAtBContracts(

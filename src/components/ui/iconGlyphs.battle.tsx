@@ -151,6 +151,9 @@ export const battleGlyphs = {
       <ellipse cx="12" cy="12" rx="11" ry="3" transform="rotate(-33 12 12)" />
     </>
   ),
+  ammo: (
+    <path d="M4 19V8l3-5 3 5v11zM4 10h6M14 19V8l3-5 3 5v11zM14 10h6M3 22h18" />
+  ),
   'ammo-explosion': (
     <>
       <path d="M8 22V13c0-3 2-4 4-6 2 2 4 3 4 6v9H8ZM8 17h8" />

@@ -17,7 +17,30 @@ import type { IAIUnitState, IBotBehavior, RetreatEdge } from './types';
  * Concrete edge the unit moves toward, or `null` when retreat is
  * disabled (`retreatEdge === 'none'`).
  */
-type ConcreteRetreatEdge = 'north' | 'south' | 'east' | 'west' | null;
+type ConcreteRetreatEdge = LockedRetreatEdge | null;
+
+export type LockedRetreatEdge = NonNullable<IAIUnitState['retreatTargetEdge']>;
+
+/**
+ * Hexes to an edge of the board. North is its top, the way Facing.North
+ * points: r = -mapRadius; west is q = -mapRadius.
+ */
+export function distanceToEdge(
+  position: IHexCoordinate,
+  edge: LockedRetreatEdge,
+  mapRadius: number,
+): number {
+  switch (edge) {
+    case 'north':
+      return position.r - -mapRadius;
+    case 'south':
+      return mapRadius - position.r;
+    case 'east':
+      return mapRadius - position.q;
+    case 'west':
+      return position.q - -mapRadius;
+  }
+}
 
 /**
  * Per task 2: returns true when either retreat trigger fires.
@@ -60,24 +83,19 @@ export function resolveEdge(
   if (behavior.retreatEdge !== 'nearest') {
     return behavior.retreatEdge as ConcreteRetreatEdge;
   }
-  // Nearest: compute hex distance to each of the 4 edges.
-  // North is the top of the board, the way Facing.North points: r = -mapRadius.
-  // South is r = +mapRadius, East q = +mapRadius, West q = -mapRadius.
-  const dNorth = position.r - -mapRadius;
-  const dSouth = mapRadius - position.r;
-  const dEast = mapRadius - position.q;
-  const dWest = position.q - -mapRadius;
-
-  // Find min and tie-break in canonical order.
-  type Candidate = { edge: ConcreteRetreatEdge; distance: number };
-  const candidates: [Candidate, Candidate, Candidate, Candidate] = [
-    { edge: 'south', distance: dSouth },
-    { edge: 'east', distance: dEast },
-    { edge: 'north', distance: dNorth },
-    { edge: 'west', distance: dWest },
+  // The nearest first; edges equally far away keep this order.
+  const edges: [LockedRetreatEdge, ...LockedRetreatEdge[]] = [
+    'south',
+    'east',
+    'north',
+    'west',
   ];
-  candidates.sort((a, b) => a.distance - b.distance);
-  return candidates[0].edge;
+  edges.sort(
+    (a, b) =>
+      distanceToEdge(position, a, mapRadius) -
+      distanceToEdge(position, b, mapRadius),
+  );
+  return edges[0];
 }
 
 /**

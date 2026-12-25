@@ -18,7 +18,7 @@ import {
   sendOperationFailure as sendCloneForceFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IForceOperationResult } from '@/services/forces/ForceRepository';
+import { IForceOperationResult } from '@/services/forces/ForceRepository.types';
 import { getForceService } from '@/services/forces/ForceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { IForce } from '@/types/force';
