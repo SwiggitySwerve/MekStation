@@ -2,8 +2,8 @@
 
 MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, Total Warfare rules
 (`TWRulesArtillery.java`). `artilleryWeapons.ts` owns what is artillery and what
-a shell does, `artilleryToHit.ts` the target numbers, `blast.ts` the shape of a
-blast and where a miss lands, `blastDamage.ts` what it does to the board,
+a shell does, `artilleryToHit.ts` the target numbers, `../blastShape.ts` the shape of a
+blast (bombs use it too), `blast.ts` where a miss lands, `blastDamage.ts` what a blast does to the board,
 `indirectFire.ts` reach, flight and adjusted fire, `homing.ts` the rounds that
 follow TAG. The order is `hexAttack.ts`,
 the shot `hexAttackResolution.ts`, the shells in the air `artilleryFlight.ts`. The player's battle,
