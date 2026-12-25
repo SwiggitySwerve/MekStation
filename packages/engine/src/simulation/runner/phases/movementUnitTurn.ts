@@ -32,6 +32,7 @@ import {
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
+import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { entryAt } from '@/utils/indexed';
 
 import type { IMovementEvent } from '../../ai/AIPlayerEvents';
@@ -309,6 +310,11 @@ export function runMovementUnitTurn(
     d6Roller,
     manifestsByUnit: options.manifestsByUnit,
   });
+  applyChangedSessionTerrain(
+    options.grid,
+    { currentState: readyState },
+    { currentState: moved },
+  );
   return endOrder(moved);
 }
 

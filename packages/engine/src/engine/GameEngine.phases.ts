@@ -30,6 +30,7 @@ import {
 import { applyWithdrawalEdgeExits } from '@/utils/gameplay/morale/withdrawalProcessing';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { entryAt } from '@/utils/indexed';
 
@@ -88,7 +89,7 @@ export function runMovementPhase(
     };
     const cap = resolveRuntimeMovementCapability(unit, rawCap) ?? rawCap;
 
-    updatedSession = executeAuthoritativeAIMovement({
+    const moved = executeAuthoritativeAIMovement({
       session: updatedSession,
       movementByUnit,
       grid: gridWithUnitOccupants(
@@ -107,8 +108,9 @@ export function runMovementPhase(
       handleGoProne: true,
       d6Roller,
     });
+    applyChangedSessionTerrain(grid, updatedSession, moved);
 
-    updatedSession = applyWithdrawalEdgeExits(updatedSession, [unitId]);
+    updatedSession = applyWithdrawalEdgeExits(moved, [unitId]);
   }
 
   return updatedSession;
