@@ -10,6 +10,7 @@ import {
   CampaignCoopRouteSurfaceConnected,
   CoopSessionControls,
 } from '@/components/campaign/coop';
+import { CampaignHomeDoor } from '@/components/campaign/coop/CampaignHomeDoor';
 import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
@@ -437,6 +438,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
         <CoopSessionControls coopSession={campaign.coopSession} />
       )}
       <CoopPlayersPanel coopSession={campaign.coopSession} />
+      <CampaignHomeDoor coopSession={campaign.coopSession} />
 
       {campaign.coopSession && sharePanel}
       {dayWarningDialog}

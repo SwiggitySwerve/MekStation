@@ -21,6 +21,7 @@ import type {
 } from './gameSessionHeat.types';
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
+import { isRepresentedAerospaceAirborne } from './combatAirborne';
 import { tracksHeat } from './damage/plasmaCannon';
 import {
   externalHeatTaken,
@@ -106,6 +107,9 @@ function firingHeatForUnit(
       (entry.attackerId || entry.declarationEvent.actorId) === context.unitId,
   );
 
+  // A weapon heats a strafing aircraft once, however many units it fires at
+  // (WeaponHandler.java:2075-2079).
+  const strafed = new Set<string>();
   for (const declared of unitDeclarations) {
     const payload = declared.declarationEvent.payload as IAttackDeclaredPayload;
     if (!payload.weaponAttacks || payload.weaponAttacks.length === 0) {
@@ -157,6 +161,10 @@ function firingHeatForUnit(
         slot?.resolvedHeat === 0
       ) {
         continue;
+      }
+      if (payload.strafing) {
+        if (strafed.has(weaponAttack.weaponId)) continue;
+        strafed.add(weaponAttack.weaponId);
       }
 
       heatFromWeapons += weaponAttackHeat(
@@ -217,11 +225,17 @@ function collectHeatSourceTotals(
   context: HeatPhaseUnitContext,
 ): HeatSourceTotals {
   const unitPosition = context.unitState.position;
-  const groundHeat = Math.max(
-    0,
-    context.options?.getEnvironmentHeatEffect?.(context.unitId, unitPosition) ??
-      0,
-  );
+  // Nothing on the ground reaches an aircraft in the air
+  // (HeatResolver.java:253-258).
+  const groundHeat = isRepresentedAerospaceAirborne(context.unitState)
+    ? 0
+    : Math.max(
+        0,
+        context.options?.getEnvironmentHeatEffect?.(
+          context.unitId,
+          unitPosition,
+        ) ?? 0,
+      );
   // HeatResolver.java:416-427.
   const heatFromEnvironment = hasIntactHeatDissipatingArmor(context.unitState)
     ? Math.floor(groundHeat / 2)
@@ -349,7 +363,8 @@ function calculateHeatDissipation(
         (context.unitState.componentDamage?.heatSinksDestroyed ?? 0),
     );
   const waterDepth =
-    context.options?.getWaterDepth !== undefined
+    context.options?.getWaterDepth !== undefined &&
+    !isRepresentedAerospaceAirborne(context.unitState)
       ? context.options.getWaterDepth(
           context.unitId,
           context.unitState.position,

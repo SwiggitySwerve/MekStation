@@ -139,10 +139,10 @@ function adaptedCombatSeedPatch(
       ...adapted,
       weaponLocationById: weaponLocationByIdFromWeapons(adapted.weapons),
       apolloWeaponIds: apolloWeaponIdsFromWeapons(adapted.weapons),
-      weaponFirepowerById: weaponFirepowerFromWeapons(
-        adapted.weapons,
-        adapted.ammo,
-      ),
+      // An aircraft's adapter records its own, with each gun's name and arc.
+      weaponFirepowerById:
+        adapted.weaponFirepowerById ??
+        weaponFirepowerFromWeapons(adapted.weapons, adapted.ammo),
       smallUnitWeaponsById: smallUnitWeaponsFromWeapons(adapted.weapons),
     },
     unit,

@@ -9,6 +9,7 @@ import {
 } from '@/types/gameplay';
 import { itemAt } from '@/utils/indexed';
 
+import { withBattleFuel } from '../aerospace/fuel';
 import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
@@ -42,12 +43,16 @@ export function applyGameCreated(
     const { position, facing } = itemAt(placements, index);
     const condition = campaignDeployment ? unit.campaignCondition : undefined;
     units[unit.id] = applyCarriedDamage(
-      createInitialUnitState(
-        withBattleQuirks(unit, payload.config?.optionalRules),
-        position,
-        facing,
-        payload.config?.neuralInterfaceMode,
-        condition,
+      withBattleFuel(
+        createInitialUnitState(
+          withBattleQuirks(unit, payload.config?.optionalRules),
+          position,
+          facing,
+          payload.config?.neuralInterfaceMode,
+          condition,
+        ),
+        unit,
+        payload.config?.optionalRules,
       ),
       condition,
     );

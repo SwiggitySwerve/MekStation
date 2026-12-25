@@ -90,6 +90,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.BlueShieldChecked]: PUBLIC,
   [GameEventType.RadicalHeatSinksChecked]: PUBLIC,
   [GameEventType.CoolingFlawChecked]: PUBLIC,
+  [GameEventType.AircraftCrashed]: PUBLIC,
   [GameEventType.AttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.HexAttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.HexAttackResolved]: PUBLIC,

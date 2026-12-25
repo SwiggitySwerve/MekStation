@@ -1,10 +1,11 @@
-/** The enemy units of a contract battle, sized to the units the player sends. */
+/** The enemy units of a campaign battle, sized to the units the player sends. */
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectUnitsFromRAT } from '@/constants/scenario/rats';
 import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
 import { OPFOR_BV_TOLERANCE } from '@/services/generators/OpForGeneratorService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { isContract, type IMission } from '@/types/campaign/Mission';
 
 import { stableStringHash } from './materializeCampaignMissionEncounter.forceUnits';
 
@@ -14,10 +15,29 @@ const DRAWS = 40;
 const EXTRA_UNITS = 2;
 const MAX_UNITS = 12;
 
+/**
+ * The terms of a mission fought outside a contract battle: the faction it is
+ * against, or pirates when it names none, in the campaign's year and as strong
+ * as the units sent.
+ */
+export function missionBattleTerms(
+  missionId: string,
+  mission: IMission | undefined,
+  campaignDate: Date | string,
+): Pick<IContractBattle, 'id' | 'enemy' | 'strengthPercent' | 'offeredOn'> {
+  return {
+    id: missionId,
+    enemy: mission && isContract(mission) ? mission.targetId : '',
+    strengthPercent: 100,
+    offeredOn: new Date(campaignDate).toISOString(),
+  };
+}
+
 export function selectBattleOpponents({
   battle,
   playerBV,
   playerUnits,
+  unitLimit = MAX_UNITS,
   seed,
 }: {
   readonly battle: Pick<
@@ -26,6 +46,8 @@ export function selectBattleOpponents({
   >;
   readonly playerBV: number;
   readonly playerUnits: number;
+  /** The most units the map can hold, where that is fewer than a company. */
+  readonly unitLimit?: number;
   readonly seed: string;
 }): readonly { readonly unitRef: string; readonly bv: number }[] {
   const target = (playerBV * battle.strengthPercent) / 100;
@@ -34,7 +56,7 @@ export function selectBattleOpponents({
   const random = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
   const draws = Array.from({ length: DRAWS }, () =>
     selectUnitsFromRAT(table, target, {
-      maxUnits: Math.min(playerUnits + EXTRA_UNITS, MAX_UNITS),
+      maxUnits: Math.min(playerUnits + EXTRA_UNITS, MAX_UNITS, unitLimit),
       bvTolerance: OPFOR_BV_TOLERANCE,
       randomFn: () => random.next(),
     }),

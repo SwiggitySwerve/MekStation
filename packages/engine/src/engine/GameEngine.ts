@@ -326,7 +326,7 @@ export class GameEngine {
       // interactive session does, before the game-over check and before the
       // next turn boundary would clear any PSR left unresolved.
       session = breached(resolvePendingPSRs(session, diceRoller, grid));
-      session = rollSessionControlRolls(session, d6Roller);
+      session = rollSessionControlRolls(session, d6Roller, grid);
       session = rollSessionPilotWakeUps(session, d6Roller);
       session = resolveSuffocation(session, d6Roller);
       if (withdraws) session = runMoraleAndWithdrawalPass(session);

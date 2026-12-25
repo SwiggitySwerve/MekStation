@@ -18,7 +18,7 @@ import {
   getModifierById,
   getModifierConditions,
 } from '@/constants/scenario/modifiers';
-import { type Faction, FACTION_NAMES } from '@/constants/scenario/rats';
+import { enemyFactionName } from '@/constants/scenario/rats';
 import { getScenarioTemplatesByObjective } from '@/constants/scenario/templates';
 import {
   computeQuickGameForceTotals,
@@ -32,7 +32,7 @@ import {
   type IScenarioGeneratorConfig,
   OpForSkillLevel,
 } from '@/types/scenario';
-import { getEraDefinition } from '@/types/temporal/Era';
+import { type Era } from '@/types/temporal/Era';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { plural } from '@/utils/formatting/plural';
 import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
@@ -64,8 +64,6 @@ export function quickGameScenarioRequest(
     playerUnitCount: playerForce.units.length,
     faction,
     era,
-    // Only a chosen era bars newer machines: an older save keeps its list.
-    year: scenarioConfig.era && getEraDefinition(era)?.endYear,
     difficulty: scenarioConfig.difficulty,
     maxModifiers: scenarioConfig.modifierCount,
     // A platoon may not stand extreme heat or cold (assertPlatoonCanFight),
@@ -191,8 +189,7 @@ function rosterReason({
     return `The last unit picked took the roster ${bv(-gap)} past the target.`;
   if (metadata.maxUnits !== undefined && units.length >= metadata.maxUnits)
     return `The roster stops at ${plural(units.length, 'unit')} for a force of your size, ${bv(gap)} short.`;
-  const faction =
-    FACTION_NAMES[metadata.faction as Faction] ?? metadata.faction;
+  const faction = enemyFactionName(metadata.faction, metadata.era as Era);
   return `No unit on the ${faction} list fits the ${bv(gap)} left.`;
 }
 

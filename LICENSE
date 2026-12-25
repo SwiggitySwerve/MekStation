@@ -63,6 +63,7 @@ The licenses apply to the following:
 | `public/data/equipment/` | CC BY-NC-SA 4.0 (derived data) |
 | `public/record-sheets/` | CC BY-NC-SA 4.0 |
 | `packages/play/src/lib/starmap/seed/` | CC BY-NC-SA 4.0 (derived data) |
+| `packages/engine/src/constants/scenario/rats/seed/` | CC BY-NC-SA 4.0 (derived data) |
 
 ## Attribution
 

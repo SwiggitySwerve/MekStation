@@ -8,7 +8,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
-import { FACTION_NAMES } from '@/constants/scenario/rats';
+import { enemyFactionName } from '@/constants/scenario/rats';
 import { quickGameReinforcements } from '@/lib/quick-game/quickGameAsFought';
 import { resolveQuickGameEnemy } from '@/lib/quick-game/quickGameEnemyFaction';
 import { quickGameConditions } from '@/lib/quick-game/quickGameOpponent';
@@ -246,7 +246,7 @@ export function QuickGameReview(): React.ReactElement {
             <div>
               <p className="text-text-theme-muted">Enemy Faction</p>
               <p className="text-text-theme-primary">
-                {FACTION_NAMES[faction] ?? faction}
+                {enemyFactionName(faction, era)}
               </p>
               <p className="text-text-theme-muted text-xs">{era}</p>
             </div>

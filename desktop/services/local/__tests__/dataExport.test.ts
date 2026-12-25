@@ -184,6 +184,39 @@ describe('exportUserData', () => {
     });
   });
 
+  it('leaves out the keys of friends who joined, and keeps the rest', async () => {
+    const matches = path.join(userDataPath, 'matches', 'guests.db');
+    const db = await liveDatabase(
+      matches,
+      `CREATE TABLE mp_matches (id TEXT); INSERT INTO mp_matches VALUES ('m1');
+       CREATE TABLE mp_home_guests (match_id TEXT, private_key TEXT NOT NULL);
+       INSERT INTO mp_home_guests VALUES ('m1', 'SECRET-guest');
+       CREATE TABLE mp_away_games (match_id TEXT, session TEXT NOT NULL);
+       INSERT INTO mp_away_games VALUES ('m2', 'SECRET-session');`,
+    );
+
+    const { leftOut } = await exportUserData(
+      { ...sources, databases: { ...sources.databases, matches } },
+      destination,
+    );
+
+    const zip = await readZip(destination);
+    for (const [name, bytes] of zip)
+      expect([name, bytes.includes('SECRET')]).toEqual([name, false]);
+    const copy = await databaseIn(zip, 'databases/multiplayer-matches.db');
+    expect(copy.prepare('SELECT * FROM mp_home_guests').all()).toEqual([]);
+    expect(copy.prepare('SELECT * FROM mp_away_games').all()).toEqual([
+      { match_id: 'm2', session: '' },
+    ]);
+    expect(copy.prepare('SELECT id FROM mp_matches').all()).toEqual([
+      { id: 'm1' },
+    ]);
+    expect(db.prepare('SELECT * FROM mp_home_guests').all()).toHaveLength(1);
+    expect(leftOut).toContain(
+      'Keys of friends who joined your games over the home network',
+    );
+  });
+
   it('adds matches of earlier versions without changing them', async () => {
     const older = path.join(
       userDataPath,

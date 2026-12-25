@@ -22573,7 +22573,7 @@
     "file": "ammunition/gauss.json",
     "index": 0,
     "id": "gauss-ammo",
-    "sha256": "8b180764ff29ddf08970d4f0ec87f5eb945c6c9f70bb6050b7280e4c69c7587f",
+    "sha256": "d68589c1aab35241e0d125180a1a5579da2a9cc7fc8db24de13bafbda8a3575e",
     "item": {
       "id": "gauss-ammo",
       "name": "Gauss Ammo",
@@ -22587,7 +22587,7 @@
       "criticalSlots": 1,
       "costPerTon": 20000,
       "battleValue": 40,
-      "isExplosive": true,
+      "isExplosive": false,
       "introductionYear": 2590,
       "reintroductionYear": 3038
     }
@@ -22640,7 +22640,7 @@
     "file": "ammunition/gauss.json",
     "index": 3,
     "id": "ap-gauss-ammo",
-    "sha256": "dd3422c4ef1a6a45e16ff3dad75ea675d5aae86e18598f5864b74ca5a7b95683",
+    "sha256": "a4ed15d6291bcb674928ab4d4301976ddb72a9e80716b79f0785dcc3d8d0cec9",
     "item": {
       "id": "ap-gauss-ammo",
       "name": "AP Gauss Ammo",
@@ -22654,7 +22654,7 @@
       "criticalSlots": 1,
       "costPerTon": 1000,
       "battleValue": 3,
-      "isExplosive": true,
+      "isExplosive": false,
       "introductionYear": 3069
     }
   },

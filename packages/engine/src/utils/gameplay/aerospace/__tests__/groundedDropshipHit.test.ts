@@ -429,7 +429,6 @@ describe('rollGroundedDropshipHit — draw order, spheroid 1d6 override, and TAC
       incomingDirection: AerospaceAttackDirection.REAR,
       direction: AerospaceAttackDirection.REAR,
       arc: AerospaceArc.RIGHT_SIDE,
-      isTAC: false,
       roll: { dice: [2, 2], total: 4 },
       spheroidDirectionRoll: undefined,
     });
@@ -454,7 +453,6 @@ describe('rollGroundedDropshipHit — draw order, spheroid 1d6 override, and TAC
       incomingDirection: AerospaceAttackDirection.SIDE_LEFT,
       direction: AerospaceAttackDirection.FRONT,
       arc: AerospaceArc.RIGHT_SIDE,
-      isTAC: false,
       roll: { dice: [2, 2], total: 4 },
       spheroidDirectionRoll: 1,
     });
@@ -493,39 +491,6 @@ describe('rollGroundedDropshipHit — draw order, spheroid 1d6 override, and TAC
       expect(sideHit.arc).toBe(AerospaceArc.RIGHT_SIDE);
       expect(sideHit.spheroidDirectionRoll).toBe(mid);
     }
-  });
-
-  it('sets isTAC strictly on roll totals 2 and 12 (NOT 11)', () => {
-    // Attacker NW of North-facing Aerodyne -> SIDE_LEFT.
-    const hit2 = rollGroundedDropshipHit({
-      attackerPosition: { q: -1, r: 0 },
-      targetPosition: { q: 0, r: 0 },
-      facing: Facing.North,
-      isSpheroid: false,
-      d6Roller: sequenceRoller([1, 1]).roller,
-    });
-    expect(hit2.arc).toBe(AerospaceArc.NOSE);
-    expect(hit2.isTAC).toBe(true);
-
-    const hit11 = rollGroundedDropshipHit({
-      attackerPosition: { q: -1, r: 0 },
-      targetPosition: { q: 0, r: 0 },
-      facing: Facing.North,
-      isSpheroid: false,
-      d6Roller: sequenceRoller([5, 6]).roller,
-    });
-    expect(hit11.arc).toBe(AerospaceArc.AFT);
-    expect(hit11.isTAC).toBe(false);
-
-    const hit12 = rollGroundedDropshipHit({
-      attackerPosition: { q: -1, r: 0 },
-      targetPosition: { q: 0, r: 0 },
-      facing: Facing.North,
-      isSpheroid: false,
-      d6Roller: sequenceRoller([6, 6]).roller,
-    });
-    expect(hit12.arc).toBe(AerospaceArc.AFT);
-    expect(hit12.isTAC).toBe(true);
   });
 });
 
@@ -608,23 +573,23 @@ describe('groundedDropshipHit — input validation (no invented defaults)', () =
 });
 
 describe('aerospaceResolveDamage — a grounded DropShip hit', () => {
-  it('retains local SI conversion, local critical handling, and SI-zero destruction for grounded DropShips', () => {
-    // Armor 5, SI 2, incoming 25 damage -> 5 armor absorbed, 20 excess -> floor(20/10) = 2 SI lost -> destroyed.
-    // Only critical-hit dice (2d6 + 1d6 tiebreak = 3 dice) should be drawn
+  it('halves what passes the armor and destroys the ship at SI 0', () => {
+    // Armor 5, SI 2, incoming 25 damage -> 5 armor absorbed, 20 excess -> 10 off the SI -> destroyed,
+    // so no critical is rolled.
     const state = makeGroundedDropshipState({ leftSide: 5, si: 2 });
-    const critDice = sequenceRoller([1, 1, 2]); // roll=2 -> crit category 'none', tiebreak=2
+    const critDice = sequenceRoller([]);
     const result = aerospaceResolveDamage({
       unitId: 'ds-1',
       state,
       arc: AerospaceArc.LEFT_SIDE,
       damage: 25,
-      isTAC: false,
+      location: { direction: AerospaceAttackDirection.SIDE_LEFT, total: 7 },
       diceRoller: critDice.roller,
     });
 
-    expect(critDice.drawCount()).toBe(3);
+    expect(critDice.drawCount()).toBe(0);
     expect(result.armorAbsorbed).toBe(5);
-    expect(result.siLost).toBe(2);
+    expect(result.siLost).toBe(10);
     expect(result.state.armorByArc.leftSide).toBe(0);
     expect(result.state.currentSI).toBe(0);
     expect(result.destroyedThisHit).toBe(true);
@@ -639,7 +604,7 @@ describe('aerospaceResolveDamage — a grounded DropShip hit', () => {
 
   it('composes rollGroundedDropshipHit with aerospaceResolveDamage deterministically', () => {
     // Attacker (0,0) -> DropShip center (1,0) facing North (incoming NW = SIDE_LEFT).
-    // Aerodyne roll [3,4]=7 -> LEFT_SIDE, isTAC=false -> 5 dmg reduces leftSide 80 -> 75.
+    // Aerodyne roll [3,4]=7 -> LEFT_SIDE -> 5 dmg reduces leftSide 80 -> 75.
     const seq = sequenceRoller([3, 4]);
     const hit = rollGroundedDropshipHit({
       attackerPosition: { q: 0, r: 0 },
@@ -653,7 +618,6 @@ describe('aerospaceResolveDamage — a grounded DropShip hit', () => {
       state: makeGroundedDropshipState({ leftSide: 80, si: 20 }),
       arc: hit.arc,
       damage: 5,
-      isTAC: hit.isTAC,
       diceRoller: seq.roller,
     });
 

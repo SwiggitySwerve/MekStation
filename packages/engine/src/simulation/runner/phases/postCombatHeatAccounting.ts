@@ -11,6 +11,7 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { isRepresentedAerospaceAirborne } from '@/utils/gameplay/combatAirborne';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import {
   externalHeatTaken,
@@ -184,15 +185,16 @@ export function computeHeatAccounting(options: {
     unit.heatSinkType,
     componentDamage.heatSinksDestroyed,
   );
-  const terrainHeatEffect = grid
-    ? getGridTerrainHeatEffect(
-        grid,
-        unit.position,
-        baseDissipation,
-        unit.prone,
-        legHeatSinkCapacity(unit, options.manifest),
-      )
-    : 0;
+  const terrainHeatEffect =
+    grid && !isRepresentedAerospaceAirborne(unit)
+      ? getGridTerrainHeatEffect(
+          grid,
+          unit.position,
+          baseDissipation,
+          unit.prone,
+          legHeatSinkCapacity(unit, options.manifest),
+        )
+      : 0;
   const heatArmor = hasIntactHeatDissipatingArmor(unit);
   // HeatResolver.java:416-427.
   const environmentHeat = Math.floor(

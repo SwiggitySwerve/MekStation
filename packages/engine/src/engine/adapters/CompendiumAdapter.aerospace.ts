@@ -28,6 +28,7 @@ import {
 } from '@/utils/construction/contractBVUnitAdapter';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
+import { weaponFirepowerFromWeapons } from '@/utils/gameplay/crippledUnit';
 
 import type { IAdaptedUnit, IAdaptUnitOptions } from '../types';
 
@@ -41,7 +42,25 @@ import {
   extractWeapons,
   ammoFromWeapons,
   ammoConstructionFromState,
+  aerospaceMountArc,
 } from './CompendiumAdapter.weapons';
+
+/**
+ * Bombs the design can be loaded with: one for each 5 tons of a fighter, one
+ * for each hardpoint of a support aircraft (AeroSpaceFighter.java:57,
+ * FixedWingSupport.java:304, MegaMek 48fcb2f64). A small craft carries none.
+ */
+function bombPlaces(
+  { equipment, subType }: ReturnType<typeof UnitContract.parse>,
+  unitType: UnitType,
+  tonnage: number,
+): number {
+  if (unitType === UnitType.SMALL_CRAFT) return 0;
+  return subType === 'FixedWingSupport'
+    ? (equipment ?? []).filter(({ id }) => id === 'external-stores-hardpoint')
+        .length
+    : Math.round(tonnage / 5);
+}
 
 export function tryAdaptAerospaceUnit(
   fullUnit: IFullUnit,
@@ -105,6 +124,7 @@ export function tryAdaptAerospaceUnit(
     aft: armor.aft,
   };
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);
+  const bombCapacity = bombPlaces(definition, unitType, tonnage);
   const aerospaceInit = {
     maxSI,
     armorByArc,
@@ -113,8 +133,19 @@ export function tryAdaptAerospaceUnit(
       heatSinks.count,
     ),
     fuelPoints: definition.fuel,
+    // ConvFighter.java:107 asks for a fusion engine.
+    ...(unitType === UnitType.CONVENTIONAL_FIGHTER &&
+    definition.engine?.type !== 'FUSION'
+      ? { fuelRate: 0.5 as const }
+      : {}),
     safeThrust,
     maxThrust,
+    // Aero.java:3154 (MegaMek 48fcb2f64): an aircraft starts at altitude 5.
+    altitude: 5,
+    ...(/spheroid/i.test(definition.motionType ?? '')
+      ? { spheroid: true as const }
+      : {}),
+    ...(bombCapacity ? { bombCapacity } : {}),
   };
   const source = {
     ...definition,
@@ -135,6 +166,14 @@ export function tryAdaptAerospaceUnit(
     ...hydrateAmmoStateFromFullUnit(fullUnit),
     ...oneShotAmmoState(weapons),
   };
+  // Any CASE halves what an exploding gun takes (Aero.java:1951-1961), and a
+  // Clan fighter has it wherever something can explode (Aero.java:1914-1945).
+  const hasCase =
+    (definition.equipment ?? []).some((item) =>
+      /^(is|cl)case/i.test(item.id),
+    ) ||
+    (definition.techBase === 'CLAN' && unitType !== UnitType.SMALL_CRAFT);
+  const ammo = ammoFromWeapons(weapons, ammoState);
   const side = options.side ?? GameSide.Player;
   return {
     id: fullUnit.id,
@@ -164,7 +203,12 @@ export function tryAdaptAerospaceUnit(
     bv: bv.breakdown.final,
     destroyedLocations: [],
     destroyedEquipment: [],
-    ammo: ammoFromWeapons(weapons, ammoState),
+    ...(hasCase && {
+      caseProtection: Object.fromEntries(
+        Object.keys(armor).map((arc) => [arc, 'case' as const]),
+      ),
+    }),
+    ammo,
     ammoState,
     ammoConstruction: ammoConstructionFromState(ammoState, weapons),
     pilotWounds: 0,
@@ -176,6 +220,10 @@ export function tryAdaptAerospaceUnit(
     tonnage,
     unitHeight: unitHeightFromUnitData(fullUnit),
     weapons: battleWeapons(weapons),
+    // A weapon critical picks a gun of the struck arc and explodes it by name.
+    weaponFirepowerById: weaponFirepowerFromWeapons(weapons, ammo, (weapon) =>
+      aerospaceMountArc(weapon.location),
+    ),
     walkMP: safeThrust,
     runMP: maxThrust,
     jumpMP: 0,

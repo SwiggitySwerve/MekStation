@@ -4,12 +4,13 @@
  * through the real adapter and engine, on the committed catalog files.
  */
 import '@/lib/p2p/localBattleHost';
+import { waitFor } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { isBatteredForceOpening } from '@/constants/scenario/modifiers/batteredForce';
 import { DAMAGED_UNITS } from '@/constants/scenario/modifiers/forceModifiers';
-import { Faction } from '@/constants/scenario/rats';
+import { loadEnemyForces } from '@/constants/scenario/rats';
 import * as recovery from '@/engine/InteractiveSession.persistence';
 import { quickGameScenarioRequest } from '@/lib/quick-game/quickGameOpponent';
 import { scenarioGenerator } from '@/services/generators';
@@ -51,6 +52,8 @@ const atlas = () =>
     maxStructure: {},
   });
 
+beforeAll(loadEnemyForces);
+
 function setUp(
   scenarioType: IQuickGameScenarioConfig['scenarioType'],
 ): IQuickGameInstance {
@@ -60,7 +63,7 @@ function setUp(
     ...game.scenarioConfig,
     scenarioType,
     modifierCount: 0,
-    enemyFaction: Faction.PIRATES,
+    enemyFaction: 'PIR',
   };
   const force = (name: string) => ({
     name,
@@ -195,12 +198,12 @@ it('launches a battered force with its trucks', async () => {
   expect(isBatteredForceOpening(session.units, 54321)).toBe(true);
 });
 
-it('names a generated mission scenario as the setup does', () => {
-  jest.useFakeTimers();
+it('names a generated mission scenario as the setup does', async () => {
   setUp('ConvoyRaid');
   useQuickGameStore.getState().generateScenario();
-  jest.runAllTimers();
-  jest.useRealTimers();
+  await waitFor(() =>
+    expect(useQuickGameStore.getState().isLoading).toBe(false),
+  );
 
   expect(useQuickGameStore.getState().game!.scenario!.template.name).toBe(
     'Convoy Raid',

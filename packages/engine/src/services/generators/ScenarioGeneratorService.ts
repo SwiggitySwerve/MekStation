@@ -15,7 +15,6 @@ import {
   getModifiersForScenarioType,
   isModifierApplied,
 } from '../../constants/scenario/modifiers';
-import { Faction } from '../../constants/scenario/rats';
 import {
   getScenarioTemplateById,
   SCENARIO_TEMPLATES,
@@ -265,7 +264,6 @@ export class ScenarioGeneratorService {
         difficultyMultiplier: effectiveDifficulty,
         faction: config.faction,
         era: config.era,
-        year: config.year,
         unitTypeMix: {
           [UnitTypeCategory.BattleMech]: 100,
         },
@@ -309,7 +307,7 @@ export class ScenarioGeneratorService {
             100,
           playerUnitCount: 1,
           difficulty: 1,
-          ...(enemy ? {} : { faction: Faction.MERCENARY }),
+          ...(enemy ? {} : { faction: 'MERC' }),
         },
         { ...template, defaultOpForMultiplier: 1 },
       );

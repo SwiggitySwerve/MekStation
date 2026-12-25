@@ -3,6 +3,7 @@
  * give away what is inside the unit, an enemy is told only from that step.
  */
 import type {
+  IAircraftCrashedPayload,
   IAmmoConsumedPayload,
   IAmmoExplosionPayload,
   IBlueShieldCheckedPayload,
@@ -43,6 +44,7 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
 
+import { displacements } from './shownEvents.movement';
 import {
   COMMAND_DICE,
   subjectRule,
@@ -77,6 +79,14 @@ const heat = unitRule(
 );
 
 export const UNIT_RULES = {
+  [GameEventType.AircraftCrashed]: unitRule({
+    unitId: 'contact',
+    position: 'contact',
+    landing: 'exact',
+    damage: 'exact',
+    displacements,
+    lost: 'contact',
+  } satisfies Record<keyof IAircraftCrashedPayload, Field>),
   [GameEventType.UnitDestroyed]: subjectRule(
     { unit: 'unitId', killer: 'killerUnitId' },
     'contact',
@@ -152,6 +162,7 @@ export const UNIT_RULES = {
       edgeTrigger: 'exact',
       edgePointsRemaining: 'exact',
       outOfControl: 'exact',
+      altitudeLost: 'exact',
       rolls: COMMAND_DICE,
       reasonCode: 'exact',
     } satisfies Record<keyof IPSRResolvedPayload, Field>,

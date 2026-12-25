@@ -1,4 +1,5 @@
 /** A convoy's trucks can drive to the far edge whatever ground is chosen. */
+import { loadEnemyForces } from '@/constants/scenario/rats';
 import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import { scenarioGenerator } from '@/services/generators';
 import {
@@ -10,6 +11,8 @@ import { findPath } from '@/utils/gameplay/movement/pathfinding';
 
 import { withConvoyRoad } from '../quickGameConvoyRoad';
 import { quickGameScenarioRequest } from '../quickGameOpponent';
+
+beforeAll(loadEnemyForces);
 
 /** How many of six start hexes reach the middle of the far edge on wheels. */
 function hexesWithAWay(

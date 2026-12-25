@@ -2,6 +2,7 @@ import {
   GameEventType,
   type IAMSInterceptionPayload,
   type IAmmoConsumedPayload,
+  type IHexAttackDeclaredPayload,
   type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
@@ -73,7 +74,6 @@ import {
 import { applyC3NetworkChosen } from '../c3Network/order';
 import { withImpHits } from '../damage/improvedMagneticPulse';
 import { withTargetHeat } from '../damage/targetHeat';
-import { chargesAfterBlast } from '../demolitionState';
 import { applyCoolingFlawChecked } from '../flawedCooling';
 import {
   applyAttackDeclared,
@@ -86,6 +86,7 @@ import {
   applyPhysicalAttackLocked,
   applyRuntimeMovementStateChanged,
 } from './actionLocking';
+import { applyAircraftCrashed } from './aircraftCrash';
 import {
   applyCriticalHitResolved,
   applyDamageApplied,
@@ -121,6 +122,11 @@ import {
   applyGroundObjectDropped,
   applyGroundObjectPickedUp,
 } from './groundObjects';
+import {
+  applyHexAttackDeclared,
+  applyHexAttackResolved,
+  applyShotsFired,
+} from './hexAttackState';
 import { applyLimbLeftInHex } from './improvisedClubs';
 import {
   applyGameCreated,
@@ -190,52 +196,6 @@ function applyAttackResolvedEdgeSpend(
   };
 }
 
-/** The attacker's fired weapons, one entry per shot the event reports. */
-function applyShotsFired(
-  state: IGameState,
-  {
-    attackerId,
-    weaponId,
-    shotsFired,
-  }: Pick<IAttackResolvedPayload, 'attackerId' | 'weaponId' | 'shotsFired'>,
-): IGameState {
-  const attacker = state.units[attackerId];
-  if (shotsFired === undefined || !attacker) return state;
-
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [attackerId]: {
-        ...attacker,
-        weaponsFiredThisTurn: [
-          ...(attacker.weaponsFiredThisTurn ?? []),
-          ...Array.from({ length: shotsFired }, () => weaponId),
-        ],
-      },
-    },
-  };
-}
-
-/**
- * A shot at a hex marks its weapon fired and spends a charged capacitor; a
- * demolition charge that went off is gone.
- */
-function applyHexAttackResolved(
-  state: IGameState,
-  { attackerId, weaponId, shotsFired, hex }: IHexAttackResolvedPayload,
-): IGameState {
-  return chargesAfterBlast(
-    spendPpcCharge(
-      applyShotsFired(state, { attackerId, weaponId, shotsFired }),
-      attackerId,
-      weaponId,
-    ),
-    weaponId,
-    hex,
-  );
-}
-
 function applyAttackResolved(
   state: IGameState,
   payload: IAttackResolvedPayload,
@@ -292,6 +252,7 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.EquipmentSwitched]: withPayload(applyEquipmentSwitched),
   [GameEventType.BlueShieldChecked]: withPayload(applyBlueShieldChecked),
   [GameEventType.CoolingFlawChecked]: withPayload(applyCoolingFlawChecked),
+  [GameEventType.AircraftCrashed]: withPayload(applyAircraftCrashed),
   [GameEventType.RadicalHeatSinksChecked]: withPayload(
     applyRadicalHeatSinksChecked,
   ),
@@ -315,8 +276,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   ),
   [GameEventType.VTOLCrashCheck]:
     withPayload<IVTOLCrashCheckPayload>(applyVTOLCrashCheck),
-  // The declaration changes nothing: the lock that follows it does.
-  [GameEventType.HexAttackDeclared]: (state) => state,
+  [GameEventType.HexAttackDeclared]: withPayload<IHexAttackDeclaredPayload>(
+    applyHexAttackDeclared,
+  ),
   [GameEventType.HexAttackResolved]: withPayload<IHexAttackResolvedPayload>(
     applyHexAttackResolved,
   ),

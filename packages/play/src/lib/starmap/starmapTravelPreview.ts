@@ -153,7 +153,7 @@ export function buildStarmapTravelPreview(
     });
   }
 
-  const { route, closedReason } = companyRoute(
+  const { route, closedReason, commandCircuit } = companyRoute(
     campaign,
     destinationSystem.id,
     rules.maxJumpDistanceLy,
@@ -220,6 +220,7 @@ export function buildStarmapTravelPreview(
       arrivalDate,
       travelFees,
       employerShare,
+      commandCircuit,
       dailyCosts: Money.ZERO,
       projectedFunds: campaign.finances.balance,
       deadlineWarnings: [],
@@ -269,6 +270,7 @@ export function buildStarmapTravelPreview(
     arrivalDate,
     travelFees,
     employerShare,
+    commandCircuit,
     dailyCosts,
     projectedFunds: projection.campaign.finances.balance,
     deadlineWarnings,

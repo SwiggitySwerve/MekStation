@@ -18,6 +18,8 @@ import {
   ChangeAltitudeIntentSchema,
   AttackIntentSchema,
   HexAttackIntentSchema,
+  BombIntentSchema,
+  StrafeIntentSchema,
   ClearTurretJamIntentSchema,
   ClearWeaponJamIntentSchema,
   ConcedeIntentSchema,
@@ -29,6 +31,7 @@ import {
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  FlyIntentSchema,
   C3NetworkIntentSchema,
 } from '@/types/multiplayer/Protocol';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
@@ -61,6 +64,8 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   }).strict(),
   AttackIntentSchema.strict(),
   HexAttackIntentSchema.strict(),
+  StrafeIntentSchema.strict(),
+  BombIntentSchema.strict(),
   PhysicalIntentSchema.strict(),
   RequestSpotIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
@@ -72,6 +77,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema.strict(),
   SwitchEquipmentIntentSchema.strict(),
   UnitOrderIntentSchema.strict(),
+  FlyIntentSchema.strict(),
   C3NetworkIntentSchema.strict(),
   ActivateMovementEnhancementIntentSchema.strict(),
   // The engine refuses an order the unit may not give.
@@ -139,9 +145,14 @@ export function parseCampaignAction(
     throw new CampaignActionRefused('Expected the active campaign unit');
   const { phase, units } = session.currentState;
   if (
-    ((action.kind === 'Attack' || action.kind === 'HexAttack') &&
+    ((action.kind === 'Attack' ||
+      action.kind === 'HexAttack' ||
+      action.kind === 'Strafe' ||
+      action.kind === 'Bomb') &&
       phase !== GamePhase.WeaponAttack) ||
-    ((action.kind === 'Move' || action.kind === 'ChangeAltitude') &&
+    ((action.kind === 'Move' ||
+      action.kind === 'Fly' ||
+      action.kind === 'ChangeAltitude') &&
       phase !== GamePhase.Movement) ||
     (action.kind === 'Physical' &&
       phase !== phaseOfMeleeOrder(action.attackType))

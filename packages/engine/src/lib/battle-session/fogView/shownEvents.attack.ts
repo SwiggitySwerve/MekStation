@@ -236,6 +236,7 @@ export const ATTACK_RULES = {
     modifiers: WORKING,
     range: BETWEEN,
     firingArc: ON,
+    strafing: BY,
   } satisfies Record<keyof IAttackDeclaredPayload, Field>),
   [GameEventType.AttacksRevealed]: publicRule({
     unitIds: (value, cut) =>
@@ -276,6 +277,7 @@ export const ATTACK_RULES = {
     shotsFired: WEAPON,
     ignitionRoll: BY,
     ignitionNumber: WEAPON,
+    landed: BY,
   } satisfies Record<keyof IHexAttackResolvedPayload, Field>),
   [GameEventType.IndirectFireSpotterSelected]: indirectRule(
     indirectFields,

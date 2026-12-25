@@ -15,6 +15,7 @@ import {
   type FogDetail,
   type IFogContact,
 } from '@/types/gameplay/FogView';
+import { isOffMap } from '@/utils/gameplay/aerospace/flightState';
 import {
   canPlayerSeeUnit,
   type VisibilityState,
@@ -33,6 +34,10 @@ export const NO_KNOWLEDGE: FogKnowledge = {
   [GameSide.Opponent]: {},
 };
 
+/** Left the map for good, or an aircraft that flew over its edge for a while. */
+const isAway = (unit: VisibilityState['units'][string]): boolean =>
+  unit.hasRetreated === true || isOffMap(unit);
+
 /**
  * The state as `side` looks at it: sight belongs to the side, not to a person,
  * and its own wrecks and units that left the map see nothing.
@@ -40,8 +45,7 @@ export const NO_KNOWLEDGE: FogKnowledge = {
 function asSeenBy(side: GameSide, state: VisibilityState): VisibilityState {
   const units = Object.fromEntries(
     Object.entries(state.units).filter(
-      ([, unit]) =>
-        unit.side !== side || !(unit.destroyed || unit.hasRetreated),
+      ([, unit]) => unit.side !== side || !(unit.destroyed || isAway(unit)),
     ),
   );
   return { ...state, units, sideOwners: null, sideAssignments: null };
@@ -88,7 +92,7 @@ function contactAfter(
 ): IFogContact | undefined {
   const unit = state.units[unitId];
   // A unit that left the map is not in sight, whatever hex it still names.
-  const onMap = unit !== undefined && !unit.hasRetreated;
+  const onMap = unit !== undefined && !isAway(unit);
   const seen = onMap && canPlayerSeeUnit(side, unitId, asSeenBy(side, state));
   if (seen || (onMap && told)) {
     const { position, facing } = unit;

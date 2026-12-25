@@ -1944,10 +1944,7 @@ export class ServerMatchHost {
       takeOverUnits: this.takeOverUnits,
       leaveFreeForAll: this.leaveFreeForAll,
       takeOverSeat: this.takeOverSeat,
-      noteSeatReplaced: async (playerId) => {
-        this.unitControl.noteLost(playerId, () => true);
-        await this.unitControl.load();
-      },
+      noteSeatReplaced: this.unitControl.noteSeatReplaced,
       unattendedSlots: this.unitControl.unattendedSlots(),
       isConnected: this.lifecycle.hasPlayer,
       installFreshCapture: () => this.installFreshCapture(),

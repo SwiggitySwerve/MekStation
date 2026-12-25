@@ -1,6 +1,5 @@
 /** Shared OpFor request used by the generator tests. */
 
-import { Faction } from '@/constants/scenario/rats';
 import {
   type IOpForGeneratorConfig,
   OpForSkillLevel,
@@ -21,7 +20,7 @@ export function createOpForConfig(
   return {
     playerBV,
     difficultyMultiplier: 1.0,
-    faction: faction || Faction.PIRATES,
+    faction: faction || 'PIR',
     era: era || Era.CLAN_INVASION,
     unitTypeMix: {
       [UnitTypeCategory.BattleMech]: 100,

@@ -6,11 +6,12 @@ import { recoverLocalBattleRandom } from '@/simulation/core/recoverLocalBattleRa
 import { GameSide, PSRTrigger, type IGameEvent } from '@/types/gameplay';
 
 import { GameEngine } from '../GameEngine';
+import { runSpectatorTurn } from '../spectatorTurn';
 import { adapted, pilot } from './catalogBattle';
 
 const fighter = adapted('aerospace/Ahab AHB-443', GameSide.Player, 'fighter');
 const mech = adapted(
-  'battlemechs/2-star-league/standard/Firestarter FS9-H',
+  'battlemechs/1-age-of-war/standard/Warhammer WHM-6R',
   GameSide.Opponent,
   'mech',
 );
@@ -26,17 +27,16 @@ function battleWhere(found: (events: readonly IGameEvent[]) => boolean) {
   for (let seed = 1; seed <= 60; seed++) {
     const session = new GameEngine({
       seed,
-      mapRadius: 4,
+      mapRadius: 8,
       turnLimit: 8,
+      sequencedTurns: true,
     }).createInteractiveSession(
       [{ ...fighter, position: { q: 0, r: 2 } }],
       [{ ...mech, position: { q: 0, r: -2 } }],
       [pilot('fighter', GameSide.Player), pilot('mech', GameSide.Opponent)],
     );
-    for (let step = 0; step < 40 && !session.isGameOver(); step++) {
-      session.runAITurn(GameSide.Player);
-      session.runAITurn(GameSide.Opponent);
-      session.advancePhase();
+    while (!session.isGameOver()) {
+      runSpectatorTurn(session);
       if (found(session.getSession().events)) return session.getSession();
     }
   }
