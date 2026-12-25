@@ -52,7 +52,7 @@ import { applyMissionExits } from '@/utils/gameplay/morale/withdrawalProcessing'
 import { runSessionObjectivePass } from '@/utils/gameplay/objectives/objectiveSession';
 import { rollSessionPilotWakeUps } from '@/utils/gameplay/pilotWakeUp';
 import { bringReinforcements } from '@/utils/gameplay/reinforcements';
-import { checkSearchlights } from '@/utils/gameplay/searchlights';
+import { checkSearchlights } from '@/utils/gameplay/searchlightOrders';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { hasReachedTurnLimit } from '@/utils/gameplay/turnLimitOutcome';
 import {

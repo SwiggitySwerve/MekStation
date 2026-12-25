@@ -30,6 +30,7 @@ import {
   type resolveDamage as resolveDamagePipeline,
 } from './damage';
 import { mountJamRoll } from './directionalTorsoMounts';
+import { type firingArcToString } from './firingArc';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -45,7 +46,6 @@ import {
 import {
   appendUnitDestroyedEvent,
   emitCriticalEvents,
-  type firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { physicalCriticalLocationEvents } from './gameSessionPhysicalCriticals';

@@ -19,7 +19,7 @@ import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import { SeededRandom } from '@/simulation/core';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { scaleMovementPoints } from '@/utils/gameplay/environmentalModifiers';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { poorVisibilityMovementCost } from '@/utils/gameplay/movement/movementStepCost';
