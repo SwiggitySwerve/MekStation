@@ -27,6 +27,9 @@ const CONVERSIONS = {
   quadvee: (['mek', 'vehicle'] as const).map(conversion),
 };
 
+/** Flight of a LandAirMech is not in the app (docs/OPEN-WORK.md). */
+export const FIGHTER_MODE_NOTE = 'Only taxis: it cannot take off yet';
+
 /**
  * The commands that change the unit's mode. The local battle
  * records the change at once; with `hosted` the order goes to the server,
@@ -42,6 +45,7 @@ export function buildMovementStateOrderCommands(
     id,
     category: 'movement',
     label,
+    ...(order === 'fighter-mode' ? { note: FIGHTER_MODE_NOTE } : {}),
     phaseConstraints: [GamePhase.Movement],
     requiresConfirmation: false,
     undoable: true,
