@@ -305,11 +305,11 @@ it('keeps the plain label for an event a viewer may not read in full', () => {
 it('tells a withdrawal in one row, with an icon', () => {
   const edge = { ...unit, edge: 'north' };
   expect(seen([T.RetreatTriggered, { ...edge, reason: 'crippled' }])).toBe(
-    '<sign-out> Atlas AS7-D north',
+    '<sign-out> Atlas north',
   );
   // An enemy's, whose edge stays hidden.
   expect(seen([T.RetreatTriggered, { unitId: 'o1' }])).toBe(
-    '<sign-out> Locust LCT-1V',
+    '<sign-out> Locust',
   );
   const forced = [
     event(1, T.ForcedWithdrawalTriggered, { ...unit, reason: 'crippled' }),
