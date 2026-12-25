@@ -87,6 +87,9 @@ const AMMO_EXCLUSIONS = byId([
     isarrowivclusterammo-registry lb-10-x-ammo
     lb-2-x-cluster-ammo-thb lb-20-x-ammo lb-20-x-cluster-ammo-thb
     lb-5-x-cluster-ammo-thb narc-explosivepods
+    ac-2-ap-ammo ac-2-precision-ammo ac-5-ap-ammo lb-2-x-ammo lb-5-x-ammo
+    lrm-fragmentation-ammo lrm-swarm-ammo lrm-thunder-ammo
+    srm-fragmentation-ammo srm-inferno-ammo srm-tandem-charge-ammo
     `,
   ],
   // As above, but an official support aircraft, a Conventional Fighter here,
