@@ -184,6 +184,9 @@ export function useImport(api: IElectronAPI | null): IImporting {
   };
 }
 
+/** For a notice that may wrap: its icon in the middle of the first line. */
+export const ICON_ON_FIRST_LINE = 'items-start [&>svg]:mt-0.5';
+
 /** The running job's line is the reason why both buttons are off. */
 export const JOB_PROGRESS_ID = 'data-job-progress';
 
@@ -228,11 +231,11 @@ export function ImportData({
 
       {state.step === 'failed' &&
         (state.error === ALREADY_RUNNING ? (
-          <Notice tone="info" className="items-start">
+          <Notice tone="info" className={ICON_ON_FIRST_LINE}>
             {state.error}
           </Notice>
         ) : (
-          <Notice className="items-start">
+          <Notice className={ICON_ON_FIRST_LINE}>
             Nothing was imported. {state.error} Your data is as it was. Try
             again, or choose another export file.
           </Notice>

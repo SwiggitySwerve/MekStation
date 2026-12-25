@@ -6,6 +6,7 @@ import type { TabContentProps } from './DesktopSettingsDialog.tabs';
 import type { IExportDataResult } from './useElectron';
 
 import {
+  ICON_ON_FIRST_LINE,
   ImportData,
   JOB_PROGRESS_ID,
   JobProgress,
@@ -71,17 +72,17 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
 
         {outcome?.status === 'failed' &&
           (outcome.error === ALREADY_RUNNING ? (
-            <Notice tone="info" className="items-start">
+            <Notice tone="info" className={ICON_ON_FIRST_LINE}>
               {outcome.error}
             </Notice>
           ) : (
-            <Notice className="items-start">
+            <Notice className={ICON_ON_FIRST_LINE}>
               The export failed. {outcome.error}
             </Notice>
           ))}
         {outcome?.status === 'saved' && (
           <>
-            <Notice tone="success" className="items-start">
+            <Notice tone="success" className={ICON_ON_FIRST_LINE}>
               Your data was saved to {outcome.filePath}
             </Notice>
             <Disclosure title="Not in the File">
