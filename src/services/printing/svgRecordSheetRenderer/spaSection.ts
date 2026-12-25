@@ -25,6 +25,7 @@ import {
 } from '@/services/printing/recordsheet/spaSection';
 
 import { SVG_NS } from './constants';
+import { esc } from './stringRendererPrimitives';
 
 // =============================================================================
 // Layout constants
@@ -129,19 +130,6 @@ export function renderSPASection(
 const STRING_VARIANT_FONT_FAMILY =
   'Eurostile, "Century Gothic", "Trebuchet MS", Arial, sans-serif';
 
-/**
- * Escape minimal XML special characters for embedding inside an SVG
- * `<text>` node. Matches the per-renderer `esc()` helpers; defined here
- * so this module stays self-contained.
- */
-function escapeForSvgText(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
 export interface IBuildSPASectionStringOptions {
   /** Top-left X coordinate of the block. Defaults to {@link BLOCK_X}. */
   readonly x?: number;
@@ -189,7 +177,7 @@ export function buildSPASectionString(
         ? composed.slice(0, maxChars - 1).trimEnd() + '…'
         : composed;
     parts.push(
-      `<text x="${x}" y="${y + LINE_HEIGHT * (i + 1)}" font-size="${ENTRY_FONT_SIZE}">${escapeForSvgText(text)}</text>`,
+      `<text x="${x}" y="${y + LINE_HEIGHT * (i + 1)}" font-size="${ENTRY_FONT_SIZE}">${esc(text)}</text>`,
     );
   });
 

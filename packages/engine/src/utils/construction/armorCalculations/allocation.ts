@@ -1,5 +1,6 @@
 import { MechLocation } from '@/types/construction/MechConfigurationSystem';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { ARMOR_RATIOS } from '@/utils/armor/armorRatios';
 
 import type { ArmorAllocationResult } from './types';
 
@@ -23,351 +24,134 @@ export function calculateOptimalArmorAllocation(
   tonnage: number,
   configuration?: MechConfiguration,
 ): ArmorAllocationResult {
-  const config = configuration ?? MechConfiguration.BIPED;
-
-  if (
-    config === MechConfiguration.QUAD ||
-    config === MechConfiguration.QUADVEE
-  ) {
-    return calculateQuadArmorAllocation(availablePoints, tonnage);
-  } else if (config === MechConfiguration.TRIPOD) {
-    return calculateTripodArmorAllocation(availablePoints, tonnage);
-  } else {
-    return calculateBipedArmorAllocation(availablePoints, tonnage);
+  switch (configuration) {
+    case MechConfiguration.QUAD:
+    case MechConfiguration.QUADVEE: {
+      const { legs, otherLimbs, ...shared } = spreadArmor(
+        availablePoints,
+        tonnage,
+        MechLocation.FRONT_LEFT_LEG,
+        MechLocation.REAR_LEFT_LEG,
+      );
+      return {
+        ...shared,
+        frontLeftLeg: legs,
+        frontRightLeg: legs,
+        rearLeftLeg: otherLimbs,
+        rearRightLeg: otherLimbs,
+      };
+    }
+    default: {
+      const { legs, otherLimbs, ...shared } = spreadArmor(
+        availablePoints,
+        tonnage,
+        'leftLeg',
+        'leftArm',
+        configuration === MechConfiguration.TRIPOD
+          ? MechLocation.CENTER_LEG
+          : undefined,
+      );
+      return {
+        ...shared,
+        leftArm: otherLimbs,
+        rightArm: otherLimbs,
+        leftLeg: legs,
+        rightLeg: legs,
+      };
+    }
   }
 }
 
-function calculateBipedArmorAllocation(
+/** The armor of one location, or of each location of a left/right pair. */
+interface ArmorShare {
+  points: number;
+  readonly maximum: number;
+  readonly locations: 1 | 2;
+}
+
+/**
+ * Spreads the points over head, torsos, two limb pairs and a tripod's center
+ * leg. `legs` and `otherLimbs` are the points of each limb of a pair.
+ */
+function spreadArmor(
   availablePoints: number,
   tonnage: number,
-): ArmorAllocationResult {
-  const maxHead = getMaxHeadArmor(tonnage);
-  const maxCT = getMaxArmorForLocation(tonnage, 'centerTorso');
-  const maxLT = getMaxArmorForLocation(tonnage, 'leftTorso');
-  const maxLA = getMaxArmorForLocation(tonnage, 'leftArm');
-  const maxLL = getMaxArmorForLocation(tonnage, 'leftLeg');
+  legLocation: string,
+  otherLimbLocation: string,
+  centerLegLocation?: string,
+): ArmorAllocationResult & {
+  readonly legs: number;
+  readonly otherLimbs: number;
+} {
+  const share = (maximum: number, locations: 1 | 2): ArmorShare => ({
+    points: 0,
+    maximum,
+    locations,
+  });
+  const maximumOf = (location: string) =>
+    getMaxArmorForLocation(tonnage, location);
 
-  const maxBodyArmor = maxCT + maxLT * 2 + maxLA * 2 + maxLL * 2;
-  const maxTotalArmor = maxHead + maxBodyArmor;
-  const points = Math.min(availablePoints, maxTotalArmor);
+  const head = share(getMaxHeadArmor(tonnage), 1);
+  const sideTorsos = share(maximumOf('leftTorso'), 2);
+  const legs = share(maximumOf(legLocation), 2);
+  const otherLimbs = share(maximumOf(otherLimbLocation), 2);
+  const centerLeg = share(
+    centerLegLocation === undefined ? 0 : maximumOf(centerLegLocation),
+    1,
+  );
+  const centerTorso = share(maximumOf('centerTorso'), 1);
+  // The order in which leftover points are handed out; the head comes last.
+  const body = [sideTorsos, legs, otherLimbs, centerLeg, centerTorso];
 
-  let head = Math.min(Math.floor(points * 0.25), maxHead);
-  const bodyPoints = points - head;
+  const maxBodyArmor = body.reduce(
+    (sum, { maximum, locations }) => sum + maximum * locations,
+    0,
+  );
+  const points = Math.min(availablePoints, head.maximum + maxBodyArmor);
 
-  let ct = Math.floor((bodyPoints * maxCT) / maxBodyArmor);
-  let lt = Math.floor((bodyPoints * maxLT) / maxBodyArmor);
-  let rt = lt;
-  let la = Math.floor((bodyPoints * maxLA) / maxBodyArmor);
-  let ra = la;
-  let ll = Math.floor((bodyPoints * maxLL) / maxBodyArmor);
-  let rl = ll;
-
-  let allocated = head + ct + lt + rt + la + ra + ll + rl;
-  let remaining = points - allocated;
-
-  while (remaining > 0) {
-    if (remaining >= 2 && lt < maxLT && rt < maxLT) {
-      lt++;
-      rt++;
-      remaining -= 2;
-      continue;
-    }
-    if (remaining >= 2 && ll < maxLL && rl < maxLL) {
-      ll++;
-      rl++;
-      remaining -= 2;
-      continue;
-    }
-    if (remaining >= 2 && la < maxLA && ra < maxLA) {
-      la++;
-      ra++;
-      remaining -= 2;
-      continue;
-    }
-    if (remaining >= 1 && ct < maxCT) {
-      ct++;
-      remaining--;
-      continue;
-    }
-    if (remaining >= 1 && head < maxHead) {
-      head++;
-      remaining--;
-      continue;
-    }
-    break;
+  head.points = Math.min(Math.floor(points * 0.25), head.maximum);
+  const bodyPoints = points - head.points;
+  for (const part of body) {
+    part.points = Math.floor((bodyPoints * part.maximum) / maxBodyArmor);
   }
 
-  // MegaMekLab uses 75% front / 25% rear for ALL torsos (CT, LT, RT)
-  const REAR_RATIO = 0.25;
-  const ctRear = Math.round(ct * REAR_RATIO);
-  const ctFront = ct - ctRear;
-
-  // Side torsos always get 25% rear, same as center torso (matching MegaMekLab)
-  const ltRear = Math.round(lt * REAR_RATIO);
-  const ltFront = lt - ltRear;
-  const rtRear = ltRear;
-  const rtFront = rt - rtRear;
-
-  allocated =
-    head +
-    ctFront +
-    ctRear +
-    ltFront +
-    ltRear +
-    rtFront +
-    rtRear +
-    la +
-    ra +
-    ll +
-    rl;
-
-  return createEmptyAllocationResult({
-    head,
-    centerTorsoFront: ctFront,
-    centerTorsoRear: ctRear,
-    leftTorsoFront: ltFront,
-    leftTorsoRear: ltRear,
-    rightTorsoFront: rtFront,
-    rightTorsoRear: rtRear,
-    leftArm: la,
-    rightArm: ra,
-    leftLeg: ll,
-    rightLeg: rl,
-    totalAllocated: allocated,
-    unallocated: availablePoints - allocated,
-  });
-}
-
-function calculateQuadArmorAllocation(
-  availablePoints: number,
-  tonnage: number,
-): ArmorAllocationResult {
-  const maxHead = getMaxHeadArmor(tonnage);
-  const maxCT = getMaxArmorForLocation(tonnage, 'centerTorso');
-  const maxLT = getMaxArmorForLocation(tonnage, 'leftTorso');
-  const maxFLL = getMaxArmorForLocation(tonnage, MechLocation.FRONT_LEFT_LEG);
-  const maxRLL = getMaxArmorForLocation(tonnage, MechLocation.REAR_LEFT_LEG);
-
-  const maxBodyArmor = maxCT + maxLT * 2 + maxFLL * 2 + maxRLL * 2;
-  const maxTotalArmor = maxHead + maxBodyArmor;
-  const points = Math.min(availablePoints, maxTotalArmor);
-
-  let head = Math.min(Math.floor(points * 0.25), maxHead);
-  const bodyPoints = points - head;
-
-  let ct = Math.floor((bodyPoints * maxCT) / maxBodyArmor);
-  let lt = Math.floor((bodyPoints * maxLT) / maxBodyArmor);
-  let rt = lt;
-  let fll = Math.floor((bodyPoints * maxFLL) / maxBodyArmor);
-  let frl = fll;
-  let rll = Math.floor((bodyPoints * maxRLL) / maxBodyArmor);
-  let rrl = rll;
-
-  let allocated = head + ct + lt + rt + fll + frl + rll + rrl;
-  let remaining = points - allocated;
-
-  while (remaining > 0) {
-    if (remaining >= 2 && lt < maxLT && rt < maxLT) {
-      lt++;
-      rt++;
-      remaining -= 2;
-      continue;
+  const all = [...body, head];
+  const allocatedPoints = () =>
+    all.reduce((sum, part) => sum + part.points * part.locations, 0);
+  let remaining = points - allocatedPoints();
+  for (const part of all) {
+    while (remaining >= part.locations && part.points < part.maximum) {
+      part.points++;
+      remaining -= part.locations;
     }
-    if (remaining >= 2 && fll < maxFLL && frl < maxFLL) {
-      fll++;
-      frl++;
-      remaining -= 2;
-      continue;
-    }
-    if (remaining >= 2 && rll < maxRLL && rrl < maxRLL) {
-      rll++;
-      rrl++;
-      remaining -= 2;
-      continue;
-    }
-    if (remaining >= 1 && ct < maxCT) {
-      ct++;
-      remaining--;
-      continue;
-    }
-    if (remaining >= 1 && head < maxHead) {
-      head++;
-      remaining--;
-      continue;
-    }
-    break;
   }
 
-  const REAR_RATIO = 0.25;
-  const ctRear = Math.round(ct * REAR_RATIO);
-  const ctFront = ct - ctRear;
+  // MegaMekLab uses 75% front / 25% rear for all torsos (CT, LT, RT)
+  const centerTorsoRear = Math.round(centerTorso.points * ARMOR_RATIOS.REAR);
+  const sideTorsoRear = Math.round(sideTorsos.points * ARMOR_RATIOS.REAR);
+  const totalAllocated = allocatedPoints();
 
-  const ltRear = Math.round(lt * REAR_RATIO);
-  const ltFront = lt - ltRear;
-  const rtRear = ltRear;
-  const rtFront = rt - rtRear;
-
-  allocated =
-    head +
-    ctFront +
-    ctRear +
-    ltFront +
-    ltRear +
-    rtFront +
-    rtRear +
-    fll +
-    frl +
-    rll +
-    rrl;
-
-  return createEmptyAllocationResult({
-    head,
-    centerTorsoFront: ctFront,
-    centerTorsoRear: ctRear,
-    leftTorsoFront: ltFront,
-    leftTorsoRear: ltRear,
-    rightTorsoFront: rtFront,
-    rightTorsoRear: rtRear,
-    frontLeftLeg: fll,
-    frontRightLeg: frl,
-    rearLeftLeg: rll,
-    rearRightLeg: rrl,
-    totalAllocated: allocated,
-    unallocated: availablePoints - allocated,
-  });
-}
-
-function calculateTripodArmorAllocation(
-  availablePoints: number,
-  tonnage: number,
-): ArmorAllocationResult {
-  const maxHead = getMaxHeadArmor(tonnage);
-  const maxCT = getMaxArmorForLocation(tonnage, 'centerTorso');
-  const maxLT = getMaxArmorForLocation(tonnage, 'leftTorso');
-  const maxLA = getMaxArmorForLocation(tonnage, 'leftArm');
-  const maxLL = getMaxArmorForLocation(tonnage, 'leftLeg');
-  const maxCL = getMaxArmorForLocation(tonnage, MechLocation.CENTER_LEG);
-
-  const maxBodyArmor = maxCT + maxLT * 2 + maxLA * 2 + maxLL * 2 + maxCL;
-  const maxTotalArmor = maxHead + maxBodyArmor;
-  const points = Math.min(availablePoints, maxTotalArmor);
-
-  let head = Math.min(Math.floor(points * 0.25), maxHead);
-  const bodyPoints = points - head;
-
-  let ct = Math.floor((bodyPoints * maxCT) / maxBodyArmor);
-  let lt = Math.floor((bodyPoints * maxLT) / maxBodyArmor);
-  let rt = lt;
-  let la = Math.floor((bodyPoints * maxLA) / maxBodyArmor);
-  let ra = la;
-  let ll = Math.floor((bodyPoints * maxLL) / maxBodyArmor);
-  let rl = ll;
-  let cl = Math.floor((bodyPoints * maxCL) / maxBodyArmor);
-
-  let allocated = head + ct + lt + rt + la + ra + ll + rl + cl;
-  let remaining = points - allocated;
-
-  while (remaining > 0) {
-    if (remaining >= 2 && lt < maxLT && rt < maxLT) {
-      lt++;
-      rt++;
-      remaining -= 2;
-      continue;
-    }
-    if (remaining >= 2 && ll < maxLL && rl < maxLL) {
-      ll++;
-      rl++;
-      remaining -= 2;
-      continue;
-    }
-    if (remaining >= 2 && la < maxLA && ra < maxLA) {
-      la++;
-      ra++;
-      remaining -= 2;
-      continue;
-    }
-    if (remaining >= 1 && cl < maxCL) {
-      cl++;
-      remaining--;
-      continue;
-    }
-    if (remaining >= 1 && ct < maxCT) {
-      ct++;
-      remaining--;
-      continue;
-    }
-    if (remaining >= 1 && head < maxHead) {
-      head++;
-      remaining--;
-      continue;
-    }
-    break;
-  }
-
-  const REAR_RATIO = 0.25;
-  const ctRear = Math.round(ct * REAR_RATIO);
-  const ctFront = ct - ctRear;
-
-  const ltRear = Math.round(lt * REAR_RATIO);
-  const ltFront = lt - ltRear;
-  const rtRear = ltRear;
-  const rtFront = rt - rtRear;
-
-  allocated =
-    head +
-    ctFront +
-    ctRear +
-    ltFront +
-    ltRear +
-    rtFront +
-    rtRear +
-    la +
-    ra +
-    ll +
-    rl +
-    cl;
-
-  return createEmptyAllocationResult({
-    head,
-    centerTorsoFront: ctFront,
-    centerTorsoRear: ctRear,
-    leftTorsoFront: ltFront,
-    leftTorsoRear: ltRear,
-    rightTorsoFront: rtFront,
-    rightTorsoRear: rtRear,
-    leftArm: la,
-    rightArm: ra,
-    leftLeg: ll,
-    rightLeg: rl,
-    centerLeg: cl,
-    totalAllocated: allocated,
-    unallocated: availablePoints - allocated,
-  });
-}
-
-function createEmptyAllocationResult(
-  overrides: Partial<ArmorAllocationResult> = {},
-): ArmorAllocationResult {
   return {
-    head: 0,
-    centerTorsoFront: 0,
-    centerTorsoRear: 0,
-    leftTorsoFront: 0,
-    leftTorsoRear: 0,
-    rightTorsoFront: 0,
-    rightTorsoRear: 0,
+    head: head.points,
+    centerTorsoFront: centerTorso.points - centerTorsoRear,
+    centerTorsoRear,
+    leftTorsoFront: sideTorsos.points - sideTorsoRear,
+    leftTorsoRear: sideTorsoRear,
+    rightTorsoFront: sideTorsos.points - sideTorsoRear,
+    rightTorsoRear: sideTorsoRear,
     leftArm: 0,
     rightArm: 0,
     leftLeg: 0,
     rightLeg: 0,
-    centerLeg: 0,
+    centerLeg: centerLeg.points,
     frontLeftLeg: 0,
     frontRightLeg: 0,
     rearLeftLeg: 0,
     rearRightLeg: 0,
-    totalAllocated: 0,
-    unallocated: 0,
-    ...overrides,
+    totalAllocated,
+    unallocated: availablePoints - totalAllocated,
+    legs: legs.points,
+    otherLimbs: otherLimbs.points,
   };
 }
 

@@ -19,6 +19,7 @@ import {
   sumVehicleHeatLoad,
 } from '../vehicle/vehicleHeatLoad';
 import { getProtoArmorDefinition, isProtoEDPArmorMount } from './armorType';
+import { compactId } from './compactId';
 import {
   accumulateProtoMountedTerms,
   classifyProtoCatalogMount,
@@ -153,10 +154,7 @@ function resolveProtoMount(
     return { lookupName, entry, ammo, weight: undefined, category: null };
   }
   const candidateId = entry?.id ?? syntax.lookupName;
-  const id = candidateId
-    .replace(/-registry$/, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+  const id = compactId(candidateId.replace(/-registry$/, ''));
   // ArmorType extends MiscType (ArmorType.java:59); TestEntity.java:659 excludes
   // F_ELECTRIC_DISCHARGE_ARMOR from getWeightMiscEquip (mass stays in core.armor).
   if (isProtoEDPArmorMount(syntax.lookupName)) {
