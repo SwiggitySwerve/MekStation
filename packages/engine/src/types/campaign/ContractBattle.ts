@@ -1,6 +1,21 @@
 /** A battle a contract offers the player, saved with that contract. */
 import type { CombatRole, IScenarioConditions } from './scenario/scenarioTypes';
 
+/** What became of a force sent to a battle from elsewhere. */
+export interface IReinforcementResult {
+  /**
+   * An intercepted force fights a battle of its own (`interceptedFrom`). This
+   * stays its result after it wins that one and may come here after all.
+   */
+  readonly result: 'onTime' | 'late' | 'turnedBack' | 'intercepted';
+  /** How many times as long a late force takes. */
+  readonly delay?: 2 | 3;
+  /** It is late because it got away from an enemy that had caught it. */
+  readonly evaded?: true;
+  /** Its units that were sent; they stay with this battle. */
+  readonly unitIds: readonly string[];
+}
+
 /** A unit of the employer in a battle; the computer plays it. */
 export interface IBattleAlly {
   readonly unitRef: string;
@@ -34,14 +49,27 @@ export interface IContractBattle {
    */
   readonly turningPoint?: boolean;
   /**
-   * The employer's units on the player's side. Absent when it sends none, on a
-   * battle offered before employers sent any, and in a co-op campaign. Read it
-   * through `battleAllies`.
+   * The employer's units on the player's side. Absent when it sends none, and
+   * on a battle offered before employers sent any.
    */
   readonly allies?: readonly IBattleAlly[];
+  /**
+   * Only on the battle of an intercepted force: the battle it was on its way
+   * to, and its units, the only ones that fight here.
+   */
+  readonly interceptedFrom?: {
+    readonly battleId: string;
+    readonly unitIds: readonly string[];
+  };
   /** The encounter opened for it, and the match that decided it. */
   readonly encounterId?: string;
   readonly matchId?: string;
+  /**
+   * The reinforcement rolls made at its launch, by force; empty when nobody
+   * was sent from elsewhere. Absent before its first launch, and on a battle
+   * launched before results were kept.
+   */
+  readonly reinforcements?: Readonly<Record<string, IReinforcementResult>>;
   /** Employer's units destroyed in it; absent when none was. */
   readonly alliesLost?: number;
   /** The day it was declined or let pass. A result still replaces this. */

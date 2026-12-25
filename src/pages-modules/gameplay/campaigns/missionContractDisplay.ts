@@ -7,7 +7,6 @@ import { describeBattleConditions } from '@/constants/scenario/battleConditions'
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   alliesLost,
-  battleAllies,
   refusalCounts,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
@@ -125,7 +124,7 @@ export function battleFacts(
   groundText = (own: string) => own,
 ): readonly { readonly label: string; readonly value: string }[] {
   const { terrain, conditions } = battleSetup(battle).mapConfig;
-  const allies = battleAllies(campaign, battle);
+  const allies = battle.allies ?? [];
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
   return [
     { label: 'Battle', value: formatScenarioType(battle.scenarioType) },
@@ -145,9 +144,11 @@ export function battleFacts(
       : []),
     {
       label: 'Enemy Strength',
-      value: `${battle.strengthPercent}% of the units you send${
-        convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''
-      }`,
+      value: `${battle.strengthPercent}% of the units ${
+        campaign.coopSession
+          ? 'you send'
+          : `you start with, never less than ${campaign.forces.get(battle.forceId)?.name ?? 'its own force'}`
+      }${convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''}`,
     },
     ...(bringsAirSupport(battle, campaign.options)
       ? [{ label: 'Enemy Aircraft', value: 'Fighters seen nearby' }]

@@ -39,6 +39,7 @@ import type {
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
 import { contractUnderOptions } from '../contracts/contractTerms';
+import { enemyKeepsField } from '../contracts/interception';
 import { DayPhase } from '../dayPipeline';
 import { employerKeepsClanSalvage } from '../salvage/clanSalvageClause';
 import {
@@ -61,6 +62,24 @@ export interface ISalvageCampaignExtensions {
 
 export type ICampaignWithSalvageState = ICampaignWithBattleState &
   ISalvageCampaignExtensions;
+
+/**
+ * The battles whose salvage the next day works out: those `queued`, and those
+ * applied on their review page since the last day.
+ */
+export function outcomesAwaitingSalvage(
+  campaign: ICampaign,
+  queued: readonly ICombatOutcome[],
+): readonly ICombatOutcome[] {
+  const { recentlyAppliedOutcomes = [], salvageReportedBattleIds = [] } =
+    campaign as ICampaignWithSalvageState;
+  return [
+    ...queued,
+    ...recentlyAppliedOutcomes.filter(
+      ({ matchId }) => !salvageReportedBattleIds.includes(matchId),
+    ),
+  ];
+}
 
 /** Per-outcome summary so tests + UI can introspect what happened. */
 export interface ISalvageProcessed {
@@ -116,6 +135,7 @@ function processOutcome(
 
   // Resolve the contract for this outcome (if any).
   let contract = null;
+  let field = outcome;
   if (outcome.contractId) {
     const mission = campaign.missions.get(outcome.contractId);
     if (!mission) {
@@ -140,12 +160,14 @@ function processOutcome(
         };
       }
       contract = contractUnderOptions(campaign.options, mission);
+      if (enemyKeepsField(mission, outcome))
+        field = { ...outcome, unitDeltas: [] };
     }
   }
 
   let allocation: ISalvageAllocation;
   try {
-    allocation = computeSalvage(outcome, contract, {
+    allocation = computeSalvage(field, contract, {
       priceOptions: campaign.options,
       campaign,
       clanSalvageClause:

@@ -667,6 +667,12 @@ export type IGmCorrectionAppliedPayload =
       readonly componentDamage: Partial<
         Pick<
           IComponentDamageState,
+          | 'engineHits'
+          | 'gyroHits'
+          | 'sensorHits'
+          | 'lifeSupport'
+          | 'actuators'
+          | 'actuatorsByLocation'
           | 'weaponsDestroyed'
           | 'heatSinksDestroyed'
           | 'jumpJetsDestroyed'
@@ -698,6 +704,11 @@ export type IGmCorrectionAppliedPayload =
         readonly location: string;
         readonly slotIndex: number;
       }[];
+      /**
+       * The piloting roll that the hit asked for and nobody made yet, by its
+       * place in `pendingPSRs`. It is not made any more.
+       */
+      readonly droppedRoll?: number;
     };
 
 /** `controllerPlayerId` of a unit whose seat was given to the computer. */

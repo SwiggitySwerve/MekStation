@@ -24,6 +24,7 @@ import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { SIGN_IN_EXPIRED } from '@/lib/multiplayer/client';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
 import { MATCH_LOAD_FAILED_TEXTS } from '@/lib/multiplayer/tacticalLifecycleState';
+import { fieldCommands, matchUnitOwners } from '@/lib/multiplayer/unitCommand';
 import {
   LobbyMatchFrame,
   LobbyMatchHeader,
@@ -40,6 +41,8 @@ import {
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
+import { COMPUTER_CONTROLLER } from '@/types/gameplay/GameSessionInterfaces';
+import { isAtHomeDoor } from '@/utils/browserPage';
 import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
 interface IInviteResolution {
@@ -281,11 +284,13 @@ function LobbyJoiningState({
   return (
     <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby" />
-      <LoadingState message="Joining lobby..." />
       {onReconnect || loadFailed ? (
         <ConnectionLost loadFailed={loadFailed} onReconnect={onReconnect} />
       ) : (
-        error && <Notice className="mt-2">{error.reason}</Notice>
+        <>
+          <LoadingState message="Joining lobby..." />
+          {error && <Notice className="mt-2">{error.reason}</Notice>}
+        </>
       )}
     </div>
   );
@@ -349,8 +354,10 @@ function LobbyFullState({
           </Button>
         }
       >
-        {seatNews} Ask the host to open one, then try again. Once the battle
-        starts, you can watch it from the Multiplayer page.
+        {seatNews} Ask the host to open one, then try again.
+        {/* Whoever came through the home door cannot open that page. */}
+        {!isAtHomeDoor() &&
+          ' Once the battle starts, you can watch it from the Multiplayer page.'}
       </Notice>
     </div>
   );
@@ -368,6 +375,23 @@ const NO_SEAT_REASONS: readonly string[] = [
 /** True from the launch on. A finished battle stays: its result is read here. */
 function hasLaunched(lobby: ILobbyUpdated | null): boolean {
   return lobby !== null && lobby.status !== 'lobby';
+}
+
+/** Whether the battle waits for a player, or somebody stands in for one. */
+function isPlayerAway({
+  lobbyState,
+  pausedInfo,
+  mirrorSession,
+}: ReturnType<typeof useMultiplayerSession>): boolean {
+  if (pausedInfo && pausedInfo.pendingSlots.length > 0) return true;
+  if (!lobbyState || !mirrorSession) return false;
+  return fieldCommands(
+    matchUnitOwners(lobbyState, mirrorSession.units),
+    mirrorSession.currentState.units,
+  ).some(
+    ({ owner, commander }) =>
+      commander !== owner && commander !== COMPUTER_CONTROLLER,
+  );
 }
 
 /**
@@ -550,7 +574,12 @@ export default function LobbyPage(): React.ReactElement {
   if (hasLaunched(session.lobbyState)) {
     return (
       <LobbyMatchFrame notice={sessionNotice}>
-        <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
+        <HomeDoorControl
+          matchId={resolution.matchId}
+          auth={tokenState}
+          session={session}
+          friendAway={isPlayerAway(session)}
+        />
         <NetworkedGameSurface
           roomHeader={
             <LobbyMatchHeader
@@ -640,7 +669,11 @@ export default function LobbyPage(): React.ReactElement {
             }
           />
         </MatchPageHeader>
-        <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
+        <HomeDoorControl
+          matchId={resolution.matchId}
+          auth={tokenState}
+          session={session}
+        />
         {session.intentError?.reason && (
           <Notice
             className="mb-4"

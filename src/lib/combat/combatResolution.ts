@@ -1,17 +1,12 @@
 /**
  * Combat Resolution — Finalize Hook
  *
- * Per `add-victory-and-post-battle-summary` design D5 + spec delta
- * `combat-resolution`: single converge point for end-of-match flows.
- *
- *  - Tactical: `InteractiveSession.onCompleted(report → ...)` calls
- *    `finalize(session)` which derives the report and POSTs to
- *    `/api/matches`.
+ * The gameplay page calls `finalize(session)` when a battle completes. It
+ * derives the post-battle report and POSTs it to `/api/matches`.
  *
  * The function is intentionally indirection-light: derive once,
- * persist once. Network errors are surfaced to the caller — the
- * gameplay page's hook converts them to a toast but does NOT block
- * navigation to the victory screen (per design risks section).
+ * persist once. Errors are thrown to the caller — the gameplay page shows
+ * a toast and does NOT block navigation to the victory screen.
  */
 
 import type { IGameSession } from '@/types/gameplay';
@@ -28,11 +23,6 @@ import {
 /**
  * Derive an `IPostBattleReport` from `session`, persist it
  * via POST `/api/matches`, and return the report.
- *
- * Spec scenarios:
- *  - "Tactical resolution returns IPostBattleReport"
- *  - "ACAR resolution returns IPostBattleReport"
- *  - "Tactical finalize persists by default"
  */
 export async function finalize(
   session: IGameSession,
@@ -44,9 +34,7 @@ export async function finalize(
     body: JSON.stringify(report),
   });
   if (!response.ok) {
-    // Surface the API error to the caller; gameplay page renders a
-    // toast but the in-memory report is still returned so the UI
-    // can render the victory screen even if persistence failed.
+    // Throw the API error so the caller can report the failed save.
     const body = (await response.json().catch(() => ({}))) as {
       error?: string;
     };

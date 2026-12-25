@@ -99,6 +99,16 @@ export function offerBattle(
     : { ...contract, battles: [...battles, battle] };
 }
 
+/** Keeps the reinforcement rolls a launch made for a battle. */
+export function keepReinforcements<T extends IMission>(
+  mission: T,
+  { id, reinforcements }: IContractBattle,
+): T {
+  return reinforcements
+    ? updateBattle(mission, id, { reinforcements })
+    : mission;
+}
+
 /** Adds a battle the player ordered, or opens it again after it was called off. */
 export function orderBattle(
   contract: IContract,
@@ -110,10 +120,15 @@ export function orderBattle(
     ...contract,
     battles: [
       ...others,
-      // The encounter opened for it stays its own.
-      before?.encounterId
-        ? { ...battle, encounterId: before.encounterId }
-        : battle,
+      // The encounter opened for it stays its own, and so do its rolls. For
+      // another force others are the reinforcements, so those roll anew.
+      {
+        ...battle,
+        ...(before?.encounterId && { encounterId: before.encounterId }),
+        ...(before?.forceId !== battle.forceId
+          ? before && { reinforcements: {} }
+          : before.reinforcements && { reinforcements: before.reinforcements }),
+      },
     ],
   };
 }
@@ -158,26 +173,16 @@ export const isBattleEncounter = (
   isContract(mission) &&
   !!mission.battles?.some((battle) => battle.encounterId === encounterId);
 
-/**
- * The employer's units in a battle. None in a co-op campaign, whose missions
- * have no place for them, not even in a battle offered before it was shared.
- */
-export const battleAllies = (
-  campaign: Pick<ICampaign, 'coopSession'>,
-  battle: IContractBattle | undefined,
-): readonly IBattleAlly[] =>
-  campaign.coopSession ? [] : (battle?.allies ?? []);
-
 /** The employer's units in the battle an encounter was opened for. */
 export function encounterAllies(
-  campaign: Pick<ICampaign, 'coopSession' | 'missions'>,
+  campaign: Pick<ICampaign, 'missions'>,
   encounterId: string,
 ): readonly IBattleAlly[] {
   for (const mission of campaign.missions.values()) {
     const battle =
       isContract(mission) &&
       mission.battles?.find((one) => one.encounterId === encounterId);
-    if (battle) return battleAllies(campaign, battle);
+    if (battle) return battle.allies ?? [];
   }
   return [];
 }

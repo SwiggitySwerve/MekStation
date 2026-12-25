@@ -210,7 +210,7 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.Combat,
     label: 'Enemy Strength',
     description:
-      'How strong the enemy is next to the units you send, from 0.5 (half) to 2 (double). It varies by 15 to 20 percent from battle to battle.',
+      'How strong the enemy is next to your units, from 0.5 (half) to 2 (double). It varies by 15 to 20 percent from battle to battle.',
     type: 'number',
     min: 0.5,
     max: 2.0,

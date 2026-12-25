@@ -1,16 +1,17 @@
 /**
- * Canonical Template Element ID Catalog — Wave-1 non-mech families.
+ * Canonical Template Element ID Catalog — non-mech families.
  *
  * Frozen typed constants capturing the injectable `id=` element set of
- * each Wave-1 canonical record-sheet template (vehicle / VTOL,
- * aerospace / conventional fighter, ProtoMech).
+ * each canonical non-mech record-sheet template (vehicle / VTOL,
+ * aerospace / conventional fighter, ProtoMech, conventional infantry,
+ * Battle Armor).
  *
  * Purpose: the per-family `bindings.ts` adapters bind ONLY against IDs
  * present in this catalog, so a typo against a non-existent template ID
  * is caught at type-check time rather than producing a silent no-op
  * `getElementById` injection.
  *
- * Extraction: IDs were extracted from the `id=` attributes of the 10
+ * Extraction: IDs were extracted from the `id=` attributes of the
  * synced canonical templates under
  * `public/record-sheets/templates_us/`. SVG-editor auto-generated noise
  * IDs (`gNNN`, `pathNNN`, `svgNNN`, `namedviewNNN`, per-pip
@@ -18,7 +19,7 @@
  * only injectable text targets and pip-group container IDs are
  * catalogued. The per-pip row IDs are layout output, not binding input.
  *
- * MegaMekLab review (task 0.5): every ID below was cross-referenced
+ * MegaMekLab review: every ID below was cross-referenced
  * against `megameklab/printing/IdConstants.java` (the canonical
  * MegaMekLab element-ID source consumed by `PrintTank` / `PrintAero` /
  * `PrintProtoMek`). The `IdConstants` field name is noted per entry.
@@ -27,7 +28,8 @@
  */
 
 /**
- * Header / unit-data text IDs shared by every Wave-1 non-mech template.
+ * Header / unit-data text IDs shared by the vehicle, fighter and ProtoMech
+ * templates.
  * These mirror the mech `ELEMENT_IDS` header block (see `constants.ts`)
  * and the corresponding `IdConstants` fields.
  */
@@ -297,12 +299,12 @@ export const PROTOMECH_TEMPLATE_IDS = {
 /**
  * Conventional Infantry family template element IDs.
  *
- * Covers the Wave-2 per-unit block template `conventional_infantry_platoon`
- * (the single-unit MVP target — NOT the multi-slot
- * `conventional_infantry_default` outer sheet). Reviewed against
- * MegaMekLab `PrintInfantry.java` and `IdConstants.java` (task 0.5).
+ * Covers the per-unit block template `conventional_infantry_platoon`
+ * (one unit — NOT the multi-slot `conventional_infantry_default` outer
+ * sheet). Reviewed against MegaMekLab `PrintInfantry.java` and
+ * `IdConstants.java`.
  *
- * MegaMekLab review (task 0.5): `PrintInfantry.getSVGFileName()` returns
+ * MegaMekLab review: `PrintInfantry.getSVGFileName()` returns
  * `conventional_infantry_platoon.svg`; every binding target below was
  * cross-referenced against the `IdConstants` field consumed by
  * `PrintInfantry`. The `IdConstants` field name is noted per entry. No
@@ -417,12 +419,11 @@ export const INFANTRY_MAX_TROOPERS = 30;
 /**
  * Battle Armor family template element IDs.
  *
- * Covers the Wave-2 per-unit block template `battle_armor_squad` (the
- * single-unit MVP target — NOT the multi-slot `battle_armor_default`
- * outer sheet). Reviewed against MegaMekLab `PrintBattleArmor.java` and
- * `IdConstants.java` (task 0.5).
+ * Covers the per-unit block template `battle_armor_squad` (one unit — NOT
+ * the multi-slot `battle_armor_default` outer sheet). Reviewed against
+ * MegaMekLab `PrintBattleArmor.java` and `IdConstants.java`.
  *
- * MegaMekLab review (task 0.5): `PrintBattleArmor.getSVGFileName()`
+ * MegaMekLab review: `PrintBattleArmor.getSVGFileName()`
  * returns `battle_armor_squad.svg`; every binding target below was
  * cross-referenced against the `IdConstants` field consumed by
  * `PrintBattleArmor`. The `IdConstants` field name is noted per entry.
@@ -435,7 +436,7 @@ export const INFANTRY_MAX_TROOPERS = 30;
  *
  * DIVERGENCE: `PrintBattleArmor` draws `getOArmor(trooper) + 1` pips per
  * column — the canonical per-suit armor value PLUS one extra "trooper"
- * pip. The Wave-2 per-trooper pip grid reproduces this `+1` so the
+ * pip. The per-trooper pip grid reproduces this `+1` so the
  * rendered count matches MegaMekLab.
  */
 export const BATTLEARMOR_TEMPLATE_IDS = {

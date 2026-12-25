@@ -124,7 +124,8 @@ it('says what stopping a convoy takes, and that the trucks come on top', () => {
   );
   expect(facts).toContainEqual({
     label: 'Enemy Strength',
-    value: '100% of the units you send, and the trucks',
+    value:
+      '100% of the units you start with, never less than its own force, and the trucks',
   });
   expect(facts).toContainEqual({
     label: 'Goal',

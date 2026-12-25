@@ -289,5 +289,6 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     awardVeterancyAbilities: false,
     useHRStrain: false,
     useFactionModifiers: true,
+    useRecentPromotionModifier: false,
   };
 }

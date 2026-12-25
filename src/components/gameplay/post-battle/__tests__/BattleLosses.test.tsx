@@ -127,6 +127,15 @@ describe('BattleLosses', () => {
     );
   });
 
+  it.each([
+    ['automatic', 'Ejected. Kill: Wolverine WVR-6R'],
+    ['player_declared', 'Ejected. No Kill'],
+  ])('tells a pilot who left (%s) from a wreck', (reason, text) => {
+    show(battle(hit, [GameEventType.UnitEjected, { unitId: 'sting', reason }]));
+    expect(row('Stinger STG-3R')).toHaveTextContent(text);
+    expect(row('Stinger STG-3R')).not.toHaveTextContent('Destroyed');
+  });
+
   it('shows losses it cannot read as not recorded, never as zero', () => {
     const session = battle(hit, overkill, wrecked);
     const report = derivePostBattleReport(session);
