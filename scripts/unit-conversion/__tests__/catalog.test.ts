@@ -574,6 +574,19 @@ describe('Convert command', () => {
     });
   });
 
+  it('refuses to export a family that has no strict folders', () => {
+    withFiles({}, (folder) => {
+      for (const family of ['buildings', 'handheld', 'gunemplacements'])
+        for (const form of ['strict', 'objects']) {
+          const out = path.join(folder, `${family}-${form}`);
+          expect(() =>
+            run(folder, '--family', family, '--form', form, '--out', out),
+          ).toThrow(`Unknown strict family ${family}`);
+          expect(existsSync(out)).toBe(false);
+        }
+    });
+  });
+
   it('never writes an export below public/data', () => {
     const data = path.join(REPO, 'public/data');
     withFiles(sources, (folder) => {
@@ -590,6 +603,13 @@ describe('Convert command', () => {
             'not public/data',
           );
       expect(isInside(path.join(REPO, 'public/data-old'), data)).toBe(false);
+      // A child whose name starts with two dots is inside; a sibling is not.
+      const parent = path.join(folder, 'parent');
+      for (const name of ['parent/..scratch', '..sibling'])
+        mkdirSync(path.join(folder, name), { recursive: true });
+      expect(isInside(path.join(parent, '..scratch'), parent)).toBe(true);
+      expect(isInside(path.join(folder, '..sibling'), parent)).toBe(false);
+      expect(isInside(folder, parent)).toBe(false);
 
       const out = path.join(folder, 'strict');
       expect(run(folder, '--form', 'strict', '--out', out)).toBe(0);
