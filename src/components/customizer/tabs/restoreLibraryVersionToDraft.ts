@@ -17,8 +17,7 @@ import {
   getUnitEditFingerprint,
 } from '@/unit-editor/unitEditSnapshot';
 import {
-  isSourceUnofficial,
-  pickedRulesLevelPatch,
+  mechRulesLevelPatch,
   shownRulesLevel,
 } from '@/utils/serialization/unofficialRulesLevel';
 
@@ -105,14 +104,9 @@ export async function restoreLibraryVersionToDraft(
       const draft = request.store.getState();
       request.store.setState({
         ...getEditableUnitSnapshot(normalized),
-        // The draft keeps its own loaded source: a version saved at Standard
-        // is not Unofficial because the draft was.
-        ...(isSourceUnofficial(draft)
-          ? (pickedRulesLevelPatch(
-              draft,
-              shownRulesLevel(normalized),
-            ) as Partial<UnitStore>)
-          : {}),
+        // The draft keeps its own loaded source, so the version's level is
+        // stated against that.
+        ...mechRulesLevelPatch(draft, shownRulesLevel(normalized)),
         lastModifiedAt: Date.now(),
       });
     },

@@ -41,13 +41,12 @@ const definition = (file: string) =>
     ),
   );
 
-const scorpion = () =>
+const mech = (file: string) =>
   new UnitLoaderService().mapToUnitState(
-    parseUnit(
-      definition('battlemechs/6-dark-age/standard/Scorpion SCP-1B.json'),
-    ),
+    parseUnit(definition(`battlemechs/${file}.json`)),
     true,
   );
+const scorpion = () => mech('6-dark-age/standard/Scorpion SCP-1B');
 const hovercraft = () =>
   mapToVehicleState(
     definition('vehicles/Boreas Cavalry Hovercraft (Prime).json'),
@@ -124,6 +123,27 @@ it('undoes and redoes the pick of Standard for an Unofficial BattleMech', () => 
   expect(shown()).toBe('Unofficial');
   expect(store.getState().isModified).toBe(false);
 });
+
+it.each([
+  '6-dark-age/standard/Scorpion SCP-1B',
+  '1-age-of-war/advanced/Thorn THE-N',
+])(
+  'writes nothing about it into the fingerprint of %s unless its level needs it',
+  (file) => {
+    const state = mech(file);
+    const store = createUnitStore(state);
+    const loaded = getUnitDraftFingerprint(state);
+    const loadedLevel = shownRulesLevel(state);
+    // An extra field would turn every existing library receipt into "changed".
+    expect(JSON.parse(loaded)).not.toHaveProperty('unofficial');
+    store.getState().pickRulesLevel(RulesLevel.ADVANCED);
+    expect(
+      JSON.parse(getUnitDraftFingerprint(store.getState())),
+    ).not.toHaveProperty('unofficial');
+    store.getState().pickRulesLevel(loadedLevel);
+    expect(getUnitDraftFingerprint(store.getState())).toBe(loaded);
+  },
+);
 
 it('keeps the pick of Standard in a stored draft and in a copy', () => {
   const store = createUnitStore(scorpion());

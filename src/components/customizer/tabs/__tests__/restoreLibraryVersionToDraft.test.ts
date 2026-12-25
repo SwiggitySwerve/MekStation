@@ -7,12 +7,18 @@ import {
   parseUnit,
   unitLoaderService,
 } from '@/services/units/unitLoaderService';
+import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { Era } from '@/types/temporal/Era';
 import { createLibrarySaveReceipt } from '@/unit-editor/unitEditSnapshot';
-import { shownRulesLevel } from '@/utils/serialization/unofficialRulesLevel';
+import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
+import {
+  offeredRulesLevels,
+  shownRulesLevel,
+} from '@/utils/serialization/unofficialRulesLevel';
 
 import {
   restoreLibraryVersionToDraft,
@@ -120,20 +126,23 @@ describe('restoreLibraryVersionToDraft', () => {
   });
 
   it.each([
-    ['STANDARD', RulesLevel.STANDARD],
-    ['UNOFFICIAL', 'Unofficial'],
+    ['STANDARD', 'UNOFFICIAL', RulesLevel.STANDARD],
+    ['UNOFFICIAL', 'UNOFFICIAL', 'Unofficial'],
+    ['UNOFFICIAL', 'STANDARD', 'Unofficial'],
+    ['UNOFFICIAL', undefined, 'Unofficial'],
   ])(
-    'shows a version saved as %s at that level in an Unofficial draft',
-    async (word, shown) => {
+    'restores a version saved as %s into a draft loaded as %s at its level',
+    async (word, draftWord, shown) => {
       const loadedAs = (rulesLevel: string) =>
         ({
           source: { rulesLevel },
+          equipment: [],
           types: { rulesLevel: RulesLevel.STANDARD },
-        }) as IMechBVContext;
+        }) as unknown as IMechBVContext;
       const store = makeStore();
       store.setState({
         rulesLevel: RulesLevel.STANDARD,
-        bvContext: loadedAs('UNOFFICIAL'),
+        bvContext: draftWord ? loadedAs(draftWord) : undefined,
       });
       mockGetUnitStore.mockReturnValue(store);
       mockGetVersion.mockResolvedValue({
@@ -153,6 +162,23 @@ describe('restoreLibraryVersionToDraft', () => {
       });
 
       expect(shownRulesLevel(store.getState())).toBe(shown);
+      expect(
+        serializeCustomUnitState(store.getState(), {
+          id: 'x',
+          chassis: 'Atlas',
+          variant: 'AS7-D',
+          era: Era.DARK_AGE,
+        }).rulesLevel,
+      ).toBe(word);
+
+      // Another pick, and undo of it, work as on any other design.
+      expect(offeredRulesLevels(store.getState())).toContain(shown);
+      store.getState().pickRulesLevel(RulesLevel.STANDARD);
+      expect(shownRulesLevel(store.getState())).toBe(RulesLevel.STANDARD);
+      if (shown === 'Unofficial') {
+        getUnitEditHistory(store).getState().undo();
+        expect(shownRulesLevel(store.getState())).toBe('Unofficial');
+      }
     },
   );
 
