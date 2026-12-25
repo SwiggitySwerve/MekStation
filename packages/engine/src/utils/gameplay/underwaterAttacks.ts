@@ -135,11 +135,8 @@ function representedTorpedoPathLeavesWater({
   IRepresentedWaterAttackInput<IRepresentedWaterWeapon>,
   'grid' | 'attackerPosition' | 'targetPosition'
 >): boolean {
-  return (
-    depthUnderSurface(grid, attackerPosition) < 1 ||
-    hexLine(attackerPosition, targetPosition).some(
-      (coord) => waterDepthAtPosition(grid, coord) < 1,
-    )
+  return hexLine(attackerPosition, targetPosition).some(
+    (coord) => waterDepthAtPosition(grid, coord) < 1,
   );
 }
 

@@ -156,6 +156,13 @@ describe('a torpedo', () => {
     ["reaches a 'Mech standing in the water", JAVELIN, ATLAS, {}, FIRES],
     ['reaches a submarine', JAVELIN, SUBMARINE, {}, FIRES],
     ['leaves a submarine', SUBMARINE, ATLAS, {}, FIRES],
+    [
+      'leaves a submarine under a bridge',
+      SUBMARINE,
+      ATLAS,
+      { attacker: [water(1), BRIDGE] },
+      FIRES,
+    ],
     ['passes under a hovercraft', JAVELIN, HOVER, {}, REFUSED],
     [
       "does not reach a 'Mech on the ice",
