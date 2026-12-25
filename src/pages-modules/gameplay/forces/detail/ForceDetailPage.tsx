@@ -109,19 +109,6 @@ export default function ForceDetailPage(): React.ReactElement {
     }
   }, [isInitialized, forceId, getForce, validateForce]);
 
-  const refresh = useCallback(
-    () =>
-      refreshForceDetail({
-        forceId,
-        loadForces,
-        getForce,
-        validateForce,
-        setForce,
-        setValidation,
-      }),
-    [forceId, getForce, loadForces, validateForce],
-  );
-
   const pilotMap = useMemo(() => buildPilotMap(pilots), [pilots]);
   const unitMap = useMemo(() => buildUnitMap(allUnits), [allUnits]);
   const assignedPilotIds = useMemo(() => getAssignedPilotIds(force), [force]);
@@ -140,6 +127,20 @@ export default function ForceDetailPage(): React.ReactElement {
     setSelectedAssignmentId(assignmentId);
     setUnitSelectorOpen(true);
   }, []);
+
+  const refresh = useCallback(
+    (saved: boolean) =>
+      refreshForceDetail({
+        saved,
+        forceId,
+        loadForces,
+        getForce,
+        validateForce,
+        setForce,
+        setValidation,
+      }),
+    [forceId, getForce, loadForces, validateForce],
+  );
 
   const handlePilotSelected = useCallback(
     async (pilotId: string) => {
@@ -180,7 +181,7 @@ export default function ForceDetailPage(): React.ReactElement {
   const handleClearAssignment = useCallback(
     async (assignmentId: string) => {
       const success = await clearAssignment(assignmentId);
-      await refresh();
+      await refresh(success);
       if (success) {
         showToast({ message: 'Assignment cleared', variant: 'info' });
       }
@@ -252,7 +253,6 @@ export default function ForceDetailPage(): React.ReactElement {
         forceId,
         updates,
         updateForce,
-        loadForces,
         getForce,
         setForce,
         setIsSaving,
@@ -260,7 +260,7 @@ export default function ForceDetailPage(): React.ReactElement {
         showToast,
       });
     },
-    [forceId, getForce, loadForces, showToast, updateForce],
+    [forceId, getForce, showToast, updateForce],
   );
 
   if (!isInitialized || forceLoading) {
@@ -274,7 +274,7 @@ export default function ForceDetailPage(): React.ReactElement {
         message={forceError}
         backLink="/gameplay/forces"
         backLabel="Back to Roster"
-        onRetry={() => void refresh()}
+        onRetry={() => void refresh(false)}
       />
     ) : (
       <PageError

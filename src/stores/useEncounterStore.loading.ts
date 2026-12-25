@@ -11,9 +11,13 @@ import {
   runLoadingStoreAction,
   type LoadingStorePatch,
 } from './utils/apiStoreActions';
+import { createChangeOverlap } from './utils/changeOverlap';
 
 export type EncounterSet = Parameters<StateCreator<EncounterStore>>[0];
 export type EncounterGet = Parameters<StateCreator<EncounterStore>>[1];
+
+/** Every change of an encounter is sent through this. */
+export const encounterChanges = createChangeOverlap();
 
 export function loadingSetter(
   set: EncounterSet,
@@ -23,6 +27,7 @@ export function loadingSetter(
 
 export function loadEncountersAction(
   set: EncounterSet,
+  get: EncounterGet,
 ): EncounterStore['loadEncounters'] {
   let requested = 0;
   let shown = 0;
@@ -31,12 +36,15 @@ export function loadEncountersAction(
     await runLoadingStoreAction(
       loadingSetter(set),
       async () => {
+        const isStale = encounterChanges.startList();
         const data = await loadJson<ListEncountersResponse>(
           'The encounters could not be loaded',
           '/api/encounters',
         );
         // An older request that answers last has an older list.
         if (request < shown) return;
+        // This one may have been read before a change that finished meanwhile.
+        if (isStale()) return get().loadEncounters();
         shown = request;
         set({
           encounters: data.encounters,
