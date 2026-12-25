@@ -484,10 +484,10 @@ async function expectMadCatLosses(container: Locator) {
       })
       .getByRole('listitem'),
   ).toHaveText([
-    'CLDoubleHeatSink (OMNIPOD) — Right Torso [4]',
-    'CLDoubleHeatSink (OMNIPOD) — Right Torso [5]',
-    'CLDoubleHeatSink (OMNIPOD) — Center Torso [10]',
-    'CLDoubleHeatSink (OMNIPOD) — Center Torso [11]',
+    'CLDoubleHeatSink (OMNIPOD) — Right Torso, slot 5',
+    'CLDoubleHeatSink (OMNIPOD) — Right Torso, slot 6',
+    'CLDoubleHeatSink (OMNIPOD) — Center Torso, slot 11',
+    'CLDoubleHeatSink (OMNIPOD) — Center Torso, slot 12',
   ]);
 }
 
@@ -786,22 +786,36 @@ test('a legacy Mad Cat Mk IV draft without source-only placements confirms missi
     MAD_CAT_POD_HEAT_SINKS,
   );
   // Seed a historical browser draft saved before sourceOnlySlots and
-  // unrecoveredCriticalSlots existed. Reload must recompute the real loss
+  // unrecoveredCriticalSlots existed, and before armor and structure slots were
+  // equipment. Reload must recompute the real loss
   // list from the canonical source and gate saving behind confirmation.
   const downgraded = await page.evaluate(() => {
     const id = location.pathname.split('/')[2];
     const key = `megamek-unit-${id}`;
     const envelope = JSON.parse(localStorage.getItem(key)!) as {
       state: {
-        bvContext?: { sourceOnlySlots?: unknown };
+        equipment: { equipmentId: string }[];
+        bvContext?: {
+          equipment: { equipmentId: string }[];
+          sourceOnlySlots?: unknown;
+        };
         unrecoveredCriticalSlots?: unknown;
       };
     };
+    const withoutTypeSlots = (items: { equipmentId: string }[]) =>
+      items.filter(
+        ({ equipmentId }) =>
+          !/^(armor|internal-structure)-slot-/.test(equipmentId),
+      );
+    envelope.state.equipment = withoutTypeSlots(envelope.state.equipment);
     const hadSourceOnly = Array.isArray(
       envelope.state.bvContext?.sourceOnlySlots,
     );
     if (envelope.state.bvContext) {
       delete envelope.state.bvContext.sourceOnlySlots;
+      envelope.state.bvContext.equipment = withoutTypeSlots(
+        envelope.state.bvContext.equipment,
+      );
     }
     delete envelope.state.unrecoveredCriticalSlots;
     localStorage.setItem(key, JSON.stringify(envelope));
