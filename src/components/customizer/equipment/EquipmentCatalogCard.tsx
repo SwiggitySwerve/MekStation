@@ -162,7 +162,7 @@ export function EquipmentCatalogCard({
               className={`${techTwin || troop ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
             >
               <span
-                className="min-w-0 text-base font-semibold break-words text-inherit lg:truncate lg:text-sm"
+                className="min-w-0 py-0.5 text-base leading-5 font-semibold break-words text-inherit lg:truncate lg:py-0 lg:text-sm"
                 title={equipment.name}
               >
                 {equipment.name}
