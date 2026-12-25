@@ -41,7 +41,6 @@ export function campaignCreationCheckpointPorts(): ICampaignCreationCheckpointPo
     resolveCustomUnit: (unitRef) => getUnitRepository().getById(unitRef),
     resolveCustomUnitVersion: (unitRef, version) =>
       getVersionRepository().getVersion(unitRef, version),
-    readAssignedDesign: (campaignId, unit) =>
-      readAssignedDesign(campaignId, unit),
+    readAssignedDesign,
   };
 }

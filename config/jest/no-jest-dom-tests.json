@@ -3091,6 +3091,7 @@
   "scripts/__tests__/precommit-typecheck-once.test.ts",
   "scripts/__tests__/replay-fidelity-reader-max-callers.test.ts",
   "scripts/__tests__/runtimeParityDocumentNames.test.ts",
+  "scripts/__tests__/script-failure-exit.test.ts",
   "scripts/__tests__/server-runtime-dependencies.test.ts",
   "scripts/__tests__/server-runtime-graph-guard.test.ts",
   "scripts/__tests__/set-aside-previous-build.test.ts",
