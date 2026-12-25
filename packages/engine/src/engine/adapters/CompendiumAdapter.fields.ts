@@ -56,3 +56,25 @@ export function normalizedStringFields(
   }
   return values;
 }
+
+/**
+ * Whether the unit mounts gear of this name (lower case, letters only): a 'Mech
+ * names it in its slots, a vehicle in its equipment.
+ */
+export function mountsGear(unitData: object, gear: string): boolean {
+  const { equipment, criticalSlots } = unitData as Record<string, unknown>;
+  const names = [
+    ...(Array.isArray(equipment) ? equipment : []).map(
+      (entry) => recordField(entry)?.id,
+    ),
+    ...Object.values(recordField(criticalSlots) ?? {}).flat(),
+  ];
+  return names.some(
+    (name) =>
+      typeof name === 'string' &&
+      name
+        .toLowerCase()
+        .replace(/[^a-z]/g, '')
+        .includes(gear),
+  );
+}

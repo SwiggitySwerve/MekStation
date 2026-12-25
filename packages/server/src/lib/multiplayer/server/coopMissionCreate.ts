@@ -113,6 +113,9 @@ export async function createCoopMissionMatch(
         admitted.houseRules,
       );
       const names = await namesOfPlayers(admitted.playerIds);
+      const crews = Array.from(admitted.unitRecords).flatMap(
+        ([unitId, { crewIds }]) => (crewIds ? [[unitId, crewIds]] : []),
+      );
       const now = new Date().toISOString();
       const proposed: IMatchMeta = {
         matchId,
@@ -150,6 +153,7 @@ export async function createCoopMissionMatch(
           ...(admitted.assignedCatalogUnits === undefined
             ? {}
             : { assignedCatalogUnits: admitted.assignedCatalogUnits }),
+          ...(crews.length > 0 && { crewIds: Object.fromEntries(crews) }),
         },
       };
       let bootstrap: IMatchHostBootstrap;
@@ -220,9 +224,11 @@ export async function createCoopMissionMatch(
     ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_IDENTITY_CONFLICT');
     }
+    // A battle the server is settling is launched already. Nobody opens it.
     if (
       meta.status === 'active' &&
-      !(await getMatchHostRegistry().getOrCreate(matchId))
+      !(await getMatchHostRegistry().getOrCreate(matchId)) &&
+      !getMatchHostRegistry().isSettling(matchId)
     ) {
       throw new CoopMissionRefusal(409, 'COOP_MISSION_RECOVERY_REFUSED');
     }
@@ -242,5 +248,7 @@ export async function createCoopMissionMatch(
     }
     throw error;
   }
+  // The mission's next battle has its own ground.
+  entry.setMissionGround(mission.missionId);
   return created;
 }

@@ -262,7 +262,8 @@ export interface ICampaignEventStore
 
   /**
    * Return all events for `campaignId` with `sequence >= fromSeq`
-   * (default 0), in ascending sequence order with no gaps. An unknown
+   * (default 0), in ascending sequence order with no gaps, at most the
+   * first `limit` of them when one is given. An unknown
    * campaign returns an empty list (the log simply has not been written
    * to yet) — there is no "campaign not found" error here because the
    * log is created lazily on first append.
@@ -270,6 +271,7 @@ export interface ICampaignEventStore
   getEvents(
     campaignId: string,
     fromSeq?: number,
+    limit?: number,
   ): Promise<readonly ICampaignEvent[]>;
 
   /**

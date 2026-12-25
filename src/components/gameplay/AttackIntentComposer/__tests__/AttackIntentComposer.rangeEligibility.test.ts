@@ -193,6 +193,13 @@ describe('composer trajectory selection', () => {
   });
   const launcher = status('lrm-5');
   const ctx = context(game, [launcher]);
+  it('offers no indirect mode on a cannon, which shoots at hexes only', () => {
+    const cannon = status('gun', { name: 'Sniper Cannon' });
+    expect(
+      buildWeaponPaletteRows(focused, context(game, [cannon]))[0]?.fireModes,
+    ).toEqual([]);
+  });
+
   it('keeps an illegal assignment editable while withholding Fire and its forecast', () => {
     const intent: IAttackIntentState = {
       ...focused,

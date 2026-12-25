@@ -42,7 +42,7 @@ import {
 } from '../dayPipeline';
 import { calculateOpForBV } from '../scenario/opForGeneration';
 import {
-  contractGravity,
+  contractPlanetConditions,
   generateRandomConditions,
 } from '../scenario/scenarioConditions';
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
@@ -149,7 +149,7 @@ function applyEffect(
         scenarioType: effect.scenarioType,
         conditions: generateRandomConditions(
           random,
-          contractGravity(contract, date),
+          contractPlanetConditions(contract, date),
         ),
         strengthPercent: enemyStrengthPercent(contract, enemy, REFERENCE_BV),
         offeredOn: campaignDay(date),

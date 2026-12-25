@@ -14,8 +14,8 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   deviceView,
-  fogBattle,
   framesFor,
+  hostedFogBattle,
   newFold,
 } from '@/lib/battle-session/fogView/__tests__/fogBattle.test-helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
@@ -48,22 +48,7 @@ const AUDIENCE_OF: Readonly<Record<string, FogAudience>> = {
 };
 const MEMBERS = Object.keys(AUDIENCE_OF);
 
-/** The recording as a match with hidden information would hold it. */
-const RECORD: readonly IGameEvent[] = fogBattle().map((event) => {
-  const {
-    aiDraws: _ai,
-    diceDraws: _dice,
-    localBatchSize: _batch,
-    ...payload
-  } = event.payload as unknown as Record<string, unknown>;
-  if (event.type === GameEventType.GameCreated)
-    payload.config = { ...(payload.config as object), fogOfWar: true };
-  return {
-    ...event,
-    gameId: MATCH,
-    payload: payload as unknown as IGameEvent['payload'],
-  };
-});
+const RECORD = hostedFogBattle(MATCH);
 const END = RECORD.findIndex(({ type }) => type === GameEventType.GameEnded);
 /** The host starts from the opening; the rest arrives while it runs. */
 const OPENING = 2;
@@ -104,6 +89,26 @@ function delivered({ sent }: IRecordedSocket): readonly IDelivered[] {
       event: event as IGameEvent,
     }));
   });
+}
+
+const counted = new WeakMap<
+  IRecordedSocket,
+  { read: number; events: number }
+>();
+
+/**
+ * How many events `delivered` would list for this socket, reading each message
+ * once: a device confirms after every event, and reading the whole wire again
+ * each time took a fifth of this file.
+ */
+function heldBy(from: IRecordedSocket): number {
+  const tally = counted.get(from) ?? { read: 0, events: 0 };
+  counted.set(from, tally);
+  for (; tally.read < from.sent.length; tally.read += 1)
+    tally.events += delivered({
+      sent: [from.sent[tally.read]!],
+    } as unknown as IRecordedSocket).length;
+  return tally.events;
 }
 
 async function storeWith(
@@ -206,7 +211,7 @@ async function playedLive(until = RECORD.length) {
     mark();
     // A device confirms what it got, or the host stops sending.
     for (const id of MEMBERS)
-      await host.handleDeliveryAck(id, delivered(sockets[id]!).length - 1);
+      await host.handleDeliveryAck(id, heldBy(sockets[id]!) - 1);
   }
   return { store, host, sockets, marks };
 }
@@ -318,7 +323,7 @@ describe('a match with hidden information', () => {
         await host.handleDeliveryAck(id, held - 1);
         for (const event of RECORD.slice(falls + 40, END)) {
           await publish(host, store, event);
-          await host.handleDeliveryAck(id, delivered(slow).length - 1);
+          await host.handleDeliveryAck(id, heldBy(slow) - 1);
         }
         expect(delivered(slow)).toEqual(expected);
       }
@@ -595,11 +600,8 @@ describe('a host who runs the battle without a side', () => {
     for (const event of RECORD.slice(OPENING, END)) {
       session.appendEvent(event);
       await publish(host, store, event);
-      for (const [id, { sent }] of Object.entries(sockets))
-        await host.handleDeliveryAck(
-          id,
-          delivered({ sent } as never).length - 1,
-        );
+      for (const [id, each] of Object.entries(sockets))
+        await host.handleDeliveryAck(id, heldBy(each) - 1);
     }
     const ids = (from: IRecordedSocket) =>
       new Set(delivered(from).map(({ event }) => event.id));

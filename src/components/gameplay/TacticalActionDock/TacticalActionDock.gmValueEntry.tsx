@@ -27,6 +27,7 @@ import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIn
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
 import { AttackEntry } from './TacticalActionDock.gmAttackEntry';
+import { EquipmentEntry } from './TacticalActionDock.gmEquipmentEntry';
 import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 
 type OnChange = (correction: GmCombatInterventionCorrection) => void;
@@ -40,8 +41,6 @@ interface GmValueEntryProps {
     >;
   };
   readonly session: IGameSession;
-  /** Each order carries one value, as in a hosted battle. */
-  readonly oneAtATime?: boolean;
   readonly onChange: OnChange;
 }
 
@@ -70,17 +69,13 @@ function sideOptions(session: IGameSession) {
 
 /**
  * Heat, and the rounds of one of the bins a correction can reach. A field not
- * edited shows what is so. When only one value can go at a time, an edit
- * forgets the other.
+ * edited shows what is so.
  */
 function HeatAmmoEntry({
   session,
   unit,
-  oneAtATime,
   onChange,
-}: UnitEntryProps &
-  BattleEntryProps &
-  Pick<GmValueEntryProps, 'oneAtATime'>): React.ReactElement | null {
+}: UnitEntryProps & BattleEntryProps): React.ReactElement | null {
   const bins = correctableAmmoBins(session, unit.id);
   const [fields, setFields] = useState<{
     readonly heat?: string;
@@ -93,9 +88,7 @@ function HeatAmmoEntry({
   const roundsLeft = (binId?: string) =>
     String(binOf(binId)?.remainingRounds ?? '');
   const edit = (change: typeof fields): void => {
-    const next = oneAtATime
-      ? { binId: fields.binId, ...change }
-      : { ...fields, ...change };
+    const next = { ...fields, ...change };
     setFields(next);
     const { heat, rounds } = next;
     const held = binOf(next.binId);
@@ -371,7 +364,6 @@ function ObjectiveEntry({
 function entryFor({
   request: { commandId, ctx },
   session,
-  oneAtATime,
   onChange,
 }: GmValueEntryProps): React.ReactElement | null {
   if (closedToGmCorrections(session)) return null;
@@ -381,6 +373,8 @@ function entryFor({
     return <InitiativeEntry session={session} onChange={onChange} />;
   if (commandId === 'gm.correct-attack')
     return <AttackEntry session={session} onChange={onChange} />;
+  if (commandId === 'gm.restore-equipment')
+    return <EquipmentEntry session={session} onChange={onChange} />;
   if (commandId === 'gm.set-objective')
     return Object.keys(session.currentState.objectives ?? {}).length > 0 ? (
       <ObjectiveEntry session={session} onChange={onChange} />
@@ -389,12 +383,7 @@ function entryFor({
   switch (commandId) {
     case 'gm.set-heat-ammo':
       return (
-        <HeatAmmoEntry
-          session={session}
-          unit={unit}
-          oneAtATime={oneAtATime}
-          onChange={onChange}
-        />
+        <HeatAmmoEntry session={session} unit={unit} onChange={onChange} />
       );
     case 'gm.set-position-facing':
       return <PositionEntry unit={unit} onChange={onChange} />;

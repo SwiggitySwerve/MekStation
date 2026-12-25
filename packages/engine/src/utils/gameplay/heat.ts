@@ -31,7 +31,7 @@ import {
 import { isLegLocation } from './hitLocation';
 import { radicalHeatSinkDamageHeat } from './radicalHeatSinks';
 import { terrainFeaturesFromString } from './terrainEncoding';
-import { parseWaterDepth } from './waterDepth';
+import { isHeldAboveWater, parseWaterDepth } from './waterDepth';
 
 /** Capacity before terrain or environmental modifiers. */
 export function workingHeatSinkCapacity(
@@ -191,13 +191,14 @@ export function getTerrainHeatEffect(
   legCapacity?: number,
 ): number {
   let heatEffect = 0;
+  const held = isHeldAboveWater(terrainFeatures);
 
   for (const feature of terrainFeatures) {
     const props = TERRAIN_PROPERTIES[feature.type];
 
     // Special handling for water - use level as depth
     if (feature.type === TerrainType.Water) {
-      if (capacity !== undefined)
+      if (capacity !== undefined && !held)
         heatEffect -= getWaterCoolingBonus(
           feature.level,
           capacity,

@@ -627,6 +627,22 @@ describe('Protocol envelope schemas', () => {
       expect(() =>
         assertKnownCampaignSyncFrameKind('CampaignTimeTravel'),
       ).toThrow(/Unknown campaign-sync frame kind/);
+      // A heartbeat runs on the campaign channel but is no campaign frame.
+      expect(() => assertKnownCampaignSyncFrameKind('Heartbeat')).toThrow(
+        /Unknown campaign-sync frame kind/,
+      );
+    });
+
+    it('keeps a battle message off the campaign channel', () => {
+      const parsed = ClientMessageSchema.parse({
+        kind: 'SessionJoin',
+        matchId: 'match-campaign',
+        ts: nowIso(),
+        playerId: 'pid_guest',
+        token: 'opaque',
+      });
+
+      expect(isCampaignClientMessage(parsed)).toBe(false);
     });
   });
 

@@ -191,14 +191,19 @@ function fireAt(
       if (
         drawsInfernos(
           shooter,
-          drawHexShotAmmo(unit.id, shooter, weaponId, weaponName),
+          drawHexShotAmmo(unit.id, shooter, weaponId, weaponName, shot),
         )
       )
         return [];
       const blow = {
         hex,
         attackerId: unit.id,
-        damage: damageToBuilding(shooter, weapon, preview.range, allShotsHit),
+        damage: damageToBuilding(
+          shooter,
+          { ...weapon, damage: shot.damage },
+          preview.range,
+          allShotsHit,
+        ),
         weaponId,
         weaponName,
         board,

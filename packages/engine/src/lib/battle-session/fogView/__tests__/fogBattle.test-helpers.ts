@@ -5,7 +5,7 @@ import type { FogAudience, IFogView } from '@/types/gameplay/FogView';
 
 import { GameEngine } from '@/engine/GameEngine';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { GameSide, LockState } from '@/types/gameplay';
+import { GameEventType, GameSide, LockState } from '@/types/gameplay';
 import {
   Facing,
   MovementType,
@@ -120,6 +120,25 @@ export function fogBattle(): readonly IGameEvent[] {
     sequencedTurns: true,
   }).runToCompletion(mine, theirs, [...mine, ...theirs].map(rosterUnit)).events;
   return recorded;
+}
+
+/** The recording as a match with hidden information would hold it. */
+export function hostedFogBattle(gameId: string): readonly IGameEvent[] {
+  return fogBattle().map((event) => {
+    const {
+      aiDraws: _ai,
+      diceDraws: _dice,
+      localBatchSize: _batch,
+      ...payload
+    } = event.payload as unknown as Record<string, unknown>;
+    if (event.type === GameEventType.GameCreated)
+      payload.config = { ...(payload.config as object), fogOfWar: true };
+    return {
+      ...event,
+      gameId,
+      payload: payload as unknown as IGameEvent['payload'],
+    };
+  });
 }
 
 export const AUDIENCES: readonly FogAudience[] = [

@@ -106,6 +106,8 @@ export interface CustomizerRouteParams {
   tabId: CustomizerRouteTabId;
   /** Whether the URL explicitly supplied a valid tab segment */
   hasExplicitTab: boolean;
+  /** The tab segment as the URL has it, known or not; null without one */
+  tabSegment: string | null;
   /** Whether the route is valid */
   isValid: boolean;
   /** Whether we're on the index page (no unit specified) */
@@ -130,6 +132,8 @@ export interface CustomizerRouterActions {
   navigateToIndex: () => void;
   /** Update URL without navigation (for syncing state) */
   syncUrl: (unitId: string, tabId: CustomizerRouteTabId) => void;
+  /** Correct the tab in the URL without a step for the Back button */
+  replaceTab: (unitId: string, tabId: CustomizerRouteTabId) => void;
 }
 
 /**
@@ -272,6 +276,7 @@ export function useCustomizerRouter(): CustomizerRouterResult {
         unitId: null,
         tabId: DEFAULT_TAB,
         hasExplicitTab: false,
+        tabSegment: null,
         isValid: true,
         isIndex: true,
         isReady,
@@ -292,6 +297,7 @@ export function useCustomizerRouter(): CustomizerRouterResult {
         unitId: null,
         tabId: DEFAULT_TAB,
         hasExplicitTab,
+        tabSegment: rawTabId ?? null,
         isValid: false,
         isIndex: false,
         isReady,
@@ -302,6 +308,7 @@ export function useCustomizerRouter(): CustomizerRouterResult {
       unitId,
       tabId,
       hasExplicitTab,
+      tabSegment: rawTabId ?? null,
       isValid: true,
       isIndex: false,
       isReady,
@@ -355,11 +362,23 @@ export function useCustomizerRouter(): CustomizerRouterResult {
     [router, params.unitId, params.tabId],
   );
 
+  const replaceTab = useCallback(
+    (unitId: string, tabId: CustomizerRouteTabId) => {
+      router.replace(
+        buildCustomizerUrl(unitId, tabId, router.query),
+        undefined,
+        { shallow: true },
+      );
+    },
+    [router],
+  );
+
   return {
     ...params,
     navigateToUnit,
     navigateToIndex,
     syncUrl,
+    replaceTab,
   };
 }
 

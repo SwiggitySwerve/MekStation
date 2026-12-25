@@ -368,6 +368,47 @@ describe('units in air too thin to breathe', () => {
   });
 });
 
+describe('units in air that harms whoever breathes it', () => {
+  // PlanetaryConditions.java:664-693 and ConvInfantry.java:1204.
+  it.each<[string, 'tainted' | 'toxic' | undefined]>([
+    [ATLAS, undefined],
+    [
+      'battlemechs/1-age-of-war/advanced/Jabberwocky JAW-65A EngineerMech',
+      undefined,
+    ],
+    ['vehicles/Manticore Heavy Tank', 'toxic'],
+    ['vehicles/Rommel Tank (Sealed)', undefined],
+    ['vehicles/Plainsman Medium Hovertank (Sealed)', undefined],
+    ['infantry/foot-platoon-affs-laser-marine-3067+', 'tainted'],
+    ['infantry/foot-platoon-affs-laser-xct-3067+', 'tainted'],
+    ['infantry/foot-platoon-laser-xct', undefined],
+  ])('%s dies from %s air on', (file, from) => {
+    expect(adapted(file, GameSide.Player, 'u').taintDoom?.from).toBe(from);
+  });
+
+  it.each([
+    [
+      ATLAS,
+      'vehicles/Manticore Heavy Tank',
+      /target cannot fight in toxic air/,
+    ],
+    ['vehicles/Manticore Heavy Tank', ATLAS, /cannot fight in toxic air/],
+  ])('refuses the tank on either side: %s against %s', (own, enemy, why) => {
+    const start = (taint: 'tainted' | 'toxic') => () =>
+      catalogBattle(own, 3, enemy, [], {
+        conditions: createEnvironmentalConditions({ taint }),
+      });
+    expect(start('toxic')).toThrow(why);
+    expect(start('tainted')).not.toThrow();
+  });
+
+  it('is named with the other conditions', () => {
+    expect(
+      describeBattleConditions({ atmosphere: 'thin', taint: 'toxic' }),
+    ).toBe('Daylight, Clear, Thin Air, Toxic Air');
+  });
+});
+
 describe('high pressure and the conditions a battle is set up with', () => {
   it('gives a hovercraft 1 more MP', () => {
     const walk = (atmosphere: Air) => {

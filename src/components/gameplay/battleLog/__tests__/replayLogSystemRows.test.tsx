@@ -113,6 +113,21 @@ it.each<[GameEventType, unknown, string]>([
     { operation: 'set', reason: 'detection', hex, minefield: FOUND_FIELD },
     '<mine> found 4,-1',
   ],
+  [
+    T.MinefieldChanged,
+    { operation: 'remove', reason: 'clearing', hex, minefield: FOUND_FIELD },
+    '<mine> cleared 4,-1',
+  ],
+  [
+    T.MinefieldChanged,
+    {
+      operation: 'remove',
+      reason: 'clearing',
+      hex,
+      minefield: { ...FOUND_FIELD, hidden: true, revealed: false },
+    },
+    '<mine> changed',
+  ],
   // Any other change gives no hex: the field may be hidden.
   [T.MinefieldChanged, { operation: 'add', hex }, '<mine> changed'],
   [
@@ -149,6 +164,18 @@ it.each<[GameEventType, unknown, string]>([
     T.HexAttackResolved,
     { ...hexShot, hit: true, damage: 12 },
     '<swords> Atlas LRM 15 → Woods 4,-1 <roll>9<to-hit>7+ <impact> 12',
+  ],
+  [
+    T.HexAttackResolved,
+    {
+      ...hexShot,
+      hit: true,
+      damage: 5,
+      targetKind: 'building',
+      ignitionRoll: 10,
+      ignitionNumber: 9,
+    },
+    '<swords> Atlas LRM 15 → Building 4,-1 <roll>9<to-hit>7+ <impact> 5, Lit',
   ],
   [
     T.HexAttackResolved,

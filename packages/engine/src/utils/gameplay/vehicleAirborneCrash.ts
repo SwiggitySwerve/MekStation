@@ -138,7 +138,7 @@ export function drivingTarget(struck: IStruckVehicle): number {
     unit.pilotingWeather,
     unit.abilities ?? [],
     unit.designatedEnvironment,
-    vehicle.motionType,
+    { motionType: vehicle.motionType, aloft: (vehicle.altitude ?? 0) > 0 },
   );
   return weather.reduce(
     (target, { value }) => target + value,

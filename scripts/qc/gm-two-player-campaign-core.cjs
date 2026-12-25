@@ -148,7 +148,7 @@ function buildRunPlan({ group, runId, repoRoot }) {
     // E2E-35/65: a lost player or GM. Not respawning: the rows close or
     // silence their own sockets, never the server.
     'liveness-pack': ['e2e/gm-two-player-liveness.pack.spec.ts'],
-    // E2E-38/54: ten co-op missions of one campaign. IN
+    // E2E-38/52/54: ten co-op missions of one campaign. IN
     // RESPAWNING_GROUPS: the row kills the server three times.
     campaign: ['e2e/gm-two-player-campaign.pack.spec.ts'],
   };

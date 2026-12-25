@@ -55,6 +55,7 @@ import {
   clearableWeaponJams,
   mayOrderWeaponJamCleared,
 } from '@/utils/gameplay/vehicleWeaponJam';
+import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
 
 import {
@@ -101,7 +102,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     session.units,
   );
   const context = { ...maps, side, getSession: () => session, grid, botPlayer };
-  const gunnery = maps.gunneryByUnit.get(unitId);
+  const gunnery = unit.gunnery ?? maps.gunneryByUnit.get(unitId);
   if (gunnery === undefined) throw new Error('Missing campaign pilot');
   // A crippled unit is told to withdraw first; its turn goes on after that.
   const [order] = withRetreats(session, botPlayer, [unitId]).events.slice(
@@ -175,7 +176,11 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
   if (holdsFireToLeave({ ...session, ...maps, grid }, unitId))
     return clearedJam(session, unitId) ?? pass;
   if (phase === GamePhase.WeaponAttack) {
-    const bombing = chooseAIBombing(session, unitId, grid);
+    const bombing = chooseAIBombing(
+      session,
+      unitId,
+      viewerKnownSessionUnits(session, grid, unit.side),
+    );
     if (bombing)
       return {
         kind: 'Bomb',

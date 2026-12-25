@@ -2,7 +2,7 @@
  * /api/campaigns/[id] item endpoint
  *
  * GET    — returns the stored `SerializedCampaign`, `404` if absent.
- * PUT    — persists a `SerializedCampaign` with the optimistic-concurrency
+ * PUT    — persists a `SerializedCampaign`, sent plain or gzipped, with the optimistic-concurrency
  *          stale-write guard; `409 Conflict` (with the current record)
  *          on a `baseVersion` mismatch, otherwise `200` with the stored
  *          record at its incremented `version`. A journal-native save or
@@ -33,7 +33,10 @@
  *          second refit for a unit with `REFIT_ALREADY_OPEN`
  *          (`savedRefitRefusal`), and one whose money
  *          does not follow from the stored record with `MONEY_MISMATCH`
- *          (`savedMoneyRefusal`). Training paid for in the save takes the
+ *          (`savedMoneyRefusal`). A host save that moves the date is the
+ *          day advance (`liveDayAdvance`): it is refused `403` with code
+ *          `CAMPAIGN_NOT_CONVERGED` while a guest is behind and
+ *          `SYSTEM_CLOSED` for a jump into a closed system. Training paid for in the save takes the
  *          pilot's experience in the same transaction. Every refusal writes
  *          nothing and tells the live host nothing.
  * DELETE — removes the server record; `204`. Idempotent. While a live
@@ -48,7 +51,7 @@
  *  - "Clean write increments the version", "Stale write is rejected"
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest, NextApiResponse, PageConfig } from 'next';
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
@@ -61,6 +64,10 @@ import { removesUnitInBattle } from '@/api-routes/campaignUnitsInBattle';
 import { recordFor } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
+import {
+  announceDayWithoutLog,
+  liveDayAdvanceRefusal,
+} from '@/api-routes/liveDayAdvance';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -75,6 +82,7 @@ import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHost
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { saveOrdinaryCampaign } from '@/lib/campaign/authority/newCampaignRules';
 import { resolveCampaignAuthorityFromStores } from '@/lib/campaign/authority/resolveCampaignAuthorityFromStores';
+import { shareCountedBattles } from '@/lib/campaign/battle/countedBattles';
 import { savedMoneyRefusal } from '@/lib/campaign/finances/savedMoneyRefusal';
 import { savedRefitRefusal } from '@/lib/campaign/refit/refitPipeline';
 import { SOLO_CAMPAIGN_CODE } from '@/lib/campaign/soloRoutes';
@@ -83,6 +91,7 @@ import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryEx
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { announceForceDetails } from '@/lib/multiplayer/server/campaignNotices';
+import { acceptPackedBody } from '@/lib/server/requestBody';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   deleteCampaign,
@@ -192,6 +201,7 @@ type TradeRefusal = {
   | { code: typeof PART_NOT_ALLOWED; reason: 'part-not-allowed' }
   | { code: typeof REFIT_ALREADY_OPEN; reason: 'refit-already-open' }
   | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
+  | { code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED'; reason: string }
 );
 
 /** The typed body of a `401`/`403` live-write refusal. */
@@ -302,14 +312,16 @@ function sendAuthorityRefusal(
 /**
  * A campaign carries the event log of each battle that awaits review or was
  * applied in the last 31 days, so it soon passes Next's 1 MB default and
- * every save was refused 413. Same ceiling as the battle routes.
+ * every save was refused 413. Same ceiling as the battle routes. The browser
+ * sends its saves packed, so the handler reads the body, not Next.
  */
-export const config = {
-  api: { bodyParser: { sizeLimit: '16mb' } },
-};
+const BODY_LIMIT = '16mb';
+export const config: PageConfig = { api: { bodyParser: false } };
+
+export default acceptPackedBody(BODY_LIMIT, handler);
 
 /** GET reads, PUT saves and DELETE removes one campaign record (see the header). */
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse<
     | SerializedCampaign
@@ -406,7 +418,7 @@ export default async function handler(
       );
       if (authority.kind === 'blocked') {
         res.status(409).json({
-          error: 'campaign authority is blocked',
+          error: `${authority.detail ?? "This campaign's history cannot be read."} New changes cannot be saved. You can still open the campaign, and Export Data keeps it.`,
           kind: 'blocked',
           reason: authority.reason,
         });
@@ -512,6 +524,19 @@ export default async function handler(
         return;
       }
 
+      const dayRefusal =
+        live &&
+        base &&
+        (await liveDayAdvanceRefusal(live, base, body.envelope.body));
+      if (dayRefusal) {
+        res.status(403).json({
+          error: 'The host cannot move the date yet.',
+          kind: 'refused',
+          ...dayRefusal,
+        });
+        return;
+      }
+
       const sessionChanged = new Error('live-session-changed');
       try {
         // Journal-native: checkpoint; a create under journal authority:
@@ -565,6 +590,13 @@ export default async function handler(
                 },
               );
         };
+        // Without a shared log the save cannot carry what a battle brings.
+        if (purpose === null && base)
+          await shareCountedBattles(
+            getCampaignHostRegistry(),
+            base,
+            body.envelope,
+          );
         // The live host's own save runs under its lock and is adopted.
         const result =
           live === null
@@ -630,6 +662,8 @@ export default async function handler(
           sendAuthorityRefusal(res, result);
           return;
         }
+        if (live !== null && base && purpose === null)
+          await announceDayWithoutLog(live, base, body.envelope.body);
         if (live !== null && stored.kind === 'ok')
           announceForceDetails(live, stored.record.body, result.record.body);
         res.status(200).json(result.record);

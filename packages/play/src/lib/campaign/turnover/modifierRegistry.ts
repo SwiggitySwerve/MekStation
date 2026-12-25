@@ -50,6 +50,10 @@ interface TurnoverModifierDefinition {
   ) => number;
 }
 
+/** MekHQ's one switch for all of `getFactionModifiers` (`:589`). */
+const factionReasonsCount = ({ options }: ICampaign) =>
+  options.useFactionModifiers !== false;
+
 export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
   [
     {
@@ -126,35 +130,41 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
     {
       id: 'factionCampaign',
       displayName: 'Pirate Band',
+      appliesTo: factionReasonsCount,
       evaluate: (_entry, _pilot, campaign) => getPirateModifier(campaign),
     },
     {
       id: 'factionLoyalty',
       displayName: 'Faction Loyalty',
+      appliesTo: factionReasonsCount,
       evaluate: (entry, _pilot, campaign) =>
         getFactionLoyaltyModifier(entry, campaign),
     },
     {
       id: 'pirateOrigin',
       displayName: 'Pirate Origin',
+      appliesTo: factionReasonsCount,
       evaluate: (entry, _pilot, campaign) =>
         getPirateOriginModifier(entry, campaign),
     },
     {
       id: 'mercenaryOrigin',
       displayName: 'Mercenary Origin',
+      appliesTo: factionReasonsCount,
       evaluate: (entry, _pilot, campaign) =>
         getMercenaryOriginModifier(entry, campaign),
     },
     {
       id: 'clanOrigin',
       displayName: 'Clan Origin',
+      appliesTo: factionReasonsCount,
       evaluate: (entry, _pilot, campaign) =>
         getClanOriginModifier(entry, campaign),
     },
     {
       id: 'factionEnemy',
       displayName: 'At War With Their Faction',
+      appliesTo: factionReasonsCount,
       evaluate: (entry, _pilot, campaign) =>
         getEnemyOriginModifier(entry, campaign),
     },

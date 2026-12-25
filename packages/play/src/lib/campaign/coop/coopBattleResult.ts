@@ -29,16 +29,28 @@ import {
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
-/** A hosted battle names its units by their roster ids. */
+/**
+ * A hosted battle names its units by their roster ids. `crews` is the match's
+ * record of who was aboard each vehicle at launch; an outcome that already
+ * names its units keeps them.
+ */
 export function withRosterUnits(
   outcome: IAppliedCombatOutcome,
+  crews: Readonly<Record<string, readonly string[]>> = {},
 ): IAppliedCombatOutcome {
+  if (outcome.unitManifest) return outcome;
   return {
     ...outcome,
     unitManifest: Object.fromEntries(
       outcome.unitDeltas
         .filter((delta) => delta.side === GameSide.Player)
-        .map(({ unitId }) => [unitId, { rosterUnitId: unitId }]),
+        .map(({ unitId }) => {
+          const crewIds = crews[unitId];
+          return [
+            unitId,
+            { rosterUnitId: unitId, ...(crewIds && { crewIds }) },
+          ];
+        }),
     ),
   };
 }

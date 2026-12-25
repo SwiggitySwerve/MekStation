@@ -9,6 +9,7 @@ import type { IPrisoner } from '@/types/campaign/Prisoner';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
+import { statusForWounds } from '@/lib/campaign/personnel/statusRules';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { PilotExperienceLevel } from '@/types/pilot';
@@ -24,7 +25,6 @@ import {
 } from '../medical/healing';
 import { createKeyedRandom } from '../utils/campaignRng';
 import { prisonerHealing, prisonerWounds } from './capacity';
-import { statusForWounds } from './captives';
 import { isBondsman } from './fate';
 import { prisonerExperience, prisonerSkills } from './ransom';
 

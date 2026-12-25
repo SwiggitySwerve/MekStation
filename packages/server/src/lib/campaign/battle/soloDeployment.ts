@@ -23,6 +23,7 @@ import {
 } from '@/lib/campaign/battle/soloUnitReadiness';
 import { prepareFastForwardDesigns } from '@/lib/campaign/fastForward/fastForwardDesigns';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { battleToughness } from '@/lib/campaign/personnel/toughness';
 import {
   fightingCrew,
   withCrewSkills,
@@ -300,6 +301,7 @@ export function readSoloDeployment(
         // The Solo clock cools machines, so heat left on the record is real.
         return {
           ...tired(unit, instance),
+          ...battleToughness(source.record.body, instance.pilot.pilotId),
           campaignCondition: battleCondition(design, {
             name: unit.name,
             state,
