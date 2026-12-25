@@ -82,6 +82,9 @@ function BombDialog({
       bombsOf(carried, type),
     ),
   );
+  const chosen = aboard.filter((type) =>
+    drops.some((drop) => bombsOf(drop, type) > 0),
+  );
   const nextHex = targets.find(
     ({ hex }) =>
       drops.some((drop) => hexDistance(drop.hex, hex) === 1) &&
@@ -219,8 +222,8 @@ function BombDialog({
           <Notice>{plan.reason}.</Notice>
         )}
         <p className="text-text-theme-secondary text-xs">
-          {aboard.map((type) => BOMB_EFFECTS[type]).join(' ')} Friends are
-          harmed too. The aircraft fires at nothing else this turn.
+          {chosen.map((type) => `${BOMB_EFFECTS[type]} `)}Friends are harmed
+          too. The aircraft fires at nothing else this turn.
         </p>
       </div>
     </Dialog>

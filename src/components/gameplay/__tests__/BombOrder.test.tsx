@@ -104,6 +104,17 @@ it('offers each type aboard and says what it does', () => {
   ).toEqual(['Laser-Guided Bomb', 'Laser-Guided Bomb']);
 });
 
+it('says only what the chosen bombs do', () => {
+  show(4, { he: 1, cluster: 0, thunder: 1 });
+  open();
+  expect(screen.getByText(/HE bomb deals 10/)).toBeInTheDocument();
+  expect(screen.queryByText(/lays mines/)).not.toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Increase Thunder Bombs' }),
+  );
+  expect(screen.getByText(/lays mines of strength 20/)).toBeInTheDocument();
+});
+
 it('is not offered without bombs', () => {
   show(4);
   expect(screen.queryByText('Drop Bombs')).not.toBeInTheDocument();
