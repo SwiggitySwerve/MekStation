@@ -293,7 +293,7 @@ export async function handleRoomCodeGuestJoin(
  * Replaces the SQLite source journal with the host-log adapter so
  * projection sees live co-op commits while the flag-off host still
  * writes ICampaignEventStore. Each adapter read asks the host log for
- * the events from the sequence the page starts at, not the whole log.
+ * the page's events only, not the whole log.
  */
 function projectDepsOverHostLog(
   base: IProjectCampaignStreamDeps,
@@ -303,8 +303,8 @@ function projectDepsOverHostLog(
     ...base,
     journal: createHostCampaignEventJournal(
       entry.campaignId,
-      function (fromSequence) {
-        return entry.host.getEventLog().getCampaignEvents(fromSequence);
+      function (fromSequence, limit) {
+        return entry.host.getEventLog().getCampaignEvents(fromSequence, limit);
       },
     ),
   };
