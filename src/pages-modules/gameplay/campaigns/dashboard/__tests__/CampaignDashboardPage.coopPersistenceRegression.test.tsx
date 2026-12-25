@@ -108,7 +108,11 @@ function installCampaignServer(
       forceConflict = true;
     },
     bumpExternalVersion: () => {
-      serverRecord = { ...serverRecord, version: serverRecord.version + 1 };
+      serverRecord = {
+        ...serverRecord,
+        version: serverRecord.version + 1,
+        body: { ...serverRecord.body, name: 'Renamed Elsewhere' },
+      };
     },
     getRecord: () => serverRecord,
   };
@@ -215,12 +219,14 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
 
     await userEvent.click(screen.getByTestId('advance-day-btn'));
 
+    // The first refusal shows a conflict too; the second one is the end.
     await waitFor(() => {
+      expect(server.putBodies).toHaveLength(2);
       expect(useCampaignPersistenceStore.getState().saveState).toBe('conflict');
     });
 
     expect(screen.getByTestId('page-title')).toHaveTextContent(
-      'Co-op Dashboard Conflict',
+      'Renamed Elsewhere',
     );
     expect(screen.queryByText(/Day Report/i)).not.toBeInTheDocument();
     expect(useCampaignStore().getState().campaign).toBeDefined();
@@ -235,11 +241,19 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     expect(server.getRecord().body.currentDate).toBe(
       '3025-07-09T00:00:00.000Z',
     );
-    // ONE attempt. This asserted [1, 2] - the second entry being the same
-    // stale envelope re-sent at the version the server had just reported,
-    // which the server would have ACCEPTED, overwriting the external
-    // change `bumpExternalVersion` had just made. Umbrella 8.3 removed it.
-    expect(server.putBodies.map((body) => body.baseVersion)).toEqual([1]);
+    // The refused day is computed once more on the record the server holds
+    // (coopDayAdvance.ts), so the second save carries the change made
+    // elsewhere. Sending the stale campaign again at the new version would
+    // overwrite it.
+    expect(
+      server.putBodies.map(({ baseVersion, envelope }) => [
+        baseVersion,
+        envelope.body.name,
+      ]),
+    ).toEqual([
+      [1, 'Co-op Dashboard Conflict'],
+      [2, 'Renamed Elsewhere'],
+    ]);
     expect(
       delivered.some((event) => event.type === 'CampaignDayAdvanced'),
     ).toBe(false);

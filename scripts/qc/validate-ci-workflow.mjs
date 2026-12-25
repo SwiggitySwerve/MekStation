@@ -86,10 +86,8 @@ function validatePackageScript(contract, scripts, errors) {
   return { scriptId: contract.id, tokenCount: contract.tokens.length };
 }
 
-function main() {
-  const args = parseArgs(process.argv.slice(2));
-  const workflow = readText(workflowPath);
-  const packageJson = readJson(packageJsonPath);
+/** Checks a workflow text and a parsed package.json against the contracts. */
+export function checkCiWorkflow(workflow, packageJson) {
   const errors = [];
   const workflowJobs = parseWorkflowJobs(workflow, errors);
   validateStaticChecks(
@@ -140,7 +138,7 @@ function main() {
     validatePackageScript(contract, packageJson.scripts ?? {}, errors),
   );
 
-  const manifest = {
+  return {
     status: errors.length === 0 ? 'pass' : 'fail',
     workflowPath: path.relative(repoRoot, workflowPath),
     workflowContracts,
@@ -153,12 +151,27 @@ function main() {
     packageScripts,
     errors,
   };
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2));
+  const manifest = checkCiWorkflow(
+    readText(workflowPath),
+    readJson(packageJsonPath),
+  );
+  const {
+    aggregatorNeeds,
+    errors,
+    packageScripts,
+    workflowContracts,
+    workflowJobContracts,
+  } = manifest;
 
   if (args.json) {
     console.log(JSON.stringify(manifest, null, 2));
   } else {
     console.log(
-      `[qc:ci-workflow] workflowContracts=${workflowContracts.length}/${requiredWorkflowTokens.length} workflowJobContracts=${workflowJobContracts.length}/${requiredWorkflowJobContracts.length} aggregatorNeeds=${aggregatorNeeds.length}/${requiredAggregatorNeeds.length} protectedContexts=${requiredProtectedContexts.length} packageScripts=${packageScripts.length}/${requiredPackageScripts.length} errors=${errors.length}`,
+      `[qc:ci-workflow] workflowContracts=${workflowContracts.length}/${requiredWorkflowTokens.length} workflowJobContracts=${workflowJobContracts.length}/${requiredWorkflowJobContracts.length} aggregatorNeeds=${aggregatorNeeds.actual.length}/${requiredAggregatorNeeds.length} protectedContexts=${requiredProtectedContexts.length} packageScripts=${packageScripts.length}/${requiredPackageScripts.length} errors=${errors.length}`,
     );
     for (const entry of errors) {
       console.log(`ERROR ${entry.code}: ${entry.message}`);
@@ -168,4 +181,4 @@ function main() {
   process.exit(errors.length === 0 ? 0 : 1);
 }
 
-main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

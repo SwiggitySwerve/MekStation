@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import facts from './export-name-facts.json' with { type: 'json' };
-import { exportedItems } from './export-names.mjs';
+import { exportedItems, unknownItems } from './export-names.mjs';
 
 const { goalPins } = JSON.parse(
   readFileSync(
@@ -12,36 +12,6 @@ const { goalPins } = JSON.parse(
   ),
 );
 const SIDE = { INNER_SPHERE: 'IS', CLAN: 'CLAN' };
-
-/** MegaMek has no such item, or no single one: our own general records. */
-const UNKNOWN_TO_MEGAMEK = [
-  'ammunition atm-er-ammo',
-  'ammunition atm-he-ammo',
-  'ammunition atm-standard-ammo',
-  'ammunition bomb-he',
-  'ammunition lrm-ammo',
-  'ammunition lrm-fragmentation-ammo',
-  'ammunition lrm-swarm-ammo',
-  'ammunition lrm-thunder-ammo',
-  'ammunition mrm-ammo',
-  'ammunition srm-ammo',
-  'ammunition srm-fragmentation-ammo',
-  'ammunition srm-inferno-ammo',
-  'ammunition srm-tandem-charge-ammo',
-  'ammunition streak-srm-ammo',
-  'equipment badropchutereuse',
-  'equipment claws',
-  'equipment improved-jump-jet-heavy',
-  'equipment improved-jump-jet-light',
-  'equipment improved-jump-jet-medium',
-  'equipment improved-medium-laser',
-  'equipment improved-small-laser',
-  'equipment jump-jet-heavy',
-  'equipment jump-jet-light',
-  'equipment jump-jet-medium',
-  'equipment vintage-bomb-suit',
-  'equipment vintage-bulletproof-vest',
-];
 
 /** Read as the right item, of which our record says something else. */
 const KNOWN_DIFFERENCES = [
@@ -62,9 +32,12 @@ test('the facts were recorded for the pinned MegaMek and for every name', () => 
   assert.deepEqual(missing.map(keyOf), [], 'record them: export-names.mjs');
 });
 
-test('MegaMek knows every exported name but those of our general records', () => {
+test('the table names each record MegaMek has no item for, and no other', () => {
   const unknown = exportedItems.filter(({ name }) => !facts.names[name]);
-  assert.deepEqual(unknown.map(keyOf).sort(), UNKNOWN_TO_MEGAMEK);
+  assert.deepEqual(
+    Object.fromEntries(unknown.map(({ item }) => [item.id, item.name])),
+    unknownItems,
+  );
 });
 
 test('a name means the same item on every unit; a bin of both sides follows the unit', () => {

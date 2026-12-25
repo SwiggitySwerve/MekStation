@@ -33,7 +33,6 @@ import {
   createExitingWaterPSR,
   createSkiddingPSR,
   createSwampBogDownPSR,
-  createBuildingCollapsePSR,
 
   // system family
   createRunningDamagedHipPSR,
@@ -169,11 +168,6 @@ describe('PSR factory reasonCode population (PR E)', () => {
         'createSwampBogDownPSR',
         createSwampBogDownPSR(ENTITY),
         PSRTrigger.SwampBogDown,
-      ],
-      [
-        'createBuildingCollapsePSR',
-        createBuildingCollapsePSR(ENTITY),
-        PSRTrigger.BuildingCollapse,
       ],
     ])('%s populates reasonCode', (_name, psr, expected) => {
       expect(psr.reasonCode).toBe(expected);

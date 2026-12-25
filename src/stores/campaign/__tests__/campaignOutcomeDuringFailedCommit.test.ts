@@ -117,6 +117,9 @@ describe('outcomes across failed campaign commits', () => {
     store.getState().setCachedCampaignKey({ instanceId: HOST, revision: 3 });
     bind();
     await persistence().loadCampaign(campaign.id);
+    // A co-op day knows its own save by the time it was made, so the clock
+    // must not still show the time of the record above.
+    jest.setSystemTime(Date.now() + 1000);
   }
 
   function pendingIds(): string[] {

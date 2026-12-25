@@ -270,6 +270,9 @@ describe('the guided battle timeline', () => {
     expect(swords?.previousElementSibling).toHaveTextContent('Gravel');
     expect(swords?.nextElementSibling).toHaveTextContent('Wicker');
     expect(attack).toHaveTextContent('Charge');
+    expect(
+      attack.querySelector('[data-log-line] [data-icon-name="charge"]'),
+    ).toBeInTheDocument();
     expect(attack).not.toHaveTextContent('charges');
     expect(pass.querySelector('[data-step-kind="melee"]')).toBeNull();
     expect(attack).toHaveAccessibleName(

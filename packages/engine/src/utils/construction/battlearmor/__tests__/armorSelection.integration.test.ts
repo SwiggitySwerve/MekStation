@@ -398,11 +398,11 @@ describe('Battle Armor shared armor selection & stale sourceArmorTech rules', ()
       expect(mass.source.armorType).toBe(35);
     });
 
-    it('preserves raw numeric codes in BLK export while normalizing legacy draft 0 to 28 in mass projection and rejecting unknown codes in definition projection', () => {
+    it('names the 0 of a draft as 28 in BLK export and mass projection, keeps other raw codes in BLK export and rejects unknown codes in definition projection', () => {
       const freshDraft = createDefaultBattleArmorState();
       const draftBlk = exportBattleArmorUnit(freshDraft);
       expect(draftBlk.success).toBe(true);
-      expect(draftBlk.content).toContain('<armor_type>\n0\n</armor_type>');
+      expect(draftBlk.content).toContain('<armor_type>\n28\n</armor_type>');
       expect(projectMassOrThrow(freshDraft).source.armorType).toBe(28);
       expect(
         (

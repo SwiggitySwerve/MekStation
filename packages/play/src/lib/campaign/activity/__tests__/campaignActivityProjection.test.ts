@@ -14,6 +14,7 @@
  */
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
+import type { BattleResult } from '@/types/gameplay/BattleResult';
 
 import { campaignScopeAdmits } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -203,22 +204,32 @@ describe('projectCampaignActivityForViewer', () => {
   });
 
   it('says when a battle it already told of was corrected', () => {
-    const result = (sequence: number, battleId: string) =>
+    const recorded = (
+      sequence: number,
+      battleId: string,
+      result?: BattleResult,
+    ) =>
       event(sequence, 'BattleResultRecorded', {
         battleId,
+        result,
         contractPay: 0,
         pilots: [],
       });
     expect(
       projectCampaignActivityForViewer(
         CAMPAIGN_ID,
-        [result(0, 'battle-1'), result(1, 'battle-2'), result(2, 'battle-1')],
+        [
+          recorded(0, 'battle-1', 'defeat'),
+          // From before the result was kept.
+          recorded(1, 'battle-2'),
+          recorded(2, 'battle-1', 'victory'),
+        ],
         playerViewer('player-1'),
       ).map(({ message }) => message),
     ).toEqual([
+      'Battle recorded: defeat, 0 pilots earned experience',
       'Battle recorded: 0 pilots earned experience',
-      'Battle recorded: 0 pilots earned experience',
-      'Battle corrected and recorded again: 0 pilots earned experience',
+      'Battle corrected and recorded again: victory, 0 pilots earned experience',
     ]);
   });
 

@@ -35,6 +35,7 @@ export function withJamClearingLimits(
     sprintMP: walkMP,
     jumpMP: 0,
     runBarred: CLEARING_JAM_MOVE_REASON,
+    evadeBarred: CLEARING_JAM_MOVE_REASON,
     ...(capability.unboostedRunMP !== undefined
       ? { unboostedRunMP: walkMP }
       : {}),

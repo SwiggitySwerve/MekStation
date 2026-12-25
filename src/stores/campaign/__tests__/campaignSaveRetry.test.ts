@@ -177,18 +177,20 @@ describe('retry of a failed campaign save', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('does not try again for a co-op guest', async () => {
+  it('sends nothing for a co-op guest', async () => {
     live.setState({
       campaign: {
         ...campaign,
         coopSession: createGuestCoopSession('match-1', 'ROOM42'),
       },
     });
-    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     persistence().markDirty();
-    await persistence().saveCampaign();
+    expect(await persistence().saveCampaign()).toMatchObject({
+      status: 'error',
+      errorMessage: 'Only the host can change this campaign.',
+    });
     await expectNoMoreAttempts();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('starts the waits over after a new edit', async () => {

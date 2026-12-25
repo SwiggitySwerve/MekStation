@@ -88,6 +88,8 @@ export interface IResolveAerospaceCriticalHitParams {
   readonly arc: AerospaceArc;
   readonly state: IAerospaceCombatState;
   readonly location: IAerospaceLocationRoll;
+  /** What the hit adds to the roll. */
+  readonly modifier?: number;
   /** Without it there is no gun to destroy and no quirk or implant. */
   readonly unit?: IStruckAircraft;
   readonly diceRoller?: D6Roller;
@@ -335,7 +337,7 @@ export function resolveAerospaceCriticalHit(
   const roller: D6Roller = params.diceRoller ?? defaultD6Roller;
   const roll = roll2d6(roller);
   const category: AerospaceCritCategory =
-    roll.total >= 8
+    roll.total + (params.modifier ?? 0) >= 8
       ? aerospaceCritForLocation(params.state, params.location)
       : 'none';
   const rolled = {

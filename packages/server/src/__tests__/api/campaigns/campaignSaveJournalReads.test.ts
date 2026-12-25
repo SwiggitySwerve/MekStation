@@ -11,6 +11,7 @@ import Database from 'better-sqlite3';
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 import {
   copyFileSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -30,6 +31,7 @@ import {
   toJournalBatch,
   type ICampaignJournalEnvelope,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import { EVENT_JOURNAL_MAX_PAGE_SIZE } from '@/lib/events/journal/EventJournalContract';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import idHandler from '@/pages/api/campaigns/[id]';
 import {
@@ -41,6 +43,14 @@ import {
   type ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
 
+import { exportUserData } from '../../../../../../desktop/services/local/dataExport';
+import { stageImport } from '../../../../../../desktop/services/local/dataImport';
+import {
+  planSwap,
+  STAGING_DIR,
+  swapIn,
+} from '../../../../../../desktop/services/local/dataSwap';
+import { DEFAULT_DESKTOP_SETTINGS } from '../../../../../../desktop/types/BaseTypes';
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 
 const ID = 'campaign-journal-reads';
@@ -220,18 +230,32 @@ function damageUnseen(act: (on: Database.Database) => void): void {
 }
 
 /** The save is refused as blocked, and neither row nor journal moved. */
-async function expectRefused(record: SerializedCampaign): Promise<void> {
+async function expectRefused(
+  record: SerializedCampaign,
+  words:
+    | string
+    | RegExp = /^Step \d+ of the \d+ in this campaign's history was changed after it was saved\./,
+): Promise<void> {
   const before = head();
   const refused = await put(record, record.version);
   expect(refused.status).toBe(409);
   expect(refused.json).toMatchObject({
     kind: 'blocked',
-    reason: 'journal-authority-without-stream',
+    reason: 'journal-damaged',
+    error: expect.stringMatching(words),
   });
   expect(head()).toBe(before);
   expect(
     db().prepare('SELECT version FROM campaigns WHERE id = ?').get(ID),
   ).toEqual({ version: record.version });
+  // It can still be read.
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'GET',
+    query: { id: ID },
+  });
+  await idHandler(req, res);
+  expect(res._getStatusCode()).toBe(200);
+  expect(res._getJSONData()).toMatchObject({ version: record.version });
 }
 
 /** The state rebuilt from the first event, which is the reference. */
@@ -269,9 +293,9 @@ describe('campaign saves and the length of the journal', () => {
         }),
       );
     }
-    // The check parses the new event and the last one, which are the same here,
-    // the rebuild the last two snapshots and the writer its head.
-    expect(counts).toEqual([5, 5, 5]);
+    // The check parses the new event, the rebuild the last two snapshots and
+    // the writer its head.
+    expect(counts).toEqual([4, 4, 4]);
   });
 
   it.each([
@@ -370,12 +394,18 @@ describe('campaign saves and the length of the journal', () => {
     ],
   ])(
     'refuses the next save when the %s of a checked event changed on disk unseen',
-    async (_name, sql) => {
+    async (name, sql) => {
       const record = await create();
       await lengthen(6);
       const saved = await save(await save(record));
       damageUnseen((on) => on.exec(sql ?? ''));
-      await expectRefused(saved);
+      // An event with another number is not where it should be.
+      await expectRefused(
+        saved,
+        name === 'stream_revision'
+          ? /^Step 3 of the 8 .* missing\./
+          : undefined,
+      );
     },
   );
 
@@ -385,16 +415,152 @@ describe('campaign saves and the length of the journal', () => {
     await save(saved);
   });
 
-  it('refuses the next save when the newest event was deleted on disk unseen', async () => {
-    const saved = await save(await save(await create()));
-    const before = head();
-    damageUnseen((on) => on.exec(`DELETE FROM event_journal_events ${NEWEST}`));
-    const refused = await put(saved, saved.version);
-    expect(refused.status).toBe(500);
-    expect(head()).toBe(before);
+  const at = (...revisions: number[]) =>
+    `WHERE stream_id = '${ID}' AND stream_revision IN (${revisions.join()})`;
+  const gone = (of: string) => `DELETE FROM event_journal_events ${of}`;
+  it.each([
+    ['one old event is missing', gone(at(3)), /^Step 3 of the 8 .* missing\./],
+    [
+      'the first event is missing',
+      gone(at(1)),
+      /^Step 1 of the 8 .* missing\./,
+    ],
+    [
+      'the newest event is missing',
+      gone(NEWEST),
+      /^Step 8 of the 8 .* missing\./,
+    ],
+    [
+      'several events are missing',
+      gone(at(3, 4, 6)),
+      /^3 of the 8 steps .* missing, the first is step 3\./,
+    ],
+    [
+      'every event is missing',
+      gone(`WHERE stream_id = '${ID}'`),
+      /^8 of the 8 steps .* missing, the first is step 1\./,
+    ],
+    [
+      'an old event was moved to another campaign',
+      `UPDATE event_journal_events SET stream_id = 'elsewhere' ${at(3)}`,
+      /^Step 3 of the 8 .* missing\./,
+    ],
+    [
+      'the recorded end of the log is gone',
+      `DELETE FROM event_journal_stream_heads WHERE stream_id = '${ID}'`,
+      undefined,
+    ],
+  ])('refuses the next save when %s', async (name, sql, words) => {
+    const record = await create();
+    await lengthen(6);
+    const saved = await save(await save(record));
+    expect(head()).toBe(8);
+    pastTheGuards(db(), (on) => on.exec(sql));
+    if (name.startsWith('the recorded end')) {
+      const refused = await put(saved, saved.version);
+      expect(refused.json).toMatchObject({ reason: 'journal-damaged' });
+      return;
+    }
+    await expectRefused(saved, words);
+    // A server started afterwards finds it too.
+    open();
+    await expectRefused(saved, words);
+  });
+
+  it('accepts a log longer than one page, and finds a gap past the first', async () => {
+    const record = await create();
+    await lengthen(EVENT_JOURNAL_MAX_PAGE_SIZE + 5);
+    const saved = await save(record);
+    pastTheGuards(db(), (on) =>
+      on.exec(gone(at(EVENT_JOURNAL_MAX_PAGE_SIZE + 1))),
+    );
+    await expectRefused(
+      saved,
+      new RegExp(`^Step ${EVENT_JOURNAL_MAX_PAGE_SIZE + 1} of the .* missing`),
+    );
+  });
+
+  it('accepts a campaign brought to another computer by export and import', async () => {
+    const record = await create();
+    await lengthen(8);
+    const saved = await save(record);
+    const elsewhere = mkdtempSync(path.join(tmpdir(), 'campaign-export-'));
+    const exported = path.join(elsewhere, 'export.zip');
+    mkdirSync(path.join(dir, 'data'));
+    await exportUserData(
+      {
+        appVersion: '1.0.0',
+        browserData: '{}',
+        databases: {
+          main: file(),
+          matches: path.join(dir, 'none.db'),
+          olderMatches: [],
+        },
+        settings: DEFAULT_DESKTOP_SETTINGS,
+        userDataPath: dir,
+      },
+      exported,
+    );
+    resetSQLiteService();
+    const computer = path.join(dir, 'new');
+    mkdirSync(path.join(computer, 'data'), { recursive: true });
+    await stageImport(exported, path.join(computer, STAGING_DIR), {
+      versionRefusal: async () => null,
+    });
+    await swapIn(computer, {
+      state: 'apply',
+      items: await planSwap(computer),
+      previous: 'previous',
+      backup: '',
+    });
+    rmSync(elsewhere, { recursive: true, force: true, maxRetries: 3 });
+    getSQLiteService({
+      path: path.join(computer, 'data', 'mekstation.db'),
+    }).initialize();
+
+    expect(head()).toBe(9);
+    await save(await save(saved));
+    expect(head()).toBe(11);
+  });
+
+  it('accepts a campaign that was deleted and created again under its id', async () => {
+    await save(await create());
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'DELETE',
+      query: { id: ID },
+    });
+    await idHandler(req, res);
+    expect(res._getStatusCode()).toBe(204);
+    await save(await save(await create()));
+  });
+
+  it('accepts a campaign whose log has a second branch of its own', async () => {
+    const record = await create();
+    await lengthen(3);
+    const state = readCampaignJournalState(db(), ID);
+    const batch = toJournalBatch({
+      campaignId: ID,
+      commandId: 'on-a-branch',
+      events: [
+        {
+          type: 'CampaignSnapshotPublished',
+          payload: { state },
+          sequence: 0,
+          campaignId: ID,
+          ts: NOW,
+          authorPlayerId: 'system',
+          scope: 'campaign',
+        } as ICampaignEvent,
+      ],
+      expectedPostStateDigest: null,
+      branchId: 'after-a-rewind',
+    });
     expect(
-      db().prepare('SELECT version FROM campaigns WHERE id = ?').get(ID),
-    ).toEqual({ version: saved.version });
+      await new SQLiteEventJournal<ICampaignJournalEnvelope>(db()).append(
+        batch,
+      ),
+    ).toMatchObject({ kind: 'committed' });
+    await save(await save(record));
   });
 
   it('refuses the first save over an old event that no longer matches its digest', async () => {

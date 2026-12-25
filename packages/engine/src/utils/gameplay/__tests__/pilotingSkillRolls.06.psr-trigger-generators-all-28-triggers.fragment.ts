@@ -4,7 +4,6 @@ import type { IPendingPSR } from './pilotingSkillRolls.test-helpers';
 
 import {
   PSRTrigger,
-  createBuildingCollapsePSR,
   createChargeMissPSR,
   createChargedPSR,
   createDFAMissPSR,
@@ -143,11 +142,6 @@ describe('Piloting Skill Rolls', () => {
         expectedMod: 0,
       },
       {
-        fn: createBuildingCollapsePSR,
-        expectedSource: PSRTrigger.BuildingCollapse,
-        expectedMod: 0,
-      },
-      {
         fn: createMASCFailurePSR,
         expectedSource: PSRTrigger.MASCFailure,
         expectedMod: 0,
@@ -170,8 +164,8 @@ describe('Piloting Skill Rolls', () => {
       },
     );
 
-    it('should list all 24 trigger generators', () => {
-      expect(triggerTests).toHaveLength(24);
+    it('should list all 23 trigger generators', () => {
+      expect(triggerTests).toHaveLength(23);
     });
 
     it.each([
