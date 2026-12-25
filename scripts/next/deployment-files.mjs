@@ -44,13 +44,15 @@ export const deploymentTraceExcludes = [
 
 /**
  * Every file an image may hold under src/ and packages/: what server.js
- * requires directly. All other code is in the Next build or in server-runtime/.
+ * requires directly, and the env file its start command names. All other code is
+ * in the Next build or in server-runtime/.
  * Hydration copies these and package-contents.mjs refuses any other.
  */
 export const imageSourceFiles = [
   'devClientMiddlewareManifest.js',
   'multiplayerHttpServer.js',
   'reservedPorts.js',
+  'server.env',
   'serverRuntimeBundles.js',
   'socketCredential.js',
 ].map((name) => `packages/server/src/lib/server/${name}`);
