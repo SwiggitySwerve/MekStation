@@ -21,7 +21,7 @@
  * single-factory backward compat.
  */
 
-import type { IGameSession, IHexGrid } from '@/types/gameplay';
+import type { IGameSession } from '@/types/gameplay';
 
 import type {
   IAIPlayer,
