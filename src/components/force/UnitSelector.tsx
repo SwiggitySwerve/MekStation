@@ -15,6 +15,8 @@ import {
   Checkbox,
   Dialog,
   EmptyState,
+  LoadingState,
+  Notice,
   SearchField,
   Select,
   TechBaseBadge,
@@ -57,6 +59,10 @@ export interface UnitSelectorProps {
   onSelect: (unitId: string) => void;
   /** Available units to choose from */
   units: readonly UnitInfo[];
+  /** Whether `units` is still being loaded, or could not be */
+  listState?: 'loading' | 'ready' | 'failed';
+  /** Loads the units again after they could not be loaded */
+  onRetry?: () => void;
   /** Unit IDs that are already assigned (shown as unavailable) */
   assignedUnitIds?: readonly string[];
   /** Title for the dialog */
@@ -108,6 +114,8 @@ export function UnitSelector({
   onClose,
   onSelect,
   units,
+  listState = 'ready',
+  onRetry,
   assignedUnitIds = [],
   title = 'Select Unit',
 }: UnitSelectorProps): React.ReactElement | null {
@@ -245,7 +253,20 @@ export function UnitSelector({
 
         {/* Unit list */}
         <div className="flex-1 overflow-y-auto pr-2">
-          {filteredUnits.length === 0 ? (
+          {listState === 'loading' ? (
+            <LoadingState message="Loading units..." />
+          ) : listState === 'failed' ? (
+            <Notice
+              title="The units could not be loaded"
+              action={
+                <Button variant="secondary" size="sm" onClick={onRetry}>
+                  Retry
+                </Button>
+              }
+            >
+              Check that MekStation is running, then try again.
+            </Notice>
+          ) : filteredUnits.length === 0 ? (
             <EmptyState
               title="No units found"
               message="Change the search or the filters."
@@ -351,11 +372,13 @@ export function UnitSelector({
         </div>
 
         {/* Results count */}
-        <div className="text-text-theme-secondary text-sm">
-          {filteredUnits.length > DRAWN_UNITS
-            ? `Showing ${DRAWN_UNITS} of ${filteredUnits.length.toLocaleString('en-US')}. Search to narrow the list.`
-            : `Showing ${filteredUnits.length} of ${units.length.toLocaleString('en-US')} units`}
-        </div>
+        {listState === 'ready' && (
+          <div className="text-text-theme-secondary text-sm">
+            {filteredUnits.length > DRAWN_UNITS
+              ? `Showing ${DRAWN_UNITS} of ${filteredUnits.length.toLocaleString('en-US')}. Search to narrow the list.`
+              : `Showing ${filteredUnits.length} of ${units.length.toLocaleString('en-US')} units`}
+          </div>
+        )}
       </div>
     </Dialog>
   );
