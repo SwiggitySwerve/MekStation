@@ -411,7 +411,7 @@ export function admitCoopMission(
       people,
       undefined,
     );
-    // A crewed unit fights with its crew's skills.
+    // A unit fights with its crew's skills, in its own trade.
     const { unitMaxStates } = campaign.record.body;
     learnSeats(mission.campaignId, [unit], unitMaxStates);
     const limits = unitMaxStates?.[unitId];
@@ -422,6 +422,7 @@ export function admitCoopMission(
       (member) =>
         getPilotRepository().getById(member.pilotId)?.skills ??
         member.statblockData,
+      campaign.record.body.options,
     );
     const crewIds = crewAtLaunch(unit, limits, people);
     unitRecords.set(unitId, {

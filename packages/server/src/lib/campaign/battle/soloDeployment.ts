@@ -174,12 +174,13 @@ export function readSoloDeployment(
   learnSeats(campaignId, selectedUnits, source.record.body.unitMaxStates);
   const repository = getPilotRepository();
   const crew = selectedUnits.flatMap((unit) => fightingCrew(unit, people));
-  // A crewed unit fights with its crew's skills.
+  // A unit fights with its crew's skills, in its own trade.
   const pilots = withCrewSkills(
     assignedPilots(playerForce, opponentForce),
     selectedUnits,
     source.record.body.unitMaxStates,
     people,
+    source.record.body.options,
     (id) => repository.getById(id),
   );
   // New solo units must have a verified bound construction. No fallback to

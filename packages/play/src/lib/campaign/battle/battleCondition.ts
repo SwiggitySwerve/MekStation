@@ -187,6 +187,7 @@ export function namedSeatSkills(
     entries,
     ({ pilotId, statblockData }) =>
       crew.find(({ id }) => id === pilotId)?.skills ?? statblockData,
+    campaign.options,
   )?.crewSkills;
   return crewSkills ? { crewSkills } : {};
 }

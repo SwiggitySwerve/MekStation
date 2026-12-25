@@ -133,10 +133,11 @@ it('averages a crewed vehicle and leaves a lone driver alone', () => {
       undefined,
       entries,
       skillsOf,
+      {},
     ),
   ).toEqual({ gunnery: 4, piloting: 5 });
   expect(
-    launchCrewSkills({ pilotId: 'a' }, undefined, entries, skillsOf),
+    launchCrewSkills({ pilotId: 'a' }, undefined, entries, skillsOf, {}),
   ).toBeUndefined();
 });
 
@@ -188,7 +189,13 @@ describe("a 'Mech with several seats", () => {
 
   it("fights with the gunner's gunnery and the pilot's piloting, not an average", () => {
     expect(
-      launchCrewSkills(tripod, limits('SUPERHEAVY_TRIPOD'), people, skillsOf),
+      launchCrewSkills(
+        tripod,
+        limits('SUPERHEAVY_TRIPOD'),
+        people,
+        skillsOf,
+        {},
+      ),
     ).toEqual({
       gunnery: 1,
       piloting: 2,
@@ -200,6 +207,7 @@ describe("a 'Mech with several seats", () => {
         limits('COMMAND_CONSOLE'),
         people,
         skillsOf,
+        {},
       ),
     ).toEqual({
       ...skills.pilot,
@@ -214,6 +222,7 @@ describe("a 'Mech with several seats", () => {
         limits('SUPERHEAVY_TRIPOD'),
         people,
         skillsOf,
+        {},
       )?.crewSkills,
     ).toEqual([skills.pilot, skills.gunner, skills.pilot]);
     expect(
@@ -222,6 +231,7 @@ describe("a 'Mech with several seats", () => {
         limits('SUPERHEAVY_TRIPOD'),
         people,
         skillsOf,
+        {},
       ),
     ).toBeUndefined();
   });
@@ -231,7 +241,7 @@ describe("a 'Mech with several seats", () => {
       one.pilotId === 'gunner' ? { ...one, wounds: 1, recoveryTime: 7 } : one,
     );
     expect(
-      launchCrewSkills(tripod, limits('SUPERHEAVY_TRIPOD'), hurt, skillsOf),
+      launchCrewSkills(tripod, limits('SUPERHEAVY_TRIPOD'), hurt, skillsOf, {}),
     ).toMatchObject({ gunnery: 6 });
     expect(crewAtLaunch(tripod, limits('SUPERHEAVY_TRIPOD'), hurt)).toEqual([
       'tech',

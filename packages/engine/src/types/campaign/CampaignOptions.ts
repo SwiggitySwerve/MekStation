@@ -72,6 +72,8 @@ export interface ICampaignOptions
   readonly xpPerMission: number;
   readonly xpPerKill: number;
   readonly xpCostMultiplier: number;
+  /** Each trade has skills of its own (`personnel/tradeSkills.ts`); absent means off. */
+  readonly useTradeSkills?: boolean;
   readonly trackTimeInService: boolean;
   readonly useEdge: boolean;
 

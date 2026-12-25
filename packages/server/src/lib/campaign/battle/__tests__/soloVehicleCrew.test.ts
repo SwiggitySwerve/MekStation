@@ -94,6 +94,51 @@ it('fights with the crew and credits each of them once', async () => {
 });
 
 it.each([
+  [true, 6, 7],
+  [false, 2, 4],
+])(
+  'fights with the skills of the unit’s trade only with the option (%s)',
+  async (useTradeSkills, gunnery, piloting) => {
+    const { access, selection, unitId } = setupSolo('snapshot');
+    const db = soloDatabase();
+    db.transaction(() => {
+      const source = readSoloSource(db, access);
+      const { body } = source.record;
+      const roster = body.rosterProjection!;
+      saveSoloProgress(db, access, source, {
+        ...body,
+        options: { ...body.options, useTradeSkills },
+        unitMaxStates: {
+          [unitId]: {
+            unitId,
+            maxArmorPerLocation: {},
+            maxStructurePerLocation: {},
+            maxAmmoPerBin: {},
+            crewRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+          },
+        },
+        rosterProjection: {
+          ...roster,
+          pilots: roster.pilots.map((pilot) => ({
+            ...pilot,
+            secondaryRole: CampaignPersonnelRole.VEHICLE_DRIVER,
+            tradeSkills: { 'Gunnery/Vehicle': 6, 'Piloting/Ground': 7 },
+          })),
+        },
+      });
+    }).immediate();
+
+    const opened = await launchSoloEncounter(access, {
+      ...previewSoloEncounter(access, selection).request,
+      launchId: 'trade',
+    });
+    expect(
+      opened.session.units.find((unit) => unit.side === GameSide.Player),
+    ).toMatchObject({ gunnery, piloting });
+  },
+);
+
+it.each([
   [true, CampaignPersonnelRole.PILOT],
   [true, undefined],
   [false, CampaignPersonnelRole.PILOT],

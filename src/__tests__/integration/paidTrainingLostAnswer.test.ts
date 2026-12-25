@@ -29,6 +29,8 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 import { TransactionType } from '@/types/campaign/Transaction';
 import { PilotType } from '@/types/pilot';
@@ -118,6 +120,41 @@ it.each([
   expect(xp).toBeLessThan(1000);
   expect((await persistence().saveCampaign()).status).toBe('saved');
   expect(pilot()).toMatchObject({ skills: { gunnery: 3 }, career: { xp } });
+});
+
+it('writes down the second trade in the save that trains the first', async () => {
+  useCampaignRosterStore.setState({
+    pilots: [
+      {
+        pilotId,
+        pilotName: 'Mara Voss',
+        status: CampaignPilotStatus.Active,
+        wounds: 0,
+        recoveryTime: 0,
+        xp: 0,
+        campaignXpEarned: 0,
+        campaignKills: 0,
+        campaignMissions: 0,
+        hireDate: new Date('3025-01-01'),
+        rankIndex: 0,
+        primaryRole: CampaignPersonnelRole.PILOT,
+        trades: [CampaignPersonnelRole.VEHICLE_DRIVER],
+      },
+    ],
+  });
+  campaignStore()
+    .getState()
+    .updateCampaign({ options: { ...live().options, useTradeSkills: true } });
+
+  expect(await trainForMoney(pilot(), 'gunnery')).toEqual({ applied: true });
+
+  expect(pilot().skills.gunnery).toBe(3);
+  const { body } = (await serverRecord()) as unknown as {
+    body: { rosterProjection: { pilots: { tradeSkills?: object }[] } };
+  };
+  expect(body.rosterProjection.pilots[0]?.tradeSkills).toEqual({
+    'Gunnery/Vehicle': 4,
+  });
 });
 
 it('gives the money back when the server refuses the step', async () => {

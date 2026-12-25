@@ -42,6 +42,7 @@ import { addCampaignDays } from '../campaignCalendar';
 import { workingDoctors } from '../medical/doctorCapacity';
 import { healInjuries } from '../medical/healing';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
+import { keptSkills, laterTrades } from '../personnel/tradeSkills';
 import { campaignSkillUpgradeCost } from '../progression/combatSkillUpgrade';
 import { skillTrainingPrice } from '../progression/skillTrainingCost';
 import { awardVocationalXP } from '../progression/xpAwards';
@@ -378,9 +379,61 @@ function trainOrder(
     training,
     title,
     details,
-    pilot: { ...entry, xp: xp - cost },
+    pilot: {
+      ...entry,
+      ...keptSkills(entry, skill, pilot.skills, options),
+      xp: xp - cost,
+    },
     skills: { ...pilot.skills, [skill]: next },
   };
+}
+
+/** Training in the skills of later trades, which the roster entry holds. */
+function laterTradeOrders(
+  entry: SerializedCampaignRosterEntry,
+  pilot: IPilot,
+  options: ICampaignOptions,
+): ISoloRecoveryWork[] {
+  const xp = storedCount(entry.xp);
+  return laterTrades(entry, pilot.skills, {
+    ...options,
+    traits: entry.traits,
+  }).flatMap(({ trade, steps }) =>
+    steps.flatMap(({ name, rating, value, cost }) => {
+      if (cost === undefined || xp === undefined) return [];
+      const skill = `${trade} ${entryAt(SKILL_CATALOG, rating).name}`;
+      const short = xp < cost;
+      return [
+        {
+          kind: 'train' as const,
+          pilotId: entry.pilotId,
+          days: 1,
+          cost: SOLO_PILOT_DAY_PRICE,
+          stock: [],
+          title: `Train ${entry.pilotName} in ${skill} ${value} → ${value - 1}`,
+          training: { skill, xpCost: cost },
+          details: [
+            `${skill} ${value} → ${value - 1} (lower is better)`,
+            short
+              ? `Costs ${cost} XP. Campaign XP ${xp}.`
+              : `Campaign XP ${xp} → ${xp - cost} (${cost} XP)`,
+            `1 simulator day at ${formatCBills(SOLO_PILOT_DAY_PRICE)}`,
+          ],
+          ...(short
+            ? {
+                blocked: `${entry.pilotName} has ${xp} XP and needs ${cost} XP.`,
+              }
+            : {
+                pilot: {
+                  ...entry,
+                  tradeSkills: { ...entry.tradeSkills, [name]: value - 1 },
+                  xp: xp - cost,
+                },
+              }),
+        },
+      ];
+    }),
+  );
 }
 
 /**
@@ -403,9 +456,12 @@ export function soloPilotOrders(
     !canReturnToDuty(entry.injuries, entry.recoveryTime)
   )
     return [];
-  const training = TRAINABLE_SKILLS.map((skill) =>
-    trainOrder(skill, entry, pilot, options),
-  );
+  const training = [
+    ...TRAINABLE_SKILLS.map((skill) =>
+      trainOrder(skill, entry, pilot, options),
+    ),
+    ...laterTradeOrders(entry, pilot, options),
+  ];
   const dailyXP =
     storedCount(
       awardVocationalXP(deserializeRosterEntry(entry), pilot, options)?.amount,

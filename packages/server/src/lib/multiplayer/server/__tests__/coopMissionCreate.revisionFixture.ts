@@ -90,6 +90,8 @@ export interface IRosterSeed {
   };
   /** Gives the unit limits, as an older save has them: a trade, no seats. */
   readonly crewRole?: CampaignPersonnelRole;
+  /** The pilot has `crewRole` as a second trade, at these values; turns the option on. */
+  readonly tradeSkills?: Readonly<Record<string, number>>;
   /** Offer data of the unit's further crew; their ids are `crew-<unit>-<n>`. */
   readonly crew?: readonly IPilotSkills[];
 }
@@ -153,6 +155,7 @@ async function seedCampaign(
     ...(tough.length > 0 && { rngSeed: seed }),
     options: {
       ...base.options,
+      useTradeSkills: [...host, ...guest].some((u) => u.tradeSkills),
       useFatigue: [...host, ...guest].some((u) => u.fatigue !== undefined),
     },
     unitMaxStates: {
@@ -218,12 +221,15 @@ async function seedCampaign(
         ...crew.map((recruit, index) => ({
           unitId: unit.unitId,
           fatigue: undefined,
+          tradeSkills: undefined,
+          crewRole: undefined,
           recruit,
           pilotId: crewId(unit.unitId, index),
         })),
       ])
-      .map(({ unitId, recruit, fatigue, pilotId }) => ({
+      .map(({ unitId, recruit, fatigue, pilotId, tradeSkills, crewRole }) => ({
         pilotId,
+        ...(tradeSkills && { tradeSkills, secondaryRole: crewRole }),
         ...(fatigue === undefined ? {} : { fatigue }),
         ...(recruit ? { statblockData: { name: unitId, ...recruit } } : {}),
         pilotName: unitId,

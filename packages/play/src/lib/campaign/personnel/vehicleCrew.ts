@@ -39,6 +39,7 @@ import { getMechCrewRoles, MECH_CREW_ROLES } from '@/types/pilot/MechCrewType';
 import { plural } from '@/utils/formatting/plural';
 
 import type { SeatTrade } from './crewTrade';
+import type { TradeSkillRule } from './tradeTraining';
 
 import { roll2d6 } from '../utils/campaignDice';
 import { isVessel, lacksSeats, mechCrewOf, vesselCrewOf } from './knownSeats';
@@ -48,6 +49,7 @@ import {
   withoutGoneCrew,
   type ISeatRoster,
 } from './pilotSeats';
+import { sameSkills, skillsInTrade } from './tradeSkills';
 import {
   seatVessel,
   vesselSeatName,
@@ -381,7 +383,7 @@ function mechCrewSkills(
 function vesselCrewSkills<E extends CrewCondition & CrewTrades>(
   vesselCrew: IVesselCrew,
   crew: readonly E[],
-  skillsOf: (entry: E) => ICrewSkills | undefined,
+  skillsOf: SkillsOf<E>,
 ): ICrewSkills | undefined {
   const own = crew[0] && skillsOf(crew[0]);
   if (!own) return undefined;
@@ -389,7 +391,7 @@ function vesselCrewSkills<E extends CrewCondition & CrewTrades>(
   const average = (trade: Role) =>
     averageSkills(
       crew.filter((_one, place) => seats[place] === trade),
-      skillsOf,
+      (entry) => skillsOf(entry, trade),
     ) ?? own;
   return {
     gunnery: average(Role.VESSEL_GUNNER).gunnery,
@@ -408,23 +410,56 @@ const averageSkills = <E extends CrewCondition>(
     }),
   );
 
+/** A person's skills in a trade; without one, in the trade of the unit. */
+type SkillsOf<E> = (entry: E, trade?: Role) => ICrewSkills | undefined;
+
 /**
- * What a unit with named crew fights with, from those of them who are fit;
- * undefined for a unit with nobody besides its driver, who fights as before.
+ * What a unit's people fight with, each by the skills of the trade their seat
+ * asks for, from those of them who are fit. `recordOf` reads a pilot record.
+ * Undefined where the driver's record says it all.
  */
 export function launchCrewSkills<E extends CrewCondition & CrewTrades>(
   unit: CrewedUnit | undefined,
   limits: SeatLimits,
   entries: readonly E[],
-  skillsOf: (entry: E) => ICrewSkills | undefined,
+  recordOf: (entry: E) => ICrewSkills | undefined,
+  rule: TradeSkillRule,
 ): ILaunchSkills | undefined {
-  const others = fightingCrew(unit, entries);
-  if (others.length === 0) return undefined;
   const driver = entries.find((entry) => entry.pilotId === unit?.pilotId);
+  const skillsOf: SkillsOf<E> = (entry, trade = limits?.crewRole) => {
+    const record = recordOf(entry);
+    return record && skillsInTrade(entry, trade, record, rule);
+  };
+  const crewed = crewedSkills(
+    driver,
+    fightingCrew(unit, entries),
+    limits,
+    skillsOf,
+  );
+  if (crewed) return crewed;
+  const [record, own] = driver ? [recordOf(driver), skillsOf(driver)] : [];
+  return record && own && !sameSkills(record, own) ? own : undefined;
+}
+
+/** The skills of a unit with fit people besides its driver. */
+function crewedSkills<E extends CrewCondition & CrewTrades>(
+  driver: E | undefined,
+  others: readonly E[],
+  limits: SeatLimits,
+  skillsOf: SkillsOf<E>,
+): ILaunchSkills | undefined {
+  if (others.length === 0) return undefined;
   const mechCrew = mechCrewOf(limits);
   if (mechCrew) {
     const pilot = driver && skillsOf(driver);
-    return pilot && mechCrewSkills(mechCrew, pilot, others.map(skillsOf));
+    return (
+      pilot &&
+      mechCrewSkills(
+        mechCrew,
+        pilot,
+        others.map((entry) => skillsOf(entry)),
+      )
+    );
   }
   const crew = [...(driver ? [driver] : []), ...others];
   const vesselCrew = vesselCrewOf(limits);
@@ -432,19 +467,20 @@ export function launchCrewSkills<E extends CrewCondition & CrewTrades>(
   // A 'Mech refitted to one seat has no use for the others.
   if (limits?.crewRole === Role.PILOT || isVessel(limits) || mechCrew === null)
     return undefined;
-  return averageSkills(crew, skillsOf);
+  return averageSkills(crew, (entry) => skillsOf(entry));
 }
 
 /**
- * The pilot records a battle is built from, in which the driver of a crewed
- * unit carries the crew's gunnery and piloting. The records themselves are
- * not changed.
+ * The pilot records a battle is built from, in which every driver carries the
+ * gunnery and piloting their unit fights with: the crew's, in the trade of the
+ * unit. The records themselves are not changed.
  */
 export function withCrewSkills(
   pilots: readonly IPilot[],
   units: readonly (CrewedUnit & { readonly unitId: string })[],
   limits: Readonly<Record<string, IUnitMaxState>> | undefined,
   entries: readonly ICampaignRosterEntry[],
+  rule: TradeSkillRule,
   pilotOf: (pilotId: string) => IPilot | null | undefined = (pilotId) =>
     pilots.find(({ id }) => id === pilotId),
 ): IPilot[] {
@@ -455,6 +491,7 @@ export function withCrewSkills(
       unit && limits?.[unit.unitId],
       entries,
       (entry) => pilotOf(entry.pilotId)?.skills ?? entry.statblockData,
+      rule,
     );
     if (!skills) return pilot;
     const { gunnery, piloting } = skills;
