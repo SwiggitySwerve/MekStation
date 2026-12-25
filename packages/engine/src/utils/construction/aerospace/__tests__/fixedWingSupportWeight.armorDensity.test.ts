@@ -695,4 +695,39 @@ describe('Fail-closed invalid input & native-requirement boundaries', () => {
       }
     },
   );
+
+  it('fails closed on FWS patchwork armor (both complete and incomplete tags)', () => {
+    const taggedPatchwork = computeFixedWingSupportWeight(
+      parseBlk({
+        ...BASE_FWS_TAGS,
+        armor_type: '7',
+        Nose_armor_type: '10',
+        'Right Wing_armor_type': '0',
+        'Left Wing_armor_type': '0',
+        Aft_armor_type: '0',
+        armor: '12\n0\n0\n0',
+      }),
+    );
+    expect(taggedPatchwork.available).toBe(false);
+    if (!taggedPatchwork.available) {
+      expect(taggedPatchwork.reason).toMatch(
+        /patchwork.*unsupported.*FixedWingSupport/i,
+      );
+    }
+
+    const incompletePatchwork = computeFixedWingSupportWeight(
+      parseBlk({
+        ...BASE_FWS_TAGS,
+        armor_type: '7',
+        Nose_armor_type: '10',
+        armor: '12\n0\n0\n0',
+      }),
+    );
+    expect(incompletePatchwork.available).toBe(false);
+    if (!incompletePatchwork.available) {
+      expect(incompletePatchwork.reason).toMatch(
+        /patchwork.*unsupported.*FixedWingSupport/i,
+      );
+    }
+  });
 });

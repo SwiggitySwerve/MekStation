@@ -404,5 +404,45 @@ describe('PermissionRepository', () => {
 
       expect(level).toBeNull();
     });
+
+    it('should not find expired permissions', async () => {
+      const expiredAt = new Date(Date.now() - 1000).toISOString();
+      await repository.create({
+        granteeId: 'ABCD-EFGH-JKLM-NPQR',
+        scopeType: 'item',
+        scopeId: 'unit-123',
+        scopeCategory: null,
+        level: 'read',
+        expiresAt: expiredAt,
+      });
+
+      const level = await repository.checkPermission(
+        'ABCD-EFGH-JKLM-NPQR',
+        'item',
+        'unit-123',
+      );
+
+      expect(level).toBeNull();
+    });
+
+    it('should find non-expired permissions', async () => {
+      const futureAt = new Date(Date.now() + 86400000).toISOString();
+      await repository.create({
+        granteeId: 'ABCD-EFGH-JKLM-NPQR',
+        scopeType: 'item',
+        scopeId: 'unit-123',
+        scopeCategory: null,
+        level: 'read',
+        expiresAt: futureAt,
+      });
+
+      const level = await repository.checkPermission(
+        'ABCD-EFGH-JKLM-NPQR',
+        'item',
+        'unit-123',
+      );
+
+      expect(level).toBe('read');
+    });
   });
 });

@@ -352,6 +352,12 @@ describe('PermissionRepository', () => {
       expect(remaining).toHaveLength(1);
       expect(remaining[0].granteeId).toBe('OTHER-USER');
     });
+
+    it('should return 0 for unknown grantee', async () => {
+      const count = await repository.deleteByGrantee('unknown');
+
+      expect(count).toBe(0);
+    });
   });
 
   describe('deleteByItem', () => {
@@ -392,6 +398,12 @@ describe('PermissionRepository', () => {
       const remaining = await repository.getAll();
       expect(remaining).toHaveLength(1);
       expect(remaining[0].scopeId).toBe('unit-456');
+    });
+
+    it('should return 0 for unknown item', async () => {
+      const count = await repository.deleteByItem('item', 'unknown');
+
+      expect(count).toBe(0);
     });
   });
 });

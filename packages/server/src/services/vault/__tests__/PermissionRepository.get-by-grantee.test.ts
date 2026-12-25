@@ -351,6 +351,12 @@ describe('PermissionRepository', () => {
         true,
       );
     });
+
+    it('should return empty array for unknown grantee', async () => {
+      const grants = await repository.getByGrantee('unknown-grantee');
+
+      expect(grants).toHaveLength(0);
+    });
   });
 
   describe('getByItem', () => {
@@ -388,6 +394,12 @@ describe('PermissionRepository', () => {
 
       expect(grants).toHaveLength(2);
       expect(grants.every((g) => g.scopeId === 'unit-123')).toBe(true);
+    });
+
+    it('should return empty array for unknown item', async () => {
+      const grants = await repository.getByItem('item', 'unknown-item');
+
+      expect(grants).toHaveLength(0);
     });
   });
 });

@@ -372,6 +372,20 @@ describe('PermissionRepository', () => {
       expect(grant.level).toBe('write');
     });
 
+    it('should create a vault-wide permission', async () => {
+      const grant = await repository.create({
+        granteeId: 'ABCD-EFGH-JKLM-NPQR',
+        scopeType: 'all',
+        scopeId: null,
+        scopeCategory: null,
+        level: 'admin',
+        expiresAt: null,
+      });
+
+      expect(grant.scopeType).toBe('all');
+      expect(grant.level).toBe('admin');
+    });
+
     it('should create a permission with expiry', async () => {
       const expiresAt = new Date(Date.now() + 86400000).toISOString();
       const grant = await repository.create({
@@ -385,11 +399,41 @@ describe('PermissionRepository', () => {
 
       expect(grant.expiresAt).toBe(expiresAt);
     });
+
+    it('should create a public permission', async () => {
+      const grant = await repository.create({
+        granteeId: 'public',
+        scopeType: 'item',
+        scopeId: 'unit-public',
+        scopeCategory: null,
+        level: 'read',
+        expiresAt: null,
+      });
+
+      expect(grant.granteeId).toBe('public');
+    });
   });
 
   describe('getById', () => {
     beforeEach(() => {
       repository = new PermissionRepository();
+    });
+
+    it('should return permission by ID', async () => {
+      const created = await repository.create({
+        granteeId: 'ABCD-EFGH-JKLM-NPQR',
+        scopeType: 'item',
+        scopeId: 'unit-123',
+        scopeCategory: null,
+        level: 'read',
+        expiresAt: null,
+      });
+
+      const found = await repository.getById(created.id);
+
+      expect(found).not.toBeNull();
+      expect(found?.id).toBe(created.id);
+      expect(found?.granteeId).toBe('ABCD-EFGH-JKLM-NPQR');
     });
 
     it('should return null for non-existent ID', async () => {

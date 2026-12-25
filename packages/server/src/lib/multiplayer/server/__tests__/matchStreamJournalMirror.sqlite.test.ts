@@ -342,6 +342,23 @@ describe('committed combat batches reach the journal', () => {
     expect(streamHeadRevision()).toBe(2);
   });
 
+  it('refuses an expected-head mismatch typed and writes nothing', async () => {
+    await store!.appendCommandBatch!(MATCH_ID, batch());
+    const before = journalRows().length;
+
+    // Aimed one revision below the head. Nothing may land: a partly
+    // applied mirror would leave the head naming an uncommitted event.
+    const refused = await mirrorDirect('cmd-stale', 1);
+
+    expect(refused).toEqual({
+      kind: 'revision-conflict',
+      expectedRevision: 1,
+      actualRevision: 2,
+    });
+    expect(journalRows()).toHaveLength(before);
+    expect(streamHeadRevision()).toBe(2);
+  });
+
   it('records a failed mirror on the tripwire admission consults', async () => {
     // The honesty case for the non-atomic cross-file pair is that a
     // lagging mirror becomes VISIBLE, so prove the counter moves.

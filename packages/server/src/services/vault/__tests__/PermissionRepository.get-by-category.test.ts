@@ -344,5 +344,11 @@ describe('PermissionRepository', () => {
 
       expect(grants).toHaveLength(3);
     });
+
+    it('should return empty array when no permissions exist', async () => {
+      const grants = await repository.getAll();
+
+      expect(grants).toHaveLength(0);
+    });
   });
 });

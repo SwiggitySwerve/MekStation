@@ -227,6 +227,26 @@ describe('ReplayVisualization — cursor-scoped attack effects', () => {
     expect(screen.queryByTestId('attack-effect-event-attack-1')).toBeNull();
     expect(screen.queryByTestId('attack-effect-event-attack-25')).toBeNull();
   });
+
+  it('includes a real sequence-0 attack event when cursor is at sequence 0', () => {
+    const seqZeroEvents: readonly IGameEvent[] = [
+      makeAttackEvent('attack-0', 0),
+      makeAttackEvent('attack-5', 5),
+    ];
+
+    render(
+      <ReplayVisualization
+        hexMapState={HEX_MAP_STATE}
+        replay={makeReplayProjection(0, 0, seqZeroEvents.length)}
+        events={seqZeroEvents}
+      />,
+    );
+
+    expect(
+      screen.getByTestId('attack-effect-event-attack-0'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('attack-effect-event-attack-5')).toBeNull();
+  });
 });
 
 it('tells the map which event is at the playhead, so only its damage floats', () => {

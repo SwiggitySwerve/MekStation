@@ -328,6 +328,22 @@ describe('SQLiteDeliveryEpochStore', () => {
       expect(new Set([base.deliveryEpochId, ...ids]).size).toBe(ids.length + 1);
     });
 
+    it('mints ids that never contain a key-component substring', async () => {
+      const store = openStore();
+      const player = await resolveViewer(PLAYER_ROW);
+      const epoch = store.resolveEpoch(player, requestFor());
+      const parts = [
+        player.principalId,
+        player.campaignSessionId,
+        player.participantId,
+        STREAM_TYPE,
+        SESSION_ID,
+      ];
+      for (const part of parts) {
+        expect(epoch.deliveryEpochId.includes(part)).toBe(false);
+      }
+    });
+
     it('refuses a structural viewer clone', async () => {
       const store = openStore();
       const player = await resolveViewer(PLAYER_ROW);
@@ -339,6 +355,18 @@ describe('SQLiteDeliveryEpochStore', () => {
   });
 
   describe('cursor validation', () => {
+    it('accepts a cursor whose epoch matches the derived tuple', async () => {
+      const store = openStore();
+      const player = await resolveViewer(PLAYER_ROW);
+      const baseline = store.resolveEpoch(player, requestFor());
+      expect(
+        store.validateCursor(player, requestFor(), {
+          deliveryEpochId: baseline.deliveryEpochId,
+          afterSequence: 0,
+        }),
+      ).toEqual({ kind: 'valid' });
+    });
+
     it('returns byte-identical stale-epoch results for unknown and foreign ids', async () => {
       const store = openStore();
       const player = await resolveViewer(PLAYER_ROW);
