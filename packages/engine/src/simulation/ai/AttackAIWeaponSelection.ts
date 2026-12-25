@@ -360,9 +360,9 @@ export function selectPlannableWeapons(
  * (`heatBudgetBeforeSinks`).
  *
  * While projected > threshold, drop the LOWEST damage-per-heat
- * weapon (tail of the sorted list — preserves ordering invariant
- * from `orderWeaponsByEfficiency`) and recompute. Returns the
- * trimmed list.
+ * weapon that makes heat (preserves ordering invariant from
+ * `orderWeaponsByEfficiency`) and recompute. A weapon without heat stays,
+ * since dropping it lowers nothing. Returns the trimmed list.
  */
 export function applyHeatBudget(
   weapons: readonly IWeapon[],
@@ -376,7 +376,7 @@ export function applyHeatBudget(
 
   const efficiency = (w: IWeapon) => w.damage / Math.max(1, w.heat);
 
-  while (projected() > safeHeatThreshold && result.length > 0) {
+  while (projected() > safeHeatThreshold && result.some((w) => w.heat > 0)) {
     // Find the weapon with lowest efficiency in the result list.
     // This drops from the TAIL of the sorted list — preserving the
     // descending-efficiency invariant from `orderWeaponsByEfficiency`
@@ -384,6 +384,7 @@ export function applyHeatBudget(
     let worstIdx = 0;
     let worst: IWeapon | undefined;
     for (const [i, weapon] of result.entries()) {
+      if (weapon.heat <= 0) continue;
       if (!worst || efficiency(weapon) < efficiency(worst)) {
         worstIdx = i;
         worst = weapon;
