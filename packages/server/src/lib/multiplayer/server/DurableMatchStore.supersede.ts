@@ -29,7 +29,6 @@ import { tableExists } from '@/services/persistence/tableExists';
 import {
   COMMAND_RECEIPT_COLUMNS,
   migrateCommandReceiptIdentity,
-  needsCommandReceiptMigration,
   RECEIPTS_SUPERSEDED_TABLE,
 } from './DurableMatchStore.commandReceipts';
 import {
@@ -104,21 +103,6 @@ const SUPERSESSION_SIBLING_SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_mp_command_receipts_superseded_command
     ON ${RECEIPTS_SUPERSEDED_TABLE}(command_id, match_id);
 `;
-
-/**
- * A rewind needs every sibling table and compatible receipt columns.
- */
-export function matchStoreNeedsSupersessionMigrate(
-  db: Database.Database,
-): boolean {
-  return (
-    !tableExists(db, EVENTS_SUPERSEDED_TABLE) ||
-    !tableExists(db, OUTBOX_SUPERSEDED_TABLE) ||
-    !tableExists(db, OUTCOMES_SUPERSEDED_TABLE) ||
-    !tableExists(db, RECEIPTS_SUPERSEDED_TABLE) ||
-    needsCommandReceiptMigration(db)
-  );
-}
 
 export function migrateMatchStoreSupersession(db: Database.Database): void {
   db.transaction(() => {

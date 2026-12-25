@@ -38,7 +38,6 @@ import {
 import { STALE_LOBBY_AGE_MS, DurableMatchStore } from '../DurableMatchStore';
 import {
   EVENTS_SUPERSEDED_TABLE,
-  matchStoreNeedsSupersessionMigrate,
   migrateMatchStoreSupersession,
 } from '../DurableMatchStore.supersede';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
@@ -580,9 +579,7 @@ describe('DurableMatchStore superseded combat result archive', () => {
     new DurableMatchStore({ path: dbPath }).close();
     withRaw((raw) => {
       raw.exec(`DROP TABLE ${OUTCOME_ARCHIVE_TABLE}`);
-      expect(matchStoreNeedsSupersessionMigrate(raw)).toBe(true);
       migrateMatchStoreSupersession(raw);
-      expect(matchStoreNeedsSupersessionMigrate(raw)).toBe(false);
       migrateMatchStoreSupersession(raw);
     });
     expect(tableExists(OUTCOME_ARCHIVE_TABLE)).toBe(true);
