@@ -431,13 +431,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
   );
 
   it('adopts polled completion before navigation through the same store owner', () => {
-    const pendingFrames: FrameRequestCallback[] = [];
-    const frames = jest
-      .spyOn(window, 'requestAnimationFrame')
-      .mockImplementation((callback) => {
-        pendingFrames.push(callback);
-        return pendingFrames.length;
-      });
+    jest.useFakeTimers();
     const battle = makeInteractiveSession();
     useGameplayStore.getState().setInteractiveSession(battle);
     const navigationSnapshots: IGameSession[] = [];
@@ -455,7 +449,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     const before = battle.getSession();
     act(() => {
       battle.concede(GameSide.Opponent);
-      for (const callback of [...pendingFrames]) callback(0);
+      jest.advanceTimersByTime(50);
     });
     expect(navigationSnapshots).toHaveLength(1);
     expect(navigationSnapshots[0]?.currentState.result).toEqual({
@@ -465,7 +459,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(
       navigationSnapshots[0]?.events.slice(0, before.events.length),
     ).toEqual(before.events);
-    frames.mockRestore();
+    jest.useRealTimers();
   });
 
   it('refuses a stale concession component after another match owns the store', () => {
