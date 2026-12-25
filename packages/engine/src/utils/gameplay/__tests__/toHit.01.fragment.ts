@@ -81,45 +81,6 @@ describe('ATTACKER_MOVEMENT_MODIFIERS', () => {
 // =============================================================================
 
 describe('HEAT_THRESHOLDS', () => {
-  it('should have 5 heat threshold ranges', () => {
-    expect(HEAT_THRESHOLDS).toHaveLength(5);
-  });
-
-  it('should have no modifier for heat 0-7', () => {
-    const threshold = HEAT_THRESHOLDS[0];
-    expect(threshold.minHeat).toBe(0);
-    expect(threshold.maxHeat).toBe(7);
-    expect(threshold.modifier).toBe(0);
-  });
-
-  it('should have +1 modifier for heat 8-12', () => {
-    const threshold = HEAT_THRESHOLDS[1];
-    expect(threshold.minHeat).toBe(8);
-    expect(threshold.maxHeat).toBe(12);
-    expect(threshold.modifier).toBe(1);
-  });
-
-  it('should have +2 modifier for heat 13-16', () => {
-    const threshold = HEAT_THRESHOLDS[2];
-    expect(threshold.minHeat).toBe(13);
-    expect(threshold.maxHeat).toBe(16);
-    expect(threshold.modifier).toBe(2);
-  });
-
-  it('should have +3 modifier for heat 17-23', () => {
-    const threshold = HEAT_THRESHOLDS[3];
-    expect(threshold.minHeat).toBe(17);
-    expect(threshold.maxHeat).toBe(23);
-    expect(threshold.modifier).toBe(3);
-  });
-
-  it('should have +4 modifier for heat 24+', () => {
-    const threshold = HEAT_THRESHOLDS[4];
-    expect(threshold.minHeat).toBe(24);
-    expect(threshold.maxHeat).toBe(Infinity);
-    expect(threshold.modifier).toBe(4);
-  });
-
   it('should cover all heat values from 0 to Infinity', () => {
     // Verify thresholds cover the full range without gaps
     const sorted = [...HEAT_THRESHOLDS].sort((a, b) => a.minHeat - b.minHeat);

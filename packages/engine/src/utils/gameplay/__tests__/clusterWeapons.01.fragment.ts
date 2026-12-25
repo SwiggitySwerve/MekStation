@@ -153,6 +153,7 @@ describe('getNearestClusterSize', () => {
   });
 
   it('should return 20 for untabulated sizes > 20', () => {
+    expect(getNearestClusterSize(31)).toBe(20);
     expect(getNearestClusterSize(35)).toBe(20);
     expect(getNearestClusterSize(41)).toBe(20);
     expect(getNearestClusterSize(100)).toBe(20);
@@ -164,6 +165,8 @@ describe('lookupClusterHits', () => {
     expect(lookupClusterHits(7, 10)).toBe(6);
     expect(lookupClusterHits(12, 10)).toBe(10);
     expect(lookupClusterHits(2, 10)).toBe(3);
+    expect(lookupClusterHits(7, 7)).toBe(4);
+    expect(lookupClusterHits(11, 10)).toBe(10);
   });
 
   it('should return exact values for now-supported sizes', () => {
