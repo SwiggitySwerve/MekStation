@@ -25,7 +25,7 @@ import {
   addPostureActionReducer,
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
-  selectAffordableBudgets,
+  selectRouteCheckedAffordableBudgets,
   selectBudgetOptions,
 } from '@/lib/battle-session/planning/movementIntent';
 import {
@@ -193,11 +193,15 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
       affordable: false,
     });
     expect(
-      selectAffordableBudgets(fourHexMove, {
-        capability: jumperCap,
-        currentHeat: 0,
-        environmentalConditions: highGrav,
-      }).map((b) => b.mode),
+      selectRouteCheckedAffordableBudgets(
+        fourHexMove,
+        {
+          capability: jumperCap,
+          currentHeat: 0,
+          environmentalConditions: highGrav,
+        },
+        null,
+      ).map((b) => b.mode),
     ).toEqual([MovementType.Run]);
 
     // The same gravity via session.config.environmentalConditions fallback.
@@ -292,12 +296,16 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
     expect(budgets.find((b) => b.mode === MovementType.Jump)).toBeUndefined();
 
     expect(
-      selectAffordableBudgets(threeHexNorth, {
-        capability: jumperCap,
-        currentHeat: 0,
-        session,
-        unitId: 'unit-a',
-      }).map((b) => b.mode),
+      selectRouteCheckedAffordableBudgets(
+        threeHexNorth,
+        {
+          capability: jumperCap,
+          currentHeat: 0,
+          session,
+          unitId: 'unit-a',
+        },
+        null,
+      ).map((b) => b.mode),
     ).toEqual([MovementType.Run]);
 
     // 5-hex leg (2 + 5 = 7 > Run 6) -> no budget affords the overspent composition.
@@ -307,12 +315,16 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
       Facing.North,
     );
     expect(
-      selectAffordableBudgets(fiveHexNorth, {
-        capability: jumperCap,
-        currentHeat: 0,
-        session,
-        unitId: 'unit-a',
-      }),
+      selectRouteCheckedAffordableBudgets(
+        fiveHexNorth,
+        {
+          capability: jumperCap,
+          currentHeat: 0,
+          session,
+          unitId: 'unit-a',
+        },
+        null,
+      ),
     ).toEqual([]);
 
     // runMP === 1 reduced stand cost (1 MP per GetUpStep.java:62).

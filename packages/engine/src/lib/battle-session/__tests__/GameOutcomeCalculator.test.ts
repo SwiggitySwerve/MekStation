@@ -24,7 +24,6 @@ import {
   calculateCombatStats,
   calculateGameOutcome,
   isGameEnded,
-  determineWinner,
   type IOutcomeCalculationInput,
 } from '../GameOutcomeCalculator';
 
@@ -632,14 +631,13 @@ describe('GameOutcomeCalculator', () => {
       ]) {
         const playing = { ...live, phase };
         expect(isGameEnded(playing, config)).toBe(false);
-        expect(determineWinner(playing, config)).toBeNull();
       }
       const end = { ...live, phase: GamePhase.End };
       expect(isGameEnded(end, config)).toBe(true);
-      expect(determineWinner(end, config)).toBe('draw');
-      expect(calculateGameOutcome(createMockInput(end, config)).reason).toBe(
-        'turn_limit',
-      );
+      expect(calculateGameOutcome(createMockInput(end, config))).toMatchObject({
+        winner: 'draw',
+        reason: 'turn_limit',
+      });
       expect(isGameEnded(end, createMockConfig(0))).toBe(false);
       expect(
         isGameEnded({ ...live, units: { p1: live.units.p1 } }, config),
@@ -685,46 +683,40 @@ describe('GameOutcomeCalculator', () => {
         playerDestroyed: [false, false],
         opponentDestroyed: [false, false],
         ended: false,
-        winner: null,
       },
       {
         label: 'player partially destroyed and opponent alive',
         playerDestroyed: [true, false],
         opponentDestroyed: [false, false],
         ended: false,
-        winner: null,
       },
       {
         label: 'opponent partially destroyed and player alive',
         playerDestroyed: [false, false],
         opponentDestroyed: [true, false],
         ended: false,
-        winner: null,
       },
       {
         label: 'player fully destroyed',
         playerDestroyed: [true, true],
         opponentDestroyed: [false, false],
         ended: true,
-        winner: 'opponent' as const,
       },
       {
         label: 'opponent fully destroyed',
         playerDestroyed: [false, false],
         opponentDestroyed: [true, true],
         ended: true,
-        winner: 'player' as const,
       },
       {
         label: 'both forces fully destroyed',
         playerDestroyed: [true, true],
         opponentDestroyed: [true, true],
         ended: true,
-        winner: 'draw' as const,
       },
     ])(
       'matches elimination outcome predicate for $label',
-      ({ playerDestroyed, opponentDestroyed, ended, winner }) => {
+      ({ playerDestroyed, opponentDestroyed, ended }) => {
         const state = createMockState(
           playerDestroyed.map((destroyed, index) => ({
             id: `p${index + 1}`,
@@ -738,61 +730,7 @@ describe('GameOutcomeCalculator', () => {
         const config = createMockConfig();
 
         expect(isGameEnded(state, config)).toBe(ended);
-        expect(determineWinner(state, config)).toBe(winner);
       },
     );
-  });
-
-  describe('determineWinner', () => {
-    it('should return player when opponent eliminated', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: false }],
-        [{ id: 'o1', destroyed: true }],
-      );
-      const config = createMockConfig();
-
-      expect(determineWinner(state, config)).toBe('player');
-    });
-
-    it('should return opponent when player eliminated', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: true }],
-        [{ id: 'o1', destroyed: false }],
-      );
-      const config = createMockConfig();
-
-      expect(determineWinner(state, config)).toBe('opponent');
-    });
-
-    it('should return opponent when all player units have ejected', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: false, overrides: { hasEjected: true } }],
-        [{ id: 'o1', destroyed: false }],
-      );
-      const config = createMockConfig();
-
-      expect(determineWinner(state, config)).toBe('opponent');
-    });
-
-    it('should return draw when both eliminated', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: true }],
-        [{ id: 'o1', destroyed: true }],
-      );
-      const config = createMockConfig();
-
-      expect(determineWinner(state, config)).toBe('draw');
-    });
-
-    it('should return null when game not over', () => {
-      const state = createMockState(
-        [{ id: 'p1', destroyed: false }],
-        [{ id: 'o1', destroyed: false }],
-        5,
-      );
-      const config = createMockConfig(10);
-
-      expect(determineWinner(state, config)).toBeNull();
-    });
   });
 });

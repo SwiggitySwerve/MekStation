@@ -18,7 +18,7 @@ import {
   popWaypointReducer,
   removeIntentItemReducer,
   resetCompositionReducer,
-  selectAffordableBudgets,
+  selectRouteCheckedAffordableBudgets,
   selectBudgetOptions,
   selectLedgerTotalMp,
   setFinalFacingReducer,
@@ -288,7 +288,11 @@ describe('movementIntent derived selectors', () => {
     expect(run?.attackerToHitModifier).toBe(2);
 
     expect(
-      selectAffordableBudgets(composed, { capability, currentHeat: 0 }),
+      selectRouteCheckedAffordableBudgets(
+        composed,
+        { capability, currentHeat: 0 },
+        null,
+      ),
     ).toHaveLength(2);
   });
 
@@ -316,10 +320,14 @@ describe('movementIntent derived selectors', () => {
       ],
       lockedMode: null,
     };
-    const affordable = selectAffordableBudgets(composed, {
-      capability,
-      currentHeat: 0,
-    });
+    const affordable = selectRouteCheckedAffordableBudgets(
+      composed,
+      {
+        capability,
+        currentHeat: 0,
+      },
+      null,
+    );
     expect(affordable.map((b) => b.mode)).toEqual([MovementType.Run]);
   });
 });

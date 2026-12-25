@@ -29,7 +29,6 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 import { ConcedeButton } from '@/components/gameplay/ConcedeButton';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
 import { GameEngine } from '@/engine/GameEngine';
-import { MECH_LOCATIONS } from '@/lib/battle-session/DamageCalculator';
 import {
   flushMatchLogWrites,
   matchLogStorage,
@@ -91,7 +90,18 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   // The seeded volley can hit any location. Supply a complete test unit
   // so the persisted damage event always has both remaining values.
   const points = (value: number) =>
-    Object.fromEntries(MECH_LOCATIONS.map((location) => [location, value]));
+    Object.fromEntries(
+      [
+        'head',
+        'center_torso',
+        'left_torso',
+        'right_torso',
+        'left_arm',
+        'right_arm',
+        'left_leg',
+        'right_leg',
+      ].map((location) => [location, value]),
+    );
   return {
     id,
     side,

@@ -1,6 +1,7 @@
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
 import type {
+  IGameSession,
   IGameState,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
@@ -11,7 +12,6 @@ import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import {
   calculateGameOutcome,
   calculateCombatStats,
-  calculateOutcomeFromEvents,
   type IGameOutcome,
 } from '@/lib/battle-session/GameOutcomeCalculator';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
@@ -51,6 +51,7 @@ import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 import { endGame } from '@/utils/gameplay/gameSession';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { deriveState } from '@/utils/gameplay/gameState';
 import { reviewHouseRules } from '@/utils/gameplay/houseRules';
 
 import type { IAdaptedUnit } from '../types';
@@ -250,6 +251,17 @@ function stationaryTestCombatants() {
     weapons: [],
   };
   return { attacker, target };
+}
+
+/** The outcome computed from the session's events alone. */
+function outcomeFromEvents(session: IGameSession) {
+  return calculateGameOutcome({
+    state: deriveState(session.id, session.events),
+    events: session.events,
+    config: session.config,
+    startedAt: session.createdAt,
+    endedAt: session.updatedAt,
+  });
 }
 
 function getGameEndedPayload(session: {
@@ -461,7 +473,6 @@ describe('GameEngine', () => {
       ['elimination', 'destruction'],
       ['mutual_destruction', 'destruction'],
       ['aborted', 'destruction'],
-      ['timeout', 'destruction'],
     ])('preserves the existing %s -> %s reason mapping', (reason, mapped) => {
       const actual = jest.requireActual<
         typeof import('@/lib/battle-session/GameOutcomeCalculator')
@@ -1142,15 +1153,10 @@ describe('GameEngine', () => {
           winner,
           reason: 'concede',
         });
-        expect(
-          calculateOutcomeFromEvents(
-            completed.id,
-            completed.events,
-            completed.config,
-            completed.createdAt,
-            completed.updatedAt,
-          ),
-        ).toMatchObject({ winner, reason: 'concede' });
+        expect(outcomeFromEvents(completed)).toMatchObject({
+          winner,
+          reason: 'concede',
+        });
       },
     );
 
@@ -1168,13 +1174,7 @@ describe('GameEngine', () => {
 
     it('preserves a public explicit draw by concession after event rehydration', () => {
       const completed = endGame(interactive.getSession(), 'draw', 'concede');
-      const result = calculateOutcomeFromEvents(
-        completed.id,
-        completed.events,
-        completed.config,
-        completed.createdAt,
-        completed.updatedAt,
-      );
+      const result = outcomeFromEvents(completed);
       expect(result).toMatchObject({
         winner: 'draw',
         reason: 'concede',

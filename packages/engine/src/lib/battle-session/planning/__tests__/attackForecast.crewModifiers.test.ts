@@ -1,5 +1,5 @@
 /**
- * The panel forecast must keep hydrated crew modifiers when it adds
+ * The composer forecast must keep hydrated crew modifiers when it adds
  * environmental ones. MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:425-441
  * prices aerospace pilot hits and vehicle commander hits independently of the
  * local BattleMech `rangedPenaltyPerWound` default (CAMPAIGN-HOUSE-RULES.md:21).
@@ -11,17 +11,15 @@ import type { RangedRules } from '@/types/gameplay/HouseRules';
 
 import {
   buildWeaponAttackSession,
+  makeGrid,
   makeMediumLaser,
 } from '@/engine/__tests__/attackSessionFixtures';
-import {
-  attackerStateForSelected,
-  forecastOptionsForAttackPlan,
-  targetStateForAttackPlan,
-} from '@/lib/battle-session/planning/combatPlan';
+import { projectComposerAssignments } from '@/lib/battle-session/planning/attackForecast';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { Facing, GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { weaponStatusForAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 import {
   createCriticalHitResolvedEvent,
@@ -32,10 +30,8 @@ import {
   SAMPLE_AERO_INIT,
   SAMPLE_VEHICLE_INIT,
 } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
-import {
-  buildToHitForecast,
-  weaponToForecastInput,
-} from '@/utils/gameplay/toHit/forecast';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
 const laser = makeMediumLaser('laser');
 const rainSpecialist: Partial<IGameUnit> = {
@@ -99,7 +95,41 @@ function injure(session: IGameSession, family: Family): IGameSession {
   );
 }
 
-function panelForecast(family: Family, rangedPenaltyPerWound: 0 | 1) {
+/** A fighter fires only at what it flew over: here e1 at (0,-2), heading
+ * north (ComputeToHitIsImpossible.java:940-1110). */
+function flownPast(session: IGameSession): IGameSession {
+  const fighter = session.currentState.units.p1;
+  if (fighter.combatState?.kind !== 'aero') return session;
+  const track = [0, -1, -2, -3].map((r) => ({ q: 0, r }));
+  const currentState: IGameSession['currentState'] = {
+    ...session.currentState,
+    units: {
+      ...session.currentState.units,
+      p1: {
+        ...fighter,
+        position: { q: 0, r: -3 },
+        combatState: {
+          kind: 'aero',
+          state: {
+            ...fighter.combatState.state,
+            flight: {
+              path: track,
+              facings: track.map(() => Facing.North),
+              straightHexes: 3,
+              thrust: 0,
+              thrustInOneHex: 0,
+              descent: 0,
+            },
+          },
+        },
+      },
+    },
+  };
+  stampFoldRevision(currentState, session.events);
+  return { ...session, currentState };
+}
+
+function composerForecast(family: Family, rangedPenaltyPerWound: 0 | 1) {
   const built = injure(
     buildWeaponAttackSession({
       units: [
@@ -127,41 +157,39 @@ function panelForecast(family: Family, rangedPenaltyPerWound: 0 | 1) {
     rangedPenaltyPerWound,
     hullDownCover: 'replace',
   };
-  const session: IGameSession = {
+  const session = flownPast({
     ...built,
     currentState: { ...built.currentState, rangedRules },
-  };
-  const unit = session.units.find((candidate) => candidate.id === 'p1');
-  if (!unit) throw new Error('No attacker');
-  const selected = {
-    id: 'p1',
-    unit,
-    state: session.currentState.units.p1,
-  };
-  const attacker = attackerStateForSelected(selected, {
-    weaponId: laser.id,
-    weaponName: laser.name,
   });
-  const target = targetStateForAttackPlan('e1', session);
-  const options = forecastOptionsForAttackPlan({
-    isIndirectFire: false,
-    selected,
-    session,
-    targetUnitId: 'e1',
-  });
-  if (!attacker || !target) throw new Error('No forecast states');
-  const [row] = buildToHitForecast(
-    attacker,
-    target,
-    [weaponToForecastInput(laser)],
-    2,
-    options,
+  const unit = session.currentState.units.p1;
+  const { forecasts, focusedCombat } = projectComposerAssignments(
+    {
+      focusedTargetId: 'e1',
+      composedTwist: null,
+      assignments: [{ weaponId: laser.id, targetId: 'e1' }],
+    },
+    {
+      active: true,
+      attackerId: 'p1',
+      unit,
+      session,
+      grid: makeGrid(8),
+      weapons: [
+        weaponStatusForAttack(buildWeaponAttacks([laser.id], [laser])[0], unit),
+      ],
+      gunnery: 4,
+      heatDissipation: 10,
+      movementHeat: 0,
+    },
   );
-  return row;
+  return {
+    finalToHit: forecasts.get(laser.id)?.finalToHit,
+    modifiers: focusedCombat?.weaponRangeOptions[0]?.toHitModifiers ?? [],
+  };
 }
 
 function valuesNamed(
-  row: ReturnType<typeof panelForecast>,
+  row: ReturnType<typeof composerForecast>,
   name: string,
 ): readonly number[] {
   return row.modifiers
@@ -169,29 +197,30 @@ function valuesNamed(
     .map((modifier) => modifier.value);
 }
 
-describe('panel forecast crew and environment modifiers', () => {
-  // Gunnery 4 at short range; heavy rain +1; rain specialist -1.
+describe('composer forecast crew and environment modifiers', () => {
+  // Gunnery 4 at short range; heavy rain +1; rain specialist -1. A fighter
+  // also pays +2 for its strike (ComputeAeroAttackerToHitMods.java:225-290).
   it.each([
     {
       family: 'fighter',
       penalty: 0,
       crew: 'Aerospace Pilot Hits',
       value: 2,
-      tn: 6,
+      tn: 8,
     },
     {
       family: 'fighter',
       penalty: 1,
       crew: 'Aerospace Pilot Hits',
       value: 2,
-      tn: 6,
+      tn: 8,
     },
     { family: 'tank', penalty: 0, crew: 'Commander Hit', value: 1, tn: 5 },
     { family: 'tank', penalty: 1, crew: 'Commander Hit', value: 1, tn: 5 },
   ] as const)(
     'keeps the $family $crew with rangedPenaltyPerWound $penalty',
     ({ family, penalty, crew, value, tn }) => {
-      const row = panelForecast(family, penalty);
+      const row = composerForecast(family, penalty);
 
       expect(valuesNamed(row, crew)).toEqual([value]);
       expect(valuesNamed(row, 'Pilot Wounds')).toEqual([]);
@@ -207,7 +236,7 @@ describe('panel forecast crew and environment modifiers', () => {
   ] as const)(
     'applies BattleMech pilot wounds only under rangedPenaltyPerWound $penalty',
     ({ penalty, wounds, tn }) => {
-      const row = panelForecast('mech', penalty);
+      const row = composerForecast('mech', penalty);
 
       expect(valuesNamed(row, 'Pilot Wounds')).toEqual(wounds);
       expect(valuesNamed(row, 'Aerospace Pilot Hits')).toEqual([]);

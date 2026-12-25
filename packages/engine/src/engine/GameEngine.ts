@@ -109,9 +109,8 @@ function gameOutcomeReasonToGameEndedReason(
     case 'mutual_destruction':
       return 'destruction';
     case 'aborted':
-    case 'timeout':
-      // Legacy adapter behavior: these reasons also became destruction.
-      // Correcting their semantics is a follow-up; preserve seeded outcomes.
+      // Legacy adapter behavior: an abort also becomes destruction.
+      // Correcting its semantics is a follow-up; preserve seeded outcomes.
       return 'destruction';
     default: {
       const exhaustive: never = reason;
