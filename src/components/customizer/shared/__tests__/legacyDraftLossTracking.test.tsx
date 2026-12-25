@@ -14,6 +14,11 @@ import { TargetedSaveUnitDialog } from '@/components/customizer/tabs/MultiUnitTa
 import { getLibrarySaveTarget } from '@/components/customizer/tabs/unitLibrarySave';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import {
+  byPosition,
+  draftBeforeFrameSlots,
+  sourceOnly,
+} from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import fixture from '@/stores/unit/__tests__/fixtures/unit-save-fingerprints-7c8579e19.json';
@@ -228,13 +233,13 @@ it('hydrates a literal U3 pre-PR draft and recomputes an absent list from its ca
   );
   // This old draft has no source grid to write back. Even cells the new
   // loader can retain on a fresh open are genuine losses on this draft.
-  const expected = loaded.bvContext?.sourceOnlySlots?.map(
-    ({ text, location, slot }) => ({ text, location, slot }),
-  );
+  const expected = sourceOnly(draftBeforeFrameSlots(loaded));
   expect(expected).toHaveLength(16);
   expect(store.getState().bvContext?.sourceOnlySlots).toBeUndefined();
   await waitFor(() =>
-    expect(store.getState().unrecoveredCriticalSlots).toEqual(expected),
+    expect(byPosition(store.getState().unrecoveredCriticalSlots ?? [])).toEqual(
+      byPosition(expected),
+    ),
   );
   expect(mockReadCanonical).toHaveBeenCalledWith('scarecrow-ucu-f4', {
     family: 'battlemechs',

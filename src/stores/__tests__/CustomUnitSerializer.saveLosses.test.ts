@@ -12,6 +12,7 @@ import {
   parseUnit,
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
+import { draftBeforeFrameSlots } from '@/services/units/unitLoaderService/__tests__/criticalSlotSave.test-support';
 import { getCriticalSlotsForLocation } from '@/services/units/unitLoaderService/criticalSlotGrid';
 import { clearAllStores, registerStore } from '@/stores/unitStoreRegistry';
 import { createUnitStore } from '@/stores/useUnitStore';
@@ -68,7 +69,7 @@ function load(path: string): UnitState {
 
 /** Isolate fixed-system behavior using a draft without read-only cells. */
 function legacyLayout(path: string): UnitState {
-  const state = load(path);
+  const state = draftBeforeFrameSlots(load(path));
   if (!state.bvContext?.sourceOnlySlots?.length)
     throw new Error('Expected read-only cells');
   const { sourceOnlySlots, ...bvContext } = state.bvContext;
@@ -184,7 +185,7 @@ it.each([
   { engineRating: 0 },
   { gyroType: GyroType.COMPACT },
 ])('does not inherit old engine cells after configuration edit %j', (patch) => {
-  const original = load(LOCUST);
+  const original = draftBeforeFrameSlots(load(LOCUST));
   const edited = save({ ...original, ...patch });
   expect(Object.values(edited.criticalSlots).flat()).not.toContain(
     'Fusion Engine',
@@ -204,7 +205,9 @@ it.each([
 // (MegaMek 48fcb2f64 Engine.java:668-683) reach the printed Endo Steel in slot 5.
 it('refuses a torso-mounted cockpit that pushes a Clan XXL engine onto a source marker', () => {
   const patch = { cockpitType: CockpitType.TORSO_MOUNTED };
-  expect(() => save({ ...load(LOCUST), ...patch })).toThrow(
+  expect(() =>
+    save({ ...draftBeforeFrameSlots(load(LOCUST)), ...patch }),
+  ).toThrow(
     'The layout edit conflicts with read-only Clan Endo Steel at Left Torso, slot 5. Your draft remains open.',
   );
   expect(
@@ -215,8 +218,10 @@ it('refuses a torso-mounted cockpit that pushes a Clan XXL engine onto a source 
 });
 
 it('retains the changed engine rating and the original markers on a cold reopen', () => {
-  const state = load(LOCUST);
-  const reopened = coldReopen(save({ ...state, engineRating: 300 }));
+  const state = draftBeforeFrameSlots(load(LOCUST));
+  const reopened = draftBeforeFrameSlots(
+    coldReopen(save({ ...state, engineRating: 300 })),
+  );
   expect(reopened.engineRating).toBe(300);
   expect(reopened.bvContext?.sourceOnlySlots).toEqual(
     expect.arrayContaining(state.bvContext!.sourceOnlySlots!),
@@ -226,9 +231,9 @@ it('retains the changed engine rating and the original markers on a cold reopen'
 it.each([{ tonnage: 30 }, { configuration: MechConfiguration.QUAD }])(
   'refuses a changed frame %j while retaining legacy fixed-system safeguards',
   (patch) => {
-    expect(() => save({ ...load(LOCUST), ...patch })).toThrow(
-      /layout edit conflicts with read-only/,
-    );
+    expect(() =>
+      save({ ...draftBeforeFrameSlots(load(LOCUST)), ...patch }),
+    ).toThrow(/layout edit conflicts with read-only/);
     expect(
       Object.values(
         save({ ...legacyLayout(LOCUST), ...patch }).criticalSlots,
@@ -238,7 +243,9 @@ it.each([{ tonnage: 30 }, { configuration: MechConfiguration.QUAD }])(
 );
 
 it('refuses an engine that would displace a retained marker even when the engine slot is implicit', () => {
-  const state = load('6-dark-age/experimental/Baboon 6.json');
+  const state = draftBeforeFrameSlots(
+    load('6-dark-age/experimental/Baboon 6.json'),
+  );
   expect(cells(save(state), MechLocation.LEFT_TORSO)[0]).toBe(
     'Clan Endo Steel',
   );

@@ -64,6 +64,22 @@ describe('MobileEquipmentRow', () => {
     });
   });
 
+  it('counts the other locations of an item that fills slots in several', () => {
+    const item = createItem({
+      name: 'Talons',
+      isAllocated: true,
+      location: 'Left Leg',
+      otherLocations: ['Right Leg'],
+    });
+    render(<MobileEquipmentRow {...defaultProps} item={item} />);
+    expect(screen.getByText('LL+1')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', {
+        name: 'Select Talons in Left Leg, Right Leg',
+      }),
+    ).toBeInTheDocument();
+  });
+
   describe('Weapon Details', () => {
     it('should display damage for weapons', () => {
       const item = createItem({ damage: 5 });

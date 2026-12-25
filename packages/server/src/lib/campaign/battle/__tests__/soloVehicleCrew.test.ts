@@ -7,7 +7,7 @@ import {
   soloDatabase,
 } from '@/lib/campaign/authority/soloAuthority';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
-import { mechCrewOf } from '@/lib/campaign/personnel/knownMechCrews';
+import { mechCrewOf } from '@/lib/campaign/personnel/knownSeats';
 import { crewOf } from '@/lib/campaign/personnel/pilotSeats';
 import { toughnessScore } from '@/lib/campaign/personnel/toughness';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
