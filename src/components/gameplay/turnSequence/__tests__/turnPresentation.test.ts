@@ -314,6 +314,7 @@ describe('while units name their ghost targets', () => {
       activeUnitId: 'u0',
       available: true,
       advance: undefined,
+      commandedBy: () => undefined,
       onPass: () => {},
       hasMeleeOption: () => false,
       isHidden: () => false,

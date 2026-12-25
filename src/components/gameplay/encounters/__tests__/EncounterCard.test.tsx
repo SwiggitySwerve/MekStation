@@ -55,6 +55,27 @@ describe('EncounterCard force pills', () => {
     expect(screen.getByText('Opponent: Smoke Jaguar Star')).toBeInTheDocument();
   });
 
+  it('leaves the mission out of the names a campaign stored', () => {
+    render(
+      <EncounterCard
+        encounter={{
+          ...encounter,
+          playerForce: {
+            ...encounter.playerForce!,
+            forceName: 'Gray Dawn Ridge Skirmish Lance',
+          },
+          opponentForce: {
+            ...encounter.playerForce!,
+            forceName: 'Ridge Skirmish OpFor',
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Player: Gray Dawn')).toBeInTheDocument();
+    expect(screen.getByText('Opponent: OpFor')).toBeInTheDocument();
+  });
+
   it('reports a generated opponent instead of an empty slot', () => {
     render(
       <EncounterCard

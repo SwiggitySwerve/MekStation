@@ -73,7 +73,18 @@ jest.mock('../../HexMapDisplay/HexMapDisplay', () => {
 
 const MINE = 'mine';
 
-function start(seed: number, piloting = 4): InteractiveSession {
+/** A 'Mech on the player's side that the computer plays. */
+interface IAlly {
+  readonly id: string;
+  readonly arrivesOnTurn?: number;
+  readonly unarmed?: boolean;
+}
+
+function start(
+  seed: number,
+  piloting = 4,
+  allies: readonly IAlly[] = [],
+): InteractiveSession {
   const mine = {
     ...adaptUnitFromData(JSON.parse(JSON.stringify(locust)), {
       side: GameSide.Player,
@@ -86,7 +97,13 @@ function start(seed: number, piloting = 4): InteractiveSession {
     }),
     id: 'theirs',
   };
-  const units = [mine, theirs].map((unit) => ({
+  const allied = allies.map(({ id, unarmed }) => {
+    const unit = adaptUnitFromData(JSON.parse(JSON.stringify(awesome)), {
+      side: GameSide.Player,
+    });
+    return { ...unit, id, weapons: unarmed ? [] : unit.weapons };
+  });
+  const units = [mine, ...allied, theirs].map((unit) => ({
     id: unit.id,
     name: unit.id === MINE ? 'Locust' : 'Awesome',
     unitRef: unit.id,
@@ -94,13 +111,23 @@ function start(seed: number, piloting = 4): InteractiveSession {
     pilotRef: unit.id,
     gunnery: 3,
     piloting: unit.id === MINE ? piloting : 4,
+    ...allies.flatMap(({ id, arrivesOnTurn }) =>
+      id === unit.id
+        ? [
+            {
+              playedBy: 'computer' as const,
+              ...(arrivesOnTurn && { arrivesOnTurn }),
+            },
+          ]
+        : [],
+    )[0],
   }));
   return new GameEngine({
     sequencedTurns: true,
     seed,
     turnLimit: 8,
     mapRadius: 6,
-  }).createInteractiveSession([mine], [theirs], units);
+  }).createInteractiveSession([mine, ...allied], [theirs], units);
 }
 
 const store = () => useGameplayStore.getState();
@@ -171,6 +198,39 @@ it.each([3, 21])(
     expect(automatic.presses).toBeLessThan(byHand.presses / 2);
   },
 );
+
+it('plays the allies of the computer itself and asks no order for them', () => {
+  useTacticalSettingsStore.getState().setAutomaticSteps(false);
+  const allies = [
+    { id: 'ally' },
+    { id: 'escort', unarmed: true },
+    { id: 'late', arrivesOnTurn: 2 },
+  ];
+  const battle = start(3, 4, allies);
+  store().setInteractiveSession(battle);
+  render(<GameSessionPage />);
+  expect(screen.queryByTestId('arrival-orders')).toBeNull();
+  while (!battle.isGameOver() && battle.getState().turn <= 3) {
+    // Whatever waits, waits for the player's own unit or a phase button.
+    const active = battle.getActiveUnitId();
+    expect([MINE, null]).toContain(active);
+    if (active === MINE && battle.getState().phase === GamePhase.Movement) {
+      act(() => store().handleInteractiveTokenClick('ally'));
+      expect(store().ui.selectedUnitId).toBe(MINE);
+    }
+    if (playersChoice(battle)) choose(battle);
+    else press();
+  }
+  const { events } = battle.getSession();
+  const did = (id: string, type: GameEventType) =>
+    events.some((event) => event.type === type && event.actorId === id);
+  for (const { id } of allies)
+    expect(did(id, GameEventType.MovementLocked)).toBe(true);
+  expect(did('ally', GameEventType.AttackDeclared)).toBe(true);
+  expect(did('escort', GameEventType.AttackDeclared)).toBe(false);
+  expect(did('late', GameEventType.UnitArrived)).toBe(true);
+  expect(did('late', GameEventType.ArrivalHexChosen)).toBe(false);
+});
 
 it('stops for a new injury and lists every event it passed', () => {
   const battle = start(3);

@@ -32,9 +32,7 @@ import { resolveDemolition } from '@/utils/gameplay/demolitionCharges';
 import {
   advancePhase,
   checkAndQueueDamagePSRs,
-  getActivePhaseUnitId,
   lockAttack,
-  lockMovement,
   resolveAllPhysicalAttacks,
   resolveHeatPhase,
   resolvePendingPSRs,
@@ -220,10 +218,6 @@ export function advanceInteractiveSessionPhase(
     );
     session = runMoraleAndWithdrawalPass(session);
     session = applyMissionExits(session);
-    // Everybody had their turn: a squad that was just shaken off has none.
-    if (sequencedTurns)
-      for (let id; (id = getActivePhaseUnitId(session)); )
-        session = lockMovement(session, id);
     session = advancePhase(session);
     context.setSession(session);
     return;

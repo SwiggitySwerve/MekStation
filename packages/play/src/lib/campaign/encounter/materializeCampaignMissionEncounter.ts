@@ -3,7 +3,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import { isBattleEncounter } from '@/lib/campaign/contracts/contractBattles';
 import {
   isRosterPreflightFailure,
   logLaunchRosterPreflightDiagnostics,
@@ -29,15 +28,15 @@ import {
 } from '@/lib/interventions/GmCampaignArtifactUseGuard';
 import { lostBattleIds } from '@/types/campaign/BattleCorrection';
 import { contractBattleIds } from '@/types/campaign/Mission';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { logger } from '@/utils/logger';
 
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
 
-import { enemyEquipmentOf, missionBattleTerms } from './battleOpponents';
-import { battleSetup } from './buildEncounterFromScenario';
+import { battleAllies, isBattleEncounter } from '../contracts/contractBattles';
+import { enemyForceName, missionBattleTerms } from './battleOpponents';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
-import { enemyLancesOf } from './enemyLances';
 import {
   encounterExists,
   encounterFieldsUnits,
@@ -52,6 +51,7 @@ import {
   attachEncounterForce,
   createAssignedForceWithUnits,
   createConfiguredEncounter,
+  enemyBrings,
   opponentsFor,
   withLateEnemies,
 } from './materializeCampaignMissionEncounter.rest';
@@ -60,7 +60,7 @@ type CampaignMissionSource = Pick<
   ICampaign,
   'id' | 'name' | 'currentDate' | 'missions' | 'refitOrders'
 > &
-  Partial<Pick<ICampaign, 'options' | 'battleCorrections'>>;
+  Partial<Pick<ICampaign, 'options' | 'battleCorrections' | 'coopSession'>>;
 
 export interface MaterializeCampaignMissionEncounterInput {
   readonly campaign: CampaignMissionSource;
@@ -318,18 +318,14 @@ export async function materializeCampaignMissionEncounter({
         units: playerUnits,
         fetchImpl,
       });
+    const terms =
+      battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
     const { units: enemies } = await opponentsFor({
-      // An encounter-id seed would be natural, but this materializer's
-      // REST flow must create forces before the encounter id exists. Campaign
-      // plus mission is stable before force creation, and true repeat launches
-      // short-circuit through the existing-scenario reuse branch above.
-      battle:
-        battle ?? missionBattleTerms(missionId, mission, campaign.currentDate),
-      equipment: enemyEquipmentOf(mission),
-      lances: enemyLancesOf(
-        campaign.options,
-        battle && battleSetup(battle).mapConfig.conditions,
-      ),
+      // Forces are created before the encounter has an id to seed with. Campaign
+      // plus mission is stable by then, and a true repeat launch has already
+      // returned through the reuse of the existing scenario above.
+      battle: terms,
+      ...enemyBrings(campaign, mission, battle),
       playerForceId,
       playerUnits: playerUnits.length,
       // A contract's later engagements meet other units.
@@ -345,8 +341,11 @@ export async function materializeCampaignMissionEncounter({
     });
     const { forceId: opponentForceId, arrivals: enemyArrivals } =
       await createAssignedForceWithUnits({
-        name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
-        units: withLateEnemies(enemies, playerUnits),
+        name: enemyForceName(terms.enemy),
+        units: [
+          ...withLateEnemies(enemies, playerUnits),
+          ...convoyTrucksIn(battle),
+        ],
         fetchImpl,
       });
     const encounterId = await createConfiguredEncounter({
@@ -354,7 +353,8 @@ export async function materializeCampaignMissionEncounter({
       mission,
       missionId,
       battle,
-      playerUnits: playerUnits.length,
+      // The employer's units need room on the map too.
+      playerUnits: playerUnits.length + battleAllies(campaign, battle).length,
       arrivals: { ...ownArrivals, ...enemyArrivals },
       fetchImpl,
     });

@@ -10,8 +10,8 @@ import type { D6Roller } from '../diceTypes';
 import type { BombType } from './bombs';
 
 import { blastCells, type IBlastCell } from '../blastShape';
-import { coordToKey, hexNeighbor, hexNeighbors } from '../hexMath';
-import { BOMBS } from './bombs';
+import { coordToKey, hexNeighbor, hexNeighbors, hexRing } from '../hexMath';
+import { BOMBS, isFuelAir } from './bombs';
 
 /** The die for the way of a bomb from level flight: left, ahead or right. */
 function driftInFlight(die: number, facing: Facing): Facing {
@@ -40,9 +40,22 @@ export function scatteredHex(
   return landed;
 }
 
+/** How far a blast reaches and what it loses with each ring. */
+const REACH: Partial<
+  Record<BombType, { readonly radius: number; readonly falloff: number }>
+> = {
+  cluster: { radius: 1, falloff: 0 },
+  fuelAirSmall: { radius: 2, falloff: 10 },
+  fuelAirLarge: { radius: 3, falloff: 10 },
+};
+
+/** What a fuel-air bomb does in its last ring, where the falloff leaves none. */
+const FUEL_AIR_EDGE = 5;
+
 /**
  * The blast of one bomb: a high-explosive one harms its hex, a cluster bomb
- * the six around it as much.
+ * the six around it as much, a fuel-air bomb less with each ring and 5 in the
+ * last, at the level it goes off at (AreaEffectHelper.java:1176-1192).
  */
 export function bombBlast(
   type: BombType,
@@ -53,13 +66,21 @@ export function bombBlast(
 ): readonly IBlastCell[] {
   const tile = grid.hexes.get(coordToKey(center));
   if (!tile) return [];
-  const rings = type === 'cluster' ? [hexNeighbors(center)] : [];
-  const { damage } = BOMBS[type];
-  return blastCells(
-    { center, damage, rings, falloff: 0 },
-    {
-      ...tile,
-      elevation: level ?? tile.elevation,
-    },
+  const { radius, falloff } = REACH[type] ?? { radius: 0, falloff: 0 };
+  const rings = Array.from({ length: radius }, (_, index) =>
+    index === 0 ? hexNeighbors(center) : hexRing(center, index + 1),
   );
+  const { damage } = BOMBS[type];
+  const elevation = level ?? tile.elevation;
+  return [
+    ...blastCells({ center, damage, rings, falloff }, { ...tile, elevation }),
+    ...(isFuelAir(type)
+      ? hexRing(center, radius).map((hex) => ({
+          hex,
+          level: elevation,
+          damage: FUEL_AIR_EDGE,
+          toBuilding: 1,
+        }))
+      : []),
+  ];
 }

@@ -54,7 +54,7 @@ function createTransactionEvent(
 ): IDayEvent {
   return {
     type: 'transaction',
-    description,
+    description: `${description}: ${amount.format()}`,
     severity: balance.isNegative() ? 'warning' : 'info',
     data: {
       transactionType: txType,

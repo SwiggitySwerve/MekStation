@@ -45,6 +45,7 @@ import {
   offerBattle,
 } from '@/lib/campaign/contracts/contractBattles';
 import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
+import { drawEmployerAllies } from '@/lib/campaign/contracts/employerAllies';
 import {
   type IDayEvent,
   type IDayProcessor,
@@ -275,6 +276,7 @@ function runScenarioGeneration(
   random: RandomFn,
 ): IDayProcessorResult {
   const commandRoll = createDailyRandom(campaign, date, 'turning-points');
+  const allyRoll = createDailyRandom(campaign, date, 'employer-allies');
   const events: IDayEvent[] = [];
   let missions = campaign.missions;
 
@@ -351,6 +353,14 @@ function runScenarioGeneration(
         scenarioId,
       });
 
+      const allies = drawEmployerAllies(
+        campaign,
+        contract,
+        { role: team.role, conditions },
+        date,
+        allyRoll,
+      );
+
       offering = offerBattle(offering, {
         id: scenarioId,
         forceId: team.forceId,
@@ -365,6 +375,7 @@ function runScenarioGeneration(
         ...(contract.terms && {
           turningPoint: isTurningPoint(contract, commandRoll),
         }),
+        ...(allies.length > 0 && { allies }),
         offeredOn: campaignDay(date),
         dueOn: lastBattleDay(date),
       });

@@ -3,7 +3,9 @@ import type { IRATEntry } from '@/constants/scenario/rats';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { selectUnitsFromRAT } from '@/constants/scenario/rats';
+import { factionTitle } from '@/lib/campaign/contracts/contractSelection';
 import { largestEnemy } from '@/lib/campaign/coop/missionPlaces';
+import { factionName } from '@/lib/campaign/factionName';
 import {
   fieldedUnitTable,
   fieldedVehicleTable,
@@ -48,6 +50,13 @@ export const enemyEquipmentOf = (
   mission: IMission | undefined,
 ): number | undefined =>
   mission && isContract(mission) ? mission.enemyEquipment : undefined;
+
+/** The enemy force's name: its faction, "House Kurita", or pirates. */
+export function enemyForceName(enemy: string): string {
+  // Older contracts keep the faction in lower case.
+  const name = enemy === enemy.toLowerCase() ? factionName(enemy) : enemy;
+  return factionTitle(name) || 'Pirates';
+}
 
 /**
  * Needs `loadStarMap`, `loadRatedForces` for an enemy with a rating and

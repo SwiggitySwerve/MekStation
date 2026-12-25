@@ -1,12 +1,14 @@
 /** What a swarmed 'Mech's move does to the infantry on it (MegaMek 48fcb2f64). */
 import type {
   IDamageAppliedPayload,
+  IGameEvent,
   IGameSession,
   IHexGrid,
   IPhysicalAttackDeclaredPayload,
+  ISwarmDismountedPayload,
 } from '@/types/gameplay';
 
-import { SeededRandom } from '@/simulation/core';
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
   GameEventType,
@@ -23,17 +25,29 @@ import {
   createDamageAppliedEvent,
   createGoProneMovementDeclaredEvent,
   createMovementDeclaredEvent,
+  createUnitFellEvent,
 } from '@/utils/gameplay/gameEvents';
-import { appendEvent } from '@/utils/gameplay/gameSession';
+import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import {
+  createSwarmAttachedEvent,
+  createSwarmDismountedEvent,
+} from '@/utils/gameplay/gameEvents/battleArmorSwarm';
+import {
+  appendEvent,
+  getActivePhaseUnitId,
+  hydrateGameSessionFromEvents,
+} from '@/utils/gameplay/gameSession';
+import { getPhaseActivationOrder } from '@/utils/gameplay/gameSessionActivation';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
 import { adapted, catalogBattle, pilot } from './catalogBattle';
+import { recordEvent } from './recordEvent';
 
-const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const PLATOON = 'infantry/clan-foot-point-anti-mech-flamer';
 
 /** A battle in which the infantry has just attached to the Atlas. */
@@ -106,6 +120,155 @@ function walk(
     grid: { ...board, hexes },
   };
 }
+
+// TWGameManager.java:9279-9284, 24061-24064, 25145-25149.
+describe('turns after a platoon is thrown off', () => {
+  /** The 'Mech lies prone under the platoon, in a battle played in turns. */
+  function lying() {
+    const dice: number[] = [];
+    const session = new InteractiveSession(
+      8,
+      0,
+      new SeededRandom(7),
+      createMinimalGrid(8),
+      [adapted(PLATOON, GameSide.Player, 'attacker')],
+      [adapted(ATLAS, GameSide.Opponent, 'target')],
+      [pilot('attacker', GameSide.Player), pilot('target', GameSide.Opponent)],
+      {},
+      () => dice.shift() ?? 3,
+      [],
+      ['elimination'],
+      7,
+      undefined,
+      undefined,
+      { id: 'thrown-off', sequencedTurns: true },
+    );
+    dice.push(6, 6, 1, 1);
+    session.advancePhase();
+    session.advancePhase(GameSide.Player);
+    recordEvent(session, ({ id, currentState }, sequence) =>
+      createSwarmAttachedEvent({
+        gameId: id,
+        sequence,
+        turn: currentState.turn,
+        phase: currentState.phase,
+        unitId: 'attacker',
+        targetUnitId: 'target',
+        rollTotal: 9,
+        targetNumber: 5,
+      }),
+    );
+    recordEvent(session, ({ id, currentState }, sequence) =>
+      createUnitFellEvent({
+        gameId: id,
+        sequence,
+        turn: currentState.turn,
+        phase: currentState.phase,
+        unitId: 'target',
+        fallDamage: 0,
+        newFacing: Facing.South,
+        pilotDamage: 0,
+      }),
+    );
+    expect(session.getSession().currentState.phase).toBe(GamePhase.Movement);
+    expect(session.getActiveUnitId()).toBe('target');
+    return { session, load: (next: readonly number[]) => dice.push(...next) };
+  }
+  const throwOff = (
+    { session }: ReturnType<typeof lying>,
+    cause: ISwarmDismountedPayload['cause'],
+  ) =>
+    recordEvent(session, ({ id, currentState }, sequence) =>
+      createSwarmDismountedEvent({
+        gameId: id,
+        sequence,
+        turn: currentState.turn,
+        phase: currentState.phase,
+        unitId: 'attacker',
+        targetUnitId: 'target',
+        cause,
+        dismountDamage: 0,
+      }),
+    );
+  // It fails to stand, falls, and has the MP to try again.
+  const FALLS_THEN_STANDS = [
+    1,
+    1,
+    ...Array.from({ length: 40 }, () => 3),
+    6,
+    6,
+  ];
+
+  it("lets the computer's 'Mech try again to stand", () => {
+    const { session, load } = lying();
+    load(FALLS_THEN_STANDS);
+    session.runAITurn(GameSide.Opponent, 'target');
+    const log = session.getSession();
+    expect(ended(log)).toMatchObject({ cause: 'host_fell' });
+    expect(
+      log.events.some(({ type }) => type === GameEventType.UnitStood),
+    ).toBe(true);
+    expect(session.getActiveUnitId()).toBeNull();
+  });
+
+  it("leaves a player's 'Mech the turn, also after a reload", () => {
+    const { session, load } = lying();
+    load(FALLS_THEN_STANDS);
+    session.attemptStandUp('target');
+    const log = session.getSession();
+    expect(ended(log)).toMatchObject({ cause: 'host_fell' });
+    expect(session.getActiveUnitId()).toBe('target');
+    const reloaded = hydrateGameSessionFromEvents(log.id, log.events);
+    expect(getActivePhaseUnitId(reloaded)).toBe('target');
+  });
+
+  it.each([
+    ['host_fell', false],
+    ['host_jumped', false],
+    ['host_in_fire', false],
+    ['host_in_deep_water', false],
+    ['dismount_roll', false],
+    ['go_prone_dislodgement', false],
+    ['let_go', true],
+    ['target_destroyed', true],
+  ] as const)('after %s the platoon has a turn: %s', (cause, acts) => {
+    const battle = lying();
+    throwOff(battle, cause);
+    const order = getPhaseActivationOrder(battle.session.getSession());
+    expect(order).toContain('target');
+    expect(order.includes('attacker')).toBe(acts);
+  });
+
+  it("does not let a platoon in the middle of another unit's move", () => {
+    const battle = lying();
+    const { session } = battle;
+    recordEvent(
+      session,
+      ({ id, currentState }, sequence) =>
+        ({
+          ...createEventBase(
+            id,
+            sequence,
+            GameEventType.MovementInterrupted,
+            currentState.turn,
+            currentState.phase,
+            'target',
+          ),
+          payload: {
+            unitId: 'target',
+            at: currentState.units.target.position,
+            facing: Facing.South,
+            hexesMoved: 0,
+            cause: 'fall',
+            mpSpent: 1,
+          },
+        }) as IGameEvent,
+    );
+    throwOff(battle, 'target_destroyed');
+    expect(getPhaseActivationOrder(session.getSession())[0]).toBe('attacker');
+    expect(session.getActiveUnitId()).toBe('target');
+  });
+});
 
 // MovePathHandler.java:5096-5120: the roll decides whether it falls on them.
 describe('dropping prone while swarmed', () => {

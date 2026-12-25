@@ -19,11 +19,11 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
-import { soloFormationFor } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
   loadRatedForces,
   loadVehicleForces,
 } from '@/constants/scenario/rats/factionForces';
+import { soloFormationFor } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
   type BattleAir,
   designAirRefusal,
@@ -36,12 +36,13 @@ import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
-import { selectBattleOpponents } from './battleOpponents';
+import { enemyEquipmentOf, selectBattleOpponents } from './battleOpponents';
 import {
   battleSetup,
   formatScenarioType,
   missionMapRadius,
 } from './buildEncounterFromScenario';
+import { enemyLancesOf } from './enemyLances';
 import {
   type ApiFailurePayload,
   apiJsonHeaders,
@@ -216,6 +217,22 @@ export async function createConfiguredEncounter({
   assertOperationSuccess(patched, 'Failed to configure encounter');
   return encounterId;
 }
+
+/** How well the enemy is equipped, and whether it has vehicles there. */
+export const enemyBrings = (
+  { options }: CampaignMissionSource,
+  mission: IMission | undefined,
+  battle: IContractBattle | undefined,
+): Pick<
+  Parameters<typeof selectBattleOpponents>[0],
+  'equipment' | 'lances'
+> => ({
+  equipment: enemyEquipmentOf(mission),
+  lances: enemyLancesOf(
+    options,
+    battle && battleSetup(battle).mapConfig.conditions,
+  ),
+});
 
 /** The enemy of a campaign battle, measured against the force just created. */
 export async function opponentsFor({

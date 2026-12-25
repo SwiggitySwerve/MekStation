@@ -80,13 +80,18 @@ it('narrows the list to one status and closes a panel it hides', async () => {
     campaignStore().getState().campaign!.currentDate,
   ).getUTCFullYear();
   addPerson('Ann', { birthDate: `${year - 35}-01-01` });
-  addPerson('Bo');
+  addPerson('Bo', {
+    primaryRole: CampaignPersonnelRole.DOCTOR,
+    secondaryRole: CampaignPersonnelRole.SOLDIER,
+  });
   addPerson('Cy', { status: CampaignPilotStatus.MIA });
   addPerson('Dee', { status: CampaignPilotStatus.KIA });
   render(<PersonnelPage />);
 
   expect(row('Ann')).toHaveTextContent('Age 35');
   expect(row('Bo')).not.toHaveTextContent('Age');
+  expect(row('Ann')).toHaveTextContent('Pilot');
+  expect(row('Bo')).toHaveTextContent('Doctor · Soldier');
   expect(
     Array.from(filters()!.querySelectorAll('button'), (b) => b.textContent),
   ).toEqual(['All4', 'Active2', 'Missing1', 'Killed1']);
