@@ -2911,6 +2911,7 @@
   "packages/server/src/services/campaignPersistence/__tests__/resolveAssignedConstruction.test.ts",
   "packages/server/src/services/encounter/__tests__/EncounterRepository.cascade.test.ts",
   "packages/server/src/services/encounter/__tests__/EncounterRepository.test.ts",
+  "packages/server/src/services/encounter/__tests__/EncounterService.clearForces.test.ts",
   "packages/server/src/services/encounter/__tests__/EncounterService.hydration.test.ts",
   "packages/server/src/services/encounter/__tests__/EncounterService.test.ts",
   "packages/server/src/services/encounter/__tests__/HostedEncounterLink.test.ts",
