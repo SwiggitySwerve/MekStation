@@ -43946,7 +43946,7 @@
     "sha256": "33c82824bb9c7eed9bbe43cd4643eabb21033842ef0e8c252d15b29687b198eb",
     "item": {
       "id": "clan-light-machine-gun-ammo-full",
-      "name": "Light Machine Gun Ammo [Full]",
+      "name": "Light Machine Gun Ammo (Clan) [Full]",
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",
@@ -43989,7 +43989,7 @@
     "sha256": "8d47ca40dcce75d27eced2028dc8b63b17eb81d443befffd589a529ff5497019",
     "item": {
       "id": "clan-light-machine-gun-ammo-half",
-      "name": "Light Machine Gun Ammo [Half]",
+      "name": "Light Machine Gun Ammo (Clan) [Half]",
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",

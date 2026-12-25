@@ -337,7 +337,7 @@
     },
     {
       "id": "clan-light-machine-gun-ammo-full",
-      "name": "Light Machine Gun Ammo [Full]",
+      "name": "Light Machine Gun Ammo (Clan) [Full]",
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",
@@ -374,7 +374,7 @@
     },
     {
       "id": "clan-light-machine-gun-ammo-half",
-      "name": "Light Machine Gun Ammo [Half]",
+      "name": "Light Machine Gun Ammo (Clan) [Half]",
       "category": "Machine Gun",
       "variant": "Standard",
       "techBase": "CLAN",
