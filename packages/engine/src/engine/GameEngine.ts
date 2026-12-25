@@ -117,9 +117,7 @@ function gameOutcomeReasonToGameEndedReason(
   }
 }
 
-// =============================================================================
 // Game Engine
-// =============================================================================
 
 export class GameEngine {
   private readonly mapRadius: number;
@@ -231,7 +229,7 @@ export class GameEngine {
 
     const botPlayer = new BotPlayer(this.random);
 
-    // Per `add-quick-resolve-monte-carlo`: thread the engine's
+    // Thread the engine's
     // `SeededRandom` into every PRNG-consuming phase call so the
     // Monte Carlo wrapper can replay batches deterministically. Without
     // this, `resolveAllAttacks` / `resolveHeatPhase` / `rollInitiative`
@@ -302,7 +300,7 @@ export class GameEngine {
       session = checkAndQueueDamagePSRs(session);
       session = checkFaultsAtPhaseEnd(session, diceRoller);
       session = advancePhase(session);
-      // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
+      // PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.
       session = breached(
         runPhysicalAttackPhase({
@@ -329,7 +327,7 @@ export class GameEngine {
         getEnvironmentHeatEffect: (_unitId, position) =>
           getGridTerrainHeatEffect(grid, position),
         board: grid,
-        // Per `add-sp-combat-determinism` design D7: the MaxTech
+        // The MaxTech
         // heat-scale critical-location roll defaults to `Math.random`
         // when this option is omitted — derive it from this mode's
         // existing `d6Roller` closure (itself backed by `this.random`)
@@ -372,13 +370,13 @@ export class GameEngine {
   /**
    * Create an interactive turn-by-turn session.
    *
-   * Per `wire-encounter-to-campaign-round-trip` Wave 5: optional
+   * Optional
    * `linkage` argument propagates campaign linkage (contract / scenario
    * / encounter ids) onto the resulting session. The campaign
    * orchestrator passes these so `InteractiveSession.tryFinalizeAndPublish`
    * can stamp them onto the published `ICombatOutcome`.
    *
-   * Per `add-sp-combat-determinism` design D1/D3: injects a dedicated
+   * Injects a dedicated
    * `SeededD6Roller(this.seed)` stream (independent of `this.random`,
    * which also feeds `BotPlayer` decisions — a shared stream would
    * reshuffle dice outcomes whenever bot logic changes its draw count)

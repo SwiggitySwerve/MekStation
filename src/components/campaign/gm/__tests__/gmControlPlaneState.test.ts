@@ -1,5 +1,5 @@
 /**
- * The GM control plane's preview / approve / manual-takeover state (K11): one
+ * The GM control plane's preview / approve state (K11): one
  * discriminated union, one transition map, and a token per preview so a stale
  * or duplicate control action is refused (the reducer returns the same state).
  */
@@ -27,17 +27,7 @@ function previewOf(
     targetRefs: [],
     affectedStateRefs: [],
     projectedEvents: [],
-    conflicts:
-      status === 'requires-manual-takeover'
-        ? [
-            {
-              code: 'conflict',
-              message: 'Needs a GM.',
-              affectedRefs: [],
-              requiresManualTakeover: true,
-            },
-          ]
-        : [],
+    conflicts: [],
   };
 }
 
@@ -73,7 +63,6 @@ describe('gmControlPlaneState', () => {
     for (const action of [
       { type: 'approve-started', token: 1 },
       { type: 'approve-blocked', token: 1, reason: 'stale' },
-      { type: 'manual-recorded', token: 1, conflicts: [] },
     ] as const) {
       expect(reduceGmControlPlane(second, action)).toBe(second);
     }
@@ -109,47 +98,15 @@ describe('gmControlPlaneState', () => {
     expect(viewGmControl(failed.control).reason).toContain('disk full');
   });
 
-  it('only approves a ready preview and only takes over a conflicted one', () => {
-    const conflicted = run(generated(previewOf('requires-manual-takeover')));
-    const ready = run(generated());
+  it('does not approve a blocked preview', () => {
+    const blocked = run(generated(previewOf('blocked')));
 
     expect(
-      reduceGmControlPlane(conflicted, { type: 'approve-started', token: 1 }),
-    ).toBe(conflicted);
-    expect(
-      reduceGmControlPlane(ready, {
-        type: 'manual-recorded',
-        token: 1,
-        conflicts: [],
-      }),
-    ).toBe(ready);
-    expect(viewGmControl(conflicted.control)).toMatchObject({
+      reduceGmControlPlane(blocked, { type: 'approve-started', token: 1 }),
+    ).toBe(blocked);
+    expect(viewGmControl(blocked.control)).toMatchObject({
       canApprove: false,
-      canTakeManualControl: true,
-    });
-  });
-
-  it('records a manual takeover once per preview', () => {
-    const manual = run(generated(previewOf('requires-manual-takeover')), {
-      type: 'manual-recorded',
-      token: 1,
-      conflicts: ['Needs a GM.'],
-    });
-
-    expect(
-      reduceGmControlPlane(manual, {
-        type: 'manual-recorded',
-        token: 1,
-        conflicts: ['Needs a GM.'],
-      }),
-    ).toBe(manual);
-    expect(viewGmControl(manual.control)).toMatchObject({
-      status: 'Manual takeover recorded.',
-      canTakeManualControl: false,
-      manualTakeover: {
-        reason: 'Manual takeover selected; no campaign state changed.',
-        conflicts: ['Needs a GM.'],
-      },
+      canGenerate: true,
     });
   });
 });

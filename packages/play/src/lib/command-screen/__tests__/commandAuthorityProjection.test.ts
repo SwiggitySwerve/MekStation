@@ -30,7 +30,6 @@ describe('command authority projection helpers', () => {
         'preview',
         'approve',
         'veto',
-        'manual-takeover',
         'gm-correction',
         'view-public-result',
       ]),
@@ -57,7 +56,7 @@ describe('command authority projection helpers', () => {
       'view-public-result',
     ]);
     expect(projection.hiddenControls).toEqual(
-      expect.arrayContaining(['approve', 'veto', 'manual-takeover']),
+      expect.arrayContaining(['approve', 'veto']),
     );
   });
 

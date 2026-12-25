@@ -18,9 +18,7 @@
 
 import type { ICampaignIntent } from './CampaignSync';
 
-// =============================================================================
 // Per-mission participation choice
-// =============================================================================
 
 /**
  * A per-mission, per-player participation choice.
@@ -37,9 +35,7 @@ import type { ICampaignIntent } from './CampaignSync';
  */
 export type CoopParticipationChoice = 'deploy' | 'command-hq';
 
-// =============================================================================
 // GM arbitration mode
-// =============================================================================
 
 /**
  * How the GM arbitrates guest proposals for this campaign.
@@ -56,9 +52,7 @@ export type CoopParticipationChoice = 'deploy' | 'command-hq';
  */
 export type GmArbitrationMode = 'auto-approve' | 'host-review';
 
-// =============================================================================
 // Guest proposal
-// =============================================================================
 
 /**
  * A guest campaign action awaiting GM arbitration.
@@ -81,9 +75,7 @@ export interface IGuestProposal {
   readonly intent: ICampaignIntent;
 }
 
-// =============================================================================
 // GM decision
-// =============================================================================
 
 /**
  * The GM's resolution of a guest proposal:
@@ -95,9 +87,7 @@ export interface IGuestProposal {
  */
 export type GmDecision = 'approve' | 'veto';
 
-// =============================================================================
 // Veto rejection
-// =============================================================================
 
 /**
  * The error code returned when the GM resolves a guest proposal with a
@@ -108,9 +98,8 @@ export type GmDecision = 'approve' | 'veto';
 export const PROPOSAL_VETOED = 'PROPOSAL_VETOED' as const;
 
 /**
- * A typed rejection envelope for a vetoed guest proposal — the co-op
- * analogue of `ICampaignIntentError`. Carries the originating
- * `proposalId` so the guest UI can clear the right pending indicator.
+ * A typed rejection envelope for a vetoed guest proposal. Carries the
+ * originating `proposalId` so the guest UI can clear the right pending indicator.
  *
  * A veto commits no campaign event and leaves the connection open — the
  * guest may submit a different proposal.
@@ -131,9 +120,7 @@ export interface IProposalVetoError {
   readonly reason?: 'host-review-timeout';
 }
 
-// =============================================================================
 // Proposal resolution
-// =============================================================================
 
 /**
  * The ways a guest proposal resolves, surfaced back to the guest so

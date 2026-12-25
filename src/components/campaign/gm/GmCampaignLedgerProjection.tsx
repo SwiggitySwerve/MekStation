@@ -1,7 +1,7 @@
 import React from 'react';
 
 import { LogSign } from '@/components/ui/Log';
-import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
+import { KindLogRow, type LogKind } from '@/components/ui/LogKind';
 
 import type {
   GmLedgerRow,
@@ -121,8 +121,6 @@ export function LedgerProjection({
                 word="approved"
                 className="text-emerald-400"
               />
-            ) : row.status === 'manual' ? (
-              <KindSign kind="byHand" word="manual" />
             ) : (
               row.status
             )
@@ -161,12 +159,7 @@ export function GmLedgerProjection({
             title={readable(row.publicEffect.summary)}
             detail={
               notes &&
-              [
-                notes.reason,
-                notes.defaultOutcome,
-                notes.hiddenNotes,
-                notes.manualTakeoverNotes,
-              ]
+              [notes.reason, notes.defaultOutcome, notes.hiddenNotes]
                 .filter(Boolean)
                 .map((note, index) => (
                   <span

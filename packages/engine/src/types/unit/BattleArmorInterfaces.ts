@@ -7,9 +7,7 @@
 
 import { TechBase } from '@/types/enums/TechBase';
 
-// ============================================================================
 // Weight Class
-// ============================================================================
 
 /**
  * Battle Armor weight class.
@@ -73,9 +71,7 @@ export const BA_WEIGHT_CLASS_LIMITS: Readonly<
   },
 };
 
-// ============================================================================
 // Armor
-// ============================================================================
 
 /**
  * Battle Armor armor type.
@@ -118,9 +114,7 @@ export const BA_ARMOR_TYPE_DATA: Readonly<
   [BAArmorType.FIRE_RESISTANT]: {},
 };
 
-// ============================================================================
 // Manipulators
-// ============================================================================
 
 /**
  * Battle Armor manipulator type.
@@ -138,9 +132,7 @@ export enum BAManipulator {
   MAGNET = 'Magnet',
 }
 
-// ============================================================================
 // Squad Composition
-// ============================================================================
 
 /**
  * Squad tech-base defaults.
@@ -157,9 +149,7 @@ export function defaultSquadSize(techBase: TechBase): number {
 export const BA_SQUAD_SIZE_MIN = 1;
 export const BA_SQUAD_SIZE_MAX = 6;
 
-// ============================================================================
 // Construction validation error codes
-// ============================================================================
 
 /**
  * Validation rule identifiers for the BA construction pipeline.

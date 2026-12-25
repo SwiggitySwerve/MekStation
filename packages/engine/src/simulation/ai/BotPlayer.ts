@@ -292,7 +292,8 @@ export class BotPlayer implements IAIPlayer {
     if (nonStationaryMoves.length === 0) {
       if (
         this.behavior.voluntaryGoProneWhenStationary === true &&
-        unit.prone !== true
+        unit.prone !== true &&
+        !unit.mpSpent
       ) {
         return createVoluntaryGoProneEvent(unit);
       }

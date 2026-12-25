@@ -95,6 +95,8 @@ it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
 // A campaign crews one with a trade its personnel market hires, and fields it.
 const CREW_TRADES = {
   fighter: CampaignPersonnelRole.AEROSPACE_PILOT,
+  conventionalFighter: CampaignPersonnelRole.CONVENTIONAL_AIRCRAFT_PILOT,
+  smallCraft: CampaignPersonnelRole.VESSEL_PILOT,
   civilian: CampaignPersonnelRole.VEHICLE_DRIVER,
   infantry: CampaignPersonnelRole.SOLDIER,
   battleArmor: CampaignPersonnelRole.BATTLE_ARMOUR,

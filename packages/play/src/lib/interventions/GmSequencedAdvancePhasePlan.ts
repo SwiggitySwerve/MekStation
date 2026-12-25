@@ -14,9 +14,6 @@ export type GmSequencedAdvancePhasePlan =
   | { readonly kind: 'roll-initiative' }
   | { readonly kind: 'blocked'; readonly reason: string };
 
-export const GM_ROLL_INITIATIVE_PUBLIC_SUMMARY =
-  'GM rolled initiative. The winning side chooses who acts first.';
-
 /** Returns undefined for legacy battles, whose previews keep the phase table. */
 export function planGmSequencedAdvancePhase(
   session: IGameSession | undefined,

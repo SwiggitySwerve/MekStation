@@ -55,6 +55,7 @@ import {
 } from '@/utils/gameplay/movement/groundTurnRules';
 import { getHullDownExitCost } from '@/utils/gameplay/movement/hullDownExit';
 import { lateralShiftUnitContextForUnit } from '@/utils/gameplay/movement/lateralShift';
+import { orderOfTheTurn } from '@/utils/gameplay/movement/movingOnAfterFall';
 import { jumpPostureBlockedReason } from '@/utils/gameplay/movement/standaloneStandUp';
 import {
   planMovement,
@@ -69,6 +70,7 @@ import { queueMovementDamagePSRs } from './movementDamagePsr';
 import { applyRunnerExtremeGravity } from './movementExtremeGravity';
 import { walkRunnerMovementChecks } from './movementMidMove';
 import { applyMovementMinefieldEffects } from './movementMines';
+import { endRunnerMovingOn } from './movementStandUp';
 import { queueMovementTerrainPSRs } from './movementTerrainPsr';
 import { createGameEvent } from './utils';
 
@@ -361,12 +363,22 @@ export function commitValidatedMovement(
     legContext.committedContext,
   );
 
-  let nextState = applyMovementEvent(currentState, unitId, {
-    ...committedPayload,
-    hexesMoved: decomposition.hexesMoved,
-    steps: decomposition.steps,
-    ...(legContext.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
-  });
+  // A second order of the turn records what it adds to the first.
+  const { heatGenerated: heatAdded, ...ofTheTurn } = orderOfTheTurn(
+    { events, currentState },
+    unit,
+    { heatGenerated, hexesMoved: decomposition.hexesMoved },
+  );
+  let nextState = applyMovementEvent(
+    endRunnerMovingOn(currentState, unitId),
+    unitId,
+    {
+      ...committedPayload,
+      ...ofTheTurn,
+      steps: decomposition.steps,
+      ...(legContext.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
+    },
+  );
   const convertingNow = hasPendingConversionMovementCost(
     legContext.committedContext.pendingConversion,
   );
@@ -393,9 +405,9 @@ export function commitValidatedMovement(
         path,
         ...(payload.backward ? { backward: true } : {}),
         mpUsed: committedPayload.mpUsed,
-        heatGenerated: committedPayload.heatGenerated,
+        heatGenerated: heatAdded,
         ...reserveOptions,
-        hexesMoved: decomposition.hexesMoved,
+        ...ofTheTurn,
         straightHexes: decomposition.straightHexes,
         turningMpCost: decomposition.turningMpCost,
         netDisplacement: decomposition.netDisplacement,
@@ -420,9 +432,10 @@ export function commitValidatedMovement(
       facing: committedPayload.facing as Facing,
       movementType: committedPayload.movementType,
       mpUsed: committedPayload.mpUsed,
-      heatGenerated: committedPayload.heatGenerated,
+      heatGenerated: heatAdded,
       path,
       ...(payload.backward ? { backward: true } : {}),
+      ...(ofTheTurn.afterFall ? ofTheTurn : {}),
     },
     fromFacing: unit.facing as Facing,
     steps: decomposition.steps,
@@ -449,8 +462,6 @@ export function commitValidatedMovement(
       sprint: {
         mpUsed: committedPayload.mpUsed,
         capability: legContext.capability,
-        grid,
-        destination: committedPayload.to,
       },
       movementMode: legContext.capability.movementMode,
       unitHeightProfile: legContext.capability.unitHeightProfile,

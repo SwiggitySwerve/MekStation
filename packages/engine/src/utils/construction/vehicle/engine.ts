@@ -370,9 +370,7 @@ export function computeSupportVehicleEngineWeight(
     : Math.round((roundWeightToGrams(weight) / 1e6) * 2) / 2;
 }
 
-// =============================================================================
 // Validation Result
-// =============================================================================
 
 export interface VehicleEngineValidationResult {
   isValid: boolean;

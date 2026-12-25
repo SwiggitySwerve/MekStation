@@ -13,9 +13,7 @@
 
 import type { IBASquadCombatState } from '@/types/gameplay';
 
-// =============================================================================
 // §1 — Squad state helpers
-// =============================================================================
 
 /**
  * Return the number of troopers currently alive in the squad.
@@ -53,9 +51,7 @@ export function isDmgModerate(state: IBASquadCombatState): boolean {
   return getNumberActiveTroopers(state) / squadSize < 0.75;
 }
 
-// =============================================================================
 // Leg-attack damage formula
-// =============================================================================
 
 /**
  * Squad loadout the leg-attack damage formula reads. A leg attack has no

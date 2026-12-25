@@ -306,6 +306,8 @@ export const HexAttackIntentSchema = z.object({
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),
+  /** The enemy such a round follows if several are marked. */
+  homingTargetId: z.string().min(1).optional(),
   /** The unit's other weapons still get a target of their own. */
   keepsFiring: z.literal(true).optional(),
   /** Turn the torso or main turret, and a front turret, before firing. */
@@ -1313,10 +1315,11 @@ export const HEARTBEAT_INTERVAL_MS = 20_000;
 export const HEARTBEAT_TIMEOUT_MS = 60_000;
 
 /**
- * Reconnect backoff: capped exponential. Used by `client.ts`.
+ * Reconnect waits: they double up to the steady pace of RECONNECT_MAX_MS.
+ * Used by `reconnector.ts`.
  */
 export const RECONNECT_INITIAL_MS = 500;
-export const RECONNECT_MAX_MS = 30_000;
+export const RECONNECT_MAX_MS = 10_000;
 export const RECONNECT_MULTIPLIER = 2;
 
 /**

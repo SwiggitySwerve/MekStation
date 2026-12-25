@@ -92,10 +92,6 @@ export function employersOn(date: Date): readonly string[] {
   });
 }
 
-/** Whether the faction no longer exists on `date`. */
-export const hasEnded = (faction: string, date: Date): boolean =>
-  date.getUTCFullYear() > (EMPLOYER_YEARS[faction]?.to ?? Infinity);
-
 /**
  * Placeholder AtB base-pay rates in C-bills per contract month.
  * These intentionally live in one table so later economy tuning does not

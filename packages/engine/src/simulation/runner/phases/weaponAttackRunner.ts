@@ -73,12 +73,12 @@ export function runAttackPhase(options: {
   gameId: string;
   random: SeededRandom;
   /**
-   * Per `add-combat-fidelity-suite` Phase 1: per-unit hydrated weapon
+   * Per-unit hydrated weapon
    * list, keyed by runner unit id. Threaded into `toAIUnitState` so the
    * AI sees real catalog loadouts (Atlas -> 4x ML + AC/20 + LRM-20 +
    * SRM-6) rather than the synthetic single-medium-laser fallback.
    *
-   * Per Phase 2 (this change): the runner now drives the per-mount
+   * The runner now drives the per-mount
    * fire loop directly off `aiUnit.weapons`, so the same map flows
    * end-to-end into damage resolution. Each weapon mount produces a
    * paired `AttackDeclared` / `AttackResolved` event (and damage chain
@@ -88,7 +88,7 @@ export function runAttackPhase(options: {
   /** Tells which riders fly when a flyer falls. */
   movementCapabilitiesByUnit?: ReadonlyMap<string, IMovementCapability>;
   /**
-   * Per `add-combat-fidelity-suite` Phase 3: per-unit critical-slot
+   * Per-unit critical-slot
    * manifest, keyed by runner unit id. The runner persists post-crit
    * manifests across phase calls so subsequent shots see destroyed
    * slots and the slot-selection roll never re-rolls a

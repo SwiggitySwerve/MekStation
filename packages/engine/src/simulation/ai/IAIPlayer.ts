@@ -1,7 +1,7 @@
 /**
  * IAIPlayer — pluggable AI interface for the simulation runner.
  *
- * Per `add-encounter-swarm-harness` design D3: the interface is method-shaped
+ * The interface is method-shaped
  * (four decision methods) rather than strategy-composition shaped. Future AI
  * implementations (e.g. LLM-driven) reason at the player level — full game
  * session in, single decision out. Sub-strategy composition would over-fit a
@@ -92,7 +92,7 @@ export type IRetreatCandidate = Pick<
 /**
  * The four-method decision surface every AI player must implement.
  * `BotPlayer` is the production implementation; `StandStillAIPlayer` is the
- * test stub. Phase 7 will add an LLM-driven implementation.
+ * test stub.
  */
 export interface IAIPlayer {
   /**

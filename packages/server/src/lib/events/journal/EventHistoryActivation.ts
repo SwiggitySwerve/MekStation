@@ -1,6 +1,5 @@
 /**
- * Atomic candidate activation (add-authoritative-history-branches tasks
- * 2.4 / 2.5, receipt-free arms; design D2).
+ * Atomic candidate activation.
  *
  * The moment a replacement becomes authoritative. Four facts change
  * together or none of them do: the prior branch is superseded, the

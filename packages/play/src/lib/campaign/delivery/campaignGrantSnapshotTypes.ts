@@ -1,5 +1,5 @@
 /**
- * Scoped campaign snapshot types (design D4, task 3.4).
+ * Scoped campaign snapshot types.
  *
  * A snapshot is a compression of one grant's projected stream. It is
  * keyed by grantId so a page built for grant A cannot be served as

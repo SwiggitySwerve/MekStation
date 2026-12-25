@@ -3,9 +3,7 @@
  * Core type definitions for the unified event store system.
  */
 
-// =============================================================================
 // Event Categories
-// =============================================================================
 
 /**
  * Event category types.
@@ -26,9 +24,7 @@ export enum EventCategory {
   Meta = 'meta',
 }
 
-// =============================================================================
 // Context Interfaces
-// =============================================================================
 
 /**
  * Event context for scoping events to entities.
@@ -59,9 +55,7 @@ export interface ICausedBy {
   readonly relationship: 'triggered' | 'derived' | 'undone' | 'superseded';
 }
 
-// =============================================================================
 // Base Event Interface
-// =============================================================================
 
 /**
  * Base interface for all events in the unified event store.
@@ -86,9 +80,7 @@ export interface IBaseEvent<T = unknown> {
   readonly causedBy?: ICausedBy;
 }
 
-// =============================================================================
 // Event Factory Types
-// =============================================================================
 
 /**
  * Parameters for creating a new event.

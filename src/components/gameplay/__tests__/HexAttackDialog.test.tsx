@@ -30,6 +30,7 @@ function battle(
   rules: readonly string[] = [],
   tiles: readonly IHexTerrain[] = [],
   weaponCount = 1,
+  secondFoe = false,
 ) {
   const grid = createGridFromHexTerrain(7, [
     ...tiles,
@@ -66,8 +67,17 @@ function battle(
     new SeededRandom(42),
     grid,
     [attacker],
-    [defender],
-    roster,
+    secondFoe ? [defender, { ...defender, id: 'second' }] : [defender],
+    secondFoe
+      ? [
+          ...roster,
+          {
+            ...roster.find(({ id }) => id === 'target')!,
+            id: 'second',
+            name: 'Second Foe',
+          },
+        ]
+      : roster,
     {},
     undefined,
     rules,
@@ -216,6 +226,31 @@ it('fires homing rounds when the player picks them', () => {
   fireEvent.click(screen.getByTestId('hex-attack-fire'));
   expect(declared(live)[0]?.payload).toMatchObject({
     weaponAttacks: [{ homing: true, toHitNumber: 4 }],
+  });
+});
+
+it('lets the player choose which of several marks a homing round follows', () => {
+  const { live, grid } = battle(
+    0,
+    'Arrow IV',
+    'arrowivhomingammo',
+    [],
+    [],
+    1,
+    true,
+  );
+  const { target } = live.getSession().currentState.units;
+  render(<Screen live={live} grid={grid} hex={target.position} />);
+  fireEvent.click(screen.getByText('click hex'));
+  expect(screen.queryByRole('group', { name: 'Unit to Follow' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Homing' }));
+  expect(
+    screen.getByRole('button', { name: 'Nearest to This Hex' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Second Foe' }));
+  fireEvent.click(screen.getByTestId('hex-attack-fire'));
+  expect(declared(live)[0]?.payload).toMatchObject({
+    weaponAttacks: [{ homing: true, homingTargetId: 'second' }],
   });
 });
 

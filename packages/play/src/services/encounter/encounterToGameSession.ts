@@ -74,7 +74,7 @@ function deriveTurnLimit(conditions: readonly IVictoryCondition[]): number {
 }
 
 /**
- * Per `wire-encounter-to-campaign-round-trip` Wave 5: optional campaign
+ * Optional campaign
  * linkage threaded through `EncounterService.launchEncounter` into the
  * resulting `IGameSession.config`. The engine itself never looks at
  * these — they're carried so `InteractiveSession.getOutcome()` can stamp
@@ -91,7 +91,7 @@ export interface IEncounterLinkage {
  * Build an IGameConfig from an encounter's map/victory/optional-rules fields.
  * Pure and sync — no force lookups required.
  *
- * The optional `linkage` argument carries Wave 5 round-trip identifiers
+ * The optional `linkage` argument carries round-trip identifiers
  * (contractId, scenarioId). The encounter's own id is always written to
  * `config.encounterId` so consumers never need to chase it through the
  * encounter repository.

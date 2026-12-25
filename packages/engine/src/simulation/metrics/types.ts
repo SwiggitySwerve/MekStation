@@ -7,12 +7,11 @@ import type { IViolation } from '../invariants/types';
 /**
  * Per-game metrics collected from a single simulation run.
  *
- * Per `add-combat-fidelity-suite` Phase 5 (`combat-analytics` delta —
- * "MetricsCollector Hydrates From Event Log"): the combat-fidelity
- * counters (`criticalHitsLanded`, `componentDestroyedCount`,
- * `ammoExplosions`, `shutdowns`, `falls`, `pilotHits`) are derived from
- * the typed event log on each `ISimulationResult`. They are unconditional
- * counts — parsing an empty event log yields zeros for every field.
+ * "MetricsCollector Hydrates From Event Log": the combat-fidelity counters
+ * (`criticalHitsLanded`, `componentDestroyedCount`, `ammoExplosions`,
+ * `shutdowns`, `falls`, `pilotHits`) are derived from the typed event log on
+ * each `ISimulationResult`. They are unconditional counts — parsing an empty
+ * event log yields zeros for every field.
  *
  * Side resolution: events use the runner's `player-N` / `opponent-N`
  * unit-id prefix to attribute a unitId to a side. `playerUnitsStart` /
@@ -40,7 +39,7 @@ export interface ISimulationMetrics {
   };
 
   /**
-   * Phase 5 combat-fidelity counters — derived from the typed event log.
+   * Combat-fidelity counters — derived from the typed event log.
    * All counts are unconditional (zero when the corresponding event type
    * never fires in the run).
    */

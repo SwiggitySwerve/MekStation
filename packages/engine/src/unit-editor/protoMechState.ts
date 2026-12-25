@@ -47,9 +47,7 @@ import { generateUUID } from '@/utils/uuid';
 
 import type { IUnitSaveMetadata } from './unitSaveState';
 
-// =============================================================================
 // ProtoMech Armor/Structure Allocation
-// =============================================================================
 
 /**
  * ProtoMech armor allocation by location
@@ -80,9 +78,7 @@ export function createEmptyProtoMechArmorAllocation(): IProtoMechArmorAllocation
   };
 }
 
-// =============================================================================
 // ProtoMech Mounted Equipment
-// =============================================================================
 
 /**
  * Create mounted equipment instance for ProtoMech
@@ -105,9 +101,7 @@ export function createProtoMechMountedEquipment(
   };
 }
 
-// =============================================================================
 // ProtoMech State Interface
-// =============================================================================
 
 /**
  * Complete state for a single ProtoMech unit
@@ -116,9 +110,7 @@ export interface ProtoMechState
   extends IUnitSaveMetadata, IUnitTechBaseIdentity, ICarriedQuirks {
   /** Original catalog facts not expressible by the editor. */
   librarySource?: IUnitContract;
-  // =========================================================================
   // Identity
-  // =========================================================================
 
   /** Unique unit identifier */
   readonly id: string;
@@ -141,9 +133,7 @@ export interface ProtoMechState
   /** Rules level */
   rulesLevel: RulesLevel;
 
-  // =========================================================================
   // Classification
-  // =========================================================================
 
   /** Tech base (always Clan for ProtoMechs) */
   techBase: TechBase;
@@ -163,9 +153,7 @@ export interface ProtoMechState
   /** Point size (typically 5 ProtoMechs per point) */
   pointSize: number;
 
-  // =========================================================================
   // Movement
-  // =========================================================================
 
   /** Engine rating */
   engineRating: number;
@@ -185,9 +173,7 @@ export interface ProtoMechState
   /** Jump MP */
   jumpMP: number;
 
-  // =========================================================================
   // Structure & Armor
-  // =========================================================================
 
   /** Internal structure per location */
   structureByLocation: IProtoMechArmorAllocation;
@@ -198,9 +184,7 @@ export interface ProtoMechState
   /** Armor type (typically standard for ProtoMechs) */
   armorType: number;
 
-  // =========================================================================
   // Main Gun
-  // =========================================================================
 
   /** Has main gun mount */
   hasMainGun: boolean;
@@ -211,9 +195,7 @@ export interface ProtoMechState
    */
   mainGunWeaponId: string | undefined;
 
-  // =========================================================================
   // Special Systems
-  // =========================================================================
 
   /** Has myomer booster */
   hasMyomerBooster: boolean;
@@ -233,16 +215,12 @@ export interface ProtoMechState
   /** Has extended torso twist */
   hasExtendedTorsoTwist: boolean;
 
-  // =========================================================================
   // Equipment
-  // =========================================================================
 
   /** Equipment mounted on this ProtoMech */
   equipment: IProtoMechMountedEquipment[];
 
-  // =========================================================================
   // Metadata
-  // =========================================================================
 
   /** Unit has been modified from original */
   isModified: boolean;
@@ -253,9 +231,7 @@ export interface ProtoMechState
   /** Timestamp of last modification */
   lastModifiedAt: number;
 
-  // =========================================================================
   // Battle Value
-  // =========================================================================
 
   /**
    * Last-computed BV 2.0 breakdown for this ProtoMech. Kept on the state
@@ -269,9 +245,7 @@ export interface ProtoMechState
   bvBreakdown?: IProtoMechBVBreakdown;
 }
 
-// =============================================================================
 // ProtoMech Store Actions
-// =============================================================================
 
 /**
  * Actions available on a ProtoMech store
@@ -347,9 +321,7 @@ export interface ProtoMechStoreActions
  */
 export type ProtoMechStore = ProtoMechState & ProtoMechStoreActions;
 
-// =============================================================================
 // Factory Functions
-// =============================================================================
 
 /**
  * Options for creating a new ProtoMech
@@ -440,9 +412,7 @@ export function createDefaultProtoMechState(
   };
 }
 
-// =============================================================================
 // BV recomputation
-// =============================================================================
 
 /**
  * Mapping from the ProtoMechLocation store enum ('Head', 'Torso', ...) to the

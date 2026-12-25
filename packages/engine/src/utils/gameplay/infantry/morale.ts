@@ -21,16 +21,10 @@ import {
 } from './events';
 import { InfantryMorale, type IInfantryCombatState } from './state';
 
-// ============================================================================
-// Constants
-// ============================================================================
-
 /** Base target number for the morale check. */
 const MORALE_TARGET_NUMBER = 8;
 
-// ============================================================================
 // Input / result
-// ============================================================================
 
 interface IRollInfantryMoraleParams {
   readonly unitId: string;
@@ -52,9 +46,7 @@ interface IInfantryMoraleResult {
   readonly events: readonly InfantryEvent[];
 }
 
-// ============================================================================
 // Resolver
-// ============================================================================
 
 /**
  * Roll a morale check for a platoon that has crossed the 25% threshold.

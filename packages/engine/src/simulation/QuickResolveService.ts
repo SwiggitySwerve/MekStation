@@ -10,14 +10,14 @@
  * Determinism contract (CRITICAL):
  *   For a fixed `(config, runs, baseSeed)`, calling `runBatch` twice
  *   MUST produce a deeply equal `IBatchResult`. Each run gets its own
- *   `createLiveBattleEngine({ seed: baseSeed + i })` — never share an engine
+ *   engine seeded with `baseSeed + i` (`playBattle`) — never share an engine
  *   across runs, and never short-circuit per-run PRNG consumption.
  */
 
 import type { IGameEngineConfig, IAdaptedUnit } from '@/engine/types';
 import type { IGameUnit } from '@/types/gameplay/GameSessionInterfaces';
 
-import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
+import { playBattle } from '@/engine/createLiveBattleEngine';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import type { IBatchOutcome, IBatchResult } from './batchOutcome';
@@ -26,10 +26,6 @@ import {
   aggregateBatchOutcomes,
   withCountedEventsOnly,
 } from './aggregateBatchOutcomes';
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 /** Default number of runs when caller omits `options.runs`. */
 export const DEFAULT_RUN_COUNT = 100;
@@ -47,9 +43,7 @@ const MAX_RUN_COUNT = 5000;
 const SYSTEMIC_ERROR_THRESHOLD = 0.2;
 const SYSTEMIC_ERROR_MIN_RUNS = 10;
 
-// =============================================================================
 // Public types
-// =============================================================================
 
 /** Per-side battle inputs handed to `runBatch`. */
 export interface IQuickResolveBattleConfig {
@@ -101,10 +95,6 @@ export interface IQuickResolveProgress {
   readonly totalRuns: number;
 }
 
-// =============================================================================
-// Helpers
-// =============================================================================
-
 /**
  * Yield control to the event loop, so that the page can draw progress and
  * take a click on Cancel before the next synchronous run.
@@ -133,9 +123,7 @@ function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
 
-// =============================================================================
 // Errors
-// =============================================================================
 
 export const ERR_INVALID_RUN_COUNT = 'Invalid run count';
 export const ERR_SYSTEMIC_FAILURE = 'Quick Resolve failed: engine errors';
@@ -178,12 +166,12 @@ export function playRun(
     // CRITICAL determinism contract: fresh engine per run, fresh
     // SeededRandom per engine. Never reuse PRNG state across runs.
     // The forecast plays by the rules of the battle it predicts.
-    const engine = createLiveBattleEngine({ ...battle.engineConfig, seed });
-    const session = engine.runToCompletion(
-      cloneForEngine(battle.playerUnits),
-      cloneForEngine(battle.opponentUnits),
-      cloneForEngine(battle.gameUnits),
-    );
+    const session = playBattle({
+      engineConfig: { ...battle.engineConfig, seed },
+      playerUnits: cloneForEngine(battle.playerUnits),
+      opponentUnits: cloneForEngine(battle.opponentUnits),
+      gameUnits: cloneForEngine(battle.gameUnits),
+    });
     const report = withCountedEventsOnly(derivePostBattleReport(session));
     return {
       runIndex,
@@ -214,10 +202,6 @@ export async function* playRunsHere(
     yield playRun(battle, baseSeed, i);
   }
 }
-
-// =============================================================================
-// Public API
-// =============================================================================
 
 /**
  * Run a single Monte Carlo batch and return the aggregated result.

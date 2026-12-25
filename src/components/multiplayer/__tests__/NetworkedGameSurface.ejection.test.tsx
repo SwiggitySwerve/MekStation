@@ -145,3 +145,41 @@ describe('networked ejection eligibility', () => {
     },
   );
 });
+
+describe('unit orders with everything selected', () => {
+  function selected(phase: GamePhase, paused: boolean) {
+    const session = ejectedSession(phase);
+    const onSendIntent = jest.fn();
+    render(
+      <NetworkedActionBar
+        session={session}
+        ownership={deriveTurnOwnership(session, GameSide.Player)}
+        selectedUnitId="p2"
+        selectedHex={{ q: 1, r: 0 }}
+        targetUnitId="o1"
+        paused={paused}
+        onSendIntent={onSendIntent}
+      />,
+    );
+    return onSendIntent;
+  }
+
+  it.each([
+    [GamePhase.Movement, 'declare-movement-button'],
+    [GamePhase.WeaponAttack, 'declare-attack-button'],
+    [GamePhase.PhysicalAttack, 'declare-physical-button'],
+  ] as const)('sends nothing in %s while the match is paused', (phase, id) => {
+    const onSendIntent = selected(phase, true);
+    for (const button of [id, 'eject-button']) {
+      expect(screen.getByTestId(button)).toBeDisabled();
+      fireEvent.click(screen.getByTestId(button));
+    }
+    expect(onSendIntent).not.toHaveBeenCalled();
+  });
+
+  it('cannot eject in a phase where no side acts', () => {
+    selected(GamePhase.End, false);
+    expect(screen.getByTestId('advance-phase-button')).toBeEnabled();
+    expect(screen.getByTestId('eject-button')).toBeDisabled();
+  });
+});

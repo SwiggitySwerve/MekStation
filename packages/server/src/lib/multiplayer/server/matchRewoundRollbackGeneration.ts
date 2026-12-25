@@ -1,8 +1,7 @@
 /**
  * The effective generation restart recovery may read for a rewound match
  * stream, re-derived from recorded evidence rather than taken from the
- * stored head (add-authoritative-history-branches, "Branch Rollback
- * Preserves the Effective Head and Generation").
+ * stored head.
  *
  * A committed GM rewind raises the stream's effective generation and moves
  * its head off the live path. Restart recovery folds that head from the

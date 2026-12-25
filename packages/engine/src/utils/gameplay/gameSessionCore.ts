@@ -88,11 +88,10 @@ export interface ICreateGameSessionOptions {
   readonly guestPeerId?: string | null;
   readonly sideOwners?: Readonly<SideRecord<string>> | null;
   /**
-   * Per `link-encounters-to-replays` PR 3: optional encounter snapshot
-   * stamped onto the GameCreated event payload when the session
-   * originated from an encounter launch. Read by the replay-library
-   * backfill scan to recover encounter metadata when rebuilding the
-   * manifest from disk. Null/omitted for non-encounter callers.
+   * Optional encounter snapshot stamped onto the GameCreated event
+   * payload when the session originated from an encounter launch. Read by the
+   * replay-library backfill scan to recover encounter metadata when rebuilding
+   * the manifest from disk. Null/omitted for non-encounter callers.
    */
   readonly encounterMeta?: IEncounterMeta;
   /** Existing recorded-BV metadata, shared by quick and encounter launches. */
@@ -394,8 +393,6 @@ export function lockMovement(
 // Firing arc is intentionally NOT a parameter here. It's computed at
 // resolve time from current attacker/target positions so facing changes
 // between declaration and resolution don't corrupt hit-location selection.
-// (Per wire-firing-arc-resolution; previously `_firingArc` was accepted
-// and silently discarded.)
 export function lockAttack(
   session: IGameSession,
   unitId: string,
