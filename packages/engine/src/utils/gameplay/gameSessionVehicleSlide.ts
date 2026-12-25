@@ -20,6 +20,7 @@ import type { ISlideBattle } from './gameSessionSlideBattle';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
 import { appendRoll } from './gameSessionMoveRoll';
+import { slideChargeDamage } from './gameSessionSlideCharge';
 import { applyConsequence } from './gameSessionSlideConsequences';
 import { appendMotiveRoll } from './gameSessionSlideDamage';
 import {
@@ -27,6 +28,7 @@ import {
   chargeTarget,
   obstaclesFor,
 } from './gameSessionSlideUnits';
+import { hexEquals } from './hexMath';
 import { pilotMovementFacts } from './movement/costContext';
 import {
   gridForForcedMovement,
@@ -46,6 +48,7 @@ import {
   computeDisplacementWithDominoChain,
   computeValidDisplacement,
 } from './physicalAttacks/displacement';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { unitMass } from './unitFall';
 
 /** One roll as the unit reaches it. */
@@ -139,14 +142,16 @@ export interface IUnitSlide {
 /** Move the unit along the slide, then deal out what the slide ran into. */
 export function slideUnit(
   session: IGameSession,
-  battle: ISlideBattle,
+  { unitId, d6Roller, ...slid }: ISlideBattle,
   input: IUnitSlide,
 ): {
   readonly session: IGameSession;
   readonly ended: IMovementInterruptedPayload;
 } {
   const { walked, distance, start } = input;
-  const { unitId, grid, d6Roller } = battle;
+  // A wall it broke earlier in this move is rubble by now.
+  const grid = effectiveSessionGrid(session, slid.grid) ?? slid.grid;
+  const battle: ISlideBattle = { ...slid, unitId, d6Roller, grid };
   const unit = session.currentState.units[unitId]!;
   const forced = gridForForcedMovement(grid, session.currentState.units);
   const mustLeave = (hex: IHexCoordinate) =>
@@ -156,6 +161,8 @@ export function slideUnit(
     mode: input.mode,
     isMek: input.isMek,
     tonnage: unitMass(unit, session.units),
+    wallDamage: slideChargeDamage(session, unit, unit, input.hexesBefore)
+      .toTarget,
     amphibious: input.amphibious,
     driver: pilotMovementFacts(unit),
     altitude: input.altitude,
@@ -259,8 +266,12 @@ function withShoves(
         plan: {
           entered,
           end: entered[entered.length - 1] ?? options.start,
+          // Every wall but the last hex's gave way before it got there.
           consequences: plan.consequences.filter(
-            (entry) => entry.type === 'avoided',
+            (entry) =>
+              entry.type === 'avoided' ||
+              (entry.type === 'wall' &&
+                entered.some((hex) => hexEquals(hex, entry.hex))),
           ),
         },
         shoves: new Map(),

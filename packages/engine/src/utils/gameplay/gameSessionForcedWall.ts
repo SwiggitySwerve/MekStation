@@ -18,7 +18,11 @@ import {
 
 import type { D6Roller } from './diceTypes';
 
-import { fallOnUnitsIn, harmInfantryInBuilding } from './buildingCollapse';
+import {
+  collapsedSince,
+  fallOnUnitsIn,
+  harmInfantryInBuilding,
+} from './buildingCollapse';
 import { phaseStartTerrain, standingBuildingOf } from './buildingShelter';
 import { computeBuildingDamageTerrainChange } from './damageableCover';
 import { struckInGroupsEvents } from './fallOnUnit';
@@ -135,24 +139,50 @@ export function forceWall(
       d6Roller,
     );
   }
-  if (phase !== GamePhase.Movement || damage < building.constructionFactor)
-    return current;
-  const before = standingBuildingOf(
-    phaseStartTerrain(
-      { events: session.events, turn, phase, board: grid },
-      hex,
-    ),
-  );
-  return fallOnUnitsIn(
-    current,
-    {
-      hex,
-      constructionFactor:
-        before?.constructionFactor ?? building.constructionFactor,
-      floors: building.level,
-    },
-    { d6Roller, grid, passing: unitId },
-  );
+  return phase === GamePhase.Movement
+    ? fallIfBroken(current, session.events.length, {
+        passing: unitId,
+        grid,
+        d6Roller,
+        phase,
+      })
+    : current;
+}
+
+/**
+ * A building the events since `since` left with nothing falls on everyone in
+ * its hex and on `passing`, by the factor it began the phase with.
+ */
+export function fallIfBroken(
+  session: IGameSession,
+  since: number,
+  options: {
+    /** Left out for a unit that stays in front of the building. */
+    readonly passing?: string;
+    readonly grid: IHexGrid;
+    readonly d6Roller: D6Roller;
+    readonly phase: GamePhase;
+  },
+): IGameSession {
+  const { phase, grid, ...falling } = options;
+  const { events, currentState } = session;
+  return collapsedSince(events, since).reduce((current, collapse) => {
+    const before = standingBuildingOf(
+      phaseStartTerrain(
+        { events, turn: currentState.turn, phase, board: grid },
+        collapse.hex,
+      ),
+    );
+    return fallOnUnitsIn(
+      current,
+      {
+        ...collapse,
+        constructionFactor:
+          before?.constructionFactor ?? collapse.constructionFactor,
+      },
+      { ...falling, grid },
+    );
+  }, session);
 }
 
 /**

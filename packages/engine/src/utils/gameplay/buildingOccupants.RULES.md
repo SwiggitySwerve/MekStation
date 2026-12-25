@@ -36,6 +36,16 @@ construction factor (CF) does any of this.
   the shove. If the roof is two or more levels below where it came from, it falls
   onto the roof and breaks nothing. Shoved in melee, it brings the building down
   only at the end of the phase.
+- A unit that skids into a building goes through the wall without a roll
+  (`gameSessionSlideWall.ts`, `TWGameManager.java:5253-5335`). The building
+  takes the damage of its charge, the unit a tenth of its own weight in one blow
+  on the side that hits, and the infantry inside its share of the charge. A
+  building still standing ends the skid inside; one left with nothing falls at
+  once and the skid goes on over the rubble. If the unit charges another in
+  there and hits, that unit is shielded as in any charge, and neither building
+  nor slider takes the wall's damage. A flyer that sideslips into a building
+  strikes it too, harms nobody inside and crashes in front of it
+  (`AirborneVehicleCrashHandler.java:192-243`).
 - A roof that cannot carry the 'Mech that jumps onto it gives way without a
   roll: the building falls on those inside, and the 'Mech falls through all its
   floors (`gameSessionRoofLanding.ts`, `BuildingCollapseHandler.java:200-478`).
@@ -46,7 +56,10 @@ emplacement, so no armor and no damage scaling (`IBuilding.java:304-321`,
 and battles record no floor a unit stands on, so everyone but a flying vehicle
 or a hovering AirMek is on the ground floor and nobody falls with the building. The rest of a building never follows its fallen hexes. A roof
 is checked only when a 'Mech jumps onto it, against that 'Mech's weight alone:
-others on the roof do not count, and a roof weakened later holds. Shoved
+others on the roof do not count, and a roof weakened later holds, as does one a
+unit skids over. MegaMek's code also hits infantry in a building a unit skids
+into with a fifth of the unit's weight (`TWGameManager.java:5198-5222`), which
+its own comment there rules out; that is not done. Shoved
 infantry uses the door too. Fuel tanks do none of this.
 Inferno rounds do not reach infantry inside. The damage a forecast shows and the
 computer counts is what the building lets through (`shelterAbsorption`), with

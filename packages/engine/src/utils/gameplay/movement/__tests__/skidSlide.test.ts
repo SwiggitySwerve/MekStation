@@ -19,15 +19,16 @@ interface IPatch {
   readonly type?: TerrainType;
   readonly level?: number;
   readonly elevation?: number;
+  readonly constructionFactor?: number;
 }
 
 function grid(patches: readonly IPatch[] = []): IHexGrid {
   const base = createHexGrid({ radius: 3 });
-  for (const { at, type, level = 1, elevation } of patches) {
+  for (const { at, type, level = 1, elevation, ...rest } of patches) {
     const hex = base.hexes.get(coordToKey(at))!;
     base.hexes.set(coordToKey(at), {
       ...hex,
-      ...(type ? { terrain: JSON.stringify([{ type, level }]) } : {}),
+      ...(type ? { terrain: JSON.stringify([{ type, level, ...rest }]) } : {}),
       ...(elevation === undefined ? {} : { elevation }),
     });
   }
@@ -43,6 +44,7 @@ function slide(overrides: Partial<ISlideInput> = {}) {
     mode: 'tracked',
     isMek: false,
     tonnage: 50,
+    wallDamage: 15,
     altitude: 0,
     start: START,
     direction: 0,
@@ -163,6 +165,42 @@ describe('skid slide', () => {
       end: THREE,
       consequences: [],
     });
+  });
+
+  it('falls off a roof it slid onto', () => {
+    const roof = grid([
+      { at: START, elevation: 2 },
+      { at: ONE, type: TerrainType.Building, level: 2, constructionFactor: 90 },
+    ]);
+    const plan = slide({ grid: roof, distance: 9 });
+    expect(plan.end).toEqual(TWO);
+    expect(plan.consequences).toEqual([{ type: 'fall', hex: TWO, levels: 2 }]);
+  });
+
+  it('wrecks wheels on the rubble of a building it brings down', () => {
+    const weak = grid([
+      { at: ONE, type: TerrainType.Building, constructionFactor: 15 },
+    ]);
+    expect(
+      slide({ grid: weak, mode: 'wheeled', distance: 9 }).consequences,
+    ).toMatchObject([
+      { type: 'wall', hex: ONE, damage: 15, spent: false },
+      { type: 'prohibited_terrain', hex: ONE },
+    ]);
+  });
+
+  it('runs into the hill a building stands on, not into its wall', () => {
+    const hill = grid([
+      {
+        at: ONE,
+        type: TerrainType.Building,
+        constructionFactor: 40,
+        elevation: 1,
+      },
+    ]);
+    const plan = slide({ grid: hill });
+    expect(plan.end).toEqual(START);
+    expect(plan.consequences).toMatchObject([{ type: 'higher_ground' }]);
   });
 
   it("hurts a 'Mech for every hex it slides", () => {

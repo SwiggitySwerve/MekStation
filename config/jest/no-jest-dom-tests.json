@@ -290,6 +290,7 @@
   "packages/engine/src/engine/__tests__/sequencedInteractive.test.ts",
   "packages/engine/src/engine/__tests__/simultaneousFire.scenario.test.ts",
   "packages/engine/src/engine/__tests__/sixSideVehicleBattle.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/slideIntoBuilding.scenario.test.ts",
   "packages/engine/src/engine/__tests__/smallUnitBattle.test.ts",
   "packages/engine/src/engine/__tests__/smallUnitHexAttack.scenario.test.ts",
   "packages/engine/src/engine/__tests__/standUpHeat.scenario.test.ts",
