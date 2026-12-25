@@ -21,10 +21,7 @@ import {
   getInfantryMountMovementTuple,
   parseInfantryMount,
 } from './infantryMounts';
-import {
-  findInfantryWeapon,
-  type InfantryWeaponReference,
-} from './infantryWeaponResolver';
+import { getInfantryBVWeapon } from './infantryWeaponResolver';
 import { SPEC_TAG_TROOPS } from './libraryMappingHelpers';
 
 /**
@@ -101,18 +98,18 @@ export const HEAVY_WEAPON_MOTIVES = new Set<InfantryMotive>([
  * TAG troops (MegaMek 48fcb2f64, ConvInfantry.java:1134-1142,1531,1749-1757).
  */
 export function isSlowedBySupportWeapons(platoon: {
-  readonly weapon: InfantryWeaponReference;
+  readonly supportWeapon: boolean;
   readonly perSquad: number;
   readonly augmentations: readonly unknown[];
   readonly specializations: number;
 }): boolean {
-  const { weapon, perSquad, augmentations, specializations } = platoon;
+  const { supportWeapon, perSquad, augmentations, specializations } = platoon;
   return (
+    supportWeapon &&
     perSquad > 1 &&
     !augmentations.includes('tsm_implant') &&
     !augmentations.includes('dermal_armor') &&
-    !(specializations & SPEC_TAG_TROOPS) &&
-    findInfantryWeapon(weapon)?.support === true
+    !(specializations & SPEC_TAG_TROOPS)
   );
 }
 
@@ -144,6 +141,10 @@ export function resolveInfantryOffenseSource(
         (secondary?.toLowerCase() === 'infantrytag' ? SPEC_TAG_TROOPS : 0),
   );
   const count = secondary ? Number(tags.secondn ?? 0) : 0;
+  // Refuses a weapon that names nothing.
+  const supportWeapon = secondary
+    ? getInfantryBVWeapon(secondary).support
+    : false;
   const mot: Record<string, InfantryMotive> = {
     motorized: InfantryMotive.MOTORIZED,
     inf_motorized: InfantryMotive.MOTORIZED,
@@ -172,7 +173,7 @@ export function resolveInfantryOffenseSource(
   } else {
     if (encumbering) walk = Math.max(walk - 1, 1);
     const burden = isSlowedBySupportWeapons({
-      weapon: { name: secondary },
+      supportWeapon,
       perSquad: count,
       augmentations,
       specializations,

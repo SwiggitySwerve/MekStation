@@ -10,6 +10,7 @@ import type {
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 import { lookupDeclaredInfantryMotion } from '@/utils/construction/infantry/infantryMotionFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
+import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { isSlowedBySupportWeapons } from '@/utils/construction/infantry/platoonComposition';
 import { beastMountLimits } from '@/utils/gameplay/infantry/closeCombat';
 
@@ -79,10 +80,11 @@ function platoonMovement(
   const secondary = recordField(unitData.secondaryWeapon);
   const perSquad = numberField(secondary, 'count') ?? 0;
   const support = isSlowedBySupportWeapons({
-    weapon: {
-      id: stringField(secondary, 'id'),
-      name: stringField(secondary, 'name'),
-    },
+    supportWeapon:
+      findInfantryWeapon({
+        id: stringField(secondary, 'id'),
+        name: stringField(secondary, 'name'),
+      })?.support === true,
     perSquad,
     augmentations: Array.isArray(unitData.augmentations)
       ? unitData.augmentations
