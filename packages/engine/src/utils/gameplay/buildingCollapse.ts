@@ -12,7 +12,7 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { FiringArc, GameEventType } from '@/types/gameplay';
+import { FiringArc, GameEventType, GamePhase } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 
@@ -20,6 +20,7 @@ import {
   firedThroughOneBuilding,
   floorOf,
   isInside,
+  phaseStartTerrain,
   shareReachingInside,
   standingBuildingOf,
 } from './buildingShelter';
@@ -120,7 +121,9 @@ export interface IAttackOnBuilding {
  * hex: the building class's share, for infantry inside it only. Battle armor
  * takes it in groups of 5; a platoon by the weapon's row of TW p. 216, with
  * burst fire as direct fire. Nothing for a shooter in the same building
- * (IBuilding.java:366-371, WeaponHandler.java:1917-1920).
+ * (IBuilding.java:366-371, WeaponHandler.java:1917-1920). A building that a shot
+ * of this phase broke stands until the phase ends, but one broken by a move
+ * falls at once.
  */
 function groupsReaching(
   log: ICombatLog,
@@ -129,17 +132,15 @@ function groupsReaching(
   d6Roller: D6Roller,
 ): readonly number[] {
   const { hex, attackerId, board } = attack;
+  const { phase, turn, units } = log.currentState;
+  const scene = { events: log.events, turn, phase, board };
   const building = standingBuildingOf(
-    board.hexes.get(coordToKey(hex))?.terrain,
+    phase === GamePhase.Movement
+      ? board.hexes.get(coordToKey(hex))?.terrain
+      : phaseStartTerrain(scene, hex),
   );
-  const attacker = log.currentState.units[attackerId];
+  const attacker = units[attackerId];
   if (!building || !isInside(unit, building.level)) return [];
-  const scene = {
-    events: log.events,
-    turn: log.currentState.turn,
-    phase: log.currentState.phase,
-    board,
-  };
   if (
     attacker &&
     !attack.breaksIn &&
