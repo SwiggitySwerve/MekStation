@@ -251,7 +251,9 @@ function gmCorrectionText(
     case 'position-facing':
       return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
     case 'damage':
-      return `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
+      return p.structure === 0
+        ? `${humanLocation(p.location)} destroyed`
+        : `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
     case 'ammo':
       return `${ammoBinTitle(p.binId) ?? 'Ammunition'}: ${plural(p.remainingRounds, 'round')}`;
     case 'initiative':

@@ -18,9 +18,8 @@ const EXACT_MAIN_CONTRACT = Object.freeze({
 });
 
 // Gate tags a strict test.fail may carry, each with the work that removes it.
-const NAMED_GATES = Object.freeze({
-  '@until-journal-cutover': 'GM rewind in a live match',
-});
+// Empty: no row of the run may carry a test.fail mark.
+const NAMED_GATES = Object.freeze({});
 
 /** One frozen entry per id, all sharing a gate tag, a holder and a source. */
 const absent = (ids, gateTag, holder, source) =>

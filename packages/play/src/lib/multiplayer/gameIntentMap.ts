@@ -29,11 +29,13 @@ import {
   GameSide,
   type GameIntentType,
   type IGameIntent,
+  type IGmCorrectionAppliedPayload,
   type MovementEnhancementActivationKind,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
   AttackIntentSchema,
+  GmCorrectionIntentSchema,
   HexAttackIntentSchema,
   BombIntentSchema,
   StrafeIntentSchema,
@@ -391,6 +393,14 @@ export function concedeIntent(
   return { type: 'concede', payload, authorPeerId };
 }
 
+/** A value the game master sets; the server takes it from the host alone. */
+export function gmCorrectionIntent(
+  authorPeerId: string,
+  payload: IGmCorrectionAppliedPayload,
+): IGameIntent {
+  return { type: 'gmCorrection', payload, authorPeerId };
+}
+
 // =============================================================================
 // Server-wire translation
 // =============================================================================
@@ -454,6 +464,11 @@ const SERVER_INTENT_MAPPERS: Partial<
   eject: (payload) => toUnitIntent(payload, 'Eject'),
   withdraw: toWithdrawIntent,
   concede: toConcedeIntent,
+  gmCorrection: (payload) =>
+    GmCorrectionIntentSchema.safeParse({
+      kind: 'GmCorrection',
+      correction: payload,
+    }).data ?? null,
   declareResult: (payload) =>
     parsedAs('DeclareResult', DeclareResultIntentSchema)(payload),
 };

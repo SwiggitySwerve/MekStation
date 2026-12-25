@@ -36,6 +36,7 @@ import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
+import { gmCorrectionSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
@@ -380,6 +381,12 @@ export const ConcedeIntentSchema = z.object({
   side: z.enum(GameSide) as z.ZodType<`${GameSide}`>,
 });
 
+/** GmCorrection: host only. Sets one value in the battle, on either side. */
+export const GmCorrectionIntentSchema = z.object({
+  kind: z.literal('GmCorrection'),
+  correction: gmCorrectionSchema,
+});
+
 /** A custom objective's result (`objectives/customVictory.ts`). */
 export const DeclareResultIntentSchema = z.object({
   kind: z.literal('DeclareResult'),
@@ -535,6 +542,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   AdvancePhaseIntentSchema,
   PassIntentSchema,
   ConcedeIntentSchema,
+  GmCorrectionIntentSchema,
   DeclareResultIntentSchema,
   EjectIntentSchema,
   WithdrawIntentSchema,

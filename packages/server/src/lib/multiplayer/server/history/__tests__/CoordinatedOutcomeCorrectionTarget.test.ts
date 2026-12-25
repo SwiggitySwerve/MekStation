@@ -29,6 +29,7 @@ import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventH
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -123,6 +124,11 @@ function fundsEvent(sequence: number): ICampaignEvent {
 function plain<T extends object>(row: T): T {
   return Object.assign({}, row);
 }
+
+// These suites write the match journal by hand on branch 'root', so the match
+// store is one of a battle without a journal and mirrors none of its own.
+beforeEach(() => _setCombatJournalAuthorityModeForTests('off'));
+afterEach(() => _setCombatJournalAuthorityModeForTests(null));
 
 describe('recordCoordinatedCorrectionTarget', () => {
   let dir: string;

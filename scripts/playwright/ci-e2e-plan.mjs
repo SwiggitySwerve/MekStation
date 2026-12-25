@@ -74,10 +74,9 @@ export function suitesForDataSpecs(dataSpecs = []) {
 }
 
 // The Nightly suite set: one single-worker suite over every spec file the live
-// census contains. The census is the Chromium listing with these rows excluded
-// (they run armed in their own step); the runner passes both below to Playwright.
+// census contains. The census is the whole Chromium listing; the runner passes
+// the suite set and durations file below to the planner.
 export const NIGHTLY_SUITE_NAME = 'nightly';
-export const NIGHTLY_GREP_INVERT = '@E2E-19|@E2E-25';
 export const NIGHTLY_DURATIONS = 'config/playwright/nightly-durations.json';
 
 export function nightlySuites(tests) {
@@ -94,7 +93,7 @@ export function nightlySuites(tests) {
 
 // Playwright arguments, owned here so a runner change cannot drift from the
 // invocation the contract tests pin. PR selection names its spec files; Nightly
-// selects by the generated --test-list inside the grep-filtered census.
+// selects by the generated --test-list inside the census.
 
 // No screenshot baselines are committed, so CI compares none: a
 // toHaveScreenshot assertion runs as a page check.
@@ -104,14 +103,9 @@ export const SNAPSHOT_ARGS = ['--ignore-snapshots'];
 // A PR suite task that runs longer is killed and fails its shard.
 export const PR_TASK_TIMEOUT_MS = 600_000;
 
-// Rows that pass only with the combat-journal arm, which only Nightly's armed
-// step sets. A PR-selected gm-two-player-privacy pack must leave them out too.
-const UNARMED_ARGS = ['--grep-invert', NIGHTLY_GREP_INVERT];
-
 export const prCensusArgs = (suites) => [
   ...suites.flatMap(({ files }) => files.map((f) => `e2e/${f}`)),
   ...SNAPSHOT_ARGS,
-  ...UNARMED_ARGS,
 ];
 
 export const prTaskArgs = (suite, list) => [
@@ -121,11 +115,10 @@ export const prTaskArgs = (suite, list) => [
   `--workers=${suite.workers}`,
   ...suite.options,
   ...SNAPSHOT_ARGS,
-  ...UNARMED_ARGS,
   `--output=test-results/${suite.name}`,
 ];
 
-export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS, ...UNARMED_ARGS];
+export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS];
 
 export const nightlyTaskArgs = (suite, list) => [
   `--test-list=${list}`,

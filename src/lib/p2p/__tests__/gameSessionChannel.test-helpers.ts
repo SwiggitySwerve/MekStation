@@ -704,6 +704,7 @@ describe('game session role and intent contracts', () => {
       'declareAttack',
       'declareHexAttack',
       'strafe',
+      'bomb',
       'declarePhysical',
       'requestSpot',
       'confirmHeat',
@@ -712,6 +713,7 @@ describe('game session role and intent contracts', () => {
       'eject',
       'withdraw',
       'concede',
+      'gmCorrection',
       'declareResult',
     ]);
     expect(isGameIntent(intent)).toBe(true);

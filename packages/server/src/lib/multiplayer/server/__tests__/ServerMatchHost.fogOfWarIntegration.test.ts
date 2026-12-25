@@ -32,6 +32,7 @@ import {
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { recordOnHost } from './viewerHead.test-helpers';
 
 interface IRecordedSend {
   parsed: IServerMessage;
@@ -265,6 +266,7 @@ describe('ServerMatchHost fog-of-war integration', () => {
       phaseChangedEvent(sequence++),
     ]) {
       await store.appendEvent(matchId, event);
+      recordOnHost(host, event);
     }
     const shooterBefore = (await replayed(host, 'pid_host')).events.length;
     const targetBefore = (await replayed(host, 'pid_opp')).events.length;
@@ -296,6 +298,7 @@ describe('ServerMatchHost fog-of-war integration', () => {
       ),
     ]) {
       await store.appendEvent(matchId, event);
+      recordOnHost(host, event);
     }
 
     const target = (await replayed(host, 'pid_opp')).events.slice(targetBefore);
@@ -456,10 +459,12 @@ async function catalogHostedBattle() {
   await Promise.resolve();
   /** One more change of phase with both units in sight. */
   const nextPhase = async () => {
-    await store.appendEvent(matchId, {
+    const event = {
       ...phaseChangedEvent(await nextSequence(store, matchId)),
       gameId: matchId,
-    });
+    };
+    await store.appendEvent(matchId, event);
+    recordOnHost(host, event);
   };
   const catalog = (id: string) =>
     bootstrap.gameUnits.find((entry) => entry.id === id)!;

@@ -326,6 +326,29 @@ export async function handleIntent(
   }
 
   const admission = await admitMatchIntent(ctx, envelope);
+  // Two players may end the same phase at once. The second press has what it
+  // asked for: it is answered, and it does not end the next phase too. It was
+  // given on the head the first one moved, so it is stale only in position.
+  const samePhasePress =
+    admission.kind === 'fresh' ||
+    (admission.kind === 'refused' &&
+      admission.code === 'STALE_BRANCH' &&
+      ctx.viewerHead?.streamGeneration ===
+        envelope.expectedHead?.streamGeneration);
+  if (
+    samePhasePress &&
+    phaseAlreadyEnded(ctx.session.getSession(), envelope.intent)
+  ) {
+    if (envelope.intentId == null) return [];
+    const ack: IServerMessage = {
+      kind: 'IntentAck',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      intentId: envelope.intentId,
+    };
+    ctx.sendRefusal(ack);
+    return [ack];
+  }
   if (admission.kind === 'refused') {
     return rejectCommand(
       ctx,
@@ -343,20 +366,6 @@ export async function handleIntent(
       admission.receipt,
     );
     return result.messages;
-  }
-
-  // Two players may end the same phase at once. The second press has what it
-  // asked for: it is answered, and it does not end the next phase too.
-  if (phaseAlreadyEnded(ctx.session.getSession(), envelope.intent)) {
-    if (envelope.intentId == null) return [];
-    const ack: IServerMessage = {
-      kind: 'IntentAck',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      intentId: envelope.intentId,
-    };
-    ctx.sendRefusal(ack);
-    return [ack];
   }
 
   // Only a new decision depends on whose unit or initiative choice it is
@@ -630,9 +639,10 @@ async function refuseUnauthorizedCommand(
 
 /**
  * Refuses a command the caller may not give: an order for a unit someone
- * else commands, a concession or result claim for a side they do not play on, a
- * ruling by anyone but the host, and a phase
- * advance from a caller who commands no unit. A mission is conceded only by
+ * else commands, a concession or result claim for a side they do not play on,
+ * a ruling by anyone but the host, and a phase advance from a caller who
+ * commands no unit. Only the host corrects the battle, on either side. A
+ * mission is conceded only by
  * its host; elsewhere not while a teammate still fights. Before the launch
  * every battle command is refused.
  *
@@ -666,6 +676,10 @@ async function refuseForeignUnitCommand(
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   if (awaitsLaunch(meta)) return refuse('match-not-launched');
+  if (intent.kind === 'GmCorrection')
+    return verifiedPrincipalId === meta.hostPlayerId
+      ? null
+      : refuse('not-host', 'Only the host can correct the battle.');
   if (intent.kind === 'RevealUnit')
     return leadsFoggedMatch(meta, verifiedPrincipalId)
       ? null

@@ -37,7 +37,11 @@ import {
   missionTakeOverPlayer,
   readUnitOwners,
 } from '@/lib/multiplayer/unitCommand';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import {
+  GameEventType,
+  type GameSide,
+  type IGameEvent,
+} from '@/types/gameplay/GameSessionInterfaces';
 import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
 import { nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
@@ -75,6 +79,14 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
   readonly unattendedSlots: readonly string[];
   /** Whether the player has an open connection to this match. */
   readonly isConnected: (playerId: string) => boolean;
+  /**
+   * Take `sides` out through the journal; none aborts the game. Resolves to
+   * null when this match does not use the journal.
+   */
+  readonly commitConcession: (
+    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    sides: readonly GameSide[],
+  ) => Promise<readonly IServerMessage[] | null>;
 }
 
 /** A launch refused because a seated player has no connection. */
@@ -265,7 +277,7 @@ export async function handleLobbyIntent(
         ),
       );
     }
-    return handleMissingSideForfeit(ctx, meta, envelope.intentId);
+    return handleMissingSideForfeit(ctx, meta, envelope);
   }
 
   // A take-over changes who commands a unit, never who sits in the seat, so
@@ -438,8 +450,9 @@ function losingSides(
 async function handleMissingSideForfeit(
   ctx: IServerMatchHostLobbyContext,
   meta: ForfeitMeta,
-  intentId?: string,
+  envelope: Pick<IIntent, 'playerId' | 'intentId'>,
 ): Promise<readonly IServerMessage[]> {
+  const { intentId } = envelope;
   const out: IServerMessage[] = [];
   const forfeit = losingSides(ctx, meta);
   if ('refusal' in forfeit) {
@@ -453,12 +466,25 @@ async function handleMissingSideForfeit(
     return [err];
   }
 
+  const committed = await ctx.commitConcession(envelope, forfeit.sides);
+  if (committed !== null) {
+    if (!committed.some((message) => message.kind === 'Error'))
+      settleForfeit(
+        ctx,
+        meta,
+        forfeit.sides,
+        committed.some(
+          (message) =>
+            message.kind === 'Event' &&
+            (message.event as IGameEvent).type === GameEventType.GameEnded,
+        ),
+      );
+    return committed;
+  }
+
   ctx.installFreshCapture();
   try {
-    // The first concession can end the battle for the others.
-    forfeit.sides.forEach((side, index) => {
-      if (index === 0 || !ctx.session.isGameOver()) ctx.session.concede(side);
-    });
+    concedeSides(ctx.session, forfeit.sides);
   } catch (e) {
     const err = intentRefusalMessage(
       ctx.matchId,
@@ -493,15 +519,39 @@ async function handleMissingSideForfeit(
     await ctx.broadcastEvent(envelopeOut);
     out.push(envelopeOut);
   }
-  if (await markMatchCompleted(ctx.store, ctx.matchId, newEvents))
-    ctx.pendingPeers.clearAll();
-  else {
-    for (const { playerId, side } of meta.sideAssignments)
-      if (forfeit.sides.includes(side as GameSide))
-        ctx.pendingPeers.clearPending(playerId);
-    ctx.maybeResume();
-  }
+  settleForfeit(
+    ctx,
+    meta,
+    forfeit.sides,
+    await markMatchCompleted(ctx.store, ctx.matchId, newEvents),
+  );
   return out;
+}
+
+/** Make each side lose, or abort the game when none is named. */
+export function concedeSides(
+  session: Pick<InteractiveSession, 'abortMatch' | 'concede' | 'isGameOver'>,
+  sides: readonly GameSide[],
+): void {
+  if (sides.length === 0) session.abortMatch();
+  // The first concession can end the battle for the others.
+  sides.forEach((side, index) => {
+    if (index === 0 || !session.isGameOver()) session.concede(side);
+  });
+}
+
+/** Stop waiting for whom the forfeit took out. */
+function settleForfeit(
+  ctx: IServerMatchHostLobbyContext,
+  meta: ForfeitMeta,
+  sides: readonly GameSide[],
+  ended: boolean,
+): void {
+  if (ended) return ctx.pendingPeers.clearAll();
+  for (const { playerId, side } of meta.sideAssignments)
+    if (sides.includes(side as GameSide))
+      ctx.pendingPeers.clearPending(playerId);
+  ctx.maybeResume();
 }
 
 function handleOccupySeat(

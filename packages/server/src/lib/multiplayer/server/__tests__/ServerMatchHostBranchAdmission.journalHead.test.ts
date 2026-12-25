@@ -412,22 +412,29 @@ describe('live branch admission against a mirror-installed journal head', () => 
 });
 
 describe('the shipped cutover mode', () => {
-  it('installs no head, so the consult is inert and every intent commits', async () => {
-    // The honest pin of finding #48: this is what ships today. It is
-    // also the discriminator — the rows above depend on the mirror
-    // being on, and go red without it.
-    //
-    // CLEARING the override rather than naming 'off' is the point: the
+  it('journals the battle, installs its head, and commits every intent', async () => {
+    // CLEARING the override rather than naming 'enabled' is the point: the
     // row runs on COMBAT_JOURNAL_AUTHORITY_MODE itself, and its VALUE is
-    // pinned. The outcome assertions are a second tripwire: the create
-    // path now stores the opening and seeds it through the mirror before
-    // the host serves, so under 'shadow' a head is installed — measured,
-    // `readEffectiveHead` returns the `main` head and this row reds. So
-    // the day S6 flips the constant, this row reds and has to be
-    // rewritten instead of quietly restating a belief.
+    // pinned. The create path stores the opening and seeds it into the
+    // journal before the host serves, so a head is installed.
     _setCombatJournalAuthorityModeForTests(null);
-    expect(getCombatJournalAuthorityMode()).toBe('off');
-    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('off');
+    expect(getCombatJournalAuthorityMode()).toBe('enabled');
+    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
+    const matchId = 'mode-shipped';
+    await store.createMatch(meta(matchId));
+    const host = await openHost(matchId);
+
+    const frames = await host.handleIntent(advance(matchId, 'shipped-1'));
+
+    expect(store.readEffectiveHead(streamOf(matchId))?.branchId).toBeDefined();
+    expect(journalCount(matchId)).toBeGreaterThan(0);
+    expect(errorOf(frames, 'STALE_BRANCH')).toBeUndefined();
+    expect(errorOf(frames, 'MATCH_QUARANTINED')).toBeUndefined();
+    expect((await store.getEvents(matchId)).length).toBeGreaterThan(0);
+  });
+
+  it('with the journal off (a battle begun before it) installs no head and every intent commits', async () => {
+    _setCombatJournalAuthorityModeForTests('off');
     const matchId = 'mode-off';
     await store.createMatch(meta(matchId));
     const host = await openHost(matchId);

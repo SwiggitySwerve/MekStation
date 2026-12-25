@@ -186,15 +186,24 @@ import {
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
 import { ServerMatchHostCapture } from './ServerMatchHostCapture';
-import { digestCommandPostState } from './ServerMatchHostDecision';
+import {
+  decideCommandBatch,
+  digestCommandPostState,
+} from './ServerMatchHostDecision';
 import {
   broadcastEvent as broadcastEventWithContext,
   broadcastUndeliveredEvent as broadcastUndeliveredEventWithContext,
   persistInitialEvents,
 } from './ServerMatchHostEvents';
 import { handleIntent as handleIntentWithContext } from './ServerMatchHostIntent';
-import { resumeCommittedCommand } from './ServerMatchHostJournalAuthority';
-import { handleLobbyIntent as handleLobbyIntentWithContext } from './ServerMatchHostLobbyIntents';
+import {
+  commitJournalAuthorityCommand,
+  resumeCommittedCommand,
+} from './ServerMatchHostJournalAuthority';
+import {
+  concedeSides,
+  handleLobbyIntent as handleLobbyIntentWithContext,
+} from './ServerMatchHostLobbyIntents';
 import { resumePendingPublications } from './ServerMatchHostPublication';
 import {
   readEffectiveRewindBranchId,
@@ -1080,6 +1089,26 @@ export class ServerMatchHost {
     return true;
   };
 
+  /** Commit a server-made end of the game like any other order. */
+  private async commitConcession(
+    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    sides: readonly GameSide[],
+    connectionKey?: string,
+  ): Promise<readonly IServerMessage[] | null> {
+    if (!this.journalAuthorityEnabled) return null;
+    const result = await commitJournalAuthorityCommand(
+      buildIntentContext(this.internals(false, connectionKey)),
+      envelope,
+      (deps) =>
+        decideCommandBatch(
+          this.session,
+          (scratch) => concedeSides(scratch, sides),
+          deps,
+        ),
+    );
+    return result.messages;
+  }
+
   /**
    * The reconnect time of a player ran out and nobody stands in: with two or
    * more other sides left, theirs leaves and the battle goes on.
@@ -1945,6 +1974,17 @@ export class ServerMatchHost {
       leaveFreeForAll: this.leaveFreeForAll,
       takeOverSeat: this.takeOverSeat,
       noteSeatReplaced: this.unitControl.noteSeatReplaced,
+      commitConcession: (envelope, sides) =>
+        this.commitConcession(envelope, sides, connectionKey),
+      queueTimeout: (run) =>
+        void this.queueCommand(async () => {
+          if (this.closed) return;
+          await this.retryPendingRewindRebuild();
+          await this.retryPendingPublication();
+          await run();
+        }).catch((error) => {
+          logger.error('[ServerMatchHost] reconnect timeout failed', error);
+        }),
       unattendedSlots: this.unitControl.unattendedSlots(),
       isConnected: this.lifecycle.hasPlayer,
       installFreshCapture: () => this.installFreshCapture(),

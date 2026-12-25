@@ -485,6 +485,7 @@ export const GAME_INTENT_TYPES = [
   'eject',
   'withdraw',
   'concede',
+  'gmCorrection',
   'declareResult',
 ] as const;
 

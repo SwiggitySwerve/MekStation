@@ -598,7 +598,7 @@ export type IGmCorrectionAppliedPayload =
       readonly secondaryFacing: Facing;
     }
   | {
-      /** Armor and structure left at one location. */
+      /** Armor and structure left at one location. No structure: it is lost. */
       readonly family: 'damage';
       readonly unitId: string;
       readonly location: string;

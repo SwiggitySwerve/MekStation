@@ -78,6 +78,17 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   [
     GameEventType.GmCorrectionApplied,
     {
+      family: 'damage',
+      unitId: 'a',
+      location: 'left_leg',
+      armor: 0,
+      structure: 0,
+    },
+    'Left Leg destroyed (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
       family: 'ammo',
       unitId: 'a',
       binId: 'left_torso-0-ac-20-ammo',

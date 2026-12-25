@@ -87,7 +87,7 @@ const takeOver = (by: string, slotId: string) =>
 const UNIT_ORDERS: {
   readonly [K in Exclude<
     EngineIntent['kind'],
-    'AdvancePhase' | 'Concede' | 'DeclareResult'
+    'AdvancePhase' | 'Concede' | 'GmCorrection' | 'DeclareResult'
   >]: (unitId: string) => Extract<EngineIntent, { kind: K }>;
 } = {
   Move: (unitId) => ({

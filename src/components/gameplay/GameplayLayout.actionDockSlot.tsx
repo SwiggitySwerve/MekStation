@@ -20,6 +20,7 @@ import {
   type IAttackComposerContext,
 } from './AttackIntentComposer';
 import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
+import { GmToolsLink } from './compactBattle/GmToolsLink';
 import { FlightOrders } from './FlightOrders/FlightOrders';
 import { unitToFly } from './FlightOrders/flightOrders.model';
 import { WithdrawalTrailingActions } from './GameplayLayout.sections';
@@ -148,10 +149,15 @@ export function GameplayActionDockSlot({
       isPlayerTurn={isPlayerTurn}
     />
   ) : undefined;
+  // Orders go to the unit whose turn it is; a correction to any selected one.
+  const ctx =
+    shellMode === 'gm' && selectedUnit
+      ? { ...actionContext, selectedUnitId: selectedUnit.id }
+      : actionContext;
   return (
     <ShellSlot id="bottom-dock" ownerId="TacticalActionDock">
       <TacticalActionDock
-        ctx={actionContext}
+        ctx={ctx}
         shellMode={shellMode}
         gmIntervention={gmIntervention}
         onAction={onAction}
@@ -176,7 +182,18 @@ export function GameplayActionDockSlot({
           pendingUnitCount,
           phaseAdvanceLabel,
         })}
-        trailingActions={surface ? undefined : trailing}
+        trailingActions={
+          surface ? undefined : shellMode === 'gm' ? (
+            <>
+              <div className="shrink-0 whitespace-nowrap">
+                <GmToolsLink />
+              </div>
+              {trailing}
+            </>
+          ) : (
+            trailing
+          )
+        }
       />
       {surface && <BattleOutlet into="menu">{trailing}</BattleOutlet>}
       <div className="hidden" data-testid="legacy-action-bar-mount">

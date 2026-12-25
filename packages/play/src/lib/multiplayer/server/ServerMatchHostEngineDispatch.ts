@@ -225,6 +225,9 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   Concede: (session, intent) => {
     session.concede(intent.side as GameSide);
   },
+  GmCorrection: (session, intent) => {
+    session.applyGmCorrection(intent.correction);
+  },
   DeclareResult: (session, intent) => {
     session.declareResult(
       intent.side as GameSide | undefined,

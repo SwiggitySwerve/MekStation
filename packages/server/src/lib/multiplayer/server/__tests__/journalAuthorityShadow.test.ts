@@ -221,11 +221,11 @@ describe('combat journal-authority shadow', () => {
     _setShadowAudienceStateForTests(null);
   });
 
-  it('FLAG: process-wide mode is off and enabled is derived false', () => {
+  it('FLAG: process-wide mode is enabled and enabled is derived true', () => {
     // Falsification: expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('shadow')
-    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('off');
-    // Falsification: expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(true)
-    expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(false);
+    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
+    // Falsification: expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(false)
+    expect(COMBAT_JOURNAL_AUTHORITY_ENABLED).toBe(true);
   });
 
   it('SANDBOX EQUAL: fog-on shadow comparison matches GM and both player projections', async () => {
