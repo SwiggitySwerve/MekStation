@@ -223,7 +223,7 @@ export function EquipmentItemSummary({
         {item.techTwin && <TechBaseBadge {...item.techTwin} />}
       </span>
       <span
-        className={`text-text-theme-secondary mt-0.5 w-full truncate leading-tight tabular-nums ${trayStyles.text.secondary}`}
+        className={`text-text-theme-secondary mt-0.5 w-full leading-tight tabular-nums ${trayStyles.text.secondary}`}
       >
         {formatTons(item.weight)} · {item.criticalSlots} slot
         {item.criticalSlots !== 1 ? 's' : ''}

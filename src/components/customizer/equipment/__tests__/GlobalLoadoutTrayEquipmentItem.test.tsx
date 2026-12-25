@@ -61,6 +61,8 @@ describe('GlobalLoadoutTrayEquipmentItem', () => {
     expect(screen.getByText(/4 slots/)).toHaveTextContent(
       '1.0 t · 4 slots · LL RL',
     );
+    // A long line wraps: a cut one would lose locations.
+    expect(screen.getByText(/4 slots/)).not.toHaveClass('truncate');
     expect(
       screen.getByRole('button', {
         name: 'Select Talons in Left Leg, Right Leg',
