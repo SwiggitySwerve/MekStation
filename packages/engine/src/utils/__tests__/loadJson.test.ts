@@ -1,4 +1,4 @@
-import { loadJson, refusalText } from '@/utils/loadJson';
+import { loadJson, refusalText, sendRequest } from '@/utils/loadJson';
 
 const FAILED = 'The pilots could not be loaded';
 const SENTENCE =
@@ -46,6 +46,28 @@ describe('loadJson', () => {
   ])('says what failed and what to do after %s', async (_, respond) => {
     global.fetch = jest.fn(respond);
     await expect(loadJson(FAILED, '/api/pilots')).rejects.toThrow(
+      new Error(SENTENCE),
+    );
+  });
+});
+
+describe('sendRequest', () => {
+  const original = global.fetch;
+  afterEach(() => {
+    global.fetch = original;
+  });
+
+  it('leaves a refused answer to the caller', async () => {
+    const missing = answer(404);
+    global.fetch = jest.fn().mockResolvedValue(missing);
+    await expect(sendRequest(FAILED, '/api/pilots')).resolves.toBe(missing);
+  });
+
+  it('says what failed and what to do without a connection', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(sendRequest(FAILED, '/api/pilots')).rejects.toThrow(
       new Error(SENTENCE),
     );
   });

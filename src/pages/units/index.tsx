@@ -148,9 +148,7 @@ export default function CustomUnitsListPage(): React.ReactElement {
       .list()
       .then((entries) => setUnits([...entries]))
       .catch(() =>
-        setError(
-          'Unit imported, but the library could not refresh. Reload to retry.',
-        ),
+        setError('Unit imported, but the library could not refresh.'),
       );
   }, []);
   useEffect(() => {

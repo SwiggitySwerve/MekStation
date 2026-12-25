@@ -689,6 +689,28 @@ describe('Multiplayer lobby page — surface swap on status', () => {
     );
   });
 
+  it('asks for the invite again on Try Again, without a page reload', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ matchId: 'match-1', status: 'lobby' }),
+      });
+    render(<LobbyPage />);
+    expect(
+      await screen.findByText(
+        'The invite could not be opened. Check that MekStation is running, then try again.',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+
+    expect(await screen.findByLabelText('Vault Password')).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the active-invite 404 fallback on the preserved match route after credential clearing', async () => {
     window.sessionStorage.setItem(
       'mekstation.multiplayer.token.ROOM01',

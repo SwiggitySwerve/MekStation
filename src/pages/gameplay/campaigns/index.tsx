@@ -280,6 +280,8 @@ export default function CampaignsListPage(): React.ReactElement {
     };
   }, [isClient, listRetryToken]);
 
+  const loadListAgain = () => setListRetryToken((token) => token + 1);
+
   const handleCreateCampaign = useCallback(() => {
     router.push('/gameplay/campaigns/create');
   }, [router]);
@@ -317,7 +319,9 @@ export default function CampaignsListPage(): React.ReactElement {
     !campaignListError;
   const newCampaign = (
     <Button
-      variant="primary"
+      variant={
+        campaignListError && campaigns.length === 0 ? 'secondary' : 'primary'
+      }
       onClick={handleCreateCampaign}
       data-testid="create-campaign-btn"
       leftIcon={<AppIcon name="add" size="inline" />}
@@ -337,8 +341,12 @@ export default function CampaignsListPage(): React.ReactElement {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           {campaignListError && campaigns.length > 0 && (
-            <Notice tone="warning" className="mb-4">
-              Stored campaign list could not refresh: {campaignListError}
+            <Notice
+              tone="warning"
+              className="mb-4"
+              action={<Button onClick={loadListAgain}>Try Again</Button>}
+            >
+              {campaignListError}
             </Notice>
           )}
 
@@ -351,8 +359,8 @@ export default function CampaignsListPage(): React.ReactElement {
             <Notice
               title="Campaign List Unavailable"
               action={
-                <Button onClick={() => setListRetryToken((token) => token + 1)}>
-                  Retry
+                <Button variant="primary" onClick={loadListAgain}>
+                  Try Again
                 </Button>
               }
               data-testid="campaigns-list-error"
@@ -389,7 +397,7 @@ export default function CampaignsListPage(): React.ReactElement {
                         await useCampaignPersistenceStore
                           .getState()
                           .adoptLegacyCampaign();
-                        setListRetryToken((token) => token + 1);
+                        loadListAgain();
                       })();
                     }}
                   />

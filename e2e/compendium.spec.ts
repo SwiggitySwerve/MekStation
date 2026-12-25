@@ -427,3 +427,60 @@ test.describe('Compendium Responsive @compendium', () => {
     await expect(equipmentBrowser.filterButton).toBeVisible();
   });
 });
+
+// ============================================================================
+// Pages That Could Not Load
+// ============================================================================
+
+test.describe('A page that could not load @compendium', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  for (const { path, api, failed, loaded } of [
+    {
+      path: '/compendium/equipment',
+      api: '/api/equipment/catalog',
+      failed: 'Error Loading Equipment',
+      loaded: 'Equipment Catalog',
+    },
+    {
+      path: '/share',
+      api: '/api/vault/share',
+      failed: 'Error Loading Share Links',
+      loaded: 'Share Links',
+    },
+    {
+      path: '/shared',
+      api: '/api/vault/shared',
+      failed: 'Error Loading Shared Items',
+      loaded: 'Shared Items',
+    },
+  ]) {
+    test(`${path} asks again on Try Again`, async ({ page }) => {
+      let serverIsBack = false;
+      let answered = 0;
+      await page.route(
+        (url) => url.pathname === api,
+        (route) => {
+          if (!serverIsBack) return route.fulfill({ status: 500, json: {} });
+          answered += 1;
+          return route.continue();
+        },
+      );
+      await page.goto(path);
+      await expect(
+        page.getByRole('heading', { name: failed, exact: true }),
+      ).toBeVisible();
+
+      serverIsBack = true;
+      await page
+        .getByRole('button', { name: 'Try Again', exact: true })
+        .click();
+
+      await expect(
+        page.getByRole('heading', { name: loaded, exact: true }),
+      ).toBeVisible();
+      await expect(page.getByRole('heading', { name: failed })).toHaveCount(0);
+      expect(answered).toBe(1);
+    });
+  }
+});

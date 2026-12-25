@@ -10,7 +10,7 @@ function brokenRequest(failed: string): string {
  * replaces.
  */
 export async function refusalText(
-  response: Response,
+  response: Pick<Response, 'status' | 'json'>,
   failed: string,
 ): Promise<string> {
   const { status } = response;
@@ -24,27 +24,43 @@ export async function refusalText(
 }
 
 /**
- * A request that answers OK or fails with an Error whose message can be shown
- * as it is, be it no connection, a timeout or a refusal.
+ * Any answer, for a caller that reads its status; without one (no connection,
+ * a timeout) it fails with an Error whose message can be shown as it is.
  */
+export function sendRequest(
+  failed: string,
+  ...request: Parameters<typeof fetch>
+): Promise<Response> {
+  return fetch(...request).catch(() => {
+    throw new Error(brokenRequest(failed));
+  });
+}
+
+/** The JSON of an OK answer; a refused or unreadable one fails the same way. */
+export async function readJson<T>(
+  failed: string,
+  response: Response,
+): Promise<T> {
+  if (!response.ok) throw new Error(await refusalText(response, failed));
+  return response.json().catch(() => {
+    throw new Error(brokenRequest(failed));
+  }) as Promise<T>;
+}
+
+/** A request that answers OK or fails the same way. */
 export async function requestOk(
   failed: string,
   ...request: Parameters<typeof fetch>
 ): Promise<Response> {
-  const response = await fetch(...request).catch(() => {
-    throw new Error(brokenRequest(failed));
-  });
+  const response = await sendRequest(failed, ...request);
   if (response.ok) return response;
   throw new Error(await refusalText(response, failed));
 }
 
-/** `requestOk` for JSON; an answer that cannot be read fails the same way. */
+/** A request for JSON. */
 export async function loadJson<T>(
   failed: string,
   ...request: Parameters<typeof fetch>
 ): Promise<T> {
-  const response = await requestOk(failed, ...request);
-  return response.json().catch(() => {
-    throw new Error(brokenRequest(failed));
-  }) as Promise<T>;
+  return readJson<T>(failed, await sendRequest(failed, ...request));
 }

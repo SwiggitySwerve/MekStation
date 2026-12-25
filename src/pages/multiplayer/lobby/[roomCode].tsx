@@ -35,7 +35,7 @@ import {
 import { useGmRewindProducers } from '@/pages-modules/multiplayer/useGmRewindProducers';
 import { useLobbyBattleRoster } from '@/pages-modules/multiplayer/useLobbyMovementCapabilities';
 import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
-import { refusalText, requestOk } from '@/utils/loadJson';
+import { readJson, requestOk, sendRequest } from '@/utils/loadJson';
 
 interface IInviteResolution {
   readonly matchId: string;
@@ -48,12 +48,17 @@ interface IResolveError {
   readonly message: string;
 }
 
+const INVITE_FAILED = 'The invite could not be opened';
+
 function useInviteResolution(roomCode: string | null): {
   readonly resolution: IInviteResolution | null;
   readonly resolveError: IResolveError | null;
+  /** Asks for the invite again; a page reload would forget the sign-in. */
+  readonly askAgain: () => void;
 } {
   const [resolution, setResolution] = useState<IInviteResolution | null>(null);
   const [resolveError, setResolveError] = useState<IResolveError | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!roomCode) return;
@@ -61,7 +66,8 @@ function useInviteResolution(roomCode: string | null): {
     setResolveError(null);
     void (async () => {
       try {
-        const res = await fetch(
+        const res = await sendRequest(
+          INVITE_FAILED,
           `/api/multiplayer/invites/${encodeURIComponent(roomCode)}`,
         );
         if (cancelled) return;
@@ -82,19 +88,13 @@ function useInviteResolution(roomCode: string | null): {
           });
           return;
         }
-        if (!res.ok) {
-          throw new Error(
-            await refusalText(res, 'The invite could not be opened'),
-          );
-        }
-        const data = (await res.json()) as IInviteResolution;
-        setResolution(data);
+        const data = await readJson<IInviteResolution>(INVITE_FAILED, res);
+        if (!cancelled) setResolution(data);
       } catch (e) {
         if (!cancelled) {
           setResolveError({
             missing: false,
-            message:
-              e instanceof Error ? e.message : 'Failed to resolve invite',
+            message: (e as Error).message,
           });
         }
       }
@@ -102,9 +102,13 @@ function useInviteResolution(roomCode: string | null): {
     return () => {
       cancelled = true;
     };
-  }, [roomCode]);
+  }, [roomCode, attempt]);
 
-  return { resolution, resolveError };
+  return {
+    resolution,
+    resolveError,
+    askAgain: () => setAttempt(attempt + 1),
+  };
 }
 
 function useAutoOccupySeat(
@@ -383,7 +387,7 @@ export default function LobbyPage(): React.ReactElement {
   const roomCode =
     typeof router.query.roomCode === 'string' ? router.query.roomCode : null;
 
-  const { resolution, resolveError } = useInviteResolution(roomCode);
+  const { resolution, resolveError, askAgain } = useInviteResolution(roomCode);
   // Someone who signed in on the Multiplayer page is not asked again.
   const [signedIn, setSignedIn] = usePlayerSession();
   const [tokenState, setTokenState] = useState(signedIn);
@@ -458,9 +462,7 @@ export default function LobbyPage(): React.ReactElement {
   }
 
   if (resolveError) {
-    return (
-      <LobbyResolveError error={resolveError} onRetry={() => router.reload()} />
-    );
+    return <LobbyResolveError error={resolveError} onRetry={askAgain} />;
   }
 
   if (!tokenState) {
