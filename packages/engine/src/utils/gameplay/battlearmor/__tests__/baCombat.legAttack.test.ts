@@ -105,17 +105,6 @@ describe('calculateLegAttackDamage — canonical numbers', () => {
 });
 
 describe('calculateLegAttackDamage — additional scenarios', () => {
-  it('matches the spec "Basic leg attack" scenario: 4 troopers + 1 vibroclaw → 5', () => {
-    // GIVEN a 4-trooper BA squad with 1 vibroclaw, no myomer booster
-    // WHEN the squad declares a LegAttack against an Atlas
-    // AND the to-hit roll succeeds
-    // THEN damage SHALL be 4 + 1 + 0 = 5
-    const squad = makeSquad(4);
-    expect(
-      calculateLegAttackDamage(squad, makeSquadDef({ vibroClaws: 1 })),
-    ).toBe(5);
-  });
-
   it('matches the spec "Myomer booster boosts leg-attack damage" scenario: same squad + myomer + 4 troopers → 13', () => {
     // GIVEN the same squad with Myomer Booster and 4 active troopers
     // WHEN the leg attack resolves

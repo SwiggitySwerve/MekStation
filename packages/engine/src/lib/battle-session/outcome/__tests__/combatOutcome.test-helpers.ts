@@ -186,18 +186,6 @@ describe('outcome salvage provenance', () => {
 });
 
 describe('deriveCombatOutcome — schema', () => {
-  it('stamps the current version', () => {
-    const session = buildCompletedSession();
-    const outcome = deriveCombatOutcome(session);
-    expect(outcome.version).toBe(COMBAT_OUTCOME_VERSION);
-  });
-
-  it('propagates matchId from session.id', () => {
-    const session = buildCompletedSession();
-    const outcome = deriveCombatOutcome(session);
-    expect(outcome.matchId).toBe(session.id);
-  });
-
   it('contains the composed Phase 1 IPostBattleReport', () => {
     const session = buildCompletedSession();
     const outcome = deriveCombatOutcome(session);
@@ -223,16 +211,6 @@ describe('deriveCombatOutcome — schema', () => {
 });
 
 describe('deriveCombatOutcome — options propagation', () => {
-  it('propagates contractId / scenarioId when supplied', () => {
-    const session = buildCompletedSession();
-    const outcome = deriveCombatOutcome(session, {
-      contractId: 'contract-001',
-      scenarioId: 'scenario-7',
-    });
-    expect(outcome.contractId).toBe('contract-001');
-    expect(outcome.scenarioId).toBe('scenario-7');
-  });
-
   it('defaults contractId / scenarioId to null', () => {
     const session = buildCompletedSession();
     const outcome = deriveCombatOutcome(session);

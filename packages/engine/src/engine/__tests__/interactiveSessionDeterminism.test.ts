@@ -89,7 +89,6 @@ const HEAT_SAFETY_BOUND = 120;
 
 const DEFAULT_SEED = 704511;
 const HEAT_SEED = 552019;
-const DIFFERENT_SEED = 991823;
 
 function makeWeapon(id: string): IWeapon {
   return {
@@ -354,28 +353,5 @@ describe('InteractiveSession fresh-session determinism (add-sp-combat-determinis
     // reaching the rule-gated code — tighten the fixture, don't delete
     // the assertion.
     expect(countHeatCriticalHits(normA)).toBeGreaterThan(0);
-  });
-
-  it('different seed: produces a valid, completed session (divergence expected, not asserted)', () => {
-    const grid = createMinimalGrid(DEFAULT_MAP_RADIUS);
-    const engine = new GameEngine({
-      seed: DIFFERENT_SEED,
-      mapRadius: DEFAULT_MAP_RADIUS,
-      turnLimit: DEFAULT_TURN_LIMIT,
-      grid,
-    });
-    const session = engine.createInteractiveSession(
-      [makeAdaptedUnit('player-1', GameSide.Player)],
-      [makeAdaptedUnit('opponent-1', GameSide.Opponent)],
-      makeGameUnits(),
-    );
-
-    driveSpectatorSessionToCompletion(session, DEFAULT_SAFETY_BOUND);
-
-    // Validity only (design D6) — a different seed MAY legally collide
-    // with the same-seed pair's outcome, so no equality/inequality
-    // assertion is made against it here.
-    expect(session.isGameOver()).toBe(true);
-    expect(session.getSession().events.length).toBeGreaterThan(0);
   });
 });

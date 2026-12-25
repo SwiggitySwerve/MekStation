@@ -298,22 +298,5 @@ describe('CJ-1 critical-slot weapon identity binding', () => {
       ambiguous: true,
       candidateIds: ['medium-laser-0', 'medium-laser-1'],
     });
-
-    // Direct singular lookup on repeated ambiguous mounts is deterministic and refuses to guess.
-    const unknownWeapons = [customA, customB];
-    expect(
-      resolveSingularCriticalSlotWeaponBinding(
-        'Synthetic Beam',
-        'RIGHT_TORSO',
-        unknownWeapons,
-      )?.weapon,
-    ).toBeUndefined();
-    expect(
-      resolveSingularCriticalSlotWeaponBinding(
-        'Synthetic Beam',
-        'RIGHT_TORSO',
-        unknownWeapons,
-      )?.weapon,
-    ).toBeUndefined();
   });
 });

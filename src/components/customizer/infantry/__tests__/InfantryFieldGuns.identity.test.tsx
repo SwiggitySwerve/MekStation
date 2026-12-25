@@ -19,7 +19,6 @@ import {
 } from '@testing-library/react';
 import fs from 'fs';
 import path from 'path';
-import React from 'react';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import {

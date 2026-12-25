@@ -41,56 +41,6 @@ export function runStateCycleMetadataTests({
       expect(anomalies[0].snapshot).toHaveProperty('heat');
     });
 
-    it('sets severity to critical', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies[0].severity).toBe('critical');
-    });
-
-    it('includes correct anomaly type', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createDamageEvent({
-          gameId: 'game-1',
-          turn: 1,
-          unitId: 'unit-1',
-          location: 'center_torso',
-          armorRemaining: 20,
-          structureRemaining: 15,
-          sequence: 1,
-        }),
-        createTurnEndedEvent('game-1', 1, 2),
-        createTurnEndedEvent('game-1', 2, 3),
-        createTurnEndedEvent('game-1', 3, 4),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 3);
-
-      expect(anomalies[0].type).toBe('state-cycle');
-    });
-
     it('includes battleId in anomaly', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },

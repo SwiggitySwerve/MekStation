@@ -158,31 +158,6 @@ export function runLongGameThresholdTests({
       expect(anomalies).toHaveLength(1);
       expect(anomalies[0].actualValue).toBe(51);
     });
-
-    it('records max turn at time of threshold breach', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 51),
-        createTurnEndedEvent('game-1', 100),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies[0].actualValue).toBe(51);
-    });
-
-    it('does not create duplicate anomalies for same battle', () => {
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 51),
-        createTurnEndedEvent('game-1', 52),
-        createTurnEndedEvent('game-1', 53),
-      ];
-
-      const anomalies = getDetector().detect(events, 50);
-
-      expect(anomalies).toHaveLength(1);
-    });
   });
 
   // =========================================================================

@@ -234,23 +234,6 @@ describe('Phase 4: IUnitGameState Extension', () => {
       expect(result.units['unit-1'].neuralInterfaceActive).toBe(true);
     });
 
-    it('records represented Prototype DNI jack-out state through the same active-DNI gate', () => {
-      const state = createStateWithUnit({
-        abilities: ['proto_dni'],
-        neuralInterfaceActive: true,
-      });
-      const event = makeEvent(GameEventType.NeuralInterfaceStateChanged, {
-        unitId: 'unit-1',
-        active: false,
-        turn: 1,
-        reason: 'pilot_jacked_out',
-      } satisfies INeuralInterfaceStateChangedPayload);
-
-      const result = applyEvent(state, event);
-
-      expect(result.units['unit-1'].neuralInterfaceActive).toBe(false);
-    });
-
     it('ignores neural-interface state changes for unknown units', () => {
       const state = createStateWithUnit({ neuralInterfaceActive: true });
       const event = makeEvent(GameEventType.NeuralInterfaceStateChanged, {

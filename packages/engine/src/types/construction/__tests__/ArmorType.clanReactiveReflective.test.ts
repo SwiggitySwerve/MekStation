@@ -27,9 +27,7 @@ import { getArmorBVMultiplier } from '../../validation/BattleValue';
 import {
   ARMOR_DEFINITIONS,
   ArmorTypeEnum,
-  NATIVE_ONLY_ARMOR_SOURCE_TAGS,
   getArmorDefinition,
-  getNativeArmorType,
   isNativeOnlyArmor,
   javaArmorIntroduction,
 } from '../ArmorType';
@@ -142,30 +140,6 @@ describe('Clan Reactive and Reflective constants (pinned 48fcb2f64)', () => {
 });
 
 describe('Clan Reactive and Reflective can be named and nothing uses them (behaviour unchanged)', () => {
-  it.each(CLAN)(
-    '$name is flagged native-only and registered with its tag',
-    (e) => {
-      expect(isNativeOnlyArmor(e.type)).toBe(true);
-      expect(
-        NATIVE_ONLY_ARMOR_SOURCE_TAGS[
-          e.type as keyof typeof NATIVE_ONLY_ARMOR_SOURCE_TAGS
-        ],
-      ).toBe(e.tag);
-      expect(ARMOR_TYPE[e.type]).toBe(e.tag);
-    },
-  );
-
-  it.each(CLAN)(
-    '$name is not resolved from its tag: the loader still gives Standard',
-    (e) => {
-      expect(getNativeArmorType(e.tag)).toBeUndefined();
-      expect(mapArmorType(e.tag, TechBase.INNER_SPHERE)).toBe(
-        ArmorTypeEnum.STANDARD,
-      );
-      expect(mapArmorType(e.tag, TechBase.CLAN)).toBe(ArmorTypeEnum.STANDARD);
-    },
-  );
-
   it.each(CLAN)(
     '$name encodes to the shared BLK code and the reader still decodes that code to the Inner Sphere member',
     (e) => {

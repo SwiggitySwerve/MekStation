@@ -119,12 +119,8 @@ jest.mock('@/utils/gameplay/forceSummaryBuilder', () => ({
 }));
 
 import { ToastProvider } from '@/components/shared/Toast';
-import * as routeIdentity from '@/lib/encounters/encounterRouteIdentity';
-import * as detailHelpers from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
 import { buildQuickSimBreadcrumbs } from '@/pages-modules/gameplay/encounters/quickSimPage.helpers';
-import EncounterDetailPage, {
-  buildEncounterPreBattleHref as pageBuildEncounterPreBattleHref,
-} from '@/pages/gameplay/encounters/[id]';
+import EncounterDetailPage from '@/pages/gameplay/encounters/[id]';
 import PreBattlePage from '@/pages/gameplay/encounters/[id]/pre-battle';
 import QuickSimResultPage from '@/pages/gameplay/encounters/[id]/sim';
 import { useEncounterStore } from '@/stores/useEncounterStore';

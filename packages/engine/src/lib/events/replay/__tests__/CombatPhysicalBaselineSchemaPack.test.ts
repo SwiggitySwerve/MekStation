@@ -2,18 +2,15 @@
  * Combat physical/PSR/ground-object baseline schema pack contract
  * (replay-safety PR 8).
  *
- * Pins: the pack's discriminants exactly equal the frozen
- * schema-pack-inventory row for task/PR 8 (runtime `GameEventType`
- * values); every variant has a valid fixture that parses at baseline v1
- * plus a missing/extra/ill-typed mutation matrix — several mutations
- * reach the nested cluster/displacement/domino shapes; resolved PSR and
- * physical inputs survive validation byte-for-byte; unknown
- * discriminants fail closed; the pack's runtime module graph imports no
- * catalog, clock, or RNG surface.
+ * Pins: the pack is frozen and every variant refuses a
+ * missing/extra/ill-typed mutation matrix, several mutations reach the
+ * nested cluster/displacement/domino shapes; the impossible-resolution
+ * form; and the swamp-unstuck widening with its schema ids.
+ *
+ * Valid fixtures, unknown types and versions are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * ReplayDependencyBoundary.test.ts.
  */
-
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 import { GameEventType } from '@/types/gameplay';
 
@@ -30,23 +27,6 @@ import {
   ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
-
-/**
- * The task/PR-8 inventory row (as amended 2026-08-21 to add
- * `physical_attack_locked`) as runtime discriminant values.
- */
-const INVENTORY_PHYSICAL_DISCRIMINANTS = [
-  'psr_triggered',
-  'psr_resolved',
-  'unit_fell',
-  'unit_stuck',
-  'unit_stood',
-  'physical_attack_declared',
-  'physical_attack_locked',
-  'physical_attack_resolved',
-  'ground_object_picked_up',
-  'ground_object_dropped',
-] as const;
 
 type MutablePayload = Record<string, unknown>;
 
@@ -129,31 +109,11 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
     events: COMBAT_PHYSICAL_BASELINE_SCHEMA_PACK,
   });
 
-  it('registers discriminants exactly equal to the frozen PR-8 inventory row', () => {
-    const packTypes = [...COMBAT_PHYSICAL_EVENT_TYPES].sort();
-    expect(packTypes).toEqual([...INVENTORY_PHYSICAL_DISCRIMINANTS].sort());
-    expect(
-      [...COMBAT_PHYSICAL_BASELINE_SCHEMA_PACK.map((e) => e.eventType)].sort(),
-    ).toEqual(packTypes);
+  it('registers a frozen pack', () => {
     expect(Object.isFrozen(COMBAT_PHYSICAL_BASELINE_SCHEMA_PACK)).toBe(true);
   });
 
-  it.each(INVENTORY_PHYSICAL_DISCRIMINANTS)(
-    '%s parses its valid fixture at baseline v1 and round-trips deterministically',
-    (eventType) => {
-      const fixture = VALID_COMBAT_PHYSICAL_EVENT_PAYLOADS[eventType];
-      const first = registry.upcast(eventType, 1, fixture);
-      const second = registry.upcast(eventType, 1, fixture);
-
-      expect(first.eventType).toBe(eventType);
-      expect(first.schemaVersion).toBe(1);
-      expect(first.payload).toEqual(fixture);
-      expect(second.payload).toEqual(first.payload);
-      expect(Object.isFrozen(first.payload)).toBe(true);
-    },
-  );
-
-  it.each(INVENTORY_PHYSICAL_DISCRIMINANTS)(
+  it.each(COMBAT_PHYSICAL_EVENT_TYPES)(
     '%s rejects its missing/extra/ill-typed mutation matrix',
     (eventType) => {
       const mutations = MUTATIONS[eventType];
@@ -202,38 +162,6 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
       else throw error;
     }
     expect(code).toBe('invalid-payload');
-  });
-
-  it('fails closed on unknown discriminants and unknown versions', () => {
-    expect(() => registry.upcast('unit_tackled', 1, {})).toThrow(
-      UnsupportedReplayHistoryError,
-    );
-    expect(() =>
-      registry.upcast(
-        'unit_stuck',
-        2,
-        VALID_COMBAT_PHYSICAL_EVENT_PAYLOADS['unit_stuck'],
-      ),
-    ).toThrow(UnsupportedReplayHistoryError);
-  });
-
-  it('retains resolved PSR and physical inputs as stored payload data', () => {
-    const psr = registry.upcast(
-      'psr_resolved',
-      1,
-      VALID_COMBAT_PHYSICAL_EVENT_PAYLOADS['psr_resolved'],
-    ).payload as Record<string, unknown>;
-    expect(psr['rolls']).toEqual([2, 3]);
-    expect(psr['reasonCode']).toBe('20+_damage');
-
-    const dfa = registry.upcast(
-      'physical_attack_resolved',
-      1,
-      VALID_COMBAT_PHYSICAL_EVENT_PAYLOADS['physical_attack_resolved'],
-    ).payload as Record<string, unknown>;
-    expect((dfa['clusters'] as unknown[]).length).toBe(5);
-    expect((dfa['displacements'] as unknown[]).length).toBe(2);
-    expect((dfa['rolls'] as unknown[]).length).toBe(12);
   });
 
   describe('swamp-unstuck widening at baseline v1 (C6b)', () => {
@@ -303,7 +231,7 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
           registration.schemas.map((schema) => schema.schemaId),
         ]),
       );
-      for (const eventType of INVENTORY_PHYSICAL_DISCRIMINANTS) {
+      for (const eventType of COMBAT_PHYSICAL_EVENT_TYPES) {
         expect(ids[eventType]).toEqual([
           eventType === GameEventType.PSRTriggered
             ? `combat.${eventType}.v1.swamp-unstuck-1.automatic-failure-1.fall-drop-1`
@@ -366,7 +294,7 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
         });
       }
 
-      const untouched = INVENTORY_PHYSICAL_DISCRIMINANTS.filter(
+      const untouched = COMBAT_PHYSICAL_EVENT_TYPES.filter(
         (eventType) =>
           !(REVISED_TYPES as readonly string[]).includes(eventType),
       );
@@ -383,30 +311,5 @@ describe('combat physical/PSR/ground-object baseline schema pack', () => {
         ),
       ).toEqual({ compatible: true, digestsVerified: false });
     });
-  });
-
-  it('imports no catalog, clock, or RNG surface (pure-data validation)', () => {
-    const repoRoot = process.cwd();
-    const text = fs.readFileSync(
-      path.join(
-        repoRoot,
-        'packages/engine/src/lib/events/replay/CombatPhysicalBaselineSchemaPack.ts',
-      ),
-      'utf8',
-    );
-    const imports = Array.from(
-      text.matchAll(/^import\s+(type\s+)?[\s\S]*?from\s+['"]([^'"]+)['"]/gm),
-    );
-    expect(imports.length).toBeGreaterThan(0);
-    for (const match of imports) {
-      const isTypeOnly = Boolean(match[1]);
-      const specifier = match[2];
-      if (isTypeOnly) continue;
-      expect(
-        specifier === 'zod' ||
-          specifier.startsWith('@/types/') ||
-          specifier.startsWith('./'),
-      ).toBe(true);
-    }
   });
 });

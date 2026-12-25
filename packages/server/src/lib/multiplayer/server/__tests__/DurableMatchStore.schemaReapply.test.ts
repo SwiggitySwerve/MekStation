@@ -17,8 +17,6 @@ const RECEIPTS = 'mp_command_receipts';
 const OUTBOX = 'mp_match_outbox';
 const STAMP = '2026-09-02T00:00:00.000Z';
 
-const SCHEMA_TABLES = [RECEIPTS, OUTBOX] as const;
-
 /** Plain objects so toStrictEqual does not fail on better-sqlite3's null prototype. */
 function plain<T extends object>(row: T): T {
   return Object.assign({}, row);

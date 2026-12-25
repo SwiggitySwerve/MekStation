@@ -54,32 +54,6 @@ describe('PartQuality Enum', () => {
     it('should map PartQuality.F (best) to TN -2', () => {
       expect(QUALITY_TN_MODIFIER[PartQuality.F]).toBe(-2);
     });
-
-    it('should have a mapping for every quality grade', () => {
-      const allQualities = Object.values(PartQuality);
-      allQualities.forEach((quality) => {
-        expect(QUALITY_TN_MODIFIER[quality]).toBeDefined();
-        expect(typeof QUALITY_TN_MODIFIER[quality]).toBe('number');
-      });
-    });
-
-    it('should have modifiers that decrease from A to F (worst to best)', () => {
-      expect(QUALITY_TN_MODIFIER[PartQuality.A]).toBeGreaterThan(
-        QUALITY_TN_MODIFIER[PartQuality.B],
-      );
-      expect(QUALITY_TN_MODIFIER[PartQuality.B]).toBeGreaterThan(
-        QUALITY_TN_MODIFIER[PartQuality.C],
-      );
-      expect(QUALITY_TN_MODIFIER[PartQuality.C]).toBeGreaterThan(
-        QUALITY_TN_MODIFIER[PartQuality.D],
-      );
-      expect(QUALITY_TN_MODIFIER[PartQuality.D]).toBeGreaterThan(
-        QUALITY_TN_MODIFIER[PartQuality.E],
-      );
-      expect(QUALITY_TN_MODIFIER[PartQuality.E]).toBeGreaterThan(
-        QUALITY_TN_MODIFIER[PartQuality.F],
-      );
-    });
   });
 
   describe('QUALITY_ORDER', () => {

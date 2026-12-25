@@ -15,7 +15,7 @@ import {
   campaignDayStores,
   useCampaignRosterStore,
 } from '../../__tests__/campaignDayStores.test-helpers';
-import { DayPhase, _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
+import { _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import { runTurnoverChecks } from '../../turnover/turnoverCheck';
 import {
   createTurnoverProcessor,

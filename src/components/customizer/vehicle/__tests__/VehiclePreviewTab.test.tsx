@@ -29,7 +29,6 @@ import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 import { buildVehicleUnitObject } from '../buildVehicleUnitObject';
 import { useVehicleRecordSheetUnit } from '../useVehicleRecordSheetUnit';
-import { VehiclePreviewTab } from '../VehiclePreviewTab';
 
 function makeVehicleStore() {
   return createNewVehicleStore({

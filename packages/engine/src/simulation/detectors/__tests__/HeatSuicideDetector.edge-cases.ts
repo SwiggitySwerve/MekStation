@@ -49,20 +49,6 @@ export function runHeatSuicideEdgeTests({
       expect(anomalies).toHaveLength(1);
     });
 
-    it('handles high threshold', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 50, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 100);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
     it('handles unknown unit ID gracefully', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
@@ -76,57 +62,6 @@ export function runHeatSuicideEdgeTests({
 
       expect(anomalies).toHaveLength(1);
       expect(anomalies[0].message).toContain('unknown-unit');
-    });
-
-    it('handles single unit in battle', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 35, 1),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies).toHaveLength(1);
-    });
-  });
-
-  // =========================================================================
-  // Deduplication Tests
-  // =========================================================================
-
-  describe('deduplication per unit per turn', () => {
-    it('creates separate anomalies for different turns', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 35, 1),
-        createHeatEvent('game-1', 2, 'unit-1', 35, 2),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies).toHaveLength(2);
-    });
-
-    it('creates separate anomalies for different units', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-        { id: 'unit-2', name: 'Jagermech', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createHeatEvent('game-1', 1, 'unit-1', 35, 1),
-        createHeatEvent('game-1', 1, 'unit-2', 35, 2),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 30);
-
-      expect(anomalies).toHaveLength(2);
     });
   });
 

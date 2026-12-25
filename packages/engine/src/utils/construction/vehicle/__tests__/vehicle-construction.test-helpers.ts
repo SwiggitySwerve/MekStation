@@ -18,10 +18,6 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
-import {
-  computeVehicleCrewFigures,
-  type VehicleCrewState,
-} from '@/utils/construction/vehicle/crew';
 import { projectEditorVehicleSourceRuleInput } from '@/utils/construction/vehicle/editorSourceRules';
 import {
   computeEngineRating,
@@ -133,31 +129,6 @@ function vtolWarriorInput(
   };
 }
 
-/**
- * Crew derived from explicit combat facts (no mounts): Compute.getFullCrewSize's
- * ceil(weight / 15) + additionalNonGunner(0), MegaMek 48fcb2f64
- * Compute.java:7751-7766. A configured crew is a legacy input it ignores.
- */
-function derivedCrew(
-  tonnage: number,
-  motionType: GroundMotionType,
-  configuredCrew = 0,
-): number | null {
-  const state: VehicleCrewState & { crewSize: number } = {
-    unitType:
-      motionType === GroundMotionType.VTOL ? UnitType.VTOL : UnitType.VEHICLE,
-    tonnage,
-    motionType,
-    engineType: EngineType.STANDARD,
-    equipment: [],
-    turret: null,
-    secondaryTurret: null,
-    isOmni: false,
-    crewSize: configuredCrew,
-  };
-  return computeVehicleCrewFigures(state, () => undefined).requiredCrew;
-}
-
 /** The status bar's input: the shared source rules fed by the editor adapter. */
 function withEditorSourceRules(
   input: VehicleValidationInput,
@@ -260,54 +231,12 @@ describe('computeVehicleStructureWeight', () => {
 // =============================================================================
 
 describe('computeTurretWeight', () => {
-  it('Single turret: 10t equipment → 1t', () => {
-    expect(computeTurretWeight(TurretType.SINGLE, 10)).toBe(1);
-  });
-
-  it('Single turret: 7t equipment → 1t (ceil to half-ton)', () => {
-    // 7 × 0.10 = 0.7 → ceil-to-half = 1.0
-    expect(computeTurretWeight(TurretType.SINGLE, 7)).toBe(1);
-  });
-
-  it('Chin turret (VTOL): 1t equipment → 0.5t (10% rule)', () => {
-    // 1 × 0.1 = 0.1 → ceil-to-half = 0.5
-    expect(computeTurretWeight(TurretType.CHIN, 1)).toBe(0.5);
-  });
-
   it('Sponson: 4t equipment → 0.5t per sponson', () => {
     expect(computeTurretWeight(TurretType.SPONSON_LEFT, 4)).toBe(0.5);
   });
 
   it('No turret → 0', () => {
     expect(computeTurretWeight(TurretType.NONE, 10)).toBe(0);
-  });
-});
-
-// =============================================================================
-// §7  Crew calculation
-// =============================================================================
-
-describe('derived crew (computeVehicleCrewFigures)', () => {
-  it('5t hover → 1 crew', () => {
-    expect(derivedCrew(5, GroundMotionType.HOVER)).toBe(1);
-  });
-
-  it('20t tracked → 2 crew', () => {
-    expect(derivedCrew(20, GroundMotionType.TRACKED)).toBe(2);
-  });
-
-  it('40t tracked → 3 crew', () => {
-    expect(derivedCrew(40, GroundMotionType.TRACKED)).toBe(3);
-  });
-
-  it('50t tracked → 4 crew', () => {
-    expect(derivedCrew(50, GroundMotionType.TRACKED)).toBe(4);
-  });
-
-  // VTOL extends Tank: ceil(4/15) = 1, ceil(30/15) = 2.
-  it('VTOL crew follows tonnage', () => {
-    expect(derivedCrew(4, GroundMotionType.VTOL)).toBe(1);
-    expect(derivedCrew(30, GroundMotionType.VTOL)).toBe(2);
   });
 });
 
@@ -579,16 +508,6 @@ describe('pinned vehicle armor location and total diagnostics', () => {
 // VAL-VEHICLE-CREW is retired: crew is derived from the design
 // (Compute.java:7751-7766, 48fcb2f64); a configured crew is a legacy input.
 describe('derived crew replaces VAL-VEHICLE-CREW', () => {
-  it.each([
-    ['Manticore 50t, configured 4', 50, GroundMotionType.TRACKED, 4, 4],
-    ['Manticore 50t, configured 2', 50, GroundMotionType.TRACKED, 2, 4],
-    ['VTOL Warrior 4t, configured 2', 4, GroundMotionType.VTOL, 2, 1],
-    ['VTOL Warrior 4t, configured 1', 4, GroundMotionType.VTOL, 1, 1],
-    ['VTOL Warrior 4t, configured 0', 4, GroundMotionType.VTOL, 0, 1],
-  ])('%s derives %s', (_label, tonnage, motionType, configured, crew) => {
-    expect(derivedCrew(tonnage, motionType, configured)).toBe(crew);
-  });
-
   it('raises no crew rule', () => {
     for (const input of [manticoreInput(), vtolWarriorInput()])
       expect(

@@ -1,18 +1,16 @@
 /**
  * Combat lifecycle baseline schema pack contract (replay-safety PR 4).
  *
- * Pins: the pack's discriminants exactly equal the frozen
- * schema-pack-inventory row for task/PR 4 (as runtime `GameEventType`
- * values); every variant has a valid fixture that parses at baseline v1
- * and a missing/extra/ill-typed mutation matrix — several mutations
- * target the deep `game_created` nested surface (unit init blocks,
- * terrain, C3, minefields) on purpose; unknown discriminants fail
- * closed; and validation is pure data — the pack's module graph imports
- * no catalog, clock, or RNG surface (task 4.3).
+ * Pins: the pack is frozen and every variant refuses a
+ * missing/extra/ill-typed mutation matrix, several mutations target the
+ * deep `game_created` nested surface (unit init blocks, terrain, C3,
+ * minefields) on purpose; the producer-rules version and Quick Game
+ * metadata bounds; and the parser identity of the stamp.
+ *
+ * Valid fixtures, unknown types and versions are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * ReplayDependencyBoundary.test.ts.
  */
-
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '../__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
 import {
@@ -23,21 +21,6 @@ import {
   ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
-
-/**
- * The frozen task/PR-4 inventory row (schema-pack-inventory.md), expressed
- * as the runtime discriminant values events actually carry.
- */
-const INVENTORY_LIFECYCLE_DISCRIMINANTS = [
-  'game_created',
-  'game_started',
-  'game_ended',
-  'turn_started',
-  'turn_ended',
-  'phase_changed',
-  'initiative_rolled',
-  'initiative_order_set',
-] as const;
 
 type MutablePayload = Record<string, unknown>;
 
@@ -146,31 +129,11 @@ describe('combat lifecycle baseline schema pack', () => {
     );
   });
 
-  it('registers discriminants exactly equal to the frozen PR-4 inventory row', () => {
-    const packTypes = [...COMBAT_LIFECYCLE_EVENT_TYPES].sort();
-    expect(packTypes).toEqual([...INVENTORY_LIFECYCLE_DISCRIMINANTS].sort());
-    expect(
-      [...COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK.map((e) => e.eventType)].sort(),
-    ).toEqual(packTypes);
+  it('registers a frozen pack', () => {
     expect(Object.isFrozen(COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK)).toBe(true);
   });
 
-  it.each(INVENTORY_LIFECYCLE_DISCRIMINANTS)(
-    '%s parses its valid fixture at baseline v1 and round-trips deterministically',
-    (eventType) => {
-      const fixture = VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS[eventType];
-      const first = registry.upcast(eventType, 1, fixture);
-      const second = registry.upcast(eventType, 1, fixture);
-
-      expect(first.eventType).toBe(eventType);
-      expect(first.schemaVersion).toBe(1);
-      expect(first.payload).toEqual(fixture);
-      expect(second.payload).toEqual(first.payload);
-      expect(Object.isFrozen(first.payload)).toBe(true);
-    },
-  );
-
-  it.each(INVENTORY_LIFECYCLE_DISCRIMINANTS)(
+  it.each(COMBAT_LIFECYCLE_EVENT_TYPES)(
     '%s rejects its missing/extra/ill-typed mutation matrix',
     (eventType) => {
       const mutations = MUTATIONS[eventType];
@@ -189,19 +152,6 @@ describe('combat lifecycle baseline schema pack', () => {
       }
     },
   );
-
-  it('fails closed on unknown discriminants and unknown versions', () => {
-    expect(() => registry.upcast('game_paused', 1, {})).toThrow(
-      UnsupportedReplayHistoryError,
-    );
-    expect(() =>
-      registry.upcast(
-        'game_started',
-        2,
-        VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS['game_started'],
-      ),
-    ).toThrow(UnsupportedReplayHistoryError);
-  });
 
   it.each([0, 3909, 3909.5])(
     'accepts the finite recorded Quick Game BV %s',
@@ -257,49 +207,5 @@ describe('combat lifecycle baseline schema pack', () => {
     expect(registry.fingerprintPipeline(untouched)).toBe(
       previous.fingerprintPipeline(untouched),
     );
-  });
-
-  it('retains resolved initiative inputs as stored payload data', () => {
-    // The audit trail (raw 2d6 values, modifiers, totals, Tactical Genius
-    // fields, consumed rolls) survives validation byte-for-byte — nothing
-    // is recomputed or looked up (task 4.3).
-    const fixture = VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS[
-      'initiative_rolled'
-    ] as Record<string, unknown>;
-    const result = registry.upcast('initiative_rolled', 1, fixture)
-      .payload as Record<string, unknown>;
-    expect(result['rolls']).toEqual([2, 2, 4, 2, 5, 4]);
-    expect(result['playerOriginalRoll']).toBe(4);
-    expect(result['playerTotal']).toBe(11);
-    expect(result['tacticalGeniusRerollSide']).toBe('player');
-  });
-
-  it('imports no catalog, clock, or RNG surface (pure-data validation)', () => {
-    // Task 4.3: the pack's runtime module graph must not reach services,
-    // catalogs, stores, or RNG. Runtime imports are allowed only from zod,
-    // pure `@/types/...` modules, and replay-local relative modules;
-    // `import type` lines are erased at runtime and exempt.
-    const repoRoot = process.cwd();
-    const sources = [
-      'packages/engine/src/lib/events/replay/CombatLifecycleBaselineSchemaPack.ts',
-      'packages/engine/src/lib/events/replay/CombatLifecycleSharedSchemas.ts',
-    ];
-    for (const source of sources) {
-      const text = fs.readFileSync(path.join(repoRoot, source), 'utf8');
-      const imports = Array.from(
-        text.matchAll(/^import\s+(type\s+)?[\s\S]*?from\s+['"]([^'"]+)['"]/gm),
-      );
-      expect(imports.length).toBeGreaterThan(0);
-      for (const match of imports) {
-        const isTypeOnly = Boolean(match[1]);
-        const specifier = match[2];
-        if (isTypeOnly) continue;
-        expect(
-          specifier === 'zod' ||
-            specifier.startsWith('@/types/') ||
-            specifier.startsWith('./'),
-        ).toBe(true);
-      }
-    }
   });
 });

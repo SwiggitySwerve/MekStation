@@ -23,7 +23,6 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { AerospacePreviewTab } from '../AerospacePreviewTab';
 import { buildAerospaceUnitObject } from '../buildAerospaceUnitObject';
 
 function makeAerospaceStore() {

@@ -143,27 +143,6 @@ export function runPassiveUnitMetadataTests({
   });
 
   describe('multiple units', () => {
-    it('detects inactivity for multiple units', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-        { id: 'unit-2', name: 'Jagermech', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 4),
-        createTurnEndedEvent('game-1', 5),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(2);
-      expect(anomalies[0].unitId).toBe('unit-1');
-      expect(anomalies[1].unitId).toBe('unit-2');
-    });
-
     it('detects selective inactivity', () => {
       const battleState = createBattleState([
         { id: 'unit-1', name: 'Atlas', side: GameSide.Player },

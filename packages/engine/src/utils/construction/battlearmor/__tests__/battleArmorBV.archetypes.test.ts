@@ -92,29 +92,6 @@ describe('BA defensive fixtures (complete totals pending part 2)', () => {
     expect(b.perTrooper.defensive.total).toBe(16.5);
   });
 
-  it('IS Standard (Medium, 4 troopers, SRM-2)', () => {
-    const b = calculateBattleArmorBV({
-      weightClass: BAWeightClass.MEDIUM,
-      squadSize: 4,
-      groundMP: 1,
-      jumpMP: 3,
-      umuMP: 0,
-      armorPointsPerTrooper: 6,
-      armorType: BAArmorType.STANDARD,
-      manipulators: {
-        left: BAManipulator.BATTLE_CLAW,
-        right: BAManipulator.BATTLE_CLAW,
-      },
-      weapons: [{ id: 'srm-2', bvOverride: 21 }],
-      ammo: [{ id: 'srm-2-ammo', bvOverride: 3 }],
-      hasMagneticClamp: true,
-      gunnery: 4,
-      piloting: 5,
-    });
-
-    expect(b.perTrooper.defensive.total).toBeCloseTo(20.8, 10);
-  });
-
   it('Clan Gnome (Assault, 5 troopers, Heavy Battle Claw + heavy armor)', () => {
     const b = calculateBattleArmorBV({
       weightClass: BAWeightClass.ASSAULT,

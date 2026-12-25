@@ -4,7 +4,7 @@ import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server
 import { AcceptedIntentTracker } from '@/lib/multiplayer/server/reconnection/AcceptedIntentTracker';
 import * as engine from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { GameEventType, GameSide, type IGameEvent } from '@/types/gameplay';
+import { GameEventType, GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   nowIso,

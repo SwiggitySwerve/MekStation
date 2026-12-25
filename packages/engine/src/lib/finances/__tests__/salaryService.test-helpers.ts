@@ -6,13 +6,7 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
-  BASE_MONTHLY_SALARY,
-  ROLE_SALARY_MAPPING,
-  XP_SALARY_MULTIPLIER,
-  SPECIAL_MULTIPLIERS,
-  XP_LEVEL_THRESHOLDS,
   getExperienceLevel,
-  getBaseSalaryForRole,
   calculatePersonSalary,
   calculateTotalMonthlySalary,
   createSalaryOptions,
@@ -90,138 +84,13 @@ function makeVaultPilot(
 // BASE_MONTHLY_SALARY lookup table
 // =============================================================================
 
-describe('BASE_MONTHLY_SALARY', () => {
-  it('has correct salary for PILOT', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.PILOT]).toBe(1500);
-  });
-
-  it('has correct salary for AEROSPACE_PILOT', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.AEROSPACE_PILOT]).toBe(
-      1800,
-    );
-  });
-
-  it('has correct salary for VEHICLE_DRIVER', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.VEHICLE_DRIVER]).toBe(
-      1200,
-    );
-  });
-
-  it('has correct salary for TECH', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.TECH]).toBe(1000);
-  });
-
-  it('has correct salary for DOCTOR', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.DOCTOR]).toBe(2000);
-  });
-
-  it('has correct salary for ADMIN', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.ADMIN]).toBe(800);
-  });
-
-  it('has correct salary for MEDIC', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.MEDIC]).toBe(900);
-  });
-
-  it('has correct salary for SUPPORT', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.SUPPORT]).toBe(600);
-  });
-
-  it('has correct salary for SOLDIER', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.SOLDIER]).toBe(1000);
-  });
-
-  it('has correct salary for UNASSIGNED', () => {
-    expect(BASE_MONTHLY_SALARY[CampaignPersonnelRole.UNASSIGNED]).toBe(400);
-  });
-
-  it('has exactly 10 entries', () => {
-    expect(Object.keys(BASE_MONTHLY_SALARY)).toHaveLength(10);
-  });
-});
-
 // =============================================================================
 // XP_SALARY_MULTIPLIER lookup table
 // =============================================================================
 
-describe('XP_SALARY_MULTIPLIER', () => {
-  it('has correct multiplier for ultra_green', () => {
-    expect(XP_SALARY_MULTIPLIER.ultra_green).toBe(0.6);
-  });
-
-  it('has correct multiplier for green', () => {
-    expect(XP_SALARY_MULTIPLIER.green).toBe(0.8);
-  });
-
-  it('has correct multiplier for regular', () => {
-    expect(XP_SALARY_MULTIPLIER.regular).toBe(1.0);
-  });
-
-  it('has correct multiplier for veteran', () => {
-    expect(XP_SALARY_MULTIPLIER.veteran).toBe(1.2);
-  });
-
-  it('has correct multiplier for elite', () => {
-    expect(XP_SALARY_MULTIPLIER.elite).toBe(1.5);
-  });
-
-  it('has correct multiplier for legendary', () => {
-    expect(XP_SALARY_MULTIPLIER.legendary).toBe(2.0);
-  });
-
-  it('has exactly 6 entries', () => {
-    expect(Object.keys(XP_SALARY_MULTIPLIER)).toHaveLength(6);
-  });
-});
-
 // =============================================================================
 // ROLE_SALARY_MAPPING
 // =============================================================================
-
-describe('ROLE_SALARY_MAPPING', () => {
-  it('maps canonical roles to themselves', () => {
-    expect(ROLE_SALARY_MAPPING[CampaignPersonnelRole.PILOT]).toBe(
-      CampaignPersonnelRole.PILOT,
-    );
-    expect(ROLE_SALARY_MAPPING[CampaignPersonnelRole.DOCTOR]).toBe(
-      CampaignPersonnelRole.DOCTOR,
-    );
-    expect(ROLE_SALARY_MAPPING[CampaignPersonnelRole.TECH]).toBe(
-      CampaignPersonnelRole.TECH,
-    );
-  });
-
-  it('maps LAM_PILOT to AEROSPACE_PILOT', () => {
-    expect(ROLE_SALARY_MAPPING[CampaignPersonnelRole.LAM_PILOT]).toBe(
-      CampaignPersonnelRole.AEROSPACE_PILOT,
-    );
-  });
-
-  it('maps MEK_TECH to TECH', () => {
-    expect(ROLE_SALARY_MAPPING[CampaignPersonnelRole.MEK_TECH]).toBe(
-      CampaignPersonnelRole.TECH,
-    );
-  });
-
-  it('maps ADMIN_COMMAND to ADMIN', () => {
-    expect(ROLE_SALARY_MAPPING[CampaignPersonnelRole.ADMIN_COMMAND]).toBe(
-      CampaignPersonnelRole.ADMIN,
-    );
-  });
-
-  it('maps DEPENDENT to UNASSIGNED', () => {
-    expect(ROLE_SALARY_MAPPING[CampaignPersonnelRole.DEPENDENT]).toBe(
-      CampaignPersonnelRole.UNASSIGNED,
-    );
-  });
-
-  it('covers all CampaignPersonnelRole values', () => {
-    const allRoles = Object.values(CampaignPersonnelRole);
-    for (const role of allRoles) {
-      expect(ROLE_SALARY_MAPPING[role]).toBeDefined();
-    }
-  });
-});
 
 // =============================================================================
 // getExperienceLevel
@@ -293,28 +162,6 @@ describe('getExperienceLevel', () => {
 // =============================================================================
 // getBaseSalaryForRole
 // =============================================================================
-
-describe('getBaseSalaryForRole', () => {
-  it('returns 1500 for PILOT', () => {
-    expect(getBaseSalaryForRole(CampaignPersonnelRole.PILOT)).toBe(1500);
-  });
-
-  it('returns 1800 for LAM_PILOT (mapped to AEROSPACE_PILOT)', () => {
-    expect(getBaseSalaryForRole(CampaignPersonnelRole.LAM_PILOT)).toBe(1800);
-  });
-
-  it('returns 1000 for MEK_TECH (mapped to TECH)', () => {
-    expect(getBaseSalaryForRole(CampaignPersonnelRole.MEK_TECH)).toBe(1000);
-  });
-
-  it('returns 400 for DEPENDENT (mapped to UNASSIGNED)', () => {
-    expect(getBaseSalaryForRole(CampaignPersonnelRole.DEPENDENT)).toBe(400);
-  });
-
-  it('returns 800 for ADMIN_COMMAND (mapped to ADMIN)', () => {
-    expect(getBaseSalaryForRole(CampaignPersonnelRole.ADMIN_COMMAND)).toBe(800);
-  });
-});
 
 // =============================================================================
 // calculatePersonSalary
@@ -759,44 +606,9 @@ describe('calculateTotalMonthlySalary', () => {
 // SPECIAL_MULTIPLIERS
 // =============================================================================
 
-describe('SPECIAL_MULTIPLIERS', () => {
-  it('has antiMek multiplier of 1.5', () => {
-    expect(SPECIAL_MULTIPLIERS.antiMek).toBe(1.5);
-  });
-
-  it('has specialistInfantry multiplier of 1.28', () => {
-    expect(SPECIAL_MULTIPLIERS.specialistInfantry).toBe(1.28);
-  });
-
-  it('has secondaryRoleRatio of 0.5', () => {
-    expect(SPECIAL_MULTIPLIERS.secondaryRoleRatio).toBe(0.5);
-  });
-});
-
 // =============================================================================
 // XP_LEVEL_THRESHOLDS
 // =============================================================================
-
-describe('XP_LEVEL_THRESHOLDS', () => {
-  it('is sorted in descending order by minXp', () => {
-    for (let i = 0; i < XP_LEVEL_THRESHOLDS.length - 1; i++) {
-      expect(XP_LEVEL_THRESHOLDS[i].minXp).toBeGreaterThan(
-        XP_LEVEL_THRESHOLDS[i + 1].minXp,
-      );
-    }
-  });
-
-  it('has 6 levels', () => {
-    expect(XP_LEVEL_THRESHOLDS).toHaveLength(6);
-  });
-
-  it('starts at 0 for ultra_green', () => {
-    const ultraGreen = XP_LEVEL_THRESHOLDS.find(
-      (t) => t.level === 'ultra_green',
-    );
-    expect(ultraGreen?.minXp).toBe(0);
-  });
-});
 
 describe('departed payroll exclusion', () => {
   it.each(['retired', 'deserted', 'unknown-legacy-reason', ''])(

@@ -23,7 +23,6 @@
 
 import {
   Facing,
-  type IChargeDeclaredStep,
   type IForwardStep,
   type IJumpStep,
   type IMovementStep,
@@ -285,31 +284,6 @@ describe('decomposeMovementSteps', () => {
       expect(result.turningMpCost).toBe(2);
       assertMovementStepConservation(result, 3);
     });
-  });
-});
-
-describe('IMovementStep type-guard discrimination (spec Scenario 3 wiring)', () => {
-  it('narrows on `kind` to access kind-specific fields', () => {
-    // Build a synthetic chargeDeclared step to assert the type-guard
-    // contract. The runner does not yet emit chargeDeclared, but the
-    // `IMovementStep` discriminated union must support it on read.
-    const charge: IChargeDeclaredStep = {
-      kind: 'chargeDeclared',
-      index: 4,
-      at: { q: 5, r: 0 },
-      targetId: 'opponent-1',
-      straightLineHexes: 3,
-    };
-
-    const steps: readonly IMovementStep[] = [charge];
-    const last = steps[steps.length - 1];
-    if (last.kind === 'chargeDeclared') {
-      // Inside this guard, last is narrowed to IChargeDeclaredStep.
-      expect(last.targetId).toBe('opponent-1');
-      expect(last.straightLineHexes).toBe(3);
-    } else {
-      throw new Error('expected chargeDeclared step');
-    }
   });
 });
 

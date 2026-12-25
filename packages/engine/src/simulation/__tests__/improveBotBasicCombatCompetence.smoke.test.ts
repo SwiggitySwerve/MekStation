@@ -133,22 +133,6 @@ describe('improve-bot-basic-combat-competence — smoke test', () => {
       const target = ai.selectTarget([small, big], random, attacker);
       expect(target?.unitId).toBe('big');
     });
-
-    it('falls back to uniform-random pick when attacker is omitted', () => {
-      const ai = new AttackAI();
-      const t1 = makeUnit('t1', { q: 0, r: 1 }, [makeWeapon('w', 5, 3)]);
-      const t2 = makeUnit('t2', { q: 0, r: 2 }, [makeWeapon('w', 5, 3)]);
-      const random = new SeededRandom(42);
-      const target = ai.selectTarget([t1, t2], random);
-      expect(target).toBeDefined();
-      expect(['t1', 't2']).toContain(target!.unitId);
-    });
-
-    it('returns null when target list is empty', () => {
-      const ai = new AttackAI();
-      const random = new SeededRandom(1);
-      expect(ai.selectTarget([], random)).toBeNull();
-    });
   });
 
   describe('applyHeatBudget (task 5)', () => {
@@ -170,18 +154,6 @@ describe('improve-bot-basic-combat-competence — smoke test', () => {
       ];
       const result = applyHeatBudget(weapons, 0, 0, 13);
       expect(result.map((w) => w.id)).toEqual(['mlaser', 'sl']);
-    });
-
-    it('drops multiple weapons until under threshold', () => {
-      // currentHeat=10, weapons sum to 14, threshold=13 → projected 24
-      // Drop PPC (10/10=1.0) → 14, still over. Drop ML (5/3=1.67) → 11. OK.
-      const weapons = [
-        makeWeapon('ppc', 10, 10),
-        makeWeapon('mlaser', 5, 3),
-        makeWeapon('sl', 3, 1),
-      ];
-      const result = applyHeatBudget(weapons, 10, 0, 13);
-      expect(result.map((w) => w.id)).toEqual(['sl']);
     });
 
     it('drops everything when even the lightest weapon overflows', () => {

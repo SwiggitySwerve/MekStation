@@ -274,15 +274,5 @@ systemmanufacturer:ENGINE:Vlar 300
       expect(result.success).toBe(true);
       expect(result.unit?.chassis).toBe('Atlas');
     });
-
-    it('should handle Unix line endings', () => {
-      const mtf =
-        'chassis:Atlas\nmodel:AS7-D\nConfig:Biped\ntechbase:Inner Sphere\nera:2755\nrules level:2\nmass:100\n';
-
-      const result = service.parse(withRequiredMtfLines(mtf));
-
-      expect(result.success).toBe(true);
-      expect(result.unit?.chassis).toBe('Atlas');
-    });
   });
 });

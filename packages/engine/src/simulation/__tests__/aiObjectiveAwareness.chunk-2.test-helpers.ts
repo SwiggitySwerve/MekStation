@@ -207,16 +207,6 @@ describe('scoreMove — objective-seeking movement', () => {
     const move = moveTo({ q: 0, r: 0 });
     expect(scoreMove(move, inert)).toBe(scoreMove(move, base));
   });
-
-  it('the objective term is absent entirely for a Veteran-style context', () => {
-    // No `tierObjective` / `objectiveRole` — the legacy / non-objective
-    // caller path. Scoring must equal the no-objective baseline.
-    const attacker = unit({ unitId: 'u', position: { q: 3, r: 0 } });
-    const ctx: IScoreMoveContext = { attacker, allUnits: [attacker], grid };
-    const move = moveTo({ q: 0, r: 0 });
-    // Re-scoring with the same ctx is stable, and no objective term applies.
-    expect(scoreMove(move, ctx)).toBe(scoreMove(move, ctx));
-  });
 });
 
 // =============================================================================

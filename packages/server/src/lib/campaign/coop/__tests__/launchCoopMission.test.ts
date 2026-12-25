@@ -16,10 +16,7 @@ import type { IEncounter } from '@/types/encounter';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { launchCoopMission } from '@/lib/campaign/coop/launchCoopMission';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
-import {
-  admitCampaignLaunch,
-  readyCanonicalCatalog,
-} from '@/lib/campaign/readiness/canonicalCatalogAdmission';
+import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import {
   MissionReplySchema,
   openRouteFixture,

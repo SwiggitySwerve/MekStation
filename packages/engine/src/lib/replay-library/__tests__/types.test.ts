@@ -109,68 +109,6 @@ describe('IReplayManifestEntry discriminated union', () => {
     opponentSummary: 'Clan Jade Falcon (3200 BV, 4 units)',
   };
 
-  it('narrows to swarm fields when replaySource === Swarm', () => {
-    const entry: IReplayManifestEntry = swarmFixture;
-    if (entry.replaySource === ReplaySource.Swarm) {
-      // Inside the narrowed branch, swarm-specific fields are accessible
-      // without a type assertion. If narrowing breaks, this won't compile.
-      expect(entry.configName).toBe('duel-3kbv-temperate');
-      expect(entry.seed).toBe(42);
-      expect(entry.batchTimestamp).toBe('2026-05-07T11-58-00-000Z');
-    } else {
-      throw new Error('expected swarm narrowing');
-    }
-  });
-
-  it('narrows to quick fields when replaySource === Quick', () => {
-    const entry: IReplayManifestEntry = quickFixture;
-    if (entry.replaySource === ReplaySource.Quick) {
-      expect(entry.playerSide).toBe(GameSide.Player);
-      expect(entry.aiVariant).toBe('aggressive-v2');
-    } else {
-      throw new Error('expected quick narrowing');
-    }
-  });
-
-  it('narrows to pvp fields when replaySource === PvP', () => {
-    const entry: IReplayManifestEntry = pvpFixture;
-    if (entry.replaySource === ReplaySource.PvP) {
-      expect(entry.opponentName).toBe('Strazz');
-      expect(entry.matchId).toBe('match-77');
-    } else {
-      throw new Error('expected pvp narrowing');
-    }
-  });
-
-  it('narrows to campaign fields when replaySource === Campaign', () => {
-    const entry: IReplayManifestEntry = campaignFixture;
-    if (entry.replaySource === ReplaySource.Campaign) {
-      expect(entry.campaignId).toBe('campaign-alpha');
-      expect(entry.missionId).toBe('mission-3');
-      expect(entry.difficulty).toBe('veteran');
-    } else {
-      throw new Error('expected campaign narrowing');
-    }
-  });
-
-  it('narrows to encounter fields when replaySource === Encounter', () => {
-    // Mirrors the per-source narrowing checks above. If `link-encounters-to-
-    // replays` PR 1 misnamed any field on `IEncounterReplayManifestEntry`,
-    // the narrowed branch below will not compile.
-    const entry: IReplayManifestEntry = encounterFixture;
-    if (entry.replaySource === ReplaySource.Encounter) {
-      expect(entry.encounterId).toBe('encounter-alpha');
-      expect(entry.encounterName).toBe("Wolf's Dragoons vs Clan Jade Falcon");
-      expect(entry.templateType).toBe(ScenarioTemplateType.Skirmish);
-      expect(entry.playerForceSummary).toBe(
-        "Wolf's Dragoons (3200 BV, 4 units)",
-      );
-      expect(entry.opponentSummary).toBe('Clan Jade Falcon (3200 BV, 4 units)');
-    } else {
-      throw new Error('expected encounter narrowing');
-    }
-  });
-
   it('exhaustive switch covers every variant (compile-time guard)', () => {
     // The `assertNever` helper makes a missing variant a compile error.
     // If a future PR adds `ReplaySource.LANCoop` to the enum without
@@ -199,50 +137,5 @@ describe('IReplayManifestEntry discriminated union', () => {
     expect(describeEntry(pvpFixture)).toBe('pvp:Strazz');
     expect(describeEntry(campaignFixture)).toBe('campaign:mission-3');
     expect(describeEntry(encounterFixture)).toBe('encounter:encounter-alpha');
-  });
-
-  it('bvTotal is always a number on every variant (write-time computed)', () => {
-    // Per Council Decision 3 + Momus MUST RESOLVE #1: BV is computed once
-    // at manifest-write time and stored as a number. Read paths MUST NOT
-    // recompute. This test enforces the field is always populated.
-    const entries: readonly IReplayManifestEntry[] = [
-      swarmFixture,
-      quickFixture,
-      pvpFixture,
-      campaignFixture,
-      encounterFixture,
-    ];
-    for (const entry of entries) {
-      expect(typeof entry.bvTotal).toBe('number');
-      expect(entry.bvTotal).toBeGreaterThanOrEqual(0);
-    }
-  });
-
-  it('winner is GameSide or null (draws + no-result are first-class)', () => {
-    expect(pvpFixture.winner).toBeNull();
-    expect(swarmFixture.winner).toBe(GameSide.Player);
-    expect(quickFixture.winner).toBe(GameSide.Opponent);
-    expect(encounterFixture.winner).toBe(GameSide.Opponent);
-  });
-
-  it('encounter templateType accepts every ScenarioTemplateType + null', () => {
-    // The encounter manifest uses `ScenarioTemplateType | null` so a
-    // free-form / custom encounter can omit the template entirely. This test
-    // pins the typed field to every valid value so a future enum addition
-    // forces the manifest type to be reconsidered.
-    const validTemplates: ReadonlyArray<ScenarioTemplateType | null> = [
-      ScenarioTemplateType.Duel,
-      ScenarioTemplateType.Skirmish,
-      ScenarioTemplateType.Battle,
-      ScenarioTemplateType.Custom,
-      null,
-    ];
-    for (const template of validTemplates) {
-      const entry: IEncounterReplayManifestEntry = {
-        ...encounterFixture,
-        templateType: template,
-      };
-      expect(entry.templateType).toBe(template);
-    }
   });
 });

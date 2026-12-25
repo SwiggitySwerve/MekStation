@@ -856,6 +856,7 @@ describe('wingHeavyWeapons (Task 7.3)', () => {
       expect(isWingHeavyWeapon('Machine Gun')).toBe(false);
       expect(isWingHeavyWeapon('LRM 5')).toBe(false);
       expect(isWingHeavyWeapon('AC/2')).toBe(false);
+      expect(isWingHeavyWeapon('AC/5')).toBe(false);
     });
   });
 

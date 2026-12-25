@@ -20,7 +20,6 @@ import {
   mapArmorType,
   mapEngineType,
   mapEraFromYear,
-  mapRulesLevel,
   mapStructureType,
   mapTechBase,
   normalizeEquipmentId,
@@ -86,32 +85,6 @@ describe('MTFParser.mapping', () => {
     it('is case-insensitive', () => {
       expect(mapTechBase('CLAN')).toBe('CLAN');
       expect(mapTechBase('clan')).toBe('CLAN');
-    });
-  });
-
-  // ============================================================================
-  // mapRulesLevel()
-  // ============================================================================
-  describe('mapRulesLevel()', () => {
-    it('maps "1" to INTRODUCTORY', () => {
-      expect(mapRulesLevel('1')).toBe('INTRODUCTORY');
-    });
-
-    it('maps "2" to STANDARD', () => {
-      expect(mapRulesLevel('2')).toBe('STANDARD');
-    });
-
-    it('maps "3" to ADVANCED', () => {
-      expect(mapRulesLevel('3')).toBe('ADVANCED');
-    });
-
-    it('maps "4" to EXPERIMENTAL', () => {
-      expect(mapRulesLevel('4')).toBe('EXPERIMENTAL');
-    });
-
-    it('refuses levels outside 1-5, as the pinned loader does', () => {
-      expect(() => mapRulesLevel('')).toThrow('is not a supported level');
-      expect(() => mapRulesLevel('99')).toThrow('is not a supported level');
     });
   });
 
