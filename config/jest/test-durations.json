@@ -1669,6 +1669,8 @@
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionAllies.test.ts": 8600,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionAnnouncement.reconnect.test.ts": 13470,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionAnnouncement.test.ts": 3650,
+  "packages/server/src/lib/multiplayer/server/__tests__/coopLateUnits.test.ts": 20500,
+  "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.reinforcements.test.ts": 3300,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.assignedDesign.test.ts": 10910,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.customRevision.test.ts": 5500,
   "packages/server/src/lib/multiplayer/server/__tests__/coopMissionCreate.smallUnits.test.ts": 1450,
