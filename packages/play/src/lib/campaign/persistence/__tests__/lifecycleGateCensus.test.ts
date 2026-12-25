@@ -61,7 +61,9 @@ const NO_BODY_CALLS: Record<string, readonly string[]> = {
   'lib/campaign/encounter/requestLaunchAuthority.ts': ['/launch-authority`'],
   'lib/campaign/encounter/readCampaignLaunchHead.ts': ['/head`'],
   // The index reads summaries only.
-  'pages/gameplay/campaigns/index.tsx': ["fetch('/api/campaigns')"],
+  'pages/gameplay/campaigns/index.tsx': ["'/api/campaigns',"],
+  // A list of counted battles out, one battle's correction in.
+  'stores/campaign/correctCountedBattle.ts': ['/battle-corrections`'],
   // BattleRulesRequest in, parsed SharedRulesView out.
   'components/campaign/coop/sharedBattleRulesClient.ts': [
     '/battle-rules?sessionId=',
