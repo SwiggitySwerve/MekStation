@@ -243,9 +243,7 @@ export function AttackIntentComposer({
           fireEnabled={fireEnabled}
           fireHint={fireHint}
           refusal={reason}
-          onFire={() => {
-            if (fireEnabled) submit(commitComposedVolley);
-          }}
+          onFire={() => submit(commitComposedVolley)}
           onHold={() => submit(holdFire)}
           onAntiMek={(targetId, attackType) =>
             submit(() => commitAntiMekOrder(targetId, attackType))
@@ -340,9 +338,7 @@ export function AttackIntentComposer({
             projectedHeat={ledgerModel.projectedHeat}
             heatState={worstChipState(ledgerModel.chips)}
             refusal={reason}
-            onFire={() => {
-              if (fireEnabled) submit(commitComposedVolley);
-            }}
+            onFire={() => submit(commitComposedVolley)}
             onHoldFire={() => submit(holdFire)}
           />
         </section>

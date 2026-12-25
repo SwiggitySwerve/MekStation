@@ -25,6 +25,7 @@ jest.mock('electron', () => ({
 }));
 
 import { PAGE_MENU_COMMANDS } from '../../types/BaseTypes';
+import { handleSettingsChange } from '../main.behavior';
 import { MenuManager } from '../MenuManager';
 
 function build() {
@@ -66,6 +67,28 @@ describe('desktop menu', () => {
 
     manager.setPageCommands([]);
     expect(item('Save...').enabled).toBe(false);
+  });
+
+  it('offers the developer tools while the setting is on', () => {
+    const { items, manager, onMenuCommand } = build();
+    const tools = () =>
+      items().find((entry) => entry.label === 'Toggle Developer Tools');
+    const set = (newValue: boolean) =>
+      handleSettingsChange({
+        event: { key: 'enableDevTools', oldValue: !newValue, newValue },
+        menuManager: manager,
+        recentFilesService: null,
+        sendToRenderer: jest.fn(),
+        settingsService: null,
+      });
+    expect(tools()).toBeUndefined();
+
+    set(true);
+    tools()?.click?.();
+    expect(onMenuCommand).toHaveBeenCalledWith('view:dev-tools');
+
+    set(false);
+    expect(tools()).toBeUndefined();
   });
 
   it('has one item for every page command', () => {

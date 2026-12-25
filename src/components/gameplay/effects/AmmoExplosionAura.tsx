@@ -3,16 +3,16 @@ import React from 'react';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { isAmmoExplosionDangerHeat } from '@/utils/effects/heatVisualMap';
 
+import { roundSvgNumber, stableSvgId } from './primitives/shared';
 import { PulseGroup } from './PulseGroup';
 
 export interface AmmoExplosionAuraProps {
   readonly active?: boolean;
   readonly heat?: number;
   readonly idSuffix?: string;
-  readonly radius?: number;
 }
 
-const DEFAULT_RADIUS = 39;
+const RADIUS = 39;
 const AURA_RED = '#dc2626';
 const AURA_PURPLE = '#a21caf';
 
@@ -20,14 +20,13 @@ export function AmmoExplosionAura({
   active,
   heat = 0,
   idSuffix = 'unit',
-  radius = DEFAULT_RADIUS,
 }: AmmoExplosionAuraProps): React.ReactElement | null {
   const reducedMotion = usePrefersReducedMotion();
   const isActive = active ?? isAmmoExplosionDangerHeat(heat);
 
   if (!isActive) return null;
 
-  const filterId = `ammo-explosion-aura-${toSvgIdSuffix(idSuffix)}`;
+  const filterId = `ammo-explosion-aura-${stableSvgId(idSuffix)}`;
   const shouldPulse = !reducedMotion;
 
   return (
@@ -74,7 +73,7 @@ export function AmmoExplosionAura({
           data-testid="ammo-explosion-aura-halo"
           cx="0"
           cy="0"
-          r={radius}
+          r={RADIUS}
           fill="none"
           stroke={AURA_PURPLE}
           strokeWidth="5"
@@ -93,7 +92,7 @@ export function AmmoExplosionAura({
         data-testid="ammo-explosion-aura-red-ring"
         cx="0"
         cy="0"
-        r={round(radius * 0.86)}
+        r={roundSvgNumber(RADIUS * 0.86)}
         fill="none"
         stroke={AURA_RED}
         strokeWidth="2"
@@ -102,12 +101,4 @@ export function AmmoExplosionAura({
       />
     </g>
   );
-}
-
-function toSvgIdSuffix(value: string): string {
-  return value.replace(/[^a-zA-Z0-9_-]/g, '-');
-}
-
-function round(value: number): number {
-  return Math.round(value * 100) / 100;
 }

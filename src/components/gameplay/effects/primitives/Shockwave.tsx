@@ -2,8 +2,6 @@ import React from 'react';
 
 import {
   attackAnimationStyle,
-  ReducedMotionLine,
-  type EffectPoint,
   type PointEffectProps,
   useEffectiveReducedMotion,
 } from './shared';
@@ -11,8 +9,6 @@ import {
 export interface ShockwaveProps extends PointEffectProps {
   readonly radius?: number;
   readonly strokeWidth?: number;
-  readonly fallbackStart?: EffectPoint;
-  readonly fallbackEnd?: EffectPoint;
 }
 
 export function Shockwave({
@@ -25,23 +21,8 @@ export function Shockwave({
   reducedMotion,
   radius = 18,
   strokeWidth = 2,
-  fallbackStart,
-  fallbackEnd,
 }: ShockwaveProps): React.ReactElement {
   const prefersReducedMotion = useEffectiveReducedMotion(reducedMotion);
-
-  if (prefersReducedMotion && fallbackStart && fallbackEnd) {
-    return (
-      <ReducedMotionLine
-        start={fallbackStart}
-        end={fallbackEnd}
-        color={color}
-        opacity={opacity}
-        delayMs={delayMs}
-        testId={testId}
-      />
-    );
-  }
 
   return (
     <g

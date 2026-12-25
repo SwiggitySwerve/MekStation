@@ -51,15 +51,13 @@ export function isFinalAnswer(answer: IFailedLoadAnswer | undefined): boolean {
 export function useCampaignLoadFailure(
   campaignId: string | null,
   requested: boolean,
+  load: (campaignId: string) => void,
 ): CampaignLoadFailure | null {
   const saveState = useCampaignPersistenceStore((state) => state.saveState);
   const errorMessage = useCampaignPersistenceStore(
     (state) => state.errorMessage,
   );
   const saveRefusal = useCampaignPersistenceStore((state) => state.saveRefusal);
-  const loadCampaign = useCampaignPersistenceStore(
-    (state) => state.loadCampaign,
-  );
   const failedLoad = useFailedLoad();
   const [failure, setFailure] = useState<
     (CampaignLoadFailure & { readonly campaignId: string }) | null
@@ -97,14 +95,14 @@ export function useCampaignLoadFailure(
       message: `${reason} MekStation keeps trying.`,
       onRetry: () => {
         setFailure(null);
-        void loadCampaign(campaignId);
+        load(campaignId);
       },
     });
   }, [
     campaignId,
     errorMessage,
     failedLoad,
-    loadCampaign,
+    load,
     requested,
     saveRefusal,
     saveState,

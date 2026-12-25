@@ -8,15 +8,9 @@
  * - `BLKSmallCraftFile.java:154-166` (small-craft armor code rules)
  */
 
-import type { EngineType } from '@/types/construction/EngineType';
-import type { ISmallCraftCrew } from '@/types/unit/AerospaceInterfaces';
 import type { ITransportBay } from '@/types/unit/CapitalShipInterfaces';
 
-import {
-  DEFAULT_CAPITAL_TRANSPORT_BAY_RULES,
-  parseCapitalTransporterString,
-  type ITransportBayTypeRule,
-} from '@/services/units/handlers/transportBayParsing';
+import { parseCapitalTransporterString } from '@/services/units/handlers/transportBayParsing';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import {
   AerospaceCockpitType,
@@ -28,11 +22,9 @@ import { itemAt } from '@/utils/indexed';
 import type {
   AerospaceEditorMassGap,
   AerospaceEditorMassState,
-  AerospaceEditorSourceOnlyFacts,
   AerospaceEditorVerifier,
 } from './editorMassTypes';
 
-import { resolveAerospaceActiveEngineType } from './engineRating';
 import { isSmallCraftZeroQuartersProven } from './smallCraftQuarters';
 
 // Aero.java:106-109 (48fcb2f64)
@@ -66,19 +58,6 @@ export function getAerospaceEditorVerifier(
   return 'TestAero';
 }
 
-export function resolveActiveEngineType(
-  state: Pick<AerospaceEditorMassState, 'engineType' | 'aerospaceEngineType'>,
-  isClanChassis: boolean,
-): EngineType {
-  return resolveAerospaceActiveEngineType(state, isClanChassis);
-}
-
-const SMALL_CRAFT_BAY_RULES: readonly ITransportBayTypeRule[] = [
-  { tokens: ['battlearmor'], type: BayType.BATTLE_ARMOR },
-  { tokens: ['infantry', 'troopspace'], type: BayType.INFANTRY },
-  ...DEFAULT_CAPITAL_TRANSPORT_BAY_RULES,
-];
-
 /** True when a raw BLK `<transporters>` line declares crew/passenger quarters. */
 export function isQuartersTransporterLine(line: string): boolean {
   return itemAt(line.split(':'), 0).trim().toLowerCase().includes('quarters');
@@ -94,15 +73,21 @@ export function mapAerospaceTransporterBays(
   return transporters
     .filter((line) => !isQuartersTransporterLine(line))
     .flatMap(
-      (line, index) =>
-        parseCapitalTransporterString(line, index + 1, SMALL_CRAFT_BAY_RULES) ??
-        [],
+      (line, index) => parseCapitalTransporterString(line, index + 1) ?? [],
     );
 }
 
+/** Bays that older versions read, and saved, as plain cargo. */
+const ONCE_SAVED_AS_CARGO: ReadonlySet<BayType> = new Set([
+  BayType.MECH,
+  BayType.LIQUID_CARGO,
+  BayType.LIVESTOCK,
+]);
+
 /**
  * True when live editor `bays` still match the non-quarters bay lines derived
- * from raw BLK `transporters` (no bay added, removed, or edited).
+ * from raw BLK `transporters` (no bay added, removed, or edited). A bay an older
+ * version saved as cargo is no edit.
  */
 export function baysMatchRawTransporters(
   bays: readonly ITransportBay[],
@@ -116,7 +101,10 @@ export function baysMatchRawTransporters(
       Number.isNaN(bay.doors) && Number.isNaN(ref.doors)
         ? true
         : bay.doors === ref.doors;
-    return bay.type === ref.type && bay.capacity === ref.capacity && doorsMatch;
+    const typesMatch =
+      bay.type === ref.type ||
+      (bay.type === BayType.CARGO && ONCE_SAVED_AS_CARGO.has(ref.type));
+    return typesMatch && bay.capacity === ref.capacity && doorsMatch;
   });
 }
 
@@ -152,20 +140,6 @@ export function buildEquipmentByLocation(
   return byLocation;
 }
 
-function crewMatchesBaseline(
-  crew: ISmallCraftCrew | null,
-  baseline: AerospaceEditorSourceOnlyFacts['baselineCrew'],
-): boolean {
-  if (baseline === undefined) return true;
-  if (baseline === null) return crew === null;
-  if (crew === null) return false;
-  return (
-    crew.crew === baseline.crew &&
-    crew.passengers === baseline.passengers &&
-    crew.marines === baseline.marines
-  );
-}
-
 export function isValidTechRating(value: number | undefined): value is number {
   return (
     value !== undefined && Number.isInteger(value) && value >= 0 && value <= 5
@@ -184,64 +158,33 @@ export function resolveEditorTransporters(
     'bays' | 'crew' | 'tonnage' | 'transporters'
   >,
   verifier: AerospaceEditorVerifier,
-  sourceOnly: AerospaceEditorSourceOnlyFacts | undefined,
   gaps: AerospaceEditorMassGap[],
 ): string[] {
   const bayCount = state.bays?.length ?? 0;
-  const hasLiveTransporters = state.transporters !== undefined;
-  const canUseSourceTransporters =
-    !hasLiveTransporters &&
-    sourceOnly?.transporters !== undefined &&
-    crewMatchesBaseline(state.crew, sourceOnly.baselineCrew) &&
-    (sourceOnly.baselineBayCount === undefined ||
-      bayCount === sourceOnly.baselineBayCount);
-
-  const candidateTransporters = hasLiveTransporters
-    ? state.transporters
-    : canUseSourceTransporters
-      ? sourceOnly.transporters
-      : undefined;
-
   const transporters: string[] = [];
   let hasExactQuarters = false;
   let hasExactBays = false;
 
-  if (candidateTransporters !== undefined) {
-    const rawQuartersLines = candidateTransporters.filter(
+  if (state.transporters !== undefined) {
+    const rawQuartersLines = state.transporters.filter(
       isQuartersTransporterLine,
     );
-    const rawBayLines = candidateTransporters.filter(
+    const rawBayLines = state.transporters.filter(
       (line) => !isQuartersTransporterLine(line),
-    );
-    const quartersAllowed = crewMatchesBaseline(
-      state.crew,
-      sourceOnly?.baselineCrew,
     );
     const baysUnchanged =
       state.bays === undefined ||
       baysMatchRawTransporters(state.bays, rawBayLines);
-    const hasQuarters =
+    hasExactQuarters =
       rawQuartersLines.length > 0 ||
       (verifier === 'TestSmallCraft' &&
-        isSmallCraftZeroQuartersProven(
-          state.tonnage,
-          rawQuartersLines.length,
-          quartersAllowed,
-        ));
+        isSmallCraftZeroQuartersProven(state.tonnage, rawQuartersLines.length));
 
-    if (quartersAllowed && baysUnchanged) {
-      transporters.push(...candidateTransporters);
-      hasExactQuarters = hasQuarters;
+    if (baysUnchanged) {
+      transporters.push(...state.transporters);
       hasExactBays = true;
     } else {
-      if (quartersAllowed && hasQuarters) {
-        transporters.push(...rawQuartersLines);
-        hasExactQuarters = true;
-      }
-      if (baysUnchanged) {
-        transporters.push(...rawBayLines);
-        hasExactBays = true;
-      }
+      transporters.push(...rawQuartersLines);
     }
   }
 

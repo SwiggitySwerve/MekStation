@@ -520,6 +520,7 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
       });
     },
     'first-movement-locked': async (env) => {
+      let clicked = false;
       const step = await env.fr.checkpoint(
         'first-movement-locked',
         async (page) => {
@@ -545,6 +546,7 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
           const lockIn = page.getByTestId('movement-lock-in-btn');
           if ((await isVisible(lockIn)) && (await lockIn.isEnabled())) {
             await lockIn.click();
+            clicked = true;
             await page.waitForTimeout(1_000);
           }
           await expect(page.getByTestId('game-session')).toBeVisible({
@@ -553,9 +555,10 @@ const FLOW_STAGES: Record<string, Record<string, FlowStageRunner>> = {
         },
         { tolerant: true },
       );
-      const locked = !(await isVisible(
-        env.page.getByTestId('movement-lock-in-btn'),
-      ));
+      // A button that was never there to click has not been cleared.
+      const locked =
+        clicked &&
+        !(await isVisible(env.page.getByTestId('movement-lock-in-btn')));
       env.fr.finding({
         id: 'FLOW-BATTLE-MOVEMENT',
         severity: 'minor',

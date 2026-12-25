@@ -14,7 +14,7 @@ import {
   createAerospaceStore,
 } from '@/stores/useAerospaceStore';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { loadCatalogAerospaceState } from '@/utils/construction/aerospace/__tests__/editorMass.paidArmor.test-helpers';
+import { loadCatalogState } from '@/utils/construction/aerospace/__tests__/editorMass.test-helpers';
 
 afterEach(() => {
   cleanup();
@@ -30,7 +30,7 @@ function weightText() {
 
 describe('Live customizer UI integration (AerospaceStatusBar + AerospaceStructureTab)', () => {
   it('shows paid mass in AerospaceStatusBar and fighter over-allocation in AerospaceStructureTab without false positives on patchwork', () => {
-    const ahab = loadCatalogAerospaceState('Ahab AHB-443.json');
+    const ahab = loadCatalogState('Ahab AHB-443.json');
     const store = createAerospaceStore(ahab);
 
     const view = render(
@@ -76,9 +76,7 @@ describe('Live customizer UI integration (AerospaceStatusBar + AerospaceStructur
     view.unmount();
 
     // Patchwork fighter (Nanook) must NOT trigger uniform over-allocation validation
-    const nanook = loadCatalogAerospaceState(
-      "Sangihe Shrike-Thrush 'Nanook'.json",
-    );
+    const nanook = loadCatalogState("Sangihe Shrike-Thrush 'Nanook'.json");
     const nanookStore = createAerospaceStore({
       ...nanook,
       armorTonnage: 0,

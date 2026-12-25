@@ -1,6 +1,9 @@
 import React from 'react';
 
-import { TERRAIN_ART_BASE_FILLS as BASE_FILLS } from '@/utils/terrain/terrainVisualMap';
+import {
+  TERRAIN_ART_BASE_FILLS as BASE_FILLS,
+  type TerrainVisualKey,
+} from '@/utils/terrain/terrainVisualMap';
 
 import {
   ART_INK,
@@ -383,7 +386,10 @@ function PavementBody(): React.ReactElement {
  * Kept inline (not imported from disk) because symbols must live in the
  * same SVG tree as the hexes that reference them.
  */
-export const renderSymbolBody: Record<string, () => React.ReactElement> = {
+export const renderSymbolBody: Record<
+  TerrainVisualKey,
+  () => React.ReactElement
+> = {
   clear: ClearBody,
   'light-woods': LightWoodsBody,
   'heavy-woods': HeavyWoodsBody,

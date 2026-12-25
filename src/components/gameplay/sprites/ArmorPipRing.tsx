@@ -135,15 +135,6 @@ const PIP_FILL: Record<
   structure: '#f97316',
 };
 
-/**
- * Shared stable ID for the stripe pattern. We expose it as a function so
- * callers with multiple rings on the same map each get a uniquely-scoped
- * pattern and SVG <defs> stacking never collides.
- */
-function stripePatternId(keySuffix: string): string {
-  return `armor-pip-stripe-${keySuffix}`;
-}
-
 // =============================================================================
 // Component
 // =============================================================================
@@ -168,7 +159,7 @@ export const ArmorPipRing = React.memo(function ArmorPipRing({
   patternKey,
 }: ArmorPipRingProps): React.ReactElement {
   const locations = resolveLocations(state);
-  const stripeId = stripePatternId(patternKey);
+  const stripeId = `armor-pip-stripe-${patternKey}`;
 
   // Pip geometry is authored in sprite-viewBox units; map it to token-local
   // units with the same factor the silhouette uses so the ring hugs its unit.
@@ -214,43 +205,35 @@ export const ArmorPipRing = React.memo(function ArmorPipRing({
 interface ResolvedPip {
   readonly name: string;
   readonly pos: { x: number; y: number };
-  readonly pipState: PipLocationState;
+  readonly pipState: Exclude<PipLocationState, 'missing'>;
 }
 
 /**
- * Project the optional `ArmorPipState` into an ordered list of pips. When
- * no state is provided, every biped location renders as `full`.
+ * Project the optional `ArmorPipState` into an ordered list of pips, leaving
+ * out `missing` locations. When no state is provided, every biped location
+ * renders as `full`.
  */
 function resolveLocations(state: ArmorPipState | undefined): ResolvedPip[] {
-  if (!state) {
-    return Object.entries(BIPED_POSITIONS).map(([name, pos]) => ({
+  // humanoid + lam both use the biped layout.
+  const positions =
+    state?.archetype === 'quad' ? QUAD_POSITIONS : BIPED_POSITIONS;
+  const reported: Readonly<Record<string, PipLocationState>> | undefined =
+    state?.locations;
+
+  return Object.entries(positions)
+    .map(([name, pos]) => ({
       name,
       pos,
-      pipState: 'full' as const,
-    }));
-  }
-  if (state.archetype === 'quad') {
-    return Object.entries(QUAD_POSITIONS)
-      .map(([name, pos]) => {
-        const s = state.locations[name as QuadPipLocation];
-        return { name, pos, pipState: s };
-      })
-      .filter((p) => p.pipState !== 'missing');
-  }
-  // humanoid + lam both use the biped layout.
-  return Object.entries(BIPED_POSITIONS)
-    .map(([name, pos]) => {
-      const s = state.locations[name as BipedPipLocation];
-      return { name, pos, pipState: s };
-    })
-    .filter((p) => p.pipState !== 'missing');
+      pipState: reported ? reported[name] : ('full' as const),
+    }))
+    .filter((pip): pip is ResolvedPip => pip.pipState !== 'missing');
 }
 
 interface PipDotProps {
   readonly location: string;
   readonly cx: number;
   readonly cy: number;
-  readonly state: PipLocationState;
+  readonly state: ResolvedPip['pipState'];
   readonly stripeId: string;
 }
 
@@ -264,9 +247,7 @@ function PipDot({
   cy,
   state,
   stripeId,
-}: PipDotProps): React.ReactElement | null {
-  if (state === 'missing') return null;
-
+}: PipDotProps): React.ReactElement {
   if (state === 'destroyed') {
     return (
       <circle

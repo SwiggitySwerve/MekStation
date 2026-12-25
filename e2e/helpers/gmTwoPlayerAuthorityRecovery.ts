@@ -209,6 +209,7 @@ async function createSavedCampaign(page: Page): Promise<string> {
     () =>
       window.__ZUSTAND_STORES__?.campaign !== undefined &&
       window.__ZUSTAND_STORES__?.campaignPersistence !== undefined,
+    undefined,
     { timeout: 15_000 },
   );
   const result = await page.evaluate(async (name) => {

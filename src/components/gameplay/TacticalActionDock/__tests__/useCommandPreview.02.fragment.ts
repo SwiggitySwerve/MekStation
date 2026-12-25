@@ -21,7 +21,6 @@ describe('buildCommandPreview', () => {
       makeCtx({ phase: GamePhase.WeaponAttack, targetUnitId: 'enemy-x' }),
       {
         hitChance: 10,
-        weaponRangeBand: 'long',
         combatInfo: makeCombatInfo({
           rangeBracket: RangeBracket.Medium,
           toHitNumber: 8,

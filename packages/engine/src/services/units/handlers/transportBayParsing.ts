@@ -9,12 +9,24 @@ export interface ITransportBayTypeRule {
   readonly type: BayType;
 }
 
+/**
+ * The first rule with a token inside the transporter name gives the bay type;
+ * a name no rule matches is cargo. MegaMek writes `mekbay` and reads the older
+ * `mechbay` too (BLKFile.java:1612-1616).
+ */
 export const DEFAULT_CAPITAL_TRANSPORT_BAY_RULES: readonly ITransportBayTypeRule[] =
   [
-    { tokens: ['mech'], type: BayType.MECH },
+    // BayType has no ProtoMek member, and `protomekbay` contains `mekbay`.
+    { tokens: ['protomek'], type: BayType.CARGO },
+    { tokens: ['mech', 'mekbay'], type: BayType.MECH },
     { tokens: ['vehicle'], type: BayType.VEHICLE },
+    { tokens: ['infantry', 'troopspace'], type: BayType.INFANTRY },
+    { tokens: ['battlearmor'], type: BayType.BATTLE_ARMOR },
     { tokens: ['fighter', 'asf'], type: BayType.FIGHTER },
     { tokens: ['smallcraft'], type: BayType.SMALL_CRAFT },
+    // Both names contain `cargo`. Insulated and refrigerated bays have no member.
+    { tokens: ['liquidcargo'], type: BayType.LIQUID_CARGO },
+    { tokens: ['livestock'], type: BayType.LIVESTOCK },
     { tokens: ['cargo'], type: BayType.CARGO },
   ];
 

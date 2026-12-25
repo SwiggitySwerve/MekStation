@@ -95,26 +95,21 @@ const OBJECTIVE: IObjectiveMarker = {
 
 describe('availableLayerToggles', () => {
   it('keeps the five rules overlays when no objective or sensor content exists', () => {
-    const interaction = stubInteraction();
-    expect(availableLayerToggles(interaction).map((s) => s.testId)).toEqual(
-      BASE_TEST_IDS,
-    );
+    expect(availableLayerToggles().map((s) => s.testId)).toEqual(BASE_TEST_IDS);
     expect(
-      availableLayerToggles(interaction, { objectives: false, sensors: false })
-        .length,
+      availableLayerToggles({ objectives: false, sensors: false }).length,
     ).toBe(5);
   });
 
   it('adds Objectives and Sensors after the rules overlays only when available', () => {
-    const interaction = stubInteraction();
     expect(
-      availableLayerToggles(interaction, {
+      availableLayerToggles({
         objectives: true,
         sensors: false,
       }).map((s) => s.testId),
     ).toEqual([...BASE_TEST_IDS, 'overlay-toggle-objectives']);
     expect(
-      availableLayerToggles(interaction, {
+      availableLayerToggles({
         objectives: true,
         sensors: true,
       }).map((s) => s.testId),
@@ -132,7 +127,7 @@ describe('availableLayerToggles', () => {
     'reads and flips the %s layer through setLayerVisibility',
     (layerId, testId) => {
       const interaction = stubInteraction({ [layerId]: true });
-      const spec = availableLayerToggles(interaction, {
+      const spec = availableLayerToggles({
         objectives: true,
         sensors: true,
       }).find((s) => s.testId === testId)!;
@@ -175,7 +170,7 @@ describe('LayerToggle', () => {
 
   it('gives every compact icon toggle a short tooltip title and a how-to description', () => {
     const interaction = stubInteraction();
-    const specs = availableLayerToggles(interaction, {
+    const specs = availableLayerToggles({
       objectives: true,
       sensors: true,
     });
@@ -202,7 +197,7 @@ describe('LayerToggle', () => {
 
   it('says what each rules layer shows and how to use it', () => {
     const byLayer = Object.fromEntries(
-      availableLayerToggles(stubInteraction(), {
+      availableLayerToggles({
         objectives: true,
         sensors: true,
       }).map((spec) => [spec.layerId, spec]),
@@ -227,7 +222,7 @@ describe('LayerToggle', () => {
 
   it('gives a compact icon-only toggle a short player-facing name', () => {
     const interaction = stubInteraction({ sensors: true });
-    const specs = availableLayerToggles(interaction, {
+    const specs = availableLayerToggles({
       objectives: true,
       sensors: true,
     });
@@ -259,7 +254,7 @@ describe('LayerToggle', () => {
   });
 
   it('gives every layer a distinct icon drawn at the 20px control size', () => {
-    const specs = availableLayerToggles(stubInteraction(), {
+    const specs = availableLayerToggles({
       objectives: true,
       sensors: true,
     });
