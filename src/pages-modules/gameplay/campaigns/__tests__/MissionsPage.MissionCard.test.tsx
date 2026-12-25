@@ -29,6 +29,28 @@ describe('MissionCard launch affordance', () => {
     );
   });
 
+  it.each([true, false])(
+    'ends a contract only without a running battle (running: %s)',
+    (battleOpen) => {
+      render(
+        <MissionCard
+          campaignId="campaign-one"
+          mission={makeContract(MissionStatus.ACTIVE)}
+          battleOpen={battleOpen}
+        />,
+      );
+      const end = screen.getByRole('button', { name: 'End Contract' });
+      const reason = screen.queryByText(/Finish the battle first/);
+      if (battleOpen) {
+        expect(end).toBeDisabled();
+        expect(reason).toBeInTheDocument();
+      } else {
+        expect(end).toBeEnabled();
+        expect(reason).not.toBeInTheDocument();
+      }
+    },
+  );
+
   it('hides the launch link for non-launchable missions', () => {
     render(
       <MissionCard

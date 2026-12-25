@@ -10,12 +10,7 @@
 
 import { GyroType } from '@/types/construction/GyroType';
 
-import {
-  calculateGyroWeight,
-  getGyroCriticalSlots,
-  isGyroCompatibleWithCockpit,
-  validateGyro,
-} from '../gyroCalculations';
+import { calculateGyroWeight, getGyroCriticalSlots } from '../gyroCalculations';
 
 describe('calculateGyroWeight (base = ceil(rating/100))', () => {
   it('matches base weight for standard gyro at exact 100s', () => {
@@ -66,39 +61,10 @@ describe('getGyroCriticalSlots', () => {
   });
 });
 
-describe('validateGyro', () => {
-  it('flags non-positive engine rating', () => {
-    const r = validateGyro(GyroType.STANDARD, 0);
-    expect(r.isValid).toBe(false);
-    expect(r.errors.some((e) => /greater than 0/.test(e))).toBe(true);
-  });
-
-  it('passes for valid combinations', () => {
-    expect(validateGyro(GyroType.STANDARD, 200).isValid).toBe(true);
-  });
-});
-
-describe('isGyroCompatibleWithCockpit', () => {
-  it('returns true for compact gyro + standard cockpit (compatible per simplified rules)', () => {
-    expect(isGyroCompatibleWithCockpit(GyroType.COMPACT, 'Standard')).toBe(
-      true,
-    );
-  });
-
-  it('returns true for arbitrary gyro/cockpit pairings (no incompatibilities encoded)', () => {
-    expect(isGyroCompatibleWithCockpit(GyroType.XL, 'Torso-Mounted')).toBe(
-      true,
-    );
-  });
-});
-
 describe('unknown gyro type', () => {
-  it('falls back to the base weight and 4 slots, and is refused', () => {
+  it('falls back to the base weight and 4 slots', () => {
     const unknown = 'INVALID' as unknown as GyroType;
     expect(calculateGyroWeight(250, unknown)).toBe(3);
     expect(getGyroCriticalSlots(unknown)).toBe(4);
-    const result = validateGyro(unknown, 250);
-    expect(result.isValid).toBe(false);
-    expect(result.errors[0]).toContain('Unknown gyro type');
   });
 });

@@ -74,6 +74,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly maybeResume: () => boolean;
   /** Co-op missions: a teammate takes over instead of a concession. */
   readonly takeOverUnits: (playerId: string) => boolean;
+  readonly leaveFreeForAll: (playerId: string) => boolean;
   readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
   readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
   readonly commitConcession: IServerMatchHostLobbyContext['commitConcession'];
@@ -136,6 +137,7 @@ export function buildReconnectContext(
     commitConcession: host.commitConcession,
     queueTimeout: host.queueTimeout,
     isConnected: host.isConnected,
+    leaveFreeForAll: host.leaveFreeForAll,
   };
 }
 

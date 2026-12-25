@@ -31,6 +31,7 @@ type StateKey = keyof IGameState;
 const STATE_KEYS = {
   directResolution: 'open',
   sequencedTurns: 'open',
+  sideOrder: 'open',
   rangedRules: 'open',
   ecmLineEndsOnly: 'open',
   gameId: 'open',

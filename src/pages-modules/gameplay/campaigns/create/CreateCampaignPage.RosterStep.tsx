@@ -1,6 +1,15 @@
+import dynamic from 'next/dynamic';
+
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, Button, IconButton, Notice, Select } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  IconButton,
+  LoadingState,
+  Notice,
+  Select,
+} from '@/components/ui';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import { CREW_TRADES } from '@/lib/campaign/personnel/tradeTraining';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
@@ -10,8 +19,16 @@ import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelR
 
 import type { RosterStepProps } from './CreateCampaignPage.types';
 
-import { CatalogSection } from './CreateCampaignPage.CatalogSection';
 import { getAssignedUnitIdForPilot } from './CreateCampaignPage.utils';
+
+/** Apart from the page: its pictures need the list of every miniature. */
+const CatalogSection = dynamic(
+  () =>
+    import('./CreateCampaignPage.CatalogSection').then(
+      (section) => section.CatalogSection,
+    ),
+  { loading: () => <LoadingState message="Loading catalog…" /> },
+);
 
 /** Test id kept stable for e2e helpers: `add-unit-light-mech`, etc. */
 function stockTemplateTestId(weightClass: string): string {

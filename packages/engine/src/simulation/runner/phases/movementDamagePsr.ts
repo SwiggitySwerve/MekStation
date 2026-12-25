@@ -1,7 +1,11 @@
+import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   GamePhase,
   type IGameEvent,
   type IGameState,
+  type IHexCoordinate,
+  type IHexGrid,
+  type IMovementCapability,
   type IPendingPSR,
   type MovementType,
 } from '@/types/gameplay';
@@ -10,6 +14,7 @@ import {
   planRunningWithDamagePSR,
   type IRunningDamageContextOptions,
 } from '@/utils/gameplay/movement/runningDamagePsr';
+import { planSprintBoosterPSRs } from '@/utils/gameplay/movement/sprint';
 
 import { queuePendingPSR } from './physicalAttackPsr';
 
@@ -25,8 +30,16 @@ interface IQueueMovementDamagePSRsOptions extends IRunningDamageContextOptions {
   unitId: string;
   movementType: MovementType;
   steps: readonly MovementDamageStep[];
+  /** What a sprint's booster rolls read; left out when none can be owed. */
+  sprint?: {
+    readonly mpUsed: number;
+    readonly capability: IMovementCapability;
+    readonly grid: IHexGrid;
+    readonly destination: IHexCoordinate;
+  };
 }
 
+/** Queue the rolls owed once the move is over: damage, then sprint boosters. */
 export function queueMovementDamagePSRs(
   options: IQueueMovementDamagePSRsOptions,
 ): IGameState {
@@ -43,19 +56,27 @@ export function queueMovementDamagePSRs(
     unitId,
   } = options;
   let currentState = options.currentState;
-  const psrs = movementDamagePSRsForUnit(
-    currentState,
-    unitId,
-    movementType,
-    steps,
-    {
+  const lastStep = steps[steps.length - 1];
+  const unit = currentState.units[unitId];
+  const psrs = [
+    ...movementDamagePSRsForUnit(currentState, unitId, movementType, steps, {
       movementMode,
       unitHeightProfile,
       mekLegProfile,
       standUpLegProfile,
       convertingNow,
-    },
-  );
+    }),
+    ...(unit && lastStep && options.sprint
+      ? planSprintBoosterPSRs({
+          ...options.sprint,
+          unitId,
+          unit,
+          movementType,
+          heatPenalty: getHeatMovementPenalty(unit.heat),
+          stepIndex: lastStep.index,
+        })
+      : []),
+  ];
 
   for (const psr of psrs) {
     currentState = queuePendingPSR(currentState, unitId, psr);

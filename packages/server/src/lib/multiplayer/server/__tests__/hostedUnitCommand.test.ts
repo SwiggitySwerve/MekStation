@@ -99,6 +99,11 @@ const UNIT_ORDERS: {
   }),
   Stand: (unitId) => ({ kind: 'Stand', unitId }),
   GoProne: (unitId) => ({ kind: 'GoProne', unitId }),
+  ChangeAltitude: (unitId) => ({
+    kind: 'ChangeAltitude',
+    unitId,
+    direction: 'up',
+  }),
   ActivateMovementEnhancement: (unitId) => ({
     kind: 'ActivateMovementEnhancement',
     unitId,
@@ -127,6 +132,11 @@ const UNIT_ORDERS: {
     unitId,
     order: 'dodge',
   }),
+  Fly: (unitId) => ({
+    kind: 'Fly',
+    unitId,
+    orders: { velocity: 1, altitude: 5, turns: [] },
+  }),
   Attack: (attackerId) => ({
     kind: 'Attack',
     attackerId,
@@ -139,6 +149,18 @@ const UNIT_ORDERS: {
     hex: { q: 0, r: 0 },
     targetKind: 'woods',
     weaponIds: ['weapon'],
+  }),
+  Strafe: (attackerId) => ({
+    kind: 'Strafe',
+    attackerId,
+    hexes: [{ q: 0, r: 0 }],
+    weaponIds: ['weapon'],
+  }),
+  Bomb: (attackerId) => ({
+    kind: 'Bomb',
+    attackerId,
+    bombing: 'dive-bomb',
+    drops: [{ hex: { q: 0, r: 0 }, he: 1, cluster: 0 }],
   }),
   Physical: (attackerId) => ({
     kind: 'Physical',
@@ -162,13 +184,18 @@ describe('whose unit an order may move', () => {
     await open();
     await battle.untilActive('unit-host');
     const before = await log();
+    // A second between the orders, so that none meets the flood limit.
+    let now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => now);
     for (const make of Object.values(UNIT_ORDERS)) {
+      now += 1000;
       const intent = make('unit-host');
       expect([
         intent.kind,
         refusals(await battle.order('ally', intent)),
       ]).toEqual([intent.kind, [expect.stringContaining('INVALID_INTENT')]]);
     }
+    clock.mockRestore();
     expect(await log()).toEqual(before);
     expect(accepted(await battle.pass('host', 'unit-host'))).toBe(true);
   });

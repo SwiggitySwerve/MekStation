@@ -18,6 +18,7 @@ import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/typ
 
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide, MovementType } from '@/types/gameplay';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
   forecastAcceptedMove,
@@ -140,7 +141,7 @@ export function reachableDestinations(
 ): readonly IMovementRangeHex[] {
   const unit = session.currentState.units[unitId];
   const movement = capabilities.get(unitId);
-  if (!unit || !movement) return [];
+  if (!unit || !movement || isInFlight(unit)) return [];
   const occupied = gridWithUnitOccupants(
     grid,
     session.currentState.units,

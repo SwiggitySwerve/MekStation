@@ -45,6 +45,7 @@ const INVENTORY_MOVEMENT_DISCRIMINANTS = [
   'blue_shield_checked',
   'radical_heat_sinks_checked',
   'cooling_flaw_checked',
+  'aircraft_crashed',
 ] as const;
 
 type MutablePayload = Record<string, unknown>;
@@ -123,6 +124,11 @@ const MUTATIONS: Readonly<
     (p) => delete p['on'],
     (p) => (p['on'] = 'off'),
     (p) => (p['pending'] = true),
+  ],
+  aircraft_crashed: [
+    (p) => delete p['position'],
+    (p) => (p['damage'] = 'much'),
+    (p) => (p['lost'] = 'fog'),
   ],
   cooling_flaw_checked: [
     (p) => delete p['reason'],

@@ -76,10 +76,3 @@ export class ConfigurationError extends ServiceError {
     this.name = 'ConfigurationError';
   }
 }
-
-/**
- * Type guard to check if error is a ServiceError
- */
-export function isServiceError(error: unknown): error is ServiceError {
-  return error instanceof ServiceError;
-}

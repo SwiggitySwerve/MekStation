@@ -51,12 +51,12 @@ import {
   hasCoopSession,
   launchMissionFromPage,
   missionForCampaign,
-  nextRosterUnitSelection,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import {
   CoopMissionLaunchSurface,
   SinglePlayerMissionLaunchSurface,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.surfaces';
+import { nextRosterUnitSelection } from '@/pages-modules/gameplay/campaigns/rosterUnitSelection';
 import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
 import { useMissionForces } from '@/pages-modules/gameplay/campaigns/useMissionForces';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';

@@ -12,6 +12,7 @@ import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLa
 import { ammoBinLabel } from '@/lib/campaign/repair/partDisplayName';
 import { heldDamageValues, structureLocationOf } from '@/lib/interventions';
 import { Facing, GameSide } from '@/types/gameplay';
+import { battleSides } from '@/utils/gameplay/battleSides';
 import {
   correctableAmmoBins,
   tracksHeat,
@@ -47,10 +48,18 @@ interface BattleEntryProps {
   readonly onChange: OnChange;
 }
 
-const SIDE_OPTIONS = [GameSide.Player, GameSide.Opponent].map((side) => ({
-  value: side as string,
-  label: turnSideLabel(side),
-}));
+/** Objectives know two sides only. */
+const OBJECTIVE_SIDE_OPTIONS = [GameSide.Player, GameSide.Opponent].map(
+  (side) => ({ value: side as string, label: turnSideLabel(side) }),
+);
+
+function sideOptions(session: IGameSession) {
+  const sides = battleSides(session.currentState.units);
+  return sides.map((side) => ({
+    value: side as string,
+    label: turnSideLabel(side, sides),
+  }));
+}
 
 /**
  * Heat, and the rounds of one of the bins a correction can reach. One event
@@ -266,14 +275,14 @@ function InitiativeEntry({
         name="winner"
         label="Initiative Winner"
         value={fields.winner}
-        options={SIDE_OPTIONS}
+        options={sideOptions(session)}
         onEdit={(value) => edit({ ...fields, winner: value as GameSide })}
       />
       <ChoiceField
         name="first-mover"
         label="Moves First"
         value={fields.firstMover}
-        options={SIDE_OPTIONS}
+        options={sideOptions(session)}
         onEdit={(value) => edit({ ...fields, firstMover: value as GameSide })}
       />
     </>
@@ -324,7 +333,10 @@ function ObjectiveEntry({
         name="controller"
         label="Controller"
         value={fields.controlSide}
-        options={[...SIDE_OPTIONS, { value: 'neutral', label: 'Nobody' }]}
+        options={[
+          ...OBJECTIVE_SIDE_OPTIONS,
+          { value: 'neutral', label: 'Nobody' },
+        ]}
         onEdit={(value) =>
           edit({ ...fields, controlSide: value as ObjectiveSide })
         }

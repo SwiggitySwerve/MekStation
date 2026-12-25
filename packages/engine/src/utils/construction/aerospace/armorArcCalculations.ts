@@ -97,21 +97,6 @@ export function maxTotalArmorPoints(
   );
 }
 
-/**
- * Return a map of arc → max armor points for all arcs of a sub-type.
- */
-export function arcMaxMap(
-  tonnage: number,
-  subType: AerospaceSubType,
-): Partial<Record<AerospaceArc, number | null>> {
-  const arcs = getArcsForSubType(subType);
-  const result: Partial<Record<AerospaceArc, number | null>> = {};
-  for (const arc of arcs) {
-    result[arc] = maxArcArmorPoints(arc, tonnage, subType);
-  }
-  return result;
-}
-
 // ============================================================================
 // Enum Bridge
 // ============================================================================

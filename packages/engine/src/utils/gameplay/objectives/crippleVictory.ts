@@ -1,13 +1,17 @@
 /**
  * The "Cripple enemy force" victory condition: a side loses once the chosen
- * share of its units is off the field or crippled (`isUnitCrippled`). Both
- * sides are judged alike, at the moments elimination is judged.
+ * share of its units is off the field or crippled (`isUnitCrippled`). Every
+ * side is judged alike, at the moments elimination is judged.
  */
-import type { IGameConfig, IGameState, IUnitGameState } from '@/types/gameplay';
+import type {
+  GameSide,
+  IGameConfig,
+  IGameState,
+  IUnitGameState,
+} from '@/types/gameplay';
 import type { IObjectiveOutcome } from '@/types/scenario/ScenarioInterfaces';
 
-import { GameSide } from '@/types/gameplay';
-
+import { sidesStanding } from '../battleSides';
 import { isUnitCrippled } from '../crippledUnit';
 import { getUnitOperability } from '../unitOperability';
 import { crippleThreshold } from './crippleCondition';
@@ -66,38 +70,45 @@ export function seedCrippleVictory(
   };
 }
 
-/** Null while undecided, and once a side has no unit left: that is elimination. */
+/**
+ * The side that has not lost by the condition while every other standing side
+ * has; a draw when they all have. Null while two or more have not, and once
+ * fewer than two sides stand: that is elimination.
+ */
+export function lastSideHolding(
+  state: Pick<IGameState, 'units'>,
+  hasLost: (side: GameSide) => boolean,
+): GameSide | 'draw' | null {
+  const sides = sidesStanding(state);
+  if (sides.length < 2) return null;
+  const [side, ...others] = sides.filter((each) => !hasLost(each));
+  return others.length > 0 ? null : (side ?? 'draw');
+}
+
+/** Null while undecided, and once elimination decides instead. */
 export function evaluateCrippleVictory(
   state: IGameState,
 ): IObjectiveOutcome | null {
   const condition = state.crippleVictory;
   if (!condition) return null;
 
-  const force = (side: GameSide) => {
+  const isCrippled = (side: GameSide) => {
     const units = Object.values(state.units).filter((u) => u.side === side);
-    const standing = units.filter((u) => getUnitOperability(u).onField);
-    const fit = standing.filter(
-      (u) => condition.crippledAtStart.includes(u.id) || !isUnitCrippled(u),
+    const fit = units.filter(
+      (u) =>
+        getUnitOperability(u).onField &&
+        (condition.crippledAtStart.includes(u.id) || !isUnitCrippled(u)),
     );
-    return {
-      eliminated: standing.length === 0,
-      crippled:
-        (units.length - fit.length) * 100 >= condition.threshold * units.length,
-    };
+    return (
+      (units.length - fit.length) * 100 >= condition.threshold * units.length
+    );
   };
-  const player = force(GameSide.Player);
-  const opponent = force(GameSide.Opponent);
-  if (player.eliminated || opponent.eliminated) return null;
-  if (!player.crippled && !opponent.crippled) return null;
+  const winningSide = lastSideHolding(state, isCrippled);
+  if (winningSide === null) return null;
 
   return {
     decided: true,
-    winningSide:
-      player.crippled && opponent.crippled
-        ? 'draw'
-        : opponent.crippled
-          ? GameSide.Player
-          : GameSide.Opponent,
+    winningSide,
     reason: 'objective',
     objectiveType: 'cripple',
   };

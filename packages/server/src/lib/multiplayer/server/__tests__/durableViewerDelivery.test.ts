@@ -188,6 +188,11 @@ function matchMeta(matchId: string, hostPlayerId = 'pA'): IMatchMeta {
   };
 }
 
+/** Connect seat `pB`: a seated player who is away would pause the battle. */
+async function connectRival(host: ServerMatchHost): Promise<void> {
+  expect(await host.admitSocket(makeSocket(), 'pB')).not.toBeNull();
+}
+
 async function seatedDurableHost(
   matchId: string,
   store: DurableMatchStore,
@@ -214,6 +219,7 @@ async function seatedDurableHost(
   await Promise.resolve();
   const sockA = makeSocket();
   expect(await host.admitSocket(sockA, 'pA')).not.toBeNull();
+  await connectRival(host);
   return { host, sockA };
 }
 
@@ -328,6 +334,10 @@ describe('durable viewer delivery mapping', () => {
       const rebuilt = await recoverActiveMatches(store);
       const recovered = rebuilt.hosts.get(matchId);
       if (!recovered) throw new Error('active match was not recovered');
+      await connectRival(recovered);
+      // A watcher gives no orders, so `pA` has to be at the table as well.
+      if (viewerId === 'spectator')
+        expect(await recovered.admitSocket(makeSocket(), 'pA')).not.toBeNull();
       expect(recovered.viewerUnacked(viewerId)).toBe(1);
       if (viewerId === 'spectator') {
         // Boot recovery released the crash-leftover seat, so the viewer
@@ -517,6 +527,7 @@ describe('durable viewer delivery mapping', () => {
       { socketFactory: () => clientSide, reconnect: false },
     );
     client.on('event', (event) => applied.push(event as { id?: string }));
+    await connectRival(recovered!);
     expect(await recovered!.admitSocket(serverSide, 'pA')).not.toBeNull();
     clientSide.onopen?.({});
     while (joins.length > 0) {

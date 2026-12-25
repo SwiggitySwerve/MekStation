@@ -33,7 +33,6 @@ import {
   advancePhase,
   checkAndQueueDamagePSRs,
   lockAttack,
-  lockMovement,
   resolveAllPhysicalAttacks,
   resolveHeatPhase,
   resolvePendingPSRs,
@@ -56,6 +55,7 @@ import {
 import { burnUnitsInFire } from '@/utils/gameplay/unitsInFire';
 import { entryAt } from '@/utils/indexed';
 
+import { lockMovementOrFlyOn } from './InteractiveSession.actions.flight';
 import { missingDiceRoller } from './InteractiveSession.resolvers';
 import { resolveWeaponPhaseAttacks } from './resolveWeaponPhaseAttacks';
 
@@ -149,7 +149,9 @@ export function advanceInteractiveSessionPhase(
         undefined,
         context.d6RollerForResolvers(),
       );
-      if (sequencedTurns) {
+      // The winner chooses next. With more than two sides nobody does: the
+      // roll has set the order, and movement starts.
+      if (sequencedTurns && !session.currentState.firstMover) {
         context.setSession(session);
         return;
       }
@@ -170,7 +172,10 @@ export function advanceInteractiveSessionPhase(
 
   if (phase === GamePhase.Movement) {
     // Lock any units that haven't been locked yet
-    if (!sequencedTurns) session = lockStragglers(session, lockMovement);
+    if (!sequencedTurns)
+      session = lockStragglers(session, (board, unitId) =>
+        lockMovementOrFlyOn(board, unitId, context.grid?.()),
+      );
     // Swarmed units that jumped try to shake their squads off.
     session = resolveJumpShakeOff(session, {
       d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
@@ -295,6 +300,7 @@ export function advanceInteractiveSessionPhase(
     session = rollSessionControlRolls(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
     );
     session = rollSessionPilotWakeUps(
       session,

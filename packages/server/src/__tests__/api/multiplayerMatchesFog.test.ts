@@ -142,6 +142,21 @@ describe('POST /api/multiplayer/matches fog config', () => {
     });
   });
 
+  it('refuses hidden information with more than two sides', async () => {
+    const create = async (fogOfWar: boolean) => {
+      const { req, res, result } = mockReqRes({
+        config: { mapRadius: 8, turnLimit: 20, fogOfWar },
+        layout: 'ffa-3',
+        displayName: 'Host',
+      });
+      await handler(req, res);
+      return result.statusCode;
+    };
+
+    expect(await create(true)).toBe(400);
+    expect(await create(false)).toBe(201);
+  });
+
   it('preserves explicit unit bootstrap selected by the create-match UI', async () => {
     const { req, res, result } = mockReqRes({
       config: { mapRadius: 8, turnLimit: 20, fogOfWar: false },

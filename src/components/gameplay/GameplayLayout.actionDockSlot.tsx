@@ -21,6 +21,8 @@ import {
 } from './AttackIntentComposer';
 import { BattleOutlet, useBattleSurface } from './compactBattle/BattleSurface';
 import { GmToolsLink } from './compactBattle/GmToolsLink';
+import { FlightOrders } from './FlightOrders/FlightOrders';
+import { unitToFly } from './FlightOrders/flightOrders.model';
 import { WithdrawalTrailingActions } from './GameplayLayout.sections';
 import {
   MovementIntentComposer,
@@ -95,6 +97,22 @@ export function GameplayActionDockSlot({
   readonly pendingUnitCount?: number;
 }): React.ReactElement {
   const surface = useBattleSurface();
+  // An aircraft in flight takes flight orders where the composer stands.
+  const board = serverBattle?.source ?? interactiveSession;
+  const flier =
+    board && isPlayerTurn
+      ? unitToFly(board.getSession(), selectedUnit?.id, playerSide)
+      : null;
+  const flightOrders =
+    board && flier ? (
+      <FlightOrders
+        key={flier.id}
+        session={board.getSession()}
+        grid={board.getGrid()}
+        unitId={flier.id}
+        disabled={commandGate?.available === false}
+      />
+    ) : null;
   // The server modes submit through the same composers. Local engine
   // shortcuts and session-mutating utility commands stay out of this dock.
   if (serverBattle)
@@ -108,6 +126,7 @@ export function GameplayActionDockSlot({
           {composerDockContext?.active && (
             <MovementIntentComposer context={composerDockContext} />
           )}
+          {flightOrders}
           {attackComposerContext?.active && !surface?.shooting && (
             <AttackIntentComposer context={attackComposerContext} />
           )}
@@ -146,6 +165,7 @@ export function GameplayActionDockSlot({
         previewInputs={commandPreviewInputs}
         intentComposer={composerDockContext}
         attackComposer={attackComposerContext}
+        flightOrders={flightOrders}
         suppressCommandIds={
           interactiveSession
             ? INTERACTIVE_SESSION_SUPPRESSED_COMMANDS

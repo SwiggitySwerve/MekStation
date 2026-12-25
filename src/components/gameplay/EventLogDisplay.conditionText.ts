@@ -12,6 +12,7 @@ import { ammoBinTitle } from '@/lib/campaign/repair/partDisplayName';
 import {
   GameEventType,
   GameSide,
+  type IAircraftCrashedPayload,
   type IAmmoConsumedPayload,
   type IAmmoExplosionPayload,
   type IAMSInterceptionPayload,
@@ -76,6 +77,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { isBombing } from '@/utils/gameplay/aerospace/bombs';
 import {
   isMountOrder,
   mountOrderText,
@@ -106,26 +108,45 @@ function lightingText({
   return `, ${lit ? 'set it on fire' : 'no fire'}${ignitionRoll === undefined ? '' : rollComparison(ignitionRoll, ignitionNumber)}`;
 }
 
+/** What became of one bomb of a run. */
+function bombText(p: IHexAttackResolvedPayload): string {
+  const hex = `${p.hex.q},${p.hex.r}`;
+  const fell = p.landed
+    ? `fell at ${p.landed.q},${p.landed.r}`
+    : 'fell off the map';
+  return `${p.weaponName} ${p.hit ? `hit ${hex}` : `missed ${hex} and ${fell}`}${rollComparison(p.roll, p.toHitNumber)}`;
+}
+
 type UnitName = (unitId: string) => string;
 
 interface IConditionText {
   /** What the row says when the event carries too little to go on. */
   readonly label: string;
-  readonly text?: (event: IGameEvent, unitName: UnitName) => string;
+  readonly text?: (
+    event: IGameEvent,
+    unitName: UnitName,
+    sides: readonly GameSide[],
+  ) => string;
   /** The payload field naming the unit that acted. */
   readonly actor?: 'unitId' | 'attackerId' | 'defenderId';
 }
 
 function condition<TPayload>(
   label: string,
-  text?: (payload: TPayload, unitName: UnitName) => string,
+  text?: (
+    payload: TPayload,
+    unitName: UnitName,
+    sides: readonly GameSide[],
+  ) => string,
   actor: IConditionText['actor'] = 'unitId',
 ): IConditionText {
   return {
     label,
     actor,
     text:
-      text && ((event, unitName) => text(event.payload as TPayload, unitName)),
+      text &&
+      ((event, unitName, sides) =>
+        text(event.payload as TPayload, unitName, sides)),
   };
 }
 
@@ -183,7 +204,10 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   };
 
 /** What a game master set, without saying who or why. */
-function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
+function gmCorrectionText(
+  p: IGmCorrectionAppliedPayload,
+  sides: readonly GameSide[],
+): string {
   switch (p.family) {
     case 'heat':
       return `Heat: ${p.heat}`;
@@ -196,12 +220,22 @@ function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
     case 'ammo':
       return `${ammoBinTitle(p.binId) ?? 'Ammunition'}: ${plural(p.remainingRounds, 'round')}`;
     case 'initiative':
-      return `Initiative: ${turnSideLabel(p.winner)} won, ${turnSideLabel(p.firstMover)} moves first`;
+      return `Initiative: ${turnSideLabel(p.winner, sides)} won, ${turnSideLabel(p.firstMover, sides)} moves first`;
     case 'rescue':
       return 'Rescued from the battlefield';
     case 'objective':
       return `Objective: ${objectiveSide(p.controlSide)} holds it, ${plural(p.holdProgress, 'turn')} held`;
   }
+}
+
+function crashText({ damage, landing, lost }: IAircraftCrashedPayload): string {
+  const roll = landing
+    ? rollComparison(landing.roll, landing.targetNumber)
+    : '';
+  if (lost)
+    return lost === 'water' ? 'Crashed into water' : 'Crashed off the map';
+  if (landing?.passed) return `Landed in an emergency${roll}`;
+  return `${landing ? 'Failed to land' : 'Crashed'}: ${damage} damage${roll}`;
 }
 
 function flightText(p: IVTOLCrashCheckPayload): string {
@@ -320,17 +354,21 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
     'Shooting at a hex',
     (p, name) =>
-      p.targetKind === 'ignite'
-        ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
-        : `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
+      isBombing(p.targetKind)
+        ? `${name(p.attackerId)} bombs ${p.hex.q},${p.hex.r}`
+        : p.targetKind === 'ignite'
+          ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
+          : `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
     'attackerId',
   ),
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      p.targetKind === 'ignite'
-        ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
-        : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
+      isBombing(p.targetKind)
+        ? `${name(p.attackerId)}: ${bombText(p)}`
+        : p.targetKind === 'ignite'
+          ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
+          : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${p.toHitNumber ? rollComparison(p.roll, p.toHitNumber) : ''}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(
@@ -427,6 +465,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         `EMP mine: ${{ none: 'no effect', interference: 'systems disrupted', shutdown: 'shut down' }[p.effect]} (rolled ${p.modifiedRoll})`,
     ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
+  [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(
+    'Came down',
+    crashText,
+  ),
   [GameEventType.UnitStood]: condition<IUnitStoodPayload>('Stood up', (p) =>
     p.automaticSuccessReason
       ? 'Stood up (automatic)'
@@ -450,7 +492,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     ),
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
-    (p) => `${gmCorrectionText(p)} (GM)`,
+    (p, _unitName, sides) => `${gmCorrectionText(p, sides)} (GM)`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',
@@ -580,6 +622,7 @@ export function isCompleteSentence(text: unknown): text is string {
 export function formatCondition(
   event: IGameEvent,
   unitName: UnitName,
+  sides: readonly GameSide[] = [],
 ): { readonly text: string; readonly unitId?: string } | undefined {
   const entry = CONDITIONS[event.type];
   if (!entry) return undefined;
@@ -587,7 +630,7 @@ export function formatCondition(
   const actor = entry.actor && payload[entry.actor];
   let text: unknown;
   try {
-    text = entry.text?.(event, unitName);
+    text = entry.text?.(event, unitName, sides);
   } catch {
     // A missing nested field; the label still says what happened.
   }

@@ -13,7 +13,7 @@
  * - `SmallCraft.java:77-78,418-635` (2d6 location roll FIRST, spheroid 1d6 override SECOND,
  *   Small Craft Nose / LeftSide / RightSide / Aft chart)
  *
- * See `groundedDropshipHit.RULES.md` for full scope, boundaries, and local-SI/TAC notes.
+ * See `groundedDropshipHit.RULES.md` for full scope, boundaries, and local notes.
  */
 
 import type { Facing, IHexCoordinate } from '@/types/gameplay';
@@ -75,11 +75,6 @@ export interface IGroundedDropshipHitResult {
   readonly direction: AerospaceAttackDirection;
   /** Struck DropShip armor arc (`Nose`, `LeftSide`, `RightSide`, or `Aft`). */
   readonly arc: AerospaceArc;
-  /**
-   * Local aerospace TAC flag (`roll.total === 2 || roll.total === 12`), matching
-   * `aerospace/damage.ts` local critical-hit handling.
-   */
-  readonly isTAC: boolean;
   /** Exact 2d6 location roll drawn first (`SmallCraft.java:425`). */
   readonly roll: {
     readonly dice: readonly [number, number];
@@ -377,13 +372,11 @@ export function rollGroundedDropshipHit(
   }
 
   const arc = resolveSmallCraftHitLocationArc(direction, locationRoll.total);
-  const isTAC = locationRoll.total === 2 || locationRoll.total === 12;
 
   return {
     incomingDirection,
     direction,
     arc,
-    isTAC,
     roll: {
       dice,
       total: locationRoll.total,

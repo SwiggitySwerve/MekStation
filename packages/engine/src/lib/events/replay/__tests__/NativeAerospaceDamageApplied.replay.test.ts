@@ -19,9 +19,12 @@ import type {
   ISIReducedEvent,
   IUnitDestroyedEvent,
 } from '@/utils/gameplay/aerospace/events';
-import type { IAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
+import type {
+  IAerospaceCombatState,
+  IFlightState,
+} from '@/utils/gameplay/aerospace/state';
 
-import { GameEventType, GameSide } from '@/types/gameplay';
+import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createAttackDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
@@ -37,11 +40,11 @@ import type {
 } from '../CombatAerospaceDamageSchemas';
 
 import { VALID_COMBAT_DAMAGE_EVENT_PAYLOADS } from '../__fixtures__/CombatDamageBaselineSchemaPack.fixture';
+import { flightStateSchema } from '../CombatAerospaceDamageSchemas';
 import { REPLAY_BASELINE_DOMAIN_SCHEMA_PACK } from '../ReplayBaselineDomainRegistry';
 import {
   createReplayCheckpointMetadata,
   evaluateReplayCheckpointCompatibility,
-  selectReplayRecoveryBase,
 } from '../ReplayCheckpointCompatibility';
 import { REPLAY_SURFACE_REGISTRY } from '../ReplayEventAcceptance';
 import { loadReplayLibraryNdjson } from '../ReplayLibraryLoadPipeline';
@@ -91,7 +94,11 @@ const ALIGNMENT: readonly true[] = [
   true satisfies Equals<
     Arm<'UnitDestroyed'>,
     Wire<IUnitDestroyedEvent> & {
-      cause: 'si_zero' | 'catastrophic_crit' | 'engine_destroyed';
+      cause:
+        | 'si_zero'
+        | 'catastrophic_crit'
+        | 'engine_destroyed'
+        | 'fuel_explosion';
     }
   >,
 ];
@@ -102,9 +109,10 @@ const d6Sequence = (values: readonly number[]) => {
 };
 
 /**
- * Atlas PPC (25) into a 2-SI Stuka nose: hit roll [3,4] = Nose, 20 excess
- * removes both SI, crit [4,4] = engine (+5 heat), tiebreak 1. Produces
- * SIReduced, ComponentDestroyed and UnitDestroyed (si_zero).
+ * Atlas PPC (25) into the Stuka's nose: hit roll [3,4] = Nose, and the 20 past
+ * the armor take 10 off the structure. A Stuka with 2 is gone at once
+ * (SIReduced, UnitDestroyed). One with more lives, and crit [4,4] strikes the
+ * control surfaces, which a front location roll of 7 puts at risk.
  */
 function resolveLiveAerospaceHit(maxSI: number): {
   readonly gameId: string;
@@ -184,7 +192,10 @@ const liveDamage = live.events.find(
 );
 if (!liveDamage) throw new Error('Live aerospace hit emitted no DamageApplied');
 const produced = JSON.parse(JSON.stringify(liveDamage.payload)) as Payload;
-/** As an older battle stored it, with the control roll it made at the hit. */
+/**
+ * As an older battle stored it, with the control roll it made at the hit and
+ * the critical it still rolled for a destroyed aircraft.
+ */
 const livePayload = JSON.parse(JSON.stringify(produced)) as Payload;
 (livePayload['aerospaceEvents'] as Payload[]).splice(1, 0, {
   type: 'ControlRoll',
@@ -194,6 +205,13 @@ const livePayload = JSON.parse(JSON.stringify(produced)) as Payload;
   dice: [1, 1],
   passed: false,
   modifier: 1,
+});
+(livePayload['aerospaceEvents'] as Payload[]).splice(2, 0, {
+  type: 'ComponentDestroyed',
+  unitId: 'stuka',
+  component: 'controlSurfaces',
+  arc: 'Nose',
+  noLastingDamage: true,
 });
 
 const rejectionCode = (payload: unknown): string | null => {
@@ -211,10 +229,10 @@ describe('native aerospace DamageApplied replay', () => {
     const events = produced['aerospaceEvents'] as readonly Payload[];
     expect(events.map((event) => event['type'])).toEqual([
       'SIReduced',
-      'ComponentDestroyed',
       'UnitDestroyed',
     ]);
-    expect((produced['aerospaceState'] as Payload)['engineHits']).toBe(1);
+    expect(events[0]).toMatchObject({ damageApplied: 10, halvedFrom: 20 });
+    expect((produced['aerospaceState'] as Payload)['thrustPenalty']).toBe(0);
     expect(produced['locationDestroyed']).toBe(true);
   });
 
@@ -247,7 +265,7 @@ describe('native aerospace DamageApplied replay', () => {
   });
 
   it('accepts a live hit the unit survives', () => {
-    const survived = resolveLiveAerospaceHit(3).events;
+    const survived = resolveLiveAerospaceHit(11).events;
     const bytes = survived.map((event) => JSON.stringify(event)).join('\n');
     const loaded = loadReplayLibraryNdjson(bytes, 'native-aero/survived');
     expect(loaded.kind).toBe('loaded');
@@ -256,6 +274,13 @@ describe('native aerospace DamageApplied replay', () => {
     )?.payload as Payload;
     expect(damage['locationDestroyed']).toBe(false);
     expect((damage['aerospaceState'] as Payload)['currentSI']).toBe(1);
+    expect(damage['aerospaceEvents']).toEqual([
+      expect.objectContaining({ type: 'SIReduced', damageApplied: 10 }),
+      expect.objectContaining({
+        component: 'controlSurfaces',
+        noLastingDamage: true,
+      }),
+    ]);
   });
 
   it('accepts a catastrophic crit destruction cause', () => {
@@ -355,6 +380,42 @@ describe('native aerospace DamageApplied replay', () => {
     ],
   ];
 
+  it('loads an old recording and folds what it recorded', () => {
+    // Recorded before MegaMek's table: a component that table does not have,
+    // no sensor or FCS counters and no mark on the control hit.
+    const payload = JSON.parse(JSON.stringify(livePayload)) as Payload;
+    events(payload)[2] = {
+      type: 'ComponentDestroyed',
+      unitId: 'stuka',
+      component: 'catastrophic',
+      arc: 'Nose',
+    };
+    events(payload)[3]['cause'] = 'catastrophic_crit';
+    state(payload)['crewStunned'] = true;
+    state(payload)['thrustPenalty'] = 1;
+    const bytes = live.events
+      .map((event) =>
+        JSON.stringify(
+          event.type === GameEventType.DamageApplied
+            ? { ...event, payload }
+            : event,
+        ),
+      )
+      .join('\n');
+
+    const loaded = loadReplayLibraryNdjson(bytes, 'native-aero/old');
+
+    expect(loaded.kind).toBe('loaded');
+    if (loaded.kind !== 'loaded') return;
+    const stuka = hydrateGameSessionFromEvents(live.gameId, loaded.events)
+      .currentState.units['stuka'];
+    expect(stuka.destroyed).toBe(true);
+    expect(stuka.combatState).toEqual({
+      kind: 'aero',
+      state: state(payload),
+    });
+  });
+
   it.each(HOSTILE)('rejects %s', (_name, mutate) => {
     const payload = JSON.parse(JSON.stringify(livePayload)) as Payload;
     mutate(payload);
@@ -420,8 +481,26 @@ describe('native aerospace DamageApplied replay', () => {
       compatible: false,
       mismatches: ['schemaPipelineFingerprint'],
     });
-    expect(selectReplayRecoveryBase([checkpoint], expectation)).toEqual({
-      kind: 'full-replay',
-    });
   });
+});
+
+it('stores the state of an aircraft after any flight', () => {
+  const flight: Required<IFlightState> = {
+    path: [
+      { q: 0, r: 1 },
+      { q: 0, r: 0 },
+    ],
+    facings: [Facing.North, Facing.North],
+    straightHexes: 1,
+    thrust: 1,
+    thrustInOneHex: 1,
+    overThrust: true,
+    descent: 1,
+    exit: 'return',
+    struck: 'foe',
+    pulledUp: true,
+    strafing: { terrain: 1 },
+    bombed: 'dive-bomb',
+  };
+  expect(flightStateSchema.parse(flight)).toEqual(flight);
 });

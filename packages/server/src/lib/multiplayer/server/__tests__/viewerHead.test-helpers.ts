@@ -69,7 +69,7 @@ export interface IAdmittedViewer {
   readonly submit: (envelope: IIntent) => Promise<ISubmitResult>;
 }
 
-function recordingSocket(frames: IWireFrame[]): IMatchSocket {
+export function recordingSocket(frames: IWireFrame[]): IMatchSocket {
   let readyState = SOCKET_OPEN;
   return {
     get readyState() {

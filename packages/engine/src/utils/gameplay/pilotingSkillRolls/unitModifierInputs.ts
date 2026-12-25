@@ -61,6 +61,9 @@ export function buildPsrUnitModifierInputs(
             state.pilotingWeather,
             state.abilities ?? unit?.abilities ?? [],
             state.designatedEnvironment,
+            state.combatState?.kind === 'vehicle'
+              ? state.combatState.state.motionType
+              : undefined,
           ),
         }
       : {}),

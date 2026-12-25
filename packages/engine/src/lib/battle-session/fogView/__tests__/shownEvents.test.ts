@@ -547,6 +547,30 @@ describe('facts of the whole battle', () => {
     expect(shown(GameEventType.GmCorrectionApplied, won)).toEqual(won);
   });
 
+  it('shows how an aircraft in sight flies, not what it carries', () => {
+    const seen = { velocity: 5, altitude: 4, facings: [0, 1] };
+    const flight = {
+      ...seen,
+      straightHexes: 2,
+      thrustInOneHex: 1,
+      overThrust: true,
+      fuel: 9,
+      bombs: { heBombs: 4 },
+    };
+    const move = { unitId: 'foe-seen', from: hex(1), to: hex(2), flight };
+    const told = (detail: FogDetail): unknown =>
+      shown(
+        GameEventType.MovementDeclared,
+        move,
+        audience({ seen: { 'foe-seen': detail } }),
+      );
+    expect(told('contact')).toEqual({ ...move, flight: seen });
+    expect(told('exact')).toEqual(move);
+    expect(
+      shown(GameEventType.MovementDeclared, { ...move, unitId: 'foe-lost' }),
+    ).toBeNull();
+  });
+
   it('says nothing for a kind outside the table', () => {
     expect(
       shownEvent(event('toString' as GameEventType, {}), SIGHT),

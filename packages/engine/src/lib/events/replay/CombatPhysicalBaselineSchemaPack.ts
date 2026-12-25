@@ -204,6 +204,7 @@ const psrResolvedDetails = {
   rolls: z.array(finiteNumber).optional(),
   reasonCode: psrTriggerSchema.optional(),
   outOfControl: z.boolean().optional(),
+  altitudeLost: finiteNumber.optional(),
 };
 
 const psrTriggeredDetails = {

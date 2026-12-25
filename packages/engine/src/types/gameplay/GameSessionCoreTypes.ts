@@ -99,6 +99,7 @@ export enum GameEventType {
   BlueShieldChecked = 'blue_shield_checked',
   RadicalHeatSinksChecked = 'radical_heat_sinks_checked',
   CoolingFlawChecked = 'cooling_flaw_checked',
+  AircraftCrashed = 'aircraft_crashed',
   UnitOrderGiven = 'unit_order_given',
   C3NetworkChosen = 'c3_network_chosen',
 
@@ -391,12 +392,23 @@ export enum GameEventType {
 }
 
 /**
- * Side/team in the game.
+ * Side/team in the game. The third side and later exist only in a
+ * free-for-all battle, where every side fights every other.
  */
 export enum GameSide {
   Player = 'player',
   Opponent = 'opponent',
+  Third = 'side-3',
+  Fourth = 'side-4',
+  Fifth = 'side-5',
+  Sixth = 'side-6',
+  Seventh = 'side-7',
+  Eighth = 'side-8',
 }
+
+/** One value a side: always for the first two, for the others when they fight. */
+export type SideRecord<T> = Record<GameSide.Player | GameSide.Opponent, T> &
+  Partial<Record<GameSide, T>>;
 
 /**
  * Origin domain of a replay event log. Discriminates the five replay sources
@@ -438,6 +450,7 @@ export const GAME_INTENT_TYPES = [
   'declareMovement',
   'stand',
   'goProne',
+  'changeAltitude',
   'activateMovementEnhancement',
   'torsoTwist',
   'clearTurretJam',
@@ -445,9 +458,12 @@ export const GAME_INTENT_TYPES = [
   'switchStealthArmor',
   'switchEquipment',
   'giveUnitOrder',
+  'fly',
   'chooseC3Network',
   'declareAttack',
   'declareHexAttack',
+  'strafe',
+  'bomb',
   'declarePhysical',
   'requestSpot',
   'confirmHeat',
@@ -587,13 +603,3 @@ export const MORALE_LEVELS: readonly MoraleLevel[] = [
   'INSPIRED',
   'OVERWHELMING',
 ] as const;
-
-/**
- * Per `add-combat-morale-and-withdrawal` (D1): in-battle per-side
- * morale. Carried on the derived game state — `battleMorale` records a
- * `MoraleLevel` for every `GameSide`, every side starting at `STEADY`.
- * Reconstructed deterministically by replaying `MoraleShifted` events.
- */
-export interface ISessionMoraleState {
-  readonly battleMorale: Record<GameSide, MoraleLevel>;
-}

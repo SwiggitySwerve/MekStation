@@ -5,6 +5,7 @@ import type {
   PendingPeerTracker,
 } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
+import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IEventMessage,
   IMatchPaused,
@@ -14,12 +15,12 @@ import type {
 
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { missionSlotId } from '@/lib/multiplayer/unitCommand';
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import type { IServerMatchHostLobbyContext } from './ServerMatchHostLobbyIntents';
 
 import { intentRefusalMessage } from './intentRefusal';
+import { markMatchCompleted } from './matchCompletion';
 
 export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;
@@ -44,6 +45,11 @@ export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptur
   readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
   /** Run after the orders already accepted, on the current game. */
   readonly queueTimeout: (run: () => Promise<void>) => void;
+  /**
+   * Take the missing player's side out of a free-for-all. False when its
+   * concession ends the battle.
+   */
+  readonly leaveFreeForAll?: (playerId: string) => boolean;
 }
 
 export interface IPauseCauses {
@@ -148,6 +154,7 @@ export function handleGraceTimeout(
     playerId: entry.playerId,
   };
   ctx.broadcast(msg);
+  if (ctx.leaveFreeForAll?.(entry.playerId)) return;
   ctx.queueTimeout(() => completeExpiredPendingMatch(ctx, entry.playerId));
 }
 
@@ -219,7 +226,7 @@ async function completeExpiredPendingMatch(
     const meta = await ctx.store.getMatchMeta(ctx.matchId);
     const side = sideOfPlayer(meta.sideAssignments, timedOutPlayerId);
     if (side !== undefined) {
-      concededSide = side === 'player' ? GameSide.Player : GameSide.Opponent;
+      concededSide = side as GameSide;
     }
   } catch {
     concededSide = null;
@@ -227,7 +234,7 @@ async function completeExpiredPendingMatch(
 
   const committed = await ctx.commitConcession(
     { playerId: 'server:reconnect-timeout' },
-    concededSide,
+    concededSide === null ? [] : [concededSide],
   );
   if (committed !== null) {
     if (!committed.some((message) => message.kind === 'Error'))
@@ -280,5 +287,7 @@ async function completeExpiredPendingMatch(
   }
 
   ctx.tryPublishOutcome();
+  // Close first: the replay takes a moment and nobody should wait for it.
   await ctx.closeMatch();
+  await markMatchCompleted(ctx.store, ctx.matchId, newEvents);
 }

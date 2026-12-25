@@ -3,7 +3,7 @@ const crypto = require('node:crypto');
 const net = require('node:net');
 const path = require('node:path');
 const GROUP_CATALOG =
-  'fixture-smoke:26,membership-smoke:15,evidence-smoke:27,fault-smoke:28,smoke:15,authority-pack1:21,exactly-once-pack:21,fault-pack:21,token-pack:21,restart-pack:21,resilience-pack:21,authority-order:21,authority-recovery:21,privacy-pack:30,proposal-pack:30,three-context-pack:30,two-device-pack:30,authority:29,visibility:30,combat-pack1:31,rewind-pack:31,combat:31,campaign:32,failure:32,performance:33,cleanup-ownership:22,backpressure:22,lifecycle-pack:22,conflict-pack:22,all:34,traceability:34,quality:34,manual-setup:34,scope:34';
+  'fixture-smoke:26,membership-smoke:15,evidence-smoke:27,fault-smoke:28,smoke:15,authority-pack1:21,exactly-once-pack:21,fault-pack:21,token-pack:21,restart-pack:21,resilience-pack:21,authority-order:21,authority-recovery:21,privacy-pack:30,proposal-pack:30,three-context-pack:30,two-device-pack:30,authority:29,visibility:30,combat-pack1:31,rewind-pack:31,combat:31,campaign:32,failure:32,performance:33,cleanup-ownership:22,backpressure:22,lifecycle-pack:22,conflict-pack:22,liveness-pack:22,all:34,traceability:34,quality:34,manual-setup:34,scope:34';
 const REGISTERED_GROUPS = Object.freeze(
   Object.fromEntries(
     GROUP_CATALOG.split(',').map((entry) => {
@@ -18,6 +18,7 @@ const RESPAWNING_GROUPS = new Set([
   'resilience-pack',
   'authority-recovery',
   'authority',
+  'campaign',
 ]);
 const SAFE_RUN_ID = /^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/i;
 function typedError(code, detail) {
@@ -145,6 +146,12 @@ function buildRunPlan({ group, runId, repoRoot }) {
     // as lifecycle-pack: the name was never reserved, so the catalog
     // entry and this mapping land together (owner 22). Not respawning.
     'conflict-pack': ['e2e/gm-two-player-conflict.pack.spec.ts'],
+    // E2E-35/65: a lost player or GM. Not respawning: the rows close or
+    // silence their own sockets, never the server.
+    'liveness-pack': ['e2e/gm-two-player-liveness.pack.spec.ts'],
+    // E2E-38/54: ten co-op missions of one campaign. IN
+    // RESPAWNING_GROUPS: the row kills the server three times.
+    campaign: ['e2e/gm-two-player-campaign.pack.spec.ts'],
   };
   // `authority` expands to the eight titled E2E-01..18 packs, in the
   // same pin order those packs already occupy in SPEC_BY_GROUP.
@@ -166,15 +173,14 @@ function buildRunPlan({ group, runId, repoRoot }) {
   ];
   // `all` expands to every group that already has a SPEC_BY_GROUP
   // entry. Reserved catalog names that still throw stay out
-  // (`campaign` until a live E2E-46..60 row exists; visibility, combat
-  // as the unused umbrella name, fault-smoke, and the other 34-owned
-  // placeholders). `combat-pack1`, `rewind-pack` and `evidence-smoke`
+  // (visibility, combat as the unused umbrella name, fault-smoke, and
+  // the other 34-owned placeholders). `combat-pack1`, `rewind-pack` and `evidence-smoke`
   // are implemented; the bare `combat` name stays reserved and
   // `rewind` stays free.
   // Specs are de-duplicated so the `smoke` umbrella and the `authority`
   // union do not run their members twice. The composite respawns if ANY
   // member is in RESPAWNING_GROUPS (today restart-pack, resilience-pack,
-  // authority-recovery, and the authority union), because a row that
+  // authority-recovery, campaign, and the authority union), because a row that
   // kills the server cannot recover behind the plain `node server.js`
   // child Playwright owns.
   const ALL_GROUP_MEMBERS = Object.freeze(

@@ -32,6 +32,7 @@ import {
 } from './movement/occupancy';
 import { isMovementOccupant } from './movement/stacking';
 import {
+  type INativeAttackHit,
   hasNativeHitTable,
   resolveNativeMeleeHitEvents,
 } from './nativeAttackHitEvents';
@@ -230,6 +231,7 @@ export function struckInGroupsEvents(
     /** The blow lands on the front side, whatever the source's hex. */
     readonly fromFront?: boolean;
     readonly table: PhysicalHitTable;
+    readonly areaEffect?: INativeAttackHit['areaEffect'];
   },
   options: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
 ): readonly IGameEvent[] {
@@ -254,6 +256,7 @@ export function struckInGroupsEvents(
         damage,
         hitArc: arc,
         fromFront: blow.fromFront,
+        areaEffect: blow.areaEffect,
         d6Roller,
         grid,
       });

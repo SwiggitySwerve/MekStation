@@ -8,6 +8,7 @@ import type {
   IPhysicalDisplacement,
 } from './GameSessionAttackEvents';
 import type { MovementAnimationMode } from './GameSessionCoreTypes';
+import type { IBombLoad } from './GameSessionHexAttackEvents';
 import type {
   Facing,
   IHexCoordinate,
@@ -16,6 +17,28 @@ import type {
 } from './HexGridInterfaces';
 
 export type StandUpMode = 'normal' | 'careful';
+
+/** The part of a move only an aircraft in flight has. */
+export interface IFlownMove {
+  /** Velocity and altitude at the end of the move. */
+  readonly velocity: number;
+  readonly altitude: number;
+  /** The facing with which each hex of the move's `path` was left. */
+  readonly facings: readonly Facing[];
+  /** Hexes flown straight since the last turn, over earlier rounds as well. */
+  readonly straightHexes: number;
+  /** The most thrust spent without entering a new hex. */
+  readonly thrustInOneHex: number;
+  readonly overThrust?: true;
+  /** Fuel burnt, in a battle where fuel counts. */
+  readonly fuel?: number;
+  /** It flew over the edge: to come back, or for good. */
+  readonly exit?: 'return' | 'for-good';
+  /** It came back onto the map at `from`. */
+  readonly entered?: true;
+  /** The bombs it was loaded with, on its first flight only. */
+  readonly bombs?: IBombLoad;
+}
 
 /**
  * Movement declared event payload.
@@ -57,6 +80,8 @@ export interface IMovementDeclaredPayload {
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turned in its hex and stayed prone. */
+  readonly stayProne?: true;
   readonly hullDownExitAttempt?: boolean;
   /**
    * A later order of a turn whose move a fall ended: `mpUsed` and `hexesMoved`
@@ -103,6 +128,8 @@ export interface IMovementDeclaredPayload {
    * compat. Discriminated union keyed on `kind`.
    */
   readonly steps?: readonly IMovementStep[];
+  /** Set when an aircraft flew this move. */
+  readonly flight?: IFlownMove;
 }
 
 /**
@@ -111,7 +138,8 @@ export interface IMovementDeclaredPayload {
  */
 export interface IMovementInterruptedPayload {
   readonly unitId: string;
-  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down';
+  /** 'backing': a vehicle failed to back over a level and stayed put. */
+  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down' | 'backing';
   /** Where the unit is now. */
   readonly at: IHexCoordinate;
   readonly facing: Facing;

@@ -34,19 +34,6 @@ export function capitalDriveWeight(
   return ceilWholeTon(rawCapitalDriveWeight(tonnage, core, jumpRange));
 }
 
-/**
- * Diagnostic counterpart for direct comparison with pinned MegaMek's raw
- * `Math.ceil(getWeight() * pct)` (Jumpship.java:849-855, 48fcb2f64), including
- * binary64 artifacts such as `50000 * (0.05 + 0.03 * 3) -> 7001`.
- */
-export function verifierCapitalDriveWeight(
-  tonnage: number,
-  core: number,
-  jumpRange = 30,
-): number {
-  return Math.ceil(rawCapitalDriveWeight(tonnage, core, jumpRange));
-}
-
 export function capitalStructure(
   shipType: string,
   tonnage: number,

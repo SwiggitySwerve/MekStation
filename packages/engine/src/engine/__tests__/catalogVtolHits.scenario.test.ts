@@ -56,7 +56,7 @@ function shootAt(
   expect(session.getSession().currentState.units.target.position).toEqual(home);
   if (altitude !== undefined) {
     session.applyRuntimeMovementState('target', {
-      source: 'altitude_control_action',
+      source: 'scenario_setup',
       vehicleAltitude: altitude,
     });
   }

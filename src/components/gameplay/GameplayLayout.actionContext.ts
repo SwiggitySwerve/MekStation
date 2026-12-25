@@ -11,6 +11,11 @@ import type {
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
+import {
+  infantryAltitudeControl,
+  landingHexFull,
+} from '@/utils/gameplay/movement/altitudeOrder';
 import {
   hasWorkingMASC,
   hasWorkingSupercharger,
@@ -96,6 +101,7 @@ export function buildTacticalActionContext({
     activeUnitHullDown: selectedUnit?.hullDown ?? false,
     activeUnitLockState: selectedUnit?.lockState,
     activeUnitHeat: selectedUnit?.heat ?? 0,
+    activeUnitMpSpentBeforeFall: selectedUnit?.movingOnAfterFall?.mpSpent,
     activeUnitHasPlannedMovement: hasPlannedMovement(
       plannedMovement,
       selectedUnit,
@@ -108,6 +114,14 @@ export function buildTacticalActionContext({
     activeUnitConversionMode: selectedUnit?.conversionMode,
     activeUnitVehicleMotionType: getVehicleMotionType(selectedUnit),
     activeUnitVehicleAltitude: getVehicleAltitude(selectedUnit),
+    activeUnitInfantryAltitude: selectedUnit
+      ? infantryAltitudeControl(selectedUnit, selectedMovementCapability)
+      : undefined,
+    activeUnitAltitudeMpSpent: selectedUnit?.pendingAltitudeControlMpCost,
+    activeUnitLandingHexFull:
+      !!selectedUnit &&
+      !!grid &&
+      landingHexFull(selectedUnit, session.currentState.units, grid),
     activeUnitProtoGlider: getProtoGliderState(selectedUnit),
     activeUnitProtoAltitude: getProtoAltitude(selectedUnit),
     activeUnitLamAirMekAltitude: selectedUnit?.lamAirMekAltitude,
@@ -120,6 +134,9 @@ export function buildTacticalActionContext({
       ? { activeUnitSpotTargetRefused: true }
       : {}),
     ...(smallKind ? { activeUnitSmallKind: smallKind } : {}),
+    ...(isInFlight(selectedUnit ?? undefined)
+      ? { activeUnitInFlight: true }
+      : {}),
     activeUnitInfantryMounted: selectedUnit?.infantryMounted,
     activeUnitInfantryMountHeight: selectedUnit?.infantryMountHeight,
     activeUnitStandUpImpossibleReason: selectedStandUpImpossibleReason,

@@ -10,11 +10,7 @@ export {
   type ICausedBy,
   type IBaseEvent,
   type ICreateEventParams,
-  isBaseEvent,
 } from './BaseEventInterfaces';
-
-// Chunk and checkpoint types
-export { type IEventChunk } from './ChunkInterfaces';
 
 // Query types
 export {

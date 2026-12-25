@@ -50,7 +50,9 @@ const tacticalMapAirborneAerospaceTargetState: IUnitGameState =
         fuelPoints: 400,
         safeThrust: 5,
         maxThrust: 8,
-        altitude: 3,
+        // Ground fire adds 2 x altitude to the range (MegaMek 48fcb2f64,
+        // Compute.java:2018-2065): 1 hex away is range 3, the LRM's reach.
+        altitude: 1,
         currentVelocity: 5,
         nextVelocity: 5,
         airborneState: 'airborne',
