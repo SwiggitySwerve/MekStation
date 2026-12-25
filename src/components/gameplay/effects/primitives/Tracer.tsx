@@ -3,9 +3,7 @@ import React from 'react';
 import {
   attackAnimationStyle,
   lineGeometry,
-  ReducedMotionLine,
   type LineEffectProps,
-  useEffectiveReducedMotion,
 } from './shared';
 
 export function Tracer({
@@ -19,23 +17,8 @@ export function Tracer({
   projectileCount = 1,
   staggerMs = 0,
   testId = 'attack-effect-tracer',
-  reducedMotion,
 }: LineEffectProps): React.ReactElement {
-  const prefersReducedMotion = useEffectiveReducedMotion(reducedMotion);
   const delay = delayMs + projectileIndex * staggerMs;
-
-  if (prefersReducedMotion) {
-    return (
-      <ReducedMotionLine
-        start={start}
-        end={end}
-        color={color}
-        opacity={opacity}
-        delayMs={delay}
-        testId={testId}
-      />
-    );
-  }
 
   const geometry = lineGeometry(start, end);
   const dashLength = Math.min(28, Math.max(12, geometry.length * 0.18));

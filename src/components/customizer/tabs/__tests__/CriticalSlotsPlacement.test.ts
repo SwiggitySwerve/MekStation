@@ -14,6 +14,7 @@ import { MechLocation } from '@/types/construction';
 import { TechBase, RulesLevel } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment';
 import { getEquipmentSlotIssues } from '@/utils/construction/slotOperations/placement';
+import { singleLocationOptions } from '@/utils/construction/slotOperations/placementOptions';
 
 const laser = {
   id: 'small-laser',
@@ -28,7 +29,24 @@ const laser = {
   introductionYear: 2300,
 };
 
-test('inline placement blocks relocation and unassign of a fixed Omni mount', () => {
+/** The per-location offers for moving one mounted item, as the Loadout makes them. */
+function moveOptions(
+  store: ReturnType<typeof createNewUnitStore>,
+  instanceId: string,
+) {
+  const state = store.getState();
+  return singleLocationOptions(
+    state.equipment.find((item) => item.instanceId === instanceId)!,
+    {
+      ...state,
+      equipment: state.equipment.filter(
+        (item) => item.instanceId !== instanceId,
+      ),
+    },
+  );
+}
+
+test('a fixed Omni mount is not relocated or unassigned', () => {
   const store = createNewUnitStore({
     name: 'Fixed Omni',
     tonnage: 50,
@@ -40,24 +58,13 @@ test('inline placement blocks relocation and unassign of a fixed Omni mount', ()
     .updateEquipmentLocation(selected, MechLocation.LEFT_ARM, [4]);
   store.setState({ isOmni: true, isModified: false });
   const before = store.getState().equipment;
-  const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(UnitStoreContext.Provider, { value: store }, children);
-  const { result } = renderHook(
-    () =>
-      useCriticalSlotsTabLogic({
-        readOnly: false,
-        selectedEquipmentId: selected,
-      }),
-    { wrapper },
-  );
-  expect(
-    result.current.placementOptions.every((option) => !option.canFit),
-  ).toBe(true);
-  expect(result.current.placementOptions[0].reason).toBe(
-    'Fixed OmniMech equipment',
-  );
-  result.current.handleUnassignSelected();
-  result.current.handlePlaceInLocation(MechLocation.RIGHT_ARM);
+  const options = moveOptions(store, selected);
+  expect(options.every((option) => !option.canFit)).toBe(true);
+  expect(options[0].reason).toBe('Fixed OmniMech equipment');
+  store.getState().clearEquipmentLocation(selected);
+  store
+    .getState()
+    .updateEquipmentLocation(selected, MechLocation.RIGHT_ARM, [4]);
   expect(store.getState().equipment).toEqual(before);
   expect(store.getState().isModified).toBe(false);
 });
@@ -90,19 +97,9 @@ test('a selected item can be repaired in its current full location', () => {
       MechLocation.LEFT_ARM,
       [6, 7, 8, 9, 10, 11],
     );
-  const wrapper = ({ children }: { children: React.ReactNode }) =>
-    React.createElement(UnitStoreContext.Provider, { value: store }, children);
-  const { result } = renderHook(
-    () =>
-      useCriticalSlotsTabLogic({
-        readOnly: false,
-        selectedEquipmentId: selected,
-      }),
-    { wrapper },
-  );
 
   expect(
-    result.current.placementOptions.find(
+    moveOptions(store, selected).find(
       (option) => option.location === MechLocation.LEFT_ARM,
     ),
   ).toMatchObject({ canFit: true, start: 4 });
@@ -142,7 +139,6 @@ test('superheavy occupied slots are not offered as unwired pairing targets', () 
       readOnly: false,
       location: MechLocation.LEFT_ARM,
       getLocationData,
-      unitIsSuperheavy: true,
     }),
   ).not.toContain(4);
   const updateEquipmentLocation = jest.fn();
@@ -153,7 +149,6 @@ test('superheavy occupied slots are not offered as unwired pairing targets', () 
     slotIndex: 4,
     equipmentId: second,
     getLocationData,
-    unitIsSuperheavy: true,
     updateEquipmentLocation,
   });
   expect(updateEquipmentLocation).not.toHaveBeenCalled();

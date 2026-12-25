@@ -149,13 +149,12 @@ export function parseWeapons(
   }> = [];
 
   let inWeaponsSection = false;
-  let _weaponCount = 0;
 
   for (const [index, line] of lines.entries()) {
     // MtfFile.java:737 trims the line; 1885 parses the count after the colon.
     const text = javaTrim(line);
     if (text.startsWith('Weapons:')) {
-      _weaponCount = parseMtfInteger(
+      parseMtfInteger(
         { number: index + 1, text, value: text.slice('Weapons:'.length) },
         'Weapons',
       );

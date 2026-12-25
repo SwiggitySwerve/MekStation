@@ -80,6 +80,32 @@ describe('movementCalculations', () => {
       expect(modifiers.flatMPBonus).toBe(1);
     });
 
+    // MegaMek 48fcb2f64 BipedMek.java:192-193 gives the bonus to hasTSM(false)
+    // only; industrial and prototype myomer are their own items.
+    it.each([
+      'Industrial TSM',
+      'Industrial Triple Strength Myomer',
+      'industrial-triple-strength-myomer',
+      'Prototype Triple Strength Myomer',
+    ])('gives no movement bonus for %s', (name) => {
+      expect(getMovementModifiersFromEquipment([name]).flatMPBonus).toBe(0);
+    });
+
+    it.each(['TSM', 'IS Triple Strength Myomer', 'Triple-Strength Myomer'])(
+      'gives one MP for %s',
+      (name) => {
+        expect(getMovementModifiersFromEquipment([name]).flatMPBonus).toBe(1);
+      },
+    );
+
+    it('counts myomer listed under two names once', () => {
+      const modifiers = getMovementModifiersFromEquipment([
+        'TSM',
+        'Triple Strength Myomer',
+      ]);
+      expect(modifiers.flatMPBonus).toBe(1);
+    });
+
     it('should not double-count same enhancement', () => {
       const modifiers = getMovementModifiersFromEquipment([
         'MASC',

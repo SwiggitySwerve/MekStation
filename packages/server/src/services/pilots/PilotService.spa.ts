@@ -1,16 +1,12 @@
-import type {
-  IPilot,
-  IPilotAbilityDesignation,
-  ISPADesignation,
-} from '@/types/pilot';
+import type { IPilot, IPilotAbilityDesignation } from '@/types/pilot';
 
 import {
   getSPADefinition,
   hasSPA,
-  resolveSPAId,
   spaCreationRefusal,
   spaOfferRefusal,
 } from '@/lib/spa';
+import { pilotNotFound } from '@/services/pilots/PilotRepository.types';
 import { SPA_DESIGNATION_SCHEMA } from '@/types/pilot';
 
 import type {
@@ -101,18 +97,6 @@ export function removePilotSPA(
   return { success: true, id: pilotId };
 }
 
-export function getPilotSPADesignation(
-  pilot: IPilot,
-  spaId: string,
-): ISPADesignation | undefined {
-  const canonical = resolveSPAId(spaId);
-  if (!canonical) return undefined;
-  const ref = pilot.abilities.find(
-    (a) => resolveSPAId(a.abilityId) === canonical,
-  );
-  return ref?.designation;
-}
-
 function validateDesignation(
   spa: NonNullable<ReturnType<typeof getSPADefinition>>,
   designation: IPilotAbilityDesignation | undefined,
@@ -168,14 +152,6 @@ function rollbackSpaXp(
   } else if (xpCost < 0) {
     repo.spendXp(pilotId, Math.abs(xpCost));
   }
-}
-
-function pilotNotFound(pilotId: string): IPilotOperationResult {
-  return {
-    success: false,
-    error: `Pilot ${pilotId} not found`,
-    errorCode: PilotError.NotFound,
-  };
 }
 
 function validationError(error: string): IPilotOperationResult {

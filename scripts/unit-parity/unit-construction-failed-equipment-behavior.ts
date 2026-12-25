@@ -47,7 +47,6 @@ import {
   classifyOutcomeIntegrity,
   emptyCellResult,
   evaluateBlkDesign,
-  probeCellsById,
   toBehaviorLocalSetting,
   withVariantPayload,
   type CatalogCheckFn,
@@ -953,14 +952,5 @@ export function failedEquipmentBehaviorLocalSetting(
     ctx.family,
     ctx.verifierClass,
     probeCellShowFailedEquip(ctx.family, ctx.verifierClass, options),
-  );
-}
-
-/** Probe every pinned `(family, verifierClass)` cell for `showFailedEquip`. */
-export function probeAllFailedEquipmentCells(
-  options: IFailedEquipmentProbeOptions = {},
-): Record<BehaviorCellId, IFailedEquipmentCellResult> {
-  return probeCellsById(BEHAVIOR_CELL_IDS, (family, verifierClass) =>
-    probeCellShowFailedEquip(family, verifierClass, options),
   );
 }

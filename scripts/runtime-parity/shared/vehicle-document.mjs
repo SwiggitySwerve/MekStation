@@ -9,11 +9,7 @@
 // saved document has (the writer's `schemaVersion`, `variant`, `family`, `vehicleEditor` extension, explicit
 // defaults) are not losses and are not listed. Equipment is compared as a multiset (mountDiff), not by path,
 // so a reordered list is not a loss.
-import {
-  documentLeaves as leavesOf,
-  isUnderKey,
-  leafDiff,
-} from './document-leaves.cjs';
+import { isUnderKey, leafDiff } from './document-leaves.cjs';
 
 /**
  * Source keys the editor legitimately rewrites, so a difference there is not a loss. Every entry names its
@@ -29,15 +25,6 @@ export const MOUNT_LIST_KEY = 'equipment';
 /** True when `path` is an editor-owned key or lies under one. */
 export function isEditorOwned(path, owned = EDITOR_OWNED_KEYS) {
   return isUnderKey(path, owned);
-}
-
-/**
- * Every leaf of a document as path -> canonical value text (document-leaves.cjs, the one owner). Objects are walked
- * (`armor.barRating`); an array is one leaf compared whole (`quirks[]`); an empty object is a leaf (`{}`). The mount
- * list is left out.
- */
-export function documentLeaves(document) {
-  return leavesOf(document, [MOUNT_LIST_KEY]);
 }
 
 /**

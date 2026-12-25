@@ -7,13 +7,13 @@ import {
   getAmmunitionEntry,
   getEquipmentEntry,
 } from '@/utils/construction/equipmentBV';
+import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import {
   AMMUNITION_CATALOG_FILES,
   ELECTRONICS_CATALOG_FILES,
   MISCELLANEOUS_CATALOG_FILES,
   WEAPON_CATALOG_FILES,
-} from '@/utils/construction/equipmentBV/catalogData';
-import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
+} from '@/utils/construction/equipmentBVCatalogData';
 import { itemAt } from '@/utils/indexed';
 
 import { isNativeMegaMekArmorTypeId } from '../catalogWeight';
@@ -77,10 +77,6 @@ const JUMP_JETS = new Set(
 );
 const FUEL = new Set(['extended-fuel-tank']);
 const CARGO = new Set(['cargo', 'cargo-registry', 'cargo-container-10-tons']);
-/** Shared identity of Java ArmorType records, which do not enter mechanism mass. */
-export function isVehicleArmorEquipment(id: string): boolean {
-  return isNativeMegaMekArmorTypeId(id);
-}
 let catalog: { items: Map<string, SlotRecord>; ammo: Map<string, SlotRecord> };
 function records() {
   const index = (files: readonly { items?: unknown[] }[]) => {

@@ -143,7 +143,7 @@ export async function openLocked(
 }
 
 /** A journey is judged against the star map, which is a download of its own. */
-async function loadStarMapForJourney(
+export async function loadStarMapForJourney(
   intent: CampaignHostCommand,
 ): Promise<void> {
   if (intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId) {

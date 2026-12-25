@@ -5,7 +5,7 @@
  * Connects the UnitValidationOrchestrator to the React UI layer.
  */
 
-import { useMemo, useEffect, useRef } from 'react';
+import { useMemo } from 'react';
 
 import {
   initializeUnitValidationRules,
@@ -104,18 +104,9 @@ export interface UseUnitValidationOptions extends IUnitValidationOptions {
 export function useUnitValidation(
   options?: UseUnitValidationOptions,
 ): UnitValidationState {
-  const hasInitialized = useRef(false);
   const debounceMs = options?.debounceMs ?? 300;
 
   const validatableUnit = useMechValidationInput();
-
-  // Initialize validation rules on first mount
-  useEffect(() => {
-    if (!hasInitialized.current && !areRulesInitialized()) {
-      initializeUnitValidationRules();
-      hasInitialized.current = true;
-    }
-  }, []);
 
   // Create a snapshot of all validation dependencies
   const validationSnapshot = useMemo(
@@ -232,41 +223,4 @@ export function useUnitValidation(
     ...validationState,
     isValidating,
   };
-}
-
-// =============================================================================
-// Backwards Compatibility Layer
-// =============================================================================
-
-/**
- * Severity levels for validation issues (backwards compatible)
- * @deprecated Use UnitValidationSeverity from UnitValidationInterfaces instead
- */
-enum ValidationSeverity {
-  ERROR = 'error',
-  WARNING = 'warning',
-  INFO = 'info',
-}
-
-/**
- * A single validation issue (backwards compatible)
- */
-export interface ValidationIssue {
-  id: string;
-  severity: ValidationSeverity;
-  message: string;
-  details?: string;
-  fix?: string;
-}
-
-/**
- * Validation result with issues array (backwards compatible)
- */
-export interface ValidationResult {
-  isValid: boolean;
-  hasWarnings: boolean;
-  errorCount: number;
-  warningCount: number;
-  infoCount: number;
-  issues: ValidationIssue[];
 }

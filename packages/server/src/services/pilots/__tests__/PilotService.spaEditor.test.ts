@@ -472,63 +472,6 @@ describe('PilotService.purchaseSPA', () => {
 });
 
 // =============================================================================
-// getPilotDesignation (Wave 2b)
-// =============================================================================
-
-describe('PilotService.getPilotDesignation', () => {
-  it('returns the stored designation for an owned SPA', () => {
-    const spa = getAllSPAs().find((s) => s.id === 'weapon_specialist')!;
-    const pilot = makePilot(500);
-    const service = new PilotService();
-    const designation: IPilotAbilityDesignation = {
-      kind: 'weapon_type',
-      weaponTypeId: 'gauss_rifle',
-      displayLabel: 'Gauss Rifle',
-    };
-    service.purchaseSPA(pilot.id, spa.id, { designation });
-
-    const updated = mockPilots.get(pilot.id)!;
-    const got = service.getPilotDesignation(updated, 'weapon_specialist');
-    expect(got).toEqual(designation);
-  });
-
-  it('returns undefined when the pilot does not own the SPA', () => {
-    const pilot = makePilot(0);
-    const service = new PilotService();
-    expect(
-      service.getPilotDesignation(pilot, 'weapon_specialist'),
-    ).toBeUndefined();
-  });
-
-  it('resolves a legacy alias id to the canonical SPA', () => {
-    const spa = getAllSPAs().find((s) => s.id === 'weapon_specialist')!;
-    const pilot = makePilot(500);
-    const service = new PilotService();
-    service.purchaseSPA(pilot.id, spa.id, {
-      designation: {
-        kind: 'weapon_type',
-        weaponTypeId: 'ppc',
-        displayLabel: 'PPC',
-      },
-    });
-
-    const updated = mockPilots.get(pilot.id)!;
-    // 'weapon-specialist' is a legacy alias for 'weapon_specialist' —
-    // both should resolve to the same row.
-    const fromLegacy = service.getPilotDesignation(
-      updated,
-      'weapon-specialist',
-    );
-    const fromCanonical = service.getPilotDesignation(
-      updated,
-      'weapon_specialist',
-    );
-    expect(fromLegacy).toBeDefined();
-    expect(fromLegacy).toEqual(fromCanonical);
-  });
-});
-
-// =============================================================================
 // removeSPA
 // =============================================================================
 

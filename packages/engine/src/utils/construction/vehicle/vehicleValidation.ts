@@ -63,21 +63,6 @@ import {
 import { resolveVehicleChargedWeight } from './weightComposition';
 
 // =============================================================================
-// Registered Rule IDs
-// =============================================================================
-
-/** All VAL-VEHICLE-* rule IDs registered in this pipeline */
-export const VEHICLE_VALIDATION_RULE_IDS = [
-  'VAL-VEHICLE-ENGINE',
-  'VAL-VEHICLE-TURRET',
-  'VAL-VEHICLE-ARMOR-LOC',
-  'VAL-VEHICLE-POWER-AMP',
-  'VAL-VEHICLE-FIRE-CONTROL',
-  'VAL-VEHICLE-SOURCE',
-  'VAL-VEHICLE-WEIGHT',
-] as const;
-
-// =============================================================================
 // Validation Input
 // =============================================================================
 
@@ -342,9 +327,7 @@ export function validateVehicleConstruction(
   warnings.push(...engineResult.warnings);
 
   // ── VAL-VEHICLE-TURRET (eligibility & weight rule) ────────────────────
-  errors.push(
-    ...validateTurretEligibility(turretType, motionType, tonnage).errors,
-  );
+  errors.push(...validateTurretEligibility(turretType, motionType).errors);
   const primaryMechanism = resolveTurretMechanism(
     turretType,
     input.turretEquipmentWeight,

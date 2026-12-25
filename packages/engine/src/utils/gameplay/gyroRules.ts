@@ -54,6 +54,24 @@ export function gyroPsrModifierForType(
   return componentDamage.gyroHits === 1 ? 1 : 3;
 }
 
+/**
+ * What a gyro hit's own piloting roll takes, with that hit already counted in
+ * `componentDamage`; undefined when the hit asks for no roll. A heavy-duty
+ * gyro's first hit asks for none, and playtest 3 asks for none before the hit
+ * that destroys it (MegaMek 48fcb2f64 TWRulesPSR.java:191-222,
+ * CoreRulesPSR.java:259-264).
+ */
+export function gyroHitPsrModifier(
+  componentDamage: IComponentDamageState,
+  gyroType?: RepresentedGyroType,
+  options: IGyroRuleOptions = {},
+): number | undefined {
+  const { gyroHits } = componentDamage;
+  if (!isHeavyDutyGyro(gyroType)) return gyroHits * 3;
+  const quietHits = hasPlaytest3Rule(options.optionalRules) ? 3 : 1;
+  return gyroHits > quietHits ? 3 : undefined;
+}
+
 export function gyroPsrModifierName(gyroType?: RepresentedGyroType): string {
   return isHeavyDutyGyro(gyroType) ? 'Heavy-duty gyro damage' : 'Gyro damage';
 }

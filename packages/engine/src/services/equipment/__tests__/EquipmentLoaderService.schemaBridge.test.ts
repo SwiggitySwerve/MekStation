@@ -12,11 +12,8 @@
  *  4. Without the strict flag, drift hits `console.warn` so dev runs
  *     don't break on minor / known gaps.
  *
- * We exercise the gate by feeding a known-bad item to `loadCustomEquipment`
- * (which routes ammunition/electronics/misc/weapon items into the same
- * convert-and-cache path used by `loadOfficialEquipment`). The dev-gate
- * lives in `loadOfficialEquipment` only — we test it indirectly by
- * priming the loader with a fake `readJsonFile` for one shape at a time.
+ * We exercise the gate through `loadOfficialEquipment`, priming the loader
+ * with a fake `readJsonFile` for one shape at a time.
  *
  * Mocking the I/O instead of writing to a temp directory avoids
  * polluting the corpus and keeps the test deterministic across CI

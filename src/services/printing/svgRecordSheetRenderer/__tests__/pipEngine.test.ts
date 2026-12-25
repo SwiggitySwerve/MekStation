@@ -1,11 +1,10 @@
 /**
  * Shared Dynamic Pip Engine — unit tests.
  *
- * Covers region-geometry pip layout, the `grouped`-layout
- * element-lookup fallback, and the alternate-clustering flag.
+ * Covers region-geometry pip layout and the alternate-clustering flag.
  */
 
-import { layoutPips, layoutPipsInGroup, resolvePipGroup } from '../pipEngine';
+import { layoutPipsInGroup } from '../pipEngine';
 
 /**
  * Build a parsed SVG document from markup.
@@ -22,99 +21,51 @@ function countPips(doc: Document, groupId: string): number {
   return group ? group.querySelectorAll('circle').length : 0;
 }
 
+/** A document holding one `<g>` region with a single sizing rect. */
+function regionDoc(id: string, width: number, height: number): Document {
+  return parseSvg(
+    '<svg xmlns="http://www.w3.org/2000/svg">' +
+      `<g id="${id}"><rect x="0" y="0" width="${width}" height="${height}"/></g>` +
+      '</svg>',
+  );
+}
+
+/** Lay out pips in the region the way the live renderer does. */
+function layout(
+  doc: Document,
+  id: string,
+  count: number,
+  options?: { clustered: boolean },
+): void {
+  layoutPipsInGroup(doc, doc.getElementById(id)!, count, options);
+}
+
 describe('pip engine', () => {
-  describe('resolvePipGroup', () => {
-    it('resolves a group by its primary ID', () => {
-      const doc = parseSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg"><g id="armorPipsFR"/></svg>',
-      );
-      const group = resolvePipGroup(doc, 'armorPipsFR');
-      expect(group?.getAttribute('id')).toBe('armorPipsFR');
-    });
-
-    it('falls back to the <id>grouped element when the primary is absent', () => {
-      const doc = parseSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg"><g id="armorPipsLSgrouped"/></svg>',
-      );
-      const group = resolvePipGroup(doc, 'armorPipsLS');
-      expect(group?.getAttribute('id')).toBe('armorPipsLSgrouped');
-    });
-
-    it('returns null when neither the primary nor grouped element exists', () => {
-      const doc = parseSvg('<svg xmlns="http://www.w3.org/2000/svg"/>');
-      expect(resolvePipGroup(doc, 'armorPipsRR')).toBeNull();
-    });
-  });
-
-  describe('layoutPips — region geometry', () => {
+  describe('layoutPipsInGroup — region geometry', () => {
     it('emits exactly `count` pip elements within a region rect', () => {
-      const doc = parseSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg">' +
-          '<g id="armorPipsFR"><rect x="0" y="0" width="60" height="40"/></g>' +
-          '</svg>',
-      );
-
-      const ran = layoutPips(doc, 'armorPipsFR', 12);
-
-      expect(ran).toBe(true);
+      const doc = regionDoc('armorPipsFR', 60, 40);
+      layout(doc, 'armorPipsFR', 12);
       expect(countPips(doc, 'armorPipsFR')).toBe(12);
     });
 
     it('is a no-op for a zero or negative count', () => {
-      const doc = parseSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg">' +
-          '<g id="armorPipsFR"><rect x="0" y="0" width="60" height="40"/></g>' +
-          '</svg>',
-      );
-
-      expect(layoutPips(doc, 'armorPipsFR', 0)).toBe(false);
-      expect(layoutPips(doc, 'armorPipsFR', -5)).toBe(false);
+      const doc = regionDoc('armorPipsFR', 60, 40);
+      layout(doc, 'armorPipsFR', 0);
+      layout(doc, 'armorPipsFR', -5);
       expect(countPips(doc, 'armorPipsFR')).toBe(0);
     });
-
-    it('returns false for an unresolvable group ID', () => {
-      const doc = parseSvg('<svg xmlns="http://www.w3.org/2000/svg"/>');
-      expect(layoutPips(doc, 'armorPipsRR', 8)).toBe(false);
-    });
   });
 
-  describe('layoutPips — grouped-layout fallback', () => {
-    it('lays out pips against the grouped element when the primary is absent', () => {
-      const doc = parseSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg">' +
-          '<g id="armorPipsLSgrouped"><rect x="0" y="0" width="60" height="40"/></g>' +
-          '</svg>',
-      );
-
-      const ran = layoutPips(doc, 'armorPipsLS', 9);
-
-      expect(ran).toBe(true);
-      expect(countPips(doc, 'armorPipsLSgrouped')).toBe(9);
-    });
-  });
-
-  describe('layoutPips — alternate-clustering flag', () => {
+  describe('layoutPipsInGroup — alternate-clustering flag', () => {
     it('renders the requested pip count under standard layout', () => {
-      const doc = parseSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg">' +
-          '<g id="armorPipsFR"><rect x="0" y="0" width="80" height="60"/></g>' +
-          '</svg>',
-      );
-      expect(layoutPips(doc, 'armorPipsFR', 20, { clustered: false })).toBe(
-        true,
-      );
+      const doc = regionDoc('armorPipsFR', 80, 60);
+      layout(doc, 'armorPipsFR', 20, { clustered: false });
       expect(countPips(doc, 'armorPipsFR')).toBe(20);
     });
 
     it('renders the requested pip count under clustered layout', () => {
-      const doc = parseSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg">' +
-          '<g id="armorPipsFR"><rect x="0" y="0" width="80" height="60"/></g>' +
-          '</svg>',
-      );
-      expect(layoutPips(doc, 'armorPipsFR', 20, { clustered: true })).toBe(
-        true,
-      );
+      const doc = regionDoc('armorPipsFR', 80, 60);
+      layout(doc, 'armorPipsFR', 20, { clustered: true });
       expect(countPips(doc, 'armorPipsFR')).toBe(20);
     });
 
@@ -131,8 +82,8 @@ describe('pip engine', () => {
 
       const standardDoc = make();
       const clusteredDoc = make();
-      layoutPips(standardDoc, 'armorPipsFR', 15, { clustered: false });
-      layoutPips(clusteredDoc, 'armorPipsFR', 15, { clustered: true });
+      layout(standardDoc, 'armorPipsFR', 15, { clustered: false });
+      layout(clusteredDoc, 'armorPipsFR', 15, { clustered: true });
 
       const positions = (doc: Document) =>
         Array.from(
@@ -146,32 +97,6 @@ describe('pip engine', () => {
       expect(countPips(standardDoc, 'armorPipsFR')).toBe(15);
       expect(countPips(clusteredDoc, 'armorPipsFR')).toBe(15);
       expect(positions(standardDoc)).not.toBe(positions(clusteredDoc));
-    });
-  });
-
-  describe('layoutPipsInGroup', () => {
-    it('lays out pips against an already-resolved group element', () => {
-      const doc = parseSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg">' +
-          '<g id="armorPipsT"><rect x="0" y="0" width="50" height="30"/></g>' +
-          '</svg>',
-      );
-      const group = doc.getElementById('armorPipsT')!;
-
-      layoutPipsInGroup(doc, group, 6);
-
-      expect(countPips(doc, 'armorPipsT')).toBe(6);
-    });
-
-    it('is a no-op for a zero count', () => {
-      const doc = parseSvg(
-        '<svg xmlns="http://www.w3.org/2000/svg">' +
-          '<g id="armorPipsT"><rect x="0" y="0" width="50" height="30"/></g>' +
-          '</svg>',
-      );
-      const group = doc.getElementById('armorPipsT')!;
-      layoutPipsInGroup(doc, group, 0);
-      expect(countPips(doc, 'armorPipsT')).toBe(0);
     });
   });
 });

@@ -100,8 +100,10 @@ describe('native ProtoMek BLK source loading', () => {
       expect(createHash('sha256').update(fixture.content).digest('hex')).toBe(
         fixture.sha256,
       );
-      const dispatch = parser.parseByUnitType(fixture.content);
-      expect(dispatch.success && dispatch.result.kind).toBe('protomech');
+      const parsed = parser.parse(fixture.content);
+      expect(parsed.success && parsed.data.document.mappedUnitType).toBe(
+        UnitType.PROTOMECH,
+      );
       const unit = load(fixture.content);
       expect(unit).toMatchObject(fixture.expected);
       const validation = handler.validate(unit);

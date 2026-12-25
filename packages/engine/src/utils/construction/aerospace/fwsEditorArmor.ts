@@ -33,7 +33,6 @@ import {
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import {
-  getTotalAerospaceArmor,
   type AerospaceState,
   type IAerospaceArmorAllocation,
 } from '@/unit-editor/aerospaceState';
@@ -55,7 +54,10 @@ import { supportPatchworkPointsPerTon } from '../vehicle/supportPatchworkArmor';
 import { computeSupportArmorWeight } from '../vehicle/supportWeight';
 import { isValidTechRating } from './editorMassMappings';
 import { isClanAerospaceChassis } from './engineRating';
-import { getFixedWingSupportMaxArmorPoints } from './fixedWingSupportValidation';
+import {
+  getFixedWingSupportMaxArmorPoints,
+  sumValidatedArmorPoints,
+} from './fixedWingSupportValidation';
 import {
   isFwsStateUsingBarArmor,
   resolveFwsNonBarArmor,
@@ -117,13 +119,10 @@ function readAllocatedFwsArmorPoints(
   allocation: IAerospaceArmorAllocation | undefined,
 ): number | undefined {
   if (!allocation) return undefined;
-  for (const loc of FWS_ARMOR_LOCATIONS) {
-    const points = allocation[loc];
-    if (points !== undefined && (!Number.isSafeInteger(points) || points < 0)) {
-      return undefined;
-    }
-  }
-  return getTotalAerospaceArmor(allocation);
+  const summed = sumValidatedArmorPoints(
+    FWS_ARMOR_LOCATIONS.map((loc) => allocation[loc]),
+  );
+  return summed.ok ? summed.total : undefined;
 }
 
 function resolveChassisTechBase(state: FwsArmorEditorState): TechBase {

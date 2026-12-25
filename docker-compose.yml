@@ -4,6 +4,10 @@
 #   Production:   docker-compose up app
 #   Build:        docker-compose build
 #
+# A container without REPLAY_LIBRARY_ROOT keeps its saved replays outside the
+# data volume. Before replacing it, copy them there with
+#   docker exec -i mekstation node --input-type=module - < scripts/docker/keep-replays.mjs
+#
 # Environment variables can be set in .env file
 #
 # Ports are published on 127.0.0.1 only. Remote or LAN access is NOT
@@ -32,8 +36,9 @@ services:
     environment:
       - NODE_ENV=production
       - DATABASE_PATH=/app/data/mekstation.db
+      - REPLAY_LIBRARY_ROOT=/app/data
     volumes:
-      # Persist SQLite database and user data
+      # Persist SQLite databases, saved replays and user data
       - mekstation-data:/app/data
       # Optional: Mount custom unit files
       # - ./custom-units:/app/public/data/units/custom:ro

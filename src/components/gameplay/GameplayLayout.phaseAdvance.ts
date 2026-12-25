@@ -60,7 +60,6 @@ export function buildPhaseAdvanceControl({
     hotkey: command.hotkey,
     disabled,
     disabledReason,
-    blockerReasons,
     onAdvance: () => {
       if (disabled) return;
       const result = command.commit(actionContext);

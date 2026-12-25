@@ -27,10 +27,7 @@ import {
   computeVehicleMountedWeightFigures,
   getSupportFireControlFactsFromMounts,
 } from '@/utils/construction/vehicle/mountedWeight';
-import {
-  VEHICLE_VALIDATION_RULE_IDS,
-  validateVehicleConstruction,
-} from '@/utils/construction/vehicle/vehicleValidation';
+import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicleValidation';
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
@@ -203,9 +200,7 @@ describe('Handoff 2: vehicle store setBaseChassisFireConWeight and setIsOmni cle
 });
 
 describe('Handoff 4: VAL-VEHICLE-FIRE-CONTROL shared with mountedWeight owner (TestSupportVehicle.java:1144-1161)', () => {
-  it('registers VAL-VEHICLE-FIRE-CONTROL and validates pinned Boreas A/Prime and live edits', () => {
-    expect(VEHICLE_VALIDATION_RULE_IDS).toContain('VAL-VEHICLE-FIRE-CONTROL');
-
+  it('validates VAL-VEHICLE-FIRE-CONTROL on pinned Boreas A/Prime and live edits', () => {
     for (const file of [
       'Boreas Cavalry Hovercraft A.json',
       'Boreas Cavalry Hovercraft (Prime).json',

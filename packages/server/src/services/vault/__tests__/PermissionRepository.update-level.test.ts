@@ -343,56 +343,6 @@ describe('PermissionRepository', () => {
     });
   });
 
-  describe('updateExpiry', () => {
-    beforeEach(() => {
-      repository = new PermissionRepository();
-    });
-
-    it('should update permission expiry', async () => {
-      const created = await repository.create({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        scopeCategory: null,
-        level: 'read',
-        expiresAt: null,
-      });
-
-      const newExpiry = new Date(Date.now() + 86400000).toISOString();
-      const success = await repository.updateExpiry(created.id, newExpiry);
-
-      expect(success).toBe(true);
-
-      const updated = await repository.getById(created.id);
-      expect(updated?.expiresAt).toBe(newExpiry);
-    });
-
-    it('should clear expiry with null', async () => {
-      const initialExpiry = new Date().toISOString();
-      const created = await repository.create({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        scopeCategory: null,
-        level: 'read',
-        expiresAt: initialExpiry,
-      });
-
-      const success = await repository.updateExpiry(created.id, null);
-
-      expect(success).toBe(true);
-
-      const updated = await repository.getById(created.id);
-      expect(updated?.expiresAt).toBeNull();
-    });
-
-    it('should return false for non-existent permission', async () => {
-      const success = await repository.updateExpiry('non-existent', null);
-
-      expect(success).toBe(false);
-    });
-  });
-
   describe('delete', () => {
     beforeEach(() => {
       repository = new PermissionRepository();

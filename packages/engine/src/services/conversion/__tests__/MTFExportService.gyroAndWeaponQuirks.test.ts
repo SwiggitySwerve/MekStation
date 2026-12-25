@@ -5,9 +5,6 @@
  * Mek.GYRO_STRING, Mek.java:185-186) and reads (MtfFile.java:252-259,645-649).
  */
 
-jest.unmock('@/services/conversion/MTFExportService');
-jest.unmock('@/services/conversion/MTFParserService');
-
 import { MTFExportService } from '@/services/conversion/MTFExportService';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
 

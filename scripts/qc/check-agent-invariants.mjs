@@ -31,6 +31,7 @@ import {
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
 import { openSignalStore } from './signal-store.mjs';
+import { stripComments } from './source-scanner.ts';
 import { TEST_RESET_HOOKS } from './test-reset-hooks.mjs';
 import { checkWallClockBudgets } from './wall-clock-budget-gates.mjs';
 
@@ -251,7 +252,10 @@ function checkSrcFile(root, relFile, signalStore, add) {
     );
   }
 
-  for (const { line, what } of ownIconLines(relFile, content)) {
+  // Comments are blanked by the parser, so comment marks inside a string or
+  // JSX text blank nothing.
+  const code = stripComments(content, relFile);
+  for (const { line, what } of ownIconLines(relFile, code)) {
     add(
       'one-icon-component',
       relFile,

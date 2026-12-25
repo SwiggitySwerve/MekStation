@@ -32,15 +32,12 @@ import {
 import {
   buildSubtypeBoundaryProbeDesigns,
   probeBoundaryCell,
-  type BoundaryProbeVariant,
   type IBoundaryBehaviorProbeOptions,
-  type IBoundaryEvaluationRequest,
   type IBoundaryProbeConfig,
   type ISubtypeBoundaryProbeDesign,
   type ISubtypeBoundarySpecBuilder,
 } from './unit-construction-behavior-boundary';
 import {
-  probeCellsById,
   removeBlkTag,
   replaceBlkTag,
   replaceBlkTransporterPrefix,
@@ -124,13 +121,7 @@ const NON_CONSUMER_REASONS: Readonly<Record<ArmorNonConsumerCellId, string>> = {
 
 export type ArmorProbeStatus = BehaviorProbeStatus | 'non-armor-rejection';
 
-export type ArmorProbeVariant = BoundaryProbeVariant;
-
-export type IArmorEvaluationRequest = IBoundaryEvaluationRequest;
-
 export type IArmorBehaviorProbeOptions = IBoundaryBehaviorProbeOptions;
-
-export type ISubtypeArmorProbeDesign = ISubtypeBoundaryProbeDesign;
 
 export interface ISubtypeArmorObservation {
   readonly subtype: string;
@@ -446,7 +437,7 @@ const SUBTYPE_ARMOR_BUILDERS: Readonly<
  */
 export function buildSubtypeArmorProbeDesigns(
   cellId: ArmorConsumerCellId,
-): readonly ISubtypeArmorProbeDesign[] {
+): readonly ISubtypeBoundaryProbeDesign[] {
   return buildSubtypeBoundaryProbeDesigns(
     cellId,
     CELL_DESIGN_SPECS,
@@ -530,14 +521,5 @@ export function armorBehaviorLocalSetting(
     ctx.family,
     ctx.verifierClass,
     probeCellShowCorrectArmor(ctx.family, ctx.verifierClass, options),
-  );
-}
-
-/** Probe every pinned `showCorrectArmor` consumer cell deterministically. */
-export function probeAllArmorBehaviorCells(
-  options: IArmorBehaviorProbeOptions = {},
-): Record<ArmorConsumerCellId, IArmorBehaviorCellResult> {
-  return probeCellsById(ARMOR_CONSUMER_CELL_IDS, (family, verifierClass) =>
-    probeCellShowCorrectArmor(family, verifierClass, options),
   );
 }

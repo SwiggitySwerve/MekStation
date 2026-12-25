@@ -7,39 +7,17 @@
 export { ReplayControls, type ReplayControlsProps } from './ReplayControls';
 
 // Timeline scrubber with event markers
-export { ReplayTimeline, type ReplayTimelineProps } from './ReplayTimeline';
+export { ReplayTimeline } from './ReplayTimeline';
 
 // Speed selector dropdown
-export {
-  ReplaySpeedSelector,
-  type ReplaySpeedSelectorProps,
-} from './ReplaySpeedSelector';
+export { ReplaySpeedSelector } from './ReplaySpeedSelector';
 
 // Keyboard shortcuts handler
 export {
   useReplayKeyboardShortcuts,
   KeyboardShortcutsHelp,
-  KEYBOARD_SHORTCUTS,
-  type ReplayKeyboardHandlerProps,
-  type KeyboardShortcut,
 } from './ReplayKeyboardHandler';
 
 // Per `add-replay-viewer-from-ndjson` (quick-session delta): drag-and-drop
 // loader for swarm-produced `<gameId>.jsonl` event-log files.
-export {
-  JsonlFileLoader,
-  parseNdjsonEvents,
-  type JsonlFileLoaderProps,
-  type JsonlLineError,
-} from './JsonlFileLoader';
-
-// Per `add-replay-timeline-markers` (combat-analytics delta): timeline
-// overlays for key-moment events + phase / turn boundaries.
-export {
-  KeyMomentMarkers,
-  type KeyMomentMarkersProps,
-} from './KeyMomentMarkers';
-export {
-  PhaseChangeMarkers,
-  type PhaseChangeMarkersProps,
-} from './PhaseChangeMarkers';
+export { JsonlFileLoader } from './JsonlFileLoader';

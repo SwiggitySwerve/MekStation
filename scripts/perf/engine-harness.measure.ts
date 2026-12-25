@@ -101,10 +101,10 @@ export interface ICallTarget {
  * Run `fn` once with precise coverage on and return how many times each
  * target function was invoked during it.
  */
-export async function countCalls<T>(
+export async function countCalls(
   targets: readonly ICallTarget[],
-  fn: () => T | Promise<T>,
-): Promise<{ result: T; counts: Record<string, number> }> {
+  fn: () => unknown,
+): Promise<{ counts: Record<string, number> }> {
   const session = await inspectorSession();
   await session.post('Profiler.startPreciseCoverage', {
     callCount: true,
@@ -112,7 +112,7 @@ export async function countCalls<T>(
   });
   // Taking coverage resets the counters, so everything before `fn` is dropped.
   await session.post('Profiler.takePreciseCoverage');
-  const result = await fn();
+  await fn();
   const coverage = await session.post('Profiler.takePreciseCoverage');
   await session.post('Profiler.stopPreciseCoverage');
   const counts: Record<string, number> = {};
@@ -134,7 +134,7 @@ export async function countCalls<T>(
       counts[target.label] += body?.count ?? 0;
     }
   }
-  return { result, counts };
+  return { counts };
 }
 
 export async function startCpuProfile(): Promise<void> {

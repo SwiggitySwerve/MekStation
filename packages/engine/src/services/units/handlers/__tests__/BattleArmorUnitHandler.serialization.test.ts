@@ -6,15 +6,8 @@
  * @see BattleArmorUnitHandler.ts
  */
 
-import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  BattleArmorWeightClass,
-  BattleArmorChassisType,
-  ManipulatorType,
-} from '@/types/unit/PersonnelInterfaces';
+import { BattleArmorChassisType } from '@/types/unit/PersonnelInterfaces';
 
 import {
   BattleArmorUnitHandler,
@@ -23,22 +16,7 @@ import {
 // ============================================================================
 import {
   createMockBlkDocument,
-  createPALDocument,
-  createLightBADocument,
-  createMediumBADocument,
-  createHeavyBADocument,
-  createAssaultBADocument,
   createQuadBADocument,
-  createVTOLBADocument,
-  createUMUBADocument,
-  createMechanizedBADocument,
-  createBAWithManipulatorsDocument,
-  createBAWithSpecialEquipmentDocument,
-  createBAWithTurretDocument,
-  createBAWithAPMountDocument,
-  createBAWithMultipleLocationsDocument,
-  createMinimalBADocument,
-  createUnusualSquadSizeDocument,
 } from './BattleArmorUnitHandler.test-helpers';
 
 describe('BattleArmorUnitHandler', () => {
@@ -116,29 +94,6 @@ describe('BattleArmorUnitHandler', () => {
 
       const serializeResult = handler.serialize(parseResult.data!.unit);
       expect(serializeResult.data?.serialized?.rulesLevel).toBeDefined();
-    });
-  });
-
-  // ==========================================================================
-  // Deserialize
-  // ==========================================================================
-
-  describe('deserialize', () => {
-    it('should return failure (not implemented)', () => {
-      // Parse a valid BA to get a serializable unit, then serialize it
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const serializeResult = handler.serialize(parseResult.data!.unit);
-      expect(serializeResult.success).toBe(true);
-
-      // Now try to deserialize - should fail as not implemented
-      const result = handler.deserialize(serializeResult.data!.serialized);
-      expect(result.success).toBe(false);
-      expect(
-        result.error!.errors.some((e) => e.includes('not yet implemented')),
-      ).toBe(true);
     });
   });
 

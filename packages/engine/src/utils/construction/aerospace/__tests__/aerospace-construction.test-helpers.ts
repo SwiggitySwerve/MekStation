@@ -28,7 +28,6 @@ import {
 import {
   bayTons,
   totalBombBayTons,
-  totalBombCapacity,
   maxBombBayTons,
   validateBombBays,
   BAY_STRUCTURE_TONS,
@@ -47,7 +46,6 @@ import {
 import {
   defaultSI,
   maxSI,
-  siWeightCost,
 } from '@/utils/construction/aerospace/siCalculations';
 import {
   calculateMaxThrust,
@@ -65,7 +63,6 @@ import {
   validateFuel,
   validateArcArmor,
   validateCrew,
-  AERO_VALIDATION_RULE_IDS,
 } from '@/utils/construction/aerospace/validationRules';
 import {
   isWingHeavyWeapon,
@@ -258,16 +255,6 @@ describe('siCalculations', () => {
 
   it('maxSI: small craft → 30', () => {
     expect(maxSI(AerospaceSubType.SMALL_CRAFT)).toBe(30);
-  });
-
-  it('siWeightCost: SI at default → 0 extra tons', () => {
-    // Shilone: 65t, default SI = 7, cost for SI=7 → 0
-    expect(siWeightCost(7, 65)).toBe(0);
-  });
-
-  it('siWeightCost: 1 extra SI on 65t unit → (1 extra) × (65/10) × 0.5 = 3.25t', () => {
-    // SI=8 on 65t: extra=1, cost = 1 × 6.5 × 0.5 = 3.25
-    expect(siWeightCost(8, 65)).toBeCloseTo(3.25);
   });
 });
 
@@ -1050,7 +1037,7 @@ describe('bombBays (Task 7.4)', () => {
     });
   });
 
-  describe('totalBombBayTons / totalBombCapacity', () => {
+  describe('totalBombBayTons', () => {
     it('sum across multiple bays', () => {
       const bays = [
         { id: 'b1', capacityBombs: 4 },
@@ -1059,13 +1046,10 @@ describe('bombBays (Task 7.4)', () => {
       ];
       // Tons: (4+1) + (8+1) + (0+1) = 15
       expect(totalBombBayTons(bays)).toBe(15);
-      // Capacity: 4 + 8 + 0 = 12
-      expect(totalBombCapacity(bays)).toBe(12);
     });
 
     it('empty list → 0', () => {
       expect(totalBombBayTons([])).toBe(0);
-      expect(totalBombCapacity([])).toBe(0);
     });
   });
 
@@ -1201,13 +1185,3 @@ describe('bombBays (Task 7.4)', () => {
 // ============================================================================
 // Validation registry — both new rules registered
 // ============================================================================
-
-describe('AERO_VALIDATION_RULE_IDS includes new rules', () => {
-  it('includes VAL-AERO-WING-HEAVY', () => {
-    expect(AERO_VALIDATION_RULE_IDS).toContain('VAL-AERO-WING-HEAVY');
-  });
-
-  it('includes VAL-AERO-BOMB-BAY', () => {
-    expect(AERO_VALIDATION_RULE_IDS).toContain('VAL-AERO-BOMB-BAY');
-  });
-});

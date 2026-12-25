@@ -83,11 +83,8 @@ function resolveOptionalBV(bv: unknown, unitKey: string): number | undefined {
   return bv === 0 ? 0 : bv;
 }
 
-function normalizeIndexEntry(
-  unit: IUnitIndexEntry,
-  options: { readonly rejectUnitTypeConflict?: boolean } = {},
-): IUnitIndexEntry {
-  const reference = resolveEntryReference(unit, options);
+function normalizeIndexEntry(unit: IUnitIndexEntry): IUnitIndexEntry {
+  const reference = resolveEntryReference(unit);
   const key = unitFamilyKey(reference.id, reference.family);
   const bv = resolveOptionalBV(unit.bv, key);
   const needsUpdate =
@@ -118,8 +115,6 @@ export interface IUnitSearchService {
   initialize(): Promise<void>;
   getAllUnits(family?: UnitFamily | 'all'): readonly IUnitIndexEntry[];
   getUnitById(id: string, family?: UnitFamily): IUnitIndexEntry | undefined;
-  addToIndex(unit: IUnitIndexEntry): void;
-  removeFromIndex(id: string, family?: UnitFamily): void;
   rebuildIndex(): Promise<void>;
 }
 
@@ -243,36 +238,6 @@ export class UnitSearchService implements IUnitSearchService {
     }
 
     return this.allUnits.get(unitFamilyKey(reference.id, reference.family));
-  };
-
-  /**
-   * Add a unit, replacing the one with the same family and id
-   */
-  addToIndex = (unit: IUnitIndexEntry): void => {
-    const normalized = normalizeIndexEntry(unit, {
-      rejectUnitTypeConflict: true,
-    });
-    if (!this.initialized) {
-      return;
-    }
-
-    this.allUnits.set(
-      unitFamilyKey(normalized.id, normalized.family),
-      normalized,
-    );
-  };
-
-  /**
-   * Remove a unit
-   */
-  removeFromIndex = (id: string, family?: UnitFamily): void => {
-    assertValidLookupFamily(family);
-    const reference = parseUnitReference(id, family);
-    if (!this.initialized) {
-      return;
-    }
-
-    this.allUnits.delete(unitFamilyKey(reference.id, reference.family));
   };
 
   /**

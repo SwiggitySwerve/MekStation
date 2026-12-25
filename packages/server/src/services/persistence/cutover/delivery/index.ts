@@ -4,9 +4,6 @@
  *
  * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
-export {
-  inventoryAndVerifyDelivery,
-  verifyCopiedDelivery,
-} from './verifyCopiedDelivery';
+export { inventoryAndVerifyDelivery } from './verifyCopiedDelivery';
 export { DeliveryIssueCode, DeliveryIssueSeverity } from './deliveryTypes';
 export type { ICopiedDeliveryVerification } from './deliveryTypes';

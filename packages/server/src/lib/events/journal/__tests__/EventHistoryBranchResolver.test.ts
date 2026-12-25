@@ -9,6 +9,7 @@ import type {
   IEventHistoryBranch,
 } from '@/lib/events/journal/EventHistoryBranchContract';
 
+import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBranchSegmentReader';
 import {
   EVENT_HISTORY_GENESIS_DIGEST,
   EventHistoryBranchError,
@@ -24,7 +25,6 @@ import type {
 } from '../EventHistoryBranchResolver';
 
 import {
-  journalBranchSegmentReader,
   materializeBranchPath,
   resolveBranchPath,
 } from '../EventHistoryBranchResolver';
@@ -284,7 +284,7 @@ describe('EventHistoryBranchResolver', () => {
     expect(store.backfillGenesisBranches()).toBe(0);
 
     const journalStream = { streamType: 'match', streamId: 'journal-stream' };
-    const reader = journalBranchSegmentReader(journal);
+    const reader = campaignBranchSegmentReader(journal);
     const head = resolveBranchPath(store, journalStream, 'root', 3);
     expect(
       (await materializeBranchPath(reader, head)).map((e) => e.eventId),
@@ -294,20 +294,18 @@ describe('EventHistoryBranchResolver', () => {
     expect(
       (await materializeBranchPath(reader, prior)).map((e) => e.eventId),
     ).toEqual(['journal-event-1', 'journal-event-2']);
-    // The journal holds one branch; asking it for another is refused, not
-    // answered with root events under a candidate's name.
+    // A branch without events answers with none, never with root events
+    // under a candidate's name.
     expect(
-      await codeOf(() =>
-        reader.read(journalStream, {
-          kind: 'suffix',
-          branchId: 'candidate-1',
-          fromRevision: 0,
-          throughRevision: 3,
-          baseEventId: null,
-          baseDigest: EVENT_HISTORY_GENESIS_DIGEST,
-        }),
-      ),
-    ).toBe('unknown-branch');
+      await reader.read(journalStream, {
+        kind: 'suffix',
+        branchId: 'candidate-1',
+        fromRevision: 0,
+        throughRevision: 3,
+        baseEventId: null,
+        baseDigest: EVENT_HISTORY_GENESIS_DIGEST,
+      }),
+    ).toEqual([]);
   });
 
   it('quarantines a gap, a wrong base, or a broken digest chain', async () => {

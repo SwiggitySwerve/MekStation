@@ -171,16 +171,6 @@ describe('vault sharing with real in-memory SQLite', () => {
         (await permissions.check('friend', 'item', 'unit')).hasAccess,
       ).toBe(false);
     });
-
-    it('canonicalizes permission expiry updates', async () => {
-      seedPermission(null);
-      expect((await permissions.updateExpiry('legacy', input)).success).toBe(
-        true,
-      );
-      expect((await permissions.getAllGrants())[0].expiresAt).toBe(
-        new Date(input).toISOString(),
-      );
-    });
   });
 
   describe.each(LEGACY_EXPIRED)(
@@ -282,28 +272,19 @@ describe('vault sharing with real in-memory SQLite', () => {
       ).success,
     ).toBe(false);
     const link = await createLink();
-    seedPermission(null);
     expect((await shares().updateExpiry(link.id, 'unparseable')).success).toBe(
       false,
     );
-    expect(
-      (await permissions.updateExpiry('legacy', 'unparseable')).success,
-    ).toBe(false);
     expect((await shares().getById(link.id))?.expiresAt).toBeNull();
-    expect((await permissions.getAllGrants())[0].expiresAt).toBeNull();
+    expect(await permissions.getAllGrants()).toEqual([]);
   });
 
-  it('clears expiry through share PATCH and permission updates', async () => {
+  it('clears expiry through share PATCH', async () => {
     const link = await createLink(INPUTS[0]);
-    seedPermission(INPUTS[0]);
     expect(
       (await patchLink(link.id, { expiresAt: null }))._getStatusCode(),
     ).toBe(200);
-    expect((await permissions.updateExpiry('legacy', null)).success).toBe(true);
     expect((await shares().redeem(link.token)).success).toBe(true);
-    expect((await permissions.check('friend', 'item', 'unit')).hasAccess).toBe(
-      true,
-    );
   });
 
   it('rejects a max-uses limit below use_count atomically', async () => {

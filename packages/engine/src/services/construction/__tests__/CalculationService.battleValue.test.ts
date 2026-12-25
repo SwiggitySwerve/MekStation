@@ -196,31 +196,12 @@ describe('CalculationService', () => {
       },
       heatSinkType: HeatSinkType.SINGLE,
       heatSinkCount: 19,
-      equipment: [
-        {
-          equipmentId: 'clan-large-pulse-laser',
-          location: 'LEFT_ARM',
-          slotIndex: 0,
-        },
-        { equipmentId: 'medium-laser', location: 'LEFT_ARM', slotIndex: 2 },
-        {
-          equipmentId: 'clan-large-pulse-laser',
-          location: 'RIGHT_ARM',
-          slotIndex: 0,
-        },
-        { equipmentId: 'medium-laser', location: 'RIGHT_ARM', slotIndex: 2 },
-        { equipmentId: 'clan-uac-5', location: 'RIGHT_TORSO', slotIndex: 0 },
-        { equipmentId: 'uac-5-ammo', location: 'LEFT_TORSO', slotIndex: 0 },
-      ],
+      equipment: [], // No weapons/ammo
       isDirty: false,
     });
 
     it('should calculate BV for mech without equipment (defensive only)', () => {
-      const mechNoEquipment: IEditableMech = {
-        ...createMarauderC(),
-        equipment: [], // No weapons/ammo
-      };
-      const bv = service.calculateBattleValue(mechNoEquipment);
+      const bv = service.calculateBattleValue(createMarauderC());
 
       // Defensive BV only (no weapons):
       // Armor: 184 × 2.5 = 460
