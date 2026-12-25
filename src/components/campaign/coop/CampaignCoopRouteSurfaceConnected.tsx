@@ -59,6 +59,7 @@ import { useCoopAccessEnded } from './CoopAccessEndedNotice';
 import { pendingProposalFromWire } from './pendingProposalFromWire';
 import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
 import { useCampaignQuietWatch } from './useCampaignQuietWatch';
+import { promptsBattlesRead } from './useCoopBattles';
 import { coopMemberName, useCoopParticipants } from './useCoopParticipants';
 import { promptsRulesRead } from './useSharedBattleRules';
 
@@ -66,6 +67,8 @@ export interface CampaignCoopRouteSurfaceConnectedProps {
   readonly campaign: ICampaign | null;
   readonly routeId: CampaignCoopRouteId;
   readonly dashboardMount?: boolean;
+  /** Called at each frame that can change the session's list of battles. */
+  readonly onBattleNews?: () => void;
 }
 
 /**
@@ -83,6 +86,7 @@ export function CampaignCoopRouteSurfaceConnected({
   campaign,
   routeId,
   dashboardMount,
+  onBattleNews,
 }: CampaignCoopRouteSurfaceConnectedProps): React.ReactElement | null {
   const store = useCampaignStore();
   const campaignId = campaign?.id;
@@ -116,11 +120,12 @@ export function CampaignCoopRouteSurfaceConnected({
   // True once the campaign transport has given up for good.
   const [closed, setClosed] = useState(false);
   const [savedFrames, setSavedFrames] = useState(0);
-  const countSavedFrame = useCallback(
+  const passOnNews = useCallback(
     (message: IServerMessage): void => {
       if (promptsRulesRead(message, matchId)) setSavedFrames((n) => n + 1);
+      if (promptsBattlesRead(message)) onBattleNews?.();
     },
-    [matchId],
+    [matchId, onBattleNews],
   );
   const latestCampaignRef = useRef<ICampaign | null>(campaign);
   latestCampaignRef.current = campaign;
@@ -233,7 +238,7 @@ export function CampaignCoopRouteSurfaceConnected({
       // Holding the last refusal lets the GM surface gate the control the
       // server would refuse instead of letting the host press it.
       applyRefusal(message);
-      countSavedFrame(message);
+      passOnNews(message);
       // Task 3.6: keep the GM's received stream so the scope audit panel
       // can show how each event was classified at emission. Host-only -
       // this accumulation never runs on a guest surface.
@@ -304,7 +309,7 @@ export function CampaignCoopRouteSurfaceConnected({
     applyRefusal,
     campaignId,
     coopMode,
-    countSavedFrame,
+    passOnNews,
     matchId,
     rejoins,
     roomCode,
@@ -345,7 +350,7 @@ export function CampaignCoopRouteSurfaceConnected({
       // guest's replica reads "up to date" because it IS, and "up to date"
       // is precisely what reads as permission.
       applyRefusal(message);
-      countSavedFrame(message);
+      passOnNews(message);
       // What changed is in the saved campaign only.
       if (message.kind === 'CampaignForcesChanged') {
         void readGuestCampaignAgain(campaignId);
@@ -383,7 +388,7 @@ export function CampaignCoopRouteSurfaceConnected({
     applyRefusal,
     campaignId,
     coopMode,
-    countSavedFrame,
+    passOnNews,
     matchId,
     rejoins,
     roomCode,
