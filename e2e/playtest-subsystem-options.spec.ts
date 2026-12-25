@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { seedSavedCampaign } from './helpers/campaignFlow';
+import { sentText } from './helpers/sentBody';
 
 /** Does `change`, then waits for a campaign save whose body passes `holds`. */
 async function saved(
@@ -21,7 +22,7 @@ async function saved(
       one.request().method() === 'PUT' &&
       one.url().includes(`/api/campaigns/${id}`) &&
       one.ok() &&
-      holds(one.request().postData() ?? ''),
+      holds(sentText(one.request()) ?? ''),
     { timeout: 30_000 },
   );
   await change();

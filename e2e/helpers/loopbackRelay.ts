@@ -8,10 +8,13 @@ import { createServer as createHttpServer } from 'node:http';
 import { connect, createServer, type Socket } from 'node:net';
 import { duplexPair } from 'node:stream';
 
+import { bodyText } from './sentBody';
+
 /** A request other than GET or HEAD that left the browser with its whole body. */
 export interface RelayedWrite {
   url: string;
   method: string;
+  /** The body as text, unpacked if it was sent packed. */
   postData: string;
   /** performance.now() of this process when the body was complete. */
   atMs: number;
@@ -37,7 +40,10 @@ export async function startLoopbackRelay(target: string) {
           writes.push({
             url: `${origin}${request.url}`,
             method,
-            postData: Buffer.concat(chunks).toString('utf8'),
+            postData: bodyText(
+              Buffer.concat(chunks),
+              request.headers['content-encoding'],
+            ),
             atMs: performance.now(),
           });
         response.end();

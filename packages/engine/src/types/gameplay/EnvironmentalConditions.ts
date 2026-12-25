@@ -26,6 +26,12 @@ export type AtmosphereCondition =
   | 'trace'
   | 'vacuum';
 
+/**
+ * Air that harms whoever breathes it (MegaMek 48fcb2f64 AtmosphericTaint.java):
+ * caustic or poisonous, not the flammable kind.
+ */
+export type AirTaint = 'tainted' | 'toxic';
+
 export type TemperatureCondition = 'extreme_cold' | 'normal' | 'extreme_heat';
 
 export interface IEnvironmentalConditions {
@@ -36,5 +42,7 @@ export interface IEnvironmentalConditions {
   readonly wind: WindCondition;
   readonly gravity: number;
   readonly atmosphere: AtmosphereCondition;
+  /** Absent in breathable air. */
+  readonly taint?: AirTaint;
   readonly temperature: TemperatureCondition;
 }

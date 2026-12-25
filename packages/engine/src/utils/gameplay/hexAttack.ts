@@ -14,6 +14,7 @@ import type {
   IWeaponAttackData,
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import {
   GameEventType,
@@ -39,6 +40,12 @@ import {
   directFireBlockedReason,
 } from './artillery/artilleryToHit';
 import { artilleryWeapon, shotDamage } from './artillery/artilleryWeapons';
+import {
+  flakAt,
+  flakBlockedReason,
+  flakTargets,
+  flakToHit,
+} from './artillery/flak';
 import { binsForShot, HOMING_TO_HIT } from './artillery/homing';
 import {
   adjustedFire,
@@ -50,9 +57,11 @@ import {
 } from './artillery/indirectFire';
 import { shellSpotterIds } from './artilleryFlight';
 import {
+  canWeaponFireIndirectly,
   declaredWeaponIdsForTurn,
   getLiveWeaponLegality,
 } from './attackLegality';
+import { attackingUnitIdsForState } from './attackResolutionLifecycle';
 import {
   fireTargetsThisTurn,
   secondaryTargetForPosition,
@@ -69,6 +78,7 @@ import { roundsPerShot } from './clusterWeapons';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { resolveSessionCombatLineOfSightContext } from './combatProjection.los';
 import { primaryTargetLimit, skillsInBattle } from './crewSeats';
+import { isPlasmaCannon } from './damage/plasmaCannon';
 import { demolitionBlockedReason } from './demolitionState';
 import {
   boardNarcPodModifiers,
@@ -81,7 +91,10 @@ import {
   isActivationComplete,
 } from './gameSessionActivation';
 import { appendEvent, lockAttack } from './gameSessionCore';
-import { interveningTerrainModifiers } from './gameSessionCore.attackToHit';
+import {
+  indirectFireModifiers,
+  interveningTerrainModifiers,
+} from './gameSessionCore.attackToHit';
 import { turnToFire } from './gameSessionTorsoTwist';
 import {
   ALWAYS_LIGHTS,
@@ -100,6 +113,7 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
   isRepresentedVehicleAttacker,
 } from './hullDownRestrictions';
+import { resolveRepresentedIndirectFire } from './indirectFireResolution';
 import { calculateOccupiedLOS } from './lineOfSight.occupied';
 import { mmlAmmunition } from './mmlRounds';
 import { getWeaponRangeBracket, weaponRangeProfile } from './range';
@@ -135,6 +149,8 @@ export interface IHexAttackOrder {
   readonly homing?: true;
   /** The enemy such a round follows if TAG marks several. */
   readonly homingTargetId?: string;
+  /** Artillery bursts at this enemy, which flies over the hex. */
+  readonly flakTargetId?: string;
   /** The unit's other weapons still get a target of their own. */
   readonly keepsFiring?: true;
   /** Turn the torso, or a tank's main turret, to this facing before firing. */
@@ -169,6 +185,7 @@ interface IHexAttackContext {
   readonly hex: IHexCoordinate;
   readonly targetKind: HexTargetKind;
   readonly homing?: true;
+  readonly flakTargetId?: string;
   /** The attacker's weapons. */
   readonly unitWeapons: readonly IWeapon[];
   /** The weapons ticked so far, in order (`proneFire`). */
@@ -186,13 +203,14 @@ export function hexShotAmmoFamily(
   weaponId: string,
   weaponName: string,
   ammoState: Parameters<typeof mmlAmmunition>[3],
+  mode?: WeaponFireMode,
 ): string {
   // By its bare name the Long Tom would draw the Long Tom Cannon's rounds.
   const artillery = artilleryWeapon(weaponId, weaponName);
   if (artillery?.kind === 'piece' && /^long tom$/i.test(weaponName))
     return 'Long Tom Artillery';
   return (
-    mmlAmmunition(weaponId, weaponName, undefined, ammoState) ??
+    mmlAmmunition(weaponId, weaponName, mode, ammoState) ??
     lbxAmmunition(weaponId, weaponName, undefined) ??
     weaponName
   );
@@ -207,7 +225,10 @@ export function drawHexShotAmmo(
   >,
   weaponId: string,
   weaponName: string,
-  homing?: boolean,
+  {
+    homing,
+    mode,
+  }: { readonly homing?: boolean; readonly mode?: WeaponFireMode } = {},
 ): ReturnType<typeof consumeShotAmmo> | undefined {
   const ammoState = unit.ammoState ?? {};
   return firesWithoutAmmo(ammoState, weaponName, weaponId) ||
@@ -216,7 +237,7 @@ export function drawHexShotAmmo(
     : consumeShotAmmo(
         binsForShot(ammoState, homing),
         attackerId,
-        hexShotAmmoFamily(weaponId, weaponName, ammoState),
+        hexShotAmmoFamily(weaponId, weaponName, ammoState, mode),
         roundsPerShot(weaponId, weaponName),
         weaponId,
       );
@@ -233,9 +254,13 @@ export function drawsInfernos(
 
 const NO_SUCH_TARGET: Record<TerrainTargetKind, string> = {
   woods: 'No woods in that hex',
+  ice: 'No ice in that hex',
   building: 'No building in that hex',
   ignite: 'That hex cannot be set on fire',
 };
+
+const NO_SIGHT = 'No line of sight to that hex';
+const NOT_IN_THE_AIR = 'No such enemy flies over that hex';
 
 /** Why the unit gives no order to fire now, whatever its target. */
 export function cannotFireReason(
@@ -264,6 +289,27 @@ export function cannotFireReason(
   return undefined;
 }
 
+/** The enemy the order names in the air over the hex, if it is there. */
+function flakTarget({
+  session,
+  attackerId,
+  grid,
+  hex,
+  targetKind,
+  homing,
+  flakTargetId,
+}: IHexAttackContext): IUnitGameState | undefined {
+  if (flakTargetId === undefined || homing || targetKind !== 'artillery')
+    return undefined;
+  const { units } = session.currentState;
+  return flakTargets(
+    units,
+    units[attackerId]?.side,
+    hex,
+    grid.hexes.get(coordToKey(hex)),
+  ).find(({ id }) => id === flakTargetId);
+}
+
 function unitBlockedReason(context: IHexAttackContext): string | undefined {
   const { session, attackerId, grid, hex, targetKind } = context;
   const idle = cannotFireReason(session, attackerId);
@@ -280,10 +326,14 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
     return 'A swarming unit fires only at the unit it swarms';
   if (targetKind === 'artillery') {
     if (!grid.hexes.has(coordToKey(hex))) return 'That hex is off the map';
+    if (context.flakTargetId !== undefined && !flakTarget(context))
+      return NOT_IN_THE_AIR;
   } else {
     // ComputeToHitIsImpossible.java:439-445.
-    if ((kind === 'platoon' || kind === 'squad') && targetKind === 'woods')
-      return 'Infantry cannot clear woods';
+    if (kind === 'platoon' || kind === 'squad') {
+      if (targetKind === 'woods') return 'Infantry cannot clear woods';
+      if (targetKind === 'ice') return 'Infantry cannot clear ice';
+    }
     const { optionalRules, environmentalConditions } = session.config;
     const tile = grid.hexes.get(coordToKey(hex));
     if (
@@ -330,7 +380,7 @@ function weaponBlockedReason(
     unit,
     weapon.weaponId,
     weapon.weaponName,
-    context.homing,
+    { homing: context.homing, mode: weapon.mode },
   );
   if (targetKind === 'ignite') {
     const inferno = drawsInfernos(unit, drawn);
@@ -343,10 +393,18 @@ function weaponBlockedReason(
       ) === undefined
     )
       return 'Starts no fires';
-  } else if (!(weapon.damage > 0) || isTagDesignatorWeapon(identity))
+  } else if (
+    (!(weapon.damage > 0) &&
+      !isPlasmaCannon(weapon.weaponId, weapon.weaponName)) ||
+    isTagDesignatorWeapon(identity)
+  )
     return 'Does no damage to terrain';
   const bracket = getWeaponRangeBracket(distance, weaponRangeProfile(weapon));
-  if (artillery && firesIndirectly(artillery, distance)) {
+  const flyer = flakTarget(context);
+  if (artillery && flyer) {
+    const refused = flakBlockedReason(artillery, flyer, distance, hasSight);
+    if (refused) return refused;
+  } else if (artillery && firesIndirectly(artillery, distance)) {
     if (distance > indirectReach(artillery, unit.abilities ?? []))
       return 'Out of range';
   } else if (artillery) {
@@ -374,6 +432,7 @@ function weaponBlockedReason(
       grid,
       attackerPosition: unit.position,
       targetPosition: hex,
+      target: undefined,
       weapon,
     });
   if (water) return water.details;
@@ -400,10 +459,12 @@ function supportOption({
   hex,
   targetKind,
   homing,
+  flakTargetId,
 }: IHexAttackContext): readonly IHexWeaponOption[] {
   if (
     targetKind !== 'artillery' ||
     homing ||
+    flakTargetId !== undefined ||
     !supportReady(session, attackerId)
   )
     return [];
@@ -461,12 +522,14 @@ export function previewHexAttack(
   if (blocked || !unit) return refused(blocked ?? 'This unit cannot fire');
   const { gunnery } = skillsInBattle(session, attackerId);
   if (gunnery === undefined) return refused('This unit cannot fire');
+  const flyer = flakTarget(context);
+  const losContext = resolveSessionCombatLineOfSightContext(session, grid);
   const sight = calculateOccupiedLOS(
-    resolveSessionCombatLineOfSightContext(session, grid),
+    losContext,
     unit.position,
     hex,
     attackerId,
-    coordToKey(hex),
+    flyer?.id ?? coordToKey(hex),
     session.currentState.units,
   );
   const strikes =
@@ -484,8 +547,38 @@ export function previewHexAttack(
           unitWeapons,
         })
       : [];
-  if (!sight.hasLOS && targetKind !== 'artillery')
-    return refused('No line of sight to that hex');
+  // Without sight a launcher or cannon that can lobs its shot where a friend
+  // sees the hex; with it, that shot is not allowed.
+  const lobs = new Map(
+    sight.hasLOS
+      ? []
+      : unitWeapons.flatMap(({ id, name }) => {
+          if (
+            !canWeaponFireIndirectly(id, 'Indirect', name) ||
+            (artilleryWeapon(id, name) !== undefined) !==
+              (targetKind === 'artillery')
+          )
+            return [];
+          const lob = resolveRepresentedIndirectFire({
+            attackerId,
+            attackingUnitIds: attackingUnitIdsForState(
+              session.currentState,
+              session.events,
+            ),
+            weaponId: id,
+            weaponName: name,
+            targetHex: hex,
+            gameState: session.currentState,
+            grid: losContext.grid,
+            losContext,
+            optionalRules: session.config.optionalRules,
+            directLosBlocked: true,
+          });
+          return lob.result.permitted ? [[id, lob] as const] : [];
+        }),
+  );
+  if (!sight.hasLOS && !lobs.size && targetKind !== 'artillery')
+    return refused(NO_SIGHT);
 
   // Artillery needs no sight and is only hindered by what it sees through.
   const terrain = sight.hasLOS
@@ -495,13 +588,20 @@ export function previewHexAttack(
     unitWeapons.map((weapon) => weapon.id),
     unitWeapons,
     attackerId,
-    undefined,
+    Object.fromEntries([...lobs.keys()].map((id) => [id, 'Indirect'])),
     { attackerUnit: unit },
   );
   const reasons = new Map(
     attacks.map((weapon) => [
       weapon.weaponId,
-      weaponBlockedReason(context, weapon, distance, sight.hasLOS),
+      sight.hasLOS || targetKind === 'artillery' || lobs.has(weapon.weaponId)
+        ? weaponBlockedReason(
+            context,
+            weapon,
+            distance,
+            sight.hasLOS || lobs.has(weapon.weaponId),
+          )
+        : NO_SIGHT,
     ]),
   );
   const proneFire = {
@@ -531,14 +631,14 @@ export function previewHexAttack(
     session.config.environmentalConditions,
   );
   /** What the hit needs to light the hex, when it is shot at for that. */
-  const ignition = ({ weaponId, weaponName }: IWeaponAttack) => {
+  const ignition = ({ weaponId, weaponName, mode }: IWeaponAttack) => {
     if (targetKind !== 'ignite' || isBurning(features)) return undefined;
     const number = ignitionNumber(
       weaponId,
       weaponName,
       drawsInfernos(
         unit,
-        drawHexShotAmmo(attackerId, unit, weaponId, weaponName),
+        drawHexShotAmmo(attackerId, unit, weaponId, weaponName, { mode }),
       ),
       unit.smallUnitWeaponsById?.[weaponId],
     );
@@ -574,12 +674,16 @@ export function previewHexAttack(
         ),
       },
     );
+    const lob = lobs.get(weapon.weaponId);
     const pods = boardNarcPodModifiers(
       session.currentState.units,
       attackerId,
       coordToKey(hex),
       { id: weapon.weaponId, name: weapon.weaponName },
-      { isIndirect: false, optionalRules: session.config.optionalRules },
+      {
+        isIndirect: lob !== undefined,
+        optionalRules: session.config.optionalRules,
+      },
     );
     const aim = {
       rules: session.currentState.rangedRules,
@@ -593,10 +697,19 @@ export function previewHexAttack(
       rangeBracket: getWeaponRangeBracket(distance, weaponRangeProfile(weapon)),
       minRange: weapon.minRange,
       weaponId: weapon.weaponId,
-      interveningTerrain: terrain,
+      // What lies between counts from the spotter.
+      interveningTerrain: lob
+        ? [
+            ...interveningTerrainModifiers(
+              lob.spotterLosResult?.interveningTerrainEffects ?? [],
+            ),
+            ...indirectFireModifiers(lob.resolution),
+          ]
+        : terrain,
     };
     const artillery = artilleryWeapon(weapon.weaponId, weapon.weaponName);
-    const indirect = artillery && firesIndirectly(artillery, distance);
+    const indirect =
+      artillery && !flyer && firesIndirectly(artillery, distance);
     let toHit;
     if (targetKind !== 'artillery')
       toHit = hexTargetToHit({
@@ -606,6 +719,14 @@ export function previewHexAttack(
         ...(flight && { flight }),
       });
     else if (homing) toHit = HOMING_TO_HIT;
+    else if (flyer)
+      toHit = flakToHit({
+        attacker: base,
+        weaponId: weapon.weaponId,
+        range: distance,
+        flak: flakAt(flyer),
+        optionalRules: session.config.optionalRules,
+      });
     else if (indirect)
       toHit = artilleryIndirectToHit({
         attacker: base,
@@ -626,6 +747,7 @@ export function previewHexAttack(
         damage: artillery ? shotDamage(artillery, unit) : weapon.damage,
         heat: weapon.heat,
         ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
+        ...(lob && { mode: weapon.mode }),
         toHitNumber: toHit.toHitNumber,
         // The order stands for the targeting phase of the next turn.
         ...(indirect && {
@@ -634,6 +756,7 @@ export function previewHexAttack(
         }),
         modifiers: toHit.modifiers,
         ...(homing && { homing }),
+        ...(flyer && { flakTargetId: flyer.id }),
       },
     };
   });
@@ -688,30 +811,39 @@ export function appendHexAttack<Log extends IHexFireLog>(
   grid: IHexGrid,
   tonnage?: number,
 ): Log {
-  const { attackerId, hex, targetKind, weaponIds, homing, homingTargetId } =
-    order;
+  const {
+    attackerId,
+    hex,
+    targetKind,
+    weaponIds,
+    homing,
+    homingTargetId,
+    flakTargetId,
+  } = order;
   const { units } = session.currentState;
-  if (homingTargetId !== undefined) {
+  // An enemy in the fog is refused like one that does not exist, so the answer
+  // cannot give it away.
+  const mayName = (id: string): boolean => {
     const own = units[attackerId]?.side;
-    const side = units[homingTargetId]?.side;
-    // An enemy in the fog is refused like one that does not exist, so the
-    // answer cannot give it away.
-    if (
-      !homing ||
-      !own ||
-      !side ||
-      side === own ||
-      isUnitHiddenFromViewer(
+    const side = units[id]?.side;
+    return (
+      own !== undefined &&
+      side !== undefined &&
+      side !== own &&
+      !isUnitHiddenFromViewer(
         buildViewerVisibility(
           { ...session, units: session.units ?? [] },
           grid,
           own,
         ),
-        homingTargetId,
+        id,
       )
-    )
-      throw new GameplayActionRefused('Homing rounds follow an enemy unit');
-  }
+    );
+  };
+  if (homingTargetId !== undefined && (!homing || !mayName(homingTargetId)))
+    throw new GameplayActionRefused('Homing rounds follow an enemy unit');
+  if (flakTargetId !== undefined && !mayName(flakTargetId))
+    throw new GameplayActionRefused(NOT_IN_THE_AIR);
   const preview = previewHexAttack({
     session,
     grid,
@@ -719,6 +851,7 @@ export function appendHexAttack<Log extends IHexFireLog>(
     hex,
     targetKind,
     homing,
+    flakTargetId,
     unitWeapons,
     chosenWeaponIds: weaponIds,
     tonnage,

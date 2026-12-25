@@ -157,19 +157,6 @@ export function isPavementRoadBonusEligibleMode(
   return true;
 }
 
-export function isPavementRoadBonusSurfaceFeature(
-  feature: ITerrainFeature,
-  movementType: MovementTravelMode,
-): boolean {
-  if (isPavementSurfaceFeature(feature)) return true;
-  if (feature.type !== TerrainType.Road) return false;
-  if (feature.level === ROAD_LEVEL_DIRT) return movementType === 'hover';
-  if (feature.level === ROAD_LEVEL_GRAVEL) {
-    return movementType === 'hover' || movementType === 'tracked';
-  }
-  return true;
-}
-
 export function bridgeClearanceBlockedReason(
   movementType: MovementTravelMode,
   bridgeLevel: number | null,

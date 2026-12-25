@@ -207,6 +207,14 @@ const ITEM_EXCLUSIONS = byId([
     isbaremotesensordispenser-registry
     `,
   ],
+  // MegaMek has no such weapons (no name of theirs in EquipmentType), so a
+  // suit's file would lose them. A saved suit keeps its own.
+  [
+    [UnitType.BATTLE_ARMOR],
+    `
+    improved-medium-laser improved-small-laser
+    `,
+  ],
   // Nor do these families have the weight rule of these items.
   [
     [...MECHS, ...VEHICLES],

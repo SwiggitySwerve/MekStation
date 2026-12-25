@@ -456,6 +456,8 @@ export interface IUnitGameState {
     readonly hexesMoved: number;
     /** It set off a mine and is still up. */
     readonly mine?: true;
+    /** It found hidden mines on its way. */
+    readonly probe?: true;
   };
   /**
    * MP the unit's movement spent this turn and the turn before. Kept only for
@@ -887,8 +889,11 @@ export interface IUnitGameState {
   readonly isIlluminated?: boolean;
   /** A light mounted on a unit that is no 'Mech or vehicle; those carry one. */
   readonly hasSearchlight?: boolean;
-  /** Gear that opens ground to a vehicle (`vehicleTerrain.ts`). */
-  readonly terrainGear?: readonly ('bulldozer' | 'cycle')[];
+  /**
+   * Gear that opens ground to a vehicle (`vehicleTerrain.ts`). A fully
+   * amphibious one floats on water.
+   */
+  readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
   /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.
@@ -945,6 +950,8 @@ export interface IUnitGameState {
    * latch); the player cannot cancel a declared withdrawal.
    */
   readonly isWithdrawing?: boolean;
+  /** The turn the unit ended crippled for the first time. */
+  readonly crippledInTurn?: number;
   /**
    * The player who commands this unit of a shared battle after the last
    * `UnitControlChanged` event. Absent until a first change; its owner

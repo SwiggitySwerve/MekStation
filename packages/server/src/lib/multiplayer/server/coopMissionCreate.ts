@@ -246,5 +246,7 @@ export async function createCoopMissionMatch(
     }
     throw error;
   }
+  // The mission's next battle has its own ground.
+  entry.setMissionGround(mission.missionId);
   return created;
 }

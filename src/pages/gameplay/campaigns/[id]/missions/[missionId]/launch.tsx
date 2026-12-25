@@ -33,6 +33,7 @@ import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { useAirRefusals } from '@/lib/campaign/readiness/useAirRefusals';
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
@@ -45,6 +46,12 @@ import {
   type IMissionPlayer,
   MissionForcesPanel,
 } from '@/pages-modules/gameplay/campaigns/MissionForcesPanel';
+import { groundWords } from '@/pages-modules/gameplay/campaigns/MissionGroundControl';
+import {
+  missionGroundKey,
+  readMissionGround,
+  saveMissionGround,
+} from '@/pages-modules/gameplay/campaigns/missionGroundDraft';
 import {
   battleKeyFromRouter,
   customizerResultFromRouter,
@@ -78,6 +85,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
   const dayAdvanceInFlight = useDayAdvanceInFlight();
   const campaign = shell.campaign;
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
+  const groundKey = missionGroundKey(campaignKey, missionKey, battleKey);
+  const [ground, setGround] = useState<MissionGround | null>(null);
   const {
     matchId,
     localPlayerId,
@@ -87,7 +96,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     unconfirmed,
     rulesPrompts,
     choose,
-  } = useMissionForces(campaign, missionKey);
+  } = useMissionForces(
+    campaign,
+    missionKey,
+    ground ? groundWords(ground) : undefined,
+  );
   useGuestForces(campaign);
   const isGameMaster = useHostsCoopSession(campaign?.coopSession);
   const { list: members } = useCoopParticipants(
@@ -101,6 +114,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     catalog,
   );
   const mission = missionForCampaign(campaign, missionKey);
+  const battle = battleToFight(mission, battleKey);
+  const airRefusals = useAirRefusals(rosterUnits, battle);
   const [selectedRosterUnitIds, setSelectedRosterUnitIds] = useState<
     readonly string[] | null
   >(null);
@@ -109,6 +124,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       buildMissionReadinessProjection({
         catalog,
         assignedDesigns,
+        airRefusals,
         campaignId: campaign?.id ?? campaignKey ?? 'campaign-pending',
         mission,
         units: rosterUnits,
@@ -122,6 +138,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
           : undefined,
       }),
     [
+      airRefusals,
       assignedDesigns,
       campaign,
       campaignKey,
@@ -136,12 +153,11 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
 
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [isLaunching, setIsLaunching] = useState(false);
-  const [ground, setGround] = useState<MissionGround | null>(null);
 
   useEffect(() => {
     setSelectedRosterUnitIds(null);
-    setGround(null);
-  }, [campaignKey, missionKey, battleKey]);
+    setGround(readMissionGround(groundKey));
+  }, [groundKey]);
 
   const handleToggleRosterUnit = useCallback(
     (unitId: string) => {
@@ -197,6 +213,14 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     [campaign, localPick, localPlayerId, others, readiness.allChosen],
   );
 
+  const changeGround = useCallback(
+    (next: MissionGround | null) => {
+      setGround(next);
+      saveMissionGround(groundKey, next);
+    },
+    [groundKey],
+  );
+
   const handleLaunch = useCallback(async () => {
     await launchMissionFromPage({
       campaign,
@@ -212,6 +236,8 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       setIsLaunching,
       setLaunchError,
       store,
+      // A contract's next battle can have the same link, and its own ground.
+      onLaunched: () => changeGround(null),
     });
   }, [
     campaign,
@@ -222,6 +248,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     missionKey,
     battleKey,
     ground,
+    changeGround,
     readinessProjection,
     router,
     store,
@@ -235,12 +262,15 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
 
   const loadedCampaign = getLoadedCampaign(shell);
   const missionDisplayName = mission?.name ?? 'Selected mission';
+  const whyStaysHome = (unitId: string) =>
+    whyCampaignUnitStaysHome(loadedCampaign, unitId) ??
+    airRefusals?.get(unitId);
 
   if (!hasCoopSession(loadedCampaign)) {
     return (
       <SinglePlayerMissionLaunchSurface
         breadcrumbs={shell.breadcrumbs}
-        battle={battleToFight(mission, battleKey)}
+        battle={battle}
         customizerResult={customizerResult}
         isLaunching={isLaunching}
         launchError={launchError}
@@ -250,18 +280,23 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         onLaunch={handleLaunch}
         onToggleRosterUnit={handleToggleRosterUnit}
         readinessProjection={readinessProjection}
+        nobodyCanFight={
+          !!airRefusals?.size &&
+          readinessProjection.blockedUnitIds.length === rosterUnits.length
+        }
       />
     );
   }
 
   return (
     <CoopMissionLaunchSurface
-      battle={battleToFight(mission, battleKey)}
+      battle={battle}
       ground={ground}
       onGroundChange={(next) => {
         setLaunchError(null);
-        setGround(next);
+        changeGround(next);
       }}
+      hostGround={records.find((record) => record.role === 'host')?.ground}
       breadcrumbs={shell.breadcrumbs}
       isLaunching={isLaunching}
       dayAdvanceInFlight={dayAdvanceInFlight}
@@ -270,6 +305,18 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       missionDisplayName={missionDisplayName}
       onLaunch={handleLaunch}
       readiness={readiness}
+      checkingAir={airRefusals === null}
+      airBarsForce={
+        !!contributions?.some(
+          ({ participation, force }) =>
+            participation === 'deploy' &&
+            force.unitIds.some((unitId) => airRefusals?.has(unitId)),
+        )
+      }
+      nobodyCanFight={
+        !!airRefusals?.size &&
+        rosterUnits.every(({ unitId }) => whyStaysHome(unitId))
+      }
       waitingFor={others.find((player) => !player.record)?.name}
       participationRefusal={refusal}
       participationUnconfirmed={unconfirmed}
@@ -286,7 +333,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
         others={others}
         isGameMaster={isGameMaster}
         whyStaysHome={(unitId) => {
-          const why = whyCampaignUnitStaysHome(loadedCampaign, unitId);
+          const why = whyStaysHome(unitId);
           if (!why) return undefined;
           const unit = rosterUnits.find((entry) => entry.unitId === unitId);
           return `${unit?.unitName ?? unitId}: ${why}`;

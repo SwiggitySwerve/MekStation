@@ -4,6 +4,7 @@
  * request only says which unit it wants.
  */
 import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 
 import {
   adaptUnit,
@@ -16,7 +17,7 @@ import {
   assertCombatFamily,
   assertFamilyCanBattle,
   assertPlatoonCanFight,
-  assertSurvivesVacuum,
+  assertSurvivesAir,
   UnsupportedBattleUnitError,
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
@@ -78,8 +79,7 @@ export function nameMatchUnits(
 /** Why a hosted battle cannot take this unit, or undefined. */
 async function refusal(
   unitRef: string,
-  temperature?: string,
-  atmosphere?: string,
+  conditions?: Partial<IEnvironmentalConditions>,
 ): Promise<string | undefined> {
   const { family } = parseUnitReference(unitRef);
   const name = catalogName(unitRef) ?? 'This unit';
@@ -94,11 +94,11 @@ async function refusal(
       if (!unit) return NOT_IN_CATALOG;
       adapted = adaptUnitFromData(unit, family ? { family } : {});
     }
-    assertSurvivesVacuum(name, adapted?.vacuumDoom, atmosphere);
+    if (adapted) assertSurvivesAir(name, adapted, conditions);
     if (adapted?.infantryInit)
       assertPlatoonCanFight(
         name,
-        temperature,
+        conditions?.temperature,
         adapted.infantryInit.temperatureProtection,
       );
     return undefined;
@@ -117,12 +117,11 @@ async function refusal(
  */
 export async function admitMatchUnits(
   entries: readonly IMatchUnitBootstrapEntry[],
-  temperature?: string,
-  atmosphere?: string,
+  conditions?: Partial<IEnvironmentalConditions>,
 ): Promise<readonly IMatchUnitBootstrapEntry[]> {
   const refused: IMatchUnitRefusal[] = [];
   for (const { unitId, unitRef } of entries) {
-    const error = await refusal(unitRef, temperature, atmosphere);
+    const error = await refusal(unitRef, conditions);
     if (error) refused.push({ unitId, error });
   }
   if (refused.length > 0) throw new MatchUnitsRefusedError(refused);

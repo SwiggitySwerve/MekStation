@@ -19,7 +19,9 @@ import type {
   IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
 import type { BattleArmorState } from '@/unit-editor/battleArmorState';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
+import { exportedItemName } from '@/services/conversion/exportedItemName';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { standardArmorTechLevel } from '@/types/formats/ArmorTechSide';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -29,6 +31,14 @@ import {
 } from '@/utils/construction/battlearmor/armorSelection';
 import { unmountedManipulators } from '@/utils/construction/battlearmor/manipulators';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
+import { findCatalogInfantryWeapon } from '@/utils/construction/infantry/catalogInfantryWeapon';
+import { fieldGunAmmoLines } from '@/utils/construction/infantry/fieldGuns';
+import {
+  resolveEffectiveInfantryMotion,
+  resolveEffectiveSpecializationMask,
+} from '@/utils/construction/infantry/infantryMotionFacts';
+import { infantryEditedEquipment } from '@/utils/construction/infantry/infantrySourceMounts';
+import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { getInfantryKitDivisor } from '@/utils/construction/infantry/nativeArmorKits';
 import {
   ammunitionIdOfMegaMekName,
@@ -310,10 +320,61 @@ function shownValue(value: unknown): string | undefined {
   return undefined;
 }
 
-/** A suit's armor as the file has to name it, where a draft leaves it open. */
-function withWrittenArmor(state: object): Record<string, unknown> {
-  if (!('unitType' in state) || state.unitType !== UnitType.BATTLE_ARMOR)
-    return { ...state };
+/**
+ * A platoon with its weapons by catalog name, as the editor has labels of its
+ * own, and with the facts a new one leaves to its other settings.
+ */
+function asWrittenPlatoon(platoon: InfantryState): Record<string, unknown> {
+  const motion = resolveEffectiveInfantryMotion(platoon);
+  const motive = motion.ok ? motion.motiveType : '';
+  const named = (name?: string, id?: string) => {
+    const weapon = findInfantryWeapon({ id, name });
+    return (
+      findCatalogInfantryWeapon(weapon?.editor?.catalogId ?? weapon?.id)
+        ?.name ?? name
+    );
+  };
+  const { mountedInstallations, fieldGuns } = platoon;
+  return {
+    ...platoon,
+    fieldGuns: fieldGuns.map((gun) => ({ ...gun, ammoRounds: undefined })),
+    mountedInstallations: [
+      ...(mountedInstallations ?? []).filter(
+        (row) => row.location !== 'FIELD_GUNS',
+      ),
+      // The rounds shown on an added gun are bins in the file.
+      ...infantryEditedEquipment({ mountedInstallations }, fieldGuns).flatMap(
+        ({ id, name = id, location }) =>
+          location === 'FIELD_GUNS' ? [exportedItemName(id, name)] : [],
+      ),
+      ...fieldGunAmmoLines(fieldGuns),
+    ],
+    primaryWeapon: named(platoon.primaryWeapon, platoon.primaryWeaponId),
+    primaryWeaponId: undefined,
+    secondaryWeapon:
+      platoon.secondaryWeapon &&
+      named(platoon.secondaryWeapon, platoon.secondaryWeaponId),
+    secondaryWeaponId: undefined,
+    motiveDeclaration: platoon.motiveDeclaration ?? motive,
+    specializationMask:
+      platoon.specializationMask ??
+      resolveEffectiveSpecializationMask(
+        platoon.specialization,
+        0,
+        motive,
+        false,
+      ),
+    customArmorDamageDivisor: platoon.customArmorDamageDivisor ?? 1,
+    umuMP: platoon.umuMP ?? 0,
+  };
+}
+
+/** The settings as the file has to name them, where a draft does not. */
+function asWritten(state: object): Record<string, unknown> {
+  const type = 'unitType' in state ? state.unitType : undefined;
+  if (type === UnitType.INFANTRY)
+    return asWrittenPlatoon(state as InfantryState);
+  if (type !== UnitType.BATTLE_ARMOR) return { ...state };
   const suit = state as BattleArmorState;
   const { armorTypeCode, armorEdited } = resolveBattleArmorArmorSelection(suit);
   return {
@@ -326,8 +387,8 @@ function withWrittenArmor(state: object): Record<string, unknown> {
 }
 
 export function settingCaveats(saved: object, readBack: object): string[] {
-  const before = withWrittenArmor(saved);
-  const after = withWrittenArmor(readBack);
+  const before = asWritten(saved);
+  const after = asWritten(readBack);
   const names = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const changed = names.flatMap((name) => {
     if (name === 'equipment' || NOT_SETTINGS.has(name)) return [];

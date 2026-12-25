@@ -41,7 +41,8 @@ import { lightsByItself } from '@/utils/gameplay/searchlights';
 import { mountedWeaponQuirks } from '@/utils/serialization/designQuirks';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
-import { recordField } from './CompendiumAdapter.fields';
+import { mountsGear, recordField } from './CompendiumAdapter.fields';
+import { isFullyAmphibious } from './CompendiumAdapter.waterGear';
 import { canonicalizeWeaponId } from './CompendiumAdapter.weaponData';
 
 /** The facts that say something: no `false`, `undefined` or empty list. */
@@ -53,28 +54,6 @@ function stated(facts: ConstructionFacts): ConstructionFacts {
         value !== false &&
         !(Array.isArray(value) && value.length === 0),
     ),
-  );
-}
-
-/**
- * Whether the unit mounts gear of this name: a 'Mech names it in its slots, a
- * vehicle in its equipment.
- */
-function mounts(fullUnit: IFullUnit, gear: string): boolean {
-  const { equipment, criticalSlots } = fullUnit as Record<string, unknown>;
-  const names = [
-    ...(Array.isArray(equipment) ? equipment : []).map(
-      (entry) => recordField(entry)?.id,
-    ),
-    ...Object.values(recordField(criticalSlots) ?? {}).flat(),
-  ];
-  return names.some(
-    (name) =>
-      typeof name === 'string' &&
-      name
-        .toLowerCase()
-        .replace(/[^a-z]/g, '')
-        .includes(gear),
   );
 }
 
@@ -97,15 +76,16 @@ function hasClanSensors(fullUnit: IFullUnit): boolean {
 export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
   return stated({
     activeProbes: hydrateActiveProbesFromFullUnit(fullUnit),
-    hasBlueShield: mounts(fullUnit, 'blueshield'),
-    hasRadicalHeatSinks: mounts(fullUnit, 'radicalheatsink'),
+    hasBlueShield: mountsGear(fullUnit, 'blueshield'),
+    hasRadicalHeatSinks: mountsGear(fullUnit, 'radicalheatsink'),
     hasSearchlight:
-      !lightsByItself(fullUnit.unitType) && mounts(fullUnit, 'searchlight'),
+      !lightsByItself(fullUnit.unitType) && mountsGear(fullUnit, 'searchlight'),
     terrainGear: [
-      ...(mounts(fullUnit, 'bulldozer') ? ['bulldozer' as const] : []),
-      ...(mounts(fullUnit, 'bicycle') || mounts(fullUnit, 'monocycle')
+      ...(mountsGear(fullUnit, 'bulldozer') ? ['bulldozer' as const] : []),
+      ...(mountsGear(fullUnit, 'bicycle') || mountsGear(fullUnit, 'monocycle')
         ? ['cycle' as const]
         : []),
+      ...(isFullyAmphibious(fullUnit) ? ['amphibious' as const] : []),
     ],
     ecmSuites: hydrateECMSuitesFromFullUnit(fullUnit),
     targetingComputerEquipment:
@@ -195,7 +175,8 @@ export function mekEquipment(
     // IndustrialMech has a seat only when it mounts one (Mek.java:4695-4703).
     autoEject:
       caseProtection === undefined &&
-      (!hasIndustrialStructure(fullUnit) || mounts(fullUnit, 'ejectionseat')),
+      (!hasIndustrialStructure(fullUnit) ||
+        mountsGear(fullUnit, 'ejectionseat')),
     hasMASC: hydrateHasMASCFromFullUnit(fullUnit),
     hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
     hasSupercharger: hydrateHasSuperchargerFromFullUnit(fullUnit),

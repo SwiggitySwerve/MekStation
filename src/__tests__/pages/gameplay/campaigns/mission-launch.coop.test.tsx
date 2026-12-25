@@ -33,6 +33,8 @@ import {
   _resetCoopRuntimeSessions,
   publishCoopParticipation,
 } from '@/lib/campaign/coop/coopRuntimeSession';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -41,7 +43,9 @@ import {
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';
-import { createMission } from '@/types/campaign/Mission';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { createContract, createMission } from '@/types/campaign/Mission';
+import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 
 const mockRouterPush = jest.fn();
 const mockLaunchCoopMission = jest.fn();
@@ -271,6 +275,100 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
     mockCanonicalUnitRefs = ['atlas-as7-d'];
     mockCustomCombatRefs = undefined;
     _resetCoopRuntimeSessions();
+    // The ground chosen in one test must not reach the next.
+    window.sessionStorage.clear();
+  });
+
+  describe('a battle in toxic air', () => {
+    const TANK: IRosterUnitProjection = {
+      unitId: 'tank',
+      unitRef: 'vehicles:manticore-heavy-tank',
+      unitName: 'Manticore',
+      chassisVariant: 'Manticore',
+      readiness: 'Ready',
+      pilotId: 'pilot-tank',
+    };
+    const REASON = /Cannot fight in toxic air: it has no environmental sealing/;
+
+    /** The campaign of the page with one battle offered on a toxic world. */
+    const openPage = async (
+      forces: readonly IForce[],
+      coopSession?: ReturnType<typeof createHostCoopSession>,
+    ) => {
+      const disk = getNodeCanonicalUnitService();
+      jest
+        .spyOn(getCanonicalUnitService(), 'getById')
+        .mockImplementation((id, options) => disk.getById(id, options));
+      mockCanonicalUnitRefs = ['atlas-as7-d', TANK.unitRef!];
+      mockGetCampaign.mockReturnValue({
+        ...makeSoloLaunchCampaign('Toxic world'),
+        missions: new Map([
+          [
+            'mission-alpha',
+            {
+              ...createContract({
+                id: 'mission-alpha',
+                name: 'Border Raid',
+                employerId: 'Davion',
+                targetId: 'Kurita',
+                status: MissionStatus.ACTIVE,
+              }),
+              battles: [
+                {
+                  id: 'scn-1',
+                  forceId: 'force-host',
+                  role: CombatRole.FRONTLINE,
+                  enemy: 'Kurita',
+                  scenarioType: 'probe',
+                  conditions: { taint: 'toxic' },
+                  strengthPercent: 100,
+                  offeredOn: '3025-01-03',
+                  dueOn: '3025-01-09',
+                },
+              ],
+            },
+          ],
+        ]),
+        forces: new Map(forces.map((force) => [force.id, force])),
+        ...(coopSession && { coopSession }),
+      });
+      await act(async () => {
+        render(<CoopMissionLaunchPage />);
+      });
+    };
+    afterEach(() => jest.restoreAllMocks());
+
+    it('shows alone why the tank stays and sends the rest', async () => {
+      mockRosterUnits.push(TANK);
+      await openPage([]);
+      expect(await screen.findByText(REASON)).toBeInTheDocument();
+      expect(screen.getByTestId('launch-mission-direct')).toBeEnabled();
+      expect(screen.queryByTestId('launch-nobody-can-fight')).toBeNull();
+    });
+
+    it('says where to decline when only tanks are left', async () => {
+      mockRosterUnits = [TANK];
+      await openPage([]);
+      expect(
+        await screen.findByTestId('launch-nobody-can-fight'),
+      ).toHaveTextContent(/None of your units can fight in this battle's air/);
+      expect(screen.getByText('Missions Page')).toHaveAttribute(
+        'href',
+        '/gameplay/campaigns/campaign-coop-1/missions',
+      );
+      expect(screen.getByTestId('launch-mission-direct')).toBeDisabled();
+    });
+
+    it('shows the host of a shared campaign why the force cannot go', async () => {
+      mockRosterUnits = [TANK];
+      await openPage(
+        [makeForce('force-host', ['tank'])],
+        createHostCoopSession('match-launch-1', 'ABC234'),
+      );
+      expect(await screen.findByText(REASON)).toBeInTheDocument();
+      expect(screen.getByTestId('launch-nobody-can-fight')).toBeInTheDocument();
+      expect(screen.getByTestId('coop-launch-mission')).toBeDisabled();
+    });
   });
 
   it('explains guest launch authority and keeps the participation picker', async () => {
@@ -591,8 +689,9 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
         forceId: 'force-guest',
       });
 
-      await act(async () => {
-        render(<CoopMissionLaunchPage />);
+      const page = await act(async () => render(<CoopMissionLaunchPage />));
+      fireEvent.change(screen.getByLabelText('Terrain'), {
+        target: { value: 'heavy_woods' },
       });
 
       await act(async () => {
@@ -637,6 +736,13 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       expect(mockRouterPush).toHaveBeenCalledWith(
         '/gameplay/encounters/encounter-coop-1?campaignId=campaign-coop-1&missionId=mission-alpha',
       );
+
+      // The contract's next battle, by the same link, has its own ground.
+      page.unmount();
+      await act(async () => {
+        render(<CoopMissionLaunchPage />);
+      });
+      expect(screen.getByLabelText('Terrain')).toHaveValue('');
     },
   );
 
@@ -1339,6 +1445,71 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     );
   });
 
+  it('launches only once the server has confirmed the host picked something else', async () => {
+    const { rootForce } = await mountHost();
+    const socket = sockets[0];
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('deploy')));
+    const launch = screen.getByTestId('coop-launch-mission');
+    await waitFor(() => expect(launch).toBeEnabled());
+
+    fireEvent.click(screen.getByTestId('participation-command-hq'));
+    expect(launch).toBeDisabled();
+    await act(async () =>
+      socket.inject({
+        ...ownPick(rootForce.id, 'deploy'),
+        participation: { missionId: 'mission-alpha', choice: 'command-hq' },
+      }),
+    );
+    expect(launch).toBeEnabled();
+  });
+
+  it('sends an unanswered pick again after the connection drops, so launch comes back', async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('deploy')));
+    const launch = screen.getByTestId('coop-launch-mission');
+    await waitFor(() => expect(launch).toBeEnabled());
+
+    fireEvent.change(screen.getByLabelText('Terrain'), {
+      target: { value: 'heavy_woods' },
+    });
+    fireEvent.click(screen.getByTestId('participation-command-hq'));
+    await act(async () => socket.close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    const rejoined = sockets[1];
+    await act(async () => rejoined.open());
+
+    // Behind the join: the server refuses a pick from a socket without one.
+    expect(
+      rejoined.sent.map((raw) => (JSON.parse(raw) as { kind: string }).kind),
+    ).toEqual(['CampaignJoin', 'CampaignParticipation']);
+    const participation = { missionId: 'mission-alpha', choice: 'command-hq' };
+    // With the ground: a host's pick without it takes the ground back.
+    expect(participations(rejoined)).toEqual([
+      expect.objectContaining({ participation, ground: 'Heavy Woods' }),
+    ]);
+    expect(launch).toBeDisabled();
+    await act(async () =>
+      rejoined.inject({ ...ownPick(rootForce.id, 'deploy'), participation }),
+    );
+    expect(launch).toBeEnabled();
+  });
+
+  it('sends nothing again after a drop when the server has answered', async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    await act(async () => sockets[1].open());
+    expect(participations(sockets[1])).toEqual([]);
+  });
+
   it('keeps launch unavailable when the first pick is refused', async () => {
     await mountHost();
     const socket = sockets[0];
@@ -1407,6 +1578,75 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
     await act(async () => socket.inject(ownPick('force-guest', 'deploy')));
     expect(screen.getByTestId('mission-force-own')).toHaveValue('force-guest');
+  });
+
+  it('says the ground the host chooses, and keeps it over a reload', async () => {
+    const grounds = (socket: ILaunchSocket) =>
+      participations(socket).map((frame) => [
+        (frame as { ground?: string }).ground,
+        (frame as { asDefault?: boolean }).asDefault,
+      ]);
+    const { view } = await mountHost();
+    sockets[0].open();
+    await settle();
+    expect(grounds(sockets[0])).toEqual([[undefined, true]]);
+    fireEvent.change(screen.getByLabelText('Terrain'), {
+      target: { value: 'heavy_woods' },
+    });
+    expect(grounds(sockets[0])).toEqual([
+      [undefined, true],
+      ['Heavy Woods', true],
+    ]);
+
+    view.unmount();
+    _resetCampaignSyncTransportsForTest();
+    const reloaded = await mountHost();
+    expect(screen.getByLabelText('Terrain')).toHaveValue('heavy_woods');
+    const socket = sockets[sockets.length - 1];
+    expect(socket).not.toBe(sockets[0]);
+    socket.open();
+    await settle();
+    expect(grounds(socket).at(-1)).toEqual(['Heavy Woods', true]);
+
+    fireEvent.change(screen.getByLabelText('Terrain'), {
+      target: { value: '' },
+    });
+    expect(grounds(socket).at(-1)).toEqual([undefined, true]);
+    reloaded.view.unmount();
+    await mountHost();
+    expect(screen.getByLabelText('Terrain')).toHaveValue('');
+  });
+
+  it('shows a guest the ground the host chose', async () => {
+    storeCoopCampaignToken({
+      matchId: MATCH,
+      playerId: 'pid-guest-1',
+      wireToken: 'wire',
+      displayName: 'Guest',
+    });
+    mockGetCampaign.mockReturnValue({
+      ...makeSoloLaunchCampaign('Guest ground'),
+      coopSession: createGuestCoopSession(MATCH, 'ABC234'),
+    });
+    await act(async () => render(<CoopMissionLaunchPage />));
+    const facts = () => screen.getByTestId('coop-guest-ground');
+    expect(facts()).toHaveTextContent('Clear, Unless the Host Changes It');
+    sockets[0].open();
+    const hostPick = {
+      kind: 'CampaignParticipation',
+      matchId: MATCH,
+      ts: TS,
+      playerId: 'pid-gm-1',
+      role: 'host',
+      participation: { missionId: 'mission-alpha', choice: 'command-hq' },
+    };
+    await act(async () =>
+      sockets[0].inject({ ...hostPick, ground: 'MegaMek Board Twin Lakes' }),
+    );
+    expect(facts()).toHaveTextContent('MegaMek Board Twin Lakes');
+    expect(facts()).not.toHaveTextContent('Unless');
+    await act(async () => sockets[0].inject(hostPick));
+    expect(facts()).toHaveTextContent('Clear, Unless the Host Changes It');
   });
 
   it('forgets a removed player, so nobody waits for them', async () => {

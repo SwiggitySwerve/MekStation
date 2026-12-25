@@ -2,40 +2,27 @@
  * What the player does with prisoners: release, recruit, take a bondsman into
  * service, take a ransom or answer an open matter.
  */
-import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IPrisoner } from '@/types/campaign/Prisoner';
 
 import { EVENT_RESPONSES } from '@/lib/campaign/events/prisoner/eventResponses';
+import { homecoming } from '@/lib/campaign/prisoners/captives';
 import {
-  captiveValue,
-  homecoming,
-  isContractOver,
-  withoutCaptives,
-} from '@/lib/campaign/prisoners/captives';
+  boughtBackPeople,
+  ransomedPrisoners,
+  recruitedPrisoner,
+  releasedPrisoner,
+} from '@/lib/campaign/prisoners/choices';
 import {
   openPrisonerDecision,
   resolvePrisonerDecision,
   responseCost,
 } from '@/lib/campaign/prisoners/decisions';
-import { isBondsman } from '@/lib/campaign/prisoners/fate';
-import { prisonerEntry } from '@/lib/campaign/prisoners/patients';
-import { withoutPrisoners } from '@/lib/campaign/prisoners/ransom';
-import { recordTransaction } from '@/lib/finances/FinanceService';
-import { TransactionType } from '@/types/campaign/enums/TransactionType';
-import { Money } from '@/types/campaign/Money';
-import { plural } from '@/utils/formatting/plural';
 
 import type { ICommandActionResult } from './campaignCommandActions';
 
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { applyHostChoice } from './contractBattleActions';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
-
-const GONE = 'This prisoner is no longer held.';
-
-const findPrisoner = (campaign: ICampaign, id: string): IPrisoner | undefined =>
-  campaign.prisoners?.find((one) => one.id === id);
 
 /**
  * Answers the matter opened on `openedOn` (see resolvePrisonerDecision) and
@@ -74,92 +61,36 @@ export function answerPrisonerDecision(
 
 /** Lets a prisoner go, for nothing. */
 export function releasePrisoner(prisonerId: string): ICommandActionResult {
-  return applyHostChoice((campaign) =>
-    findPrisoner(campaign, prisonerId)
-      ? withoutPrisoners(campaign, [prisonerId])
-      : GONE,
-  );
+  return applyHostChoice((campaign) => releasedPrisoner(campaign, prisonerId));
 }
 
 /** Accepts the open ransom offer: the money comes in and they leave. */
 export function ransomPrisoner(): ICommandActionResult {
-  return applyHostChoice((campaign) => {
-    const offer = campaign.prisonerRansomOffer;
-    if (!offer) return 'There is no ransom offer.';
-    return {
-      ...withoutPrisoners(campaign, offer.prisonerIds),
-      finances: {
-        ...campaign.finances,
-        ...recordTransaction(campaign.finances, {
-          id: `prisoner-ransom-${offer.offeredOn}-${offer.prisonerIds[0]}`,
-          type: TransactionType.Income,
-          amount: new Money(offer.amount),
-          date: campaign.currentDate,
-          description: `Ransom for ${plural(offer.prisonerIds.length, 'prisoner')}`,
-        }),
-      },
-    };
-  });
+  return applyHostChoice(ransomedPrisoners);
 }
 
-/**
- * Buys back captured people: those in the enemy's open offer at its price, or
- * one whose contract is over at their plain value. The company must have it.
- */
+/** Buys back those in the enemy's open offer, or one whose contract is over. */
 export function ransomCaptives(pilotId?: string): ICommandActionResult {
   const { pilots, applyPilotPatches } = useCampaignRosterStore.getState();
   let home: readonly string[] = [];
   const result = applyHostChoice((campaign) => {
-    const captive = campaign.capturedPeople?.find(
-      (one) => one.pilotId === pilotId && isContractOver(campaign, one),
-    );
-    const terms = captive
-      ? {
-          pilotIds: [captive.pilotId],
-          amount: captiveValue([captive.pilotId], pilots),
-        }
-      : pilotId === undefined && campaign.capturedRansomOffer;
-    if (!terms) return 'The enemy makes no such offer.';
-    if (terms.amount > campaign.finances.balance.amount)
-      return 'You do not have the money for this ransom.';
-    home = terms.pilotIds;
-    return {
-      ...withoutCaptives(campaign, home),
-      finances: {
-        ...campaign.finances,
-        ...recordTransaction(campaign.finances, {
-          id: `captive-ransom-${campaign.currentDate.toISOString().slice(0, 10)}-${home[0]}`,
-          type: TransactionType.Expense,
-          amount: new Money(terms.amount),
-          date: campaign.currentDate,
-          description: `Ransom paid for ${home.length} of your people`,
-        }),
-      },
-    };
+    const bought = boughtBackPeople(campaign, pilots, pilotId);
+    if (typeof bought === 'string') return bought;
+    home = bought.home;
+    return bought.campaign;
   });
   if (result.applied) applyPilotPatches(homecoming(home, pilots));
   return result;
 }
 
-/**
- * Takes a willing prisoner or a bondsman into the company, for no hiring fee:
- * the same roster entry and pilot record a hire gets, wounds included. A
- * bondsman's entry is marked as one.
- */
+/** Takes a willing prisoner or a bondsman into the company, with a pilot record. */
 export function recruitPrisoner(prisonerId: string): ICommandActionResult {
   let recruit: ICampaignRosterEntry | undefined;
   const result = applyHostChoice((campaign) => {
-    const prisoner = findPrisoner(campaign, prisonerId);
-    if (!prisoner) return GONE;
-    if (
-      !prisoner.willingToDefect &&
-      !isBondsman(prisoner, campaign.currentDate)
-    )
-      return `${prisoner.name} is not willing to join.`;
-    if (campaign.coopSession)
-      return 'Recruiting prisoners is not available in co-op.';
-    recruit = prisonerEntry(campaign, prisoner, campaign.currentDate);
-    return withoutPrisoners(campaign, [prisonerId]);
+    const joined = recruitedPrisoner(campaign, prisonerId);
+    if (typeof joined === 'string') return joined;
+    recruit = joined.recruit;
+    return joined.campaign;
   });
   if (result.applied && recruit) {
     useCampaignRosterStore.getState().addPilot(recruit);

@@ -18,21 +18,12 @@ import React from 'react';
 
 import type { PostureActionType } from '@/types/gameplay';
 
-import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IPosturePaletteEntry } from './composer.types';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
-
-const POSTURE_ICONS: Record<PostureActionType, AppIconName> = {
-  STAND_UP: 'arrow-up',
-  CAREFUL_STAND: 'chevron-up',
-  GO_PRONE: 'arrow-down',
-  HULL_DOWN: 'chevron-down',
-  EVADE: 'refresh',
-  TURN_PRONE: 'turn',
-};
 
 export interface PosturePaletteProps {
   readonly entries: readonly IPosturePaletteEntry[];
@@ -102,10 +93,8 @@ export function PostureButton({
   const compact = useBattleSurface() !== null;
   const chosen = onDrop !== undefined;
   const disabled = entry.disabled && !chosen;
-  // Its price depends on the facing picked next, and its icon alone looks like
-  // the facing control.
+  // Its price depends on the facing picked next.
   const turn = entry.action === 'TURN_PRONE';
-  const named = turn || !compact;
   const reasonId = disabled
     ? `posture-disabled-reason-${entry.action}`
     : undefined;
@@ -128,9 +117,7 @@ export function PostureButton({
         aria-describedby={reasonId}
         // Pointer users get the real reason too (keyboard/AT get aria-label
         // and the described-by reason).
-        title={
-          disabled ? entry.disabledReason : compact ? entry.label : undefined
-        }
+        title={disabled ? entry.disabledReason : undefined}
         aria-label={`${entry.label}, ${posturePrice(entry)}${
           disabled ? ` (unavailable: ${entry.disabledReason ?? ''})` : ''
         }`}
@@ -156,18 +143,14 @@ export function PostureButton({
             <AppIcon name="unavailable" size="inline" />
           </span>
         )}
-        {named ? (
-          <span className="flex flex-col leading-4">
-            {entry.label}
-            {turn && (
-              <span className="text-tactical-text-muted">
-                {posturePrice(entry)}
-              </span>
-            )}
-          </span>
-        ) : (
-          <AppIcon name={POSTURE_ICONS[entry.action]} className="size-5" />
-        )}
+        <span className="flex flex-col leading-4">
+          {entry.label}
+          {turn && (
+            <span className="text-tactical-text-muted">
+              {posturePrice(entry)}
+            </span>
+          )}
+        </span>
         {!turn && (
           <span className="text-tactical-text-muted tabular-nums">
             {entry.mpCost}
