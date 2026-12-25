@@ -972,6 +972,7 @@
   "src/components/gameplay/__tests__/GameplayLayout.mapTools.focus.test.tsx": 1400,
   "src/components/gameplay/__tests__/GameplayLayout.overlayToggles.test.tsx": 3890,
   "src/components/gameplay/__tests__/GameplayLayout.p2pCommandGate.test.tsx": 4850,
+  "src/components/gameplay/__tests__/GameplayLayout.shotRedraw.test.tsx": 3100,
   "src/components/gameplay/__tests__/GameplayLayout.tacticalProjection.hoverMovement.test.ts": 590,
   "src/components/gameplay/__tests__/GameplayLayout.tacticalProjectionFrame.test.tsx": 1750,
   "src/components/gameplay/__tests__/GameplayLayout.tokens.hiddenDropShip.test.ts": 1410,
