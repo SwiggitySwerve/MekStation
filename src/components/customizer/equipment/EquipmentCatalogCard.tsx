@@ -11,6 +11,10 @@ import {
   equipmentRowName,
   equipmentTechLabel,
 } from '@/utils/equipment/equipmentTechSide';
+import {
+  PLAIN_ROUND_LABEL,
+  plainRoundNote,
+} from '@/utils/equipment/roundBattleNote';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
@@ -59,9 +63,9 @@ export function EquipmentCatalogCard({
 }: EquipmentCatalogCardProps): React.ReactElement {
   const detailId = useId();
   const weapon = useMemo(() => getWeaponById(equipment.id), [equipment.id]);
-  const shotsPerTon = getEquipmentLoader().getAmmunitionById(
-    equipment.id,
-  )?.shotsPerTon;
+  const round = getEquipmentLoader().getAmmunitionById(equipment.id);
+  const shotsPerTon = round?.shotsPerTon;
+  const plainNote = plainRoundNote(round?.variant);
   // A battle armor bin holds single shots, not a ton of them.
   const capacity = isBattleArmorRound(equipment)
     ? `${shotsPerTon} ${shotsPerTon === 1 ? 'shot' : 'shots'}`
@@ -106,7 +110,10 @@ export function EquipmentCatalogCard({
   ];
   const statLines: StatField[][] =
     shotsPerTon !== undefined
-      ? [[plainField(capacity), ...sizeFields]]
+      ? [
+          [plainField(capacity), ...sizeFields],
+          ...(plainNote ? [[plainField(PLAIN_ROUND_LABEL)]] : []),
+        ]
       : weapon
         ? [
             [
@@ -195,6 +202,7 @@ export function EquipmentCatalogCard({
             >
               {equipment.category}
               {shotsPerTon !== undefined && ` · ${capacity}`}
+              {plainNote && ` · ${PLAIN_ROUND_LABEL}`}
               {mountedCount > 0 && (
                 <>
                   {' · '}
@@ -282,6 +290,11 @@ export function EquipmentCatalogCard({
             />
             <Detail label="Battle Value" value={equipment.battleValue} />
           </dl>
+          {plainNote && (
+            <p className="text-text-theme-secondary col-span-full text-xs">
+              {plainNote}
+            </p>
+          )}
           {variable && (
             <p className="text-text-theme-secondary col-span-full text-xs">
               {equipment.variableEquipmentId

@@ -43914,5 +43914,1261 @@
         "Space Station"
       ]
     }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 82,
+    "id": "ammo-lrm-5-fragmentation",
+    "sha256": "3376563910af0b93528343e40844f354d8e568c120ae078d130532f12bc50e36",
+    "item": {
+      "id": "ammo-lrm-5-fragmentation",
+      "name": "LRM 5 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Fragmentation",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 83,
+    "id": "ammo-lrm-10-fragmentation",
+    "sha256": "653f69f94f0132f83f21806fea19398d08e94e1cc639fac13cce50def50745a3",
+    "item": {
+      "id": "ammo-lrm-10-fragmentation",
+      "name": "LRM 10 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Fragmentation",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 84,
+    "id": "ammo-lrm-15-fragmentation",
+    "sha256": "496c6f6a6fe87a4be27b01e801f9f2e10cfffc33c6c9435a48e4553692242ad3",
+    "item": {
+      "id": "ammo-lrm-15-fragmentation",
+      "name": "LRM 15 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Fragmentation",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 85,
+    "id": "ammo-lrm-20-fragmentation",
+    "sha256": "e6a2618e5c0b99eef1f57aaa7f62850b8d745918392248a69261f7881dfe6db6",
+    "item": {
+      "id": "ammo-lrm-20-fragmentation",
+      "name": "LRM 20 Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Fragmentation",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 86,
+    "id": "clan-ammo-lrm-5-fragmentation",
+    "sha256": "f0ce4e0b45239107d47a0df1af070968abe6750284a5571a74cc9709e3b2f34d",
+    "item": {
+      "id": "clan-ammo-lrm-5-fragmentation",
+      "name": "LRM 5 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-5 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 87,
+    "id": "clan-ammo-lrm-10-fragmentation",
+    "sha256": "9b3df48d35c48b803c592eb18ff65df278180f3843d0ebb623d8ed03165f2980",
+    "item": {
+      "id": "clan-ammo-lrm-10-fragmentation",
+      "name": "LRM 10 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-10 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 88,
+    "id": "clan-ammo-lrm-15-fragmentation",
+    "sha256": "964f52240cdac9f4616aa6593bad1269d1a370ab216a6f1cf849556a20f0dbac",
+    "item": {
+      "id": "clan-ammo-lrm-15-fragmentation",
+      "name": "LRM 15 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 21,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-15 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 89,
+    "id": "clan-ammo-lrm-20-fragmentation",
+    "sha256": "487e0c48d5729e72f710b0d97f659a452b37f0e53b34641a25e59d84db5f8ef0",
+    "item": {
+      "id": "clan-ammo-lrm-20-fragmentation",
+      "name": "LRM 20 (Clan) Fragmentation Ammo",
+      "category": "LRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 27,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-20 (Clan) Fragmentation",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 90,
+    "id": "ammo-lrm-5-swarm",
+    "sha256": "38af81dcd7d813f757124ecc3cbf235fa57882bd3a1267c6e43fa00e717a5411",
+    "item": {
+      "id": "ammo-lrm-5-swarm",
+      "name": "LRM 5 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Swarm",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 91,
+    "id": "ammo-lrm-10-swarm",
+    "sha256": "f47958053c2fc3fda5e0546314481f59dd26995d19a6bc119af6bacf70ad4569",
+    "item": {
+      "id": "ammo-lrm-10-swarm",
+      "name": "LRM 10 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Swarm",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 92,
+    "id": "ammo-lrm-15-swarm",
+    "sha256": "3c087909ee37f57c5e9929e020b646384781030d947bd7cbd62a52ce227311a4",
+    "item": {
+      "id": "ammo-lrm-15-swarm",
+      "name": "LRM 15 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Swarm",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 93,
+    "id": "ammo-lrm-20-swarm",
+    "sha256": "d9729787552125caa986c16274afa9b8a0987a0efd46087c300c13ea910aca6b",
+    "item": {
+      "id": "ammo-lrm-20-swarm",
+      "name": "LRM 20 Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "extinctionYear": 2833,
+      "reintroductionYear": 3053,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Swarm",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 94,
+    "id": "clan-ammo-lrm-5-swarm",
+    "sha256": "207e0fa7e7e656e1c1770773f6495985482d8a56e4c6f672bca2ed0795605b2f",
+    "item": {
+      "id": "clan-ammo-lrm-5-swarm",
+      "name": "LRM 5 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-5 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 95,
+    "id": "clan-ammo-lrm-10-swarm",
+    "sha256": "0c6492681014a42240689dd971dff3f305b72f2178f3f5a7acfa5a3f6780ceb3",
+    "item": {
+      "id": "clan-ammo-lrm-10-swarm",
+      "name": "LRM 10 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-10 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 96,
+    "id": "clan-ammo-lrm-15-swarm",
+    "sha256": "f786ec0498b049de097ff5cbbd3e674e4b871c82fd207b62612ea57fee20c415",
+    "item": {
+      "id": "clan-ammo-lrm-15-swarm",
+      "name": "LRM 15 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 21,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-15 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 97,
+    "id": "clan-ammo-lrm-20-swarm",
+    "sha256": "6b7b2600bb1a8762d24c97ac375b1db3b33abefce7f65ec6be61766d1f41364d",
+    "item": {
+      "id": "clan-ammo-lrm-20-swarm",
+      "name": "LRM 20 (Clan) Swarm Ammo",
+      "category": "LRM",
+      "variant": "Swarm",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 27,
+      "isExplosive": true,
+      "introductionYear": 2621,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-20 (Clan) Swarm",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_SWARM"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 98,
+    "id": "ammo-lrm-5-thunder",
+    "sha256": "9f9f1672440d80b8110086f835cfd40068115e09e4eb8d1638e44a3b8d8b4ca1",
+    "item": {
+      "id": "ammo-lrm-5-thunder",
+      "name": "LRM 5 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-5 Thunder",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 99,
+    "id": "ammo-lrm-10-thunder",
+    "sha256": "76b64a25ea6d12c0d05f4877a7d0a966a18a29b605d6e03be06f7b7b0eb2ea7c",
+    "item": {
+      "id": "ammo-lrm-10-thunder",
+      "name": "LRM 10 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 11,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-10 Thunder",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 100,
+    "id": "ammo-lrm-15-thunder",
+    "sha256": "f68b6b61b0641a58f9b470f1132e51e94523861298c61bcd9aa75b6b32bce8d7",
+    "item": {
+      "id": "ammo-lrm-15-thunder",
+      "name": "LRM 15 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 17,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-15 Thunder",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 101,
+    "id": "ammo-lrm-20-thunder",
+    "sha256": "63141e0d6106c542bff2cab2653f9f4dae80d8d07a30628855d9025c8cd32ba6",
+    "item": {
+      "id": "ammo-lrm-20-thunder",
+      "name": "LRM 20 Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 23,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "extinctionYear": 2840,
+      "reintroductionYear": 3052,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo LRM-20 Thunder",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 102,
+    "id": "clan-ammo-lrm-5-thunder",
+    "sha256": "505b0e921ff20e47242a96689c0f9afc04d7f49343f3e4d05ae1a2bba0cedb71",
+    "item": {
+      "id": "clan-ammo-lrm-5-thunder",
+      "name": "LRM 5 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-5"],
+      "shotsPerTon": 24,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-5 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:5",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 103,
+    "id": "clan-ammo-lrm-10-thunder",
+    "sha256": "cb272b38577bf401e522a40d9cd3afd85817030e2fc3a7e94491bcd9d1d2dabe",
+    "item": {
+      "id": "clan-ammo-lrm-10-thunder",
+      "name": "LRM 10 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-10"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-10 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:10",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 104,
+    "id": "clan-ammo-lrm-15-thunder",
+    "sha256": "e9cbe2d0b78b89057570395bb93bec0229b062b2c82dc91bd939901186cb1686",
+    "item": {
+      "id": "clan-ammo-lrm-15-thunder",
+      "name": "LRM 15 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-15"],
+      "shotsPerTon": 8,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 21,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-15 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:15",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/lrm.json",
+    "index": 105,
+    "id": "clan-ammo-lrm-20-thunder",
+    "sha256": "889f46b4422e6f13de94c0b46bc78b6913b921aef720c041329b77affc34a99e",
+    "item": {
+      "id": "clan-ammo-lrm-20-thunder",
+      "name": "LRM 20 (Clan) Thunder Ammo",
+      "category": "LRM",
+      "variant": "Thunder",
+      "techBase": "CLAN",
+      "rulesLevel": "ADVANCED",
+      "compatibleWeaponIds": ["clan-lrm-20"],
+      "shotsPerTon": 6,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 60000,
+      "battleValue": 27,
+      "isExplosive": true,
+      "introductionYear": 2620,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo LRM-20 (Clan) Thunder",
+        "Java ammoType:rackSize LRM:20",
+        "Java munitions: M_THUNDER"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 45,
+    "id": "ammo-srm-2-inferno",
+    "sha256": "bb4627a02fab9d187eed444b9c14673addf8fa8cac815804f601776c49b00027",
+    "item": {
+      "id": "ammo-srm-2-inferno",
+      "name": "SRM 2 Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Inferno",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 46,
+    "id": "ammo-srm-4-inferno",
+    "sha256": "0729a8e633d6a5064267e5439e5fb81df2dccbb17953fa40605ebfbcae257561",
+    "item": {
+      "id": "ammo-srm-4-inferno",
+      "name": "SRM 4 Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Inferno",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 47,
+    "id": "ammo-srm-6-inferno",
+    "sha256": "a545c0e9179247216ecbeeaa9046bcb5bc14fa0eedf799eebae7e33d0fbff8cb",
+    "item": {
+      "id": "ammo-srm-6-inferno",
+      "name": "SRM 6 Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Inferno",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 48,
+    "id": "clan-ammo-srm-2-inferno",
+    "sha256": "6135a075ea6cddafc4e844d19ff34fdc91d9f86bfd595924575be24fc556f7d9",
+    "item": {
+      "id": "clan-ammo-srm-2-inferno",
+      "name": "SRM 2 (Clan) Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2 (Clan) Inferno",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 49,
+    "id": "clan-ammo-srm-4-inferno",
+    "sha256": "cd03410ec2d2ab5831332fdc13975217db5607d390cafeca61ac0b289abc2aa4",
+    "item": {
+      "id": "clan-ammo-srm-4-inferno",
+      "name": "SRM 4 (Clan) Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-4 (Clan) Inferno",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 50,
+    "id": "clan-ammo-srm-6-inferno",
+    "sha256": "c7e3e6367da1f098b45833d6eb83e13e7cd60eb06b545bbaba66a4c992588550",
+    "item": {
+      "id": "clan-ammo-srm-6-inferno",
+      "name": "SRM 6 (Clan) Inferno Ammo",
+      "category": "SRM",
+      "variant": "Inferno",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 13500,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2380,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-6 (Clan) Inferno",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_INFERNO"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 51,
+    "id": "ammo-srm-2-fragmentation",
+    "sha256": "ce12aa83dca79d61da316eccf24d4b6ad730051702c088006282f57406ff36de",
+    "item": {
+      "id": "ammo-srm-2-fragmentation",
+      "name": "SRM 2 Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Fragmentation",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 52,
+    "id": "ammo-srm-4-fragmentation",
+    "sha256": "150b630bbae72aefc9d0e83444a26f18fbcb129b1cf02df801fc35ffdca7bb36",
+    "item": {
+      "id": "ammo-srm-4-fragmentation",
+      "name": "SRM 4 Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Fragmentation",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 53,
+    "id": "ammo-srm-6-fragmentation",
+    "sha256": "7e913e5597177a5c90b13d6ece3eb61bfa72264ffd63f260808dc9ec39f83f48",
+    "item": {
+      "id": "ammo-srm-6-fragmentation",
+      "name": "SRM 6 Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "extinctionYear": 2790,
+      "reintroductionYear": 3054,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Fragmentation",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 54,
+    "id": "clan-ammo-srm-2-fragmentation",
+    "sha256": "148cf5cfa32c6c111d2f50379fd4cf4ebb2d4c6bd5de077382103b775371af38",
+    "item": {
+      "id": "clan-ammo-srm-2-fragmentation",
+      "name": "SRM 2 (Clan) Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-2"],
+      "shotsPerTon": 50,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 3,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2 (Clan) Fragmentation",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 55,
+    "id": "clan-ammo-srm-4-fragmentation",
+    "sha256": "4175be420f231f0552521c7abab1e9e675f7e2fe9ec2e98d259d96940899ace1",
+    "item": {
+      "id": "clan-ammo-srm-4-fragmentation",
+      "name": "SRM 4 (Clan) Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-4"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 5,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-4 (Clan) Fragmentation",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 56,
+    "id": "clan-ammo-srm-6-fragmentation",
+    "sha256": "fb66b1007fdb37e83b4d7c863ba02b27dea119410e7fa1dcdce0330baa19d86b",
+    "item": {
+      "id": "clan-ammo-srm-6-fragmentation",
+      "name": "SRM 6 (Clan) Fragmentation Ammo",
+      "category": "SRM",
+      "variant": "Fragmentation",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-srm-6"],
+      "shotsPerTon": 15,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 54000,
+      "battleValue": 7,
+      "isExplosive": true,
+      "introductionYear": 2377,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-6 (Clan) Fragmentation",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_FRAGMENTATION"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 57,
+    "id": "ammo-srm-2-tandem-charge",
+    "sha256": "8fa6a86c36382eebb83e86b676dca8b9249f8f6a76ca099c69d8ccbd5788aa7f",
+    "item": {
+      "id": "ammo-srm-2-tandem-charge",
+      "name": "SRM 2 Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-2"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "extinctionYear": 2784,
+      "reintroductionYear": 3062,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-2 Tandem-Charge",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 58,
+    "id": "ammo-srm-4-tandem-charge",
+    "sha256": "b241d88c186f39299fd318374da11c292ca88763a6c4cf14a17527ecbae00f90",
+    "item": {
+      "id": "ammo-srm-4-tandem-charge",
+      "name": "SRM 4 Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-4"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 10,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "extinctionYear": 2784,
+      "reintroductionYear": 3062,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-4 Tandem-Charge",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 59,
+    "id": "ammo-srm-6-tandem-charge",
+    "sha256": "4738563c199cf2e24eddf18cb6d7014f3f7f7a9dd4afbea1a90435b4b85c23d2",
+    "item": {
+      "id": "ammo-srm-6-tandem-charge",
+      "name": "SRM 6 Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "INNER_SPHERE",
+      "rulesLevel": "EXPERIMENTAL",
+      "compatibleWeaponIds": ["srm-6"],
+      "shotsPerTon": 7,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "extinctionYear": 2784,
+      "reintroductionYear": 3062,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: IS Ammo SRM-6 Tandem-Charge",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 60,
+    "id": "clan-ammo-srm-2-tandem-charge",
+    "sha256": "a644697cdadc5f9b17361321af667ad957322b155a19517530b6bff81caac73a",
+    "item": {
+      "id": "clan-ammo-srm-2-tandem-charge",
+      "name": "SRM 2 (Clan) Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "CLAN",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["clan-srm-2"],
+      "shotsPerTon": 25,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 6,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-2 (Clan) Tandem-Charge",
+        "Java ammoType:rackSize SRM:2",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 61,
+    "id": "clan-ammo-srm-4-tandem-charge",
+    "sha256": "d42105c979c6c3791894e84ec2ede2990371d24dec9a8378eb0e6e04bb426d71",
+    "item": {
+      "id": "clan-ammo-srm-4-tandem-charge",
+      "name": "SRM 4 (Clan) Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "CLAN",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["clan-srm-4"],
+      "shotsPerTon": 12,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 10,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-4 (Clan) Tandem-Charge",
+        "Java ammoType:rackSize SRM:4",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/srm.json",
+    "index": 62,
+    "id": "clan-ammo-srm-6-tandem-charge",
+    "sha256": "e0a3d4367de5515c664060f171666abe9c7c9a221058a2e63a52e62375591e3a",
+    "item": {
+      "id": "clan-ammo-srm-6-tandem-charge",
+      "name": "SRM 6 (Clan) Tandem-Charge Ammo",
+      "category": "SRM",
+      "variant": "Tandem-Charge",
+      "techBase": "CLAN",
+      "rulesLevel": "UNOFFICIAL",
+      "compatibleWeaponIds": ["clan-srm-6"],
+      "shotsPerTon": 7,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 135000,
+      "battleValue": 14,
+      "isExplosive": true,
+      "introductionYear": 2757,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Ammo SRM-6 (Clan) Tandem-Charge",
+        "Java ammoType:rackSize SRM:6",
+        "Java munitions: M_TANDEM_CHARGE"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/machinegun.json",
+    "index": 13,
+    "id": "clan-light-machine-gun-ammo-full",
+    "sha256": "8265809a6478e0d0ebcdebf442360f1fb3a10cdfd2fb82ad7445315e61e8af5b",
+    "item": {
+      "id": "clan-light-machine-gun-ammo-full",
+      "name": "Light Machine Gun Ammo (Clan) [Full]",
+      "category": "Machine Gun",
+      "variant": "Standard",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-light-machine-gun"],
+      "shotsPerTon": 200,
+      "weight": 1,
+      "criticalSlots": 1,
+      "costPerTon": 500,
+      "battleValue": 1,
+      "isExplosive": true,
+      "introductionYear": 3060,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Full",
+        "Java ammoType:rackSize MG_LIGHT:1",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
+  },
+  {
+    "file": "ammunition/machinegun.json",
+    "index": 14,
+    "id": "clan-light-machine-gun-ammo-half",
+    "sha256": "d60e1a8fd0d827853de7619f313ba7573f4398e7a9632778a0a6f753353f80ee",
+    "item": {
+      "id": "clan-light-machine-gun-ammo-half",
+      "name": "Light Machine Gun Ammo (Clan) [Half]",
+      "category": "Machine Gun",
+      "variant": "Standard",
+      "techBase": "CLAN",
+      "rulesLevel": "STANDARD",
+      "compatibleWeaponIds": ["clan-light-machine-gun"],
+      "shotsPerTon": 100,
+      "weight": 0.5,
+      "criticalSlots": 1,
+      "costPerTon": 250,
+      "battleValue": 0.5,
+      "isExplosive": true,
+      "introductionYear": 3060,
+      "special": [
+        "https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/equipment/AmmoType.java: Clan Light Machine Gun Ammo - Half",
+        "Java ammoType:rackSize MG_LIGHT:1",
+        "Java munitions: M_STANDARD"
+      ],
+      "allowedUnitTypes": [
+        "BattleMech",
+        "OmniMech",
+        "IndustrialMech",
+        "ProtoMech",
+        "Vehicle",
+        "VTOL",
+        "Support Vehicle",
+        "Aerospace",
+        "Conventional Fighter",
+        "Small Craft",
+        "DropShip",
+        "JumpShip",
+        "WarShip",
+        "Space Station"
+      ]
+    }
   }
 ]

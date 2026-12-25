@@ -327,8 +327,13 @@ const ammoConstructionInitSchema = z
         'armor-piercing',
         'artemis-capable',
         'artemis-v-capable',
+        'fragmentation',
+        'inferno',
         'narc-capable',
         'semi-guided',
+        'swarm',
+        'tandem-charge',
+        'thunder',
       ])
       .optional(),
   })
