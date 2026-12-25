@@ -178,6 +178,25 @@ describe('infantry in a building that is shot at', () => {
     expectReplay(battle);
   });
 
+  it('takes its share of the shot after the one that broke the building', () => {
+    const battle = catalogBattle(ATLAS, 3, SQUAD);
+    build(battle, [at(battle, 'target').position], 1, 5);
+    battle.session.applyHexAttack({
+      attackerId: 'attacker',
+      hex: at(battle, 'target').position,
+      targetKind: 'building',
+      weaponIds: [
+        weapon(battle, 'medium-laser-1'),
+        weapon(battle, 'medium-laser-2'),
+      ],
+    });
+    battle.load([6, 6]);
+    battle.session.advancePhase();
+    // Each laser lets 4 in, then the building falls for 1, doubled.
+    expect(taken(battle)).toEqual([4, 4, 2]);
+    expectReplay(battle);
+  });
+
   it('takes its share of a punch, too', () => {
     const battle = catalogBattle(ATLAS, 1, SQUAD);
     build(battle, [at(battle, 'target').position], 2, 40);

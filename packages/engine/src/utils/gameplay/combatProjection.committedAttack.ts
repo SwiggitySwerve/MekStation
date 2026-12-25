@@ -43,6 +43,8 @@ export interface ICommittedAttackProjectionInput {
   readonly grid?: IHexGrid;
   readonly attackerId: string;
   readonly targetId: string;
+  /** All targets of the volley this attack is part of, the primary first. */
+  readonly volleyTargetIds?: readonly string[];
   /** Requested per-weapon fire modes. */
   readonly weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>;
 }
@@ -162,7 +164,11 @@ export function projectCommittedAttack({
   return deriveCombatRangeHexes({
     attacker,
     targetUnitId: input.targetId,
-    firedTargetIds: fireTargetsThisTurn(input.session, input.attackerId),
+    firedTargetIds: fireTargetsThisTurn(
+      input.session,
+      input.attackerId,
+      input.volleyTargetIds,
+    ),
     declaredWeaponIds: declaredWeaponIdsForTurn(
       input.session,
       input.attackerId,

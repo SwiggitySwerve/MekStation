@@ -21,6 +21,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     rentedHospitalPrice: 0,
     rentedKitchenPrice: 0,
     rentedGuardPrice: 0,
+    rentedRepairBayPrice: 0,
     xpPerMission: 1,
     xpPerKill: 1,
     xpCostMultiplier: 1.0,

@@ -101,7 +101,11 @@ function buildBaseToHit(
           context.session.currentState,
           context.attackerId,
           context.targetId,
-          fireTargetsThisTurn(context.session, context.attackerId),
+          fireTargetsThisTurn(
+            context.session,
+            context.attackerId,
+            context.volleyTargetIds,
+          ),
         ),
     {
       volley: context.weapons,

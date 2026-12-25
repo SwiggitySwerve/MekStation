@@ -28,6 +28,9 @@ export const ARTILLERY_ROUNDS = [
 ] as const;
 export type ArtilleryRound = (typeof ARTILLERY_ROUNDS)[number];
 
+/** What a demolition charge goes off in, other than a building. */
+export type StructureKind = 'bridge' | 'fuel-tank';
+
 /** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
 export type BombingKind = 'dive-bomb' | 'altitude-bomb';
 
@@ -79,7 +82,7 @@ export interface IArtilleryFiredPayload {
 export interface IHexAttackResolvedPayload {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
-  readonly targetKind: HexTargetKind | BombingKind;
+  readonly targetKind: HexTargetKind | StructureKind | BombingKind;
   readonly weaponId: string;
   readonly weaponName: string;
   readonly roll: number;

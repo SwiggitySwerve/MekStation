@@ -4,7 +4,6 @@ import type {
   ISalvageAllocation,
   ISalvageCandidate,
   ISalvagePool,
-  SalvageSplitMethod,
 } from '@/types/campaign/Salvage';
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 import type {
@@ -381,29 +380,4 @@ export function computeSalvage(
   if (contract.salvageRights === 'Exchange' || options?.clanSalvageClause)
     return splitForCash(pool, percent, outcome);
   return applyHostileTerritoryModifier(splitByContract(pool, percent), outcome);
-}
-export function summarizeAllocation(allocation: ISalvageAllocation): {
-  readonly matchId: string;
-  readonly contractId: string | null;
-  readonly candidates: readonly ISalvageCandidate[];
-  readonly totalValueEmployer: number;
-  readonly totalValueMercenary: number;
-  readonly hostileTerritoryPenalty: number;
-  readonly exchangePaid?: number;
-  readonly splitMethod: SalvageSplitMethod;
-} {
-  const isHostile = allocation.splitMethod === 'hostile_withdrawal';
-  return {
-    matchId: allocation.pool.battleId,
-    contractId: allocation.pool.contractId,
-    candidates: [
-      ...allocation.mercenaryAward.candidates,
-      ...allocation.employerAward.candidates,
-    ],
-    totalValueEmployer: allocation.employerAward.totalValue,
-    totalValueMercenary: allocation.mercenaryAward.totalValue,
-    hostileTerritoryPenalty: isHostile ? 0.5 : 1.0,
-    exchangePaid: allocation.exchangePaid,
-    splitMethod: allocation.splitMethod,
-  };
 }

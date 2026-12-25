@@ -12,6 +12,7 @@ import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.commit
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { declareAttack, lockAttack } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
+import { isTagShot } from '@/utils/gameplay/gameSessionAttackResolution.designators';
 import { appendAttackInvalid } from '@/utils/gameplay/gameSessionAttackResolutionValidation';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { isRepresentedVehicleAttacker } from '@/utils/gameplay/hullDownRestrictions';
@@ -353,6 +354,7 @@ function declareAttackGroup(
     selectedAMSWeaponMounts,
     unitWeapons,
     input.grid,
+    input.volleyTargetIds,
   );
   session = enrichAttackDeclaredEventFromProjection({
     session,
@@ -385,6 +387,7 @@ type VolleyBase = Omit<
   | 'aimedLocation'
   | 'aimedLocationsByWeaponId'
   | 'targetHex'
+  | 'volleyTargetIds'
 >;
 
 /**
@@ -398,12 +401,20 @@ export function stageAttackGroups(
   options?: IDeclareAttackGroupOptions,
 ): { readonly ok: boolean; readonly session: IGameSession } {
   let session = base.session;
+  const roster = base.weaponsByUnit.get(base.attackerId) ?? [];
+  const tags = (id: string) =>
+    isTagShot(id, roster.find((weapon) => weapon.id === id)?.name);
+  // TAG fires in a phase of its own.
+  const volleyTargetIds = groups
+    .filter(({ weaponIds }) => !weaponIds.every(tags))
+    .map(({ targetId }) => targetId);
   for (const group of groups) {
     const before = session.events.length;
     const next = declareInteractiveSessionAttackGroup(
       {
         ...base,
         session,
+        volleyTargetIds,
         targetId: group.targetId,
         weaponIds: group.weaponIds,
         weaponModesByWeaponId: group.modesByWeaponId,

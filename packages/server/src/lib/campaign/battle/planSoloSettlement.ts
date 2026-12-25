@@ -238,12 +238,10 @@ export function planSoloSettlement(
     undefined,
     salvagePrices,
   );
-  const allocation = salvaged.campaign.salvageReports?.[matchId];
-  const allocated = salvaged.campaign.salvageAllocations?.[matchId];
-  if (!salvaged.summary.allocationCreated || !allocation || !allocated)
+  const allocation = salvaged.campaign.salvageAllocations?.[matchId];
+  if (!salvaged.summary.allocationCreated || !allocation)
     throw new Error('Unable to apply battle salvage');
   const labelled = labelSoloSalvage(
-    allocated,
     allocation,
     soloOpponentDesignations(battle.session.units, combat.unitDeltas),
   );
@@ -251,11 +249,7 @@ export function planSoloSettlement(
     ...salvaged.campaign,
     salvageAllocations: {
       ...salvaged.campaign.salvageAllocations,
-      [matchId]: labelled.allocation,
-    },
-    salvageReports: {
-      ...salvaged.campaign.salvageReports,
-      [matchId]: labelled.report,
+      [matchId]: labelled,
     },
   };
   const queued = processSettlementRepairQueue(
@@ -312,7 +306,7 @@ export function planSoloSettlement(
     result,
     appliedAt: nowIso,
     payment: next.finances.balance - body.finances.balance,
-    salvageValue: allocation.totalValueMercenary,
+    salvageValue: allocation.mercenaryAward.totalValue,
     repairTickets:
       queued?.filter((ticket) => ticket.matchId === matchId).length ?? 0,
     pilotIds: plan.summary.pilotsUpdated.filter(

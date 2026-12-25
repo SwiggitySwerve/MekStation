@@ -152,6 +152,7 @@ export type {
   ArtilleryRound,
   BombingKind,
   HexTargetKind,
+  StructureKind,
   IArtilleryFiredPayload,
   IBombLoad,
   IHexAttackDeclaredPayload,

@@ -323,6 +323,8 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
         'woods',
         'ice',
         'building',
+        'bridge',
+        'fuel-tank',
         'ignite',
         'artillery',
         'micro-bomb',
