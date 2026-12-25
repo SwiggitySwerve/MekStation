@@ -144,6 +144,81 @@ it('gives each side of a missing player to the teammate there', async () => {
   expect(battle.host.isPausedForReconnect()).toBe(false);
 });
 
+describe('while the player of two sides is missing', () => {
+  const awaited = () =>
+    battle.sockets
+      .get('guest')!
+      .frames.flatMap((frame) =>
+        frame.kind === 'MatchPaused' ? [frame.pendingSlots] : [],
+      )
+      .at(-1);
+  const seated = async () =>
+    (await battle.store.getMatchMeta(CREW_MATCH)).seats!.map(
+      ({ kind, occupant }) => (kind === 'ai' ? null : occupant?.playerId),
+    );
+  const letComputerPlay = (slotId: string) =>
+    battle.order('guest', {
+      kind: 'MarkSeatAi',
+      slotId,
+      aiProfile: 'basic',
+    });
+
+  it('waits for both seats, and a forfeit ends it for both', async () => {
+    await open('ffa-3', ['host', 'guest', 'host']);
+    await battle.drop('host');
+    expect(awaited()).toEqual(['alpha-1', 'charlie-1']);
+    expect(
+      refusals(await battle.order('guest', { kind: 'ForfeitMatch' })),
+    ).toEqual([]);
+    expect(await battle.ended()).toBe(true);
+    expect(winner()).toBe(Opponent);
+  });
+
+  it('gives both seats to the computer, which plays on', async () => {
+    await open('ffa-3', ['host', 'guest', 'host']);
+    await battle.untilPhase(GamePhase.Movement);
+    await battle.drop('host');
+    expect(refusals(await letComputerPlay('alpha-1'))).toEqual([]);
+    expect(await seated()).toEqual([null, 'guest', null]);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    await battle.idle();
+    if (battle.activeUnitId === 'unit-2')
+      expect(refusals(await battle.pass('guest', 'unit-2'))).toEqual([]);
+    await battle.idle();
+    expect(battle.activeUnitId).toBeNull();
+  });
+
+  /** On one side a teammate stands in; on the other nobody is there. */
+  async function oneSideCovered() {
+    await open('2v2', ['host', 'guest', 'host', 'ally']);
+    await battle.drop('ally');
+    await battle.drop('host');
+    expect(
+      refusals(
+        await battle.order('guest', { kind: 'TakeOver', slotId: 'alpha-1' }),
+      ),
+    ).toEqual([]);
+    expect(awaited()).toEqual(['bravo-2', 'bravo-1']);
+  }
+
+  it('gives only the seat nobody stands in for to the computer', async () => {
+    await oneSideCovered();
+    expect(refusals(await letComputerPlay('bravo-1'))).toEqual([]);
+    expect(await seated()).toEqual(['host', 'guest', null, 'ally']);
+    expect(battle.commander('unit-1')).toBe('guest');
+    expect(awaited()).toEqual(['bravo-2']);
+  });
+
+  it('forfeits only the side nobody stands in for', async () => {
+    await oneSideCovered();
+    expect(
+      refusals(await battle.order('guest', { kind: 'ForfeitMatch' })),
+    ).toEqual([]);
+    expect(await battle.ended()).toBe(true);
+    expect(winner()).toBe(Player);
+  });
+});
+
 it('lets the host take over on either of their sides', async () => {
   await open('2v2', ['host', 'guest', 'host', 'ally']);
   await battle.drop('ally');

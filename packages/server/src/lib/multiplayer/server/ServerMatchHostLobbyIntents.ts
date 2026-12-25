@@ -28,6 +28,7 @@ import {
   type LobbyIntentKind,
 } from '@/lib/multiplayer/server/matchIntentKinds';
 import {
+  battleSidesOfSeats,
   sideAssignmentsOfSeats,
   sidesOfPlayer,
 } from '@/lib/multiplayer/server/sideAssignments';
@@ -142,7 +143,7 @@ type LobbyIntentHandlers = {
 /** Every seat whose player the battle waits for. */
 function awaitedSlots(ctx: IServerMatchHostLobbyContext): readonly string[] {
   return [
-    ...ctx.pendingPeers.getAllPending().map((entry) => entry.slotId),
+    ...ctx.pendingPeers.getAllPending().flatMap((entry) => entry.slotIds),
     ...ctx.unattendedSlots,
   ];
 }
@@ -202,17 +203,28 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
       throw new LobbyStateError(`Unknown slotId: ${intent.slotId}`);
     }
     const droppedPlayerId = target.occupant?.playerId ?? null;
+    const awaited = awaitedSlots(ctx);
     if (
       target.kind !== 'human' ||
       droppedPlayerId === null ||
-      !awaitedSlots(ctx).includes(target.slotId)
+      !awaited.includes(target.slotId)
     ) {
       throw new LobbyStateError(
         'MarkSeatAi requires a pending occupied human seat',
       );
     }
+    // Whoever holds several seats is replaced in all that are waited for. A
+    // seat for which a teammate stands in stays theirs.
     return {
-      seats: setAiSlot(seats, intent.slotId, intent.aiProfile),
+      seats: seats
+        .filter(
+          ({ occupant, slotId }) =>
+            occupant?.playerId === droppedPlayerId && awaited.includes(slotId),
+        )
+        .reduce(
+          (next, { slotId }) => setAiSlot(next, slotId, intent.aiProfile),
+          seats.slice(),
+        ),
       clearPendingFor: droppedPlayerId,
     };
   },
@@ -462,15 +474,16 @@ export async function handleLobbyIntent(
 
 type ForfeitMeta = Pick<
   IMatchMeta,
-  'hostPlayerId' | 'sideAssignments' | 'coopMission' | 'seats'
+  'hostPlayerId' | 'sideAssignments' | 'coopMission' | 'seats' | 'unitBootstrap'
 >;
 
 /**
  * The sides that lose by `ForfeitMatch`, or why the order is refused.
  *
  * Between players it is every side facing the host that is missing: it has
- * a human seat and the battle waits for every one of them. A rival who is there never loses for an absent teammate, as when a
- * reconnect time runs out and a teammate takes over instead.
+ * a human seat and the battle waits for every one of them. A rival who is
+ * there never loses for an absent teammate, as when a reconnect time runs out
+ * and a teammate takes over instead.
  *
  * In a mission the other side is the server, so it is the host's own side.
  */
@@ -495,11 +508,15 @@ function losingSides(
   const awaited = awaitedSlots(ctx);
   const present = new Set(hostSides);
   const missing = new Set<GameSide>();
-  for (const { kind, occupant, slotId } of meta.seats ?? []) {
+  const seats = meta.seats ?? [];
+  const battleSides = battleSidesOfSeats(seats, meta.unitBootstrap);
+  for (const { kind, occupant, slotId, side: name } of seats) {
     if (kind !== 'human' || occupant === null) continue;
-    const group = awaited.includes(slotId) ? missing : present;
-    for (const side of sidesOfPlayer(meta.sideAssignments, occupant.playerId))
-      group.add(side as GameSide);
+    const held = sidesOfPlayer(meta.sideAssignments, occupant.playerId);
+    // Of several sides, a seat speaks only for its own.
+    const own = held.length > 1 ? battleSides.get(name) : held[0];
+    if (own)
+      (awaited.includes(slotId) ? missing : present).add(own as GameSide);
   }
   const sides = Array.from(missing).filter((side) => !present.has(side));
   return sides.length > 0
@@ -508,8 +525,9 @@ function losingSides(
 }
 
 /**
- * Make the missing sides lose, which ends the game unless others fight on (see `losingSides`). A refusal
- * leaves the reconnect times and the session as they are.
+ * Make the missing sides lose, which ends the game unless others fight on
+ * (see `losingSides`). A refusal leaves the reconnect times and the session
+ * as they are.
  */
 async function handleMissingSideForfeit(
   ctx: IServerMatchHostLobbyContext,

@@ -269,17 +269,29 @@ export const CreateMultiplayerMatchBodySchema =
         path: ['hostSlots'],
       },
     )
-    .superRefine(({ layout, hostSlots = [], config }, ctx) => {
-      if (layout === undefined) return;
-      const host = { playerId: 'host', displayName: 'Host' };
+    .superRefine((body, ctx) => {
+      const { layout, hostSlots = [], sideAssignments = [], config } = body;
+      const held = (playerId: string) => ({ playerId, displayName: playerId });
+      // Without a layout the sides are named player by player.
       const message = oneSideEachRefusal(
-        defaultSeats(layout).map((seat) =>
-          hostSlots.includes(seat.slotId) ? { ...seat, occupant: host } : seat,
-        ),
+        layout === undefined
+          ? sideAssignments.map(({ playerId, side }) => ({
+              side,
+              occupant: held(playerId),
+            }))
+          : defaultSeats(layout).map((seat) =>
+              hostSlots.includes(seat.slotId)
+                ? { ...seat, occupant: held('host') }
+                : seat,
+            ),
         config,
       );
       if (message)
-        ctx.addIssue({ code: 'custom', message, path: ['hostSlots'] });
+        ctx.addIssue({
+          code: 'custom',
+          message,
+          path: [layout === undefined ? 'sideAssignments' : 'hostSlots'],
+        });
     })
     .refine(
       ({ layout, unitBootstrap = [] }) => {

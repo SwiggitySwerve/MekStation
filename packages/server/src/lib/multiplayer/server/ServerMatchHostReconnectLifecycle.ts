@@ -72,7 +72,7 @@ export interface IPauseCauses {
  */
 export function buildPauseSnapshot(causes: IPauseCauses): IMatchPaused | null {
   const missingSlots = [
-    ...causes.pending.map((p) => p.slotId),
+    ...causes.pending.flatMap((p) => p.slotIds),
     ...(causes.unattended ?? []),
   ];
   const reason: MatchPauseReason | null = causes.opponentFaulted
@@ -127,17 +127,17 @@ export async function maybeMarkPlayerPending(
     return;
   }
   if (meta.status !== 'active') return;
-  const seats = meta.seats ?? [];
-  const seat = seats.find(
-    (s) => s.kind === 'human' && s.occupant?.playerId === playerId,
-  );
-  const slotId =
-    seat?.slotId ??
-    (meta.coopMission && meta.playerIds.includes(playerId)
-      ? missionSlotId(playerId)
-      : null);
-  if (slotId === null) return;
-  ctx.pendingPeers.markPending(playerId, slotId, (entry) =>
+  const slotIds = (meta.seats ?? [])
+    .filter((s) => s.kind === 'human' && s.occupant?.playerId === playerId)
+    .map((s) => s.slotId);
+  if (
+    slotIds.length === 0 &&
+    meta.coopMission &&
+    meta.playerIds.includes(playerId)
+  )
+    slotIds.push(missionSlotId(playerId));
+  if (slotIds.length === 0) return;
+  ctx.pendingPeers.markPending(playerId, slotIds, (entry) =>
     handleGraceTimeout(ctx, entry),
   );
   broadcastPauseSnapshot(ctx);
@@ -150,14 +150,14 @@ export function handleGraceTimeout(
   if (ctx.closed) return;
   const lost = ctx.takeOverUnits?.(entry.playerId) ?? null;
   if (lost?.length === 0) return;
-  const msg: IServerMessage = {
-    kind: 'SeatTimedOut',
-    matchId: ctx.matchId,
-    ts: nowIso(),
-    slotId: entry.slotId,
-    playerId: entry.playerId,
-  };
-  ctx.broadcast(msg);
+  for (const slotId of entry.slotIds)
+    ctx.broadcast({
+      kind: 'SeatTimedOut',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      slotId,
+      playerId: entry.playerId,
+    });
   if (lost && ctx.leaveFreeForAll?.(lost)) return;
   ctx.queueTimeout(() =>
     completeExpiredPendingMatch(ctx, entry.playerId, lost),

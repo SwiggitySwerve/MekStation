@@ -254,7 +254,8 @@ export function visibleUnitsForPlayer(
 
 /**
  * Whether the player observes through this unit: an explicit side owner is
- * exclusive; otherwise every player assigned to the unit's side shares it (team vision, on by default in pinned MegaMek 48fcb2f64:
+ * exclusive; otherwise every player assigned to the unit's side shares it
+ * (team vision, on by default in pinned MegaMek 48fcb2f64:
  * `GameOptions.java:142`, applied at `TWGameManager.java:25841-25847`).
  * Observation only: command authority and owner-only fog events keep their
  * single-owner checks.
