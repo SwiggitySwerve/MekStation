@@ -167,14 +167,16 @@ it.each([
     '17d6ebf4ff4e67147423a4278fdd921169d5c071480f30b4594296000d2363d1',
   ],
   // Ruling item 3; pinned Kintaro KTO-21.mtf:56-61 lists five weapons; C3i remains in slots :130-131.
+  // The launcher carries its catalog name, iNARC Launcher.
   [
     'kintaro-kto-21',
-    '97d4abda6705cc095c69da414701007f64a3a7d5c5516685916a12e6a1cfbca1',
+    'f52e6d7a6425ca86401c17468481adb336294af5148dacdd719baca046aa0418',
   ],
   // Ruling item 3; pinned Zeus X ZEU-X4.mtf:32-33,59-63 fixes quirk and mount order.
+  // The pulse laser carries its catalog name, Medium X-Pulse Laser.
   [
     'zeus-x-zeu-x4',
-    '0a2db1dbc30bc050cc03dc4c6035c89974e49a66e20e993ab07b5cb9f5ef5d65',
+    '125dcffc0ba0cab1b0deb506c1b601cc5b818c853db3dffdec94c9bbcafe0890',
   ],
 ])('shows every shipped detail of %s in order', async (id, hash) => {
   const rows = JSON.parse(
