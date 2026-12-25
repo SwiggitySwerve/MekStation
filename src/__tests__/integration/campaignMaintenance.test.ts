@@ -62,6 +62,8 @@ function seed(
     .getState()
     .addForce({ ...root, unitIds: [...unitIds] });
   store.getState().updateCampaign({
+    // A random seed leaves a part unbroken now and then.
+    rngSeed: 1,
     currentDate: DAY,
     forces: new Map([[root.id, { ...root, unitIds: [...unitIds] }]]),
     options: {
