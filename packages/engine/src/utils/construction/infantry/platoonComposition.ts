@@ -21,7 +21,11 @@ import {
   getInfantryMountMovementTuple,
   parseInfantryMount,
 } from './infantryMounts';
-import { getInfantryBVWeapon } from './infantryWeaponResolver';
+import {
+  findInfantryWeapon,
+  type InfantryWeaponReference,
+} from './infantryWeaponResolver';
+import { SPEC_TAG_TROOPS } from './libraryMappingHelpers';
 
 /**
  * Calculate total trooper count from a composition.
@@ -91,6 +95,27 @@ export const HEAVY_WEAPON_MOTIVES = new Set<InfantryMotive>([
   InfantryMotive.MECHANIZED_VTOL,
 ]);
 
+/**
+ * Do the squads' support weapons cost the platoon 1 MP? More than one a squad
+ * does, unless a TSM implant or dermal armor carries them or the platoon is
+ * TAG troops (MegaMek 48fcb2f64, ConvInfantry.java:1134-1142,1531,1749-1757).
+ */
+export function isSlowedBySupportWeapons(platoon: {
+  readonly weapon: InfantryWeaponReference;
+  readonly perSquad: number;
+  readonly augmentations: readonly unknown[];
+  readonly specializations: number;
+}): boolean {
+  const { weapon, perSquad, augmentations, specializations } = platoon;
+  return (
+    perSquad > 1 &&
+    !augmentations.includes('tsm_implant') &&
+    !augmentations.includes('dermal_armor') &&
+    !(specializations & SPEC_TAG_TROOPS) &&
+    findInfantryWeapon(weapon)?.support === true
+  );
+}
+
 // Pinned MegaMek 48fcb2f64: ConvInfantry.java:1125-1160, 1739-1765,
 // 1980-2017, 2093-2103, 2808-2818. Source defaults differ from editor overrides.
 export function resolveInfantryOffenseSource(
@@ -116,10 +141,9 @@ export function resolveInfantryOffenseSource(
   const specializations = Number(
     tags.specialization ??
       (implicitScuba ? 4096 : 0) |
-        (secondary?.toLowerCase() === 'infantrytag' ? 1024 : 0),
+        (secondary?.toLowerCase() === 'infantrytag' ? SPEC_TAG_TROOPS : 0),
   );
   const count = secondary ? Number(tags.secondn ?? 0) : 0;
-  const support = secondary ? getInfantryBVWeapon(secondary).support : false;
   const mot: Record<string, InfantryMotive> = {
     motorized: InfantryMotive.MOTORIZED,
     inf_motorized: InfantryMotive.MOTORIZED,
@@ -147,12 +171,12 @@ export function resolveInfantryOffenseSource(
     [walk, jump, umu] = getInfantryMountMovementTuple(mount);
   } else {
     if (encumbering) walk = Math.max(walk - 1, 1);
-    const burden =
-      count > 1 &&
-      support &&
-      !augmentations.includes('tsm_implant') &&
-      !augmentations.includes('dermal_armor') &&
-      !(specializations & 1024);
+    const burden = isSlowedBySupportWeapons({
+      weapon: { name: secondary },
+      perSquad: count,
+      augmentations,
+      specializations,
+    });
     if (burden && mode !== 'tracked' && mode !== 'jump' && mode !== 'inf_jump')
       walk = Math.max(walk - 1, 0);
     if (burden && mode !== 'submarine') jump = Math.max(jump - 1, 0);

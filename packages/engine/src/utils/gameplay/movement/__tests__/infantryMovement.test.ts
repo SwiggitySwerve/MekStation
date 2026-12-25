@@ -34,7 +34,7 @@ import {
 } from './battlemechMovementTerrain.test-helpers';
 
 const FOOT = 'infantry/clan-foot-infantry-ad-hoc-point.json';
-const NO_MP = 'infantry/assault-commando-ebon-magistrate-shock-troops.json';
+const NO_MP = 'infantry/ceremonial-platoon-mg-heavy.json';
 const JUMP = 'infantry/anti-mech-jump-infantry-third-ueda-infantry.json';
 const MOTORIZED = 'infantry/bandit-motorized-point-rifle.json';
 const TRACKED =
