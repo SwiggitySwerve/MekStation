@@ -170,6 +170,23 @@ describe('DataTable', () => {
     expect(onSort).toHaveBeenCalledWith('tons');
   });
 
+  it('keeps the meaning of a table whose rows become blocks on a phone', () => {
+    render(
+      <DataTable
+        label="Units"
+        blocks
+        columns={columns.map((column, at) => ({ ...column, rowHeader: !at }))}
+        rows={[{ name: 'Atlas', tons: 100 }]}
+        rowKey={(row) => row.name}
+      />,
+    );
+    const name = screen.getByRole('rowheader', { name: 'Atlas' });
+    expect(name).toHaveAttribute('role', 'rowheader');
+    const tons = screen.getByRole('cell', { name: '100' });
+    expect(tons).toHaveAttribute('role', 'cell');
+    expect(tons).toHaveAttribute('data-label', 'Tons');
+  });
+
   it('says so when there are no rows', () => {
     render(
       <DataTable

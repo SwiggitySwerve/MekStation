@@ -72,14 +72,20 @@ function cells(row: HTMLElement): string[] {
 }
 
 describe('SoloBattleReview', () => {
-  it('allows keyboard users to scroll both wide tables with a named focus target', () => {
+  it('names both tables and labels every value for a phone', () => {
     renderReview({ session: seeded });
-    for (const name of ['Unit Results Table', 'Recorded Unit State Table']) {
-      const viewport = screen.getByRole('group', { name });
-      expect(viewport).toHaveAttribute('tabindex', '0');
-      expect(within(viewport).getByRole('table')).toBeVisible();
-      viewport.focus();
-      expect(viewport).toHaveFocus();
+    for (const name of ['Unit Results', 'Recorded Unit State']) {
+      const table = screen.getByRole('table', { name });
+      const headings = within(table)
+        .getAllByRole('columnheader')
+        .map((heading) => heading.textContent);
+      const [, first] = within(table).getAllByRole('row');
+      expect([
+        'Unit',
+        ...within(first)
+          .getAllByRole('cell')
+          .map((cell) => cell.getAttribute('data-label')),
+      ]).toEqual(headings);
     }
   });
   it('presents the recorded MVP designation and each top-level review panel under the page title', () => {
@@ -378,7 +384,7 @@ describe('SoloBattleReview', () => {
     // The shared Select keeps its right side free for the caret.
     expect(tokens).toContain('pr-9');
     expect(tokens).not.toContain('px-2');
-    expect(select.closest('.w-36')).not.toBeNull();
+    expect(select.closest('.sm\\:w-36')).not.toBeNull();
   });
 
   it('reads the static catalog for a design name and asks the server nothing', () => {
