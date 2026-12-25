@@ -95,6 +95,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.AttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.HexAttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.HexAttackResolved]: PUBLIC,
+  [GameEventType.ArtilleryFired]: PUBLIC,
   [GameEventType.AttackLocked]: PUBLIC,
   [GameEventType.AttacksRevealed]: PUBLIC,
   [GameEventType.AttackResolved]: PUBLIC,

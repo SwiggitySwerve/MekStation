@@ -2,6 +2,7 @@ import {
   GameEventType,
   type IAMSInterceptionPayload,
   type IAmmoConsumedPayload,
+  type IArtilleryFiredPayload,
   type IHexAttackDeclaredPayload,
   type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
@@ -270,11 +271,18 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   ),
   [GameEventType.VTOLCrashCheck]:
     withPayload<IVTOLCrashCheckPayload>(applyVTOLCrashCheck),
-  [GameEventType.HexAttackDeclared]: withPayload<IHexAttackDeclaredPayload>(
-    applyHexAttackDeclared,
-  ),
+  // Kept for the turn: what melee the unit has left reads it (physicalTiming).
+  [GameEventType.HexAttackDeclared]: (state, event) =>
+    applyHexAttackDeclared(
+      { ...state, turnEvents: [...state.turnEvents, event] },
+      event.payload as IHexAttackDeclaredPayload,
+    ),
   [GameEventType.HexAttackResolved]: withPayload<IHexAttackResolvedPayload>(
     applyHexAttackResolved,
+  ),
+  [GameEventType.ArtilleryFired]: withPayload<IArtilleryFiredPayload>(
+    (state, { attackerId, weaponId }) =>
+      applyShotsFired(state, { attackerId, weaponId, shotsFired: 1 }),
   ),
   [GameEventType.HeatGenerated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.HeatDissipated]: withPayload<IHeatPayload>(applyHeatChange),

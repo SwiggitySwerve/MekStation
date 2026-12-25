@@ -8,6 +8,7 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { canFlipArms } from '@/utils/gameplay/armFlip';
+import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
 import { chainWhipPartnerId } from '@/utils/gameplay/chainWhipHold';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
@@ -84,7 +85,7 @@ function applyUnitWeaponLocationsToWeapons(
  * Heat the working sinks remove each turn, less what engine damage and stealth
  * armor add. Below zero the unit heats up even when it holds its fire.
  */
-function heatDissipationForAI(unit: IUnitGameState): number {
+export function heatDissipationForAI(unit: IUnitGameState): number {
   return (
     workingHeatSinkCapacity(
       unit.heatSinks ?? BASE_HEAT_SINKS,
@@ -128,6 +129,11 @@ export function projectAIUnit(
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
   const haywire = iNarcHaywireModifier(unit);
+  const liveWeapons = applyLiveWeaponLegalityToWeapons(unit, locatedWeapons);
+  const tagWeapons = applyLiveVehicleMountArcsToWeapons(
+    unit,
+    liveWeapons.filter(isTagDesignatorWeapon),
+  );
   const turns = mountTurns(unit);
 
   const gripPartner = chainWhipPartnerId(unit);
@@ -171,10 +177,12 @@ export function projectAIUnit(
       unit,
       applyDestroyedArtemisFcsToWeapons(
         unit,
-        applyLiveWeaponLegalityToWeapons(unit, locatedWeapons)
+        liveWeapons
           // An anti-missile system only shoots down missiles.
           .filter((weapon) => !isAMSMount(weapon.id, weapon.name))
-          // It does no damage, and the computer does not plan around a mark.
+          // Artillery fires at hexes: `artilleryOrders.ts`.
+          .filter((weapon) => !artilleryWeapon(weapon.id, weapon.name))
+          // It does no damage: `tagWeapons`.
           .filter((weapon) => !isTagDesignatorWeapon(weapon))
           .map((weapon) => workingMachineGunArray(weapon, locatedWeapons, unit))
           .map((weapon) => iNarcLoadedStatus(weapon, unit.ammoState))
@@ -188,6 +196,7 @@ export function projectAIUnit(
           ),
       ),
     ),
+    ...(tagWeapons.length && { tagWeapons }),
     ammo:
       unit.ammoState && Object.keys(unit.ammoState).length > 0
         ? ammoFromWeapons(

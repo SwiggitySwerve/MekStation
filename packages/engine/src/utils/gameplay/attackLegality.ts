@@ -18,6 +18,7 @@ import type { CombatLocation } from '@/types/gameplay/CombatLocationTypes';
 import type {
   IAttackDeclaredPayload,
   IAttackInvalidPayload,
+  IWeaponAttackData,
 } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IHexAttackDeclaredPayload } from '@/types/gameplay/GameSessionHexAttackEvents';
 import type {
@@ -578,6 +579,15 @@ export function* declaredAttacksForTurn(
   }
 }
 
+/** Artillery that lands on a later turn is fired apart from the turn's other fire. */
+export function landsLater({
+  weaponAttacks,
+}: {
+  readonly weaponAttacks?: readonly IWeaponAttackData[];
+}): boolean {
+  return !!weaponAttacks?.some(({ landsTurn }) => landsTurn !== undefined);
+}
+
 /** Every weapon the unit has declared this turn, in order. */
 export function declaredWeaponIdsForTurn(
   session: Pick<IGameSession, 'events' | 'currentState'>,
@@ -648,10 +658,11 @@ export function evaluateAttackDeclaration(input: {
       input.targetUnit,
       isSecondaryTarget(
         input.targetId,
-        Array.from(
-          declaredAttacksForTurn(input.session, input.attackerId),
-          ({ targetId }) => targetId,
-        ),
+        strafes
+          ? []
+          : [...declaredAttacksForTurn(input.session, input.attackerId)]
+              .filter((fire) => !landsLater(fire))
+              .map(({ targetId }) => targetId),
         primaryTargetLimit(input.attackerUnit),
       ),
     );

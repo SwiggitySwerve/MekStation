@@ -50,7 +50,6 @@ import {
   type AimedLocation,
 } from '@/types/gameplay/CombatLocationTypes';
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
-import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { primaryTargetLimit } from '@/utils/gameplay/crewSeats';
@@ -89,6 +88,7 @@ import type {
 } from './composer.types';
 
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+import { unaimedMount } from '../unaimedMount';
 
 function unitName(
   context: IAttackComposerContext,
@@ -211,10 +211,9 @@ function buildWeaponPaletteRow(
   // illegal at source, never auto-deselect).
   const togglesOff =
     assignment !== undefined && assignment.targetId === intent.focusedTargetId;
-  // An anti-missile system answers missiles by itself; nobody aims it.
-  const automatic = isAMSMount(weapon.id, weapon.name);
+  const automatic = unaimedMount(weapon.id, weapon.name);
   const toggleDisabled =
-    automatic ||
+    automatic !== undefined ||
     (!togglesOff &&
       (intent.focusedTargetId === null || legality?.available !== true));
   const previewForecast =
@@ -257,17 +256,17 @@ function buildWeaponPaletteRow(
         }
       : null,
     toggleDisabled,
-    toggleDisabledReason: automatic
-      ? 'Fires automatically'
-      : toggleDisabledReason({
-          toggleDisabled,
-          focusedTargetId: intent.focusedTargetId,
-          blockedReason: turretHint(
-            legality?.blockedReason,
-            weapon,
-            rowContext.turrets,
-          ),
-        }),
+    toggleDisabledReason:
+      automatic?.reason ??
+      toggleDisabledReason({
+        toggleDisabled,
+        focusedTargetId: intent.focusedTargetId,
+        blockedReason: turretHint(
+          legality?.blockedReason,
+          weapon,
+          rowContext.turrets,
+        ),
+      }),
     awaitingTarget:
       !automatic && toggleDisabled && intent.focusedTargetId === null,
     blockedDestinationName:

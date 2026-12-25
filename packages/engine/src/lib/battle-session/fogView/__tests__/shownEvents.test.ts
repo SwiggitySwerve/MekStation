@@ -327,6 +327,67 @@ describe('attacks', () => {
     );
   });
 
+  it('tells an artillery order for a later turn only to its side', () => {
+    const order = {
+      attackerId: 'foe-seen',
+      hex: hex(2),
+      targetKind: 'artillery',
+      range: 40,
+      weaponAttacks: [{ weaponId: 'arrow-iv', landsTurn: 4 }],
+      spotterIds: ['foe-unseen'],
+    };
+    const exact = audience({ seen: { 'foe-seen': 'exact' } });
+    expect(shown(GameEventType.HexAttackDeclared, order, exact)).toBeNull();
+    const own = { ...order, attackerId: 'own-1', spotterIds: ['own-2'] };
+    expect(shown(GameEventType.HexAttackDeclared, own)).toEqual(own);
+  });
+
+  it('shows artillery being fired, not when it lands', () => {
+    const fired = {
+      attackerId: 'foe-seen',
+      weaponId: 'arrow-iv',
+      weaponName: 'Arrow IV',
+      heat: 10,
+      landsTurn: 4,
+    };
+    const exact = audience({ seen: { 'foe-seen': 'exact' } });
+    const { landsTurn: _landsTurn, ...told } = fired;
+    expect(shown(GameEventType.ArtilleryFired, fired, exact)).toEqual(told);
+    expect(
+      shown(GameEventType.ArtilleryFired, { ...fired, attackerId: 'foe-lost' }),
+    ).toBeNull();
+    const own = { ...fired, attackerId: 'own-1' };
+    expect(shown(GameEventType.ArtilleryFired, own)).toEqual(own);
+  });
+
+  it('shows everyone where a shell came down, not who fired it', () => {
+    const shell = {
+      attackerId: 'foe-lost',
+      hex: hex(2),
+      landed: hex(3),
+      targetKind: 'artillery',
+      weaponId: 'arrow-iv',
+      weaponName: 'Arrow IV',
+      roll: 5,
+      toHitNumber: 9,
+      hit: false,
+      damage: 20,
+      heat: 0,
+      shotsFired: 0,
+      firedTurn: 1,
+      homing: { targetId: 'foe-unseen' },
+      spotter: {},
+    };
+    expect(shown(GameEventType.HexAttackResolved, shell)).toEqual({
+      hex: hex(2),
+      landed: hex(3),
+      targetKind: 'artillery',
+      hit: false,
+    });
+    const { landed: _landed, ...lost } = shell;
+    expect(shown(GameEventType.HexAttackResolved, lost)).toBeNull();
+  });
+
   it('counts only the attackers it lists', () => {
     expect(
       shown(GameEventType.AttacksRevealed, {

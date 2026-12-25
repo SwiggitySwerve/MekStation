@@ -106,11 +106,13 @@ export function emitAerospaceAttackHit(
       arc: hit.arc,
       damage,
       armorType: input.targetState.armorTypeByLocation?.[arcKey],
-      hitKind: weaponHitKind(
-        input.weaponId,
-        input.weaponData.weaponName,
-        input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
-      ),
+      hitKind: input.areaEffect
+        ? 'area-effect'
+        : weaponHitKind(
+            input.weaponId,
+            input.weaponData.weaponName,
+            input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
+          ),
       luckyHit: input.attackRollTotal === 12 && !input.laterHit,
       location: { direction: hit.direction, total: hit.roll.total },
       unit: input.targetState,

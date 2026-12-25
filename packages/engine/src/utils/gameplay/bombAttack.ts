@@ -13,6 +13,7 @@ import type {
   IUnitGameState,
   IWeaponAttackData,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
   FiringArc,
@@ -225,7 +226,7 @@ function levelsOf(
 
 /** Everyone in a hex the blast reaches, friends too, each of them once. */
 function reachedUnits(
-  session: IGameSession,
+  session: ICombatLog,
   { hex, level }: IBlastPlace,
   grid: IHexGrid,
   struck: ReadonlySet<string>,
@@ -250,14 +251,14 @@ function reachedUnits(
  * or the back, in groups of 5; each trooper of a squad takes all of it
  * (TWGameManager.java:32093-32262, AreaEffectHelper.java:479-745).
  */
-function explode(
-  start: IGameSession,
+function explode<Log extends ICombatLog>(
+  start: Log,
   sourceId: string,
   type: (typeof BOMB_TYPES)[number],
   center: IHexCoordinate,
   grid: IHexGrid,
   diceRoller: DiceRoller,
-): IGameSession {
+): Log {
   const d6Roller = d6RollerFromDice(diceRoller);
   const struck = new Set<string>();
   let session = start;
@@ -324,13 +325,13 @@ function explode(
  * One bomb of a run: its own roll and, on a miss, its own drift, as far as the
  * roll fell short (BombAttackHandler.java:140-370).
  */
-export function resolveBomb(
-  start: IGameSession,
+export function resolveBomb<Log extends ICombatLog>(
+  start: Log,
   declared: IHexAttackDeclaredPayload & { readonly targetKind: BombingKind },
   shot: IWeaponAttackData,
   diceRoller: DiceRoller,
   grid: IHexGrid | undefined,
-): IGameSession {
+): Log {
   const { attackerId, hex, targetKind } = declared;
   const attacker = start.currentState.units[attackerId];
   const type = BOMB_TYPES.find(

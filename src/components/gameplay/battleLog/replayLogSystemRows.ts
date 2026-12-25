@@ -7,6 +7,7 @@ import type {
   IEmpMinefieldEffectAppliedPayload,
   IEquipmentSwitchedPayload,
   IGameEvent,
+  IArtilleryFiredPayload,
   IHexAttackDeclaredPayload,
   BombingKind,
   HexTargetKind,
@@ -108,7 +109,7 @@ const rolled = (roll: number, target?: number): string =>
 function hexShotResult(p: IHexAttackResolvedPayload): string {
   if (isBombing(p.targetKind) && !p.hit)
     return p.landed ? `Fell at ${p.landed.q},${p.landed.r}` : 'Off the Map';
-  if (!p.hit) return 'Miss';
+  if (!p.hit) return missText(p);
   if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
   const { ignitionNumber, ignitionRoll } = p;
   return ignitionNumber !== undefined &&
@@ -122,12 +123,24 @@ const GROUND_NAME = {
   woods: 'Woods',
   building: 'Building',
   ignite: 'Hex',
+  artillery: 'Hex',
   'dive-bomb': 'Hex',
   'altitude-bomb': 'Hex',
 };
 const ground = (kind: HexTargetKind | BombingKind, hex: IHexCoordinate) => ({
   name: `${GROUND_NAME[kind]} ${hex.q},${hex.r}`,
 });
+
+/** An artillery shell that misses still lands somewhere. */
+function missText({
+  targetKind,
+  landed,
+  homing,
+}: IHexAttackResolvedPayload): string {
+  if (homing) return homing.targetId ? 'Miss' : 'No TAG';
+  if (landed) return `Landed ${landed.q},${landed.r}`;
+  return targetKind === 'artillery' ? 'Off the Map' : 'Miss';
+}
 
 /** An order that switches one device; the other equipment orders keep their sentence. */
 function switchedRow(
@@ -236,13 +249,23 @@ function buildRow(
         target: ground(p.targetKind, p.hex),
       };
     }
+    case GameEventType.ArtilleryFired: {
+      const p = event.payload as IArtilleryFiredPayload;
+      return {
+        icon: 'attack',
+        sign: 'indirect-fire',
+        actor: unit(p.attackerId),
+        text: p.weaponName,
+        result: `Lands Turn ${p.landsTurn}`,
+      };
+    }
     case GameEventType.HexAttackResolved: {
       const p = event.payload as IHexAttackResolvedPayload;
       return {
         icon: p.hit ? 'attack' : 'miss',
         actor: unit(p.attackerId),
         text: p.weaponName,
-        target: ground(p.targetKind, p.hex),
+        target: unit(p.homing?.targetId) ?? ground(p.targetKind, p.hex),
         // A demolition charge explodes without a roll.
         ...(p.toHitNumber > 0 && { roll: rolled(p.roll, p.toHitNumber) }),
         result: hexShotResult(p),

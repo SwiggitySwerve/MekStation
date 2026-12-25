@@ -7,6 +7,7 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
+import { homingGunsLast } from '@/simulation/ai/AITagMarks';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
@@ -35,6 +36,7 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 import { sessionFireChoice } from '@/utils/gameplay/sessionThroughFlight';
 import { entryAt } from '@/utils/indexed';
 
+import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import {
@@ -183,7 +185,10 @@ export function runAttackPhase(
     },
   );
 
-  for (const unitId of Object.keys(updatedSession.currentState.units)) {
+  for (const unitId of homingGunsLast(
+    Object.keys(updatedSession.currentState.units),
+    (id) => updatedSession.currentState.units[id],
+  )) {
     const unit = entryAt(updatedSession.currentState.units, unitId);
     if (isActivationComplete(unit)) continue;
     const antiMekTurn = {
@@ -276,10 +281,18 @@ export function runAttackPhase(
         compactRedundantEnrichment: true,
       });
     }
-    updatedSession = (atkEvt ? lockAttack : lockHeldFire)(
-      updatedSession,
-      unitId,
-    );
+    const shelled = grid
+      ? withArtilleryOrder({
+          session: updatedSession,
+          unitId,
+          weapons,
+          weaponsByUnit,
+          grid,
+          known: updatedSession.currentState.units,
+        })
+      : updatedSession;
+    const fires = atkEvt || shelled !== updatedSession;
+    updatedSession = (fires ? lockAttack : lockHeldFire)(shelled, unitId);
   }
 
   return updatedSession;

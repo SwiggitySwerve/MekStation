@@ -43,6 +43,7 @@ import { rollSessionControlRolls } from '@/utils/gameplay/gameSessionControlRoll
 import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { createLocationIndexRollerFromD6 } from '@/utils/gameplay/gameSessionHeat.helpers';
 import { rollSessionStuckRecovery } from '@/utils/gameplay/gameSessionStuckRecovery';
+import { resolveIncomingArtillery } from '@/utils/gameplay/hexAttackResolution';
 import { endTurnFires } from '@/utils/gameplay/hexFire';
 import { searchForMines } from '@/utils/gameplay/minefields/probeSearch';
 import { runMoraleAndWithdrawalPass } from '@/utils/gameplay/morale';
@@ -193,6 +194,13 @@ export function advanceInteractiveSessionPhase(
       context.d6RollerForResolvers() ?? missingDiceRoller,
       context.grid?.(),
     );
+    // Artillery of earlier turns comes down before anyone fires.
+    const shelled = resolveIncomingArtillery(
+      session,
+      () => context.diceRollerForResolvers() ?? missingDiceRoller,
+      context.grid?.(),
+    );
+    if (shelled !== session) session = checkAndQueueDamagePSRs(shelled);
     // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
     session = checkCoolingAtPhaseEnd(context, session);

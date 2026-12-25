@@ -112,6 +112,21 @@ export function quickGameConditions({
     : undefined;
 }
 
+/** The rules the player chose, and those this game's modifiers bring. */
+export function quickGameRules({
+  scenario,
+  scenarioConfig,
+}: Pick<IQuickGameInstance, 'scenario' | 'scenarioConfig'>):
+  | readonly string[]
+  | undefined {
+  const brought = (scenario?.modifiers ?? []).flatMap(
+    ({ id }) => getModifierById(id)?.implementation.optionalRules ?? [],
+  );
+  return brought.length
+    ? [...(scenarioConfig.optionalRules ?? []), ...brought]
+    : scenarioConfig.optionalRules;
+}
+
 /** The mines this game's modifiers lay, clear of both deployment rows. */
 export function quickGameMinefields(
   { scenario }: Pick<IQuickGameInstance, 'scenario'>,

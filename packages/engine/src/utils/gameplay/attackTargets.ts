@@ -11,7 +11,7 @@ import type {
 } from '@/types/gameplay';
 
 import { isStrafing } from './aerospace/strafing';
-import { declaredAttacksForTurn } from './attackLegality';
+import { declaredAttacksForTurn, landsLater } from './attackLegality';
 import { primaryTargetLimit } from './crewSeats';
 import { isTagDesignatorWeapon } from './designatorMarkers';
 import {
@@ -35,20 +35,18 @@ export function primaryTargetThisTurn(
  * (gameSessionAttackResolution.designators.ts), so a TAG shot fixes none.
  */
 export function fireTargetsThisTurn(
-  session: IGameSession,
+  session: Pick<IGameSession, 'events' | 'currentState'>,
   attackerId: string,
 ): readonly string[] {
   const targets = new Set<string>();
-  for (const { targetId, weaponAttacks } of declaredAttacksForTurn(
-    session,
-    attackerId,
-  )) {
+  for (const fire of declaredAttacksForTurn(session, attackerId)) {
+    const { targetId, weaponAttacks } = fire;
     const tagOnly =
       !!weaponAttacks?.length &&
       weaponAttacks.every(({ weaponId, weaponName }) =>
         isTagDesignatorWeapon({ id: weaponId, name: weaponName }),
       );
-    if (!tagOnly) targets.add(targetId);
+    if (!tagOnly && !landsLater(fire)) targets.add(targetId);
   }
   return [...targets];
 }

@@ -49,7 +49,6 @@ export const GUNNERY_SPAS: readonly ISPADefinition[] = [
   }),
   gunnery({
     id: 'oblique_artillery',
-    missingSystem: 'artillery',
     displayName: 'Oblique Artilleryman',
     description: 'Reduced artillery scatter (-2 hexes).',
     pipelines: ['damage'],

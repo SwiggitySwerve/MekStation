@@ -7,7 +7,7 @@ import {
   type IHexAttackResolvedPayload,
 } from '@/types/gameplay';
 
-function row(hit: boolean, bomb: Partial<IHexAttackResolvedPayload> = {}) {
+function row(hit: boolean, extra: Partial<IHexAttackResolvedPayload> = {}) {
   const payload: IHexAttackResolvedPayload = {
     attackerId: 'attacker',
     hex: { q: 0, r: 3 },
@@ -20,7 +20,7 @@ function row(hit: boolean, bomb: Partial<IHexAttackResolvedPayload> = {}) {
     damage: hit ? 5 : 0,
     heat: 3,
     shotsFired: 1,
-    ...bomb,
+    ...extra,
   };
   const event: IGameEvent = {
     id: 'event-1',
@@ -42,6 +42,11 @@ it('says what was hit and marks a miss with its own icon', () => {
   expect(row(true).icon).toBe('attack');
   expect(row(false).text).toContain('missed the woods at 0,3');
   expect(row(false).icon).toBe('miss');
+});
+
+it('says that a homing round found no mark', () => {
+  const homing = { targetKind: 'artillery', homing: {} } as const;
+  expect(row(false, homing).text).toContain('no unit marked by TAG nearby');
 });
 
 it('says where a bomb came down', () => {
