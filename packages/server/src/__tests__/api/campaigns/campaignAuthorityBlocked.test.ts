@@ -17,7 +17,6 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { createMocks, type Body, type RequestMethod } from 'node-mocks-http';
 
 import { createJournalNativeMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
-import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { JournalCampaignEventStore } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -32,22 +31,13 @@ import {
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 
+import { disjointCampaign } from './campaignRouteFixture';
+
 const CAMPAIGN_ID = 'campaign-blocked-authority';
 
 function envelope(version = 0) {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
   return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: CAMPAIGN_ID,
-      forces: new Map(
-        forces.map((force, index) => [
-          force.id,
-          { ...force, unitIds: [`unit-${index}`] },
-        ]),
-      ),
-    },
+    disjointCampaign(CAMPAIGN_ID),
     'device-cutover',
     version,
   );

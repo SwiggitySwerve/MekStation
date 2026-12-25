@@ -6,8 +6,6 @@
  * request is rejected `401`.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import {
@@ -18,42 +16,14 @@ import { occupySeat } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import handler from '@/pages/api/multiplayer/lobbies';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
+import { mockReqRes } from './nextApiMocks';
+
 const authMock = jest.fn();
 jest.mock('@/lib/multiplayer/server/auth', () => ({
   authenticateRequest: (...args: unknown[]) => authMock(...args),
 }));
 
 const HOST: IPlayerRef = { playerId: 'pid_host', displayName: 'Host' };
-
-interface MockResponse {
-  statusCode: number;
-  body: unknown;
-  headers: Record<string, string | readonly string[]>;
-}
-
-function mockReqRes(opts: { method?: string; query?: Record<string, string> }) {
-  const result: MockResponse = { statusCode: 0, body: undefined, headers: {} };
-  const req = {
-    method: opts.method ?? 'GET',
-    headers: {},
-    query: opts.query ?? {},
-  } as unknown as NextApiRequest;
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader(name: string, value: string | readonly string[]) {
-      result.headers[name] = value;
-      return this;
-    },
-  } as unknown as NextApiResponse;
-  return { req, res, result };
-}
 
 async function seedLobby(matchId: string, roomCode: string): Promise<void> {
   const store = getDefaultMatchStore();
