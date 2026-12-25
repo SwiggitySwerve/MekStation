@@ -404,7 +404,7 @@ describe('CJ-2 live critical-slot legality and sibling preservation', () => {
     ]);
   });
 
-  it('explicitly distinguishes counted-budget, unambiguous-only, exact-id-only, and legacy-broadcast policies', () => {
+  it('counts legacy name-only entries against the mounts of that name', () => {
     const ml0 = makeLaser('ml-0', 'left_arm');
     const ml1 = makeLaser('ml-1', 'right_arm');
     const ml2 = makeLaser('ml-2', 'center_torso');
@@ -439,53 +439,11 @@ describe('CJ-2 live critical-slot legality and sibling preservation', () => {
     expect(analysis.ambiguousNames.has('AC/20')).toBe(false);
 
     // counted-budget: 2 legacy Medium Laser entries disable 2 of 3; unique AC/20 disabled.
-    const counted = applyLiveWeaponLegalityToWeapons(unit, roster, {
-      legacyNameOnlyPolicy: 'counted-budget',
-    });
+    const counted = applyLiveWeaponLegalityToWeapons(unit, roster);
     expect(counted.map((w) => [w.id, w.destroyed])).toEqual([
       ['ml-0', true],
       ['ml-1', true],
       ['ml-2', false],
-      ['ac-20-1', true],
-    ]);
-
-    // unambiguous-only: refuses to guess which Medium Laser sibling was hit,
-    // while still disabling the unambiguous unique AC/20!
-    const unambiguous = applyLiveWeaponLegalityToWeapons(unit, roster, {
-      legacyNameOnlyPolicy: 'unambiguous-only',
-    });
-    expect(unambiguous.map((w) => [w.id, w.destroyed])).toEqual([
-      ['ml-0', false],
-      ['ml-1', false],
-      ['ml-2', false],
-      ['ac-20-1', true],
-    ]);
-    // Without a roster or manifest, unambiguous-only refuses to guess.
-    expect(
-      getLiveWeaponLegality(ac20, unit, {
-        legacyNameOnlyPolicy: 'unambiguous-only',
-      }),
-    ).toEqual({ legal: true });
-
-    // exact-id-only: ignores all name-only entries (even unique AC/20).
-    const exactOnly = applyLiveWeaponLegalityToWeapons(unit, roster, {
-      legacyNameOnlyPolicy: 'exact-id-only',
-    });
-    expect(exactOnly.map((w) => [w.id, w.destroyed])).toEqual([
-      ['ml-0', false],
-      ['ml-1', false],
-      ['ml-2', false],
-      ['ac-20-1', false],
-    ]);
-
-    // legacy-broadcast: destroys every Medium Laser mount (pre-CJ-2 behavior).
-    const broadcast = applyLiveWeaponLegalityToWeapons(unit, roster, {
-      legacyNameOnlyPolicy: 'legacy-broadcast',
-    });
-    expect(broadcast.map((w) => [w.id, w.destroyed])).toEqual([
-      ['ml-0', true],
-      ['ml-1', true],
-      ['ml-2', true],
       ['ac-20-1', true],
     ]);
 

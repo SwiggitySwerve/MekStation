@@ -10,7 +10,10 @@ import type {
   IGmPrivateMetadata,
   IGmPublicEffect,
 } from './GmInterventionAuthorityTypes';
-import type { InterventionDomain } from './InterventionLedgerTypes';
+import type {
+  IInterventionConflict,
+  InterventionDomain,
+} from './InterventionLedgerTypes';
 
 export type GmCampaignInterventionDomain =
   | 'post-combat'
@@ -27,13 +30,6 @@ export type GmCampaignCorrectionFamily =
 
 export interface IGmCampaignInterventionState extends ICampaign {
   readonly gmInterventionEvents?: readonly IGmCampaignProjectedEffect[];
-}
-
-export interface IGmCampaignInterventionConflictInput {
-  readonly code: string;
-  readonly message: string;
-  readonly affectedRefs?: readonly string[];
-  readonly requiresManualTakeover?: boolean;
 }
 
 export interface IGmCampaignSalvageAllocationCorrection {
@@ -96,7 +92,7 @@ export interface IGmCampaignInterventionCommandPayload {
   readonly privateMetadata: IGmPrivateMetadata;
   readonly publicSummary?: string;
   readonly visibleToPlayerIds?: readonly string[];
-  readonly conflicts?: readonly IGmCampaignInterventionConflictInput[];
+  readonly conflicts?: readonly IInterventionConflict[];
 }
 
 export interface IGmCampaignProjectedTransaction {

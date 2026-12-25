@@ -46,7 +46,7 @@ const QUICKSAND_UNSTUCK_MODIFIER = 3;
  * existing free-string semantics for non-movement-step PSR callers
  * (recovery, post-phase damage, heat, gyro destroyed, etc.).
  */
-function movementStepTriggerSource(
+export function movementStepTriggerSource(
   stepIndex: number | undefined,
 ): string | null {
   if (stepIndex === undefined) return null;

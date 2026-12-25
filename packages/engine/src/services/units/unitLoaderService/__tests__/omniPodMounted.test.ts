@@ -54,7 +54,7 @@ const load = (
       criticalSlots,
       isOmni,
     },
-    true,
+    false,
   ).equipment;
 
 it.each([

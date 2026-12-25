@@ -142,19 +142,6 @@ export function resolveStandingPostureAccounting(input: {
     };
   }
 
-  if (movementType === MovementType.Jump) {
-    const standingCost = unit.prone
-      ? getStandingCost(capability, standUpMode)
-      : stoodEarlierInPhase
-        ? getStandingCost(capability, 'normal')
-        : 0;
-    return {
-      standingCost,
-      startsAfterStanding: false,
-      stoodEarlierInPhase,
-    };
-  }
-
   const standingCost = unit.prone
     ? getStandingCost(capability, standUpMode)
     : stoodEarlierInPhase
@@ -163,7 +150,7 @@ export function resolveStandingPostureAccounting(input: {
 
   return {
     standingCost,
-    startsAfterStanding: standingCost > 0,
+    startsAfterStanding: movementType !== MovementType.Jump && standingCost > 0,
     stoodEarlierInPhase,
   };
 }

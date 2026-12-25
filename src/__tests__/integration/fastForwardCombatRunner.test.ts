@@ -42,7 +42,6 @@ import {
 } from '@/engine/adapters/CompendiumAdapter';
 import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
 import { OrdinaryRulesRefused } from '@/lib/campaign/authority/ordinaryCampaignRules';
-import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
 import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
@@ -229,7 +228,6 @@ function resetWorld(): void {
   // test's fixture contract before scenario generation runs.
   localStorage.clear();
   _resetCombatOutcomeBus();
-  _resetContractFulfilledBus();
   _resetDayPipeline();
   _resetBuiltinRegistration();
   useCampaignRosterStore.getState().reset();

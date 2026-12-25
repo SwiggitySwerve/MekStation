@@ -10,7 +10,7 @@ import { SQLiteEventJournal } from './SQLiteEventJournal';
 import {
   SQLITE_EVENT_JOURNAL_EVENT_COLUMNS,
   type SQLiteEventRow,
-} from './SQLiteEventJournalWriter';
+} from './SQLiteEventJournalHydration';
 
 type PositionSummary = Readonly<{
   count: number;

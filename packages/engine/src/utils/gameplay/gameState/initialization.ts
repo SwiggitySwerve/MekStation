@@ -1,7 +1,6 @@
 import {
   Facing,
   GamePhase,
-  GameSide,
   GameStatus,
   type IAmmoSlotState,
   type IGameState,
@@ -17,6 +16,7 @@ import { startingArmorForCaseII } from '../ammoTracking/caseProtection';
 import { DEFAULT_COMPONENT_DAMAGE } from '../componentDamage';
 import { buildCombatStateForUnit } from './combatStateInitialization';
 import { constructionFacts } from './constructionFields';
+import { DEFAULT_BATTLE_MORALE } from './unitExitState';
 
 export { DEFAULT_COMPONENT_DAMAGE };
 
@@ -186,9 +186,6 @@ export function createInitialGameState(gameId: string): IGameState {
     // Per `add-combat-morale-and-withdrawal` (D1): in-battle morale
     // starts at `STEADY` for every side. `MoraleShifted` events move
     // it from here; replaying the log reconstructs it exactly.
-    battleMorale: {
-      [GameSide.Player]: 'STEADY',
-      [GameSide.Opponent]: 'STEADY',
-    },
+    battleMorale: { ...DEFAULT_BATTLE_MORALE },
   };
 }

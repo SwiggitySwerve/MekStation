@@ -680,7 +680,7 @@ describe('boot repair of a hosted link whose completion failed', () => {
   });
 
   it('reads the journal-bounded history: a committed batch completes, an unmirrored tail does not', async () => {
-    _setCombatJournalAuthorityModeForTests('shadow');
+    _setCombatJournalAuthorityModeForTests('enabled');
     const mirrored = 'coop-boot-mirrored';
     const diverged = 'coop-boot-diverged';
     const ids = new Map<string, string>();

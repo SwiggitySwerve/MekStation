@@ -1017,8 +1017,8 @@ describe('Battle Armor source critical-slot and unallocated-equipment validation
   });
 
   describe('validateBattleArmorSource IBattleArmor wiring & explicit gaps', () => {
-    it('replaces the NIU-only stub on IBattleArmor without false positives on turret Quads', () => {
-      // Unallocated non-NIU weapon on BLK-parsed IBattleArmor is now rejected!
+    it('rejects an unallocated weapon on IBattleArmor and accepts turret Quads', () => {
+      // A weapon that is not an NIU and has no location is rejected.
       const badElemDoc = parseBlk({
         type: 'Clan Level 2',
         motion_type: 'Jump',

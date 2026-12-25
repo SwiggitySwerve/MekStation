@@ -88,13 +88,8 @@ export interface EquipmentBrowserState {
 export interface EquipmentBrowserOptions {
   /** Family editors without a BattleMech or vehicle context supply their store. */
   readonly viewOwner?: object;
+  /** Narrows the catalog to what the family can mount; none shows all of it. */
   readonly unitType?: UnitType;
-  /**
-   * Restricts the catalog before paging and totals, for editors whose unit
-   * family accepts only part of it. Pass a stable function (module level or
-   * memoized); callers that pass none see the whole catalog.
-   */
-  readonly catalogFilter?: (item: IEquipmentItem) => boolean;
 }
 
 /**
@@ -103,7 +98,7 @@ export interface EquipmentBrowserOptions {
 export function useEquipmentBrowser(
   options: EquipmentBrowserOptions = {},
 ): EquipmentBrowserState {
-  const { catalogFilter, unitType } = options;
+  const { unitType } = options;
 
   const unit = useContext(UnitStoreContext);
   const vehicle = useContext(VehicleStoreContext);
@@ -196,13 +191,13 @@ export function useEquipmentBrowser(
 
   // The shared store keeps the legacy inventory for standalone consumers. Family
   // candidates stay local, including explicitly admitted lookup-only misc.
-  const candidates = useMemo(() => {
-    const items =
+  const candidates = useMemo(
+    () =>
       unitType === undefined
         ? equipment
-        : getEquipmentLookupService().getBrowserEquipment(unitType);
-    return catalogFilter ? items.filter(catalogFilter) : items;
-  }, [equipment, unitType, catalogFilter]);
+        : getEquipmentLookupService().getBrowserEquipment(unitType),
+    [equipment, unitType],
+  );
 
   const previousView = useRef({ viewOwner, unitType });
   useEffect(() => {

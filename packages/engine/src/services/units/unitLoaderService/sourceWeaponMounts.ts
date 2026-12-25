@@ -1,4 +1,5 @@
 import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCalculatorService';
+import { catalogEquipmentId } from '@/services/units/catalogEquipmentId';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -199,6 +200,7 @@ export function sourceCriticalWeapons(
         id.replace(/^clan-/, ''),
         lookupToken,
         definition.name,
+        catalogEquipmentId(definition.name),
         definition.name
           .replace(/\s*\((?:Clan|IS)\)/gi, '')
           .replace(/^Clan /, ''),

@@ -2,7 +2,7 @@
  * Per-match journal-authority admission (task 4.2; design D4).
  *
  * Journal authority is chosen per match at creation, not by the process
- * flag alone. Mode 'off'/'shadow' stay inert (no baseline). An imported
+ * flag alone. Mode 'off' stays inert (no baseline). An imported
  * or pre-existing stream never enters this path.
  */
 

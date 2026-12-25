@@ -15,9 +15,6 @@ import {
   AerospaceEngineType,
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
-// ============================================================================
-// Calculator imports
-// ============================================================================
 import {
   maxArcArmorPoints,
   maxTotalArmorPoints,
@@ -45,9 +42,6 @@ import {
   getMaxSafeThrust,
   isEngineLegalForSubType,
 } from '@/utils/construction/aerospace/thrustCalculations';
-// ============================================================================
-// Validation imports
-// ============================================================================
 import {
   validateAerospaceUnit,
   validateTonnage,
@@ -57,10 +51,6 @@ import {
   validateArcArmor,
   validateCrew,
 } from '@/utils/construction/aerospace/validationRules';
-
-// ============================================================================
-// Helpers
-// ============================================================================
 
 /** Build a valid Shilone ASF input (65t, Fusion, thrust 5) */
 function shiloneInput() {
@@ -142,10 +132,6 @@ function seekerInput() {
   };
 }
 
-// ============================================================================
-// thrustCalculations
-// ============================================================================
-
 describe('thrustCalculations', () => {
   describe('getMaxSafeThrust', () => {
     it('small craft cap is 6', () => {
@@ -215,10 +201,6 @@ describe('thrustCalculations', () => {
   });
 });
 
-// ============================================================================
-// siCalculations
-// ============================================================================
-
 describe('siCalculations', () => {
   it('defaultSI: 65t → ceil(65/10) = 7', () => {
     expect(defaultSI(65)).toBe(7);
@@ -244,10 +226,6 @@ describe('siCalculations', () => {
     expect(maxSI(AerospaceSubType.SMALL_CRAFT)).toBe(30);
   });
 });
-
-// ============================================================================
-// fuelCalculations
-// ============================================================================
 
 describe('fuelCalculations', () => {
   it('Fusion: 5t → 400 fuel points (5 × 80)', () => {
@@ -282,10 +260,6 @@ describe('fuelCalculations', () => {
     expect(calculateFuelPoints(20, AerospaceEngineType.FUSION)).toBe(1600);
   });
 });
-
-// ============================================================================
-// armorArcCalculations
-// ============================================================================
 
 describe('armorArcCalculations', () => {
   it('ASF/CF arcs are [Nose, LeftWing, RightWing, Aft]', () => {
@@ -343,10 +317,6 @@ describe('armorArcCalculations', () => {
   });
 });
 
-// ============================================================================
-// crewCalculations
-// ============================================================================
-
 describe('crewCalculations', () => {
   it('quartersWeight: 3 crew, 0 pax, 0 marines → 15t', () => {
     expect(
@@ -377,10 +347,6 @@ describe('crewCalculations', () => {
     expect(minSmallCraftCrew(200)).toBe(6);
   });
 });
-
-// ============================================================================
-// VAL-AERO-TONNAGE
-// ============================================================================
 
 describe('VAL-AERO-TONNAGE', () => {
   it('Shilone 65t ASF — valid, no errors', () => {
@@ -435,10 +401,6 @@ describe('VAL-AERO-TONNAGE', () => {
     expect(errors[0].ruleId).toBe('VAL-AERO-TONNAGE');
   });
 });
-
-// ============================================================================
-// VAL-AERO-THRUST
-// ============================================================================
 
 describe('VAL-AERO-THRUST', () => {
   it('Shilone Fusion ASF thrust 5 — no errors', () => {
@@ -498,10 +460,6 @@ describe('VAL-AERO-THRUST', () => {
   });
 });
 
-// ============================================================================
-// VAL-AERO-SI
-// ============================================================================
-
 describe('VAL-AERO-SI', () => {
   it('Shilone SI=7 on 65t ASF — no errors', () => {
     expect(validateSI(7, AerospaceSubType.AEROSPACE_FIGHTER)).toHaveLength(0);
@@ -533,10 +491,6 @@ describe('VAL-AERO-SI', () => {
     expect(errors[0].ruleId).toBe('VAL-AERO-SI');
   });
 });
-
-// ============================================================================
-// VAL-AERO-FUEL
-// ============================================================================
 
 describe('VAL-AERO-FUEL', () => {
   it('Shilone 5t fuel ASF — no errors (exactly at minimum)', () => {
@@ -571,10 +525,6 @@ describe('VAL-AERO-FUEL', () => {
     expect(errors[0].ruleId).toBe('VAL-AERO-FUEL');
   });
 });
-
-// ============================================================================
-// VAL-AERO-ARC-MAX
-// ============================================================================
 
 describe('VAL-AERO-ARC-MAX', () => {
   it('Shilone: valid arc allocations — no errors', () => {
@@ -660,10 +610,6 @@ describe('VAL-AERO-ARC-MAX', () => {
   });
 });
 
-// ============================================================================
-// VAL-AERO-CREW
-// ============================================================================
-
 describe('VAL-AERO-CREW', () => {
   it('ASF: crew rule is a no-op (always passes)', () => {
     expect(validateCrew(AerospaceSubType.AEROSPACE_FIGHTER, 0, 0)).toHaveLength(
@@ -696,10 +642,6 @@ describe('VAL-AERO-CREW', () => {
     expect(errors.filter((e) => e.ruleId === 'VAL-AERO-CREW')).toHaveLength(2);
   });
 });
-
-// ============================================================================
-// validateAerospaceUnit (full runner)
-// ============================================================================
 
 describe('validateAerospaceUnit — full runner', () => {
   it('Shilone (ASF, 65t, Fusion, thrust 5) — clean build', () => {

@@ -20,16 +20,6 @@ import fixtures from './MTFParser.fidelity-sources.json';
 // must equal the converter on every covered field and the catalog on gyro and
 // heat sinks.
 
-// Known validity differences: the parser's B-Pod equipment id resolves to a
-// different catalog item. Scarecrow UCU-F4's 3 t of missing probe and IS CASE
-// II are not asserted here.
-const VALIDITY_RESIDUAL: Record<string, string[]> = {
-  'data/mekfiles/meks/3145/Davion/Scarecrow UCU-F4.mtf': [
-    'VAL-UNIV-015: Anti-BattleArmor Pods (B-Pods) in Left Leg needs 1 distinct critical slots.',
-    'VAL-UNIV-015: Anti-BattleArmor Pods (B-Pods) in Right Leg needs 1 distinct critical slots.',
-  ],
-};
-
 const CATALOG = path.join(process.cwd(), 'public/data/units/battlemechs');
 
 const catalogUnit = (catalog: string) =>
@@ -104,15 +94,8 @@ describe('MTF import fidelity to the committed catalog (m1 fields)', () => {
       row.path,
     );
     const canonicalValidity = captureMechValidity(canonical, row.path);
-    const residual = VALIDITY_RESIDUAL[row.path];
-    if (residual) {
-      // Assert the exact current errors, so the fix must delete this entry.
-      expect(canonicalValidity.isValid).toBe(true);
-      expect(importedValidity.errors).toEqual(residual);
-    } else {
-      expect(importedValidity.isValid).toBe(canonicalValidity.isValid);
-      expect(importedValidity.errors).toEqual(canonicalValidity.errors);
-    }
+    expect(importedValidity.isValid).toBe(canonicalValidity.isValid);
+    expect(importedValidity.errors).toEqual(canonicalValidity.errors);
   });
 });
 

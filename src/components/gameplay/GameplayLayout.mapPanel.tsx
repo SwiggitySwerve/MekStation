@@ -144,7 +144,7 @@ export function GameplayMapPanel({
     turnsWhileProne(state.movementIntent),
   );
   const surface = useBattleSurface();
-  // The game master's tools on a small screen: a tap picks a unit to correct.
+  // The game master's tools in the battle layout: a tap picks a unit to correct.
   const gmTools = surface?.gmTools === true;
   const openMapMenu = useMapMenu()?.open;
   // The compact melee composer owns the selected actor. An empty map tap

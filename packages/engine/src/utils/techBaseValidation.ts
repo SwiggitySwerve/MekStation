@@ -105,77 +105,43 @@ export function getFullyValidatedSelections(
     };
   }
 
-  if (memory && memoryTechBase) {
-    return {
-      engineType: getValueWithMemory(
-        engine,
-        engineType,
-        componentTechBases.engine,
-        memory.engine[memoryTechBase],
-      ),
-      gyroType: getValueWithMemory(
-        gyro,
-        currentSelections.gyroType,
-        componentTechBases.gyro,
-        memory.gyro[memoryTechBase],
-      ),
-      internalStructureType: getValueWithMemory(
-        structure,
-        currentSelections.internalStructureType,
-        componentTechBases.chassis,
-        memory.structure[memoryTechBase],
-      ),
-      cockpitType: getValueWithMemory(
-        cockpit,
-        currentSelections.cockpitType,
-        componentTechBases.chassis,
-        memory.cockpit[memoryTechBase],
-      ),
-      heatSinkType: getValueWithMemory(
-        heatSink,
-        currentSelections.heatSinkType,
-        componentTechBases.heatsink,
-        memory.heatSink[memoryTechBase],
-      ),
-      armorType: getValueWithMemory(
-        armor,
-        currentSelections.armorType,
-        componentTechBases.armor,
-        memory.armor[memoryTechBase],
-      ),
-    };
-  }
-
+  // Memory applies only with both the memory and the side it is read for.
   return {
-    engineType: engine.isValid(engineType, componentTechBases.engine)
-      ? engineType
-      : engine.getDefault(componentTechBases.engine),
-    gyroType: gyro.isValid(currentSelections.gyroType, componentTechBases.gyro)
-      ? currentSelections.gyroType
-      : gyro.getDefault(componentTechBases.gyro),
-    internalStructureType: structure.isValid(
+    engineType: getValueWithMemory(
+      engine,
+      engineType,
+      componentTechBases.engine,
+      memoryTechBase ? memory?.engine[memoryTechBase] : undefined,
+    ),
+    gyroType: getValueWithMemory(
+      gyro,
+      currentSelections.gyroType,
+      componentTechBases.gyro,
+      memoryTechBase ? memory?.gyro[memoryTechBase] : undefined,
+    ),
+    internalStructureType: getValueWithMemory(
+      structure,
       currentSelections.internalStructureType,
       componentTechBases.chassis,
-    )
-      ? currentSelections.internalStructureType
-      : structure.getDefault(componentTechBases.chassis),
-    cockpitType: cockpit.isValid(
+      memoryTechBase ? memory?.structure[memoryTechBase] : undefined,
+    ),
+    cockpitType: getValueWithMemory(
+      cockpit,
       currentSelections.cockpitType,
       componentTechBases.chassis,
-    )
-      ? currentSelections.cockpitType
-      : cockpit.getDefault(componentTechBases.chassis),
-    heatSinkType: heatSink.isValid(
+      memoryTechBase ? memory?.cockpit[memoryTechBase] : undefined,
+    ),
+    heatSinkType: getValueWithMemory(
+      heatSink,
       currentSelections.heatSinkType,
       componentTechBases.heatsink,
-    )
-      ? currentSelections.heatSinkType
-      : heatSink.getDefault(componentTechBases.heatsink),
-    armorType: armor.isValid(
+      memoryTechBase ? memory?.heatSink[memoryTechBase] : undefined,
+    ),
+    armorType: getValueWithMemory(
+      armor,
       currentSelections.armorType,
       componentTechBases.armor,
-    )
-      ? currentSelections.armorType
-      : armor.getDefault(componentTechBases.armor),
+      memoryTechBase ? memory?.armor[memoryTechBase] : undefined,
+    ),
   };
 }

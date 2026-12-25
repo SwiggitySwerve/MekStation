@@ -12,7 +12,7 @@ import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalo
 import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
 import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
-import { lbxRoundType } from '@/utils/gameplay/ammoTracking/state';
+import { atmRound, lbxRoundType } from '@/utils/gameplay/ammoTracking/state';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { parsePipeSeparatedCritEntry } from '@/utils/physical/criticalSlotUtils';
 
@@ -122,6 +122,11 @@ function mmlAmmoWeaponType(ammoId: string): string | undefined {
 function lbxClusterAmmoWeaponType(ammoId: string): string | undefined {
   const lbx = /lb-(\d+)-x-cluster(?!.*thb)/.exec(ammoId);
   return lbx ? lbxRoundType(Number(lbx[1]), 'cluster') : undefined;
+}
+
+/** An ATM bin that does not hold standard rounds keeps the id that says so. */
+function atmAmmoWeaponType(ammoId: string): string | undefined {
+  return atmRound({ weaponType: ammoId }) && ammoId;
 }
 
 function weaponTypeFromAmmoStats(ammo: ICatalogAmmoStats): string | undefined {
@@ -332,6 +337,7 @@ function hydrateNativeAmmo(
     const weaponType =
       mmlAmmoWeaponType(ammo.id) ??
       lbxClusterAmmoWeaponType(ammo.id) ??
+      atmAmmoWeaponType(ammo.id) ??
       (compatible.length === 1
         ? compatible[0]
         : (compatible.find((id) => id.startsWith('clan-') === clan) ??

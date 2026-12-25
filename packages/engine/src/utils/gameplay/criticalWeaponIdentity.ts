@@ -38,12 +38,6 @@ export {
   type IWeaponIdentityCandidate,
 };
 
-export type LegacyNameOnlyMatchPolicy =
-  | 'counted-budget'
-  | 'unambiguous-only'
-  | 'exact-id-only'
-  | 'legacy-broadcast';
-
 export interface ILegacyWeaponEntriesAnalysis {
   readonly exactWeaponIds: ReadonlySet<string>;
   readonly nameOnlyCounts: ReadonlyMap<string, number>;
@@ -220,56 +214,23 @@ export function analyzeLegacyNameOnlyWeaponEntries(input: {
 function resolveLegacyNameOnlyDestroyedWeaponIds(input: {
   readonly entries: readonly string[] | undefined;
   readonly roster: readonly IWeaponIdentityCandidate[];
-  readonly rosterKnownComplete: boolean;
-  readonly policy: LegacyNameOnlyMatchPolicy;
   readonly manifest?: CriticalSlotManifest;
   readonly destroyedLocations?: readonly string[];
   readonly weaponLocationById?: Readonly<Record<string, string>>;
   readonly canonicalizeLocation: CanonicalLocationFn;
 }): ReadonlySet<string> {
   const matchedIds = new Set<string>();
-  if (
-    input.policy === 'exact-id-only' ||
-    !input.entries?.length ||
-    input.roster.length === 0
-  ) {
+  if (!input.entries?.length || input.roster.length === 0) {
     return matchedIds;
   }
 
   const analysis = analyzeLegacyNameOnlyWeaponEntries(input);
-  if (input.policy === 'legacy-broadcast') {
-    for (const weapon of input.roster) {
-      const name = candidateWeaponName(weapon);
-      if (name !== undefined && analysis.nameOnlyCounts.has(name)) {
-        matchedIds.add(candidateWeaponId(weapon));
-      }
-    }
-    return matchedIds;
-  }
-
   for (const {
     budget,
-    eligible,
     manifestHit,
     inDestroyedLocation,
     intact,
   } of analysis.candidatesByName.values()) {
-    if (input.policy === 'unambiguous-only') {
-      if (!input.rosterKnownComplete) continue;
-      if (eligible.length <= budget) {
-        for (const weapon of eligible)
-          matchedIds.add(candidateWeaponId(weapon));
-        continue;
-      }
-      const disambiguated = [...manifestHit, ...inDestroyedLocation];
-      if (disambiguated.length > 0 && disambiguated.length <= budget) {
-        for (const weapon of disambiguated) {
-          matchedIds.add(candidateWeaponId(weapon));
-        }
-      }
-      continue;
-    }
-
     const prioritized = [...manifestHit, ...inDestroyedLocation, ...intact];
     const takeCount = Math.min(budget, prioritized.length);
     for (let i = 0; i < takeCount; i++) {
@@ -287,16 +248,12 @@ export function buildLegacyWeaponLegalityMatchSets(input: {
   readonly destroyedLocations: readonly string[] | undefined;
   readonly weaponLocationById: Readonly<Record<string, string>> | undefined;
   readonly roster: readonly IWeaponIdentityCandidate[];
-  readonly rosterKnownComplete: boolean;
-  readonly policy: LegacyNameOnlyMatchPolicy;
   readonly canonicalizeLocation: CanonicalLocationFn;
 }): ILegacyWeaponLegalityMatchSets {
   return {
     criticalLegacyIds: resolveLegacyNameOnlyDestroyedWeaponIds({
       entries: input.weaponsDestroyed,
       roster: input.roster,
-      rosterKnownComplete: input.rosterKnownComplete,
-      policy: input.policy,
       manifest: input.manifest,
       destroyedLocations: input.destroyedLocations,
       weaponLocationById: input.weaponLocationById,
@@ -305,8 +262,6 @@ export function buildLegacyWeaponLegalityMatchSets(input: {
     equipmentLegacyIds: resolveLegacyNameOnlyDestroyedWeaponIds({
       entries: input.destroyedEquipment,
       roster: input.roster,
-      rosterKnownComplete: input.rosterKnownComplete,
-      policy: input.policy,
       manifest: input.manifest,
       destroyedLocations: input.destroyedLocations,
       weaponLocationById: input.weaponLocationById,

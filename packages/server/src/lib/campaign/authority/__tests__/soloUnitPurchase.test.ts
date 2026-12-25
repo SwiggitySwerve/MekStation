@@ -13,10 +13,13 @@ import {
 } from '@/lib/campaign/authority/soloAuthority';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import {
+  findSoloBattle,
   restart,
   withSoloDatabase,
 } from '@/lib/campaign/battle/__tests__/soloFixture';
 import {
+  damagedButDeployable,
+  enrollSeededCompany,
   freshAccess,
   operationSettings,
   saveProgress,
@@ -65,6 +68,38 @@ function enroll(mode: SoloMode): Access {
 
 const body = (access: Access) =>
   readSoloSource(soloDatabase(), access).record.body;
+
+/** Buy the Atlas and fight one battle with it, everything from one seed. */
+async function fightWithBoughtUnit(mode: SoloMode, rngSeed: number) {
+  const access = freshAccess();
+  enrollSeededCompany(access, mode, twoUnitCompany(), {
+    currentDate: '3025-01-01T00:00:00.000Z',
+    rngSeed,
+  });
+  offer(access, [atlas]);
+  buy(access, atlas.id);
+  const bought = soloOperationDesk(access);
+  assignSoloPilot(access, {
+    kind: 'AssignPilot',
+    expected: bought.head,
+    unitId: boughtId,
+    pilotId: bought.pilots[2].pilotId,
+  });
+  const desk = soloOperationDesk(access);
+  const { session } = await launchSoloOperation(
+    access,
+    prepareSoloOperation(access, {
+      ...operationSettings,
+      rosterUnitIds: [boughtId],
+      commandId: 'with-the-bought-unit',
+      expected: desk.head,
+      offerId: desk.offers[0].id,
+      forceId: desk.forces[0].id,
+    }),
+  );
+  const final = simulateSoloBattle(access, session.id, session.events.length);
+  return { access, session, final };
+}
 
 function offer(
   access: Access,
@@ -145,7 +180,7 @@ it('replaces the offers when the days of an order reach a new month', () => {
 });
 
 describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
-  it('takes the price once and adds a unit that can fight and be repaired', async () => {
+  it('takes the price once and adds a unit', () => {
     const access = enroll(mode);
     offer(access, [atlas]);
     const before = soloOperationDesk(access);
@@ -167,28 +202,16 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     // The reply was lost: the same proposal, with the old head, changes nothing.
     buy(access, atlas.id, before.head);
     expect(soloOperationDesk(access)).toEqual(bought);
+  });
 
-    const reserve = bought.pilots[2].pilotId;
-    assignSoloPilot(access, {
-      kind: 'AssignPilot',
-      expected: bought.head,
-      unitId: boughtId,
-      pilotId: reserve,
+  it('adds a unit that can fight and be repaired', async () => {
+    const { access, session } = await findSoloBattle({
+      needs: 'armor damage to the bought Atlas',
+      firstSeed: 1,
+      play: (seed) => fightWithBoughtUnit(mode, seed),
+      fits: ({ final }) => damagedButDeployable(final, boughtId),
     });
-    const desk = soloOperationDesk(access);
-    const battle = await launchSoloOperation(
-      access,
-      prepareSoloOperation(access, {
-        ...operationSettings,
-        rosterUnitIds: [boughtId],
-        commandId: 'with-the-bought-unit',
-        expected: desk.head,
-        offerId: desk.offers[0].id,
-        forceId: desk.forces[0].id,
-      }),
-    );
-    simulateSoloBattle(access, battle.session.id, battle.session.events.length);
-    applySoloBattle(access, battle.session.id);
+    applySoloBattle(access, session.id);
     const after = soloOperationDesk(access);
     expect(unitOf(after, boughtId)!.condition).toBeDefined();
     expect(after.recovery!.some((one) => one.unitId === boughtId)).toBe(true);

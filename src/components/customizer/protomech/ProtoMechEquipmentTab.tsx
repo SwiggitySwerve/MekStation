@@ -17,7 +17,6 @@ import {
   useProtoMechStore,
   useProtoMechStoreApi,
 } from '@/stores/useProtoMechStore';
-import { isProtoMechCatalogEquipment } from '@/utils/construction/protomech/equipmentLegality';
 
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
 import { ErrorList, ReadOnlyNotice } from '../shared/EditorParts';
@@ -59,7 +58,6 @@ export function ProtoMechEquipmentTab({
           readOnly={readOnly}
           addHint="Added to the Torso. Choose a location in the loadout."
           onAddEquipment={controls.handleAdd}
-          catalogFilter={isProtoMechCatalogEquipment}
           className="h-full"
         />
       </div>

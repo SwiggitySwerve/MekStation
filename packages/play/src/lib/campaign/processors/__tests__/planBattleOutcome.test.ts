@@ -164,13 +164,6 @@ describe('planBattleOutcome', () => {
       skippedNonFiniteLocations: [],
     });
     expect(plan.effects).toEqual({
-      contractFulfilled: {
-        contractId: 'contract-1',
-        newStatus: MissionStatus.SUCCESS,
-        matchId: 'match-1',
-        playerWon: true,
-        publishedAt: NOW_ISO,
-      },
       quarantineRecords: [],
       awards: { trigger: 'post_scenario', pilotIds: ['pilot-1'] },
     });
@@ -260,7 +253,6 @@ describe('planBattleOutcome', () => {
         value: 'NaN',
       },
     ]);
-    expect(plan.effects.contractFulfilled).toBeNull();
   });
 
   it('skips an outcome whose match is already processed', () => {
@@ -273,7 +265,6 @@ describe('planBattleOutcome', () => {
     expect(plan.pilotPatches.size).toBe(0);
     expect(plan.battleRecords.size).toBe(0);
     expect(plan.effects).toEqual({
-      contractFulfilled: null,
       quarantineRecords: [],
       awards: null,
     });

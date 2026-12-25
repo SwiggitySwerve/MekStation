@@ -12,7 +12,7 @@ import {
 } from '../sourceWeight';
 
 /**
- * F3 regression & boundary proof for aerospace source weight vs local 0.01 t allocation.
+ * Aerospace source weight vs local 0.01 t allocation.
  *
  * Pinned references (`config/reference-policy/derivation.json` `goalPins`):
  * - MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
@@ -21,8 +21,7 @@ import {
  *   - `TestXMLOption.java:54-55,148-150`, `EntityVerifier.java:88` (`aeroOption.maxOverweight = 0.25`)
  *   - `TestAero.java:793,1099-1119`, `TestSmallCraft.java:560,837-855`, `TestAdvancedAerospace.java:661,982-1006`
  */
-describe('F3: aerospace source validation separates native verifier half-ton from local 0.01 t allocation', () => {
-  // Exact F3 reproducer from phase2-rounding-review-neon.md §3:
+describe('aerospace source validation separates native verifier half-ton from local 0.01 t allocation', () => {
   // 50 t Clan ASF: 5.5 engine + 3 cockpit + 5 fuel + 36.5 armor (584 pts) + 0.25 CLMG = 50.25 t.
   const asf50_25: Source = {
     unitType: 'AeroSpaceFighter',
@@ -43,7 +42,7 @@ describe('F3: aerospace source validation separates native verifier half-ton fro
     rawTags: { 'Nose Equipment': ['CLMG'] },
   };
 
-  it('keeps native verifier half-ton weight for parity while validating local 0.01 t allocation on the F3 reproducer', () => {
+  it('keeps native verifier half-ton weight for parity while validating local 0.01 t allocation', () => {
     expect(measureAerospaceSourceWeight(asf50_25)).toEqual({
       exact: 50.25,
       rounded: 50.5,
