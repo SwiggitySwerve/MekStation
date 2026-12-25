@@ -278,7 +278,9 @@ function shooterAndEnemies(
       context.weaponsByUnit.get(unit.id) ?? [],
       context.gunneryByUnit.get(unit.id) ?? 4,
     ),
-    ...(canTwist ? {} : { torsoTwistRange: undefined }),
+    ...(canTwist
+      ? {}
+      : { torsoTwistRange: undefined, frontTurretMayTurn: undefined }),
   };
   const enemies = buildEnemyAIUnits(
     { ...context, getSession: () => session },

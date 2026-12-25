@@ -162,7 +162,12 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       };
     }
     if (!proposal) return pass;
-    const { targetId, weapons: weaponIds, secondaryFacing } = proposal.payload;
+    const {
+      targetId,
+      weapons: weaponIds,
+      secondaryFacing,
+      frontTurretFacing,
+    } = proposal.payload;
     const modesByWeaponId = weaponFireModesOf(proposal.payload);
     const aimedLocation = proposal.payload.aimedLocations?.[targetId];
     // The computer calls a direction, never the bare cost of one.
@@ -180,6 +185,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...(composed && aimedLocation ? { aimedLocation } : {}),
       ...(composed && calledShots ? { calledShots } : {}),
       ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
+      ...(frontTurretFacing !== undefined ? { frontTurretFacing } : {}),
     };
   }
   if (unit.isWithdrawing) return pass;
