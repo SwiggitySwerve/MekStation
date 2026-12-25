@@ -15,13 +15,12 @@ import {
   getMTFCriticalSlotSystemIdentity,
   getMTFCriticalSlotSystemToken,
 } from '@/services/conversion/MTFVocabulary';
-import { isClanSourceChassis } from '@/services/units/handlers/unitHandlerShared';
 import { getFixedLimbSlotNames } from '@/utils/construction/slotOperations/topology';
-import { itemAt } from '@/utils/indexed';
 import {
   evaluateMtfFailedEquipment,
   unarmoredMtfCriticalSlotToken,
   isKnownSourceEquipment,
+  resolveMtfTechContext,
   type IMtfFailedEquipmentDocument,
 } from '@/utils/validation/failedEquipment';
 
@@ -64,31 +63,6 @@ function readMtfSource(
     ...(readStringArray(record.failedEquipment)
       ? { failedEquipment: readStringArray(record.failedEquipment) }
       : {}),
-  };
-}
-
-function deriveTechContext(
-  serialized: IRawSerializedUnit,
-  mtfSource?: ISerializedMtfSource,
-): { readonly isClan: boolean; readonly isMixedTech: boolean } {
-  const rawTech = serialized.techBase ?? '';
-  const upper = rawTech.trim().toUpperCase();
-  if (upper === 'MIXED') {
-    return { isClan: false, isMixedTech: true };
-  }
-  if (mtfSource?.text) {
-    const match = /^techbase\s*:(.*)$/im.exec(mtfSource.text);
-    if (match) {
-      const value = itemAt(match, 1).trim();
-      return {
-        isClan: isClanSourceChassis(value),
-        isMixedTech: /\bmixed\b/i.test(value),
-      };
-    }
-  }
-  return {
-    isClan: upper === 'CLAN' || isClanSourceChassis(rawTech),
-    isMixedTech: /\bmixed\b/i.test(rawTech),
   };
 }
 
@@ -192,7 +166,10 @@ export function resolveMechFailedEquipment(
   // editor lookup catalog: verify against the single identity owner so known
   // items with unresolved mass or missing editor catalog rows are never flagged.
   if (unresolvedEquipmentIds.length > 0) {
-    const { isClan, isMixedTech } = deriveTechContext(serialized, mtfSource);
+    const { isClan, isMixedTech } = resolveMtfTechContext({
+      techBase: serialized.techBase,
+      mtfSource,
+    });
     const seenKeys = new Set(failed.map(normalizeMatchKey));
     for (const rawId of unresolvedEquipmentIds) {
       const trimmed = rawId.trim();
