@@ -285,6 +285,7 @@ export function cannotFireReason(
     unit.hasRetreated ||
     unit.hasEjected ||
     unit.shutdown ||
+    unit.cameOffHost ||
     !unit.pilotConscious
   )
     return 'This unit cannot fire';
