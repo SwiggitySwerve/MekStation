@@ -1,9 +1,9 @@
 /**
  * Bombs of a campaign's aircraft. They lie in the stores as loose rounds of the
- * catalog ammunition `bomb-he` and `bomb-cluster`, ordered and sold like any
- * other. A launch tells each aircraft what the stores hold, the battle shares
- * that out (`aerospace/bombs.ts`), and its settlement takes out what was not
- * brought back. MekHQ e7adc2c6f does the same with its warehouse
+ * catalog ammunition that `BOMBS` names, ordered and sold like any other. A
+ * launch tells each aircraft what the stores hold, the battle shares that out
+ * (`aerospace/bombs.ts`), and its settlement takes out what was not brought
+ * back. MekHQ e7adc2c6f does the same with its warehouse
  * (unit/BombRearmer.java, unit/BombUnloader.java).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
