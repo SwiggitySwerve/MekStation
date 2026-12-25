@@ -5,8 +5,8 @@ import type {
   IQuickGameUnit,
 } from '@/types/quickgame';
 
+import { withConvoyTrucks } from './quickGameConvoyTrucks';
 import { quickGameOpponentForce } from './quickGameOpponent';
-import { withConvoyTrucks } from './quickGameScenarios';
 
 /** Whether the player chose this unit, rather than a launch adding it. */
 export function isChosenUnit(unit: IQuickGameUnit): boolean {
