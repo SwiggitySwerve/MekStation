@@ -4,7 +4,7 @@
  * Also services campaign loans: each active loan's `dailyRepayment` is
  * summed into the daily cost and debited, the loan's `remainingBalance`
  * is decremented, and a loan settles to `repaid` once its balance hits
- * zero.
+ * zero. A loan whose instalment the balance cannot cover is not paid.
  *
  * @module lib/campaign/dailyCostsProcessing
  */
@@ -42,23 +42,38 @@ import {
  * whose balance reaches zero settles to `repaid` and stops contributing
  * to the daily cost.
  *
+ * An instalment that `funds` do not cover in full is not paid: the loan keeps
+ * its balance, is overdue and is tried again the next day. There is no penalty
+ * (MekHQ e7adc2c6f, `Finances.java:258-261,537-558`).
+ *
  * @param loans - the campaign's loan ledger (may be empty/undefined)
- * @returns the repaid C-bill total and the updated loan ledger
+ * @param funds - C-bills on hand
+ * @returns the repaid C-bill total, the updated loan ledger and the loans missed
  */
-function applyLoanRepayments(loans: readonly ICampaignLoan[] | undefined): {
+function applyLoanRepayments(
+  loans: readonly ICampaignLoan[] | undefined,
+  funds: number,
+): {
   repaid: number;
   nextLoans: readonly ICampaignLoan[];
+  missed: readonly ICampaignLoan[];
 } {
   if (!loans || loans.length === 0) {
-    return { repaid: 0, nextLoans: loans ?? [] };
+    return { repaid: 0, nextLoans: loans ?? [], missed: [] };
   }
 
   let repaid = 0;
-  const nextLoans = loans.map((loan): ICampaignLoan => {
-    if (loan.status !== 'active') return loan;
+  const missed: ICampaignLoan[] = [];
+  const nextLoans = loans.map((saved): ICampaignLoan => {
+    if (saved.status !== 'active') return saved;
+    const { overdue: _overdue, ...loan } = saved;
 
     // The last instalment repays only what is left, so a loan never overpays.
     const payment = loanInstalment(loan);
+    if (funds - repaid < payment) {
+      missed.push(loan);
+      return { ...loan, overdue: true };
+    }
     const isFinalInstalment = payment === loan.remainingBalance;
     repaid += payment;
 
@@ -74,7 +89,7 @@ function applyLoanRepayments(loans: readonly ICampaignLoan[] | undefined): {
     };
   });
 
-  return { repaid, nextLoans };
+  return { repaid, nextLoans, missed };
 }
 
 /**
@@ -99,6 +114,8 @@ export function processDailyCosts(
 ): {
   finances: ICampaign['finances'];
   loans: readonly ICampaignLoan[];
+  /** The loans whose instalment could not be paid today. */
+  missedLoans: readonly ICampaignLoan[];
   costs: DailyCostBreakdown;
   /** Today's peacetime cost entries; they are not part of `costs`. */
   peacetime: readonly Transaction[];
@@ -162,7 +179,10 @@ export function processDailyCosts(
   // an additive optional campaign extension; a campaign with no loans
   // produces a zero repayment and an unchanged (empty) ledger.
   const campaignLoans = (campaign as ICampaignWithCommand).loans;
-  const { repaid, nextLoans } = applyLoanRepayments(campaignLoans);
+  const { repaid, nextLoans, missed } = applyLoanRepayments(
+    campaignLoans,
+    finances.balance.amount,
+  );
   let loanRepayment = Money.ZERO;
   if (repaid > 0) {
     loanRepayment = new Money(repaid).rounded();
@@ -187,6 +207,7 @@ export function processDailyCosts(
   return {
     finances,
     loans: nextLoans,
+    missedLoans: missed,
     peacetime,
     costs: {
       salaries,

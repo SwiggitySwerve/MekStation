@@ -193,6 +193,52 @@ it('copies places, gravity, faction names by year and the notice', () => {
   expect(map.jumpPoints).toEqual([['P 1', 1, 2, 69]]);
 });
 
+describe('the air of the main planet', () => {
+  const airOf = (planet: object, event?: object) => {
+    const world = system('A');
+    return build({
+      ...world,
+      planet: [
+        {
+          ...world.planet![0],
+          ...planet,
+          ...(event && { event: [{ date: '3000-01-01', ...event }] }),
+        },
+      ],
+    }).worlds[0][11];
+  };
+
+  it.each([
+    ['is left out when nobody recorded it', {}, undefined],
+    [
+      'is left out when standard and breathable',
+      {
+        pressure: { source: 'x', value: 'STANDARD' },
+        atmosphere: 'BREATHABLE',
+      },
+      undefined,
+    ],
+    ['holds the pressure', { pressure: 'VERY_HIGH' }, ['very_high']],
+    ['reads the older name of thin air', { pressure: 'LOW' }, ['thin']],
+    [
+      'counts no air as no poison',
+      { pressure: 'VACUUM', atmosphere: 'NONE' },
+      ['vacuum'],
+    ],
+    [
+      'holds the poison beside standard pressure',
+      { atmosphere: { source: 'x', value: 'TOXIC_POISON' } },
+      ['standard', 'toxic_poison'],
+    ],
+  ])('%s', (_, planet, air) => expect(airOf(planet)).toEqual(air));
+
+  it('refuses a word it does not know, and air that changes by date', () => {
+    expect(() => airOf({ pressure: 'SOUP' })).toThrow('Unknown pressure SOUP');
+    expect(() => airOf({ atmosphere: 'SOUP' })).toThrow('Unknown air SOUP');
+    expect(() => airOf({}, { pressure: 'THIN' })).toThrow('changes by date');
+  });
+});
+
 it('refuses an unknown faction and two systems with one id', () => {
   expect(() =>
     build(system('A', [{ date: '2700-01-01', faction: 'NOPE' }])),

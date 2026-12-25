@@ -31,7 +31,7 @@ import {
 } from '@/constants/appVersion';
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { matchUnitOwners } from '@/lib/multiplayer/unitCommand';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
 import { itemAt } from '@/utils/indexed';
@@ -71,18 +71,24 @@ export function describeMatchRecord(
     rulesFingerprint: rulesFingerprint() ?? null,
     catalogFingerprint: catalogFingerprint() ?? null,
     gmPlayerId: meta.hostPlayerId,
-    players: Array.from(playing).map((playerId) => {
+    // One entry for each side of a player, and one for who holds none.
+    players: Array.from(playing).flatMap((playerId) => {
       const displayName = names.get(playerId);
-      const side = sideOfPlayer(meta.sideAssignments, playerId);
-      const unitIds = bootstrap.flatMap(({ unitId }) =>
-        owners.get(unitId) === playerId ? [unitId] : [],
-      );
-      return {
-        playerId,
-        ...(displayName === undefined ? {} : { displayName }),
-        ...(side === undefined ? {} : { side }),
-        ...(unitIds.length === 0 ? {} : { unitIds }),
-      };
+      const sides = sidesOfPlayer(meta.sideAssignments, playerId);
+      return (sides.length > 0 ? sides : [undefined]).map((side) => {
+        const unitIds = bootstrap.flatMap((unit) =>
+          owners.get(unit.unitId) === playerId &&
+          (sides.length < 2 || unit.side === side)
+            ? [unit.unitId]
+            : [],
+        );
+        return {
+          playerId,
+          ...(displayName === undefined ? {} : { displayName }),
+          ...(side === undefined ? {} : { side }),
+          ...(unitIds.length === 0 ? {} : { unitIds }),
+        };
+      });
     }),
   };
 }

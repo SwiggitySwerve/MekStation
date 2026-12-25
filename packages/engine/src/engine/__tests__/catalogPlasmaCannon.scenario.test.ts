@@ -11,6 +11,7 @@ import {
   SequenceRandom,
 } from '@/simulation/runner/__tests__/weaponAttackEvents.test-helpers';
 import { GameEventType } from '@/types/gameplay';
+import { hexNeighbor } from '@/utils/gameplay/hexMath';
 
 import { catalogBattle, catalogUnitFiles } from './catalogBattle';
 
@@ -64,6 +65,39 @@ it.each([
     hit: true,
     damage: 0,
   });
+});
+
+// PlasmaRifleHandler.java:157-206, 224-273, PlasmaCannonHandler.java:306-368.
+it.each([
+  ['Arctic Wolf J', /plasma cannon/i, [4, 5, 3], 24],
+  ['Battle Cobra BTL-C-2OF', /plasma rifle/i, [4, 3], 34],
+])('burns woods with the gun of a %s twice over', (name, gun, dice, damage) => {
+  const { session, attacker, load } = catalogBattle(
+    find('battlemechs', name),
+    6,
+  );
+  const { position, facing } = session.getSession().currentState.units.attacker;
+  const hex = hexNeighbor(position, facing);
+  const key = `${hex.q},${hex.r}`;
+  const { hexes } = session.getGrid();
+  hexes.set(key, { ...hexes.get(key)!, terrain: 'heavy_woods' });
+  session.applyHexAttack({
+    attackerId: 'attacker',
+    hex,
+    targetKind: 'woods',
+    weaponIds: attacker.weapons
+      .filter((weapon) => gun.test(weapon.name))
+      .slice(0, 1)
+      .map(({ id }) => id),
+  });
+  load([...HIT, ...dice]);
+  session.advancePhase();
+  expect(
+    session
+      .getSession()
+      .events.find(({ type }) => type === GameEventType.HexAttackResolved)
+      ?.payload,
+  ).toMatchObject({ hit: true, damage });
 });
 
 it('burns a vehicle in the simulator too', () => {

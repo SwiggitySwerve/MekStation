@@ -1,5 +1,4 @@
 /** Sends the match a player set up to the server. */
-import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 import type {
   IMatchConfig,
@@ -8,12 +7,18 @@ import type {
 
 import { objectiveConfig } from '@/components/multiplayer/matchObjective';
 import { battleConditions } from '@/constants/scenario/battleConditions';
+import {
+  type IMatchDraft,
+  seatPlayer,
+} from '@/lib/multiplayer/client/matchDraft';
 import { TerrainPreset } from '@/types/encounter';
+import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { hiddenInformationOf } from '@/utils/gameplay/hiddenInformation';
 import { minefieldSettingOf } from '@/utils/gameplay/minefields/minefieldSetting';
 import { readJson, refusalText, sendRequest } from '@/utils/loadJson';
 
 interface ICreateMatchResponse {
+  readonly matchId: string;
   readonly roomCode?: string;
   readonly meta: { readonly roomCode?: string };
 }
@@ -29,7 +34,7 @@ export interface IRefusedUnit {
 }
 
 export type CreateMatchResult =
-  | { readonly roomCode: string }
+  | { readonly roomCode: string; readonly matchId: string }
   | { readonly refused: readonly IRefusedUnit[] };
 
 /** The battle the draft describes, as the server stores it. */
@@ -57,6 +62,28 @@ export function matchConfigOf(draft: IMatchDraft): IMatchConfig {
 }
 
 /**
+ * The seats played here and by the computer. Nothing for the usual match, in
+ * which the host has the first seat and every other is an invitation.
+ */
+function seatChoices(draft: IMatchDraft): {
+  readonly hostSlots?: readonly string[];
+  readonly aiSlots?: readonly string[];
+} {
+  const slots = defaultSeats(draft.layout).map(({ slotId }) => slotId);
+  const playedBy = (player: string) =>
+    slots.filter((slotId) => seatPlayer(draft, slotId) === player);
+  const hostSlots = playedBy('here');
+  const aiSlots = playedBy('computer');
+  if (
+    aiSlots.length === 0 &&
+    hostSlots.length === 1 &&
+    hostSlots[0] === slots[0]
+  )
+    return {};
+  return { hostSlots, ...(aiSlots.length > 0 && { aiSlots }) };
+}
+
+/**
  * Creates the match. Without units each player chooses their own in the
  * lobby, which the server asks for when information is hidden.
  */
@@ -77,6 +104,7 @@ export async function createMatch(
       layout: draft.layout,
       displayName: draft.displayName ?? session.displayName,
       unitBootstrap: units,
+      ...(units && seatChoices(draft)),
     }),
   });
   if (res.status === 400) {
@@ -90,5 +118,5 @@ export async function createMatch(
   const data = await readJson<ICreateMatchResponse>(failed, res);
   const roomCode = data.roomCode ?? data.meta.roomCode;
   if (!roomCode) throw new Error("Server didn't return a room code");
-  return { roomCode };
+  return { roomCode, matchId: data.matchId };
 }

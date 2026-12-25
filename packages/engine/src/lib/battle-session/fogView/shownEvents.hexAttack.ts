@@ -38,8 +38,8 @@ const landing: Field = (value, cut) =>
 const blast: Field = (value, cut) =>
   wentOff(cut) || cut.reads('attacker', 'identified') ? value : undefined;
 
-/** What a homing round followed, unless that is a unit out of sight. */
-const homingTarget: Field = (value, cut) =>
+/** Whom a round went for, unless that is a unit out of sight. */
+const roundTarget: Field = (value, cut) =>
   isRecord(value) &&
   cut.reads('attacker', 'identified') &&
   (value.targetId === undefined || cut.knows(value.targetId))
@@ -85,7 +85,8 @@ export const HEX_ATTACK_RULES = {
       hex: landing,
       landed: landing,
       firedTurn: BY,
-      homing: homingTarget,
+      homing: roundTarget,
+      flak: roundTarget,
       spotter: { attacker: 'owner' },
       targetKind: landing,
       weaponId: blast,

@@ -67,6 +67,27 @@ const mission = createMission({
 const readyCatalog = readyCanonicalCatalog(['atlas-as7-d']);
 
 describe('buildMissionReadinessProjection', () => {
+  it('leaves out who would die in the air, and waits until that is known', () => {
+    const units = [makeUnit(), makeUnit({ unitId: 'tank' })];
+    const project = (airRefusals: ReadonlyMap<string, string> | null) =>
+      buildMissionReadinessProjection({
+        campaignId: 'campaign-1',
+        mission,
+        units,
+        pilots: [makePilot()],
+        catalog: readyCatalog,
+        airRefusals,
+      });
+    const known = project(new Map([['tank', 'Cannot fight in toxic air.']]));
+    expect(known.selectedRosterUnitIds).toEqual(['unit-ready']);
+    expect(known.canLaunch).toBe(true);
+    expect(known.units[1]).toMatchObject({
+      status: 'blocked',
+      reasons: [{ message: 'Cannot fight in toxic air.' }],
+    });
+    expect(project(null)).toMatchObject({ loading: true, canLaunch: false });
+  });
+
   it.each([false, true])(
     'admits never-deployed mirrored wizard units with maxima=%s',
     (hasMaxima) => {

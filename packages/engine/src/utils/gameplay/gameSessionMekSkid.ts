@@ -16,6 +16,7 @@ import type { MidMoveCheckHandler } from './gameSessionMidMoveChecks';
 import { slideKindOf } from './gameSessionSlideUnits';
 import { slideUnit } from './gameSessionVehicleSlide';
 import { hexNeighbor } from './hexMath';
+import { countedWhenSkidding } from './movement/kindReached';
 
 /** The way the unit was travelling when it entered the last hex walked. */
 function travelDirection(path: readonly IHexCoordinate[]): Facing | undefined {
@@ -57,6 +58,12 @@ export function slidingAfter(fall: MidMoveCheckHandler): MidMoveCheckHandler {
           hexesMoved: ended.hexesMoved,
           mpSpent: ended.mpSpent,
           facing: unit.facing,
+          counted: countedWhenSkidding(
+            declared,
+            ended.hexesMoved,
+            check.move.pricing,
+            ended,
+          ),
         },
         mode: 'walk',
         isMek: true,

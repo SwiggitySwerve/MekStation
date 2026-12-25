@@ -518,11 +518,12 @@ describe('a unit and its moves', () => {
     });
   });
 
-  it('tells nothing of an unseen unit destroyed, fallen or ejected', () => {
+  it('tells nothing of an unseen unit destroyed, fallen, ejected or on its way out', () => {
     for (const type of [
       GameEventType.UnitDestroyed,
       GameEventType.UnitFell,
       GameEventType.UnitEjected,
+      GameEventType.RetreatTriggered,
       GameEventType.UnitRetreated,
     ]) {
       expect(shown(type, { unitId: 'foe-unseen' })).toBeNull();

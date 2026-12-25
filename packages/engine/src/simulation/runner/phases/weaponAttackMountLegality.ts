@@ -351,6 +351,7 @@ export function evaluateRunnerMountPreShotLegality(options: {
       grid,
       attackerPosition: attackerNow.position,
       targetPosition: targetNow.position,
+      target: targetNow,
       weapon: baseWeapon,
     });
     if (waterInvalid !== undefined) {

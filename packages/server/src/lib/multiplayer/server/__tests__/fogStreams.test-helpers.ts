@@ -62,6 +62,26 @@ export function delivered({ sent }: IRecordedSocket): readonly IDelivered[] {
   });
 }
 
+const counted = new WeakMap<
+  IRecordedSocket,
+  { read: number; events: number }
+>();
+
+/**
+ * How many events `delivered` would list for this socket, reading each message
+ * once: a device confirms after every event, and reading the whole wire again
+ * each time took a fifth of this file.
+ */
+export function heldBy(from: IRecordedSocket): number {
+  const tally = counted.get(from) ?? { read: 0, events: 0 };
+  counted.set(from, tally);
+  for (; tally.read < from.sent.length; tally.read += 1)
+    tally.events += delivered({
+      sent: [from.sent[tally.read]!],
+    } as unknown as IRecordedSocket).length;
+  return tally.events;
+}
+
 /** Who holds which side of a match, and the lobby seat that goes with it. */
 export interface IFogSeating {
   readonly layout: TeamLayout;

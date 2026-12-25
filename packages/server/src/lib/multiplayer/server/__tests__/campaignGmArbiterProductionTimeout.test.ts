@@ -166,7 +166,7 @@ describe('production GM arbiter proposal timeout', () => {
       matchId: MATCH_ID,
       verifiedPlayerId: 'pid_host',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     await bindCampaignSyncConnection({
       socket: guestSocket,
@@ -174,7 +174,7 @@ describe('production GM arbiter proposal timeout', () => {
       matchId: MATCH_ID,
       verifiedPlayerId: 'pid_guest',
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     hostSocket.inbound({
       kind: 'CampaignJoin',

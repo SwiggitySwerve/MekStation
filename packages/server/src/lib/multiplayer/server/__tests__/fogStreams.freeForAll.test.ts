@@ -15,6 +15,7 @@ import {
   EYES,
   frameOf,
   GREEN,
+  heldBy,
   hostOf,
   join,
   ledByWatcher,
@@ -77,7 +78,7 @@ describe.each([3, 4] as const)('a battle of %s sides', (sides) => {
       const live = await join(host, id);
       for (const event of record.slice(OPENING, end)) {
         await publish(host, store, event);
-        await host.handleDeliveryAck(id, delivered(live).length - 1);
+        await host.handleDeliveryAck(id, heldBy(live) - 1);
       }
       expect(changesOf(live)).toEqual(expected);
       expect(changesOf(await join(host, id))).toEqual(expected);

@@ -1,6 +1,5 @@
 import type {
   IMovementStandUpCapability,
-  IMovementWaterCapability,
   MovementHeatProfile,
   MovementMotiveMode,
   MovementPavementRoadBonusProfile,
@@ -171,40 +170,6 @@ export function pavementRoadBonusProfileFromUnitData(
   const raw = rawMotionType(unitData);
   return TACOPS_INFANTRY_ROAD_BONUS_MOTIONS.has(normalizedKey(raw))
     ? 'tacops_infantry'
-    : undefined;
-}
-
-export function waterCapabilityFromUnitData(
-  unitData: Record<string, unknown>,
-): IMovementWaterCapability | undefined {
-  const frogmanSpecialist = booleanField(
-    unitData,
-    'frogman',
-    'hasFrogman',
-    'isFrogman',
-    'frogmanSpecialist',
-  );
-  const waterCapability: IMovementWaterCapability = {
-    fullyAmphibious: booleanField(
-      unitData,
-      'isAmphibious',
-      'amphibious',
-      'fullyAmphibious',
-      'isFullyAmphibious',
-    ),
-    limitedAmphibious: booleanField(
-      unitData,
-      'limitedAmphibious',
-      'isLimitedAmphibious',
-    ),
-    flotationHull: booleanField(unitData, 'hasFlotationHull', 'flotationHull'),
-    ...(frogmanSpecialist ? { frogmanSpecialist } : {}),
-  };
-  return waterCapability.fullyAmphibious ||
-    waterCapability.limitedAmphibious ||
-    waterCapability.flotationHull ||
-    waterCapability.frogmanSpecialist
-    ? waterCapability
     : undefined;
 }
 

@@ -23,7 +23,12 @@ import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
 import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
-import type { CrewSeatStatus, MechCrewType } from '../pilot/MechCrewType';
+import type {
+  CrewSeatStatus,
+  ICrewSeatSkills,
+  MechCrewType,
+  PerCrewSeat,
+} from '../pilot/MechCrewType';
 import type { SPAUnitType } from '../pilot/SPADesignation';
 import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
@@ -451,6 +456,8 @@ export interface IUnitGameState {
     readonly hexesMoved: number;
     /** It set off a mine and is still up. */
     readonly mine?: true;
+    /** It found hidden mines on its way. */
+    readonly probe?: true;
   };
   /**
    * MP the unit's movement spent this turn and the turn before. Kept only for
@@ -475,9 +482,8 @@ export interface IUnitGameState {
    * session-creation time. Optional for
    * backward compat with synthetic unit fixtures (`createMinimalUnitState`)
    * that do not seed pilot data — `toAIUnitState` falls back to
-   * `DEFAULT_GUNNERY` when absent. Pilot skills do not change mid-match,
-   * so this lives on the immutable per-unit state rather than being
-   * looked up against the pilot vault every AI tick.
+   * `DEFAULT_GUNNERY` when absent. It changes in a battle only when another
+   * of the crew takes the guns (`crewSkills`).
    */
   readonly gunnery?: number;
   /**
@@ -686,7 +692,11 @@ export interface IUnitGameState {
   /** Is pilot conscious? Of a crew: is anyone? */
   readonly pilotConscious: boolean;
   /** Each seat of `crewType`, once one is not active (`crewSeats.ts`). */
-  readonly crewSeats?: readonly CrewSeatStatus[];
+  readonly crewSeats?: PerCrewSeat<CrewSeatStatus>;
+  /** From `IGameUnit`; `gunnery` and `piloting` are those of who does it now. */
+  readonly crewSkills?: PerCrewSeat<ICrewSeatSkills>;
+  /** The seat driving a command console with `crewSkills`. */
+  readonly seatAtControls?: number;
   /** Is unit destroyed? */
   readonly destroyed: boolean;
   /** Canonical destruction cause once destroyed. */
@@ -879,8 +889,11 @@ export interface IUnitGameState {
   readonly isIlluminated?: boolean;
   /** A light mounted on a unit that is no 'Mech or vehicle; those carry one. */
   readonly hasSearchlight?: boolean;
-  /** Gear that opens ground to a vehicle (`vehicleTerrain.ts`). */
-  readonly terrainGear?: readonly ('bulldozer' | 'cycle')[];
+  /**
+   * Gear that opens ground to a vehicle (`vehicleTerrain.ts`). A fully
+   * amphibious one floats on water.
+   */
+  readonly terrainGear?: readonly ('bulldozer' | 'cycle' | 'amphibious')[];
   /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.
@@ -937,6 +950,8 @@ export interface IUnitGameState {
    * latch); the player cannot cancel a declared withdrawal.
    */
   readonly isWithdrawing?: boolean;
+  /** The turn the unit ended crippled for the first time. */
+  readonly crippledInTurn?: number;
   /**
    * The player who commands this unit of a shared battle after the last
    * `UnitControlChanged` event. Absent until a first change; its owner
