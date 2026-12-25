@@ -95,7 +95,7 @@ it('takes the platoon over the edge with the carrier', () => {
       ...(payload as object),
     })),
   ).toEqual(
-    ['attacker', 'friend'].map((unitId) =>
+    ['friend', 'attacker'].map((unitId) =>
       expect.objectContaining({
         type: GameEventType.UnitRetreated,
         unitId,

@@ -94,6 +94,35 @@ it('does not tell where a unit boarded out of sight', () => {
   expect(passengers?.[RIDER].unit).toMatchObject({ position, facing });
 });
 
+const leaves = (unitId: string) =>
+  after(GameEventType.UnitRetreated, {
+    unitId,
+    retreatEdge: 'north',
+    turn: 1,
+  });
+
+it('says nothing of a carrier that leaves the map out of sight', () => {
+  const fold = newFold(GameSide.Player, events[0].gameId);
+  fold.next(events[0]);
+  fold.next(boards());
+  const before = JSON.stringify(fold.current());
+  expect(fold.next(leaves(RIDER))).toBeNull();
+  expect(fold.next(leaves(CARRIER))).toBeNull();
+  expect(JSON.stringify(fold.current())).toBe(before);
+});
+
+it('tells of both when a carrier in sight leaves the map', () => {
+  const fold = blueWhen((at) => seen(at, CARRIER) && !seen(at, RIDER));
+  fold.next(boards());
+  for (const unitId of [RIDER, CARRIER]) {
+    expect(fold.next(leaves(unitId))?.events).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({ unitId }) as unknown,
+      }),
+    ]);
+  }
+});
+
 it('keeps the mark of a unit that boards out of sight', () => {
   const fold = blueWhen(() => true);
   fold.next(

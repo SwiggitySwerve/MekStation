@@ -100,6 +100,43 @@ function motionLabel(motionType: VehicleMotionType | undefined): string {
   }
 }
 
+/** A figure and the number of units aboard, at the corner without the altitude. */
+function PassengersBadge({
+  count,
+}: {
+  readonly count: number;
+}): React.ReactElement {
+  return (
+    <g
+      transform={`translate(${-HEX_SIZE * 0.42}, ${-HEX_SIZE * 0.42})`}
+      data-testid="vehicle-passengers-badge"
+    >
+      <rect
+        x={-11}
+        y={-8}
+        width={22}
+        height={14}
+        rx={3}
+        fill="#1e293b"
+        stroke="#f8fafc"
+        strokeWidth={1}
+      />
+      <circle cx={-4.5} cy={-3.5} r={2} fill="#fde68a" />
+      <path d="M -8 4 a 3.5 4 0 0 1 7 0 Z" fill="#fde68a" />
+      <text
+        x={5}
+        y={2.5}
+        textAnchor="middle"
+        fontSize={9}
+        fontWeight="bold"
+        fill="#fde68a"
+      >
+        {count}
+      </text>
+    </g>
+  );
+}
+
 function formatVehicleAltitudeLabel(altitude: number): string {
   return altitude <= 0 ? 'HOV' : `ALT${altitude}`;
 }
@@ -209,6 +246,10 @@ export const VehicleToken = React.memo(function VehicleToken({
             {formatVehicleAltitudeLabel(token.altitude ?? 0)}
           </text>
         </g>
+      )}
+
+      {!isDestroyed && token.passengersAboard && (
+        <PassengersBadge count={token.passengersAboard} />
       )}
 
       {/* Designation label below the body */}

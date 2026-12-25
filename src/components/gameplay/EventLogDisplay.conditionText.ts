@@ -75,6 +75,8 @@ import {
   type IUnitEjectedPayload,
   type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
+  type IUnitBoardedPayload,
+  type IUnitGotOffPayload,
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
@@ -667,6 +669,17 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',
     () => 'Arrived as a reinforcement',
+  ),
+  [GameEventType.UnitBoarded]: condition<IUnitBoardedPayload>(
+    'Got on a vehicle',
+    (p, name) => `Got on ${name(p.carrierId)}`,
+  ),
+  [GameEventType.UnitGotOff]: condition<IUnitGotOffPayload>(
+    'Got off a vehicle',
+    (p, name) =>
+      p.escapeRoll === undefined
+        ? `Got off ${name(p.carrierId)}`
+        : `Got out of the wreck of ${name(p.carrierId)} (rolled ${p.escapeRoll})`,
   ),
   [GameEventType.ArrivalHexChosen]: condition<IArrivalHexChosenPayload>(
     'Arrival hex',

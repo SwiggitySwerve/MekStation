@@ -30,6 +30,8 @@ import type {
   ITrooperKilledPayload,
   IUnitDestroyedPayload,
   IUnitArrivedPayload,
+  IUnitBoardedPayload,
+  IUnitGotOffPayload,
   IUnitRetreatedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
@@ -122,6 +124,8 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.TransferDamage]: applyTransferDamageEvent,
   [GameEventType.UnitDestroyed]: applyUnitDestroyedEvent,
   [GameEventType.UnitArrived]: applyUnitArrivedEvent,
+  [GameEventType.UnitBoarded]: applyUnitBoardedEvent,
+  [GameEventType.UnitGotOff]: applyUnitGotOffEvent,
   [GameEventType.UnitRetreated]: applyUnitRetreatedEvent,
   [GameEventType.TrooperKilled]: applyTrooperKilledEvent,
   [GameEventType.UnitFell]: applyUnitFellEvent,
@@ -395,7 +399,33 @@ function applyUnitDestroyedEvent(
 ): void {
   const payload = event.payload as IUnitDestroyedPayload;
   const acc = context.accumulators.get(payload.unitId);
-  if (acc) acc.isDestroyed = true;
+  if (!acc) return;
+  acc.isDestroyed = true;
+  // One lost inside its carrier lies where the carrier is.
+  const carrier = context.accumulators.get(acc.carrierId ?? '');
+  if (carrier) acc.position = carrier.position;
+  acc.carrierId = undefined;
+}
+
+function applyUnitBoardedEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const { unitId, carrierId } = event.payload as IUnitBoardedPayload;
+  const acc = context.accumulators.get(unitId);
+  if (acc) acc.carrierId = carrierId;
+}
+
+function applyUnitGotOffEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const { unitId, position, facing } = event.payload as IUnitGotOffPayload;
+  const acc = context.accumulators.get(unitId);
+  if (!acc) return;
+  acc.carrierId = undefined;
+  acc.position = position;
+  acc.facing = facing;
 }
 
 /** A reinforcement comes onto the map. */
@@ -594,8 +624,16 @@ function deriveTokens(
     applyReplayEvent(event, context);
   applyTurretsAndTorsos(events, currentSequence, context);
 
+  const units = Array.from(context.accumulators.values());
   return {
-    tokens: Array.from(context.accumulators.values()).map(accumulatorToToken),
+    tokens: units
+      .filter(({ carrierId }) => carrierId === undefined)
+      .map((acc) =>
+        accumulatorToToken(
+          acc,
+          units.filter(({ carrierId }) => carrierId === acc.unitId).length,
+        ),
+      ),
     mapRadius: context.mapRadius,
   };
 }

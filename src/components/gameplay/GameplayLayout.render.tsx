@@ -292,6 +292,7 @@ export function GameplayLayoutView(
         unitSpas={unitSpas}
         visibleEvents={visibleEvents}
         roster={session.units}
+        passengers={session.currentState.passengers}
       />
     );
     return (

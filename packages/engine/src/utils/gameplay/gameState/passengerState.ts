@@ -46,6 +46,18 @@ export function unitsPresent({
   return present;
 }
 
+/** Names who rides in `carrierId`, as far as `roster` may tell them. */
+export function passengerStatusLines(
+  state: Aboard,
+  carrierId: string,
+  roster: readonly { readonly id: string; readonly name: string }[],
+): readonly string[] {
+  const names = passengersOf(state, carrierId).flatMap(
+    ({ unit }) => roster.find(({ id }) => id === unit.id)?.name ?? [],
+  );
+  return names.length > 0 ? [`Carrying ${names.join(', ')}`] : [];
+}
+
 /** The units, each carrier with the number it now has aboard. */
 function withCounts(
   units: IGameState['units'],
@@ -136,13 +148,13 @@ export function reduceWithPassengers(
       delete units[id];
       still[id] = { ...passenger, unit };
     } else {
-      const { position, hasRetreated, retreatTargetEdge } =
+      const { position, retreatTargetEdge } =
         units[passenger.carrierId] ?? unit;
       units[id] = {
         ...unit,
         position,
         // It leaves over the edge its carrier made for.
-        ...(hasRetreated && { retreatTargetEdge }),
+        ...(unit.hasRetreated && { retreatTargetEdge }),
       };
     }
   }

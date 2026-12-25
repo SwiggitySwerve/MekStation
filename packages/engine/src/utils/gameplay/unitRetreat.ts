@@ -7,8 +7,8 @@ import { appendEvent } from './gameSessionEvents';
 import { passengersOf } from './gameState/passengerState';
 
 /**
- * Records that `unitId` is gone over `edge`, then the same of each unit aboard
- * (MegaMek 48fcb2f64, TWGameManager.java:6365-6386; for a skid :4761-4764).
+ * Records that each unit aboard `unitId` is gone over `edge`, then the same of
+ * the unit itself: a viewer who sees it leave sees them until then (MegaMek 48fcb2f64, TWGameManager.java:6365-6386; for a skid :4761-4764).
  */
 export function appendUnitRetreat<Log extends ICombatLog>(
   session: Log,
@@ -17,7 +17,7 @@ export function appendUnitRetreat<Log extends ICombatLog>(
   phase: GamePhase = session.currentState.phase,
 ): Log {
   const aboard = passengersOf(session.currentState, unitId);
-  return [unitId, ...aboard.map(({ unit }) => unit.id)].reduce(
+  return [...aboard.map(({ unit }) => unit.id), unitId].reduce(
     (log, id) =>
       appendEvent(
         log,

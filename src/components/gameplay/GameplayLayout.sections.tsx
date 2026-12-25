@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 import type {
+  IGameState,
   GameSide,
   IGameEvent,
   IGameUnit,
@@ -18,6 +19,7 @@ import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightStatus';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { passengerStatusLines } from '@/utils/gameplay/gameState/passengerState';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { IFoggedContact } from './fogVisibility';
@@ -192,8 +194,9 @@ interface RecordSheetBodyProps {
   readonly heatSinks: Record<string, number>;
   readonly unitSpas: Record<string, readonly IPilotSpaSummary[]>;
   readonly visibleEvents: readonly IGameEvent[];
-  /** Every unit of the battle, to name who swarms whom. */
+  /** Every unit of the battle, to name who swarms whom and who rides. */
   readonly roster?: readonly IGameUnit[];
+  readonly passengers?: IGameState['passengers'];
 }
 
 export function RecordSheetBody({
@@ -210,6 +213,7 @@ export function RecordSheetBody({
   unitSpas,
   visibleEvents,
   roster,
+  passengers,
 }: RecordSheetBodyProps): React.ReactElement {
   if (selectedUnitFogContact && selectedUnitInfo) {
     return (
@@ -260,7 +264,10 @@ export function RecordSheetBody({
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
-      swarmLines={holdStatusLines(selectedUnit, roster ?? [])}
+      statusLines={[
+        ...holdStatusLines(selectedUnit, roster ?? []),
+        ...passengerStatusLines({ passengers }, unitId, roster ?? []),
+      ]}
       armorPerTrooper={
         selectedUnitFromSession.battleArmorInit?.armorPointsPerTrooper
       }

@@ -251,3 +251,20 @@ describe('VehicleToken designation', () => {
     expect(texts).toContain('HUNT-3A');
   });
 });
+
+it('shows how many units ride in it, until it is destroyed', () => {
+  const vehicle = (overrides: Partial<IVehicleToken>) => (
+    <svg>
+      <VehicleToken
+        token={makeVehicleToken(overrides)}
+        eventState={EMPTY_EVENT_STATE}
+      />
+    </svg>
+  );
+  const { rerender } = render(vehicle({ passengersAboard: 2 }));
+  expect(screen.getByTestId('vehicle-passengers-badge')).toHaveTextContent('2');
+  rerender(vehicle({}));
+  expect(screen.queryByTestId('vehicle-passengers-badge')).toBeNull();
+  rerender(vehicle({ passengersAboard: 2, isDestroyed: true }));
+  expect(screen.queryByTestId('vehicle-passengers-badge')).toBeNull();
+});
