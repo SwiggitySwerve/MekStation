@@ -25,6 +25,7 @@ import {
   movementTraceGait,
   traceColour,
 } from './movementTraceModel';
+import { RouteFlow } from './RouteFlow';
 
 interface IPoint {
   readonly x: number;
@@ -34,6 +35,8 @@ interface IPoint {
 const OUTLINE = '#102034';
 /** Dark flow dots read on both light route colours (allied cyan, enemy rose). */
 const FLOW_INK = OUTLINE;
+/** Over the translucent shaft this is as dark as 0.85 inside it would be. */
+const FLOW_OPACITY = 0.75;
 
 /** Pending flow rhythm per gait. Walks pulse slowly with single dots, runs
  * faster with paired dots, so the two read apart even while moving. */
@@ -126,7 +129,6 @@ function GroundArrow({
       !backward.has(i + 1) && Math.hypot(b.x - a.x, b.y - a.y) >= 10 * k,
   );
   const flow = FLOW[gait];
-  const period = flow.dash.reduce((s, n) => s + n, 0) * k;
   const lift = Math.min(
     Math.hypot(tip.x - start.x, tip.y - start.y) * 0.35,
     HEX_SIZE,
@@ -171,7 +173,7 @@ function GroundArrow({
     from +
     ' to ' +
     to;
-  return (
+  const arrow = (
     <g
       data-testid="movement-arrow"
       data-from={from}
@@ -284,25 +286,6 @@ function GroundArrow({
           />
         </g>
       ))}
-      {flowing && (
-        <polyline
-          data-flow=""
-          points={line}
-          fill="none"
-          stroke={FLOW_INK}
-          strokeWidth={w(1.75)}
-          opacity={0.85}
-          strokeDasharray={dashOf(flow.dash)}
-        >
-          <animate
-            attributeName="stroke-dashoffset"
-            from={String(fmt(period))}
-            to="0"
-            dur={flow.seconds + 's'}
-            repeatCount="indefinite"
-          />
-        </polyline>
-      )}
       <circle
         cx={start.x}
         cy={start.y}
@@ -397,6 +380,24 @@ function GroundArrow({
         />
       )}
     </g>
+  );
+  if (!flowing) return arrow;
+  // The dashes run after the translucent group, not inside it: there they
+  // would split the whole arrow into layers and soften it. They stop where the
+  // start disc and the arrowhead begin.
+  return (
+    <>
+      {arrow}
+      <RouteFlow
+        points={drawn}
+        dash={flow.dash.map(w)}
+        seconds={flow.seconds}
+        width={w(1.75)}
+        trim={w(9)}
+        stroke={FLOW_INK}
+        opacity={FLOW_OPACITY}
+      />
+    </>
   );
 }
 

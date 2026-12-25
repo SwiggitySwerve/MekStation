@@ -9,8 +9,6 @@ import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { TokenUnitType } from '@/types/gameplay';
 
 import {
-  DAMAGE_EFFECT_FIRE_SYMBOL_ID,
-  DAMAGE_EFFECT_SMOKE_SYMBOL_ID,
   destroyedLocationsFromArmorState,
   destroyedLocationsFromEvent,
   effectAnchorForLocation,
@@ -68,7 +66,6 @@ export function PersistentEffectsLayer({
           data-layer-position="above-token-layer-below-attack-effects"
           pointerEvents="none"
         >
-          <DamageEffectDefinitions prefersReducedMotion={reducedMotion} />
           {effectStates.map((state) =>
             state.destroyed ? (
               <React.Fragment key={state.token.unitId}>
@@ -191,78 +188,6 @@ function projectPersistentEffects(
         state.smokeLocations.length > 0 ||
         state.engineCritCount > 0,
     );
-}
-
-export interface DamageEffectDefinitionsProps {
-  readonly prefersReducedMotion?: boolean;
-}
-
-export function DamageEffectDefinitions({
-  prefersReducedMotion = false,
-}: DamageEffectDefinitionsProps): React.ReactElement {
-  return (
-    <defs data-testid="damage-effect-definitions">
-      <g id={DAMAGE_EFFECT_SMOKE_SYMBOL_ID}>
-        <circle cx={-5} cy={2} r={6} fill="#9ca3af" opacity={0.58}>
-          {!prefersReducedMotion && (
-            <>
-              <animate
-                attributeName="cy"
-                values="6;-8"
-                dur="1200ms"
-                repeatCount="indefinite"
-              />
-              <animate
-                attributeName="opacity"
-                values="0.3;0.68;0"
-                dur="1200ms"
-                repeatCount="indefinite"
-              />
-            </>
-          )}
-        </circle>
-        <circle cx={5} cy={-2} r={8} fill="#6b7280" opacity={0.42}>
-          {!prefersReducedMotion && (
-            <>
-              <animate
-                attributeName="cy"
-                values="4;-12"
-                dur="1450ms"
-                repeatCount="indefinite"
-              />
-              <animate
-                attributeName="opacity"
-                values="0.24;0.55;0"
-                dur="1450ms"
-                repeatCount="indefinite"
-              />
-            </>
-          )}
-        </circle>
-      </g>
-      <g id={DAMAGE_EFFECT_FIRE_SYMBOL_ID}>
-        <path
-          d="M 0 -18 C 10 -8 12 4 0 16 C -12 5 -9 -8 0 -18 Z"
-          fill="#f97316"
-          opacity={0.95}
-        >
-          {!prefersReducedMotion && (
-            <animate
-              attributeName="fill"
-              values="#f97316;#facc15;#ef4444;#f97316"
-              dur="760ms"
-              repeatCount="indefinite"
-            />
-          )}
-        </path>
-        <path
-          d="M 0 -8 C 5 -2 5 6 0 12 C -5 6 -4 -2 0 -8 Z"
-          fill="#fef3c7"
-          opacity={0.86}
-        />
-      </g>
-    </defs>
-  );
 }
 
 function WreckMarker({
