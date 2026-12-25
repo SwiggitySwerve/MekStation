@@ -36,6 +36,15 @@ import { ErrorCodeSchema } from '@/types/multiplayer/Protocol';
 const SYNC_INPUTS: Readonly<
   Record<CampaignSyncUxState, Parameters<typeof deriveCampaignSyncUxPosture>[0]>
 > = {
+  'access-ended': {
+    accessEnded: true,
+    connection: 'connected',
+    refusedReason: null,
+    awaitingRebaseline: false,
+    deliveredSequence: 3,
+    appliedSequence: 3,
+    joinCompleted: true,
+  },
   blocked: {
     connection: 'connected',
     refusedReason: 'revoked',
@@ -181,6 +190,7 @@ describe('guest lifecycle derivation', () => {
     );
 
     expect(named).toEqual([
+      'blocked',
       'blocked',
       'syncing',
       'reconnecting',

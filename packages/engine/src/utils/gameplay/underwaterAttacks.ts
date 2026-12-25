@@ -8,7 +8,7 @@ import type {
 import { itemAt } from '@/utils/indexed';
 
 import { hexLine } from './hexMath';
-import { fallWaterDepth } from './movement/fallDrop';
+import { depthUnderSurface } from './movement/fallDrop';
 import { unitSightLevel } from './movement/stacking';
 import { isUnitUnderWater, unitWaterDepth } from './unitInWater';
 import { waterDepthAtPosition } from './waterDepth';
@@ -106,7 +106,7 @@ function isRepresentedUnderwaterTarget(
 ): boolean {
   return target
     ? isUnitUnderWater(grid, target, position)
-    : fallWaterDepth(grid, position) > 1;
+    : depthUnderSurface(grid, position) > 1;
 }
 
 /**
@@ -119,7 +119,7 @@ function isInWater(
   position: IHexCoordinate,
   unit: IUnitGameState | undefined,
 ): boolean {
-  if (!unit) return fallWaterDepth(grid, position) > 0;
+  if (!unit) return depthUnderSurface(grid, position) > 0;
   return (
     unitWaterDepth(grid, unit, position) > 0 ||
     (unitSightLevel(unit)?.naval === true &&
@@ -135,8 +135,11 @@ function representedTorpedoPathLeavesWater({
   IRepresentedWaterAttackInput<IRepresentedWaterWeapon>,
   'grid' | 'attackerPosition' | 'targetPosition'
 >): boolean {
-  return hexLine(attackerPosition, targetPosition).some(
-    (coord) => waterDepthAtPosition(grid, coord) < 1,
+  return (
+    depthUnderSurface(grid, attackerPosition) < 1 ||
+    hexLine(attackerPosition, targetPosition).some(
+      (coord) => waterDepthAtPosition(grid, coord) < 1,
+    )
   );
 }
 

@@ -19,6 +19,10 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
+import {
+  type BattleAir,
+  designAirRefusal,
+} from '@/lib/campaign/readiness/airReadiness';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
@@ -190,10 +194,16 @@ export async function createConfiguredEncounter({
 /** The enemy of a campaign battle, measured against the force just created. */
 export async function opponentsFor({
   playerForceId,
+  air,
   fetchImpl,
   ...request
-}: Omit<Parameters<typeof selectBattleOpponents>[0], 'playerBV'> & {
+}: Omit<
+  Parameters<typeof selectBattleOpponents>[0],
+  'playerBV' | 'canFight'
+> & {
   readonly playerForceId: string;
+  /** The battle's air when some design would die in it. */
+  readonly air?: BattleAir;
   readonly fetchImpl: FetchImpl;
 }): Promise<{
   readonly units: readonly AssignedForceUnit[];
@@ -210,9 +220,25 @@ export async function opponentsFor({
     throw new Error('The deployed force has no Battle Value.');
   // The tables of what a faction fields come with the map.
   await loadStarMap();
-  const units = selectBattleOpponents({ ...request, playerBV }).map(
-    ({ unitRef }) => ({ unitRef }),
-  );
+  // A design's file is read once it is drawn. One that would die in this air is
+  // struck from the table and the enemy drawn again.
+  const doomed = new Set<string>();
+  let units: readonly AssignedForceUnit[];
+  let struck: number;
+  do {
+    struck = doomed.size;
+    units = selectBattleOpponents({
+      ...request,
+      playerBV,
+      canFight: (unitRef) => !doomed.has(unitRef),
+    }).map(({ unitRef }) => ({ unitRef }));
+    if (air)
+      await Promise.all(
+        units.map(async (unit) => {
+          if (await designAirRefusal(unit, air)) doomed.add(unit.unitRef);
+        }),
+      );
+  } while (doomed.size > struck);
   return {
     units,
     forceType: units.length > 4 ? ForceType.Company : ForceType.Lance,

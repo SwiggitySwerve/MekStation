@@ -6,6 +6,7 @@ import {
   type CampaignPersistenceSaveResult,
   useCampaignPersistenceStore,
 } from '@/stores/campaign/useCampaignPersistenceStore';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 
 import type { CampaignPageStore } from './missionLaunchPage.launch';
 
@@ -42,8 +43,13 @@ export function syncLaunchedMission(
     store.getState().switchCampaign({ ...campaign, missions });
     return persistLaunchedMission(store, true);
   }
-  store.getState().updateCampaign({ missions });
-  store.getState().getMissionsStore()?.getState().addMission(nextMission);
+  // The save on the server below decides; a browser copy may not fit.
+  writeIfRoom(() => {
+    store.getState().updateCampaign({ missions });
+  });
+  writeIfRoom(() =>
+    store.getState().getMissionsStore()?.getState().addMission(nextMission),
+  );
   return persistLaunchedMission(store, false);
 }
 

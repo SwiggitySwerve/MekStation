@@ -26,7 +26,7 @@ import {
   type IMovementCostContext,
   movementCostContextForStep,
 } from '@/utils/gameplay/movement/calculations';
-import { isPavementRoadBonusSurfaceFeature } from '@/utils/gameplay/movement/terrainRules';
+import { isPavementSurfaceFeature } from '@/utils/gameplay/movement/terrainRules';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 export interface IFindPathOptions {
@@ -139,7 +139,7 @@ export function findPath(
 
       if (
         options.requirePavementRoadBonusSurface &&
-        !hexHasPavementRoadBonusSurface(grid, neighbor, movementType)
+        !hexHasPavementRoadBonusSurface(grid, neighbor)
       ) {
         continue;
       }
@@ -181,11 +181,10 @@ function normalizeFindPathRequest(args: FindPathArgs): IFindPathRequest {
 export function hexHasPavementRoadBonusSurface(
   grid: IHexGrid,
   coord: IHexCoordinate,
-  movementType: MovementTravelMode,
 ): boolean {
   const hex = grid.hexes.get(coordToKey(coord));
   if (!hex) return false;
   return terrainFeaturesFromString(hex.terrain).some((feature) =>
-    isPavementRoadBonusSurfaceFeature(feature, movementType),
+    isPavementSurfaceFeature(feature),
   );
 }

@@ -131,6 +131,34 @@ export function distinctPoints(points: readonly IPoint[]): readonly IPoint[] {
 const BACKWARD_OFFSET = HEX_SIZE * 0.76;
 export const BACKWARD_MARK_RADIUS = 12;
 
+/** A made move ends here, at the edge of the unit's base. */
+export const MADE_SETBACK = HEX_SIZE * 0.76;
+/** The disc a route starts from, with its edge. */
+const START_RADIUS = 9;
+/** How far round the base from its leg a move made backwards ends. */
+const ASIDE = (40 * Math.PI) / 180;
+
+/**
+ * Where the shaft of a route ends, `setback` from the centre of its last hex.
+ * After a move made backwards the unit still faces the way it came from, so
+ * the marker of its facing would cover the leg. It ends beside that marker.
+ */
+export function movementArrowTip(
+  trace: IMovementTrace,
+  points: readonly IPoint[],
+  setback: number,
+): IPoint {
+  const end = points[points.length - 1];
+  const previous = points[points.length - 2];
+  const aside =
+    !trace.draft && trace.backwardLegs?.includes(points.length - 1) ? ASIDE : 0;
+  const angle = Math.atan2(previous.y - end.y, previous.x - end.x) - aside;
+  return {
+    x: end.x + setback * Math.cos(angle),
+    y: end.y + setback * Math.sin(angle),
+  };
+}
+
 /** Where the marks of a trace's backward legs go, on the side away from the
  * padlock. A draft walked backwards throughout says so in its price instead. */
 export function backwardMarks(
@@ -150,29 +178,41 @@ export function backwardMarks(
   });
 }
 
-/** The room those marks take on screen, for the unit names to keep clear of. */
+/** The room those marks take on screen, and the last leg of a move made
+ * backwards, for the unit names to keep clear of. */
 export function backwardMarkKeepouts(
   traces: readonly IMovementTrace[],
   projection: ITabletopProjection,
   scale: number,
 ): readonly ILabelRect[] {
-  const radius = BACKWARD_MARK_RADIUS * movementArrowScale(scale) * scale;
-  return traces.flatMap((trace) =>
-    trace.backwardLegs?.length
-      ? backwardMarks(
-          trace,
-          distinctPoints(trace.path.map(projection.center)),
-        ).map((mark) => {
-          const at = projectMapPoint(mark, 'tabletop', projection.rotationStep);
-          return {
-            x: at.x * scale - radius,
-            y: at.y * scale - radius,
-            width: 2 * radius,
-            height: 2 * radius,
-          };
-        })
-      : [],
-  );
+  const k = movementArrowScale(scale);
+  const around = (points: readonly IPoint[], reach: number): ILabelRect => {
+    const at = points.map((point) =>
+      projectMapPoint(point, 'tabletop', projection.rotationStep),
+    );
+    const xs = at.map(({ x }) => x * scale);
+    const ys = at.map(({ y }) => y * scale);
+    const radius = reach * k * scale;
+    const x = Math.min(...xs) - radius;
+    const y = Math.min(...ys) - radius;
+    return {
+      x,
+      y,
+      width: Math.max(...xs) + radius - x,
+      height: Math.max(...ys) + radius - y,
+    };
+  };
+  return traces.flatMap((trace) => {
+    if (!trace.backwardLegs?.length) return [];
+    const points = distinctPoints(trace.path.map(projection.center));
+    const marks = backwardMarks(trace, points).map((mark) =>
+      around([mark], BACKWARD_MARK_RADIUS),
+    );
+    if (trace.draft || !trace.backwardLegs.includes(points.length - 1))
+      return marks;
+    const tip = movementArrowTip(trace, points, MADE_SETBACK);
+    return [...marks, around([points[points.length - 2], tip], START_RADIUS)];
+  });
 }
 
 export function traceColour(trace: IMovementTrace): string {

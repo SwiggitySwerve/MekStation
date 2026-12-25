@@ -372,17 +372,33 @@ describe('infernos on a conventional fighter', () => {
     expect([0, 1, 2, 3].map(hits)).toEqual([0, 0, 1, 0]);
   });
 
-  it('destroy it with the last point of structure', () => {
+  // TWGameManager.java:7670-7683.
+  it.each([
+    ['its pilot ejects first', {}, 1],
+    ['a seat that is switched off keeps the pilot in', { autoEject: false }, 0],
+  ])('destroy it with the last point of structure: %s', (_name, seat, left) => {
     const unit = fighter();
     const events = oneMissile(
       {
         ...unit,
+        ...seat,
         pendingExternalHeat: 2,
         combatState: { kind: 'aero', state: { ...aero(unit), currentSI: 1 } },
       },
       'front',
     );
+    const order = events
+      .map(({ type }) => type)
+      .filter(
+        (type) =>
+          type === GameEventType.UnitEjected ||
+          type === GameEventType.UnitDestroyed,
+      );
 
+    expect(order).toEqual([
+      ...Array(left).fill(GameEventType.UnitEjected),
+      GameEventType.UnitDestroyed,
+    ]);
     expect(of(events, GameEventType.UnitDestroyed)).toEqual([
       expect.objectContaining({ unitId: 'target', cause: 'damage' }),
     ]);

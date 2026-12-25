@@ -96,13 +96,14 @@ export function forecastPsrTargetNumber(
   if (!unit || state.destroyed || !state.pilotConscious) return undefined;
   if (psr.automaticFailure) return undefined;
   const componentDamage = state.componentDamage;
+  const pilotingSkill = state.piloting ?? unit.piloting;
 
   const input = {
     psr,
     componentDamage: componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     pilotWounds: state.pilotWounds,
     ...buildPsrUnitModifierInputs(state, ground, unit),
-    pilotingSkill: unit.piloting,
+    pilotingSkill,
     optionalRules,
   };
   // A QuadVee on its tracks or wheels needs no gyro (Entity.java:8874-8886).
@@ -116,5 +117,5 @@ export function forecastPsrTargetNumber(
   if (legsCannotHold(input)) return undefined;
   const modifiers = calculatePSRModifiers(input);
   const total = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
-  return (psr.fixedTargetNumber ?? unit.piloting) + total;
+  return (psr.fixedTargetNumber ?? pilotingSkill) + total;
 }

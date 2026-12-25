@@ -88,7 +88,7 @@ async function joined(
     matchId: MATCH_ID,
     verifiedPlayerId: playerId,
     logger: { error: jest.fn(), log: jest.fn(), warn: jest.fn() },
-    replicaStore: null,
+    grantChannel: null,
   });
   socket.inbound({
     kind: 'CampaignJoin',

@@ -56,6 +56,7 @@ import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { chooseAIBombing } from './aiBombing';
 import { giveGearOrder } from './aiGearOrders';
 import { holdsFireToLeave } from './aiHoldFire';
+import { sparedBy } from './aiHonor';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
 import {
@@ -278,16 +279,17 @@ function shooterAndEnemies(
     ...toAIUnitState(
       { ...unit, ...placeOf(shown), shieldModes: undefined },
       context.weaponsByUnit.get(unit.id) ?? [],
-      context.gunneryByUnit.get(unit.id) ?? 4,
+      unit.gunnery ?? context.gunneryByUnit.get(unit.id) ?? 4,
     ),
     ...(canTwist
       ? {}
       : { torsoTwistRange: undefined, frontTurretMayTurn: undefined }),
   };
+  const spared = sparedBy(session, context.side);
   const enemies = buildEnemyAIUnits(
     { ...context, getSession: () => session },
     context.side,
-  ).filter(({ unitId }) => mayTarget(unitId));
+  ).filter(({ unitId }) => !spared.has(unitId) && mayTarget(unitId));
   const shooter = withAttackSight(aiUnit, enemies, context.grid, {
     currentState: session.currentState,
     events: session.events,
@@ -316,7 +318,7 @@ export function chooseInteractiveGearOrders(
     shooter: toAIUnitState(
       unit,
       weaponsByUnit.get(unit.id) ?? [],
-      gunneryByUnit.get(unit.id) ?? 4,
+      unit.gunnery ?? gunneryByUnit.get(unit.id) ?? 4,
     ),
     enemies: buildEnemyAIUnits(context, side),
     attack,
@@ -343,9 +345,12 @@ function antiMekTurn(
   const known = isSmallUnit(unit)
     ? viewerKnownSessionUnits(session, context.grid, context.side)
     : {};
+  const spared = sparedBy(session, context.side);
   return [
     { ...context, session, unit },
-    Object.values(known).filter(({ side }) => side !== context.side),
+    Object.values(known).filter(
+      ({ id, side }) => side !== context.side && !spared.has(id),
+    ),
     volley,
   ];
 }

@@ -80,6 +80,8 @@ function play(withRoute = false) {
   const base = createDemoSession();
   const session = {
     ...base,
+    // Units stand two hexes out; a radius 3 board still surrounds them.
+    config: { ...base.config, mapRadius: 3 },
     currentState: {
       ...base.currentState,
       phase: GamePhase.Movement,

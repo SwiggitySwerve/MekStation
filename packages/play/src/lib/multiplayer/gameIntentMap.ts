@@ -50,6 +50,7 @@ import {
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
+import { ALL_GAME_SIDES } from '@/utils/gameplay/battleSides';
 import {
   type PhysicalOrderLimb,
   type PhysicalAttackType,
@@ -113,6 +114,7 @@ export interface ISwitchEquipmentPayload {
 export interface IUnitOrderPayload {
   readonly unitId: string;
   readonly order: UnitOrder | MovementStateOrder;
+  readonly troopers?: number;
 }
 
 export interface IFlyPayload {
@@ -576,7 +578,6 @@ function toWithdrawIntent(payload: unknown): IIntentPayload | null {
 
 function toConcedeIntent(payload: unknown): IIntentPayload | null {
   if (!isRecord(payload)) return null;
-  const { side } = payload;
-  if (side !== GameSide.Player && side !== GameSide.Opponent) return null;
-  return { kind: 'Concede', side };
+  const side = ALL_GAME_SIDES.find((each) => each === payload.side);
+  return side ? { kind: 'Concede', side } : null;
 }

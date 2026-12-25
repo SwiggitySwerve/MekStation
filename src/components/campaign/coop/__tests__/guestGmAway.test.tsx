@@ -34,6 +34,7 @@ function renderGuest(
         mirrorCampaign: createEmptyCampaignState('campaign-1'),
         mirrorLastSequence: 1,
         hasToken: true,
+        accessEnded: false,
         ...facts,
       })}
     />,

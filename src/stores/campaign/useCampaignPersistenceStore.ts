@@ -9,6 +9,7 @@
 import { create, type StateCreator } from 'zustand';
 
 import type { ICampaignLaunchConflict } from '@/lib/campaign/encounter/requestLaunchAuthority';
+import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {
@@ -47,6 +48,7 @@ import {
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
+import { writeIfRoom } from '@/stores/utils/clientSafeStorage';
 import { sha256Sync, toCanonicalJson } from '@/utils/events/hashUtils';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
@@ -90,6 +92,11 @@ import {
   restoreUnsavedCopy,
   startedWithForeignRoster,
 } from './campaignWindowCopies';
+import {
+  noteCampaignOnServer,
+  noteServerRoster,
+  rosterCopyLag,
+} from './storedRosterCopy';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 export const AUTO_SAVE_DEBOUNCE_MS = 2000;
@@ -151,6 +158,8 @@ export type CampaignPersistenceSaveResult =
 export interface ICampaignSaveOptions {
   /** The caller tells the player itself why a co-op save did not go through. */
   readonly quiet?: boolean;
+  /** What the day in this save gave its pilots; stored with it or not at all. */
+  readonly pilotRecords?: readonly IDayPilotRecords[];
 }
 
 interface CampaignPersistenceActions {
@@ -441,6 +450,7 @@ function readCachedCampaignKey(): ReturnType<typeof campaignCacheKeyOf> | null {
  * is only ever set from a record the server actually returned.
  */
 function writeCachedCampaignKey(record: SerializedCampaign): void {
+  noteCampaignOnServer();
   const store = getCampaignStoreForRoster();
   store?.getState().setCachedCampaignKey?.(campaignCacheKeyOf(record));
 }
@@ -542,7 +552,9 @@ function rosterUnitsOf(
  * ordinary edits after the load, so autosave persists them.
  */
 async function updateLoadedCampaign(): Promise<void> {
-  if (updateSeatTrades()) useCampaignPersistenceStore.getState().markDirty();
+  let traded = false;
+  if (!writeIfRoom(() => (traded = updateSeatTrades())) || traded)
+    useCampaignPersistenceStore.getState().markDirty();
   await ensureCampaignCombatStateMigration();
 }
 
@@ -555,6 +567,7 @@ function ensureRosterOwner(
     restoreRosterProjection(campaignId, projection);
 }
 
+/** The server has this roster, so it is shown although its copy does not fit. */
 function restoreRosterProjection(
   campaignId: string,
   rosterProjection: SerializedCampaignRosterState | undefined,
@@ -563,12 +576,12 @@ function restoreRosterProjection(
   if (!rosterProjection) {
     const roster = useCampaignRosterStore.getState();
     if (roster.campaignId !== campaignId) {
-      roster.initRoster(campaignId);
+      writeIfRoom(() => roster.initRoster(campaignId));
     }
     return;
   }
 
-  useCampaignRosterStore.setState({
+  const roster = {
     campaignId,
     units: units ?? rosterUnitsOf(campaignId, rosterProjection),
     pilots: rosterProjection.pilots.map((entry) =>
@@ -580,7 +593,9 @@ function restoreRosterProjection(
     })),
     activeMissionId: rosterProjection.activeMissionId,
     missionCount: rosterProjection.missionCount,
-  });
+  };
+  noteServerRoster();
+  writeIfRoom(() => useCampaignRosterStore.setState(roster));
 }
 
 /**
@@ -720,13 +735,11 @@ export function coopRecordAuthHeaders(
   return stored ? { Authorization: `Bearer ${stored.wireToken}` } : {};
 }
 
-const campaignUrl = (campaignId: string): string =>
-  `/api/campaigns/${encodeURIComponent(campaignId)}`;
-
 async function putLiveCampaign(
   campaignId: string,
   baseVersion: number,
   state: CampaignSaveSnapshot,
+  pilotRecords?: ICampaignSaveOptions['pilotRecords'],
 ): Promise<SaveAttemptResult> {
   const campaign = readLiveCampaign();
   if (!campaign) {
@@ -752,7 +765,7 @@ async function putLiveCampaign(
     });
   }
   const response = await putCampaignSave(
-    campaignUrl(campaignId),
+    `/api/campaigns/${encodeURIComponent(campaignId)}`,
     {
       'Content-Type': 'application/json',
       ...lifecycleRulesRequestHeaders(),
@@ -767,6 +780,7 @@ async function putLiveCampaign(
         campaign.coopSession?.mode === 'host'
           ? heldCampaignHostFoldRevision(campaign.id)
           : undefined,
+      pilotRecords,
     }),
   ).catch((error: unknown) => {
     throw new RetryableSaveError(
@@ -1007,7 +1021,12 @@ async function runSave(
   dispatchSaveEvent(set, { type: 'operation-started' });
 
   try {
-    const attempt = await putLiveCampaign(campaignId, baseVersion, get());
+    const attempt = await putLiveCampaign(
+      campaignId,
+      baseVersion,
+      get(),
+      options?.pilotRecords,
+    );
     if (attempt.status === 'refused') {
       // Not rolled back and not cleared: the server holds nothing newer, so
       // the local change is still the player's and stays pending (dirty) for
@@ -1212,6 +1231,9 @@ async function runLoad(
           rehydrateStoredCampaign();
         });
       }
+      // The roster stored beside the campaign can be older than the server's.
+      if (!guard && rosterCopyLag() === 'server')
+        restoreRosterProjection(id, migrated.body.rosterProjection);
       // A copy that still owes the server edits is decided BEFORE the cache
       // verdict, which answers "is this the server's record?" and knows
       // nothing about "is this newer than it?". Either of its answers loses
@@ -1251,6 +1273,8 @@ async function runLoad(
         // The browser stores the roster separately. The verified base or
         // our landed flush can be its only surviving copy. A local roster
         // for this campaign takes precedence, even if deliberately empty.
+        if (pending.viaFlush && rosterCopyLag())
+          restoreRosterProjection(id, migrated.body.rosterProjection);
         ensureRosterOwner(id, migrated.body.rosterProjection);
         if (!current()) return false;
         writeCachedCampaignKey(migrated);
@@ -1471,7 +1495,7 @@ function measureRequestBodyBytes(body: string): number {
  */
 function fireKeepaliveFlush(campaignId: string, body: string): void {
   try {
-    const url = campaignUrl(campaignId);
+    const url = `/api/campaigns/${encodeURIComponent(campaignId)}`;
     const pending = fetch(url, {
       method: 'PUT',
       headers: {

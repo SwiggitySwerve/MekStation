@@ -212,8 +212,7 @@ export class GameEngine {
         gameUnits,
         playerUnits,
         opponentUnits,
-        gameConfig.environmentalConditions?.temperature,
-        gameConfig.environmentalConditions?.atmosphere,
+        gameConfig.environmentalConditions,
       ),
       {
         id,

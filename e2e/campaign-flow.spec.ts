@@ -691,7 +691,7 @@ test.describe('Campaign Flow - Roster', () => {
         'Locust LCT-1V',
       );
 
-      // The picker a blocked unit's "Assign pilot" link opens.
+      // The picker a blocked unit's "Assign Pilot" link opens.
       await save(page.getByTestId('unassign-button'), undefined);
       await page.goto(
         `/gameplay/campaigns/${campaignId}/personnel?intent=assign-pilot&unit=${unit.unitId}`,

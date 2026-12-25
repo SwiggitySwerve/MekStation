@@ -46,7 +46,7 @@ import {
   commandRequestFromIntent,
   readActorUnitId,
 } from '@/lib/multiplayer/server/ServerMatchHostIntentClaims';
-import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { sidesOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import {
   commandsAnyUnit,
   matchUnitOwners,
@@ -679,7 +679,10 @@ async function refuseForeignUnitCommand(
   const { coopCampaign, coopMission, sideAssignments } = meta;
   // Co-op pools every player's units on the `player` side, whatever seat
   // they hold.
-  const callerSide = sideOfPlayer(sideAssignments, verifiedPrincipalId);
+  const callerSides: readonly string[] = sidesOfPlayer(
+    sideAssignments,
+    verifiedPrincipalId,
+  );
   const owners = matchUnitOwners(meta, session.units);
   // Someone who only watches is a member of the match, not a player in it.
   const commandsNothing =
@@ -688,9 +691,9 @@ async function refuseForeignUnitCommand(
 
   // Conceding for the other side would win the battle. A mission host who
   // only leads holds no side there and speaks for the crew.
-  const played = coopCampaign
-    ? 'player'
-    : (callerSide ?? (coopMission ? 'player' : undefined));
+  const crewSpeaksForPlayer =
+    coopCampaign || (coopMission && callerSides.length === 0);
+  const played = crewSpeaksForPlayer ? ['player'] : callerSides;
   const refuseGivingUp = (side: string) => {
     // Only the host gives up a mission for everyone.
     if (coopMission)
@@ -702,7 +705,7 @@ async function refuseForeignUnitCommand(
       : null;
   };
   if (intent.kind === 'Concede') {
-    if (played !== intent.side) return refuse('side-not-played');
+    if (!played.includes(intent.side)) return refuse('side-not-played');
     return refuseGivingUp(intent.side);
   }
   if (intent.kind === 'DeclareResult') {
@@ -711,7 +714,7 @@ async function refuseForeignUnitCommand(
       return verifiedPrincipalId === meta.hostPlayerId
         ? null
         : refuse('not-game-master', 'Only the game master can rule.');
-    if (played !== intent.side) return refuse('side-not-played');
+    if (!played.includes(intent.side)) return refuse('side-not-played');
     const { winner } = intent;
     if (winner === null) return null;
     // Naming the enemy is giving up.
@@ -728,14 +731,18 @@ async function refuseForeignUnitCommand(
     if (commandsNothing) return refuse('no-unit-commanded');
     if (intent.firstMover === undefined) return null;
     const winner = pendingInitiativeWinner(session);
-    const caller = coopCampaign || coopMission ? 'player' : callerSide;
-    return winner && caller === winner ? null : refuse('initiative-not-owned');
+    const callers = coopCampaign || coopMission ? ['player'] : callerSides;
+    return winner && callers.includes(winner)
+      ? null
+      : refuse('initiative-not-owned');
   }
 
   if (coopCampaign || actorUnitId === null) return null;
   const allowed =
     mayCommandUnit(owners, units, actorUnitId, verifiedPrincipalId) ??
-    (!coopMission && (callerSide === undefined || callerSide === unitSide));
+    (!coopMission &&
+      (callerSides.length === 0 ||
+        (unitSide !== undefined && callerSides.includes(unitSide))));
   return allowed ? null : refuse('unit-not-owned');
 }
 
