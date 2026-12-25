@@ -80,8 +80,6 @@ jest.mock('../ForceRepository', () => ({
       return null;
     },
     getAllForces: () => Array.from(mockForces.values()),
-    getRootForces: () =>
-      Array.from(mockForces.values()).filter((f) => !f.parentId),
     getChildForces: (parentId: string) =>
       Array.from(mockForces.values()).filter((f) => f.parentId === parentId),
     findDuplicatePilotSlot: (assignmentId: string, pilotId: string) => {

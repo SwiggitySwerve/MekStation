@@ -5,6 +5,7 @@
 type Drawing =
   | `M${string}`
   | '@pilot'
+  | '@ammo'
   | '@heat'
   | '@cover'
   | '@terrain'
@@ -367,10 +368,7 @@ export const shotSymbols = {
     'M7 3h10l5 9-5 9H7l-5-9zM7 12h10m-8-2-2 2 2 2m6-4 2 2-2 2',
   ),
   damage: weaponReadouts('Damage on hit', '@impact'),
-  ammo: weaponReadouts(
-    'Ammunition',
-    'M4 19V8l3-5 3 5v11zM4 10h6M14 19V8l3-5 3 5v11zM14 10h6M3 22h18',
-  ),
+  ammo: weaponReadouts('Ammunition', '@ammo'),
   shutdown: weaponReadouts('Shutdown', 'M12 2v10M6 5a9 9 0 1 0 12 0'),
   other: weaponReadouts(
     'Other modifier',

@@ -131,9 +131,6 @@ export function isBattleOutcomeApplied(
   return (campaign.processedBattleIds ?? []).includes(matchId);
 }
 
-const counted = (count: number, word: string): string =>
-  `${count} ${word}${count === 1 ? '' : 's'}`;
-
 const NO_EFFECTS: IBattleOutcomeEffects = {
   contractFulfilled: null,
   quarantineRecords: [],
@@ -327,7 +324,7 @@ export function planBattleOutcome({
       description: [
         'Battle recorded',
         mission && ` for "${mission.name}"`,
-        `: ${counted(pilotsUpdated.length, 'pilot')}, ${counted(unitsUpdated.length, 'unit')}`,
+        `: ${plural(pilotsUpdated.length, 'pilot')}, ${plural(unitsUpdated.length, 'unit')}`,
       ]
         .filter(Boolean)
         .join(''),

@@ -24,10 +24,7 @@ import { _branchCreationSeamForTests } from '@/lib/events/journal/EventHistoryBr
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
-import {
-  isGmLineageTransition,
-  projectViewerHistoryLineage,
-} from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
+import { projectViewerHistoryLineage } from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
 const STREAM = { streamType: 'match', streamId: 'stream-lineage' } as const;
@@ -322,8 +319,8 @@ describe('ViewerHistoryLineage', () => {
     if (
       first === undefined ||
       second === undefined ||
-      !isGmLineageTransition(first) ||
-      !isGmLineageTransition(second)
+      !('reason' in first) ||
+      !('reason' in second)
     ) {
       throw new Error('expected two GM lineage transitions');
     }

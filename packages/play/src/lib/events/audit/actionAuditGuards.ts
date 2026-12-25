@@ -7,6 +7,7 @@
  */
 
 import {
+  ACTION_AUDIT_LIFECYCLE_STATES,
   ActionAuditError,
   isActionAuditActorRole,
   isActionAuditSafeReasonCode,
@@ -196,15 +197,8 @@ function assertCommittedRange(
 
 /** Parses a stored lifecycle; unknown values are corrupt storage. */
 function parseLifecycle(value: string): ActionAuditLifecycleState {
-  if (
-    value === 'accepted' ||
-    value === 'rejected' ||
-    value === 'vetoed' ||
-    value === 'timed-out' ||
-    value === 'published'
-  ) {
-    return value;
-  }
+  const state = ACTION_AUDIT_LIFECYCLE_STATES.find((known) => known === value);
+  if (state !== undefined) return state;
   throw new ActionAuditError(
     'invalid-record',
     'Stored action-audit lifecycle is not a known state',

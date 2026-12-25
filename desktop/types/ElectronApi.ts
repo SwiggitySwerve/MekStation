@@ -17,39 +17,16 @@ import type {
 } from './BaseTypes';
 
 export interface IElectronAPI {
-  // Application info
-  getAppInfo(): Promise<IAppInfo>;
-
-  // Window operations
-  minimizeWindow(): Promise<void>;
-  maximizeWindow(): Promise<void>;
-  closeWindow(): Promise<void>;
-
-  // File operations
-  saveFile(
-    defaultPath: string,
-    filters: IFileFilter[],
-  ): Promise<ISaveDialogResult>;
-  openFile(filters: IFileFilter[]): Promise<IOpenDialogResult>;
-  readFile(filePath: string): Promise<IFileResult>;
-  writeFile(filePath: string, data: string): Promise<IFileResult>;
-  selectDirectory(): Promise<IOpenDialogResult>;
-
   // Settings operations
   getSettings(): Promise<IDesktopSettings | null>;
   setSettings(updates: Partial<IDesktopSettings>): Promise<IServiceResult>;
   resetSettings(): Promise<IServiceResult>;
-  getSettingValue<K extends keyof IDesktopSettings>(
-    key: K,
-  ): Promise<IDesktopSettings[K] | null>;
   onSettingsChange(callback: (event: ISettingsChangeEvent) => void): void;
 
   // Recent files operations
   getRecentFiles(): Promise<readonly IRecentFile[]>;
   addRecentFile(params: IAddRecentFileParams): Promise<IServiceResult>;
   removeRecentFile(id: string): Promise<IServiceResult>;
-  clearRecentFiles(): Promise<IServiceResult>;
-  onRecentFilesUpdate(callback: (files: readonly IRecentFile[]) => void): void;
 
   // Menu operations
   setPageMenuCommands(commands: readonly PageMenuCommand[]): void;
@@ -83,34 +60,6 @@ export interface IAddRecentFileParams {
   unitType: UnitType;
   tonnage?: number;
   variant?: string;
-}
-
-export interface IAppInfo {
-  version: string;
-  platform: string;
-  userDataPath: string;
-  developmentMode: boolean;
-}
-
-export interface IFileFilter {
-  name: string;
-  extensions: string[];
-}
-
-export interface ISaveDialogResult {
-  canceled: boolean;
-  filePath?: string;
-}
-
-export interface IOpenDialogResult {
-  canceled: boolean;
-  filePaths: string[];
-}
-
-export interface IFileResult {
-  success: boolean;
-  data?: string;
-  error?: string;
 }
 
 export interface IServiceResult<T = unknown> {

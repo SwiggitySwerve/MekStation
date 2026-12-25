@@ -24,8 +24,8 @@ import {
   sendOperationFailure as sendAssignmentFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { getForceRepository } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
-import { findAssignmentForce } from '@/services/forces/ForceService.utils';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { ForcePosition } from '@/types/force';
 
@@ -139,7 +139,7 @@ function handlePut(
     }
     // A new lead also changes the old one, which may be any slot of the force.
     if (body.position === ForcePosition.Lead) {
-      const force = findAssignmentForce(assignmentId);
+      const force = getForceRepository().getForceByAssignmentId(assignmentId);
       if (force && forceHoldsSoloLink(db, force.id)) {
         return res.status(403).json({ error: SOLO_WORKSPACE_REFUSAL });
       }

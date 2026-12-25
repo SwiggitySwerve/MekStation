@@ -13,8 +13,6 @@ import { z } from 'zod';
 import { readUnitOwners, type UnitOwners } from '@/lib/multiplayer/unitCommand';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-export { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
-
 export interface ICoopMissionExpectation {
   readonly matchId: string;
   readonly campaignId: string;

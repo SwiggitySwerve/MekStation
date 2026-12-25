@@ -23,6 +23,8 @@ export function ShotIcon({
   switch (path) {
     case '@pilot':
       return <AppIcon name="pilot" size="inline" />;
+    case '@ammo':
+      return <AppIcon name="ammo" size="inline" />;
     case '@heat':
       return <AppIcon name="flame" size="inline" />;
     case '@impact':

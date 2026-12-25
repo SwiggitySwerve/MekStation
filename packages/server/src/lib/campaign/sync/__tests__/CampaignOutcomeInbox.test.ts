@@ -14,8 +14,8 @@ import {
 } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
+import { _setFailReceiptInsertForTests } from '../campaignCombatOutcomeInbox';
 import {
-  _setFailReceiptInsertForTests,
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
 } from '../JournalCampaignEventStore';

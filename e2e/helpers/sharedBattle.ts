@@ -107,7 +107,7 @@ export async function reviewShots(page: Page): Promise<Locator> {
   await expect(open).toBeVisible();
   if ((await open.getAttribute('aria-expanded')) !== 'true') await open.click();
   const review = page.getByRole('region', {
-    name: 'Shooting results',
+    name: 'Shooting Results',
     exact: true,
   });
   await expect(review).toBeVisible();

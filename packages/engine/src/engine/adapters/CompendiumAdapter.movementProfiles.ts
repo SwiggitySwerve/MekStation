@@ -146,10 +146,7 @@ export function movementTerrainProfileFromUnitData(
     return undefined;
   }
 
-  const movement = recordField(unitData.movement);
-  const raw =
-    stringField(unitData, 'motionType', 'motiveType', 'movementType') ??
-    stringField(movement, 'motionType', 'motiveType', 'movementType');
+  const raw = rawMotionType(unitData);
   return INFANTRY_MOTION_WITH_OWN_TERRAIN_RULES.has(normalizedKey(raw))
     ? undefined
     : 'infantry';
@@ -162,10 +159,7 @@ export function pavementRoadBonusProfileFromUnitData(
     return undefined;
   }
 
-  const movement = recordField(unitData.movement);
-  const raw =
-    stringField(unitData, 'motionType', 'motiveType', 'movementType') ??
-    stringField(movement, 'motionType', 'motiveType', 'movementType');
+  const raw = rawMotionType(unitData);
   return TACOPS_INFANTRY_ROAD_BONUS_MOTIONS.has(normalizedKey(raw))
     ? 'tacops_infantry'
     : undefined;
@@ -309,10 +303,16 @@ function standUpArmActuatorField(
 export function movementModeFromUnitData(
   unitData: Record<string, unknown>,
 ): MovementMotiveMode | undefined {
-  const movement = recordField(unitData.movement);
-  const raw =
-    stringField(unitData, 'motionType', 'motiveType', 'movementType') ??
-    stringField(movement, 'motionType', 'motiveType', 'movementType');
+  const raw = rawMotionType(unitData);
   if (typeof raw !== 'string') return undefined;
   return MOVEMENT_MODE_BY_KEY[normalizedKey(raw)];
+}
+
+/** The motion type as the unit states it, else as its movement block does. */
+function rawMotionType(unitData: Record<string, unknown>): string | undefined {
+  const names = ['motionType', 'motiveType', 'movementType'];
+  return (
+    stringField(unitData, ...names) ??
+    stringField(recordField(unitData.movement), ...names)
+  );
 }

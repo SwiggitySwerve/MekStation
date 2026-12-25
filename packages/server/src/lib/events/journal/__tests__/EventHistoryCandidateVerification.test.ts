@@ -10,10 +10,7 @@ import { campaignBranchSegmentReader } from '@/lib/campaign/rebuild/campaignBran
 import { EventHistoryBranchError } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import {
-  createReplayCheckpointMetadata,
-  digestReplayCheckpointState,
-} from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 import { ReplayProjector } from '@/lib/events/replay/ReplayProjectorRegistry';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
@@ -22,10 +19,7 @@ import type {
   IBranchSegmentReader,
   IResolvedBranchPath,
 } from '../EventHistoryBranchResolver';
-import type {
-  ICandidateCheckpointOffer,
-  IVerifiedCandidatePath,
-} from '../EventHistoryCandidateVerification';
+import type { IVerifiedCandidatePath } from '../EventHistoryCandidateVerification';
 
 import {
   materializeBranchPath,
@@ -38,7 +32,6 @@ import {
 
 const STREAM = { streamType: 'match', streamId: 'stream-1' } as const;
 const AT = '2026-09-02T00:00:00.000Z';
-const FINGERPRINT = 'pipeline-fingerprint-v1';
 
 interface IProbeState {
   readonly damage: number;
@@ -170,13 +163,10 @@ describe('verifyCandidatePath', () => {
     return campaignBranchSegmentReader(journal());
   }
 
-  async function verify(
-    checkpoint?: ICandidateCheckpointOffer,
-  ): Promise<IVerifiedCandidatePath<IProbeState>> {
+  async function verify(): Promise<IVerifiedCandidatePath<IProbeState>> {
     return verifyCandidatePath(reader(), head, {
       registry,
       projector: projector(),
-      ...(checkpoint === undefined ? {} : { checkpoint }),
     });
   }
 
@@ -195,7 +185,6 @@ describe('verifyCandidatePath', () => {
       digestReplayCheckpointState(verified.state),
     );
     expect(verified.pathDigest).toBe(digestBranchPath(verified.events));
-    expect(verified.checkpoint).toEqual({ kind: 'absent' });
   });
 
   it('digests the chain, not just the identities, so a relinked history differs', async () => {
@@ -293,117 +282,4 @@ describe('verifyCandidatePath', () => {
     expect(widened[0].eventType).toBe('probe_damage');
     expect((narrow[0] as { eventType?: unknown }).eventType).toBeUndefined();
   });
-
-  it('uses a compatible checkpoint and lands on the same state as full replay', async () => {
-    const full = await verify();
-    const prefixState: IProbeState = { damage: 3, seen: 2 };
-    const offer = checkpointAt(2, prefixState);
-
-    const recovered = await verify(offer);
-    expect(recovered.checkpoint).toEqual({ kind: 'used' });
-    // The equivalence that makes a checkpoint safe to trust at all.
-    expect(recovered.state).toEqual(full.state);
-    expect(recovered.stateDigest).toBe(full.stateDigest);
-  });
-
-  it('refuses an incompatible checkpoint, names why, and rebuilds by full replay', async () => {
-    const full = await verify();
-    const prefixState: IProbeState = { damage: 3, seen: 2 };
-
-    for (const [label, offer] of [
-      [
-        'projectorVersion',
-        mutateOffer(checkpointAt(2, prefixState), { projectorVersion: 2 }),
-      ],
-      [
-        'schemaPipelineFingerprint',
-        mutateOffer(checkpointAt(2, prefixState), {
-          schemaPipelineFingerprint: 'other-pipeline',
-        }),
-      ],
-      [
-        'stateDigest',
-        mutateOffer(checkpointAt(2, prefixState), {
-          stateDigest: digestReplayCheckpointState({ damage: 999, seen: 9 }),
-        }),
-      ],
-    ] as const) {
-      const verified = await verify(offer);
-      expect(verified.checkpoint.kind).toBe('refused');
-      expect(
-        (verified.checkpoint as { readonly reasons: readonly string[] })
-          .reasons,
-      ).toContain(label);
-      // No state ever derives from a rejected cache: the result is the
-      // full replay, identical to the one with no checkpoint at all.
-      expect(verified.state).toEqual(full.state);
-      expect(verified.stateDigest).toBe(full.stateDigest);
-    }
-  });
-
-  it('refuses an identity-only offer outright rather than silently downgrading', async () => {
-    // A caller that omits either digest expectation is asking for
-    // identity-only compatibility, which the checkpoint contract says is
-    // NOT verification. Accepting it and reporting `used` would be the
-    // silent downgrade; falling back quietly would hide that the caller
-    // asked for something unsafe. It is refused by name.
-    const offer = checkpointAt(2, { damage: 3, seen: 2 });
-    for (const field of ['sourceTailDigest', 'stateDigest'] as const) {
-      const expected = { ...offer.expected } as Record<string, unknown>;
-      delete expected[field];
-      expect(
-        await codeOfAsync(() =>
-          verifyCandidatePath(reader(), head, {
-            registry,
-            projector: projector(),
-            checkpoint: {
-              ...offer,
-              expected:
-                expected as unknown as ICandidateCheckpointOffer['expected'],
-            },
-          }),
-        ),
-      ).toBe('branch-integrity');
-    }
-  });
-
-  /** A checkpoint over the first `revision` events, with honest digests. */
-  function checkpointAt(
-    revision: number,
-    state: IProbeState,
-  ): ICandidateCheckpointOffer {
-    const sourceTailDigest = `tail-${revision}`;
-    const stateDigest = digestReplayCheckpointState(state);
-    const metadata = createReplayCheckpointMetadata({
-      streamId: STREAM.streamId,
-      branchId: 'root',
-      revision,
-      schemaPipelineFingerprint: FINGERPRINT,
-      projectorId: 'candidate.verification.probe',
-      projectorVersion: 1,
-      sourceTailDigest,
-      stateDigest,
-    });
-    return {
-      metadata,
-      stateJson: JSON.stringify(state),
-      expected: {
-        streamId: STREAM.streamId,
-        branchId: 'root',
-        schemaPipelineFingerprint: FINGERPRINT,
-        projectorId: 'candidate.verification.probe',
-        projectorVersion: 1,
-        sourceTailDigest,
-        stateDigest,
-      },
-    };
-  }
-
-  /** Bend what the CURRENT pipeline expects, leaving the stored one alone. */
-  function mutateOffer(
-    offer: ICandidateCheckpointOffer,
-    overrides: Partial<ICandidateCheckpointOffer['expected']>,
-  ): ICandidateCheckpointOffer {
-    return { ...offer, expected: { ...offer.expected, ...overrides } };
-  }
 });

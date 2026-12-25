@@ -125,7 +125,7 @@ it.each([false, true])(
     };
     const { rerender } = render(<VolleyReview {...props} state={state} />);
     expect(
-      screen.queryByRole('region', { name: 'Shooting results' }),
+      screen.queryByRole('region', { name: 'Shooting Results' }),
     ).toBeNull();
     rerender(
       <VolleyReview
@@ -133,16 +133,16 @@ it.each([false, true])(
         state={{ ...state, phase: GamePhase.PhysicalAttack }}
       />,
     );
-    const panel = screen.getByRole('region', { name: 'Shooting results' });
+    const panel = screen.getByRole('region', { name: 'Shooting Results' });
     expect(panel).toHaveTextContent('1 of 2');
     expect(panel).toHaveTextContent(
       /Sun.*Blue hit Moon.*rolled 8, needed 7\+.*7 damage.*left arm/i,
     );
     expect(panel).toHaveTextContent(/Moon destroyed/i);
-    const next = screen.getByRole('button', { name: 'Next shot' });
+    const next = screen.getByRole('button', { name: 'Next Shot' });
     expect(next.textContent).toBe(compact ? '' : 'Next');
     expect(
-      screen.getByRole('button', { name: 'Previous shot' }).textContent,
+      screen.getByRole('button', { name: 'Previous Shot' }).textContent,
     ).toBe(compact ? '' : 'Previous');
     fireEvent.click(next);
     expect(panel).toHaveTextContent('2 of 2');
@@ -151,13 +151,13 @@ it.each([false, true])(
     );
     expect(panel).not.toHaveTextContent(/destroyed/i);
     const collapse = screen.getByRole('button', {
-      name: 'Hide shooting results',
+      name: 'Hide Shooting Results',
     });
     collapse.focus();
     fireEvent.click(collapse);
     expect(panel).not.toHaveTextContent(/Amber|missed/i);
-    expect(screen.queryByRole('button', { name: 'Previous shot' })).toBeNull();
-    const show = screen.getByRole('button', { name: 'Show shooting results' });
+    expect(screen.queryByRole('button', { name: 'Previous Shot' })).toBeNull();
+    const show = screen.getByRole('button', { name: 'Show Shooting Results' });
     expect(show).toHaveFocus();
     expect(show).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(show);
@@ -165,8 +165,8 @@ it.each([false, true])(
     expect(collapse).toHaveAttribute('aria-expanded', 'true');
     expect(panel).toHaveTextContent('2 of 2');
     expect(panel).toHaveTextContent(/Moon.*Amber missed Sun/i);
-    expect(screen.getByRole('button', { name: 'Next shot' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Previous shot' }));
+    expect(screen.getByRole('button', { name: 'Next Shot' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Previous Shot' }));
     expect(panel).toHaveTextContent('1 of 2');
     expect(JSON.stringify(events)).toEqual(before);
     fireEvent.click(collapse);
@@ -178,10 +178,10 @@ it.each([false, true])(
       />,
     );
     expect(
-      screen.getByRole('button', { name: 'Hide shooting results' }),
+      screen.getByRole('button', { name: 'Hide Shooting Results' }),
     ).toBeVisible();
     expect(
-      screen.getByRole('region', { name: 'Shooting results' }),
+      screen.getByRole('region', { name: 'Shooting Results' }),
     ).toHaveTextContent('1 of 2');
     rerender(
       <VolleyReview
@@ -190,7 +190,7 @@ it.each([false, true])(
       />,
     );
     expect(
-      screen.getByRole('region', { name: 'Shooting results' }),
+      screen.getByRole('region', { name: 'Shooting Results' }),
     ).toBeVisible();
   },
 );
@@ -242,10 +242,10 @@ it('reads each unit’s own revealed mount name in the shot pager', () => {
       events={events}
     />,
   );
-  const panel = screen.getByRole('region', { name: 'Shooting results' });
+  const panel = screen.getByRole('region', { name: 'Shooting Results' });
   expect(panel).toHaveTextContent('Sun Laser hit Star');
-  const next = screen.getByRole('button', { name: 'Next shot' });
-  const previous = screen.getByRole('button', { name: 'Previous shot' });
+  const next = screen.getByRole('button', { name: 'Next Shot' });
+  const previous = screen.getByRole('button', { name: 'Previous Shot' });
   next.focus();
   fireEvent.click(next);
   expect(panel).toHaveTextContent('Moon AC/20 missed Star');
@@ -276,12 +276,12 @@ it('keeps a two-digit shot count as one unbroken, readable unit', () => {
     />,
   );
   for (let i = 0; i < 9; i += 1)
-    fireEvent.click(screen.getByRole('button', { name: 'Next shot' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next Shot' }));
   const count = screen.getByText('10 of 12');
   expect(count).toHaveClass('whitespace-nowrap');
   expect(count).not.toHaveAttribute('aria-hidden');
   expect(count.parentElement?.textContent?.replace(/\s+/g, ' ')).toBe(
-    'Shooting results · 10 of 12',
+    'Shooting Results · 10 of 12',
   );
 });
 
@@ -327,7 +327,7 @@ it.each([
         names={{ x: 'Hidden', y: 'Moon' }}
       />,
     );
-    const panel = screen.getByRole('region', { name: 'Shooting results' });
+    const panel = screen.getByRole('region', { name: 'Shooting Results' });
     expect(panel.querySelector('p')?.textContent).toBe(
       'Unidentified shot hit Moon (rolled 9, needed 6+)' + expected,
     );

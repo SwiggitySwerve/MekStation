@@ -23,12 +23,13 @@ import {
   type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
 import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
-import { CUSTOM_OBJECTIVE_MAX_LENGTH } from '@/types/encounter';
+import { CUSTOM_OBJECTIVE_MAX_LENGTH, TerrainPreset } from '@/types/encounter';
 import {
   defaultSeats,
   hasTwoSides,
   HOSTED_LAYOUTS,
 } from '@/types/multiplayer/Lobby';
+import { titleWords } from '@/utils/formatting/titleWords';
 import {
   canHideInformation,
   hidesInformation,
@@ -76,6 +77,11 @@ const LAYOUT_OPTIONS = HOSTED_LAYOUTS.map((layout) => {
 const SEATS = HOSTED_LAYOUTS.map((layout) => defaultSeats(layout).length);
 
 const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up to ${Math.max(...SEATS) / 2} per side, one unit each. At least one person must play; the computer can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
+
+const TERRAIN_OPTIONS = Object.values(TerrainPreset).map((value) => ({
+  value,
+  label: titleWords(value),
+}));
 
 const MAP_RADIUS = { min: 4, max: 20 };
 const TURN_LIMIT = { min: 5, max: 50 };
@@ -164,6 +170,14 @@ export function CreateMatchForm({
           onChange={(e) => onChange({ turnLimit: Number(e.target.value) })}
         />
       </div>
+      <Select
+        id="cm-terrain"
+        label="Terrain"
+        variant="compact"
+        value={draft.terrain ?? TerrainPreset.Clear}
+        onChange={(e) => onChange({ terrain: e.target.value as TerrainPreset })}
+        options={TERRAIN_OPTIONS}
+      />
       <Select
         id="cm-objective"
         label="Objective"
