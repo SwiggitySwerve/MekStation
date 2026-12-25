@@ -181,6 +181,25 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   [
     GameEventType.GmCorrectionApplied,
     {
+      family: 'equipment',
+      unitId: 'a',
+      hitSequence: 4,
+      location: 'left_arm',
+      componentName: 'Medium Laser',
+      componentDamage: {},
+      gear: {},
+      slots: [],
+    },
+    'Medium Laser, Left Arm: hit taken back (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'equipment', unitId: 'a' },
+    'Critical hit taken back (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
       family: 'objective',
       objectiveId: 'o',
       controlSide: 'neutral',

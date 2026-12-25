@@ -286,6 +286,11 @@ export function gmCorrectionText(
         ? `Attack${by}: ${p.damage} damage to ${humanLocation(p.location)}`
         : `Attack${by} corrected`;
     }
+    case 'equipment':
+      // Hidden information can cut which piece it was.
+      return p.componentName && p.location
+        ? `${p.componentName}, ${humanLocation(p.location)}: hit taken back`
+        : 'Critical hit taken back';
   }
 }
 
