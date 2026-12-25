@@ -6,12 +6,13 @@ import {
   LockState,
   type IGameSession,
   type IGameState,
+  type ISwarmDismountedPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { entryAt } from '@/utils/indexed';
 
-import { isInFlight } from './aerospace/flightState';
+import { isInFlight } from './aerospace/flightStatus';
 import { alternatingOrder } from './alternatingOrder';
 import { battleSides } from './battleSides';
 import { choosesGhostTarget } from './electronicWarfare/ghostTargets';
@@ -77,12 +78,23 @@ export function phaseLockedActors(session: IGameSession): Set<string> {
   return phaseCommitments(session).locked;
 }
 
+/**
+ * Infantry thrown off its host in a phase does not act in it; only one that
+ * let go, or whose host was destroyed, does (TWGameManager.java:9279-9284,
+ * :24061-24064, :25145-25149; MovePathHandler.java:1503, :1739).
+ */
+const KEEPS_ITS_TURN: ReadonlySet<ISwarmDismountedPayload['cause']> = new Set([
+  'let_go',
+  'target_destroyed',
+]);
+
 function phaseCommitments(
   session: Pick<IActivationSource, 'currentState' | 'events'>,
 ) {
   const { phase, turn, sequencedTurns } = session.currentState;
   const start = physicalWindowStart(session.currentState);
   const locked = new Set<string>();
+  const thrownOff = new Set<string>();
   let volleyStarted = false;
   for (const event of session.events ?? []) {
     if (
@@ -93,6 +105,10 @@ function phaseCommitments(
       continue;
     if (event.actorId && event.type === PHASE_LOCK_EVENTS[phase])
       locked.add(event.actorId);
+    if (event.type === GameEventType.SwarmDismounted) {
+      const { unitId, cause } = event.payload as ISwarmDismountedPayload;
+      if (!KEEPS_ITS_TURN.has(cause)) thrownOff.add(unitId);
+    }
     // The last actor may eject without triggering AttacksRevealed. A resolved
     // shot always precedes its damage and cannot admit another shooter.
     if (
@@ -102,7 +118,7 @@ function phaseCommitments(
     )
       volleyStarted = true;
   }
-  return { locked, volleyStarted };
+  return { locked, thrownOff, volleyStarted };
 }
 
 /** ProtoMechs of a Point (TWGameManager.java:26394-26410). */
@@ -186,7 +202,7 @@ export function sideActingOrder({
 export function getPhaseActivationOrder(session: IActivationSource): string[] {
   const { phase, units } = session.currentState;
   const early = isEarlyPhysical(session.currentState);
-  const { locked, volleyStarted } = phaseCommitments(session);
+  const { locked, thrownOff, volleyStarted } = phaseCommitments(session);
   const resolving = volleyStarted || physicalResolutionStarted(session);
   const bySide = new Map<GameSide | null, string[]>(
     sideActingOrder(session.currentState).map((side) => [side, []]),
@@ -196,6 +212,7 @@ export function getPhaseActivationOrder(session: IActivationSource): string[] {
     if (
       !locked.has(gameUnit.id) &&
       (resolving ||
+        thrownOff.has(gameUnit.id) ||
         !isPhaseActivationEligible(unit, phase) ||
         (phase === GamePhase.PhysicalAttack &&
           !participatesInPhysicalWindow(session, unit, early)))
@@ -232,19 +249,23 @@ export function getActivePhaseUnitId(
   // A fogged view lacks units, so the server's answer replaces the count.
   const { fogView } = session.currentState;
   if (fogView) return fogView.activeUnitId;
-  const { sequencedTurns, phase, status } = session.currentState;
+  const { sequencedTurns, phase, status, units } = session.currentState;
   if (
     sequencedTurns &&
     (status !== GameStatus.Active || !PHASE_LOCK_EVENTS[phase])
   )
     return null;
   const order = getPhaseActivationOrder(session);
+  const open = order.filter((unitId) => {
+    const lock = entryAt(units, unitId).lockState;
+    return lock === LockState.Pending || lock === LockState.Planning;
+  });
+  // A unit whose move was cut short finishes it before anyone who gets a turn
+  // on the way, such as infantry whose host was destroyed.
   return (
     order.find((unitId) => choosesGhostTarget(session, unitId)) ??
-    order.find((unitId) => {
-      const lock = entryAt(session.currentState.units, unitId).lockState;
-      return lock === LockState.Pending || lock === LockState.Planning;
-    }) ??
+    open.find((unitId) => entryAt(units, unitId).movingOnAfterFall) ??
+    open[0] ??
     null
   );
 }

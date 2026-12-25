@@ -31,8 +31,8 @@ export interface IPartsInventoryItem {
   /** Source unit id when a salvaged part came from a known unit. */
   readonly unitId?: string;
   /**
-   * Tons of the unit the part came off, when known. A refit takes a stored
-   * actuator only for a unit of the same weight.
+   * Tons of the unit the part came off or was bought for, when known. A refit
+   * takes a stored actuator only for a unit of the same weight.
    */
   readonly unitTonnage?: number;
   /** Source unit location when known. */

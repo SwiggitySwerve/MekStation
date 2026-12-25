@@ -156,6 +156,9 @@ export interface IAIUnitState {
   /** Where the battle's mission wants it; absent, it simply fights. */
   readonly missionGoal?: import('./AIMissionGoal').MissionGoal;
 
+  /** A truck of the convoy its enemies are there to stop. */
+  readonly quarry?: true;
+
   /** Its side, the bins it fires from, and the teams with a homing pod on it. */
   readonly side?: import('@/types/gameplay').GameSide;
   readonly ammoState?: Readonly<

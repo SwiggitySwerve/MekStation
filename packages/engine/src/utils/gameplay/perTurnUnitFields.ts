@@ -90,6 +90,7 @@ export function resetPerTurnUnitFields(
       ? { isLoadingOrUnloadingCargo: false }
       : {}),
     tagDesignated: false,
+    ...(unit.taggedBy ? { taggedBy: undefined } : {}),
     externalHeatThisTurn: 0,
     pendingExternalHeat: 0,
     ...(explicit

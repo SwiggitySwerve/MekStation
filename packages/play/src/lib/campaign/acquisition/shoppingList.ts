@@ -36,7 +36,7 @@ export function acquisitionInventoryId(requestId: string): string {
 
 /** What a delivered order adds to stores. */
 export const deliveredLot = (
-  { id, partId, partName, quantity }: IAcquisitionRequest,
+  { id, partId, partName, quantity, unitTonnage }: IAcquisitionRequest,
   date: Date,
 ): IPartsInventoryItem => ({
   inventoryId: acquisitionInventoryId(id),
@@ -45,6 +45,7 @@ export const deliveredLot = (
   quantity,
   source: 'acquisition',
   acquiredAt: date.toISOString(),
+  ...(unitTonnage !== undefined && { unitTonnage }),
 });
 
 export function createAcquisitionRequest(
@@ -56,6 +57,7 @@ export function createAcquisitionRequest(
     | 'availability'
     | 'isConsumable'
     | 'price'
+    | 'unitTonnage'
   >,
 ): IAcquisitionRequest {
   return {

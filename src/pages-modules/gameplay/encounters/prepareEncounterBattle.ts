@@ -20,6 +20,7 @@ import { withCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
 import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
 
 import { linkedCampaignRoster } from './linkedCampaignRoster';
@@ -87,8 +88,15 @@ export async function prepareEncounterBattle({
   const prepared = await buildPreparedBattleData({
     playerForce,
     opponentForce,
-    // A crewed vehicle fights with its crew's skills.
-    pilots: own ? withCrewSkills(pilots, own.units, own.pilots) : pilots,
+    // A crewed unit fights with its crew's skills.
+    pilots: own
+      ? withCrewSkills(
+          pilots,
+          own.units,
+          getCampaignStore().getState().campaign?.unitMaxStates,
+          own.pilots,
+        )
+      : pilots,
     campaignRoster: roster,
     readCampaignDesign: campaignId
       ? (unit) => fetchAssignedDesign(campaignId, unit)
@@ -135,6 +143,7 @@ export async function prepareEncounterBattle({
         radius: mapRadius,
         terrain: mapConfig?.terrain,
         board: mapConfig?.board,
+        mission: recordedMission(gameConfig?.victoryConditions),
       }),
     },
   };

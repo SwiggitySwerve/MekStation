@@ -23,6 +23,7 @@ import type {
 import type { D6Roller } from './diceTypes';
 
 import { buildDefaultComponentDamageState } from './componentDamage';
+import { crewRoster } from './crewSeats';
 import { applyActuatorHit } from './criticalHitResolution/actuatorEffects';
 import { ENGINE_DESTRUCTION_THRESHOLD } from './criticalHitResolution/constants';
 import {
@@ -267,6 +268,7 @@ export function resolveSuffocation(
         turn: session.currentState.turn,
         unitId: unit.id,
         pilotConscious: unit.pilotConscious,
+        crew: crewRoster(unit),
       },
     );
     next = appendEvent(
@@ -285,6 +287,8 @@ export function resolveSuffocation(
           (check.conscious ?? true) &&
           total < PILOT_DEATH_WOUND_THRESHOLD,
         {
+          knockedOutRoles: check.knockedOutRoles,
+          pilotExtraHits: check.pilotExtraHits,
           edgePointsRemaining: check.edgePointsRemaining,
           edgeTrigger: check.edgeTrigger,
           edgeSuperseded: check.edgeSuperseded,

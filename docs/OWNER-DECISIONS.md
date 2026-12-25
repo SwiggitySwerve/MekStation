@@ -56,6 +56,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Bombs of a company's aircraft come out of its stores** (24 December 2026), at 5,000 C-bills for each high-explosive bomb and 8,000 for each cluster bomb, MegaMek's prices.
 - **The campaign wizard asks a House Command campaign which House it serves** (24 December 2026). Built; a campaign made without an answer names its House on the Options page.
 - **Maintenance Time starts at 1** (24 December 2026), where MekHQ starts at 4. Kept as built.
+- **An empty seat in a 'Mech uses the pilot's skills** (25 December 2026, chosen by an agent). A campaign can name a person for each seat of a Tripod, QuadVee, dual cockpit or command console. MekHQ leaves a seat nobody holds empty, at +2 to hit without a gunner; that would make every such 'Mech of an existing campaign worse. Here it goes on acting with the pilot's skills, as before. The same holds for a small craft (25 December 2026, chosen by an agent), whose pilots, gunners and crew can be named: MekHQ starts one that is short of people with crew hits, and shoots at 8 without a gunner. Here one person still flies it as before.
 - **More about hidden information** (24 December 2026). In a match with hidden information each player picks their own 'Mechs (built). Because sides take turns, both can count the units they cannot see; that is accepted. There is no fourth level of knowledge, "nothing".
 - **What co-op guests learn of a private game master act** (24 December 2026): a short notice without its content. Which units a force holds and who commands it are public. Built; no screen makes a private act yet.
 - **The host's screen shows a picture code (QR) for joining a home game** (24 December 2026). One small package may be added for it. Built.
@@ -154,6 +155,7 @@ Answers of 25 December 2026.
 - **Faster campaign saves keep the check for damaged data** (#3972), even if they gain less speed.
 - **The match server is loaded only when somebody plays online.** Built.
 - **A sign-in token issued later than it expires is refused.** Built.
+- **Joining a lobby keeps the sign-in while the page changes:** the token, never the password, in this tab's storage only, from just before the change, and no longer than the token is valid. Known limit: if the server is gone at that moment, the token stays in the tab until the lobby is opened again or the tab is closed. Built.
 - **Copied sign-in and permission code is joined** without a change in behavior, in a pull request of its own with a separate review. Built.
 - **Unused sign-in, permission and migration helpers are removed, and so are the unused vault versions and public routes.** Their table and data stay. Built.
 - **Finished migrations may be tidied** if every old database still ends the same. Built once, for the database clean-up (#4035); the yes covered that change only.

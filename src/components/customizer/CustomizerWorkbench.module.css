@@ -866,7 +866,6 @@
   cursor: pointer;
 }
 
-.sectionSelector,
 .sectionSelected {
   display: none;
 }
@@ -900,66 +899,6 @@
     .workbench[data-preview] .sectionBar [data-status-label='with-amount'] {
       display: none;
     }
-  }
-
-  .sectionSelector {
-    container-type: inline-size;
-    display: flex;
-    width: 100%;
-    height: 44px;
-    align-items: center;
-    gap: 8px;
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    padding: 0 12px;
-    background: var(--surface-raised);
-    color: var(--text-primary);
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-align: left;
-    cursor: pointer;
-  }
-
-  .sectionSelector > span:first-child {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Keep the section name when enlarged text leaves no room for the
-     position. The accessible name always includes both. */
-  @container (width < 11em) {
-    .sectionSelector > span:nth-child(2) {
-      display: none;
-    }
-  }
-
-  .sectionSelector:focus-visible {
-    outline: 2px solid var(--text-primary);
-    outline-offset: -2px;
-  }
-
-  .sectionTablist {
-    display: none;
-  }
-
-  .sectionTablist[data-sections-open='true'] {
-    position: absolute;
-    top: calc(100% + 4px);
-    inset-inline: 0;
-    z-index: 40;
-    display: flex;
-    /* Nine rows of 44 px, the most a unit has, with padding and border. */
-    max-height: min(406px, 55dvh);
-    flex-direction: column;
-    justify-content: flex-start;
-    overflow: auto;
-    border: 1px solid var(--border-strong);
-    border-radius: 6px;
-    padding: 4px;
-    background: var(--surface-raised);
-    box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
   }
 
   .sectionTablist .sectionTab {

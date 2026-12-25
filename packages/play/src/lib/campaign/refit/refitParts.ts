@@ -26,14 +26,13 @@ import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { getHeatSinkEquipment } from '@/utils/equipment/heatSinkEquipmentUtils';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import type { ISystemPart } from '../acquisition/orderableParts';
 import type { IRefitDiff } from './refitDiff';
 
 import { looseRoundsId } from '../partIdentity';
 import { isStandInPrice, listPrice, shotsPerTon } from '../repair/supplyPrice';
-import { cockpitOf, frameOf, gyroOf } from './refitTakenOff';
+import { cockpitOf, designFile, frameOf, gyroOf } from './refitTakenOff';
 
 export interface IRefitPart {
   readonly partId: string;
@@ -68,12 +67,7 @@ const namedAs = (name: string | undefined) =>
 
 /** The parts a refit fits that the unit did not have, at their list price. */
 export function newParts(after: UnitState, fitted: IRefitDiff): IRefitPart[] {
-  const design = serializeCustomUnitState(after, {
-    id: after.id,
-    chassis: after.chassis,
-    variant: after.model,
-    era: '',
-  });
+  const design = designFile(after);
   const component = (partId: string) => ({
     partId,
     value: listPrice('component', partId, design),

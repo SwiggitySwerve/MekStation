@@ -20,6 +20,7 @@ import {
 import { RENTALS } from '@/lib/campaign/facilities/rentals';
 import { employerKeepsClanSalvage } from '@/lib/campaign/salvage/clanSalvageClause';
 import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
+import { INTERDICTION } from '@/lib/quick-game/quickGameScenarios';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/types/campaign/scenario/scenarioTypes';
 import { VictoryConditionType } from '@/types/encounter';
 import { titleWords } from '@/utils/formatting/titleWords';
+import { convoyTrucksIn } from '@/utils/gameplay/convoy/convoy';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 
 export function formatContractSalvageShare(salvagePercent: number): string {
@@ -102,9 +104,11 @@ function battleGoalLabel(battle: IContractBattle): string {
         ? `${turnLimit} Turns`
         : type === VictoryConditionType.Cripple
           ? `Cripple ${threshold}%`
-          : mission
-            ? missionGoal({ units: {} }, mission, 'player').label
-            : 'Destroy All',
+          : mission?.kind === 'convoy'
+            ? INTERDICTION.summary
+            : mission
+              ? missionGoal({ units: {} }, mission, 'player').label
+              : 'Destroy All',
     )
     .join(' · ');
 }
@@ -139,7 +143,9 @@ export function battleFacts(
       : []),
     {
       label: 'Enemy Strength',
-      value: `${battle.strengthPercent}% of the units you send`,
+      value: `${battle.strengthPercent}% of the units you send${
+        convoyTrucksIn(battle).length > 0 ? ', and the trucks' : ''
+      }`,
     },
     { label: 'Goal', value: battleGoalLabel(battle) },
     { label: 'Ground', value: groundText(titleWords(terrain)) },

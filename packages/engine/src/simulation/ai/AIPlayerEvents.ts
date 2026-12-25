@@ -26,6 +26,8 @@ export interface IMovementEvent {
     avoidsBuildings?: true;
     /** It takes the way round the ice (`withoutThinIce`). */
     avoidsIce?: true;
+    /** It is prone and stays so (`staysDown`). */
+    staysDown?: true;
     mpUsed: number;
     heatGenerated: number;
     steps?: readonly IMovementStep[];

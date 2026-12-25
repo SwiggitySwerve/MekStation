@@ -26,7 +26,7 @@ import {
   UNIT_ORDERS,
 } from '@/types/gameplay';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
-import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
+import { weaponsNow } from '@/utils/gameplay/aerospace/podWeapons';
 import { orderedAltitudeDirection } from '@/utils/gameplay/movement/altitudeOrder';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
@@ -102,9 +102,10 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
         order.kind === 'ChooseC3Network' ||
         order.kind === 'ChooseArrivalHex'
       ) {
-        // Not an activation: any unit of the player's own may be named.
+        // Not an activation: any unit of the player's own may be named, also one
+        // still on its way.
         if (
-          unitsAndReinforcements(session.currentState)[order.unitId]?.side !==
+          session.units.find(({ id }) => id === order.unitId)?.side !==
             playerSide ||
           commandedBy?.(order.unitId)
         )
@@ -134,10 +135,13 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   );
   const { playerAdapted } = props;
   // Only this player's own catalog loadouts are known to the screen.
+  const { units } = session.currentState;
   const weaponsOf = useCallback(
-    (id: string) =>
-      playerAdapted?.find((unit) => unit.id === id)?.weapons ?? [],
-    [playerAdapted],
+    (id: string) => {
+      const own = playerAdapted?.find((unit) => unit.id === id);
+      return own ? weaponsNow(own.weapons, units[id]) : [];
+    },
+    [playerAdapted, units],
   );
   const tonnageOf = useCallback(
     (id: string) => playerAdapted?.find((unit) => unit.id === id)?.tonnage,
@@ -203,7 +207,9 @@ function ProjectedBattle({
     const own = (playerAdapted ?? []).filter(
       (u) => state.units[u.id]?.side === playerSide,
     );
-    const mounts = new Map(own.map((u) => [u.id, u.weapons]));
+    const mounts = new Map(
+      own.map((u) => [u.id, weaponsNow(u.weapons, state.units[u.id])]),
+    );
     const { movementByUnit, tonnageByUnit } = projectAdaptedUnits(own);
     const grid = createRecoveredGridFromSession(session);
     const read: IGameplaySessionPort = {

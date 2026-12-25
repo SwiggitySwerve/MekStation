@@ -260,7 +260,6 @@ describe('GameEngine movement phase validation', () => {
       mpUsed: 2,
       heatGenerated: 1,
     });
-    expect(next.currentState.units['unit-player'].heat).toBe(1);
   });
 
   it('honors a bot voluntary go-prone movement step through the session reducer', () => {

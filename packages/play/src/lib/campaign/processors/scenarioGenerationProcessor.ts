@@ -35,7 +35,10 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import {
+  selectActiveContracts,
+  selectSignedContracts,
+} from '@/lib/campaign/campaignCommandSelectors';
 import {
   campaignDay,
   lastBattleDay,
@@ -64,7 +67,6 @@ import {
 } from '@/lib/campaign/scenario/scenarioConditions';
 import { selectScenarioType } from '@/lib/campaign/scenario/scenarioTypeSelection';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
-import { CampaignType } from '@/types/campaign/CampaignType';
 import { ForceRole } from '@/types/campaign/enums';
 import {
   AtBMoraleLevel,
@@ -125,7 +127,7 @@ export function getCombatTeamsForContract(
   campaign: ICampaign,
   contract: IContract,
 ): readonly ICombatTeam[] {
-  const running = new Set(selectActiveContracts(campaign).map(({ id }) => id));
+  const signed = new Set(selectSignedContracts(campaign).map(({ id }) => id));
   const stoodDown = new Set(
     getDayEventsSoFar(campaign).map(({ data }) => data?.standDownForceId),
   );
@@ -145,7 +147,7 @@ export function getCombatTeamsForContract(
       !stoodDown.has(forceId) &&
       (contractId === undefined ||
         contractId === contract.id ||
-        !running.has(contractId)),
+        !signed.has(contractId)),
   );
 }
 
@@ -351,18 +353,13 @@ function runScenarioGeneration(
         scenarioId,
       });
 
-      // MekHQ e7adc2c AtBScenario.setStandardScenarioForces: mercenaries only.
-      const alliesCome =
-        campaign.campaignType === CampaignType.MERCENARY &&
-        !campaign.coopSession;
-      const allies = !alliesCome
-        ? []
-        : drawEmployerAllies(
-            contract,
-            { role: team.role, conditions },
-            date,
-            allyRoll,
-          );
+      const allies = drawEmployerAllies(
+        campaign,
+        contract,
+        { role: team.role, conditions },
+        date,
+        allyRoll,
+      );
 
       offering = offerBattle(offering, {
         id: scenarioId,

@@ -35,14 +35,19 @@ import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { partOrderRefusal } from '@/lib/campaign/acquisition/orderableParts';
+import { asOrdered } from '@/lib/campaign/acquisition/searchPlaces';
 import {
   addRequest,
   removeRequest,
   createAcquisitionRequest,
   normalizeShoppingList,
 } from '@/lib/campaign/acquisition/shoppingList';
+import {
+  acceptedContractMessage,
+  hiredMessage,
+} from '@/lib/campaign/activity/activityMessages';
 import { acceptContract as acceptContractEngine } from '@/lib/campaign/contractMarket';
-import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import { signedContract } from '@/lib/campaign/contracts/contractArrival';
 import { companyPartPrice } from '@/lib/campaign/contracts/employerSupport';
 import { standingsAfterAccept } from '@/lib/campaign/factionStanding/contractStanding';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
@@ -61,13 +66,14 @@ import {
   payForOrder,
   refundOrder,
 } from '@/lib/campaign/repair/orderPayment';
-import { unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
+import { forUnitOf, unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import { logAction } from './campaignActionLog';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { hostChoiceRefusal } from './hostChoiceRefusal';
 import { addMissionsToStore } from './missionsStoreSync';
@@ -197,14 +203,18 @@ export function addAcquisitionRequest(
       result = { applied: false, reason: refusal };
       return null;
     }
-    const request = createAcquisitionRequest({
-      partId,
-      partName,
-      quantity: params.quantity,
-      availability: params.availability,
-      isConsumable: params.isConsumable,
-      ...(price > 0 ? { price } : {}),
-    });
+    const request = asOrdered(
+      campaign,
+      createAcquisitionRequest({
+        partId,
+        partName,
+        quantity: params.quantity,
+        availability: params.availability,
+        isConsumable: params.isConsumable,
+        ...(price > 0 ? { price } : {}),
+        ...forUnitOf(campaign, partId),
+      }),
+    );
     result = { applied: true, requestId: request.id };
     return {
       finances: payForOrder(campaign, {
@@ -323,13 +333,14 @@ export function hireCandidate(offerId: string): ICommandActionResult {
           description: `Hired ${hired.name} (${hired.role})`,
         }),
       };
+  const recruit = recruitRosterEntry(hired, campaign.currentDate);
   try {
     // Commit both first: a reentrant hire sees the consumed offer and payment.
     store.getState().updateCampaign({
       finances,
       personnelMarket: market.filter((offer) => offer.id !== offerId),
     } as Partial<ICampaign>);
-    roster.addPilot(recruitRosterEntry(hired, campaign.currentDate));
+    roster.addPilot(recruit);
   } catch (error) {
     store.setState({ campaign });
     useCampaignRosterStore.setState({ pilots: roster.pilots });
@@ -341,6 +352,16 @@ export function hireCandidate(offerId: string): ICommandActionResult {
           : 'Could not enroll the candidate.',
     };
   }
+  logAction({
+    id: `act-hired-${offerId}`,
+    category: 'personnel',
+    message: hiredMessage(hired.name, cost.amount),
+    payload: {
+      pilotId: recruit.pilotId,
+      pilotName: hired.name,
+      event: 'hired',
+    },
+  });
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };
 }
@@ -421,6 +442,16 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
     ];
 
     result = { applied: true };
+    logAction({
+      id: `act-${loan.id}`,
+      category: 'finances',
+      message: transaction.description,
+      payload: {
+        event: 'income',
+        amount: principal.amount,
+        currency: 'C-bills',
+      },
+    });
     return {
       finances,
       loans: nextLoans,
@@ -476,10 +507,10 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
     // Route through the existing mission-contracts acceptance logic
     // (design D5) — it returns a campaign with the contract added to
     // `missions`. We only need the updated `missions` map.
-    const accepted: ICampaign = acceptContractEngine(campaign, {
-      ...offer,
-      ...newContractRules(offer, campaign.options),
-    });
+    const accepted: ICampaign = acceptContractEngine(
+      campaign,
+      signedContract(campaign, offer),
+    );
 
     // Drop the accepted offer from the market pool.
     const nextOffers: readonly IContract[] = offers.filter(
@@ -487,6 +518,16 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
     );
 
     result = { applied: true };
+    logAction({
+      id: `act-contract-accepted-${contractId}`,
+      category: 'finances',
+      message: acceptedContractMessage(offer.name, offer.employerId),
+      payload: {
+        event: 'day-event',
+        dayEventType: 'contract_accepted',
+        severity: 'info',
+      },
+    });
     return {
       missions: accepted.missions,
       factionStandings: standingsAfterAccept(

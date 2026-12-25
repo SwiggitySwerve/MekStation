@@ -337,7 +337,7 @@ export async function savedCampaign(
   campaignId: string,
 ): Promise<SavedCampaignBody> {
   const response = await page.request.get(`/api/campaigns/${campaignId}`, {
-    headers: { 'X-MekStation-Lifecycle-Rules': '2' },
+    headers: { 'X-MekStation-Lifecycle-Rules': '3' },
   });
   expect(response.status(), 'the server SHALL have the campaign').toBe(200);
   return ((await response.json()) as { body: SavedCampaignBody }).body;

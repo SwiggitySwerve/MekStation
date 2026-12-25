@@ -40,6 +40,7 @@ export interface ICriticalContext {
   readonly optionalRules?: readonly string[];
   /** The unit's gyro; standard when left out. */
   readonly gyroType?: string;
+  readonly lostThisPhase?: import('../criticalHitResolution/phaseLosses').LostThisPhase;
 }
 
 export interface IUnitDamageState {
@@ -55,6 +56,7 @@ export interface IUnitDamageState {
   readonly pilotConscious: boolean;
   readonly crewType?: IUnitGameState['crewType'];
   readonly crewSeats?: IUnitGameState['crewSeats'];
+  readonly pilotExtraHits?: number;
   /** False when the pilot's neural interface is switched off. */
   readonly neuralInterfaceActive?: boolean;
   readonly pilotAbilities?: readonly string[];

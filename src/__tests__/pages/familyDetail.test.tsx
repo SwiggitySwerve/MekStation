@@ -21,9 +21,10 @@ afterEach(() => {
 async function showUnit(family: string, fixture: string) {
   const unit = JSON.parse(fs.readFileSync(fixture, 'utf8'));
   mockRouter.query = { family, id: unit.id };
-  global.fetch = jest
-    .fn()
-    .mockResolvedValue({ json: async () => ({ success: true, data: unit }) });
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ success: true, data: unit }),
+  });
   const view = render(<DetailPage />);
   await screen.findByText(unit.unitType);
   return view;
@@ -221,6 +222,7 @@ it.each(['battlearmor', 'infantry', 'capital'])(
   async (family) => {
     mockRouter.query = { family, id: 'sparse' };
     global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({
         success: true,
         data: { id: 'sparse', name: 'Sparse unit', tonnage: 1 },
@@ -248,9 +250,10 @@ it('shows the guns of an emplacement and nothing it does not have', async () => 
   const file = 'Calliope Turret (2800) (IS Level 3).json';
   mockRouter.query = { family: 'gunemplacements', id: 'x' };
   const unit = JSON.parse(fs.readFileSync(EMPLACEMENTS + file, 'utf8'));
-  global.fetch = jest
-    .fn()
-    .mockResolvedValue({ json: async () => ({ success: true, data: unit }) });
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ success: true, data: unit }),
+  });
   render(<DetailPage />);
   expect(await screen.findByText('Gun Emplacement')).toBeVisible();
   expect(cardRows('Emplacement')).toEqual([
@@ -303,9 +306,10 @@ async function renderLookUp(family: string, file: string, badge: string) {
   const unit = JSON.parse(
     fs.readFileSync(`public/data/units/${family}/${file}.json`, 'utf8'),
   );
-  global.fetch = jest
-    .fn()
-    .mockResolvedValue({ json: async () => ({ success: true, data: unit }) });
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ success: true, data: unit }),
+  });
   render(<DetailPage />);
   expect((await screen.findAllByText(badge))[0]).toBeVisible();
 }
@@ -369,6 +373,7 @@ it('shows the era of the year, not the label stored in the file', async () => {
   const unit = JSON.parse(fs.readFileSync(file, 'utf8'));
   mockRouter.query = { family: 'battlearmor', id: unit.id };
   global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
     json: async () => ({
       success: true,
       data: { ...unit, year: 3075, era: 'CIVIL_WAR' },

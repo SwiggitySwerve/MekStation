@@ -20,6 +20,8 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { OfferStart } from '@/components/campaign/ContractStart';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { Badge, Button, buttonClasses, EmptyState } from '@/components/ui';
 import {
@@ -63,8 +65,8 @@ function formatDuration(contract: IContract): string {
 interface OfferCardProps {
   /** The contract-market offer for this row. */
   readonly offer: IContract;
-  /** Its options and day decide whether salvage is paid in cash. */
-  readonly campaign?: Pick<ICampaign, 'options' | 'currentDate'>;
+  /** Where the company is, and whether salvage is paid in cash. */
+  readonly campaign?: ICampaign;
   /** Accept callback — invoked with the offer id. */
   readonly onAccept: (offerId: string) => void;
   /** Decline callback — invoked with the offer id. */
@@ -199,6 +201,9 @@ export function OfferCard({
           On {planet.name}: {planetWords(planet.conditions)}
         </p>
       )}
+      {campaign && inertReason === null && (
+        <OfferStart campaign={campaign} contract={offer} />
+      )}
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4 xl:grid-cols-[1.5fr_repeat(7,minmax(0,1fr))]">
         <Term label="Base Pay" testId={`offer-pay-${offer.id}`} strong>
           {offer.paymentTerms.basePayment.format()}
@@ -240,8 +245,8 @@ export function OfferCard({
 export interface ContractMarketPanelProps {
   /** The visible contract-market offers (declined offers already filtered). */
   readonly offers: readonly IContract[];
-  /** Its options and day decide whether salvage is paid in cash. */
-  readonly campaign?: Pick<ICampaign, 'options' | 'currentDate'>;
+  /** Where the company is, and whether salvage is paid in cash. */
+  readonly campaign?: ICampaign;
   /** Accept callback — invoked with the offer id. */
   readonly onAccept: (offerId: string) => void;
   /** Decline callback — invoked with the offer id. */
@@ -277,16 +282,27 @@ export function ContractMarketPanel({
     return (
       <EmptyState
         title="The Contract Market Is Off"
-        message="Turn it on under Options, Contracts. New offers come on the first of the next month."
+        message={
+          <>
+            No offers come while it is off.
+            <HostOnly>
+              {' '}
+              Turn it on under Options, Contracts, and offers come on the first
+              of the next month.
+            </HostOnly>
+          </>
+        }
         action={
           campaignHref && (
-            <Link
-              prefetch={false}
-              href={`${campaignHref}/options`}
-              className={buttonClasses('primary')}
-            >
-              Open Options
-            </Link>
+            <HostOnly>
+              <Link
+                prefetch={false}
+                href={`${campaignHref}/options`}
+                className={buttonClasses('primary')}
+              >
+                Open Options
+              </Link>
+            </HostOnly>
           )
         }
         data-testid="command-empty"
@@ -297,16 +313,23 @@ export function ContractMarketPanel({
     return (
       <EmptyState
         title="No Contracts on the Market"
-        message="New offers come each month. Advance the campaign to the next month."
+        message={
+          <>
+            New offers come each month.
+            <HostOnly> Advance the campaign to the next month.</HostOnly>
+          </>
+        }
         action={
           campaignHref && (
-            <Link
-              prefetch={false}
-              href={campaignHref}
-              className={buttonClasses('primary')}
-            >
-              Go to the Dashboard
-            </Link>
+            <HostOnly>
+              <Link
+                prefetch={false}
+                href={campaignHref}
+                className={buttonClasses('primary')}
+              >
+                Go to the Dashboard
+              </Link>
+            </HostOnly>
           )
         }
         data-testid="command-empty"

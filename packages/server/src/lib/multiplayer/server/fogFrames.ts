@@ -30,19 +30,30 @@ export function leadsMatch(
   return viewer.role === 'gm' || viewer.principalId === meta.hostPlayerId;
 }
 
+/** Whether the host has units in a co-op mission; yes where it is not stored. */
+const hostDeploys = ({
+  coopMission,
+  hostPlayerId,
+}: Pick<IMatchMeta, 'coopMission' | 'hostPlayerId'>): boolean =>
+  coopMission?.deployingPlayerIds?.includes(hostPlayerId) ?? true;
+
 /**
  * What a member of a match may be sent. Playing outranks every other role: a
  * game master or host who holds a side knows what that side knows. A host
  * without a side is the game master. Somebody who plays every side has all
  * of it anyway; the lobby gives nobody two sides of several, who would else
  * see for both. Seats change hands freely in the lobby, the host's too, so
- * nobody is shown more than a watcher before the launch.
+ * nobody is shown more than a watcher before the launch. In a co-op mission
+ * everybody but a host who deploys nothing is on the players' side, whether
+ * they deploy or not.
  */
 export function fogAccess(
   meta: Pick<
     IMatchMeta,
     | 'config'
+    | 'coopMission'
     | 'hostPlayerId'
+    | 'playerIds'
     | 'seats'
     | 'sideAssignments'
     | 'status'
@@ -53,6 +64,13 @@ export function fogAccess(
   if (meta.config.fogOfWar !== true) return 'all';
   if (meta.status === 'lobby') return 'watcher';
   const outside = leadsMatch(meta, viewer) ? 'all' : 'watcher';
+  if (meta.coopMission) {
+    if (viewer.principalId === meta.hostPlayerId && !hostDeploys(meta))
+      return 'all';
+    return meta.playerIds.includes(viewer.principalId)
+      ? GameSide.Player
+      : 'watcher';
+  }
   if (isSpectatorPlayer(meta.seats ?? [], viewer.principalId)) return outside;
   const [side, ...others] = new Set(
     meta.sideAssignments
@@ -70,19 +88,25 @@ export function fogAccess(
   return side as GameSide;
 }
 
+type LedMatch = Parameters<typeof fogAccess>[0];
+
+/**
+ * Whether `playerId` is the host and holds no side: they sit with the watchers
+ * or, in a co-op mission, which has no seats for them, deploy nothing.
+ */
+export function hostsAsWatcher(meta: LedMatch, playerId: string): boolean {
+  if (meta.hostPlayerId !== playerId) return false;
+  return meta.coopMission
+    ? !hostDeploys(meta)
+    : isSpectatorPlayer(meta.seats ?? [], playerId);
+}
+
 /**
  * Whether `playerId` leads a match with hidden information without a side:
  * the only one who may tell a side what the other one hides.
  */
-export function leadsFoggedMatch(
-  meta: Parameters<typeof fogAccess>[0],
-  playerId: string,
-): boolean {
-  return (
-    meta.config.fogOfWar === true &&
-    meta.hostPlayerId === playerId &&
-    isSpectatorPlayer(meta.seats ?? [], playerId)
-  );
+export function leadsFoggedMatch(meta: LedMatch, playerId: string): boolean {
+  return meta.config.fogOfWar === true && hostsAsWatcher(meta, playerId);
 }
 
 /**

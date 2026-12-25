@@ -19,6 +19,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { AUTO_EJECT_OFF } from './autoEjectOff';
 import { isRepresentedAerospaceAirborne } from './combatAirborne';
+import { crewRoster } from './crewSeats';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './damage/constants';
 import { resolvePilotConsciousnessCheck } from './damage/pilot';
 import { defaultD6Roller, roll2d6, type D6Roller } from './diceTypes';
@@ -207,6 +208,7 @@ export function resolveEjection(
       turn,
       unitId: unit.id,
       pilotConscious: unit.pilotConscious,
+      crew: crewRoster(unit),
     },
   );
   return {
@@ -221,6 +223,8 @@ export function resolveEjection(
         totalWounds < PILOT_DEATH_WOUND_THRESHOLD &&
         unit.pilotConscious &&
         (check.conscious ?? true),
+      knockedOutRoles: check.knockedOutRoles,
+      pilotExtraHits: check.pilotExtraHits,
       edgeReroll: check.edgeReroll,
       edgeSuperseded: check.edgeSuperseded,
       edgeTrigger: check.edgeTrigger,

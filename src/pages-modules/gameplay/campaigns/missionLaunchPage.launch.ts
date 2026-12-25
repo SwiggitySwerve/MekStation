@@ -6,6 +6,7 @@ import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
+import { unstartedContractRefusal } from '@/lib/campaign/contracts/contractArrival';
 import {
   ALREADY_FOUGHT,
   battleToFight,
@@ -74,6 +75,8 @@ export interface ILaunchMissionInput {
   readonly matchId: string | null;
   /** Co-op: the ground the host chose; absent, the weather's. */
   readonly ground?: MissionGround | null;
+  /** Co-op: what the battle hides, a value of the Hidden Information options. */
+  readonly hidden?: string;
   /** Every player who brings a force, when all players have picked. */
   readonly contributions?: readonly ICoopForceContribution[];
   readonly localChoice: CoopParticipationChoice;
@@ -198,6 +201,15 @@ async function launchCoopMissionFromPage(
   } = input;
   if (store.getState().dayAdvanceInFlight) {
     setLaunchError('The campaign clock is advancing. Try again in a moment.');
+    return;
+  }
+  const { missions, currentDate } = campaign;
+  const unstarted = unstartedContractRefusal(
+    missions.get(missionKey),
+    currentDate,
+  );
+  if (unstarted) {
+    setLaunchError(unstarted);
     return;
   }
   // A contract holds several battles. The last one must be on it before the

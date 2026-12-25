@@ -84,7 +84,7 @@ export interface IRosterUnitProjection {
   /** Assigned pilot id, if any. */
   readonly pilotId?: string;
   /**
-   * A vehicle's gunners and other crew besides the driver in `pilotId`
+   * The gunners and other crew besides the driver or pilot in `pilotId`
    * (`personnel/pilotSeats.ts`). Absent when nobody else is aboard.
    */
   readonly crewIds?: readonly string[];

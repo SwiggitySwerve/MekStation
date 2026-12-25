@@ -88,7 +88,7 @@ export interface ISoloOffer {
   /** Gravity, air and temperature a new battle there takes; absent once it is prepared. */
   readonly planet?: Pick<
     IEnvironmentalConditions,
-    'gravity' | 'atmosphere' | 'taint' | 'temperature'
+    'gravity' | 'atmosphere' | 'taint' | 'taintKind' | 'temperature'
   >;
   readonly victory: number;
   readonly draw: number;
@@ -131,6 +131,10 @@ export interface ISoloRosterUnit extends IUnitReadiness {
   readonly crewRole?: CampaignPersonnelRole;
   /** A vehicle's full crew; absent for other units and while not known. */
   readonly crewSize?: number;
+  /** Whom a 'Mech's cockpit seats; null for one pilot. */
+  readonly mechCrew?: IUnitMaxState['mechCrew'];
+  /** Whom a small craft seats. */
+  readonly vesselCrew?: IUnitMaxState['vesselCrew'];
 }
 export interface ISoloOperationDesk {
   readonly campaignId: string;

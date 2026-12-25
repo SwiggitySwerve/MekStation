@@ -36,6 +36,7 @@ import { chooseCalledShots } from './AICalledShot';
 import { ammoFeedsAt } from './AILoadedWeapon';
 import { goalDistance } from './AIMissionGoal';
 import { sprintWhenItCostsNothing } from './AISprint';
+import { createStayDownEvent, staysDown } from './AIStayDown';
 import { tagShotAt } from './AITagMarks';
 import {
   type IAITierAdvancedParameters,
@@ -197,6 +198,41 @@ export class BotPlayer implements IAIPlayer {
    * it and never touch combat resolution.
    */
   playMovementPhase(
+    unit: IAIUnitState,
+    grid: IHexGrid,
+    capability: IMovementCapability,
+    allUnits?: readonly IAIUnitState[],
+    lanceContext?: IAILanceContext,
+    advancedContext?: IAIAdvancedContext,
+    movementContext?: IMovementCostContext,
+  ): IMovementEvent | null {
+    const event = this.pickMove(
+      unit,
+      grid,
+      capability,
+      allUnits,
+      lanceContext,
+      advancedContext,
+      movementContext,
+    );
+    const lies =
+      unit.prone === true &&
+      staysDown({
+        unit,
+        enemies: (allUnits ?? []).filter(
+          (other) => !other.destroyed && other.unitId !== unit.unitId,
+        ),
+        grid,
+        capability,
+        move: event?.payload,
+        rules: this.volleyRules,
+        optionalRules: movementContext?.optionalRules,
+      });
+    return lies ? createStayDownEvent(unit) : event;
+  }
+
+  /** The move it makes, standing up for it first when it is prone. */
+  private pickMove(
     mover: IAIUnitState,
     grid: IHexGrid,
     capability: IMovementCapability,

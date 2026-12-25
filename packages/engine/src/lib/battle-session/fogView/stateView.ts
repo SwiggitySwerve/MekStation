@@ -37,6 +37,7 @@ const STATE_KEYS = {
   wholeTorsoLoss: 'open',
   meleeDamageOnce: 'open',
   minesMetOnTheWay: 'open',
+  movementHeatWaits: 'open',
   sequencedTurns: 'open',
   sideOrder: 'open',
   rangedRules: 'open',
@@ -105,6 +106,7 @@ const OPENING_KEYS = {
   wholeTorsoLoss: 'open',
   meleeDamageOnce: 'open',
   minesMetOnTheWay: 'open',
+  movementHeatWaits: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
   objectives: 'open',
@@ -142,6 +144,31 @@ export function ownsUnit(
   return unit.side === audience;
 }
 
+const seenBefore = new WeakMap<
+  IUnitGameState,
+  {
+    readonly detail: FogDetail;
+    readonly entry: IGameUnit | undefined;
+    readonly shown: IUnitGameState;
+  }
+>();
+
+/**
+ * What is seen of a state, worked out once: a state is never changed in place,
+ * and most events leave most units alone.
+ */
+function seenOnce(
+  unit: IUnitGameState,
+  detail: FogDetail,
+  entry: IGameUnit | undefined,
+): IUnitGameState {
+  const last = seenBefore.get(unit);
+  if (last?.detail === detail && last.entry === entry) return last.shown;
+  const shown = seenUnitState(unit, detail, entry);
+  seenBefore.set(unit, { detail, entry, shown });
+  return shown;
+}
+
 /** `contact` for a mark of an old place, `null` for a unit with no mark. */
 function unitOnBoard(
   unit: IUnitGameState,
@@ -149,23 +176,25 @@ function unitOnBoard(
   contact: IFogContact | undefined,
 ): IUnitGameState | null {
   if (!contact) return null;
-  if (contact.seen) return seenUnitState(unit, contact.detail, entry);
+  if (contact.seen) return seenOnce(unit, contact.detail, entry);
   return contact.lastKnown ? lostUnitState(unit, contact.lastKnown) : null;
 }
+
+/** An empty list would tell the audience that the other side has entries. */
+const orLeftOut = <T extends object>(list: T): T | undefined =>
+  Object.keys(list).length > 0 ? list : undefined;
 
 /** The networks with a member of the audience's own, for its own eyes. */
 function ownNetworks(
   networks: IGameState['c3Network'],
   own: ReadonlySet<string>,
 ): IGameState['c3Network'] {
-  return (
-    networks && {
-      ...networks,
-      networks: networks.networks.filter((network) =>
-        network.members.every((member) => own.has(member.entityId)),
-      ),
-    }
+  const known = orLeftOut(
+    (networks?.networks ?? []).filter((network) =>
+      network.members.every((member) => own.has(member.entityId)),
+    ),
   );
+  return known && { ...networks, networks: known };
 }
 
 /** The entries whose key the table calls `open`. */
@@ -216,11 +245,12 @@ function limbsAtHand(
       .filter(({ id }) => own.has(id))
       .map(({ position }) => coordToKey(position)),
   );
-  return (
-    limbsInHex &&
+  return orLeftOut(
     Object.fromEntries(
-      Object.entries(limbsInHex).filter(([hex]) => at.has(hex)),
-    )
+      Object.entries(limbsInHex ?? {}).filter(
+        ([hex, count]) => count > 0 && at.has(hex),
+      ),
+    ),
   );
 }
 
@@ -310,15 +340,15 @@ export function buildFogView(
       terrainOverrides: knownTerrain(source, own),
       limbsInHex: limbsAtHand(state, own),
       mission: knownMission(state, own),
-      reinforcements:
-        state.reinforcements &&
+      reinforcements: orLeftOut(
         Object.fromEntries(
-          Object.entries(state.reinforcements).filter(
+          Object.entries(state.reinforcements ?? {}).filter(
             ([, { unit }]) => unit.side === audience,
           ),
         ),
-      demolitionCharges: state.demolitionCharges?.filter(
-        ({ side }) => side === audience,
+      ),
+      demolitionCharges: orLeftOut(
+        (state.demolitionCharges ?? []).filter(({ side }) => side === audience),
       ),
       fogView: {
         contacts,

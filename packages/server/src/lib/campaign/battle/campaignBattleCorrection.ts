@@ -29,6 +29,7 @@ import {
   campaignBeforeBattle,
   canSpare,
 } from '@/lib/campaign/battle/battleCorrection';
+import { seatState } from '@/lib/campaign/personnel/vehicleCrew';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   dropBattleSaves,
@@ -86,7 +87,7 @@ function describeUnits(
     destroyed: delta.destroyed,
     canSpare: canSpare(delta, outcome, saved),
     pilotName: pilots.get(delta.pilotRef ?? delta.unitId) ?? null,
-    pilotHits: delta.pilotState.wounds,
+    pilotHits: seatState(delta.pilotState, 0).wounds,
     pilotHitsBefore: delta.openingCondition?.pilotWounds ?? 0,
   }));
 }

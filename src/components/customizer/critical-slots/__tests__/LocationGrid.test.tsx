@@ -5,6 +5,7 @@ import React from 'react';
 import { slotsToCritEntries } from '@/components/customizer/critical-slots/criticalSlotTypes';
 import { LocationGrid } from '@/components/customizer/critical-slots/LocationGrid';
 import { MechLocation } from '@/types/construction';
+import { EquipmentCategory } from '@/types/equipment';
 
 // Mock SlotRow
 jest.mock('@/components/customizer/critical-slots/SlotRow', () => ({
@@ -33,7 +34,7 @@ describe('LocationGrid', () => {
     location: MechLocation.HEAD,
     data: {
       location: MechLocation.HEAD,
-      slots: [] as { index: number; type: 'empty' | 'system' | 'equipment' }[],
+      slots: [] as { index: number; type: 'empty' | 'system' }[],
       // Six empty rows: every head slot.
       entries: slotsToCritEntries(
         Array.from({ length: 6 }, (_, index) => ({
@@ -74,6 +75,7 @@ describe('LocationGrid', () => {
         {
           index: 0,
           type: 'equipment' as const,
+          category: EquipmentCategory.MISC_EQUIPMENT,
           equipmentId: 'equip-1',
           equipmentName: 'Medium Laser',
         },
@@ -84,6 +86,7 @@ describe('LocationGrid', () => {
           primary: {
             index: 0,
             type: 'equipment' as const,
+            category: EquipmentCategory.MISC_EQUIPMENT,
             equipmentId: 'equip-1',
             equipmentName: 'Medium Laser',
           },
@@ -103,7 +106,14 @@ describe('LocationGrid', () => {
       ...defaultProps.data,
       entries: [
         { index: 0, primary: { index: 0, type: 'system' as const } },
-        { index: 1, primary: { index: 1, type: 'equipment' as const } },
+        {
+          index: 1,
+          primary: {
+            index: 1,
+            type: 'equipment' as const,
+            category: EquipmentCategory.MISC_EQUIPMENT,
+          },
+        },
         { index: 2, primary: { index: 2, type: 'empty' as const } },
       ].map((entry) => ({ ...entry, isDoubleSlot: false })),
     };

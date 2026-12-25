@@ -41,6 +41,7 @@ describe('CustomUnitApiService', () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         statusText: 'Internal Server Error',
+        json: async () => null,
       } as Response);
 
       await expect(service.list()).rejects.toThrow(
@@ -90,6 +91,7 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 404,
         statusText: 'Not Found',
+        json: async () => null,
       } as Response);
 
       const result = await service.getById('non-existent');
@@ -102,6 +104,7 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 500,
         statusText: 'Internal Server Error',
+        json: async () => null,
       } as Response);
 
       await expect(service.getById('custom-1')).rejects.toThrow(
@@ -315,6 +318,7 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 500,
         statusText: 'Server failure',
+        json: async () => null,
       } as Response);
 
       await expect(service.getVersionHistory('custom-1')).rejects.toThrow(
@@ -353,6 +357,7 @@ describe('CustomUnitApiService', () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         status: 404,
+        json: async () => null,
       } as Response);
 
       const result = await service.getVersion('custom-1', 999);
@@ -365,6 +370,7 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 500,
         statusText: 'Boom',
+        json: async () => null,
       } as Response);
 
       await expect(service.getVersion('custom-1', 3)).rejects.toThrow(
@@ -427,6 +433,7 @@ describe('CustomUnitApiService', () => {
         ok: false,
         status: 500,
         statusText: 'Down',
+        json: async () => null,
       } as Response);
 
       await expect(service.exportUnits(['custom-1'])).rejects.toThrow(

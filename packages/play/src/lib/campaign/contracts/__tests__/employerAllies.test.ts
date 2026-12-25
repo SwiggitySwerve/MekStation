@@ -2,6 +2,7 @@ import type { CommandRights } from '@/types/campaign/Mission';
 
 import { factionForceEntries } from '@/constants/scenario/rats/factionForces';
 import { loadStarMap } from '@/lib/starmap/starMap';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
@@ -14,6 +15,8 @@ import { battleAllies, encounterAllies } from '../contractBattles';
 import { drawEmployerAllies } from '../employerAllies';
 
 const DAY = new Date('3025-01-06T12:00:00.000Z');
+
+const mercenaries = { campaignType: CampaignType.MERCENARY };
 
 const contract = (commandRights: CommandRights, terms: object | null = {}) => ({
   ...createContract({
@@ -32,7 +35,14 @@ const draw = (
   role = CombatRole.FRONTLINE,
   conditions: IScenarioConditions = {} as IScenarioConditions,
   roll = 0.5,
-) => drawEmployerAllies(offered, { role, conditions }, DAY, () => roll);
+) =>
+  drawEmployerAllies(
+    mercenaries,
+    offered,
+    { role, conditions },
+    DAY,
+    () => roll,
+  );
 
 const tonnage = (unitRef: string) =>
   factionForceEntries('FS', 3025).find(

@@ -7,12 +7,20 @@
  */
 
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
 
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import { rememberSeats } from '@/lib/campaign/personnel/knownSeats';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
+import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
 import PostBattleReviewPage from '@/pages/gameplay/games/[id]/review';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -302,6 +310,74 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     );
   });
 
+  it('names the rest of the crew from the campaign roster', () => {
+    const store = seedUnloadedVault(200);
+    const limits = {
+      unitId: 'unit-1',
+      maxArmorPerLocation: {},
+      maxStructurePerLocation: {},
+      maxAmmoPerBin: {},
+      crewRole: CampaignPersonnelRole.PILOT,
+    };
+    void store
+      .getState()
+      .updateCampaign({ unitMaxStates: { 'unit-1': limits } });
+    const { pilots } = useCampaignRosterStore.getState();
+    useCampaignRosterStore.setState({
+      pilots: [
+        ...pilots,
+        { ...pilots[0], pilotId: 'gunner', pilotName: 'Review Gunner' },
+      ],
+      units: [
+        {
+          unitId: 'unit-1',
+          unitName: 'Vedette',
+          chassisVariant: 'Vedette',
+          readiness: 'Ready',
+          pilotId: PILOT,
+          crewIds: ['gunner'],
+        },
+      ],
+    });
+    render(<PostBattleReviewPage />);
+    const crewmate = screen.getByTestId('pilot-row-unit-1-1');
+    expect(crewmate).toHaveTextContent('Review GunnerCrew · Vedette');
+    // An older save's Tripod, whose design is read after the page is drawn.
+    act(() => rememberSeats(limits, { mechCrew: 'SUPERHEAVY_TRIPOD' }));
+    expect(crewmate).toHaveTextContent('Review GunnerGunner · Vedette');
+  });
+
+  it('lists a damaged unit under its own name, with its pilot below', () => {
+    const store = seedUnloadedVault(200);
+    useCampaignRosterStore.setState({
+      units: [
+        {
+          unitId: 'unit-1',
+          unitName: 'Vedette',
+          chassisVariant: 'Vedette',
+          readiness: 'Ready',
+          pilotId: PILOT,
+        },
+      ],
+    });
+    const outcome = makeOutcome();
+    store.setState({
+      pendingBattleOutcomes: [
+        {
+          ...outcome,
+          unitDeltas: outcome.unitDeltas.map((delta) => ({
+            ...delta,
+            finalStatus: UnitFinalStatus.Damaged,
+          })),
+        },
+      ],
+    });
+    render(<PostBattleReviewPage />);
+    expect(screen.getByTestId('casualty-row-unit-1')).toHaveTextContent(
+      /^VedetteReview Pilot/,
+    );
+  });
+
   it('previews kill XP from the kills on the campaign roster', () => {
     const store = seedUnloadedVault(200);
     const { campaign } = store.getState();
@@ -521,6 +597,20 @@ describe('PostBattleReviewPage — salvage and repairs before the day advances',
     expect(screen.getByTestId('repair-empty')).toHaveTextContent(
       'This battle opens no repair jobs.',
     );
+    expect(
+      screen.queryByTestId('settlement-preview-note'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the salvage a battle left, once the campaign has it', () => {
+    const store = seedBattle();
+    const [outcome] = store.getState().pendingBattleOutcomes;
+    const { campaign } = applySalvage(outcome, store.getState().campaign!);
+    store.getState().updateCampaign(campaign);
+
+    render(<PostBattleReviewPage />);
+
+    expect(screen.getByTestId('salvage-candidate-enemy-1')).toBeInTheDocument();
     expect(
       screen.queryByTestId('settlement-preview-note'),
     ).not.toBeInTheDocument();

@@ -15,10 +15,11 @@ import {
   type FogDetail,
   type IFogContact,
 } from '@/types/gameplay/FogView';
-import { isOffMap } from '@/utils/gameplay/aerospace/flightState';
+import { isOffMap } from '@/utils/gameplay/aerospace/flightStatus';
 import { battleSides } from '@/utils/gameplay/battleSides';
 import {
   canPlayerSeeUnit,
+  visibleUnitsForPlayer,
   type VisibilityState,
 } from '@/utils/gameplay/visibility';
 
@@ -90,13 +91,14 @@ function contactAfter(
   unitId: string,
   event: IGameEvent,
   state: VisibilityState,
+  inSight: ReadonlySet<string>,
   most: FogDetail,
   told: FogDetail | undefined,
 ): IFogContact | undefined {
   const unit = state.units[unitId];
   // A unit that left the map is not in sight, whatever hex it still names.
   const onMap = unit !== undefined && !isAway(unit);
-  const seen = onMap && canPlayerSeeUnit(side, unitId, asSeenBy(side, state));
+  const seen = onMap && inSight.has(unitId);
   if (seen || (onMap && told)) {
     const { position, facing } = unit;
     const grows =
@@ -139,8 +141,9 @@ export function knowledgeAfter(
   most: FogDetail = 'exact',
   tells = true,
 ): FogKnowledge {
-  const known = (side: GameSide): SideKnowledge =>
-    Object.fromEntries(
+  const known = (side: GameSide): SideKnowledge => {
+    const inSight = new Set(visibleUnitsForPlayer(side, asSeenBy(side, state)));
+    return Object.fromEntries(
       Object.values(state.units).flatMap((unit) => {
         if (unit.side === side) return [];
         const contact = contactAfter(
@@ -149,12 +152,14 @@ export function knowledgeAfter(
           unit.id,
           event,
           state,
+          inSight,
           most,
           tells ? toldBy(event, side, unit.id) : undefined,
         );
         return contact ? [[unit.id, contact]] : [];
       }),
     );
+  };
   return Object.fromEntries(
     battleSides(state.units).map((side) => [side, known(side)]),
   );

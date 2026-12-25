@@ -271,6 +271,7 @@ describe('PilotService', () => {
             startingXp: PILOT_TEMPLATES[PilotExperienceLevel.Green].startingXp,
             rank: 'Cadet',
           }),
+          undefined, // the repository picks the id
         );
       });
 
@@ -286,6 +287,7 @@ describe('PilotService', () => {
             skills: PILOT_TEMPLATES[PilotExperienceLevel.Regular].skills,
             rank: 'MechWarrior',
           }),
+          undefined, // the repository picks the id
         );
       });
 
@@ -303,6 +305,7 @@ describe('PilotService', () => {
               PILOT_TEMPLATES[PilotExperienceLevel.Veteran].startingXp,
             rank: 'Sergeant',
           }),
+          undefined, // the repository picks the id
         );
       });
 
@@ -319,6 +322,7 @@ describe('PilotService', () => {
             startingXp: PILOT_TEMPLATES[PilotExperienceLevel.Elite].startingXp,
             rank: 'Lieutenant',
           }),
+          undefined, // the repository picks the id
         );
       });
     });
@@ -395,6 +399,7 @@ describe('PilotService', () => {
           expect.objectContaining({
             skills: expect.objectContaining({ gunnery: 3 }), // oxlint-disable-line @typescript-eslint/no-unsafe-assignment
           }),
+          undefined, // the repository picks the id
         );
 
         // Test untrained roll (20%)
@@ -404,6 +409,7 @@ describe('PilotService', () => {
           expect.objectContaining({
             skills: expect.objectContaining({ gunnery: 6 }), // oxlint-disable-line @typescript-eslint/no-unsafe-assignment
           }),
+          undefined, // the repository picks the id
         );
 
         // Test green roll (30%)
@@ -413,6 +419,7 @@ describe('PilotService', () => {
           expect.objectContaining({
             skills: expect.objectContaining({ gunnery: 5 }), // oxlint-disable-line @typescript-eslint/no-unsafe-assignment
           }),
+          undefined, // the repository picks the id
         );
 
         // Test regular roll (40%)
@@ -422,6 +429,7 @@ describe('PilotService', () => {
           expect.objectContaining({
             skills: expect.objectContaining({ gunnery: 4 }), // oxlint-disable-line @typescript-eslint/no-unsafe-assignment
           }),
+          undefined, // the repository picks the id
         );
 
         mockRandom.mockRestore();

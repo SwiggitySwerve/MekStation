@@ -43,13 +43,12 @@ function frozenHex(
 ) {
   const tile = effectiveSessionGrid(log, grid)?.hexes.get(coordToKey(hex));
   const features = terrainFeaturesFromString(tile?.terrain ?? '');
-  return tile &&
-    firesCanStart(log.config.optionalRules) &&
-    isIgnitable(features) &&
-    features.some(isFrozen)
-    ? { tile, features }
-    : undefined;
+  return tile && features.some(isFrozen) ? { tile, features } : undefined;
 }
+
+/** Whether a shot could light the hex, the only kind of shot that melts. */
+const takesFire = (log: ICombatLog, features: readonly ITerrainFeature[]) =>
+  firesCanStart(log.config.optionalRules) && isIgnitable(features);
 
 /**
  * Whether a shot that would light the hex melts its snow or ice: infernos
@@ -64,15 +63,27 @@ export function rollMelting(
   grid: IHexGrid | undefined,
 ): boolean {
   const frozen = frozenHex(log, hex, grid);
-  if (!frozen) return false;
+  if (!frozen || !takesFire(log, frozen.features)) return false;
   const snow = frozen.features.some(({ type }) => type === TerrainType.Snow);
   return inferno || d6() + d6() >= (snow ? 8 : 10);
 }
 
+/** The melting that `rollMelting` found, unless the shot left nothing to burn. */
+export function meltByShot<Log extends ICombatLog>(
+  log: Log,
+  hex: IHexCoordinate,
+  sourceUnitId: string,
+  extras: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
+): Log {
+  const frozen = frozenHex(log, hex, extras.grid);
+  return frozen && takesFire(log, frozen.features)
+    ? meltHex(log, hex, sourceUnitId, extras)
+    : log;
+}
+
 /**
  * Take the snow and ice off a hex. What stood on the ice falls in; ground
- * without water turns to mud. Nothing happens where the shot itself left
- * nothing that burns.
+ * without water turns to mud.
  */
 export function meltHex<Log extends ICombatLog>(
   log: Log,
@@ -88,22 +99,21 @@ export function meltHex<Log extends ICombatLog>(
     ({ type }) => type === TerrainType.Water || type === TerrainType.Mud,
   );
   const { phase, turn } = log.currentState;
-  return dropThroughIce(
-    appendEvent(
-      log,
-      createTerrainChangedEvent(log.id, log.events.length, turn, phase, {
-        hex: tile.coord,
-        terrain: terrainStringFromFeatures(
-          wet ? left : [...left, { type: TerrainType.Mud, level: 1 }],
-        ),
-        elevation: tile.elevation,
-        previousTerrain: tile.terrain,
-        previousElevation: tile.elevation,
-        reason: 'melted',
-        sourceUnitId,
-      }),
-    ),
-    hex,
-    { d6Roller, grid },
+  const melted = appendEvent(
+    log,
+    createTerrainChangedEvent(log.id, log.events.length, turn, phase, {
+      hex: tile.coord,
+      terrain: terrainStringFromFeatures(
+        wet ? left : [...left, { type: TerrainType.Mud, level: 1 }],
+      ),
+      elevation: tile.elevation,
+      previousTerrain: tile.terrain,
+      previousElevation: tile.elevation,
+      reason: 'melted',
+      sourceUnitId,
+    }),
   );
+  return features.some(({ type }) => type === TerrainType.Ice)
+    ? dropThroughIce(melted, hex, { d6Roller, grid })
+    : melted;
 }
