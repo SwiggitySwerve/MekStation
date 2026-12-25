@@ -6,9 +6,11 @@
  * twice a turn (CoreRulesEquipment.getAMSMultiShot), MegaMek 48fcb2f64.
  */
 import type {
+  CombatLocation,
   IAMSInterceptionPayload,
   IAttackResolvedPayload,
   ICriticalHitResolvedPayload,
+  IDamageAppliedPayload,
   IGameEvent,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -57,6 +59,12 @@ const EXTERMINATOR = `${MEKS}/2-star-league/standard/Exterminator EXT-4C`;
 const TANK = 'vehicles/Demolisher Heavy Tank (Mk. I)';
 /** An AC/20 is the only gun in its nose. */
 const FIGHTER = 'aerospace/Transit TR-11';
+
+/** The HVAC is the lesser of two guns in its turret, the first in its nose. */
+const HV_TANK = "vehicles/Manticore Heavy Tank 'The Ballista'";
+const HV_FIGHTER = 'aerospace/Lightning LTN-G16-P (Branson)';
+/** A Hyper-Velocity AC/10 in each arm. */
+const MAULER = "battlemechs/5-civil-war/standard/Mauler MAL-4X 'Todesbote'";
 
 const payloads = <T>(events: readonly IGameEvent[], type: GameEventType): T[] =>
   events
@@ -147,6 +155,74 @@ describe('an autocannon critical', () => {
       lost.push(hit.destroyed);
     }
     expect(lost).toEqual(destroyed);
+  });
+
+  // MegaMek asks for the blast before it clears the hit on a tank or aircraft
+  // (TWGameManager.java:22634, :21788), and on a 'Mech from the state before
+  // the hit (:20889, :20951).
+  it.each([
+    ['tank', HV_TANK, 5, [6, 6, 6, 6, 5, 3, 5, 3, 1, 3]],
+    // The 10 take 1 of its structure (TWGameManager.java:24575).
+    ['fighter', HV_FIGHTER, 1, [6, 6, 6, 3, 6, 3, 6, 3, 6, 3, 1, 3]],
+  ])('on a %s that explodes does so and holds', (_, file, blast, dice) => {
+    const battle = catalogBattle(ATLAS, 1, file, [CORE_AUTOCANNON_HITS]);
+    const laser = battle.attacker.weapons.find(({ name }) =>
+      /medium laser/i.test(name),
+    )!;
+    const [hit] = criticals(battle.fire([laser.id], dice).events);
+    expect(hit).toMatchObject({
+      effect: 'weapon_damaged',
+      destroyed: false,
+      explosionDamage: blast,
+    });
+    expect(
+      unitOf(battle, 'target').componentDamage?.weaponsDestroyed,
+    ).not.toContain(hit.weaponId);
+    expectReplays(battle);
+  });
+
+  // Playtest 3 holds without a blast.
+  it.each([
+    [CORE_AUTOCANNON_HITS, [10, 10]],
+    ['PLAYTEST_3', [undefined, 10]],
+  ])("on a 'Mech that explodes, with the rule %s", (rule, blasts) => {
+    const battle = catalogBattle(MAULER, 9, ATLAS, [rule]);
+    let log = battle.session.getSession();
+    const gun = battle.attacker.weapons.find(({ name }) => /hvac/i.test(name))!;
+    const [location, { slotIndex }] = Object.entries(
+      unitOf(battle, 'attacker').criticalSlotManifest!,
+    )
+      .flatMap(([place, slots]) => slots.map((slot) => [place, slot] as const))
+      .find(([, slot]) => slot.weaponId === gun.id)!;
+    const strike = () => {
+      const before = log.events.length;
+      const dice = [4, 4, slotIndex < 6 ? 1 : 4, (slotIndex % 6) + 1];
+      log = appendPhysicalCriticalChecks(log, {
+        unitId: 'attacker',
+        sourceUnitId: 'attacker',
+        locations: [location as CombatLocation],
+        d6Roller: () => dice.shift() ?? 1,
+        phase: GamePhase.WeaponAttack,
+      });
+      const events = log.events.slice(before);
+      return {
+        hit: criticals(events)[0],
+        inside: payloads<IDamageAppliedPayload>(
+          events,
+          GameEventType.DamageApplied,
+        )[0]?.damage,
+      };
+    };
+    // CASE II sends 9 of the 10 out through the armor.
+    const [first, second] = [strike(), strike()];
+    expect(first.hit).toMatchObject({ weaponId: gun.id, destroyed: false });
+    expect(second.hit).toMatchObject({ weaponId: gun.id, destroyed: true });
+    expect([first, second].map(({ hit }) => hit.explosionDamage)).toEqual(
+      blasts,
+    );
+    expect([first, second].map(({ inside }) => inside)).toEqual(
+      blasts.map((blast) => blast && 9),
+    );
   });
 });
 

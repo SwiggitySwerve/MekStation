@@ -244,14 +244,15 @@ function resolveOneVehicleCritical(
       : critResult.applied.kind === 'weapon_jammed'
         ? jammedGun(input.d6Roller, jammable)
         : undefined;
-  // A weapon that explodes does so as it is destroyed (TWGameManager.java:
-  // 22634-22637), a charged PPC for 15 (TWRulesExplosions.java:163-173).
+  // A weapon that explodes does so before it is marked hit, so also a gun that
+  // holds (TWGameManager.java:22632-22650), a charged PPC for 15
+  // (TWRulesExplosions.java:163-173).
   const holds =
     critResult.applied.kind === 'weapon_destroyed' &&
     gun !== undefined &&
     autocannonHolds(unit, gun);
   const explosion =
-    critResult.applied.kind === 'weapon_destroyed' && gun && !holds
+    critResult.applied.kind === 'weapon_destroyed' && gun
       ? holdsCharge(unit.ppcCapacitors?.[gun.id])
         ? 15
         : explosionDamageNow(gun.id, gun.name, unit)

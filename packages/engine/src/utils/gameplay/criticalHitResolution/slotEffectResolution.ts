@@ -8,6 +8,7 @@ import type {
   ICriticalSlotEntry,
 } from './types';
 
+import { usesCoreAutocannonHits } from '../coreRules';
 import { RISC_PULSE_EXPLOSION_DAMAGE } from '../riscPulseModule';
 import { applyActuatorHit } from './actuatorEffects';
 import { applyEngineHit, applyGyroHit, applyCockpitHit } from './engineEffects';
@@ -148,7 +149,17 @@ function resolveWeaponCriticalSlot(
   );
 
   if (isFirstAutocannonCritical(slot, componentDamage, effectOptions)) {
-    return createAutocannonHeldResolution(slot, componentDamage);
+    // Under the Core rule one that explodes does so all the same: MegaMek asks
+    // for the blast after setACHit has cleared the hit (TWGameManager.java:
+    // 20889-20954, 48fcb2f64). Playtest 3 holds without a blast here.
+    return createAutocannonHeldResolution(
+      slot,
+      componentDamage,
+      usesCoreAutocannonHits(effectOptions.optionalRules) &&
+        slot.hotLoaded !== true
+        ? slot.explosionDamage
+        : undefined,
+    );
   }
 
   // A gun explodes once, whichever of its slots is hit first
@@ -265,26 +276,28 @@ function resolveEquipmentCriticalSlot(
   );
 }
 
+/**
+ * The gun takes the hit and still works. All its slots stay open to criticals;
+ * MegaMek closes the struck one of a gun with several (CoreRulesWeapons.java:
+ * 86-88), so there a later critical has one slot fewer of the gun to find.
+ */
 function createAutocannonHeldResolution(
   slot: ICriticalSlotEntry,
   componentDamage: IComponentDamageState,
+  explosionDamage?: number,
 ): CriticalSlotEffectResolution {
-  const autocannonKey = autocannonCriticalKey(slot);
+  const updatedDamage = {
+    ...componentDamage,
+    playtestAutocannonFirstCrits: addUniqueString(
+      componentDamage.playtestAutocannonFirstCrits,
+      autocannonCriticalKey(slot),
+    ),
+  };
   return {
-    effect: {
-      type: CriticalEffectType.EquipmentHit,
-      equipmentHit: slot.componentName,
-    },
-    updatedDamage: {
-      ...componentDamage,
-      playtestAutocannonFirstCrits: addUniqueString(
-        componentDamage.playtestAutocannonFirstCrits,
-        autocannonKey,
-      ),
-    },
-    destroyed: false,
-    slotDestroyed: false,
-    secondaryCriticals: 0,
+    ...createEquipmentHitResolution(slot, updatedDamage, false),
+    ...(explosionDamage !== undefined && {
+      representedExplosionDamage: explosionDamage,
+    }),
   };
 }
 

@@ -389,7 +389,9 @@ export function resolveAerospaceCriticalHit(
 
   let pilotHit = category === 'crew' ? crewHit(unit) : undefined;
   let explosion: number | undefined;
-  const damage = gun && !holds ? explosionDamageNow(gun.id, gun.name, unit) : 0;
+  // Also one that holds: it explodes before the rule clears its hit
+  // (TWGameManager.java:21787-21806).
+  const damage = gun ? explosionDamageNow(gun.id, gun.name, unit) : 0;
   if (damage > 0) {
     explosion = structureLost(damage, unit);
     // TWGameManager.java:24640-24662: the pilot is hit whatever CASE saves.
