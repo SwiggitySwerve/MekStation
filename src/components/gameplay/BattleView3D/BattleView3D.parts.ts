@@ -6,7 +6,7 @@
 
 import type { TokenShape3D } from './battleView3d.model';
 
-export type PartTone = 'body' | 'dark';
+export type PartTone = 'body' | 'dark' | 'glass';
 
 export interface IPartSpec {
   readonly position: readonly [number, number, number];
