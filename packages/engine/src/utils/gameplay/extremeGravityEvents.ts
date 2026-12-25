@@ -149,6 +149,21 @@ export function extremeGravityEvents(
   return current.events.slice(log.events.length);
 }
 
+/** Rolls `check` against a battle when called; nothing without one. */
+export function gravityRoll<Log extends ICombatLog>(
+  unitId: string,
+  check: IExtremeGravityCheck | null,
+  d6Roller: D6Roller,
+): ((log: Log) => Log) | undefined {
+  return check
+    ? (log) =>
+        extremeGravityEvents(log, { unitId, check, d6Roller }).reduce(
+          (next, event) => appendEvent(next, event),
+          log,
+        )
+    : undefined;
+}
+
 /** The roll: driving skill and the ground for a vehicle, a piloting roll for a
  * 'Mech. */
 function rollCheck(

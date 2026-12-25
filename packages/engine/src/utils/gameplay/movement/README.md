@@ -87,6 +87,11 @@ after them.
   walks on and acts again (`:4042`, `:1888`), with the cause `probe`. MegaMek
   also gives that turn after a jump; here a jump ends the unit's movement.
 - A jump meets only the mine it lands on, and its rolls wait.
+- The extreme gravity roll is owed once the unit is in its last hex, even if it
+  falls there (`:4022`). A blast in that hex rolls it at once, before the rolls
+  for the blast (`TWGameManager.java:18246-18258`); otherwise it is rolled when
+  the move is over. MegaMek rolls it once for a unit that acts again; here each
+  of its moves that spends too much rolls.
 
 Every battle says `minesMetOnTheWay` in its opening. One recorded before that
 keeps the old order, all mines after the move. The field is on battles without

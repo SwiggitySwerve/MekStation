@@ -92,13 +92,15 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
       height: 0,
     });
     let wentOff = false;
+    const gravity = (log: IGameSession): IGameSession =>
+      (step === last && move.gravity?.(log)) || log;
     const after = appendMineEffects(
       session,
       {
         grid,
         d6Roller,
         rollNow: (log, struck) =>
-          resolvePSRNow(log, {
+          resolvePSRNow(struck === unitId ? gravity(log) : log, {
             unitId: struck,
             d6Roller: move.checkRoller ?? d6Roller,
             grid,
@@ -111,7 +113,11 @@ export function minesOnTheWay(move: IMidMove): IMovesMines {
         wentOff = enterMinedSteps(host, unitId, [step], met);
       },
     );
-    return { session: stop.settled(after), ended: stop.ended(), wentOff };
+    return {
+      session: stop.settled(wentOff ? gravity(after) : after),
+      ended: stop.ended(),
+      wentOff,
+    };
   };
 
   const enterUpTo: IMovesMines['enterUpTo'] = (session, index) => {

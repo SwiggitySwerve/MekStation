@@ -29,6 +29,7 @@ import {
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
+import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
@@ -52,12 +53,15 @@ type Event = GameEventType;
 /** A Locust stopped before it moves, with `field` that many hexes ahead. */
 function scene({
   unit = LOCUST,
+  apart = 6,
   at = 1,
   field = FIELD,
   recordedBefore = false,
   setting = () => ({}),
 }: {
   readonly unit?: string;
+  /** Hexes to the target; at 10, as deployed, nobody walks first. */
+  readonly apart?: number;
   readonly at?: number;
   readonly field?: IRepresentedMinefieldState;
   /** Without what the opening says today. */
@@ -66,10 +70,10 @@ function scene({
     ahead: (hexes: number) => { q: number; r: number },
   ) => ICatalogBattleSetting;
 } = {}) {
-  const scout = catalogBattle(unit, 6);
+  const scout = catalogBattle(unit, apart);
   const start = scout.session.getSession().currentState.units.attacker.position;
   const ahead = (hexes: number) => ({ q: start.q, r: start.r - hexes });
-  const battle = catalogBattle(unit, 6, undefined, [], {
+  const battle = catalogBattle(unit, apart, undefined, [], {
     minefields: { [`${ahead(at).q},${ahead(at).r}`]: field },
     ...setting(ahead),
   });
@@ -273,6 +277,60 @@ it('makes another unit a vibrabomb catches roll at once too', () => {
   ).toEqual([]);
   // It went off on the last step, so the Locust is done.
   expect(mover().lockState).toBe(LockState.Locked);
+});
+
+// At half gravity an UrbanMech walks 4 MP; at 1 G it could run only 3.
+describe('the roll for extreme gravity', () => {
+  const light = {
+    unit: 'battlemechs/2-star-league/standard/UrbanMech UM-R60',
+    apart: 10,
+    field: { ...FIELD, damagePerLeg: 15 },
+  };
+  const half = {
+    conditions: { ...DEFAULT_ENVIRONMENTAL_CONDITIONS, gravity: 0.5 },
+  };
+  const ones = Array.from({ length: 60 }, () => 1);
+  const codes = (events: readonly IGameEvent[]) =>
+    of(events, GameEventType.PSRResolved).map(
+      ({ payload }) => (payload as { reasonCode?: string }).reasonCode,
+    );
+
+  it('comes after the blast in the last hex, before what the blast owes', () => {
+    const { go, mover, ahead } = scene({
+      ...light,
+      at: 4,
+      setting: () => half,
+    });
+    const events = go(4, [6, 6, ...ones]);
+
+    expect(codes(events).slice(0, 2)).toEqual([
+      PSRTrigger.ExtremeGravity,
+      PSRTrigger.LegDamage,
+    ]);
+    expect(at(events, GameEventType.MinefieldChanged)).toBeGreaterThan(-1);
+    expect(
+      codes(events).filter((code) => code === PSRTrigger.ExtremeGravity),
+    ).toHaveLength(1);
+    expect(mover()).toMatchObject({ prone: true, position: ahead(4) });
+  });
+
+  const wet = (hexes: number) =>
+    scene({
+      ...light,
+      at: 5,
+      setting: (ahead) => ({ ...half, water: [ahead(hexes)] }),
+    });
+
+  it('is still owed when the unit falls in its last hex', () => {
+    expect(codes(wet(3).go(3, ones))).toEqual([
+      PSRTrigger.EnteringWater,
+      PSRTrigger.ExtremeGravity,
+    ]);
+  });
+
+  it('is not owed when the unit falls before that', () => {
+    expect(codes(wet(2).go(3, ones))).toEqual([PSRTrigger.EnteringWater]);
+  });
 });
 
 it('keeps the order of a battle recorded before', () => {

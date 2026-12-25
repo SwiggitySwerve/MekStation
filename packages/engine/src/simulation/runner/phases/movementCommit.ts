@@ -66,7 +66,6 @@ import type { IMovementEvent } from '../../ai/AIPlayerEvents';
 
 import { applyMovementEvent } from '../SimulationRunnerState';
 import { queueMovementDamagePSRs } from './movementDamagePsr';
-import { applyRunnerExtremeGravity } from './movementExtremeGravity';
 import { walkRunnerMovementChecks } from './movementMidMove';
 import { applyMovementMinefieldEffects } from './movementMines';
 import { endRunnerMovingOn } from './movementStandUp';
@@ -467,14 +466,6 @@ export function commitValidatedMovement(
         legContext.capability.standUpCapability?.standUpLegProfile,
       ...(convertingNow ? { convertingNow: true } : {}),
       steps: decomposition.steps,
-    });
-  }
-  if (!walked.ended && !moved.destroyed) {
-    nextState = applyRunnerExtremeGravity(nextState, options, {
-      movementType: committedPayload.movementType,
-      mpUsed: committedPayload.mpUsed,
-      path,
-      capability: legContext.capability,
     });
   }
   if (!minesMetOnTheWay(currentState, committedPayload)) {
