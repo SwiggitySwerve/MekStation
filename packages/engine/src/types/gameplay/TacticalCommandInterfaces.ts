@@ -1,8 +1,7 @@
 /**
  * Tactical Command type contract — UI adapter layer over engine actions.
  *
- * Wave 7.2 PR-D introduces the action menu system. A `ITacticalCommand`
- * is a single, dispatchable unit of UI intent that:
+ * An `ITacticalCommand` is a single, dispatchable unit of UI intent that:
  *
  *   1. Names a category (movement, facing, weapon attack, physical
  *      attack, heat/end, utility, GM/referee). The action dock groups
@@ -27,7 +26,7 @@
  * Menus Mirror Command Registry" requirement, no parallel dispatch
  * paths exist.
  *
- * Three-unit-reference decoupling rule (Wave 7.0 gate 4):
+ * Three-unit-reference decoupling rule:
  *   - `activeUnit`     — whose turn it is → drives command availability
  *   - `selectedUnit`   — map highlight cursor (NOT a command driver)
  *   - `inspectedUnit`  — right-tray record sheet (NOT a command driver)
@@ -140,8 +139,7 @@ export interface ITacticalCommandContext {
   readonly movementComposerActive?: boolean;
   /**
    * True while the Attack Intent Composer is the active weapon-attack
-   * surface (tactical-attack-intent 'Single Attack Authority',
-   * `attack-phase-intent-composer` design D9). Weapon builders drop the fire/clear verbs from the dock (the
+   * surface. Weapon builders drop the fire/clear verbs from the dock (the
    * composer's Volley Resolver is their only home) and the declare
    * command routes into composer state (target focus) instead of the
    * legacy attack plan.
@@ -249,9 +247,8 @@ export interface ITacticalCommandContext {
   /**
    * Vibro-claw count on the active BA squad (0 when the squad mounts none
    * or the active unit is not a BA squad). Equipment-reality gate for the
-   * vibro-claw physical command — the spec's "UI MUST hide the vibroclaw
-   * action button when the squad's vibroClaws === 0" clause
-   * (battle-armor-combat, per `wire-vibroclaw-attack-dispatch`).
+   * vibro-claw physical command: the UI MUST hide the vibroclaw action
+   * button when the squad's vibroClaws === 0.
    */
   readonly activeUnitVibroClawCount?: number;
   /** Runtime conversion mode for LAM / QuadVee style movement controls. */

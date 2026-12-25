@@ -74,7 +74,7 @@ export interface IRangeBracketDesignation {
 /**
  * Target designation — Blood Stalker.
  *
- * Phase 5 MVP note: at SPA purchase time the player rarely has a unit id
+ * At SPA purchase time the player rarely has a unit id
  * to bind to. We allow the picker to record an empty unit id with a
  * "to be assigned later" placeholder; the unit-card UI assigns the real
  * `targetUnitId` post-purchase. Combat code treats an empty `targetUnitId`
@@ -297,7 +297,7 @@ const LEGACY_DESIGNATION_MIGRATORS: Readonly<
 };
 
 /**
- * Convert the Wave 1/2a stub `{ kind: string; value: string }` shape into
+ * Convert the old `{ kind: string; value: string }` shape into
  * a typed `ISPADesignation`. Returns `null` when the shape is unknown so
  * the repository can drop unrecognized rows rather than crash.
  *
@@ -312,7 +312,7 @@ const LEGACY_DESIGNATION_MIGRATORS: Readonly<
  *   - kind === 'skill'            → wraps `value` as `skillId`
  *   - kind === 'unknown'          → returns null (stub default)
  *
- * Used at the repository read boundary so rows persisted with the stub
+ * Used at the repository read boundary so rows persisted with the old
  * shape come back to callers as the typed union.
  */
 export function legacyDesignationToTyped(

@@ -79,9 +79,8 @@ export interface IWeapon {
   readonly destroyed: boolean;
 
   /**
-   * Per `improve-bot-basic-combat-competence` task 3.1: the arc the
-   * weapon is mounted in. Front is the default (and matches the
-   * pre-change behavior — most 'Mech weapons are front-mounted).
+   * The arc the weapon is mounted in. Front is the default (most 'Mech
+   * weapons are front-mounted).
    * When present, `AttackAI.selectWeapons` filters weapons by whether
    * the target hex lies in the weapon's mounted arc given the
    * attacker's facing (and optional torso twist).
@@ -111,8 +110,8 @@ export interface IWeapon {
   readonly vehicleIsTurretMounted?: boolean;
 
   /**
-   * Per `add-ai-resource-planning` (A2) design D4: optional firing-mode
-   * metadata for multi-mode weapons — LB-X autocannons (cluster vs. slug),
+   * Optional firing-mode metadata for multi-mode weapons — LB-X
+   * autocannons (cluster vs. slug),
    * Ultra / Rotary autocannons (rate of fire). When present,
    * `AIWeaponModeSelector` picks the expected-damage-maximizing mode given
    * range, the target's armor state, and the remaining heat budget.
