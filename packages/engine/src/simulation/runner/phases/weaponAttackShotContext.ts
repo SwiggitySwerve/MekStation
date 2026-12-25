@@ -250,6 +250,7 @@ export function buildWeaponAttackShotContext(options: {
     targetTagDesignated: options.targetNow.tagDesignated,
     isIndirectFire,
     indirectFirePenalty,
+    isBlindLob: isIndirectFire && indirectFireResolution?.basis === 'blind',
   };
   const toHitCalc = calculateWeaponAttackToHit({
     attackerState,

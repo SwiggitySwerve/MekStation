@@ -66,6 +66,7 @@ export const JUMP_JET_EQUIPMENT_IDS = [
   'improved-jump-jet-light',
   'improved-jump-jet-medium',
   'improved-jump-jet-heavy',
+  'prototype-improved-jump-jet',
 ];
 
 /** Targeting computer equipment IDs - hardcoded since these are essential for construction */

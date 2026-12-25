@@ -43,6 +43,7 @@ function movementSystems(slots: readonly ISourceOnlyCriticalSlot[]) {
   const names = new Set<string>();
   const umu: MechLocation[] = [];
   let improved = 0,
+    prototype = 0,
     standard = 0,
     booster = 0;
   for (const cell of slots) {
@@ -52,6 +53,7 @@ function movementSystems(slots: readonly ISourceOnlyCriticalSlot[]) {
     names.add(name);
     if (name === 'umu') umu.push(cell.location);
     if (name === 'improved jump jet') improved++;
+    if (name === 'isprototypeimprovedjumpjet') prototype++;
     if (name === 'jump jet') standard++;
     if (
       name.startsWith('mechanicaljumpbooster:size:') &&
@@ -60,7 +62,7 @@ function movementSystems(slots: readonly ISourceOnlyCriticalSlot[]) {
     )
       booster = parameters.size.value;
   }
-  return { names, umu, improved, standard, booster };
+  return { names, umu, improved, prototype, standard, booster };
 }
 
 type MovementSystems = ReturnType<typeof movementSystems>;
@@ -175,7 +177,8 @@ export function installedJumpJetLocations(
   const source = sourceOnlySlots.flatMap((cell) => {
     if (occupied.get(cell.location)?.has(cell.slot)) return [];
     const name = parseCriticalSlotToken(cell.text).lookupToken.toLowerCase();
-    if (name === 'jump jet') return [cell.location];
+    if (name === 'jump jet' || name === 'isprototypeimprovedjumpjet')
+      return [cell.location];
     if (name !== 'improved jump jet') return [];
     const cells = (improvedCells.get(cell.location) ?? 0) + 1;
     improvedCells.set(cell.location, cells);
@@ -203,11 +206,12 @@ function installedJumpJets(
     )
   )
     return selected;
-  const { names, standard, improved, umu } = systems;
-  if (!standard && !improved && umu.length === jumpMP)
+  const { names, standard, improved, prototype, umu } = systems;
+  const kinds = [standard, improved, prototype].filter(Boolean).length;
+  if (kinds === 0 && umu.length === jumpMP)
     return { count: 0, type: jumpJetType };
-  if (improved % 2 !== 0 || (improved && standard)) return selected;
-  const count = improved / 2 + standard;
+  if (improved % 2 !== 0 || kinds > 1) return selected;
+  const count = improved / 2 + prototype + standard;
   const wing = names.has('clpartialwing') || names.has('ispartialwing');
   if (
     count > 0 &&
@@ -217,7 +221,11 @@ function installedJumpJets(
   ) {
     return {
       count,
-      type: improved ? JumpJetType.IMPROVED : JumpJetType.STANDARD,
+      type: improved
+        ? JumpJetType.IMPROVED
+        : prototype
+          ? JumpJetType.PROTOTYPE_IMPROVED
+          : JumpJetType.STANDARD,
     };
   }
   return selected;

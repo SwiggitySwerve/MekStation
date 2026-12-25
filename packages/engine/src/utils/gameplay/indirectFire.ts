@@ -17,6 +17,7 @@ import type {
 import {
   MovementType,
   type IndirectFireBasis,
+  type IToHitModifierDetail,
   type IUnitGameState,
   type WeaponFireMode,
 } from '@/types/gameplay';
@@ -196,6 +197,7 @@ export interface IIndirectFireResult {
    * - `'narc'`            — NARC beacon on target by attacker's team
    * - `'inarc'`           — iNarc beacon on target by attacker's team
    * - `'semi-guided-tag'` — semi-guided LRM with active TAG on target
+   * - `'blind'`           — a mortar that nobody spots for
    * Absent when isIndirect=false or permitted=false.
    */
   readonly basis?: IndirectFireBasis;
@@ -455,6 +457,26 @@ function indirectWeaponKind(
   return undefined;
 }
 
+export function isMortar(weaponId: string, weaponName?: string): boolean {
+  return indirectWeaponKind(weaponId, weaponName) === 'mortar';
+}
+
+/** What a mortar pays that nobody spots for (ComputeToHit.java:1713-1717). */
+const UNSPOTTED_PENALTY = 2;
+
+/**
+ * The +3 of a mortar, of any size, that fires straight at its target
+ * (ComputeToHit.java:1711-1722).
+ */
+export function directMortarModifiers(
+  weapon: { readonly id: string; readonly name?: string } | undefined,
+  isIndirect: boolean,
+): readonly IToHitModifierDetail[] {
+  return weapon && !isIndirect && isMortar(weapon.id, weapon.name)
+    ? [{ name: 'Direct Mortar Shot', value: 3, source: 'other' }]
+    : [];
+}
+
 export function isIndirectFireCapable(
   weaponId: string,
   weaponName?: string,
@@ -506,7 +528,8 @@ export function indirectWithDirectLosBlockedReason(
  *   a. LOS spotter elected → basis='los', unless b or c costs less
  *   b. NARC mark by attacker's team → basis='narc', spotterId=null
  *   c. iNarc mark by attacker's team → basis='inarc', spotterId=null
- *   d. None of the above → rejected
+ *   d. A mortar → basis='blind', spotterId=null
+ *   e. None of the above → rejected
  *
  * When both NARC and iNarc are true, NARC takes precedence (basis='narc').
  */
@@ -566,10 +589,12 @@ export function resolveIndirectFire(
     );
   }
 
-  // Thunderbolt and improved ATM ammunition is never Narc-capable, so a pod
+  const mortar = isMortar(request.weaponId, request.weaponName);
+  // Mortar, Thunderbolt and improved ATM ammunition is never Narc-capable, so a pod
   // does not spot for it (ComputeToHit.java:363-372, AmmoType.java
   // createCLIATM3Ammo).
   const homes =
+    !mortar &&
     !isImprovedATM(request.weaponId, request.weaponName) &&
     !weaponTypeText(request.weaponId, request.weaponName)
       .toLowerCase()
@@ -582,6 +607,11 @@ export function resolveIndirectFire(
         ? 'inarc'
         : undefined;
   const beaconPenalty = Math.max(0, 1 + obliqueAttackerModifier);
+
+  const blindPenalty = Math.max(
+    0,
+    1 + UNSPOTTED_PENALTY + obliqueAttackerModifier,
+  );
 
   const spotterResult = findBestSpotter(
     request.spotterCandidates,
@@ -638,7 +668,11 @@ export function resolveIndirectFire(
     // A beacon shot never pays for a spotter's movement or attacks, so a marked
     // target uses the beacon when that is cheaper
     // (MegaMek 48fcb2f64 ComputeToHit.java:366-372,1690).
-    if (!beaconBasis || toHitPenalty <= beaconPenalty) {
+    // Nor does a mortar need the spotter that costs more than none.
+    if (
+      (!beaconBasis || toHitPenalty <= beaconPenalty) &&
+      (!mortar || toHitPenalty <= blindPenalty)
+    ) {
       return {
         permitted: true,
         isIndirect: true,
@@ -652,7 +686,10 @@ export function resolveIndirectFire(
         commImplantApplied,
         spotterMovementPenaltyCancelled: forwardObserverApplied ? 1 : 0,
         commImplantPenaltyRelief,
-        spotterLOS: losResult,
+        // What lies between does not hinder a mortar (ComputeToHit.java:472).
+        spotterLOS: mortar
+          ? { ...losResult, interveningTerrainEffects: [] }
+          : losResult,
       };
     }
   }
@@ -664,6 +701,17 @@ export function resolveIndirectFire(
       basis: beaconBasis,
       spotterWalked: false,
       toHitPenalty: beaconPenalty,
+      obliqueAttackerApplied,
+    };
+  }
+
+  if (mortar) {
+    return {
+      permitted: true,
+      isIndirect: true,
+      basis: 'blind',
+      spotterWalked: false,
+      toHitPenalty: blindPenalty,
       obliqueAttackerApplied,
     };
   }

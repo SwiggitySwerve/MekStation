@@ -76,16 +76,30 @@ const INTRO_YEARS = [
     3064,
     'weapons/lasers/innerSphere/ISBombastLaser.java:102 setISAdvancement(3064, 3085)',
   ],
+  [
+    'weapons/missile-other.json',
+    'rl3',
+    3045,
+    'weapons/battleArmor/innerSphere/barl/ISBARL3.java:81 setISAdvancement(3050, 3050, 3052) approximate',
+  ],
 ] as const;
 
-const record = (file: string, id: string) => {
-  const catalog = JSON.parse(
+/** Every round of the Semi-Guided munition has the munition's date. */
+const SEMI_GUIDED = {
+  'ammunition/lrm.json': 16,
+  'ammunition/other.json': 4,
+};
+
+const catalogOf = (file: string) =>
+  JSON.parse(
     readFileSync(
       join(process.cwd(), 'public/data/equipment/official', file),
       'utf8',
     ),
   ) as { items: Array<Record<string, unknown>> };
-  const found = catalog.items.filter((item) => item.id === id);
+
+const record = (file: string, id: string) => {
+  const found = catalogOf(file).items.filter((item) => item.id === id);
   expect(found).toHaveLength(1);
   return found[0];
 };
@@ -93,5 +107,23 @@ const record = (file: string, id: string) => {
 describe('equipment introduction years match pinned Java (standing approval 2026-11-03)', () => {
   it.each(INTRO_YEARS)('%s %s introduces in %i (%s)', (file, id, year) => {
     expect(record(file, id).introductionYear).toBe(year);
+  });
+
+  it.each(Object.entries(SEMI_GUIDED))(
+    '%s: %i semi-guided rounds introduce in 3048 (AmmoType.java:741 setISAdvancement(3053, ...) approximate)',
+    (file, count) => {
+      const years = (catalogOf(file).items as Record<string, unknown>[])
+        .filter(({ id }) => String(id).endsWith('-semi-guided'))
+        .map(({ introductionYear }) => introductionYear);
+      expect(years).toEqual(Array.from({ length: count }, () => 3048));
+    },
+  );
+
+  it('Rocket Launcher 3 has the level of its sizes 1, 2 and 4', () => {
+    const level = (id: string) =>
+      record('weapons/missile-other.json', id).rulesLevel;
+    expect(['rl1', 'rl2', 'rl3', 'rl4'].map(level)).toEqual(
+      Array.from({ length: 4 }, () => 'STANDARD'),
+    );
   });
 });

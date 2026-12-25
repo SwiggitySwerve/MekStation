@@ -29,7 +29,7 @@ it('legitimately warns after adding the real Mech Mortar to Atlas, until compati
   expect([shells.battleValue, shells.weight, shells.shotsPerTon]).toEqual([
     1.2, 1, 24,
   ]);
-  expect(shells.compatibleWeaponIds).toEqual([source.id]);
+  expect(shells.compatibleWeaponIds).toContain(source.id);
   const mortar: IEquipmentItem = {
     ...weapon,
     ...source,

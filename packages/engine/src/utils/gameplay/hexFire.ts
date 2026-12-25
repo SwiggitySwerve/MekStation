@@ -1,14 +1,16 @@
 /**
- * Fire and smoke on the board, with the optional rule Starting Fires: what
- * burns, what lights it, and what the end of a turn does with fires and smoke.
- * The one owner for a player's battle and the simulator. Nothing here rolls a
- * die without the rule. Rules and limits: hexFire.RULES.md. MegaMek
+ * Fire and smoke on the board, what burns and what lights it, with the
+ * optional rule Starting Fires, the smoke of a shell, and what the end of a
+ * turn does with fires and smoke.
+ * The one owner for a player's battle and the simulator. Without the rule only
+ * the smoke of shells rolls dice. Rules and limits: hexFire.RULES.md. MegaMek
  * 48fcb2f64a1b.
  */
 import type {
   IAttackDeclaredPayload,
   IAttackResolvedPayload,
   IEnvironmentalConditions,
+  IGameEvent,
   IHex,
   IHexCoordinate,
   IHexGrid,
@@ -28,7 +30,7 @@ import {
 import type { D6Roller } from './diceTypes';
 
 import { isInfernoBin } from './ammoTracking/state';
-import { buildingClass } from './buildingShelter';
+import { builtClass } from './buildingShelter';
 import { missSpendsAmmoAndHeat } from './clusterWeapons';
 import { isPlasmaCannon, isPlasmaRifle } from './damage/plasmaCannon';
 import { isFlamer } from './damage/targetHeat';
@@ -37,7 +39,7 @@ import { isFoliage } from './foliage';
 import { createTerrainChangedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { START_FIRES } from './hexFireId';
-import { coordToKey, hexNeighbor } from './hexMath';
+import { coordToKey, hexNeighbor, hexNeighbors } from './hexMath';
 import { smallArmIgnition } from './infantry/ignition';
 import { getTerrainHeight, isFuelTankFeature } from './lineOfSight.terrain';
 import { effectiveSessionGrid } from './sessionTerrain';
@@ -89,10 +91,15 @@ export function isIgnitable(features: Features): boolean {
 }
 
 /** Terrain, building and weather on the ignition roll, or undefined when no
- * fire can burn there (TWGameManager.java:11980-11998, PlanetaryConditions.java:457-490, :540). */
+ * fire can burn there. A building counts as the class it was built as, which
+ * `place` tells of a damaged one (TWGameManager.java:11980-11998, PlanetaryConditions.java:457-490, :540). */
 export function ignitionModifier(
   features: Features,
   weather: IEnvironmentalConditions | undefined,
+  place?: {
+    readonly events: readonly IGameEvent[];
+    readonly hex: IHexCoordinate;
+  },
 ): number | undefined {
   if (!isIgnitable(features)) return undefined;
   if (weather?.atmosphere === 'vacuum' || weather?.atmosphere === 'trace')
@@ -101,7 +108,13 @@ export function ignitionModifier(
   const has = (type: TerrainType, level = 1) =>
     features.some((each) => each.type === type && each.level >= level);
   return (
-    (building ? buildingClass(building.constructionFactor ?? 0) - 3 : 0) +
+    (building
+      ? builtClass(
+          place?.events ?? [],
+          place?.hex ?? { q: 0, r: 0 },
+          building.constructionFactor ?? 0,
+        ) - 3
+      : 0) +
     (has(TerrainType.Jungle) ? 1 : 0) +
     (has(TerrainType.PlantedField) ? -1 : 0) +
     (has(TerrainType.Snow, 2) ? 2 : 0) +
@@ -213,7 +226,10 @@ export function rollIgnition(
   const { optionalRules, environmentalConditions } = log.config;
   if (!tile || !firesCanStart(optionalRules)) return undefined;
   const features = terrainFeaturesFromString(tile.terrain);
-  const modifier = ignitionModifier(features, environmentalConditions);
+  const modifier = ignitionModifier(features, environmentalConditions, {
+    events: log.events,
+    hex,
+  });
   if (modifier === undefined || isBurning(features)) return undefined;
   if (number === ALWAYS_LIGHTS) return { lit: true, needed: ALWAYS_LIGHTS };
   const needed = number + modifier;
@@ -369,10 +385,47 @@ export function lightStrayFires<Log extends ICombatLog>(
   return next;
 }
 
-interface ISmokeCloud {
-  readonly id: string;
-  readonly level: number;
+type HexCloud = NonNullable<ITerrainFeature['smokeClouds']>[number];
+interface ISmokeCloud extends HexCloud {
   readonly hexes: readonly IHexCoordinate[];
+}
+
+const HEAVY_SMOKE = 2;
+/** Smoke of a shell is gone at the end of the third turn after it landed. */
+const SHELL_SMOKE_TURNS = 3;
+
+/**
+ * Heavy smoke of a shell over the hex it hits and the six around it, a cloud
+ * for each (TWGameManager.java:7164-7195). It needs no Starting Fires.
+ */
+export function laySmoke<Log extends ICombatLog>(
+  log: Log,
+  center: IHexCoordinate,
+  attackerId: string,
+  grid: IHexGrid | undefined,
+): Log {
+  const { turn } = log.currentState;
+  const board = effectiveSessionGrid(log, grid);
+  return [center, ...hexNeighbors(center)].reduce((next, hex) => {
+    const key = coordToKey(hex);
+    const tile = board?.hexes.get(key);
+    if (!tile) return next;
+    const features = terrainFeaturesFromString(tile.terrain);
+    const smoke: ITerrainFeature = {
+      type: TerrainType.Smoke,
+      level: HEAVY_SMOKE,
+      smokeClouds: [
+        ...features.flatMap(({ smokeClouds }) => smokeClouds ?? []),
+        {
+          id: `${turn}:${next.events.length}:${key}`,
+          level: HEAVY_SMOKE,
+          untilTurn: turn + SHELL_SMOKE_TURNS,
+        },
+      ],
+    };
+    const others = features.filter(({ smokeClouds }) => !smokeClouds);
+    return record(next, change(tile, [...others, smoke], 'smoke', attackerId));
+  }, log);
 }
 
 const turned = (direction: Facing, by: number): Facing =>
@@ -440,11 +493,10 @@ class BurningBoard {
       const features = this.tiles.get(key) ?? [];
       const smoke = features.filter((feature) => feature.smokeClouds);
       if (!smoke.length) continue;
-      for (const { id, level } of smoke.flatMap((s) => s.smokeClouds ?? []))
-        clouds.set(id, {
-          id,
-          level,
-          hexes: [...(clouds.get(id)?.hexes ?? []), coord],
+      for (const cloud of smoke.flatMap((s) => s.smokeClouds ?? []))
+        clouds.set(cloud.id, {
+          ...cloud,
+          hexes: [...(clouds.get(cloud.id)?.hexes ?? []), coord],
         });
       this.set(
         coord,
@@ -456,12 +508,12 @@ class BurningBoard {
 
   /** Two clouds over one hex are heavy smoke (FireProcessor.java:398-416). */
   layClouds(clouds: readonly ISmokeCloud[]): void {
-    const over = new Map<string, { id: string; level: number }[]>();
-    for (const { id, level, hexes } of clouds)
+    const over = new Map<string, HexCloud[]>();
+    for (const { hexes, ...cloud } of clouds)
       for (const hex of hexes) {
         const key = coordToKey(hex);
         const here = over.get(key) ?? [];
-        if (!here.some((cloud) => cloud.id === id)) here.push({ id, level });
+        if (!here.some(({ id }) => id === cloud.id)) here.push(cloud);
         over.set(key, here);
       }
     for (const [key, { coord }] of Array.from(this.grid.hexes)) {
@@ -505,12 +557,16 @@ function driftedTo(
   return at;
 }
 
-/** Drift, then one 2d6 for each cloud to thin out (FireProcessor.java:315-385, :540-565). */
+/**
+ * Drift, then one 2d6 for each cloud to thin out; a shell's cloud ends with its
+ * last turn (FireProcessor.java:315-385, :540-565).
+ */
 function driftSmoke(
   board: BurningBoard,
   clouds: readonly ISmokeCloud[],
   direction: Facing,
   wind: IEnvironmentalConditions['wind'],
+  turn: number,
   d6: D6Roller,
 ): readonly ISmokeCloud[] {
   const steps = { none: 0, moderate: 1, strong: 2 }[wind];
@@ -520,7 +576,7 @@ function driftSmoke(
       const to = driftedTo(board, hex, direction, steps);
       return to && board.has(to) ? [to] : [];
     });
-    if (!hexes.length) return [];
+    if (!hexes.length || turn >= (cloud.untilTurn ?? Infinity)) return [];
     const level = d6() + d6() > thinsAbove ? cloud.level - 1 : cloud.level;
     return level > 0 ? [{ ...cloud, hexes, level }] : [];
   });
@@ -574,6 +630,7 @@ function smokeOf(
   fire: IHexCoordinate,
   direction: Facing,
   id: string,
+  events: readonly IGameEvent[],
 ): ISmokeCloud {
   const hexes = [0, 1, -1]
     .map((turn) => hexNeighbor(fire, turned(direction, turn)))
@@ -582,7 +639,7 @@ function smokeOf(
     const building = standingBuilding(board.at(hex));
     return (
       building !== undefined &&
-      buildingClass(building.constructionFactor ?? 0) > 2
+      builtClass(events, hex, building.constructionFactor ?? 0) > 2
     );
   });
   return { id, hexes, level: heavy ? 2 : 1 };
@@ -609,28 +666,38 @@ const fireOf = (features: Features) =>
  * The end of a turn (FireProcessor.java:103-262): smoke drifts and thins out,
  * buildings burn down, fires with nothing left to burn go out, those lit on an
  * earlier turn spread, and every fire makes smoke. The wind's direction is one
- * die, rolled for the battle's first fire.
+ * die, rolled for the battle's first fire or the first smoke that may drift.
+ * Without Starting Fires only the smoke of shells changes, and in the turn it
+ * was laid not even that.
  */
 export function endTurnFires<Log extends ICombatLog>(
   log: Log,
   d6: D6Roller,
   grid: IHexGrid | undefined,
 ): Log {
-  if (!firesCanStart(log.config.optionalRules)) return log;
+  const { turn } = log.currentState;
+  const fires = firesCanStart(log.config.optionalRules);
   const current = effectiveSessionGrid(log, grid);
   if (!current) return log;
   const board = new BurningBoard(current);
   const hexes = Array.from(current.hexes.values());
   const lifted = board.liftClouds();
+  const isNew = ({ id }: ISmokeCloud) => id.startsWith(`${turn}:`);
+  const older = lifted.filter((cloud) => !isNew(cloud));
   const burning = () =>
-    hexes.map((hex) => hex.coord).filter((hex) => isBurning(board.at(hex)));
-  if (!lifted.length && !burning().length) return log;
+    fires
+      ? hexes.map((hex) => hex.coord).filter((hex) => isBurning(board.at(hex)))
+      : [];
+  if (!older.length && !burning().length) return log;
 
   const weather = log.config.environmentalConditions;
   const wind = weather?.wind ?? 'none';
   const direction =
     log.currentState.windDirection ?? turned(Facing.North, d6() - 1);
-  const clouds = driftSmoke(board, lifted, direction, wind, d6);
+  const clouds = [
+    ...lifted.filter(isNew),
+    ...driftSmoke(board, older, direction, wind, turn, d6),
+  ];
 
   for (const hex of burning()) {
     const features = board.at(hex);
@@ -648,9 +715,8 @@ export function endTurnFires<Log extends ICombatLog>(
     if (burnsSinceEarlier(board.at(hex)))
       spreadFire(board, hex, direction, wind, burns, d6);
 
-  const { turn } = log.currentState;
   const smoke = burning().map((hex) =>
-    smokeOf(board, hex, direction, `${turn}:${coordToKey(hex)}`),
+    smokeOf(board, hex, direction, `${turn}:${coordToKey(hex)}`, log.events),
   );
   for (const hex of burning())
     board.set(
