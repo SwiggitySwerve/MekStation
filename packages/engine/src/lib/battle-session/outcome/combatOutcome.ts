@@ -46,6 +46,7 @@ import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
 import { bombCount, carriedBombs } from '@/utils/gameplay/aerospace/bombs';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
+import { pilotHits } from '@/utils/gameplay/crewSeats';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
@@ -171,7 +172,7 @@ function isPilotKilled(state: IUnitGameState): boolean {
 function computePilotFinalStatus(state: IUnitGameState): PilotFinalStatus {
   if (isPilotKilled(state)) return PilotFinalStatus.KIA;
   if (!state.pilotConscious) return PilotFinalStatus.Unconscious;
-  if ((state.pilotWounds ?? 0) > 0) return PilotFinalStatus.Wounded;
+  if (pilotHits(state) > 0) return PilotFinalStatus.Wounded;
   return PilotFinalStatus.Active;
 }
 
@@ -406,7 +407,7 @@ function unitToDelta(
     ammoRemaining,
     pilotState: {
       conscious: state?.pilotConscious ?? true,
-      wounds: state?.pilotWounds ?? 0,
+      wounds: state ? pilotHits(state) : 0,
       killed: state ? isPilotKilled(state) : false,
       finalStatus: state
         ? computePilotFinalStatus(state)

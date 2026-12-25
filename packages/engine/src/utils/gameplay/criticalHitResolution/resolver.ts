@@ -272,16 +272,19 @@ function hasOtherCockpitSeat(
   manifest: CriticalSlotManifest,
   location: CombatLocation,
   hit: ICriticalSlotEntry,
+  crewSeats: ICriticalEdgeOptions['crewSeats'],
 ): boolean {
   return (
     location === 'head' &&
     hit.componentType === 'cockpit' &&
-    (manifest.head ?? []).some(
-      (slot) =>
-        slot.componentType === 'cockpit' &&
-        slot.slotIndex !== hit.slotIndex &&
-        !slot.destroyed,
-    )
+    (manifest.head ?? [])
+      .filter((slot) => slot.componentType === 'cockpit')
+      .some(
+        (slot, seat) =>
+          slot.slotIndex !== hit.slotIndex &&
+          !slot.destroyed &&
+          crewSeats?.[seat] !== 'dead',
+      )
   );
 }
 
@@ -306,6 +309,7 @@ function resolveSelectedCriticalSlot(
         state.currentManifest,
         input.location,
         slot,
+        input.edgeOptions.crewSeats,
       ),
     },
   );

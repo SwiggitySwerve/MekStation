@@ -3,6 +3,7 @@
  * them (48fcb2f64a1b Princess FireControl.java:3724-3793). Rounds that do the
  * same here as ordinary ones are not told apart.
  */
+import { shownHits } from '@/utils/gameplay/crewSeats';
 import { heatArmorFor } from '@/utils/gameplay/damage/targetHeat';
 
 import type { IAIStructureState, IAIUnitState } from './types';
@@ -38,9 +39,10 @@ function isHeavilyDamaged({
   estimatedShotContext,
   structureState,
 }: IAIUnitState): boolean {
-  const { componentDamage, pilotWounds = 0 } = estimatedShotContext?.unit ?? {};
+  const unit = estimatedShotContext?.unit;
+  const { componentDamage } = unit ?? {};
   if (
-    pilotWounds >= 3 ||
+    (unit && shownHits(unit) >= 3) ||
     (componentDamage?.engineHits ?? 0) >= 1 ||
     (componentDamage?.gyroHits ?? 0) >= 1 ||
     (componentDamage?.sensorHits ?? 0) >= 2
