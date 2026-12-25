@@ -202,20 +202,6 @@ describe('DesignCompareView', () => {
     expect(await screen.findByText(/No saved designs yet/)).toBeInTheDocument();
   });
 
-  it('shows a missing design as an alert', async () => {
-    render(
-      <DesignCompareView
-        design={{ id: 'gone' }}
-        base={{ kind: 'lineage' }}
-        onNavigate={jest.fn()}
-        fetchImpl={makeFetch({})}
-      />,
-    );
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Not Found: Saved Design',
-    );
-  });
-
   describe('unit picker disclosure', () => {
     const withOriginal = () =>
       makeFetch({

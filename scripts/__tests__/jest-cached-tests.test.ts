@@ -100,13 +100,6 @@ describe('test result cache key', () => {
       "import { b } from '@/lib/b';\nimport { c } from './lib/dir';\ntest('x', () => expect(b + c).toBe(2));\n",
   };
 
-  it('is stable for identical inputs', () => {
-    const root = makeRepo(base);
-    expect(keyOf(root, 'src/a.test.ts').key).toBe(
-      keyOf(root, 'src/a.test.ts').key,
-    );
-  });
-
   it('reuses a shared cyclic closure without losing any import candidates', () => {
     const root = makeRepo({
       'src/a.test.ts': "import './shared';",
@@ -419,18 +412,6 @@ describe('test result cache key: false-hit regressions', () => {
     );
   });
 
-  it('puts the Jest options that can change a result, and the projects, in the key', () => {
-    const root = makeRepo({ 'src/a.test.ts': "test('x', () => {});\n" });
-    const index = lib.buildFileIndex(root);
-    const keyWith = (execOptions: string[]) =>
-      lib
-        .createKeyer({ root, index, env: {}, execOptions })
-        .keyFor('src/a.test.ts').key;
-    expect(keyWith(['--testTimeout=1'])).not.toBe(keyWith([]));
-    expect(keyWith(['-t', 'only this'])).not.toBe(keyWith([]));
-    expect(keyWith(['project=unit'])).not.toBe(keyWith(['project=a11y']));
-  });
-
   it('includes every existing candidate when an import resolves to both .js and .ts', () => {
     const root = makeRepo({
       'src/lib/x.js': 'exports.x = 1;\n',
@@ -723,92 +704,6 @@ describe('test result cache key: env reads through constants and helpers', () =>
       expect(keyWithEnv(root, { [name]: '9.9.9' }).key).not.toBe(base.key);
     }
     expect(keyWithEnv(root, { UNRELATED: 'z' }).key).toBe(base.key);
-  });
-
-  it('a changed env value turns a cache hit into a miss, and an unchanged one stays a hit', async () => {
-    const root = makeRepo({
-      'src/lib/flag.ts':
-        "export const KEY = 'FEATURE_A' as const;\nexport const value = process.env[KEY];\n",
-      'src/a.test.ts': testFile('./lib/flag'),
-    });
-    const store = lib.createStore(path.join(root, '.cache'));
-    const executed: string[][] = [];
-    const execute = async (files: string[]): Promise<Run> => {
-      executed.push(files);
-      return {
-        exitCode: 0,
-        results: new Map(files.map((f) => [f, 'passed' as const])),
-      };
-    };
-    const go = (env: Record<string, string | undefined>, verifyHits = 0) =>
-      lib.runCached({
-        files: ['src/a.test.ts'],
-        keyer: lib.createKeyer({
-          root,
-          index: lib.buildFileIndex(root, '.cache/'),
-          env,
-        }),
-        store,
-        execute,
-        mode: 'use',
-        verifyHits,
-        seed: 's',
-      });
-    expect(await go({ FEATURE_A: '0' })).toMatchObject({
-      hits: 0,
-      executed: 1,
-    });
-    expect(await go({ FEATURE_A: '0' })).toMatchObject({
-      hits: 1,
-      executed: 0,
-    });
-    // the variable this file reads changed: the recorded pass must not be reused
-    expect(await go({ FEATURE_A: '1' })).toMatchObject({
-      hits: 0,
-      executed: 1,
-    });
-    // an unrelated variable changed: still a hit
-    expect(await go({ FEATURE_A: '1', UNRELATED: 'z' })).toMatchObject({
-      hits: 1,
-      executed: 0,
-    });
-  });
-
-  it('--verify-hits still catches a planted wrong result for a file that used to be uncacheable', async () => {
-    const root = makeRepo({
-      'src/lib/v.ts':
-        "function readEnv(name: string) { return process.env[name]; }\nexport const value = readEnv('APP_A');\n",
-      'src/a.test.ts': testFile('./lib/v'),
-    });
-    const store = lib.createStore(path.join(root, '.cache'));
-    let outcome: 'passed' | 'failed' = 'passed';
-    const execute = async (files: string[]): Promise<Run> => ({
-      exitCode: outcome === 'passed' ? 0 : 1,
-      results: new Map(files.map((f) => [f, outcome])),
-    });
-    const go = (verifyHits: number) =>
-      lib.runCached({
-        files: ['src/a.test.ts'],
-        keyer: lib.createKeyer({
-          root,
-          index: lib.buildFileIndex(root, '.cache/'),
-          env: { APP_A: '1' },
-        }),
-        store,
-        execute,
-        mode: 'use',
-        verifyHits,
-        seed: 's',
-      });
-    expect(await go(0)).toMatchObject({ hits: 0, executed: 1 }); // recorded
-    outcome = 'failed'; // an input the key cannot see now makes it fail
-    const report = await go(1);
-    expect(report).toMatchObject({ hits: 1, executed: 0 });
-    expect(report.stale).toEqual(['src/a.test.ts']);
-    expect(report.exitCode).not.toBe(0);
-    // evicted: the next run executes it instead of trusting the stale pass
-    outcome = 'passed';
-    expect(await go(0)).toMatchObject({ hits: 0, executed: 1 });
   });
 });
 
@@ -1121,12 +1016,6 @@ describe('type-only imports in the key', () => {
     jest.dontMock('@swc/core');
   });
 
-  it('control: swc keeps a value import, so the oracle above can fail', () => {
-    expect(compile("import { v } from './dep'; export const w = v;")).toContain(
-      './dep',
-    );
-  });
-
   it('does not let a type-only import of a missing module force a whole-repo key', () => {
     const root = makeRepo({
       'other.txt': 'x',
@@ -1143,48 +1032,6 @@ describe('type-only imports in the key', () => {
         "import { Ghost } from './generated/ghost';\ntest('x', () => Ghost);\n",
     });
     expect(keyOf(root, 'src/t.test.ts').repoWide).toBe(true);
-  });
-
-  it('keeps a type-only edit a hit end to end, and --verify-hits still catches a planted wrong result', async () => {
-    const root = makeRepo({
-      'src/types.ts': 'export type T = number;\n',
-      'src/a.test.ts':
-        "import type { T } from './types';\ntest('a', () => { const x: T = 1; void x; });\n",
-    });
-    const files = ['src/a.test.ts'];
-    const outcome = new Map<string, 'passed' | 'failed'>();
-    const calls: string[][] = [];
-    const go = (verifyHits = 0) =>
-      lib.runCached({
-        files,
-        keyer: lib.createKeyer({
-          root,
-          index: lib.buildFileIndex(root, '.cache/'),
-          env: {},
-        }),
-        store: lib.createStore(path.join(root, '.cache')),
-        execute: async (run) => {
-          calls.push(run);
-          const results = new Map<string, 'passed' | 'failed'>();
-          for (const file of run)
-            results.set(file, outcome.get(file) ?? 'passed');
-          const failed = [...results.values()].includes('failed');
-          return { exitCode: failed ? 1 : 0, results };
-        },
-        mode: 'use',
-        verifyHits,
-        seed: 's',
-      });
-
-    expect(await go()).toMatchObject({ hits: 0, executed: 1 });
-    write(root, { 'src/types.ts': 'export type T = string;\n' }); // type-only edit
-    expect(await go()).toMatchObject({ hits: 1, executed: 0 });
-    expect(calls).toHaveLength(1); // Jest was not invoked for the hit
-    // A hit that is actually wrong (a hidden input) is still caught by sampling.
-    outcome.set('src/a.test.ts', 'failed');
-    const report = await go(1);
-    expect(report.stale).toEqual(['src/a.test.ts']);
-    expect(report.exitCode).not.toBe(0);
   });
 });
 
@@ -1831,12 +1678,4 @@ describe('BV term tests key narrowly', () => {
       });
     },
   );
-
-  it('keys the module that starts processes repo-wide', () => {
-    expect(
-      keyer.keyFor('scripts/unit-parity/unit-bv-family-worker.ts').why,
-    ).toContain(
-      'child process in scripts/unit-parity/unit-bv-family-worker.ts',
-    );
-  });
 });

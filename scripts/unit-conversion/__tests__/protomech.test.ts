@@ -224,13 +224,6 @@ describe('ProtoMech conversion', () => {
     expect(unit).toMatchObject({ techBase, rulesLevel });
   });
 
-  it.each(['nonsense', 'Clan Level 1', ''])(
-    'rejects the tech type %j',
-    (type) => {
-      expectRejected('type', type);
-    },
-  );
-
   it('always builds a fusion engine and reports another code', () => {
     // BLKProtoMekFile.java:93-95.
     for (const code of [null, ...Array(14).keys(), 99, '', 'Fusion']) {

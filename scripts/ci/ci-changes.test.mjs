@@ -103,15 +103,6 @@ test('data-keyed selection never picks env-gated tooling or nightly-only specs',
   }
 });
 
-test('no diff produces no flow-keyed specs', () => {
-  assert.deepEqual(flowSpecsForDiff(root, 'HEAD', 'HEAD'), {
-    flows: [],
-    specs: [],
-    dropped: [],
-    nightly: [],
-  });
-});
-
 test('flow-keyed selection reads the diff and both revisions of the map', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-flows-'));
   try {

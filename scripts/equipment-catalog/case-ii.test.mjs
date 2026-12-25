@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { hash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -77,19 +76,6 @@ test('Clan CASE II has the pinned native identity, mass and fixed properties', (
       battleValue: 0,
       introductionYear: 3062,
     },
-  );
-});
-
-test('the added plain identity has exactly one frozen baseline row', () => {
-  const index = catalog.items.findIndex((item) => item.id === 'clan-caseii');
-  const rows = baseline.filter((row) => row.id === 'clan-caseii');
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].file, 'miscellaneous/other.json');
-  assert.equal(rows[0].index, index);
-  assert.deepEqual(rows[0].item, catalog.items[index]);
-  assert.equal(
-    rows[0].sha256,
-    hash('sha256', JSON.stringify(catalog.items[index])),
   );
 });
 

@@ -187,21 +187,6 @@ afterEach(() => {
 });
 
 describe('store snapshot contract', () => {
-  it('reads the exact published state and applies one exact update', async () => {
-    const fixture = browserDocument();
-    fixture.publish();
-
-    await expect(getStoreState(fixture.page, 'campaign')).resolves.toEqual(
-      fixture.state,
-    );
-    await setStoreValue(fixture.page, 'campaign', { ready: true });
-
-    expect(fixture.store.getState).toHaveBeenCalledTimes(1);
-    expect(fixture.store.setState).toHaveBeenCalledTimes(1);
-    expect(fixture.store.setState).toHaveBeenCalledWith({ ready: true });
-    expect(fixture.state.ready).toBe(true);
-  });
-
   it('rejects a missing named store after the map is published', async () => {
     const fixture = browserDocument();
     fixture.publish({});

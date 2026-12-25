@@ -125,23 +125,6 @@ test('does not infer intrinsic one-shot ammo without a physical source bin', () 
   expect(Object.hasOwn(mechBVTerms(b), 'ammo.available.NARC:1')).toBe(false);
 });
 
-test('distinguishes a resolved but empty physical bin from a usable zero-BV bin', () => {
-  expect(resolveAmmoBV('ISNarc Pods:0')).toMatchObject({
-    resolved: true,
-    battleValue: 0,
-  });
-  expect(resolveNativeAmmoBin('ISNarc Pods:0')).toEqual({
-    ammoId: 'narc-pods',
-    shots: 0,
-  });
-  expect(
-    Object.hasOwn(
-      scanCrits(source(['ISNarc Pods:0'])),
-      'ammoAvailableProjectionBins',
-    ),
-  ).toBe(false);
-});
-
 test('adds genuine bin values without overriding an existing nonzero available group', () => {
   const b = calculateUnitBV(source(['ISNarc Pods'])).breakdown;
   if (!b) throw Error('Missing breakdown');

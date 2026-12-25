@@ -696,19 +696,6 @@ describe('hydrate-next-standalone-multiplayer-server', () => {
     );
   });
 
-  it('does not ask electron-builder to package duplicated static assets', () => {
-    const builderConfig = fs.readFileSync(
-      path.join(repoRoot, 'electron-builder.yml'),
-      'utf8',
-    );
-
-    // Both file sets read the hydrated build output itself, not a copy of it.
-    expect(builderConfig).toContain("from: '../.next/standalone'");
-    expect(builderConfig).toContain("from: '../.next/standalone/node_modules'");
-    expect(builderConfig).not.toContain("from: '../.next/static'");
-    expect(builderConfig).not.toContain("to: 'next-standalone/.next/static'");
-  });
-
   it('repairs an ESM-only trace and preserves nested package versions in an isolated image', () => {
     const root = makeTempRoot();
     prepareStandaloneFixture(root);

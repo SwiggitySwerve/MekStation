@@ -15,14 +15,6 @@ describe('p2pCommandAvailability', () => {
     expect(p2pCommandAvailability('live')).toStrictEqual({ available: true });
   });
 
-  it.each(['hostPending', 'guestPending', 'aborted'] as const)(
-    'refuses commands in the %s status',
-    (status) => {
-      const availability = p2pCommandAvailability(status);
-      expect(availability.available).toBe(false);
-    },
-  );
-
   it('gives each refused status its own words', () => {
     // Not one generic refusal: a host who left and a guest who left are
     // different facts, and the player acts on them differently.

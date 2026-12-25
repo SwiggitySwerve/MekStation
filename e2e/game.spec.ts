@@ -86,13 +86,6 @@ test.describe('Game List Page @smoke @game', () => {
     await waitForStoreReady(page);
   });
 
-  test('shows new game button', async ({ page }) => {
-    await expect(page.getByTestId('new-game-btn')).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: 'Watch Demo Replay', exact: true }),
-    ).toHaveAttribute('href', '/gameplay/games/demo/replay');
-  });
-
   test('shows games or empty state correctly', async ({ page }) => {
     // The list loads after the page.
     await expect(

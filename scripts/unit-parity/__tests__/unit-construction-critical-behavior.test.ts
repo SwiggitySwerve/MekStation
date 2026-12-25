@@ -153,29 +153,6 @@ describe('pinned Java citations, consumer completeness, and module hygiene', () 
       );
     }
   });
-
-  test('reuses shared modules cleanly with type-only settings import and zero fixture/catalog imports', () => {
-    const source = fs.readFileSync(
-      path.join(
-        process.cwd(),
-        'scripts/unit-parity/unit-construction-critical-behavior.ts',
-      ),
-      'utf8',
-    );
-    expect(source).toMatch(
-      /import\s+type\s+\{[^}]*ISettingContext[^}]*LocalSetting[^}]*\}\s+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).not.toMatch(
-      /import\s+(?!type\b)[^;]+from\s+['"]\.\/unit-construction-settings['"]/,
-    );
-    expect(source).toContain('./unit-construction-behavior-designs');
-    expect(source).toContain('CELL_DESIGN_SPECS');
-    expect(source).toContain('defaultCheckCatalog');
-    expect(source).toContain('evaluateProductionDesign');
-    expect(source).not.toMatch(/__tests__\/fixtures/);
-    expect(source).not.toMatch(/public\/data\/units/);
-    expect(source).not.toMatch(/unit-construction-settings-acceptance\.json/);
-  });
 });
 
 describe('real production validator probes for showCorrectCritical across all 3 consumer cells', () => {

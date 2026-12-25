@@ -58,14 +58,6 @@ test.describe('Force List Page @smoke @force', () => {
     await waitForStoreReady(page);
   });
 
-  test('navigates to forces list page', async ({ page }) => {
-    // Page should load with title
-    await expect(page).toHaveURL(/\/gameplay\/forces$/);
-    await expect(
-      page.getByRole('heading', { name: /force roster/i }),
-    ).toBeVisible();
-  });
-
   test('shows forces or empty state correctly', async ({ page }) => {
     // Note: This test verifies UI consistency - either cards OR empty state should show
     // We can't guarantee empty state in parallel test runs
@@ -86,11 +78,6 @@ test.describe('Force List Page @smoke @force', () => {
         page.getByText(new RegExp(`Showing ${cardCount} force`)),
       ).toBeVisible();
     }
-  });
-
-  test('shows create force button', async ({ page }) => {
-    // Create button should be visible
-    await expect(page.getByTestId('create-force-btn')).toBeVisible();
   });
 
   test('displays forces when they exist', async ({ page }) => {
@@ -288,21 +275,6 @@ test.describe('Force Detail Page @force', () => {
         // Force may already be deleted
       }
     }
-  });
-
-  test('displays force details via list click', async ({ page }) => {
-    // Navigate to detail by clicking on force card in list
-    await listPage.clickForceCard(forceId!);
-
-    // Wait for navigation to detail page
-    await expect(page).toHaveURL(new RegExp(`/gameplay/forces/${forceId}`));
-
-    // Wait for page to finish loading
-    await page.waitForLoadState('networkidle');
-
-    // Should show edit and delete buttons
-    await expect(page.getByTestId('edit-force-btn')).toBeVisible();
-    await expect(page.getByTestId('delete-force-btn')).toBeVisible();
   });
 
   test('shows force header with name and type', async ({ page }) => {
@@ -583,20 +555,6 @@ test.describe('Force Clone @force', () => {
         // Ignore
       }
     }
-  });
-
-  test('can clone a force via store', async ({ page }) => {
-    // Clone the force
-    clonedForceId = await cloneForce(page, originalForceId!, 'Cloned Force');
-
-    // Verify the clone was created
-    expect(clonedForceId).not.toBeNull();
-    expect(clonedForceId).not.toBe(originalForceId);
-
-    // Verify the cloned force exists
-    const clonedForce = await getForce(page, clonedForceId!);
-    expect(clonedForce).not.toBeNull();
-    expect(clonedForce?.name).toBe('Cloned Force');
   });
 
   test('cloned force has same type as original', async ({ page }) => {

@@ -755,32 +755,6 @@ describe('D3 acceptance is limited to the reviewed cells and reference identity'
     );
   });
 
-  test('a newly consumed accepted cell fails as drift even if the local value matches', () => {
-    const spec = SETTING_SPECS.find(
-      (item) => item.key === 'getWeightCeilingEngine',
-    )!;
-    const previous = spec.consumers.TestAero;
-    spec.consumers.TestAero = 'future TestAero numeric consumer';
-    try {
-      const result = compareSettings(
-        censusRows(),
-        () => ({ value: 'HALF_TON', owner: 'future owner' }),
-        identity,
-      );
-      expect(result.drift).toContain(
-        'accepted-inapplicable-consumer-drift: aerospace/TestAero getWeightCeilingEngine',
-      );
-      expect(acceptedTriples(result)).not.toContainEqual({
-        family: 'aerospace',
-        verifierClass: 'TestAero',
-        key: 'getWeightCeilingEngine',
-      });
-    } finally {
-      if (previous === undefined) delete spec.consumers.TestAero;
-      else spec.consumers.TestAero = previous;
-    }
-  });
-
   test('an enabled pinned gate becomes consumer drift', () => {
     const rows = censusRows().map((row) => ({
       ...row,

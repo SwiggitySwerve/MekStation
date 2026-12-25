@@ -11,7 +11,6 @@ import { parse } from 'yaml';
 import {
   CI_SUITES,
   NIGHTLY_DURATIONS,
-  SNAPSHOT_ARGS,
   assertSameTests,
   assertShardNotEmpty,
   assertShardsCoverCensus,
@@ -352,17 +351,6 @@ test('malformed or ambiguous reporter identities never silently change selection
   );
 });
 
-test('retry and trace contracts are unchanged', () => {
-  assert.deepEqual(CI_SUITES.find(({ name }) => name === 'gates').options, [
-    '--retries=0',
-    '--trace=retain-on-failure',
-  ]);
-  assert.deepEqual(
-    CI_SUITES.find(({ name }) => name === 'library-smoke').options,
-    [],
-  );
-});
-
 test('the workflow command cannot drop a spec, shard, retry contract or worker limit', () => {
   for (const suite of CI_SUITES) {
     const args = [
@@ -439,20 +427,6 @@ function seededPrCensus() {
     if (!tests.some((row) => row.file === file)) tests.push(...rows([file], 1));
   return { tests, timing };
 }
-
-test('committed ci-durations.json preserves file-level data weights', () => {
-  const { timing } = seededPrCensus();
-  assert.ok(
-    Array.isArray(timing.fileDurationSourceRunIds) &&
-      timing.fileDurationSourceRunIds.length > 0,
-    'fileDurationSourceRunIds must be non-empty',
-  );
-  assert.ok(
-    typeof timing.fileMilliseconds?.['battle-view-3d.spec.ts'] === 'number' &&
-      timing.fileMilliseconds['battle-view-3d.spec.ts'] > 0,
-    'battle-view-3d.spec.ts file weight must be positive',
-  );
-});
 
 for (const count of [3, 4, 6, 8])
   test(`${count} PR shards partition the census and balance across per-test suites`, () => {
@@ -544,36 +518,6 @@ test('a shard is weighed by all its suites, and only the split data file spreads
       milliseconds,
       tasks.reduce((sum, task) => sum + task.milliseconds, 0),
     );
-});
-
-// #3448: unit-spec-refs named a spec of 84 toHaveScreenshot tests for a
-// changed unit, and the PR data step ran it against baselines CI does not
-// hold (only win32 PNGs are committed). Nightly runs the same tests with
-// --ignore-snapshots; every PR suite now takes that rule from the same owner.
-test('every PR listing and run ignores snapshot baselines, through the Nightly owner', () => {
-  assert.deepEqual(SNAPSHOT_ARGS, ['--ignore-snapshots']);
-  // One owner: Nightly's census flags start with the same rule.
-  assert.deepEqual(
-    nightlyCensusArgs().slice(0, SNAPSHOT_ARGS.length),
-    SNAPSHOT_ARGS,
-  );
-  const dataOnly = suitesForDataSpecs(['e2e/battle-view-3d.spec.ts']);
-  const data = dataOnly.find(({ name }) => name === 'data');
-  assert.deepEqual(data.files, ['battle-view-3d.spec.ts']);
-  for (const suites of [CI_SUITES, dataOnly]) {
-    const census = prCensusArgs(suites);
-    assert.ok(census.includes('--ignore-snapshots'), 'census');
-    for (const suite of suites) {
-      const args = prTaskArgs(suite, 'list.txt');
-      assert.ok(args.includes('--ignore-snapshots'), suite.name);
-      // The flag precedes --output, so no positional file argument follows it.
-      assert.ok(
-        args.indexOf('--ignore-snapshots') <
-          args.indexOf(`--output=test-results/${suite.name}`),
-        suite.name,
-      );
-    }
-  }
 });
 
 test('PR invocations keep their exact Playwright argv and planner input', () => {

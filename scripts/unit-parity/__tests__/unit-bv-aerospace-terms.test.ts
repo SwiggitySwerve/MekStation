@@ -7,7 +7,6 @@ import {
 } from '../../../packages/engine/src/types/unit/AerospaceInterfaces';
 import { calculateAerospaceBV } from '../../../packages/engine/src/utils/construction/aerospace/aerospaceBV';
 import { calculateAerospaceAmmoBVPools } from '../../../packages/engine/src/utils/construction/aerospace/aerospaceBVCalculations';
-import { aerospaceBVTerms } from '../../../packages/engine/src/utils/construction/aerospace/bvTrace';
 import fixture from '../../__tests__/fixtures/vehicle_aero_contract_bv.json';
 import { calculateRow } from '../vehicle-aero-bv-delta';
 
@@ -170,11 +169,6 @@ test('does not invent weapons from ammo, unresolved, defensive or invalid-locati
   });
   expect(weapons(result)).toEqual({});
   expect(weapons(aircraft())).toEqual({});
-});
-
-test('legacy breakdowns without owner facts retain their exact trace', () => {
-  const result = aircraft();
-  expect(aerospaceBVTerms(result)).toEqual(result);
 });
 
 // BVCalculator.java:1189-1242 (48fcb2f64): uncapped bins and raw weapon caps

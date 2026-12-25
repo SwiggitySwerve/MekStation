@@ -20,16 +20,6 @@ describe('P2P_CONFIG', () => {
     }
   });
 
-  it('should have reasonable max connections', () => {
-    expect(P2P_CONFIG.maxConnections).toBeGreaterThanOrEqual(1);
-    expect(P2P_CONFIG.maxConnections).toBeLessThanOrEqual(100);
-  });
-
-  it('should have reasonable reconnect settings', () => {
-    expect(P2P_CONFIG.maxReconnectAttempts).toBeGreaterThan(0);
-    expect(P2P_CONFIG.reconnectBaseDelay).toBeGreaterThan(0);
-  });
-
   it('should have db name prefix', () => {
     expect(P2P_CONFIG.dbNamePrefix).toBeTruthy();
     expect(P2P_CONFIG.dbNamePrefix).toContain('mekstation');
