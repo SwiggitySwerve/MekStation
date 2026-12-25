@@ -131,6 +131,16 @@ export function createMinimalUnitState(
   };
 }
 
+/** The weapons a runner unit fights with: its own, or one stand-in laser. */
+export function runnerWeapons(
+  unitId: string,
+  hydratedWeapons?: readonly IWeapon[],
+): readonly IWeapon[] {
+  return hydratedWeapons && hydratedWeapons.length > 0
+    ? hydratedWeapons
+    : [createMinimalWeapon(`${unitId}-weapon-1`)];
+}
+
 /**
  * Convert an `IUnitGameState` into the AI snapshot. When `hydratedWeapons`
  * is provided (Phase 1 of `add-combat-fidelity-suite` — catalog hydration),
@@ -147,10 +157,7 @@ export function toAIUnitState(
   unit: IUnitGameState,
   hydratedWeapons?: readonly IWeapon[],
 ): IAIUnitState {
-  const weapons =
-    hydratedWeapons && hydratedWeapons.length > 0
-      ? hydratedWeapons
-      : [createMinimalWeapon(`${unit.id}-weapon-1`)];
+  const weapons = runnerWeapons(unit.id, hydratedWeapons);
   return {
     ...projectAIUnit(
       unit,
