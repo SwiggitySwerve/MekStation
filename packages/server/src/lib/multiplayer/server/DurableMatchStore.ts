@@ -1837,6 +1837,12 @@ export class DurableMatchStore
   checkMatchRecord = (matchId: string): MatchRecordCheck =>
     this.record.check(matchId);
 
+  /** Damage to the record, or null; for a list, where most were checked before. */
+  recheckMatchRecord = (
+    matchId: string,
+  ): Extract<MatchRecordCheck, { kind: 'broken' }> | null =>
+    this.record.recheck(matchId);
+
   /** This device's record from entry `from` on, for another device. */
   copyMatchRecord = (matchId: string, from = 0): MatchRecordCopy =>
     this.exchange.copy(matchId, from);
