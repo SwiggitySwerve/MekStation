@@ -19,7 +19,6 @@ describe('wizard representative units', () => {
       catalog.filter((entry) => representativeRefs.has(entry.id)),
       service,
       service.getCatalogVersion(),
-      { skipCache: true },
     );
     const catalogById = new Map(
       prewarmed.catalog.map((entry) => [entry.id, entry]),
