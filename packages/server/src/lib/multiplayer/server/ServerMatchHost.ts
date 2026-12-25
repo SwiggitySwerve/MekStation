@@ -114,7 +114,10 @@ import {
 import { IntentRateLimiter } from '@/lib/multiplayer/server/reconnection/IntentRateLimiter';
 import { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/PendingPeerTracker';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
-import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
+import {
+  isSaturated,
+  ServerMatchBroadcaster,
+} from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import { publishNetworkedCommandResult } from '@/lib/multiplayer/server/ServerMatchHostCommandResults';
 import {
   buildCommandResultContext,
@@ -1419,7 +1422,8 @@ export class ServerMatchHost {
   /**
    * Handle a `SessionJoin`: replay history, re-bind seat metadata, and
    * broadcast `LobbyUpdated`/`MatchResumed` (delegates to replay
-   * module).
+   * module). `catchUp`: our own replay for a connection claimed in
+   * `handleDeliveryAck`, not a client's request.
    */
   handleSessionJoin = async (
     socket: IMatchSocket,
@@ -1430,8 +1434,19 @@ export class ServerMatchHost {
     replayFidelityReaderMaxVersion?: number,
     heldGeneration?: string,
     rulesFingerprint?: string,
+    catchUp = false,
   ): Promise<void> =>
     this.queueCommand(async () => {
+      if (catchUp) {
+        // The client asked by itself meanwhile and was served, or it left.
+        if (!this.broadcaster.isCatchingUp(socket)) return;
+      } else if (isSaturated(socket)) {
+        // Each answer to a client that does not read would add a whole
+        // replay to its queue. Closed, it comes back with its cursor on an
+        // empty one.
+        this.tearDownRefusedJoin(socket);
+        return;
+      }
       // A replay and the assignment of its delivery numbers must belong to
       // one branch, even if a rewind is queued while authorization awaits.
       const previousBranch = this.liveServedBranchId;
@@ -2178,6 +2193,8 @@ export class ServerMatchHost {
           given === undefined ? given : Math.min(given, deliverySequence),
           this.socketReaderMaxVersions.get(socket),
           streamGeneration,
+          undefined,
+          true,
         );
       } catch (error) {
         // Thrown on, it would close the connection that sent the receipt.

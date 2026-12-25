@@ -117,12 +117,17 @@ export class ServerMatchBroadcaster {
     return true;
   };
 
+  /** Whether a claimed catch-up still has to run. */
+  isCatchingUp = (socket: IMatchSocket): boolean => {
+    return this.behind.get(socket)?.catchingUp === true;
+  };
+
   /**
    * Live frames may follow again: a replay of what it lacks goes out now.
    * True when that is a claimed catch-up.
    */
   resume = (socket: IMatchSocket): boolean => {
-    const claimed = this.behind.get(socket)?.catchingUp === true;
+    const claimed = this.isCatchingUp(socket);
     this.behind.delete(socket);
     return claimed;
   };
@@ -320,7 +325,7 @@ function traceSendResult(
  * signal", which is read as healthy - inventing saturation for a socket
  * that cannot report it would disconnect every mock in the suite.
  */
-function isSaturated(socket: IMatchSocket): boolean {
+export function isSaturated(socket: IMatchSocket): boolean {
   const buffered = socket.bufferedAmount;
   return typeof buffered === 'number' && buffered > MAX_BUFFERED_BYTES;
 }
