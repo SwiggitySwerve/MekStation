@@ -376,10 +376,7 @@ function calculateHeatDissipation(
   const waterDepth =
     context.options?.getWaterDepth !== undefined &&
     !isRepresentedAerospaceAirborne(context.unitState)
-      ? context.options.getWaterDepth(
-          context.unitId,
-          context.unitState.position,
-        )
+      ? context.options.getWaterDepth(context.unitId)
       : 0;
   const waterBonus = getWaterCoolingBonus(
     waterDepth,

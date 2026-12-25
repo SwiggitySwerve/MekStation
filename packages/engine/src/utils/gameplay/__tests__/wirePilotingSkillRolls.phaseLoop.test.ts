@@ -128,7 +128,7 @@ function advanceLivePhase(session: IGameSession): IGameSession {
     d6RollerForResolvers: () => undefined,
     diceRollerForResolvers: () => PSR_DICE,
     physicalContextByUnit: () => new Map(),
-    waterDepthAt: () => 0,
+    waterDepthOf: () => 0,
     environmentHeatEffectAt: () => 0,
     isGameOver: () => false,
   };

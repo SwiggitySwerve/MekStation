@@ -11,7 +11,7 @@ import type { IPhysicalAttackTerrainContext } from './types';
 import { coordToKey } from '../hexMath';
 import { terrainFeaturesFromString } from '../terrainEncoding';
 import { calculateTargetTerrainModifierFromHex } from '../toHit/environmentModifiers';
-import { waterDepthAtPosition } from '../waterDepth';
+import { unitWaterDepth } from '../unitInWater';
 
 function buildingFeatureForUnit(
   unit: IUnitGameState,
@@ -51,8 +51,8 @@ export function buildPhysicalTerrainContext(
 
   const targetHex = grid.hexes.get(coordToKey(target.position));
   return {
-    attackerWaterDepth: waterDepthAtPosition(grid, attacker.position),
-    targetWaterDepth: waterDepthAtPosition(grid, target.position),
+    attackerWaterDepth: unitWaterDepth(grid, attacker),
+    targetWaterDepth: unitWaterDepth(grid, target),
     attackerTerrainFeatures: terrainFeaturesFromString(
       grid.hexes.get(coordToKey(attacker.position))?.terrain ?? '',
     ),

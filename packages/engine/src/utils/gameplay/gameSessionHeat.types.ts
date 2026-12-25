@@ -9,7 +9,7 @@ import type { ITurnAttackLifecycle } from './attackResolutionLifecycle';
 import type { D6Roller, DiceRoller } from './diceTypes';
 
 export interface IResolveHeatPhaseOptions {
-  readonly getWaterDepth?: (unitId: string, position: IHexCoordinate) => number;
+  readonly getWaterDepth?: (unitId: string) => number;
   readonly getEnvironmentHeatEffect?: (
     unitId: string,
     position: IHexCoordinate,
