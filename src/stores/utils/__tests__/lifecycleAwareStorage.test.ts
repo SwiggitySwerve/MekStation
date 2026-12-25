@@ -4,6 +4,7 @@ import {
   getOutdatedTabNotices,
   resetOutdatedTabNotices,
 } from '@/lib/campaign/persistence/lifecycleStorage';
+import { LIFECYCLE_RULES_READER_MAX } from '@/types/campaign/ContractLifecycleRules';
 
 /**
  * S1b local-storage seam (matrix rows H, I and the outdated-tab rows).
@@ -52,7 +53,7 @@ function campaignStoreValue(
 
 const NEWER = (): [string, unknown][] => [
   mission('m-legacy'),
-  mission('m-v3', 3),
+  mission('m-newer', LIFECYCLE_RULES_READER_MAX + 1),
 ];
 const LEGACY = (): [string, unknown][] => [mission('m-legacy')];
 
@@ -100,7 +101,7 @@ describe('lifecycleAwareStorage', () => {
 
       const old = localStorage.getItem('campaign-store') ?? '';
       expect(old).not.toContain('lifecycleRulesVersion');
-      expect(old).not.toContain('m-v3');
+      expect(old).not.toContain('m-newer');
       const tombstone = JSON.parse(old);
       // Exactly what shipped `merge` resets to an empty store on.
       expect(tombstone.state.campaign).toBeNull();
@@ -136,7 +137,11 @@ describe('lifecycleAwareStorage', () => {
 
     it('protects a contract-market offer above the reader level', () => {
       const value = campaignStoreValue('c1', LEGACY(), {
-        contractMarket: { offers: [{ id: 'o1', lifecycleRulesVersion: 3 }] },
+        contractMarket: {
+          offers: [
+            { id: 'o1', lifecycleRulesVersion: LIFECYCLE_RULES_READER_MAX + 1 },
+          ],
+        },
       });
       lifecycleAwareStorage.setItem('campaign-store', value);
       expect(localStorage.getItem('campaign-store')).not.toContain('"o1"');
@@ -200,7 +205,7 @@ describe('lifecycleAwareStorage', () => {
       );
       clobber('c1');
       const read = lifecycleAwareStorage.getItem('campaign-store') ?? '';
-      expect(read).toContain('m-v3');
+      expect(read).toContain('m-newer');
       expect(
         localStorage.getItem(`campaign-store${LIFECYCLE_SLOT_SUFFIX}`),
       ).toBe(slotBefore);
@@ -298,7 +303,7 @@ describe('lifecycleAwareStorage', () => {
       );
     });
 
-    it('a new version 3 write replaces the slot and restores the tombstone, ending any notice', () => {
+    it('a new write under newer rules replaces the slot and restores the tombstone, ending any notice', () => {
       localStorage.setItem(
         'campaign-store',
         campaignStoreValue('c1', LEGACY()),
@@ -311,7 +316,7 @@ describe('lifecycleAwareStorage', () => {
       resetOutdatedTabNotices();
       expect(lifecycleAwareStorage.getItem('campaign-store')).toBe(next);
       expect(getOutdatedTabNotices()).toEqual([]);
-      expect(localStorage.getItem('campaign-store')).not.toContain('m-v3');
+      expect(localStorage.getItem('campaign-store')).not.toContain('m-newer');
     });
 
     it('a write without one while a slot exists is a deliberate state: it is read back and does not resurrect the slot', () => {
