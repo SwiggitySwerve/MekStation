@@ -275,6 +275,31 @@ export function maxFieldGunRounds(weaponId: string): number {
 }
 
 /**
+ * Why a file cannot hold a design saved with more rounds than the editor gives
+ * a gun today: every bin is a line, and the reader stops at too long a list.
+ */
+export function tooManyFieldGunRounds(state: {
+  readonly fieldGuns?: readonly {
+    readonly weaponId: string;
+    readonly ammoRounds?: number;
+  }[];
+}): string | undefined {
+  const guns = (state.fieldGuns ?? []).flatMap(
+    ({ weaponId, ammoRounds = 0 }) => {
+      const most = maxFieldGunRounds(weaponId);
+      return ammoRounds > most
+        ? [
+            `${ammoRounds.toLocaleString('en-US')} rounds for the ${findFieldGunById(weaponId)?.name ?? weaponId}; set ${most} or fewer`,
+          ]
+        : [];
+    },
+  );
+  return guns.length === 0
+    ? undefined
+    : `A BLK file cannot hold ${guns.join(', or ')} and save again.`;
+}
+
+/**
  * The bins a unit file lists for the rounds the editor shows on the guns: full
  * ones, then one with the rest (`:Shots6#`, BLKFile.java:279-287,361-364). A
  * gun from a loaded file shows none; its bins are mounted rows of their own.
