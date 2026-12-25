@@ -23,7 +23,7 @@ export interface ILabelNameInput {
 export interface ILabelName {
   /** "Wasp", "Wasp 2" or "Wasp (AI)" — the tag text at full size. */
   readonly full: string;
-  /** At most four letters plus the ordinal ("Wolv 2"), for crowded slots. */
+  /** At most four letters, then ordinal and mark ("Wolv 2 (AI)"), if crowded. */
   readonly short: string;
   /** The unit's own full name for accessible text ("Wasp WSP-1A"). */
   readonly accessible: string;
