@@ -65,4 +65,33 @@ describe('FrankenMek jump jet weight', () => {
     };
     expect(jumpJetWeight(state)).toBe(1 + 1 + 2);
   });
+
+  it('weighs UMUs by their location too (MiscType.java:496)', () => {
+    const base = temax();
+    if (!base.bvContext) throw new Error('Expected the source cells');
+    const umuWeight = (donors: Record<string, number>, cells: number) =>
+      getEditorMechWeight(
+        base.tonnage,
+        {
+          ...withDonors(base, donors),
+          jumpMP: 0,
+          equipment: [],
+          bvContext: {
+            ...base.bvContext!,
+            sourceOnlySlots: Array.from({ length: cells }, (_, slot) => ({
+              location: MechLocation.LEFT_TORSO,
+              slot,
+              text: 'UMU',
+              kind: 'mobility' as const,
+            })),
+          },
+        },
+        0,
+        base.configuration,
+      ).weights.retainedEquipmentWeight;
+    const none = umuWeight({}, 0);
+    expect(umuWeight({}, 2) - none).toBe(2);
+    expect(umuWeight({ LEFT_TORSO: 30 }, 2) - none).toBe(1);
+    expect(umuWeight({ LEFT_TORSO: 100 }, 2) - none).toBe(2);
+  });
 });

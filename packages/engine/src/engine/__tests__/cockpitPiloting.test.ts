@@ -1,7 +1,8 @@
 /**
  * A small or torso-mounted cockpit makes every piloting roll harder (MegaMek
  * 48fcb2f64 Mek.java:4166-4188), from the catalog Mek a player launches to
- * the number the battle rolls against.
+ * the number the battle rolls against. So do the unlike legs of a FrankenMek
+ * (Mek.java:4119-4128).
  */
 import type { IPSRResolvedPayload } from '@/types/gameplay';
 
@@ -21,6 +22,9 @@ import { GameEngine } from '../GameEngine';
 const SMALL = 'battlemechs/4-clan-invasion/standard/Copperhead CPR-HD-004.json';
 const TORSO = 'battlemechs/4-clan-invasion/standard/Hunchback HBK-7X-4.json';
 const STANDARD = 'battlemechs/3-succession-wars/standard/Marauder MAD-3R.json';
+/** Its left leg is a 65-ton 'Mech's and its right leg a 90-ton one's. */
+const FRANKEN =
+  'battlemechs/5-civil-war/standard/Temax Cat Ninjabolt TMC-NB.json';
 const PILOTING = 5;
 
 function launch(rel: string, abilities: readonly string[] = []) {
@@ -98,6 +102,7 @@ it.each([
   ['a small cockpit and Small Pilot', SMALL, ['small_pilot'], PILOTING],
   ['a torso-mounted cockpit', TORSO, [], PILOTING + 1],
   ['a torso cockpit and Small Pilot', TORSO, ['small_pilot'], PILOTING + 1],
+  ['a FrankenMek with legs of two tonnages', FRANKEN, [], PILOTING + 2],
 ])('rolls %s against the right number', (_name, rel, abilities, expected) => {
   const session = launch(rel, abilities);
   expect(rolledTarget(session)).toBe(expected);

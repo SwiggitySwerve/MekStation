@@ -21,6 +21,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { buildMechCrew } from '@/types/pilot/MechCrewSeats';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import { mechJumpMP } from '@/utils/construction/frankenJump';
 import {
   getFixedSlotNames,
   type ArmActuatorConfig,
@@ -179,7 +180,7 @@ export function buildPreviewUnitConfig(
     movement: {
       walkMP,
       runMP,
-      jumpMP: state.jumpMP ?? 0,
+      jumpMP: mechJumpMP(state),
     },
     equipment: state.equipment.map((eq) => ({
       id: eq.instanceId,

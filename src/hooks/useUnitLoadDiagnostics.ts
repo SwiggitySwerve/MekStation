@@ -204,6 +204,7 @@ export function useUnitLoadDiagnostics(): {
   const bvContext = useUnitStore((state) => state.bvContext);
   const armorType = useUnitStore((state) => state.armorType);
   const structureType = useUnitStore((state) => state.internalStructureType);
+  const frankenStructure = useUnitStore((state) => state.frankenStructure);
   const [isRefreshing, setIsRefreshing] = useState(false);
   // Source recovered for old drafts is transient diagnostics, never editable BV
   // context, persisted unit data, or part of either fingerprint.
@@ -275,6 +276,7 @@ export function useUnitLoadDiagnostics(): {
         bvContext,
         armorType,
         internalStructureType: structureType,
+        frankenStructure,
       }),
   };
 }
