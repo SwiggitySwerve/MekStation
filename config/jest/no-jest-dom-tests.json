@@ -3078,6 +3078,7 @@
   "scripts/__tests__/jest-corpus-manifest.test.ts",
   "scripts/__tests__/jest-deferred-tests.test.ts",
   "scripts/__tests__/jest-duration-sequencer.test.ts",
+  "scripts/__tests__/keep-replays.test.ts",
   "scripts/__tests__/lazy-swc-transform.test.ts",
   "scripts/__tests__/loopback-relay.test.ts",
   "scripts/__tests__/machine-idle.test.ts",
