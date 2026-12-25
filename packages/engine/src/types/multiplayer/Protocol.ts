@@ -52,6 +52,7 @@ import {
 } from './CampaignGrantProtocol';
 import { MatchSeatSchema } from './Lobby';
 import { MATCH_STATUSES } from './MatchStatus';
+import { UnitPickSchema } from './UnitPick';
 
 export {
   CampaignGrantDeliverySchema,
@@ -471,6 +472,17 @@ const SetReadyIntentSchema = z.object({
   ready: z.boolean(),
 });
 
+/**
+ * With hidden information: the unit of the sender's own seat, or of a computer
+ * seat when the sender is the host and plays no side. Only the sender is ever
+ * told what it was.
+ */
+const PickUnitIntentSchema = z.object({
+  kind: z.literal('PickUnit'),
+  slotId: z.string().min(1),
+  unit: UnitPickSchema,
+});
+
 const LaunchMatchIntentSchema = z.object({
   kind: z.literal('LaunchMatch'),
 });
@@ -556,6 +568,7 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   SetAiSlotIntentSchema,
   SetHumanSlotIntentSchema,
   SetReadyIntentSchema,
+  PickUnitIntentSchema,
   LaunchMatchIntentSchema,
   MarkSeatAiIntentSchema,
   TakeOverIntentSchema,
@@ -1100,6 +1113,11 @@ export const LobbyUpdatedSchema = z.object({
       units: z.record(z.string(), z.array(z.string())),
       /** Set when the sides do not see everything about each other. */
       hiddenInformation: z.literal(true).optional(),
+      /**
+       * Set when every player chooses their own unit here: the seats that
+       * have one. What it is goes only to who chose it (`OwnPicks`).
+       */
+      pickedSlots: z.array(z.string().min(1)).optional(),
     })
     .optional(),
   /**
@@ -1109,6 +1127,21 @@ export const LobbyUpdatedSchema = z.object({
   disconnectedSlots: z.array(z.string().min(1)).optional(),
 });
 export type ILobbyUpdated = z.infer<typeof LobbyUpdatedSchema>;
+
+/**
+ * The units one player chose in a lobby whose players choose their own. Sent
+ * to that player's connections alone, never broadcast.
+ */
+const OwnPicksSchema = z.object({
+  kind: z.literal('OwnPicks'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+  /** For the player's own seat, whichever that is. */
+  own: UnitPickSchema.optional(),
+  /** For the computer's seats, by slot id: a host who plays no side. */
+  computers: z.record(z.string(), UnitPickSchema),
+});
+export type IOwnPicks = z.infer<typeof OwnPicksSchema>;
 
 // ---------------------------------------------------------------------------
 // Wave 4 reconnection envelopes
@@ -1252,6 +1285,27 @@ const CampaignRulesChangedMessageSchema = z.strictObject({
   ts: tsSchema,
 });
 
+/**
+ * CampaignForcesChanged: which units a force holds, or who commands it,
+ * changed in a committed save. As bare as `CampaignRulesChanged`, for the same
+ * reason: a guest reads the saved campaign again.
+ */
+const CampaignForcesChangedMessageSchema = z.strictObject({
+  kind: z.literal('CampaignForcesChanged'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+});
+
+/**
+ * GameMasterActed: the game master did something guests may not see. This is
+ * all they are told; the frame must never carry more.
+ */
+const GameMasterActedMessageSchema = z.strictObject({
+  kind: z.literal('GameMasterActed'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+});
+
 /** A private receipt. Event ranges and server-side request fingerprints
  * remain on the host, including when the command's events are concealed. */
 const IntentAckSchema = z.object({
@@ -1271,6 +1325,7 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   ErrorMessageSchema,
   CloseSchema,
   LobbyUpdatedSchema,
+  OwnPicksSchema,
   MatchPausedSchema,
   MatchResumedSchema,
   SeatTimedOutSchema,
@@ -1284,6 +1339,8 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   CampaignGrantRebaselineSchema,
   CampaignGrantSnapshotSchema,
   CampaignRulesChangedMessageSchema,
+  CampaignForcesChangedMessageSchema,
+  GameMasterActedMessageSchema,
 ]);
 export type IServerMessage = z.infer<typeof ServerMessageSchema>;
 

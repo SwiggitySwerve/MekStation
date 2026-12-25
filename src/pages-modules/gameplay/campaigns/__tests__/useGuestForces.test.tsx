@@ -19,6 +19,8 @@ import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { useGuestForces } from '../useGuestForces';
 
 let mockHear: (state: Partial<ICampaignAuthoritativeState>) => void;
+let mockFrame: (message: unknown) => void;
+let mockReconnecting: (reconnecting: boolean) => void;
 const mockLoad = jest.fn();
 const mockClose = jest.fn();
 const mockConnect = jest.fn();
@@ -27,7 +29,8 @@ let mockSignedIn: boolean;
 let mockLive: boolean;
 
 jest.mock('@/lib/campaign/coop/campaignSyncTransport', () => ({
-  campaignSnapshotFromMessage: (message: unknown) => message,
+  campaignSnapshotFromMessage: (message: { payload?: unknown }) =>
+    message.payload ? message : null,
   getActiveCampaignSyncTransport: () => (mockLive ? {} : null),
   connectStoredCampaignSyncTransport: (options: unknown) => {
     mockConnect(options);
@@ -43,10 +46,15 @@ jest.mock('@/lib/campaign/coop/campaignSyncTransportSeat', () => ({
     if (!mockLive) return () => undefined;
     return attach({
       onFrame: (listener: (message: unknown) => void) => {
+        mockFrame = listener;
         mockHear = (state) =>
           listener({
             payload: { state: { campaignId: 'camp', ...state } },
           });
+        return () => undefined;
+      },
+      onReconnecting: (listener: (reconnecting: boolean) => void) => {
+        mockReconnecting = listener;
         return () => undefined;
       },
     });
@@ -150,6 +158,22 @@ describe('a guest following the host forces', () => {
       },
     });
     expect(mockLoad).not.toHaveBeenCalled();
+  });
+
+  it('reads when the host only says that the forces changed', () => {
+    guest(forces());
+    mockFrame({ kind: 'CampaignForcesChanged', matchId: 'match', ts: 'now' });
+    expect(mockLoad).toHaveBeenCalledWith('camp');
+    mockFrame({ kind: 'GameMasterActed', matchId: 'match', ts: 'now' });
+    expect(mockLoad).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads when a dropped connection is back', () => {
+    guest(forces());
+    mockReconnecting(true);
+    expect(mockLoad).not.toHaveBeenCalled();
+    mockReconnecting(false);
+    expect(mockLoad).toHaveBeenCalledTimes(1);
   });
 
   it('takes nothing from a snapshot that says nothing about command', () => {

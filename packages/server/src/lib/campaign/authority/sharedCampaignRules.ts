@@ -17,7 +17,7 @@ import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignA
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import { announceRulesReview } from '@/lib/multiplayer/server/campaignRulesNotice';
+import { announceRulesReview } from '@/lib/multiplayer/server/campaignNotices';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { campaignRuleNotice } from '@/services/campaignPersistence/CampaignRuleMigrationStore';

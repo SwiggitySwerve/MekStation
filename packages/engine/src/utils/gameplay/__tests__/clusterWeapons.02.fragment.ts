@@ -12,15 +12,6 @@ import {
 } from '@/types/gameplay';
 
 import {
-  CLUSTER_HIT_TABLE,
-  CLUSTER_SIZES,
-  getNearestClusterSize,
-  lookupClusterHits,
-  rollClusterHits,
-  determineClusterHitLocations,
-  resolveClusterAttack,
-  CLUSTER_WEAPON_SIZES,
-  getClusterSizeForWeapon,
   isStreakWeapon,
   resolveStreakAttack,
   groupClusterHitsByLocation,
@@ -47,21 +38,6 @@ function createClusterWeapon(
     isCluster: true,
     clusterSize: 10,
     ...overrides,
-  };
-}
-
-function createNonClusterWeapon(): IWeaponAttack {
-  return {
-    weaponId: 'medium-laser',
-    weaponName: 'Medium Laser',
-    damage: 5,
-    heat: 3,
-    category: WeaponCategory.ENERGY,
-    minRange: 0,
-    shortRange: 3,
-    mediumRange: 6,
-    longRange: 9,
-    isCluster: false,
   };
 }
 

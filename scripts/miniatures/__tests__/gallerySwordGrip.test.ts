@@ -77,9 +77,7 @@ for (const sample of [
           [shell, total, ...parts] = sample[level];
         expect(held.owner).toBe(S.RIGHT_HAND);
         expect(held.equipmentId).toBe('sword');
-        expect(held.instanceId).toBe(
-          'mount:recovered:sword:Right Arm@4,5,6,7,8',
-        );
+        expect(held.instanceId).toBe('mount:Right Arm:sword:0');
         expect(held.inputHash).toBe(source.asset[level].sha256);
         expect([held.shell, held.fastener, held.shaft]).toEqual([
           shell,

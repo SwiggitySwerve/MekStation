@@ -30,7 +30,6 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
-import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { coordToKey, hexDistance } from '@/utils/gameplay/hexMath';
 import {
   advanceObjectiveControl,

@@ -1246,8 +1246,14 @@ test('the battle menu opens the game master tools and they lead back @game', asy
   await page.getByTestId('compact-menu').tap();
   await page.getByRole('link', { name: 'Game Master Tools' }).tap();
   await expect(page).toHaveURL(/[?&]mode=gm/);
-  await expect(page.getByTestId('command-btn-gm.set-damage')).toBeVisible();
-  await page.getByRole('link', { name: 'Close Game Master Tools' }).tap();
+  // In view at once, above the movement composer in the same scrolling dock.
+  for (const id of ['advance-phase', 'set-damage'])
+    await expect(page.getByTestId('command-btn-gm.' + id)).toBeInViewport({
+      ratio: 1,
+    });
+  const close = page.getByRole('link', { name: 'Close Game Master Tools' });
+  await expect(close).toBeInViewport({ ratio: 1 });
+  await close.tap();
   await expect(page).not.toHaveURL(/mode=gm/);
   await page.getByTestId('compact-menu').tap();
   await expect(
@@ -1414,6 +1420,32 @@ async function checkTurnOrder(page: Page) {
   await expect(status).toBeFocused();
 }
 
+/**
+ * Resizes the page of a fullscreen window. `setViewportSize` also resizes the
+ * window, which Chromium refuses while it is fullscreen. This changes only the
+ * page's own size, as a rotated tablet or a moved screen edge does.
+ */
+async function resizeFullscreen(
+  page: Page,
+  size: { width: number; height: number },
+) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setDeviceMetricsOverride', {
+    ...size,
+    screenWidth: size.width,
+    screenHeight: size.height,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({ width: innerWidth, height: innerHeight })),
+    )
+    .toEqual(size);
+  // The layout checks read the size from here.
+  page.viewportSize = () => size;
+}
+
 test('browser fullscreen survives wide and narrow layout changes until the player exits @game', async ({
   page,
 }) => {
@@ -1434,7 +1466,8 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
 
   // A windowed computer can cross the wide breakpoint as it fills the screen.
   const board = await page.getByTestId('hex-map-container').elementHandle();
-  await page.setViewportSize(viewport(1440, 900));
+  const windowSize = page.viewportSize;
+  await resizeFullscreen(page, viewport(1440, 900));
   await expect(page.getByTestId('desktop-battle')).toBeVisible();
   await expect(panel(page)).toHaveAttribute('data-battle-panel', 'menu');
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
@@ -1486,7 +1519,7 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
   expect(await board!.evaluate((n) => n.isConnected)).toBe(true);
 
   // Only a resize leaves the wide root; fullscreen and the draft carry across.
-  await page.setViewportSize(viewport(390, 844));
+  await resizeFullscreen(page, viewport(390, 844));
   await checkMap(page);
   await expect(page.getByTestId('desktop-battle')).toHaveCount(0);
   expect(await board!.evaluate((node) => node.isConnected)).toBe(true);
@@ -1504,6 +1537,7 @@ test('browser fullscreen survives wide and narrow layout changes until the playe
   await page.getByTestId('compact-menu').tap();
   await checkMap(page);
   expect(await draft(page)).toEqual(staged);
+  page.viewportSize = windowSize;
   await page.setViewportSize(viewport(1440, 900));
   await checkWide(page);
   expect(await fullscreen()).toBe(false);

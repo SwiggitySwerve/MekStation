@@ -53,14 +53,13 @@ itWithModels(
       false,
       false,
     ]);
-    const drill = 'missing-style:mount:recovered:mining-drill:Left Arm@3,4,5,6';
-    const cutter =
-      'missing-style:mount:recovered:rock-cutter:Right Arm@3,4,5,6,7';
+    const drill = 'missing-style:mount:Left Arm:mining-drill:0';
+    const cutter = 'missing-style:mount:Right Arm:rock-cutter:0';
     expect(r.variants.map((v) => v.warnings)).toEqual([
       [drill, cutter],
       [drill, cutter],
       [drill],
-      ['missing-style:mount:recovered:mediumvibroblade:Right Arm@7,8'],
+      ['missing-style:mount:Right Arm:mediumvibroblade:0'],
     ]);
     const collisions: string[] = [],
       strays: string[] = [];

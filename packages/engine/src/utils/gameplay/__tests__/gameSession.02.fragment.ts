@@ -10,14 +10,10 @@ import {
   GameStatus,
   GameSide,
   GameEventType,
-  LockState,
-  Facing,
-  MovementType,
   type IGameConfig,
   type IGameUnit,
   type IGameSession,
   type IGameEvent,
-  IHexCoordinate,
 } from '@/types/gameplay';
 
 import {
@@ -26,18 +22,7 @@ import {
   endGame,
   appendEvent,
   getEventsForTurn,
-  getEventsForPhase,
-  getNextPhase,
   advancePhase,
-  canAdvancePhase,
-  roll2d6,
-  rollInitiative,
-  declareMovement,
-  lockMovement,
-  lockAttack,
-  replayToSequence,
-  replayToTurn,
-  generateGameLog,
 } from '../gameSession';
 
 // =============================================================================
@@ -94,19 +79,6 @@ function createActiveSession(): IGameSession {
   let session = createGameSession(config, units);
   session = startGame(session, GameSide.Player);
   return session;
-}
-
-function createMovementPhaseSession(): IGameSession {
-  let session = createActiveSession();
-  // Roll initiative first
-  session = rollInitiative(session);
-  // Advance to movement phase
-  session = advancePhase(session);
-  return session;
-}
-
-function createWeaponAttackPhaseSession(): IGameSession {
-  return advancePhase(createMovementPhaseSession());
 }
 
 // =============================================================================
@@ -332,7 +304,3 @@ describe('getEventsForTurn', () => {
     expect(Array.isArray(events)).toBe(true);
   });
 });
-
-// =============================================================================
-// getEventsForPhase Tests
-// =============================================================================

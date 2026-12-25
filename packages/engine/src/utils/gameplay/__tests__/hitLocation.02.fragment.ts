@@ -7,17 +7,8 @@
 import { FiringArc, type CombatLocation } from '@/types/gameplay';
 
 import {
-  FRONT_HIT_LOCATION_TABLE,
-  LEFT_HIT_LOCATION_TABLE,
-  RIGHT_HIT_LOCATION_TABLE,
-  REAR_HIT_LOCATION_TABLE,
-  getHitLocationTable,
-  rollD6,
-  roll2d6,
   createDiceRoll,
-  determineHitLocation,
   determineHitLocationFromRoll,
-  isLegLocation,
   isCriticalLocation,
   isHeadHit,
   usesRearArmor,
@@ -28,8 +19,6 @@ import {
   distributeClusterHits,
   groupHitsByLocation,
   getLocationDisplayName,
-  getStandardLocations,
-  getAllLocations,
 } from '../hitLocation';
 
 // =============================================================================

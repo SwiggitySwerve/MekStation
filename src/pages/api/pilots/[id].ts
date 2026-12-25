@@ -8,6 +8,8 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IPilot, IPilotWithHistory } from '@/types/pilot';
+
 import {
   pilotHeldBySoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
@@ -26,7 +28,6 @@ import {
   INVALID_PILOT_STATUS_ERROR,
   parsePilotStatus,
 } from '@/services/pilots/pilotStatus';
-import { IPilot } from '@/types/pilot';
 
 const PILOTS_ID_TS_FAILED_TO_GET_PILOT_1 = 'Failed to get pilot';
 const PILOTS_ID_TS_FAILED_TO_UPDATE_PILOT_2 = 'Failed to update pilot';
@@ -37,7 +38,7 @@ const PILOTS_ID_TS_FAILED_TO_DELETE_PILOT_3 = 'Failed to delete pilot';
 // =============================================================================
 
 type GetResponse = {
-  pilot: IPilot;
+  pilot: IPilotWithHistory;
 };
 
 type UpdateResponse = IPilotOperationResult & {

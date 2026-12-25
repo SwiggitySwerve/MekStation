@@ -1,4 +1,5 @@
 import { findEra } from '@/services/units/EnumParserRegistry';
+import { withPublishedModel } from '@/services/units/unitIndexMapper';
 import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 
 type JsonObject = Record<string, unknown>;
@@ -24,10 +25,11 @@ function namedAllocation(allocation: JsonObject): JsonObject {
 }
 
 /**
- * A BattleMech document with its era and armor locations under the loader's own
- * names. The catalog and the save dialog spell both differently; without this
- * every mech counts as losing its armor, and a real loss cannot be seen. Values
- * and every other key stay as they are.
+ * A BattleMech document with its era, model and armor locations under the
+ * loader's own names. The catalog spells them differently from the save dialog,
+ * and calls a blank model "Unknown"; without this every mech counts as losing
+ * its armor, and a real loss cannot be seen. Values and every other key stay as
+ * they are.
  */
 export function namedMechDocument(document: JsonObject): JsonObject {
   const { armor, era, year } = document;
@@ -36,7 +38,7 @@ export function namedMechDocument(document: JsonObject): JsonObject {
       ? findEra(era, year)
       : undefined;
   return {
-    ...document,
+    ...withPublishedModel(document),
     ...(knownEra === undefined ? {} : { era: knownEra }),
     ...(isObject(armor) && isObject(armor.allocation)
       ? { armor: { ...armor, allocation: namedAllocation(armor.allocation) } }

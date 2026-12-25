@@ -18,6 +18,7 @@ import {
   type EncounterBreadcrumb,
   type EncounterRouteLinkage,
 } from '../../../lib/encounters/encounterRouteIdentity';
+import { EncounterLoadError } from './EncounterDetailPage.sections';
 import {
   isSameForecastSelection,
   useEncounterForecast,
@@ -74,16 +75,21 @@ export function getQuickSimInitialState({
   encounter,
   encountersLoading,
   isInitialized,
+  error,
+  onRetry,
 }: {
   readonly encounter: IEncounter | null;
   readonly encountersLoading: boolean;
   readonly isInitialized: boolean;
+  readonly error: string | null;
+  readonly onRetry: () => void;
 }): React.ReactElement | null {
   if (!isInitialized || encountersLoading) {
     return <QuickSimLoadingState />;
   }
 
   if (!encounter) {
+    if (error) return <EncounterLoadError message={error} onRetry={onRetry} />;
     return <QuickSimNotFoundState />;
   }
 

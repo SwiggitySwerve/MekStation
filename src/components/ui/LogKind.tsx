@@ -126,6 +126,11 @@ export const LOG_KINDS = kinds({
     word: 'Day',
     className: 'text-text-theme-secondary',
   },
+  gameMaster: {
+    icon: 'lock',
+    word: 'Game master',
+    className: 'text-violet-400',
+  },
   campaign: { icon: 'campaign', word: 'Campaign', className: 'text-cyan-400' },
   system: {
     icon: 'settings',
