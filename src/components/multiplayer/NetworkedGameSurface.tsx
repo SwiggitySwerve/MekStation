@@ -572,7 +572,10 @@ function NetworkedBattle({
       <>
         {watchTitle}
         {roomHeader}
-        <MatchLoadingState onReconnect={onReconnect} />
+        <MatchLoadingState
+          loadFailed={clientLifecycle.loadFailed}
+          onReconnect={onReconnect}
+        />
       </>
     );
   }

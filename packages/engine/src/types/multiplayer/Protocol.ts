@@ -982,6 +982,10 @@ export const ErrorCodeSchema = z.enum([
 ]);
 export type IErrorCode = z.infer<typeof ErrorCodeSchema>;
 
+/** Reason of an `INTERNAL_ERROR` Close: the match is stored but could not be
+ * read. The client tries again. */
+export const MATCH_LOAD_FAILED = 'match-load-failed';
+
 /** The command committed. Request its publication using the original envelope. */
 export const RETRY_COMMITTED_ORDER = 'retry-committed-order';
 
