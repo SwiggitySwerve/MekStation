@@ -278,6 +278,22 @@ describe('a force too wide for its row', () => {
     expect(lance()).not.toEqual(lance(undefined, 4));
   });
 
+  it.each([
+    [5, 2],
+    [5, 4],
+    [6, 2],
+    [6, 4],
+  ])(
+    'on a small map of radius %i both sides of %i start on their rows',
+    (radius, units) => {
+      const battled = session(radius, units, units);
+      const rows = (side: GameSide) =>
+        new Set(hexesOf(battled, side).map(({ r }) => r));
+      expect(rows(GameSide.Player)).toEqual(new Set([5]));
+      expect(rows(GameSide.Opponent)).toEqual(new Set([-5]));
+    },
+  );
+
   it('leaves a force that fits its row where it always stood', () => {
     const battled = session(8, 6, 11);
     expect(
