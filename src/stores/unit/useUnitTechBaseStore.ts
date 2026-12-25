@@ -279,9 +279,18 @@ export function createTechBaseSlice(
           state.equipment,
           selectionUpdates,
         );
+        const { engineType } = selectionUpdates;
+        const engineFittedEquipment = engineType
+          ? applyEngineTypeChange({
+              ...state,
+              equipment: heatSyncedEquipment,
+              oldEngineType: state.engineType,
+              newEngineType: engineType,
+            })
+          : heatSyncedEquipment;
         const updatedEquipment = syncEnhancementEquipment(
           state,
-          heatSyncedEquipment,
+          engineFittedEquipment,
           component as TechBaseComponent,
           oldTechBase,
           techBase,

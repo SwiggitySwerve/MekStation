@@ -326,6 +326,29 @@ export function applyJumpMPChange(
   };
 }
 
+/**
+ * The jump MP and jets after a change that can lower the walk: a jump the new
+ * walk does not allow drops to its limit (MegaMek TestMek.java:140-154,717-725).
+ */
+export function lowerJumpToWalk(
+  equipment: readonly IMountedEquipmentInstance[],
+  tonnage: number,
+  engineRating: number,
+  jumpJetType: JumpJetType,
+  jumpMP: number,
+  cockpitType: CockpitType,
+): { equipment: readonly IMountedEquipmentInstance[]; jumpMP: number } {
+  const lowered = applyJumpMPChange(
+    equipment,
+    tonnage,
+    engineRating,
+    jumpJetType,
+    jumpMP,
+    cockpitType,
+  );
+  return lowered.jumpMP < jumpMP ? lowered : { equipment, jumpMP };
+}
+
 export function applyJumpJetTypeChange(
   equipment: readonly IMountedEquipmentInstance[],
   tonnage: number,

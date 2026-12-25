@@ -52,6 +52,7 @@ import {
   applyArmorTypeChange,
   applyEnhancementChange,
   applyJumpMPChange,
+  lowerJumpToWalk,
   applyJumpJetTypeChange,
 } from './useUnitStructureStore.helpers';
 import {
@@ -181,7 +182,14 @@ export function createStructureSlice(
 
         return modifiedPatch({
           engineRating: rating,
-          equipment,
+          ...lowerJumpToWalk(
+            equipment,
+            state.tonnage,
+            rating,
+            state.jumpJetType,
+            state.jumpMP,
+            state.cockpitType,
+          ),
         });
       }),
 
@@ -219,9 +227,16 @@ export function createStructureSlice(
       set((state) =>
         modifiedPatch({
           cockpitType: type,
-          equipment: applyDisplacement(
-            state.equipment,
-            getEquipmentDisplacedByCockpitChange(state, type),
+          ...lowerJumpToWalk(
+            applyDisplacement(
+              state.equipment,
+              getEquipmentDisplacedByCockpitChange(state, type),
+            ),
+            state.tonnage,
+            state.engineRating,
+            state.jumpJetType,
+            state.jumpMP,
+            type,
           ),
         }),
       ),
