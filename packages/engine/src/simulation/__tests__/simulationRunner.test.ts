@@ -8,6 +8,7 @@ import type { IDetectorConfig, ISimulationRunResult } from '../runner/types';
 import type { IHydratedUnitData } from '../runner/UnitHydration';
 
 import { HeatSuicideDetector } from '../detectors/HeatSuicideDetector';
+import { KeyMomentDetector } from '../detectors/KeyMomentDetector';
 import { LongGameDetector } from '../detectors/LongGameDetector';
 import { NoProgressDetector } from '../detectors/NoProgressDetector';
 import { PassiveUnitDetector } from '../detectors/PassiveUnitDetector';
@@ -159,7 +160,8 @@ describe('anomalies in the result', () => {
     expect(second.haltedByCriticalAnomaly).toBe(first.haltedByCriticalAnomaly);
   });
 
-  it('reports the wipe when a side loses its only unit', async () => {
+  it('reports the wipe when a side loses its only unit', () => {
+    const detect = jest.spyOn(KeyMomentDetector.prototype, 'detect');
     // A Locust without armor cannot live ten turns against an Atlas crewed by
     // the best pilot, whatever the seed.
     const atlas = catalogUnitById('atlas-as7-d');
@@ -200,6 +202,21 @@ describe('anomalies in the result', () => {
     ).run(config);
     expect(ofType(result, 'unit_destroyed').length).toBeGreaterThan(0);
     expect(result.keyMoments.map((moment) => moment.type)).toContain('wipe');
+
+    // Overkill is measured from what each location had when the battle opened,
+    // a 20-ton 'Mech's full structure, not from what the battle left of it.
+    const [, { units }] = detect.mock.calls[0];
+    const target = units.find((unit) => unit.id === 'opponent-1');
+    expect(target?.initialStructure).toMatchObject({
+      head: 3,
+      center_torso: 6,
+      left_torso: 5,
+      right_torso: 5,
+      left_arm: 3,
+      right_arm: 3,
+      left_leg: 4,
+      right_leg: 4,
+    });
   });
 });
 
