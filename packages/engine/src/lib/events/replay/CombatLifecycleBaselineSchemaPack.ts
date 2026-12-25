@@ -38,6 +38,7 @@ import {
   c3NetworkStateSchema,
   encounterMetaSchema,
   gameConfigSchema,
+  hexCoordinateSchema,
   recordedGameConfigSchema,
   gamePhaseSchema,
   gameSideSchema,
@@ -176,6 +177,7 @@ const recordedGameUnitSchema = gameUnitSchema
     campaignCondition: campaignConditionSchema.optional(),
     crewFatigue: crewFatigueSchema.optional(),
     arrivesOnTurn: z.number().int().min(2).optional(),
+    startHex: hexCoordinateSchema.optional(),
   })
   .superRefine((unit, ctx) => {
     const ammo = ammoCapacityByBin(unit.ammoConstruction);

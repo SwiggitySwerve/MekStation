@@ -49,7 +49,10 @@ function isMekRunWaterExempt(
   return movementType === 'walk' || movementType === 'run';
 }
 
-function isWaterDepthCostExemptMotive(movementType: UnitMovementType): boolean {
+/** Moves on, over or under water at no extra cost, whatever its depth. */
+export function isWaterDepthCostExemptMotive(
+  movementType: UnitMovementType,
+): boolean {
   return (
     movementType === 'jump' ||
     movementType === 'hover' ||
