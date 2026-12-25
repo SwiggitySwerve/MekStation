@@ -16,6 +16,10 @@ import {
   getEditableUnitSnapshot,
   getUnitEditFingerprint,
 } from '@/unit-editor/unitEditSnapshot';
+import {
+  mechRulesLevelPatch,
+  shownRulesLevel,
+} from '@/utils/serialization/unofficialRulesLevel';
 
 export class StaleLibraryRestoreError extends Error {
   constructor(message: string) {
@@ -97,8 +101,12 @@ export async function restoreLibraryVersionToDraft(
     request.store,
     `Restore library v${request.version}`,
     () => {
+      const draft = request.store.getState();
       request.store.setState({
         ...getEditableUnitSnapshot(normalized),
+        // The draft keeps its own loaded source, so the version's level is
+        // stated against that.
+        ...mechRulesLevelPatch(draft, shownRulesLevel(normalized)),
         lastModifiedAt: Date.now(),
       });
     },

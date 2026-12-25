@@ -12,7 +12,7 @@ import type { SourceRulesLevel } from '@/utils/construction/unitTechnologyDecode
 import { frankenMekRefusal } from '@/utils/construction/frankenMek';
 import {
   isStillUnofficial,
-  pickedRulesLevelPatch,
+  mechRulesLevelPatch,
   type IRulesLevelSource,
 } from '@/utils/serialization/unofficialRulesLevel';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
@@ -103,7 +103,7 @@ export function createIdentityActions(set: UnitSliceSetFn): IdentityActions {
 
     pickRulesLevel: (choice) =>
       set((state) =>
-        rulesLevelChange(state, pickedRulesLevelPatch(state, choice)),
+        rulesLevelChange(state, mechRulesLevelPatch(state, choice)),
       ),
   };
 }

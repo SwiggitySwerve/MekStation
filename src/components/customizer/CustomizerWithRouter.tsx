@@ -24,7 +24,10 @@ import { CampaignUnitUnavailableState } from '@/components/customizer/campaign/C
 import { useCampaignCustomizerRouting } from '@/components/customizer/campaign/useCampaignCustomizerRouting';
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 // Components
+import { getCustomizerDescriptor } from '@/components/customizer/shared/customizerTypeRegistry';
 import { holdOpenDrafts } from '@/components/customizer/shared/draftDiscard';
+import { tabInFamily } from '@/components/customizer/shared/tabInFamily';
+import { useAddressTabCorrection } from '@/components/customizer/shared/useAddressTabCorrection';
 import { MultiUnitTabs } from '@/components/customizer/tabs';
 // Hooks
 import { useAutoSaveIndicator } from '@/hooks/useAutoSaveIndicator';
@@ -39,7 +42,10 @@ import {
 import { useTabManagerStore, TabInfo } from '@/stores/useTabManagerStore';
 import { logger } from '@/utils/logger';
 
-import { CustomizerLoadingSkeleton } from './CustomizerLoadingSkeleton';
+import {
+  InvalidUnitState,
+  LoadingCustomizerState,
+} from './CustomizerRouteStates';
 import { UnitTypeRouter } from './UnitTypeRouter';
 
 // =============================================================================
@@ -108,9 +114,12 @@ function resolveEffectiveTabId(
   hasExplicitTab: boolean,
   unitType: UnitType | undefined,
 ): CustomizerRouteTabId {
-  return hasExplicitTab
+  const tabId = hasExplicitTab
     ? routerTabId
     : resolveDefaultTab(storedSubTab, unitType);
+  return unitType
+    ? tabInFamily(getCustomizerDescriptor(unitType).tabs, unitType, tabId)
+    : tabId;
 }
 
 function findActiveTab(
@@ -219,36 +228,6 @@ function useUnitTabNavigation(
       navigateToUnit(activeTabId, tabId);
     },
     [activeTabId, setLastSubTab, navigateToUnit],
-  );
-}
-
-function LoadingCustomizerState(): React.ReactElement {
-  return (
-    <CustomizerLoadingSkeleton
-      label="Loading customizer"
-      className="min-h-screen"
-    />
-  );
-}
-
-function InvalidUnitState({
-  onNavigateToIndex,
-}: {
-  readonly onNavigateToIndex: () => void;
-}): React.ReactElement {
-  return (
-    <div className="bg-surface-deep flex min-h-screen items-center justify-center">
-      <div className="text-text-theme-secondary p-8 text-center">
-        <p className="mb-2 text-lg">Invalid unit ID</p>
-        <p className="mb-4 text-sm">The requested unit could not be found.</p>
-        <button
-          onClick={onNavigateToIndex}
-          className="bg-accent text-surface-deep hover:bg-accent-hover rounded px-4 py-2 transition-colors"
-        >
-          Go to Customizer
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -424,6 +403,16 @@ export default function CustomizerWithRouter(): React.ReactElement {
     getLastSubTab,
     activeUnitType,
   ]);
+
+  // A campaign address is left as it is.
+  const showsAddressedUnit =
+    routerIsReady &&
+    isHydrated &&
+    !isLoading &&
+    !campaignRoute &&
+    !isCampaignSyncPending &&
+    activeTab?.id === routerUnitId;
+  useAddressTabCorrection(router, showsAddressedUnit ? effectiveTabId : null);
 
   const handleTabChange = useUnitTabNavigation(
     activeTabId,

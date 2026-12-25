@@ -76,7 +76,7 @@ type StrafeResult =
       readonly session: IGameSession;
       /** One declaration for each unit its side sees in the hexes. */
       readonly shots: readonly IAttackDeclaredPayload[];
-      /** One for the woods and one for the building of each hex. */
+      /** One each for the woods, the ice and the building of each hex. */
       readonly terrain: readonly IHexAttackDeclaredPayload[];
     }
   | { readonly ok: false; readonly reason: string };
@@ -101,16 +101,16 @@ function unitsInRun(
   );
 }
 
-/** The woods and the building a run over the hex fires at. */
+/** The woods, the ice and the building a run over the hex fires at. */
 export function terrainInRun(
   { session, grid }: IStrafeView,
   hex: IHexCoordinate,
-): readonly ('woods' | 'building')[] {
+): readonly ('woods' | 'ice' | 'building')[] {
   const kinds = hexTargetKinds(
     grid.hexes.get(coordToKey(hex)),
     session.config.optionalRules,
   );
-  return (['woods', 'building'] as const).filter((kind) =>
+  return (['woods', 'ice', 'building'] as const).filter((kind) =>
     kinds.includes(kind),
   );
 }
@@ -256,7 +256,7 @@ export function planStrafe(input: IStrafeInput): StrafeResult {
   }
   if (refusal) return refused(refusal);
   if (shots.length + terrainShots.length === 0)
-    return refused('No unit, woods or building is seen in these hexes');
+    return refused('No unit, woods, ice or building is seen in these hexes');
   return { ok: true, session: declared, shots, terrain: terrainShots };
 }
 
