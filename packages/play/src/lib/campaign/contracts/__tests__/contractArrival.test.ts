@@ -23,7 +23,6 @@ import { campaignDayStores } from '../../__tests__/campaignDayStores.test-helper
 import {
   addCampaignDays,
   campaignDaysBetween,
-  formatCampaignDate,
   nextCampaignDay,
 } from '../../campaignCalendar';
 import {
@@ -40,6 +39,7 @@ import {
   unstartedContractRefusal,
   wayToContract,
 } from '../contractArrival';
+import { campaignDay } from '../contractBattles';
 
 const TODAY = new Date('3025-01-01T00:00:00.000Z');
 const TERM = 90;
@@ -208,7 +208,7 @@ describe('a company that never sets off', () => {
     expect(moves).toHaveLength(Math.floor(100 / TO_DIERON));
     expect(moves[0]).toMatchObject({
       severity: 'warning',
-      description: `Contract "S1" now starts on ${formatCampaignDate(addCampaignDays(TODAY, 2 * TO_DIERON))}, because the company is not at Dieron yet. It lasts as long as before.`,
+      description: `Contract "S1" now starts on ${campaignDay(addCampaignDays(TODAY, 2 * TO_DIERON))}, because the company is not at Dieron yet. It lasts as long as before.`,
     });
     const contract = contractOf(campaign);
     expect(contract.status).toBe(MissionStatus.ACTIVE);
