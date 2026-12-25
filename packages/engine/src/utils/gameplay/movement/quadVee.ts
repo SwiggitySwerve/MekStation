@@ -125,6 +125,22 @@ export function quadVeeTurretRange(
   return hits === 1 ? 2 : 1;
 }
 
+/**
+ * The unit as its own move sees it. A QuadVee that changes mode is still at it
+ * until the move is over (MovePathHandler.java:2567, 1811-1853), but declaring
+ * the move has cleared what it paid.
+ */
+export function duringItsMove(unit: IUnitGameState): IUnitGameState {
+  return unit.convertedThisTurn && isQuadVee(unit)
+    ? { ...unit, pendingConversionStepCount: 1 }
+    : unit;
+}
+
+/** Whether it rolls as a vehicle: in the mode it began the turn in. */
+export function rollsOnDrives(unit: IUnitGameState): boolean {
+  return isQuadVee(unit) && spendsVehicleMP(unit, isDrivingQuadVee(unit));
+}
+
 /** A QuadVee keeps the MP of the mode it began the turn in while it converts. */
 export function spendsVehicleMP(
   unit: IUnitGameState,

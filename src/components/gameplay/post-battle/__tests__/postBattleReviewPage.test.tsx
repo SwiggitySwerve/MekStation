@@ -7,10 +7,17 @@
  */
 
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import React from 'react';
 
 import { withIdentityManifest } from '@/lib/campaign/__tests__/identityBattleUnitManifest';
+import { rememberMechCrew } from '@/lib/campaign/personnel/knownMechCrews';
 import * as battleHelpers from '@/lib/campaign/processors/postBattleProcessor.helpers';
 import { applySalvage } from '@/lib/campaign/processors/salvageProcessor';
 import PostBattleReviewPage from '@/pages/gameplay/games/[id]/review';
@@ -252,6 +259,74 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     render(<PostBattleReviewPage />);
     expect(screen.getByTestId('pilot-row-unit-1')).toHaveTextContent(
       'Review Pilot',
+    );
+  });
+
+  it('names the rest of the crew from the campaign roster', () => {
+    const store = seedUnloadedVault(200);
+    const limits = {
+      unitId: 'unit-1',
+      maxArmorPerLocation: {},
+      maxStructurePerLocation: {},
+      maxAmmoPerBin: {},
+      crewRole: CampaignPersonnelRole.PILOT,
+    };
+    void store
+      .getState()
+      .updateCampaign({ unitMaxStates: { 'unit-1': limits } });
+    const { pilots } = useCampaignRosterStore.getState();
+    useCampaignRosterStore.setState({
+      pilots: [
+        ...pilots,
+        { ...pilots[0], pilotId: 'gunner', pilotName: 'Review Gunner' },
+      ],
+      units: [
+        {
+          unitId: 'unit-1',
+          unitName: 'Vedette',
+          chassisVariant: 'Vedette',
+          readiness: 'Ready',
+          pilotId: PILOT,
+          crewIds: ['gunner'],
+        },
+      ],
+    });
+    render(<PostBattleReviewPage />);
+    const crewmate = screen.getByTestId('pilot-row-unit-1-1');
+    expect(crewmate).toHaveTextContent('Review GunnerCrew · Vedette');
+    // An older save's Tripod, whose design is read after the page is drawn.
+    act(() => rememberMechCrew(limits, 'SUPERHEAVY_TRIPOD'));
+    expect(crewmate).toHaveTextContent('Review GunnerGunner · Vedette');
+  });
+
+  it('lists a damaged unit under its own name, with its pilot below', () => {
+    const store = seedUnloadedVault(200);
+    useCampaignRosterStore.setState({
+      units: [
+        {
+          unitId: 'unit-1',
+          unitName: 'Vedette',
+          chassisVariant: 'Vedette',
+          readiness: 'Ready',
+          pilotId: PILOT,
+        },
+      ],
+    });
+    const outcome = makeOutcome();
+    store.setState({
+      pendingBattleOutcomes: [
+        {
+          ...outcome,
+          unitDeltas: outcome.unitDeltas.map((delta) => ({
+            ...delta,
+            finalStatus: UnitFinalStatus.Damaged,
+          })),
+        },
+      ],
+    });
+    render(<PostBattleReviewPage />);
+    expect(screen.getByTestId('casualty-row-unit-1')).toHaveTextContent(
+      /^VedetteReview Pilot/,
     );
   });
 

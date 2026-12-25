@@ -996,6 +996,9 @@ export type IErrorCode = z.infer<typeof ErrorCodeSchema>;
  * read. The client tries again. */
 export const MATCH_LOAD_FAILED = 'match-load-failed';
 
+/** The same, when what is stored was read and is not valid JSON. */
+export const MATCH_RECORD_UNREADABLE = 'match-record-unreadable';
+
 /** The command committed. Request its publication using the original envelope. */
 export const RETRY_COMMITTED_ORDER = 'retry-committed-order';
 

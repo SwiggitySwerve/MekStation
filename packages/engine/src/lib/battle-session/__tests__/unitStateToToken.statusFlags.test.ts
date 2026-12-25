@@ -54,6 +54,13 @@ describe('unitStateToToken board status flags', () => {
     expect(token).not.toHaveProperty('isProne');
   });
 
+  it('shows a unit whose pilot ejected as out of the battle', () => {
+    expect(
+      unitStateToToken('unit-1', state({ hasEjected: true }), INFO).isDestroyed,
+    ).toBe(true);
+    expect(unitStateToToken('unit-1', state(), INFO).isDestroyed).toBe(false);
+  });
+
   it('carries the active-unit flag only when set', () => {
     expect(
       unitStateToToken('unit-1', state(), INFO, { isActiveUnit: true })

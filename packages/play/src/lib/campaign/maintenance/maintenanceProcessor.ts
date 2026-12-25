@@ -115,7 +115,6 @@ export function createMaintenanceProcessor(
         .flatMap((target) =>
           Array<number>(Math.floor(TECHNICIAN_HOURS / hours)).fill(target),
         );
-      const site = repairSite(campaign);
       let shiftHours = DEFAULT_DAILY_REPAIR_HOURS;
       const eraModifier = eraCheckModifier(campaign, date);
 
@@ -135,6 +134,7 @@ export function createMaintenanceProcessor(
           continue;
         }
 
+        const site = repairSite(campaign, unitId);
         const hiredSkill = hired.shift();
         const inShift = hiredSkill === undefined && shiftHours >= hours;
         const maintained = hiredSkill !== undefined || inShift;

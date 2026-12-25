@@ -14,7 +14,7 @@ import {
   isUnobtainable,
   partAvailability,
 } from '../partTechnology';
-import { searchModifiers } from '../searchPlaces';
+import { asOrdered, searchModifiers } from '../searchPlaces';
 import { techFactionCodes } from '../techFaction';
 
 const ownersOf = (factionId: string) =>
@@ -43,10 +43,10 @@ function changes(
       factionIntroductionYears,
     },
   } as unknown as ICampaign;
-  const request = {
+  const request = asOrdered(campaign, {
     partId,
     availability: AvailabilityRating.D,
-  } as IAcquisitionRequest;
+  } as IAcquisitionRequest);
   return searchModifiers(campaign, undefined, request, date).map(
     ({ name }) => name,
   );

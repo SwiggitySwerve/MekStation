@@ -9,7 +9,7 @@ import { ErrorCodeSchema } from '@/types/multiplayer/Protocol';
 
 import {
   deriveTacticalLifecyclePosture,
-  MATCH_LOAD_FAILED_TEXT,
+  MATCH_LOAD_FAILED_TEXTS,
   deriveTacticalWireFacts,
   projectionSignalFromServerError,
   type TacticalLifecycleProjectionSignal,
@@ -72,12 +72,12 @@ describe('tactical lifecycle posture', () => {
     'says why it waits for a match that could not be loaded',
     (client, says) => {
       const posture = deriveTacticalLifecyclePosture({
-        client: { ...LIVE_CLIENT, ...client, loadFailed: true },
+        client: { ...LIVE_CLIENT, ...client, loadFailed: 'retrying' },
         finalizationLanded: false,
         projectionSignal: null,
         sealedChoiceAwaitingReveal: false,
       });
-      expect(posture.message === MATCH_LOAD_FAILED_TEXT).toBe(says);
+      expect(posture.message === MATCH_LOAD_FAILED_TEXTS.retrying).toBe(says);
     },
   );
 

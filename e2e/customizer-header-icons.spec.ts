@@ -220,6 +220,22 @@ test('customizer header symbols stay legible and preserve their actions @customi
           )
           .toBeLessThanOrEqual(1);
       }
+      // One pixel short already cuts the label to "Runs …". The narrowest
+      // phones stack it instead.
+      if (width >= 360)
+        expect
+          .soft(
+            await warning.evaluate((el) => {
+              const text = document.createRange();
+              text.selectNodeContents(el);
+              return (
+                text.getBoundingClientRect().width -
+                el.getBoundingClientRect().width
+              );
+            }),
+            'Runs Hot is whole at ' + width,
+          )
+          .toBeLessThanOrEqual(0.1);
       const toolbar = await tools.evaluate((el) => {
         const row = el.parentElement!;
         return {
