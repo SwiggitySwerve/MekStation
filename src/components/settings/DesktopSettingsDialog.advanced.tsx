@@ -145,6 +145,7 @@ export function AdvancedTab({
         <div className="flex items-center gap-3">
           <Button
             variant="secondary"
+            className="shrink-0"
             disabled={!api || clearingCache}
             onClick={() => {
               const currentApi = committedApi.current;
