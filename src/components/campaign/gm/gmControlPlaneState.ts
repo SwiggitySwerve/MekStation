@@ -1,5 +1,5 @@
 /**
- * The GM ledger control plane's preview / approve / manual-takeover state
+ * The GM ledger control plane's preview / approve state
  * (state-machine audit K11). One discriminated union, one transition map, and
  * a token minted per generated preview: an action whose token is not the
  * current preview's, or whose type the current phase does not accept, is
@@ -11,7 +11,6 @@
 import { useCallback, useRef, useState } from 'react';
 
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
-import type { ManualTakeoverState } from './GmCampaignPreviewPanels';
 
 interface IGmControlOf<TKind extends string> {
   readonly kind: TKind;
@@ -26,8 +25,7 @@ export type GmControl =
   | IGmControlOf<'applied'>
   | (IGmControlOf<'refused'> & { readonly reason: string })
   | (IGmControlOf<'blocked'> & { readonly reason: string })
-  | (IGmControlOf<'failed'> & { readonly reason: string })
-  | (IGmControlOf<'manual'> & { readonly conflicts: readonly string[] });
+  | (IGmControlOf<'failed'> & { readonly reason: string });
 
 export type GmControlKind = GmControl['kind'];
 
@@ -50,11 +48,6 @@ export type GmControlAction =
       readonly type: 'approve-failed';
       readonly token: number;
       readonly reason: string;
-    }
-  | {
-      readonly type: 'manual-recorded';
-      readonly token: number;
-      readonly conflicts: readonly string[];
     };
 
 export interface IGmControlPlaneState {
@@ -83,7 +76,6 @@ export const GM_CONTROL_TRANSITIONS: Readonly<
     'inputs-changed',
     'approve-started',
     'approve-blocked',
-    'manual-recorded',
   ],
   approving: ['approve-applied', 'approve-refused', 'approve-failed'],
   applied: ['preview-generated'],
@@ -95,7 +87,6 @@ export const GM_CONTROL_TRANSITIONS: Readonly<
   ],
   blocked: ['preview-generated', 'inputs-changed'],
   failed: ['preview-generated'],
-  manual: ['preview-generated'],
 };
 
 /** The next state, or `state` itself when the action is refused. */
@@ -142,17 +133,6 @@ export function reduceGmControlPlane(
         ...state,
         control: { kind: 'failed', token, preview, reason: action.reason },
       };
-    case 'manual-recorded':
-      if (preview.status !== 'requires-manual-takeover') return state;
-      return {
-        ...state,
-        control: {
-          kind: 'manual',
-          token,
-          preview,
-          conflicts: action.conflicts,
-        },
-      };
     default: {
       const exhaustive: never = action;
       void exhaustive;
@@ -166,14 +146,9 @@ export interface IGmControlView {
   readonly reason: string | null;
   readonly canGenerate: boolean;
   readonly canApprove: boolean;
-  readonly canTakeManualControl: boolean;
   /** True once this preview's correction was applied (the green badge). */
   readonly approvedApplied: boolean;
-  readonly manualTakeover: ManualTakeoverState | null;
 }
-
-const MANUAL_TAKEOVER_REASON =
-  'Manual takeover selected; no campaign state changed.';
 
 /** What the control plane shows and enables for `control`. */
 export function viewGmControl(control: GmControl): IGmControlView {
@@ -184,11 +159,7 @@ export function viewGmControl(control: GmControl): IGmControlView {
     reason: null,
     canGenerate: accepts('preview-generated'),
     canApprove: accepts('approve-started') && previewStatus === 'ready',
-    canTakeManualControl:
-      accepts('manual-recorded') &&
-      previewStatus === 'requires-manual-takeover',
     approvedApplied: false,
-    manualTakeover: null,
   };
 
   switch (control.kind) {
@@ -223,15 +194,6 @@ export function viewGmControl(control: GmControl): IGmControlView {
         ...base,
         status: 'Apply failed.',
         reason: `${control.reason} Generate a new preview before trying again.`,
-      };
-    case 'manual':
-      return {
-        ...base,
-        status: 'Manual takeover recorded.',
-        manualTakeover: {
-          reason: MANUAL_TAKEOVER_REASON,
-          conflicts: control.conflicts,
-        },
       };
     default: {
       const exhaustive: never = control;

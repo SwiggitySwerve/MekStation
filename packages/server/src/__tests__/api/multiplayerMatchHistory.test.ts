@@ -553,7 +553,10 @@ describe('DELETE /api/multiplayer/history/:id', () => {
       failed: 0,
     });
     expect(errors).not.toHaveBeenCalled();
-    expect(warnings).not.toHaveBeenCalled();
+    // The units here are invented, so the kept match has no Battle Value.
+    expect(warnings.mock.calls.map(([text]) => text)).toEqual([
+      '[match-replay] no Battle Value for match kept',
+    ]);
     expect((await list(host.wire)).matches.map((m) => m.matchId)).toEqual([
       'kept',
     ]);

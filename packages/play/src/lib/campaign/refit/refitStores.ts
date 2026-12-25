@@ -4,14 +4,14 @@
  * for ammunition). A stored part counts only when what is recorded of it says it
  * fits (`IRefitPart.stock`): an actuator needs the weight of the unit it came
  * off (MekActuator.java:130-133), ammunition is the same kind from any bin
- * (AmmoStorage.java:201-204). A gyro, cockpit or frame records nothing that
- * says it fits (MekGyro.java:149-152, MekCockpit.java:129-131,
- * MekLocation.java:273-300), so it is not used.
+ * (AmmoStorage.java:201-204). An engine, gyro, cockpit or frame says it in its
+ * name (`ratedEngine.ts`, `spareSystem.ts`).
  */
 import type {
   IPartsInventory,
   IPartsInventoryItem,
 } from '@/types/campaign/PartsInventory';
+import type { IRefitSpare } from '@/types/campaign/Refit';
 
 import type { IRefitPart } from './refitParts';
 
@@ -32,6 +32,10 @@ export interface IRefitSupply {
     readonly quantity: number;
     readonly unitTonnage?: number;
   }[];
+  /** What orders on their way to stores supply, each part once. */
+  readonly onTheWay: IRefitSupply['fromStores'];
+  /** Rounds of the bought tons that no bin of the design holds. */
+  readonly leftOver: readonly IRefitSpare[];
 }
 
 /** The lots that fit a unit of this weight; all lots when none is asked for. */
@@ -43,14 +47,84 @@ const fitting = (
     (lot) => unitTonnage === undefined || lot.unitTonnage === unitTonnage,
   );
 
-/** Split a refit's new parts into those in stores and those to buy. */
+/**
+ * Split a refit's new parts into those in stores, those on their way there
+ * (`incoming`, `sparesOnTheWay`) and those to buy (Refit.java:1373-1405).
+ */
 export function refitSupply(
   parts: readonly IRefitPart[],
   inventory: IPartsInventory | undefined,
+  incoming: IPartsInventory = [],
 ): IRefitSupply {
+  const stored = supplyFrom(parts, inventory);
+  const underway = supplyFrom(stored.rest, incoming);
+  return {
+    ...inWholeTons(underway.rest),
+    fromStores: stored.taken,
+    onTheWay: underway.taken,
+  };
+}
+
+/**
+ * Missing rounds of one kind are bought together, in whole tons
+ * (Refit.java:1229-1237); what the bins do not hold goes into stores with the
+ * finished refit (java:2358-2363).
+ */
+function inWholeTons(
+  parts: readonly IRefitPart[],
+): Pick<IRefitSupply, 'toBuy' | 'leftOver'> {
+  const toBuy = new Map<string | IRefitPart, IRefitPart>();
+  for (const part of parts) {
+    const { stock, value } = part;
+    const key = stock?.soldBy ? partIdFor(stock.partId) : part;
+    const same = toBuy.get(key);
+    toBuy.set(
+      key,
+      stock && same?.stock
+        ? {
+            ...same,
+            value: same.value + value,
+            stock: {
+              ...stock,
+              quantity: same.stock.quantity + stock.quantity,
+            },
+          }
+        : part,
+    );
+  }
+  const leftOver: IRefitSpare[] = [];
+  return {
+    toBuy: Array.from(toBuy.values(), (part) => {
+      const { stock, value } = part;
+      if (!stock?.soldBy) return part;
+      const quantity = Math.ceil(stock.quantity / stock.soldBy) * stock.soldBy;
+      if (quantity > stock.quantity)
+        leftOver.push({
+          partId: partIdFor(stock.partId),
+          partName: stock.name,
+          quantity: quantity - stock.quantity,
+        });
+      return {
+        ...part,
+        value: (value * quantity) / stock.quantity,
+        stock: { ...stock, quantity },
+      };
+    }),
+    leftOver,
+  };
+}
+
+/** What these lots supply, and what they do not. */
+function supplyFrom(
+  parts: readonly IRefitPart[],
+  inventory: IPartsInventory | undefined,
+): {
+  readonly rest: readonly IRefitPart[];
+  readonly taken: IRefitSupply['fromStores'];
+} {
   const pools = new Map<number | undefined, Map<string, number>>();
   const taken = new Map<string, IRefitSupply['fromStores'][number]>();
-  const toBuy = parts.flatMap((part) => {
+  const rest = parts.flatMap((part) => {
     const { stock, value } = part;
     if (!stock) return [part];
     const { name, unitTonnage } = stock;
@@ -87,7 +161,7 @@ export function refitSupply(
         ]
       : [];
   });
-  return { toBuy, fromStores: Array.from(taken.values()) };
+  return { rest, taken: Array.from(taken.values()) };
 }
 
 /** Take the parts out of stores. `lots` is what a cancelled order puts back. */
