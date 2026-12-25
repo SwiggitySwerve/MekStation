@@ -18,14 +18,6 @@ export const TMM_BRACKETS: readonly {
   FINAL_TMM_BRACKET,
 ];
 
-/** Minimum MP for a standard TMM; unmatched values use the final bracket. */
-export function getMinimumMPForTMM(tmm: number): number {
-  return (
-    TMM_BRACKETS.find((bracket) => bracket.tmm === tmm)?.min ??
-    FINAL_TMM_BRACKET.min
-  );
-}
-
 /** Upper-bound BV lookup; NaN retains the historical final-bracket fallback. */
 export function getTMMByUpperBound(mp: number): number {
   return (

@@ -60,28 +60,6 @@ export function getCategoryColors(
 }
 
 /**
- * Get badge variant for use with Badge component
- */
-export function getCategoryBadgeVariant(category: EquipmentCategory): string {
-  return EQUIPMENT_CATEGORY_COLORS[category].badgeVariant;
-}
-
-/**
- * Get label for display
- */
-export function getCategoryLabel(category: EquipmentCategory): string {
-  return EQUIPMENT_CATEGORY_COLORS[category].label;
-}
-
-/**
- * Get Tailwind classes for critical slot display
- */
-export function getCategorySlotClasses(category: EquipmentCategory): string {
-  const colors = EQUIPMENT_CATEGORY_COLORS[category];
-  return `${colors.slotBg} ${colors.slotBorder} ${colors.slotText} ${colors.slotHoverBg}`;
-}
-
-/**
  * Get indicator bar class for list views
  */
 export function getCategoryIndicatorClass(category: EquipmentCategory): string {
@@ -112,16 +90,6 @@ export function getEquipmentAccentClasses(
   return category === EquipmentCategory.AMMUNITION
     ? `${getAmmoColors(name).accentBorder} ${AMMO_EDGE_CLASS} ${AMMO_EDGE_CLASS}-${detectAmmoSubType(name)}`
     : getCategoryAccentClass(category);
-}
-
-export function getEquipmentSlotClassesByName(name: string): string {
-  const category = classifyEquipmentByName(name);
-
-  if (category === 'heatsink') {
-    return `${HEATSINK_COLORS.slotBg} ${HEATSINK_COLORS.slotBorder} ${HEATSINK_COLORS.slotText} ${HEATSINK_COLORS.slotHoverBg}`;
-  }
-
-  return getCategorySlotClasses(category);
 }
 
 /** Neutral equipment surface with the same category edge as the loadout rail. */

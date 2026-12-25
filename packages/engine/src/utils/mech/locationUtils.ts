@@ -16,10 +16,3 @@ const LOCATION_SHORTCUTS: Record<string, string> = {
 export function getLocationShorthand(location: string): string {
   return LOCATION_SHORTCUTS[location] || location;
 }
-
-export function getLocationFullName(shorthand: string): string {
-  const entry = Object.entries(LOCATION_SHORTCUTS).find(
-    ([, abbr]) => abbr === shorthand,
-  );
-  return entry ? entry[0] : shorthand;
-}

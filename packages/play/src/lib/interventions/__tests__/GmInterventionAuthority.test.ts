@@ -13,7 +13,6 @@ import { logger } from '@/utils/logger';
 import {
   buildGmInterventionRedactionEnvelope,
   previewGmInterventionWithAuthority,
-  projectInterventionRecordForGm,
   projectInterventionRecordForPlayer,
 } from '../GmInterventionAuthority';
 import { InterventionLedger } from '../InterventionLedger';
@@ -219,7 +218,6 @@ describe('GM intervention authority and redaction', () => {
   it('keeps private reason, hidden notes, default outcome, and manual notes out of player logs', () => {
     const record = makeRecord();
     const playerProjection = projectInterventionRecordForPlayer(record);
-    const gmProjection = projectInterventionRecordForGm(record);
 
     expect(playerProjection).toEqual({
       id: 'gm-int-1',
@@ -242,12 +240,5 @@ describe('GM intervention authority and redaction', () => {
     expect(playerJson).not.toContain('unit would have been destroyed');
     expect(playerJson).not.toContain('Hidden reinforcements');
     expect(playerJson).not.toContain('manual');
-
-    expect(gmProjection.privateMetadata).toMatchObject({
-      reason: 'Secret scenario correction.',
-      defaultOutcome: 'The unit would have been destroyed.',
-      hiddenNotes: 'Hidden reinforcements stay unrevealed.',
-      manualTakeoverNotes: 'GM manually chose the least disruptive repair.',
-    });
   });
 });

@@ -1,11 +1,10 @@
 /**
  * Vault Versioning Types
  *
- * Version history and offline queue type definitions.
+ * Version history type definitions.
  */
 
 import type { ShareableContentType } from './VaultCoreTypes';
-import type { P2PMessageType } from './VaultSyncTypes';
 
 // =============================================================================
 // Version History Types
@@ -64,29 +63,4 @@ export interface IVersionHistorySummary {
   oldestVersion: string | null;
   newestVersion: string | null;
   totalSizeBytes: number;
-}
-
-// =============================================================================
-// Offline Queue Types
-// =============================================================================
-
-export type QueuedMessageStatus =
-  | 'pending'
-  | 'sending'
-  | 'sent'
-  | 'failed'
-  | 'expired';
-
-export interface IQueuedMessage {
-  id: string;
-  targetPeerId: string;
-  messageType: P2PMessageType;
-  payload: string;
-  queuedAt: string;
-  expiresAt: string;
-  attempts: number;
-  lastAttemptAt: string | null;
-  status: QueuedMessageStatus;
-  priority: number;
-  sizeBytes: number;
 }

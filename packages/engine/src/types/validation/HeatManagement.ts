@@ -1,39 +1,13 @@
 /**
- * Heat Management System Types
+ * Heat Management
  *
- * Defines heat tracking and management types.
+ * TSM activation and the heat movement penalty.
  *
- * IMPORTANT: this module does NOT define its own heat-threshold table.
- * All threshold values are derived from `packages/engine/src/constants/heat.ts` (the single
- * source of truth). A previous revision of this file defined its own
- * divergent table with thresholds 5/10/15/18/20 — which produced wrong
- * to-hit penalties compared to the canonical MegaMek/TechManual values of
- * 8/13/17/24. Rebuilding the shape from the canonical primitives eliminates
- * the drift risk.
+ * This module defines no heat-threshold table of its own:
+ * `packages/engine/src/constants/heat.ts` is the single source of truth.
  */
 
-import {
-  HEAT_THRESHOLDS,
-  HEAT_TO_HIT_TABLE,
-  getAmmoExplosionTN,
-  getHeatMovementPenalty as canonicalHeatMovementPenalty,
-  getHeatToHitModifier,
-  getShutdownTN,
-} from '@/constants/heat';
-
-/**
- * Heat scale category labels used by UI.
- * Numeric values align with the canonical to-hit and shutdown thresholds.
- */
-export enum HeatLevel {
-  COOL = 0,
-  WARM = HEAT_THRESHOLDS.TO_HIT_1, // 8 — first to-hit penalty
-  HOT = HEAT_THRESHOLDS.TO_HIT_2, // 13 — second to-hit penalty
-  SHUTDOWN_RISK = HEAT_THRESHOLDS.SHUTDOWN_CHECK, // 14 — shutdown checks begin
-  DANGEROUS = HEAT_THRESHOLDS.TO_HIT_3, // 17 — third to-hit penalty
-  CRITICAL = HEAT_THRESHOLDS.TO_HIT_4, // 24 — fourth to-hit penalty
-  MELTDOWN = HEAT_THRESHOLDS.AUTO_SHUTDOWN, // 30 — automatic shutdown
-}
+import { getHeatMovementPenalty as canonicalHeatMovementPenalty } from '@/constants/heat';
 
 /**
  * TSM (Triple Strength Myomer) activation threshold
@@ -41,65 +15,6 @@ export enum HeatLevel {
  * Note: at 9 heat, there is also a -1 movement penalty from heat scale.
  */
 export const TSM_ACTIVATION_THRESHOLD = 9;
-
-/**
- * Heat scale effect shape — a snapshot of every effect that applies at a
- * given heat level.
- */
-export interface HeatScaleEffect {
-  readonly threshold: number;
-  /** MP to subtract (positive integer, per canonical floor(heat/5)). */
-  readonly movementPenalty: number;
-  /** To-hit modifier to apply (positive integer). */
-  readonly toHitPenalty: number;
-  /** Shutdown-roll TN if applicable (Infinity means automatic shutdown). */
-  readonly shutdownRoll?: number;
-  /** Ammo-explosion TN if applicable (Infinity means automatic explosion). */
-  readonly ammoExplosionRoll?: number;
-}
-
-/**
- * Build a `HeatScaleEffect` for the given heat level by reading from the
- * canonical constants. Returned as a fresh object so callers cannot mutate
- * shared state.
- */
-export function getHeatScaleEffect(currentHeat: number): HeatScaleEffect {
-  const threshold =
-    HEAT_TO_HIT_TABLE.find(
-      (t) => currentHeat >= t.minHeat && currentHeat <= t.maxHeat,
-    )?.minHeat ?? 0;
-
-  const movementPenalty = canonicalHeatMovementPenalty(currentHeat);
-  const toHitPenalty = getHeatToHitModifier(currentHeat);
-
-  const shutdownTN = getShutdownTN(currentHeat);
-  const ammoExplosionTN = getAmmoExplosionTN(currentHeat);
-
-  return {
-    threshold,
-    movementPenalty,
-    toHitPenalty,
-    ...(shutdownTN > 0 ? { shutdownRoll: shutdownTN } : {}),
-    ...(ammoExplosionTN > 0 ? { ammoExplosionRoll: ammoExplosionTN } : {}),
-  };
-}
-
-/**
- * Check if current heat level poses a shutdown risk.
- * @returns true when the unit must roll to avoid shutdown at this heat level.
- */
-export function isShutdownRisk(currentHeat: number): boolean {
-  return currentHeat >= HEAT_THRESHOLDS.SHUTDOWN_CHECK;
-}
-
-/**
- * Get the target number needed to avoid ammunition explosion.
- * @returns Target number for 2d6 roll, or null if no explosion risk.
- */
-export function getAmmoExplosionRisk(currentHeat: number): number | null {
-  const targetNumber = getAmmoExplosionTN(currentHeat);
-  return targetNumber > 0 ? targetNumber : null;
-}
 
 /**
  * Check if TSM (Triple Strength Myomer) is active at given heat level.

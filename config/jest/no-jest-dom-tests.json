@@ -1071,7 +1071,6 @@
   "packages/engine/src/types/multiplayer/__tests__/Protocol.campaignHostIntent.test.ts",
   "packages/engine/src/types/multiplayer/__tests__/Protocol.test.ts",
   "packages/engine/src/types/pilot/__tests__/MechCrewSeats.test.ts",
-  "packages/engine/src/types/pilot/__tests__/PilotInterfaces.test.ts",
   "packages/engine/src/types/pilot/__tests__/SPADesignation.test.ts",
   "packages/engine/src/types/printing/__tests__/RecordSheetTypes.test.ts",
   "packages/engine/src/types/quickgame/__tests__/QuickGameInterfaces.test.ts",

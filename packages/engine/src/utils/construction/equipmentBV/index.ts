@@ -18,9 +18,7 @@ export {
   getEquipmentEntry,
   getAmmunitionEntry,
   getAmmunitionWeightEntry,
-  isResolvable,
   resolveAmmoBV,
-  getCatalogSize,
 } from './resolution';
 
 export { normalizeEquipmentId } from './normalization';
