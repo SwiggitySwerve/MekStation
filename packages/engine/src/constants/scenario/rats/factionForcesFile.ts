@@ -1,5 +1,6 @@
 /**
- * The layout of seed/faction-forces.json, written by scripts/faction-forces.
+ * The layout of seed/faction-forces.json and seed/faction-forces-rated.json,
+ * written by scripts/faction-forces.
  * A weight is a share of a faction's table in a data year, in percent, stored
  * as one letter on a scale of steps of 1.2, so it is at most 10% off.
  */
@@ -25,15 +26,28 @@ export type FactionForcesRow = readonly [
   weights: string,
 ];
 
-export interface IFactionForcesFile {
+/** By faction code. A code instead of rows names one with the same table. */
+export type IFactionForcesTables = Readonly<
+  Record<string, string | readonly FactionForcesRow[]>
+>;
+
+interface IForcesHead {
   readonly notice: readonly string[];
   readonly source: Readonly<Record<string, string>>;
   readonly years: readonly number[];
   readonly designs: readonly FactionForcesDesignRow[];
-  /** A code instead of rows names the faction with the same table. */
-  readonly factions: Readonly<
-    Record<string, string | readonly FactionForcesRow[]>
-  >;
+}
+
+export interface IFactionForcesFile extends IForcesHead {
+  readonly factions: IFactionForcesTables;
+}
+
+/**
+ * What a better or worse equipped force fields: tables for each equipment
+ * rating, 0 (F) to 4 (A). A faction whose table is the ordinary one is left out.
+ */
+export interface IRatedForcesFile extends IForcesHead {
+  readonly ratings: readonly IFactionForcesTables[];
 }
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';

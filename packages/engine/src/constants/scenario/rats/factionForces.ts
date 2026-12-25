@@ -4,7 +4,8 @@
  * CC BY-NC-SA 4.0, its notice is in the file).
  *
  * The file is large, so it is a download of its own: `loadFactionForces`
- * fetches it once, and after that `factionForceEntries` answers at once.
+ * fetches it once, and after that `factionForceEntries` answers at once. What a
+ * better or worse equipped force fields is a second one, `loadRatedForces`.
  */
 import { UnitTypeCategory } from '@/types/scenario';
 import { itemAt } from '@/utils/indexed';
@@ -16,30 +17,60 @@ import {
   decodeShare,
   type FactionForcesRow,
   type IFactionForcesFile,
+  type IFactionForcesTables,
+  type IRatedForcesFile,
 } from './factionForcesFile';
 
 export interface IFactionForces {
   /**
    * The designs the faction with this code fields in `year`, each weighted by
    * its share in percent; a command such as "PP.DRR" without a table of its
-   * own takes its faction's. Empty for an unknown code.
+   * own takes its faction's. Empty for an unknown code. `rating` is the force's
+   * equipment, 0 (F) to 5 (A*); without one it is an ordinary force.
    */
-  entries(code: string, year: number): readonly IRATEntry[];
+  entries(code: string, year: number, rating?: number): readonly IRATEntry[];
 }
 
-export function createFactionForces(file: IFactionForcesFile): IFactionForces {
-  const rowsOf = (code: string): readonly FactionForcesRow[] => {
-    const key = Object.hasOwn(file.factions, code)
-      ? code
-      : (code.split('.')[0] ?? code);
-    if (!Object.hasOwn(file.factions, key)) return [];
-    const value = file.factions[key] ?? [];
-    return typeof value === 'string' ? rowsOf(value) : value;
-  };
+type ForcesSource = Pick<IFactionForcesFile, 'years' | 'designs' | 'factions'>;
+
+function rowsIn(
+  tables: IFactionForcesTables,
+  code: string,
+): readonly FactionForcesRow[] | undefined {
+  const value = Object.hasOwn(tables, code) ? tables[code] : undefined;
+  return typeof value === 'string' ? rowsIn(tables, value) : value;
+}
+
+export function createFactionForces(
+  ordinary: IFactionForcesFile,
+  rated?: IRatedForcesFile,
+): IFactionForces {
+  /** The rated file leaves out what does not differ from the ordinary one. */
+  function find(
+    code: string,
+    rating?: number,
+  ): readonly [ForcesSource, readonly FactionForcesRow[]] | undefined {
+    if (rating !== undefined && !rated) throw notLoaded();
+    const factions =
+      rating === undefined
+        ? undefined
+        : rated?.ratings[Math.min(rating, rated.ratings.length - 1)];
+    const sources: readonly ForcesSource[] =
+      rated && factions ? [{ ...rated, factions }, ordinary] : [ordinary];
+    for (const key of [code, code.split('.')[0] ?? code]) {
+      for (const source of sources) {
+        const rows = rowsIn(source.factions, key);
+        if (rows) return [source, rows];
+      }
+    }
+    return undefined;
+  }
 
   return {
-    entries(code, year) {
-      const rows = rowsOf(code);
+    entries(code, year, rating) {
+      const found = find(code, rating);
+      if (!found) return [];
+      const [file, rows] = found;
       if (rows.length === 0) return [];
       // Outside the faction's data years the nearest one counts.
       const first = Math.min(...rows.map(([, at]) => at));
@@ -82,39 +113,62 @@ export function createFactionForces(file: IFactionForcesFile): IFactionForces {
   };
 }
 
+const notLoaded = (): Error =>
+  new Error('The faction forces are not loaded yet. Try again in a moment.');
+
 let loaded: IFactionForces | undefined;
-let loading: Promise<IFactionForces> | undefined;
+let loading: Promise<IFactionForcesFile> | undefined;
+let loadingRated: Promise<void> | undefined;
 
 /** Fetches the file once. A failed fetch is tried again on the next call. */
-export function loadFactionForces(): Promise<IFactionForces> {
+export async function loadFactionForces(): Promise<void> {
   loading ??= import('./seed/faction-forces.json').then(
-    (file) => {
-      loaded = createFactionForces(
-        file.default as unknown as IFactionForcesFile,
-      );
-      return loaded;
+    ({ default: json }) => {
+      const file = json as unknown as IFactionForcesFile;
+      loaded = createFactionForces(file);
+      return file;
     },
     (error: unknown) => {
       loading = undefined;
       throw error;
     },
   );
-  return loading;
+  await loading;
+}
+
+/** The same for the forces of a rated enemy, which only a launch needs. */
+export async function loadRatedForces(): Promise<void> {
+  loadingRated ??= Promise.all([
+    import('./seed/faction-forces-rated.json'),
+    loadFactionForces().then(() => loading!),
+  ]).then(
+    ([{ default: json }, ordinary]) => {
+      loaded = createFactionForces(
+        ordinary,
+        json as unknown as IRatedForcesFile,
+      );
+    },
+    (error: unknown) => {
+      loadingRated = undefined;
+      throw error;
+    },
+  );
+  await loadingRated;
 }
 
 export function isFactionForcesLoaded(): boolean {
   return loaded !== undefined;
 }
 
-/** `IFactionForces.entries`; `loadFactionForces` comes first. */
+/**
+ * `IFactionForces.entries`; `loadFactionForces` comes first, and
+ * `loadRatedForces` for a rating.
+ */
 export function factionForceEntries(
   code: string,
   year: number,
+  rating?: number,
 ): readonly IRATEntry[] {
-  if (!loaded) {
-    throw new Error(
-      'The faction forces are not loaded yet. Try again in a moment.',
-    );
-  }
-  return loaded.entries(code, year);
+  if (!loaded) throw notLoaded();
+  return loaded.entries(code, year, rating);
 }

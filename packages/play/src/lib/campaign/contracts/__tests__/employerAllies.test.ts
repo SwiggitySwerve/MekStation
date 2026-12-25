@@ -93,6 +93,7 @@ it.each([CombatRole.FRONTLINE, CombatRole.PATROL])(
     const dying = (atmosphere: IScenarioConditions['atmosphere']) =>
       Array.from({ length: 200 }, (_, at) => {
         const sent = drawEmployerAllies(
+          mercenaries,
           { ...contract('House'), employerId: 'Tortuga Dominions' },
           { role, conditions: { atmosphere } as IScenarioConditions },
           new Date(Date.UTC(year, 0, 6)),
