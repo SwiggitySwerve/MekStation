@@ -163,21 +163,27 @@ describe('the simulator', () => {
       forceRetreat,
     }).events;
 
+  // One battle that shows it is enough: `some` plays no further seed.
   it('takes withdrawing units off the map', () => {
-    const events = SEEDS.flatMap((seed) =>
-      run(seed, false, [FORCED_WITHDRAWAL]),
-    );
-    expect(
-      count(events, GameEventType.ForcedWithdrawalTriggered),
-    ).toBeGreaterThan(0);
-    expect(count(events, GameEventType.UnitRetreated)).toBeGreaterThan(0);
+    const seen = new Set<GameEventType>();
+    const shown = SEEDS.some((seed) => {
+      run(seed, false, [FORCED_WITHDRAWAL]).forEach(({ type }) =>
+        seen.add(type),
+      );
+      return (
+        seen.has(GameEventType.ForcedWithdrawalTriggered) &&
+        seen.has(GameEventType.UnitRetreated)
+      );
+    });
+    expect(shown).toBe(true);
   });
 
   it('ends a battle when a whole side withdraws', () => {
-    const reasons = SEEDS.map(
+    const ended = SEEDS.some(
       (seed) =>
-        (run(seed, true, []).at(-1)?.payload as IGameEndedPayload).reason,
+        (run(seed, true, []).at(-1)?.payload as IGameEndedPayload).reason ===
+        'objective',
     );
-    expect(reasons).toContain('objective');
+    expect(ended).toBe(true);
   });
 });

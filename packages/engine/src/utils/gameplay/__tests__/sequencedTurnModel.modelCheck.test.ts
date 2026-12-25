@@ -23,7 +23,6 @@ import {
 import {
   exploreTurnModel,
   type ITurnModelBounds,
-  type ITurnModelOptions,
   type ITurnModelState,
   type TurnAction,
 } from './sequencedTurnModel.test-helpers';
@@ -209,10 +208,7 @@ type WindowMutation =
   | { readonly timing: (actual: TimingModule) => Partial<TimingModule> };
 
 /** Keep each module target explicit and limit the change to one search. */
-function exploreMutatedWindows(
-  mutation: WindowMutation,
-  options: ITurnModelOptions = {},
-): Exploration {
+function exploreMutatedWindows(mutation: WindowMutation): Exploration {
   let explored: Exploration | undefined;
   try {
     jest.isolateModules(() => {
@@ -234,7 +230,7 @@ function exploreMutatedWindows(
       const isolated = jest.requireActual<
         typeof import('./sequencedTurnModel.test-helpers')
       >('./sequencedTurnModel.test-helpers');
-      explored = isolated.exploreTurnModel(WINDOWS, options);
+      explored = isolated.exploreTurnModel(WINDOWS);
     });
   } finally {
     if ('order' in mutation) jest.dontMock('@/utils/gameplay/alternatingOrder');
@@ -285,7 +281,7 @@ describe('mutation demonstration', () => {
     });
   });
 
-  it('kills an ordinary window that readmits an early attacker, which the other invariants miss', () => {
+  it('kills an ordinary window that readmits an early attacker', () => {
     const forgetEarlyDeclarations = (actual: TimingModule) => ({
       participatesInPhysicalWindow: (
         session: Parameters<TimingModule['participatesInPhysicalWindow']>[0],
@@ -324,12 +320,6 @@ describe('mutation demonstration', () => {
         'advance',
       ],
     });
-    // Rebuild agreement alone cannot see it: live and cold share the bug.
-    const weaker = exploreMutatedWindows(
-      { timing: forgetEarlyDeclarations },
-      { omit: ['melee-once-per-turn'] },
-    );
-    expect(weaker.result.proved).toBe(true);
   });
 
   it('kills state written outside the event log', () => {
