@@ -103,6 +103,34 @@ export function frameSlotToken(equipmentId: string): string | undefined {
   return frameSlotKinds().byId.get(equipmentId)?.token;
 }
 
+const withoutTechBase = (token: string): string =>
+  token.replace(/^(IS|Clan) /, '');
+
+/**
+ * The name MegaMekLab prints for this slot item: its tech base stands there
+ * only on a mixed-tech unit of the other base (PrintMek.formatCritName).
+ */
+export function frameSlotSheetName(
+  equipmentId: string,
+  unit: { readonly isClan: boolean; readonly isMixed: boolean },
+): string | undefined {
+  const token = frameSlotToken(equipmentId);
+  if (!token) return undefined;
+  const isClanItem = token.startsWith('Clan ');
+  const name = withoutTechBase(token);
+  return unit.isMixed && unit.isClan !== isClanItem
+    ? `${name} [${isClanItem ? 'Clan' : 'IS'}]`
+    : name;
+}
+
+/** Whether a printed slot name is that of an armor or structure type. */
+export function isFrameSlotSheetName(name: string): boolean {
+  const bare = name.replace(/ \[(IS|Clan)\]$/, '');
+  return [...frameSlotKinds().byId.values()].some(
+    ({ token }) => withoutTechBase(token) === bare,
+  );
+}
+
 /** The marker of a cell that older saves wrote with the item's own name, or
  * with its id once they had opened such a save as unknown equipment. */
 export function frameSlotTokenByName(name: string): string | undefined {
