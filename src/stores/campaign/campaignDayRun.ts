@@ -6,7 +6,7 @@
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { toast } from '@/components/shared/Toast';
-import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   battlesLostUnseen,
   openBattleIds,
@@ -75,7 +75,7 @@ export function startDayRun(get: CampaignGet): IDayRun {
       const lost = lostNext(get());
       if (!campaign || lost.length === 0) return true;
       toast({
-        message: `Stopped on ${campaignDay(campaign.currentDate)}. ${lost.map(({ text }) => text).join(' ')}`,
+        message: `Stopped on ${formatCampaignDate(campaign.currentDate)}. ${lost.map(({ text }) => text).join(' ')}`,
         variant: 'warning',
         // Stays until it is closed: the player may have looked away.
         duration: 0,

@@ -135,7 +135,8 @@ On a purchase the seller cheats on one or two of a d6: the price divided by that
 die is lost and no unit arrives (UnitMarketPane.java:501-518). `purchaseUnit`
 rolls the die from the campaign seed and the offer id, so a retry or a reload
 cannot change it and no offer stores it. The buyer needs the whole price, the
-offer is consumed either way, and the page states the risk before the purchase.
+offer is consumed either way, and the page names the risk and asks before the
+purchase.
 
 Neither factory market sells. The open one needs a company rating of B or better
 (246) and the Clan one needs to know which Clan the company is (286-288); the

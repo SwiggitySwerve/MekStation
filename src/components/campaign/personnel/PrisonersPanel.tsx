@@ -12,6 +12,7 @@ import type { IPrisonersView, IPrisonerView } from '@/types/campaign/Prisoner';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, ConfirmDialog } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { formatCBills } from '@/types/campaign/Money';
 
 const skillsLine = ({ gunnery, piloting }: IPrisonerView): string =>
@@ -98,7 +99,7 @@ export function PrisonersPanel({
                 <>
                   <span>Enemy: {prisoner.faction}</span>
                   <CampaignFact icon="calendar" word="Captured">
-                    {prisoner.capturedOn}
+                    {formatCampaignDate(prisoner.capturedOn)}
                   </CampaignFact>
                   <span>{skillsLine(prisoner)}</span>
                   {prisoner.woundsLeft > 0 && (

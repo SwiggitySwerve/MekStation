@@ -10,6 +10,10 @@ import {
 } from '@/components/campaign/CampaignLogRow';
 import { LogHeading } from '@/components/ui/Log';
 import { KindLogRow } from '@/components/ui/LogKind';
+import {
+  formatCampaignDate,
+  withCampaignDates,
+} from '@/lib/campaign/campaignCalendar';
 
 import { orderHeading, orderResults } from './soloRecoveryModel';
 
@@ -21,7 +25,7 @@ function ResultRow({
   readonly day?: string;
   readonly text: string;
 }): ReactElement {
-  const message = useReadableMessage()(text);
+  const message = withCampaignDates(useReadableMessage()(text));
   const { kind, parts } = campaignLogLine('personnel', message);
   return (
     <KindLogRow
@@ -33,7 +37,7 @@ function ResultRow({
           {day && (
             <>
               <span className="text-text-theme-secondary tabular-nums">
-                {day}
+                {formatCampaignDate(day)}
               </span>{' '}
             </>
           )}

@@ -13,6 +13,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -156,7 +157,7 @@ function applyEffect(
         dueOn,
       }),
     ),
-    note: `A battle is offered until ${dueOn}.`,
+    note: `A battle is offered until ${formatCampaignDate(dueOn)}.`,
   };
 }
 

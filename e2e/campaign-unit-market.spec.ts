@@ -118,7 +118,7 @@ test('a bought unit on its way arrives after a reload', async ({ page }) => {
   await page.goto(`/gameplay/campaigns/${id}/unit-market`);
   const offer = page
     .locator('[data-testid^="unit-offer-"]')
-    .filter({ hasText: 'Arrives:' })
+    .filter({ hasText: 'Arrives' })
     .first();
   const name = await offer.getByRole('heading').innerText();
   const testId = (await offer.getAttribute('data-testid'))!;
