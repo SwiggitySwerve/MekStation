@@ -209,7 +209,11 @@ export function usePilotCreationWizardState({
     (field: keyof IPilotIdentity, value: string) => {
       setState((prev) => ({
         ...prev,
-        identity: { ...prev.identity, [field]: value || undefined },
+        identity: {
+          ...prev.identity,
+          // The name is required, so an empty one stays a string.
+          [field]: field === 'name' ? value : value || undefined,
+        },
       }));
     },
     [],

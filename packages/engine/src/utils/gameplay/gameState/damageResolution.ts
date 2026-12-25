@@ -24,6 +24,7 @@ import {
 import { addCowlDamage } from '../damage/cowl';
 import { withMountJam } from '../directionalTorsoMounts';
 import { withShieldHits } from '../shields';
+import { withLocationLost } from '../torsoLoss';
 import { applyCriticalHitComponentDamage } from './criticalHitComponentDamage';
 import { applyCriticalHitEquipmentState } from './criticalHitEquipmentState';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
@@ -35,17 +36,6 @@ import {
   applyVehicleDamageToCombatState,
   applyVehicleDestroyedToCombatState,
 } from './vehicleCombatStateUpdates';
-
-/** The arm that goes with this side torso when it is destroyed. */
-export function getArmForSideTorso(location: string): string | null {
-  if (location === 'left_torso' || location === 'left_torso_rear') {
-    return 'left_arm';
-  }
-  if (location === 'right_torso' || location === 'right_torso_rear') {
-    return 'right_arm';
-  }
-  return null;
-}
 
 export function applyDamageApplied(
   state: IGameState,
@@ -76,7 +66,6 @@ export function applyDamageApplied(
       units: { ...state.units, [payload.unitId]: { ...unit, damageThisPhase } },
     };
   }
-  const newDestroyedLocations = [...unit.destroyedLocations];
   const newArmor = { ...unit.armor };
   const newStructure = { ...unit.structure };
 
@@ -103,29 +92,24 @@ export function applyDamageApplied(
   const mirror = torsoStructureMirror(payload.location);
   if (mirror) newStructure[mirror] = payload.structureRemaining;
 
-  if (
-    payload.locationDestroyed &&
-    !newDestroyedLocations.includes(payload.location)
-  ) {
-    newDestroyedLocations.push(payload.location);
-
-    const cascadedArm = getArmForSideTorso(payload.location);
-    if (cascadedArm && !newDestroyedLocations.includes(cascadedArm)) {
-      newDestroyedLocations.push(cascadedArm);
-      newArmor[cascadedArm] = 0;
-      newStructure[cascadedArm] = 0;
-    }
-  }
+  const damaged = {
+    armor: newArmor,
+    structure: newStructure,
+    destroyedLocations: unit.destroyedLocations,
+  };
+  const held = payload.locationDestroyed
+    ? withLocationLost(damaged, payload.location, state.wholeTorsoLoss)
+    : damaged;
 
   const unitAfterDamage: IUnitGameState = {
     ...unit,
     ...withMountJam(unit, payload.location, payload.mountJamRoll),
-    armor: aerospace ? { ...aerospace.armorByArc } : newArmor,
-    structure: aerospace ? { si: aerospace.currentSI } : newStructure,
+    armor: aerospace ? { ...aerospace.armorByArc } : held.armor,
+    structure: aerospace ? { si: aerospace.currentSI } : held.structure,
     // The aircraft's own state does not know of a pilot's death.
     ...(aerospace ? { destroyed: unit.destroyed || aerospace.destroyed } : {}),
     startingInternalStructure: newStartingStructure,
-    destroyedLocations: newDestroyedLocations,
+    destroyedLocations: held.destroyedLocations,
     ...addCowlDamage(unit, [payload]),
     ...(payload.edgePointsRemaining !== undefined
       ? { edgePointsRemaining: payload.edgePointsRemaining }
@@ -137,7 +121,11 @@ export function applyDamageApplied(
     combatState: aerospace
       ? { kind: 'aero', state: aerospace }
       : applySmallUnitDamageToCombatState(
-          applyVehicleDamageToCombatState(unit, payload, newDestroyedLocations),
+          applyVehicleDamageToCombatState(
+            unit,
+            payload,
+            held.destroyedLocations,
+          ),
           payload,
         ),
   };
@@ -145,7 +133,7 @@ export function applyDamageApplied(
   const updatedUnit: IUnitGameState =
     applyDestroyedLocationPhysicalEquipmentState(
       unitAfterDamage,
-      newDestroyedLocations,
+      held.destroyedLocations,
     );
 
   return clearAttackLinks(

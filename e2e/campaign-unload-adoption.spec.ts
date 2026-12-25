@@ -6,6 +6,8 @@
  * INCONCLUSIVE. Delivery requires observation or an unbroken captured CAS chain.
  * The bare fetch-listener positive control must lose >= half its writes or the
  * run is INCONCLUSIVE. Browser request reports are never arrival evidence.
+ * The outside witness of the page's writes is the loopback relay it uses: since
+ * Playwright 1.66 the browser no longer reports a closing document's write.
  * Tab-close control: campaign-crash-window-flush.spec.ts (unchanged).
  * The reload/pagehide timing precondition gates measured trials only; warm-up
  * misses are recorded in the JSON and the summary.
@@ -17,17 +19,19 @@
  * control.
  * @tags @campaign
  */
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 import { isJsonRecord } from './helpers/browserWriteComparison';
 import { seedSavedCampaign } from './helpers/campaignFlow';
 import {
+  openControlledHome,
   probeController,
   reloadAtOffset,
   waitForCleanCampaign,
   type ControllerProbe,
   type ReloadTiming,
 } from './helpers/campaignUnload';
+import { test } from './helpers/relayedTest';
 import {
   classifyUnloadDelivery,
   type CampaignPollTrace,
@@ -44,6 +48,7 @@ import {
 } from './helpers/unloadFlushEvidence';
 import {
   captureContextCampaignWrites,
+  outsideWrites,
   startCampaignPoll,
   WARM_PROBE_PATH,
 } from './helpers/unloadObservation';
@@ -99,6 +104,7 @@ for (const mutation of ['date', 'battle-outcome'] as const) {
     context,
     request,
     browser,
+    link,
   }, testInfo) => {
     const control = await startUnloadPositiveControl();
     const controlPage = await context.newPage();
@@ -210,6 +216,8 @@ for (const mutation of ['date', 'battle-outcome'] as const) {
     };
     try {
       await captureCampaignPuts(page);
+      // A page that loads while the worker takes over can stay without one.
+      await openControlledHome(page);
       for (const [index, offsetMs] of offsets.entries()) {
         const trialId = `${mutation}-trial-${index + 1}`;
         // Reuse both pages AND their browser context across the whole sweep.
@@ -257,6 +265,7 @@ for (const mutation of ['date', 'battle-outcome'] as const) {
         const before = await readCampaign(campaignId);
         await resetCapturedPuts(page);
         const contextStart = contextCapture.writes.length;
+        const relayStart = link.writes.length;
         // Begin polling OUTSIDE the page worker before reload() can be called.
         activePoll = await startCampaignPoll(() => readCampaign(campaignId));
         const [appTiming, controlTiming] = await Promise.all([
@@ -278,12 +287,14 @@ for (const mutation of ['date', 'battle-outcome'] as const) {
           (put) => new URL(put.url).pathname === `/api/campaigns/${campaignId}`,
         );
         const flushAcceptance = assessFlushAcceptance(puts, before, after);
-        const contextWrites = contextCapture.writes
-          .slice(contextStart)
-          .filter(
-            (write) =>
-              new URL(write.url).pathname === `/api/campaigns/${campaignId}`,
-          );
+        const contextWrites = outsideWrites(
+          link.writes.slice(relayStart),
+          contextCapture.writes.slice(contextStart),
+          contextCapture.startedEpochMs,
+        ).filter(
+          (write) =>
+            new URL(write.url).pathname === `/api/campaigns/${campaignId}`,
+        );
         const valuesPresent = appTiming.expectedMatchId
           ? Array.isArray(after.body.pendingBattleOutcomes) &&
             after.body.pendingBattleOutcomes.some(
@@ -470,26 +481,25 @@ for (const mutation of ['date', 'battle-outcome'] as const) {
 
 test('warm reload with nothing pending sends zero PUTs @campaign', async ({
   page,
-  context,
   request,
+  link,
 }) => {
+  await openControlledHome(page);
   const campaignId = await seedSavedCampaign(page, 'Unload clean control');
   try {
     await waitForCleanCampaign(page);
     await probeController(page, `/api/campaigns/${campaignId}?warm=clean`);
-    const puts: string[] = [];
-    context.on('request', (req) => {
-      if (
-        req.method() === 'PUT' &&
-        new URL(req.url()).pathname === `/api/campaigns/${campaignId}`
-      )
-        puts.push(req.url());
-    });
+    const campaignWrites = () =>
+      link.writes.filter((write) =>
+        new URL(write.url).pathname.startsWith(`/api/campaigns/${campaignId}`),
+      ).length;
+    // The adoption that made the row: the relay does see this page's writes.
+    const before = campaignWrites();
+    expect(before).toBeGreaterThan(0);
     await page.reload();
     await waitForCleanCampaign(page);
-    // Absence-of-dispatch control only; delivery is measured server-side above.
     await page.waitForTimeout(2500);
-    expect(puts).toEqual([]);
+    expect(campaignWrites()).toBe(before);
   } finally {
     await page.close({ runBeforeUnload: true });
     await request.delete(`/api/campaigns/${campaignId}`);

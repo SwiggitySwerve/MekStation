@@ -18,7 +18,8 @@ function reinforcementNotice(
         : side === viewer
           ? 'Allied'
           : 'Enemy';
-      return `${whose} Reinforcements Turn ${turn}`;
+      // The turn comes first: a narrow pill cuts the end off.
+      return `Turn ${turn}: ${whose} Reinforcements`;
     }),
   );
   return Array.from(due).join(' · ');
