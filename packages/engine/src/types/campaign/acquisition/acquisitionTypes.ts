@@ -29,14 +29,7 @@ export enum AvailabilityRating {
 /**
  * Target Numbers for regular parts by availability rating
  *
- * Based on MekHQ Procurement.java:
- * - A: 3 (common)
- * - B: 4
- * - C: 6
- * - D: 8 (standard)
- * - E: 10
- * - F: 11
- * - X: 13 (extremely rare)
+ * Based on MekHQ Procurement.java.
  */
 export const REGULAR_PART_TN: Record<AvailabilityRating, number> = {
   [AvailabilityRating.A]: 3,
@@ -52,14 +45,7 @@ export const REGULAR_PART_TN: Record<AvailabilityRating, number> = {
  * Target Numbers for consumable parts (ammo, etc.) by availability rating
  *
  * Consumables are easier to acquire than regular parts.
- * Based on MekHQ Procurement.java:
- * - A: 2 (common)
- * - B: 3
- * - C: 4
- * - D: 6 (standard)
- * - E: 8
- * - F: 10
- * - X: 13 (extremely rare, same as regular)
+ * Based on MekHQ Procurement.java.
  */
 export const CONSUMABLE_TN: Record<AvailabilityRating, number> = {
   [AvailabilityRating.A]: 2,

@@ -135,9 +135,6 @@ export interface IArmGear {
   }[];
 }
 
-/**
- * Single armor location entry with current and max values
- */
 export interface ICriticalSlotIssue {
   readonly instanceId: string;
   readonly location?: string;
@@ -145,6 +142,7 @@ export interface ICriticalSlotIssue {
   readonly severity: UnitValidationSeverity;
 }
 
+/** Single armor location entry with current and max values */
 export interface IArmorLocationEntry {
   readonly current: number;
   readonly max: number;
