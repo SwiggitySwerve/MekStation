@@ -76,8 +76,8 @@ export interface IMembershipRecord {
  * ANY membership change in the session (join, leave, role change,
  * ownership change, revocation) bumps it, and every row returned by
  * `lookupMembership` carries the epoch current at its last write. The
- * resolver's cache and `isCurrent` compare a viewer's minted epoch to
- * the session epoch, so an un-bumped change would go unnoticed and a
+ * resolver's cache compares a viewer's minted epoch to the session
+ * epoch, so an un-bumped change would go unnoticed and a
  * per-principal-only revision would fail-closed unaffected members
  * (safe but wasteful) - the epoch contract is the intended semantics.
  */
@@ -282,17 +282,5 @@ export class AuthorizedViewerResolver {
       revision: record.membershipRevision,
     });
     return viewer;
-  }
-
-  /**
-   * True while the viewer's membership revision is still the session's
-   * current revision - the recheck gates in later PRs use this.
-   */
-  public async isCurrent(viewer: IAuthorizedViewer): Promise<boolean> {
-    if (!isAuthorizedViewer(viewer)) return false;
-    const currentRevision = await this.source.currentMembershipRevision(
-      viewer.campaignSessionId,
-    );
-    return viewer.membershipRevision === currentRevision;
   }
 }

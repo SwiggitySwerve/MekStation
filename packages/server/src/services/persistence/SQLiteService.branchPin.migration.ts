@@ -1,5 +1,12 @@
 import type Database from 'better-sqlite3';
 
+import {
+  columnsOf,
+  keepTriggersAndIndexes,
+  rebuildTable,
+  tableSql,
+} from './sqliteSchema';
+
 /**
  * Lift the journal's root-branch pin (umbrella task 16.2 prerequisite).
  *
@@ -83,67 +90,6 @@ const BLOCKING_TRIGGERS = [
   'event_journal_events_no_delete',
 ] as const;
 
-interface ISchemaObject {
-  readonly name: string;
-  readonly sql: string;
-}
-
-/** Every trigger and index the journal owns, with its exact stored text. */
-function captureJournalObjects(db: Database.Database): ISchemaObject[] {
-  return db
-    .prepare(
-      `SELECT name, sql FROM sqlite_master
-       WHERE type IN ('trigger', 'index')
-         AND sql IS NOT NULL
-         AND tbl_name LIKE 'event_journal_%'
-       ORDER BY name`,
-    )
-    .all() as ISchemaObject[];
-}
-
-/** The stored DDL for one table. */
-function tableSql(db: Database.Database, table: string): string {
-  const row = db
-    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`)
-    .get(table) as { sql: string } | undefined;
-  if (row === undefined) throw new Error(`Missing table ${table}`);
-  return row.sql;
-}
-
-/** This table's column names, in declared order. */
-function columnsOf(db: Database.Database, table: string): string[] {
-  const rows = db.pragma(`table_info(${table})`) as { name: string }[];
-  return rows.map((row) => row.name);
-}
-
-/**
- * Rebuild one pinned table with the widened CHECK.
- *
- * The replacement's DDL is the original's, with the table name and the
- * CHECK clause swapped - nothing else is authored here, so nothing else
- * can drift.
- */
-function rebuildPinnedTable(db: Database.Database, table: string): void {
-  const original = tableSql(db, table);
-  if (!original.includes(OLD_CHECK)) {
-    throw new Error(`${table} does not carry the root pin; refusing to guess`);
-  }
-  const staging = `${table}__branch26`;
-  const widened = original
-    .replace(`CREATE TABLE ${table}`, `CREATE TABLE ${staging}`)
-    .replace(OLD_CHECK, NEW_CHECK);
-  if (widened.includes(OLD_CHECK) || !widened.includes(NEW_CHECK)) {
-    throw new Error(`${table} CHECK rewrite did not apply cleanly`);
-  }
-  const columns = columnsOf(db, table).join(', ');
-  db.exec(widened);
-  db.exec(
-    `INSERT INTO ${staging} (${columns}) SELECT ${columns} FROM ${table}`,
-  );
-  db.exec(`DROP TABLE ${table}`);
-  db.exec(`ALTER TABLE ${staging} RENAME TO ${table}`);
-}
-
 export const JOURNAL_BRANCH_PIN_MIGRATION = {
   version: 26,
   name: 'event_journal_branch_pin_lift',
@@ -154,7 +100,7 @@ export const JOURNAL_BRANCH_PIN_MIGRATION = {
     // Effective inside a transaction, unlike `foreign_keys` - see header.
     db.exec('PRAGMA defer_foreign_keys = ON');
 
-    const objects = captureJournalObjects(db);
+    const restore = keepTriggersAndIndexes(db, 'event_journal_%');
 
     // 1. Drop the guards that would abort the parking deletes. They are
     //    recreated from their captured text below, so the catalog is
@@ -178,7 +124,12 @@ export const JOURNAL_BRANCH_PIN_MIGRATION = {
     //    this point (parked above), so its own rebuild copies nothing and
     //    its rows come back in step 4 with the rest.
     for (const table of PINNED_TABLES) {
-      rebuildPinnedTable(db, table);
+      if (!tableSql(db, table).includes(OLD_CHECK)) {
+        throw new Error(
+          `${table} does not carry the root pin; refusing to guess`,
+        );
+      }
+      rebuildTable(db, table, `${table}__branch26`, OLD_CHECK, NEW_CHECK);
     }
 
     // 4. Reinstate the parked rows, parents before children.
@@ -192,13 +143,7 @@ export const JOURNAL_BRANCH_PIN_MIGRATION = {
 
     // 5. Recreate every trigger and index the rebuild dropped, from the
     //    text it was created with. Bodies identical, not just names.
-    const surviving = new Set(
-      captureJournalObjects(db).map((object) => object.name),
-    );
-    for (const object of objects) {
-      if (surviving.has(object.name)) continue;
-      db.exec(object.sql);
-    }
+    restore();
 
     // 6. Nothing may dangle. Asserted INSIDE the transaction, so a
     //    violation rolls the whole migration back rather than committing

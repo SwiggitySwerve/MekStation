@@ -13,10 +13,10 @@ import {
 import { type IDesignIdentity, type ISqliteRecordRef } from '../links';
 import { indexBy } from '../links/sqliteLinkCollector';
 import { text } from '../links/sqliteLinkReader';
+import { compareText } from '../sqlite/sqliteCanonical';
 import {
   block,
   browserRef,
-  compareText,
   type IJoinContext,
   readItemValue,
   rowFor,

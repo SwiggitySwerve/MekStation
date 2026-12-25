@@ -18,14 +18,12 @@
  * carries other ids and digests and can never match that anchor.
  */
 
-import type { IEventHistoryStreamRef } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IGmCombatRewindCommitDeps } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
 import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
-import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { SQLiteEventHistoryArtifactManifestStore } from '@/lib/events/journal/EventHistoryArtifactManifest';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -42,21 +40,16 @@ import { combatViewerProbe } from '@/lib/multiplayer/server/projection/combatVie
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
+import {
+  FOG_DISABLED_STATE,
+  type IPreviewBody,
+  isPreviewBody,
+  viewerIdsFor,
+} from './rewindPreviewRouteSupport';
+
 export const REWIND_COMMIT_REASON = 'authorized combat rewind';
 
-/**
- * Never reached for a fogged match: the handler refuses those before
- * building the probe. With fog off the probe returns each event before
- * touching state. Remove the refusal and this placeholder becomes a lie.
- */
-const FOG_DISABLED_STATE = Object.freeze({}) as IGameState;
-
-export interface IRewindCommitBody {
-  readonly targetRevision: number;
-  readonly expectedBranchId: string;
-  readonly expectedRevision: number;
-  readonly expectedDigest: string;
-  readonly expectedGeneration: number;
+export interface IRewindCommitBody extends IPreviewBody {
   readonly reason?: string;
 }
 
@@ -69,43 +62,14 @@ export interface IBuildGmCombatRewindCommitDepsInput {
 }
 
 export function isRewindCommitBody(value: unknown): value is IRewindCommitBody {
-  if (typeof value !== 'object' || value === null) return false;
-  const body = value as Partial<IRewindCommitBody>;
+  if (!isPreviewBody(value)) return false;
+  if (!('reason' in value)) return true;
+  const { reason } = value;
   return (
-    Number.isSafeInteger(body.targetRevision) &&
-    (body.targetRevision as number) >= 0 &&
-    typeof body.expectedBranchId === 'string' &&
-    body.expectedBranchId.trim().length > 0 &&
-    Number.isSafeInteger(body.expectedRevision) &&
-    typeof body.expectedDigest === 'string' &&
-    Number.isSafeInteger(body.expectedGeneration) &&
-    (!('reason' in body) ||
-      (typeof body.reason === 'string' &&
-        body.reason.trim().length > 0 &&
-        body.reason.trim().length <= 2000))
+    typeof reason === 'string' &&
+    reason.trim().length > 0 &&
+    reason.trim().length <= 2000
   );
-}
-
-/** The journal revision the effective branch answers at, naming that branch. */
-export function readEffectiveRevision(
-  stream: IEventHistoryStreamRef,
-  branchId: string,
-): number {
-  const row = getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `SELECT stream_revision AS revision
-         FROM event_journal_stream_heads
-        WHERE stream_type = ? AND stream_id = ? AND branch_id = ?`,
-    )
-    .get(stream.streamType, stream.streamId, branchId) as
-    | { readonly revision: number }
-    | undefined;
-  return row?.revision ?? 0;
-}
-
-function viewerIdsFor(meta: IMatchMeta): readonly string[] {
-  return ['gm', ...meta.playerIds.map((playerId) => `player:${playerId}`)];
 }
 
 const REWIND_COMMIT_VERIFICATION: IGmCombatRewindCommitDeps<IReplayLibraryCensusState>['verification'] =

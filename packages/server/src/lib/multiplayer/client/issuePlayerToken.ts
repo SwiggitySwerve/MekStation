@@ -9,11 +9,6 @@
  * Token issuance is local: the client never contacts the server. The
  * server verifies independently via the embedded public key + signature
  * (`verifyPlayerToken`).
- *
- * Caching: callers typically want to reuse the same token until it
- * approaches expiry. `issuePlayerToken` accepts an optional cache; the
- * cache returns the stored token unless we're within `refreshWindowMs`
- * of expiry, in which case it mints a fresh one.
  */
 
 import type {
@@ -37,28 +32,6 @@ import {
 /** Default token lifetime — spec says 1 hour. */
 const DEFAULT_TOKEN_TTL_MS = 60 * 60 * 1000;
 
-/** Refresh threshold — spec says 5 minutes before expiry. */
-export const DEFAULT_REFRESH_WINDOW_MS = 5 * 60 * 1000;
-
-// =============================================================================
-// Cache
-// =============================================================================
-
-/**
- * Per-identity cache. The caller is expected to keep one of these per
- * vault identity (most apps have exactly one). Cache holds the most
- * recent unexpired token; if the cached token is within
- * `refreshWindowMs` of `expiresAt`, the next call mints a new one.
- */
-export interface ITokenCache {
-  current: IPlayerToken | null;
-}
-
-/** Make a fresh empty cache. */
-export function createTokenCache(): ITokenCache {
-  return { current: null };
-}
-
 // =============================================================================
 // Issue
 // =============================================================================
@@ -66,45 +39,20 @@ export function createTokenCache(): ITokenCache {
 export interface IIssueTokenOptions {
   /** Token lifetime in ms. Default 1h. */
   ttlMs?: number;
-  /** Refresh threshold — return cached token if expiry is further than this away. */
-  refreshWindowMs?: number;
-  /** Optional cache for reuse across calls. */
-  cache?: ITokenCache;
   /** Inject a clock for tests. */
   nowMs?: number;
   /** Socket binding. REST callers omit this (identity token). */
   scope?: IPlayerTokenScope;
 }
 
-/**
- * Mint a fresh bearer token for the supplied identity. Will return a
- * cached token if `options.cache` is supplied AND the cached token is
- * not within `refreshWindowMs` of expiry.
- */
+/** Mint a fresh bearer token for the supplied identity. */
 export async function issuePlayerToken(
   identity: IVaultIdentity,
   options: IIssueTokenOptions = {},
 ): Promise<IPlayerToken> {
   const ttlMs = options.ttlMs ?? DEFAULT_TOKEN_TTL_MS;
-  const refreshWindowMs = options.refreshWindowMs ?? DEFAULT_REFRESH_WINDOW_MS;
   const nowMs = options.nowMs ?? Date.now();
 
-  // Cache hit path — reuse the existing token if it's not near expiry
-  // and the requested scope matches. A match-A token must not be handed
-  // to a match-B socket.
-  if (options.cache?.current) {
-    const cached = options.cache.current;
-    const expiresMs = Date.parse(cached.expiresAt);
-    if (
-      Number.isFinite(expiresMs) &&
-      expiresMs - nowMs > refreshWindowMs &&
-      sameTokenScope(cached.scope, options.scope)
-    ) {
-      return cached;
-    }
-  }
-
-  // Mint fresh.
   const publicKeyBytes = vaultFromBase64(identity.publicKey);
   const privateKeyBytes = vaultFromBase64(identity.privateKey);
   const playerId = derivePlayerId(publicKeyBytes);
@@ -130,25 +78,5 @@ export async function issuePlayerToken(
     ...(scope ? { scope } : {}),
   };
 
-  if (options.cache) {
-    options.cache.current = token;
-  }
   return token;
-}
-
-/**
- * Force-clear a cache entry. Used by clients that observe a server
- * `UNAUTHORIZED` response and want the next call to mint fresh.
- */
-export function invalidateTokenCache(cache: ITokenCache): void {
-  cache.current = null;
-}
-
-function sameTokenScope(
-  cached: IPlayerTokenScope | undefined,
-  requested: IPlayerTokenScope | undefined,
-): boolean {
-  if (cached === undefined && requested === undefined) return true;
-  if (cached === undefined || requested === undefined) return false;
-  return cached.kind === requested.kind && cached.id === requested.id;
 }
