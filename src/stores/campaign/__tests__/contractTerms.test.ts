@@ -39,6 +39,7 @@ import { scenarioGenerationProcessor } from '@/lib/campaign/processors/scenarioG
 import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -207,6 +208,7 @@ beforeAll(loadStarMap);
 beforeEach(() => {
   jest.useFakeTimers();
   registerBuiltinProcessors(campaignDayStores);
+  usePilotStore.setState({ vaultLoaded: true });
 });
 afterEach(() => {
   jest.useRealTimers();

@@ -17,6 +17,7 @@ import {
   MovementType,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { checkAttackerOperability } from '@/utils/gameplay/attackLegality';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { resolveSwarmsAfterMovement } from '@/utils/gameplay/battlearmor/swarmAfterMove';
 import { resolveSwarmDamage } from '@/utils/gameplay/battlearmor/swarmSession';
@@ -38,7 +39,9 @@ import {
   hydrateGameSessionFromEvents,
 } from '@/utils/gameplay/gameSession';
 import { getPhaseActivationOrder } from '@/utils/gameplay/gameSessionActivation';
+import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
+import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { InteractiveSession } from '../InteractiveSession';
@@ -228,7 +231,7 @@ describe('turns after a platoon is thrown off', () => {
     ['host_in_deep_water', false],
     ['dismount_roll', false],
     ['go_prone_dislodgement', false],
-    ['let_go', true],
+    ['let_go', false],
     ['target_destroyed', true],
   ] as const)('after %s the platoon has a turn: %s', (cause, acts) => {
     const battle = lying();
@@ -237,6 +240,32 @@ describe('turns after a platoon is thrown off', () => {
     expect(order).toContain('target');
     expect(order.includes('attacker')).toBe(acts);
   });
+
+  // Entity.java:10972-10978, :2383, :8097.
+  it.each([
+    ['host_fell', [false, false, false]],
+    ['let_go', [false, false, false]],
+    ['target_destroyed', [true, true, true]],
+  ] as const)(
+    'after %s it acts in the phases of that turn: %j',
+    (cause, acts) => {
+      const battle = lying();
+      throwOff(battle, cause);
+      const { attacker } = battle.session.getSession().currentState.units;
+      expect(
+        [
+          GamePhase.Movement,
+          GamePhase.WeaponAttack,
+          GamePhase.PhysicalAttack,
+        ].map((phase) => isPhaseActivationEligible(attacker, phase)),
+      ).toEqual(acts);
+      expect(checkAttackerOperability('attacker', attacker).canAttack).toBe(
+        acts[1],
+      );
+      const next = resetPerTurnUnitFields(attacker, { presence: 'sparse' });
+      expect(isPhaseActivationEligible(next, GamePhase.Movement)).toBe(true);
+    },
+  );
 
   it("does not let a platoon in the middle of another unit's move", () => {
     const battle = lying();

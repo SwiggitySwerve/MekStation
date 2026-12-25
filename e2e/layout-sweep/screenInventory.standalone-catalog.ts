@@ -52,9 +52,9 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
         name: /Search units/i,
       }),
       affordance({
-        label: 'unit tech-base filter',
+        label: 'unit family',
         role: 'combobox',
-        name: /Filter by tech base/i,
+        name: 'Unit Family',
       }),
       affordance({
         label: 'unit filters toggle',
