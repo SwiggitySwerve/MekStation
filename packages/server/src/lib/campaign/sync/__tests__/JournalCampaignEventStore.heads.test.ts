@@ -9,6 +9,7 @@
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { appendCampaignEvent } from '@/lib/campaign/sync/__tests__/appendCampaignEvent.test-helpers';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 
 import {
@@ -39,7 +40,11 @@ async function append(
   to: number,
 ): Promise<void> {
   for (let sequence = from; sequence <= to; sequence += 1) {
-    await store.appendEvent(campaignId, dayAdvanced(campaignId, sequence));
+    await appendCampaignEvent(
+      store,
+      campaignId,
+      dayAdvanced(campaignId, sequence),
+    );
   }
 }
 

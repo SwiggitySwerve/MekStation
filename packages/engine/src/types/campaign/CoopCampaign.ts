@@ -108,9 +108,8 @@ export type GmDecision = 'approve' | 'veto';
 export const PROPOSAL_VETOED = 'PROPOSAL_VETOED' as const;
 
 /**
- * A typed rejection envelope for a vetoed guest proposal — the co-op
- * analogue of `ICampaignIntentError`. Carries the originating
- * `proposalId` so the guest UI can clear the right pending indicator.
+ * A typed rejection envelope for a vetoed guest proposal. Carries the
+ * originating `proposalId` so the guest UI can clear the right pending indicator.
  *
  * A veto commits no campaign event and leaves the connection open — the
  * guest may submit a different proposal.

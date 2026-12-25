@@ -321,7 +321,6 @@ describe('CampaignMatchHost — stable client intent identity', () => {
   it('does not apply or broadcast when the store reports a duplicate command', async () => {
     const baseStore = new InMemoryCampaignEventStore();
     const store: ICampaignEventStore = {
-      appendEvent: baseStore.appendEvent,
       appendCommandBatch: baseStore.appendCommandBatch,
       getEvents: baseStore.getEvents,
       highestSequence: baseStore.highestSequence,
