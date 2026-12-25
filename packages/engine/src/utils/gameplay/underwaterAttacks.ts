@@ -53,9 +53,9 @@ export function torpedoWeaponName(recordName: string): string {
 /** A torpedo mount as the unit lists it, `lrt-15` or `CLSRT6`, or the id of
  * that mount in a battle, `<unit>-lrt-15-1`. */
 const TORPEDO_MOUNT =
-  /(?:^|[-_ ]|cl|is)([ls]r)(?:t|torpedo)-?(\d+)(?:-?os)?(?:-registry)?(?:-\d+)?$/i;
+  /(?:^|[-_ ]|cl|is)([ls]r)(?:t|torpedo)-?(\d+)(?:-?i?-?os)?(?:-registry)?(?:-\d+)?$/i;
 
-const REGISTRY_TORPEDO = /^(?:is)?([ls]rt)-?(\d+)(?:-?os)?(?:-registry)?$/i;
+const REGISTRY_TORPEDO = /^(?:is)?([ls]rt)-?(\d+)(?:-?i?-?os)?(?:-registry)?$/i;
 
 /**
  * An Inner Sphere vehicle lists its launchers as `lrt-20-registry` or
