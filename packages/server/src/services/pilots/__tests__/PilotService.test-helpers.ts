@@ -202,13 +202,8 @@ const mockRepository = {
 // Mock the PilotRepository module
 jest.mock('../PilotRepository', () => ({
   getPilotRepository: () => mockRepository,
-  PilotErrorCode: {
-    NOT_FOUND: 'NOT_FOUND',
-    DUPLICATE_NAME: 'DUPLICATE_NAME',
-    VALIDATION_ERROR: 'VALIDATION_ERROR',
-    DATABASE_ERROR: 'DATABASE_ERROR',
-    INSUFFICIENT_XP: 'INSUFFICIENT_XP',
-  },
+  PilotErrorCode: jest.requireActual('@/services/pilots/PilotRepository.types')
+    .PilotErrorCode,
 }));
 
 // Import after mocks

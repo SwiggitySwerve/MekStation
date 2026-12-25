@@ -11,6 +11,7 @@ import {
   spaCreationRefusal,
   spaOfferRefusal,
 } from '@/lib/spa';
+import { pilotNotFound } from '@/services/pilots/PilotRepository.types';
 import {
   SPA_DESIGNATION_SCHEMA,
   catalogDesignationToKind,
@@ -173,14 +174,6 @@ function rollbackSpaXp(
   } else if (xpCost < 0) {
     repo.spendXp(pilotId, Math.abs(xpCost));
   }
-}
-
-function pilotNotFound(pilotId: string): IPilotOperationResult {
-  return {
-    success: false,
-    error: `Pilot ${pilotId} not found`,
-    errorCode: PilotError.NotFound,
-  };
 }
 
 function validationError(error: string): IPilotOperationResult {

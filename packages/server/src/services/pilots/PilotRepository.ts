@@ -12,6 +12,7 @@ import {
 import { buildUpdateQuery } from '@/services/pilots/PilotRepository.queries';
 import {
   PilotErrorCode,
+  pilotNotFound,
   type IPilotOperationResult,
 } from '@/services/pilots/PilotRepository.types';
 import {
@@ -54,6 +55,17 @@ function databaseErrorMessage(error: unknown): string {
     return (error as { message: string }).message;
   }
   return 'Unknown error';
+}
+
+function databaseFailure(
+  action: string,
+  error: unknown,
+): IPilotOperationResult {
+  return {
+    success: false,
+    error: `Failed to ${action}: ${databaseErrorMessage(error)}`,
+    errorCode: PilotErrorCode.DatabaseError,
+  };
 }
 
 // =============================================================================
@@ -170,12 +182,7 @@ export class PilotRepository implements IPilotRepository {
 
       return { success: true, id };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to create pilot: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('create pilot', error);
     }
   };
 
@@ -186,13 +193,7 @@ export class PilotRepository implements IPilotRepository {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
 
-    if (!this.exists(id)) {
-      return {
-        success: false,
-        error: `Pilot ${id} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
+    if (!this.exists(id)) return pilotNotFound(id);
 
     try {
       if ('status' in updates) {
@@ -226,12 +227,7 @@ export class PilotRepository implements IPilotRepository {
 
       return { success: true, id };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to update pilot: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('update pilot', error);
     }
   };
 
@@ -241,24 +237,13 @@ export class PilotRepository implements IPilotRepository {
   delete = (id: string): IPilotOperationResult => {
     const db = getSQLiteService().getDatabase();
 
-    if (!this.exists(id)) {
-      return {
-        success: false,
-        error: `Pilot ${id} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
+    if (!this.exists(id)) return pilotNotFound(id);
 
     try {
       db.prepare('DELETE FROM pilots WHERE id = ?').run(id);
       return { success: true, id };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to delete pilot: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('delete pilot', error);
     }
   };
 
@@ -315,9 +300,8 @@ export class PilotRepository implements IPilotRepository {
   };
 
   /**
-   * Add an ability to a pilot. Phase 5 Wave 2a accepts an optional
-   * designation payload + xpSpent so the editor can record the exact cost
-   * paid (for refunds) and the option chosen (for record sheet display).
+   * Add an ability to a pilot. The optional designation (the option chosen)
+   * is shown on the record sheet; `xpSpent` is the price paid, for refunds.
    */
   addAbility = (
     pilotId: string,
@@ -329,17 +313,9 @@ export class PilotRepository implements IPilotRepository {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
 
-    if (!this.exists(pilotId)) {
-      return {
-        success: false,
-        error: `Pilot ${pilotId} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
+    if (!this.exists(pilotId)) return pilotNotFound(pilotId);
 
     try {
-      // Wave 2b — JSON-encode the typed designation body so the storage
-      // shape matches the discriminated union without a schema change.
       const encoded = encodeDesignation(designation);
       db.prepare(
         `
@@ -362,12 +338,7 @@ export class PilotRepository implements IPilotRepository {
 
       return { success: true, id: pilotId };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to add ability: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('add ability', error);
     }
   };
 
@@ -380,13 +351,7 @@ export class PilotRepository implements IPilotRepository {
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
 
-    if (!this.exists(pilotId)) {
-      return {
-        success: false,
-        error: `Pilot ${pilotId} not found`,
-        errorCode: PilotErrorCode.NotFound,
-      };
-    }
+    if (!this.exists(pilotId)) return pilotNotFound(pilotId);
 
     try {
       db.prepare(
@@ -394,12 +359,7 @@ export class PilotRepository implements IPilotRepository {
       ).run(amount, now, pilotId);
       return { success: true, id: pilotId };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to refund XP: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('refund XP', error);
     }
   };
 
@@ -418,12 +378,7 @@ export class PilotRepository implements IPilotRepository {
       ).run(pilotId, abilityId);
       return { success: true, id: pilotId };
     } catch (error) {
-      const message = databaseErrorMessage(error);
-      return {
-        success: false,
-        error: `Failed to remove ability: ${message}`,
-        errorCode: PilotErrorCode.DatabaseError,
-      };
+      return databaseFailure('remove ability', error);
     }
   };
 
@@ -448,10 +403,6 @@ export class PilotRepository implements IPilotRepository {
   spendXp = (pilotId: string, amount: number): IPilotOperationResult => {
     return careerOps.spendXp(pilotId, amount, this.getById.bind(this));
   };
-
-  // =============================================================================
-  // Private Helpers
-  // =============================================================================
 }
 
 // Singleton instance
