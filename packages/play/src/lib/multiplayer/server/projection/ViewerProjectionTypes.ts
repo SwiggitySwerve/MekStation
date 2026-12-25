@@ -143,6 +143,28 @@ export class ViewerProjectionError extends Error {
 }
 
 /**
+ * The constant projection-failed refusal. Inner throw messages stay off
+ * this object so JSON of the error cannot leak a payload fragment.
+ */
+export function projectionFailed(): ViewerProjectionError {
+  return new ViewerProjectionError(
+    'projection-failed',
+    VIEWER_PROJECTION_MESSAGES.projectionFailed,
+  );
+}
+
+/**
+ * The constant not-a-viewer refusal. The brand check is mandatory;
+ * property reads on a structural clone are not authority.
+ */
+export function notAViewer(): ViewerProjectionError {
+  return new ViewerProjectionError(
+    'not-a-viewer',
+    VIEWER_PROJECTION_MESSAGES.notAViewer,
+  );
+}
+
+/**
  * True only for ViewerProjectionError instances. Structural `{code}`
  * clones are not this error, matching the gate's typed-error law.
  */

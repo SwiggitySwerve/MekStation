@@ -618,6 +618,7 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
   }
 }
 
+/** Copies match side assignments, grid, and optionalRules onto engine state for fog filtering. */
 export function withVisibilityAssignments(
   state: IGameState,
   meta: IMatchMeta,

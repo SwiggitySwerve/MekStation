@@ -86,7 +86,6 @@ import {
 } from './CampaignMatchHost.doors';
 import {
   commitCampaignOutcomeConsequences,
-  outcomeInboxHostFrom,
   type CampaignOutcomeConsequenceResult,
 } from './CampaignMatchHostOutcomeInbox';
 
@@ -213,10 +212,9 @@ export class CampaignMatchHost {
     return {
       applyHostIntent: async (intent) =>
         resultOfDoor(await applyHostIntentLocked(ctx, intent)),
-      creditSalvagePool: (value, reason) =>
-        creditSalvagePoolLocked(ctx, value, reason),
-      applyRosterUnitChange: (campaignId, change, unit, intentTag) =>
-        applyRosterUnitChangeLocked(ctx, campaignId, change, unit, intentTag),
+      creditSalvagePool: (value) => creditSalvagePoolLocked(ctx, value),
+      applyRosterUnitChange: (campaignId, change, unit) =>
+        applyRosterUnitChangeLocked(ctx, campaignId, change, unit),
     };
   }
 
@@ -342,11 +340,11 @@ export class CampaignMatchHost {
     // written against a real journal store.
     this.runExclusive(() =>
       commitCampaignOutcomeConsequences(
-        outcomeInboxHostFrom(
-          this.batchHost(),
-          this.hostPlayerId,
-          this.eventStore,
-        ),
+        {
+          ...this.batchHost(),
+          hostPlayerId: this.hostPlayerId,
+          eventStore: this.eventStore,
+        },
         consequences,
       ),
     );
@@ -492,13 +490,8 @@ export class CampaignMatchHost {
    * `value` must be positive; a non-positive credit is a no-op rejection
    * so reconciliation never emits an empty event.
    */
-  creditSalvagePool = async (
-    value: number,
-    reason: string,
-  ): Promise<CampaignIntentResult> =>
-    this.runExclusive(() =>
-      creditSalvagePoolLocked(this.doorContext(), value, reason),
-    );
+  creditSalvagePool = async (value: number): Promise<CampaignIntentResult> =>
+    this.runExclusive(() => creditSalvagePoolLocked(this.doorContext(), value));
 
   /**
    * Commit a `RosterUnitChanged` event under host authority — a
@@ -513,16 +506,9 @@ export class CampaignMatchHost {
     campaignId: string,
     change: CampaignRosterChangeKind,
     unit: ICampaignRosterUnitChange,
-    intentTag: string,
   ): Promise<CampaignIntentResult> =>
     this.runExclusive(() =>
-      applyRosterUnitChangeLocked(
-        this.doorContext(),
-        campaignId,
-        change,
-        unit,
-        intentTag,
-      ),
+      applyRosterUnitChangeLocked(this.doorContext(), campaignId, change, unit),
     );
 
   /**
