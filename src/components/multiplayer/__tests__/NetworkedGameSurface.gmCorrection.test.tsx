@@ -272,11 +272,11 @@ it.each([
   expect(screen.getByLabelText('Heat')).toHaveValue(9);
 });
 
-it('offers only hits that can be taken back, and sends the one chosen', async () => {
+it('offers the critical hits, says why one stays, and sends the one chosen', async () => {
   const user = userEvent.setup();
   const ready = battle();
   const hits = [
-    ['engine', 'Engine'],
+    ['cockpit', 'Cockpit'],
     ['weapon', 'Medium Laser'],
     ['weapon', 'Medium Laser'],
   ].map(
@@ -304,17 +304,19 @@ it('offers only hits that can be taken back, and sends the one chosen', async ()
   const session = hits.reduce((log, hit) => appendEvent(log, hit), ready);
   const { rerender } = render(surface(session.events));
   await user.click(screen.getByText('Correct a Value'));
-  await user.selectOptions(
-    screen.getByLabelText('Correction'),
-    'Lost Equipment',
-  );
-  const list = screen.getByLabelText('Equipment');
+  await user.selectOptions(screen.getByLabelText('Correction'), 'Critical Hit');
+  const list = screen.getByLabelText('Critical Hit');
   expect(Array.from(list.children, ({ textContent }) => textContent)).toEqual([
-    'Choose Equipment',
+    'Choose Critical Hit',
     'Marauder: Medium Laser, Left Arm (2), turn 1',
     'Marauder: Medium Laser, Left Arm, turn 1',
+    'Marauder: Cockpit, Left Arm, turn 1',
   ]);
   const apply = screen.getByRole('button', { name: 'Correct' });
+  await user.selectOptions(list, 'Marauder: Cockpit, Left Arm, turn 1');
+  expect(screen.getByTestId('gm-correction-status')).toHaveTextContent(
+    'A cockpit hit kills whoever sits there. A correction does not undo that. If this battle can be rewound, go back to before the hit instead.',
+  );
   expect(apply).toBeDisabled();
   await user.selectOptions(list, 'Marauder: Medium Laser, Left Arm, turn 1');
   await user.click(apply);
@@ -338,10 +340,14 @@ it('offers only hits that can be taken back, and sends the one chosen', async ()
   );
   expect(
     Array.from(
-      screen.getByLabelText('Equipment').children,
+      screen.getByLabelText('Critical Hit').children,
       ({ textContent }) => textContent,
     ),
-  ).toEqual(['Choose Equipment', 'Marauder: Medium Laser, Left Arm, turn 1']);
+  ).toEqual([
+    'Choose Critical Hit',
+    'Marauder: Medium Laser, Left Arm, turn 1',
+    'Marauder: Cockpit, Left Arm, turn 1',
+  ]);
 });
 
 it.each([
@@ -516,7 +522,7 @@ it('corrects an attack of this turn, and says beforehand what changes', async ()
 
 it.each([
   ['Attack', /^No attack of this turn can be corrected\./],
-  ['Lost Equipment', /^No equipment of this battle can be restored\./],
+  ['Critical Hit', /^No critical hit of this battle can be taken back\./],
   ['Damage', /^Select a unit that has armor or troopers\./],
   ['Heat or Ammo', /^Change a value to correct it\.$/],
 ])('says once why there is nothing to correct: %s', async (kind, reason) => {

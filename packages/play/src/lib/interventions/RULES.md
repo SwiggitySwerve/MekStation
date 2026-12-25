@@ -44,14 +44,18 @@ successful approvals.
   unit. A platoon's structure is its troopers, and all arcs of an aircraft share
   one structural integrity. Wounds stay: a ProtoMech's pilot is not hurt by a
   corrected loss. `gmDamageRules` owns all of this.
-- A critical hit on a weapon, equipment, heat sink or jump jet of a 'Mech, or on
-  a vehicle's gun, can be taken back. The correction names the hit and holds the
+- A critical hit on a 'Mech, or on a vehicle's gun, can be taken back while
+  nothing followed from it. It stays, and the form says why, after a cockpit hit;
+  after a gyro or leg hit when the unit has fallen since; after an engine hit when
+  heat has shut the unit down, set off ammunition or wounded the pilot, or the
+  unit was lost with its engine; after a life support hit when the pilot was
+  wounded for want of it; and when the ammunition or equipment exploded. A
+  piloting roll the hit asked for and nobody made yet is dropped with it. The correction names the hit and holds the
   values the unit has without it. `gmEquipmentCorrection` works them out by
   reading the battle again without that hit. The hit itself stays in the log, and
   `hitsTakenBack` is the one place that says which hits no longer count: the unit,
-  the damage report and the campaign's repairs all ask it. Hits on the engine,
-  gyro, cockpit, sensors, life support, actuators or ammunition stay, and so does
-  any hit in a location that was destroyed afterwards. The statistics stay as
+  the damage report and the campaign's repairs all ask it. A hit in a
+  location that was destroyed afterwards stays. The statistics stay as
   rolled. A piece that two hits destroyed works again once both are taken back.
 - One approval may set the heat and the rounds of one bin: two events, written
   only when neither is refused. A hosted order carries the two as a list. A
@@ -61,6 +65,8 @@ successful approvals.
 - The public summary of a correction is the text of its row in the battle log
   (`gmCorrectionText`), after the unit's name and never its id. The dock draws it
   with the log's icons and shows no state references.
+- An objective correction never decides the battle: neither by its turns held nor
+  by the last marker the attacker of a Defend mission needs.
 - The event carries no reason or note; those stay in the GM ledger.
 - A hosted battle takes the same corrections as a `GmCorrection` order. The server
   accepts it from the match host alone, whether they play or only watch, for a

@@ -46,7 +46,7 @@ const CORRECTIONS: ReadonlyArray<{
 }> = [
   { value: 'gm.set-damage', label: 'Damage' },
   { value: 'gm.correct-attack', label: 'Attack' },
-  { value: 'gm.restore-equipment', label: 'Lost Equipment' },
+  { value: 'gm.restore-equipment', label: 'Critical Hit' },
   { value: 'gm.set-heat-ammo', label: 'Heat or Ammo' },
   { value: 'gm.set-position-facing', label: 'Position and Facing' },
   { value: 'gm.set-lifecycle', label: 'Rescue a Unit' },

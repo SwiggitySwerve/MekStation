@@ -129,9 +129,10 @@ export function withEquipment<Unit extends IUnitGameState>(
     componentDamage,
     gear,
     slots = [],
+    droppedRoll,
   }: Pick<
     Extract<IGmCorrectionAppliedPayload, { family: 'equipment' }>,
-    'componentDamage' | 'gear' | 'slots'
+    'componentDamage' | 'gear' | 'slots' | 'droppedRoll'
   >,
 ): Unit {
   const works = (location: string, slotIndex: number): boolean =>
@@ -145,6 +146,9 @@ export function withEquipment<Unit extends IUnitGameState>(
       ...(unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE),
       ...componentDamage,
     },
+    ...(droppedRoll !== undefined && {
+      pendingPSRs: unit.pendingPSRs?.filter((_, at) => at !== droppedRoll),
+    }),
     ...(unit.criticalSlotManifest && {
       criticalSlotManifest: Object.fromEntries(
         Object.entries(unit.criticalSlotManifest).map(([location, entries]) => [

@@ -6,7 +6,7 @@ import type { GmCombatInterventionCorrection } from '@/types/interventions';
 import { equipmentChoices, takenBack } from './gmEquipmentChoices';
 import { ChoiceField } from './TacticalActionDock.gmFields';
 
-/** One critical hit to take back, out of those that can be. */
+/** One critical hit to take back. The preview says why another one stays. */
 export function EquipmentEntry({
   session,
   onChange,
@@ -24,11 +24,11 @@ export function EquipmentEntry({
       <div className="w-full">
         <ChoiceField
           name="equipment"
-          label="Equipment"
+          label="Critical Hit"
           wide
           value={held}
           options={[
-            ...(held ? [] : [{ value: '', label: 'Choose Equipment' }]),
+            ...(held ? [] : [{ value: '', label: 'Choose Critical Hit' }]),
             ...choices.map(({ value, label }) => ({ value, label })),
           ]}
           onEdit={(value) => {
@@ -39,10 +39,11 @@ export function EquipmentEntry({
         />
       </div>
       <p className="w-full">
-        The critical hit is taken back, so what it destroyed works again. A
-        piece that two hits destroyed needs both taken back. Heat, falls and
-        wounds stay as they are, and the battle statistics count the original
-        hit.
+        What the hit destroyed works again, and a piloting roll it still asks
+        for is not made. A piece that two hits destroyed needs both taken back.
+        A hit stays when a fall, a shutdown, an explosion or a wound has
+        followed from it. Heat stays as it is, and the battle statistics count
+        the original hit.
       </p>
     </>
   );

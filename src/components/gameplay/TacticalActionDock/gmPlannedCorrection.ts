@@ -18,7 +18,7 @@ import {
   structureLocationOf,
   UNCHANGED,
 } from '@/utils/gameplay/gmDamageRules';
-import { restorableHits } from '@/utils/gameplay/gmEquipmentCorrection';
+import { offeredHits } from '@/utils/gameplay/gmEquipmentCorrection';
 
 import { NO_ATTACK, uncorrectedAttack } from './gmAttackChoices';
 import { NO_EQUIPMENT, noHitChosen } from './gmEquipmentChoices';
@@ -66,7 +66,7 @@ export function currentValueCorrection(
     return latest && uncorrectedAttack(latest);
   }
   if (commandId === 'gm.restore-equipment') {
-    const [hit] = restorableHits(session);
+    const [hit] = offeredHits(session);
     return hit && noHitChosen(hit.unitId);
   }
   if (commandId === 'gm.set-objective') {
