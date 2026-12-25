@@ -18,15 +18,15 @@
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
-
 import {
+  parseIntOrUndefined,
   rejectNonGetDataRequest as rejectUnitsNonGet,
   sendLoggedSuccessApiError,
   type ApiDataResponse,
 } from '@/api-routes/routeHelpers';
 import { IUnitQueryCriteria } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { matchesUnitCriteria } from '@/services/units/matchesUnitCriteria';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { Era } from '@/types/enums/Era';
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -34,7 +34,6 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isUnitFamily, matchesUnitFamily } from '@/types/unit/UnitIndex';
 import {
   UNIT_TECH_LABELS,
-  unitTechLabel,
   type UnitTechLabel,
 } from '@/utils/unit/unitTechLabel';
 
@@ -68,66 +67,11 @@ function isValidUnitType(value: string): value is UnitType {
   return Object.values(UnitType).includes(value as UnitType);
 }
 
-/**
- * Parse string to integer, returning undefined if invalid
- */
-function parseIntOrUndefined(value: string): number | undefined {
-  const parsed = parseInt(value, 10);
-  return isNaN(parsed) ? undefined : parsed;
-}
-
 function isEnabledQueryFlag(value: string | string[] | undefined): boolean {
   if (Array.isArray(value)) {
     return value.some((entry) => isEnabledQueryFlag(entry));
   }
   return value === 'true' || value === '1';
-}
-
-function filterUnitsByCriteria(
-  units: readonly IUnitIndexEntry[],
-  criteria: IUnitQueryCriteria,
-): readonly IUnitIndexEntry[] {
-  return units.filter((unit) => {
-    if (
-      criteria.family !== undefined &&
-      !matchesUnitFamily(unit, criteria.family)
-    )
-      return false;
-    if (
-      criteria.techBase !== undefined &&
-      unitTechLabel(unit) !== criteria.techBase
-    ) {
-      return false;
-    }
-    if (criteria.era !== undefined && unit.era !== criteria.era) {
-      return false;
-    }
-    if (
-      criteria.weightClass !== undefined &&
-      unit.weightClass !== criteria.weightClass
-    ) {
-      return false;
-    }
-    if (
-      criteria.unitType !== undefined &&
-      unit.unitType !== criteria.unitType
-    ) {
-      return false;
-    }
-    if (
-      criteria.minTonnage !== undefined &&
-      unit.tonnage < criteria.minTonnage
-    ) {
-      return false;
-    }
-    if (
-      criteria.maxTonnage !== undefined &&
-      unit.tonnage > criteria.maxTonnage
-    ) {
-      return false;
-    }
-    return true;
-  });
 }
 
 export default async function handler(
@@ -190,9 +134,10 @@ export default async function handler(
 
     // Query units
     const units = isEnabledQueryFlag(includeBV)
-      ? filterUnitsByCriteria(
-          await getNodeCanonicalUnitService().getIndexWithBV({ family }),
-          criteria,
+      ? (await getNodeCanonicalUnitService().getIndexWithBV({ family })).filter(
+          (unit) =>
+            matchesUnitFamily(unit, family) &&
+            matchesUnitCriteria(unit, criteria),
         )
       : await getCanonicalUnitService().query(criteria);
 

@@ -73,10 +73,9 @@ export interface IMatchTerminalStateInputs {
  *  7. timeout — turns reached the effective limit with units alive on both sides
  *  8. draw — unresolved fall-through
  *
- * Pure: no side effects, no event emission. Callers in the runner are
- * responsible for stitching this into `ISimulationRunResult`. Conservation
- * invariants asserted in
- * `packages/engine/src/simulation/runner/__tests__/matchTerminalState.test.ts`.
+ * It reads only the inputs above: it does not check that they agree with each
+ * other, and emits no event. The runner stores the answer on
+ * `ISimulationRunResult`.
  */
 export function determineMatchTerminalState(
   inputs: IMatchTerminalStateInputs,
