@@ -108,7 +108,12 @@ const gearOrders = (page: Page) =>
     .locator('[data-command-id^="facing."]');
 
 /** Press one order on the board and confirm it. */
-async function giveOrder(page: Page, info: TestInfo, label: string) {
+async function giveOrder(
+  page: Page,
+  info: TestInfo,
+  label: string,
+  confirm = `Confirm ${label}`,
+) {
   const order = gearOrders(page).and(
     page.getByRole('button', { name: label, exact: true }),
   );
@@ -117,9 +122,7 @@ async function giveOrder(page: Page, info: TestInfo, label: string) {
     await expect(order).toBeEnabled();
   });
   await order.click();
-  await page
-    .getByRole('button', { name: `Confirm ${label}`, exact: true })
-    .click();
+  await page.getByRole('button', { name: confirm, exact: true }).click();
 }
 
 /** Open one of the tools behind "More movement options". */
@@ -413,7 +416,7 @@ test('a Hachiwara switches its vibroblade on and swings it @game', async ({
     'walk',
     field('hachiwara-hca-3t', 'Hachiwara HCA-3T'),
   );
-  await giveOrder(page, info, 'Vibroblade On (Right Arm)');
+  await giveOrder(page, info, 'Vibroblade On (Right Arm)', 'Turn On');
   await page.setViewportSize(DESKTOP);
   const key = (await page.getByTestId('map-paint-key').boundingBox())!;
   const chips = page.getByTestId('focused-movement-effects');

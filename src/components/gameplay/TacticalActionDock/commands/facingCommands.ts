@@ -222,12 +222,14 @@ function equipmentCommand({
   on,
   label,
   detail,
+  question,
 }: IEquipmentOrder): ITacticalCommand {
   return {
     ...stealthArmorCommand(on ? 'on' : 'off'),
     id: `${SWITCH_EQUIPMENT_COMMAND}.${weaponId ?? 'blue-shield'}`,
     label,
     confirmationDetail: detail,
+    confirmationWords: question,
     commit: commitStaticAction('switch-equipment', { weaponId, on }),
   };
 }
