@@ -53,9 +53,9 @@ const mockRouter = {
 
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }));
 jest.mock('next/head', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/pages/gameplay/games/[id]', () => ({
-  __esModule: true,
-  default: () => null,
+jest.mock('@/pages-modules/gameplay/games/GameSessionLoader', () => ({
+  GameSession: () => null,
+  loadGameSession: jest.fn(),
 }));
 jest.mock('@/services/units/quickGameSavedDesigns', () => ({
   listQuickGameSavedDesigns: jest.fn(async () => []),

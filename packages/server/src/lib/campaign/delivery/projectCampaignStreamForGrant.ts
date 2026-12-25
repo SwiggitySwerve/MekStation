@@ -7,12 +7,11 @@
  * delivery epoch. Out-of-scope events are absent: no stubs, no gaps,
  * no journal positions on the wire.
  *
- * This does not call projectWithCursor. That helper is bound to
- * ViewerProjectionService audience facts; composing it would assign
- * sequences to withheld identities or require a fake public projector.
- * The scope filter therefore forces a separate path. The cursor-first
- * control flow is the same: validateCursor before any projection or
- * assignSequences; a stale cursor returns the typed baseline only.
+ * This does not go through ViewerProjectionService: its audience facts
+ * would assign sequences to withheld identities or require a fake public
+ * projector, so the scope filter is a path of its own. The cursor comes
+ * first: validateCursor runs before any projection or assignSequences,
+ * and a stale cursor returns the typed baseline only.
  */
 
 import type {

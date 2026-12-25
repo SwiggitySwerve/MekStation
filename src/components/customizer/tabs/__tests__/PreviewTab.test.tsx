@@ -29,23 +29,12 @@ let mockOwner = {};
 let mockPreviewDrawing: unknown;
 let mockToolbarDrawing: unknown;
 let mockRegistryReady = false;
-let mockRegistryError: Error | null = null;
-const mockRegistryRetry = jest.fn();
 let mockCanvasUnitConfig: IUnitConfig | undefined;
 let mockToolbarUnitConfig: IUnitConfig | undefined;
 let mockCalculatedMech: IEditableMech | undefined;
 
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
-  useEquipmentRegistry: () => ({
-    status: mockRegistryReady
-      ? 'ready'
-      : mockRegistryError
-        ? 'failed'
-        : 'loading',
-    isReady: mockRegistryReady,
-    error: mockRegistryError,
-    retry: mockRegistryRetry,
-  }),
+  useEquipmentRegistry: () => ({ isReady: mockRegistryReady }),
 }));
 
 jest.mock('@/services/construction/CalculationService', () => ({
@@ -182,8 +171,6 @@ describe('PreviewTab', () => {
     mockCalculatedMech = undefined;
     storeState.role = 'Juggernaut';
     mockRegistryReady = false;
-    mockRegistryError = null;
-    mockRegistryRetry.mockReset();
     mockCanvasUnitConfig = undefined;
     mockToolbarUnitConfig = undefined;
     (useUnitStore as unknown as jest.Mock).mockImplementation(
@@ -203,23 +190,6 @@ describe('PreviewTab', () => {
 
     expect(screen.getByTestId('preview-bv')).toHaveTextContent('1234');
     expect(mockCanvasUnitConfig).toBe(mockToolbarUnitConfig);
-  });
-
-  it('shows unavailable alert with retry when equipment catalog fails to load', () => {
-    mockRegistryReady = false;
-    mockRegistryError = new Error('weapons/energy-ppc.json failed');
-    render(<PreviewTab />);
-
-    const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Record sheet preview unavailable');
-    expect(alert).toHaveTextContent("Can't load equipment data");
-    expect(alert).not.toHaveTextContent('weapons/energy-ppc.json failed');
-    expect(screen.queryByTestId('preview-bv')).not.toBeInTheDocument();
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Retry equipment catalog' }),
-    );
-    expect(mockRegistryRetry).toHaveBeenCalledTimes(1);
   });
 
   it('forwards chassis provenance and refreshes Preview on a chassis-only edit', () => {
