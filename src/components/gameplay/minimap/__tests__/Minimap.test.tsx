@@ -348,14 +348,20 @@ describe('Minimap viewport drag', () => {
       right: frame.width,
       bottom: frame.height,
     });
-    const at = (x: number) => ({
-      button: 0,
-      clientX: frame.width / 2 + x,
-      clientY: frame.height / 2,
-    });
-    fireEvent.mouseDown(svg, at(0));
+    // jsdom has no PointerEvent; the handlers read only these fields.
+    const pointer = (type: string, x: number) =>
+      Object.assign(
+        new MouseEvent(type, {
+          bubbles: true,
+          button: 0,
+          clientX: frame.width / 2 + x,
+          clientY: frame.height / 2,
+        }),
+        { pointerId: 1 },
+      );
+    fireEvent(svg, pointer('pointerdown', 0));
     for (let move = 1; move <= 60; move++) {
-      fireEvent.mouseMove(svg, at(move % 5));
+      fireEvent(svg, pointer('pointermove', move % 5));
       jest.advanceTimersByTime(16);
     }
 
