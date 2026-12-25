@@ -28,6 +28,7 @@ import {
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
+import { opponentCanFight } from '@/lib/campaign/battle/opponentCanFight';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
@@ -417,6 +418,9 @@ export function admitCoopMission(
       })),
     ),
     playerUnits: owners.size,
+    canFight: opponentCanFight(
+      body.config?.environmentalConditions?.atmosphere,
+    ),
     seed: battle
       ? mission.campaignId
       : [

@@ -313,8 +313,8 @@ export function spendAircraftEdge(
  * hull breach or on the roll to come through a fire: with the trigger and a
  * point left, one is spent and two new dice are rolled
  * (UltraWeaponHandler.java:223-239, EnergyWeaponHandler.java:83-100,
- * TWGameManager.java:30004-30020, 23608-23640, 17517-17535). The caller judges the new roll as it judged
- * the first. No dice are drawn otherwise.
+ * TWGameManager.java:30004-30020, 23608-23640, 17517-17535). The caller judges
+ * the new roll as it judged the first. No dice are drawn otherwise.
  */
 export function rerollWithEdge(
   unit: {
