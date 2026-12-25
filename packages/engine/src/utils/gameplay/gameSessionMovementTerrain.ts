@@ -34,6 +34,7 @@ import {
   type IMovementCheckForecast,
 } from './movement/movementCheckForecast';
 import { type IPlannedMovementTerrainEffect } from './movement/terrainPsrTriggers';
+import { applyChangedSessionTerrain } from './sessionTerrain';
 
 export type { IInteractiveMovementTerrainInput } from './movement/interactiveMovementCheckPlan';
 export type { IMovementCheckForecast } from './movement/movementCheckForecast';
@@ -222,6 +223,8 @@ export function appendInteractiveMovementTerrainEffects(
       moved.events.length,
     ).reduce((next, event) => appendEvent(next, event), moved);
   }
+  // Walls and roofs that gave way are gone for whoever moves next.
+  applyChangedSessionTerrain(grid, session, moved);
   if (minesMetOnTheWay(session.currentState, declared)) return moved;
   return appendMovementMines(moved, {
     grid,
