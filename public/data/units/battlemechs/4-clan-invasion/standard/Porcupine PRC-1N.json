@@ -66,6 +66,31 @@
     {
       "id": "medium-laser",
       "location": "RIGHT_TORSO"
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_ARM",
+      "slots": [5]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_ARM",
+      "slots": [5]
+    },
+    {
+      "id": "spikes",
+      "location": "LEFT_TORSO",
+      "slots": [4]
+    },
+    {
+      "id": "spikes",
+      "location": "RIGHT_TORSO",
+      "slots": [4]
+    },
+    {
+      "id": "spikes",
+      "location": "HEAD",
+      "slots": [3]
     }
   ],
   "criticalSlots": {

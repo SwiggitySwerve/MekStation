@@ -174,5 +174,7 @@
   },
   "mulId": 7492,
   "role": "Sniper",
-  "source": "RG03"
+  "source": "RG03",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

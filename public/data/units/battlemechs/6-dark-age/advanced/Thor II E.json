@@ -178,5 +178,8 @@
   },
   "mulId": 7426,
   "role": "Sniper",
-  "source": "TR:DA"
+  "source": "TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
+  "clanName": "Grand Summoner"
 }

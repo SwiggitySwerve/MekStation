@@ -50,7 +50,13 @@
     "walk": 3,
     "jump": 0
   },
-  "equipment": [],
+  "equipment": [
+    {
+      "id": "spot-welder",
+      "location": "LEFT_ARM",
+      "slots": [3]
+    }
+  ],
   "criticalSlots": {
     "LEFT_ARM": [
       "Shoulder",

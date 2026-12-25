@@ -54,6 +54,11 @@
     {
       "id": "lrm-10",
       "location": "LEFT_TORSO"
+    },
+    {
+      "id": "chainsaw",
+      "location": "RIGHT_ARM",
+      "slots": [3, 4, 5, 6, 7]
     }
   ],
   "criticalSlots": {

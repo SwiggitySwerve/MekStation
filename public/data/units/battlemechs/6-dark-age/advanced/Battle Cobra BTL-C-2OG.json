@@ -182,5 +182,7 @@
   },
   "mulId": 9492,
   "role": "Brawler",
-  "source": "Shrap11"
+  "source": "Shrap11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8
 }

@@ -174,5 +174,7 @@
   },
   "mulId": 6916,
   "role": "Scout",
-  "source": "TR:3145"
+  "source": "TR:3145",
+  "isOmni": true,
+  "baseChassisHeatSinks": 9
 }

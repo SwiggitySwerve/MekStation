@@ -135,10 +135,9 @@ export function wearOf(seat: ICustomSeat): {
 }
 
 /**
- * A deployable unit's verdict follows its wear: lost armor, structure or
- * parts make it Damaged with a warning; otherwise it is Ready with none. The
- * warning says launch is allowed, so it is absent while anything, such as a
- * wounded pilot, keeps the unit home.
+ * A unit's verdict follows its wear: lost armor, structure or parts make it
+ * Damaged; otherwise it is Ready. The warning that a damaged unit may launch
+ * is there only while nothing else, such as an unfit pilot, keeps it home.
  * Armor, structure and ammunition repairs are queued exactly when one of
  * them is short.
  */
@@ -146,9 +145,9 @@ export function expectWearVerdict(desk: IDesk, seat: ICustomSeat): void {
   const wear = wearOf(seat);
   const damaged = seat.reasons.filter((r) => r.code === 'unit_damaged');
   expect(seat.readiness).toBe(wear.hull ? 'Damaged' : 'Ready');
-  const blocked = seat.reasons.some((r) => r.severity === 'blocker');
+  const mayLaunch = seat.reasons.every((r) => r.severity !== 'blocker');
   expect(damaged.map((r) => r.severity)).toEqual(
-    wear.hull && !blocked ? ['warning'] : [],
+    wear.hull && mayLaunch ? ['warning'] : [],
   );
   const { condition, limits } = seat;
   const shortfall =

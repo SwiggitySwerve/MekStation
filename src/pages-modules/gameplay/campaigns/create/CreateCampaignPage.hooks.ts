@@ -4,10 +4,16 @@ import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { wizardPilotName } from '@/lib/campaign/wizard/wizardEnrollment';
 import { pinSourceVersion } from '@/lib/game-plugin/mapRosterInstanceProvenance';
-import { campaignStartProblem } from '@/types/campaign/campaignStart';
+import {
+  campaignStartProblem,
+  DEFAULT_CAMPAIGN_START,
+} from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type {
+  BasicInfoStepProps,
+  CampaignTypeStepProps,
   PilotAssignments,
   SelectedPilot,
   SelectedUnit,
@@ -53,6 +59,7 @@ interface UseCampaignRosterDraftResult {
   handleAddPilot: () => void;
   handleRemovePilot: (pilotId: string) => void;
   handleAssignPilot: (unitId: string, pilotId: string) => void;
+  handleSelectTrade: (pilotId: string, trade: CampaignPersonnelRole) => void;
 }
 
 export function useCampaignWizardNavigation({
@@ -173,6 +180,17 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
     );
   }, []);
 
+  const handleSelectTrade = useCallback(
+    (pilotId: string, trade: CampaignPersonnelRole) => {
+      setSelectedPilots((previous) =>
+        previous.map((pilot) =>
+          pilot.id === pilotId ? { ...pilot, trade } : pilot,
+        ),
+      );
+    },
+    [],
+  );
+
   return {
     selectedUnits,
     selectedPilots,
@@ -183,5 +201,42 @@ export function useCampaignRosterDraft(): UseCampaignRosterDraftResult {
     handleAddPilot,
     handleRemovePilot,
     handleAssignPilot,
+    handleSelectTrade,
+  };
+}
+
+type CampaignKind = Pick<
+  BasicInfoStepProps,
+  'startDate' | 'onStartDateChange'
+> &
+  CampaignTypeStepProps;
+
+/** The type of force, the day it starts and the House or Clan it serves. */
+export function useCampaignKind(): CampaignKind {
+  const [startDate, setStartDate] = useState(DEFAULT_CAMPAIGN_START);
+  const [campaignType, setCampaignType] = useState<CampaignType>(
+    CampaignType.MERCENARY,
+  );
+  const [homeFaction, setHomeFaction] = useState('');
+  // Another type or date has other factions.
+  const onSelectType = useCallback(
+    (type: CampaignType) => {
+      if (type === campaignType) return;
+      setCampaignType(type);
+      setHomeFaction('');
+    },
+    [campaignType],
+  );
+  const onStartDateChange = useCallback((day: string) => {
+    setStartDate(day);
+    setHomeFaction('');
+  }, []);
+  return {
+    startDate,
+    campaignType,
+    homeFaction,
+    onHomeFactionChange: setHomeFaction,
+    onSelectType,
+    onStartDateChange,
   };
 }

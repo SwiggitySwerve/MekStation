@@ -146,6 +146,12 @@ export interface ICampaignRosterEntry {
   readonly injuries?: readonly IInjury[];
 
   /**
+   * ATOW Body score, 1 to 10, which Alternate Medical rolls on. Absent means
+   * MekHQ's default of 5 (`Attributes.java:94`).
+   */
+  readonly body?: number;
+
+  /**
    * Standard medical-system Medicine skill target number. Lower is better,
    * matching BattleTech skill checks. Optional entries fall back to the
    * existing default target.
@@ -248,11 +254,17 @@ export interface ICampaignRosterEntry {
   /** A second job, paid at half that job's base salary. */
   readonly secondaryRole?: CampaignPersonnelRole;
 
+  /** Crew trades learned here, which can be chosen as the second job. */
+  readonly trades?: readonly CampaignPersonnelRole[];
+
   /** Finished jobs since the last experience earned for them. */
   readonly tasksTowardXp?: number;
 
   /** Points of battle fatigue (`fatigue/fatigue.ts`); absent means none. */
   readonly fatigue?: number;
+
+  /** Became tired and has not yet recovered to 0; the recovery is reported. */
+  readonly recoveringFromFatigue?: boolean;
 
   /** A Clan warrior taken as a bondsman, who draws no pay and never leaves. */
   readonly isBondsman?: boolean;

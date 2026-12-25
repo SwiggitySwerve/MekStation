@@ -41,6 +41,8 @@ export interface IFactionData {
   factionCode(name: string): string | undefined;
   /** Whether the faction exists on `date` and can be a side. */
   isFactionActive(code: string, date: Date): boolean;
+  /** Every faction active on `date`, by code. */
+  factionsOn(date: Date): readonly string[];
   factionHasTag(code: string, tag: string): boolean;
   usesMercenaries(code: string, date: Date): boolean;
 }
@@ -157,7 +159,7 @@ export function createFactionData(file: IStarMapFile): IFactionData {
   );
   const names = new Map(file.factions.map(([code, name]) => [code, name]));
   const codes = new Map(file.factions.map(([code, name]) => [name, code]));
-  return {
+  const data: IFactionData = {
     diplomacy: createDiplomacy(file.diplomacy),
     factionName: (code) => names.get(code),
     factionCode: (name) => codes.get(name),
@@ -173,6 +175,10 @@ export function createFactionData(file: IStarMapFile): IFactionData {
       const year = date.getUTCFullYear();
       return year >= from && year <= (to || Infinity) && !shutAway;
     },
+    factionsOn: (date) =>
+      Array.from(facts.keys()).filter((code) =>
+        data.isFactionActive(code, date),
+      ),
     factionHasTag: (code, tag) => facts.get(code)?.[3].includes(tag) ?? false,
     // The latest entry up to the year; hiring where there is none
     // (Faction2.java:755-758).
@@ -181,4 +187,5 @@ export function createFactionData(file: IStarMapFile): IFactionData {
         .get(code)?.[4]
         .findLast(([year]) => year <= date.getUTCFullYear())?.[1] !== 0,
   };
+  return data;
 }
