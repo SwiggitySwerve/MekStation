@@ -29,6 +29,7 @@
   "packages/engine/src/engine/__tests__/InteractiveSession.gmCorrection.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.gmCorrectionFamilies.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.gmEquipmentCorrection.test.ts",
+  "packages/engine/src/engine/__tests__/InteractiveSession.gmUnitKindDamage.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.indirectFire.scenario.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.indirectFire.test.ts",
   "packages/engine/src/engine/__tests__/InteractiveSession.legAttack.scenario.test.ts",
