@@ -34,10 +34,11 @@
   container-name: battle;
   container-type: size;
 }
-/* Never write `.battle:has(...)`, nor give the battle a variable that changes
-   during play. The battle holds the whole map: the browser checks such a
-   condition again at every change of the map, and a changed variable restyles
-   every hex. Put both on the few parts that read them. */
+/* Never ask `:has()` of the battle or of anything else that holds the map,
+   nor give it a variable that changes during play. The browser checks such a
+   condition again at every change of the map, and then restyles every element
+   that has a test id if any `:has()` rule on the page ends in one. A changed
+   variable restyles every hex. Put both on the few parts that read them. */
 .battle[data-compact-ready] > .panel {
   --order-rows: 3;
 }
@@ -245,11 +246,8 @@
   }
   /* Beside the folded strip of automatic steps, which has that corner. */
   .field
-    > [data-testid='gameplay-main-content']:has(
-      ~ .automaticSteps > [data-folded]
-    )
     [data-testid='map-paint-key']:has(
-      ~ .controls .systems:not([hidden]) button
+      ~ .controls[data-steps-folded] .systems:not([hidden]) button
     ) {
     left: calc(
       max(var(--edge), env(safe-area-inset-left)) + var(--tool-step) + 4px

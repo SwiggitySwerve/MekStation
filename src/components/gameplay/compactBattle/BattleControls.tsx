@@ -125,6 +125,7 @@ export function BattleControls({
   facingHost,
   setFeedback,
   setSystems,
+  stepsFolded,
 }: IControls & {
   readonly history: React.ReactNode;
   readonly passOnly: boolean;
@@ -134,6 +135,8 @@ export function BattleControls({
   readonly commitHost?: BattlePanelHost;
   readonly setFeedback: BattlePanelHost;
   readonly setSystems: BattlePanelHost;
+  /** The strip of automatic steps stands folded beside the map key. */
+  readonly stepsFolded: boolean;
 }): React.ReactElement {
   const {
     session,
@@ -161,7 +164,11 @@ export function BattleControls({
     passOnly,
   });
   return (
-    <div className={styles.controls} data-testid="compact-controls">
+    <div
+      className={styles.controls}
+      data-testid="compact-controls"
+      data-steps-folded={stepsFolded || undefined}
+    >
       <BattleTopControls
         view={view}
         history={history}

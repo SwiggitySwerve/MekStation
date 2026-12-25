@@ -108,6 +108,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
   }, [centerOnActive, centerOnUnit, activation, located, queue.activeUnitId]);
   const [feedback, setFeedback] = useState<HTMLDivElement | null>(null);
   const [systems, setSystems] = useState<HTMLDivElement | null>(null);
+  const [stepsFolded, setStepsFolded] = useState(false);
   const { surface, show, setCommit } = panels;
   const { panel, activeId: active, focusedId } = surface;
   const { currentState } = session;
@@ -159,6 +160,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
       commitHost={direct ? setCommit : undefined}
       setFeedback={setFeedback}
       setSystems={setSystems}
+      stepsFolded={stepsFolded}
       passOnly={!!passReason}
       passControl={game.passControl}
       view={view}
@@ -208,6 +210,7 @@ export function PlayableBattle(game: IPlayableBattleProps): React.ReactElement {
                 {...view.automaticSteps}
                 names={view.eventActorLookup}
                 weaponNames={view.eventWeaponLookup}
+                onFolded={setStepsFolded}
               />
             </div>
             {(view.serverBattle?.notice ||
