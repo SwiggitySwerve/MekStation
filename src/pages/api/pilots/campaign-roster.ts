@@ -37,12 +37,8 @@ export default function handler(
       getSQLiteService().getDatabase(),
       body.data,
     );
-    if ('outdated' in changed) {
-      res.status(409).json({
-        success: false,
-        error: 'This campaign has changed since. Load it again.',
-        version: changed.outdated,
-      });
+    if ('version' in changed) {
+      res.status(409).json(changed);
       return;
     }
     const repository = getPilotRepository();

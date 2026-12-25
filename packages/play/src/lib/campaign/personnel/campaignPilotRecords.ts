@@ -15,13 +15,21 @@ import { isVeteranAbility } from '@/lib/spa/random';
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const skill = z.number().int().min(MIN_SKILL_VALUE).max(MAX_SKILL_VALUE);
 
-export const campaignPilotRecordsSchema = z.object({
+/**
+ * The campaign a page writes to a pilot for, and how many battle corrections
+ * its copy has seen. Each one takes experience, battles and awards back, so a
+ * page that has seen fewer is refused.
+ */
+export const pilotWriteCampaignSchema = z.object({
   campaignId: z.string().trim().min(1),
-  /**
-   * How many battle corrections the page's campaign has seen. Each one takes
-   * experience back, so a page that has seen fewer is refused. Missing from a
-   * page older than this field.
-   */
+  corrections: count,
+});
+
+export type PilotWriteCampaign = z.infer<typeof pilotWriteCampaignSchema>;
+
+export const campaignPilotRecordsSchema = z.object({
+  campaignId: pilotWriteCampaignSchema.shape.campaignId,
+  /** Missing from a page older than this field. */
   corrections: count.optional(),
   pilots: z
     .array(

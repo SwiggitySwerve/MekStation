@@ -25,10 +25,12 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import { GameSide } from '@/types/gameplay';
 
+import { installCampaignPersistenceWiring } from '../campaignPersistenceWiring';
 import {
   resetCampaignPilotRecordsForTests,
   syncCampaignPilotRecords,
 } from '../campaignPilotRecords';
+import { hearCampaignSave } from '../campaignSaveAnnouncements';
 import {
   correctCountedBattle,
   loadCorrectableBattles,
@@ -222,6 +224,7 @@ describe('a page left open from before a correction', () => {
       (each.setState as (state: unknown) => void)(old[index]),
     );
     resetCampaignPilotRecordsForTests();
+    installCampaignPersistenceWiring();
     expect(pilotEntry(pilotId).campaignXpEarned).toBe(3);
     expect(store.getState().campaign!.battleCorrections).toBeUndefined();
     return world;
@@ -271,5 +274,90 @@ describe('a page left open from before a correction', () => {
     });
     expect(response.status).toBe(200);
     expect(serverPilot(pilotId)!.career!.xp).toBe(2);
+  });
+
+  /** The matches on a pilot's record, and whether they lived through each. */
+  const fought = (pilot: ReturnType<typeof vaultPilot> | null) =>
+    pilot?.battleRecords?.map(({ matchId, survived }) => [matchId, survived]);
+  const CORRECTED = [[BATTLE, false]];
+  const save = (pilotId: string) =>
+    usePilotStore.getState().savePilotAwards(pilotId);
+  /** This page also counted a battle that the correction took back. */
+  const countLostBattle = (pilotId: string) =>
+    usePilotStore.setState(({ pilots }) => ({
+      pilots: pilots.map((pilot) =>
+        pilot.id === pilotId
+          ? {
+              ...pilot,
+              battleRecords: [
+                ...pilot.battleRecords!,
+                { ...pilot.battleRecords![0], matchId: 'lost-battle' },
+              ],
+            }
+          : pilot,
+      ),
+    }));
+
+  it('does not write its battle records and awards over the corrected ones', async () => {
+    const { held, pilotId } = await leftOpen();
+    expect(fought(serverPilot(pilotId))).toEqual(CORRECTED);
+    expect(fought(vaultPilot(pilotId))).toEqual([[BATTLE, true]]);
+    countLostBattle(pilotId);
+    expect(await save(pilotId)).toBe(false);
+    await flush();
+    await drain(held);
+    expect(fought(serverPilot(pilotId))).toEqual(CORRECTED);
+    expect(fought(vaultPilot(pilotId))).toEqual(CORRECTED);
+    expect(pilotEntry(pilotId).campaignXpEarned).toBe(2);
+    expect(await save(pilotId)).toBe(true);
+    expect(fought(serverPilot(pilotId))).toEqual(CORRECTED);
+  });
+
+  it('writes nothing for a campaign it says too little about', async () => {
+    const { pilotId, id } = await leftOpen();
+    const response = await fetch(`/api/pilots/${pilotId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        battleRecords: [],
+        campaign: { campaignId: id },
+      }),
+    });
+    expect(response.status).toBe(400);
+    expect(fought(serverPilot(pilotId))).toEqual(CORRECTED);
+  });
+
+  it('does not bring them back later from a save that was cut off', async () => {
+    const { held, pilotId } = await leftOpen();
+    countLostBattle(pilotId);
+    const answered = global.fetch;
+    global.fetch = jest.fn().mockRejectedValue(new TypeError('offline'));
+    expect(await save(pilotId)).toBe(false);
+    global.fetch = answered;
+    expect(localStorage.getItem(`mekstation:unsaved-pilot:${pilotId}`)).toMatch(
+      'lost-battle',
+    );
+    // The page takes the corrected campaign and reads the pilots again.
+    await syncCampaignPilotRecords();
+    await flush();
+    await drain(held);
+    await flush();
+    expect(fought(serverPilot(pilotId))).toEqual(CORRECTED);
+    expect(fought(vaultPilot(pilotId))).toEqual(CORRECTED);
+    expect(
+      localStorage.getItem(`mekstation:unsaved-pilot:${pilotId}`),
+    ).toBeNull();
+  });
+
+  it('reads the pilots again when it takes the corrected campaign from another window', async () => {
+    const { store, held, pilotId, id } = await leftOpen();
+    const row = await (await fetch(`/api/campaigns/${id}`)).json();
+    hearCampaignSave({
+      campaignId: id,
+      version: (row as { version: number }).version,
+    });
+    await flush();
+    await drain(held);
+    expect(store.getState().campaign!.battleCorrections).toHaveLength(1);
+    expect(fought(vaultPilot(pilotId))).toEqual(CORRECTED);
   });
 });

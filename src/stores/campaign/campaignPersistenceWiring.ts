@@ -26,6 +26,8 @@
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { usePilotStore } from '@/stores/usePilotStore';
+
 import {
   getCampaignStoreForRoster,
   isInstallingServerCampaign,
@@ -44,6 +46,9 @@ let lastCampaign: ICampaign | null = null;
 
 /** True while the discard-flush listeners are registered. */
 let discardListenersInstalled = false;
+
+const corrections = (campaign: ICampaign | null): number =>
+  campaign?.battleCorrections?.length ?? 0;
 
 /** A document being discarded: flush whatever the debounce still holds. */
 function handlePageHide(): void {
@@ -120,6 +125,13 @@ export function installCampaignPersistenceWiring(): void {
       return;
     }
     const hadCampaign = lastCampaign !== null;
+    if (
+      next?.id === lastCampaign?.id &&
+      corrections(next) > corrections(lastCampaign)
+    ) {
+      // The correction took battles and awards back from the pilots as well.
+      void usePilotStore.getState().loadPilots();
+    }
     lastCampaign = next;
     // A transition from no-campaign to a campaign is a load/create, not
     // an edit — record the baseline silently. Any change between two

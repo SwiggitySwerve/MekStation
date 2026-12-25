@@ -27,9 +27,7 @@ function canReadAgain(): boolean {
 }
 
 /** Bring this window to the saved version, or keep its change for the player. */
-export function catchUpWithSavedCampaign(
-  saved: ICampaignSaveAnnouncement,
-): void {
+function catchUpWithSavedCampaign(saved: ICampaignSaveAnnouncement): void {
   const state = useCampaignPersistenceStore.getState();
   const campaign = getCampaignStoreForRoster()?.getState().campaign;
   if (

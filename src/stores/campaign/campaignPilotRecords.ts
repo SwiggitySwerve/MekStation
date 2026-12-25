@@ -15,8 +15,11 @@ import { isVeteranAbility } from '@/lib/spa/random';
 import { usePilotSelector, usePilotStore } from '@/stores/usePilotStore';
 import { logger } from '@/utils/logger';
 
-import { getCampaignStoreForRoster } from './campaignStoreAccessor';
-import { catchUpWithSavedCampaign } from './campaignWindowSync';
+import { hearCampaignSave } from './campaignSaveAnnouncements';
+import {
+  getCampaignStoreForRoster,
+  pilotWriteCampaign,
+} from './campaignStoreAccessor';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -66,8 +69,7 @@ async function sendRoster(): Promise<boolean> {
       veteranAbility,
   );
   const body = JSON.stringify({
-    ...records,
-    corrections: campaign.battleCorrections?.length ?? 0,
+    ...pilotWriteCampaign(),
     pilots,
   });
   if (pilots.length === 0 || body === lastSent) return true;
@@ -81,7 +83,7 @@ async function sendRoster(): Promise<boolean> {
     if (response.status === 409) {
       // A battle was corrected elsewhere and took experience back.
       const { version } = (await response.json()) as { version?: number };
-      catchUpWithSavedCampaign({ campaignId: campaign.id, version });
+      hearCampaignSave({ campaignId: campaign.id, version });
       void usePilotStore.getState().loadPilots();
       return false;
     }
