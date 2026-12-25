@@ -6,12 +6,15 @@ const mockDockShow = jest.fn();
 const mockApp: {
   dock?: { show: jest.Mock };
   isPackaged: boolean;
+  quit: jest.Mock;
 } = {
   dock: { show: mockDockShow },
   isPackaged: false,
+  quit: jest.fn(),
 };
 
 const mockWebContents = {
+  getURL: jest.fn(() => ''),
   on: jest.fn(),
   once: jest.fn(),
   openDevTools: jest.fn(),
@@ -109,6 +112,25 @@ describe('desktop main window security boundaries', () => {
       }),
     );
     expect(mockOnHeadersReceived).toHaveBeenCalledWith(expect.any(Function));
+  });
+
+  // macOS keeps an app running without windows.
+  it('ends the app when the page of an unfinished import is closed', async () => {
+    await createMainWindow(context());
+    const close = () =>
+      mockWindow.on.mock.calls
+        .filter(([event]) => event === 'close')
+        .forEach(([, handler]) => handler());
+
+    mockWebContents.getURL.mockReturnValue('http://127.0.0.1:3001/');
+    close();
+    expect(mockApp.quit).not.toHaveBeenCalled();
+
+    mockWebContents.getURL.mockReturnValue(
+      'http://127.0.0.1:3001/data-restore',
+    );
+    close();
+    expect(mockApp.quit).toHaveBeenCalledTimes(1);
   });
 
   it('blocks renderer navigation away from the expected app origin', async () => {

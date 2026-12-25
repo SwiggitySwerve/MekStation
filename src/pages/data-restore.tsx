@@ -100,13 +100,13 @@ function Stuck(): React.ReactElement {
       <Notice
         title="The Import Is Not Finished"
         asPageHeading
-        className="items-start"
+        className="items-start [&_h1]:text-xl [&>svg]:mt-1.5"
       >
-        <p>
-          Your earlier data is kept. MekStation goes on with the import at its
-          next start.
+        <p>Your earlier data is kept.</p>
+        <p className="mt-2">
+          Close MekStation and start it again to finish the import. If the disk
+          is full, free some space first.
         </p>
-        <p className="mt-2">If the disk is full, free some space first.</p>
       </Notice>
       <div className="flex justify-end">
         <Button variant="primary" onClick={() => window.close()}>

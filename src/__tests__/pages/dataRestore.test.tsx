@@ -63,7 +63,7 @@ describe('data restore page', () => {
     api.finishPageData.mockRejectedValue(new Error('ENOSPC'));
     const close = jest.spyOn(window, 'close').mockImplementation(() => {});
     expect((await screen.findByRole('alert')).textContent).toContain(
-      'Your earlier data is kept. MekStation goes on with the import at its next start.',
+      'Close MekStation and start it again to finish the import.',
     );
     expect(
       screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent),

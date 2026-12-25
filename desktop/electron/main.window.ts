@@ -87,6 +87,12 @@ export async function createMainWindow(
     }
   }
 
+  // An import goes on at the next start, so closing its page ends the app on
+  // macOS too.
+  mainWindow.on('close', () => {
+    if (mainWindow.webContents.getURL().endsWith(RESTORE_PATH)) app.quit();
+  });
+
   mainWindow.once('ready-to-show', () => {
     const startMinimized = settingsService?.get('startMinimized') ?? false;
     if (!startMinimized) showAndFocus(mainWindow);
