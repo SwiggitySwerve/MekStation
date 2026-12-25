@@ -44,7 +44,6 @@ export interface IIndexedDBService {
     next: (current: T | undefined) => T,
   ): Promise<void>;
   getAll<T>(store: StoreName): Promise<T[]>;
-  clear(store: StoreName): Promise<void>;
   close(): void;
 }
 
@@ -266,31 +265,6 @@ export class IndexedDBService implements IIndexedDBService {
 
       request.onsuccess = () => {
         resolve(request.result as T[]);
-      };
-    });
-  };
-
-  /**
-   * Clear all items from a store
-   */
-  clear = async (store: StoreName): Promise<void> => {
-    const db = this.ensureDb();
-
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(store, 'readwrite');
-      const objectStore = transaction.objectStore(store);
-      const request = objectStore.clear();
-
-      request.onerror = () => {
-        reject(
-          new StorageError(`Failed to clear ${store}`, {
-            error: request.error?.message,
-          }),
-        );
-      };
-
-      request.onsuccess = () => {
-        resolve();
       };
     });
   };

@@ -130,12 +130,6 @@ export interface IUseMultiplayerSessionOptions {
    * the React hook doesn't need a real WS server).
    */
   readonly socketFactory?: IConnectOptions['socketFactory'];
-  /**
-   * Optional starting `lastSeq` for resume-on-mount. Defaults to -1
-   * (full replay). The page passes through whatever the client.lastSeq
-   * was on its previous connection.
-   */
-  readonly lastSeq?: number;
 }
 
 export interface IUseMultiplayerSessionResult {

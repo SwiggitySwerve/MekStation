@@ -577,16 +577,6 @@ describe('CampaignMatchHost — rejected intent', () => {
       expect(result.reason).toBe('session-closed');
     }
   });
-
-  it('toIntentError stamps the originating intentId on a rejection', () => {
-    const error = CampaignMatchHost.toIntentError('intent-x', {
-      ok: false,
-      code: 'INVALID_CAMPAIGN_INTENT',
-      reason: 'insufficient-funds',
-    });
-    expect(error.intentId).toBe('intent-x');
-    expect(error.reason).toBe('insufficient-funds');
-  });
 });
 
 describe('CampaignMatchHost — campaign mismatch', () => {
