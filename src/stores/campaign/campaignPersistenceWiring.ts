@@ -27,6 +27,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { usePilotStore } from '@/stores/usePilotStore';
+import { loadPilotsAfresh } from '@/stores/usePilotStore.api';
 
 import {
   getCampaignStoreForRoster,
@@ -44,11 +45,23 @@ let unsubscribe: (() => void) | null = null;
 /** The campaign object reference last observed by the subscription. */
 let lastCampaign: ICampaign | null = null;
 
+/**
+ * How many battle corrections each campaign had when this page last held it.
+ * The pilots it holds may be from before any later one.
+ */
+const seenCorrections = new Map<string, number>();
+
 /** True while the discard-flush listeners are registered. */
 let discardListenersInstalled = false;
 
-const corrections = (campaign: ICampaign | null): number =>
-  campaign?.battleCorrections?.length ?? 0;
+/** Reads the pilots afresh when the campaign has corrections new to this page. */
+function noteCorrections({ id, battleCorrections }: ICampaign): void {
+  const now = battleCorrections?.length ?? 0;
+  const before = seenCorrections.get(id) ?? 0;
+  seenCorrections.set(id, now);
+  if (now > before)
+    void loadPilotsAfresh(usePilotStore.setState, usePilotStore.getState);
+}
 
 /** A document being discarded: flush whatever the debounce still holds. */
 function handlePageHide(): void {
@@ -119,19 +132,14 @@ export function installCampaignPersistenceWiring(): void {
     return;
   }
   lastCampaign = store.getState().campaign;
+  if (lastCampaign) noteCorrections(lastCampaign);
   unsubscribe = store.subscribe((state) => {
     const next = state.campaign;
     if (next === lastCampaign) {
       return;
     }
     const hadCampaign = lastCampaign !== null;
-    if (
-      next?.id === lastCampaign?.id &&
-      corrections(next) > corrections(lastCampaign)
-    ) {
-      // The correction took battles and awards back from the pilots as well.
-      void usePilotStore.getState().loadPilots();
-    }
+    if (next) noteCorrections(next);
     lastCampaign = next;
     // A transition from no-campaign to a campaign is a load/create, not
     // an edit — record the baseline silently. Any change between two
@@ -155,4 +163,5 @@ export function uninstallCampaignPersistenceWiring(): void {
     unsubscribe = null;
   }
   lastCampaign = null;
+  seenCorrections.clear();
 }

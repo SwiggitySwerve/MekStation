@@ -108,6 +108,21 @@ export function loadPilotsLogic(
   return latestLoad;
 }
 
+/**
+ * Drop the pilots this page holds and load them again: a battle correction
+ * took battles and awards back from them. Until a list sent from now on
+ * arrives the vault is empty and not loaded, so no old records can be saved
+ * and a finished battle waits.
+ */
+export function loadPilotsAfresh(
+  set: PilotSetFn,
+  get: PilotGetFn,
+): Promise<void> {
+  lastApplied = loadsSent + 1;
+  set({ pilots: [], vaultLoaded: false });
+  return get().loadPilots();
+}
+
 async function applyPilotList(
   load: number,
   set: PilotSetFn,
