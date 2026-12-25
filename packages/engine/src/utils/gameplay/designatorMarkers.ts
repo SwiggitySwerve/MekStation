@@ -51,7 +51,7 @@ export function isTagDesignatorWeapon(weapon: IMarkingWeapon): boolean {
 /**
  * Whether this is an enemy of `side`, still on the field, that a TAG of `side`
  * marked this turn: what homing rounds and laser-guided bombs follow.
- * Semi-guided rounds follow anyone's TAG (ComputeTargetToHitMods.java:183).
+ * Semi-guided rounds follow anyone's TAG (ComputeTargetToHitMods.java:259).
  */
 export function isMarkedFor(
   unit: IUnitGameState,
