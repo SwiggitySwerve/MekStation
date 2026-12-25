@@ -373,6 +373,29 @@ async function buildWorld(
   return { store, server, id };
 }
 
+/** Browser storage without room for a longer campaign; returns how to free it. */
+function fillBrowserStorage(): () => void {
+  const write = Storage.prototype.setItem;
+  const spy = jest
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(function (this: Storage, key, value) {
+      if (
+        key === 'campaign-store' &&
+        value.length > (this.getItem(key) ?? '').length
+      )
+        throw new DOMException('exceeded the quota', 'QuotaExceededError');
+      write.call(this, key, value);
+    });
+  return () => spy.mockRestore();
+}
+
+/** The campaign as the browser keeps it for a reload. */
+function storedCampaign(): unknown {
+  const stored = clientSafeStorage.getItem('campaign-store') as string;
+  return (JSON.parse(stored) as { state: { campaign: unknown } }).state
+    .campaign;
+}
+
 /** Every place the day writes, read as references so identity is checkable. */
 function observe(world: IWorld) {
   const state = world.store.getState();
@@ -386,7 +409,7 @@ function observe(world: IWorld) {
     pilots: useCampaignRosterStore.getState().pilots,
     vault: usePilotStore.getState().pilots,
     missions: state.missionsStore?.getState().missions,
-    cache: clientSafeStorage.getItem(`campaign-${world.id}`),
+    cache: storedCampaign(),
   };
 }
 
@@ -455,13 +478,14 @@ describe('K13 saved day (success path unchanged)', () => {
           : ['Battle m-bad: boom'],
       );
       // The cache record is the saved campaign, advanced.
-      const cached = JSON.parse(
-        clientSafeStorage.getItem(`campaign-${world.id}`) as string,
-      ) as { state: { currentDate: string; processedBattleIds: string[] } };
-      expect(cached.state.currentDate).toBe(
+      const cached = storedCampaign() as {
+        currentDate: string;
+        processedBattleIds: string[];
+      };
+      expect(cached.currentDate).toBe(
         state.campaign!.currentDate.toISOString(),
       );
-      expect(cached.state.processedBattleIds).toEqual(['m-1']);
+      expect(cached.processedBattleIds).toEqual(['m-1']);
       if (coop) {
         expect(world.server.record?.version).toBe(3);
       }
@@ -510,13 +534,12 @@ describe('K13 rollback of an unsaved day', () => {
     expect(after.pilots).toBe(before.pilots);
     expect(after.vault).toBe(before.vault);
     expect([...(after.missions?.keys() ?? [])]).toEqual([]);
-    const cached = JSON.parse(after.cache as string) as {
-      state: { currentDate: string; processedBattleIds: string[] };
+    const cached = after.cache as {
+      currentDate: string;
+      processedBattleIds: string[];
     };
-    expect(cached.state.currentDate).toBe(
-      before.campaign!.currentDate.toISOString(),
-    );
-    expect(cached.state.processedBattleIds).toEqual([]);
+    expect(cached.currentDate).toBe(before.campaign!.currentDate.toISOString());
+    expect(cached.processedBattleIds).toEqual([]);
     expect(world.store.getState().dayAdvanceInFlight).toBe(false);
     expect(toastMessages().join('\n')).toMatch(/not saved/i);
     expect(toastMessages().join('\n')).not.toMatch(/Battle m-bad/);
@@ -529,6 +552,30 @@ describe('K13 rollback of an unsaved day', () => {
     expect(currentPilot().campaignMissions).toBe(1);
     expect(usePilotStore.getState().pilots[0].awards).toHaveLength(1);
     expect(world.store.getState().processedBattleIds).toEqual(['m-1']);
+    expect(world.store.getState().campaign!.currentDate.getTime()).toBe(
+      before.campaign!.currentDate.getTime() + DAY_MS,
+    );
+  });
+
+  it('(R2) a day the full browser storage refuses is undone, and a retry applies it once', async () => {
+    const world = await buildWorld(false);
+    const before = observe(world);
+    const stored = localStorage.getItem('campaign-store');
+    const free = fillBrowserStorage();
+
+    expect(await world.store.getState().advanceDay()).toBeNull();
+
+    const after = observe(world);
+    expect(after.campaign).toBe(before.campaign);
+    expect(after.pending).toBe(before.pending);
+    expect(after.pilots).toBe(before.pilots);
+    expect(after.vault).toBe(before.vault);
+    expect(localStorage.getItem('campaign-store')).toBe(stored);
+    expect(toastMessages().join('\n')).toMatch(/The campaign was restored/);
+    free();
+
+    expect(await world.store.getState().advanceDay()).not.toBeNull();
+    expect(currentPilot().xp).toBe(10);
     expect(world.store.getState().campaign!.currentDate.getTime()).toBe(
       before.campaign!.currentDate.getTime() + DAY_MS,
     );
@@ -557,7 +604,7 @@ describe('K13 rollback of an unsaved day', () => {
     expect(after.pilots).toBe(before.pilots);
     expect(after.vault).toBe(before.vault);
     expect([...(after.missions?.keys() ?? [])]).toEqual([]);
-    expect(after.cache).toBe(before.cache);
+    expect(after.cache).toEqual(before.cache);
     expect(world.store.getState().dayAdvanceInFlight).toBe(false);
     expect(toastMessages().join('\n')).toMatch(/log write exploded/);
 
@@ -646,7 +693,7 @@ describe('K13 rollback of an unsaved day', () => {
     expect(after.pilots).toBe(before.pilots);
     expect(after.vault).toBe(before.vault);
     expect([...(after.missions?.keys() ?? [])]).toEqual([]);
-    expect(after.cache).toBe(before.cache);
+    expect(after.cache).toEqual(before.cache);
     expect(currentPilot().xp).toBe(0);
     expect(world.store.getState().dayAdvanceInFlight).toBe(false);
     const shown = toastMessages().join('\n');
@@ -1129,12 +1176,8 @@ describe('K13 travel rollback', () => {
       before.campaign!.currentSystemId,
     );
     expect(after.activityLog).toBe(before.activityLog);
-    const cached = JSON.parse(after.cache as string) as {
-      state: { currentDate: string };
-    };
-    expect(cached.state.currentDate).toBe(
-      before.campaign!.currentDate.toISOString(),
-    );
+    const cached = after.cache as { currentDate: string };
+    expect(cached.currentDate).toBe(before.campaign!.currentDate.toISOString());
     expect(world.store.getState().dayAdvanceInFlight).toBe(false);
     expect(toastMessages().join('\n')).toMatch(/jump was not saved/i);
   });

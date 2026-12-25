@@ -797,11 +797,8 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
  * created campaign so the fixture always matches the live default shape.
  */
 function currentDefaultOptions(): unknown {
-  const id = useCampaignStore().getState().createCampaign('opts', 'mercenary');
+  useCampaignStore().getState().createCampaign('opts', 'mercenary');
   const options = useCampaignStore().getState().getCampaign()!.options;
-  // Drop the helper campaign's persisted record so it can't leak into
-  // other assertions.
-  localStorageMock.removeItem(`campaign-${id}`);
   resetCampaignStore();
   return JSON.parse(JSON.stringify(options));
 }

@@ -45,7 +45,6 @@ function resetWorld(campaignId?: string): void {
   clientSafeStorage.removeItem('campaign-roster-store');
 
   if (campaignId) {
-    clientSafeStorage.removeItem(`campaign-${campaignId}`);
     clientSafeStorage.removeItem(`forces-${campaignId}`);
     clientSafeStorage.removeItem(`missions-${campaignId}`);
   }

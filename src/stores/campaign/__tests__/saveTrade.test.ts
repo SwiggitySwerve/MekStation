@@ -71,6 +71,47 @@ it('takes back a hire, an order and a refund the server refuses', async () => {
   expect(syncCampaignPilotRecords).not.toHaveBeenCalled();
 });
 
+it.each([
+  ['on the server', false],
+  ['only in this browser', true],
+])(
+  'takes back a trade that does not fit in the browser storage: a campaign %s',
+  async (_where, legacyUnadopted) => {
+    expect((await saveTrade(order)).applied).toBe(true);
+    const [{ id }] = campaign().shoppingList!.items;
+    const before = campaign();
+    const { pilots } = useCampaignRosterStore.getState();
+    const stored = localStorage.getItem('campaign-store');
+    saveCampaign.mockClear();
+
+    for (const trade of [
+      () => hireFromMarket(SAMPLE_CANDIDATES[0].id),
+      () => saveTrade(order),
+      () => saveTrade(() => removeAcquisitionRequest(id)),
+    ]) {
+      useCampaignPersistenceStore.setState({ dirty: false, legacyUnadopted });
+      const write = Storage.prototype.setItem;
+      const full = jest
+        .spyOn(Storage.prototype, 'setItem')
+        .mockImplementation(function (this: Storage, key, value) {
+          if (key === 'campaign-store') {
+            full.mockRestore();
+            throw new DOMException('exceeded the quota', 'QuotaExceededError');
+          }
+          write.call(this, key, value);
+        });
+      expect(await trade()).toEqual({
+        applied: false,
+        reason: 'exceeded the quota',
+      });
+      expect(campaign()).toBe(before);
+      expect(useCampaignRosterStore.getState().pilots).toEqual(pilots);
+      expect(localStorage.getItem('campaign-store')).toBe(stored);
+    }
+    expect(saveCampaign).not.toHaveBeenCalled();
+  },
+);
+
 it('saves an open change before the trade, and trades nothing if that fails', async () => {
   useCampaignPersistenceStore.setState({ dirty: true });
   let ordersAtFirstSave = -1;

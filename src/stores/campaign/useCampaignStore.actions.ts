@@ -36,7 +36,6 @@ import {
   type CampaignPersistenceSaveResult,
 } from './useCampaignPersistenceStore';
 import { createCampaignDayActions } from './useCampaignStore.dayActions';
-import { persistCampaignRecord } from './useCampaignStore.persistence';
 import { createCampaignSalvageActions } from './useCampaignStore.salvageActions';
 import { createForcesStore } from './useForcesStore';
 import { createMissionsStore } from './useMissionsStore';
@@ -254,12 +253,7 @@ function saveCampaignAction(
   get: CampaignGet,
 ): CampaignStore['saveCampaign'] {
   return () => {
-    const {
-      campaign,
-      pendingBattleOutcomes,
-      processedBattleIds,
-      reviewedBattleIds,
-    } = get();
+    const { campaign } = get();
     if (!campaign) {
       return { committed: false, reason: 'no campaign loaded' };
     }
@@ -276,12 +270,6 @@ function saveCampaignAction(
       updatedAt: new Date().toISOString(),
     };
     set({ campaign: updatedCampaign, ...battleState });
-    persistCampaignRecord(
-      updatedCampaign,
-      pendingBattleOutcomes,
-      processedBattleIds,
-      reviewedBattleIds,
-    );
     if (updatedCampaign.coopSession) {
       return useCampaignPersistenceStore
         .getState()
