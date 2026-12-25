@@ -84,10 +84,10 @@ describe('CreateMatchForm', () => {
 
   it('draws the map it would play on, and none for a radius out of range', () => {
     const { unmount } = renderForm({ mapRadius: 6 });
-    expect(screen.getByText(/^r=6/)).toBeInTheDocument();
+    expect(screen.getByText(/^Radius 6 /)).toBeInTheDocument();
     unmount();
     const withBoard = renderForm({ mapRadius: 6, board: BOARD });
-    expect(screen.getByText(/^r=5/)).toBeInTheDocument();
+    expect(screen.getByText(/^Radius 5 /)).toBeInTheDocument();
     withBoard.unmount();
     renderForm({ mapRadius: 600 });
     expect(screen.queryByText('Map Preview')).toBeNull();
@@ -136,6 +136,7 @@ describe('CreateMatchForm', () => {
       ],
     );
     expect(select).toHaveValue('');
+    expect(select).not.toHaveAccessibleDescription();
     fireEvent.change(select, { target: { value: 'identified' } });
     expect(onChange).toHaveBeenLastCalledWith({
       hiddenInformation: 'identified',

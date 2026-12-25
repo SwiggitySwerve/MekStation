@@ -250,7 +250,11 @@ export function CreateMatchForm({
       <Select
         id="cm-hiddenInformation"
         label="Hidden Information"
-        description={<span className="text-sm">{HIDDEN_INFORMATION_HELP}</span>}
+        description={
+          hidesInformation(draft) && (
+            <span className="text-sm">{HIDDEN_INFORMATION_HELP}</span>
+          )
+        }
         variant="compact"
         value={draft.hiddenInformation ?? ''}
         onChange={(e) => onChange({ hiddenInformation: e.target.value })}

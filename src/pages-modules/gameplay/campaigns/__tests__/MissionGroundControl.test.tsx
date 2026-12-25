@@ -33,10 +33,10 @@ function show(ground: MissionGround | null, playerUnits: number) {
 describe('MissionGroundControl', () => {
   it("draws the map of the battle: the mission's own size, or the board", () => {
     const own = show(null, 12);
-    expect(screen.getByText(/^r=9/)).toBeInTheDocument();
+    expect(screen.getByText(/^Radius 9 /)).toBeInTheDocument();
     own.unmount();
     show({ board: BOARD }, 12);
-    expect(screen.getByText(/^r=5/)).toBeInTheDocument();
+    expect(screen.getByText(/^Radius 5 /)).toBeInTheDocument();
   });
 
   it.each([

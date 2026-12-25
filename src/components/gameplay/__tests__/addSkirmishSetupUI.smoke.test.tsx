@@ -51,7 +51,7 @@ const makeUnit = (
 
 // ---------------------------------------------------------------------------
 // Task 10.2 — radius change recalculates hex count in preview.
-// DeploymentZonePreview displays `r={radius} · N hexes`. We re-render
+// DeploymentZonePreview displays `Radius {radius} · N hexes`. We re-render
 // with two different radii and assert the count changes per the
 // hex-count formula `1 + 3*r*(r+1)`.
 // ---------------------------------------------------------------------------
@@ -65,7 +65,7 @@ describe('task 10.2 — radius change recalculates hex count', () => {
         preset={TerrainPreset.Clear}
       />,
     );
-    expect(screen.getByText(/r=8/)).toHaveTextContent('217 hexes');
+    expect(screen.getByText(/^Radius 8 /)).toHaveTextContent('217 hexes');
 
     rerender(
       <DeploymentZonePreview
@@ -74,7 +74,7 @@ describe('task 10.2 — radius change recalculates hex count', () => {
         preset={TerrainPreset.Clear}
       />,
     );
-    expect(screen.getByText(/r=12/)).toHaveTextContent('469 hexes');
+    expect(screen.getByText(/^Radius 12 /)).toHaveTextContent('469 hexes');
   });
 });
 
@@ -122,7 +122,7 @@ describe('preview of the map alone', () => {
   it('marks no start hexes when no units are given', () => {
     render(<DeploymentZonePreview radius={5} preset={TerrainPreset.Clear} />);
     expect(screen.getByText('Map Preview')).toBeInTheDocument();
-    expect(screen.getByText(/r=5/)).toHaveTextContent('91 hexes');
+    expect(screen.getByText(/^Radius 5 /)).toHaveTextContent('91 hexes');
     expect(screen.queryByText(/deployment/i)).toBeNull();
   });
 });
