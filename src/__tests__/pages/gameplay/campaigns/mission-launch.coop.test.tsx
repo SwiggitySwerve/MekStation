@@ -258,8 +258,6 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       composition: {
         encounter: {},
         coopSeats: [],
-        deployingPlayerIds: ['host', 'guest'],
-        commandHqPlayerIds: [],
       },
     });
     mockRosterUnits = [

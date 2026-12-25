@@ -130,15 +130,11 @@ export function calculateTraitMultiplier(
  *
  * @param skillId - The skill ID
  * @param currentLevel - The current skill level (0-10)
- * @param _entry - The roster entry (unused, reserved for future use)
- * @param _options - Campaign options (unused, reserved for future use)
  * @returns The base XP cost before trait modifiers
  */
 function getSkillImprovementCost(
   skillId: string,
   currentLevel: number,
-  _entry: Pick<ICampaignRosterEntry, 'traits'>,
-  _options: Pick<ICampaignOptions, 'xpCostMultiplier'>,
 ): number {
   const skillType = SKILL_CATALOG[skillId];
   if (!skillType) {
@@ -190,15 +186,10 @@ export function getSkillImprovementCostWithTraits(
   currentLevel: number,
   entry: Pick<ICampaignRosterEntry, 'traits'>,
   pilot: IPilot | null,
-  options: Pick<ICampaignOptions, 'xpCostMultiplier'>,
+  _options: Pick<ICampaignOptions, 'xpCostMultiplier'>,
 ): number {
   // Get base cost from skill catalog
-  const baseCost = getSkillImprovementCost(
-    skillId,
-    currentLevel,
-    entry,
-    options,
-  );
+  const baseCost = getSkillImprovementCost(skillId, currentLevel);
 
   // Calculate trait multiplier
   const traitMultiplier = calculateTraitMultiplier(entry, pilot, skillId);

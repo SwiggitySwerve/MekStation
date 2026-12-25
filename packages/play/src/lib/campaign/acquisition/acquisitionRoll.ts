@@ -95,7 +95,6 @@ export function performAcquisitionRoll(
     roll,
     targetNumber,
     margin,
-    transitDays: 0,
     modifiers,
   };
 }

@@ -22,7 +22,6 @@ import type {
 import {
   CAMPAIGN_EVENT_DEFAULT_SCOPE,
   CampaignFundsScopeError,
-  assertCampaignEventScopeTableCompleteness,
   freezeCampaignEvent,
   resolveCampaignEventScope,
 } from '@/lib/campaign/sync/campaignEventScope';
@@ -83,20 +82,10 @@ describe('isCampaignEventScope', () => {
 
 describe('CAMPAIGN_EVENT_DEFAULT_SCOPE completeness', () => {
   it('names every CampaignEventType exactly once', () => {
-    expect(() => assertCampaignEventScopeTableCompleteness()).not.toThrow();
     expect(Object.keys(CAMPAIGN_EVENT_DEFAULT_SCOPE).sort()).toEqual(
       [...CAMPAIGN_EVENT_TYPES].sort(),
     );
     expect(CAMPAIGN_EVENT_TYPES).toHaveLength(11);
-  });
-
-  it('rejects a partial table at runtime', () => {
-    const partial: Record<string, CampaignEventScope> = {
-      CampaignDayAdvanced: 'campaign',
-    };
-    expect(() => assertCampaignEventScopeTableCompleteness(partial)).toThrow(
-      /missing=\[FundsChanged/,
-    );
   });
 
   it('defaults every current ledger type to campaign and honors overrides', () => {
@@ -327,7 +316,6 @@ describe('emitted events are immutable at scope', () => {
 
     const scopeExports = [
       'CAMPAIGN_EVENT_DEFAULT_SCOPE',
-      'assertCampaignEventScopeTableCompleteness',
       'freezeCampaignEvent',
       'resolveCampaignEventScope',
     ];

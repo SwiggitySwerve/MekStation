@@ -218,7 +218,6 @@ export default function MechBayPage(): React.ReactElement {
     campaign,
     authority: readinessAuthority,
     repairBay,
-    maxUnits: 4,
     baseCampaignHref: `/gameplay/campaigns/${encodeURIComponent(campaign.id)}`,
   });
   const readinessByUnitId = new Map(

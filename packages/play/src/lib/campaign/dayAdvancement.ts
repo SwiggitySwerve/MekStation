@@ -12,7 +12,7 @@
  *
  * # Module layout (decompose refactor)
  *
- * This file is now a thin pipeline coordinator. The individual phase
+ * The individual phase
  * implementations live in co-located sibling modules and are re-exported
  * here so that the public API of `dayAdvancement.ts` is unchanged for all
  * existing importers/tests:
@@ -26,11 +26,9 @@
  *
  * # Pipeline Order (Wave 5 / `wire-encounter-to-campaign-round-trip`)
  *
- * The legacy `advanceDay` in this file is a fallback for code paths that
- * don't go through the registry pipeline. The campaign store
- * (`useCampaignStore.advanceDay`) routes through `advanceDayViaPipeline`
- * and the `DayPipelineRegistry`. The canonical order — sorted by each
- * processor's `phase` value — is:
+ * A campaign day runs through the `DayPipelineRegistry`
+ * (`useCampaignStore.advanceDay` uses `advanceDayViaPipeline`). The canonical
+ * order — sorted by each processor's `phase` value — is:
  *
  *   1. healingProcessor            (PERSONNEL = 100)
  *   2. postBattleProcessor         (MISSIONS - 50 = 350)
@@ -101,12 +99,9 @@
  * is consistent with the `turnoverProcessor` pattern proven in PR2.
  */
 
-import type { ICampaign } from '@/types/campaign/Campaign';
-
 import { RandomEventCategory } from '@/types/campaign/events/randomEventTypes';
 import { Money } from '@/types/campaign/Money';
 
-import type { ICampaignDayStores } from './campaignDayStores';
 import type {
   DailyCostBreakdown,
   DayReport,
@@ -115,18 +110,11 @@ import type {
   TurnoverDepartureEvent,
 } from './dayReportTypes';
 
-import { nextCampaignDay } from './campaignCalendar';
-import { processContracts } from './contractProcessing';
-import { processDailyCosts } from './dailyCostsProcessing';
 import {
   type IDayPipelineCompleted,
   type IDayEvent,
   PERSONNEL_NEWS,
 } from './dayPipeline';
-import { theatreBeds } from './facilities/theatres';
-import { processHealing } from './healingProcessing';
-import { createDailyRandom } from './utils/campaignRng';
-import { buildPilotLookup } from './utils/pilotLookup';
 import { asEventDataShape } from './utils/processorHelpers';
 
 // =============================================================================
@@ -152,115 +140,6 @@ export type {
 export { processHealing } from './healingProcessing';
 export { processContracts } from './contractProcessing';
 export { processDailyCosts } from './dailyCostsProcessing';
-
-// =============================================================================
-// Main Day Advancement
-// =============================================================================
-
-/**
- * Advance the campaign by one day.
- *
- * Processes in order:
- * 1. Personnel healing (commits patches to roster store)
- * 2. Contract expiration
- * 3. Daily costs (salaries + maintenance)
- * 4. Advance the date by one day
- *
- * Per PR4 of `wire-iperson-hard-cutover`: roster mutations go through
- * `stores.roster` `applyPilotPatches`. The returned `DayReport`
- * carries the events; callers read updated roster state from the store.
- *
- * @param campaign - The campaign to advance
- * @param stores - The live roster and vault
- * @returns DayReport with events and updated campaign
- */
-export function advanceDay(
-  campaign: ICampaign,
-  stores: ICampaignDayStores,
-): DayReport {
-  const processedDate = campaign.currentDate;
-
-  // 1. Process healing — read entries from store, commit patches back.
-  const rosterEntries = stores.roster.getState().pilots;
-  const healingResult = processHealing({
-    campaign,
-    date: processedDate,
-    entries: rosterEntries,
-    pilots: buildPilotLookup(stores.vault.getState().pilots),
-    random: createDailyRandom(campaign, processedDate, 'healing'),
-    beds: theatreBeds(campaign, stores.roster.getState()),
-  });
-  if (healingResult.patches.size > 0) {
-    stores.roster.getState().applyPilotPatches(healingResult.patches);
-  }
-
-  // 2. Process contracts
-  const contractResult = processContracts(campaign);
-
-  // 3. Process daily costs — reads roster store directly for personnel count.
-  const campaignWithContracts: ICampaign = {
-    ...campaign,
-    missions: contractResult.missions,
-  };
-  const costResult = processDailyCosts(
-    campaignWithContracts,
-    stores.roster.getState().pilots,
-  );
-
-  // 4. Advance the date by one day
-  const nextDate = nextCampaignDay(processedDate);
-
-  const updatedCampaign: ICampaign = {
-    ...campaign,
-    currentDate: nextDate,
-    missions: contractResult.missions,
-    finances: costResult.finances,
-    // Carry the loan ledger advanced by `processDailyCosts` (design D4 —
-    // `add-campaign-command-ui`) so loan repayment persists.
-    loans: costResult.loans,
-    updatedAt: new Date().toISOString(),
-  } as ICampaign;
-
-  return {
-    date: processedDate,
-    healedPersonnel: healingResult.events,
-    expiredContracts: contractResult.events,
-    costs: costResult.costs,
-    turnoverDepartures: [],
-    personnelNews: healingResult.news.map(({ text }) => text),
-    campaign: updatedCampaign,
-  };
-}
-
-// =============================================================================
-// Multi-Day Advancement
-// =============================================================================
-
-/**
- * Advance the campaign by `count` days, threading each day's output
- * campaign into the next iteration.
- *
- * @param campaign - The campaign to advance
- * @param count - Number of days to advance
- * @param stores - The live roster and vault
- * @returns One DayReport per advanced day, in chronological order
- */
-export function advanceDays(
-  campaign: ICampaign,
-  count: number,
-  stores: ICampaignDayStores,
-): DayReport[] {
-  const reports: DayReport[] = [];
-  let currentCampaign = campaign;
-
-  for (let i = 0; i < count; i++) {
-    const report = advanceDay(currentCampaign, stores);
-    reports.push(report);
-    currentCampaign = report.campaign;
-  }
-
-  return reports;
-}
 
 // =============================================================================
 // Pipeline Integration
@@ -302,7 +181,7 @@ const NEWS_EVENTS: ReadonlySet<string> = new Set([
  * day has no report; callers check `result.failure` first.
  *
  * @param result - A completed day from `DayPipelineRegistry`
- * @returns A `DayReport` mirroring the legacy `advanceDay` output shape
+ * @returns The day as a `DayReport`
  */
 export function convertToLegacyDayReport(
   result: IDayPipelineCompleted,
