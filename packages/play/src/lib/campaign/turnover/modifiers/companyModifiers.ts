@@ -66,7 +66,7 @@ export const isServing = (entry: ICampaignRosterEntry): boolean =>
  * counts once, a second job as Green, civilian jobs not at all
  * (`ChaosReputation.java:801-845`).
  */
-function unitRating(
+export function averageExperience(
   roster: readonly ICampaignRosterEntry[],
   pilots: Pilots,
 ): number {
@@ -90,7 +90,7 @@ export function getUnitRatingModifier(
   roster: readonly ICampaignRosterEntry[],
   pilots: Pilots,
 ): number {
-  const rating = unitRating(roster, pilots);
+  const rating = averageExperience(roster, pilots);
   if (rating < 1) return 2;
   if (rating === 1) return 1;
   return rating > 3 ? -1 : 0;
