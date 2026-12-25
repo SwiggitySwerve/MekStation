@@ -117,7 +117,22 @@ function memoryMb(server) {
   return Math.round(Number(/VmRSS:\s+(\d+)/.exec(status)[1]) / 1024);
 }
 
-function send(server, { method = 'GET', url, body, raw, headers = {} }) {
+/**
+ * Sends one request. A server answers an oversized body before it is all sent
+ * and closes, which can cut off the sending and lose the answer. It has done
+ * nothing by then, so the request is sent again.
+ */
+async function send(server, request) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await sendOnce(server, request);
+    } catch (error) {
+      if (error.code !== 'EPIPE' || attempt === 5) throw error;
+    }
+  }
+}
+
+function sendOnce(server, { method = 'GET', url, body, raw, headers = {} }) {
   const payload =
     raw ?? (body === undefined ? undefined : JSON.stringify(body));
   return new Promise((resolve, reject) => {
@@ -163,8 +178,7 @@ function send(server, { method = 'GET', url, body, raw, headers = {} }) {
         });
       },
     );
-    // A server may answer an oversized body before it is all sent.
-    request.on('error', (error) => reject(error));
+    request.on('error', reject);
     request.end(payload);
   });
 }
