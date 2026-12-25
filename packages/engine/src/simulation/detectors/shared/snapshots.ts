@@ -5,7 +5,7 @@
 
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 
-import type { BattleState } from '../StateCycleDetector/types';
+import type { BasicBattleState } from './battleState';
 
 /**
  * Snapshot of battle state at a specific turn.
@@ -67,7 +67,7 @@ function positionEqual(
 export function snapshotsEqual(
   snap1: BattleStateSnapshot,
   snap2: BattleStateSnapshot,
-  battleState: BattleState,
+  battleState: BasicBattleState,
 ): boolean {
   for (const unit of battleState.units) {
     const armor1 = snap1.armor.get(unit.id) || {};

@@ -276,7 +276,9 @@ export function installDays(
     committedReport,
     saved: () =>
       advance.run?.saved([
-        ...days.slice(0, -1).map(({ report }) => report),
+        ...days
+          .slice(0, -1)
+          .map((each) => ({ ...each.report, campaign: each.campaign })),
         committedReport,
       ]),
     outcomeErrorToasts: days.flatMap((each) => each.outcomeErrorToasts),

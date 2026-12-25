@@ -77,6 +77,11 @@ export interface IMineHost {
   /** The motive roll a mine makes a vehicle take, as from a side hit. */
   readonly shakeVehicleMotive: (unitId: string) => void;
   readonly queuePsr: (unitId: string, psr: IPendingPSR) => void;
+  /**
+   * Roll what a struck 'Mech owes at once. Left out, the rolls wait for the end
+   * of the phase, as they do after a jump or a push.
+   */
+  readonly rollNow?: (unitId: string) => void;
   readonly emp: (effect: IEmpMinefieldEffectAppliedPayload) => void;
   readonly infernoHeat: (
     unitId: string,
@@ -109,24 +114,51 @@ function isMineableMech(unit: IUnitGameState | undefined): boolean {
   );
 }
 
+/** What one move has already met: a hex rolls once, a vibrabomb fires once. */
+export interface IMinesMet {
+  readonly rolledHexes: Set<string>;
+  readonly firedVibrabombs: Set<string>;
+}
+
+export const noMinesMet = (): IMinesMet => ({
+  rolledHexes: new Set(),
+  firedVibrabombs: new Set(),
+});
+
+/** Whether the battle has a field, or a step enters a hex marked as mined. */
+export function meetsMines(
+  state: IGameState,
+  grid: IHexGrid | undefined,
+  steps: readonly MineStep[],
+): boolean {
+  if (Object.keys(state.minefields ?? {}).length > 0) return true;
+  if (!grid) return false;
+  return steps.some(
+    ({ to, terrainEntered }) =>
+      to !== undefined &&
+      minefieldAt(state, grid, to, { isGroundEntry: true, terrainEntered }),
+  );
+}
+
 /**
  * Set off the mines along a committed movement. Only a step that changes hex
- * enters one, each hex rolls once, and no die is drawn where there is no mine.
+ * enters one, and no die is drawn where there is no mine. A move walked in
+ * parts passes the same `met` each time. Tells whether anything went off.
  */
 export function enterMinedSteps(
   host: IMineHost,
   unitId: string,
   steps: readonly MineStep[],
-): void {
-  const rolledHexes = new Set<string>();
-  const firedVibrabombs = new Set<string>();
+  { rolledHexes, firedVibrabombs }: IMinesMet = noMinesMet(),
+): boolean {
+  let wentOff = false;
   for (const step of steps) {
     const { kind, from, to } = step;
     if (kind !== 'forward' && kind !== 'lateral' && kind !== 'jump') continue;
     if (!to || (from && hexEquals(from, to))) continue;
-    if (host.state().units[unitId]?.destroyed) return;
+    if (host.state().units[unitId]?.destroyed) return wentOff;
 
-    fireVibrabombs(host, unitId, to, firedVibrabombs);
+    wentOff = fireVibrabombs(host, unitId, to, firedVibrabombs) || wentOff;
 
     const key = coordToKey(to);
     if (rolledHexes.has(key)) continue;
@@ -136,11 +168,15 @@ export function enterMinedSteps(
     };
     if (!minefieldAt(host.state(), host.grid, to, entry)) continue;
     rolledHexes.add(key);
-    enterMinedHex(host, unitId, to, entry);
+    wentOff = enterMinedHex(host, unitId, to, entry) || wentOff;
   }
+  return wentOff;
 }
 
-/** One unit arriving in one hex, by movement or by being displaced. */
+/**
+ * One unit arriving in one hex, by movement or by being displaced. Tells
+ * whether it set anything off.
+ */
 export function enterMinedHex(
   host: IMineHost,
   unitId: string,
@@ -149,34 +185,35 @@ export function enterMinedHex(
     readonly isGroundEntry?: boolean;
     readonly terrainEntered?: string;
   } = {},
-): void {
+): boolean {
   const unit = host.state().units[unitId];
-  if (!unit) return;
+  if (!unit) return false;
   const minefield = minefieldAt(host.state(), host.grid, to, {
     isGroundEntry: entry.isGroundEntry ?? true,
     terrainEntered: entry.terrainEntered,
   });
   // A unit in the air trips nothing (TWGameManager.java:7961-7964).
-  if (!minefield || infantryFlies(unit) || isFlying(unit)) return;
+  if (!minefield || infantryFlies(unit) || isFlying(unit)) return false;
   // Any kind of unit sets an EMP mine off.
   if (minefield.effect === 'emp-effect') {
-    if (!minefield.stateMinefield) return;
-    setOffEmp(host, unit, to, minefield.stateMinefield);
-    return;
+    return (
+      minefield.stateMinefield !== undefined &&
+      setOffEmp(host, unit, to, minefield.stateMinefield)
+    );
   }
   if (hasOwnMineTable(unit)) {
-    enterMinedHexByNative(host, unit, to, minefield);
-    return;
+    return enterMinedHexByNative(host, unit, to, minefield);
   }
   if (isSmallUnit(unit)) {
-    enterMinedHexByInfantry(host, unit, to, minefield);
-    return;
+    return enterMinedHexByInfantry(host, unit, to, minefield);
   }
-  if (!isMineableMech(unit)) return;
-  if (minefield.effect === 'active-ground-suppressed') return;
-  if (!detonates(unit, host.d6Roller, minefield.detonationTarget)) return;
+  if (!isMineableMech(unit)) return false;
+  if (minefield.effect === 'active-ground-suppressed') return false;
+  if (!detonates(unit, host.d6Roller, minefield.detonationTarget)) return false;
 
   setOffOnMech(host, unitId, to, minefield);
+  host.rollNow?.(unitId);
+  return true;
 }
 
 /**
@@ -237,13 +274,13 @@ function enterMinedHexByNative(
   unit: IUnitGameState,
   to: IHexCoordinate,
   minefield: RepresentedMinefieldEntry,
-): void {
-  if (minefield.effect === 'active-ground-suppressed') return;
+): boolean {
+  if (minefield.effect === 'active-ground-suppressed') return false;
   const burns = minefield.effect === 'inferno-external-heat';
   const triggered = skimsTheGround(unit)
     ? roll2d6(host.d6Roller).total >= HOVER_WIGE_DETONATION_TARGET
     : detonates(unit, host.d6Roller, minefield.detonationTarget);
-  if (!triggered) return;
+  if (!triggered) return false;
 
   if (burns) {
     burnNative(host, unit, to, minefield);
@@ -265,6 +302,7 @@ function enterMinedHexByNative(
       minefield.stateMinefield,
     );
   }
+  return true;
 }
 
 /**
@@ -276,13 +314,13 @@ function enterMinedHexByInfantry(
   unit: IUnitGameState,
   to: IHexCoordinate,
   minefield: RepresentedMinefieldEntry,
-): void {
+): boolean {
   const inferno = minefield.effect === 'inferno-external-heat';
-  if (!inferno && minefield.effect !== 'conventional-damage') return;
+  if (!inferno && minefield.effect !== 'conventional-damage') return false;
   const triggered = infantrySkims(unit)
     ? roll2d6(host.d6Roller).total >= HOVER_WIGE_DETONATION_TARGET
     : detonates(unit, host.d6Roller, minefield.detonationTarget);
-  if (!triggered) return;
+  if (!triggered) return false;
   const { stateCoord, stateMinefield } = minefield;
   if (inferno) {
     burnTogether(host, unit, to, minefield);
@@ -293,6 +331,7 @@ function enterMinedHexByInfantry(
   if (stateCoord && stateMinefield) {
     changeAfterDetonation(host, unit.id, stateCoord, stateMinefield);
   }
+  return true;
 }
 
 /** Whether a mine's blast strikes it on the table of its own family. */
@@ -460,18 +499,19 @@ function changeAfterDetonation(
   if (change) host.changeMinefield(change);
 }
 
-/** Vibrabombs go off by a 'Mech's weight, from its hex or from nearby. */
+/** Vibrabombs go off by a 'Mech's weight, from its hex or from nearby. Tells whether one did. */
 function fireVibrabombs(
   host: IMineHost,
   unitId: string,
   to: IHexCoordinate,
   fired: Set<string>,
-): void {
+): boolean {
   const unit = host.state().units[unitId];
-  if (!unit || !isMineableMech(unit) || isFlying(unit)) return;
+  if (!unit || !isMineableMech(unit) || isFlying(unit)) return false;
   const tonnage = Math.trunc(host.tonnageOf(unitId) ?? Number.NaN);
-  if (!Number.isFinite(tonnage)) return;
+  if (!Number.isFinite(tonnage)) return false;
 
+  let wentOff = false;
   for (const [key, minefield] of Object.entries(
     host.state().minefields ?? {},
   )) {
@@ -486,6 +526,7 @@ function fireVibrabombs(
     if (distance > Math.trunc((tonnage - setting) / 10)) continue;
 
     fired.add(key);
+    wentOff = true;
     for (const target of vibrabombTargets(
       host.state(),
       unitId,
@@ -499,9 +540,12 @@ function fireVibrabombs(
       }
       const native = struck !== undefined && hasOwnMineTable(struck);
       (native ? blastNative : strikeByDensity)(host, target, density);
+      // Every 'Mech it strikes, moving or not (TWGameManager.java:8498,8765).
+      if (!native) host.rollNow?.(target);
     }
     changeAfterDetonation(host, unitId, mineCoord, minefield);
   }
+  return wentOff;
 }
 
 /** The field's strength in blows of five on the kick table. */

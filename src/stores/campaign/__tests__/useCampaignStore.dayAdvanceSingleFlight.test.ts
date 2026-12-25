@@ -466,3 +466,34 @@ describe('K13 guest advance', () => {
     expect(toastMessages()).toContain('Only the host can advance the day.');
   });
 });
+
+it('says so and stays usable when the browser storage is full', async () => {
+  const store = getCampaignStore();
+  store.getState().createCampaign('Full Storage Co.', 'mercenary');
+  const day = () => store.getState().campaign!.currentDate.getTime();
+  const start = day();
+  toast.mockClear();
+  const full = jest
+    .spyOn(Storage.prototype, 'setItem')
+    .mockImplementation(() => {
+      throw new Error('exceeded the quota');
+    });
+
+  let report: unknown;
+  try {
+    report = await store.getState().advanceDay();
+  } finally {
+    full.mockRestore();
+  }
+
+  expect(report).toBeNull();
+  expect(day()).toBe(start);
+  expect(store.getState().dayAdvanceInFlight).toBe(false);
+  expect(toast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: expect.stringMatching(/not saved.*exceeded the quota/),
+    }),
+  );
+  expect(await store.getState().advanceDay()).not.toBeNull();
+  expect(day()).toBe(start + DAY_MS);
+});

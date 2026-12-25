@@ -11,7 +11,8 @@ import type {
   IMovementInterruptedPayload,
 } from '@/types/gameplay';
 
-import type { MidMoveCheckHandler, walkedTo } from './gameSessionMidMoveChecks';
+import type { MidMoveCheckHandler } from './gameSessionMidMoveChecks';
+import type { walkedTo } from './gameSessionMoveStop';
 
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';

@@ -308,6 +308,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
         'bog-down',
         'backing',
         'destroyed',
+        'mine',
       ]),
       at: hexCoordinateSchema,
       facing: facingSchema,
