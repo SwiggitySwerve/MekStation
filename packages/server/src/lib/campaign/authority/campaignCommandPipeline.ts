@@ -60,6 +60,7 @@ import { decideCampaignConflict } from '@/lib/campaign/authority/campaignConflic
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
+import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { readDurableCampaignArtifactUse } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { logger } from '@/utils/logger';
@@ -73,7 +74,6 @@ import {
 } from '../sync/JournalCampaignEventStore';
 import {
   appendDurableAcceptContract,
-  campaignCommandBranchId,
   lostRaceConflict,
 } from './campaignAcceptContractCommand';
 import { recordFirstJournalAuthorityCommand } from './campaignAuthorityMigration';
@@ -480,7 +480,7 @@ export async function executeCampaignCommand(
   // command against the current revision is not a separate code path, it
   // is the ordinary one.
   const head: ICampaignConflictHead = {
-    branchId: campaignCommandBranchId(),
+    branchId: ROOT_EVENT_BRANCH_ID,
     revision: priorEvents.length,
   };
   const decision = decideCampaignConflict(
