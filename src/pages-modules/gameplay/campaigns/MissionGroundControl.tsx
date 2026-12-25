@@ -1,4 +1,5 @@
 import type { IMapConfiguration } from '@/types/encounter';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 
 import { DeploymentZonePreview } from '@/components/gameplay/DeploymentZonePreview';
 import { MapBoardControl } from '@/components/gameplay/MapBoardControl';
@@ -24,6 +25,7 @@ export function MissionGroundControl({
   ground,
   own,
   map,
+  mission,
   playerUnits,
   disabled,
   onChange,
@@ -33,6 +35,8 @@ export function MissionGroundControl({
   readonly own: string;
   /** The map as it is now, with the ground above. */
   readonly map: IMapConfiguration;
+  /** What the battle is about; a convoy has a road on the map. */
+  readonly mission?: EncounterMission;
   /** Units the players send, 0 until all have picked. */
   readonly playerUnits: number;
   readonly disabled: boolean;
@@ -80,6 +84,7 @@ export function MissionGroundControl({
             preset={map.terrain}
             mapNumber={map.mapNumber}
             board={map.board}
+            mission={mission}
             onNewMap={(mapNumber) =>
               onChange({ terrain: map.terrain, mapNumber })
             }

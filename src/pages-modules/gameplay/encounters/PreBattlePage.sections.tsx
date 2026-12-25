@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
+import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IBriefedAlly } from '@/utils/gameplay/forceSummaryBuilder';
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
@@ -330,6 +331,8 @@ interface MapConfigEditorProps {
   disabled?: boolean;
   /** Set when no other part of the page draws the map. */
   showMap?: boolean;
+  /** What the battle is about; a convoy has a road on the map. */
+  mission?: EncounterMission;
 }
 
 export function MapConfigEditor({
@@ -337,6 +340,7 @@ export function MapConfigEditor({
   onChange,
   disabled = false,
   showMap = false,
+  mission,
 }: MapConfigEditorProps): React.ReactElement {
   const hexCount = (radius: number) => 1 + 3 * radius * (radius + 1);
 
@@ -399,6 +403,7 @@ export function MapConfigEditor({
                 preset={mapConfig.terrain}
                 mapNumber={mapConfig.mapNumber}
                 board={mapConfig.board}
+                mission={mission}
                 onNewMap={(mapNumber) => onChange({ mapNumber })}
                 disabled={disabled}
               />

@@ -291,6 +291,7 @@ export default function PreBattlePage(): React.ReactElement {
   const launchGameConfig = encounter
     ? buildGameConfigFromEncounter(encounter, launchLinkage)
     : undefined;
+  const mission = recordedMission(launchGameConfig?.victoryConditions);
 
   const {
     playerUnits: skirmishPlayerUnits,
@@ -483,6 +484,7 @@ export default function PreBattlePage(): React.ReactElement {
           mapConfig={edited.mapConfig}
           disabled={settingsLocked}
           showMap={!offersSkirmish}
+          mission={mission}
           onChange={(next) => {
             change({ mapConfig: { ...edited.mapConfig, ...next } });
           }}
@@ -520,7 +522,7 @@ export default function PreBattlePage(): React.ReactElement {
               onNewMap={(mapNumber) =>
                 change({ mapConfig: { ...edited.mapConfig, mapNumber } })
               }
-              mission={recordedMission(launchGameConfig?.victoryConditions)}
+              mission={mission}
               pilots={pilots}
               playerUnits={skirmishPlayerUnits}
               opponentUnits={skirmishOpponentUnits}

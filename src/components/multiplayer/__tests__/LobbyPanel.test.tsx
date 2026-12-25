@@ -232,6 +232,16 @@ describe('the match everybody is about to play', () => {
     expect(screen.queryByRole('button', { name: 'New Map' })).toBeNull();
   });
 
+  it('shows open ground only where a convoy has a road on it', () => {
+    renderLobby('guest', seats, match);
+    expect(screen.queryAllByTestId(/^hex-/)).toHaveLength(0);
+    renderLobby('guest', seats, {
+      ...match,
+      mission: { kind: 'convoy', attacker: 'player' },
+    });
+    expect(screen.getByText('Road')).toBeInTheDocument();
+  });
+
   it('counts the seats of a match that tells no more', () => {
     renderLobby('host');
     expect(setup()).toBe('2 vs 2 · 3 of 4 Seats Filled');

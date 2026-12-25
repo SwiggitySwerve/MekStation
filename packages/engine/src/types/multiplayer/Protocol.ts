@@ -42,6 +42,7 @@ import {
 } from '@/types/gameplay/GameSessionMovementEvents';
 import { gmCorrectionOrderSchema } from '@/types/gameplay/GmCorrectionSchema';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
+import { encounterMissionSchema } from '@/utils/gameplay/objectives/missionCondition';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
 import {
@@ -1098,6 +1099,8 @@ export const LobbyUpdatedSchema = z.object({
       /** The ready-made terrain it is fought on; absent on open ground. */
       terrain: z.enum(TerrainPreset).optional(),
       mapNumber: mapNumberSchema.optional(),
+      /** What it is about, when that puts a road on the map. */
+      mission: encounterMissionSchema.optional(),
       /** What decides the battle, in the words the battle uses. */
       goal: z.string(),
       /** The battle rules the host changed, by name. */

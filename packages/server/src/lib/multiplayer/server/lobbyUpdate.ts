@@ -26,11 +26,12 @@ function matchSetup(
   const { config, seats } = meta;
   return {
     mapRadius: config.mapRadius,
-    ...(!config.board &&
-      config.terrain && {
-        terrain: config.terrain,
-        mapNumber: config.mapNumber,
-      }),
+    // A loaded board is too large to send with every change of the lobby.
+    ...(!config.board && {
+      terrain: config.terrain,
+      mapNumber: config.mapNumber,
+      ...(config.mission?.kind === 'convoy' && { mission: config.mission }),
+    }),
     goal: battleGoal(currentState, config.turnLimit).label,
     rules: [
       terrainSummary(config),

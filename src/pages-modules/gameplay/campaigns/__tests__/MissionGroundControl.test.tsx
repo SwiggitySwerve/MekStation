@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 
+import type { EncounterMission } from '@/types/scenario/BattleMission';
+
 import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
 
 import { MissionGroundControl } from '../MissionGroundControl';
@@ -17,12 +19,17 @@ const BOARD: IImportedBoard = {
   simplified: [],
 };
 
-function show(ground: MissionGround | null, playerUnits: number) {
+function show(
+  ground: MissionGround | null,
+  playerUnits: number,
+  mission?: EncounterMission,
+) {
   return render(
     <MissionGroundControl
       ground={ground}
       own="Clear"
       map={missionMap(undefined, ground, playerUnits)}
+      mission={mission}
       playerUnits={playerUnits}
       disabled={false}
       onChange={onChange}
@@ -40,6 +47,17 @@ describe('MissionGroundControl', () => {
     show({ board: BOARD }, 12);
     expect(screen.getByText(/^Radius 5 /)).toBeInTheDocument();
   });
+
+  it.each([null, { terrain: TerrainPreset.HeavyWoods }, { board: BOARD }])(
+    'draws the road of a convoy on any ground',
+    (ground) => {
+      const own = show(ground, 2);
+      expect(screen.queryByText('Road')).toBeNull();
+      own.unmount();
+      show(ground, 2, { kind: 'convoy', attacker: 'player' });
+      expect(screen.getByText('Road')).toBeInTheDocument();
+    },
+  );
 
   it("keeps the terrain, the mission's own too, when it draws another map", () => {
     show({ terrain: TerrainPreset.Rough }, 2);

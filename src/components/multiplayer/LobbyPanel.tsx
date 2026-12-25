@@ -17,6 +17,7 @@ import {
   reassignSeat,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import { TerrainPreset } from '@/types/encounter';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
@@ -299,15 +300,16 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   return (
     <div className="flex flex-1 flex-col gap-4">
       <MatchSummary {...lobbyState} />
-      {match?.terrain && (
+      {match && (match.terrain ?? match.mission) && (
         <Disclosure
           title="Map"
           className="border-border-theme-subtle max-w-xl rounded border"
         >
           <DeploymentZonePreview
             radius={match.mapRadius}
-            preset={match.terrain}
+            preset={match.terrain ?? TerrainPreset.Clear}
             mapNumber={match.mapNumber}
+            mission={match.mission}
           />
         </Disclosure>
       )}
