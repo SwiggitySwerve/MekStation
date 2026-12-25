@@ -14,10 +14,10 @@
 
 import type {
   IEnvironmentalConditions,
-  IGameSession,
   IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 import type {
@@ -83,6 +83,12 @@ export interface IPhysicalAttackChoice {
   ) => number | null;
 }
 
+/** What the decision to withdraw reads of a unit besides the battle's state. */
+export type IRetreatCandidate = Pick<
+  IAIUnitState,
+  'destroyed' | 'isRetreating' | 'position' | 'unitId'
+>;
+
 /**
  * The four-method decision surface every AI player must implement.
  * `BotPlayer` is the production implementation; `StandStillAIPlayer` is the
@@ -90,14 +96,14 @@ export interface IPhysicalAttackChoice {
  */
 export interface IAIPlayer {
   /**
-   * Evaluate whether `unit` should begin retreating. Called once per unit
-   * per turn before movement. Returns a `RetreatTriggered` event (which the
+   * Evaluate whether `unit` should begin retreating. Called for each unit
+   * before it moves and before it fires. Returns a `RetreatTriggered` event (which the
    * caller appends to the session so subsequent phases see `isRetreating`),
    * or `null` if no retreat is warranted.
    */
   evaluateRetreat(
-    unit: IAIUnitState,
-    session: IGameSession,
+    unit: IRetreatCandidate,
+    log: Pick<ICombatLog, 'config' | 'currentState'>,
   ): IRetreatEvent | null;
 
   /**

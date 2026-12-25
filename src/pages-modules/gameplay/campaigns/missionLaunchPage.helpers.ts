@@ -1,8 +1,13 @@
 import type { NextRouter } from 'next/router';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
-import type { IEncounter } from '@/types/encounter';
+import type {
+  IEncounter,
+  IImportedBoard,
+  IMapConfiguration,
+} from '@/types/encounter';
 
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import { battleSetup } from '@/lib/campaign/encounter/buildEncounterFromScenario';
@@ -78,26 +83,46 @@ function browserSearchParam(name: string): string | null {
   return searchParam(window.location.search, name);
 }
 
+/** What the host fights on instead of the ground the weather gives. */
+export type MissionGround =
+  | { readonly terrain: TerrainPreset }
+  | { readonly board: IImportedBoard };
+
+/** The map of a mission: the battle's own, with the host's ground if chosen. */
+export function missionMap(
+  battle: IContractBattle | undefined,
+  ground?: MissionGround | null,
+): IMapConfiguration {
+  return {
+    ...(battle
+      ? battleSetup(battle).mapConfig
+      : {
+          radius: 8,
+          terrain: TerrainPreset.Clear,
+          playerDeploymentZone: 'south',
+          opponentDeploymentZone: 'north',
+        }),
+    ...ground,
+    ...(ground && 'board' in ground && { radius: ground.board.radius }),
+  };
+}
+
 export function buildLaunchEncounter(
   campaign: ICampaign,
   missionId: string,
   battleId?: string | null,
+  ground?: MissionGround | null,
 ): IEncounter {
   const mission = campaign.missions.get(missionId);
   const battle = battleToFight(mission, battleId);
+  const mapConfig = missionMap(battle, ground);
   return {
     id: `enc-${missionId}`,
     name: mission?.name ?? `Mission ${missionId}`,
     description: mission?.description ?? 'Co-op campaign mission.',
     status: EncounterStatus.Ready,
-    mapConfig: {
-      radius: 8,
-      terrain: TerrainPreset.Clear,
-      playerDeploymentZone: 'south',
-      opponentDeploymentZone: 'north',
-    },
-    victoryConditions: [],
-    ...(battle ? battleSetup(battle) : {}),
+    mapConfig,
+    victoryConditions: battle ? battleSetup(battle).victoryConditions : [],
     optionalRules: campaignOptionalRules(campaign.options),
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

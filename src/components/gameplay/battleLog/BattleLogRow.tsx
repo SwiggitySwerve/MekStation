@@ -9,7 +9,12 @@ import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
 
 import { getIconColor } from '../EventLogDisplay.formatters';
 import { tabletopSideColor } from '../tabletop/TabletopLabels.headingTag';
-import { BattleLogWords, MARKED, openingSign } from './BattleLogWords';
+import {
+  BattleLogWords,
+  MARKED,
+  markMatches,
+  openingSign,
+} from './BattleLogWords';
 
 export const EVENT_ICON_NAMES: Readonly<
   Record<IFormattedEvent['icon'], AppIconName>
@@ -17,7 +22,7 @@ export const EVENT_ICON_NAMES: Readonly<
   movement: 'arrow-right',
   attack: 'swords',
   miss: 'swords',
-  destroyed: 'close',
+  destroyed: 'destroyed',
   damage: 'impact',
   heat: 'flame',
   critical: 'warning',
@@ -27,14 +32,15 @@ export const EVENT_ICON_NAMES: Readonly<
 
 type LogText = (text: string) => React.ReactNode;
 
-/** A unit in the side colour it has on the map. */
+/** A unit in the side colour it has on the map. A name never gets icons; a
+ * search only marks it. */
 function party(
   unit: IReplayLogUnit | undefined,
-  show: LogText,
+  highlight: string | undefined,
 ): ILogParty | undefined {
   return (
     unit && {
-      name: show(unit.name),
+      name: highlight ? markMatches(unit.name, highlight) : unit.name,
       color: unit.side && tabletopSideColor(unit.side),
     }
   );
@@ -69,7 +75,7 @@ export function BattleLogRow({
         found ? MARKED : (sign?.className ?? getIconColor(row.icon))
       }
       iconTitle={sign?.word}
-      actor={party(row.actor, show)}
+      actor={party(row.actor, highlight)}
       text={
         sign ? (
           <>
@@ -79,7 +85,7 @@ export function BattleLogRow({
           show(row.text)
         )
       }
-      target={party(row.target, show)}
+      target={party(row.target, highlight)}
       targetSign={
         row.spotted && (
           <LogSign icon="spotter" word="spotted by" title="spotted by" />

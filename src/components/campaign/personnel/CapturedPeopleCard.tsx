@@ -5,6 +5,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { HostOnly } from '@/components/campaign/coop/HostOnly';
 import { Badge, Button, Notice } from '@/components/ui';
 import {
   captiveValue,
@@ -40,6 +41,7 @@ export function CapturedPeopleCard({
       note="Winning the contract brings them home. Until it ends the enemy may ask a ransom at the start of a month; afterwards you can buy them back at any time."
     >
       <div className="space-y-2">
+        <HostOnly to="pay a ransom" />
         {offer && (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-text-theme-secondary text-sm">
@@ -47,7 +49,9 @@ export function CapturedPeopleCard({
               {offer.pilotIds.length} of {captives.length}. The offer lapses at
               the start of next month.
             </p>
-            <Button onClick={() => run(ransomCaptives())}>Pay Ransom</Button>
+            <HostOnly>
+              <Button onClick={() => run(ransomCaptives())}>Pay Ransom</Button>
+            </HostOnly>
           </div>
         )}
         <Notice>{refusal}</Notice>
@@ -75,13 +79,15 @@ export function CapturedPeopleCard({
                       <Badge variant="amber">Ransom Asked</Badge>
                     )}
                     {isContractOver(campaign, captive) && (
-                      <Button
-                        aria-label={`Buy Back ${name}`}
-                        onClick={() => run(ransomCaptives(pilotId))}
-                      >
-                        Buy Back for{' '}
-                        {formatCBills(captiveValue([pilotId], pilots))}
-                      </Button>
+                      <HostOnly>
+                        <Button
+                          aria-label={`Buy Back ${name}`}
+                          onClick={() => run(ransomCaptives(pilotId))}
+                        >
+                          Buy Back for{' '}
+                          {formatCBills(captiveValue([pilotId], pilots))}
+                        </Button>
+                      </HostOnly>
                     )}
                   </>
                 }

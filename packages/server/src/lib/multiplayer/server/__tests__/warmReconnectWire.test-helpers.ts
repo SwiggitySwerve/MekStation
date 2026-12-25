@@ -18,7 +18,7 @@ import {
 } from '@/lib/multiplayer/client';
 import {
   ClientMessageSchema,
-  RECONNECT_INITIAL_MS,
+  RECONNECT_MAX_MS,
   ServerMessageSchema,
   type IClientMessage,
   type IIntent,
@@ -180,7 +180,8 @@ export function createWarmReconnectWire(
 
   const resume = async (): Promise<void> => {
     const previous = sockets.length;
-    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    // The longest wait: a second drop right after the first waits longer.
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
     expect(sockets).toHaveLength(previous + 1);
     await join();
   };

@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:maintenance-repairbay",
-  "mintedAt": "2026-12-25T10:27:43.652Z",
-  "baseCommit": "123516a31de041ab3928eba18517c4519778380d",
+  "mintedAt": "2026-12-25T14:47:21.679Z",
+  "baseCommit": "19b1ae4a19ca567ac4d5af9acdf66d6cef183984",
   "invariantSummary": {
     "battles": [
       {
@@ -211,7 +211,7 @@
             "unitId": "opponent-1-crosscut-ed-x4k-loggermech",
             "side": "opponent",
             "destroyed": false,
-            "finalStatus": "damaged",
+            "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
               "center_torso": 20,
@@ -249,7 +249,7 @@
             "unitId": "opponent-3-locust-lct-1v",
             "side": "opponent",
             "destroyed": false,
-            "finalStatus": "damaged",
+            "finalStatus": "intact",
             "armorRemaining": {
               "head": 9,
               "center_torso": 15,
@@ -269,12 +269,12 @@
           {
             "unitId": "player-1-atlas-as7-d",
             "side": "player",
-            "destroyed": false,
-            "finalStatus": "intact",
+            "destroyed": true,
+            "finalStatus": "destroyed",
             "armorRemaining": {
               "head": 9,
-              "center_torso": 42,
-              "left_torso": 17,
+              "center_torso": 22,
+              "left_torso": 12,
               "right_torso": 22,
               "center_torso_rear": 5,
               "right_torso_rear": 0
@@ -283,8 +283,8 @@
               "head": 3,
               "center_torso": 31,
               "left_torso": 21,
-              "right_torso": 18,
-              "right_torso_rear": 18,
+              "right_torso": 8,
+              "right_torso_rear": 8,
               "left_torso_rear": 21,
               "center_torso_rear": 31
             }
@@ -425,15 +425,15 @@
     "repairTickets": [
       {
         "kind": "armor",
-        "count": 14
+        "count": 11
       },
       {
         "kind": "component",
-        "count": 3
+        "count": 2
       },
       {
         "kind": "structure",
-        "count": 3
+        "count": 2
       }
     ]
   }

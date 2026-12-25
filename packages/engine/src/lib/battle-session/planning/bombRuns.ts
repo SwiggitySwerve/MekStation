@@ -1,17 +1,8 @@
 /** The hexes a screen offers for an aircraft's bombs. */
-import type {
-  IGameSession,
-  IHexCoordinate,
-  IHexGrid,
-  IUnitGameState,
-} from '@/types/gameplay';
+import type { IHexCoordinate, IUnitGameState } from '@/types/gameplay';
 
 import { isAirborneGameUnit } from '@/utils/gameplay/groundToGround';
 import { hexEquals } from '@/utils/gameplay/hexMath';
-import {
-  buildViewerVisibility,
-  isUnitHiddenFromViewer,
-} from '@/utils/gameplay/viewerVisibility';
 
 export interface IBombTarget {
   readonly hex: IHexCoordinate;
@@ -19,10 +10,12 @@ export interface IBombTarget {
   readonly units: readonly IUnitGameState[];
 }
 
-/** Every hex flown over, those with the most foes over friends first. */
+/**
+ * Every hex flown over, those with the most foes over friends first. `known`
+ * are the units the pilot's side sees (`viewerKnownSessionUnits`).
+ */
 export function bombTargets(
-  session: IGameSession,
-  grid: IHexGrid,
+  known: Readonly<Record<string, IUnitGameState>>,
   attacker: IUnitGameState,
 ): readonly IBombTarget[] {
   const path =
@@ -30,14 +23,12 @@ export function bombTargets(
       ? (attacker.combatState.state.flight?.path ?? [])
       : [];
   if (path.length === 0) return [];
-  const viewer = buildViewerVisibility(session, grid, attacker.side);
-  const seen = Object.values(session.currentState.units).filter(
+  const seen = Object.values(known).filter(
     (unit) =>
       !unit.destroyed &&
       !unit.hasRetreated &&
       !unit.hasEjected &&
-      !isAirborneGameUnit(unit) &&
-      !isUnitHiddenFromViewer(viewer, unit.id),
+      !isAirborneGameUnit(unit),
   );
   const gain = ({ units }: IBombTarget) =>
     units.reduce((sum, { side }) => sum + (side === attacker.side ? -1 : 1), 0);

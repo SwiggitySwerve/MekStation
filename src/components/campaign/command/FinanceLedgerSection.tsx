@@ -67,10 +67,26 @@ function purpose({ description, amount }: Transaction): string {
 
 const day = (tx: Transaction): string => formatCampaignDate(new Date(tx.date));
 
-/** Transaction types that have a log icon; the others show their name. */
-const TYPE_KINDS: Partial<Record<TransactionType, LogKind>> = {
+/** The log icon of each transaction type. */
+const TYPE_KINDS: Readonly<Record<TransactionType, LogKind>> = {
+  [TransactionType.Income]: 'moneyIn',
+  [TransactionType.ContractPayment]: 'moneyIn',
+  [TransactionType.LoanDisbursement]: 'moneyIn',
+  [TransactionType.BattleLossCompensation]: 'moneyIn',
+  [TransactionType.Expense]: 'moneyOut',
+  [TransactionType.LoanPayment]: 'loan',
+  [TransactionType.Miscellaneous]: 'finances',
   [TransactionType.Salary]: 'salary',
+  [TransactionType.TurnoverPayout]: 'left',
+  [TransactionType.Repair]: 'repair',
   [TransactionType.Maintenance]: 'maintenance',
+  [TransactionType.Salvage]: 'salvage',
+  [TransactionType.UnitPurchase]: 'bought',
+  [TransactionType.PartPurchase]: 'bought',
+  [TransactionType.Rent]: 'rent',
+  [TransactionType.Tax]: 'tax',
+  [TransactionType.Overhead]: 'overhead',
+  [TransactionType.FoodAndHousing]: 'food',
 };
 
 /** What sort of transaction an entry is. */
@@ -79,7 +95,8 @@ function TypeName({
 }: {
   readonly type: TransactionType;
 }): React.ReactElement {
-  const kind = TYPE_KINDS[type];
+  // A type saved by another version has no icon and shows its name.
+  const kind: LogKind | undefined = TYPE_KINDS[type];
   const name = displayTransactionType(type);
   return kind ? <KindSign kind={kind} word={name} /> : <>{name}</>;
 }

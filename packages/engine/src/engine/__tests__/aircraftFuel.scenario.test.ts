@@ -14,6 +14,7 @@ import { catalogBattle, readCatalogUnit } from './catalogBattle';
 const FIRESTARTER = 'battlemechs/2-star-league/standard/Firestarter FS9-H';
 const FIGHTER = 'aerospace/Ahab AHB-443';
 const CONVENTIONAL = 'aerospace/Boeing Jump Bomber';
+const PROPELLER = 'aerospace/Boomerang Spotter Plane';
 
 function aero(unit: IUnitGameState) {
   if (unit.combatState?.kind !== 'aero') throw new Error('Not an aircraft');
@@ -58,6 +59,7 @@ it.each([
 it.each([
   ['fighter', FIGHTER, 1],
   ['conventional fighter with a combustion engine', CONVENTIONAL, 0.5],
+  ['propeller aircraft with a combustion engine', PROPELLER, 0.5],
 ])('burns at the rate of a %s in the simulator', (_, file, fuelRate) => {
   const { state } = runnerConstruction(
     {
@@ -89,3 +91,21 @@ it('sends a computer pilot home before the tank is empty', () => {
   expect(orders(40)?.leaveForGood).toBeUndefined();
   expect(orders(5)?.leaveForGood).toBe(true);
 });
+
+/** FixedWingSupport.java:193-197. No catalog propeller aircraft has one. */
+it.each(['FUSION', 'FISSION'])(
+  'burns nothing in a propeller aircraft with a %s engine',
+  (type) => {
+    const source = readCatalogUnit(PROPELLER);
+    const { state } = runnerConstruction(
+      {
+        fullUnit: { ...source, engine: { ...(source.engine as object), type } },
+        runnerUnitId: 'aircraft',
+        side: GameSide.Player,
+        position: { q: 0, r: 0 },
+      },
+      [FUEL_CONSUMPTION],
+    );
+    expect(aero(state).fuelRate).toBeUndefined();
+  },
+);

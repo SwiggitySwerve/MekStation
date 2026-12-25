@@ -4,7 +4,6 @@ import type {
   IEncounter,
   IEncounterValidationResult,
   IScenarioTemplate,
-  IVictoryCondition,
 } from '@/types/encounter';
 
 import {
@@ -20,32 +19,10 @@ import {
   PageLayout,
 } from '@/components/ui';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
-import { battleMissionNamed } from '@/lib/quick-game/quickGameScenarios';
+import { victoryConditionLabel } from '@/lib/encounters/victoryConditionLabel';
 import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
-import { victoryDecidedByNote, VictoryConditionType } from '@/types/encounter';
+import { victoryDecidedByNote } from '@/types/encounter';
 import { plural } from '@/utils/formatting/plural';
-
-function getVictoryConditionLabel({
-  type,
-  mission,
-}: IVictoryCondition): string {
-  switch (type) {
-    case VictoryConditionType.Mission:
-      return battleMissionNamed(mission)?.label ?? 'Mission';
-    case VictoryConditionType.DestroyAll:
-      return 'Destroy All Enemies';
-    case VictoryConditionType.Cripple:
-      return 'Cripple Enemy Force';
-    case VictoryConditionType.Retreat:
-      return 'Force Enemy Retreat';
-    case VictoryConditionType.TurnLimit:
-      return 'Turn Limit';
-    case VictoryConditionType.Custom:
-      return 'Custom Objective';
-    default:
-      return type;
-  }
-}
 
 export function EncounterDetailLoadingState(): React.ReactElement {
   return (
@@ -346,7 +323,7 @@ export function EncounterBattleSettingsCard({
                 data-testid={`victory-condition-${index}`}
               >
                 <span className="text-accent">•</span>
-                {getVictoryConditionLabel(victoryCondition)}
+                {victoryConditionLabel(victoryCondition)}
                 {victoryCondition.turnLimit &&
                   ` (${plural(victoryCondition.turnLimit, 'turn')})`}
                 {victoryCondition.threshold &&

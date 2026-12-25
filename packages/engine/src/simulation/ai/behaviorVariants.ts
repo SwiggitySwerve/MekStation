@@ -22,15 +22,10 @@ export type AIVariantName =
 /**
  * Registry of named behavior presets.
  *
- * - `default`:    retreatThreshold 0.3, safeHeatThreshold 13 — matches
- *                 DEFAULT_BEHAVIOR byte-for-byte (per spec "Default preset
- *                 preserves existing behavior").
- * - `aggressive`: retreatThreshold 0.7, safeHeatThreshold 18 — fights longer,
- *                 fires hotter; lower retreat propensity at 50% structural loss.
- * - `defensive`:  retreatThreshold 0.3, safeHeatThreshold 10 — conservative
- *                 heat management; drops highest-heat weapons sooner.
- * - `skirmisher`: retreatThreshold 0.4, safeHeatThreshold 11 — moderate heat
- *                 caution, slightly earlier retreat than default.
+ * - `default`:    safeHeatThreshold 13, as DEFAULT_BEHAVIOR.
+ * - `aggressive`: safeHeatThreshold 18, fires hotter.
+ * - `defensive`:  safeHeatThreshold 10, drops its hottest weapons sooner.
+ * - `skirmisher`: safeHeatThreshold 11, between the two.
  *
  * Each preset also pins an AI
  * difficulty `tier` so existing callers that select a variant inherit a
@@ -52,25 +47,21 @@ export type AIVariantName =
 export const BEHAVIOR_VARIANTS: Readonly<Record<AIVariantName, IBotBehavior>> =
   {
     default: {
-      retreatThreshold: 0.3,
       retreatEdge: 'nearest',
       safeHeatThreshold: 13,
       tier: 'Regular',
     },
     aggressive: {
-      retreatThreshold: 0.7,
       retreatEdge: 'nearest',
       safeHeatThreshold: 18,
       tier: 'Veteran',
     },
     defensive: {
-      retreatThreshold: 0.3,
       retreatEdge: 'nearest',
       safeHeatThreshold: 10,
       tier: 'Veteran',
     },
     skirmisher: {
-      retreatThreshold: 0.4,
       retreatEdge: 'nearest',
       safeHeatThreshold: 11,
       tier: 'Veteran',

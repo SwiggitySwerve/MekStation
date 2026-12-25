@@ -5,6 +5,7 @@ import type { IGameUnit } from '@/types/gameplay';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { GameSide } from '@/types/gameplay';
 
+import { toughnessScore } from '../../personnel/toughness';
 import { withCampaignConditions } from '../battleCondition';
 
 const design = (id: string, crewSlots?: number) =>
@@ -53,6 +54,37 @@ const launch = (useFatigue: boolean | undefined) =>
     } as never,
     crew: [],
   }).map((built) => built.crewFatigue);
+
+it("sends the campaign's own people out with their Toughness, and no enemy", () => {
+  const ids = Array.from({ length: 400 }, (_, index) => `p${index}`);
+  const options = { useToughness: true } as never;
+  const own = (rngSeed: number) => ({ id: 'tough', rngSeed, options });
+  const find = (score: number) =>
+    ids.find((id) => toughnessScore(own(1), id) === score)!;
+  const [tough, weak] = [find(1), find(-1)];
+  const launched = (useToughness: boolean) =>
+    withCampaignConditions(
+      {
+        ...prepared,
+        gameUnits: [
+          unit('player-1', GameSide.Player, tough),
+          unit('player-2', GameSide.Player, weak),
+          unit('opponent-1', GameSide.Opponent, tough),
+        ],
+      },
+      undefined,
+      [tough, weak].map((pilotId) => ({
+        pilotId,
+        wounds: 0,
+      })) as unknown as ICampaignRosterEntry[],
+      {
+        campaign: { ...own(1), options: { useToughness } } as never,
+        crew: [],
+      },
+    ).map((built) => built.pilotToughness);
+  expect(launched(true)).toEqual([1, -1, undefined]);
+  expect(launched(false)).toEqual([undefined, undefined, undefined]);
+});
 
 describe('campaign fatigue at launch', () => {
   it('gives every unit of the battle its crew effective fatigue', () => {

@@ -50,7 +50,10 @@ import {
   purchaseUnit,
   unitOfferPrice,
 } from '../unitMarket';
-import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
+import {
+  UNIT_MARKET_DESIGNS,
+  type IUnitMarketDesign,
+} from '../unitMarketDesigns';
 
 // =============================================================================
 // Test Fixtures
@@ -117,6 +120,19 @@ const isMech = (unitId: string): boolean => kindOf(unitId) === 'mech';
 /** 'Mechs and combat vehicles: what the market's own dice roll. */
 const isMainDraw = ({ unitId }: IUnitMarketOffer): boolean =>
   isMech(unitId) || isVehicle(unitId);
+
+/** An active contract, as an entry of a campaign's missions. */
+const contract = (id: string, employerId: string, targetId: string) => {
+  const made = createContract({
+    id,
+    name: id,
+    employerId,
+    targetId,
+    status: MissionStatus.ACTIVE,
+    endDate: '3070-12-31',
+  });
+  return [id, made] as const;
+};
 
 describe('Unit Market', () => {
   // ===========================================================================
@@ -551,17 +567,6 @@ describe('Unit Market', () => {
   });
 
   describe('faction unit tables', () => {
-    const contract = (id: string, employerId: string, targetId: string) => {
-      const made = createContract({
-        id,
-        name: id,
-        employerId,
-        targetId,
-        status: MissionStatus.ACTIVE,
-        endDate: '3070-12-31',
-      });
-      return [id, made] as const;
-    };
     const serving = (year: string, employer: string, target: string) => ({
       ...createTestCampaign(`${year}-06-15T00:00:00Z`),
       missions: new Map([contract('contract-1', employer, target)]),
@@ -730,7 +735,7 @@ describe('Unit Market', () => {
     const kind = (one: IUnitMarketOffer) => kindOf(one.unitId);
     /** The offers of one kind over many months of different dice. */
     const months = (
-      wanted: 'fighter' | 'civilian',
+      wanted: IUnitMarketDesign['kind'],
       campaign: ICampaign = createTestCampaign(),
     ) =>
       Array.from({ length: 60 }, (_, rngSeed) =>
@@ -780,6 +785,69 @@ describe('Unit Market', () => {
       expect(
         clan.filter(({ unitName }) => !unitName.endsWith(' Prime')),
       ).toEqual([]);
+    });
+
+    it('sells conventional fighters as each seller of MekHQ does', () => {
+      const contracted = {
+        ...createTestCampaign(),
+        missions: new Map([contract('contract-1', 'Kurita', 'Davion')]),
+      };
+      const offers = months('conventionalFighter', contracted).flat();
+      // The employer's own fighters are cheaper by 5%, its salvage dearer by
+      // 10% (AtBMonthlyUnitMarket.java:130, 181, 203, 239, 337).
+      const prices = (seller: UnitMarketType) =>
+        offers
+          .filter(({ marketType }) => marketType === seller)
+          .map(({ pricePercent }) => pricePercent);
+      expect(
+        Object.fromEntries(
+          offers.map(({ marketType, rarity }) => [marketType, rarity]),
+        ),
+      ).toEqual({
+        [UnitMarketType.OPEN]: UnitMarketRarity.COMMON,
+        [UnitMarketType.EMPLOYER]: UnitMarketRarity.UNCOMMON,
+        [UnitMarketType.MERCENARY]: UnitMarketRarity.UNCOMMON,
+        [UnitMarketType.BLACK_MARKET]: UnitMarketRarity.RARE,
+      });
+      expect(Math.min(...prices(UnitMarketType.OPEN))).toBeGreaterThanOrEqual(
+        90,
+      );
+      expect(Math.max(...prices(UnitMarketType.BLACK_MARKET))).toBeLessThan(80);
+      expect(Math.max(...prices(UnitMarketType.EMPLOYER))).toBeGreaterThan(115);
+      expect(Math.min(...prices(UnitMarketType.EMPLOYER))).toBeLessThan(90);
+      for (const { unitId } of offers) expect(unitId).toMatch(/^aerospace:/);
+    });
+
+    it('sells small craft now and then, on the open market alone', () => {
+      const every = (campaignType: CampaignType) =>
+        months('smallCraft', { ...createTestCampaign(), campaignType });
+      for (const type of [CampaignType.MERCENARY, CampaignType.CLAN]) {
+        const all = every(type);
+        const offers = all.flat();
+        // A d6 of 4 or more gives 2 to 4 of them (:139).
+        expect(all.filter((month) => month.length > 0).length).toBeLessThan(45);
+        expect(offers.length).toBeGreaterThan(20);
+        for (const { marketType, rarity, pricePercent, unitId } of offers) {
+          expect(marketType).toBe(UnitMarketType.OPEN);
+          expect(rarity).toBe(UnitMarketRarity.RARE);
+          expect(pricePercent).toBeGreaterThanOrEqual(95);
+          expect(
+            UNIT_MARKET_DESIGNS.find(({ id }) => id === unitId)?.clan,
+          ).toBe(type === CampaignType.CLAN);
+        }
+      }
+    });
+
+    it('lists both after every offer there was before them', () => {
+      const offers = Array.from({ length: 20 }, (_, rngSeed) =>
+        generateUnitOffers({ ...createTestCampaign(), rngSeed }, () => 0.99),
+      );
+      const added = ['conventionalFighter', 'smallCraft'];
+      for (const month of offers) {
+        const kinds = month.map((one) => added.includes(kind(one)));
+        expect(kinds).toEqual(kinds.toSorted((a, b) => +a - +b));
+        expect(kinds).toContain(true);
+      }
     });
 
     it('sells civilian vehicles in quantity, new and dear', () => {
