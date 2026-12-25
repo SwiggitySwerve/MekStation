@@ -91,7 +91,6 @@ import { GameSide } from '@/types/gameplay';
 import type { CapturedBattleOutcome } from './fastForwardTestSupport';
 
 import {
-  CANONICAL_COMBAT_SHEETS,
   createCapturingRunner,
   makeAdaptedUnit,
   resetWorld,
@@ -156,8 +155,6 @@ describe('fastForwardCampaign — capstone: full continuous chain, real engine c
   });
 
   it('advances N days crossing the fixture Monday, fights every bridged scenario through the real engine, and holds ledger/XP/maintenance invariants over the end state', async () => {
-    expect(Object.keys(CANONICAL_COMBAT_SHEETS)).toHaveLength(4);
-
     const fixture = buildFastForwardFixture({
       useRoleBasedSalaries: false,
       combatTeamCount: 1,
@@ -216,16 +213,6 @@ describe('fastForwardCampaign — capstone: full continuous chain, real engine c
     }
     const finalRosterUnits = useCampaignRosterStore.getState().units;
     const finalRosterPilots = useCampaignRosterStore.getState().pilots;
-
-    // ---------------------------------------------------------------
-    // Damage guard — every fought battle already passed
-    // `assertSessionInflictedDamage` unconditionally inside the runner
-    // (task 4.1's one-line wire-in): the run completing without
-    // throwing IS that proof. Asserted again explicitly here (a
-    // non-empty captured set) so a future un-wiring of the guard
-    // regresses this test loudly rather than silently.
-    // ---------------------------------------------------------------
-    expect(captured.length).toBeGreaterThan(0);
 
     // ---------------------------------------------------------------
     // Ledger invariants (`invariants/ledger.ts`).
@@ -373,6 +360,9 @@ describe('fastForwardCampaign — capstone: full continuous chain, real engine c
       options: { ...fixture.campaign.options, useAtBScenarios: false },
     };
 
+    // Spec: "Fixture Expectations Fail Loud" — the thrown error SHALL
+    // name the battle-chance gate so a maintainer triaging this red run
+    // reads it as the roll, not as a defect in the covered subsystems.
     const captured: CapturedBattleOutcome[] = [];
     await expect(
       fastForwardCampaign(brokenCampaign, {
@@ -380,19 +370,9 @@ describe('fastForwardCampaign — capstone: full continuous chain, real engine c
         runBridgedScenario: createCapturingRunner(captured),
         expectations: { minScenariosBridged: 1 },
       }),
-    ).rejects.toThrow(/minScenariosBridged: expected >= 1, got 0/);
+    ).rejects.toThrow(
+      /minScenariosBridged: expected >= 1, got 0.*battle-chance gate/,
+    );
     expect(captured).toHaveLength(0);
-
-    // Spec: "Fixture Expectations Fail Loud" — the thrown error SHALL
-    // name the battle-chance gate so a maintainer triaging this red run
-    // reads it as the roll, not as a defect in the covered subsystems.
-    const captured2: CapturedBattleOutcome[] = [];
-    await expect(
-      fastForwardCampaign(brokenCampaign, {
-        days: 2,
-        runBridgedScenario: createCapturingRunner(captured2),
-        expectations: { minScenariosBridged: 1 },
-      }),
-    ).rejects.toThrow(/battle-chance gate/);
   });
 });

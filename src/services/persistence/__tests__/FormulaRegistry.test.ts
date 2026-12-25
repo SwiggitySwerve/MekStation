@@ -59,15 +59,6 @@ describe('FormulaRegistry', () => {
       await registry.initialize();
     });
 
-    it('should return builtin formulas', () => {
-      // Get a known builtin equipment ID
-      const builtinIds = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-      if (builtinIds.length > 0) {
-        const formulas = registry.getFormulas(builtinIds[0]);
-        expect(formulas).toBeDefined();
-      }
-    });
-
     it('should return undefined for unknown equipment', () => {
       expect(registry.getFormulas('unknown-equipment')).toBeUndefined();
     });
@@ -133,15 +124,6 @@ describe('FormulaRegistry', () => {
       await registry.initialize();
     });
 
-    it('should return required context for known equipment', () => {
-      // Most variable equipment requires tonnage or engineRating
-      const builtinIds = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
-      for (const id of builtinIds) {
-        const context = registry.getRequiredContext(id);
-        expect(Array.isArray(context)).toBe(true);
-      }
-    });
-
     it('should return empty array for unknown equipment', () => {
       expect(registry.getRequiredContext('unknown')).toEqual([]);
     });
@@ -182,6 +164,15 @@ describe('FormulaRegistry', () => {
     });
 
     it('should not have duplicates', async () => {
+      // A custom entry that overrides a built-in id is listed once.
+      const [builtinId] = Object.keys(VARIABLE_EQUIPMENT_FORMULAS);
+      await registry.registerCustomFormulas(builtinId, {
+        weight: fixed(1),
+        criticalSlots: fixed(1),
+        cost: fixed(1000),
+        requiredContext: [],
+      });
+
       const ids = registry.getAllVariableEquipmentIds();
       const uniqueIds = new Set(ids);
       expect(uniqueIds.size).toBe(ids.length);

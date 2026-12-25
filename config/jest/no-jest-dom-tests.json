@@ -4534,7 +4534,6 @@
   "src/stores/__tests__/useVehicleStore.weightComposition.test.ts",
   "src/stores/__tests__/vehicleWeightClassDerived.test.ts",
   "src/stores/__tests__/victory-spec-coverage.test.ts",
-  "src/stores/campaign/__tests__/Campaign.interfaces.useCampaignRosterStore.test.ts",
   "src/stores/campaign/__tests__/activityCausedBy.test.ts",
   "src/stores/campaign/__tests__/appliedOnMigration.test.ts",
   "src/stores/campaign/__tests__/campaignBattleUnitManifests.test.ts",

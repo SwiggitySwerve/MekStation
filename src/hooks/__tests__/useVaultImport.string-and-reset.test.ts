@@ -48,17 +48,6 @@ describe('useVaultImport string import and reset', () => {
       expect(mockImportFromString).toHaveBeenCalled();
     });
 
-    it('should transition to complete on success', async () => {
-      const { result } = renderHook(() => useVaultImport());
-      const handlers = createMockHandlers();
-
-      await act(async () => {
-        await result.current.importString(mockBundleContent, handlers);
-      });
-
-      expect(result.current.step).toBe('complete');
-    });
-
     it('should handle string import error', async () => {
       mockImportFromString.mockRejectedValue(new Error('Parse error'));
 

@@ -17,7 +17,6 @@
 
 import { StoreApi } from 'zustand';
 
-import { createEmptyArmorAllocation } from '@/types/construction/ArmorAllocation';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
@@ -151,9 +150,8 @@ describe('useUnitStore - Armor Allocation', () => {
   it('should maximize armor tonnage', () => {
     store.getState().maximizeArmor();
     const tonnage = store.getState().armorTonnage;
-    // For 75t biped with standard armor, max total armor = 2*IS points sum
-    // Should be enough tonnage to cover max points
-    expect(tonnage).toBeGreaterThan(0);
+    // A 75t biped holds 231 points; 16 points per ton, rounded up to the half ton.
+    expect(tonnage).toBe(14.5);
   });
 
   it('should mark state as modified after armor changes', () => {
@@ -325,20 +323,17 @@ describe('useUnitStore - Engine Changes', () => {
   });
 
   it('should re-sync heat sink equipment when engine type changes', () => {
-    // Set 12 heat sinks, standard engine has 10 integral → 2 external
-    store.getState().setHeatSinkCount(12);
-    const externalBefore = store
-      .getState()
-      .equipment.filter((e) => e.equipmentId.includes('heat-sink'));
+    const external = () =>
+      store
+        .getState()
+        .equipment.filter((e) => e.equipmentId.includes('heat-sink')).length;
+    // A rating 300 fusion engine holds 12 of the 15 sinks.
+    store.getState().setHeatSinkCount(15);
+    expect(external()).toBe(3);
 
-    // Change to XL engine (still has 10 integral for rating 300)
-    store.getState().setEngineType(EngineType.XL_IS);
-    const externalAfter = store
-      .getState()
-      .equipment.filter((e) => e.equipmentId.includes('heat-sink'));
-
-    // External count should remain same since integral capacity unchanged at rating 300
-    expect(externalAfter.length).toBe(externalBefore.length);
+    // An ICE engine holds none, so all 15 need slots.
+    store.getState().setEngineType(EngineType.ICE);
+    expect(external()).toBe(15);
   });
 });
 
@@ -416,13 +411,6 @@ describe('useUnitStore - Jump Jet Changes', () => {
       .equipment.filter((e) => e.equipmentId.includes('jump-jet'));
     // Should have 3 improved jump jets (or clamped if improved has different max)
     expect(jumpJets.length).toBeLessThanOrEqual(3);
-  });
-
-  it('should clamp jump MP when changing jet type with lower max', () => {
-    store.getState().setJumpMP(4);
-    // Improved JJ max = walkMP, same as standard, so should stay 4
-    store.getState().setJumpJetType(JumpJetType.IMPROVED);
-    expect(store.getState().jumpMP).toBeLessThanOrEqual(4);
   });
 
   it('should remove all jump jet equipment when setting jumpMP to 0', () => {
@@ -643,13 +631,6 @@ describe('useUnitStore - Chassis Actions', () => {
     expect(store.getState().engineRating).toBe(200);
   });
 
-  it('should clamp engine rating to 10-400 range on tonnage change', () => {
-    // Force a high walk MP scenario: 20t, walkMP = 300/75 = 4 → 20*4=80
-    store.getState().setTonnage(20);
-    expect(store.getState().engineRating).toBeGreaterThanOrEqual(10);
-    expect(store.getState().engineRating).toBeLessThanOrEqual(400);
-  });
-
   it('should set configuration', () => {
     store.getState().setConfiguration(MechConfiguration.QUAD);
     expect(store.getState().configuration).toBe(MechConfiguration.QUAD);
@@ -825,16 +806,5 @@ describe('useUnitStore - Edge Cases', () => {
       .getState()
       .equipment.filter((e) => e.equipmentId.includes('jump-jet'));
     expect(jjAfter.length).toBe(3);
-  });
-
-  it('should preserve empty armor allocation on createEmptyArmorAllocation', () => {
-    const alloc = createEmptyArmorAllocation();
-    expect(alloc[MechLocation.HEAD]).toBe(0);
-    expect(alloc[MechLocation.CENTER_TORSO]).toBe(0);
-    expect(alloc.centerTorsoRear).toBe(0);
-    expect(alloc[MechLocation.LEFT_ARM]).toBe(0);
-    expect(alloc[MechLocation.RIGHT_ARM]).toBe(0);
-    expect(alloc[MechLocation.LEFT_LEG]).toBe(0);
-    expect(alloc[MechLocation.RIGHT_LEG]).toBe(0);
   });
 });

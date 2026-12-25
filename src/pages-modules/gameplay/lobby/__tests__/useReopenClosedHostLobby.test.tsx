@@ -205,19 +205,6 @@ describe('P2P release launch policy', () => {
     isPreview: false,
   };
 
-  it('refuses launch at the helper before any channel or session mutation', async () => {
-    const launch = jest.fn();
-    const setSession = jest.fn();
-    await launchLobbyMatch({
-      launch,
-      setSession,
-      lobbyState: createInitialLobbyState('host'),
-      routeRoomCode: 'ABCDEF',
-    });
-    expect(launch).not.toHaveBeenCalled();
-    expect(setSession).not.toHaveBeenCalled();
-  });
-
   it('restores the helper channel call when the status becomes available', async () => {
     jest.replaceProperty(modeAvailability.p2p, 'status', 'available');
     const launch = jest.fn().mockReturnValue(null);

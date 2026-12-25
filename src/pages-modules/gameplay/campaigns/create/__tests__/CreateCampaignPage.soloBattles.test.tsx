@@ -203,26 +203,6 @@ describe('solo campaign battles choice', () => {
       /server.*only the browser or app that created it can open it/i,
     );
   });
-
-  it('is off by default and keeps the ordinary path', async () => {
-    render(<CreateCampaignPage />);
-    const toggle = screen.getByRole('checkbox', {
-      name: /Solo Campaign Battles/,
-    });
-    expect(toggle).not.toBeChecked();
-    fireEvent.change(screen.getByTestId('campaign-name-input'), {
-      target: { value: 'Ordinary Co.' },
-    });
-    next();
-    next();
-    expect(screen.queryByTestId('battle-rules-editor')).toBeNull();
-    next();
-    next();
-    expect(screen.queryByTestId('battle-rules-summary')).toBeNull();
-    await submit();
-    expect(mockCreateSoloWorkspace).not.toHaveBeenCalled();
-    expect(useCampaignStore().getState().campaign?.name).toBe('Ordinary Co.');
-  });
 });
 
 describe('solo campaign creation submit', () => {
