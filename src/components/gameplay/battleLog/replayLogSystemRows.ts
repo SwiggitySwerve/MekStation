@@ -12,6 +12,7 @@ import type {
   IHexAttackDeclaredPayload,
   BombingKind,
   HexTargetKind,
+  StructureKind,
   IHexAttackResolvedPayload,
   IHexCoordinate,
   IMinefieldChangedPayload,
@@ -161,13 +162,18 @@ const GROUND_NAME = {
   woods: 'Woods',
   ice: 'Ice',
   building: 'Building',
+  bridge: 'Bridge',
+  'fuel-tank': 'Fuel Tank',
   ignite: 'Hex',
   artillery: 'Hex',
   'micro-bomb': 'Hex',
   'dive-bomb': 'Hex',
   'altitude-bomb': 'Hex',
 };
-const ground = (kind: HexTargetKind | BombingKind, hex: IHexCoordinate) => ({
+const ground = (
+  kind: HexTargetKind | StructureKind | BombingKind,
+  hex: IHexCoordinate,
+) => ({
   name: `${GROUND_NAME[kind]} ${hex.q},${hex.r}`,
 });
 

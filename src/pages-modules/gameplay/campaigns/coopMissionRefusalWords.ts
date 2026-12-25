@@ -27,6 +27,8 @@ const COOP_MISSION_REFUSAL_WORDS: Readonly<Record<string, string>> = {
   COOP_MISSION_UNKNOWN: `The mission is no longer available. ${RELOAD}`,
   COOP_MISSION_INVALID_OPFOR:
     'The enemy force for this mission could not be set up.',
+  COOP_MISSION_FOG_WITHOUT_SEED:
+    'This campaign is too old for hidden information: the other players could work out the enemy. Turn it off and try again.',
   COOP_MISSION_LEGACY_RECEIPT:
     'This mission was started by an older version and cannot be continued.',
   COOP_MISSION_RECOVERY_REFUSED:

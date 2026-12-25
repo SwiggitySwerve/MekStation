@@ -149,9 +149,7 @@ export async function createConfiguredEncounter({
       name: battle
         ? `${mission?.name}: ${formatScenarioType(battle.scenarioType)}`
         : (mission?.name ?? `Campaign Mission ${missionId}`),
-      description:
-        mission?.description ??
-        `Campaign mission ${missionId} for ${campaign.name}.`,
+      description: mission?.description ?? `A battle of ${campaign.name}.`,
     }),
   });
   const created = await readApiJson<EncounterApiResponse>(

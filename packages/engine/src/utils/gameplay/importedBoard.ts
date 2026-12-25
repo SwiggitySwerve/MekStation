@@ -28,6 +28,7 @@ const boardHexSchema = hexTerrainSchema.extend({
         level: z.number().min(0).max(HEIGHT_LIMIT),
         buildingId: z.string().max(BOARD_NAME_LIMIT).optional(),
         fuelTankId: z.string().max(BOARD_NAME_LIMIT).optional(),
+        fuelTankMagnitude: count.max(BOARD_SIDE_LIMIT).optional(),
         cliffTopExits: z
           .array(z.number().int().min(0).max(5))
           .max(6)

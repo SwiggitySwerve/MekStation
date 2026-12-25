@@ -89,6 +89,10 @@ function RepairTicketRow({
       : ticket.partsReady
         ? 'Parts Ready'
         : 'Parts Needed';
+  // The badge already says it: one "Parts Needed" per row is enough.
+  const badgeSaysParts =
+    status === 'parts-needed' && !ticket.partsReady && !ticket.needsNoParts;
+  const partsTestId = `repair-ticket-parts-${ticket.ticketId}`;
 
   return (
     <CampaignRow
@@ -113,21 +117,26 @@ function RepairTicketRow({
           >
             {formatTechHours(ticket.expectedHours)}h
           </CampaignFact>
-          <span
-            className={
-              ticket.partsReady || fromStores
-                ? 'text-emerald-400'
-                : 'text-amber-400'
-            }
-            data-testid={`repair-ticket-parts-${ticket.ticketId}`}
-          >
-            {partsText}
-          </span>
+          {!badgeSaysParts && (
+            <span
+              className={
+                ticket.partsReady || fromStores
+                  ? 'text-emerald-400'
+                  : 'text-amber-400'
+              }
+              data-testid={partsTestId}
+            >
+              {partsText}
+            </span>
+          )}
         </>
       }
       actions={
         <>
-          <Badge variant={STATUS_VARIANT[status]}>
+          <Badge
+            variant={STATUS_VARIANT[status]}
+            data-testid={badgeSaysParts ? partsTestId : undefined}
+          >
             {repairStatusDisplayLabel(status === 'done' ? 'completed' : status)}
           </Badge>
           {/* Priority reorder controls — the only mutation (design D3). One
@@ -282,7 +291,7 @@ export interface RepairBayProps {
    * in from the Mech Bay (`?unit=` query param).
    */
   readonly focusUnitId?: string;
-  /** Campaign id, for the way to the missions from an empty bay. */
+  /** Campaign id, for the ways to the missions and to the parts orders. */
   readonly campaignId?: string;
 }
 
@@ -304,7 +313,7 @@ export function RepairBay({
     return (
       <EmptyState
         title="No Repair Tickets"
-        message="Repair tickets appear here after a battle damages a unit."
+        message="Repair tickets appear here on the day after a battle damages a unit."
         action={
           campaignId && (
             <Link
@@ -330,9 +339,22 @@ export function RepairBay({
     return 0;
   });
 
+  const lacksParts = repairBay.some(
+    (t) => t.status !== 'done' && !t.partsReady && !inStores?.has(t.ticketId),
+  );
+
   return (
     <div className="space-y-2" data-testid="repair-bay-queue">
       <HostOnly to="change the repair order" />
+      {campaignId && lacksParts && (
+        <Link
+          prefetch={false}
+          href={`/gameplay/campaigns/${campaignId}/acquisitions`}
+          className={buttonClasses('secondary')}
+        >
+          Order Parts
+        </Link>
+      )}
       {unitIds.map((unitId) => (
         <RepairUnitGroup
           key={unitId}

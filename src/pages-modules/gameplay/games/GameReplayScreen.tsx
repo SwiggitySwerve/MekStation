@@ -26,10 +26,12 @@ import {
 } from '@/components/audit/replay/GameReplayPage.states';
 import { useReplayBattleRules } from '@/components/audit/replay/replayBattleRules';
 import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
-import { useReplayDesignNames } from '@/components/audit/replay/useReplayDesignNames';
+import {
+  useNamedReplayMap,
+  useReplayDesignNames,
+} from '@/components/audit/replay/useReplayDesignNames';
 import {
   PLAYBACK_SPEEDS,
-  useHexMapStateFromEvents,
   useReplayMovementAnimations,
   useSharedReplayPlayer,
 } from '@/hooks/replay';
@@ -110,10 +112,7 @@ export function GameReplayScreen({
     events: directEvents,
     baseInterval: 1000,
   });
-  const hexMapState = useHexMapStateFromEvents(
-    namedEvents,
-    replay.currentSequence,
-  );
+  const hexMapState = useNamedReplayMap(namedEvents, replay.currentSequence);
   useReplayMovementAnimations(directEvents, replay.currentSequence, {
     mapId: 'replay',
   });
