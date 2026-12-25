@@ -9,11 +9,13 @@
  */
 
 import { currentEquipmentId } from '@/utils/construction/equipmentBV/sourceLookupAliases';
+import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 import {
   getAmmunitionEntry,
   getEquipmentEntry,
 } from '@/utils/construction/equipmentBVResolver';
 import {
+  isUnknownToMegaMek,
   megaMekAmmunitionName,
   megaMekEquipmentName,
 } from '@/utils/construction/megaMekNames';
@@ -22,8 +24,17 @@ import {
 // and the general lookup finds the bin too under the bin's retired id.
 const KINDS = [
   { find: getAmmunitionEntry, nameOf: megaMekAmmunitionName },
-  { find: getEquipmentEntry, nameOf: megaMekEquipmentName },
+  {
+    // The lookup leaves out physical weapons, which have no fixed values.
+    find: (id: string) => getEquipmentEntry(id) ?? weaponRecord(id),
+    nameOf: megaMekEquipmentName,
+  },
 ];
+
+const weaponRecord = (id: string) =>
+  WEAPON_CATALOG_FILES.flatMap((file) => file.items ?? []).find(
+    (item) => item.id === id,
+  );
 
 /** `equipmentId` may carry qualifiers after a colon, as in `ba-srm2:Shots1#`. */
 export function exportedItemName(equipmentId: string, name: string): string {
@@ -49,6 +60,23 @@ export function withExportedItemNames<T extends object>(unit: T): T {
         : mount,
     ),
   };
+}
+
+/** The names in the file that MegaMek finds no item for, each once. */
+export function namesUnknownToMegaMek(unit: object): string[] {
+  const mounts: unknown = (unit as { equipment?: unknown }).equipment;
+  if (!Array.isArray(mounts)) return [];
+  return [
+    ...new Set(
+      mounts.flatMap((mount: { equipmentId?: string; name?: string }) =>
+        mount.equipmentId &&
+        mount.name &&
+        isUnknownToMegaMek(mount.equipmentId, mount.name)
+          ? [mount.name]
+          : [],
+      ),
+    ),
+  ];
 }
 
 /** Marks MtfFile.java:952-1041 takes off the end of a slot before the lookup. */

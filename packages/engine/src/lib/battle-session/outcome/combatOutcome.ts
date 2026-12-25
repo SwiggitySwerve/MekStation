@@ -48,6 +48,7 @@ import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+import { hitsTakenBack } from '@/utils/gameplay/gmEquipmentCorrection';
 import { derivePostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { lostLocationsByName } from '@/utils/gameplay/torsoLoss';
 import { getUnitExitReason } from '@/utils/gameplay/unitOperability';
@@ -233,7 +234,8 @@ function lastingCriticalHits(
   };
   const lastStruck = new Map<string, string>();
   const jammedTurrets = new Set<string>();
-  for (const { type, payload } of events) {
+  const taken = hitsTakenBack(events);
+  for (const { type, payload, sequence } of events) {
     if (type === GameEventType.DamageApplied) {
       const damage = payload as IDamageAppliedPayload;
       lastStruck.set(damage.unitId, damage.location);
@@ -258,7 +260,8 @@ function lastingCriticalHits(
         ]);
       continue;
     }
-    if (type !== GameEventType.CriticalHitResolved) continue;
+    if (type !== GameEventType.CriticalHitResolved || taken.has(sequence))
+      continue;
     const hit = payload as ICriticalHitResolvedPayload;
     if (PASSING_EFFECTS.has(hit.effect)) continue;
     // A turret's first jam ends with the battle (Tank.java:1974); a second one

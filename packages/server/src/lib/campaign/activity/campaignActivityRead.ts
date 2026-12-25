@@ -43,7 +43,7 @@ export interface ICampaignActivityReadPorts {
     sessionId: string,
     participantId: string,
   ) => ICampaignSessionMembership | null;
-  /** Every committed campaign fact, in order. */
+  /** The committed campaign facts, in order (`readCampaignActivityEvents`). */
   readonly readEvents: (
     campaignId: string,
   ) => Promise<readonly ICampaignEvent[]>;

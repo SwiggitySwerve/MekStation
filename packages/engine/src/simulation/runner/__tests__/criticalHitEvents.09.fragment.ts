@@ -91,7 +91,7 @@ it('runner queues a pending LegDamage PSR when leg structure takes damage', () =
   ]);
 });
 
-it('runner queues a pending EngineHit PSR when an engine crit resolves', () => {
+it('runner queues no piloting roll when an engine crit resolves', () => {
   const scenario = buildPrimedRunnerScenario();
   const events: IGameEvent[] = [];
   const getOrSeedManifest = (unitId: string): CriticalSlotManifest => {
@@ -128,25 +128,10 @@ it('runner queues a pending EngineHit PSR when an engine crit resolves', () => {
   );
   expect(engineResolved).toBeDefined();
 
-  const psrEvent = events.find(
-    (event) =>
-      event.type === GameEventType.PSRTriggered &&
-      (event.payload as IPSRTriggeredPayload).reasonCode ===
-        PSRTrigger.EngineHit,
+  expect(events.map(({ type }) => type)).not.toContain(
+    GameEventType.PSRTriggered,
   );
-  expect(psrEvent?.payload).toMatchObject({
-    unitId: 'opponent-1',
-    reason: 'Engine hit',
-    additionalModifier: 0,
-    triggerSource: PSRTrigger.EngineHit,
-    reasonCode: PSRTrigger.EngineHit,
-  });
-  expect(next.units['opponent-1'].pendingPSRs).toEqual([
-    expect.objectContaining({
-      reasonCode: PSRTrigger.EngineHit,
-      triggerSource: PSRTrigger.EngineHit,
-    }),
-  ]);
+  expect(next.units['opponent-1'].pendingPSRs ?? []).toEqual([]);
 });
 
 it('runner removes claw punch modifiers when a claw equipment critical resolves', () => {

@@ -7,10 +7,12 @@ import { applyExplosion } from '@/simulation/runner/phases/weaponAttackAmmoExplo
 import {
   GameEventType,
   type IGameEvent,
+  type IGameSession,
   type IPilotHitPayload,
   type IUnitEjectedPayload,
 } from '@/types/gameplay';
 import { AUTO_EJECT_OFF } from '@/utils/gameplay/autoEjectOff';
+import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import { catalogBattle } from './catalogBattle';
@@ -124,5 +126,104 @@ it('the simulator throws the pilot clear the same way', () => {
   expect(after.units.target).toMatchObject({
     hasEjected: true,
     destroyed: false,
+  });
+});
+
+/**
+ * A shot at a fighter whose armor is gone (TWDamageManager.java:1477-1483,
+ * TWGameManager.java:24690-24712), after `si` points of structure are left.
+ */
+function shootAircraft(
+  file: string,
+  si: number,
+  dice: readonly number[],
+  rules: readonly string[] = [],
+) {
+  const battle = catalogBattle(
+    'battlemechs/2-star-league/standard/Firestarter FS9-H',
+    1,
+    `aerospace/${file}`,
+    rules,
+  );
+  const held = battle.session as unknown as { session: IGameSession };
+  const { currentState, events } = held.session;
+  const unit = currentState.units.target!;
+  if (unit.combatState?.kind !== 'aero') throw new Error('not an aircraft');
+  const { state } = unit.combatState;
+  const armorByArc = { nose: 0, leftWing: 0, rightWing: 0, aft: 0 };
+  const target = {
+    ...unit,
+    combatState: {
+      kind: 'aero' as const,
+      state: { ...state, currentSI: si, armorByArc },
+    },
+  };
+  const posed = {
+    ...currentState,
+    units: { ...currentState.units, target },
+  };
+  stampFoldRevision(posed, events);
+  held.session = { ...held.session, currentState: posed };
+  const laser = battle.attacker.weapons.find(({ name }) => /laser/i.test(name));
+  const shot = battle.fire([laser!.id], dice);
+  return {
+    events: shot.events,
+    target: battle.session.getSession().currentState.units.target!,
+  };
+}
+
+const HIT = [5, 6];
+/** An aircraft's die takes two draws and keeps the first. */
+const NOSE_GUN = [6, 6, 6, 6, 6, 6, 1, 1].flatMap((die, index) =>
+  index < 2 ? [die] : [die, 3],
+);
+const kinds = (events: readonly IGameEvent[]) =>
+  events
+    .map(({ type }) => type)
+    .filter((type) =>
+      [
+        GameEventType.UnitEjected,
+        GameEventType.DamageApplied,
+        GameEventType.UnitDestroyed,
+      ].includes(type),
+    );
+
+describe('a fighter', () => {
+  it('throws its pilot clear when its structure is gone', () => {
+    const { events, target } = shootAircraft('Lightning LTN-G15b', 1, HIT);
+    expect(kinds(events)).toEqual([
+      GameEventType.UnitEjected,
+      GameEventType.DamageApplied,
+      GameEventType.UnitDestroyed,
+    ]);
+    expect(
+      events.find(({ type }) => type === GameEventType.UnitEjected)!.payload,
+    ).toMatchObject({ unitId: 'target', reason: 'automatic' });
+    expect(target).toMatchObject({ hasEjected: true, destroyed: true });
+  });
+
+  it('throws its pilot clear when a gun explodes, though it still flies', () => {
+    const { events, target } = shootAircraft(
+      'Lightning LTN-G15b',
+      40,
+      NOSE_GUN,
+    );
+    expect(kinds(events)).toEqual([
+      GameEventType.UnitEjected,
+      GameEventType.DamageApplied,
+    ]);
+    expect(target).toMatchObject({ hasEjected: true, destroyed: false });
+  });
+
+  it.each([
+    ['the campaign has it off', 'Lightning LTN-G15b', [AUTO_EJECT_OFF]],
+    ['it is a small craft', 'Battle Taxi NL-42', []],
+  ])('goes down with its pilot when %s', (_name, file, rules) => {
+    const { events, target } = shootAircraft(file, 1, HIT, rules);
+    expect(kinds(events)).toEqual([
+      GameEventType.DamageApplied,
+      GameEventType.UnitDestroyed,
+    ]);
+    expect(target.hasEjected).toBeFalsy();
   });
 });

@@ -33,7 +33,10 @@
  *          second refit for a unit with `REFIT_ALREADY_OPEN`
  *          (`savedRefitRefusal`), and one whose money
  *          does not follow from the stored record with `MONEY_MISMATCH`
- *          (`savedMoneyRefusal`). Training paid for in the save takes the
+ *          (`savedMoneyRefusal`). A host save that moves the date is the
+ *          day advance (`liveDayAdvance`): it is refused `403` with code
+ *          `CAMPAIGN_NOT_CONVERGED` while a guest is behind and
+ *          `SYSTEM_CLOSED` for a jump into a closed system. Training paid for in the save takes the
  *          pilot's experience in the same transaction. Every refusal writes
  *          nothing and tells the live host nothing.
  * DELETE — removes the server record; `204`. Idempotent. While a live
@@ -61,6 +64,10 @@ import { removesUnitInBattle } from '@/api-routes/campaignUnitsInBattle';
 import { recordFor } from '@/api-routes/doorGuest';
 import { SOLO_WORKSPACE_REFUSAL } from '@/api-routes/legacySoloWorkspaceGuard';
 import { judgeLiveWrite } from '@/api-routes/liveCampaignWriter';
+import {
+  announceDayWithoutLog,
+  liveDayAdvanceRefusal,
+} from '@/api-routes/liveDayAdvance';
 import {
   initializeApiDatabase as initCampaignDb,
   rejectMissingQueryString as readCampaignId,
@@ -192,6 +199,7 @@ type TradeRefusal = {
   | { code: typeof PART_NOT_ALLOWED; reason: 'part-not-allowed' }
   | { code: typeof REFIT_ALREADY_OPEN; reason: 'refit-already-open' }
   | { code: typeof MONEY_MISMATCH; reason: 'money-mismatch' }
+  | { code: 'CAMPAIGN_NOT_CONVERGED' | 'SYSTEM_CLOSED'; reason: string }
 );
 
 /** The typed body of a `401`/`403` live-write refusal. */
@@ -406,7 +414,7 @@ export default async function handler(
       );
       if (authority.kind === 'blocked') {
         res.status(409).json({
-          error: 'campaign authority is blocked',
+          error: `${authority.detail ?? "This campaign's history cannot be read."} New changes cannot be saved. You can still open the campaign, and Export Data keeps it.`,
           kind: 'blocked',
           reason: authority.reason,
         });
@@ -509,6 +517,19 @@ export default async function handler(
         });
       if (moneyRefusal) {
         refuseMoney(moneyRefusal);
+        return;
+      }
+
+      const dayRefusal =
+        live &&
+        base &&
+        (await liveDayAdvanceRefusal(live, base, body.envelope.body));
+      if (dayRefusal) {
+        res.status(403).json({
+          error: 'The host cannot move the date yet.',
+          kind: 'refused',
+          ...dayRefusal,
+        });
         return;
       }
 
@@ -630,6 +651,8 @@ export default async function handler(
           sendAuthorityRefusal(res, result);
           return;
         }
+        if (live !== null && base && purpose === null)
+          await announceDayWithoutLog(live, base, body.envelope.body);
         if (live !== null && stored.kind === 'ok')
           announceForceDetails(live, stored.record.body, result.record.body);
         res.status(200).json(result.record);
