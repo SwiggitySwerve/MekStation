@@ -8,6 +8,7 @@ import type { IDeriveCombatOutcomeOptions } from '@/lib/battle-session/outcome/c
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { FogDetail } from '@/types/gameplay/FogView';
 import type {
   IBattleLaunchLinkage,
   IGameplaySessionIntents,
@@ -25,20 +26,30 @@ import type {
   IIndirectFireResolution,
   WeaponFireMode,
 } from '@/types/gameplay/IndirectFireInterfaces';
+import type { IBattleMissionSetting } from '@/types/scenario/BattleMission';
+import type { IAircraftOrders } from '@/utils/gameplay/aerospace/flightState';
+import type { IBombOrder } from '@/utils/gameplay/bombAttack';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
+import { movementStateFacts } from '@/lib/battle-session/planning/movementStateContext';
+import {
+  movementStateChange,
+  movementStateRefusal,
+} from '@/lib/battle-session/planning/movementStateOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
   GameEventType,
+  GamePhase,
   GameSide,
   GameStatus,
+  isMovementStateOrder,
   type IGameSession,
   type IGameConfig,
   type IGameCreatedPayload,
@@ -46,9 +57,11 @@ import {
   type IGameEvent,
   type IGameState,
   type MovementEnhancementActivationKind,
+  type MovementStateOrder,
   type StandUpMode,
   type UnitOrder,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { flyStraightOn } from '@/utils/gameplay/aerospace/flightAction';
 import {
   dispatchVibroClawAttack,
   type VibroClawDispatchResult,
@@ -57,6 +70,7 @@ import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
 import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { createGmCorrectionAppliedEvent } from '@/utils/gameplay/gameEvents/gmCorrection';
+import { createUnitRevealedEvent } from '@/utils/gameplay/gameEvents/unitRevealed';
 import {
   createGameSession,
   lockAttack,
@@ -64,10 +78,21 @@ import {
 } from '@/utils/gameplay/gameSession';
 import {
   assertActiveUnit,
+  GameplayActionRefused,
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { withHullBreaches } from '@/utils/gameplay/hullBreach';
+import {
+  altitudeOrderPatch,
+  checkedMovementStatePatch,
+  type AltitudeDirection,
+} from '@/utils/gameplay/movement/altitudeOrder';
+import { battleMissionOpening } from '@/utils/gameplay/objectives/battleMission';
+import { type VictoryWinner } from '@/utils/gameplay/objectives/customVictory';
+import { recordedMission } from '@/utils/gameplay/objectives/missionCondition';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
 import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
@@ -89,6 +114,7 @@ import {
   getInteractiveSessionState,
   getInteractiveSessionUnitWeapons,
 } from './InteractiveSession.accessors';
+import { applyInteractiveSessionFlight } from './InteractiveSession.actions.flight';
 import {
   activateInteractiveSessionMovementEnhancement,
   applyInteractiveSessionAttackCommand,
@@ -107,7 +133,10 @@ import {
   type ApplyMovementArgs,
   type IInteractiveSessionPhysicalAttackOptions,
 } from './InteractiveSession.commands';
-import { applyInteractiveSessionHexAttackCommand } from './InteractiveSession.hexAttack';
+import {
+  applyInteractiveSessionBombing,
+  applyInteractiveSessionHexAttackCommand,
+} from './InteractiveSession.hexAttack';
 import {
   getInteractiveSessionHost,
   requireHostMatchLog,
@@ -116,6 +145,7 @@ import {
   abortInteractiveSession,
   advanceInteractiveSession,
   concedeInteractiveSession,
+  declareInteractiveResult,
   getInteractiveSessionOutcome,
   getInteractiveSessionResult,
   hasInteractiveSessionPublishedOutcome,
@@ -146,6 +176,10 @@ import {
   buildInteractiveSessionUnitMaps,
   gameUnitsWithAdaptedCombatSeeds,
 } from './InteractiveSession.setup';
+import {
+  applyInteractiveSessionStrafe,
+  type IStrafeOrder,
+} from './InteractiveSession.strafing';
 import { createLegacyUnseededRecoveryD6Roller } from './legacyUnseededRecoveryD6Roller';
 
 export {
@@ -178,6 +212,8 @@ type InteractiveSessionConstructorArgs = [
     readonly suppressOutcomePublication?: boolean;
     readonly houseRules?: IGameConfig['houseRules'];
     readonly minefields?: IGameCreatedPayload['minefields'];
+    readonly mission?: IBattleMissionSetting | null;
+    readonly hidden?: Pick<IGameConfig, 'fogOfWar' | 'fogDetail' | 'deployRow'>;
   },
   // Local GameEngine battles only: stamps the random each batch consumed.
   localRandom?: LocalRandomRecorder,
@@ -207,6 +243,7 @@ function recoveredLinkageFromSession(
 export class InteractiveSession
   implements IGameplaySessionPort, IGameplaySessionIntents
 {
+  /** Commands replace it through `runtimeContext.setSession`, which saves it. */
   private session: IGameSession;
   private gameConfig: IGameConfig;
   private readonly weaponsByUnit: Map<string, readonly IWeapon[]>;
@@ -306,6 +343,7 @@ export class InteractiveSession
       seed ?? random.snapshot() >>> 0,
       environmentalConditions,
       opening?.houseRules,
+      opening?.hidden,
     );
     this.linkage = linkage;
 
@@ -314,12 +352,18 @@ export class InteractiveSession
       playerUnits,
       opponentUnits,
       config.environmentalConditions?.temperature,
+      config.environmentalConditions?.atmosphere,
     );
 
     this.session = createGameSession(config, gameUnitsWithCombatSeeds, {
       id: opening?.id,
       sequencedTurns: opening?.sequencedTurns,
       minefields: opening?.minefields,
+      ...battleMissionOpening(
+        opening?.mission ?? recordedMission(victoryConditions),
+        this.grid,
+        gameUnits,
+      ),
       encounterMeta: linkage.encounterMeta,
       quickMeta: linkage.quickMeta,
       hexTerrain: seedHexTerrainFromGrid(this.grid),
@@ -330,6 +374,21 @@ export class InteractiveSession
   }
 
   private createRuntimeContext(): IInteractiveSessionRuntimeContext {
+    const adoptSession = (session: IGameSession): void => {
+      const previousSession = this.session;
+      this.session = this.localRandom
+        ? this.localRandom.adopt(
+            previousSession,
+            session,
+            !this.deferCommandEffects,
+          )
+        : session;
+      if (!this.suppressOutcomePublication && !this.deferCommandEffects)
+        persistNewInteractiveSessionEvents(
+          this.runtimeContext,
+          previousSession,
+        );
+    };
     return {
       gameConfig: this.gameConfig,
       weaponsByUnit: this.weaponsByUnit,
@@ -343,21 +402,17 @@ export class InteractiveSession
       startedAt: this.startedAt,
       linkage: this.linkage,
       getSession: () => this.session,
-      setSession: (session) => {
-        const previousSession = this.session;
-        this.session = this.localRandom
-          ? this.localRandom.adopt(
-              previousSession,
-              session,
-              !this.deferCommandEffects,
-            )
-          : session;
-        if (!this.suppressOutcomePublication && !this.deferCommandEffects)
-          persistNewInteractiveSessionEvents(
-            this.runtimeContext,
-            previousSession,
-          );
-      },
+      // Whatever a command or phase just did may have holed a location in thin
+      // air; those rolls join the same commit.
+      setSession: (session) =>
+        adoptSession(
+          withHullBreaches(
+            session,
+            this.session.events.length,
+            this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+          ),
+        ),
+      adoptSession: (session) => adoptSession(session),
       outcomeJournal: this.outcomeJournal,
       getOutcomePublicationStorage: () => this.outcomePublicationStorage,
       getSuppressOutcomePublication: () => this.suppressOutcomePublication,
@@ -749,6 +804,21 @@ export class InteractiveSession
     applyInteractiveSessionMovementCommand(this.runtimeContext, ...args);
   };
 
+  /** Fly an aircraft; it moves in no other way while it is in the air. */
+  fly = (unitId: string, orders: IAircraftOrders): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    this.runtimeContext.setSession(
+      applyInteractiveSessionFlight(
+        this.session,
+        unitId,
+        orders,
+        this.getGrid(),
+      ),
+    );
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+  };
+
   attemptStandUp = (unitId: string, mode?: StandUpMode): void => {
     assertActiveUnit(this.session, unitId);
     attemptInteractiveSessionStandUp(this.runtimeContext, unitId, mode);
@@ -786,7 +856,7 @@ export class InteractiveSession
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     if (!mayOrderTurretJamCleared(this.session, unitId)) return;
-    this.session = lockAttack(this.session, unitId, true);
+    this.runtimeContext.setSession(lockAttack(this.session, unitId, true));
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
@@ -795,38 +865,72 @@ export class InteractiveSession
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     if (!mayOrderWeaponJamCleared(this.session, unitId, weaponId)) return;
-    this.session = lockAttack(this.session, unitId, false, weaponId);
+    this.runtimeContext.setSession(
+      lockAttack(this.session, unitId, false, weaponId),
+    );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   /** An ECM mode, a shutdown or startup, or a dodge (`unitOrders`). */
-  giveUnitOrder = (unitId: string, order: UnitOrder): void => {
+  giveUnitOrder = (
+    unitId: string,
+    order: UnitOrder | MovementStateOrder,
+  ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = giveUnitOrder(this.session, unitId, order, {
-      d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
-      grid: this.grid,
-    });
+    if (isMovementStateOrder(order)) {
+      this.changeMovementState(unitId, order);
+      return;
+    }
+    this.runtimeContext.setSession(
+      giveUnitOrder(this.session, unitId, order, {
+        d6Roller: this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+        grid: this.grid,
+      }),
+    );
   };
+
+  /** Another mode or altitude; throws the reason when the unit may not. */
+  private changeMovementState(unitId: string, order: MovementStateOrder): void {
+    const { units, phase } = this.session.currentState;
+    const unit = units[unitId];
+    const ctx = {
+      ...movementStateFacts(
+        unit,
+        unit && this.grid.hexes.get(coordToKey(unit.position)),
+      ),
+      activeUnitId: unitId,
+      canAct: phase === GamePhase.Movement,
+      optionalRules: this.session.config.optionalRules,
+      movementCapability: this.getMovementCapability(unitId),
+    };
+    const refusal = movementStateRefusal(ctx, order);
+    if (refusal) throw new GameplayActionRefused(refusal);
+    this.applyRuntimeMovementState(unitId, movementStateChange(ctx, order));
+  }
 
   /** Who the unit links with, before its side first moves (`c3Network/order`). */
   chooseC3Network = (unitId: string, peerId: string | null): void => {
     this.assertActiveForAction();
-    this.session = chooseC3Network(this.session, unitId, peerId);
+    this.runtimeContext.setSession(
+      chooseC3Network(this.session, unitId, peerId),
+    );
   };
 
   /** Takes effect next turn; the unit's activation goes on. */
   switchStealthArmor = (unitId: string, on: boolean): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = orderStealthArmor(this.session, unitId, on);
+    this.runtimeContext.setSession(orderStealthArmor(this.session, unitId, on));
   };
 
   /** Charge or let go a PPC capacitor, or switch the Blue Shield. */
   switchEquipment = (unitId: string, on: boolean, weaponId?: string): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
-    this.session = orderEquipmentSwitch(this.session, unitId, on, weaponId);
+    this.runtimeContext.setSession(
+      orderEquipmentSwitch(this.session, unitId, on, weaponId),
+    );
   };
 
   torsoTwist = (unitId: string, secondaryFacing: Facing): void => {
@@ -840,6 +944,33 @@ export class InteractiveSession
   ): void => {
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
+    const checked = checkedMovementStatePatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      patch,
+    );
+    if (!checked) return;
+    applyInteractiveSessionRuntimeMovementStateCommand(
+      this.runtimeContext,
+      unitId,
+      checked,
+    );
+  };
+
+  /** Climb or descend one level, if the unit may (`altitudeOrder.ts`). */
+  changeAltitude = (unitId: string, direction: AltitudeDirection): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    const patch = altitudeOrderPatch(
+      this.session,
+      this.grid,
+      this.getMovementCapability(unitId),
+      unitId,
+      direction,
+    );
+    if (!patch) return;
     applyInteractiveSessionRuntimeMovementStateCommand(
       this.runtimeContext,
       unitId,
@@ -887,11 +1018,23 @@ export class InteractiveSession
     applyInteractiveSessionHexAttackCommand(this.runtimeContext, order);
   };
 
+  /** Fly a strafing run with the aircraft's energy weapons; refusals throw. */
+  strafe = (order: IStrafeOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionStrafe(this.runtimeContext, order);
+  };
+
+  /** Drop bombs on hexes the aircraft flew over; refusals throw. */
+  bomb = (order: IBombOrder): void => {
+    this.assertActiveForAction();
+    applyInteractiveSessionBombing(this.runtimeContext, order);
+  };
+
   applyPhysicalAttack = (
     attackerId: string,
     targetId: string,
     attackType: PhysicalAttackType,
-    limb?: PhysicalAttackLimb,
+    limb?: PhysicalOrderLimb,
     options?: IInteractiveSessionPhysicalAttackOptions,
   ): void => {
     this.assertActiveForAction();
@@ -937,6 +1080,24 @@ export class InteractiveSession
     declareInteractiveSessionWithdrawal(this.runtimeContext, unitId, edge);
   };
 
+  /** The game master tells the other side about a unit on the map. */
+  revealUnit = (unitId: string, detail: FogDetail): void => {
+    this.assertActiveForAction();
+    const { id, events, currentState, config } = this.getSession();
+    const unit = currentState.units[unitId];
+    if (config.fogOfWar !== true || !unit || unit.hasRetreated)
+      throw new GameplayActionRefused('There is nothing to reveal');
+    this.appendEvent(
+      createUnitRevealedEvent(
+        id,
+        events.length,
+        currentState.turn,
+        currentState.phase,
+        { unitId, detail },
+      ),
+    );
+  };
+
   ejectUnit = (unitId: string): void => {
     ejectInteractiveSessionUnit(this.runtimeContext, unitId);
   };
@@ -968,7 +1129,12 @@ export class InteractiveSession
 
   passActivation = (unitId: string): void => {
     this.assertActiveForAction();
-    this.runtimeContext.setSession(passPhaseActivation(this.session, unitId));
+    const { phase } = this.session.currentState;
+    const flown =
+      phase === GamePhase.Movement
+        ? flyStraightOn(this.session, unitId, this.getGrid())
+        : this.session;
+    this.runtimeContext.setSession(passPhaseActivation(flown, unitId));
   };
 
   /**
@@ -1020,6 +1186,14 @@ export class InteractiveSession
    */
   concede = (side: GameSide): void => {
     concedeInteractiveSession(this.runtimeContext, side);
+  };
+
+  /** Claims, agrees, refuses or rules a custom objective's result. */
+  declareResult = (
+    by: GameSide | undefined,
+    winner: VictoryWinner | null,
+  ): void => {
+    declareInteractiveResult(this.runtimeContext, by, winner);
   };
 
   /**

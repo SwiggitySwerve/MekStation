@@ -6,6 +6,7 @@
  */
 import type { IUnitGameState } from '@/types/gameplay';
 import type { ICrewFatigue } from '@/types/gameplay/CrewFatigue';
+import type { MechCrewType } from '@/types/pilot/MechCrewType';
 
 import {
   CockpitType,
@@ -80,26 +81,28 @@ export function crewFatigueStatus(unit: TiringUnit): string | undefined {
   return `Crew Fatigued: +1 piloting${also}`;
 }
 
-const TWO_SEATS: ReadonlySet<CockpitType> = new Set([
-  CockpitType.DUAL,
-  CockpitType.COMMAND_CONSOLE,
-  CockpitType.SMALL_COMMAND_CONSOLE,
-  CockpitType.SUPER_HEAVY_COMMAND_CONSOLE,
+const COCKPIT_CREWS: ReadonlyMap<CockpitType, MechCrewType> = new Map([
+  [CockpitType.DUAL, 'DUAL'],
+  [CockpitType.COMMAND_CONSOLE, 'COMMAND_CONSOLE'],
+  [CockpitType.SMALL_COMMAND_CONSOLE, 'COMMAND_CONSOLE'],
+  [CockpitType.SUPER_HEAVY_COMMAND_CONSOLE, 'COMMAND_CONSOLE'],
 ]);
 
 /**
- * How many crew a Mek's cockpit seats (CrewType.java, Mek.java:420-442,
- * TripodMek.java:116, QuadVee.java:165); 1 for every other unit.
+ * The crew a Mek's cockpit seats (CrewType.java, Mek.java:420-442,
+ * TripodMek.java:116, QuadVee.java:165); undefined for one pilot and for every
+ * other unit.
  */
-export function mekCrewSlots(
+export function mekCrewType(
   chassis: string | undefined,
   tonnage: number,
   cockpit: unknown,
-): number {
-  if (chassis === undefined) return 1;
-  if (chassis === 'tripod') return tonnage > 100 ? 3 : 2;
-  if (chassis === 'quadvee') return 2;
+): MechCrewType | undefined {
+  if (chassis === undefined) return undefined;
+  if (chassis === 'tripod')
+    return tonnage > 100 ? 'SUPERHEAVY_TRIPOD' : 'TRIPOD';
+  if (chassis === 'quadvee') return 'QUADVEE';
   const type =
     typeof cockpit === 'string' ? getNativeCockpitType(cockpit) : undefined;
-  return type && TWO_SEATS.has(type) ? 2 : 1;
+  return type && COCKPIT_CREWS.get(type);
 }

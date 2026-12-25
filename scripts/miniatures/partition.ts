@@ -15,7 +15,7 @@ import {
   type V3,
 } from '@/components/gameplay/tabletop/mechMeshGround';
 
-import type { IModelTreatment } from './convert';
+import type { IModelTreatment, IVertexFinish } from './convert';
 import type { IIndexedMesh } from './stl';
 
 import { capContours, hangingArms, type IContourPoint } from './articulation';
@@ -71,6 +71,7 @@ class Surface {
 export function partition(
   { positions, indices }: IIndexedMesh,
   profile: IModelTreatment,
+  finishes?: readonly IVertexFinish[],
 ): readonly IMiniatureSurface[] {
   const results = new Map<string, Surface>();
   function surface(group: G, material: M) {
@@ -137,6 +138,12 @@ export function partition(
     nearby.push(result);
     return result;
   }
+  function emit(group: G, material: M, fragment: readonly ICorner[]) {
+    const target = surface(group, material);
+    const ids = fragment.map((p) => target.vertex(p.id, p.point, p.smooth));
+    for (let j = 2; j < ids.length; j++)
+      target.triangle(ids[0], ids[j - 1], ids[j]);
+  }
   for (let i = 0; i < indices.length; i += 3) {
     const n = normals[i / 3];
     if (dot(n, n) < 0.99) continue;
@@ -149,12 +156,13 @@ export function partition(
       b = distances[indices[i + 1]],
       c = distances[indices[i + 2]];
     function draw(group: G, polygon: ICorner[]) {
-      paint(polygon, (material, fragment) => {
-        const target = surface(group, material);
-        const ids = fragment.map((p) => target.vertex(p.id, p.point, p.smooth));
-        for (let j = 2; j < ids.length; j++)
-          target.triangle(ids[0], ids[j - 1], ids[j]);
-      });
+      paint(polygon, (material, fragment) => emit(group, material, fragment));
+    }
+    if (finishes) {
+      // The corners of one triangle belong to parts of one finish.
+      const { group, material } = finishes[indices[i]];
+      emit(group, material, points);
+      continue;
     }
     if (profile.baseTriangles !== undefined) {
       draw(i < 3 * profile.baseTriangles ? G.Lower : G.Upper, points);

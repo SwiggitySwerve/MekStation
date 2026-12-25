@@ -24,6 +24,7 @@ import {
   facingForHexTransition,
   groundTurnMpCost,
   shortestRotation,
+  turnsFreeIntoOnlyHex,
 } from './groundTurnPricing';
 import {
   resolveGroundTurnRules,
@@ -355,6 +356,12 @@ function appendGroundTransition(
     return;
   }
 
+  if (
+    (input.path?.length ?? 2) === 2 &&
+    turnsFreeIntoOnlyHex(state.currentFacing, requiredFacing, state.turnRules)
+  ) {
+    state.turnsAreFreeBeforeFirstHex = true;
+  }
   appendTurnSteps(state, requiredFacing);
   appendForwardStep(state, input.grid, next, 1, direction);
   state.turnsAreFreeBeforeFirstHex = false;

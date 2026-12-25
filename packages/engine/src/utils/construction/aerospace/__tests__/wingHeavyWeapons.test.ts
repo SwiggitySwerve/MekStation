@@ -12,7 +12,6 @@ import {
 } from '@/types/unit/AerospaceInterfaces';
 
 import {
-  canMountHeavyOnWing,
   heavyTonsByWing,
   isWingHeavyWeapon,
   maxHeavyWeaponTonsPerWing,
@@ -83,42 +82,6 @@ describe('heavyTonsByWing', () => {
   });
 });
 
-describe('canMountHeavyOnWing', () => {
-  it('allows mounting up to but not over the cap', () => {
-    // 50 t ASF cap = 5 t per wing
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        0,
-        5,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(true);
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        3,
-        3,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(false); // would be 6t > 5
-  });
-
-  it('returns true unconditionally for non-wing arcs', () => {
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.NOSE,
-        100,
-        100,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(true);
-  });
-});
-
 describe('validateWingHeavyWeapons (VAL-AERO-WING-HEAVY)', () => {
   it('returns no errors when small craft mount heavy weapons (rule does not apply)', () => {
     const errs = validateWingHeavyWeapons(
@@ -165,24 +128,6 @@ describe('validateWingHeavyWeapons (VAL-AERO-WING-HEAVY)', () => {
       validateWingHeavyWeapons([], 5, AerospaceSubType.AEROSPACE_FIGHTER),
     ).toEqual([]);
     expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        0,
-        0,
-        5,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(true);
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        0,
-        0.5,
-        5,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(false);
-    expect(
       validateWingHeavyWeapons(
         [{ arc: AerospaceArc.LEFT_WING, idOrName: 'PPC', tons: 0.5 }],
         5,
@@ -193,33 +138,6 @@ describe('validateWingHeavyWeapons (VAL-AERO-WING-HEAVY)', () => {
     expect(
       maxHeavyWeaponTonsPerWing(0, AerospaceSubType.AEROSPACE_FIGHTER),
     ).toBeNaN();
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        0,
-        0,
-        0,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(false);
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        -1,
-        1,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(false);
-    expect(
-      canMountHeavyOnWing(
-        AerospaceArc.LEFT_WING,
-        1,
-        -1,
-        50,
-        AerospaceSubType.AEROSPACE_FIGHTER,
-      ),
-    ).toBe(false);
 
     const zeroTonnageErrs = validateWingHeavyWeapons(
       [],

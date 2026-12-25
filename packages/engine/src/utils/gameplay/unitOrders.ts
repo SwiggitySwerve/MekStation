@@ -13,9 +13,11 @@ import {
 import type { D6Roller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
 
+import { isInFlight } from './aerospace/flightState';
 import { clearableRotaryJams, mayWorkOnJam } from './autocannonJam';
 import { deriveTargetIsAirborne } from './combatAirborne';
 import { crewFatigueStatus } from './crewFatigue';
+import { crewLosses } from './crewSeats';
 import { mayOrderDemolition } from './demolitionCharges';
 /**
  * The orders that change how a unit stands: an ECM suite's mode, the range its
@@ -42,6 +44,7 @@ import {
 } from './gameSessionActivation';
 import { appendEvent, passPhaseActivation } from './gameSessionCore';
 import { carriesSuicideImplants, infantryKind } from './infantry/identity';
+import { livingTroopers } from './infantry/smallUnitLocations';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
@@ -109,9 +112,9 @@ function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
  * Whether the unit may be given `order` now: in its own activation.
  *
  * Shutting down and starting up are the unit's movement
- * (MovementDisplay.java:4172-4197); infantry has neither. In the air only a
- * VTOL or WiGE vehicle shuts down, and is forced to land: no other flyer's
- * crash is played. A dodge takes the place of the unit's physical attack, in
+ * (MovementDisplay.java:4172-4197); infantry has neither. In the air a VTOL
+ * or WiGE vehicle that shuts down is forced to land, and an aircraft is out of
+ * control; an AirMech cannot shut down there. A dodge takes the place of the unit's physical attack, in
  * either part of the physical phase.
  *
  * Clearing a jammed Rotary autocannon is ordered as the unit moves and takes
@@ -171,6 +174,7 @@ function mayOrderInActivation(
           combatStateKind: unit.combatState?.kind,
         }) &&
         (unit.combatState?.kind === 'vehicle' ||
+          isInFlight(unit) ||
           (deriveTargetIsAirborne(unit) !== true && unit.isAirborne !== true))
       );
     case 'start-up':
@@ -198,6 +202,11 @@ function mayOrderInActivation(
         !unit.destroyed &&
         !unit.shutdown &&
         carriesSuicideImplants(unit)
+      );
+    case 'detonate-half':
+      return (
+        mayOrderInActivation(log, unitId, 'detonate') &&
+        livingTroopers(unit.structure) > 1
       );
   }
 }
@@ -263,9 +272,11 @@ export function giveUnitOrder(
 ): IGameSession {
   if (!mayGiveUnitOrder(session, unitId, order)) return session;
   const unit = session.currentState.units[unitId];
+  // A shut-down aircraft drifts out of control (gameSessionControlRolls.ts).
   const flying =
     order === 'shut-down' &&
     unit !== undefined &&
+    !isInFlight(unit) &&
     deriveTargetIsAirborne(unit) === true;
   if (flying && !dice) return session;
   const acted =
@@ -285,13 +296,19 @@ export function giveUnitOrder(
     : ordered;
 }
 
+const SEARCHLIGHT_NAMES = {
+  on: 'On',
+  off: 'Off',
+  destroyed: 'Destroyed',
+} as const;
+
 /**
- * What the unit's ECM suite, range targeting, crew fatigue, dodge and shields
- * read as, for a unit's details.
+ * What the unit's crew, ECM suite, range targeting, crew fatigue, searchlight,
+ * dodge and shields read as, for a unit's details.
  */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
-  const lines: string[] = [];
+  const lines: string[] = [...crewLosses(unit)];
   if (suite) {
     const pending = unit.pendingECMMode;
     lines.push(
@@ -310,6 +327,9 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   }
   const fatigue = crewFatigueStatus(unit);
   if (fatigue) lines.push(fatigue);
+  if (unit.searchlight)
+    lines.push(`Searchlight: ${SEARCHLIGHT_NAMES[unit.searchlight]}`);
+  if (unit.isIlluminated) lines.push('Lit by a Searchlight');
   if (unit.isDodging) lines.push('Dodging');
   if (unit.clearingJams) lines.push('Clearing a Jam');
   const demolition = demolitionStatus(unit);
@@ -357,6 +377,7 @@ export function unitAfterOrder(
       return { ...unit, clearingJams: true };
     // Its record is what the weapon phase reads.
     case 'detonate':
+    case 'detonate-half':
       return unit;
   }
 }

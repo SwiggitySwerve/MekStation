@@ -63,21 +63,6 @@ const LEGAL_ENGINES_BY_SUBTYPE: Record<
 // ============================================================================
 
 /**
- * Calculate safe thrust from engine rating and tonnage.
- * safeThrust = floor(engineRating / tonnage), clamped to sub-type cap.
- */
-export function calculateSafeThrust(
-  engineRating: number,
-  tonnage: number,
-  subType: AerospaceSubType,
-): number {
-  if (tonnage <= 0) return 0;
-  const raw = Math.floor(engineRating / tonnage);
-  const cap = THRUST_CAP_BY_SUBTYPE[subType];
-  return Math.min(raw, cap);
-}
-
-/**
  * Calculate max thrust from safe thrust.
  * maxThrust = ceil(safeThrust × 1.5)
  *
@@ -87,14 +72,6 @@ export function calculateSafeThrust(
  */
 export function calculateMaxThrust(safeThrust: number): number {
   return Math.ceil(safeThrust * 1.5);
-}
-
-/**
- * Derive engine rating needed to achieve a given safe thrust.
- * engineRating = safeThrust × tonnage (must be multiples of 5 for engine table).
- */
-export function ratingFromThrust(safeThrust: number, tonnage: number): number {
-  return safeThrust * tonnage;
 }
 
 // ============================================================================

@@ -23,6 +23,7 @@ import type { CriticalSlotManifest } from './criticalHitResolution';
 import { aircraftEngineHeat } from './aerospace/state';
 import { tracksHeat } from './damage/plasmaCannon';
 import { isStealthArmorSwitchedOn } from './electronicWarfare';
+import { empInterferenceHeat } from './empInterference';
 import {
   ppcCapacitorHeat,
   vibrobladeHeat,
@@ -69,13 +70,14 @@ export function engineHitHeat(unit: IUnitGameState): number {
 
 /**
  * Heat the coming heat phase adds whatever the unit does: engine damage,
- * stealth armor, PPC capacitors and switched on vibroblades. Forecasts add it to
+ * stealth armor, EMP interference, PPC capacitors and switched on vibroblades. Forecasts add it to
  * the heat of moving and firing.
  */
 export function standingHeat(unit: IUnitGameState): number {
   return (
     engineHitHeat(unit) +
     stealthArmorHeat(unit) +
+    empInterferenceHeat(unit) +
     ppcCapacitorHeat(unit) +
     vibrobladeHeat(unit) +
     radicalHeatSinkDamageHeat(unit, false)
@@ -85,6 +87,7 @@ export function standingHeat(unit: IUnitGameState): number {
 /** MegaMek 48fcb2f64 Mek.java:1995-2008. */
 const PARTIAL_WING_HEAT_CAPACITY = {
   standard: 3,
+  high: 3,
   thin: 2,
   trace: 1,
   vacuum: 0,

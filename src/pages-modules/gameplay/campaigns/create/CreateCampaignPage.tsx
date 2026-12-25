@@ -1,22 +1,22 @@
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
-
 import { useToast } from '@/components/shared/Toast';
-import { Button, Notice, PageLayout, StepIndicator } from '@/components/ui';
+import { Notice, PageLayout, StepIndicator } from '@/components/ui';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPreset, ALL_PRESETS } from '@/types/campaign/CampaignPreset';
-import { DEFAULT_CAMPAIGN_START } from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
   PilotAssignments,
+  RosterStepProps,
   SelectedPilot,
   SelectedUnit,
 } from './CreateCampaignPage.types';
 
+import { CampaignWizardActions } from './CreateCampaignPage.actions';
 import {
+  useCampaignKind,
   useCampaignRosterDraft,
   useCampaignWizardNavigation,
 } from './CreateCampaignPage.hooks';
@@ -41,11 +41,21 @@ import {
   forgetFailedCreation,
   submitCampaignCreation,
 } from './CreateCampaignPage.submit';
+import { unitYearProblem } from './CreateCampaignPage.utils';
 
 const WIZARD_STEPS = ['Basic Info', 'Type', 'Preset', 'Roster', 'Review'];
 
-interface StepContentInput {
+interface StepContentInput extends Pick<
+  RosterStepProps,
+  | 'onAddPilot'
+  | 'onAddTemplateUnit'
+  | 'onAssignPilot'
+  | 'onRemovePilot'
+  | 'onRemoveUnit'
+  | 'onSelectTrade'
+> {
   campaignType: CampaignType;
+  homeFaction: string;
   currentStep: number;
   description: string;
   name: string;
@@ -55,36 +65,18 @@ interface StepContentInput {
   selectedPresetDef?: (typeof ALL_PRESETS)[number];
   selectedUnits: SelectedUnit[];
   enrollmentRefusal: string | null;
-  onAddPilot: () => void;
-  onAddTemplateUnit: (
-    templateName: string,
-    tonnage: number,
-    unitRef: string,
-    unitSource?: RosterUnitSource,
-    sourceVersion?: number,
-  ) => void;
-  onAssignPilot: (unitId: string, pilotId: string) => void;
   onDescriptionChange: (description: string) => void;
   onNameChange: (name: string) => void;
-  onRemovePilot: (pilotId: string) => void;
-  onRemoveUnit: (unitId: string) => void;
   onSelectPreset: (preset: CampaignPreset) => void;
   onSelectType: (type: CampaignType) => void;
+  onHomeFactionChange: (faction: string) => void;
   startDate: string;
   onStartDateChange: (day: string) => void;
 }
 
-interface CampaignWizardActionsProps {
-  currentStep: number;
-  isSubmitting: boolean;
-  onBack: () => void;
-  onCancel: () => void;
-  onNext: () => void;
-  onSubmit: () => void;
-}
-
 function renderStepContent({
   campaignType,
+  homeFaction,
   currentStep,
   description,
   name,
@@ -97,12 +89,14 @@ function renderStepContent({
   onAddPilot,
   onAddTemplateUnit,
   onAssignPilot,
+  onSelectTrade,
   onDescriptionChange,
   onNameChange,
   onRemovePilot,
   onRemoveUnit,
   onSelectPreset,
   onSelectType,
+  onHomeFactionChange,
   startDate,
   onStartDateChange,
 }: StepContentInput): React.ReactNode {
@@ -123,6 +117,9 @@ function renderStepContent({
         <CampaignTypeStep
           campaignType={campaignType}
           onSelectType={onSelectType}
+          startDate={startDate}
+          homeFaction={homeFaction}
+          onHomeFactionChange={onHomeFactionChange}
         />
       );
     case 2:
@@ -135,6 +132,7 @@ function renderStepContent({
     case 3:
       return (
         <RosterStep
+          startDate={startDate}
           selectedUnits={selectedUnits}
           selectedPilots={selectedPilots}
           pilotAssignments={pilotAssignments}
@@ -144,6 +142,7 @@ function renderStepContent({
           onAddPilot={onAddPilot}
           onRemovePilot={onRemovePilot}
           onAssignPilot={onAssignPilot}
+          onSelectTrade={onSelectTrade}
         />
       );
     case 4:
@@ -153,6 +152,7 @@ function renderStepContent({
           name={name}
           description={description}
           campaignType={campaignType}
+          homeFaction={homeFaction}
           selectedPreset={selectedPreset}
           selectedPresetName={selectedPresetDef?.name}
           selectedPresetDescription={selectedPresetDef?.description}
@@ -165,52 +165,6 @@ function renderStepContent({
   }
 }
 
-function CampaignWizardActions({
-  currentStep,
-  isSubmitting,
-  onBack,
-  onCancel,
-  onNext,
-  onSubmit,
-}: CampaignWizardActionsProps): React.ReactElement {
-  const isFirstStep = currentStep === 0;
-  const isReviewStep = currentStep === WIZARD_STEPS.length - 1;
-
-  return (
-    <div className="mx-auto flex max-w-3xl justify-between">
-      <Button
-        type="button"
-        variant="ghost"
-        onClick={isFirstStep ? onCancel : onBack}
-        data-testid={isFirstStep ? 'wizard-cancel-btn' : 'wizard-back-btn'}
-      >
-        {isFirstStep ? 'Cancel' : 'Back'}
-      </Button>
-
-      {isReviewStep ? (
-        <Button
-          type="button"
-          variant="primary"
-          onClick={onSubmit}
-          disabled={isSubmitting}
-          data-testid="wizard-submit-btn"
-        >
-          {isSubmitting ? 'Creating...' : 'Create Campaign'}
-        </Button>
-      ) : (
-        <Button
-          type="button"
-          variant="primary"
-          onClick={onNext}
-          data-testid="wizard-next-btn"
-        >
-          Continue
-        </Button>
-      )}
-    </div>
-  );
-}
-
 export default function CreateCampaignPage(): React.ReactElement {
   const router = useRouter();
   const store = useCampaignStore();
@@ -219,10 +173,8 @@ export default function CreateCampaignPage(): React.ReactElement {
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [startDate, setStartDate] = useState(DEFAULT_CAMPAIGN_START);
-  const [campaignType, setCampaignType] = useState<CampaignType>(
-    CampaignType.MERCENARY,
-  );
+  const kind = useCampaignKind();
+  const { startDate, campaignType, homeFaction } = kind;
   const [selectedPreset, setSelectedPreset] = useState<CampaignPreset>(
     CampaignPreset.STANDARD,
   );
@@ -238,6 +190,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     handleAddPilot,
     handleRemovePilot,
     handleAssignPilot,
+    handleSelectTrade,
   } = useCampaignRosterDraft();
 
   const { currentStep, localError, setLocalError, handleNext, handleBack } =
@@ -246,6 +199,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       campaignName: name,
       startDate,
       campaignType,
+      rosterProblem: unitYearProblem(selectedUnits, startDate),
     });
 
   const selectedPresetDef = useMemo(() => {
@@ -262,6 +216,7 @@ export default function CreateCampaignPage(): React.ReactElement {
             description,
             startDate,
             campaignType,
+            homeFaction,
             selectedPreset,
             selectedUnits,
             selectedPilots,
@@ -276,6 +231,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       description,
       startDate,
       campaignType,
+      homeFaction,
       selectedPreset,
       selectedUnits,
       selectedPilots,
@@ -287,6 +243,7 @@ export default function CreateCampaignPage(): React.ReactElement {
     () =>
       submitCampaignCreation({
         campaignType,
+        homeFaction,
         description,
         name,
         pilotAssignments,
@@ -302,6 +259,7 @@ export default function CreateCampaignPage(): React.ReactElement {
       }),
     [
       campaignType,
+      homeFaction,
       description,
       name,
       pilotAssignments,
@@ -347,7 +305,7 @@ export default function CreateCampaignPage(): React.ReactElement {
   }, [router]);
 
   const stepContent = renderStepContent({
-    campaignType,
+    ...kind,
     currentStep,
     description,
     name,
@@ -360,14 +318,12 @@ export default function CreateCampaignPage(): React.ReactElement {
     onAddPilot: handleAddPilot,
     onAddTemplateUnit: handleAddTemplateUnit,
     onAssignPilot: handleAssignPilot,
+    onSelectTrade: handleSelectTrade,
     onDescriptionChange: setDescription,
     onNameChange: setName,
     onRemovePilot: handleRemovePilot,
     onRemoveUnit: handleRemoveUnit,
     onSelectPreset: setSelectedPreset,
-    onSelectType: setCampaignType,
-    startDate,
-    onStartDateChange: setStartDate,
   });
 
   return (
@@ -397,6 +353,7 @@ export default function CreateCampaignPage(): React.ReactElement {
 
       <CampaignWizardActions
         currentStep={currentStep}
+        stepCount={WIZARD_STEPS.length}
         isSubmitting={soloDerivation ? soloSubmit.isSubmitting : isSubmitting}
         onBack={handleBack}
         onCancel={handleCancel}

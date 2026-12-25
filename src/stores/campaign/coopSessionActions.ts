@@ -14,6 +14,7 @@ import {
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { markCoopSessionEnded } from '@/lib/campaign/coop/coopSessionEnded';
 import { createCoopCampaignMatch } from '@/lib/campaign/coop/createCoopCampaignMatch';
+import { shareRenewedHostSession } from '@/lib/campaign/coop/hostSessionHandover';
 import {
   mintCoopCredential,
   rememberCoopCredential,
@@ -66,6 +67,8 @@ function storeHostToken(matchId: string, auth: IMintedCoopCredential): void {
     displayName: auth.displayName,
   });
   rememberCoopCredential(matchId, 'primary', auth.token.playerId);
+  // The host's other windows still hold the sign-in this one replaces.
+  shareRenewedHostSession(matchId);
 }
 
 /** Whether this window holds no sign-in for the `matchId` it hosts. */
@@ -148,8 +151,18 @@ export async function leaveEndedCoopSession(matchId: string): Promise<void> {
     clearLiveCampaign();
     return;
   }
+  const persistence = useCampaignPersistenceStore;
+  const hadEdits = persistence.getState().dirty;
   await store.getState().updateCampaign({ coopSession: undefined });
-  await useCampaignPersistenceStore.getState().saveCampaign();
+  const saved = await persistence.getState().saveCampaign();
+  if (saved.status !== 'conflict' || hadEdits) return;
+  // Another window of the host saved first. Nothing here is unsaved but the
+  // session's end, so take that version, and end the session in it if need be.
+  await persistence.getState().resolveConflictTakeServer();
+  const taken = store.getState().campaign?.coopSession;
+  if (getCoopMatchId(taken) !== matchId) return;
+  await store.getState().updateCampaign({ coopSession: undefined });
+  await persistence.getState().saveCampaign();
 }
 
 /**

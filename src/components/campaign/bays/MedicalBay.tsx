@@ -45,6 +45,7 @@ function MedicalBayRow({ item, care }: MedicalBayRowProps): React.ReactElement {
   return (
     <CampaignRow
       data-testid={`medical-bay-row-${item.pilotId}`}
+      className="sm:items-start"
       title={item.pilotName}
       facts={
         <CampaignFact
@@ -93,6 +94,8 @@ export interface MedicalBayProps {
   readonly campaignId?: string;
   /** The campaign uses Advanced Medical. */
   readonly advanced?: boolean;
+  /** The campaign uses Alternate Medical. */
+  readonly alternate?: boolean;
 }
 
 /**
@@ -105,6 +108,7 @@ export function MedicalBay({
   renderCare,
   campaignId,
   advanced,
+  alternate,
 }: MedicalBayProps): React.ReactElement {
   if (medicalBay.length === 0) {
     return (
@@ -127,16 +131,22 @@ export function MedicalBay({
     );
   }
 
+  let healing =
+    'Wounds heal with rest in about a week each, and sooner with a doctor.';
+  if (advanced)
+    healing =
+      'Injuries heal side by side, a day at a time. A doctor treats each once, which can shorten or lengthen it. Without a doctor it may stall.';
+  if (alternate)
+    healing =
+      'A doctor rolls for each injury every day; without one the patient rolls on Mondays. The last roll can leave it permanent.';
+
   return (
     <CampaignPanel
       title="Patients"
       data-testid="medical-bay-list"
       note={
         <p data-testid="medical-bay-recovery-note">
-          {advanced
-            ? 'Injuries heal side by side, a day at a time. A doctor treats each once, which can shorten or lengthen it. Without a doctor it may stall.'
-            : 'Wounds heal with rest in about a week each, and sooner with a doctor.'}{' '}
-          Advance the day to progress recovery.
+          {healing} Advance the day to progress recovery.
         </p>
       }
     >

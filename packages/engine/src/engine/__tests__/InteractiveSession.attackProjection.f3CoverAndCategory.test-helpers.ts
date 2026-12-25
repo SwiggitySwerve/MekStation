@@ -54,14 +54,22 @@ export function makeHex(
   return { coord: { q, r }, occupantId: null, terrain, elevation };
 }
 
+/**
+ * `lowTarget` lifts the target's hex by a level, so that a unit half a 'Mech's
+ * height still looks over the hill or building (LosEffects.java:740-748).
+ */
 export function makeGridWithCover(
   kind: 'none' | 'hill' | 'building' | 'water',
+  lowTarget = false,
 ): IHexGrid {
   const hexes = new Map<string, IHex>();
   for (let q = -2; q <= 4; q += 1) {
     for (let r = -2; r <= 4; r += 1) {
       hexes.set(`${q},${r}`, makeHex(q, r));
     }
+  }
+  if (lowTarget && (kind === 'hill' || kind === 'building')) {
+    hexes.set('2,0', makeHex(2, 0, TerrainType.Clear, 1));
   }
   if (kind === 'hill') {
     hexes.set('1,0', makeHex(1, 0, TerrainType.Clear, 1));

@@ -1,6 +1,6 @@
 /**
- * A hosted match between two players with a platoon and a squad: both
- * screens hold the server's battle, and a restarted server rebuilds it.
+ * A hosted match between two players with a platoon and a squad, or
+ * ProtoMechs: both screens hold the server's battle, and a restarted server rebuilds it.
  */
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent } from '@/types/multiplayer/Protocol';
@@ -72,15 +72,31 @@ const DEPLOYMENT = [
   unit('mech-guest', MECH, 'guest', 0, 0),
 ];
 
+/** ProtoMechs on both sides. */
+const PROTOMECHS = [
+  unit('proto-host', 'protomechs:minotaur', 'host', 0, 0),
+  unit('mech-host', MECH, 'host', -1, 1),
+  unit('proto-guest', 'protomechs:centaur', 'guest', 1, -1),
+  unit('mech-guest', MECH, 'guest', 0, 0),
+];
+
 const TARGETS: Readonly<Record<string, readonly string[]>> = {
   squad: ['mech-guest'],
   'mech-host': ['platoon', 'mech-guest'],
   platoon: ['squad'],
   'mech-guest': ['squad', 'mech-host'],
+  'proto-host': ['mech-guest'],
+  'proto-guest': ['proto-host'],
+};
+
+const MELEE: Readonly<Record<string, 'leg-attack' | 'frenzy'>> = {
+  squad: 'leg-attack',
+  'proto-host': 'frenzy',
 };
 
 const ownerOf = (unitId: string) =>
-  DEPLOYMENT.find((entry) => entry.unitId === unitId)!.ownerPlayerId;
+  [...DEPLOYMENT, ...PROTOMECHS].find((entry) => entry.unitId === unitId)!
+    .ownerPlayerId;
 
 /** Pass each screen's receipt to the server, as the open socket does. */
 async function acknowledge(): Promise<void> {
@@ -109,19 +125,19 @@ async function accepts(
 
 async function attack(unitId: string): Promise<boolean> {
   const player = ownerOf(unitId);
-  if (battle.state.phase === GamePhase.PhysicalAttack) return false;
-  for (const targetId of TARGETS[unitId]) {
+  const melee = battle.state.phase === GamePhase.PhysicalAttack;
+  const attackType = MELEE[unitId];
+  // The squad gives up its fire for the legs, in the weapon phase; a
+  // ProtoMech's frenzy belongs to the melee phase.
+  if (melee && attackType !== 'frenzy') return false;
+  for (const targetId of TARGETS[unitId].filter(
+    (id) => battle.state.units[id],
+  )) {
     if (
       await accepts(
         player,
-        // The squad gives up its fire for the legs.
-        unitId === 'squad'
-          ? {
-              kind: 'Physical',
-              attackerId: unitId,
-              targetId,
-              attackType: 'leg-attack',
-            }
+        attackType && (melee || attackType === 'leg-attack')
+          ? { kind: 'Physical', attackerId: unitId, targetId, attackType }
           : {
               kind: 'Attack',
               attackerId: unitId,
@@ -135,15 +151,15 @@ async function attack(unitId: string): Promise<boolean> {
   return false;
 }
 
-/** The squad jumps to the nearest hex it can reach to the enemy 'Mech. */
-async function close(): Promise<boolean> {
-  const { squad, 'mech-guest': mech } = battle.state.units;
-  if (hexDistance(squad.position, mech.position) === 0) return false;
+/** The unit moves to the nearest hex it can reach to the enemy 'Mech. */
+async function close(unitId: 'squad' | 'proto-host'): Promise<boolean> {
+  const { [unitId]: mover, 'mech-guest': mech } = battle.state.units;
+  if (hexDistance(mover.position, mech.position) === 0) return false;
   const near: { q: number; r: number }[] = [];
   for (let q = -3; q <= 3; q += 1)
     for (let r = -3; r <= 3; r += 1)
-      near.push({ q: squad.position.q + q, r: squad.position.r + r });
-  const reach = near.filter((to) => hexDistance(to, squad.position) <= 3);
+      near.push({ q: mover.position.q + q, r: mover.position.r + r });
+  const reach = near.filter((to) => hexDistance(to, mover.position) <= 3);
   reach.sort(
     (a, b) => hexDistance(a, mech.position) - hexDistance(b, mech.position),
   );
@@ -151,12 +167,12 @@ async function close(): Promise<boolean> {
     // The server records a move it cannot make and leaves the unit in place.
     await accepts('host', {
       kind: 'Move',
-      unitId: 'squad',
+      unitId,
       to,
       facing: 0,
-      movementType: 'jump',
+      movementType: unitId === 'squad' ? 'jump' : 'run',
     });
-    if (battle.activeUnitId !== 'squad') return true;
+    if (battle.activeUnitId !== unitId) return true;
   }
   return false;
 }
@@ -177,8 +193,8 @@ async function step(): Promise<void> {
   }
   if (
     battle.state.phase === GamePhase.Movement &&
-    unitId === 'squad' &&
-    (await close())
+    (unitId === 'squad' || unitId === 'proto-host') &&
+    (await close(unitId))
   )
     return;
   const fires =
@@ -281,6 +297,59 @@ it('fights a hosted match with a platoon and a squad on both screens', async () 
   expectScreensMatchServer();
 
   // The recovered battle goes on with the same units and weapons.
+  await fight(1);
+  expectScreensMatchServer();
+});
+
+it('fights a hosted match with ProtoMechs on both screens', async () => {
+  battle = await CrewBattle.open({
+    versus: true,
+    mapRadius: 3,
+    turnLimit: 30,
+    units: PROTOMECHS,
+    neverJoined: ['host', 'guest'],
+  });
+  await openScreens();
+  expect(battle.state.units['proto-host'].combatState?.kind).toBe('proto');
+
+  await fight(
+    10,
+    async () =>
+      (await recorded(GameEventType.PhysicalAttackDeclared)).length > 0,
+  );
+  const attackers = (
+    await Promise.all(
+      [GameEventType.AttackDeclared, GameEventType.PhysicalAttackDeclared].map(
+        recorded,
+      ),
+    )
+  )
+    .flat()
+    .map(({ payload }) => {
+      const { attackerId, attackType = 'shot' } = payload as {
+        attackerId: string;
+        attackType?: string;
+      };
+      return `${attackerId} ${attackType}`;
+    });
+  expect(attackers).toEqual(
+    expect.arrayContaining([
+      'proto-host shot',
+      'proto-host frenzy',
+      'proto-guest shot',
+    ]),
+  );
+  const hit = (await recorded(GameEventType.DamageApplied)).map(
+    (event) => (event.payload as { unitId: string }).unitId,
+  );
+  expect(hit.some((id) => id.startsWith('proto'))).toBe(true);
+  expectScreensMatchServer();
+
+  const before = plain(battle.state);
+  await battle.restart();
+  await openScreens();
+  expect(plain(battle.state.units)).toEqual(before.units);
+  expectScreensMatchServer();
   await fight(1);
   expectScreensMatchServer();
 });

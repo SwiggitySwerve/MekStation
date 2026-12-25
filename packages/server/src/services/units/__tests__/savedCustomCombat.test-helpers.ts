@@ -38,6 +38,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 import { formatUnitReference, type UnitFamily } from '@/types/unit/UnitIndex';
+import { chooseFlight } from '@/utils/gameplay/aerospace/flightPilot';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -90,7 +91,7 @@ export function aerospaceEditorState(ref: string) {
 /** Save to the production library as revision 1 and return its combat ref. */
 export function saveToLibrary(
   data: { readonly chassis?: string; readonly variant?: string },
-  family: Exclude<UnitFamily, 'protomechs' | 'capital' | 'gunemplacements'>,
+  family: Exclude<UnitFamily, 'capital' | 'gunemplacements'>,
 ): string {
   const created = getUnitRepository().create({
     chassis: data.chassis ?? '',
@@ -116,6 +117,7 @@ export function openSession(
   player: IAdaptedUnit,
   ref: string,
   name: string,
+  mapRadius = 4,
 ): InteractiveSession {
   const opponent = {
     ...adaptUnitFromData(catalog('locust-lct-1v'), {
@@ -139,7 +141,7 @@ export function openSession(
   }));
   return createLiveBattleEngine({
     seed: 29,
-    mapRadius: 4,
+    mapRadius,
     turnLimit: 3,
   }).createInteractiveSession([player], [opponent], units);
 }
@@ -174,18 +176,44 @@ function advanceTo(session: InteractiveSession, phase: GamePhase): void {
 }
 
 /**
- * The player's turn: one hex straight ahead, then every weapon the engine
- * offers against the Locust. The bot plays the opponent.
+ * Move the player's unit: one hex straight ahead, or a flight over the Locust,
+ * after which an aircraft waits for the ground units to have moved.
  */
-export function playPlayerTurn(session: InteractiveSession) {
-  advanceTo(session, GamePhase.Movement);
+function movePlayer(session: InteractiveSession): void {
   const start = session.getState().units[PLAYER];
+  if (start.combatState?.kind === 'aero') {
+    for (
+      let unitId = session.getActiveUnitId();
+      unitId && unitId !== PLAYER;
+      unitId = session.getActiveUnitId()
+    )
+      session.passActivation(unitId);
+    const orders = chooseFlight(
+      start,
+      [session.getState().units[OPPONENT]],
+      session.getGrid(),
+    );
+    if (!orders) throw new Error('No flight to order');
+    session.fly(PLAYER, orders);
+    return;
+  }
   const to = hexNeighbor(start.position, start.facing);
-  const beforeMove = session.getSession().events.length;
   session.applyMovement(PLAYER, to, start.facing, MovementType.Walk, [
     start.position,
     to,
   ]);
+}
+
+/**
+ * The player's turn: a move, then every weapon the engine offers against the
+ * Locust. The bot plays the opponent.
+ */
+export function playPlayerTurn(session: InteractiveSession) {
+  advanceTo(session, GamePhase.Movement);
+  const start = session.getState().units[PLAYER];
+  const beforeMove = session.getSession().events.length;
+  movePlayer(session);
+  const to = session.getState().units[PLAYER].position;
   const moved = session.getSession().events.slice(beforeMove);
 
   advanceTo(session, GamePhase.WeaponAttack);

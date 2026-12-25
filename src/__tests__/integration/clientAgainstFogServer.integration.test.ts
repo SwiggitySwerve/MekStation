@@ -5,10 +5,10 @@
  * regression through a full green gate. That change taught the client to
  * treat an event whose sequence skips ahead as a delivery gap and hold
  * it — reasonable against a contiguous stream, fatal against this one.
- * Under fog the server filters per recipient and skips the send entirely
- * (`ServerMatchHostEvents.ts`, `if (!filtered) continue;`), so a viewer's
- * stream is legitimately sparse and the client would have stalled at the
- * first hole, waiting for a sequence it is never allowed to see.
+ * Under fog a viewer is sent its side's frames, and nothing for a recorded
+ * event that tells it nothing, so the recorded sequence is sparse to it. The
+ * client would have stalled at the first hole, waiting for a sequence it is
+ * never allowed to see.
  *
  * Every gate passed on that PR: typecheck, lint, ~33k unit tests, 30/30
  * CI, and a falsification pass. They passed because the client's own
@@ -29,7 +29,7 @@ import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTyp
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { connect } from '@/lib/multiplayer/client';
 import {
-  buildMirrorSession,
+  buildMirrorSessionGated,
   orderGameEvents,
 } from '@/lib/multiplayer/mirrorMatchSession';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
@@ -39,16 +39,6 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
-
-// B14 seam: this suite pins the existing per-viewer fog filter beneath the
-// B14 refusal. Production has no per-viewer reveal projection and refuses.
-jest.mock('@/lib/multiplayer/server/fogMatchAdmission', () => ({
-  ...jest.requireActual<
-    typeof import('@/lib/multiplayer/server/fogMatchAdmission')
-  >('@/lib/multiplayer/server/fogMatchAdmission'),
-  noPerViewerRevealProjection: () => false,
-  matchLacksRevealProjection: async () => false,
-}));
 
 const MATCH_ID = 'match-client-fog-bridge';
 
@@ -271,6 +261,7 @@ describe('real client against a real fog-of-war server', () => {
           kind: string;
           lastSeq?: number;
           deliveryCursor?: number;
+          streamGeneration?: string;
         };
         if (message.kind !== 'SessionJoin') return;
         // Queued rather than awaited inline: the resync is written from
@@ -284,6 +275,7 @@ describe('real client against a real fog-of-war server', () => {
             MATCH_ID,
             message.deliveryCursor,
             REPLAY_FIDELITY_READER_MAX_VERSION,
+            message.streamGeneration,
           ),
         );
       },
@@ -458,6 +450,7 @@ describe('real client against a real fog-of-war server', () => {
           kind: string;
           lastSeq?: number;
           deliveryCursor?: number;
+          streamGeneration?: string;
         };
         if (message.kind !== 'SessionJoin') return;
         joinMessages.push({
@@ -472,6 +465,7 @@ describe('real client against a real fog-of-war server', () => {
             MATCH_ID,
             message.deliveryCursor,
             REPLAY_FIDELITY_READER_MAX_VERSION,
+            message.streamGeneration,
           ),
         );
       },
@@ -690,7 +684,13 @@ it('what the client emits from a sequence-stripped stream still hydrates a mirro
 
   const ordered = orderGameEvents(emitted);
   expect(ordered.length).toBeGreaterThan(0);
-  expect(buildMirrorSession(ordered)).not.toBeNull();
+  expect(new Set(ordered.map((event) => event.type as string))).toEqual(
+    new Set(['fog_view_updated']),
+  );
+  const mirror = buildMirrorSessionGated(ordered);
+  if (mirror.kind !== 'view') throw new Error(mirror.kind);
+  expect(mirror.session.units.map((unit) => unit.id)).toContain('u1');
+  expect(mirror.session.currentState.units.u1).toBeDefined();
 });
 
 function stripAuthoritySequence(raw: string): string {

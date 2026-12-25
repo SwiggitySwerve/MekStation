@@ -37,6 +37,7 @@ import {
 } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
@@ -52,6 +53,7 @@ import { BranchRecoveryInstruction } from './NetworkedGameSurface.branchRecovery
 import { ConcedeControl } from './NetworkedGameSurface.concede';
 import { WaitingForOpponentIndicator } from './NetworkedGameSurface.overlays';
 import { MenuOutlet } from './NetworkedMenuOutlet';
+import { MoveOrder } from './NetworkedMoveOrder';
 import {
   EjectOrder,
   NetworkedTurnOrders,
@@ -93,6 +95,8 @@ export interface INetworkedActionBarProps {
     ICrewCommand,
     'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
   >;
+  /** The custom objective's claim control, shown with Concede. */
+  readonly resultClaim?: React.ReactNode;
   /**
    * Server recoveryAction from a branch refusal, rendered verbatim.
    * Absent or empty means the bar names no recovery of its own.
@@ -144,6 +148,7 @@ export function NetworkedActionBar({
   moveDraft,
   commandGate,
   crew,
+  resultClaim,
   recoveryAction = null,
   menuHost,
   onSendIntent,
@@ -194,6 +199,7 @@ export function NetworkedActionBar({
     : activeLocalOrderId(session, ownership.localSide);
   const concede = crew?.hidesConcede ? null : (
     <>
+      {resultClaim}
       <ConcedeControl
         enabled={!paused && !offline && !concedeRefusal}
         describedBy={
@@ -341,6 +347,8 @@ function MovementPhaseControls({
   readonly context: IActionControlContext;
 }): React.ReactElement {
   const { enabled, selectedUnitId, selectedHex } = context;
+  const unit = context.session.currentState.units[selectedUnitId ?? ''];
+  if (isInFlight(unit)) return <MoveOrder id={unit!.id} context={context} />;
   return (
     <>
       <button

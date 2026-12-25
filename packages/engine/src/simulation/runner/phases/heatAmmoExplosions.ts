@@ -9,6 +9,7 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { techOfficerHeatModifier } from '@/utils/gameplay/crewSeats';
 import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
@@ -98,7 +99,7 @@ export function applyHeatInducedAmmoExplosions(
 
   const ammoTN = getAmmoExplosionTN(
     heat,
-    targetNumberModifier,
+    targetNumberModifier + techOfficerHeatModifier(unit),
     maxTechHeatScale,
   );
   if (ammoTN <= 0) {

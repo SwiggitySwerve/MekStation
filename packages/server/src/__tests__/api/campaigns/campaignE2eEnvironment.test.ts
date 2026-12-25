@@ -1,13 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { e2eCombatJournalAuthorityMode } from '@/lib/multiplayer/server/combatJournalAuthorityEnabled';
-
 import { locateAll } from '../../../../../../scripts/lib/package-roots.cjs';
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
 
 const savedCampaign = process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY;
-const savedCombat = process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE;
 const savedMode = process.env.NEXT_PUBLIC_E2E_MODE;
 
 afterAll(() => {
@@ -15,11 +12,6 @@ afterAll(() => {
     delete process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY;
   } else {
     process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY = savedCampaign;
-  }
-  if (savedCombat === undefined) {
-    delete process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE;
-  } else {
-    process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE = savedCombat;
   }
   if (savedMode === undefined) {
     delete process.env.NEXT_PUBLIC_E2E_MODE;
@@ -34,10 +26,8 @@ describe.each([undefined, '', 'enabled'])(
     beforeEach(() => {
       if (value === undefined) {
         delete process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY;
-        delete process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE;
       } else {
         process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY = value;
-        process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE = value;
       }
       process.env.NEXT_PUBLIC_E2E_MODE = 'true';
     });
@@ -50,9 +40,6 @@ describe.each([undefined, '', 'enabled'])(
         expect(process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY).toBe(
           value,
         );
-        expect(process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE).toBe(
-          value,
-        );
         expect(process.env.NEXT_PUBLIC_E2E_MODE).toBe('true');
       });
 
@@ -60,14 +47,9 @@ describe.each([undefined, '', 'enabled'])(
         expect(
           process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY,
         ).toBeUndefined();
-        expect(
-          process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE,
-        ).toBeUndefined();
         expect(process.env.NEXT_PUBLIC_E2E_MODE).toBe('true');
-        expect(e2eCombatJournalAuthorityMode()).toBeNull();
         // Changes during a row must not escape into the next row either.
         process.env.MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY = 'row-mutation';
-        process.env.MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE = 'shadow';
       });
     });
   },
@@ -104,11 +86,7 @@ it('fails when runtime source introduces an E2E arm outside the fixture isolatio
   }
   expect(
     [...names].filter(
-      (name) =>
-        ![
-          'MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY',
-          'MEKSTATION_E2E_COMBAT_JOURNAL_AUTHORITY_MODE',
-        ].includes(name),
+      (name) => name !== 'MEKSTATION_E2E_CAMPAIGN_JOURNAL_AUTHORITY',
     ),
   ).toEqual([]);
 });

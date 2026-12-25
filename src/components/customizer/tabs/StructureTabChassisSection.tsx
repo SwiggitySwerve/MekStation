@@ -19,6 +19,7 @@ import {
   SystemSelects,
   TonnageControl,
 } from './StructureTabChassisControls';
+import { StructureTabFrankenMek } from './StructureTabFrankenMek';
 import { STRUCTURE_CARD } from './StructureTabRowLayout';
 
 interface StructureTabChassisSectionProps {
@@ -31,6 +32,7 @@ interface StructureTabChassisSectionProps {
   readonly gyroType: GyroType;
   readonly internalStructureType: InternalStructureType;
   readonly cockpitType: CockpitType;
+  readonly isFrankenMek: boolean;
   readonly calculations: StructureTabCalculations;
   readonly filteredOptions: StructureTabFilteredOptions;
   readonly engineRating: number;
@@ -64,6 +66,7 @@ export function StructureTabChassisSection({
   gyroType,
   internalStructureType,
   cockpitType,
+  isFrankenMek,
   calculations,
   filteredOptions,
   engineRating,
@@ -108,6 +111,7 @@ export function StructureTabChassisSection({
               options={configurationOptions}
               onChange={handleConfigurationChange}
             />
+            <StructureTabFrankenMek readOnly={readOnly} />
           </div>
         </section>
 
@@ -119,6 +123,7 @@ export function StructureTabChassisSection({
           gyroType={gyroType}
           internalStructureType={internalStructureType}
           cockpitType={cockpitType}
+          isFrankenMek={isFrankenMek}
           handleEngineTypeChange={handleEngineTypeChange}
           handleGyroTypeChange={handleGyroTypeChange}
           handleStructureTypeChange={handleStructureTypeChange}

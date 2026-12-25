@@ -183,5 +183,8 @@
   },
   "mulId": 8167,
   "role": "Brawler",
-  "source": "RG14"
+  "source": "RG14",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
+  "clanName": "Nova"
 }

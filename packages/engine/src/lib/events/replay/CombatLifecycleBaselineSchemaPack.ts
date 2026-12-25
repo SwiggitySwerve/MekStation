@@ -43,6 +43,7 @@ import {
   gameSideSchema,
   gameUnitSchema,
   hexTerrainSchema,
+  battleMissionSchema,
   objectiveMarkerSchema,
   representedGroundObjectStateSchema,
   representedMinefieldStateSchema,
@@ -80,6 +81,8 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
         .optional(),
       units: z.array(gameUnitSchema),
       directResolution: z.literal(true).optional(),
+      searchlights: z.literal(true).optional(),
+      wholeTorsoLoss: z.literal(true).optional(),
       hexTerrain: z.array(hexTerrainSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
       encounterMeta: encounterMetaSchema.optional(),
@@ -90,6 +93,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
         .strict()
         .optional(),
       objectives: z.record(z.string(), objectiveMarkerSchema).optional(),
+      mission: battleMissionSchema.optional(),
       groundObjects: z
         .record(z.string(), representedGroundObjectStateSchema)
         .optional(),
@@ -142,6 +146,17 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       opponentOriginalRoll: finiteNumber.optional(),
       winner: gameSideSchema,
       movesFirst: gameSideSchema,
+      sideRolls: z
+        .array(
+          z
+            .object({
+              side: gameSideSchema,
+              rolls: z.array(finiteNumber),
+              modifier: finiteNumber,
+            })
+            .strict(),
+        )
+        .optional(),
       rolls: z.array(finiteNumber).optional(),
     })
     .strict(),
@@ -150,6 +165,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       winner: gameSideSchema,
       firstMover: gameSideSchema,
       secondMover: gameSideSchema,
+      order: z.array(gameSideSchema).optional(),
     })
     .strict(),
 } satisfies Record<CombatLifecycleEventType, z.ZodType>;
@@ -159,6 +175,7 @@ const recordedGameUnitSchema = gameUnitSchema
   .safeExtend({
     campaignCondition: campaignConditionSchema.optional(),
     crewFatigue: crewFatigueSchema.optional(),
+    arrivesOnTurn: z.number().int().min(2).optional(),
   })
   .superRefine((unit, ctx) => {
     const ammo = ammoCapacityByBin(unit.ammoConstruction);
@@ -273,7 +290,7 @@ export const COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK: readonly IReplayEventSchemaR
             schemaVersion: 1,
             schemaId:
               eventType === GameEventType.GameCreated
-                ? 'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1.direct-resolution-1'
+                ? 'combat.game_created.v1.custom-construction-1.quick-meta-1.native-snapshots-1.native-dni-transport-1.replay-fidelity-1.direct-resolution-1.searchlights-1.whole-torso-loss-1'
                 : `combat.${eventType}.v1`,
             parse: (payload: unknown) => schema.parse(payload),
           },

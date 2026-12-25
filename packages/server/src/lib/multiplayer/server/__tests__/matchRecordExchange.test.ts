@@ -25,6 +25,10 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { Facing, GamePhase, MovementType } from '@/types/gameplay';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents/movementDeclared';
 import { createMinefieldChangedEvent } from '@/utils/gameplay/gameEvents/status';
@@ -80,6 +84,14 @@ function signedChain(
   });
 }
 
+/** Each device holds its own event journal beside its match file. */
+const journalOf = (file: string): string => `${file}.journal`;
+
+function useJournal(file: string): void {
+  resetSQLiteService();
+  getSQLiteService({ path: journalOf(file) }).initialize();
+}
+
 describe('passing a match record between two devices', () => {
   let root: string;
   let earlyFile: string;
@@ -92,12 +104,16 @@ describe('passing a match record between two devices', () => {
   const openCopy = (file: string): DurableMatchStore => {
     const own = path.join(fs.mkdtempSync(path.join(root, 'case-')), 'm.db');
     fs.copyFileSync(file, own);
+    fs.copyFileSync(journalOf(file), journalOf(own));
     return new DurableMatchStore({ path: own });
   };
   const playOn = async (
     store: DurableMatchStore,
     play: (host: ServerMatchHost) => Promise<void>,
-  ) => play((await recoverActiveMatches(store)).hosts.get(MATCH)!);
+  ) => {
+    useJournal(store.getDatabase().name);
+    await play((await recoverActiveMatches(store)).hosts.get(MATCH)!);
+  };
   const turns = createHostedTurnDriver(MATCH);
 
   beforeAll(async () => {
@@ -105,21 +121,25 @@ describe('passing a match record between two devices', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'match-exchange-'));
     earlyFile = path.join(root, 'early.db');
     fullFile = path.join(root, 'full.db');
+    useJournal(earlyFile);
     const store = new DurableMatchStore({ path: earlyFile });
-    await startRewindableDuel(store, false);
+    await startRewindableDuel(store, true);
     // The device that was away has everything up to the closed phase.
     await turns.step(
       (await recoverActiveMatches(store)).hosts.get(MATCH)!,
       'play',
     );
     store.close();
+    resetSQLiteService();
     fs.copyFileSync(earlyFile, fullFile);
+    fs.copyFileSync(journalOf(earlyFile), journalOf(fullFile));
     const further = new DurableMatchStore({ path: fullFile });
     await playOn(further, async (host) => {
       await turns.driveTo(host, 'further', GamePhase.Initiative, 2);
       await turns.driveTo(host, 'further', GamePhase.Movement, 2);
     });
     further.close();
+    resetSQLiteService();
   });
 
   beforeEach(() => {
@@ -134,6 +154,7 @@ describe('passing a match record between two devices', () => {
     jest.restoreAllMocks();
     leader.close();
     away.close();
+    resetSQLiteService();
   });
 
   afterAll(() => fs.rmSync(root, { recursive: true, force: true }));

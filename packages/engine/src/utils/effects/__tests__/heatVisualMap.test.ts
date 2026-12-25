@@ -1,5 +1,4 @@
 import {
-  getHeatThresholdTransition,
   getHeatTransitionFromPayload,
   getHeatVisualMap,
   isAmmoExplosionDangerHeat,
@@ -46,7 +45,9 @@ describe('heatVisualMap', () => {
   });
 
   it('derives threshold transitions from heat totals', () => {
-    expect(getHeatThresholdTransition(9, 20)).toEqual({
+    expect(
+      getHeatTransitionFromPayload({ previousTotal: 9, newTotal: 20 }),
+    ).toEqual({
       previousHeat: 9,
       currentHeat: 20,
       previousThreshold: 'warm',

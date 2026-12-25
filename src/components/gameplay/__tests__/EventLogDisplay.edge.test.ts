@@ -41,6 +41,20 @@ const critical = {
 };
 
 describe('battle history says when Edge was spent', () => {
+  it('names a failed ejection rolled again', () => {
+    expect(
+      text(GameEventType.UnitEjected, {
+        unitId: 'u',
+        turn: 1,
+        reason: 'player_declared',
+        targetNumber: 6,
+        roll: 8,
+        edgeSupersededRoll: 2,
+        edgePointsRemaining: 0,
+      }),
+    ).toMatch(/8.*6.* · Edge reroll, 0 Edge left$/);
+  });
+
   it('names the hit location that was rolled again', () => {
     expect(
       text(GameEventType.AttackResolved, {

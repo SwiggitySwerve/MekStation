@@ -275,7 +275,7 @@ export function UnitSelectionStep(): React.ReactElement {
                             <p className="text-text-theme-muted mt-1 text-xs">
                               <SmallUnitLine
                                 reference={unit.reference}
-                                fallback=""
+                                fallback={unit.line ?? ''}
                               />
                             </p>
                           </div>
@@ -297,8 +297,8 @@ export function UnitSelectionStep(): React.ReactElement {
 
       <Card className="mb-6 p-4">
         <p className="text-text-theme-muted mb-3 text-sm">
-          Saved BattleMechs, vehicles, aircraft, infantry and battle armor from
-          your library that can fight.
+          Saved BattleMechs, vehicles, aircraft, infantry, battle armor and
+          ProtoMechs from your library that can fight.
         </p>
         <SavedDesignPicker
           loadSavedDesignIndex={listQuickGameSavedDesigns}

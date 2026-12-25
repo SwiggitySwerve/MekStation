@@ -23,6 +23,7 @@ import {
 } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { ContractBattleList } from '@/pages-modules/gameplay/campaigns/ContractBattleList';
+import { prepareContractBattleSettlement } from '@/pages-modules/gameplay/campaigns/settleContractBattle';
 import campaignHandler from '@/pages/api/campaigns/[id]';
 import battleRulesHandler from '@/pages/api/encounters/[id]/battle-rules';
 import encountersHandler from '@/pages/api/encounters/index';
@@ -367,6 +368,17 @@ it('takes a contract battle to a result the campaign records', async () => {
   expect(screen.queryByText('Fight')).toBeNull();
   expect(screen.queryByText('Decline')).toBeNull();
   expect(screen.getByText('Review Result')).toBeInTheDocument();
+
+  // Nor does a launch of it from an older page.
+  await expect(
+    prepareContractBattleSettlement({
+      campaign: useCampaignStore().getState().campaign!,
+      missionId: contract.id,
+      battle: BATTLE,
+      selectedRosterUnitIds: ['ff-roster-unit-1'],
+      router: { push: mockPush } as never,
+    }),
+  ).rejects.toThrow('Its result is waiting to be applied.');
 
   const outcome = pending[0];
   const own = outcome.unitDeltas.filter(({ side }) => side === 'player');

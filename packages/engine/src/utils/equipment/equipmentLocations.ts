@@ -54,7 +54,9 @@ export function isEquipmentLocationCode(
   code: string,
   location: string,
 ): boolean {
-  const plain = (value: string) => value.replace(/[^a-z]/gi, '').toUpperCase();
+  // The digit stays: "TURRET_2" is the front turret of two.
+  const plain = (value: string) =>
+    value.replace(/[^a-z0-9]/gi, '').toUpperCase();
   const tag = plain(location);
   if (code === 'RT') return tag === 'TURRET';
   if (code === 'FT') return tag === 'TURRET2';

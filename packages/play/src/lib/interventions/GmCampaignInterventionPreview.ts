@@ -111,8 +111,7 @@ function buildSalvageAllocationEffect(
     salvageAllocationRef(state.id, correction.matchId),
   ];
   const summary =
-    summaryOverride ??
-    `Salvage allocation ${correction.matchId} corrected by the GM.`;
+    summaryOverride ?? 'The salvage of a battle was corrected by the GM.';
 
   return {
     summary,
@@ -227,9 +226,7 @@ function buildRepairTicketEffect(
     repairTicketRef(state.id, correction.ticketId),
     ...additionalEffects.flatMap((effect) => effect.changedStateRefs),
   ];
-  const summary =
-    summaryOverride ??
-    `Repair ticket ${correction.ticketId} corrected by the GM.`;
+  const summary = summaryOverride ?? 'A repair was corrected by the GM.';
 
   return {
     summary,
@@ -342,8 +339,7 @@ function buildInventoryLotEffect(
     inventoryLotRef(state.id, correction.inventoryId),
   ];
   const summary =
-    summaryOverride ??
-    `Inventory lot ${correction.inventoryId} corrected by the GM.`;
+    summaryOverride ?? 'An entry of the stores was corrected by the GM.';
 
   return {
     summary,
@@ -440,9 +436,7 @@ function buildBaseUnitStateEffect(
         ]
       : []),
   ];
-  const summary =
-    summaryOverride ??
-    `Base unit state for ${correction.unitId} corrected by the GM.`;
+  const summary = summaryOverride ?? 'A unit was corrected by the GM.';
 
   return {
     summary,

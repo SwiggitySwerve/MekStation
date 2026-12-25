@@ -17,10 +17,8 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
 import type { ITabletopProjection } from '../tabletopProjection';
 
-import {
-  ObjectiveMarkersLayer,
-  SensorRingsLayer,
-} from '../HexMapDisplay.layers';
+import { SensorRingsLayer } from '../HexMapDisplay.layers';
+import { ObjectiveMarkersLayer } from '../ObjectiveMarkersLayer';
 import { CoverOverlay, LOSLine, MovementCostOverlay } from '../Overlays';
 import { projectMapPoint } from '../projection';
 import { hexPath, hexToPixel } from '../renderHelpers';
@@ -227,6 +225,7 @@ describe('per-hex overlays in tabletop mode', () => {
     } as IObjectiveMarker;
     const { getByTestId } = renderSvg(
       <ObjectiveMarkersLayer
+        radius={5}
         objectives={{ '2,-1': marker }}
         tokens={[]}
         friendlySide={GameSide.Player}

@@ -40,16 +40,18 @@ export function describeMatchRecord(
   meta: IMatchMeta,
   startedAt: string,
 ): IMatchRecordHeader {
-  const names = new Map(
-    (meta.seats ?? []).flatMap(({ kind, occupant }) =>
-      kind === 'human' && occupant
-        ? [[occupant.playerId, occupant.displayName] as const]
-        : [],
-    ),
+  const seated = (meta.seats ?? []).flatMap(({ kind, occupant }) =>
+    kind === 'human' && occupant ? [occupant] : [],
   );
+  const names = new Map([
+    ...Object.entries(meta.coopMission?.playerNames ?? {}),
+    ...seated.map(
+      ({ playerId, displayName }) => [playerId, displayName] as const,
+    ),
+  ]);
   const playing = new Set([
     ...meta.sideAssignments.map(({ playerId }) => playerId),
-    ...Array.from(names.keys()),
+    ...seated.map(({ playerId }) => playerId),
   ]);
   const bootstrap = meta.unitBootstrap ?? [];
   const owners = matchUnitOwners(
@@ -177,6 +179,8 @@ export function findBrokenEntry(
       readonly digest: string;
     } | null;
     readonly lastSequence: number;
+    /** Signatures up to this entry were checked before; the chain is not. */
+    readonly signedThrough?: number;
   },
 ): Extract<MatchRecordCheck, { kind: 'broken' }> | null {
   const broken = (
@@ -216,7 +220,9 @@ export function findBrokenEntry(
   // Every one, though the last covers the events before it: the state
   // digest of an entry is covered only by the entry's own signature.
   const forged = entries.find(
-    (entry) => !signatureFits(entry, expected.headerDigest),
+    (entry) =>
+      entry.sequence > (expected.signedThrough ?? -1) &&
+      !signatureFits(entry, expected.headerDigest),
   );
   return forged
     ? broken('signature', forged.sequence, 'does not fit its signature')

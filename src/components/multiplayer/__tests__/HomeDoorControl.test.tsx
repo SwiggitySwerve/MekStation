@@ -14,6 +14,7 @@ const openState = {
     code: 'ABCDEFGH',
     roomCode: 'ABC234',
     guests: [{ displayName: 'Robin', connected: true }],
+    designs: [],
   },
 };
 let current: unknown;
@@ -101,4 +102,32 @@ it('during the battle says why the door closed itself', async () => {
     await screen.findByText('Too many wrong codes were tried.'),
   ).toBeInTheDocument();
   expect(screen.queryByRole('button')).not.toBeInTheDocument();
+});
+
+it('while only designs are shared still offers to let a friend join', async () => {
+  const designs = [{ unitId: 'a', version: 1, name: 'Archer', url: 'x' }];
+  current = {
+    addresses,
+    status: {
+      ...openState.status,
+      roomCode: '',
+      code: '',
+      guests: [],
+      designs,
+    },
+  };
+  render(control());
+  expect(
+    await screen.findByRole('button', { name: 'Let a Friend Join' }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Turn Off' })).toBeNull();
+
+  current = { addresses, status: { ...openState.status, designs } };
+  expect(
+    await screen.findByText(
+      'Turning off also ends the link to 1 shared design.',
+      {},
+      { timeout: 4000 },
+    ),
+  ).toBeInTheDocument();
 });

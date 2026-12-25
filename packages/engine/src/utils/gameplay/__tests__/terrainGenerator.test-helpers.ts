@@ -881,3 +881,33 @@ describe('BIOME_WEIGHTS', () => {
     }
   });
 });
+
+describe('buildings of the urban base terrain', () => {
+  it.each([
+    ['without a preset', undefined],
+    [
+      'with a preset',
+      [{ type: TerrainType.Building, density: 0.1, clusterSize: 1 }],
+    ],
+  ])(
+    'stand a level high and have a construction factor, %s',
+    (_name, presetFeatures) => {
+      const buildings = generateTerrain({
+        width: 15,
+        height: 15,
+        biome: 'urban',
+        seed: 7,
+        ...(presetFeatures && { presetFeatures }),
+      })
+        .flatMap((hex) => hex.features)
+        .filter((feature) => feature.type === TerrainType.Building);
+
+      expect(buildings.length).toBeGreaterThan(20);
+      for (const building of buildings) {
+        expect(building.level).toBe(1);
+        expect(building.buildingId).toMatch(/^building-/);
+        expect(building.constructionFactor).toBeGreaterThanOrEqual(10);
+      }
+    },
+  );
+});

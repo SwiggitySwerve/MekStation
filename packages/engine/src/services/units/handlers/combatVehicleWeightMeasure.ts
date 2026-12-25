@@ -21,7 +21,6 @@ import type {
 } from '@/types/unit/VehicleInterfaces';
 import type { VehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
 
-import { decodeBlkArmorType } from '@/services/conversion/BlkArmorCodes';
 import { decodeBlkVehicleEngine } from '@/services/conversion/blkEngineIdentity';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { resolveEquipmentId } from '@/services/units/unitLoaderService/equipmentResolution';
@@ -32,10 +31,8 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { isAmmunitionEquipmentId } from '@/utils/construction/equipmentBV/catalogLoader';
 import { getNativeWeightLookupToken } from '@/utils/construction/equipmentBV/normalization';
-import {
-  computeVehicleArmorWeight,
-  resolveVehicleClanArmor,
-} from '@/utils/construction/vehicle/armor';
+import { resolveVehicleClanArmor } from '@/utils/construction/vehicle/armor';
+import { combatVehicleArmorMass } from '@/utils/construction/vehicle/combatArmorMass';
 import { getVehicleSourceIdentity } from '@/utils/construction/vehicle/equipmentMounts';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { computeVehicleWeightBreakdown } from '@/utils/construction/vehicle/weightComposition';
@@ -89,6 +86,9 @@ export interface CombatVehicleWeightInput extends IVehicleTurretSourceContext {
   readonly armorSourceError?: string;
   readonly totalArmorPoints: number;
   readonly armorAllocation?: Readonly<Record<string, number>>;
+  /** Patchwork only: armor code and points of each location. */
+  readonly armorTypeByLocation?: Readonly<Record<string, number>>;
+  readonly armorByLocation?: Readonly<Record<string, number>>;
   readonly turret?: IVehicle['turret'];
   readonly secondaryTurret?: IVehicle['secondaryTurret'];
   readonly equipment: readonly IVehicleMountedEquipment[];
@@ -210,19 +210,6 @@ export function measureCombatVehicleWeight(
         'ambiguous Mixed-tech armor side: armorTechLevel is required for Ferro-Fibrous armor',
     };
   }
-  // ArmorType.forEntity:96-101 uses TechConstants.isClan, including explicit -1.
-  const clanArmor = resolveVehicleClanArmor(
-    input.armorTechLevel,
-    input.clanChassis ?? false,
-  );
-  const armorType = decodeBlkArmorType(input.armorType, clanArmor);
-  if (armorType === undefined) {
-    return {
-      ok: false,
-      kind: 'unsupported-subclass',
-      reason: `unsupported combat vehicle armorType ${String(input.armorType)}`,
-    };
-  }
   if (
     typeof input.totalArmorPoints !== 'number' ||
     !Number.isSafeInteger(input.totalArmorPoints) ||
@@ -234,6 +221,19 @@ export function measureCombatVehicleWeight(
       reason: `invalid totalArmorPoints ${String(input.totalArmorPoints)}`,
     };
   }
+  // ArmorType.forEntity:96-101 uses TechConstants.isClan, including explicit -1.
+  const armorMass = combatVehicleArmorMass({
+    armorType: input.armorType,
+    clanArmor: resolveVehicleClanArmor(
+      input.armorTechLevel,
+      input.clanChassis ?? false,
+    ),
+    clanChassis: input.clanChassis ?? false,
+    totalArmorPoints: input.totalArmorPoints,
+    armorTypeByLocation: input.armorTypeByLocation,
+    armorByLocation: input.armorByLocation,
+  });
+  if (!armorMass.ok) return armorMass;
   if (
     typeof input.engineType !== 'number' ||
     !Number.isInteger(input.engineType)
@@ -301,11 +301,8 @@ export function measureCombatVehicleWeight(
       engineType: decodedEngine,
       engineRating: input.engineRating,
       cruiseMP: input.cruiseMP,
-      armorType,
-      armorTonnage: computeVehicleArmorWeight(
-        input.totalArmorPoints,
-        armorType,
-      ),
+      armorType: armorMass.armorType,
+      armorTonnage: armorMass.tonnage,
       ...(input.armorAllocation !== undefined
         ? { armorAllocation: input.armorAllocation }
         : {}),

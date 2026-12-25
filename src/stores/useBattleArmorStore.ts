@@ -28,6 +28,10 @@ import {
   battleArmorPatchAffectsSuitMass,
   deriveBattleArmorSuitMassFromState,
 } from '@/utils/construction/battlearmor/suitMass';
+import {
+  createSmallUnitQuirkActions,
+  weaponQuirksAfterMounts,
+} from '@/utils/serialization/smallUnitQuirks';
 
 import {
   createBattleArmorCoreActions,
@@ -73,7 +77,13 @@ export function createBattleArmorStore(
                     ) => BattleArmorStore | Partial<BattleArmorStore>
                   )(state)
                 : partial;
-            const merged = { ...state, ...patch } as BattleArmorStore;
+            const merged = {
+              ...state,
+              ...patch,
+              ...(patch.equipment && patch.equipment !== state.equipment
+                ? weaponQuirksAfterMounts(state, patch.equipment)
+                : {}),
+            } as BattleArmorStore;
             const weightPerTrooper = battleArmorPatchAffectsSuitMass(patch)
               ? deriveBattleArmorSuitMassFromState(merged).perSuitMassKg
               : merged.weightPerTrooper;
@@ -97,6 +107,7 @@ export function createBattleArmorStore(
           ...seededInitial,
 
           ...createUnitIdentityActions<BattleArmorStore>(set),
+          ...createSmallUnitQuirkActions<BattleArmorStore>(set),
           ...createBattleArmorCoreActions(set),
           ...createBattleArmorEquipmentActions(set),
 

@@ -55,10 +55,9 @@ import type {
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import {
-  matchLacksRevealProjection,
   refuseFogSocket,
+  socketRefusal,
 } from '@/lib/multiplayer/server/fogMatchAdmission';
-import { FogOfWarVisibilityCache } from '@/lib/multiplayer/server/fogOfWar';
 import {
   hasPublicationOutbox,
   hasViewerDeliveryAcknowledgementStore,
@@ -164,6 +163,8 @@ import {
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { driveCoopOpponent } from './CoopOpponentDriver';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
+import { FogFrames } from './fogFrames';
+import { FogStreamChanges } from './fogStreamChanges';
 import { holdsLobbySeat } from './lobby/lobbyPresence';
 import { updateMatchSeats } from './lobby/seatUpdate';
 import { lobbyUpdate } from './lobbyUpdate';
@@ -185,15 +186,24 @@ import {
   type IMatchHostBootstrap,
 } from './ServerMatchHostBootstrap';
 import { ServerMatchHostCapture } from './ServerMatchHostCapture';
-import { digestCommandPostState } from './ServerMatchHostDecision';
+import {
+  decideCommandBatch,
+  digestCommandPostState,
+} from './ServerMatchHostDecision';
 import {
   broadcastEvent as broadcastEventWithContext,
   broadcastUndeliveredEvent as broadcastUndeliveredEventWithContext,
   persistInitialEvents,
 } from './ServerMatchHostEvents';
 import { handleIntent as handleIntentWithContext } from './ServerMatchHostIntent';
-import { resumeCommittedCommand } from './ServerMatchHostJournalAuthority';
-import { handleLobbyIntent as handleLobbyIntentWithContext } from './ServerMatchHostLobbyIntents';
+import {
+  commitJournalAuthorityCommand,
+  resumeCommittedCommand,
+} from './ServerMatchHostJournalAuthority';
+import {
+  concedeSides,
+  handleLobbyIntent as handleLobbyIntentWithContext,
+} from './ServerMatchHostLobbyIntents';
 import { resumePendingPublications } from './ServerMatchHostPublication';
 import {
   readEffectiveRewindBranchId,
@@ -243,7 +253,8 @@ export class ServerMatchHost {
     number
   >();
   private readonly lifecycle: ServerMatchSocketLifecycle;
-  private readonly fogVisibilityCache = new FogOfWarVisibilityCache();
+  private readonly fogFrames: FogFrames;
+  private readonly fogStreamChanges: FogStreamChanges;
   /** Per-viewer gapless delivery numbering (umbrella 11.1). */
   private readonly deliveryCursors: ViewerDeliveryCursors;
   private session: InteractiveSession;
@@ -351,8 +362,6 @@ export class ServerMatchHost {
    */
   private pendingRewindRebuild: IRewindRebuildRequest | null = null;
   private readonly openingSaved: Promise<void>;
-  /** True for a host rebuilt from the store after a server restart. */
-  private readonly restarted: boolean;
 
   /**
    * Construct directly from an existing `InteractiveSession`. Used by
@@ -383,13 +392,21 @@ export class ServerMatchHost {
     } = {},
   ) {
     this.session = session;
-    this.restarted = options.recovered === true;
     this.campaignGmHost = bindCampaignGmHostProbe(store);
     this.deliveryCursors = new ViewerDeliveryCursors(
       bindViewerDeliveryPersist(matchId, store),
     );
+    this.fogFrames = new FogFrames({
+      matchId,
+      read: this.getEventsFromSeq,
+    });
     this.viewerResolver = new AuthorizedViewerResolver(
       new MatchSeatMembershipSource(store),
+    );
+    this.fogStreamChanges = new FogStreamChanges(
+      matchId,
+      store,
+      this.viewerResolver,
     );
     this.commandRejectionAudit = selectCommandRejectionAudit();
     const sessionEvents = session.getSession().events;
@@ -811,6 +828,7 @@ export class ServerMatchHost {
       },
       discardViewerDeliveries: () => {
         this.deliveryCursors.discardAll();
+        this.fogFrames.reset();
       },
       markViewersForResync: this.markViewersForResync,
       setRewindReplayCeiling: (sequence) => {
@@ -834,8 +852,10 @@ export class ServerMatchHost {
    */
   private replayRebuiltStreamToAttachedViewers = async (
     joining?: IMatchSocket,
+    only?: ReadonlySet<string>,
   ): Promise<void> => {
     for (const { socket, playerId } of this.lifecycle.attachedSockets()) {
+      if (only && !only.has(playerId)) continue;
       // A join which healed this rebuild will send its own replacement,
       // after checking the reader version supplied in that same request.
       if (socket === joining) continue;
@@ -856,12 +876,30 @@ export class ServerMatchHost {
         if (!replayed) this.tearDownRefusedJoin(socket);
       } catch (error) {
         logger.warn(
-          '[ServerMatchHost] rewind replay to an attached viewer failed; it resyncs on its next join',
+          '[ServerMatchHost] replaying a new stream to an attached viewer failed; it resyncs on its next join',
           error,
         );
       }
     }
   };
+
+  /**
+   * With hidden information, a launch or a new seat can give an attached
+   * player another stream. They get it whole, before anything is added to it.
+   */
+  private async restartChangedStreams(): Promise<void> {
+    const changed = new Set<string>();
+    const attached = this.lifecycle.attachedSockets();
+    for (const playerId of new Set(attached.map((entry) => entry.playerId)))
+      if (
+        this.fogStreamChanges.knows(playerId) &&
+        (await this.fogStreamChanges.changed(playerId))
+      )
+        changed.add(playerId);
+    if (changed.size === 0) return;
+    for (const playerId of changed) this.deliveryCursors.forget(playerId);
+    await this.replayRebuiltStreamToAttachedViewers(undefined, changed);
+  }
 
   /**
    * One owner for a refused join: forget the socket's reader maximum,
@@ -907,10 +945,7 @@ export class ServerMatchHost {
         mintVerifiedPrincipal(verifiedPlayerId),
         this.matchId,
       );
-      const refusal = await matchLacksRevealProjection(
-        this.store,
-        this.matchId,
-      );
+      const refusal = await socketRefusal(this.store, this.matchId);
       if (refusal) {
         refuseFogSocket(socket, this.matchId, refusal);
         this.lifecycle.detach(socket);
@@ -1054,6 +1089,45 @@ export class ServerMatchHost {
     return true;
   };
 
+  /** Commit a server-made end of the game like any other order. */
+  private async commitConcession(
+    envelope: Pick<IIntent, 'playerId' | 'intentId'>,
+    sides: readonly GameSide[],
+    connectionKey?: string,
+  ): Promise<readonly IServerMessage[] | null> {
+    if (!this.journalAuthorityEnabled) return null;
+    const result = await commitJournalAuthorityCommand(
+      buildIntentContext(this.internals(false, connectionKey)),
+      envelope,
+      (deps) =>
+        decideCommandBatch(
+          this.session,
+          (scratch) => concedeSides(scratch, sides),
+          deps,
+        ),
+    );
+    return result.messages;
+  }
+
+  /**
+   * The reconnect time of a player ran out and nobody stands in: with two or
+   * more other sides left, theirs leaves and the battle goes on.
+   */
+  private leaveFreeForAll = (playerId: string): boolean => {
+    if (!this.unitControl.sideLeaving(playerId)) return false;
+    void this.queueCommand(async () => {
+      // Orders queued before this one may have thinned the field.
+      const side = this.unitControl.sideOf(playerId);
+      if (side) await this.unitControl.concede(side);
+      if (!this.maybeResume() && this.isPaused && !this.closed)
+        this.broadcastPauseState();
+      await this.driveOpponent();
+    }).catch((error) => {
+      logger.error('[ServerMatchHost] side removal failed', error);
+    });
+    return true;
+  };
+
   /** The host does not wait for the reconnect time of an awaited teammate. */
   private takeOverSeat = async (
     playerId: string,
@@ -1074,19 +1148,17 @@ export class ServerMatchHost {
   }
 
   /**
-   * Start the reconnect time of each absent commander who had been in this
-   * battle and has none running (see `unannouncedAbsentees`). A player who
-   * never opened the battle is waited for without one.
+   * Start the reconnect time of each absent commander who is due one and has
+   * none running (see `unannouncedAbsentees`). A rewind drops the delivery
+   * numbers, so after one everybody counts as having opened the battle.
    */
   private async startMissingReconnectTimes(): Promise<void> {
     for (const playerId of this.unitControl.unannouncedAbsentees(
-      this.restarted,
+      (id) =>
+        this.rewindReplayCeiling !== null ||
+        this.deliveryCursors.issued(id) > 0,
     ))
-      if (
-        !this.pendingPeers.isPending(playerId) &&
-        (this.rewindReplayCeiling !== null ||
-          this.deliveryCursors.issued(playerId) > 0)
-      )
+      if (!this.pendingPeers.isPending(playerId))
         await this.maybeMarkPlayerPending(playerId);
   }
 
@@ -1421,7 +1493,12 @@ export class ServerMatchHost {
         heldGeneration === undefined &&
         (deliveryCursor !== undefined ||
           (lastSeq !== undefined && this.rewindResyncViewers.has(playerId)));
+      const otherStream =
+        (await this.fogStreamChanges.changed(playerId)) &&
+        this.deliveryCursors.issued(playerId) > 0;
+      if (otherStream) this.deliveryCursors.forget(playerId);
       const replacesStream =
+        otherStream ||
         unmarkedResume ||
         missingDeliveries ||
         previousBranch !== this.liveServedBranchId ||
@@ -1614,6 +1691,8 @@ export class ServerMatchHost {
         )
       )
         return messages;
+      await this.restartChangedStreams();
+      await this.acknowledgeHiddenOrder(envelope, connectionKey);
       // The order may have opened the phase in which units change hands, and
       // so may the opponent's reply.
       const answered = [...messages, ...(await this.settleUnitControl())];
@@ -1629,6 +1708,25 @@ export class ServerMatchHost {
       return answered;
     });
   };
+
+  /**
+   * With hidden information no frame names the order behind it: that would
+   * tell the others of one. Only the sender learns that it was carried out.
+   */
+  private async acknowledgeHiddenOrder(
+    { intentId }: IIntent,
+    connectionKey?: string,
+  ): Promise<void> {
+    if (intentId === undefined || connectionKey === undefined) return;
+    const { config } = await this.store.getMatchMeta(this.matchId);
+    if (config.fogOfWar !== true) return;
+    this.internals(false, connectionKey).sendRefusal({
+      kind: 'IntentAck',
+      matchId: this.matchId,
+      ts: nowIso(),
+      intentId,
+    });
+  }
 
   /**
    * The game in memory must stand where its record says it does. The record
@@ -1873,11 +1971,20 @@ export class ServerMatchHost {
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
       takeOverUnits: this.takeOverUnits,
+      leaveFreeForAll: this.leaveFreeForAll,
       takeOverSeat: this.takeOverSeat,
-      noteSeatReplaced: async (playerId) => {
-        this.unitControl.noteLost(playerId, () => true);
-        await this.unitControl.load();
-      },
+      noteSeatReplaced: this.unitControl.noteSeatReplaced,
+      commitConcession: (envelope, sides) =>
+        this.commitConcession(envelope, sides, connectionKey),
+      queueTimeout: (run) =>
+        void this.queueCommand(async () => {
+          if (this.closed) return;
+          await this.retryPendingRewindRebuild();
+          await this.retryPendingPublication();
+          await run();
+        }).catch((error) => {
+          logger.error('[ServerMatchHost] reconnect timeout failed', error);
+        }),
       unattendedSlots: this.unitControl.unattendedSlots(),
       isConnected: this.lifecycle.hasPlayer,
       installFreshCapture: () => this.installFreshCapture(),
@@ -1893,6 +2000,7 @@ export class ServerMatchHost {
       acceptedIntents: this.acceptedIntents,
       viewerResolver: this.viewerResolver,
       deliveryCursors: this.deliveryCursors,
+      fogFrames: this.fogFrames,
       rewindReplayCeiling: this.rewindReplayCeiling,
       servedBranchId: this.servedBranchId(),
       commandRejectionAudit: this.commandRejectionAudit ?? undefined,
@@ -2006,6 +2114,7 @@ export class ServerMatchHost {
   private async broadcastEvent(message: IEventMessage): Promise<void> {
     // Legacy, outbox and host-command publishers all persist before send.
     this.extendRewindReplay((message.event as IGameEvent).sequence);
+    await this.restartChangedStreams();
     await broadcastEventWithContext(this.broadcastEventContext(message));
   }
 
@@ -2019,6 +2128,7 @@ export class ServerMatchHost {
   private async broadcastUndeliveredEvent(
     message: IEventMessage,
   ): Promise<void> {
+    await this.restartChangedStreams();
     await broadcastUndeliveredEventWithContext(
       this.broadcastEventContext(message),
     );
@@ -2031,7 +2141,7 @@ export class ServerMatchHost {
       session: this.session,
       lifecycle: this.lifecycle,
       broadcaster: this.broadcaster,
-      fogVisibilityCache: this.fogVisibilityCache,
+      fogFrames: this.fogFrames,
       deliveryCursors: this.deliveryCursors,
       viewerResolver: this.viewerResolver,
       message,

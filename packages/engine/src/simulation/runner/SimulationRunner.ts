@@ -14,6 +14,7 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import { vehiclesSweepingINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
 import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
+import { withoutSearchlightGlareIn } from '@/utils/gameplay/searchlights';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
 import type { IWeapon } from '../ai/types';
@@ -36,14 +37,19 @@ import {
   runPhysicalAttackPhase,
   runPSRPhase,
 } from './phases';
-import { runFires } from './phases/runnerFires';
-import { checkRunnerCooling } from './phases/runnerUnitFall';
+import { runCollapses, runFires } from './phases/runnerFires';
+import {
+  checkRunnerCooling,
+  checkRunnerSearchlights,
+  searchRunnerMines,
+} from './phases/runnerUnitFall';
 import { runInitiativePhase } from './phases/turnOrder';
 import {
   createD6Roller,
   createGameEvent,
   createRunnerTurnStartedEvent,
 } from './phases/utils';
+import { landRunnerArtillery } from './phases/weaponAttackArtillery';
 import { runWithdrawalPhase } from './phases/withdrawal';
 import {
   appendNativeRunnerDeploymentEvents,
@@ -276,7 +282,21 @@ export class SimulationRunner {
 
     let currentState = state;
     const coolingDice = createD6Roller(random);
+    let lightsRolled = events.length;
+    const checkLights = () => {
+      // A phase ends here: hits roll against lights, and others' light ends.
+      currentState = withoutSearchlightGlareIn(
+        checkRunnerSearchlights(
+          currentState,
+          fallContext,
+          coolingDice,
+          lightsRolled,
+        ),
+      );
+      lightsRolled = events.length;
+    };
     const checkCooling = () => {
+      checkLights();
       currentState = checkRunnerCooling(currentState, fallContext, coolingDice);
     };
     let turn = 1;
@@ -333,21 +353,35 @@ export class SimulationRunner {
         ),
       };
 
+      currentState = searchRunnerMines(currentState, fallContext, coolingDice);
       currentState = runFires(
         currentState,
         fallContext,
         'movementEnd',
         coolingDice,
       );
+      const shelled = landRunnerArtillery(currentState, fallContext, random);
+      if (shelled !== currentState)
+        currentState = runPSRPhase({ state: shelled, ...fallContext, random });
+
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
       checkCooling();
 
+      // Buildings a phase's damage brought down fall when it is over.
+      let phaseStart = events.length;
       currentState = runEarlyPhysicalAttackPhase({
         ...meleeContext,
         state: currentState,
         weaponsByUnit: this.weaponsByUnit,
       });
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
 
+      phaseStart = events.length;
       currentState = runAttackPhase({
         state: currentState,
         botPlayer,
@@ -369,6 +403,12 @@ export class SimulationRunner {
         'weaponFire',
         coolingDice,
       );
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
 
       currentState = runPSRPhase({
         state: currentState,
@@ -381,10 +421,17 @@ export class SimulationRunner {
         break;
       }
 
+      phaseStart = events.length;
       currentState = runPhysicalAttackPhase({
         ...meleeContext,
         state: currentState,
       });
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
+        coolingDice,
+      );
 
       currentState = runPSRPhase({
         state: currentState,
@@ -417,19 +464,27 @@ export class SimulationRunner {
         random,
       });
 
+      checkLights();
+
       currentState = { ...currentState, phase: GamePhase.End };
       currentState = synchronizeNativeRunnerHeat(currentState);
       currentState = runControlRollPhase({
+        ...fallContext,
         state: currentState,
-        events,
-        gameId,
         random,
       });
       currentState = runWithdrawalPhase(currentState, fallContext, settings);
+      phaseStart = events.length;
       currentState = runFires(
         currentState,
         fallContext,
         'turnEnd',
+        coolingDice,
+      );
+      currentState = runCollapses(
+        currentState,
+        fallContext,
+        phaseStart,
         coolingDice,
       );
       violations.push(...this.invariantRunner.runAll(currentState));

@@ -29,6 +29,8 @@ concurrency:
 jobs:
   guard:
     name: Require a Lint and Test conclusion
+    # A superseded run needs no guard, so it does not wait for a runner.
+    if: github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:

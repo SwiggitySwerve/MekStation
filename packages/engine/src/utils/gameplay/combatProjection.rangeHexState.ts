@@ -10,7 +10,9 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
+import { flightAttackBlockedReason } from './aerospace/flightAttack';
 import { indirectTrajectoryBlockedReason } from './attackLegality';
+import { isSecondaryTarget } from './attackTargets';
 import { chainWhipTargetBlockedReason } from './chainWhipHold';
 import {
   formatMinimumRangeReason,
@@ -18,6 +20,7 @@ import {
   type targetIdsAtHex,
 } from './combatProjection.targeting';
 import { weaponImpactForStatus } from './combatProjection.weaponOptions';
+import { primaryTargetLimit } from './crewSeats';
 import { demolitionBlockedReason } from './demolitionState';
 import { stealthSecondaryTargetBlockedReason } from './electronicWarfare/fromUnits';
 import { coordToKey } from './hexMath';
@@ -26,7 +29,6 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
 } from './hullDownRestrictions';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
-import { type IProneFireContext, proneFireBlockedReason } from './proneFire';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { getTargetCoverInfo, resolveTargetCoverOptions } from './terrainCover';
 import { applyTargetCoverDefenseToCoverInfo } from './toHit/targetCoverDefense';
@@ -34,6 +36,7 @@ import {
   representedWaterAttackInvalidState,
   weaponPassesRepresentedWaterAttackRules,
 } from './underwaterAttacks';
+import { type IVolleyFireContext, volleyFireBlockedReason } from './volleyFire';
 
 type TargetContact = ReturnType<typeof targetIdsAtHex>[number];
 
@@ -156,15 +159,23 @@ function obscuredTargetIds(
 function shotBlockedReason(
   attacker: IGameState['units'][string] | undefined,
   target: IGameState['units'][string] | undefined,
-  primaryTargetId: string | undefined,
+  firedTargetIds: readonly string[] | undefined,
 ): string | undefined {
   return (
     (attacker && demolitionBlockedReason(attacker)) ??
     (attacker && sensorsDestroyedReason(attacker)) ??
     (attacker && target && chainWhipTargetBlockedReason(attacker, target.id)) ??
     nativeDamageTargetBlockedReason(target) ??
+    (attacker && target && flightAttackBlockedReason(attacker, target)) ??
     (target &&
-      stealthSecondaryTargetBlockedReason(target, target.id, primaryTargetId))
+      stealthSecondaryTargetBlockedReason(
+        target,
+        isSecondaryTarget(
+          target.id,
+          firedTargetIds,
+          attacker && primaryTargetLimit(attacker),
+        ),
+      ))
   );
 }
 
@@ -173,24 +184,24 @@ export function createWeaponRuleBlocker({
   projectedTargetUnit,
   directLos,
   attackerIsRepresentedVehicle,
-  primaryTargetId,
+  firedTargetIds,
   proneFire,
 }: {
   readonly attackerUnit?: IGameState['units'][string];
   readonly projectedTargetUnit?: IGameState['units'][string];
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
-  readonly primaryTargetId?: string;
-  readonly proneFire?: IProneFireContext;
+  readonly firedTargetIds?: readonly string[];
+  readonly proneFire?: IVolleyFireContext;
 }): (weapon: IWeaponStatus) => string | undefined {
   const unavailable = shotBlockedReason(
     attackerUnit,
     projectedTargetUnit,
-    primaryTargetId,
+    firedTargetIds,
   );
   return (weapon) =>
     unavailable ??
-    proneFireBlockedReason(attackerUnit, weapon, proneFire) ??
+    volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
     hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon) ??
     hullDownVehicleFrontWeaponBlockedReason(
       attackerUnit?.hullDown,
@@ -215,7 +226,7 @@ export function deriveWeaponEnvironmentInvalidState({
   projectedTargetUnit,
   directLos,
   attackerIsRepresentedVehicle,
-  primaryTargetId,
+  firedTargetIds,
   proneFire,
 }: {
   readonly grid: IHexGrid;
@@ -227,13 +238,13 @@ export function deriveWeaponEnvironmentInvalidState({
   readonly projectedTargetUnit?: IGameState['units'][string];
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
-  readonly primaryTargetId?: string;
-  readonly proneFire?: IProneFireContext;
+  readonly firedTargetIds?: readonly string[];
+  readonly proneFire?: IVolleyFireContext;
 }): IAttackInvalidState | undefined {
   const unavailable = shotBlockedReason(
     attackerUnit,
     projectedTargetUnit,
-    primaryTargetId,
+    firedTargetIds,
   );
   if (unavailable) return { reason: 'InvalidTarget', details: unavailable };
   return (
@@ -286,10 +297,10 @@ function waterAttackInvalidState({
 function proneFireInvalidState(
   weapons: readonly IWeaponStatus[],
   attackerUnit: IGameState['units'][string] | undefined,
-  proneFire: IProneFireContext | undefined,
+  proneFire: IVolleyFireContext | undefined,
 ): IAttackInvalidState | undefined {
   const details = weapons
-    .map((weapon) => proneFireBlockedReason(attackerUnit, weapon, proneFire))
+    .map((weapon) => volleyFireBlockedReason(attackerUnit, weapon, proneFire))
     .find(Boolean);
   return details ? { reason: 'InvalidTarget', details } : undefined;
 }
@@ -357,8 +368,11 @@ export function deriveAvailableWeaponState({
   targetPosition,
   weapons,
   weaponRuleBlockedReason,
+  shelter,
 }: {
   readonly distance?: number;
+  /** What the building around the target takes of each hit. */
+  readonly shelter?: number;
   readonly target?: IUnitGameState;
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
@@ -377,16 +391,17 @@ export function deriveAvailableWeaponState({
         weapon,
       }) && !weaponRuleBlockedReason(weapon),
   );
-  return availableWeaponStateFor(availableWeapons, distance, target);
+  return availableWeaponStateFor(availableWeapons, distance, target, shelter);
 }
 
 export function availableWeaponStateFor(
   availableWeapons: readonly IWeaponStatus[],
   distance?: number,
   target?: IUnitGameState,
+  shelter?: number,
 ): AvailableWeaponState {
   const availableWeaponImpacts = availableWeapons.map((weapon) =>
-    weaponImpactForStatus(weapon, distance, target),
+    weaponImpactForStatus(weapon, distance, target, undefined, shelter),
   );
 
   return {

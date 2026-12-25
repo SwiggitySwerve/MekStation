@@ -147,16 +147,20 @@ it('keeps the Mech critical-slot path even with native-looking equipment rows', 
   );
 });
 
-it.each(['vehicles:scorpion-light-tank', 'aerospace:riever-f-100b'])(
+it.each([
+  ['vehicles:scorpion-light-tank', 3],
+  // Fighters need room to pass each other.
+  ['aerospace:riever-f-100b', 12],
+])(
   'consumes hydrated %s ammunition in GameEngine and agrees with serialized replay',
-  (ref) => {
+  (ref, mapRadius) => {
     const source = load(ref);
     const units = [GameSide.Player, GameSide.Opponent].map((side) =>
       adaptUnitFromData({ ...source, id: side }, { side }),
     );
     const session = new GameEngine({
       seed: 123,
-      mapRadius: 3,
+      mapRadius,
       turnLimit: 8,
     }).runToCompletion(
       [units[0]],

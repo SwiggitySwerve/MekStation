@@ -3,20 +3,20 @@
  * Verifies that generated scenarios produce fair and balanced battles.
  */
 
-import { Faction } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { OpForSkillLevel, ScenarioObjectiveType } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
 
-import {
-  OpForGeneratorService,
-  getDefaultOpForConfig,
-} from '../OpForGeneratorService';
+import { OpForGeneratorService } from '../OpForGeneratorService';
 import { ScenarioGeneratorService } from '../ScenarioGeneratorService';
+import { createOpForConfig } from './opForConfig.test-helpers';
 
 describe('Balance Testing', () => {
   const opForGenerator = new OpForGeneratorService();
   const scenarioGenerator = new ScenarioGeneratorService();
+
+  beforeAll(loadFactionForces);
 
   describe('OpFor BV Accuracy', () => {
     const testCases = [
@@ -39,11 +39,7 @@ describe('Balance Testing', () => {
 
     testCases.forEach(({ playerBV, description, maxDeviation }) => {
       it(`should generate OpFor within ${maxDeviation * 100}% of target for ${description}`, () => {
-        const config = getDefaultOpForConfig(
-          playerBV,
-          Faction.DRACONIS_COMBINE,
-          Era.CLAN_INVASION,
-        );
+        const config = createOpForConfig(playerBV, 'DC', Era.CLAN_INVASION);
         // Use seeded random for deterministic results
         const seededRandom = new SeededRandom(42);
         const result = opForGenerator.generate(config, () =>
@@ -75,11 +71,7 @@ describe('Balance Testing', () => {
       // For company-size forces, we relax deviation requirements
       // as the generator has unit count limits
       const config = {
-        ...getDefaultOpForConfig(
-          24000,
-          Faction.DRACONIS_COMBINE,
-          Era.CLAN_INVASION,
-        ),
+        ...createOpForConfig(24000, 'DC', Era.CLAN_INVASION),
         maxLanceSize: 16, // Allow larger force
       };
       const seededRandom = new SeededRandom(42);
@@ -100,9 +92,9 @@ describe('Balance Testing', () => {
     // (10 distinct generations) while removing global RNG variance.
     it('should consistently hit BV targets across multiple generations', () => {
       const playerBV = 10000;
-      const config = getDefaultOpForConfig(
+      const config = createOpForConfig(
         playerBV,
-        Faction.PIRATES,
+        'PIR',
         Era.LATE_SUCCESSION_WARS,
       );
 
@@ -142,11 +134,7 @@ describe('Balance Testing', () => {
 
       for (const difficulty of difficulties) {
         const config = {
-          ...getDefaultOpForConfig(
-            playerBV,
-            Faction.MERCENARY,
-            Era.CLAN_INVASION,
-          ),
+          ...createOpForConfig(playerBV, 'MERC', Era.CLAN_INVASION),
           difficultyMultiplier: difficulty,
         };
         // Use a fixed seed per-step for deterministic comparison across
@@ -206,11 +194,7 @@ describe('Balance Testing', () => {
 
       for (const { level, expectedGunnery, expectedPiloting } of skillLevels) {
         const config = {
-          ...getDefaultOpForConfig(
-            playerBV,
-            Faction.CLAN_WOLF,
-            Era.CLAN_INVASION,
-          ),
+          ...createOpForConfig(playerBV, 'CW', Era.CLAN_INVASION),
           skillLevel: level,
         };
         const result = opForGenerator.generate(config);
@@ -225,11 +209,7 @@ describe('Balance Testing', () => {
     it('should produce skill variance for Mixed skill level', () => {
       const playerBV = 20000; // Large force to get enough samples
       const config = {
-        ...getDefaultOpForConfig(
-          playerBV,
-          Faction.FEDERATED_SUNS,
-          Era.CLAN_INVASION,
-        ),
+        ...createOpForConfig(playerBV, 'FS', Era.CLAN_INVASION),
         skillLevel: OpForSkillLevel.Mixed,
       };
 
@@ -262,7 +242,7 @@ describe('Balance Testing', () => {
           playerBV: 8000,
           playerUnitCount: 4,
           scenarioType,
-          faction: Faction.PIRATES,
+          faction: 'PIR',
           era: Era.CLAN_INVASION,
           difficulty: 1.0,
           maxModifiers: 0,
@@ -294,11 +274,7 @@ describe('Balance Testing', () => {
       ];
 
       for (const { bv, minUnits, maxUnits } of testCases) {
-        const config = getDefaultOpForConfig(
-          bv,
-          Faction.LYRAN_COMMONWEALTH,
-          Era.LATE_SUCCESSION_WARS,
-        );
+        const config = createOpForConfig(bv, 'LA', Era.LATE_SUCCESSION_WARS);
         // Use seeded random for deterministic results
         const seededRandom = new SeededRandom(42);
         const result = opForGenerator.generate(config, () =>
@@ -311,11 +287,7 @@ describe('Balance Testing', () => {
     });
 
     it('should assign units to lances correctly', () => {
-      const config = getDefaultOpForConfig(
-        16000,
-        Faction.CLAN_JADE_FALCON,
-        Era.CLAN_INVASION,
-      );
+      const config = createOpForConfig(16000, 'CJF', Era.CLAN_INVASION);
       const result = opForGenerator.generate(config);
 
       // Check lance assignments
@@ -341,7 +313,7 @@ describe('Balance Testing', () => {
         const scenario = scenarioGenerator.generate({
           playerBV: 8000,
           playerUnitCount: 4,
-          faction: Faction.PIRATES,
+          faction: 'PIR',
           era: Era.CLAN_INVASION,
           difficulty: 1.0,
           maxModifiers,
@@ -358,7 +330,7 @@ describe('Balance Testing', () => {
         const scenario = scenarioGenerator.generate({
           playerBV: 8000,
           playerUnitCount: 4,
-          faction: Faction.PIRATES,
+          faction: 'PIR',
           era: Era.CLAN_INVASION,
           difficulty: 1.0,
           maxModifiers: 3,
@@ -378,7 +350,7 @@ describe('Balance Testing', () => {
       const config = {
         playerBV: 8000,
         playerUnitCount: 4,
-        faction: Faction.DRACONIS_COMBINE,
+        faction: 'DC',
         era: Era.JIHAD,
         difficulty: 1.0,
         maxModifiers: 2,
@@ -399,7 +371,7 @@ describe('Balance Testing', () => {
       const baseConfig = {
         playerBV: 8000,
         playerUnitCount: 4,
-        faction: Faction.FREE_WORLDS_LEAGUE,
+        faction: 'FWL',
         era: Era.DARK_AGE,
         difficulty: 1.0,
         maxModifiers: 2,
@@ -419,11 +391,7 @@ describe('Balance Testing', () => {
 
   describe('Edge Cases', () => {
     it('should handle minimum BV gracefully', () => {
-      const config = getDefaultOpForConfig(
-        500,
-        Faction.PIRATES,
-        Era.LATE_SUCCESSION_WARS,
-      );
+      const config = createOpForConfig(500, 'PIR', Era.LATE_SUCCESSION_WARS);
       const result = opForGenerator.generate(config);
 
       expect(result.units.length).toBeGreaterThanOrEqual(1);
@@ -432,7 +400,7 @@ describe('Balance Testing', () => {
 
     it('should handle very high BV', () => {
       const config = {
-        ...getDefaultOpForConfig(50000, Faction.COMSTAR, Era.JIHAD),
+        ...createOpForConfig(50000, 'CS', Era.JIHAD),
         maxLanceSize: 24, // Allow larger force for high BV
       };
       const result = opForGenerator.generate(config);
@@ -446,7 +414,7 @@ describe('Balance Testing', () => {
       const scenario = scenarioGenerator.generate({
         playerBV: 2000,
         playerUnitCount: 1,
-        faction: Faction.PIRATES,
+        faction: 'PIR',
         era: Era.CLAN_INVASION,
         difficulty: 1.0,
         maxModifiers: 0,

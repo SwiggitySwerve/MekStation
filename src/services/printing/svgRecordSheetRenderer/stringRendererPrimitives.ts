@@ -63,7 +63,11 @@ export function renderEquipmentSection(
   return `
   <!-- Equipment -->
   <text x="${MARGIN}" y="${startY}" font-family="${FONT}" font-size="8" font-weight="bold" fill="#000">WEAPONS &amp; EQUIPMENT</text>
-  <line x1="${MARGIN}" y1="${startY + 2}" x2="${SVG_W - MARGIN}" y2="${startY + 2}" stroke="#000" stroke-width="0.5"/>${summary}${renderEquipmentColumnHeaders(cols, hdrY)}${renderEquipmentRows(equipment, cols, hdrY, maxRows)}`;
+  <line x1="${MARGIN}" y1="${startY + 2}" x2="${SVG_W - MARGIN}" y2="${startY + 2}" stroke="#000" stroke-width="0.5"/>${summary}${renderEquipmentColumnHeaders(
+    cols,
+    hdrY,
+    equipment.some((eq) => eq.attackValues),
+  )}${renderEquipmentRows(equipment, cols, hdrY, maxRows)}`;
 }
 
 export type EquipmentColumns = {
@@ -79,15 +83,20 @@ export type EquipmentColumns = {
 function renderEquipmentColumnHeaders(
   cols: EquipmentColumns,
   hdrY: number,
+  attackValues: boolean,
 ): string {
+  // An aircraft prints attack values by range, not damage and ground ranges.
+  const [first, second, third, fourth] = attackValues
+    ? ['SRV', 'MRV', 'LRV', 'ERV']
+    : ['Dmg', 'Sht', 'Med', 'Lng'];
   return `
   <text x="${cols.qty}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">Qty</text>
   <text x="${cols.name}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">Type</text>
   <text x="${cols.loc}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">Loc</text>
-  <text x="${cols.dmg}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">Dmg</text>
-  <text x="${cols.sht}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">Sht</text>
-  <text x="${cols.med}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">Med</text>
-  <text x="${cols.lng}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">Lng</text>`;
+  <text x="${cols.dmg}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">${first}</text>
+  <text x="${cols.sht}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">${second}</text>
+  <text x="${cols.med}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">${third}</text>
+  <text x="${cols.lng}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">${fourth}</text>`;
 }
 
 function renderEquipmentRows(
@@ -114,11 +123,17 @@ function renderEquipmentRow(
   <text x="${cols.loc}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(eq.locationAbbr)}</text>`;
 
   if (eq.isWeapon) {
+    const [first, second, third, fourth] = eq.attackValues ?? [
+      eq.damage ?? '-',
+      eq.short || '-',
+      eq.medium || '-',
+      eq.long || '-',
+    ];
     out += `
-  <text x="${cols.dmg}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(eq.damage ?? '-')}</text>
-  <text x="${cols.sht}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(eq.short || '-')}</text>
-  <text x="${cols.med}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(eq.medium || '-')}</text>
-  <text x="${cols.lng}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(eq.long || '-')}</text>`;
+  <text x="${cols.dmg}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(first ?? '')}</text>
+  <text x="${cols.sht}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(second ?? '')}</text>
+  <text x="${cols.med}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(third ?? '')}</text>
+  <text x="${cols.lng}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#000">${esc(fourth ?? '')}</text>`;
   } else if (eq.isAmmo) {
     out += `<text x="${cols.dmg}" y="${rowY}" font-family="${FONT}" font-size="6" fill="#555">${eq.ammoCount !== undefined ? `(${esc(eq.ammoCount)} shots)` : '-'}</text>`;
   }

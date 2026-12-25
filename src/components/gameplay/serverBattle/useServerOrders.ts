@@ -6,7 +6,10 @@ import { useLayoutEffect, useState } from 'react';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession } from '@/types/gameplay';
 
-import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
+import {
+  INITIAL_ATTACK_INTENT_STATE,
+  selectVolleyGroups,
+} from '@/lib/battle-session/planning/attackIntent';
 import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movementIntent';
 import { createBattleDraft } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
@@ -62,6 +65,7 @@ export function useServerOrders(
           ...(move.backwardHexes
             ? { backwardHexes: [...move.backwardHexes] }
             : {}),
+          ...(move.stayProne ? { stayProne: true } : {}),
           ...order,
         });
       },
@@ -95,6 +99,11 @@ export function useServerOrders(
         });
       },
       holdFire: pass,
+      commitFlight: (unitId, orders) => {
+        if (unitId !== actor || state.phase !== GamePhase.Movement) return;
+        if (orders) send({ kind: 'Fly', unitId, orders });
+        else pass();
+      },
       commitAntiMekOrder: (targetId, attackType) => {
         if (!actor || state.phase !== GamePhase.WeaponAttack) return;
         send({ kind: 'Physical', attackerId: actor, targetId, attackType });
@@ -108,6 +117,32 @@ export function useServerOrders(
           ...order,
           hex: { q: order.hex.q, r: order.hex.r },
           weaponIds: [...order.weaponIds],
+        });
+        // The next target of a unit that keeps firing starts a new draft.
+        store.setState({ attackIntent: INITIAL_ATTACK_INTENT_STATE });
+      },
+      commitStrafe: ({ attackerId, hexes, weaponIds }) => {
+        if (attackerId !== actor || state.phase !== GamePhase.WeaponAttack)
+          return;
+        send({
+          kind: 'Strafe',
+          attackerId,
+          hexes: hexes.map(({ q, r }) => ({ q, r })),
+          weaponIds: [...weaponIds],
+        });
+      },
+      commitBombing: ({ attackerId, bombing, drops }) => {
+        if (attackerId !== actor || state.phase !== GamePhase.WeaponAttack)
+          return;
+        send({
+          kind: 'Bomb',
+          attackerId,
+          bombing,
+          drops: drops.map(({ hex: { q, r }, he, cluster }) => ({
+            hex: { q, r },
+            he,
+            cluster,
+          })),
         });
       },
     });

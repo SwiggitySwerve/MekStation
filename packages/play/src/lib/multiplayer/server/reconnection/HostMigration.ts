@@ -42,6 +42,8 @@ import { itemAt } from '@/utils/indexed';
 import type { IMatchMeta, IMatchStore } from '../IMatchStore';
 import type { ICampaignGmHostProbe } from './campaignGmHostProbe';
 
+import { isSpectatorPlayer } from '../lobby/spectatorSeats';
+
 /**
  * The slice of host state `migrateHostIfNeeded` needs. The host
  * implements this port; keeping it explicit makes the host ↔ migration
@@ -74,10 +76,10 @@ export interface IHostMigrationResult {
   /** The prior host player id when `migrated` is true. */
   readonly previousHostPlayerId?: string;
   /**
-   * Why migration did not happen. Only set for the campaign-GM refusal
+   * Why migration did not happen. Only set for the game-master refusals
    * so existing `{ migrated: false }` returns stay byte-identical.
    */
-  readonly reason?: 'campaign-gm';
+  readonly reason?: 'campaign-gm' | 'game-master';
 }
 
 /**
@@ -108,6 +110,14 @@ export async function migrateHostIfNeeded(
 
   // A mission retains the campaign host; a tactical survivor is not its GM.
   if (meta.coopMission) return { migrated: false, reason: 'campaign-gm' };
+
+  // Whoever runs a match with hidden information has seen both sides. Nobody
+  // who plays in it may take that over, and they get it back on return.
+  if (
+    meta.config.fogOfWar === true &&
+    isSpectatorPlayer(meta.seats ?? [], droppedPlayerId)
+  )
+    return { migrated: false, reason: 'game-master' };
 
   const gmRefusal = await refuseIfCampaignGm(ctx, meta, droppedPlayerId);
   if (gmRefusal !== null) return gmRefusal;

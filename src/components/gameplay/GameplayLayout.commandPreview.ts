@@ -9,7 +9,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 import type {
-  PhysicalAttackLimb,
+  PhysicalOrderLimb,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
@@ -49,7 +49,7 @@ export interface IBuildCommandPreviewInputsParams {
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly physicalAttackTargetId?: string | null;
   readonly physicalAttackType?: PhysicalAttackType | null;
-  readonly physicalAttackLimb?: PhysicalAttackLimb | null;
+  readonly physicalAttackLimb?: PhysicalOrderLimb | null;
   readonly hoveredHex?: IHexCoordinate | null;
   readonly movementInfo?: IMovementRangeHex;
   readonly highlightPath?: readonly IHexCoordinate[];

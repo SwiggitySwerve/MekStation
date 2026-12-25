@@ -67,10 +67,7 @@ import {
   buildWeaponAttacks,
   inferWeaponCategory,
 } from '@/utils/gameplay/weaponAttackBuilder';
-import {
-  classifyLOS,
-  createLOSClassifier,
-} from '@/utils/overlays/losClassifier';
+import { classifyLOS } from '@/utils/overlays/losClassifier';
 
 import type { IApplyAttackInput } from '../InteractiveSession.actions.attackTypes';
 
@@ -434,7 +431,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
     },
   );
   describe('TacOps LOS1 optional rule (direct & indirect LOS)', () => {
-    it('classifies mid-path woods via optionalRules in classifyLOS and createLOSClassifier while preserving omitted-options default', () => {
+    it('classifies mid-path woods via optionalRules in classifyLOS while preserving omitted-options default', () => {
       // Shooter at (0,0) elev 1 (height 2) -> target at (4,0) elev 0 (height 1).
       // Intervening LightWoods at (2,0) elev 0 has height 2, non-adjacent to both.
       // Diagram LOS: losHeight = 1.5 <= 2 -> partial (+1).
@@ -466,19 +463,12 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
         1,
       );
 
-      // createLOSClassifier respects optionalRules in cached lookups
-      const standardClassifier = createLOSClassifier(grid, {
-        optionalRules: [],
-      });
-      const tacOpsClassifier = createLOSClassifier(grid, {
-        optionalRules: ['tac_ops_los1'],
-      });
-      expect(standardClassifier({ q: 0, r: 0 }, { q: 4, r: 0 }).state).toBe(
-        'clear',
-      );
-      expect(tacOpsClassifier({ q: 0, r: 0 }, { q: 4, r: 0 }).state).toBe(
-        'partial',
-      );
+      // The short rule key turns diagram LOS on as well
+      expect(
+        classifyLOS({ q: 0, r: 0 }, { q: 4, r: 0 }, grid, {
+          optionalRules: ['tac_ops_los1'],
+        }).state,
+      ).toBe('partial');
     });
 
     it('keeps deriveCombatRangeHexes, deriveCommittedAttackProjection, and AttackDeclared aligned for standard TW vs TacOps LOS1', () => {
@@ -868,6 +858,7 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
           t1: {
             ...baseLightSession.currentState.units.t1,
             isIlluminated: false,
+            searchlight: 'off' as const,
           },
         },
       };
@@ -1042,7 +1033,11 @@ describe('F3 item 3: optionalRules & environmentalConditions attack parity', () 
     it.each([LEGACY_VEHICLE, UnitType.VEHICLE])(
       'preserves F3 non-Mek cover denial and Gunnery Specialist weaponCategory alongside environmentalConditions for %s',
       (unitType) => {
-        const grid = makeBaseGrid([makeHex(1, 0, TerrainType.Clear, 1)]);
+        // The hill reaches the vehicle's top; a 'Mech there would have cover.
+        const grid = makeBaseGrid([
+          makeHex(1, 0, TerrainType.Clear, 1),
+          makeHex(2, 0, TerrainType.Clear, 1),
+        ]);
         const session = buildWeaponAttackSession({
           optionalRules: [],
           environmentalConditions: createEnvironmentalConditions({

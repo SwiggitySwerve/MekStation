@@ -5,6 +5,7 @@ import type {
   ITerrainChangedPayload,
 } from '@/types/gameplay';
 
+import { withoutLostDemolition } from '@/utils/gameplay/demolitionState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { resolveTerrainOverrideElevation } from '@/utils/gameplay/terrainState';
 
@@ -20,7 +21,7 @@ export function applyTerrainChanged(
   );
 
   return {
-    ...state,
+    ...withoutLostDemolition(state, payload),
     ...(payload.windDirection !== undefined
       ? { windDirection: payload.windDirection }
       : {}),

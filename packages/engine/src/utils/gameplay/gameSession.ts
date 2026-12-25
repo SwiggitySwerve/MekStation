@@ -69,6 +69,7 @@ export {
   declarePhysicalAttack,
   resolveAllPhysicalAttacks,
   type IPhysicalAttackContext,
+  type IPhysicalAttackOrderContext,
 } from './gameSessionPhysical';
 
 export {

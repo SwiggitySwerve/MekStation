@@ -15,7 +15,14 @@ export function MatchFacts({
       {facts.map((fact, index) => (
         <Fragment key={fact}>
           {index > 0 && ' '}
-          <span className="whitespace-nowrap">
+          {/* A person's own words can be longer than a phone is wide. */}
+          <span
+            className={
+              fact.length > 32
+                ? '[overflow-wrap:anywhere]'
+                : 'whitespace-nowrap'
+            }
+          >
             {fact}
             {index < facts.length - 1 && ' ·'}
           </span>

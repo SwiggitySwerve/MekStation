@@ -1,7 +1,9 @@
 /**
  * FROZEN test-only reference: `combatProjection.rangeHex.ts` as of origin/main
  * 438598bd9, before perf P5. The shared projection must match it hex for hex.
- * Do not update this copy to follow production changes.
+ * Do not update this copy to follow production changes. Its one line of sight
+ * call does give the heights of both units (LosEffects.java:740-748): the
+ * seeded boards hold prone 'Mechs, and a height is an input of the line.
  */
 import type {
   CombatFiringArc,
@@ -45,6 +47,7 @@ import { determineArc } from '@/utils/gameplay/firingArcs';
 import { isGroundToGroundTokenAttack } from '@/utils/gameplay/groundToGround';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { isRepresentedVehicleAttacker } from '@/utils/gameplay/hullDownRestrictions';
+import { unitSightLevel } from '@/utils/gameplay/movement/stacking';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { calculateTargetTerrainModifierFromHex } from '@/utils/gameplay/toHit';
 import { classifyFiringArc } from '@/utils/overlays/arcClassifier';
@@ -161,13 +164,22 @@ function buildCombatRangeHex(
     hex,
     operationalWeapons: input.operationalWeapons,
   });
-  const los = classifyLOS(attacker.position, hex, grid);
   const targetContacts = targetIdsAtHex(hex, attacker, tokens);
   const targetState = deriveProjectedTargetState({
     targetUnitId,
     targetContacts,
     tokens,
     combatState,
+  });
+  const los = classifyLOS(attacker.position, hex, grid, {
+    losOptions: {
+      attackerId: attacker.unitId,
+      targetId: targetState.projectedTargetUnitId,
+      unitSight: (unitId) => {
+        const unit = combatState?.units[unitId];
+        return unit && unitSightLevel(unit);
+      },
+    },
   });
   const attackerUnit = combatState?.units[attacker.unitId];
   const attackerIsRepresentedVehicle = isRepresentedVehicleAttacker({

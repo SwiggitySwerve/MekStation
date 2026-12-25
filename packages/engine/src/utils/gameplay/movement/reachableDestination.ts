@@ -3,7 +3,7 @@ import type { IMovementCapability, IMovementRangeHex } from '@/types/gameplay';
 import type { IUnitGameState, MovementTravelMode } from '@/types/gameplay';
 import type { StandUpMode } from '@/types/gameplay';
 
-import { getHeatMovementPenalty, STAND_UP_HEAT } from '@/constants/heat';
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
 import { hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 
@@ -19,7 +19,6 @@ import type {
   StandUpProjection,
 } from './reachableProjectionTypes';
 
-import { movementAttemptsStandUp } from '../standUpRules';
 import {
   pendingAltitudeControlMovementCost,
   withPendingAltitudeControlProjection,
@@ -33,6 +32,7 @@ import {
   withPendingConversionProjection,
 } from './conversionAccounting';
 import { pilotMovementFacts } from './costContext';
+import { getsUpForOrder, standUpHeatCost } from './declaredHeat';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { movementModeForPath, movementModeForRange } from './mode';
 import { calculateMovementHeat } from './modifiers';
@@ -99,16 +99,19 @@ export function deriveMovementRangeHexForDestination(
 }
 
 /**
- * A hex as a screen shows it: a prone unit first tries to stand, and that heat
- * is counted apart from the move's own.
+ * A hex as a screen shows it: a prone or hull-down unit first gets up, and
+ * that heat is counted apart from the move's own.
  */
 export function withStandUpHeat(
   unit: IUnitGameState,
   movementType: MovementType,
   projected: IMovementRangeHex,
 ): IMovementRangeHex {
-  return projected.heatGenerated && movementAttemptsStandUp(unit, movementType)
-    ? { ...projected, heatGenerated: projected.heatGenerated + STAND_UP_HEAT }
+  return projected.heatGenerated && getsUpForOrder(unit, movementType)
+    ? {
+        ...projected,
+        heatGenerated: projected.heatGenerated + standUpHeatCost(unit),
+      }
     : projected;
 }
 

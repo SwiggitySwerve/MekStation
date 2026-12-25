@@ -240,6 +240,7 @@ describe('Choose Units', () => {
       ],
     });
     expect(body.config.optionalRules).toBeUndefined();
+    expect(body.config.environmentalConditions).toBeUndefined();
     expect(router.push).toHaveBeenCalledWith('/multiplayer/lobby/ROOM01');
   });
 
@@ -250,6 +251,47 @@ describe('Choose Units', () => {
     );
     const body = await create();
     expect(body.config.minefields).toEqual({ count: 8, density: 10 });
+  });
+
+  it('sends the chosen battle conditions with the match, and says so', async () => {
+    await open({ conditions: { temperature: 'extreme_heat' } });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent('Extreme Heat');
+    const body = await create();
+    expect(body.config.environmentalConditions).toMatchObject({
+      temperature: 'extreme_heat',
+      light: 'daylight',
+    });
+  });
+
+  it.each([
+    [
+      { objective: 'mission:base:opponent' },
+      'Base, Bravo Attacks',
+      { mission: { kind: 'base', attacker: 'opponent' } },
+    ],
+    [
+      { objective: 'custom', customObjective: 'Hold the gate' },
+      'Custom Objective',
+      { customObjective: 'Hold the gate' },
+    ],
+  ])(
+    'sends the objective %j with the match, and says so',
+    async (draft, label, sent) => {
+      await open(draft);
+      expect(screen.getByTestId('match-setup')).toHaveTextContent(label);
+      expect((await create()).config).toMatchObject(sent);
+    },
+  );
+
+  it('sends how much a side may learn of the enemy, and says so', async () => {
+    await open({ hiddenInformation: 'identified' });
+    expect(screen.getByTestId('match-setup')).toHaveTextContent(
+      'Hidden Information, Rough Condition of Units You Find',
+    );
+    expect((await create()).config).toMatchObject({
+      fogOfWar: true,
+      fogDetail: 'identified',
+    });
   });
 
   it('gives a whole side one Mech of the catalog, and one seat another', async () => {

@@ -1,6 +1,6 @@
 /** Turns stored quirk ids and weapon quirk keys into words for a player. */
 import { mapLocation } from '@/services/conversion/LocationMappings';
-import { findQuirk } from '@/utils/gameplay/quirkModifiers';
+import { findQuirk } from '@/utils/gameplay/quirkModifiers/catalog';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 /** Codes of the other unit families, which mapLocation does not hold. */
@@ -28,14 +28,21 @@ export interface IQuirkWords {
   readonly effect: string;
 }
 
+/** Obsolete's years take turns: production stops, then starts again. */
+const obsoleteYear = (year: string, at: number): string =>
+  at === 0 ? year : `${at % 2 === 1 ? 'Made Again' : 'Stopped Again'} ${year}`;
+
 /** A unit or weapon quirk id; a suffix names locations or a year. */
 export function describeQuirk(id: string): IQuirkWords {
   const entry = findQuirk(id);
   if (!entry) return { name: id, effect: 'Not a quirk MekStation knows' };
   const [, ...suffix] = id.split(':');
-  const where = suffix.join(' ').split(' ').filter(Boolean).map(locationName);
+  const parts = suffix.join(' ').split(/[ ,]+/).filter(Boolean);
+  const detail =
+    entry.id === 'obsolete' ? parts.map(obsoleteYear) : parts.map(locationName);
   return {
-    name: where.length > 0 ? `${entry.name} (${where.join(', ')})` : entry.name,
+    name:
+      detail.length > 0 ? `${entry.name} (${detail.join(', ')})` : entry.name,
     isPositive: entry.isPositive,
     effect: entry.combatEffect,
   };

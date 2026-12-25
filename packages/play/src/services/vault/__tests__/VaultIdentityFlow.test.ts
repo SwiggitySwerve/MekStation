@@ -18,7 +18,6 @@ import {
   getPublicIdentity,
   encodeFriendCode,
   decodeFriendCode,
-  friendCodeMatchesPublicKey,
   isValidFriendCode,
   fromBase64,
 } from '@/services/vault/IdentityService';
@@ -93,9 +92,7 @@ describe('Vault Identity Flow Integration', () => {
 
       // Friend code should match the public key
       const publicKeyBytes = fromBase64(stored.publicKey);
-      expect(
-        friendCodeMatchesPublicKey(stored.friendCode, publicKeyBytes),
-      ).toBe(true);
+      expect(stored.friendCode).toBe(encodeFriendCode(publicKeyBytes));
     });
 
     it('should create unique identities each time', async () => {

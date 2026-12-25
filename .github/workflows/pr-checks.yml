@@ -434,18 +434,18 @@ jobs:
   # UTC day: main pushes and the daily run save one snapshot per shard per
   # day, not one per commit (per-commit keys were 3 GB of the 10 GB cache).
   engine-tests:
-    name: Engine Tests (${{ matrix.shard }}/2)
+    name: Engine Tests (${{ matrix.shard }}/1)
     needs: detect-changes
     if: needs.detect-changes.outputs.engine == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       TEST_PACKAGE: engine
-      SHARDS: 2
+      SHARDS: 1
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1]
     steps: &package-test-steps
       - name: Checkout code
         uses: actions/checkout@v6
@@ -586,33 +586,33 @@ jobs:
     steps: *package-test-steps
 
   server-tests:
-    name: Server Tests (${{ matrix.shard }}/2)
+    name: Server Tests (${{ matrix.shard }}/1)
     needs: detect-changes
     if: needs.detect-changes.outputs.server == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       TEST_PACKAGE: server
-      SHARDS: 2
+      SHARDS: 1
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1]
     steps: *package-test-steps
 
   web-tests:
-    name: Web Tests (${{ matrix.shard }}/4)
+    name: Web Tests (${{ matrix.shard }}/2)
     needs: detect-changes
     if: needs.detect-changes.outputs.web == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       TEST_PACKAGE: web
-      SHARDS: 4
+      SHARDS: 2
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     steps: *package-test-steps
 
   # The suites that replay the whole catalog, play the full-size combat
@@ -761,7 +761,7 @@ jobs:
   # shard at the job-level `if`, the same condition as detect-changes' `ready`.
   # ---------------------------------------------------------------
   e2e:
-    name: E2E (${{ matrix.shard }}/8)
+    name: E2E (${{ matrix.shard }}/3)
     needs: detect-changes
     if: needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-24.04
@@ -769,7 +769,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3]
 
     steps:
       - name: Checkout code
@@ -848,7 +848,7 @@ jobs:
           # The library-smoke step writes its own report folder.
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-gates
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/gates.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/gates
+        run: node scripts/playwright/run-ci-e2e.mjs test e2e/active-session-recovery.spec.ts e2e/seam-roster-materialization-handoff.spec.ts e2e/seam-fresh-construction-no-instant-defeat.spec.ts e2e/customizer-equipment-catalog.spec.ts e2e/customizer-record-sheet-rendering.spec.ts e2e/customizer-edit-recovery.spec.ts e2e/customizer-mech-crew-roster.spec.ts e2e/gm-campaign-ledger-control-plane.spec.ts --project=chromium --retries=0 --trace=retain-on-failure --workers=1 --shard=${{ matrix.shard }}/3 --output=test-results/gates
 
       # Each library test saves under a unique per-worker/UUID chassis/model
       # and cleans up its own savedId, so all 4 workers run hermetically. The
@@ -862,7 +862,7 @@ jobs:
           HOSTNAME: '127.0.0.1'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-library-smoke
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/library-smoke.json
-        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/8 --output=test-results/library-smoke
+        run: node scripts/playwright/run-ci-e2e.mjs test e2e/customizer-library-open.spec.ts e2e/tactical-map-visual-smoke.spec.ts --project=chromium --workers=4 --shard=${{ matrix.shard }}/3 --output=test-results/library-smoke
 
       - name: Run data- and flow-keyed regression specs
         if: ${{ !cancelled() && steps.changes.outputs.data-specs != '' && steps.changes.outputs.data-specs != '[]' }}
@@ -872,7 +872,7 @@ jobs:
           HOSTNAME: '127.0.0.1'
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-data
           PLAYWRIGHT_JSON_OUTPUT_FILE: e2e-timings/data.json
-        run: node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/data
+        run: node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/3 --output=test-results/data
 
       # Each test that passed only on retry becomes a warning annotation at
       # its spec line and a row in the job summary; Playwright's github

@@ -1,9 +1,12 @@
 #!/usr/bin/env node
 // `npm run typecheck`: checks every TypeScript project with tsrs, all at once.
 // Every project runs even when another fails; any failure fails the check.
+//   npm run typecheck -- engine play          only these projects
+//   npm run typecheck -- -p <tsconfig.json>   a config of your own
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 /**
  * The one list of projects, also read by tsrs-side-check.mjs. The root checks
@@ -20,6 +23,28 @@ export const PROJECTS = [
 ];
 
 export const COMPILER = 'node_modules/tsrs/bin/tsrs';
+
+/** The projects the command line asks for; all of them when it names none. */
+function chosenProjects(args) {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { project: { type: 'string', short: 'p', multiple: true } },
+  });
+  const named = positionals.map((wanted) => {
+    const project = PROJECTS.find(
+      ([name]) => name === wanted || name.replace(' ', '-') === wanted,
+    );
+    if (!project) throw new Error(`No project is called "${wanted}".`);
+    return project;
+  });
+  const custom = (values.project ?? []).map((config) => [
+    config,
+    ['-p', config, '--noEmit'],
+  ]);
+  const chosen = [...named, ...custom];
+  return chosen.length ? chosen : PROJECTS;
+}
 
 /** Runs one project and resolves to whether it passed, with all its output. */
 function check([name, args]) {
@@ -39,7 +64,17 @@ if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const results = await Promise.all(PROJECTS.map(check));
+  let projects;
+  try {
+    projects = chosenProjects(process.argv.slice(2));
+  } catch (error) {
+    const names = PROJECTS.map(([name]) => name.replace(' ', '-')).join(', ');
+    console.error(
+      `${error.message}\nProjects: ${names}. For another config: npm run typecheck -- -p <tsconfig.json>`,
+    );
+    process.exit(2);
+  }
+  const results = await Promise.all(projects.map(check));
   for (const { name, passed, output } of results) {
     if (passed) continue;
     process.exitCode = 1;

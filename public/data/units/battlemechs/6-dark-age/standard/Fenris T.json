@@ -178,5 +178,8 @@
   },
   "mulId": 7503,
   "role": "Scout",
-  "source": "RG04"
+  "source": "RG04",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
+  "clanName": "Ice Ferret"
 }

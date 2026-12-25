@@ -166,7 +166,7 @@ export function runPSRPhase(options: {
     const unit = entryAt(currentState.units, unitId);
     // Only a standing Mek rolls: a prone one has already fallen
     // (MegaMek 48fcb2f64 TWGameManager.java:18360).
-    if (unit.destroyed || !canFall(unit)) {
+    if (unit.destroyed || unit.hasEjected || !canFall(unit)) {
       continue;
     }
 

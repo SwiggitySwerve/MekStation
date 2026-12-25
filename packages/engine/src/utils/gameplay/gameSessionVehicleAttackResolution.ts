@@ -22,6 +22,7 @@ import type {
 
 import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
 import { specialArmorFor, weaponHitKind } from './damage/specialArmor';
+import { isInfernoShot } from './damage/targetHeat';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
@@ -119,6 +120,7 @@ export function emitVehicleAttackHit(
     params.d6Roller,
   );
 
+  const inferno = isInfernoShot(params.weaponData);
   output.emit(
     createAttackResolvedEvent(
       output.gameId,
@@ -131,12 +133,28 @@ export function emitVehicleAttackHit(
       params.toHitNumber,
       true,
       vehicleHitLocationToArmorKey(hitLocation.location),
-      params.weaponData.damage,
+      inferno ? 0 : params.weaponData.damage,
       params.weaponData.heat,
       attackDirection,
       params.ammoBinId,
     ),
   );
+  const settle = (struck: IBlowResult) =>
+    settleStruckVehicle(
+      { params, definition, hitOptions, vehicleState, output },
+      struck,
+    );
+  // A hit group of an inferno rack is one missile, which burns and does no
+  // damage (TWGameManager.java:7638-7657).
+  if (inferno)
+    return settle(
+      burnVehicleLocation(
+        params,
+        hitLocation,
+        { vehicle: vehicleState, unit: targetState },
+        output,
+      ),
+    );
 
   const blow: IVehicleBlow = {
     params,
@@ -155,6 +173,26 @@ export function emitVehicleAttackHit(
     params.destroysRotor && vehicleState.motionType === GroundMotionType.VTOL
       ? withRotorDestroyed(pierced, params.targetId, output)
       : pierced;
+  return settle(struck);
+}
+
+/** What a flying or hovering vehicle suffers from what has just struck it. */
+function settleStruckVehicle(
+  {
+    params,
+    definition,
+    hitOptions,
+    vehicleState,
+    output,
+  }: {
+    readonly params: INativeAttackHit;
+    readonly definition: IGameUnit | undefined;
+    readonly hitOptions: IVehicleHitLocationOptions;
+    readonly vehicleState: IVehicleCombatState;
+    readonly output: INativeHitEventWriter;
+  },
+  struck: IBlowResult,
+): ReturnType<typeof mapVehicleDestructionCause> | undefined {
   const landed = resolveAirborneConsequences({
     before: vehicleState,
     after: struck,
@@ -313,9 +351,11 @@ function strikeVehicle(
     diceRoller: params.d6Roller,
     armorTypeByLocation: unit.armorTypeByLocation,
     armoredMotiveSystem: definition?.vehicleInit?.armoredMotiveSystem,
-    physical,
+    physical: physical && !params.areaEffect,
+    areaEffect: params.areaEffect !== undefined,
     energy: hitKind === 'energy',
     armorPiercing: hitKind === 'armor-piercing',
+    antiArmor: hitKind === 'anti-armor',
     internal: pierce || blow.structureOnly,
   });
   emitLocationDamage(params, damageResult.locationDamages, output);
@@ -382,11 +422,47 @@ export function emitVehicleStructureDamage(
 }
 
 /**
- * One inferno missile on a ground vehicle from its own hex, so from the front
- * (Entity.java:13427-13430): a location roll and one critical roll there at -2,
+ * What one inferno missile does where it struck: a critical roll there at -2,
  * a further -2 while hardened armor is on it, and no damage or motive roll
- * (TWGameManager.java:7606-7625). A support vehicle gets no -2: its armored
+ * (TWGameManager.java:7641-7657). A support vehicle gets no -2: its armored
  * chassis and armor rating, which would give one, are not held here.
+ */
+function burnVehicleLocation(
+  params: Pick<
+    INativeAttackHit,
+    'attackerId' | 'targetId' | 'roster' | 'd6Roller'
+  >,
+  hitLocation: IVehicleHitLocationResult,
+  { vehicle, unit }: IStruckVehicle,
+  output: INativeHitEventWriter,
+): IBlowResult {
+  const { targetId, d6Roller } = params;
+  const definition = params.roster?.find((entry) => entry.id === targetId);
+  const location = vehicleHitLocationToArmorKey(hitLocation.location);
+  const armor: Partial<Record<string, number>> = vehicle.armor;
+  const hardened =
+    (armor[location] ?? 0) > 0 &&
+    specialArmorFor(unit.armorTypeByLocation?.[location]) === 'hardened';
+  const support =
+    (definition?.unitType ?? unit.unitType) === UnitType.SUPPORT_VEHICLE;
+  return resolveVehicleCriticalRoll(
+    {
+      output,
+      targetDefinition: definition,
+      targetId,
+      location,
+      targetState: unit,
+      d6Roller,
+      emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
+    },
+    vehicle,
+    (support ? 0 : -2) + (hardened ? -2 : 0),
+  );
+}
+
+/**
+ * One inferno missile of a mine on a ground vehicle: the mine is in the
+ * vehicle's own hex, so it strikes the front (Entity.java:13427-13430).
  */
 export function emitVehicleInfernoHit(
   params: Pick<
@@ -398,28 +474,18 @@ export function emitVehicleInfernoHit(
 ): ReturnType<typeof mapVehicleDestructionCause> | undefined {
   const { targetId, targetState, d6Roller } = params;
   const definition = params.roster?.find((unit) => unit.id === targetId);
-  const unitType = definition?.unitType ?? targetState.unitType;
   const hitLocation = determineVehicleHitLocation('front', d6Roller, {
     ...buildVehicleHitLocationOptions(targetState, vehicle.motionType),
-    sixSides: vehicleSixSideClass(vehicle.armor, unitType),
+    sixSides: vehicleSixSideClass(
+      vehicle.armor,
+      definition?.unitType ?? targetState.unitType,
+    ),
   });
-  const location = vehicleHitLocationToArmorKey(hitLocation.location);
-  const armor: Partial<Record<string, number>> = vehicle.armor;
-  const hardened =
-    (armor[location] ?? 0) > 0 &&
-    specialArmorFor(targetState.armorTypeByLocation?.[location]) === 'hardened';
-  const struck = resolveVehicleCriticalRoll(
-    {
-      output,
-      targetDefinition: definition,
-      targetId,
-      location,
-      targetState,
-      d6Roller,
-      emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
-    },
-    vehicle,
-    (unitType === UnitType.SUPPORT_VEHICLE ? 0 : -2) + (hardened ? -2 : 0),
+  const struck = burnVehicleLocation(
+    params,
+    hitLocation,
+    { vehicle, unit: targetState },
+    output,
   );
   return struck.vehicle.destroyed
     ? mapVehicleDestructionCause(struck.vehicle.destructionCause)

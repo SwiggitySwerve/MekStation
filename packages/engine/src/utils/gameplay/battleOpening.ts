@@ -7,11 +7,9 @@ import type {
 
 import { isBatteredForceOpening } from '@/constants/scenario/modifiers/batteredForce';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
-import { eventStorageCopy } from '@/lib/events/replay/eventValues';
 import {
   readBattleOpening,
   battleRuleEnabled,
-  isVerifiedOpening,
 } from '@/lib/events/replay/RecordedBattleOpening';
 import { battleSeedSchema } from '@/types/gameplay/BattleLimits';
 import { GameEventType, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
@@ -222,21 +220,6 @@ export function assertBattleOpeningMatches(
     throw new Error('Battle settings differ from the recorded opening');
   }
   return opening;
-}
-
-/** A scratch engine owns every mutable value, including the event envelope.
- * Reuse only payloads this reader has already detached and frozen. */
-export function copyBattleDecisionEvents(
-  session: IGameSession,
-): readonly IGameEvent[] {
-  const opening = assertBattleOpeningMatches(session);
-  if (!opening || !isVerifiedOpening(opening))
-    return eventStorageCopy(session.events);
-  const { payload: _payload, ...envelope } = itemAt(session.events, 0);
-  return [
-    { ...eventStorageCopy(envelope), payload: opening },
-    ...eventStorageCopy(session.events.slice(1)),
-  ];
 }
 
 /** Only trusted archive provenance can disambiguate two builds that both wrote 2. */
