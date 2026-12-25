@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import type { IGameEvent } from '@/types/gameplay';
 
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
+import { canAdvancePhase } from '@/utils/gameplay/gameSessionCore';
 import { logger } from '@/utils/logger';
 
 import { getCampaignHostRegistry } from '../CampaignHostRegistry';
@@ -170,12 +171,23 @@ it('can still be settled after the computer moved in the opened battle', async (
 it('is refused once somebody has played on', async () => {
   const { store, host } = fixture;
   const matchId = await launch(fixture);
-  stopAfter(4);
-  await settle(fixture, matchId);
-  jest.mocked(store.appendCommandBatch).mockRestore();
-  await restart(fixture);
-  const running = await getMatchHostRegistry().getOrCreate(matchId);
-  assert.ok(running);
+  const stopAndReopen = async (pieces: number) => {
+    stopAfter(pieces);
+    await settle(fixture, matchId);
+    jest.mocked(store.appendCommandBatch).mockRestore();
+    await restart(fixture);
+    const battle = await getMatchHostRegistry().getOrCreate(matchId);
+    assert.ok(battle);
+    return battle;
+  };
+  let running = await stopAndReopen(4);
+  // Whether somebody still has to act after a piece depends on the dice.
+  for (
+    let more = 0;
+    more < 20 && !canAdvancePhase(running.getSessionForTests());
+    more += 1
+  )
+    running = await stopAndReopen(1);
   const session = running.getSessionForTests();
   const { events, postStateDigest } = decideCommandBatch(
     { getSession: () => session },

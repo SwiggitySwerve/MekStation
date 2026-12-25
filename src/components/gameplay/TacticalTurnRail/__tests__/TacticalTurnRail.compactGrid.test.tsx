@@ -468,6 +468,69 @@ describe('TacticalTurnRail compact unit grid', () => {
     expect(screen.queryByTestId('rail-force-opposing-more-after')).toBeNull();
   });
 
+  it('measures the columns again for a unit that joins, not for every new state', () => {
+    let measured = 0;
+    // Two-row columns of 88px, as many as the unit cells need, in 230px.
+    const width = jest
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        measured += 1;
+        return Math.ceil(this.children.length / 2) * 88;
+      });
+    const shown = jest
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(230);
+    const bounds = jest
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('role') !== 'listitem')
+          return { left: 0, right: 230 } as DOMRect;
+        const index = Array.from(this.parentElement!.children).indexOf(this);
+        const left = Math.floor(index / 2) * 88;
+        return { left, right: left + 84 } as DOMRect;
+      });
+    const rail = (count: number, patch: Partial<IUnitGameState> = {}) => {
+      const units = Array.from({ length: count }, (_, i) =>
+        unit(`c${i}`, `Chassis${i} M-${i}`, GameSide.Player),
+      );
+      return (
+        <TacticalTurnRail
+          {...props({
+            gameUnits: units,
+            unitStates: Object.fromEntries(
+              units.map((u) => [u.id, state(u.id, u.side, patch)]),
+            ),
+            projection: {
+              ...props().projection,
+              activeUnitId: null,
+              initiativeOrder: units.map((u) => u.id),
+              unresolvedUnits: units.map((u) => u.id),
+            },
+          })}
+        />
+      );
+    };
+    const cue = () => screen.queryByTestId('rail-force-allied-more-after');
+    try {
+      const { rerender } = render(rail(4));
+      expect(cue()).toBeNull();
+
+      measured = 0;
+      rerender(rail(4, { prone: true }));
+      expect(screen.getByTestId('rail-unit-c0-prone')).toBeInTheDocument();
+      expect(measured).toBe(0);
+
+      rerender(rail(6));
+      expect(cue()).toHaveTextContent('+2');
+      rerender(rail(8));
+      expect(cue()).toHaveTextContent('+4');
+      rerender(rail(4));
+      expect(cue()).toBeNull();
+    } finally {
+      for (const spy of [width, shown, bounds]) spy.mockRestore();
+    }
+  });
+
   it('never lets a tap on an edge cue select the unit hidden beneath it', () => {
     const onUnitSelect = jest.fn();
     const many = Array.from({ length: 8 }, (_, i) =>

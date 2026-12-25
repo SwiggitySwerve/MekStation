@@ -64,10 +64,11 @@ describe('abbreviateEquipmentName', () => {
     expect(abbreviateEquipmentName('Heat Sink')).toBe('HS');
   });
 
-  it('should abbreviate jump jets', () => {
-    expect(abbreviateEquipmentName('Jump Jet')).toBe('JJ');
-    // Improved Jump Jet becomes "Improved JJ" because Jump Jet -> JJ runs
-    expect(abbreviateEquipmentName('Improved Jump Jet')).toBe('Improved JJ');
+  it('should keep the names of jump jets, which fit a slot', () => {
+    expect(abbreviateEquipmentName('Jump Jet')).toBe('Jump Jet');
+    expect(abbreviateEquipmentName('Improved Jump Jet')).toBe(
+      'Improved Jump Jet',
+    );
   });
 
   it('should abbreviate electronics', () => {

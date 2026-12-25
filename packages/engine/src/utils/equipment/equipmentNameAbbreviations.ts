@@ -17,8 +17,6 @@ const ABBREVIATIONS: [RegExp, string][] = [
   [/Artemis IV/gi, 'Art IV'],
   [/Double Heat Sink/gi, 'DHS'],
   [/Heat Sink/gi, 'HS'],
-  [/Jump Jet/gi, 'JJ'],
-  [/Improved Jump Jet/gi, 'IJJ'],
   [/Targeting Computer/gi, 'TC'],
   [/Anti-Missile System/gi, 'AMS'],
   [/Electronic Countermeasures/gi, 'ECM'],
