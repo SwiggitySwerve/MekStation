@@ -181,7 +181,8 @@ test('a unit bought on the Solo desk is paid once, arrives and takes a pilot', a
   page,
 }) => {
   test.setTimeout(180_000);
-  let desk = await createCompany(page);
+  // A delivery takes months. With turnover the reserve pilot could leave first.
+  let desk = await createCompany(page, 'casual');
   const index = await page.request.get('/data/units/battlemechs/index.json');
   const { units } = (await index.json()) as { units: { id: string }[] };
   const mechs = new Set(units.map(({ id }) => id));

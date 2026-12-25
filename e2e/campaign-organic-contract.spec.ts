@@ -567,7 +567,7 @@ test.describe('organic campaign contract acceptance', () => {
         await page.waitForURL(/\/gameplay\/campaigns\//);
 
         await page.goto(missions);
-        await expect(page.getByRole('tablist')).toBeVisible();
+        await expect(page.getByText('Battles Won / Lost')).toBeVisible();
         await expect(review).toHaveCount(0);
 
         await page.goto(dashboard);
