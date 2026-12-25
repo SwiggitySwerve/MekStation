@@ -116,6 +116,9 @@ const nextConfig = (phase: string): NextConfig => ({
 
   experimental: {
     agentUpgrade: false,
+    // Loading every page and route at start would keep the first page waiting.
+    // multiplayerHttpServer.js loads the largest part afterwards.
+    preloadEntriesOnStart: false,
     // 16.3 turned the on-disk build cache on by default. Builds stay uncached,
     // as before the upgrade, until the cache is adopted deliberately: Next waits
     // for it to be written before exiting and a corrupt cache fails a build.

@@ -33,7 +33,6 @@ import {
 import {
   calculatePathMovementCost,
   getMaxMP,
-  getPavementRoadBonusMP,
   movementCostContextForCapability,
 } from '@/utils/gameplay/movement/calculations';
 import { movementModeForPath } from '@/utils/gameplay/movement/mode';
@@ -48,6 +47,7 @@ import {
   deriveMovementRangeHexForDestination,
   deriveReachableHexes,
 } from '@/utils/gameplay/movement/reachable';
+import { roadBonusOn } from '@/utils/gameplay/movement/roadBonus';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 
 import { makeUnitAtOrigin } from '../reachable.test-helpers';
@@ -138,7 +138,7 @@ function loadReferenceProjection(): IReferenceProjectionHarness {
     const [
       unit,
       mpType,
-      _grid,
+      grid,
       initialCapability,
       standUpMode = 'normal',
       ruleOptions = {},
@@ -167,23 +167,21 @@ function loadReferenceProjection(): IReferenceProjectionHarness {
     const rawExpected = derive!(...args);
     activeTurnOptions = undefined;
 
-    // Frozen referenceReachableEnvelope (438598bd9) predates ruleOptions.hasJustStood,
-    // so for stoodEarlierInPhase ground moves it enumerates extra unreachable outer-ring
+    // Frozen referenceReachableEnvelope (438598bd9) predates ruleOptions.hasJustStood
+    // and the rule that a move off the road gets no road bonus, so it enumerates extra unreachable outer-ring
     // candidates beyond (mp - standingCost + roadBonus). Verify every trimmed cell is
     // unreachable before aligning to the tightened candidate envelope.
     let expected = rawExpected;
-    if (
-      turnOptions.stoodEarlierInPhase &&
-      mpType !== MovementType.Jump &&
-      mpType !== MovementType.Stationary
-    ) {
+    if (mpType !== MovementType.Jump && mpType !== MovementType.Stationary) {
       const mp = getMaxMP(
         capability,
         mpType,
         getHeatMovementPenalty(unit.heat),
       );
       const pathBudget = Math.max(0, mp - turnOptions.standingCost);
-      const roadBonus = getPavementRoadBonusMP(
+      const roadBonus = roadBonusOn(
+        grid,
+        [unit.position],
         movementModeForPath(mpType, capability),
         movementCostContextForCapability(mpType, capability, {
           environmentalConditions: ruleOptions.environmentalConditions,
@@ -196,7 +194,7 @@ function loadReferenceProjection(): IReferenceProjectionHarness {
         if (hexDistance(unit.position, cell.hex) > candidateRange) {
           if (cell.reachable) {
             throw new Error(
-              'Expected outer-ring cell beyond hasJustStood candidate range to be unreachable',
+              'Expected outer-ring cell beyond the candidate range to be unreachable',
             );
           }
         }
@@ -479,7 +477,7 @@ describe('P3/P4 movement search equivalence corpus', () => {
     if (!FULL) {
       expect(counts[test]).toMatchObject({
         projections: 107,
-        rangeHexes: 16616,
+        rangeHexes: 15824,
         cheaper: 618,
         defaultCheaper: 510,
         postureCheaper: 108,

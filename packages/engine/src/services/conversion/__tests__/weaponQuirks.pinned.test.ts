@@ -97,6 +97,13 @@ describe('pinned native weapon quirk sources', () => {
     expect(parseBlk([line, line])).toEqual({ [mount]: [quirk, quirk] });
   });
 
+  it('reads an entry whose weapon name carries a mount qualifier', () => {
+    // BLKFile.java:225-230 reads the first four fields; older saves wrote this.
+    expect(
+      parseBlkWeaponQuirkEntries(['accurate:LWG:0:ISLargePulseLaser:OMNI']),
+    ).toEqual({ 'LWG:0:ISLargePulseLaser': ['accurate'] });
+  });
+
   it('keeps old underscored BLK imports readable', () => {
     expect(parseBlk(['accurate:Medium Laser'], 'weapon_quirks')).toEqual({
       'Medium Laser': ['accurate'],

@@ -14,6 +14,7 @@ import { LAST_WAYPOINT_RADIUS } from '../overlays/waypointBadge';
 import {
   CHEVRON_PATH,
   GAIT_CHEVRONS,
+  MADE_SETBACK,
   type IMovementTrace,
   type MovementTraceGait,
   ARROW_OUTLINE_WIDTH,
@@ -21,6 +22,7 @@ import {
   backwardMarks,
   distinctPoints,
   movementArrowScale,
+  movementArrowTip,
   chevronOffsets,
   movementTraceGait,
   traceColour,
@@ -92,12 +94,9 @@ function GroundArrow({
   const length = Math.hypot(x, y);
   const pending = trace.draft === true;
   // The draft ends at a small waypoint. Committed routes end at a base.
-  const clearance = pending ? LAST_WAYPOINT_RADIUS + 5 * k : HEX_SIZE * 0.76;
+  const clearance = pending ? LAST_WAYPOINT_RADIUS + 5 * k : MADE_SETBACK;
   const setback = Math.min(length * 0.43, clearance);
-  const tip = {
-    x: end.x - (setback * x) / length,
-    y: end.y - (setback * y) / length,
-  };
+  const tip = movementArrowTip(trace, points, setback);
   const drawn = [...points.slice(0, -1), tip];
   const line = pointList(drawn);
   const backward = new Set(trace.backwardLegs);
@@ -368,7 +367,7 @@ function GroundArrow({
             ' ' +
             fmt(tip.y) +
             ') rotate(' +
-            fmt((Math.atan2(y, x) * 180) / Math.PI) +
+            fmt(angleOf(previous, tip)) +
             ') scale(' +
             fmt(k) +
             ')'

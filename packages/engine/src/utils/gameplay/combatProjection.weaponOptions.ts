@@ -203,6 +203,7 @@ function weaponRangeOptionForStatus({
           grid,
           attackerPosition,
           targetPosition,
+          target,
           weapon,
         })
       : undefined;

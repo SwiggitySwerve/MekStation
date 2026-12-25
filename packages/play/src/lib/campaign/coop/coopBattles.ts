@@ -21,6 +21,25 @@ export const coopBattlesSchema = z.object({
         /** Closed without an ending: there is no result to record. */
         'no-result',
       ]),
+      /**
+       * Settling a battle still being fought without playing it. Absent once
+       * somebody has given an order in it: then it is played to its end.
+       */
+      settlement: z
+        .discriminatedUnion('state', [
+          /** Nobody has given an order yet. */
+          z.object({ state: z.literal('open') }),
+          /** The server stopped while it was storing the settled battle. */
+          z.object({ state: z.literal('interrupted') }),
+          z.object({ state: z.literal('failed'), message: z.string() }),
+          z.object({
+            state: z.literal('running'),
+            step: z.enum(['fighting', 'saving']),
+            turn: z.number(),
+            turnLimit: z.number(),
+          }),
+        ])
+        .optional(),
     }),
   ),
 });

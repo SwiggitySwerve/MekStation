@@ -48,6 +48,7 @@ export function getEditableUnitSnapshot(state: UnitState): UnitEditSnapshot {
     year: state.year,
     originalBuildYear: state.originalBuildYear,
     rulesLevel: state.rulesLevel,
+    unofficial: state.unofficial,
     tonnage: state.tonnage,
     techBase: state.techBase,
     unitType: state.unitType,

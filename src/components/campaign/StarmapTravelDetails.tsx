@@ -147,6 +147,10 @@ export function StarmapLensDetails({
             label: 'Contracts',
             value: value(String(lens.contractCount), 'starmap-lens-contracts'),
           },
+          {
+            label: 'Planet',
+            value: lens.planet || 'Normal Gravity and Air',
+          },
         ]}
       />
       <p className="text-text-theme-secondary text-xs">

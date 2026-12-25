@@ -29,7 +29,10 @@ import {
   type ICampaignUnitRecord,
 } from '@/lib/campaign/battle/battleCondition';
 import { storedBombs } from '@/lib/campaign/battle/bombStores';
-import { opponentCanFight } from '@/lib/campaign/battle/opponentCanFight';
+import {
+  deployedAirRefusal,
+  opponentCanFight,
+} from '@/lib/campaign/battle/opponentCanFight';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
@@ -39,7 +42,11 @@ import {
 } from '@/lib/campaign/encounter/battleOpponents';
 import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
-import { vehicleCrewSkills } from '@/lib/campaign/personnel/vehicleCrew';
+import { battleToughness } from '@/lib/campaign/personnel/toughness';
+import {
+  crewAtLaunch,
+  vehicleCrewSkills,
+} from '@/lib/campaign/personnel/vehicleCrew';
 import {
   selectUnitReadiness,
   projectReadinessAuthority,
@@ -84,6 +91,10 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   readonly pilotAbilities?: PilotAbilityProjection;
   /** Only in a campaign with fatigue on (`battleCrewFatigue`). */
   readonly fatiguePoints?: number;
+  /** A vehicle's crew besides its driver (`crewAtLaunch`). */
+  readonly crewIds?: readonly string[];
+  /** Only for a score other than 0 (`battleToughness`). */
+  readonly pilotToughness?: number;
 };
 /** Keyed by roster unit id. */
 export type CoopUnitRecords = ReadonlyMap<string, CoopUnitRecord>;
@@ -352,6 +363,15 @@ export function admitCoopMission(
         'COOP_MISSION_UNIT_NOT_READY',
         blocker.message,
       );
+    const barred =
+      unit.unitRef &&
+      deployedAirRefusal(unit.unitRef, body.config?.environmentalConditions);
+    if (barred)
+      throw new CoopMissionRefusal(
+        409,
+        'COOP_MISSION_UNIT_NOT_READY',
+        `${unit.unitName} ${barred}.`,
+      );
     const pilot = storedRoster?.pilots.find(
       (entry) => entry.pilotId === unit.pilotId,
     );
@@ -379,8 +399,15 @@ export function admitCoopMission(
         getPilotRepository().getById(member.pilotId)?.skills ??
         member.statblockData,
     );
+    const crewIds = crewAtLaunch(
+      unit,
+      campaign.record.body.unitMaxStates?.[unitId],
+      people,
+    );
     unitRecords.set(unitId, {
       ...(crewFatigue && { fatiguePoints: crewFatigue.points }),
+      ...(crewIds && { crewIds }),
+      ...battleToughness(campaign.record.body, pilot?.pilotId),
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
@@ -461,9 +488,7 @@ export function admitCoopMission(
       ),
     playerBV,
     playerUnits: owners.size,
-    canFight: opponentCanFight(
-      body.config?.environmentalConditions?.atmosphere,
-    ),
+    canFight: opponentCanFight(body.config?.environmentalConditions),
     seed: battle
       ? mission.campaignId
       : [

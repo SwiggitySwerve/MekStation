@@ -4,8 +4,8 @@
  *
  * The awards processor writes a day's grants to the vault (the authoritative
  * `IPilot.awards`) in memory; the save is sent only once the day stands
- * (persistDayAwardGrants). A co-op day waits on the host's answer, and then on
- * the day's campaign save, before it stands. On main a list load answered in
+ * (persistDayAwardGrants). A co-op day waits on its campaign save before it
+ * stands. On main a list load answered in
  * that window replaced the vault's awards with the server's, which lacked the
  * grant, and the later save PUT the vault without it: the award was lost from
  * the vault and SQLite alike.
@@ -14,8 +14,8 @@
  * Pilot requests go to the real Pages Router handlers over the real
  * `PilotService` / `PilotRepository` on in-memory SQLite, each held until the
  * test serves and answers it (heldPilotRequests). Campaign requests go to a
- * small versioned record stub; the co-op host answers only when the test says
- * so. No sleeps.
+ * small versioned record stub, which answers a co-op day's save only when the
+ * test says so. No sleeps.
  */
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -138,12 +138,13 @@ describe('row 2.3.44: a day grant survives a list load before its save is sent',
   beforeEach(resetWorld);
   afterEach(resetWorld);
 
-  it('(a) co-op: a load answered while the host has not answered keeps the grant, and the save stores it', async () => {
-    const { store, held, host, pilotId } = await buildWorld('liveHost');
+  it('(a) co-op: a load answered while the day save is out keeps the grant, and the save stores it', async () => {
+    const { store, held, server, pilotId } = await buildWorld('coop');
+    server.holdPuts = true;
 
     const pending = store.getState().advanceDay();
     await flush();
-    expect(host.sent.map((i) => i.kind)).toEqual(['AdvanceDay']);
+    expect(server.heldPuts).toHaveLength(1);
     const granted = awardIds(pilotId).vault;
     expect(granted.length).toBeGreaterThan(0);
     expect(awardIds(pilotId).sqlite).toEqual([]);
@@ -155,7 +156,7 @@ describe('row 2.3.44: a day grant survives a list load before its save is sent',
       afterLoad: granted,
     });
 
-    host.commit();
+    server.heldPuts[0]('ok');
     expect(await pending).not.toBeNull();
     // A load sent once the PUT is out, handled before it lands and answered
     // after: the pilot is still in the award save chain until it settles.
@@ -169,18 +170,15 @@ describe('row 2.3.44: a day grant survives a list load before its save is sent',
     expect(pilotPuts(held, pilotId)).toHaveLength(1);
   });
 
-  it("(a2) co-op: a load answered while the host-committed day's campaign save is out keeps the grant", async () => {
-    const { store, held, server, host, pilotId } = await buildWorld('liveHost');
+  it('(a3) co-op: a load sent before the day and answered while the day save is out keeps the grant', async () => {
+    const { store, held, server, pilotId } = await buildWorld('coop');
+    server.holdPuts = true;
+    const { load, get } = await loadServedNow(held);
 
     const pending = store.getState().advanceDay();
     await flush();
     const granted = awardIds(pilotId).vault;
-    server.holdPuts = true;
-    host.commit();
-    await flush();
-    expect(server.heldPuts).toHaveLength(1);
-
-    const { load, get } = await loadServedNow(held);
+    expect(granted.length).toBeGreaterThan(0);
     await answer(get);
     await load;
 
@@ -191,39 +189,22 @@ describe('row 2.3.44: a day grant survives a list load before its save is sent',
     expect(awardIds(pilotId)).toEqual({ vault: granted, sqlite: granted });
   });
 
-  it('(a3) co-op: a load sent before the day and answered while the host has not answered keeps the grant', async () => {
-    const { store, held, host, pilotId } = await buildWorld('liveHost');
-    const { load, get } = await loadServedNow(held);
-
-    const pending = store.getState().advanceDay();
-    await flush();
-    const granted = awardIds(pilotId).vault;
-    expect(granted.length).toBeGreaterThan(0);
-    await answer(get);
-    await load;
-
-    host.commit();
-    expect(await pending).not.toBeNull();
-    await drain(held);
-
-    expect(awardIds(pilotId)).toEqual({ vault: granted, sqlite: granted });
-  });
-
-  it('(b) co-op rollback: a refused day drops its grant from the vault, sends no award PUT, and clears the mark', async () => {
-    const { store, held, host, pilotId } = await buildWorld('liveHost');
+  it('(b) co-op rollback: a day whose save fails drops its grant from the vault, sends no award PUT, and clears the mark', async () => {
+    const { store, held, server, pilotId } = await buildWorld('coop');
+    server.holdPuts = true;
 
     const pending = store.getState().advanceDay();
     await flush();
     expect(awardIds(pilotId).vault.length).toBeGreaterThan(0);
 
     // One load answered inside the window, one sent inside it and answered
-    // after the refusal.
+    // after the failure.
     const before = await loadServedNow(held);
     await answer(before.get);
     await before.load;
     const after = await loadServedNow(held);
 
-    host.refuse();
+    server.heldPuts[0]('fail');
     expect(await pending).toBeNull();
     await answer(after.get);
     await after.load;
@@ -254,50 +235,6 @@ describe('row 2.3.44: a day grant survives a list load before its save is sent',
     expect(awardIds(pilotId)).toEqual({ vault: granted, sqlite: granted });
   });
 
-  it('(c2) co-op without a live host (commitDay): a load answered while the day save is out keeps the grant', async () => {
-    const { store, held, server, pilotId } = await buildWorld('coop');
-    server.holdPuts = true;
-
-    const pending = store.getState().advanceDay();
-    await flush();
-    expect(server.heldPuts).toHaveLength(1);
-    const granted = awardIds(pilotId).vault;
-    expect(granted.length).toBeGreaterThan(0);
-    expect(open(held, 'PUT')).toEqual([]);
-
-    const { load, get } = await loadServedNow(held);
-    await answer(get);
-    await load;
-
-    server.heldPuts[0]('ok');
-    expect(await pending).not.toBeNull();
-    await drain(held);
-
-    expect(awardIds(pilotId)).toEqual({ vault: granted, sqlite: granted });
-  });
-
-  it('(c2 rollback) co-op without a live host: a refused day save drops the grant and clears the mark', async () => {
-    const { store, held, server, pilotId } = await buildWorld('coop');
-    server.holdPuts = true;
-
-    const pending = store.getState().advanceDay();
-    await flush();
-    expect(awardIds(pilotId).vault.length).toBeGreaterThan(0);
-
-    const { load, get } = await loadServedNow(held);
-    await answer(get);
-    await load;
-
-    server.heldPuts[0]('fail');
-    expect(await pending).toBeNull();
-    server.holdPuts = false;
-    await drain(held);
-
-    expect(awardIds(pilotId)).toEqual({ vault: [], sqlite: [] });
-    expect(pilotPuts(held, pilotId)).toEqual([]);
-    await expectNextLoadReplacesFromSqlite(held, pilotId);
-  });
-
   it('(d) a load with no grant pending still replaces the vault awards from the server', async () => {
     const { held, pilotId } = await buildWorld('single');
     usePilotStore.setState((state) => ({
@@ -318,11 +255,12 @@ describe('row 2.3.44: a day grant survives a list load before its save is sent',
     '(e) once the save %s, the next load replaces the vault awards from SQLite',
     async (outcome) => {
       const timeouts = controlAbortTimeouts();
-      const { store, held, host, pilotId } = await buildWorld('liveHost');
+      const { store, held, server, pilotId } = await buildWorld('coop');
+      server.holdPuts = true;
       const pending = store.getState().advanceDay();
       await flush();
       const granted = awardIds(pilotId).vault;
-      host.commit();
+      server.heldPuts[0]('ok');
       expect(await pending).not.toBeNull();
 
       const put = openPut(held, pilotId);
@@ -370,12 +308,13 @@ describe('row 2.3.44: a day that throws before its writes are recorded clears th
   beforeEach(resetWorld);
   afterEach(resetWorld);
 
-  it('co-op: computeDay throws before AdvanceDay is sent; the next load replaces from SQLite', async () => {
-    const { store, held, host, pilotId } = await buildWorld('liveHost');
+  it('co-op: computeDay throws before the day is saved; the next load replaces from SQLite', async () => {
+    const { store, held, server, pilotId } = await buildWorld('coop');
+    server.holdPuts = true;
     getDayPipeline().register(malformedEventProcessor);
 
     expect(await store.getState().advanceDay()).toBeNull();
-    expect(host.sent).toEqual([]);
+    expect(server.heldPuts).toEqual([]);
     expect(awardIds(pilotId)).toEqual({ vault: [], sqlite: [] });
 
     await expectNextLoadReplacesFromSqlite(held, pilotId);
@@ -442,29 +381,31 @@ describe('row 2.3.44: a rollback clears only the marks of the pilots the advance
     });
   });
 
-  it('co-op with a live host, a throw before the writes are recorded: an earlier mark on another pilot survives', async () => {
-    const { store, held, host, pilotId } = await buildWorld('liveHost');
+  it('co-op, a throw before the writes are recorded: an earlier mark on another pilot survives', async () => {
+    const { store, held, server, pilotId } = await buildWorld('coop');
+    server.holdPuts = true;
     const bravo = createVaultPilot('Bravo');
     earlierUnsavedGrant(bravo);
     getDayPipeline().register(malformedEventProcessor);
 
     expect(await store.getState().advanceDay()).toBeNull();
-    expect(host.sent).toEqual([]);
+    expect(server.heldPuts).toEqual([]);
 
     await loadAfterElsewhere(held, [pilotId, bravo]);
     expect(awardIds(pilotId).vault).toEqual([ELSEWHERE.awardId]);
     expect(awardIds(bravo).vault).toEqual([EARLIER.awardId]);
   });
 
-  it('co-op with a live host, the host refuses: an earlier mark on another pilot survives', async () => {
-    const { store, held, host, pilotId } = await buildWorld('liveHost');
+  it('co-op, the day save fails: an earlier mark on another pilot survives', async () => {
+    const { store, held, server, pilotId } = await buildWorld('coop');
+    server.holdPuts = true;
     const bravo = createVaultPilot('Bravo');
     earlierUnsavedGrant(bravo);
 
     const pending = store.getState().advanceDay();
     await flush();
     expect(awardIds(pilotId).vault.length).toBeGreaterThan(0);
-    host.refuse();
+    server.heldPuts[0]('fail');
     expect(await pending).toBeNull();
 
     await loadAfterElsewhere(held, [pilotId, bravo]);

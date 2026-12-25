@@ -281,6 +281,51 @@ describe('applySalvage', () => {
     expect(allocation?.employerAward.candidates.length).toBeGreaterThan(0);
   });
 
+  it.each(['Integrated', 'None', 'Exchange'] as const)(
+    'stores the combat record of a wreck once, in the award it went to (%s)',
+    (salvageRights) => {
+      const contract = createContract({
+        id: 'contract-1',
+        name: 'Test',
+        employerId: 'davion',
+        targetId: 'liao',
+        salvageRights,
+      });
+      const outcome = makeOutcome({
+        unitDeltas: ['enemy-1', 'enemy-2'].map((unitId) =>
+          makeDelta({ unitId, unitRef: 'locust-lct-1v' }),
+        ),
+      });
+      const { campaign } = applySalvage(outcome, makeCampaign(contract));
+      const { pool, mercenaryAward, employerAward } =
+        campaign.salvageAllocations![outcome.matchId];
+      const awarded = [
+        ...mercenaryAward.candidates,
+        ...employerAward.candidates,
+      ];
+      expect(awarded.map(({ recovery }) => recovery?.unitRef)).toEqual([
+        'locust-lct-1v',
+        'locust-lct-1v',
+      ]);
+      const withoutRecord = awarded.map(
+        ({ recovery: _record, ...rest }) => rest,
+      );
+      expect(
+        campaign.salvageReports![outcome.matchId].candidates,
+      ).toStrictEqual(withoutRecord);
+      expect(pool.candidates).toHaveLength(2);
+      expect(pool.candidates).toStrictEqual(
+        expect.arrayContaining(
+          withoutRecord.map((candidate) => ({
+            ...candidate,
+            disposition: 'mercenary',
+            status: 'pending',
+          })),
+        ),
+      );
+    },
+  );
+
   it('persists empty allocation for standalone skirmish (null contract)', () => {
     const campaign = makeCampaign();
     const outcome = makeOutcome({ contractId: null });

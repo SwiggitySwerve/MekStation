@@ -73,7 +73,7 @@ export function physicalContextByUnit(
         unit,
         attackerTonnage: tonnageByUnit?.get(unitId),
         weapons: weaponsByUnit?.get(unitId),
-        pilotingSkill: pilotingByUnit.get(unitId),
+        pilotingSkill: unit.piloting ?? pilotingByUnit.get(unitId),
         grid,
       }),
     );

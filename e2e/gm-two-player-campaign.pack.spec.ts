@@ -509,13 +509,17 @@ test('ten co-op missions in a row survive reloads and server kills, each counted
         )
         .toContain(day);
       await expect(host.getByTestId('advance-day-btn')).toBeEnabled();
+      // One save moves the date and does the day's work.
       expect(
         hostFrames.sent.filter((frame) => frame.includes('"AdvanceDay"')),
-      ).toHaveLength(1);
+      ).toEqual([]);
+      const dayFrames = guestFrames.received
+        .map((frame) => /"(CampaignSnapshot|CampaignDayAdvanced)"/.exec(frame))
+        .flatMap((match) => (match ? [match[1]] : []));
+      expect(dayFrames.at(-1)).toBe('CampaignDayAdvanced');
+      expect(dayFrames.at(-2)).toBe('CampaignSnapshot');
       expect(
-        guestFrames.received.filter((frame) =>
-          frame.includes('"CampaignDayAdvanced"'),
-        ),
+        dayFrames.filter((kind) => kind === 'CampaignDayAdvanced'),
       ).toHaveLength(1);
     });
 

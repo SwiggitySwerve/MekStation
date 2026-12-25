@@ -11,6 +11,7 @@ import type {
 } from './lineOfSight.types';
 
 import { coordToKey } from './hexMath';
+import { terrainFeaturesFromString } from './terrainEncoding';
 import { parseWaterDepth } from './waterDepth';
 
 export function terrainWaterDepth(terrainString: string): number {
@@ -29,6 +30,13 @@ export function endpointWaterStatus({
   }
 
   if (losElevation === undefined) {
+    // Ice carries what stands in the hex above the water.
+    if (
+      terrainFeaturesFromString(terrainString ?? '').some(
+        ({ type }) => type === TerrainType.Ice,
+      )
+    )
+      return { state: 'land', depth: waterDepth };
     return {
       state: waterDepth === 1 ? 'in-water' : 'underwater',
       depth: waterDepth,

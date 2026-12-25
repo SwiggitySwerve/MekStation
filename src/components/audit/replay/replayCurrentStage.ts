@@ -13,7 +13,7 @@ export interface IReplayCurrentStage {
  * Turn and player-facing stage of the event under the replay cursor, read
  * from the displayed prefix only. The latest phase entry at or before the
  * cursor names the stage when it opened the cursor's own turn and phase, so
- * an entry straight from movement reads "Early melee"; otherwise the event's
+ * an entry straight from movement reads "Early Melee"; otherwise the event's
  * recorded phase names it. The backward scan stops at that entry, so it
  * never reads a later event or rebuilds game state.
  */

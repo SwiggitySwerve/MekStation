@@ -350,4 +350,7 @@ export const generalGlyphs = {
   'time-up': (
     <path d="M4 2h16M4 22h16M6 2v4l6 6 6-6V2M6 22v-4l6-6 6 6v4M9 19h6" />
   ),
+  'sign-in': (
+    <path d="M15 21h4a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2h-4M3 12h12m-5-5 5 5-5 5" />
+  ),
 } satisfies Record<string, React.ReactNode>;

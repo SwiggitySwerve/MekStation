@@ -24,6 +24,7 @@ import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 
 import { battleCrewFatigue } from '../fatigue/fatigue';
 import { unitMaxStateFromAdapted } from '../maxState/unitMaxStateResolver';
+import { battleToughness, type WithToughness } from '../personnel/toughness';
 import { storedBombs } from './bombStores';
 
 /** What the record holds at each place the design has, never above its limit. */
@@ -166,8 +167,8 @@ export function unitCrewFatigue(
  * The prepared battle units, each roster-linked player unit in its recorded
  * condition. Opponents are made for one mission and the campaign keeps no
  * record of them. Heat is not carried: machines cool between missions. The
- * campaign in `source` tells what bombs the stores hold and, with campaign
- * fatigue on, how tired every crew is.
+ * campaign in `source` tells what bombs the stores hold, how tough each pilot
+ * is and, with campaign fatigue on, how tired every crew is.
  */
 export function withCampaignConditions(
   prepared: Pick<
@@ -177,7 +178,7 @@ export function withCampaignConditions(
   unitCombatStates: Readonly<Record<string, IUnitCombatState>> | undefined,
   pilots: readonly ICampaignRosterEntry[],
   source?: IBattleFatigueSource & {
-    readonly campaign: Parameters<typeof storedBombs>[0];
+    readonly campaign: Parameters<typeof storedBombs>[0] & WithToughness;
   },
   units: readonly IRosterUnitProjection[] = [],
 ): IGameUnit[] {
@@ -207,6 +208,7 @@ export function withCampaignConditions(
     if (!design) throw new Error(`No construction for unit '${unit.id}'`);
     return {
       ...tired,
+      ...(source && battleToughness(source.campaign, unit.pilotRef)),
       campaignCondition: battleCondition(design, {
         name: unit.name,
         state: unitCombatStates?.[linked.rosterUnitId],
