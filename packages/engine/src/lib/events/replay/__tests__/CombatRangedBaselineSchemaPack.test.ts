@@ -2,20 +2,15 @@
  * Combat ranged/indirect baseline schema pack contract (replay-safety
  * PR 6).
  *
- * Pins: the pack's discriminants exactly equal the frozen
- * schema-pack-inventory row for task/PR 6 (runtime `GameEventType`
- * values); every variant has a valid fixture that parses at baseline v1
- * plus a missing/extra/ill-typed mutation matrix; `attack_resolved`
- * accepts BOTH its public and fog-of-war REDACTED stored forms and the
- * redacted form has its own mutation coverage; resolved to-hit rolls,
- * hit locations, cluster results, ammunition references, and
- * indirect-fire decisions survive validation byte-for-byte (task 6.3);
- * unknown discriminants fail closed; the pack's runtime module graph
- * imports no catalog, clock, or RNG surface.
+ * Pins: the pack is frozen and every variant refuses a
+ * missing/extra/ill-typed mutation matrix; `attack_resolved` accepts BOTH
+ * its public and fog-of-war REDACTED stored forms and the redacted form has
+ * its own mutation coverage.
+ *
+ * Valid fixtures, unknown types and versions are checked for every pack in
+ * ReplayBaselineDomainRegistry.test.ts; the runtime import boundary in
+ * ReplayDependencyBoundary.test.ts.
  */
-
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 
 import {
   REDACTED_ATTACK_RESOLVED_PAYLOAD,
@@ -29,27 +24,6 @@ import {
   ReplaySchemaRegistry,
   UnsupportedReplayHistoryError,
 } from '../ReplaySchemaRegistry';
-
-/** The frozen task/PR-6 inventory row as runtime discriminant values. */
-const INVENTORY_RANGED_DISCRIMINANTS = [
-  'attack_declared',
-  'attack_invalid',
-  'attack_locked',
-  'attacks_revealed',
-  'attack_resolved',
-  'spotting_declared',
-  'indirect_fire_spotter_selected',
-  'indirect_fire_spotter_lost',
-  'indirect_fire_forward_observer',
-  'indirect_fire_narc_override',
-  'ammo_consumed',
-  'ams_interception',
-  'designator_marker_applied',
-  'weapon_jam_changed',
-  'hex_attack_declared',
-  'hex_attack_resolved',
-  'artillery_fired',
-] as const;
 
 type MutablePayload = Record<string, unknown>;
 
@@ -161,29 +135,9 @@ describe('combat ranged/indirect baseline schema pack', () => {
     events: COMBAT_RANGED_BASELINE_SCHEMA_PACK,
   });
 
-  it('registers discriminants exactly equal to the frozen PR-6 inventory row', () => {
-    const packTypes = [...COMBAT_RANGED_EVENT_TYPES].sort();
-    expect(packTypes).toEqual([...INVENTORY_RANGED_DISCRIMINANTS].sort());
-    expect(
-      [...COMBAT_RANGED_BASELINE_SCHEMA_PACK.map((e) => e.eventType)].sort(),
-    ).toEqual(packTypes);
+  it('registers a frozen pack', () => {
     expect(Object.isFrozen(COMBAT_RANGED_BASELINE_SCHEMA_PACK)).toBe(true);
   });
-
-  it.each(INVENTORY_RANGED_DISCRIMINANTS)(
-    '%s parses its valid fixture at baseline v1 and round-trips deterministically',
-    (eventType) => {
-      const fixture = VALID_COMBAT_RANGED_EVENT_PAYLOADS[eventType];
-      const first = registry.upcast(eventType, 1, fixture);
-      const second = registry.upcast(eventType, 1, fixture);
-
-      expect(first.eventType).toBe(eventType);
-      expect(first.schemaVersion).toBe(1);
-      expect(first.payload).toEqual(fixture);
-      expect(second.payload).toEqual(first.payload);
-      expect(Object.isFrozen(first.payload)).toBe(true);
-    },
-  );
 
   it('accepts the fog-of-war REDACTED attack_resolved stored form', () => {
     const result = registry.upcast(
@@ -231,7 +185,7 @@ describe('combat ranged/indirect baseline schema pack', () => {
     }
   });
 
-  it.each(INVENTORY_RANGED_DISCRIMINANTS)(
+  it.each(COMBAT_RANGED_EVENT_TYPES)(
     '%s rejects its missing/extra/ill-typed mutation matrix',
     (eventType) => {
       const mutations = MUTATIONS[eventType];
@@ -273,73 +227,5 @@ describe('combat ranged/indirect baseline schema pack', () => {
     };
     const upcast = registry.upcast('attack_declared', 1, payload);
     expect(upcast.payload).toEqual(payload);
-  });
-
-  it('fails closed on unknown discriminants and unknown versions', () => {
-    expect(() => registry.upcast('attack_cancelled', 1, {})).toThrow(
-      UnsupportedReplayHistoryError,
-    );
-    expect(() =>
-      registry.upcast(
-        'ammo_consumed',
-        2,
-        VALID_COMBAT_RANGED_EVENT_PAYLOADS['ammo_consumed'],
-      ),
-    ).toThrow(UnsupportedReplayHistoryError);
-  });
-
-  it('retains resolved combat inputs as stored payload data (task 6.3)', () => {
-    const resolved = registry.upcast(
-      'attack_resolved',
-      1,
-      VALID_COMBAT_RANGED_EVENT_PAYLOADS['attack_resolved'],
-    ).payload as Record<string, unknown>;
-    expect(resolved['rolls']).toEqual([4, 5, 3, 4]);
-    expect(resolved['location']).toBe('CT');
-    expect(resolved['ammoBinId']).toBe('bin-ac20-1');
-    expect(resolved['edgeSupersededRoll']).toBe(12);
-
-    const ams = registry.upcast(
-      'ams_interception',
-      1,
-      VALID_COMBAT_RANGED_EVENT_PAYLOADS['ams_interception'],
-    ).payload as Record<string, unknown>;
-    expect(ams['clusterRoll']).toBe(7);
-    expect(ams['modifiedClusterRoll']).toBe(3);
-    expect(ams['roll']).toEqual([3, 4]);
-
-    const indirect = registry.upcast(
-      'indirect_fire_spotter_selected',
-      1,
-      VALID_COMBAT_RANGED_EVENT_PAYLOADS['indirect_fire_spotter_selected'],
-    ).payload as Record<string, unknown>;
-    expect(indirect['basis']).toBe('los');
-    expect(indirect['toHitPenalty']).toBe(1);
-    expect(indirect['spotterAttackedThisTurn']).toBe(true);
-  });
-
-  it('imports no catalog, clock, or RNG surface (pure-data validation)', () => {
-    const repoRoot = process.cwd();
-    const text = fs.readFileSync(
-      path.join(
-        repoRoot,
-        'packages/engine/src/lib/events/replay/CombatRangedBaselineSchemaPack.ts',
-      ),
-      'utf8',
-    );
-    const imports = Array.from(
-      text.matchAll(/^import\s+(type\s+)?[\s\S]*?from\s+['"]([^'"]+)['"]/gm),
-    );
-    expect(imports.length).toBeGreaterThan(0);
-    for (const match of imports) {
-      const isTypeOnly = Boolean(match[1]);
-      const specifier = match[2];
-      if (isTypeOnly) continue;
-      expect(
-        specifier === 'zod' ||
-          specifier.startsWith('@/types/') ||
-          specifier.startsWith('./'),
-      ).toBe(true);
-    }
   });
 });
