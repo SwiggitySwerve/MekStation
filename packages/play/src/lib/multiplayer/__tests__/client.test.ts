@@ -2387,6 +2387,21 @@ describe('multiplayer client', () => {
     client.close();
   });
 
+  it('is catching up, not reconnecting, from the new socket until its replay ends', () => {
+    const { f, client } = droppedClient();
+    expect(client.lifecycle().reconnectScheduled).toBe(true);
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    const told = jest.fn();
+    client.on('lifecycle', told);
+    f.lastSocket().fireOpen();
+    expect(told).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ready: false, reconnectScheduled: false }),
+    );
+    finishReplay(f);
+    expect(client.lifecycle().ready).toBe(true);
+    client.close();
+  });
+
   it('gives up a socket that hangs while connecting when the player asks', () => {
     const { f, client } = droppedClient();
     jest.advanceTimersByTime(RECONNECT_INITIAL_MS);

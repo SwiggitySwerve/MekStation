@@ -152,7 +152,7 @@ describe('campaign transport reconnect', () => {
 
     h.inject(dayEvent(7));
     h.drop();
-    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
     h.open();
     expect(h.sent()[0]).toMatchObject({ kind: 'CampaignJoin', lastSeq: 7 });
   });

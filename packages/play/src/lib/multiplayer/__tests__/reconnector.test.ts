@@ -66,6 +66,28 @@ describe('the reconnect rule', () => {
     reconnector.stop();
   });
 
+  it('waits longer each time while connections are lost as soon as they are made', () => {
+    jest.spyOn(Math, 'random').mockReturnValue(1);
+    const reconnector = createReconnector(jest.fn());
+    const connectFor = (ms: number): number => {
+      reconnector.stop();
+      expect(reconnector.attempt()).toBe(0);
+      jest.advanceTimersByTime(ms);
+      return reconnector.lost();
+    };
+    reconnector.lost();
+    expect([100, 100, 100].map(connectFor)).toEqual([1000, 2000, 4000]);
+    // One that worked for a while starts the quick tries again.
+    expect(connectFor(RECONNECT_MAX_MS)).toBe(RECONNECT_INITIAL_MS);
+    reconnector.stop();
+  });
+
+  it('slows the steady pace, not the quick tries, in a hidden tab', () => {
+    jest.spyOn(Math, 'random').mockReturnValue(1);
+    showTab('hidden');
+    expect([1, 5, 6].map(reconnectDelayMs)).toEqual([500, 8000, 30_000]);
+  });
+
   it('gives up a connection that missed two heartbeats when the browser returns', () => {
     const silent = jest.fn();
     startSilenceDeadline(silent);

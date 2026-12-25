@@ -8,18 +8,33 @@ import {
 const TRIES_BEFORE_BUTTON = 2;
 /** A try this young is left to finish instead of being started over. */
 const FRESH_TRY_MS = 1_000;
+/** A connection lost sooner than this did not work: the waits go on growing. */
+const WORKING_CONNECTION_MS = RECONNECT_MAX_MS;
+/**
+ * How many times longer a hidden tab waits once the quick tries are over. The
+ * longest wait is then half of RECONNECT_GRACE_MS, so a tab in the background
+ * still tries before the match gives its seat up.
+ */
+const HIDDEN_WAIT_FACTOR = 3;
 
 /**
  * The wait before reconnect attempt `attempt` (from 1). The longest wait
  * doubles up to RECONNECT_MAX_MS and stays there; the wait itself is a random
  * point in its upper half, so the players of a restarted server spread out.
+ * At the steady pace a hidden tab waits longer; it tries at once when shown.
  */
 export function reconnectDelayMs(attempt: number): number {
   const longest = Math.min(
     RECONNECT_INITIAL_MS * Math.pow(RECONNECT_MULTIPLIER, attempt - 1),
     RECONNECT_MAX_MS,
   );
-  return longest * (0.5 + Math.random() / 2);
+  const slowed =
+    longest === RECONNECT_MAX_MS &&
+    typeof document !== 'undefined' &&
+    document.visibilityState === 'hidden';
+  return (
+    longest * (0.5 + Math.random() / 2) * (slowed ? HIDDEN_WAIT_FACTOR : 1)
+  );
 }
 
 /**
@@ -59,7 +74,9 @@ export interface IReconnector {
  * still connecting. Which answers end the tries is each client's decision.
  */
 export function createReconnector(open: () => void): IReconnector {
-  let attempt = 0;
+  let away = false;
+  let tries = 0;
+  let connectedAt = 0;
   let triedAt = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let stopListening: (() => void) | null = null;
@@ -73,24 +90,27 @@ export function createReconnector(open: () => void): IReconnector {
     open();
   };
   const now = (): void => {
-    if (attempt === 0) return;
+    if (!away) return;
     if (timer === null && Date.now() - triedAt < FRESH_TRY_MS) return;
     tryNow();
   };
   return {
-    attempt: () => attempt,
-    offersButton: () => attempt > TRIES_BEFORE_BUTTON,
+    attempt: () => (away ? tries : 0),
+    offersButton: () => away && tries > TRIES_BEFORE_BUTTON,
     lost: () => {
-      attempt += 1;
+      if (!away && Date.now() - connectedAt >= WORKING_CONNECTION_MS) tries = 0;
+      away = true;
+      tries += 1;
       clearTimer();
       stopListening ??= onBrowserReturn(now);
-      const delay = reconnectDelayMs(attempt);
+      const delay = reconnectDelayMs(tries);
       timer = setTimeout(tryNow, delay);
       return delay;
     },
     now,
     stop: () => {
-      attempt = 0;
+      if (away) connectedAt = Date.now();
+      away = false;
       clearTimer();
       stopListening?.();
       stopListening = null;

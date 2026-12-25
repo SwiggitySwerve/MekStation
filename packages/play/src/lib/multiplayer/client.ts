@@ -77,7 +77,7 @@ export interface IClientLifecycleState {
   readonly blockedBySequenceCollision: boolean;
   readonly pendingIntentCount: number;
   readonly ready: boolean;
-  /** From a lost connection until the match has caught up again. */
+  /** From a lost connection until a new one is open. */
   readonly reconnectScheduled: boolean;
   readonly recoveringFromGap: boolean;
 }
@@ -900,6 +900,7 @@ function openSocket(runtime: IClientRuntime): void {
     sendSessionJoin(runtime, socket);
     startHeartbeat(runtime, socket);
     armLiveness(runtime, socket);
+    emitLifecycle(runtime);
   };
   socket.onmessage = (ev: { data: unknown }) => {
     if (runtime.state.socket !== socket) return;
@@ -1426,7 +1427,8 @@ function lifecycleState(state: IClientState): IClientLifecycleState {
     blockedBySequenceCollision: state.blockedBySequenceCollision,
     pendingIntentCount: state.pendingIntents.size,
     ready: state.ready,
-    reconnectScheduled: state.reconnector.attempt() > 0,
+    reconnectScheduled:
+      state.reconnector.attempt() > 0 && state.socket?.readyState !== 1,
     recoveringFromGap: state.recoveringFromGap,
   };
 }
