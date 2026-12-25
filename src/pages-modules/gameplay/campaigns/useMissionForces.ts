@@ -155,7 +155,16 @@ export function useMissionForces(
             { missionId, ...localPickRef.current },
             askedRef.current ? {} : { asDefault: true },
           );
-          return transport.onFrame((message) => {
+          // The answer to a pick sent before the connection dropped may be lost.
+          // Sent now, it waits and goes out right behind the rejoin.
+          const offReconnecting = transport.onReconnecting?.((dropped) => {
+            if (dropped && askedRef.current)
+              transport.sendParticipation({
+                missionId,
+                ...localPickRef.current,
+              });
+          });
+          const offFrame = transport.onFrame((message) => {
             if (promptsRulesRead(message, matchId))
               setRulesPrompts((count) => count + 1);
             const reason =
@@ -210,6 +219,10 @@ export function useMissionForces(
               ...pick,
             });
           });
+          return () => {
+            offReconnecting?.();
+            offFrame();
+          };
         })
       : () => undefined;
     return () => {

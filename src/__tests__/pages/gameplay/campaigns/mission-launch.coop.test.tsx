@@ -1359,6 +1359,47 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     expect(launch).toBeEnabled();
   });
 
+  it('sends an unanswered pick again after the connection drops, so launch comes back', async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.inject(guestPick('deploy')));
+    const launch = screen.getByTestId('coop-launch-mission');
+    await waitFor(() => expect(launch).toBeEnabled());
+
+    fireEvent.click(screen.getByTestId('participation-command-hq'));
+    await act(async () => socket.close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    const rejoined = sockets[1];
+    await act(async () => rejoined.open());
+
+    // Behind the join: the server refuses a pick from a socket without one.
+    expect(
+      rejoined.sent.map((raw) => (JSON.parse(raw) as { kind: string }).kind),
+    ).toEqual(['CampaignJoin', 'CampaignParticipation']);
+    const participation = { missionId: 'mission-alpha', choice: 'command-hq' };
+    expect(participations(rejoined)).toEqual([
+      expect.objectContaining({ participation }),
+    ]);
+    expect(launch).toBeDisabled();
+    await act(async () =>
+      rejoined.inject({ ...ownPick(rootForce.id, 'deploy'), participation }),
+    );
+    expect(launch).toBeEnabled();
+  });
+
+  it('sends nothing again after a drop when the server has answered', async () => {
+    const { rootForce } = await mountHost();
+    const [socket] = sockets;
+    socket.open();
+    await act(async () => socket.inject(ownPick(rootForce.id, 'deploy')));
+    await act(async () => socket.close());
+    await waitFor(() => expect(sockets).toHaveLength(2), { timeout: 5_000 });
+    await act(async () => sockets[1].open());
+    expect(participations(sockets[1])).toEqual([]);
+  });
+
   it('keeps launch unavailable when the first pick is refused', async () => {
     await mountHost();
     const socket = sockets[0];
