@@ -58,6 +58,10 @@ import {
   type ResolvedInfantryBlkFacts,
 } from './BlkExportInfantry.native';
 import { tag } from './BlkExportServiceCore.writers';
+import {
+  exportedInfantryWeaponName,
+  exportedItemName,
+} from './exportedItemName';
 
 export type ExportableInfantryUnit = InfantryState | IInfantry;
 
@@ -116,7 +120,8 @@ function resolveCatalogEditorFacts(
   for (const mount of effective.equipment) {
     const name = mount.name ?? mount.id;
     validateBlkLine(name, 'Infantry equipment', errors);
-    if (mount.location === 'FIELD_GUNS') fieldGuns.push(name);
+    if (mount.location === 'FIELD_GUNS')
+      fieldGuns.push(exportedItemName(mount.id, name));
     else if (
       mount.location === 'TROOPERS' &&
       !(emitAntiMekTag && isAntiMekGearName(name))
@@ -176,7 +181,7 @@ function resolveFreshDraftFacts(
   const fieldGuns = validateLines(
     infantryEditedEquipment(undefined, unit.fieldGuns)
       .filter((m) => m.location === 'FIELD_GUNS')
-      .map((m) => m.name ?? m.id),
+      .map((m) => exportedItemName(m.id, m.name ?? m.id)),
     'Infantry field gun equipment',
     errors,
   );
@@ -208,7 +213,12 @@ function resolveFreshDraftFacts(
       });
       for (const flag of resolveInfantryArmorFlags(megamekKit))
         armorFlags.add(flag);
+      // The editor gave the ablative kit 1.5 until December 2026; the kit has 1.
+      const oldAblative =
+        unit.armorKit === InfantryArmorKit.ABLATIVE &&
+        unit.damageDivisor === 1.5 * mount;
       if (
+        !oldAblative &&
         isNonUnitDivisor(unit.damageDivisor) &&
         unit.damageDivisor > 0 &&
         Math.abs(unit.damageDivisor - protection.damageDivisor) > 1e-9
@@ -258,9 +268,16 @@ export function exportInfantryUnit(
           : resolveFreshDraftFacts(unit, errors)
         : resolveNativeHandlerFacts(unit, errors);
 
+    const primaryWeapon = exportedInfantryWeaponName(
+      unit.primaryWeapon,
+      unit.primaryWeaponId,
+    );
+    const secondaryWeapon =
+      unit.secondaryWeapon &&
+      exportedInfantryWeaponName(unit.secondaryWeapon, unit.secondaryWeaponId);
     for (const [value, label] of [
-      [unit.primaryWeapon, 'Infantry Primary weapon'],
-      [unit.secondaryWeapon, 'Infantry Secondary weapon'],
+      [primaryWeapon, 'Infantry Primary weapon'],
+      [secondaryWeapon, 'Infantry Secondary weapon'],
       [facts.disposableWeapon, 'Infantry disposable weapon'],
       [facts.srmMunition, 'Infantry SRM munition'],
       [facts.customArmorName, 'Infantry armor name'],
@@ -277,10 +294,10 @@ export function exportInfantryUnit(
       tag('motion_type', facts.motionStr),
       '',
     );
-    if (unit.primaryWeapon) lines.push(tag('Primary', unit.primaryWeapon));
-    if (unit.secondaryWeapon && unit.secondaryWeaponCount > 0) {
+    if (primaryWeapon) lines.push(tag('Primary', primaryWeapon));
+    if (secondaryWeapon && unit.secondaryWeaponCount > 0) {
       lines.push(
-        tag('Secondary', unit.secondaryWeapon),
+        tag('Secondary', secondaryWeapon),
         tag('secondn', unit.secondaryWeaponCount.toString()),
       );
     }

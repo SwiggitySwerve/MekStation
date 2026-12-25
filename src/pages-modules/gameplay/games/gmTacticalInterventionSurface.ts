@@ -18,6 +18,10 @@ import type {
 } from '@/types/interventions';
 
 import {
+  currentValueCorrection,
+  type IPreviewedCommand,
+} from '@/components/gameplay/TacticalActionDock/gmPlannedCorrection';
+import {
   ActionLedger,
   createGmTacticalCommandPreview,
   InterventionLedger,
@@ -30,10 +34,8 @@ import { logger } from '@/utils/logger';
 
 import {
   correctionSummary,
-  currentValueCorrection,
   NOT_IN_PLAY,
-  plannedCorrection,
-  type IPreviewedCommand,
+  plannedSoloCorrection,
 } from './gmTacticalValueCorrections';
 
 interface UseGmTacticalInterventionSurfaceParams {
@@ -86,7 +88,7 @@ export function useGmTacticalInterventionSurface({
         request.correction ??
         currentValueCorrection(session, request.commandId, request.ctx);
       const previewed = { commandId: request.commandId, correction };
-      const planned = plannedCorrection(
+      const planned = plannedSoloCorrection(
         previewed,
         interactiveSession,
         networked,
@@ -140,7 +142,7 @@ export function useGmTacticalInterventionSurface({
         );
       }
       // Recheck even a formerly ready preview before preparation or ledger writes.
-      const { payloads, refusal } = plannedCorrection(
+      const { payloads, refusal } = plannedSoloCorrection(
         previewed,
         interactiveSession,
         networked,
@@ -179,7 +181,7 @@ export function useGmTacticalInterventionSurface({
         // Every change the engine takes here is a battle event.
         if (previewed.commandId === 'gm.advance-phase')
           interactiveSession.advancePhase();
-        else payloads.forEach(interactiveSession.applyGmCorrection);
+        else interactiveSession.applyGmCorrection(...payloads);
       } catch (error) {
         return logBlocked(
           'The battle could not apply this correction.',

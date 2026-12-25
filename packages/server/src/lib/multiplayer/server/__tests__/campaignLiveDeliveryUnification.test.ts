@@ -6,7 +6,7 @@
  * delivery its own way: the GM host arm subscribed the raw host
  * directly (no scope boundary, no delivery bookkeeping), the legacy
  * room-code newcomer arm went through `CampaignSyncSession`, and the
- * grant/replica arm pushed frames out of its epoch projection. Which
+ * grant arm pushed frames out of its epoch projection. Which
  * arm a client landed on depended on server state, so "did the event
  * reach you" had three different answers.
  *
@@ -26,11 +26,9 @@ import {
   closeCampaignDeliveryHarness,
   openCampaignDeliveryHarness,
 } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
-import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { _resetRoomCodeGuestIssuerForTest } from '@/lib/multiplayer/server/handleRoomCodeGuestJoin';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
@@ -56,17 +54,10 @@ const ISSUER = {
 
 let harness: Awaited<ReturnType<typeof openCampaignDeliveryHarness>>;
 let registry: CampaignHostRegistry;
-let replica: SQLiteCampaignReplicaStore;
 
 describe('campaign live delivery — one route for every join arm', () => {
   beforeEach(async () => {
     harness = await openCampaignDeliveryHarness();
-    replica = new SQLiteCampaignReplicaStore(
-      getSQLiteService().getDatabase(),
-      function () {
-        return EVENT_TS;
-      },
-    );
     registry = new CampaignHostRegistry();
     await registry.register(MATCH_ID, {
       campaignId: CAMPAIGN_ID,
@@ -279,7 +270,6 @@ async function joinGm(): Promise<MockWireSocket> {
     verifiedPlayerId: HOST_ID,
     logger: quietLogger,
     grantChannel: null,
-    replicaStore: null,
   });
   socket.inbound({
     kind: 'CampaignJoin',
@@ -295,7 +285,7 @@ async function joinGm(): Promise<MockWireSocket> {
 }
 
 /**
- * Newcomer on the legacy arm: no grant channel and no replica, so the
+ * Newcomer on the legacy arm: no grant channel, so the
  * room-code join falls through to `joinGuest`.
  */
 async function joinLegacyGuest(): Promise<MockWireSocket> {
@@ -307,7 +297,6 @@ async function joinLegacyGuest(): Promise<MockWireSocket> {
     verifiedPlayerId: LEGACY_GUEST_ID,
     logger: quietLogger,
     grantChannel: null,
-    replicaStore: null,
     membership: openMembership(),
   });
   socket.inbound(guestJoinEnvelope(LEGACY_GUEST_ID));
@@ -317,7 +306,7 @@ async function joinLegacyGuest(): Promise<MockWireSocket> {
   return socket;
 }
 
-/** Newcomer on the grant arm: grant channel plus durable replica. */
+/** Newcomer on the grant arm: with a grant channel. */
 async function joinGrantGuest(): Promise<MockWireSocket> {
   const socket = new MockWireSocket();
   await bindCampaignSyncConnection({
@@ -327,7 +316,6 @@ async function joinGrantGuest(): Promise<MockWireSocket> {
     verifiedPlayerId: GRANT_GUEST_ID,
     logger: quietLogger,
     grantChannel: harnessGrantChannel(harness, 'snapshot-plus-tail'),
-    replicaStore: replica,
     roomCodeGrantIssuer: ISSUER,
     membership: openMembership(),
   });
