@@ -217,4 +217,59 @@ export const battleGlyphs = {
   immobilized: (
     <path d="M12 8v13M8 11h8M3 14a9 7 0 0 0 18 0M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
   ),
+  punch: (
+    <path d="M10 5h9a3 3 0 0 1 3 3v7a4 4 0 0 1-4 4h-6a5 5 0 0 1-5-5V8a3 3 0 0 1 3-3ZM12 5v6M17 5v6M7 11h15M1 8h2M1 15h2" />
+  ),
+  kick: <path d="M7 2h7v10l6 3a3 3 0 0 1 2 3v2H7V2ZM7 16h7M2 7h2M1 12h3" />,
+  charge: <path d="M2 12h11M9 7l5 5-5 5M2 6h4M2 18h4M19 2v20M22 6v12" />,
+  'death-from-above': (
+    <path d="M12 2v11m-5-5 5 5 5-5M3 21h18M5 17l-3-2M19 17l3-2" />
+  ),
+  push: <path d="M3 4v16M7 12h9m-4-4 4 4-4 4M20 4v3M20 10.5v3M20 17v3" />,
+  trip: <path d="M2 21h20M14 2 9 17M2 10l5 1M22 15h-8m3-3-3 3 3 3" />,
+  grapple: (
+    <path d="M9 3a6 6 0 0 0 0 12h3M15 21a6 6 0 0 0 0-12h-3M13 3H9M11 21h4" />
+  ),
+  'damage-transfer': <path d="M12 3H4v18h8M8 12h13m-5-5-5 5 5 5" />,
+  intercepted: (
+    <>
+      <path d="M3 21 14 10m-1-5 6-2-2 6-3 1-1-1V5ZM3 17v4h4" />
+      <path d="m16 15 5 5m0-5-5 5" />
+    </>
+  ),
+  'game-over': (
+    <>
+      <path d="M4 22V3h16v11H4" />
+      <path
+        d="M4 3h5.333v3.667H4ZM14.667 3H20v3.667h-5.333ZM9.333 6.667h5.334v3.666H9.333ZM4 10.333h5.333V14H4ZM14.667 10.333H20V14h-5.333Z"
+        fill="currentColor"
+        stroke="none"
+      />
+    </>
+  ),
+  'objective-missed': (
+    <path d="M5 21V3M5 4h13l-3.5 4.5L18 13H5M15 16l6 6m0-6-6 6" />
+  ),
+  rescued: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="m5 5 4.2 4.2M19 5l-4.2 4.2M5 19l4.2-4.2M19 19l-4.2-4.2" />
+    </>
+  ),
+  'focus-fire': (
+    <>
+      <path d="M2 2l6 6m0-4v4H4M22 2l-6 6m0-4v4h4M12 22v-7m-3 3 3-3 3 3" />
+      <circle cx="12" cy="11" r="1.5" fill="currentColor" stroke="none" />
+    </>
+  ),
+  overkill: (
+    <path d="m9 1 1.5 5L15 3l-2 5 4 2-5 1 1 5-4-3.5L5 16l1-5.5-4-2L7 7l2-6ZM18 13l.8 2.7 2.7-.7-1.5 2.5 2 1.5-2.7.5-.3 2.5-2-2-2 1.5.5-2.7" />
+  ),
+  'last-stand': (
+    <>
+      <circle cx="12" cy="6" r="3" />
+      <path d="M12 9v7m-4-4h8M9 21l3-5 3 5M3 5v14M21 5v14" />
+    </>
+  ),
 } satisfies Record<string, React.ReactNode>;

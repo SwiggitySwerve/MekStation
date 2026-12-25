@@ -15,6 +15,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
+import type { ICampaignSaveOptions } from './useCampaignPersistenceStore';
 import type { ForcesStore } from './useForcesStore';
 import type { MissionsStore } from './useMissionsStore';
 
@@ -30,6 +31,10 @@ export interface CampaignCommitResult {
    * uncommitted result is a rejection the persistence layer has rolled back.
    */
   readonly recoverable?: boolean;
+  /** The server's code for a typed refusal. */
+  readonly refusalCode?: string;
+  /** Another write was first; the server's record is live now. */
+  readonly isConflict?: boolean;
 }
 
 /** What a new campaign is made with, apart from its in-game options. */
@@ -145,7 +150,9 @@ export interface CampaignActions {
     campaign: ICampaign,
     pendingSource?: CampaignPendingOutcomeSource,
   ) => void;
-  saveCampaign: () => MaybePromise<CampaignCommitResult>;
+  saveCampaign: (
+    options?: ICampaignSaveOptions,
+  ) => MaybePromise<CampaignCommitResult>;
   advanceDay: () => MaybePromise<DayReport | null>;
   advanceDays: (count: number) => MaybePromise<DayReport[] | null>;
   /**

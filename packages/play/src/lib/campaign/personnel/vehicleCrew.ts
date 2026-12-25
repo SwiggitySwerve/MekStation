@@ -91,6 +91,20 @@ export function fightingCrew<E extends CrewCondition>(
 }
 
 /**
+ * The fit crew besides the driver, by id, for the launch's record. Empty for a
+ * vehicle with nobody else aboard; undefined for a unit without such seats.
+ */
+export function crewAtLaunch(
+  unit: Pick<CrewedUnit, 'crewIds'> | undefined,
+  limits: SeatLimits,
+  entries: readonly CrewCondition[],
+): string[] | undefined {
+  return unit?.crewIds?.length || isVehicleTrade(limits?.crewRole)
+    ? fightingCrew(unit, entries).map(({ pilotId }) => pilotId)
+    : undefined;
+}
+
+/**
  * The seat a person takes in the unit. A vehicle with a serving driver takes
  * further people as crew until it is full; any other unit seats them as the
  * driver, in place of whoever was.

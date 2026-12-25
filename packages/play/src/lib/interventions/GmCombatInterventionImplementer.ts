@@ -124,6 +124,7 @@ function isCombatCommandPayload(
     payload.correction.family === 'turn-order' ||
     payload.correction.family === 'lifecycle' ||
     payload.correction.family === 'attack-resolution' ||
+    payload.correction.family === 'equipment-restore' ||
     payload.correction.family === 'objective-state'
   );
 }

@@ -138,6 +138,8 @@ export interface ICatalogBattleSetting {
   readonly turnLimit?: number;
   /** What decides the battle; elimination when left out. */
   readonly victoryConditions?: readonly string[];
+  /** Each side sees only what its units see. */
+  readonly fogOfWar?: boolean;
   /** Minefields on the map from the opening, by `q,r`. */
   readonly minefields?: IGameCreatedPayload['minefields'];
 }
@@ -281,7 +283,10 @@ export function catalogBattle(
     7,
     setting.conditions,
     undefined,
-    { minefields: setting.minefields },
+    {
+      minefields: setting.minefields,
+      hidden: { fogOfWar: setting.fogOfWar },
+    },
   );
   const reach = (phase: GamePhase): void => {
     let phases = 0;

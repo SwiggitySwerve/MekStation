@@ -16,7 +16,12 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameUnit } from '@/types/gameplay';
 
 import { Facing, GameEventType, GameSide, TerrainType } from '@/types/gameplay';
-import { SAMPLE_GROUNDED_DROPSHIP } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  SAMPLE_GROUNDED_DROPSHIP,
+  SAMPLE_VEHICLE_INIT,
+} from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 import { seedHexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
@@ -138,6 +143,8 @@ function battle(
   board: Board,
   grid: Grid,
   quirks: readonly string[] = ['low_profile'],
+  /** What the target is, when no 'Mech. */
+  family: Partial<IGameUnit> = {},
 ) {
   const units = [
     {
@@ -152,7 +159,7 @@ function battle(
       side: GameSide.Opponent,
       position: target,
       facing: Facing.Northwest,
-      details: { unitQuirks: [...quirks] },
+      details: { ...family, unitQuirks: [...quirks] },
     },
   ];
   if (board === 'ship') {
@@ -312,6 +319,65 @@ describe('Low Profile glancing hits agree on both paths', () => {
       });
       expect(session.resolved[0]).toMatchObject({ hit: true, damage });
       expect(session).toEqual(runner);
+    },
+  );
+});
+
+describe('Low Profile on a tank and an aircraft', () => {
+  // The dice after the attack roll: where it hits, then the critical roll,
+  // which strikes something at a tank from 6 and at an aircraft from 8.
+  const tank = {
+    unitType: UnitType.VEHICLE,
+    vehicleInit: {
+      ...SAMPLE_VEHICLE_INIT,
+      motionType: GroundMotionType.TRACKED,
+    },
+  };
+  const targets = [
+    ['tank', tank, [1, 1, 3, 3]],
+    ['DropShip', SAMPLE_GROUNDED_DROPSHIP, [3, 4, 4, 4]],
+  ] as const;
+
+  /** One laser that hits with the target number, on both paths. */
+  function graze(
+    family: Partial<IGameUnit>,
+    after: readonly number[],
+    quirks: readonly string[],
+  ) {
+    const gun = { ...laser, damage: 11 };
+    const shoot = (dice: readonly number[]) => {
+      const grid = grids.open();
+      return resolveBoth(
+        battle('open', grid, quirks, family),
+        [...dice, ...FILL],
+        [gun],
+        grid,
+      );
+    };
+    const { toHitNumber } = declaration(shoot([6, 6]).runner.events);
+    const first = Math.min(6, toHitNumber - 1);
+    const { events, runner } = shoot([first, toHitNumber - first, ...after]);
+    const outcome = (list: typeof events) => ({
+      damage: summarize(list).resolved[0]?.damage,
+      struck: /component_?destroyed|critical_?hit_?resolved/i.test(
+        JSON.stringify(list),
+      ),
+    });
+    expect(outcome(events)).toEqual(outcome(runner.events));
+    return outcome(events);
+  }
+
+  it.each(targets)(
+    'halves the damage and takes 2 off the critical roll: %s',
+    (_name, family, after) => {
+      expect(graze(family, after, [])).toEqual({
+        damage: 11,
+        struck: true,
+      });
+      expect(graze(family, after, ['low_profile'])).toEqual({
+        damage: 5,
+        struck: false,
+      });
     },
   );
 });

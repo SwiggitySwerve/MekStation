@@ -21,7 +21,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { CampaignActivityReadResult } from '@/lib/campaign/activity/campaignActivityRead';
-import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
 
 import {
   initializeApiDatabase,
@@ -29,9 +28,8 @@ import {
   rejectUnexpectedMethod,
   sendCaughtApiError,
 } from '@/api-routes/routeHelpers';
+import { readCampaignActivityEvents } from '@/lib/campaign/activity/campaignActivityEvents';
 import { readCampaignActivityForViewer } from '@/lib/campaign/activity/campaignActivityRead';
-import { readCampaignJournalEvents } from '@/lib/campaign/sync/campaignJournalReads';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { activeCampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
@@ -74,12 +72,9 @@ export default async function handler(
         readMembership: activeCampaignSessionMembership,
         // Opened per request rather than per module, so importing this
         // route never reaches for a database that may not be up yet.
-        readEvents: (campaignId) =>
-          readCampaignJournalEvents(
-            new SQLiteEventJournal<ICampaignJournalEnvelope>(
-              getSQLiteService().getDatabase(),
-              () => new Date().toISOString(),
-            ),
+        readEvents: async (campaignId) =>
+          readCampaignActivityEvents(
+            getSQLiteService().getDatabase(),
             campaignId,
           ),
       },

@@ -53,11 +53,10 @@ export type { HexMapDisplayProps } from './HexMapDisplay.types';
 /** The map, with its record of the events it has already drawn. */
 export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const playheadId = React.useContext(DamagePlayheadContext);
+  const { log, events } = useDrawnLog(props.mapId, props.events, playheadId);
   return (
-    <DrawnLogContext.Provider
-      value={useDrawnLog(props.mapId, props.events, playheadId)}
-    >
-      <HexMapBoard {...props} />
+    <DrawnLogContext.Provider value={log}>
+      <HexMapBoard {...props} events={events} />
     </DrawnLogContext.Provider>
   );
 }

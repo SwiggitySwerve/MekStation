@@ -134,16 +134,20 @@ function play(seed: number, mapRadius = 7, force: IForce = {}): IGameSession {
   );
 }
 
+/** Rolled as the unit moves, not queued. */
+const ROLLED_AT_ONCE: ReadonlySet<string | undefined> = new Set([
+  PSRTrigger.SwampUnstuck,
+  PSRTrigger.StandingUp,
+]);
+
 const isQueuedPsr = (event: IGameEvent): boolean =>
   (event.type === GameEventType.PSRTriggered ||
     event.type === GameEventType.PSRResolved) &&
-  (event.payload as { reasonCode?: string }).reasonCode !==
-    PSRTrigger.SwampUnstuck;
+  !ROLLED_AT_ONCE.has((event.payload as { reasonCode?: string }).reasonCode);
 
-const raisedByEngineHit = (event: IGameEvent): boolean =>
+const raisedByGyroHit = (event: IGameEvent): boolean =>
   event.type === GameEventType.PSRTriggered &&
-  (event.payload as { reasonCode?: string }).reasonCode ===
-    PSRTrigger.EngineHit;
+  (event.payload as { reasonCode?: string }).reasonCode === PSRTrigger.GyroHit;
 
 describe('GameEngine.runToCompletion End-phase PSR drain', () => {
   it('resolves queued checks before the last alternating round ends', () => {
@@ -203,15 +207,15 @@ describe('GameEngine.runToCompletion End-phase PSR drain', () => {
   it('T-D1 resolves every queued PSR in its own turn, at the End phase', () => {
     let queued = 0;
     // Retain both original runs. The small board also puts the one-hex
-    // attacks in reach and produces an actual engine-hit check.
-    const engineHit = Array.from({ length: 60 }, (_, index) => index + 1).find(
-      (seed) => play(seed, 1).events.some(raisedByEngineHit),
+    // attacks in reach and produces an actual gyro-hit check.
+    const gyroHit = Array.from({ length: 60 }, (_, index) => index + 1).find(
+      (seed) => play(seed, 1).events.some(raisedByGyroHit),
     );
-    if (engineHit === undefined) throw new Error('No seed hits an engine');
+    if (gyroHit === undefined) throw new Error('No seed hits a gyro');
     for (const [seed, mapRadius] of [
       [42, 7],
       [12345, 7],
-      [engineHit, 1],
+      [gyroHit, 1],
     ] as const) {
       const session = play(seed, mapRadius);
       const byTurn = new Map<number, { triggered: number; resolved: number }>();

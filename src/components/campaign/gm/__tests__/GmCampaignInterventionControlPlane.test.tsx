@@ -173,6 +173,12 @@ describe('GmCampaignInterventionControlPlane', () => {
     ).toHaveTextContent(
       '1,000,000 C-bills -> 1,002,500 C-bills (+2,500 C-bills)',
     );
+    const badge = (word: string) =>
+      within(screen.getByTestId('gm-ledger-preview-panel'))
+        .getAllByTitle(word)[0]
+        .querySelector('[data-icon-name]');
+    expect(badge('Funds')).toHaveAttribute('data-icon-name', 'money');
+    expect(badge('Reversal')).toHaveAttribute('data-icon-name', 'undo');
 
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
 
@@ -189,9 +195,10 @@ describe('GmCampaignInterventionControlPlane', () => {
     );
 
     const playerLog = within(screen.getByTestId('gm-ledger-player-log'));
-    expect(
-      await playerLog.findByText(/Funds corrected by/),
-    ).toBeInTheDocument();
+    // The row's icon says "Funds", so the sentence is in two parts.
+    expect(await playerLog.findByTitle(/Funds corrected by/)).toHaveTextContent(
+      /Funds corrected by/,
+    );
     expect(playerLog.queryByText(/Table ruling/)).not.toBeInTheDocument();
 
     const gmLog = within(screen.getByTestId('gm-ledger-private-log'));
