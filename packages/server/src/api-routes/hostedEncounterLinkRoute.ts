@@ -9,7 +9,8 @@
  * setting from the durable match, and writes one immutable link while marking
  * the encounter Launched. A retry of the same accepted link succeeds without a
  * write. If the match already ended, the linked encounter completes here,
- * because match completion ran before this link existed.
+ * because match completion ran before this link existed. A link also
+ * announces the launch to the guests, for a launch whose create could not.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -39,7 +40,10 @@ import {
   type IHostedEncounterLinkReply,
 } from '@/lib/campaign/coop/hostedEncounterLinkRequest';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
-import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import {
+  getCampaignHostRegistry,
+  type ICampaignHostRegistryEntry,
+} from '@/lib/multiplayer/server/CampaignHostRegistry';
 import {
   CoopMissionRefusal,
   requireCoopMissionMember,
@@ -111,17 +115,21 @@ function requireAcceptedMission(
     throw new HostedLinkRefusal(403, 'HOSTED_LINK_HOST_REQUIRED');
 }
 
-/** The caller must still be the live session's GM and an active member. */
+/**
+ * The caller must still be the live session's GM and an active member.
+ * Returns that session's registry entry.
+ */
 async function requireCurrentGm(
   body: HostedEncounterLinkBody,
   actorId: string,
-): Promise<void> {
+): Promise<ICampaignHostRegistryEntry> {
   const entry = await getCampaignHostRegistry().getOrCreate(body.sessionId);
   if (!entry || entry.campaignId !== body.campaignId || entry.host.isClosed())
     throw new HostedLinkRefusal(409, 'HOSTED_LINK_INVALID_SESSION');
   if (entry.hostPlayerId !== actorId)
     throw new HostedLinkRefusal(403, 'HOSTED_LINK_HOST_REQUIRED');
   requireCoopMissionMember(body, actorId);
+  return entry;
 }
 
 function refuse(
@@ -173,7 +181,7 @@ export default async function handler(
     const store = getDefaultMatchStore();
     const meta = await readMatch(store, body.missionMatchId);
     requireAcceptedMission(meta, body, auth.playerId);
-    await requireCurrentGm(body, auth.playerId);
+    const entry = await requireCurrentGm(body, auth.playerId);
     const db = getSQLiteService().getDatabase();
     const result = linkHostedEncounter(
       db,
@@ -193,6 +201,8 @@ export default async function handler(
       return refuse(res, result.status, result.code, result.error);
     // A link written after the match ended completes here, by boot repair's rule.
     await completeHostedEncounterIfEnded(store, meta.matchId, db);
+    // Idempotent: a launch the create already announced appends nothing.
+    await entry.host.announceMissionLaunched(meta);
     const status =
       getEncounterRepository().getEncounterById(encounterId)?.status;
     res.status(200).json({
@@ -208,6 +218,9 @@ export default async function handler(
       return refuse(res, error.status, error.code);
     if (error instanceof CoopMissionRefusal)
       return refuse(res, error.status, error.code);
+    // The announcement's refusal comes from the socket graph, so match its name.
+    if (error instanceof Error && error.name === 'CampaignMissionLaunchRefusal')
+      return refuse(res, 409, error.message);
     logger.error('[hosted-link] encounter link failed', error);
     refuse(res, 500, 'HOSTED_LINK_FAILED', 'Hosted encounter link failed');
   }

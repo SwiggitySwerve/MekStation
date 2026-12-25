@@ -12,9 +12,9 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 
 import {
   capturingForce,
-  isClanFaction,
   isMercenaryFaction,
 } from '@/lib/campaign/prisoners/fate';
+import { isClanFaction } from '@/lib/starmap/factionNames';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 /** The kind of faction this person is from. */

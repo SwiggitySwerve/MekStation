@@ -415,6 +415,7 @@ export function StructureTab({
           gyroType={gyroType}
           internalStructureType={internalStructureType}
           cockpitType={cockpitType}
+          isFrankenMek={frankenStructure !== undefined}
           calculations={calculations}
           filteredOptions={filteredOptions}
           engineRating={engineRating}
