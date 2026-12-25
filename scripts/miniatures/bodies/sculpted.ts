@@ -17,11 +17,14 @@ import type { IIndexedMesh } from '../stl';
 
 import { fromIndexed, type IPart } from './mesh';
 
+/** A name starts with the section that the part belongs to. */
+const partName = z.string().regex(/^(ct|lt|rt|hd|la|ra|ll|rl)(-[a-z0-9]+)+$/);
+
 const partList = z.object({
   original: z.string().regex(/^[a-z0-9-]+\.stl$/),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   parts: z
-    .array(z.tuple([z.string().min(1), z.int().positive()]))
+    .array(z.tuple([partName, z.int().positive()]))
     .nonempty()
     .refine(
       (parts) => new Set(parts.map(([name]) => name)).size === parts.length,
