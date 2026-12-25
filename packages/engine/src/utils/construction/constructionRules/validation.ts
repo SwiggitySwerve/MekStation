@@ -37,10 +37,8 @@ export function validateConstruction(
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  // Step 1: Tonnage
   steps.push(validateTonnage(config.tonnage));
 
-  // Step 2: Internal Structure
   steps.push(
     calculateInternalStructure(
       config.tonnage,
@@ -49,7 +47,6 @@ export function validateConstruction(
     ),
   );
 
-  // Step 3: Engine
   steps.push(
     calculateEngine(
       config.tonnage,
@@ -59,13 +56,10 @@ export function validateConstruction(
     ),
   );
 
-  // Step 4: Gyro
   steps.push(calculateGyro(config.engineRating, config.gyroType));
 
-  // Step 5: Cockpit
   steps.push(calculateCockpit(config.cockpitType));
 
-  // Step 6: Heat Sinks
   steps.push(
     calculateHeatSinks(
       config.heatSinkType,
@@ -75,7 +69,6 @@ export function validateConstruction(
     ),
   );
 
-  // Step 7: Armor
   steps.push(
     calculateArmor(config.armorType, config.totalArmorPoints, config.tonnage),
   );
@@ -89,7 +82,6 @@ export function validateConstruction(
     steps.push(movement);
   }
 
-  // Aggregate results
   let rawTotalWeight = 0;
   let totalCriticalSlots = 0;
 
@@ -104,7 +96,6 @@ export function validateConstruction(
     unitType: UnitType.BATTLEMECH,
   });
 
-  // Check total weight
   if (weight.overweight) {
     if (Number.isFinite(weight.allocated) && Number.isFinite(weight.design)) {
       errors.push(

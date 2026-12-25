@@ -62,8 +62,7 @@ function assertNeverRecordSheetVariant(data: never): never {
  * serialization, canvas rasterization) lives in the shared core, and
  * this class owns only the mech-specific binding logic (header field
  * mapping, equipment / critical-slot tables, mech armor / structure
- * pips). The refactor is behaviour-preserving — the existing mech
- * `SVGRecordSheetRenderer` tests pin the public surface.
+ * pips).
  */
 export class SVGRecordSheetRenderer {
   private readonly core = new TemplateRecordSheetRenderer();

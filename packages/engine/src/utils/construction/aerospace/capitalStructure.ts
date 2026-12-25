@@ -59,10 +59,6 @@ export function capitalStructure(
   };
 }
 
-// ============================================================================
-// Pinned MegaMek Capital Drive, Sail, LF Battery, and Grav-Deck Mass (48fcb2f64)
-// ============================================================================
-
 export interface ICapitalSailWeightInput {
   readonly family: 'jumpShip' | 'warShip' | 'spaceStation';
   readonly tonnage: number;

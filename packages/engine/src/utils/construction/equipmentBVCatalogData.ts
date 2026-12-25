@@ -91,13 +91,8 @@ export const AMMUNITION_CATALOG_FILES: readonly CatalogDataFile[] = [
   ammunitionSrm,
 ] as const;
 
-// Parsed once at module load through `parseNameMappings`, which is the
-// adapter for the `NameMappingsContract` Zod schema generated from
-// `public/data/equipment/_schema/name-mappings-schema.json`. This
-// closes the previous schema-bridge cast: instead of trusting
-// the imported JSON shape statically, we validate it at the boundary
-// so any future drift in `name-mappings.json` (e.g. a non-string value
-// sneaking in via an audit) fails loudly with a Zod issue path.
+// Validated once at module load, so drift in `name-mappings.json` fails
+// loudly with a Zod issue path.
 export const NAME_MAPPINGS_DATA = parseNameMappings(nameMappings);
 // Imported Java identities are exact-only; adding candidates must not change
 // established alias synthesis, prefix stripping or fuzzy consumer fallbacks.
