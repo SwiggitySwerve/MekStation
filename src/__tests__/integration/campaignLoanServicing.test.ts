@@ -40,6 +40,7 @@ function startCampaign(options: Partial<ICampaignOptions>) {
     useLifeEvents: false,
     usePrisonerEvents: false,
     turnoverCheckFrequency: 'never',
+    loanLimits: false,
   });
   store.getState().updateCampaign({
     currentDate: new Date('3025-01-30T00:00:00Z'),

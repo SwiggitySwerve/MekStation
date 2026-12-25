@@ -51,6 +51,9 @@ export interface ICampaignLoan {
   /** Lifecycle status. */
   readonly status: CampaignLoanStatus;
 
+  /** C-bills of the company's property pledged for it. Absent on a loan taken without limits. */
+  readonly collateral?: number;
+
   /** The last instalment could not be paid. It is tried again every day. */
   readonly overdue?: boolean;
 }
@@ -115,6 +118,8 @@ export function createCampaignLoan(params: {
   readonly termDays: number;
   /** ISO 8601 date taken. */
   readonly takenOnDate: string;
+  /** C-bills pledged, when lenders ask for it. */
+  readonly collateral?: number;
 }): ICampaignLoan {
   const total = computeTotalRepayable(params.principal, params.interestRate);
   const dailyRepayment = computeDailyRepayment(
@@ -132,5 +137,6 @@ export function createCampaignLoan(params: {
     remainingBalance: total,
     dailyRepayment,
     status: 'active',
+    ...(params.collateral !== undefined && { collateral: params.collateral }),
   };
 }

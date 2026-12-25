@@ -19,6 +19,7 @@ import {
   costsNeedStarMap,
   selectDailyCostProjection,
 } from '@/lib/campaign/dailyCostProjection';
+import { loanLimits } from '@/lib/campaign/finances/loanLimits';
 import { useVaultPilots } from '@/lib/campaign/hooks/useVaultPilots';
 import {
   CampaignPageFrameFromShell,
@@ -28,7 +29,7 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { takeLoan } from '@/stores/campaign/loanActions';
+import { type ITakeLoanParams, takeLoan } from '@/stores/campaign/loanActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const FINANCES_LOADING = {
@@ -59,11 +60,7 @@ export default function FinancesPage(): React.ReactElement {
     coopRouteId: 'finances',
   } as const;
 
-  const handleTakeLoan = (params: {
-    principal: number;
-    interestRate: number;
-    termDays: number;
-  }): void => {
+  const handleTakeLoan = (params: ITakeLoanParams): void => {
     setActionError(null);
     const result = takeLoan(params);
     if (!result.applied) {
@@ -91,6 +88,7 @@ export default function FinancesPage(): React.ReactElement {
               ? campaign.options.defaultLoanRate
               : null
           }
+          loanLimits={loanLimits(campaign, pilots, vault)}
           onTakeLoan={handleTakeLoan}
         />
       </CampaignCommandBody>

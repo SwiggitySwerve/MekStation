@@ -1,7 +1,14 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 
+import {
+  loanCollateral,
+  loanLimits,
+  loanRefusal,
+} from '@/lib/campaign/finances/loanLimits';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { recordTransaction } from '@/lib/finances/FinanceService';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -11,6 +18,7 @@ import {
   applyCampaignMutation,
   type ICommandActionResult,
 } from './campaignCommandActions';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 /** Inputs for taking a loan. */
 export interface ITakeLoanParams {
@@ -20,6 +28,8 @@ export interface ITakeLoanParams {
   readonly interestRate: number;
   /** Loan term in days. */
   readonly termDays: number;
+  /** The game master books it whatever the lenders ask. */
+  readonly withoutLimits?: boolean;
 }
 
 /**
@@ -31,7 +41,8 @@ export interface ITakeLoanParams {
  * persistence store auto-saves (design D6).
  *
  * Rejects a non-positive principal, a negative rate, or a non-positive
- * term — those would produce a nonsensical loan record (design D7).
+ * term — those would produce a nonsensical loan record (design D7) — and,
+ * with Loan Limits on, what lenders refuse.
  *
  * @param params - principal, interest rate, term
  * @returns whether the loan was taken
@@ -59,12 +70,31 @@ export function takeLoan(params: ITakeLoanParams): ICommandActionResult {
       result = { applied: false, reason: 'Loans are off in this campaign.' };
       return null;
     }
+    const limits = params.withoutLimits
+      ? undefined
+      : loanLimits(
+          campaign,
+          useCampaignRosterStore.getState().pilots,
+          buildPilotLookup(usePilotStore.getState().pilots),
+        );
+    const refused = limits && loanRefusal(limits, params);
+    if (refused) {
+      result = { applied: false, reason: refused };
+      return null;
+    }
     const loan: ICampaignLoan = createCampaignLoan({
       id: `loan-${campaign.id}-${campaign.currentDate.getTime()}-${campaign.finances.transactions.length}`,
       principal: params.principal,
       interestRate: params.interestRate,
       termDays: params.termDays,
       takenOnDate: campaign.currentDate.toISOString(),
+      ...(limits && {
+        collateral: loanCollateral(
+          limits,
+          params.principal,
+          params.interestRate,
+        ),
+      }),
     });
 
     // Credit the principal via a campaign-finances transaction (design D4).

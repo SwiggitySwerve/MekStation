@@ -63,6 +63,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     payForSecondaryRole: true,
     maxLoanPercent: 50,
     defaultLoanRate: 10,
+    loanLimits: true,
     taxFrequency: 'annually',
     // MekHQ e7adc2c6f CampaignOption.java:821-836.
     payForFood: false,

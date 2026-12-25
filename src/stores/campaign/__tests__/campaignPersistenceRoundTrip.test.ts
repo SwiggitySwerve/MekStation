@@ -258,7 +258,9 @@ function makeContractMission(status = MissionStatus.ACTIVE): IContract {
 /** Seed a campaign through the real store and return its id. */
 function seedCampaign(): string {
   const store = useCampaignStore();
-  return store.getState().createCampaign('Round Trip Co', 'mercenary');
+  return store
+    .getState()
+    .createCampaign('Round Trip Co', 'mercenary', { loanLimits: false });
 }
 
 /** Read the live campaign with command-extension fields visible. */

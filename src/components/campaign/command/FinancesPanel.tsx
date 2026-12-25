@@ -15,6 +15,8 @@
 import React from 'react';
 
 import type { IDailyCostProjection } from '@/lib/campaign/dailyCostProjection';
+import type { ILoanLimits } from '@/lib/campaign/finances/loanLimits';
+import type { ITakeLoanParams } from '@/stores/campaign/loanActions';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { Transaction } from '@/types/campaign/Transaction';
 
@@ -169,6 +171,9 @@ function OutstandingLoans({
                 {plural(loan.termDays, 'day')}
               </CampaignFact>
               <span>Rate {(loan.interestRate * 100).toFixed(1)}%</span>
+              {loan.collateral ? (
+                <span>Pledges {new Money(loan.collateral).format()}</span>
+              ) : null}
             </>
           }
           actions={
@@ -202,12 +207,9 @@ export interface FinancesPanelProps {
   readonly activeLoans: readonly ICampaignLoan[];
   /** Interest rate, in percent, a new loan starts with; null when loans are off. */
   readonly loanRate: number | null;
-  /** Take-loan callback. */
-  readonly onTakeLoan: (params: {
-    principal: number;
-    interestRate: number;
-    termDays: number;
-  }) => void;
+  /** What lenders ask; absent while loans have no limits. */
+  readonly loanLimits?: ILoanLimits;
+  readonly onTakeLoan: (params: ITakeLoanParams) => void;
 }
 
 /**
@@ -221,6 +223,7 @@ export function FinancesPanel({
   currentDate,
   activeLoans,
   loanRate,
+  loanLimits,
   onTakeLoan,
 }: FinancesPanelProps): React.ReactElement {
   return (
@@ -236,7 +239,11 @@ export function FinancesPanel({
 
       {loanRate === null ? null : (
         <HostOnly to="take a loan">
-          <TakeLoanForm defaultRate={loanRate} onTakeLoan={onTakeLoan} />
+          <TakeLoanForm
+            defaultRate={loanRate}
+            limits={loanLimits}
+            onTakeLoan={onTakeLoan}
+          />
         </HostOnly>
       )}
 

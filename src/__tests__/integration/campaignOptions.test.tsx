@@ -100,6 +100,7 @@ it('charges refits by their own multiplier', () => {
 });
 
 it('refuses a loan while loans are off', () => {
+  changeCampaignOption('loanLimits', false);
   changeCampaignOption('useLoanSystem', false);
   expect(takeLoan(LOAN)).toMatchObject({ applied: false });
   expect(live().finances.transactions).toEqual([]);

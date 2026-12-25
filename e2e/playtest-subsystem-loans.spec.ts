@@ -88,6 +88,12 @@ test.describe(
         await page
           .getByTestId('loan-input-principal')
           .fill(String(LOAN_PRINCIPAL));
+        // This company owns nothing, so no lender gives it a C-bill.
+        await expect(page.getByTestId('loan-most')).toContainText(
+          'you can borrow up to 0 C-bills',
+        );
+        await expect(page.getByTestId('loan-submit')).toBeDisabled();
+        await page.getByTestId('loan-without-limits').check();
         await page.getByTestId('loan-submit').click();
 
         await expect(
@@ -147,6 +153,7 @@ test.describe(
       await page
         .getByTestId('loan-input-principal')
         .fill(String(LOAN_PRINCIPAL));
+      await page.getByTestId('loan-without-limits').check();
       await page.getByTestId('loan-submit').click();
       const loansOnServer = async () =>
         ((await savedCampaign(page, id)).loans ?? []) as readonly unknown[];

@@ -9,6 +9,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
+import type { ILoanLimits } from '@/lib/campaign/finances/loanLimits';
+
 import {
   SAMPLE_DAILY_COST,
   SAMPLE_LOANS,
@@ -321,6 +323,66 @@ describe('FinancesPanel', () => {
       interestRate: 0.08,
       termDays: 200,
     });
+  });
+
+  it('says what lenders ask, and lets the game master do without', () => {
+    const onTakeLoan = jest.fn();
+    const limits = {
+      lowestInterest: 10,
+      longestYears: 3,
+      longestDays: 1095,
+      owned: 10_000_000,
+      pledged: 0,
+      securityAt: () => 210,
+      mostAt: () => 700_000,
+    };
+    const panel = (loanLimits: ILoanLimits) => (
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(0)}
+        transactions={[]}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={7}
+        loanLimits={loanLimits}
+        onTakeLoan={onTakeLoan}
+      />
+    );
+    const { rerender } = render(panel({ ...limits, experience: 'Regular' }));
+    expect(screen.getByTestId('loan-terms')).toHaveTextContent(
+      'Regular company: at least 10% interest, up to 3 years.',
+    );
+    expect(screen.getByTestId('loan-most')).toHaveTextContent(
+      'At 10% interest you can borrow up to 700,000 C-bills: a loan pledges 210% of its size, and your units and parts would sell for 10,000,000 C-bills.',
+    );
+    // The form starts with a loan the lenders give.
+    expect(screen.getByTestId('loan-input-rate')).toHaveValue(10);
+    expect(screen.getByTestId('loan-input-principal')).toHaveValue(700_000);
+    expect(screen.getByTestId('loan-submit')).toBeEnabled();
+
+    fireEvent.change(screen.getByTestId('loan-input-rate'), {
+      target: { value: '0' },
+    });
+    expect(screen.getByTestId('loan-submit')).toBeDisabled();
+    expect(
+      screen.getByText('Lenders ask for at least 10% interest.'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Book Without Limits'));
+    fireEvent.click(screen.getByTestId('loan-submit'));
+    expect(onTakeLoan).toHaveBeenCalledWith({
+      principal: 700_000,
+      interestRate: 0,
+      termDays: 365,
+      withoutLimits: true,
+    });
+
+    rerender(panel({ ...limits, pledged: 2_000_000 }));
+    expect(screen.getByTestId('loan-terms')).toHaveTextContent(
+      'Nobody on the payroll whose experience counts, so lenders ask the most: at least 10% interest, up to 3 years.',
+    );
+    expect(screen.getByTestId('loan-most')).toHaveTextContent(
+      'of which 2,000,000 C-bills are pledged already.',
+    );
   });
 
   it('shows a live daily-repayment preview in the take-loan form', () => {

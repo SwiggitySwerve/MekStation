@@ -490,6 +490,8 @@ test.describe('Campaign economy browser proof', () => {
         await expect(page.getByTestId('finances-balance')).toContainText(
           '2,500,000 C-bills',
         );
+        await page.getByTestId('loan-input-principal').fill('1000000');
+        await page.getByTestId('loan-without-limits').check();
         await page.getByTestId('loan-submit').click();
         await expect(page.getByTestId('finances-balance')).toContainText(
           '3,500,000 C-bills',
