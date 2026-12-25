@@ -2,6 +2,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { chooseAIBombs } from '@/engine/aiBombing';
+import { sparedBy } from '@/engine/aiHonor';
 import {
   type Facing,
   GameEventType,
@@ -32,6 +33,7 @@ import {
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
+import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
 import { entryAt } from '@/utils/indexed';
 
 import type { IMovementEvent } from '../../ai/AIPlayerEvents';
@@ -100,9 +102,10 @@ export function runMovementUnitTurn(
   let { currentState } = options;
   let unit = currentState.units[unitId];
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
+  const spared = sparedBy({ currentState, events }, unit.side);
   if (isInFlight(unit)) {
     const enemies = Object.values(currentState.units).filter(
-      ({ side }) => side !== unit?.side,
+      ({ id, side }) => side !== unit?.side && !spared.has(id),
     );
     const bombs = chooseAIBombs({ currentState }, unit);
     return applyRunnerCombatLog(currentState, options, unitId, (log) =>
@@ -148,7 +151,7 @@ export function runMovementUnitTurn(
     grid,
     capabilityContext.capability,
     Object.values(currentState.units)
-      .filter((other) => other.side !== unit.side)
+      .filter((other) => other.side !== unit.side && !spared.has(other.id))
       .map((other) =>
         toAIUnitState(other, weaponsByUnit?.get(other.id), opening),
       )
@@ -309,6 +312,11 @@ export function runMovementUnitTurn(
     d6Roller,
     manifestsByUnit: options.manifestsByUnit,
   });
+  applyChangedSessionTerrain(
+    options.grid,
+    { currentState: readyState },
+    { currentState: moved },
+  );
   return endOrder(moved);
 }
 

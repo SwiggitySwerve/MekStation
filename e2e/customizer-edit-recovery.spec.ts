@@ -484,10 +484,10 @@ async function expectMadCatLosses(container: Locator) {
       })
       .getByRole('listitem'),
   ).toHaveText([
-    'CLDoubleHeatSink (OMNIPOD) — Right Torso [4]',
-    'CLDoubleHeatSink (OMNIPOD) — Right Torso [5]',
-    'CLDoubleHeatSink (OMNIPOD) — Center Torso [10]',
-    'CLDoubleHeatSink (OMNIPOD) — Center Torso [11]',
+    'CLDoubleHeatSink (OMNIPOD) — Right Torso, slot 5',
+    'CLDoubleHeatSink (OMNIPOD) — Right Torso, slot 6',
+    'CLDoubleHeatSink (OMNIPOD) — Center Torso, slot 11',
+    'CLDoubleHeatSink (OMNIPOD) — Center Torso, slot 12',
   ]);
 }
 

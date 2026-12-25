@@ -128,6 +128,7 @@ export async function openRouteFixture(
     ally?: boolean;
     /** The enemy is drawn from it; random without one. */
     campaignId?: string;
+    firstUnitRef?: string;
   } = {},
 ): Promise<{
   readonly root: string;
@@ -158,10 +159,9 @@ export async function openRouteFixture(
   const host = fixtureIdentity();
   const guest = fixtureIdentity();
   const ally = fixtureIdentity();
-  const originalFetch = globalThis.fetch;
   const catalogFetch = jest
     .spyOn(globalThis, 'fetch')
-    .mockImplementation(async (input, init) => {
+    .mockImplementation(async (input) => {
       const url =
         typeof input === 'string'
           ? input
@@ -176,7 +176,7 @@ export async function openRouteFixture(
           'utf8',
         ),
       );
-      return { ...(await originalFetch(input, init)), json: async () => data };
+      return { ok: true, status: 200, json: async () => data } as Response;
     });
   const close = async () => {
     for (const meta of await store.listMatches()) {
@@ -196,6 +196,7 @@ export async function openRouteFixture(
       options.campaignId ?? `p1a-${randomUUID()}`,
       {
         ally: options.ally,
+        firstUnitRef: options.firstUnitRef,
       },
     );
     const vessel = await post(vesselRequest(state), host);

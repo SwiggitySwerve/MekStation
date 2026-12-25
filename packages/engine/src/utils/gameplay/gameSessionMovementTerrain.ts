@@ -34,6 +34,7 @@ import {
   type IMovementCheckForecast,
 } from './movement/movementCheckForecast';
 import { type IPlannedMovementTerrainEffect } from './movement/terrainPsrTriggers';
+import { applyChangedSessionTerrain } from './sessionTerrain';
 
 export type { IInteractiveMovementTerrainInput } from './movement/interactiveMovementCheckPlan';
 export type { IMovementCheckForecast } from './movement/movementCheckForecast';
@@ -64,6 +65,7 @@ function isQueuedCheck({ effect, control }: IPlannedMovementCheck): boolean {
     !control &&
     effect.kind !== 'wall' &&
     effect.kind !== 'roof' &&
+    effect.kind !== 'ice' &&
     (effect.kind !== 'psr' ||
       effect.psr.reasonCode !== PSRTrigger.ExtremeGravity)
   );
@@ -98,8 +100,12 @@ function checkEvents(
 ): readonly IGameEvent[] {
   return planned.map(({ effect }, offset) => {
     const sequence = startSequence + offset;
-    if (effect.kind === 'wall' || effect.kind === 'roof')
-      throw new Error('Walls and roofs give way as the unit moves');
+    if (
+      effect.kind === 'wall' ||
+      effect.kind === 'roof' ||
+      effect.kind === 'ice'
+    )
+      throw new Error('Walls, roofs and ice give way as the unit moves');
     return effect.kind === 'stuck'
       ? createUnitStuckEvent(
           session.id,
@@ -222,6 +228,8 @@ export function appendInteractiveMovementTerrainEffects(
       moved.events.length,
     ).reduce((next, event) => appendEvent(next, event), moved);
   }
+  // Walls, roofs and ice that gave way are gone for whoever moves next.
+  applyChangedSessionTerrain(grid, session, moved);
   if (minesMetOnTheWay(session.currentState, declared)) return moved;
   return appendMovementMines(moved, {
     grid,

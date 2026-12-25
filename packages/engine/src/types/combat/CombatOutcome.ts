@@ -24,6 +24,8 @@ import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import type { UnitExitReason } from '@/utils/gameplay/unitOperability';
 
+import type { CrewSeatStatus, PerCrewSeat } from '../pilot/MechCrewType';
+
 /**
  * Schema version literal — bump on any breaking change to `ICombatOutcome`
  * or its child interfaces. Stored consumers compare this against
@@ -149,6 +151,11 @@ export interface IUnitCombatDelta {
     readonly wounds: number;
     readonly killed: boolean;
     readonly finalStatus: PilotFinalStatus;
+    /**
+     * Each seat of a 'Mech crewed by several people, once one was not awake.
+     * A `dead` seat died alone; `killed` is the whole crew.
+     */
+    readonly crewSeats?: PerCrewSeat<CrewSeatStatus>;
   };
   /**
    * `pilotState` as the battle left it, once a game master corrected the

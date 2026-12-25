@@ -7,6 +7,7 @@ import {
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
+import { skillsInBattle } from './crewSeats';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { weaponPhase } from './gameSessionPhysicalSupport';
@@ -208,14 +209,11 @@ function appendPushedAsidePsrEvents(
     const descriptor = createPushedAsidePSR(displacement);
     if (!descriptor) return current;
     const { unitId } = displacement;
-    const unit =
-      current.currentState.units[unitId] ??
-      current.units.find(({ id }) => id === unitId);
     return appendPhysicalPsrEvent(current, {
       turn,
       unitId,
       descriptor,
-      basePilotingSkill: unit?.piloting,
+      basePilotingSkill: skillsInBattle(current, unitId).piloting,
       phase,
     });
   }, session);
@@ -248,7 +246,7 @@ function appendShovedTerrainPsrEvents(
           turn,
           unitId,
           descriptor: psr,
-          basePilotingSkill: roster?.piloting,
+          basePilotingSkill: state.piloting ?? roster?.piloting,
           phase,
         }),
       current,

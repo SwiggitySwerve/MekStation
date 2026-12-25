@@ -168,6 +168,6 @@ export function HomeDoorControl({
 }: IHomeDoorControlProps): React.ReactElement | null {
   const lobby = session.lobbyState;
   if (lobby?.hostPlayerId !== auth.token.playerId) return null;
-  const inBattle = lobby.status === 'active';
+  const inBattle = lobby.status !== 'lobby';
   return <HomeDoorPanel room={room} auth={auth} inBattle={inBattle} />;
 }
