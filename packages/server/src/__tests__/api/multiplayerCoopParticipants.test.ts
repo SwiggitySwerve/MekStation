@@ -566,6 +566,22 @@ describe('Revoke for a guest of the running session', () => {
     expect((await grantsOf(guest.playerId))[0].revokedAt).toBeNull();
   });
 
+  it('says so when the clock was set back and the seat stays', async () => {
+    const { guest, grantId } = await invite();
+    getSQLiteService()
+      .getDatabase()
+      .prepare(
+        `UPDATE campaign_session_participant SET bound_at = '2999-01-01T00:00:00.000Z'
+         WHERE participant_id = ?`,
+      )
+      .run(guest.playerId);
+
+    expect((await grants('DELETE', fixture.host, { grantId })).status).toBe(
+      409,
+    );
+    expect((await grantsOf(guest.playerId))[0].revokedAt).toBeNull();
+  });
+
   it('withdraws one grant at a time, and sharing again does not readmit', async () => {
     const { guest, join, grantId } = await invite();
     const other = await share(guest.playerId);

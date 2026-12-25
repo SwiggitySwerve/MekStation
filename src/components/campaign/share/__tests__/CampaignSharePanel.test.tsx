@@ -33,8 +33,11 @@ function grant(overrides: Partial<ICampaignGrant> = {}): ICampaignGrant {
 }
 
 describe('CampaignSharePanel', () => {
-  it('lists a grant with its scopes and offers revoke', () => {
-    const onRevoke = jest.fn();
+  it('lists a grant with its scopes and offers revoke', async () => {
+    const onRevoke = jest
+      .fn<Promise<boolean>, [string]>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
     render(
       <CampaignSharePanel
         authority={{ role: 'source' }}
@@ -48,8 +51,15 @@ describe('CampaignSharePanel', () => {
     expect(screen.getByTestId('share-grant-scopes-grant-1')).toHaveTextContent(
       'Whole Campaign, Team alpha',
     );
-    fireEvent.click(screen.getByTestId('share-grant-revoke-grant-1'));
+    const press = () =>
+      act(async () => {
+        fireEvent.click(screen.getByTestId('share-grant-revoke-grant-1'));
+      });
+    await press();
     expect(onRevoke).toHaveBeenCalledWith('grant-1');
+    expect(screen.getByText(/could not be revoked/i)).toBeVisible();
+    await press();
+    expect(screen.queryByText(/could not be revoked/i)).toBeNull();
   });
 
   it('asks before it revokes a player of the running session', async () => {

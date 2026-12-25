@@ -5,7 +5,10 @@
 
 import { campaignStreamRef } from '@/lib/campaign/authority/campaignLaunchHead';
 import { readDurableStreamRebuild } from '@/lib/events/journal/EventHistoryDurableRebuild';
-import { listCampaignPlayerSeats } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import {
+  activeCampaignSessionMembership,
+  listCampaignPlayerSeats,
+} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 
 import { commitCampaignHostIntent } from './bindCampaignSyncConnection';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
@@ -16,7 +19,7 @@ import { createCampaignSessionMembershipPort } from './campaignSessionMembership
  * also one that is not in memory. `removed` when they are out of all of them
  * now, by this call or an earlier one; `no-seat` when they had no player seat
  * in any (the game master's is not one); `refused` when a host did not take
- * the removal.
+ * the removal or the seat is still theirs after it.
  *
  * The intent id is the same on every call for a session, so a repeat applies
  * the removal already in the record instead of recording another.
@@ -43,7 +46,13 @@ export async function removeCampaignPlayer(
       },
       createCampaignSessionMembershipPort(),
     );
-    if (!result.ok) return 'refused';
+    // With the clock set back since they joined, the removal counts as older
+    // than the seat and leaves it.
+    if (
+      !result.ok ||
+      activeCampaignSessionMembership(campaignId, seat.sessionId, participantId)
+    )
+      return 'refused';
   }
   return outcome;
 }

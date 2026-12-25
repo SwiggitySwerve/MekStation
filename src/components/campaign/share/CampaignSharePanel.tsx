@@ -111,6 +111,7 @@ function GrantList({
   Pick<CampaignSharePanelProps, 'grants' | 'onRevoke' | 'playersInSession'>
 >): React.ReactElement {
   const [leaving, setLeaving] = useState<ICampaignGrant | null>(null);
+  const [failed, setFailed] = useState(false);
   if (grants.length === 0)
     return (
       <p
@@ -126,15 +127,21 @@ function GrantList({
   );
   const playerName = (participantId: string): string =>
     guestName(participantId, guestIds);
-  const revoke = (grant: ICampaignGrant): void => {
+  const revoke = async (grant: ICampaignGrant): Promise<void> => {
+    setFailed(false);
     if (playersInSession.includes(grant.participantId)) setLeaving(grant);
-    else void onRevoke(grant.grantId);
+    else setFailed(!(await onRevoke(grant.grantId)));
   };
   return (
     <>
       <ul className="space-y-2">
-        {grants.map((grant) => grantRow(grant, playerName, revoke))}
+        {grants.map((grant) =>
+          grantRow(grant, playerName, (one) => void revoke(one)),
+        )}
       </ul>
+      <Notice className="mt-3">
+        {failed && 'The access could not be revoked. Try again.'}
+      </Notice>
       {leaving && (
         <RemovePlayerDialog
           playerName={playerName(leaving.participantId)}
