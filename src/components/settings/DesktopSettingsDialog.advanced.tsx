@@ -22,6 +22,8 @@ export function AdvancedTab({
     null,
   );
   const [clearingCache, setClearingCache] = useState(false);
+  // What is being typed, so the field can be empty before a new number.
+  const [typedRecentFiles, setTypedRecentFiles] = useState<string | null>(null);
   const [cacheStatus, setCacheStatus] = useState<{
     error: boolean;
     message: string;
@@ -138,10 +140,14 @@ export function AdvancedTab({
           type="number"
           min={5}
           max={50}
-          value={localSettings.maxRecentFiles}
-          onChange={(e) =>
-            updateLocalSetting('maxRecentFiles', parseInt(e.target.value) || 15)
-          }
+          value={typedRecentFiles ?? localSettings.maxRecentFiles}
+          onChange={(e) => {
+            setTypedRecentFiles(e.target.value);
+            const count = parseInt(e.target.value);
+            if (!Number.isNaN(count))
+              updateLocalSetting('maxRecentFiles', count);
+          }}
+          onBlur={() => setTypedRecentFiles(null)}
         />
       </div>
 

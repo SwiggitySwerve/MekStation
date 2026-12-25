@@ -1,10 +1,7 @@
 import type React from 'react';
 
 import type { IGameOutcome } from '@/lib/battle-session';
-import type {
-  IQuickGameInstance,
-  IQuickGameUnit,
-} from '@/types/quickgame/QuickGameInterfaces';
+import type { IQuickGameInstance } from '@/types/quickgame/QuickGameInterfaces';
 
 import { Card } from '@/components/ui';
 import { quickGameScenario } from '@/lib/quick-game/quickGameScenarios';
@@ -82,12 +79,10 @@ export function buildResultExplanation(
     game.victoryReason,
   );
   const turnsPlayed = outcome?.turnsPlayed ?? game.turn;
-  const playerDestroyed =
-    outcome?.playerUnitsDestroyed ?? countDestroyed(game.playerForce.units);
-  const opponentDestroyed =
-    outcome?.opponentUnitsDestroyed ??
-    countDestroyed(game.opponentForce?.units ?? []);
-  const casualtiesLabel = `${playerDestroyed} friendly / ${opponentDestroyed} enemy`;
+  // Only the recorded battle says who was destroyed.
+  const casualtiesLabel = outcome
+    ? `${outcome.playerUnitsDestroyed} friendly / ${outcome.opponentUnitsDestroyed} enemy`
+    : '—';
   const { label, mission } = quickGameScenario(game.scenarioConfig);
   const decidedBy = mission
     ? `The ${label} mission or destroyed forces decide this battle.`
@@ -147,8 +142,4 @@ function formatEndCondition(
 
 function formatTurnCount(turnsPlayed: number): string {
   return `${turnsPlayed} ${turnsPlayed === 1 ? 'turn' : 'turns'}`;
-}
-
-function countDestroyed(units: readonly IQuickGameUnit[]): number {
-  return units.filter((unit) => unit.isDestroyed).length;
 }

@@ -150,7 +150,7 @@ export function BattleSummary({
                 Your Losses
               </p>
               <p className="text-text-theme-primary">
-                {outcome?.playerUnitsDestroyed ?? 0} destroyed
+                {outcome ? `${outcome.playerUnitsDestroyed} destroyed` : '—'}
               </p>
             </div>
             <div>
@@ -158,7 +158,7 @@ export function BattleSummary({
                 Enemy Losses
               </p>
               <p className="text-text-theme-primary">
-                {outcome?.opponentUnitsDestroyed ?? 0} destroyed
+                {outcome ? `${outcome.opponentUnitsDestroyed} destroyed` : '—'}
               </p>
             </div>
             <div>
