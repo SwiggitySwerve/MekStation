@@ -177,6 +177,7 @@ function condition<TPayload>(
 
 const HEX_TARGET: Record<HexTargetKind, string> = {
   woods: 'woods at',
+  ice: 'ice at',
   building: 'building at',
   ignite: 'hex',
   artillery: 'hex',

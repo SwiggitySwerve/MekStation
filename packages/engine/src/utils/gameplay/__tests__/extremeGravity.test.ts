@@ -6,7 +6,7 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import { applyRunnerExtremeGravity } from '@/simulation/runner/phases/movementExtremeGravity';
+import { walkRunnerMovementChecks } from '@/simulation/runner/phases/movementMidMove';
 import { EngineType } from '@/types/construction/EngineType';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
@@ -18,6 +18,7 @@ import {
   type IHex,
   type IHexGrid,
   type IMovementCapability,
+  type IMovementDeclaredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -195,18 +196,18 @@ describe('extreme gravity', () => {
   it('is rolled by the simulator too, whose log has no roster', () => {
     const session = ran(0.5, 9);
     const events = [...session.events];
-    const state = applyRunnerExtremeGravity(
-      session.currentState,
-      {
-        events,
-        gameId: session.id,
-        grid: grid(),
-        unitId: 'm1',
-        d6Roller: () => 1,
-        environmentalConditions: session.config.environmentalConditions,
-      },
-      { movementType: MovementType.Run, mpUsed: 9, capability: CAPABILITY },
-    );
+    const { state } = walkRunnerMovementChecks({
+      currentState: session.currentState,
+      events,
+      gameId: session.id,
+      grid: grid(),
+      declared: session.events.at(-1)!.payload as IMovementDeclaredPayload,
+      fromFacing: session.currentState.units.m1.facing,
+      steps: [],
+      capability: CAPABILITY,
+      d6Roller: () => 1,
+      environmentalConditions: session.config.environmentalConditions,
+    });
 
     expect(state.units.m1.structure.left_leg).toBe(5);
     expect(events.length).toBeGreaterThan(session.events.length);

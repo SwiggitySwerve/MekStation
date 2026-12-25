@@ -189,7 +189,7 @@ describe('row 4 - the frame the socket actually sends', () => {
       matchId: MATCH_ID,
       verifiedPlayerId: HOST_ID,
       logger: quietLogger,
-      replicaStore: null,
+      grantChannel: null,
     });
     socket.inbound({
       kind: 'CampaignJoin',

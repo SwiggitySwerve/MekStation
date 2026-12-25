@@ -368,6 +368,36 @@ describe('the legs a move takes backwards', () => {
     ).toEqual([2]);
   });
 
+  it.each(hexNeighbors(from))(
+    'end beside the marker of the facing at $q,$r once the move is made',
+    (end) => {
+      const ends = (over: Partial<IMovementTrace>) => {
+        document.body.innerHTML = '';
+        const [x, y] = arrow(trace({ path: [from, end], ...over }))
+          .querySelector('polyline')!
+          .getAttribute('points')!
+          .split(' ')
+          .at(-1)!
+          .split(',')
+          .map(Number);
+        const a = hexToPixel(from);
+        const b = hexToPixel(end);
+        const length = Math.hypot(b.x - a.x, b.y - a.y);
+        return {
+          aside:
+            Math.abs((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) /
+            length,
+          fromCentre: Math.hypot(x - b.x, y - b.y),
+        };
+      };
+      const back = ends({ backwardLegs: [1] });
+      expect(back.aside).toBeGreaterThan(HEX_SIZE * 0.45);
+      expect(back.fromCentre).toBeCloseTo(ends({}).fromCentre, 1);
+      expect(ends({}).aside).toBeCloseTo(0, 1);
+      expect(ends({ backwardLegs: [1], draft: true }).aside).toBeCloseTo(0, 1);
+    },
+  );
+
   it('are dashed and carry the backwards icon, the others not', () => {
     const drawn = arrow(trace({ mode: MovementType.Walk, backwardLegs: [2] }));
     const legs = drawn.querySelectorAll('[data-leg]');

@@ -4,10 +4,16 @@ import type { IWeaponAttackData } from './GameSessionAttackEvents';
 import type { IHexCoordinate } from './HexGridInterfaces';
 
 /**
- * What of a hex is shot at: its woods, its building, or either to set it alight.
+ * What of a hex is shot at: its woods, its ice, its building, or woods or a
+ * building to set it alight.
  * Artillery lands on the hex and all in it.
  */
-export type HexTargetKind = 'woods' | 'building' | 'ignite' | 'artillery';
+export type HexTargetKind =
+  | 'woods'
+  | 'ice'
+  | 'building'
+  | 'ignite'
+  | 'artillery';
 
 /** How an aircraft drops bombs on a hex: out of a dive or in level flight. */
 export type BombingKind = 'dive-bomb' | 'altitude-bomb';

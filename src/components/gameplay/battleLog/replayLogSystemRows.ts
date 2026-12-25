@@ -140,17 +140,18 @@ function hexShotResult(p: IHexAttackResolvedPayload): string {
   if (!p.hit) return missText(p);
   if (p.weaponId === BOMBS.inferno.weaponId) return '5 Infernos';
   if (p.weaponId === BOMBS.thunder.weaponId) return 'Mines Laid';
-  if (p.targetKind !== 'ignite') return `Damage ${p.damage}`;
   const { ignitionNumber, ignitionRoll } = p;
-  return ignitionNumber !== undefined &&
-    (ignitionRoll ?? ignitionNumber) >= ignitionNumber
-    ? 'Lit'
-    : 'No Fire';
+  const lit =
+    ignitionNumber !== undefined &&
+    (ignitionRoll ?? ignitionNumber) >= ignitionNumber;
+  if (p.targetKind === 'ignite') return lit ? 'Lit' : 'No Fire';
+  return `Damage ${p.damage}${lit ? ', Lit' : ''}`;
 }
 
 /** The ground a shot was aimed at, with its hex. */
 const GROUND_NAME = {
   woods: 'Woods',
+  ice: 'Ice',
   building: 'Building',
   ignite: 'Hex',
   artillery: 'Hex',
