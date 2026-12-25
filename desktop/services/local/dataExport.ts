@@ -5,6 +5,7 @@ import * as path from 'path';
 
 import type { IDesktopSettings } from '../../types/BaseTypes';
 
+import { isDiskFull } from './pageDataFile';
 import { ZipFile } from './zipFile';
 
 export interface IExportDatabases {
@@ -119,20 +120,23 @@ async function writeExport(
   const leftOut = [...ALWAYS_LEFT_OUT];
   const copy = path.join(staging, 'copy.db');
 
-  for (const [name, source] of [
-    ['mekstation.db', databases.main],
-    ['multiplayer-matches.db', databases.matches],
+  for (const [name, source, holds] of [
+    ['mekstation.db', databases.main, 'Campaigns, units and pilots'],
+    ['multiplayer-matches.db', databases.matches, 'Multiplayer matches'],
   ] as const) {
     // The server creates each database on first use.
     if (!(await exists(source))) {
-      leftOut.push(`${name}: nothing saved yet`);
+      leftOut.push(`${holds}: none saved yet`);
       continue;
     }
     try {
       await copyDatabase(source, copy);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      throw new Error(`${name} could not be copied: ${reason}`);
+      if (isDiskFull(error)) throw error;
+      throw new Error(
+        `${holds} could not be read. The stored data may be damaged.`,
+        { cause: error },
+      );
     }
     await zip.addFile(`databases/${name}`, copy);
   }

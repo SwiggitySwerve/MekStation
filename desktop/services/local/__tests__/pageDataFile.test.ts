@@ -83,4 +83,20 @@ describe('PageDataFile', () => {
     expect(failureText(full)).toBe('The disk is full.');
     expect(failureText(new Error('other'))).toBe('other');
   });
+
+  it('says what to do about a folder it cannot write to, and never the raw text', async () => {
+    const target = path.join(root, 'gone', 'mine.zip');
+    const error = await fs.writeFile(`${target}.part`, '').catch((e) => e);
+    expect(failureText(error, target)).toBe(
+      'MekStation cannot write there. Choose another folder.',
+    );
+    expect(failureText(error)).toBe(
+      'MekStation could not use one of its files. Restart MekStation and try again.',
+    );
+    const sqlite = { code: 'ERR_SQLITE_ERROR', message: 'disk I/O error' };
+    expect(failureText(sqlite)).toBe(
+      'MekStation could not use one of its files. Restart MekStation and try again.',
+    );
+    expect(failureText({ ...sqlite, errcode: 13 })).toBe('The disk is full.');
+  });
 });

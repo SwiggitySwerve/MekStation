@@ -269,7 +269,7 @@ describe('exportUserData', () => {
     const { leftOut } = await exportUserData(sources, destination);
     const zip = await readZip(destination);
     expect(zip.has('databases/multiplayer-matches.db')).toBe(false);
-    expect(leftOut).toContain('multiplayer-matches.db: nothing saved yet');
+    expect(leftOut).toContain('Multiplayer matches: none saved yet');
   });
 
   it('fails on a damaged database and leaves nothing behind', async () => {
@@ -294,7 +294,9 @@ describe('exportUserData', () => {
         { ...sources, databases: { ...sources.databases, main: damaged } },
         destination,
       ),
-    ).rejects.toThrow(/^mekstation\.db could not be copied: /);
+    ).rejects.toThrow(
+      'Campaigns, units and pilots could not be read. The stored data may be damaged.',
+    );
 
     expect(await fs.readFile(destination, 'utf8')).toBe('an earlier export');
     expect((await fs.readdir(root)).sort()).toEqual([
@@ -319,7 +321,11 @@ describe('exportUserData', () => {
         { ...sources, databases: { ...sources.databases, main: damaged } },
         destination,
       ),
-    ).rejects.toThrow('mekstation.db could not be copied: it is damaged');
+    ).rejects.toMatchObject({
+      message:
+        'Campaigns, units and pilots could not be read. The stored data may be damaged.',
+      cause: { message: expect.stringContaining('it is damaged') as string },
+    });
     await expect(fs.access(destination)).rejects.toThrow();
   });
 

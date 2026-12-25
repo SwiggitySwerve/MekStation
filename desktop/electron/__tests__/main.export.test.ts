@@ -80,7 +80,10 @@ describe('desktop data export', () => {
       canceled: false,
       filePath: path.join(root, 'missing', 'picked.zip'),
     });
-    await expect(run()).resolves.toMatchObject({ status: 'failed' });
+    await expect(run()).resolves.toEqual({
+      status: 'failed',
+      error: 'MekStation cannot write there. Choose another folder.',
+    });
   });
 
   it.each([

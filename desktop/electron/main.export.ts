@@ -39,6 +39,7 @@ export async function exportData({
   }
 
   running = true;
+  let target: string | undefined;
   try {
     const { canceled, filePath } = await dialog.showSaveDialog(ownerWindow, {
       title: 'Export Data',
@@ -46,6 +47,7 @@ export async function exportData({
       filters: [{ name: 'Zip Files', extensions: ['zip'] }],
     });
     if (canceled || !filePath) return { status: 'cancelled' };
+    target = filePath;
     const { leftOut } = await exportUserData(
       { ...sources, browserDataFile, databases, settings },
       filePath,
@@ -53,7 +55,7 @@ export async function exportData({
     return { status: 'saved', filePath, leftOut };
   } catch (error) {
     console.error('Data export failed:', error);
-    return failed(failureText(error));
+    return failed(failureText(error, target));
   } finally {
     running = false;
   }

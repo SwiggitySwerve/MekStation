@@ -9,10 +9,29 @@ const FOLDER = 'page-data';
 /** Bytes a page is given at a time. */
 const PART_SIZE = 1 << 20;
 
-/** Why something failed, in words for the player. */
-export function failureText(error: unknown): string {
-  if ((error as NodeJS.ErrnoException | null)?.code === 'ENOSPC') {
-    return 'The disk is full.';
+/** SQLite's own number for a full disk. */
+const SQLITE_FULL = 13;
+
+export function isDiskFull(error: unknown): boolean {
+  const { code, errcode } = (error ?? {}) as {
+    code?: unknown;
+    errcode?: unknown;
+  };
+  return code === 'ENOSPC' || errcode === SQLITE_FULL;
+}
+
+/**
+ * Why something failed, in words for the player; the raw text of the system
+ * belongs in the log. `target` is the file the player chose to write.
+ */
+export function failureText(error: unknown, target?: string): string {
+  if (isDiskFull(error)) return 'The disk is full.';
+  const { code, path: file, syscall } = (error ?? {}) as NodeJS.ErrnoException;
+  if (syscall && target && file?.startsWith(target)) {
+    return 'MekStation cannot write there. Choose another folder.';
+  }
+  if (syscall || code === 'ERR_SQLITE_ERROR') {
+    return 'MekStation could not use one of its files. Restart MekStation and try again.';
   }
   return error instanceof Error ? error.message : String(error);
 }
