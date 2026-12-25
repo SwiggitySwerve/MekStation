@@ -63,7 +63,7 @@ itWithModels(
         sourceHash: carrier.asset.sourceHash,
         inputHash: carrier.asset[level].sha256,
         equipmentId: 'smallvibroblade',
-        instanceId: 'mount:recovered:smallvibroblade:Right Arm@4',
+        instanceId: 'mount:Right Arm:smallvibroblade:0',
       });
       expect(fit.donor).toMatchObject({
         modelId: source,
