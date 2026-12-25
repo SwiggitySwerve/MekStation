@@ -231,15 +231,6 @@ describe('one change in the store', () => {
     expectStoreIsFresh();
   });
 
-  it('drops a force that was deleted somewhere else', async () => {
-    getForceService().deleteForce(alpha.id);
-
-    await store().clearAssignment(slot(alpha, 0));
-
-    expect(store().getForce(alpha.id)).toBeUndefined();
-    expectStoreIsFresh();
-  });
-
   it.each([
     ['in order', false],
     ['in reverse order', true],
@@ -348,6 +339,16 @@ describe('one change on the force page', () => {
       ),
     );
     expect(listRequests()).toBe(0);
+  });
+
+  it('leaves a force that was deleted somewhere else', async () => {
+    await openForce();
+    getForceService().deleteForce(alpha.id);
+
+    clearSlot();
+
+    expect(await screen.findByText('Force Not Found')).toBeInTheDocument();
+    expectStoreIsFresh();
   });
 
   it('shows the saved change when only its answer was lost', async () => {
