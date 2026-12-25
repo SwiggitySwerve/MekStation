@@ -324,7 +324,7 @@ describe('BattleMech draft reload, edit history, and duplication fidelity', () =
       const bm011Before = beforeReload.result.results.find(
         (r) => r.ruleId === 'VAL-BM-011',
       );
-      expect(bm011Before?.passed).toBe(true);
+      expect(bm011Before?.warnings).toEqual([]);
 
       // Edit year, undo, redo — originalBuildYear must remain intact
       const history = getUnitEditHistory(store);
@@ -341,8 +341,8 @@ describe('BattleMech draft reload, edit history, and duplication fidelity', () =
       expect(afterReload.projected.originalBuildYear).toBe(3062);
       expect(
         afterReload.result.results.find((r) => r.ruleId === 'VAL-BM-011')
-          ?.passed,
-      ).toBe(true);
+          ?.warnings,
+      ).toEqual([]);
 
       // Dropping originalBuildYear proves VAL-BM-011 genuinely depends on it
       const withoutBuildYear = validateMech({
@@ -351,8 +351,8 @@ describe('BattleMech draft reload, edit history, and duplication fidelity', () =
       });
       expect(
         withoutBuildYear.result.results.find((r) => r.ruleId === 'VAL-BM-011')
-          ?.passed,
-      ).toBe(false);
+          ?.warnings,
+      ).not.toEqual([]);
 
       // Duplicate + reload of duplicate also retains originalBuildYear
       const duplicated = duplicateUnit(reloaded.getState().id)!;
@@ -361,8 +361,8 @@ describe('BattleMech draft reload, edit history, and duplication fidelity', () =
       expect(
         validateMech(reloadedDup.getState()).result.results.find(
           (r) => r.ruleId === 'VAL-BM-011',
-        )?.passed,
-      ).toBe(true);
+        )?.warnings,
+      ).toEqual([]);
     });
   });
 

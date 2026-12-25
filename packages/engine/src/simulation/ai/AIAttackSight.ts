@@ -46,6 +46,8 @@ import { targetsToMark } from './AITagMarks';
 
 interface IAIIndirectSight {
   readonly penalty: number;
+  /** A mortar that nobody spots for. */
+  readonly blind: boolean;
   readonly spotterLos?: ILOSResult;
   readonly probeRelief: IToHitModifierDetail | null;
 }
@@ -228,6 +230,7 @@ export function withAttackSight(
         if (resolution.permitted && resolution.isIndirect) {
           indirect.set(weapon.id, {
             penalty: resolution.toHitPenalty,
+            blind: resolution.basis === 'blind',
             spotterLos: spotterLosResult,
             probeRelief: relief(spotterLosResult),
           });

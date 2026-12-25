@@ -86,6 +86,7 @@ const SOURCE = {
   activeProbes: {
     unit: 'battlemechs/2-star-league/advanced/Black Knight BL-6-KNT',
   },
+  mineDispensers: { unit: 'vehicles/Bardiche Heavy Strike Tank C' },
   unitType: { unit: ATLAS },
   tonnage: { unit: ATLAS },
   motionType: { unit: VEHICLE },
@@ -275,6 +276,7 @@ const SOURCE = {
   clearingJams: 'battle',
   cameOffHost: 'battle',
   layingCharges: 'battle',
+  minelaying: 'battle',
   sitsOutPhase: 'battle',
   narcedBy: 'battle',
   iNarcPods: 'battle',

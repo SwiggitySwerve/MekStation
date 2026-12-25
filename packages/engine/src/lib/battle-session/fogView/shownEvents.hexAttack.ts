@@ -86,6 +86,8 @@ export const HEX_ATTACK_RULES = {
       landed: landing,
       firedTurn: BY,
       homing: roundTarget,
+      // Mines are seen to fall.
+      round: landing,
       flak: roundTarget,
       spotter: { attacker: 'owner' },
       targetKind: landing,

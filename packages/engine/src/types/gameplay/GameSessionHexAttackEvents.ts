@@ -19,6 +19,15 @@ export type HexTargetKind =
   | 'artillery'
   | 'micro-bomb';
 
+/** Special rounds of the tube artillery an order may name; FASCAM lays mines. */
+export const ARTILLERY_ROUNDS = [
+  'fascam',
+  'smoke',
+  'cluster',
+  'flechette',
+] as const;
+export type ArtilleryRound = (typeof ARTILLERY_ROUNDS)[number];
+
 /** What a demolition charge goes off in, other than a building. */
 export type StructureKind = 'bridge' | 'fuel-tank';
 
@@ -106,6 +115,8 @@ export interface IHexAttackResolvedPayload {
   readonly firedTurn?: number;
   /** A homing round, with the unit marked by TAG that it followed, if any. */
   readonly homing?: { readonly targetId?: string };
+  /** The special round that was fired. */
+  readonly round?: ArtilleryRound;
   /** The shell bursts in the air: at whom and how high. */
   readonly flak?: IFlak;
   /** A friend watched the indirect shell land, so the next one is corrected. */

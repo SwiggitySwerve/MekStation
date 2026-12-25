@@ -89,6 +89,7 @@ import { withGhostTargetRolls } from '@/utils/gameplay/ghostTargetOrders';
 import { getGmCorrectionRefusal } from '@/utils/gameplay/gmCorrectionRules';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { withHullBreaches } from '@/utils/gameplay/hullBreach';
+import { layMinesAfterMove } from '@/utils/gameplay/minefields/mineLaying';
 import {
   altitudeOrderPatch,
   checkedMovementStatePatch,
@@ -1177,11 +1178,15 @@ export class InteractiveSession
     }
     assertActiveUnit(this.session, unitId);
     this.runtimeContext.setSession(
-      lockMovementOrFlyOn(
-        this.session,
+      layMinesAfterMove(
+        lockMovementOrFlyOn(
+          this.session,
+          unitId,
+          this.getGrid(),
+          this.d6Roller ?? (() => this.random.nextInt(6) + 1),
+        ),
         unitId,
         this.getGrid(),
-        this.d6Roller ?? (() => this.random.nextInt(6) + 1),
       ),
     );
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);

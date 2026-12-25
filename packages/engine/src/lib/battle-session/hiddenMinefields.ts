@@ -1,5 +1,5 @@
 /**
- * What a player's device may hold of a battle that opened with hidden mines.
+ * What a player's device may hold of a battle with hidden mines.
  * A field is unknown to a side until it goes off, which everybody is told of,
  * or until a unit of that side finds it, which only that side is told of
  * (MegaMek 48fcb2f64 TWGameManager.java:8621-8647). The `MinefieldChanged`
@@ -65,13 +65,19 @@ export function clearedInTheOpen(change: IMinefieldChangedPayload): boolean {
   );
 }
 
-/** Whether the battle whose log includes `events` opened with unknown mines. */
+/**
+ * Whether the battle whose log includes `events` can hold unknown mines: it
+ * opened with some, or a unit can lay them.
+ */
 export function openingHidesMinefields(
   events: readonly Pick<IGameEvent, 'type' | 'payload'>[],
 ): boolean {
   const opening = events.find(({ type }) => type === GameEventType.GameCreated)
     ?.payload as IGameCreatedPayload | undefined;
-  return Object.values(opening?.minefields ?? {}).some(isUnknownMinefield);
+  return (
+    Object.values(opening?.minefields ?? {}).some(isUnknownMinefield) ||
+    !!opening?.units?.some(({ mineDispensers }) => mineDispensers?.length)
+  );
 }
 
 /**
