@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3';
 import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import { canonicalizeCommandIdentityV1 } from '@/lib/events/journal/EventJournalCommandIdentity';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 
 import { SQLiteEventHistoryBranchStore } from './SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from './SQLiteEventJournal';
@@ -104,13 +105,7 @@ function isTypedHead(head: HeadRow): head is HeadRow & {
 
 /** Pre-migration-23 databases have no branch table to reconcile against. */
 function historyBranchesTableExists(db: Database.Database): boolean {
-  return (
-    db
-      .prepare(
-        `SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'event_history_branches' LIMIT 1`,
-      )
-      .get() !== undefined
-  );
+  return tableExists(db, 'event_history_branches');
 }
 
 /**

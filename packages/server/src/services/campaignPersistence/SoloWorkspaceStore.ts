@@ -4,14 +4,10 @@
  */
 import type Database from 'better-sqlite3';
 
+import { tableExists } from '@/services/persistence/sqliteSchema';
+
 function installed(db: Database.Database): boolean {
-  return Boolean(
-    db
-      .prepare(
-        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='solo_campaign_workspaces'",
-      )
-      .get(),
-  );
+  return tableExists(db, 'solo_campaign_workspaces');
 }
 
 export function insertSoloWorkspace(

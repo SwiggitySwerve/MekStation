@@ -15,6 +15,7 @@ import type {
 } from '@/types/campaign/SharedBattleRules';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { hashState } from '@/utils/events/hashUtils';
 
 interface IReviewRow {
@@ -69,11 +70,7 @@ export function campaignRuleReviews(
   if (!first || !members.some((member) => member.seat === 'gm'))
     throw new RulesReviewRequired();
   const { campaignId, sessionId } = first;
-  const rows = db
-    .prepare(
-      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='campaign_rule_reviews'",
-    )
-    .get()
+  const rows = tableExists(db, 'campaign_rule_reviews')
     ? (db
         .prepare(`SELECT participant_id AS participantId,binding,offer_id AS offerId,reviewed
  FROM campaign_rule_reviews WHERE campaign_id=? AND session_id=?`)

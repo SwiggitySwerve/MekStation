@@ -1,5 +1,7 @@
 import type Database from 'better-sqlite3';
 
+import { keepTriggersAndIndexes, rebuildTable, tableSql } from './sqliteSchema';
+
 /**
  * Lift the checkpoint cache's root-branch pin (umbrella task 16.2, Seam
  * C1b).
@@ -61,76 +63,15 @@ const NEW_CHECK = 'CHECK (length(trim(branch_id)) > 0)';
 
 const TABLE = 'replay_checkpoints';
 
-interface ISchemaObject {
-  readonly name: string;
-  readonly sql: string;
-}
-
-/** Every trigger and index this table owns, with its exact stored text. */
-function captureCheckpointObjects(db: Database.Database): ISchemaObject[] {
-  return db
-    .prepare(
-      `SELECT name, sql FROM sqlite_master
-       WHERE type IN ('trigger', 'index')
-         AND sql IS NOT NULL
-         AND tbl_name = ?
-       ORDER BY name`,
-    )
-    .all(TABLE) as ISchemaObject[];
-}
-
-/** The stored DDL for one table. */
-function tableSql(db: Database.Database, table: string): string {
-  const row = db
-    .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`)
-    .get(table) as { sql: string } | undefined;
-  if (row === undefined) throw new Error(`Missing table ${table}`);
-  return row.sql;
-}
-
-/** This table's column names, in declared order. */
-function columnsOf(db: Database.Database, table: string): string[] {
-  const rows = db.pragma(`table_info(${table})`) as { name: string }[];
-  return rows.map((row) => row.name);
-}
-
 export const REPLAY_CHECKPOINTS_BRANCH_MIGRATION = {
   version: 27,
   name: 'replay_checkpoints_branch_pin_lift',
   up: (db: Database.Database): void => {
     // Idempotent: a re-run after a lost migrations record must not fail.
-    const original = tableSql(db, TABLE);
-    if (!original.includes(OLD_CHECK)) return;
+    if (!tableSql(db, TABLE).includes(OLD_CHECK)) return;
 
-    const objects = captureCheckpointObjects(db);
-
-    const staging = `${TABLE}__branch27`;
-    const widened = original
-      .replace(`CREATE TABLE ${TABLE}`, `CREATE TABLE ${staging}`)
-      .replace(OLD_CHECK, NEW_CHECK);
-    // The rewrite is asserted rather than assumed: a `String.replace` that
-    // matched nothing returns the subject unchanged, which would rebuild
-    // the table with the pin still on it and report success.
-    if (widened.includes(OLD_CHECK) || !widened.includes(NEW_CHECK)) {
-      throw new Error(`${TABLE} CHECK rewrite did not apply cleanly`);
-    }
-
-    const columns = columnsOf(db, TABLE).join(', ');
-    db.exec(widened);
-    db.exec(
-      `INSERT INTO ${staging} (${columns}) SELECT ${columns} FROM ${TABLE}`,
-    );
-    db.exec(`DROP TABLE ${TABLE}`);
-    db.exec(`ALTER TABLE ${staging} RENAME TO ${TABLE}`);
-
-    // Recreate whatever the rebuild dropped, from the text it was created
-    // with. Bodies identical, not just names.
-    const surviving = new Set(
-      captureCheckpointObjects(db).map((object) => object.name),
-    );
-    for (const object of objects) {
-      if (surviving.has(object.name)) continue;
-      db.exec(object.sql);
-    }
+    const restore = keepTriggersAndIndexes(db, TABLE);
+    rebuildTable(db, TABLE, `${TABLE}__branch27`, OLD_CHECK, NEW_CHECK);
+    restore();
   },
 };

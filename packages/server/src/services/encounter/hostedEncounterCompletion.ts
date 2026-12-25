@@ -6,6 +6,7 @@
 import type Database from 'better-sqlite3';
 
 import { encounterTransitionError } from '@/services/encounter/EncounterLifecycle';
+import { tableExists } from '@/services/persistence/sqliteSchema';
 import { EncounterStatus, type IEncounter } from '@/types/encounter';
 
 import { rowToEncounter } from './EncounterRepository.helpers';
@@ -17,12 +18,6 @@ export type HostedEncounterCompletion =
   | 'unlinked'
   | 'completed'
   | 'already-completed';
-
-export function tableExists(db: Database.Database, name: string): boolean {
-  return !!db
-    .prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?")
-    .get(name);
-}
 
 export function readHostedEncounterRow(
   db: Database.Database,
