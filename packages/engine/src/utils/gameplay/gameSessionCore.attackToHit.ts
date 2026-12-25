@@ -5,6 +5,7 @@ import {
   type IToHitModifier,
   type IWeaponAttack,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { itemAt } from '@/utils/indexed';
 
 import type {
@@ -24,6 +25,7 @@ import { buildC3TargetingOptions } from './combatProjection.conditions';
 import { boardNarcPodModifiers, paysForSpotting } from './designatorMarkers';
 import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
+import { directMortarModifiers } from './indirectFire';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import {
   strictestApplicableMinimumRange,
@@ -56,7 +58,7 @@ function buildSemiGuidedTagContext(
   return {
     isSemiGuided:
       isSemiGuidedLRM(primaryWeapon.ammoType ?? '') ||
-      loadedSemiGuided(participants.attackerUnit.ammoState, {
+      loadedSemiGuided(usableAmmo(participants.attackerUnit), {
         id: primaryWeapon.weaponId,
         name: primaryWeapon.weaponName,
       }),
@@ -65,6 +67,7 @@ function buildSemiGuidedTagContext(
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
     indirectFirePenalty: indirectFireResolution?.toHitPenalty ?? 0,
+    isBlindLob: indirectFireResolution?.basis === 'blind',
   };
 }
 
@@ -129,6 +132,14 @@ function buildBaseToHit(
   );
   const shotModifiers = [
     ...(flightModifier ? [flightModifier] : []),
+    ...directMortarModifiers(
+      primaryWeapon && {
+        id: primaryWeapon.weaponId,
+        name: primaryWeapon.weaponName,
+      },
+      indirectFireResolution?.permitted === true &&
+        indirectFireResolution.isIndirect,
+    ),
     ...(primaryWeapon
       ? boardNarcPodModifiers(
           context.session.currentState.units,

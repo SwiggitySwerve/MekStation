@@ -77,7 +77,10 @@ import {
   type IUnitEjectedPayload,
   type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
+  type IUnitBoardedPayload,
+  type IUnitGotOffPayload,
   type IUnitRetreatedPayload,
+  type IUnitShockedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
   type IVehicleImmobilizedPayload,
@@ -99,8 +102,13 @@ import {
   ammoFeedOrderText,
   isAmmoFeedOrder,
 } from '@/utils/gameplay/ammoFeedOrder';
+import { isCoolantPodBin } from '@/utils/gameplay/ammoTracking/state';
 import { ARM_FLIP_ORDER_ID, armFlipOrderText } from '@/utils/gameplay/armFlip';
 import { stalkedBy } from '@/utils/gameplay/bloodStalker';
+import {
+  coolantPodOrder,
+  type CoolantPodMode,
+} from '@/utils/gameplay/coolantPods';
 import {
   isMountOrder,
   mountOrderText,
@@ -205,6 +213,9 @@ const HEX_TARGET: Record<HexTargetKind | StructureKind, string> = {
 function hexShotEffect(p: IHexAttackResolvedPayload): string {
   if (p.homing && !p.homing.targetId) return ': no unit marked by TAG nearby';
   if (p.homing && !p.hit) return '';
+  if (p.hit && p.round === 'fascam') return ' and laid mines';
+  if (p.hit && p.round === 'smoke') return ' and laid smoke';
+  if (p.hit && p.round === 'flechette') return ' with flechettes';
   if (p.hit) return ` for ${p.damage}`;
   if (p.flak && p.landed) return ` and burst at ${p.landed.q},${p.landed.r}`;
   if (p.landed) return ` and landed at ${p.landed.q},${p.landed.r}`;
@@ -331,6 +342,38 @@ export function gmCorrectionText(
   }
 }
 
+/** What shocked the unit. Fog keeps it from who does not know the shooter. */
+export const shockName = ({ source }: Partial<IUnitShockedPayload>): string =>
+  source === undefined
+    ? 'Shock'
+    : source === 'discharge-armor'
+      ? 'Discharge'
+      : 'Taser';
+
+/**
+ * What a taser or a discharge did, and for how many turns: `before` and `after`
+ * stand around the number.
+ */
+export const shockOutcome = (
+  { effect, turns, location }: IUnitShockedPayload,
+  before: string,
+  after: string,
+): string => {
+  const lasting = turns ? before + turns + after : '';
+  switch (effect) {
+    case 'none':
+      return 'no effect';
+    case 'interference':
+      return `systems disrupted${lasting}`;
+    case 'shutdown':
+      return `shut down${lasting}`;
+    case 'feedback':
+      return `feedback${lasting}`;
+    case 'trooper-lost':
+      return location ? `${humanLocation(location)} killed` : 'trooper killed';
+  }
+};
+
 function crashText({ damage, landing, lost }: IAircraftCrashedPayload): string {
   const roll = landing
     ? rollComparison(landing.roll, landing.targetNumber)
@@ -370,6 +413,8 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   'lay-charges': 'Starts laying demolition charges',
   'set-charges': 'Demolition charges set',
   'detonate-charges': 'Demolition charges explode at the end of the turn',
+  'lay-mines': 'Laid mines, so it does not fire this turn',
+  'lay-mines-after-move': 'Mines after its move: order given or taken back',
 };
 
 const GHOST_TARGET_RESULT: Readonly<
@@ -400,6 +445,13 @@ function ghostTargetText(
       ? `${maker} ${act}s ${target} with a ghost target, +1 to hit${rolled}${own}`
       : `${maker} tries to ${act} ${target} with a ghost target${rolled}${GHOST_TARGET_RESULT[p.result]}${own}`;
 }
+
+const COOLANT_POD_TEXT: Readonly<Record<CoolantPodMode, string>> = {
+  dump: 'uses a coolant pod this turn',
+  safe: 'uses its coolant pods when it runs too hot',
+  efficient: 'uses its coolant pods only in full',
+  off: 'keeps its coolant pods',
+};
 
 /** What an equipment order says in the log. */
 function equipmentOrderText(
@@ -433,6 +485,8 @@ function equipmentOrderText(
     }[shield.mode];
     return `${name(p.unitId)} ${held} (${humanLocation(shield.arm)})`;
   }
+  const coolant = coolantPodOrder(p.weaponId);
+  if (coolant) return `${name(p.unitId)} ${COOLANT_POD_TEXT[coolant]}`;
   if (p.weaponId === CREW_SWAP_ORDER_ID)
     return `${name(p.unitId)} ${p.on ? 'has its crew swap seats at the end of the turn' : 'keeps its crew seats as they are'}`;
   return ammoDumpOrderBin(p.weaponId) !== undefined
@@ -557,7 +611,10 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   ),
   [GameEventType.AmmoConsumed]: condition<IAmmoConsumedPayload>(
     'Ammo used',
-    (p) => `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
+    (p) =>
+      isCoolantPodBin(p)
+        ? 'Used a coolant pod'
+        : `Used ${plural(p.roundsConsumed, 'round')} of ${p.weaponType} ammo`,
   ),
   [GameEventType.AMSInterception]: condition<
     IRedactedAMSInterceptionPayload & Partial<IAMSInterceptionPayload>
@@ -566,7 +623,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     (p) =>
       p.incomingProjectiles === undefined
         ? `Shot down ${plural(p.projectilesIntercepted, 'missile')}`
-        : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
+        : p.resolution === 'attack-value'
+          ? `Took ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'point')} of damage off the missiles`
+          : `Shot down ${p.projectilesIntercepted} of ${plural(p.incomingProjectiles, 'missile')}`,
     'defenderId',
   ),
   [GameEventType.DesignatorMarkerApplied]:
@@ -651,6 +710,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p) =>
         `EMP mine: ${{ none: 'no effect', interference: 'systems disrupted', shutdown: 'shut down' }[p.effect]} (rolled ${p.modifiedRoll})`,
     ),
+  [GameEventType.UnitShocked]: condition<IUnitShockedPayload>(
+    'Shocked',
+    (p) =>
+      `${shockName(p)}: ${p.effect ? shockOutcome(p, ' for ', p.turns === 1 ? ' turn' : ' turns') : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
+  ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
   [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(
     'Came down',
@@ -697,6 +761,17 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitArrived]: condition<IUnitArrivedPayload>(
     'Reinforcement',
     () => 'Arrived as a reinforcement',
+  ),
+  [GameEventType.UnitBoarded]: condition<IUnitBoardedPayload>(
+    'Got on a vehicle',
+    (p, name) => `Got on ${name(p.carrierId)}`,
+  ),
+  [GameEventType.UnitGotOff]: condition<IUnitGotOffPayload>(
+    'Got off a vehicle',
+    (p, name) =>
+      p.escapeRoll === undefined
+        ? `Got off ${name(p.carrierId)}`
+        : `Got out of the wreck of ${name(p.carrierId)} (rolled ${p.escapeRoll})`,
   ),
   [GameEventType.ArrivalHexChosen]: condition<IArrivalHexChosenPayload>(
     'Arrival hex',

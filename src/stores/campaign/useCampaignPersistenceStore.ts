@@ -48,6 +48,7 @@ import {
   lifecycleRulesRequestHeaders,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { withReadableLogs } from '@/lib/campaign/persistence/waitingLogs';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { withoutUnreadRecords } from '@/lib/campaign/salvage/unreadSalvageRecords';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
@@ -85,6 +86,7 @@ import { updateSeatTrades } from './campaignSeatTrades';
 import {
   getCampaignStoreForRoster,
   installServerCampaign,
+  installWaitingResults,
   rehydrateStoredCampaign,
 } from './campaignStoreAccessor';
 import {
@@ -518,6 +520,21 @@ function writeLiveCampaign(
   }
   const store = getCampaignStoreForRoster();
   store?.getState().switchCampaign(campaign, pendingSource);
+}
+
+/**
+ * A waiting result whose log this browser can no longer read is the server's
+ * again, before the copy that holds it is judged or saved.
+ */
+function takeReadableLogs({ campaignId, body }: SerializedCampaign): void {
+  const live = readLiveCampaign();
+  if (live?.id !== campaignId) return;
+  const pendingBattleOutcomes = withReadableLogs(
+    live.pendingBattleOutcomes,
+    body.pendingBattleOutcomes,
+  );
+  if (pendingBattleOutcomes !== live.pendingBattleOutcomes)
+    installWaitingResults({ ...live, pendingBattleOutcomes });
 }
 
 function preserveGuestCoopSession(
@@ -1342,6 +1359,7 @@ async function runLoad(
           rehydrateStoredCampaign();
         });
       }
+      takeReadableLogs(migrated);
       // The roster stored beside the campaign can be older than the server's.
       if (!guard && rosterCopyLag() === 'server')
         restoreRosterProjection(id, migrated.body.rosterProjection);

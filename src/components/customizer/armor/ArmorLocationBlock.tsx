@@ -1,13 +1,10 @@
 /**
- * ArmorLocationBlock — Label + Counter + Pip Row wrapper
+ * ArmorLocationBlock — an armor location's label and its number
  *
- * Composes ArmorPipRow with a location label and a current/max counter.
  * All per-type diagrams use this block so every location looks identical.
  */
 
 import React from 'react';
-
-import { ArmorPipRow } from './ArmorPipRow';
 
 // =============================================================================
 // Types
@@ -20,69 +17,47 @@ export interface ArmorLocationBlockProps {
   current: number;
   /** Maximum armor value; null means there is no individual maximum. */
   max: number | null;
-  /** Pip size in pixels (default 8) */
-  pipSize?: number;
   /** Extra CSS classes on the outer wrapper */
   className?: string;
   /** Accent colour class applied to the current/max counter text (default: cyan) */
   accentClass?: string;
-  /** Large global armor limits are counters, not hundreds of empty pips. */
-  showPips?: boolean;
 }
 
 // =============================================================================
 // Component
 // =============================================================================
 
-/**
- * Labelled armor location with pip strip and numeric counter.
- *
- * Renders: [Label]  [current / max]
- *          [■■■■■□□□□□]
- */
+/** One row: the location's label and "current/max", or "N/A" without either. */
 export function ArmorLocationBlock({
   label,
   current,
   max,
-  pipSize = 8,
   className = '',
   accentClass = 'text-cyan-400',
-  showPips = true,
 }: ArmorLocationBlockProps): React.ReactElement {
   const safeMax = max === null ? null : Math.max(0, max);
 
   return (
     <div
-      className={`flex flex-col gap-1 ${className}`}
+      className={`flex items-baseline justify-between gap-2 ${className}`}
       aria-label={
         safeMax === null
           ? `${label} armor: ${current}`
           : `${label} armor: ${current} of ${safeMax}`
       }
     >
-      {/* Label row */}
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-text-theme-secondary text-xs font-medium tracking-wide uppercase">
-          {label}
-        </span>
+      <span className="text-text-theme-secondary text-xs font-medium tracking-wide">
+        {label}
+      </span>
+      {safeMax === 0 && current === 0 ? (
+        <span className="text-text-theme-secondary text-xs italic">N/A</span>
+      ) : (
         <span className={`font-mono text-xs tabular-nums ${accentClass}`}>
           {current}
           {safeMax !== null && (
             <span className="text-text-theme-secondary">/{safeMax}</span>
           )}
         </span>
-      </div>
-
-      {/* Pip strip — delegates to shared primitive */}
-      {!showPips || safeMax === null ? null : safeMax > 0 ? (
-        <ArmorPipRow
-          label={label}
-          current={current}
-          max={safeMax}
-          pipSize={pipSize}
-        />
-      ) : (
-        <span className="text-text-theme-secondary text-xs italic">N/A</span>
       )}
     </div>
   );

@@ -12,7 +12,8 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
-import { hasHomingRounds } from '@/utils/gameplay/artillery/homing';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+import { hasHomingRounds } from '@/utils/gameplay/artillery/rounds';
 import { incomingShells } from '@/utils/gameplay/artilleryFlight';
 import {
   isMarkedFor,
@@ -38,7 +39,7 @@ function sideFollowsMarks(
       (unit) =>
         unit.side === side &&
         getUnitOperability(unit).canAct &&
-        hasHomingRounds(unit.ammoState),
+        hasHomingRounds(usableAmmo(unit)),
     ) ||
     incomingShells(events).some(
       ({ attackerId, shot, landsTurn }) =>
@@ -129,6 +130,6 @@ export function homingGunsLast<Item>(
   items: readonly Item[],
   unitOf: (item: Item) => IUnitGameState | undefined,
 ): readonly Item[] {
-  const waits = (item: Item) => hasHomingRounds(unitOf(item)?.ammoState);
+  const waits = (item: Item) => hasHomingRounds(usableAmmo(unitOf(item)));
   return [...items.filter((item) => !waits(item)), ...items.filter(waits)];
 }

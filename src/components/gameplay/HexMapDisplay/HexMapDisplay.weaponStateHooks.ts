@@ -8,6 +8,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { isOperationalWeaponStatus } from '@/utils/gameplay/combatProjection';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
 import { hexDistance } from '@/utils/gameplay/hexMath';
@@ -40,7 +41,7 @@ export function useSelectedCombatProjectionState({
     if (!selectedToken) return [];
     const { unitId } = selectedToken;
     return (unitWeapons[unitId] ?? []).map((weapon) =>
-      loadedStatus(weapon, combatState?.units[unitId]?.ammoState),
+      loadedStatus(weapon, usableAmmo(combatState?.units[unitId])),
     );
   }, [combatState, selectedToken, unitWeapons]);
   const projectedCombatWeapons = useMemo(

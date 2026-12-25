@@ -103,7 +103,7 @@ for (const [screen, viewport] of [
       const reset = page.getByRole('button', { name: 'Reset Prices' });
       const question = page.getByTestId('delete-confirm-dialog');
       await reset.click();
-      await expect(question).toContainText('1 changed setting goes back');
+      await expect(question).toContainText('Group Prices: 1 set → None');
       await question.getByRole('button', { name: 'Cancel' }).click();
       await expect(clanDropShips).toHaveValue('2');
       await reset.click();

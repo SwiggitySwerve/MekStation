@@ -83,6 +83,7 @@ const COMBAT_LIFECYCLE_PAYLOAD_SCHEMAS = {
       wholeTorsoLoss: z.literal(true).optional(),
       meleeDamageOnce: z.literal(true).optional(),
       minesMetOnTheWay: z.literal(true).optional(),
+      badAirGetsIn: z.literal(true).optional(),
       movementHeatWaits: z.literal(true).optional(),
       hexTerrain: z.array(hexTerrainSchema).optional(),
       c3Network: c3NetworkStateSchema.optional(),
@@ -180,6 +181,14 @@ const recordedGameUnitSchema = gameUnitSchema
     arrivesOnTurn: z.number().int().min(2).optional(),
     playedBy: z.literal('computer').optional(),
     startHex: hexCoordinateSchema.optional(),
+    aboard: z
+      .object({
+        carrierId: z.string(),
+        room: z.number().int().min(0),
+        space: finiteNumber,
+      })
+      .strict()
+      .optional(),
   })
   .superRefine((unit, ctx) => {
     const ammo = ammoCapacityByBin(unit.ammoConstruction);

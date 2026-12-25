@@ -31,18 +31,24 @@ export function CoopBattleNotice({
   sessionId,
   battle,
   isHost,
+  missionName,
   onRecorded,
 }: {
   readonly campaignId: string;
   readonly sessionId: string | undefined;
   readonly battle: CoopBattle;
   readonly isHost: boolean;
+  /** Named where the notice does not stand on the mission's own card or page. */
+  readonly missionName?: string;
   /** Reads the list again: a result was recorded, or a settlement started. */
   readonly onRecorded: () => Promise<void>;
 }): React.ReactElement {
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { encounterId, missionId, scenarioId, state, settlement } = battle;
+
+  const titled = (title: string): string =>
+    missionName ? `${missionName}: ${title}` : title;
 
   if (state === 'no-result')
     return (
@@ -62,7 +68,7 @@ export function CoopBattleNotice({
       <Notice
         tone="info"
         className="mb-3"
-        title="The Computer Is Fighting This Battle"
+        title={titled('The Computer Is Fighting This Battle')}
         data-testid={`coop-battle-${missionId}`}
       >
         {settlement.step === 'fighting'
@@ -80,7 +86,7 @@ export function CoopBattleNotice({
       <Notice
         tone={settlement?.state === 'failed' ? 'warning' : 'info'}
         className="mb-3"
-        title="Battle in Progress"
+        title={titled('Battle in Progress')}
         data-testid={`coop-battle-${missionId}`}
         action={
           encounterId || isHost ? (

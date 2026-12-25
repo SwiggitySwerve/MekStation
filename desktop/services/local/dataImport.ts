@@ -48,8 +48,8 @@ export interface IDatabaseVersions {
 export interface IStagedImport {
   readonly appVersion: string;
   readonly exportedAt: string;
-  /** What the export holds as the page's browser storage. */
-  readonly browserData: string;
+  /** Bytes of the browser storage in the export; the page checks them. */
+  readonly browserDataSize: number;
   readonly counts: IStoredCounts;
 }
 
@@ -109,7 +109,6 @@ export async function stageImport(
       );
     }
     await readJson(path.join(staging, STAGED_SETTINGS));
-    await readJson(path.join(staging, STAGED_BROWSER_DATA));
 
     const files = path.join(staging, STAGED_FILES);
     for (const [, target] of targets) {
@@ -126,10 +125,8 @@ export async function stageImport(
     return {
       appVersion: String(info.appVersion),
       exportedAt: String(info.exportedAt),
-      browserData: await fs.readFile(
-        path.join(staging, STAGED_BROWSER_DATA),
-        'utf8',
-      ),
+      browserDataSize: (await fs.stat(path.join(staging, STAGED_BROWSER_DATA)))
+        .size,
       counts: await countStored(files),
     };
   } catch (error) {
@@ -316,6 +313,22 @@ export async function countStored(root: string): Promise<IStoredCounts> {
       name.endsWith('.jsonl'),
     ).length,
   };
+}
+
+/**
+ * Refuses while the disk has no room for the page data of a checked import,
+ * which the browser storage takes up a second time.
+ */
+export async function assertRoomForPageData(
+  staging: string,
+  freeBytes: (folder: string) => Promise<number> = diskFree,
+): Promise<void> {
+  const { size } = await fs.stat(path.join(staging, STAGED_BROWSER_DATA));
+  const free = await freeBytes(staging);
+  if (size <= free) return;
+  throw new Error(
+    `There is not enough free disk space. The import takes another ${megabytes(size)} and ${megabytes(free)} are free.`,
+  );
 }
 
 async function diskFree(folder: string): Promise<number> {

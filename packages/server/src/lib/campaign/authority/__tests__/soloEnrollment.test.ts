@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 
 import { applyPreset } from '@/lib/campaign/presetService';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {
@@ -38,6 +39,11 @@ function reopen() {
   resetVersionRepository();
   getSQLiteService({ path: join(directory, 'source.db') }).initialize();
 }
+// Enrolling rolls the first market, whose factory needs to know who holds the system.
+beforeAll(async () => {
+  await loadStarMap();
+});
+
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'mekstation-enroll-'));
   reopen();
@@ -282,6 +288,7 @@ describe('buildSoloEnrollment', () => {
       // Committed by the caller's transaction: rules bound and designs pinned.
       const read = readCampaign('solo-enrolled-1');
       if (read.kind !== 'ok') throw new Error(read.kind);
+      expect(read.record.body.activePreset).toBe(input.selectedPreset);
       expect(read.record.body.houseRules).toMatchObject({
         ...input.selection,
         revision: 1,

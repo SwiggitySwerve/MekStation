@@ -8,6 +8,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IAmmoSlotState, IGameUnit } from '@/types/gameplay';
 import type { AirTaint } from '@/types/gameplay/EnvironmentalConditions';
+import type { ITransportMass } from '@/types/gameplay/GameSessionStateTypes';
 import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
 
@@ -25,6 +26,7 @@ import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sour
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
+import { computeInfantryCarryingWeightFromState } from '@/utils/construction/infantry/carryingWeight';
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
@@ -83,6 +85,7 @@ interface ISmallUnitConstruction {
   /** Weapons of the definition a battle cannot mount: unknown or unfireable. */
   readonly unresolvedWeapons: readonly string[];
   readonly bv: number;
+  readonly transportMass?: ITransportMass;
   /** The implants and prosthetics a platoon's troopers are built with, as
    * pilot abilities (BLKInfantryFile.java:264-271). */
   readonly abilities?: readonly string[];
@@ -493,9 +496,12 @@ export function adaptInfantryConstruction(
       specializationBitFor(InfantrySpecialization.XCT) && { isXct: true }),
   };
 
+  const mass = computeInfantryCarryingWeightFromState(state);
+
   return {
     unitType: UnitType.INFANTRY,
     infantryInit,
+    ...(mass.available && { transportMass: mass.transport }),
     armor: { [PLATOON_LOCATION]: 0 },
     structure: { [PLATOON_LOCATION]: troopers },
     equipment,
@@ -635,6 +641,10 @@ export function adaptBattleArmorConstruction(
         }),
         fire: {
           carriedBy,
+          ...(carriedBy === 'trooper' &&
+            trooper !== undefined && {
+              trooper: trooperLocation(trooper - 1),
+            }),
           ...(missileFacts(data.name) ?? {
             isMissile: false,
             damagePerHit: data.damage,
@@ -711,6 +721,13 @@ export function adaptBattleArmorConstruction(
   return {
     unitType: UnitType.BATTLE_ARMOR,
     battleArmorInit,
+    // A ton for each trooper it was built with (BattleArmor.java:1392-1398);
+    // in an infantry bay by how it moves (PlatoonType.java:73-80).
+    transportMass: {
+      perTrooper: 0,
+      fixed: source.squadSize,
+      cubicle: load.motion === 'vtol' ? 8 : load.motion === 'jump' ? 6 : 5,
+    },
     armor: perTrooper(source.armorPerTrooper),
     structure: perTrooper(1),
     equipment,

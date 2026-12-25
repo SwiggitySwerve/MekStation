@@ -130,6 +130,7 @@ export enum GameEventType {
   TerrainChanged = 'terrain_changed',
   MinefieldChanged = 'minefield_changed',
   EmpMinefieldEffectApplied = 'emp_minefield_effect_applied',
+  UnitShocked = 'unit_shocked',
   AmmoExplosion = 'ammo_explosion',
   CriticalHit = 'critical_hit',
 
@@ -208,6 +209,10 @@ export enum GameEventType {
   ArrivalHexChosen = 'arrival_hex_chosen',
   /** A reinforcement came onto the board. */
   UnitArrived = 'unit_arrived',
+  /** A platoon or squad went aboard a carrier. */
+  UnitBoarded = 'unit_boarded',
+  /** A unit aboard is back on the board. */
+  UnitGotOff = 'unit_got_off',
   /**
    * Fired when a pilot ejects from a unit. The unit leaves active combat
    * immediately without being marked destroyed and without mutating

@@ -5,6 +5,7 @@ import type {
   IGameSession,
   IGameState,
   IGameUnit,
+  IPassenger,
   IUnitGameState,
 } from '@/types/gameplay';
 /** The battle state as one audience may know it, built from an allow-list. */
@@ -17,12 +18,13 @@ import type {
 
 import { battleSides } from '@/utils/gameplay/battleSides';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
-import { unitsAndReinforcements } from '@/utils/gameplay/gameState/reinforcementState';
+import { battleUnits } from '@/utils/gameplay/gameState/reinforcementState';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 
 import type { SideKnowledge } from './knowledge';
 
 import { minefieldFor } from '../hiddenMinefields';
+import { withKnownMarks } from './marks';
 import { knownRosterUnit, lostUnitState, seenUnitState } from './unitView';
 import { ViewCopy } from './viewCopy';
 
@@ -71,6 +73,7 @@ const STATE_KEYS = {
   victoryPoints: 'open',
   mission: 'cut',
   reinforcements: 'cut',
+  passengers: 'cut',
   // Both name every unit of the battle and what it opened with.
   pointsAtOpening: 'never',
   crippleVictory: 'never',
@@ -106,6 +109,7 @@ const OPENING_KEYS = {
   wholeTorsoLoss: 'open',
   meleeDamageOnce: 'open',
   minesMetOnTheWay: 'open',
+  badAirGetsIn: 'open',
   movementHeatWaits: 'open',
   directResolution: 'open',
   hexTerrain: 'open',
@@ -183,6 +187,63 @@ function unitOnBoard(
 /** An empty list would tell the audience that the other side has entries. */
 const orLeftOut = <T extends object>(list: T): T | undefined =>
   Object.keys(list).length > 0 ? list : undefined;
+
+/**
+ * A passenger of an enemy. The space it takes would tell its strength, and the
+ * hex and facing it boarded with would tell where: it has its carrier's.
+ */
+function seenPassenger(
+  { carrierId, unit, ...place }: IPassenger,
+  { detail }: IFogContact,
+  entry: IGameUnit | undefined,
+  carrier: IUnitGameState | undefined,
+): IPassenger {
+  const { position, facing } = carrier ?? unit;
+  return {
+    carrierId,
+    ...(detail === 'exact' ? place : {}),
+    unit: seenUnitState({ ...unit, position, facing }, detail, entry),
+  } as IPassenger;
+}
+
+function knownPassengers(
+  { session, audience, contacts }: IFogViewSource,
+  own: ReadonlySet<string>,
+  entries: ReadonlyMap<string, IGameUnit>,
+  sides: readonly GameSide[],
+): IGameState['passengers'] {
+  const { passengers, units } = session.currentState;
+  const known = Object.entries(passengers ?? {}).flatMap(
+    ([id, passenger]): readonly (readonly [string, IPassenger])[] => {
+      if (own.has(id)) return [[id, passenger]];
+      const contact = contacts[id];
+      return contact?.seen
+        ? [
+            [
+              id,
+              seenPassenger(
+                passenger,
+                contact,
+                entries.get(id),
+                units[passenger.carrierId],
+              ),
+            ],
+          ]
+        : [];
+    },
+  );
+  return orLeftOut(
+    Object.fromEntries(
+      known.map(([id, passenger]) => {
+        const unit = withKnownMarks(passenger.unit, audience, sides);
+        return [
+          id,
+          unit === passenger.unit ? passenger : { ...passenger, unit },
+        ];
+      }),
+    ),
+  );
+}
 
 /** The networks with a member of the audience's own, for its own eyes. */
 function ownNetworks(
@@ -286,17 +347,24 @@ export function buildFogView(
   const { currentState: state } = session;
   // Those still on their way are the side's own too.
   const own = new Set(
-    Object.values(unitsAndReinforcements(state)).flatMap((unit) =>
+    Object.values(battleUnits(state)).flatMap((unit) =>
       ownsUnit(audience, unit) ? [unit.id] : [],
     ),
   );
   const entries = new Map(session.units.map((unit) => [unit.id, unit]));
+  const sides = battleSides(state.units);
   const units: Record<string, IUnitGameState> = {};
   for (const [id, unit] of Object.entries(state.units)) {
     const shown = own.has(id)
       ? unit
       : unitOnBoard(unit, entries.get(id), contacts[id]);
-    if (shown) units[id] = shown;
+    if (shown) units[id] = withKnownMarks(shown, audience, sides);
+  }
+  // One that boarded out of sight leaves its mark: without it, all would know.
+  for (const [id, { unit }] of Object.entries(state.passengers ?? {})) {
+    const contact = contacts[id];
+    if (!own.has(id) && contact?.lastKnown && !contact.seen)
+      units[id] = lostUnitState(unit, contact.lastKnown);
   }
   const roster: Record<string, IGameUnit> = {};
   for (const unit of session.units) {
@@ -326,7 +394,7 @@ export function buildFogView(
         Object.entries(state.minefields ?? {}).flatMap(([key, field]) => {
           const known = minefieldFor(field, {
             audience,
-            sides: battleSides(state.units),
+            sides,
           });
           return known ? [[key, known]] : [];
         }),
@@ -347,6 +415,7 @@ export function buildFogView(
           ),
         ),
       ),
+      passengers: knownPassengers(source, own, entries, sides),
       demolitionCharges: orLeftOut(
         (state.demolitionCharges ?? []).filter(({ side }) => side === audience),
       ),
@@ -367,7 +436,7 @@ export function unknownUnits({
   contacts,
 }: IFogViewSource): ReadonlySet<string> {
   return new Set(
-    Object.values(unitsAndReinforcements(session.currentState))
+    Object.values(battleUnits(session.currentState))
       .filter((unit) => !ownsUnit(audience, unit) && !contacts[unit.id])
       .map((unit) => unit.id),
   );

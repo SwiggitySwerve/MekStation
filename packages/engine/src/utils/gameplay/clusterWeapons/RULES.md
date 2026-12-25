@@ -128,6 +128,7 @@ own location and takes its own cover (`WeaponHandler.java:1126-1236`,
 | ------------------------------------------- | ---------------- | ----------------------------------------------------------- |
 | LRM, MRM, rocket launcher, Streak LRM, HAG  | 5 points         | `MissileWeaponHandler.java:303`, `StreakLRMHandler.java:90` |
 | SRM, Streak SRM, MML as SRM                 | 1 missile (2)    | `SRMHandler.java:82`, `StreakHandler.java:92`               |
+| 'Mech Mortar                                | 1 shell (2)      | `MekMortarHandler.java:78-140`, `WeaponHandler.java:599`    |
 | ATM                                         | 6 points         | `ATMHandler.java:123-125`, `CoreRulesWeapons.java:62-64`    |
 | LB-X cluster round                          | 1 pellet         | `WeaponHandler.java:599`                                    |
 | Thunderbolt and every weapon without a rack | the whole damage | `ThunderBoltWeaponHandler.java`                             |
@@ -137,8 +138,7 @@ One shot stays one `AttackResolved` event. With more than one group it carries
 landed and `location` the first location struck. A `DamageApplied` follows for
 each group. Events without `hitGroups` landed in one location, as before.
 
-Not modelled: cluster rolls outside AMS have no separate audit record. Mortars
-have no cluster roll until the catalog carries 2 per shell.
+Not modelled: cluster rolls outside AMS have no separate audit record.
 
 ## LB-X cluster rounds and rates of fire
 

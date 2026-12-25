@@ -191,9 +191,12 @@ describe('extreme gravity', () => {
 
   // The road bonus spares it (TWGameManager.java:18303-18312).
   it.each([
-    ['on the road all the way', 0, 0],
-    ['from open ground onto the road', 1, 1],
-  ])('damages a vehicle that drove %s or not', (_way, roadFrom, checks) => {
+    ['on the road all the way', 0, 4, 0],
+    ['from open ground onto the road', 1, 4, 1],
+    // Its first step earned the bonus, which it keeps.
+    ['off the road after its first hex', 0, 2, 0],
+    ['off the road at once', 0, 1, 1],
+  ])('damages a vehicle that drove %s or not', (_way, roadFrom, to, checks) => {
     const session = ran(0.5, 7, vehicleOf(GroundMotionType.TRACKED));
     const { position, facing } = session.currentState.units.m1;
     const path = [0, 1, 2, 3].map((step) => ({
@@ -201,7 +204,7 @@ describe('extreme gravity', () => {
       r: position.r - step,
     }));
     const map = grid();
-    for (const hex of path.slice(roadFrom)) {
+    for (const hex of path.slice(roadFrom, to)) {
       const key = `${hex.q},${hex.r}`;
       map.hexes.set(key, { ...map.hexes.get(key)!, terrain: ROAD });
     }

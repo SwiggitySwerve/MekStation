@@ -198,7 +198,8 @@ export interface IAMSInterceptionPayload {
   readonly attackerId: string;
   readonly incomingWeaponId: string;
   readonly amsWeaponId: string;
-  readonly resolution: 'cluster-table' | 'single-missile';
+  /** With `attack-value` the projectiles are points of damage. */
+  readonly resolution: 'cluster-table' | 'single-missile' | 'attack-value';
   readonly incomingProjectiles: number;
   readonly projectilesIntercepted: number;
   readonly projectilesRemaining: number;
@@ -419,6 +420,27 @@ export interface IUnitArrivedPayload {
   readonly position: IHexCoordinate;
   readonly facing: Facing;
   readonly turn: number;
+}
+
+/** `UnitBoarded` payload: `room` is an index into the carrier's rooms. */
+export interface IUnitBoardedPayload {
+  readonly unitId: string;
+  readonly carrierId: string;
+  readonly room: number;
+  /** What it takes of that room for as long as it is aboard. */
+  readonly space: number;
+  readonly turn: number;
+}
+
+/** `UnitGotOff` payload: where the unit stands now. */
+export interface IUnitGotOffPayload {
+  readonly unitId: string;
+  readonly carrierId: string;
+  readonly position: IHexCoordinate;
+  readonly facing: Facing;
+  readonly turn: number;
+  /** The die that let it out of its destroyed carrier; absent for an order. */
+  readonly escapeRoll?: number;
 }
 
 /**
@@ -812,6 +834,33 @@ export interface IEmpMinefieldEffectAppliedPayload {
   readonly source: 'minefield';
 }
 
+/**
+ * What a taser or a ProtoMech's Electric Discharge armor did to a unit; for
+ * the taser of a squad also what came back on the squad itself.
+ */
+export interface IUnitShockedPayload {
+  readonly unitId: string;
+  readonly sourceUnitId: string;
+  readonly source: 'mech-taser' | 'battle-armor-taser' | 'discharge-armor';
+  /** 2D6, before `modifier`. */
+  readonly roll: number;
+  readonly modifier?: number;
+  readonly effect:
+    | 'none'
+    | 'interference'
+    | 'shutdown'
+    | 'trooper-lost'
+    | 'feedback';
+  /** Turns it lasts, this one included. */
+  readonly turns?: number;
+  /** What interference adds to the unit's shots and piloting rolls. */
+  readonly penalty?: number;
+  /** Interference also heats the unit. */
+  readonly heat?: true;
+  /** The trooper lost. */
+  readonly location?: string;
+}
+
 /** An order to charge the capacitor of `weaponId`, or to switch a vibroblade or the Blue Shield. */
 export interface IEquipmentSwitchedPayload {
   readonly unitId: string;
@@ -1014,6 +1063,7 @@ export type GameEventPayload =
   | ITerrainChangedPayload
   | IMinefieldChangedPayload
   | IEmpMinefieldEffectAppliedPayload
+  | IUnitShockedPayload
   | ICriticalHitResolvedPayload
   | IPSRTriggeredPayload
   | IPSRResolvedPayload
@@ -1046,6 +1096,8 @@ export type GameEventPayload =
   | IUnitRetreatedPayload
   | IArrivalHexChosenPayload
   | IUnitArrivedPayload
+  | IUnitBoardedPayload
+  | IUnitGotOffPayload
   | IUnitEjectedPayload
   | INeuralInterfaceStateChangedPayload
   | IMotiveDamagedPayload

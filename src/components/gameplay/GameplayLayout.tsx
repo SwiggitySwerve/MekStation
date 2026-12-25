@@ -193,7 +193,8 @@ export function GameplayLayout({
     useResponsiveRecordSheet();
 
   const eventActorLookup = useMemo(() => buildEventActorLookup(units), [units]);
-  const combatGrid = useMemo(() => source?.getGrid() ?? null, [source]);
+  // The same board every time, until the side learns that the ground changed.
+  const combatGrid = source?.getGrid() ?? null;
   const viewer = useMemo(
     () =>
       buildViewerVisibility(
@@ -684,6 +685,8 @@ export function GameplayLayout({
       finalFacing: intentComposer?.finalFacing,
       choice: [pendingMode, setPendingMode],
       capability: selectedMovementCapability,
+      capabilityOf: (id) => source?.getMovementCapability?.(id) ?? null,
+      commandedBy: serverBattle?.commandedBy,
       unit: selectedUnitModel.selectedUnit,
       commandContext: actionContext,
       startHex: selectedUnitModel.selectedUnit?.position ?? null,
@@ -699,6 +702,8 @@ export function GameplayLayout({
       composerReach,
       intentComposer?.finalFacing,
       pendingMode,
+      source,
+      serverBattle?.commandedBy,
       selectedMovementCapability,
       selectedUnitModel.selectedUnit,
       actionContext,

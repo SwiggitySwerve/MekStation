@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -37,6 +38,11 @@ import { readSavedDesignEligibility } from '../savedDesignEligibility';
 
 let directory: string;
 const database = () => getSQLiteService().getDatabase();
+
+// Enrolling rolls the first market, whose factory needs to know who holds the system.
+beforeAll(async () => {
+  await loadStarMap();
+});
 
 beforeEach(() => {
   directory = mkdtempSync(join(tmpdir(), 'mekstation-eligibility-'));

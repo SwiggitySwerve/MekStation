@@ -8,6 +8,7 @@ import {
   SuperHeavyVehicleLocation,
   VehicleLocation,
 } from '@/types/construction/UnitLocation';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 /**
  * Whether a unit is crippled. The Cripple victory condition and Forced
  * Withdrawal both read this one rule.
@@ -131,16 +132,16 @@ function weaponStatus(
     id,
     location: unit.weaponLocationById?.[id],
   }));
+  const bins = usableAmmo(unit) ?? {};
+  const asFought = withoutPassingBlocks(unit);
   return roster.map((weapon) => {
     const facts = entryAt(firepower, weapon.id);
-    const bins = unit.ammoState ?? {};
     // No bin at all is a gap in the unit's data (some mortars, fluid guns and
     // infantry missiles), not spent ammunition.
     const spent =
       facts.ammoType !== undefined &&
       hasBinFor(bins, [facts.ammoType], weapon.id) &&
       getTotalAmmo(bins, facts.ammoType, weapon.id) === 0;
-    const asFought = withoutPassingBlocks(unit);
     return {
       ...facts,
       works:
@@ -154,11 +155,12 @@ function hasLostEveryWeapon(unit: IUnitGameState): boolean {
   const weapons = Object.entries(unit.weaponLocationById ?? {}).map(
     ([id, location]) => ({ id, location }),
   );
+  const asFought = withoutPassingBlocks(unit);
   return (
     weapons.length > 0 &&
     weapons.every(
       (weapon) =>
-        !getLiveWeaponLegality(weapon, withoutPassingBlocks(unit), {
+        !getLiveWeaponLegality(weapon, asFought, {
           roster: weapons,
         }).legal,
     )

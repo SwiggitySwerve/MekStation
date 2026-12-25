@@ -21,6 +21,7 @@ import { movementModeForPath } from '@/utils/gameplay/movement/mode';
 
 import type { IAIUnitState, IMove } from './types';
 
+import { ICE_DETOUR, iceCosts, type IIceCost, thinIceFor } from './AIIce';
 import { resolveBotMovementCostContext } from './BotPlayerMovementDecision';
 
 /**
@@ -33,15 +34,17 @@ export type WayOut = ReadonlyMap<
 >;
 
 /**
- * Works back from the edge, so one search serves every place the unit may move
+ * Works back from the goal, so one search serves every place the unit may move
  * to. Other units do not count as in the way: they will have moved on. Nor do
  * turns (`turnToWayOut`). A step dearer than the unit's best move is no way.
+ * `priceOf` says what a step of so many movement points counts.
  */
-function wayOut(
+function waysTo(
   grid: IHexGrid,
-  edge: 'north' | 'south',
+  isGoal: (at: IHexCoordinate) => boolean,
   capability: IMovementCapability,
   context: IMovementCostContext,
+  priceOf: (step: number, to: IHexCoordinate) => number,
 ): WayOut {
   const mode: MovementTravelMode = movementModeForPath(
     MovementType.Walk,
@@ -57,7 +60,7 @@ function wayOut(
   );
   const way = new Map<string, { cost: number; direction?: number }>();
   let changed = Array.from(grid.hexes.values(), ({ coord }) => coord).filter(
-    (coord) => hasReachedEdge(coord, edge, grid.config.radius),
+    isGoal,
   );
   for (const coord of changed) way.set(coordToKey(coord), { cost: 0 });
   while (changed.length > 0) {
@@ -67,10 +70,13 @@ function wayOut(
       for (const [side, from] of hexNeighbors(to).entries()) {
         const key = coordToKey(from);
         if (!grid.hexes.has(key)) continue;
+        // No step costs less than one point.
+        const known = way.get(key)?.cost ?? Infinity;
+        if (onward + priceOf(1, to) >= known) continue;
         const step = getHexMovementCost(grid, to, mode, from, priced);
         if (step > most) continue;
-        const cost = onward + step;
-        if (cost < (way.get(key)?.cost ?? Infinity)) {
+        const cost = onward + priceOf(step, to);
+        if (cost < known) {
           way.set(key, { cost, direction: (side + 3) % 6 });
           next.set(key, from);
         }
@@ -119,11 +125,37 @@ export function withWayOut(
 ): IAIUnitState {
   const { missionGoal } = unit;
   if (!missionGoal || !('edge' in missionGoal)) return unit;
-  const way = wayOut(
+  const { edge } = missionGoal;
+  const isThin = thinIceFor(unit, grid, capability);
+  const way = waysTo(
     grid,
-    missionGoal.edge,
+    (at) => hasReachedEdge(at, edge, grid.config.radius),
     capability,
     resolveBotMovementCostContext(MovementType.Walk, capability, unit, context),
+    (step, to) => (isThin?.(to) ? step + ICE_DETOUR : step),
   );
   return { ...unit, missionGoal: { ...missionGoal, way } };
+}
+
+/** What the ice on each move costs the unit; nothing without any. */
+export function iceCostOf(
+  unit: IAIUnitState,
+  grid: IHexGrid,
+  capability: IMovementCapability,
+  enemies: readonly IAIUnitState[],
+  context?: IMovementCostContext,
+): ((move: IMove) => IIceCost) | undefined {
+  const isThin = thinIceFor(unit, grid, capability);
+  if (!isThin) return undefined;
+  const walking = resolveBotMovementCostContext(
+    MovementType.Walk,
+    capability,
+    unit,
+    context,
+  );
+  return iceCosts(unit, grid, enemies, isThin, (isGoal) =>
+    waysTo(grid, isGoal, capability, walking, (step, to) =>
+      isThin(to) ? step + ICE_DETOUR : step,
+    ),
+  );
 }

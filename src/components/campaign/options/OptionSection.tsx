@@ -49,9 +49,7 @@ export function OptionSection({
       >
         {onReset && changed > 0 && (
           <div className="mb-3 flex justify-end">
-            <Button variant="danger" onClick={onReset}>
-              Reset {title}
-            </Button>
+            <Button onClick={onReset}>Reset {title}</Button>
           </div>
         )}
         <div className="divide-border-theme-subtle divide-y">{children}</div>

@@ -42,7 +42,6 @@ const SECTIONS = {
       ],
       'battle-state': [RULES],
       'battle-scenarios': ['engine/'],
-      simulator: ['simulation/'],
       'mech-construction': [
         'utils/construction/(?!vehicle/|aerospace/|protomech/|infantry/|battlearmor/)',
         'services/construction/',
@@ -62,8 +61,9 @@ const SECTIONS = {
     },
   },
   play: {
-    root: 'packages/play/src/',
+    root: 'packages/(?:play|engine)/src/',
     sections: {
+      simulator: ['simulation/'],
       'campaign-days': ['lib/campaign/(?:processors|fastForward)/'],
       campaign: ['lib/(?:campaign|starmap|finances)/'],
       together: ['lib/(?:p2p|multiplayer|interventions)/'],

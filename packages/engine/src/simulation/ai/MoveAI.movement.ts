@@ -203,11 +203,11 @@ export function getValidMoveCandidates(
       partialWingJumpBonus: capability.partialWingJumpBonus,
     });
 
-    const routePastBuilding = pastBuilding(grid, route?.path);
+    const routePastHazard = pastHazard(grid, route?.path);
 
     for (let facing = 0; facing < 6; facing++) {
       const typedFacing = facing as Facing;
-      let path = routePastBuilding;
+      let path = routePastHazard;
       let moveMpCost =
         distance === 0
           ? startsAfterStanding
@@ -223,7 +223,7 @@ export function getValidMoveCandidates(
         const turnAware = turnAwareSearch.routeTo(destination, typedFacing);
         if (turnAware && turnAware.mpCost < moveMpCost) {
           moveMpCost = turnAware.mpCost;
-          path = pastBuilding(grid, turnAware.path);
+          path = pastHazard(grid, turnAware.path);
         }
       }
 
@@ -244,16 +244,19 @@ export function getValidMoveCandidates(
   return moves;
 }
 
-/** The path if it enters a hex with a building, else nothing. */
-function pastBuilding(
+/** The path if it enters a hex with a building or ice, else nothing. */
+function pastHazard(
   grid: IHexGrid,
   path: readonly IHexCoordinate[] | undefined,
 ): readonly IHexCoordinate[] | undefined {
-  return path?.some(
-    (hex, index) =>
-      index > 0 &&
-      grid.hexes.get(coordToKey(hex))?.terrain.includes(TerrainType.Building),
-  )
+  return path?.some((hex, index) => {
+    if (index === 0) return false;
+    const terrain = grid.hexes.get(coordToKey(hex))?.terrain;
+    return (
+      terrain?.includes(TerrainType.Building) ||
+      terrain?.includes(TerrainType.Ice)
+    );
+  })
     ? path
     : undefined;
 }
@@ -302,7 +305,7 @@ export function enrichScoreContext(
   const scored: IScoreMoveContext = {
     ...ctx,
     bearingShares: weaponBearingShares(ctx.attacker),
-    rangeEstimates: new RangeEstimates(ctx.attacker),
+    rangeEstimates: new RangeEstimates(ctx.attacker, ctx.grid),
     tierMovement: tierParams.movement,
     tierCoordination: tierParams.coordination,
     tierObjective: tierParams.objective,

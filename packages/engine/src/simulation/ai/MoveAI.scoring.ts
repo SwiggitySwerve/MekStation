@@ -70,8 +70,11 @@ function destinationOffersCover(
   return terrainTagOffersCover(hex.terrain);
 }
 
-/** With no enemy in sight the unit heads for the middle of the map to look. */
 const MAP_CENTER: IHexCoordinate = { q: 0, r: 0 };
+
+/** Where a unit heads with no enemy in sight: without a hint, to the middle. */
+export const lookingFor = ({ searchHex }: IAIUnitState): IHexCoordinate =>
+  searchHex ?? MAP_CENTER;
 
 /** What a shot that needs a torso twist is worth next to one straight ahead. */
 const TWISTED_SHOT = 0.9;
@@ -129,7 +132,7 @@ export function weaponBearingShares(unit: IAIUnitState): IBearingShares {
 
 export function scoreMove(move: IMove, ctx: IScoreMoveContext): number {
   return (
-    scoreDestination(move, ctx) + scoreFacing(move, ctx) - (move.wallCost ?? 0)
+    scoreDestination(move, ctx) + scoreFacing(move, ctx) - (move.wayCost ?? 0)
   );
 }
 
@@ -144,12 +147,12 @@ export function scoreFacing(move: IMove, ctx: IScoreMoveContext): number {
     highestThreatTarget && !highestThreatTarget.destroyed
       ? highestThreatTarget.position
       : allUnits.length === 0
-        ? MAP_CENTER
+        ? lookingFor(attacker)
         : undefined;
   if (!aim) return 0;
   const { fixed, torso, sameHex } =
     ctx.bearingShares ?? weaponBearingShares(attacker);
-  if (aim !== MAP_CENTER && hexDistance(move.destination, aim) === 0)
+  if (allUnits.length > 0 && hexDistance(move.destination, aim) === 0)
     return 500 * sameHex;
   const arcAt = (turn: number): FiringArc =>
     determineArc(
@@ -190,11 +193,10 @@ export function scoreDestination(move: IMove, ctx: IScoreMoveContext): number {
 
   score +=
     livingEnemies.length > 0
-      ? (ctx.rangeEstimates ?? new RangeEstimates(attacker)).score(
-          move.destination,
-          livingEnemies,
-        )
-      : -100 * hexDistance(move.destination, MAP_CENTER);
+      ? (ctx.rangeEstimates ?? new RangeEstimates(attacker, grid))
+          .endingAt(move.destination)
+          .score(move.destination, livingEnemies)
+      : -100 * hexDistance(move.destination, lookingFor(attacker));
 
   score -= move.heatGenerated;
   score += fireScore(move, ctx);

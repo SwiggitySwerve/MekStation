@@ -55,6 +55,11 @@ const MUTATIONS: Readonly<
     (p) => (p['unexpected'] = true),
     (p) => (p['effect'] = 'meltdown'),
   ],
+  unit_shocked: [
+    (p) => delete p['roll'],
+    (p) => (p['unexpected'] = true),
+    (p) => (p['effect'] = 'meltdown'),
+  ],
   retreat_triggered: [
     (p) => delete p['edge'],
     (p) => (p['panicked'] = true),
@@ -98,6 +103,16 @@ const MUTATIONS: Readonly<
   unit_arrived: [
     (p) => delete p['position'],
     (p) => (p['edge'] = 'north'),
+    (p) => (p['facing'] = 'south'),
+  ],
+  unit_boarded: [
+    (p) => delete p['carrierId'],
+    (p) => (p['position'] = { q: 0, r: 0 }),
+    (p) => (p['room'] = -1),
+  ],
+  unit_got_off: [
+    (p) => delete p['position'],
+    (p) => (p['room'] = 0),
     (p) => (p['facing'] = 'south'),
   ],
   victory_proposal_changed: [

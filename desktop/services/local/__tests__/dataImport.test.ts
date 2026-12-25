@@ -5,7 +5,7 @@ import * as path from 'path';
 
 import { DEFAULT_DESKTOP_SETTINGS } from '../../../types/BaseTypes';
 import { exportUserData, IExportSources } from '../dataExport';
-import { countStored, stageImport } from '../dataImport';
+import { countStored, STAGED_BROWSER_DATA, stageImport } from '../dataImport';
 import {
   IImportJournal,
   planSwap,
@@ -111,10 +111,18 @@ describe('data import', () => {
     return userData;
   }
 
-  function sourcesOf(userData: string): IExportSources {
+  async function sourcesOf(userData: string): Promise<IExportSources> {
+    const browserDataFile = path.join(
+      root,
+      `${path.basename(userData)}-page.json`,
+    );
+    await fs.writeFile(
+      browserDataFile,
+      `{"from":"${path.basename(userData)}"}`,
+    );
     return {
       appVersion: '1.0.0',
-      browserData: `{"from":"${path.basename(userData)}"}`,
+      browserDataFile,
       databases: {
         main: path.join(userData, 'data', 'mekstation.db'),
         matches: path.join(userData, 'matches', 'multiplayer-matches.db'),
@@ -174,14 +182,20 @@ describe('data import', () => {
 
   it('gives an empty profile the same data as the one exported', async () => {
     const from = await profile('from', 'atlas', 'from-secret');
-    await exportUserData(sourcesOf(from), zip);
+    await exportUserData(await sourcesOf(from), zip);
     const empty = path.join(root, 'empty');
     await fs.mkdir(empty);
 
     const staged = await stageImport(zip, stagingOf(empty), {
       versionRefusal: anyVersion,
     });
-    expect(staged.browserData).toBe('{"from":"from"}');
+    expect(staged.browserDataSize).toBe('{"from":"from"}'.length);
+    expect(
+      await fs.readFile(
+        path.join(stagingOf(empty), STAGED_BROWSER_DATA),
+        'utf8',
+      ),
+    ).toBe('{"from":"from"}');
     expect(staged.counts).toEqual(await countStored(from));
     expect(staged.counts).toMatchObject({ customUnits: 1, matches: 1 });
     await swapIn(empty, await journalFor(empty));
@@ -205,7 +219,7 @@ describe('data import', () => {
 
   it('replaces existing data, keeps it aside and keeps its sign-ins', async () => {
     const from = await profile('from', 'atlas', 'secret');
-    await exportUserData(sourcesOf(from), zip);
+    await exportUserData(await sourcesOf(from), zip);
     const mine = await profile('mine', 'locust', 'secret');
 
     await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
@@ -259,7 +273,7 @@ describe('data import', () => {
       COPIED_LIST,
       'replay-index.json.tmp',
     ]);
-    await exportUserData(sourcesOf(from), zip);
+    await exportUserData(await sourcesOf(from), zip);
     const mine = await profile('mine', 'locust', 's');
     await saveReplays(mine, [
       'replay-index.json',
@@ -297,7 +311,7 @@ describe('data import', () => {
 
   it('leaves the replays alone when the file holds none', async () => {
     const from = await profile('from', 'atlas', 's');
-    await exportUserData(sourcesOf(from), zip);
+    await exportUserData(await sourcesOf(from), zip);
     const mine = await profile('mine', 'locust', 's');
     await saveReplays(mine, [path.join('quick', 'mine.jsonl')]);
 
@@ -311,7 +325,7 @@ describe('data import', () => {
   it('keeps the keys of friends for a game both sides hold', async () => {
     // The same game on both sides, as after playing on from an export.
     const from = await profile('from', 'atlas', 's');
-    await exportUserData(sourcesOf(from), zip);
+    await exportUserData(await sourcesOf(from), zip);
     const mine = await profile('mine', 'atlas', 's');
 
     await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
@@ -326,7 +340,7 @@ describe('data import', () => {
 
   it('imports into data saved before friends were kept', async () => {
     const from = await profile('from', 'atlas', 's');
-    await exportUserData(sourcesOf(from), zip);
+    await exportUserData(await sourcesOf(from), zip);
     const mine = await profile('mine', 'locust', 's');
     const older = new DatabaseSync(
       path.join(mine, 'matches', 'multiplayer-matches.db'),
@@ -345,7 +359,7 @@ describe('data import', () => {
     'leaves the old data when move %i of the swap fails',
     async (failing) => {
       const from = await profile('from', 'atlas', 's');
-      await exportUserData(sourcesOf(from), zip);
+      await exportUserData(await sourcesOf(from), zip);
       const mine = await profile('mine', 'locust', 's');
       await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });
       const journal = await journalFor(mine);
@@ -476,7 +490,7 @@ describe('data import', () => {
 
   it('refuses databases the app says are too new, with its words', async () => {
     const from = await profile('from', 'atlas', 's');
-    await exportUserData(sourcesOf(from), zip);
+    await exportUserData(await sourcesOf(from), zip);
     const mine = await profile('mine', 'locust', 's');
     const before = await snapshot(mine);
     const versionRefusal = jest.fn(async () => 'Saved by a newer version.');

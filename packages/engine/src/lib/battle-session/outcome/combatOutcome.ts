@@ -53,6 +53,7 @@ import {
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { isPodRound } from '@/utils/gameplay/aerospace/podWeapons';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { pilotHits } from '@/utils/gameplay/crewSeats';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
@@ -356,7 +357,7 @@ function unitToDelta(
   // sessions but keeps the function total).
   const armor = state?.armor ?? {};
   const structure = state?.structure ?? {};
-  const ammoState = state?.ammoState ?? {};
+  const ammoState = usableAmmo(state) ?? {};
   const exitReason = state ? getUnitExitReason(state) : null;
   const ammoRemaining: Record<string, number> = {};
   // A pod goes back to the stores (`bombsUsed`), not to the unit's own bins.

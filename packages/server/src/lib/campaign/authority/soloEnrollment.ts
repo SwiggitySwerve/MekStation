@@ -29,7 +29,9 @@ import {
   unitMaxStateFromAdapted,
 } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { applyPreset } from '@/lib/campaign/presetService';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { customEnrollmentRefusal } from '@/lib/campaign/wizard/customEnrollmentRefusal';
 import {
   checkWizardAssignments,
@@ -272,16 +274,35 @@ export function buildSoloEnrollment(
   const unitMaxStates = Object.fromEntries(
     designs.map(({ maxState }) => [maxState.unitId, maxState]),
   );
+  const hireDate = created.currentDate.toISOString();
+  const pilots = [...vaultIds.values()].map((pilotId, index) =>
+    rosterPilot(
+      pilotId,
+      index,
+      hireDate,
+      assignments,
+      unitMaxStates,
+      enrollment.selectedPilots[index]?.trade,
+    ),
+  );
   const campaign = openSoloUnitMarket(
     initializePersonnelMarket({
       ...created,
       id,
+      activePreset: enrollment.selectedPreset,
       ...(description ? { description } : {}),
       forces: new Map([[force.id, force]]),
       unitMaxStates,
     }),
+    {
+      entries: pilots.map(deserializeRosterEntry),
+      pilots: buildPilotLookup(
+        pilots.flatMap(
+          ({ pilotId }) => getPilotRepository().getById(pilotId) ?? [],
+        ),
+      ),
+    },
   );
-  const hireDate = created.currentDate.toISOString();
   const hostInstanceId = getOrCreateHostInstanceId(db);
   const envelope = buildSerializedCampaign(
     campaign,
@@ -293,16 +314,7 @@ export function buildSoloEnrollment(
         ...unit,
         pilotId: assignments[unit.unitId],
       })),
-      pilots: [...vaultIds.values()].map((pilotId, index) =>
-        rosterPilot(
-          pilotId,
-          index,
-          hireDate,
-          assignments,
-          unitMaxStates,
-          enrollment.selectedPilots[index]?.trade,
-        ),
-      ),
+      pilots,
       missions: [],
       activeMissionId: null,
       missionCount: 0,

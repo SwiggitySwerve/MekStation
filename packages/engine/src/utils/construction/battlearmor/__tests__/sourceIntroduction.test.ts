@@ -290,7 +290,7 @@ describe('BattleArmor source introduction-year validation (TestBattleArmor / Tes
 
       // BABattleMechNIU carries F_BATTLEMEK_NIU (not F_DNI_COCKPIT_MOD) and must NOT be exempt.
       const withBaNiu: IBattleArmor = {
-        ...withYear(elemental, 3049),
+        ...withYear(elemental, 3046),
         equipment: [
           ...elemental.equipment,
           {
@@ -312,7 +312,7 @@ describe('BattleArmor source introduction-year validation (TestBattleArmor / Tes
       };
       expect(
         battleArmorIntroductionErrors(withBaNiu).some((e) =>
-          e.includes('has intro date of 3055'),
+          e.includes('has intro date of 3052'),
         ),
       ).toBe(true);
     });

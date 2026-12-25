@@ -26,8 +26,10 @@ import {
   type UseUnitInspectorProjectionOptions,
 } from '@/hooks/gameplay/useUnitInspectorProjection';
 import { holdStatusLines } from '@/utils/gameplay/battlearmor/swarm';
+import { passengerStatusLines } from '@/utils/gameplay/transport/passengers';
 
 import { FoggedContactPanel } from '../FoggedContactPanel';
+import { ShockSigns } from '../ShockSigns';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
 import { FriendlyView } from './TacticalUnitInspectorFriendlyView';
 import { RedactedView, TargetView } from './TacticalUnitInspectorTargetViews';
@@ -111,15 +113,27 @@ export function TacticalUnitInspector({
 
   // A rider shares its host's hex, so fog hides both or neither. A viewer the
   // intel policy tells no opponent names is told only of its own units.
-  const swarmLines =
-    state && projection.kind === 'target'
-      ? holdStatusLines(
-          state,
-          session.units.filter(
-            (unit) => unit.side === viewerSide || projection.name !== null,
-          ),
+  const told =
+    projection.kind === 'target'
+      ? session.units.filter(
+          (unit) => unit.side === viewerSide || projection.name !== null,
         )
       : [];
+  const statusLines =
+    state && projection.kind === 'target'
+      ? [
+          ...holdStatusLines(state, told),
+          ...passengerStatusLines(session.currentState, state.id, told),
+        ]
+      : [];
+
+  // The log of an open battle tells everyone what a taser did. In a hidden one
+  // these signs are for exact intel only.
+  const shockSigns = projection.kind === 'target' &&
+    (projection.isExact ||
+      (projection.name !== null && !session.config.fogOfWar)) && (
+      <ShockSigns unit={state} />
+    );
 
   return (
     <div
@@ -133,7 +147,8 @@ export function TacticalUnitInspector({
         <TargetView
           projection={projection}
           smallUnit={smallUnit}
-          swarmLines={swarmLines}
+          statusLines={statusLines}
+          shockSigns={shockSigns}
         />
       )}
       {projection.kind === 'redacted' && <RedactedView />}

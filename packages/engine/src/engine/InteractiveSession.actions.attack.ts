@@ -16,6 +16,7 @@ import { isTagShot } from '@/utils/gameplay/gameSessionAttackResolution.designat
 import { appendAttackInvalid } from '@/utils/gameplay/gameSessionAttackResolutionValidation';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { isRepresentedVehicleAttacker } from '@/utils/gameplay/hullDownRestrictions';
+import { isMortar } from '@/utils/gameplay/indirectFire';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { sessionThroughFlight } from '@/utils/gameplay/sessionThroughFlight';
 import {
@@ -23,6 +24,7 @@ import {
   targetCoverOptionsForUnitState,
 } from '@/utils/gameplay/terrainCover';
 import { calculateTargetTerrainModifierFromHex } from '@/utils/gameplay/toHit';
+import { reachesOnlyLegs } from '@/utils/gameplay/underwaterAttacks';
 import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 import {
@@ -33,6 +35,7 @@ import {
   attackerArcContextFromUnitState,
   resolveAttackerSummaryArc,
 } from '@/utils/gameplay/weaponMountFiringArc';
+import { itemAt } from '@/utils/indexed';
 
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
 
@@ -324,7 +327,12 @@ function declareAttackGroup(
           mode: 'Indirect' as const,
         }))
       : usableWeaponAttacks,
+  ).map((weapon) =>
+    input.grid && reachesOnlyLegs(input.grid, weapon, attackerUnit, targetUnit)
+      ? { ...weapon, onlyLegs: true as const }
+      : weapon,
   );
+  const firstShot = itemAt(declaredWeapons, 0);
   let session = declareAttack(
     input.session,
     input.attackerId,
@@ -337,7 +345,7 @@ function declareAttackGroup(
     targetPartialCover,
     directLos?.hasLOS
       ? directLos.interveningTerrainEffects
-      : input.grid
+      : input.grid && !isMortar(firstShot.weaponId, firstShot.weaponName)
         ? indirectInterveningTerrainEffects({
             targetId: input.targetId,
             session: input.session,

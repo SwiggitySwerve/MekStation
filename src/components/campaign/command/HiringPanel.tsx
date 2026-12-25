@@ -1,10 +1,9 @@
 /**
  * Hiring Panel
  *
- * The Personnel & Hiring surface (CP2b — `add-campaign-command-ui`,
- * design D2). Renders the current personnel-market candidate pool — one
- * row per candidate showing role, skills, hire cost (salary), and the
- * experience-level trait — with a hire action per candidate.
+ * The Personnel & Hiring surface. Renders the current personnel-market
+ * candidate pool — one row per candidate showing role, skills, hire cost
+ * (salary), and the experience-level trait — with a hire action per candidate.
  *
  * The panel owns NO mutation: the hire action is a callback the page
  * wires to `campaignCommandActions.hireCandidate`, which routes through
@@ -170,7 +169,7 @@ export interface HiringPanelProps {
 /**
  * The Personnel & Hiring panel: the personnel market under one heading per
  * kind of work, alike roles together. Renders an empty state when the market
- * has no candidates this cycle (design D7 — empty, not error).
+ * has no candidates this cycle (empty, not an error).
  */
 export function HiringPanel({
   candidates,

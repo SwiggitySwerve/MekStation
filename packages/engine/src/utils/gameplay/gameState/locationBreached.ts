@@ -1,7 +1,8 @@
 /**
  * A breached location keeps its armor and structure but everything mounted
  * there stops working, as if each slot had taken a critical (MegaMek 48fcb2f64
- * TWGameManager.java:23843-23860). One that `held` only cost a point of Edge.
+ * TWGameManager.java:23843-23860). Its ammunition: `ammoTracking/usableBins.ts`.
+ * One that `held` only cost a point of Edge.
  */
 import type {
   IGameState,
@@ -13,9 +14,6 @@ import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
 import { applyCriticalHitToUnit } from './damageResolution';
 import { DEFAULT_COMPONENT_DAMAGE } from './initialization';
-
-const letters = (location: string) =>
-  location.toLowerCase().replace(/[^a-z]/g, '');
 
 export function applyLocationBreached(
   state: IGameState,
@@ -42,7 +40,7 @@ export function applyLocationBreached(
     ...state,
     units: {
       ...state.units,
-      // A vehicle is destroyed by the event that follows.
+      // What a hole does to a vehicle is told by the events that follow.
       [unitId]: unit.combatState ? unit : withSlotsBreached(unit, location),
     },
   };
@@ -96,17 +94,5 @@ function withSlotsBreached(
       heatSinksDestroyed: before.heatSinksDestroyed + sinks,
       jumpJetsDestroyed: before.jumpJetsDestroyed + jets,
     },
-    ...(broken.ammoState
-      ? {
-          ammoState: Object.fromEntries(
-            Object.entries(broken.ammoState).map(([id, bin]) => [
-              id,
-              letters(bin.location) === letters(location)
-                ? { ...bin, remainingRounds: 0 }
-                : bin,
-            ]),
-          ),
-        }
-      : {}),
   };
 }

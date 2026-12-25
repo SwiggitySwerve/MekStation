@@ -42,10 +42,13 @@ export type CombatMissionEventType =
   | GameEventType.TerrainChanged
   | GameEventType.MinefieldChanged
   | GameEventType.EmpMinefieldEffectApplied
+  | GameEventType.UnitShocked
   | GameEventType.RetreatTriggered
   | GameEventType.UnitRetreated
   | GameEventType.ArrivalHexChosen
   | GameEventType.UnitArrived
+  | GameEventType.UnitBoarded
+  | GameEventType.UnitGotOff
   | GameEventType.UnitEjected
   | GameEventType.ObjectiveCaptured
   | GameEventType.ObjectiveLost
@@ -234,6 +237,26 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       source: z.literal('minefield'),
     })
     .strict(),
+  [GameEventType.UnitShocked]: z
+    .object({
+      unitId: z.string(),
+      sourceUnitId: z.string(),
+      source: z.enum(['mech-taser', 'battle-armor-taser', 'discharge-armor']),
+      roll: finiteNumber,
+      modifier: finiteNumber.optional(),
+      effect: z.enum([
+        'none',
+        'interference',
+        'shutdown',
+        'trooper-lost',
+        'feedback',
+      ]),
+      turns: finiteNumber.optional(),
+      penalty: finiteNumber.optional(),
+      heat: z.literal(true).optional(),
+      location: z.string().optional(),
+    })
+    .strict(),
   [GameEventType.RetreatTriggered]: z
     .object({
       unitId: z.string(),
@@ -261,6 +284,25 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
       position: hexCoordinateSchema,
       facing: z.nativeEnum(Facing),
       turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.UnitBoarded]: z
+    .object({
+      unitId: z.string(),
+      carrierId: z.string(),
+      room: z.number().int().nonnegative(),
+      space: finiteNumber,
+      turn: finiteNumber,
+    })
+    .strict(),
+  [GameEventType.UnitGotOff]: z
+    .object({
+      unitId: z.string(),
+      carrierId: z.string(),
+      position: hexCoordinateSchema,
+      facing: z.nativeEnum(Facing),
+      turn: finiteNumber,
+      escapeRoll: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.UnitEjected]: z

@@ -34,6 +34,7 @@ import { FOG_DETAILS } from '@/types/gameplay/FogView';
 import { PHYSICAL_ORDER_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { bombLoadShape } from '@/types/gameplay/GameSessionHexAttackEvents';
+import { ARTILLERY_ROUNDS } from '@/types/gameplay/GameSessionHexAttackEvents';
 import {
   MOVEMENT_STATE_ORDERS,
   UNIT_ORDERS,
@@ -166,6 +167,14 @@ export const MoveIntentSchema = z.object({
   backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
   /** A swarmed vehicle's driver shakes the squad off with this move. */
   shakeOffSwarm: z.literal(true).optional(),
+  /** Infantry that gets on or off the vehicle where the move ends. */
+  cargo: z
+    .object({
+      kind: z.enum(['load', 'unload']),
+      unitIds: z.array(z.string().min(1)).min(1).max(20),
+    })
+    .strict()
+    .optional(),
   /** A prone unit turns in its hex and does not get up. */
   stayProne: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
@@ -325,6 +334,8 @@ export const HexAttackIntentSchema = z.object({
   weaponIds: z.array(z.string().min(1)).min(1),
   /** Artillery fires rounds that follow a TAG mark. */
   homing: z.literal(true).optional(),
+  /** Artillery fires this special round. */
+  round: z.enum(ARTILLERY_ROUNDS).optional(),
   /** The enemy such a round follows if several are marked. */
   homingTargetId: z.string().min(1).optional(),
   /** Artillery bursts at this enemy, which flies over the hex. */

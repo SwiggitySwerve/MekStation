@@ -73,7 +73,9 @@ export function useArrivalPick({
       reinforcements
         ? Object.entries(reinforcements)
             .filter(
-              ([id, { unit }]) => unit.side === side && !commandedBy?.(id),
+              // Who comes inside a vehicle has no hex to choose.
+              ([id, { unit, aboard }]) =>
+                unit.side === side && !aboard && !commandedBy?.(id),
             )
             .map(([unitId, { turn, hex }]) => ({
               unitId,

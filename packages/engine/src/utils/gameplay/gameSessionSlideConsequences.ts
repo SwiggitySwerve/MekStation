@@ -21,7 +21,6 @@ import { skillsInBattle } from './crewSeats';
 import {
   createPSRResolvedEvent,
   createPSRTriggeredEvent,
-  createUnitRetreatedEvent,
   createUnitStuckEvent,
 } from './gameEvents';
 import { buildUnitDestroyedEventOnce } from './gameSessionAttackResolutionHelpers';
@@ -44,6 +43,7 @@ import { applyMotiveDamageToState } from './motiveDamage';
 import { fallDropBetween } from './movement/fallDrop';
 import { groupsOfFive, type SlideConsequence } from './movement/skidSlide';
 import { appendUnitFall, unitMass } from './unitFall';
+import { appendUnitRetreat } from './unitRetreat';
 import { sideslipCrash } from './vehicleAirborneCrash';
 
 export interface ISlideContext {
@@ -199,17 +199,7 @@ function appendPushedOff(session: IGameSession, unitId: string): IGameSession {
   );
   return unit.destroyed || !edge
     ? session
-    : appendEvent(
-        session,
-        createUnitRetreatedEvent(
-          session.id,
-          session.events.length,
-          session.currentState.turn,
-          GamePhase.Movement,
-          unitId,
-          edge,
-        ),
-      );
+    : appendUnitRetreat(session, unitId, edge, GamePhase.Movement);
 }
 
 function appendSlideFall(

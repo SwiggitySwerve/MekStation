@@ -28,11 +28,13 @@ import {
   LockState,
   MovementType,
   PSRTrigger,
+  TerrainType,
 } from '@/types/gameplay';
 import { DEFAULT_ENVIRONMENTAL_CONDITIONS } from '@/utils/gameplay/environmentalModifiers';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
+import { deriveReachableHexes } from '@/utils/gameplay/movement/reachableEnvelope';
 
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
 /** Both leg structures are hurt, and 20 damage comes together. */
@@ -254,6 +256,52 @@ it('lets a vehicle act again too, unless the mine stopped it', () => {
     lockState: LockState.Planning,
     movingOnAfterFall: { mine: true },
   });
+});
+
+/** A tank runs over a mine two hexes on, with road from `roadFrom` to the end
+ * but not in `gap`, and says what the road is worth to it then. */
+function overTheMineOnRoad(roadFrom: number, gap?: number) {
+  const { go, mover, battle, session } = scene({
+    unit: 'vehicles/Demolisher Heavy Tank (Defensive)',
+    at: 2,
+    field: { type: 'conventional', density: 5, damagePerLeg: 0 },
+    setting: (hex) => ({
+      terrain: Array.from({ length: 7 - roadFrom }, (_, i) => i + roadFrom)
+        .filter((hexes) => hexes !== gap)
+        .map((hexes) => ({
+          ...hex(hexes),
+          features: [{ type: TerrainType.Road, level: 1 }],
+        })),
+    }),
+  });
+  // The mine goes off, hits the front and leaves the tracks whole.
+  const [stop] = stops(go(3, [6, 6, 3, 3, 1, 1], MovementType.Run));
+  const reach = deriveReachableHexes(
+    mover(),
+    MovementType.Run,
+    battle.session.getGrid(),
+    battle.session.getMovementCapability('attacker')!,
+  )
+    .filter(({ reachable }) => reachable)
+    .map(({ mpCost }) => mpCost);
+  return { stop, mover, session, flank: Math.max(...reach) };
+}
+
+it.each([
+  ['keeps the road bonus it earned at the start', 0, undefined, false],
+  ['keeps it when it left the road in between', 0, 2, false],
+  ['gets none on a road it came to later', 1, undefined, true],
+])('a vehicle %s', (_what, roadFrom, gap, lost) => {
+  const { stop, mover, session, flank } = overTheMineOnRoad(roadFrom, gap);
+  expect(stop).toMatchObject({ cause: 'mine' });
+  expect(stop?.roadBonusLost).toBe(lost || undefined);
+  expect(mover().roadBonusLost).toBe(lost || undefined);
+  // It flanks 5; what it spent before the mine is counted in.
+  expect(flank).toBe(lost ? 5 : 6);
+  const { events, id } = session();
+  expect(deriveState(id, events).units.attacker.roadBonusLost).toBe(
+    lost || undefined,
+  );
 });
 
 it('makes another unit a vibrabomb catches roll at once too', () => {

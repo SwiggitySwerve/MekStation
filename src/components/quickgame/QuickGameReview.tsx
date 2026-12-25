@@ -20,6 +20,10 @@ import {
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { type IQuickGameInstance } from '@/types/quickgame';
 import { plural } from '@/utils/formatting/plural';
+import {
+  hiddenInformationOf,
+  hiddenInformationSummary,
+} from '@/utils/gameplay/hiddenInformation';
 import { missionGoal } from '@/utils/gameplay/objectives/battleMissionText';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -183,7 +187,13 @@ export function QuickGameReview(): React.ReactElement {
 
   const scenario = game.scenario;
   const { faction, era } = resolveQuickGameEnemy(game.scenarioConfig);
-  const rules = chosenRules(game, scenario.turnLimit);
+  const hidden = hiddenInformationSummary(
+    hiddenInformationOf(game.scenarioConfig.hiddenInformation ?? ''),
+  );
+  const rules = [
+    ...chosenRules(game, scenario.turnLimit),
+    ...(hidden ? [hidden] : []),
+  ];
   const played = quickGameScenario(game.scenarioConfig);
   const convoySide = quickGameConvoySide(game.scenarioConfig);
 

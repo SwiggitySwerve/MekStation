@@ -167,6 +167,11 @@ export interface IMovementInterruptedPayload {
   readonly movementType?: MovementType;
   /** Heat that kind adds to what the declaration recorded; below 0 for less. */
   readonly heatChange?: number;
+  /**
+   * A vehicle that began the turn off the road gets no road bonus when it moves
+   * on. Battles saved before it was recorded lack it.
+   */
+  readonly roadBonusLost?: true;
   /** Every hex really entered, origin first; `at` may be another one. */
   readonly path: readonly IHexCoordinate[];
   /** Units pushed out of the hex the unit ended in. */
@@ -338,12 +343,15 @@ export const UNIT_ORDERS = [
   'lay-charges',
   'set-charges',
   'detonate-charges',
+  'lay-mines',
+  'lay-mines-after-move',
 ] as const;
 
 /**
  * An ECM suite's mode, the reactor's manual switch, a dodge, what Variable Range
  * Targeting is set to, clearing jammed Rotary autocannons, setting off
- * suicide implants, or laying, setting and exploding demolition charges.
+ * suicide implants, laying, setting and exploding demolition charges, or laying
+ * mines from a dispenser.
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
 

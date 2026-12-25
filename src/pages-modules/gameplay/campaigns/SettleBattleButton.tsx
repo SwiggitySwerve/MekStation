@@ -37,12 +37,19 @@ import {
 } from './rosterUnitSelection';
 import { SettleUnitList } from './SettleUnitList';
 
+/** What becomes of a battle under way when another answer decides it. */
+export const GIVES_UP_RUNNING =
+  'The battle you started ends and does not count.';
+
 export function SettleBattleButton({
   contract,
   battle,
+  running = false,
 }: {
   readonly contract: IContract;
   readonly battle: IContractBattle;
+  /** The player has begun to play it. */
+  readonly running?: boolean;
 }): React.ReactElement | null {
   const store = useCampaignStore();
   const campaign = useStore(store, (state) => state.campaign);
@@ -179,7 +186,8 @@ export function SettleBattleButton({
       >
         <p>
           The computer fights both sides. Send up to twelve units of the force
-          assigned to this battle. The result is final.
+          assigned to this battle. The result is final.{' '}
+          {running && GIVES_UP_RUNNING}
         </p>
         {projection ? (
           <SettleUnitList

@@ -59,7 +59,7 @@ export function OptionRow({
   const changed = !field.isDefault && (
     <div className="text-text-theme-secondary flex items-center gap-2 text-xs">
       <span className="text-accent">
-        Changed. Default: {optionValueText(field, field.defaultValue)}
+        Changed. New campaign: {optionValueText(field, field.defaultValue)}
       </span>
       {onReset && !disabled && (
         <IconButton icon="undo" label={`Reset ${label}`} onClick={onReset} />

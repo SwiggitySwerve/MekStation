@@ -24,6 +24,9 @@ import {
   type IQuickGameInstance,
   type IQuickGameScenarioConfig,
 } from '@/types/quickgame';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { hiddenDeployRow } from '@/utils/gameplay/hiddenDeployRow';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import { useQuickGameStore } from '../useQuickGameStore';
 
@@ -56,6 +59,7 @@ beforeAll(loadEnemyForces);
 
 function setUp(
   scenarioType: IQuickGameScenarioConfig['scenarioType'],
+  hiddenInformation?: IQuickGameScenarioConfig['hiddenInformation'],
 ): IQuickGameInstance {
   const game = createQuickGameInstance();
   game.step = QuickGameStep.Review;
@@ -64,6 +68,7 @@ function setUp(
     scenarioType,
     modifierCount: 0,
     enemyFaction: 'PIR',
+    ...(hiddenInformation && { hiddenInformation }),
   };
   const force = (name: string) => ({
     name,
@@ -130,6 +135,36 @@ it.each([
     kind === 'convoy' ? TRUCKS.map(() => attacker) : [],
   );
   if (kind === 'convoy') expect(mission?.exit?.unitIds).toEqual(TRUCKS);
+});
+
+it('hides nothing unless it is chosen', async () => {
+  setUp('Annihilation');
+  expect((await launch()).config.fogOfWar).toBeUndefined();
+});
+
+it('starts a battle with hidden information far apart', async () => {
+  const { scenario } = setUp('Annihilation', 'identified');
+  const { config, currentState } = await launch();
+  const { radius } = scenario!.mapPreset;
+  expect(config).toMatchObject({
+    fogOfWar: true,
+    fogDetail: 'identified',
+    deployRow: hiddenDeployRow(radius),
+  });
+  expect(Object.values(currentState.units).map((u) => u.position.r)).toEqual(
+    expect.arrayContaining([radius - 1, 1 - radius]),
+  );
+});
+
+it('has a convoy start on its road with hidden information too', async () => {
+  const { scenario } = setUp('ConvoyEscort', 'exact');
+  const session = await launch();
+  const board = createRecoveredGridFromSession(session);
+  for (const id of TRUCKS) {
+    const { position } = session.currentState.units[id]!;
+    expect(position.r).toBe(hiddenDeployRow(scenario!.mapPreset.radius));
+    expect(board.hexes.get(coordToKey(position))?.terrain).toContain('road');
+  }
 });
 
 it('gives a convoy trucks that can drive, outside the force totals', async () => {

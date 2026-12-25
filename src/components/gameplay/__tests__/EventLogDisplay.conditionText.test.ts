@@ -23,6 +23,23 @@ const line = (type: GameEventType, payload: unknown) =>
   );
 
 it.each<[GameEventType, Record<string, unknown>, string]>([
+  [GameEventType.UnitBoarded, { unitId: 'a', carrierId: 'b' }, 'Got on Raven'],
+  [GameEventType.UnitGotOff, { unitId: 'a', carrierId: 'b' }, 'Got off Raven'],
+  [
+    GameEventType.UnitGotOff,
+    { unitId: 'a', carrierId: 'b', escapeRoll: 4 },
+    'Got out of the wreck of Raven (rolled 4)',
+  ],
+  [
+    GameEventType.EquipmentSwitched,
+    { unitId: 'a', weaponId: 'coolant-pod:dump', on: true },
+    'Atlas uses a coolant pod this turn',
+  ],
+  [
+    GameEventType.AmmoConsumed,
+    { unitId: 'a', weaponType: 'coolant-pod-registry', roundsConsumed: 1 },
+    'Used a coolant pod',
+  ],
   [
     GameEventType.EquipmentSwitched,
     { unitId: 'a', weaponId: 'stalk:b', on: true },

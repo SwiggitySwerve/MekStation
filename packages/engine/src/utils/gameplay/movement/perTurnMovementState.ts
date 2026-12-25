@@ -83,6 +83,7 @@ export function perTurnMovementFields(
     ...(unit.skiddedThisTurn ? { skiddedThisTurn: false } : {}),
     ...(unit.convertedThisTurn ? { convertedThisTurn: undefined } : {}),
     ...(unit.movingOnAfterFall ? { movingOnAfterFall: undefined } : {}),
+    ...(unit.roadBonusLost ? { roadBonusLost: undefined } : {}),
   };
   if (options.advanceBoosterCounters === false) return movement;
 

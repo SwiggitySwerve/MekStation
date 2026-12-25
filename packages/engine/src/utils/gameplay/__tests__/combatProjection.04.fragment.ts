@@ -236,7 +236,12 @@ describe('deriveCombatRangeHexes', () => {
       tokens: [attacker, target],
       weapons: [
         makeWeapon({ id: 'medium-laser' }),
-        makeWeapon({ id: 'torpedo', name: 'Torpedo', isTorpedo: true }),
+        makeWeapon({
+          id: 'torpedo',
+          name: 'Torpedo',
+          isTorpedo: true,
+          underWater: 'fires',
+        }),
       ],
     }).find((hex) => hex.hex.q === 2 && hex.hex.r === 0);
 

@@ -7,9 +7,13 @@
  * the handler of any shot).
  */
 import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
-import type { IWeaponFiringModes } from '@/types/gameplay/CombatWeaponTypes';
+import type {
+  AttackValues,
+  IWeaponFiringModes,
+} from '@/types/gameplay/CombatWeaponTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
+import { longRangeMissileValues } from './aerospace/airDamage';
 import { flightRanges } from './aerospace/flightRanges';
 import { findAvailableAmmoBin } from './ammoTracking/state';
 import { atmLoad } from './clusterWeapons/atmRounds';
@@ -35,6 +39,18 @@ const LONG_RANGE_MISSILES_IN_FLIGHT = flightRanges('long');
 
 const longRangeLoad = (weapon: { readonly inFlight?: boolean }) =>
   weapon.inFlight ? LONG_RANGE_MISSILES_IN_FLIGHT : LONG_RANGE_MISSILES;
+
+const longRangeValues = (weapon: {
+  readonly attackValues?: AttackValues;
+  readonly unguidedAttackValues?: AttackValues;
+}) => ({
+  ...(weapon.attackValues && {
+    attackValues: longRangeMissileValues(weapon.attackValues),
+  }),
+  ...(weapon.unguidedAttackValues && {
+    unguidedAttackValues: longRangeMissileValues(weapon.unguidedAttackValues),
+  }),
+});
 
 function rackOf(weaponId: string, weaponName?: string): number | undefined {
   const rack = MML.exec(weaponTypeText(weaponId, weaponName))?.[1];
@@ -158,6 +174,8 @@ export function loadedWeapon<
     readonly mediumRange: number;
     readonly longRange: number;
     readonly inFlight?: boolean;
+    readonly attackValues?: AttackValues;
+    readonly unguidedAttackValues?: AttackValues;
     readonly ammoWeaponType?: string;
     readonly firingModes?: unknown;
   },
@@ -169,6 +187,7 @@ export function loadedWeapon<
   return {
     ...weapon,
     ...longRangeLoad(weapon),
+    ...longRangeValues(weapon),
     damage: rack,
     ammoWeaponType: `mml-${rack}-lrm`,
     firingModes: undefined,
@@ -182,13 +201,19 @@ export function loadedStatus(
 ): IWeaponStatus {
   const atm = atmLoad(weapon, ammoState);
   if (atm) {
-    const { damage, ...ranges } = atm;
-    return { ...weapon, damage, ranges: weaponRangeProfile(ranges) };
+    const { attackValues, damage, ...ranges } = atm;
+    return {
+      ...weapon,
+      damage,
+      attackValues,
+      ranges: weaponRangeProfile(ranges),
+    };
   }
   const rack = longRangeRack(weapon, weapon.mode, ammoState);
   if (rack === undefined) return iNarcLoadedStatus(weapon, ammoState);
   return {
     ...weapon,
+    ...longRangeValues(weapon),
     damage: rack,
     ranges: weaponRangeProfile(longRangeLoad(weapon)),
   };

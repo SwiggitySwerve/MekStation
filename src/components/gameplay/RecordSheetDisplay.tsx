@@ -42,6 +42,7 @@ import {
   SHEET_NUMBER,
   SHEET_TONE,
 } from './RecordSheetPanels.styles';
+import { ShockSigns } from './ShockSigns';
 import { smallUnitKind, SmallUnitStatus } from './SmallUnitStatus';
 import { WeaponRow } from './WeaponRow';
 
@@ -62,8 +63,8 @@ export interface RecordSheetDisplayProps {
   maxStructure: Record<string, number>;
   /** Weapons on this unit */
   weapons: readonly IWeaponStatus[];
-  /** Who this unit swarms or is swarmed by. */
-  swarmLines?: readonly string[];
+  /** Who this unit swarms, is swarmed by or carries. */
+  statusLines?: readonly string[];
   /** Pilot name */
   pilotName: string;
   /** Gunnery skill */
@@ -104,7 +105,7 @@ export interface RecordSheetDisplayProps {
    * stream. The record sheet projects it down to `DamageApplied` /
    * `CriticalHit` / `PilotHit` events for this `unitId` and feeds
    * them to the appropriate child components (pilot wound track,
-   * future armor-pip animation). The subscription is a pure
+   * armor and structure numbers). The subscription is a pure
    * `useMemo` over props, so it automatically tears down when the
    * selected unit changes (task 1.3).
    */
@@ -171,7 +172,7 @@ export function RecordSheetDisplay({
   unitId,
   events,
   armorPerTrooper,
-  swarmLines = [],
+  statusLines = [],
   className = '',
 }: RecordSheetDisplayProps): React.ReactElement {
   // Per task 1.1 + 5.1: project the event stream down to the pieces
@@ -197,7 +198,7 @@ export function RecordSheetDisplay({
   const systems = [
     ...(state.shutdown ? ['Shut down'] : []),
     ...unitSystemStatus(state),
-    ...swarmLines,
+    ...statusLines,
   ];
 
   return (
@@ -221,6 +222,7 @@ export function RecordSheetDisplay({
           {systems.join(' · ')}
         </p>
       )}
+      <ShockSigns unit={state} />
 
       {small ? (
         <div className="mt-3">

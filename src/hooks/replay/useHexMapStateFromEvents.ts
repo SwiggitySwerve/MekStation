@@ -31,6 +31,8 @@ import type {
   IUnitDestroyedPayload,
   IUnitEjectedPayload,
   IUnitArrivedPayload,
+  IUnitBoardedPayload,
+  IUnitGotOffPayload,
   IUnitRetreatedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
@@ -125,6 +127,8 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.UnitDestroyed]: applyUnitWreckedEvent,
   [GameEventType.UnitEjected]: applyUnitWreckedEvent,
   [GameEventType.UnitArrived]: applyUnitArrivedEvent,
+  [GameEventType.UnitBoarded]: applyUnitBoardedEvent,
+  [GameEventType.UnitGotOff]: applyUnitGotOffEvent,
   [GameEventType.UnitRetreated]: applyUnitRetreatedEvent,
   [GameEventType.TrooperKilled]: applyTrooperKilledEvent,
   [GameEventType.UnitFell]: applyUnitFellEvent,
@@ -254,6 +258,7 @@ function applyGameCreatedEvent(
     const acc = seedAccumulator(unit);
     acc.position = placements[index].position;
     acc.facing = placements[index].facing;
+    acc.carrierId = unit.aboard?.carrierId;
     (unit.arrivesOnTurn === undefined
       ? context.accumulators
       : context.coming
@@ -399,21 +404,48 @@ function applyUnitWreckedEvent(
 ): void {
   const payload = event.payload as IUnitDestroyedPayload | IUnitEjectedPayload;
   const acc = context.accumulators.get(payload.unitId);
-  if (acc) acc.isDestroyed = true;
+  if (!acc) return;
+  acc.isDestroyed = true;
+  // One lost inside its carrier lies where the carrier is.
+  const carrier = context.accumulators.get(acc.carrierId ?? '');
+  if (carrier) acc.position = carrier.position;
+  acc.carrierId = undefined;
 }
 
-/** A reinforcement comes onto the map. */
+function applyUnitBoardedEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const { unitId, carrierId } = event.payload as IUnitBoardedPayload;
+  const acc = context.accumulators.get(unitId);
+  if (acc) acc.carrierId = carrierId;
+}
+
+function applyUnitGotOffEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const { unitId, position, facing } = event.payload as IUnitGotOffPayload;
+  const acc = context.accumulators.get(unitId);
+  if (!acc) return;
+  acc.carrierId = undefined;
+  acc.position = position;
+  acc.facing = facing;
+}
+
+/** A reinforcement comes onto the map, with who rides in it. */
 function applyUnitArrivedEvent(
   event: IGameEvent,
   context: ReplayProjectionContext,
 ): void {
   const { unitId, position, facing } = event.payload as IUnitArrivedPayload;
-  const acc = context.coming.get(unitId);
-  if (!acc) return;
-  acc.position = position;
-  acc.facing = facing;
-  context.coming.delete(unitId);
-  context.accumulators.set(unitId, acc);
+  for (const [id, acc] of context.coming) {
+    if (id !== unitId && acc.carrierId !== unitId) continue;
+    acc.position = position;
+    acc.facing = facing;
+    context.coming.delete(id);
+    context.accumulators.set(id, acc);
+  }
 }
 
 /** A unit that withdrew is off the map. */
@@ -605,8 +637,16 @@ function deriveTokens(
     applyReplayEvent(event, context);
   applyTurretsAndTorsos(events, currentSequence, context, stateAt);
 
+  const units = Array.from(context.accumulators.values());
   return {
-    tokens: Array.from(context.accumulators.values()).map(accumulatorToToken),
+    tokens: units
+      .filter(({ carrierId }) => carrierId === undefined)
+      .map((acc) =>
+        accumulatorToToken(
+          acc,
+          units.filter(({ carrierId }) => carrierId === acc.unitId).length,
+        ),
+      ),
     mapRadius: context.mapRadius,
   };
 }

@@ -29,6 +29,9 @@ const UNIT_FIELDS = {
   playedBy: 'public',
   // The usual start hexes are known to all, and so is the ground.
   startHex: 'public',
+  // Tells who rides where, also for a vehicle still on its way. Without it the
+  // passengers would stand on the map and move the others along the row.
+  aboard: 'public',
   pilotSpas: 'public',
   abilities: 'owner',
   unitType: 'public',
@@ -43,10 +46,10 @@ const UNIT_FIELDS = {
   hasSearchlight: 'public',
   // It decides which hexes the vehicle may enter.
   terrainGear: 'public',
+  troopRooms: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',
-  isPassenger: 'public',
   isSwarming: 'public',
   isMakingDFA: 'public',
   isMakingDisplacementAttack: 'public',
@@ -72,8 +75,10 @@ const UNIT_FIELDS = {
   vehicleInit: 'public',
   campaignCondition: 'public',
 
+  startAboard: 'owner',
   activeMASC: 'owner',
   activeProbes: 'owner',
+  mineDispensers: 'owner',
   activeSupercharger: 'owner',
   ammoConstruction: 'owner',
   apolloWeaponIds: 'owner',
@@ -101,6 +106,7 @@ const UNIT_FIELDS = {
   nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
   standsWithoutHeat: 'owner',
+  airSeal: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',
@@ -128,6 +134,7 @@ const UNIT_FIELDS = {
   superchargerFailureLevelIncreasedLastTurn: 'owner',
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
+  transportMass: 'owner',
   unitQuirks: 'owner',
   clanSensors: 'owner',
   commandsForce: 'owner',
@@ -145,6 +152,7 @@ const VEHICLE_FIELDS = {
   altitude: 'public',
   engineType: 'owner',
   armoredMotiveSystem: 'owner',
+  thinArmor: 'owner',
   criticalAvailability: 'owner',
   hasCase: 'owner',
 } as const satisfies Record<keyof VehicleInit, Audience>;

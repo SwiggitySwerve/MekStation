@@ -327,8 +327,13 @@ const ammoConstructionInitSchema = z
         'armor-piercing',
         'artemis-capable',
         'artemis-v-capable',
+        'fragmentation',
+        'inferno',
         'narc-capable',
         'semi-guided',
+        'swarm',
+        'tandem-charge',
+        'thunder',
       ])
       .optional(),
   })
@@ -605,6 +610,7 @@ const protoMechInitSchema = z
     hasMyomerBooster: z.literal(true).optional(),
     hasPartialWing: z.literal(true).optional(),
     meleeSystem: z.enum(['standard', 'quad']).optional(),
+    dischargeArmor: z.literal(true).optional(),
   })
   .strict();
 
@@ -692,6 +698,7 @@ const vehicleInitSchema = z
     structure: z.partialRecord(vehicleArmorLocationKeySchema, finiteNumber),
     altitude: finiteNumber.optional(),
     armoredMotiveSystem: z.literal(true).optional(),
+    thinArmor: z.literal(true).optional(),
     hasCase: z.literal(true).optional(),
     criticalAvailability: vehicleCriticalAvailabilityProfileSchema.optional(),
   })
@@ -807,6 +814,7 @@ export const gameUnitSchema = z
             'trooper',
             'support',
           ]),
+          trooper: z.string().optional(),
           damagePerTrooper: finiteNumber.optional(),
           burst: z.boolean().optional(),
           prostheticDamage: finiteNumber.optional(),
@@ -836,12 +844,35 @@ export const gameUnitSchema = z
     hasBlueShield: z.boolean().optional(),
     hasRadicalHeatSinks: z.boolean().optional(),
     hasSearchlight: z.boolean().optional(),
+    airSeal: z.enum(['harjel', 'none']).optional(),
     terrainGear: z
       .array(z.enum(['bulldozer', 'cycle', 'amphibious']))
+      .optional(),
+    troopRooms: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['compartment', 'infantryBay', 'battleArmorBay']),
+            space: finiteNumber,
+          })
+          .strict(),
+      )
+      .optional(),
+    transportMass: z
+      .object({
+        perTrooper: finiteNumber,
+        fixed: finiteNumber,
+        guns: z.array(finiteNumber).optional(),
+        cubicle: finiteNumber,
+      })
+      .strict()
       .optional(),
     capacitorWeaponIds: z.array(z.string()).optional(),
     ecmSuites: z.array(ecmSuiteMountSchema).optional(),
     activeProbes: z.array(activeProbeMountSchema).optional(),
+    mineDispensers: z
+      .array(z.object({ location: z.string(), loads: finiteNumber }).strict())
+      .optional(),
     conversionMode: z
       .union([movementConversionModeSchema, finiteNumber])
       .optional(),
@@ -859,6 +890,7 @@ export const gameUnitSchema = z
     isTripod: z.boolean().optional(),
     crewType: z.enum(MECH_CREW_TYPES).optional(),
     armsFlipped: z.boolean().optional(),
+    // Nothing reads or writes it any more; a stored opening may name it.
     isPassenger: z.boolean().optional(),
     isSwarming: z.boolean().optional(),
     isMakingDFA: z.boolean().optional(),

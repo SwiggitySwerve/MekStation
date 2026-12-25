@@ -22,9 +22,12 @@ tell that the other side has entries.
 
 ## Rules
 
-- The members of a side share what any of them sees. Sight is the sight of
-  the battle rules (`utils/gameplay/visibility.ts`). Wrecks and units that
-  left the map see nothing.
+- The members of a side share what any of them sees, a unit the computer plays
+  for them included. Sight is the sight of the battle rules
+  (`utils/gameplay/visibility.ts`). Wrecks and units that left the map see
+  nothing.
+- The computer plays each unit on what its side sees now
+  (`viewerKnownSessionUnits`), on either side.
 - An enemy unit is first a **contact**: a place, a facing, how it moved and
   stands. It is **identified** (design, size, rough condition in quarters) and
   then known **exactly** (the record sheet), one step at each change of phase
@@ -32,6 +35,9 @@ tell that the other side has entries.
   host may set `fogDetail`, the last step a match allows.
 - A unit out of sight keeps the mark where it was last seen, as it was then.
   When that hex comes into sight and the unit is not there, the mark goes.
+- Who sees a carrier sees who rides in it, as far as the carrier is known; how
+  much room each takes is for `exact`. Boarding or getting off out of sight
+  changes nothing: the old mark stays, and none appears.
 - Nothing that happens to a unit out of sight is told: not its moves, its
   damage, nor its destruction. A wreck is learned of by seeing it.
 - An aircraft in sight shows its speed, its altitude and its turns. Its thrust,
@@ -52,6 +58,8 @@ tell that the other side has entries.
 - In a battle of several sides each side sees for itself. A player holds one
   side, or they would see for two. A side that is out keeps its own view until
   the battle ends.
+- There a unit's marks (TAG, Narc, iNarc) are known with the unit, but not which
+  other side set them. Whoever sees the shooter is told as it happens.
 - Of the initiative everybody reads each side's last roll. Modifiers, and the
   ties that give them away, are for the side itself.
 - Dice (`rolls`) are told to nobody: the first event of a command carries the

@@ -8,6 +8,7 @@ import type { AirReach, IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import { weaponAttackValueBracket } from '@/utils/construction/equipmentBV/weaponAttackValues';
 
 import { artilleryWeapon } from '../artillery/artilleryWeapons';
+import { builtAttackValues } from './airDamage';
 
 /**
  * Nearly every weapon reaches as far as it has an attack value. These have
@@ -40,9 +41,9 @@ const OWN_REACH: Readonly<Record<string, AirReach>> = {
 };
 
 /**
- * The gun of an aircraft with its reach in the air. Artillery keeps its own
- * ranges in map sheets. A multi-missile launcher holds short-range missiles
- * until it is loaded with others (WeaponType.java:1119-1127).
+ * The gun of an aircraft with its reach and attack values in the air. Artillery
+ * keeps its own ranges in map sheets. A multi-missile launcher holds short-range
+ * missiles until it is loaded with others (WeaponType.java:1119-1127).
  */
 export function withAirReach(weapon: IWeapon): IWeapon {
   const shell = artilleryWeapon(weapon.id, weapon.name);
@@ -54,5 +55,8 @@ export function withAirReach(weapon: IWeapon): IWeapon {
     ids.map((id) => OWN_REACH[id]).find(Boolean) ??
     ids.map(weaponAttackValueBracket).find(Boolean) ??
     'short';
-  return { ...weapon, airReach };
+  const values = ids
+    .map((id) => builtAttackValues(id, weapon))
+    .find(({ attackValues }) => attackValues);
+  return { ...weapon, airReach, ...values };
 }

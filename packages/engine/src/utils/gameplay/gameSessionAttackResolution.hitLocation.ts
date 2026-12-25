@@ -110,6 +110,22 @@ function hasRecordedTargetPartialCover(
 export function resolveBattleMechHitLocation(
   input: IResolveBattleMechHitLocationInput,
 ): IBattleMechHitLocationOutcome {
+  const struck = struckMekLocation(input);
+  // The water covers the legs of any other shot, and the rest of this one.
+  return input.weaponData.onlyLegs
+    ? {
+        ...struck,
+        absorbedByPartialCover: !isLegLocation(
+          struck.hitLocationResult.location,
+          input.targetState,
+        ),
+      }
+    : struck;
+}
+
+function struckMekLocation(
+  input: IResolveBattleMechHitLocationInput,
+): IBattleMechHitLocationOutcome {
   const { weaponId, weaponName } = input.weaponData;
   // A mine goes off under the center torso, whatever covers the target.
   if (isPopUpMineLauncher(weaponId, weaponName))

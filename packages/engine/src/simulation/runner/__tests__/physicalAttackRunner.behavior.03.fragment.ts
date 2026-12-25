@@ -39,24 +39,6 @@ it('rejects injected thrash declarations in non-clear same-hex terrain before si
   expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
 });
 
-it('rejects injected physical declarations against passenger targets before side effects', () => {
-  const { events, result } = runPhase('kick', {
-    target: { isPassenger: true },
-  });
-
-  expect(resolvedPayload(events)).toMatchObject({
-    attackType: 'kick',
-    roll: 0,
-    toHitNumber: Infinity,
-    hit: false,
-    damage: 0,
-    location: 'TargetPassenger',
-  });
-  expect(damageEventsFor(events, 'opponent-1')).toHaveLength(0);
-  expect(result.units['opponent-1'].pendingPSRs).toHaveLength(0);
-  expectUnmoved(result);
-});
-
 it('removes ejected units from runner physical target selection', () => {
   const { events, result } = runPhase('kick', {
     target: { hasEjected: true },

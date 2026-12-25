@@ -2,6 +2,7 @@ import type {
   IHexCoordinate,
   IHexGrid,
   IMovementCapability,
+  IMovementDeclaredPayload,
   IPendingPSR,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -10,9 +11,10 @@ import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType, PSRTrigger } from '@/types/gameplay';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { getPavementRoadBonusMP } from './calculations';
 import { movementModeForPath } from './mode';
 import { getMaxMP } from './movementCapability';
-import { roadBonusOn } from './roadBonus';
+import { earnsRoadBonus } from './roadBonus';
 import {
   drivingGroundModifier,
   terrainAt,
@@ -33,6 +35,8 @@ interface IExtremeGravityMove {
   readonly movementType: MovementType;
   readonly mpUsed: number;
   readonly path?: readonly IHexCoordinate[];
+  readonly steps?: IMovementDeclaredPayload['steps'];
+  readonly afterFall?: boolean;
   readonly capability?: IMovementCapability;
   readonly grid: IHexGrid;
 }
@@ -106,16 +110,18 @@ export function planExtremeGravityCheck(
       : null;
   }
 
-  // A vehicle that took the road bonus takes no damage (TWGameManager.java:18310).
+  // A vehicle that earned the road bonus takes no damage, also when it left the
+  // road later (TWGameManager.java:18303-18312).
   if (
     vehicle &&
     move.path &&
-    roadBonusOn(
-      move.grid,
-      move.path,
+    getPavementRoadBonusMP(
       movementModeForPath(movementType, capability),
       capability,
-    ) > 0
+    ) > 0 &&
+    (move.afterFall
+      ? !unit.roadBonusLost
+      : earnsRoadBonus(move.grid, move.path, move.steps?.[0]?.kind === 'turn'))
   ) {
     return null;
   }

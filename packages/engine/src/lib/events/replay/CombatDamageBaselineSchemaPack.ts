@@ -77,6 +77,7 @@ const heatPayloadSchema = z
       'engine_hit',
       'stealth_armor',
       'emp_interference',
+      'shock_interference',
       'flawed_cooling',
       'environment',
       'dissipation',
@@ -93,6 +94,7 @@ const heatPayloadSchema = z
         waterBonus: finiteNumber,
         environmentalModifier: finiteNumber.optional(),
         heatGenerationReduction: finiteNumber.optional(),
+        coolantPod: finiteNumber.optional(),
       })
       .strict()
       .optional(),
@@ -176,6 +178,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
         'myomer_booster',
         'g_forces',
         'suffocation',
+        'caustic_air',
         'suicide_implants',
         'ejection',
       ]),
@@ -239,6 +242,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       linkedCriticalWeaponId: z.string().optional(),
       linkedCriticalWeaponName: z.string().optional(),
       explosionDamage: finiteNumber.optional(),
+      cargoDamage: finiteNumber.optional(),
       effect: z.string(),
       destroyed: z.boolean(),
       clearableTurretJam: z.boolean().optional(),

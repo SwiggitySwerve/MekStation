@@ -125,6 +125,7 @@ export function adaptProtoMechConstruction(fullUnit: IFullUnit): {
       ...(state.hasMyomerBooster && { hasMyomerBooster: true }),
       ...(has(/partial\s*wing/i) && { hasPartialWing: true }),
       ...(meleeSystem && { meleeSystem }),
+      ...(has(/electric[\s-]*discharge/i) && { dischargeArmor: true }),
     },
     armor,
     structure,

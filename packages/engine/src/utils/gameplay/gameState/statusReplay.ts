@@ -12,6 +12,7 @@ import {
 
 import { withoutSpentPods } from '../aerospace/podWeapons';
 import { addPendingPod } from '../designatorMarkers';
+import { withoutShutdown } from '../tasers';
 import { updateUnitState } from './unitStatePatch';
 
 export function applyShutdownCheck(
@@ -40,7 +41,10 @@ export function applyStartupAttempt(
 
   return updateUnitState(state, payload.unitId, (unit) => ({
     ...unit,
-    shutdown: false,
+    // Only the roll against a taser is made for a reactor that was shut down
+    // on purpose too, and that one stays down.
+    shutdown: unit.manualShutdown === true,
+    ...(unit.shock && { shock: withoutShutdown(unit.shock) }),
   }));
 }
 

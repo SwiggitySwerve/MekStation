@@ -58,7 +58,7 @@ export default function CampaignOptionsPage(): React.ReactElement {
       frame={{
         title: 'Campaign Options',
         subtitle:
-          'What the game charges, awards and checks. Changes are saved at once.',
+          'What the game charges, awards and checks. Changes are saved automatically.',
         currentPage: 'options',
       }}
     >
@@ -72,7 +72,7 @@ export default function CampaignOptionsPage(): React.ReactElement {
       )}
       {loaded && (
         <CampaignOptionsPanel
-          options={campaign.options}
+          campaign={campaign}
           lockedReason={optionChangeRefusal(campaign)}
           onChange={handleChange}
           onChangeCell={(group, tech, cell) =>

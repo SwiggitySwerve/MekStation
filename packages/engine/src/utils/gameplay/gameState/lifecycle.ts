@@ -28,6 +28,7 @@ import { seedTorsoLoss } from '../torsoLoss';
 import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
+import { seatPassengers } from './passengerState';
 import { holdReinforcements } from './reinforcementState';
 
 /**
@@ -68,6 +69,7 @@ export function applyGameCreated(
   const weathered = withBattleConditions(
     withSearchlights(units, payload),
     payload.config?.environmentalConditions,
+    payload.badAirGetsIn,
   );
 
   return {
@@ -92,9 +94,12 @@ export function applyGameCreated(
     ...seedProbeWoodsRule(payload.config?.optionalRules),
     ...seedGhostTargetsRule(payload.config?.optionalRules),
     status: GameStatus.Setup,
-    ...holdReinforcements(
+    ...seatPassengers(
       payload.units,
-      withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+      holdReinforcements(
+        payload.units,
+        withBattleCoreLegDamage(weathered, payload.config?.optionalRules),
+      ),
     ),
     // Seed the objective map from
     // the GameCreated payload so the derived state carries objectives

@@ -45,10 +45,9 @@ interface LobbyStoreActions {
   readonly setHostSide: (hostSide: LobbyHostSide) => ILobbyChannelResult | null;
   readonly launch: (matchId?: string) => ILobbyChannelResult | null;
   /**
-   * Per `add-game-session-invite-and-lobby-1v1` § 9.1-9.3: forward a
-   * peer disconnect event to the channel so it can reset readiness,
-   * vacate the guest slot, or close the lobby (host gone). Returns
-   * `null` if no channel is bound.
+   * Forward a peer disconnect event to the channel so it can reset readiness,
+   * vacate the guest slot, or close the lobby (host gone). Returns `null` if no
+   * channel is bound.
    */
   readonly handlePeerDisconnect: (peerId: string) => ILobbyChannelResult | null;
 }

@@ -10,6 +10,7 @@ import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import { processorAims } from '../aimedShots';
@@ -34,6 +35,7 @@ import { protoArmCriticalsByWeapon } from '../protomech/weaponMounts';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
+import { shockToHitModifiers } from '../tasers';
 import {
   deriveVehicleToHitContext,
   type VehicleWeaponToHitContext,
@@ -137,6 +139,7 @@ export function buildWeaponAttackAttackerToHitState(
       ...rangedCrewHitModifiers(unit),
       ...impToHitModifiers(unit),
       ...empToHitModifiers(unit),
+      ...shockToHitModifiers(unit),
     ],
     // CAMPAIGN-HOUSE-RULES.md:21 is a BattleMech ranged-only default.
     // MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:423-451 treats crew roles separately.
@@ -169,7 +172,7 @@ export function buildWeaponAttackAttackerToHitState(
     ...(weapon?.aimedLocation && { aimedLocation: weapon.aimedLocation }),
     // The round of the bin this weapon would draw from now.
     ...(weapon &&
-      firesArmorPiercing(unit.ammoState, weapon) && {
+      firesArmorPiercing(usableAmmo(unit), weapon) && {
         firesArmorPiercingRound: true,
       }),
     ...prostheticPenalty(unit),

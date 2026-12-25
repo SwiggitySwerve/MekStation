@@ -12,6 +12,8 @@ export type FactionForcesDesignRow = readonly [
   tonnage: number,
   bv: number,
   introductionYear: number,
+  /** 1 for a design that dies without air (`airDoom`), else left out. */
+  needsAir?: 1,
 ];
 
 /**

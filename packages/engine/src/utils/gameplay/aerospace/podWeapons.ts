@@ -3,18 +3,19 @@
  * aboard join the guns it was built with. MegaMek 48fcb2f64. `bombs.ts` owns
  * how many it may carry.
  */
-import type { IUnitGameState } from '@/types/gameplay';
+import type { IHexGrid, IUnitGameState } from '@/types/gameplay';
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { FiringArc } from '@/types/gameplay';
 
+import { gunsWithMountsBelow, mountsBelow } from '../underwaterGuns';
 import { bombsOf, POD_TYPES, POD_ITEMS, type PodType } from './bombs';
 import { weaponsWhereItIs } from './flightRanges';
 
 type PodWeapon = Pick<
   IWeapon,
-  'shortRange' | 'mediumRange' | 'longRange' | 'damage'
+  'shortRange' | 'mediumRange' | 'longRange' | 'damage' | 'attackValues'
 >;
 
 /**
@@ -30,6 +31,7 @@ const PODS: Record<PodType, PodWeapon> = {
     mediumRange: 12,
     longRange: 12,
     damage: 10,
+    attackValues: [6, 6, 0, 0],
   },
   // ISBombTAG.java:53-70, WeaponType.java:834.
   tagPod: {
@@ -154,6 +156,7 @@ export function podWeapons(unit: PodCarrier | undefined): readonly IWeapon[] {
         id: weaponId(unit.id, type, index),
         heat: 0,
         minRange: 0,
+        inFlight: true,
         ammoPerTon: hasOneShot(type) ? 1 : -1,
         ammoWeaponType: podId(type),
         // MegaMek mounts them all in the nose (Aero.availableBombLocation).
@@ -165,12 +168,20 @@ export function podWeapons(unit: PodCarrier | undefined): readonly IWeapon[] {
   });
 }
 
-/** A unit's weapons now: the guns over its ranges, and those it took aboard. */
+/**
+ * A unit's weapons now: the guns over its ranges, and those it took aboard.
+ * Without the board none is under water.
+ */
 export function weaponsNow(
   built: readonly IWeapon[],
   unit: IUnitGameState | undefined,
+  grid?: IHexGrid,
 ): readonly IWeapon[] {
-  const guns = weaponsWhereItIs(built, unit);
+  const guns = gunsWithMountsBelow(
+    weaponsWhereItIs(built, unit),
+    mountsBelow(grid, unit),
+    unit,
+  );
   const pods = podWeapons(unit);
   return pods.length > 0 ? [...guns, ...pods] : guns;
 }
@@ -179,10 +190,11 @@ export function weaponsNow(
 export function weaponsAboard(
   built: Map<string, readonly IWeapon[]>,
   units: Readonly<Record<string, IUnitGameState>>,
+  grid?: IHexGrid,
 ): Map<string, readonly IWeapon[]> {
   const loaded = Object.values(units).flatMap((unit) => {
     const own = built.get(unit.id) ?? [];
-    const now = weaponsNow(own, unit);
+    const now = weaponsNow(own, unit, grid);
     return now === own ? [] : [[unit.id, now] as const];
   });
   return loaded.length > 0 ? new Map([...built, ...loaded]) : built;

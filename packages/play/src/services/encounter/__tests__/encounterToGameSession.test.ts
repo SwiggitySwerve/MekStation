@@ -100,6 +100,7 @@ it('starts a battle with the late units still on their way', () => {
       mapConfig: {
         ...encounter.mapConfig,
         arrivals: { 'player-assign-2': 4, 'opponent-assign-3': 6 },
+        aboard: { 'opponent-assign-2': 'opponent-assign-3' },
       },
     },
     {
@@ -111,8 +112,16 @@ it('starts a battle with the late units still on their way', () => {
     undefined,
     4,
     undefined,
-    undefined,
+    // It comes with the vehicle it is in.
     6,
+    6,
+  ]);
+  expect(units.map(({ startAboard }) => startAboard)).toEqual([
+    undefined,
+    undefined,
+    undefined,
+    'opponent:opponent-assign-3',
+    undefined,
   ]);
 });
 
