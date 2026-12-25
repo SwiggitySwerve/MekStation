@@ -1,11 +1,14 @@
 /**
  * Heat takes no thrust from an aircraft, so none from its taxiing on the ground
- * either (MegaMek 48fcb2f64 Aero.java:471-520); a 'Mech still slows down.
+ * either (MegaMek 48fcb2f64 Aero.java:471-520), nor from a Land-Air 'Mech in
+ * fighter mode (LandAirMek.java:408-475). It slows a 'Mech, and a QuadVee that
+ * drives as a vehicle (QuadVee.java:210-227).
  */
 import type { IUnitGameState } from '@/types/gameplay';
 
 import { adapted } from '@/engine/__tests__/catalogBattle';
 import { GameSide, MovementType } from '@/types/gameplay';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { createAerospaceCombatState } from '@/utils/gameplay/aerospace/state';
 
 import { getMaxMP, resolveRuntimeMovementCapability } from '..';
@@ -50,4 +53,33 @@ it("slows a hot 'Mech", () => {
   };
   expect(getMaxMP(capability, MovementType.Walk, HEAT_LOSS)).toBe(2);
   expect(getMaxMP(capability, MovementType.Run, HEAT_LOSS)).toBe(3);
+});
+
+/** Walking MP when cool and when hot, in another mode. */
+function walkIn(conversionMode: 'vehicle' | 'fighter', file: string) {
+  const unit = adapted(`battlemechs/${file}`, GameSide.Player, 'a');
+  const capability = resolveRuntimeMovementCapability(
+    { ...unit, conversionMode } as unknown as IUnitGameState,
+    toMovementCapability(unit),
+  )!;
+  return [0, HEAT_LOSS].map((loss) =>
+    getMaxMP(capability, MovementType.Walk, loss),
+  );
+}
+
+it.each(['Harpagos Unknown', 'Notos Prime'])(
+  'slows a hot %s driving as a vehicle',
+  (name) => {
+    const [cool, hot] = walkIn('vehicle', `6-dark-age/experimental/${name}`);
+    expect(hot).toBe(cool - HEAT_LOSS);
+  },
+);
+
+it("does not slow a hot Land-Air 'Mech taxiing as a fighter", () => {
+  const [cool, hot] = walkIn(
+    'fighter',
+    '2-star-league/experimental/Phoenix Hawk LAM Mk I PHX-HK1',
+  );
+  expect(cool).toBeGreaterThan(0);
+  expect(hot).toBe(cool);
 });
