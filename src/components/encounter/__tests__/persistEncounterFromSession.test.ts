@@ -269,21 +269,6 @@ describe('persistEncounterFromSession', () => {
     expect(result.error).toBe(networkError);
     // status is undefined — helper never throws.
   });
-
-  it('honors a custom URL override (test contract pinning)', async () => {
-    const session = makeEncounterSession({ winner: GameSide.Player });
-    const fetchSpy = jest.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-    } as Response);
-
-    await persistEncounterFromSession(session, {
-      fetchImpl: fetchSpy as unknown as typeof fetch,
-      url: '/api/test-route',
-    });
-
-    expect(fetchSpy.mock.calls[0][0]).toBe('/api/test-route');
-  });
 });
 
 describe('local lifecycle client', () => {

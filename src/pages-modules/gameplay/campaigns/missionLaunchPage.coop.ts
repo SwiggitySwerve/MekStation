@@ -5,6 +5,7 @@ import type {
 
 import { readRecordedCoopEncounter } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
+import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { contractBattleIds } from '@/types/campaign/Mission';
@@ -14,10 +15,7 @@ import type {
   ICoopLaunchMissionInput,
 } from './missionLaunchPage.launch';
 
-import {
-  buildLaunchEncounter,
-  campaignEncounterHref,
-} from './missionLaunchPage.helpers';
+import { buildLaunchEncounter } from './missionLaunchPage.helpers';
 
 export function coopDestination(
   campaignId: string,
@@ -28,8 +26,7 @@ export function coopDestination(
   if (!showsBattle) return `/gameplay/campaigns/${campaignId}`;
   if (!receipt.encounterId)
     throw new Error('The host has not recorded this mission yet.');
-  return campaignEncounterHref({
-    encounterId: receipt.encounterId,
+  return buildEncounterDetailHref(receipt.encounterId, {
     campaignId,
     missionId,
   });

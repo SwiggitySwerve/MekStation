@@ -7,6 +7,8 @@
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 
+import type { IQuickGameUnit } from '@/types/quickgame/QuickGameInterfaces';
+
 import { HeatSign } from '@/components/gameplay/HeatSign';
 import { Badge, Button, Card, LoadingState, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -27,20 +29,7 @@ import { useQuickGameSession } from '../../../components/quickgame/useQuickGameS
 // =============================================================================
 
 interface UnitCardProps {
-  unit: {
-    instanceId: string;
-    name: string;
-    chassis: string;
-    variant: string;
-    bv: number;
-    tonnage: number;
-    gunnery: number;
-    piloting: number;
-    pilotName?: string;
-    heat: number;
-    isDestroyed: boolean;
-    isWithdrawn: boolean;
-  };
+  unit: IQuickGameUnit;
   isPlayer: boolean;
 }
 
