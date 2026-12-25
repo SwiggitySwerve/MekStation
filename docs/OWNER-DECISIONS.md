@@ -67,6 +67,7 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **A battle does not start before its pilots are loaded** (24 December 2026). The screen says why and offers to try again.
 - **A finished battle is copied in full to a friend's device** (25 December 2026), also when it hid something, such as mines that never went off. Nothing hidden leaves the leading device before the end. Built; both devices need this version.
 - **Only a player with a seat may file a co-op proposal** (25 December 2026). Knowing the match is not enough. Built.
+- **The enemy brings vehicles** (25 December 2026). In a new campaign, for every three lances of 'Mechs only there are two mixed ones and one of vehicles only, before the enemy's faction shifts it. MekHQ starts at one, two and three. The three numbers are campaign options. A campaign that already runs keeps meeting 'Mechs only until the player switches vehicles on. Built.
 
 ## Gun emplacements are for look-up only
 
