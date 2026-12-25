@@ -60,7 +60,7 @@ import {
 } from './toHit';
 import { rangedTargetNumber } from './toHit/aggregation';
 import { calculateToHit } from './toHit/calculate';
-import { standingWaterDepth } from './waterDepth';
+import { unitWaterDepth } from './unitInWater';
 
 /** Hexes a Golden Goose takes off the drift (Scatter.java, CamOps p. 75). */
 const GOLDEN_GOOSE_DRIFT = 2;
@@ -216,18 +216,14 @@ export function appendBombing<Log extends IHexFireLog>(
 const terrainAt = (grid: IHexGrid, hex: IHexCoordinate) =>
   terrainFeaturesFromString(grid.hexes.get(coordToKey(hex))?.terrain ?? '');
 
-/** The levels the unit fills; a 'Mech or a ProtoMech stands in the water. */
+/** The levels the unit fills. */
 function levelsOf(
   unit: IUnitGameState,
   grid: IHexGrid,
 ): { readonly low: number; readonly high: number } {
   const tile = grid.hexes.get(coordToKey(unit.position));
-  const wades = !unit.combatState || unit.combatState.kind === 'proto';
   const { elevation, height } = targetHeights(unit);
-  const low =
-    (tile?.elevation ?? 0) +
-    elevation -
-    (wades ? standingWaterDepth(tile?.terrain ?? '') : 0);
+  const low = (tile?.elevation ?? 0) + elevation - unitWaterDepth(grid, unit);
   return { low, high: low + height };
 }
 

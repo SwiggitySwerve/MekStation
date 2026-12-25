@@ -432,6 +432,7 @@ function weaponBlockedReason(
       grid,
       attackerPosition: unit.position,
       targetPosition: hex,
+      attacker: unit,
       target: undefined,
       weapon,
     });

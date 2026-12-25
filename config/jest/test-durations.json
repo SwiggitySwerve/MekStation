@@ -1344,6 +1344,7 @@
   "packages/engine/src/engine/__tests__/sequencedInteractive.test.ts": 1200,
   "packages/engine/src/engine/__tests__/sixSideVehicleBattle.scenario.test.ts": 1420,
   "packages/engine/src/engine/__tests__/slideIntoBuilding.scenario.test.ts": 1500,
+  "packages/engine/src/engine/__tests__/unitInWater.scenario.test.ts": 6000,
   "packages/engine/src/engine/__tests__/vehicleCrewStun.test.ts": 1440,
   "packages/engine/src/utils/gameplay/movement/__tests__/amphibiousVehicles.scenario.test.ts": 3000,
   "packages/engine/src/engine/adapters/__tests__/CompendiumAdapter.turnRules.test.ts": 870,
