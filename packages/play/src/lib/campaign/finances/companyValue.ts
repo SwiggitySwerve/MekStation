@@ -15,16 +15,21 @@ export interface ICompanyValue {
   readonly parts: number;
 }
 
+/** What a unit would sell for; 0 while the campaign knows no price for it. */
+export function unitWorth(campaign: ICampaign, unitId: string): number {
+  const newPrice = campaign.unitMaxStates?.[unitId]?.newPrice;
+  return newPrice
+    ? unitSaleValue(campaign, unitId, newPrice, newPrice.cBills).price
+    : 0;
+}
+
 export function companyValue(campaign: ICampaign): ICompanyValue {
   const sum = (values: readonly number[]) =>
     values.reduce((total, value) => total + value, 0);
   return {
     units: sum(
-      Object.entries(campaign.unitMaxStates ?? {}).map(
-        ([unitId, { newPrice }]) =>
-          newPrice
-            ? unitSaleValue(campaign, unitId, newPrice, newPrice.cBills).price
-            : 0,
+      Object.keys(campaign.unitMaxStates ?? {}).map((unitId) =>
+        unitWorth(campaign, unitId),
       ),
     ),
     parts: sum(

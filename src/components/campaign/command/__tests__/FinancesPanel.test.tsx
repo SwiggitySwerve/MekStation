@@ -45,6 +45,7 @@ describe('FinancesPanel', () => {
         activeLoans={SAMPLE_LOANS}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     expect(screen.getByTestId('finances-balance')).toHaveTextContent(
@@ -62,6 +63,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />
     );
     const button = { name: 'Export Finances' };
@@ -110,6 +112,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const ledger = screen.getByTestId('finances-ledger');
@@ -134,6 +137,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const ledger = screen.getByTestId('finances-ledger');
@@ -170,6 +174,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const icons = (id: string) =>
@@ -213,6 +218,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const row = screen.getByTestId('ledger-row-one');
@@ -232,6 +238,7 @@ describe('FinancesPanel', () => {
         activeLoans={SAMPLE_LOANS}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const costs = screen.getByTestId('finances-daily-cost');
@@ -254,6 +261,7 @@ describe('FinancesPanel', () => {
         activeLoans={[{ ...loan, overdue: true }]}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     expect(screen.getByTestId(`loan-row-${loan.id}`)).toHaveTextContent(
@@ -271,6 +279,7 @@ describe('FinancesPanel', () => {
         activeLoans={SAMPLE_LOANS}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     for (const loan of SAMPLE_LOANS) {
@@ -288,6 +297,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     // Two empty states render: ledger + outstanding loans.
@@ -305,6 +315,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={10}
         onTakeLoan={onTakeLoan}
+        onDefault={() => {}}
       />,
     );
     fireEvent.change(screen.getByTestId('loan-input-principal'), {
@@ -346,6 +357,7 @@ describe('FinancesPanel', () => {
         loanRate={7}
         loanLimits={loanLimits}
         onTakeLoan={onTakeLoan}
+        onDefault={() => {}}
       />
     );
     const { rerender } = render(panel({ ...limits, experience: 'Regular' }));
@@ -395,6 +407,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={10}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     expect(screen.getByTestId('loan-daily-preview')).toBeInTheDocument();
@@ -425,6 +438,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     const summary = screen.getByTestId('finance-summary');
@@ -455,6 +469,7 @@ describe('FinancesPanel', () => {
         activeLoans={[]}
         loanRate={null}
         onTakeLoan={() => {}}
+        onDefault={() => {}}
       />,
     );
     expect(screen.getByTestId('finance-summary')).toHaveTextContent(

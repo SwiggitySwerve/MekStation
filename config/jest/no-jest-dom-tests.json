@@ -2102,6 +2102,7 @@
   "packages/play/src/lib/campaign/fatigue/__tests__/fatigueDays.test.ts",
   "packages/play/src/lib/campaign/finances/__tests__/financeCsv.test.ts",
   "packages/play/src/lib/campaign/finances/__tests__/financePeriodSummary.test.ts",
+  "packages/play/src/lib/campaign/finances/__tests__/loanDefault.test.ts",
   "packages/play/src/lib/campaign/finances/__tests__/loanLimits.test.ts",
   "packages/play/src/lib/campaign/inventory/__tests__/projectCampaignInventory.test.ts",
   "packages/play/src/lib/campaign/lifecycle/__tests__/campaignLifecycleState.test.ts",

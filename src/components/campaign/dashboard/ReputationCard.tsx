@@ -18,6 +18,7 @@ const PARTS: readonly {
   { part: 'start', icon: 'players', label: 'Every Company Starts With' },
   { part: 'successes', icon: 'trophy', label: 'Contracts Won' },
   { part: 'breaches', icon: 'contract', label: 'Contracts Breached' },
+  { part: 'defaults', icon: 'loan', label: 'Collateral Refused' },
   { part: 'executions', icon: 'prisoner', label: 'Prisoners Executed' },
   { part: 'loans', icon: 'loan', label: 'Loans' },
   { part: 'commander', icon: 'star', label: "Commander's Abilities" },
@@ -37,6 +38,7 @@ export function ReputationCard(): React.ReactElement | null {
   const happened: Partial<Record<ReputationPart, number>> = {
     successes: reputation.successes,
     breaches: reputation.breaches,
+    defaults: reputation.defaults,
     executions: reputation.executions,
   };
   return (

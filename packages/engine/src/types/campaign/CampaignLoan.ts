@@ -56,6 +56,12 @@ export interface ICampaignLoan {
 
   /** The last instalment could not be paid. It is tried again every day. */
   readonly overdue?: boolean;
+
+  /** ISO 8601 campaign date of the default. */
+  readonly defaultedOn?: string;
+
+  /** The company defaulted and handed nothing over. */
+  readonly collateralRefused?: true;
 }
 
 // Loan Math (fixed at creation time)

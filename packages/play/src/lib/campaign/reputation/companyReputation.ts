@@ -31,6 +31,7 @@ export type ReputationPart =
   | 'start'
   | 'successes'
   | 'breaches'
+  | 'defaults'
   | 'executions'
   | 'loans'
   | 'commander';
@@ -46,12 +47,14 @@ export interface ICompanyReputation {
   /** Contracts and noticed executions the parts come from. */
   readonly successes: number;
   readonly breaches: number;
+  /** Loans defaulted on with the collateral refused. */
+  readonly defaults: number;
   readonly executions: number;
   /** Finished contracts that do not say how or when they ended. */
   readonly unreadable: number;
 }
 
-type EventKind = 'successes' | 'breaches' | 'executions';
+type EventKind = 'successes' | 'breaches' | 'defaults' | 'executions';
 interface IReputationEvent {
   readonly kind: EventKind;
   readonly at: number;
@@ -115,20 +118,33 @@ function executionEvents(
   return Array.from(new Set(days), (at) => ({ kind: 'executions', at }));
 }
 
+/**
+ * A refused collateral counts like a broken contract. This is our rule, not
+ * MekHQ's: see `loanDefault.ts`.
+ */
+const refusedLoans = ({
+  loans = [],
+}: ICampaignWithCommand): readonly IReputationEvent[] =>
+  loans.flatMap(({ collateralRefused, defaultedOn }) =>
+    collateralRefused && defaultedOn
+      ? [{ kind: 'defaults', at: dayOf(defaultedOn) }]
+      : [],
+  );
+
 /** What the events since someone was hired did to their reputation. */
 function personalChange(
   hired: number,
   events: readonly IReputationEvent[],
 ): Readonly<Record<EventKind, number>> {
-  const change = { successes: 0, breaches: 0, executions: 0 };
+  const change = { successes: 0, breaches: 0, defaults: 0, executions: 0 };
   for (const { kind, at } of events) {
     if (at < hired) continue;
     if (kind === 'successes') change.successes += 1;
     else if (kind === 'executions') change.executions -= 1;
     else {
       // Crimes are a record of their own and are not halved with the rest.
-      const now = START + change.successes + change.breaches;
-      change.breaches -= Math.max(
+      const now = START + change.successes + change.breaches + change.defaults;
+      change[kind] -= Math.max(
         Math.round(now * BREACH_SHARE),
         LEAST_BREACH_LOSS,
       );
@@ -181,9 +197,11 @@ export function companyReputation(
   pilots: ReadonlyMap<string, IPilot>,
 ): ICompanyReputation {
   const { events: contracts, unreadable } = contractEvents(campaign);
-  const events = [...contracts, ...executionEvents(campaign)].sort(
-    (a, b) => a.at - b.at,
-  );
+  const events = [
+    ...contracts,
+    ...executionEvents(campaign),
+    ...refusedLoans(campaign),
+  ].sort((a, b) => a.at - b.at);
   const changes = roster
     .filter((entry) => isServing(entry) && !isCivilianRole(entry.primaryRole))
     .map(({ hireDate }) => personalChange(dayOf(hireDate), events));
@@ -194,6 +212,7 @@ export function companyReputation(
     start: changes.length > 0 ? START : 0,
     successes: average('successes'),
     breaches: average('breaches'),
+    defaults: average('defaults'),
     executions: average('executions'),
     loans: loanPart(campaign),
     commander: commanderPart(roster, pilots),
@@ -205,6 +224,7 @@ export function companyReputation(
     parts,
     successes: count('successes'),
     breaches: count('breaches'),
+    defaults: count('defaults'),
     executions: count('executions'),
     unreadable,
   };

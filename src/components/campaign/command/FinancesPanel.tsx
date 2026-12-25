@@ -24,7 +24,7 @@ import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { HostOnly } from '@/components/campaign/coop/HostOnly';
-import { Badge, EmptyState } from '@/components/ui';
+import { Badge, Button, EmptyState } from '@/components/ui';
 import { Money } from '@/types/campaign/Money';
 import { plural } from '@/utils/formatting/plural';
 
@@ -127,6 +127,7 @@ interface OutstandingLoansProps {
   readonly loans: readonly ICampaignLoan[];
   /** False when the campaign's options turned loans off. */
   readonly canBorrow: boolean;
+  readonly onDefault: (loan: ICampaignLoan) => void;
 }
 
 /**
@@ -137,6 +138,7 @@ interface OutstandingLoansProps {
 function OutstandingLoans({
   loans,
   canBorrow,
+  onDefault,
 }: OutstandingLoansProps): React.ReactElement {
   if (loans.length === 0) {
     return (
@@ -177,12 +179,26 @@ function OutstandingLoans({
             </>
           }
           actions={
-            <Badge
-              variant={loan.overdue ? 'red' : 'amber'}
-              className="capitalize"
-            >
-              {loan.overdue ? 'overdue' : loan.status}
-            </Badge>
+            <>
+              <Badge
+                variant={loan.overdue ? 'red' : 'amber'}
+                className="capitalize"
+              >
+                {loan.overdue ? 'overdue' : loan.status}
+              </Badge>
+              {loan.overdue && (
+                <HostOnly>
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => onDefault(loan)}
+                    data-testid={`loan-default-${loan.id}`}
+                  >
+                    Default…
+                  </Button>
+                </HostOnly>
+              )}
+            </>
           }
         />
       ))}
@@ -210,6 +226,8 @@ export interface FinancesPanelProps {
   /** What lenders ask; absent while loans have no limits. */
   readonly loanLimits?: ILoanLimits;
   readonly onTakeLoan: (params: ITakeLoanParams) => void;
+  /** Asked for on an overdue loan. */
+  readonly onDefault: (loan: ICampaignLoan) => void;
 }
 
 /**
@@ -225,6 +243,7 @@ export function FinancesPanel({
   loanRate,
   loanLimits,
   onTakeLoan,
+  onDefault,
 }: FinancesPanelProps): React.ReactElement {
   return (
     <div className="space-y-4" data-testid="finances-panel">
@@ -234,7 +253,11 @@ export function FinancesPanel({
         <h2 className="text-text-theme-primary text-base font-semibold">
           Outstanding Loans
         </h2>
-        <OutstandingLoans loans={activeLoans} canBorrow={loanRate !== null} />
+        <OutstandingLoans
+          loans={activeLoans}
+          canBorrow={loanRate !== null}
+          onDefault={onDefault}
+        />
       </section>
 
       {loanRate === null ? null : (
