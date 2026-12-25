@@ -212,6 +212,8 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
     'controller-disconnected':
       'Command changed: stand-in lost connection, another teammate stands in',
     'owner-returned': 'Command changed: player is back',
+    'given-to-computer':
+      'Command changed: player lost connection, the computer takes over',
   };
 
 /** What a game master set, without saying who or why. */

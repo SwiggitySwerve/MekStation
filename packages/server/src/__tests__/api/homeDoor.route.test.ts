@@ -19,6 +19,8 @@ const door = {
   addresses: jest.fn(() => [{ name: 'eno1', address: '192.168.1.20' }]),
   status: jest.fn(() => ({ open: false as const })),
   open: jest.fn(async () => ({ ok: true as const })),
+  share: jest.fn(async () => ({ ok: true as const })),
+  unshare: jest.fn(async () => undefined),
   close: jest.fn(async () => undefined),
 };
 const meta = { matchId: 'match-1', hostPlayerId: 'pid_host' };
@@ -66,7 +68,18 @@ it('opens for the host of the battle', async () => {
   });
 });
 
-it('refuses anyone else, a missing battle and a co-op campaign', async () => {
+it('opens for a co-op campaign with the campaign it is for', async () => {
+  mockGetByRoomCode.mockResolvedValue({
+    ...meta,
+    coopCampaign: { campaignId: 'camp-1' },
+  });
+  expect((await call('POST')).status).toBe(200);
+  expect(door.open).toHaveBeenCalledWith(
+    expect.objectContaining({ matchId: 'match-1', campaignId: 'camp-1' }),
+  );
+});
+
+it('refuses anyone else, a missing battle and one battle of a campaign', async () => {
   jest
     .mocked(authenticateRequest)
     .mockResolvedValueOnce({ ok: false, reason: 'expired' });
@@ -75,12 +88,10 @@ it('refuses anyone else, a missing battle and a co-op campaign', async () => {
   expect((await call('POST')).status).toBe(403);
   mockGetByRoomCode.mockResolvedValueOnce(null);
   expect((await call('POST')).status).toBe(404);
-  for (const coop of [{ coopCampaign: {} }, { coopMission: {} }]) {
-    mockGetByRoomCode.mockResolvedValueOnce({ ...meta, ...coop });
-    const reply = await call('POST');
-    expect(reply.status).toBe(409);
-    expect(reply.data).toContain('co-op campaign from another computer');
-  }
+  mockGetByRoomCode.mockResolvedValueOnce({ ...meta, coopMission: {} });
+  const reply = await call('POST');
+  expect(reply.status).toBe(409);
+  expect(reply.data).toContain('from the campaign page');
   expect(door.open).not.toHaveBeenCalled();
 });
 
