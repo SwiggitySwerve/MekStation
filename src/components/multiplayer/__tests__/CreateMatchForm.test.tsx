@@ -48,6 +48,17 @@ describe('CreateMatchForm', () => {
     );
   });
 
+  it('offers open ground first, and the other terrain', () => {
+    const { onChange } = renderForm();
+    const select = screen.getByLabelText('Terrain');
+    expect(Array.from(select.children, (option) => option.textContent)).toEqual(
+      ['Clear', 'Light Woods', 'Heavy Woods', 'Urban', 'Rough'],
+    );
+    expect(select).toHaveValue('clear');
+    fireEvent.change(select, { target: { value: 'rough' } });
+    expect(onChange).toHaveBeenLastCalledWith({ terrain: 'rough' });
+  });
+
   it('offers no, few or many minefields', () => {
     const { onChange } = renderForm();
     const select = screen.getByLabelText('Minefields');

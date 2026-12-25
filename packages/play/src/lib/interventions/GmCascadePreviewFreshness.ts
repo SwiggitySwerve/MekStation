@@ -5,6 +5,8 @@ import type {
 
 import { hashState } from '@/utils/events/hashUtils';
 
+import { isRecord, readString } from './gmInterventionHelpers';
+
 export function capturePreviewFreshness(
   state: unknown,
 ): GmCascadePreviewFreshness {
@@ -81,12 +83,6 @@ function readCorrection(value: unknown): Record<string, unknown> | undefined {
   return isRecord(correction) ? correction : undefined;
 }
 
-function readString(value: unknown, key: string): string | undefined {
-  if (!isRecord(value)) return undefined;
-  const entry = value[key];
-  return typeof entry === 'string' ? entry : undefined;
-}
-
 function readDateIso(value: unknown, key: string): string | undefined {
   if (!isRecord(value)) return undefined;
   const entry = value[key];
@@ -94,8 +90,4 @@ function readDateIso(value: unknown, key: string): string | undefined {
   if (typeof entry !== 'string') return undefined;
   const date = new Date(entry);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }

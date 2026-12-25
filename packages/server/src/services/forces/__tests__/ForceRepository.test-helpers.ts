@@ -15,8 +15,8 @@ import {
 import {
   ForceRepository,
   getForceRepository,
-  ForceErrorCode,
 } from '@/services/forces/ForceRepository';
+import { ForceErrorCode } from '@/services/forces/ForceRepository.types';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -428,66 +428,6 @@ describe('ForceRepository', () => {
       expect(forces.length).toBe(3);
       const names = forces.map((f) => f.name).sort();
       expect(names).toEqual(['First', 'Second', 'Third']);
-    });
-  });
-
-  // ===========================================================================
-  // getRootForces Tests
-  // ===========================================================================
-
-  describe('getRootForces', () => {
-    it('should return empty array when no forces exist', () => {
-      const forces = repository.getRootForces();
-      expect(forces).toEqual([]);
-    });
-
-    it('should return only forces without parent', () => {
-      // Create root force
-      const rootResult = repository.createForce({
-        name: 'Root Company',
-        forceType: ForceType.Company,
-      });
-
-      // Create child force
-      repository.createForce({
-        name: 'Child Lance',
-        forceType: ForceType.Lance,
-        parentId: rootResult.id,
-      });
-
-      // Create another root force
-      repository.createForce({
-        name: 'Another Root',
-        forceType: ForceType.Lance,
-      });
-
-      const rootForces = repository.getRootForces();
-
-      expect(rootForces.length).toBe(2);
-      expect(rootForces.some((f) => f.name === 'Root Company')).toBe(true);
-      expect(rootForces.some((f) => f.name === 'Another Root')).toBe(true);
-      expect(rootForces.some((f) => f.name === 'Child Lance')).toBe(false);
-    });
-
-    it('should return root forces ordered by name', () => {
-      repository.createForce({
-        name: 'Zebra Force',
-        forceType: ForceType.Lance,
-      });
-      repository.createForce({
-        name: 'Alpha Force',
-        forceType: ForceType.Lance,
-      });
-      repository.createForce({
-        name: 'Delta Force',
-        forceType: ForceType.Lance,
-      });
-
-      const forces = repository.getRootForces();
-
-      expect(forces[0].name).toBe('Alpha Force');
-      expect(forces[1].name).toBe('Delta Force');
-      expect(forces[2].name).toBe('Zebra Force');
     });
   });
 

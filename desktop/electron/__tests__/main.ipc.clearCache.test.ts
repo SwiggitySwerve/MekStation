@@ -2,9 +2,7 @@ const mockIpcHandle = jest.fn();
 const mockFromWebContents = jest.fn();
 
 jest.mock('electron', () => ({
-  app: { getVersion: jest.fn(() => '0.0.0-test') },
   BrowserWindow: { fromWebContents: mockFromWebContents },
-  dialog: { showOpenDialog: jest.fn(), showSaveDialog: jest.fn() },
   ipcMain: { handle: mockIpcHandle },
 }));
 
@@ -48,12 +46,10 @@ function serviceCall(sender: IWindowDouble | null): Handler {
   });
   const context = {
     checkForUpdates: jest.fn(),
-    developmentMode: false,
     getLocalStorage: jest.fn(() => localStorage),
     setPageCommands: jest.fn(),
     getRecentFilesService: jest.fn(() => null),
     getSettingsService: jest.fn(() => null),
-    userDataPath: 'unused-user-data',
   };
   setupIpcHandlers(context as never);
   const handler = handlers.get('service-call');

@@ -40,7 +40,7 @@ export function KeyMomentsCard({
                     End
                   </span>
                   <span className="text-text-theme-muted text-xs">
-                    Outcome event
+                    Outcome Event
                   </span>
                 </div>
                 <p className="text-text-theme-secondary mt-1 text-sm">

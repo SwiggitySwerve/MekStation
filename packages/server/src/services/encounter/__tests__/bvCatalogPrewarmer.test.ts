@@ -115,7 +115,6 @@ describe('prewarmCatalogBV public report and cache boundaries', () => {
     await expect(
       prewarmCatalogBV([fixtureEntry('invalid-design')], service, 'test', {
         bvReportPath: 'does-not-exist.json',
-        skipCache: true,
       }),
     ).rejects.toThrow(/movement/);
   });

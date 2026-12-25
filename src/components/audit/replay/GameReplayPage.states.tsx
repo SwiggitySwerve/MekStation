@@ -48,7 +48,7 @@ export function ReplayKeyboardHelpModal({
       <KeyboardShortcutsHelp className="min-w-0 flex-1" />
       <IconButton
         icon="close"
-        label="Close keyboard shortcuts"
+        label="Close Keyboard Shortcuts"
         onClick={onClose}
       />
     </ModalOverlay>
