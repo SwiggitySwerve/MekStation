@@ -8,6 +8,7 @@
 import fs from 'fs';
 import path from 'path';
 
+import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
 import {
   ForceRepository,
   getForceRepository,
@@ -48,7 +49,9 @@ describe('ForceRepository', () => {
       fs.mkdirSync(dataDir, { recursive: true });
     }
 
-    // Reset SQLite singleton
+    // Reset the SQLite singleton, and the encounter repository a force delete
+    // creates, which remembers having made its table in the last database.
+    resetEncounterRepository();
     resetSQLiteService();
 
     // Initialize with test database

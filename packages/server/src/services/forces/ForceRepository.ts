@@ -16,6 +16,7 @@ import {
   createSingleton as createRepositorySingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { invokeEncounterCascadeHook } from '@/services/forces/ForceRepository.cascade';
 import {
   ForceErrorCode,
@@ -94,6 +95,10 @@ export class ForceRepository implements IForceRepository {
    */
   initialize = (): void => {
     if (this.initialized) return;
+
+    // Creating the encounter repository registers the hook deleteForce calls;
+    // nothing else may have asked for it since the server started.
+    getEncounterRepository();
 
     const db = getSQLiteService().getDatabase();
 
@@ -270,10 +275,8 @@ export class ForceRepository implements IForceRepository {
     try {
       const txn = db.transaction((forceId: string) => {
         // Step 1: Cascade-clear any encounters that reference this force.
-        // Hook is registered by EncounterRepository's singleton factory at
-        // module-init time; if it throws, the whole transaction rolls back.
-        // No-op when the encounter module is not yet loaded (e.g. cold-start
-        // standalone Force-only flow).
+        // initialize() has registered the hook. If it throws, the whole
+        // delete rolls back.
         invokeEncounterCascadeHook(forceId);
 
         // Step 2: Un-link any child forces (FK ON DELETE SET NULL would do
