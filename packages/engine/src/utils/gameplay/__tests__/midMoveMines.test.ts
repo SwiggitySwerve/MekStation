@@ -331,7 +331,15 @@ const CAPABILITY = { walkMP: 8, runMP: 12, jumpMP: 8 };
 function bothDrivers(
   made: ReturnType<typeof scene>,
   roll: readonly number[],
-  { capability = CAPABILITY, seed = 1 } = {},
+  {
+    capability = CAPABILITY,
+    seed = 1,
+    simulated: simulatorRoll = roll.slice(0, roll.length / 2),
+  }: {
+    readonly capability?: typeof CAPABILITY;
+    readonly seed?: number;
+    readonly simulated?: readonly number[];
+  } = {},
 ) {
   const movementByUnit = new Map([['attacker', capability]]);
   const grid = gridWithUnitOccupants(
@@ -368,7 +376,7 @@ function bothDrivers(
     events: simulated,
     gameId: session().id,
     movementCapabilitiesByUnit: movementByUnit,
-    d6Roller: dice(roll.slice(0, roll.length / 2)),
+    d6Roller: dice(simulatorRoll),
   });
   return {
     acted,
@@ -378,29 +386,80 @@ function bothDrivers(
   };
 }
 
-it('has the computer and the simulator stand up again after a fall', () => {
-  const made = scene({ field: LIGHTER });
-  const { acted, played, simulated, after } = bothDrivers(made, DOWN);
-
-  expect(stops(played)[0]).toMatchObject({
-    cause: 'fall',
-    at: made.ahead(1),
-    mpSpent: 1,
-  });
-  expect(stops(simulated)[0]).toEqual(stops(played)[0]);
-  const stood = { prone: false, position: made.ahead(1) };
-  expect(acted.currentState.units.attacker).toMatchObject({
-    ...stood,
-    lockState: LockState.Locked,
-  });
-  expect(after.units.attacker).toMatchObject(stood);
-  expect(after.units.attacker.movingOnAfterFall).toBeUndefined();
-});
-
 const orders = (events: readonly IGameEvent[]) =>
   of(events, GameEventType.MovementDeclared).map(
     (event) => event.payload as IMovementDeclaredPayload,
   );
+
+// A prone unit's paths begin with getting up (MovePath.java:1688-1701), and
+// staying down, only standing and going on are ranked in one list
+// (PathEnumerator.java:318-341, Princess.java:4005).
+it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+  'has the computer and the simulator stand up and go on after a fall, seed %i',
+  (seed) => {
+    const made = scene({ field: LIGHTER });
+    const { acted, played, simulated, after } = bothDrivers(made, DOWN, {
+      seed,
+    });
+
+    expect(stops(played)[0]).toMatchObject({
+      cause: 'fall',
+      at: made.ahead(1),
+      mpSpent: 1,
+    });
+    expect(stops(simulated)[0]).toEqual(stops(played)[0]);
+    const [, second, ...more] = orders(played);
+    expect(more).toEqual([]);
+    expect(second).toMatchObject({
+      from: made.ahead(1),
+      standUpAttempt: true,
+      standUpSucceeded: true,
+      afterFall: true,
+    });
+    expect(second.to).not.toEqual(made.ahead(1));
+    // One MP before the fall and two to stand come out of the same MP.
+    expect(second.mpUsed).toBeGreaterThan(3);
+    expect(second.mpUsed).toBeLessThanOrEqual(
+      second.movementType === MovementType.Walk ? 8 : 12,
+    );
+
+    expect(orders(simulated)[1]).toMatchObject(second);
+    const ended = { prone: false, position: second.to };
+    expect(acted.currentState.units.attacker).toMatchObject({
+      ...ended,
+      lockState: LockState.Locked,
+    });
+    expect(after.units.attacker).toMatchObject(ended);
+    expect(after.units.attacker.movingOnAfterFall).toBeUndefined();
+  },
+);
+
+it('has both try again after a failed stand, with the MP it cost gone', () => {
+  const made = scene({ field: LIGHTER });
+  // The fall takes the sixes for its place and damage, then the try fails.
+  const sixes = (count: number) => Array<number>(count).fill(6);
+  const { played, simulated } = bothDrivers(
+    made,
+    [...DOWN, ...sixes(12), 1, 1, 1, 1],
+    { seed: 2, simulated: [1, 1, ...sixes(7), 1, 1] },
+  );
+
+  const [, failed, stood] = orders(played);
+  expect(failed).toMatchObject({
+    to: made.ahead(1),
+    standUpSucceeded: false,
+    // Whatever it stood up for, it has only walked (MovePathHandler.java:3053).
+    movementType: MovementType.Walk,
+    mpUsed: 3,
+  });
+  expect(stood).toMatchObject({
+    standUpSucceeded: true,
+    movementType: MovementType.Run,
+  });
+  expect(stood.to).not.toEqual(made.ahead(1));
+  expect(stood.mpUsed).toBeGreaterThan(5);
+  expect(orders(simulated).slice(1)).toMatchObject([failed, stood]);
+});
 
 // MegaMek gives the unit another turn, which its computer plays like any
 // other: BotClient.java:883-886, Princess.java:4005.

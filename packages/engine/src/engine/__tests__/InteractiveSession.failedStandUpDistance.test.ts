@@ -481,6 +481,30 @@ describe('G8: human failed stand-up records explicit zero hexesMoved and accurat
     ).toBe(0);
   });
 
+  it('is a run when a change of mode and the stand cost more than the walk', () => {
+    const session = createProneMovementSession({
+      piloting: 6,
+      pendingConversionMpCost: 4,
+    });
+    const origin = session.currentState.units['unit-player'].position;
+    const after = applyInteractiveSessionMovement({
+      session,
+      grid: createHexGrid({ radius: 8 }),
+      movementByUnit: new Map([['unit-player', WALK5_RUN8_MEK]]),
+      unitId: 'unit-player',
+      to: origin,
+      facing: Facing.North,
+      movementType: MovementType.Run,
+      path: [origin],
+      diceRoller: countingDiceRoller(1, 1).roller,
+    });
+    expect(
+      after.events
+        .slice(session.events.length)
+        .find(({ type }) => type === GameEventType.MovementDeclared)?.payload,
+    ).toMatchObject({ mpUsed: 6, movementType: MovementType.Run });
+  });
+
   it('accounts for pending conversion MP on failed stand-up while keeping hexesMoved: 0 and TMM +0', () => {
     const session = createProneMovementSession({
       piloting: 6,

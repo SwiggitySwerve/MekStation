@@ -1,8 +1,12 @@
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
+import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 /** 'Mechs with a crew of several people, played as a player's battle is. */
 import {
   GameEventType,
   GameSide,
   type IAttackDeclaredPayload,
+  type IGameCreatedPayload,
+  type IGameEvent,
   type IPilotHitPayload,
   type IPilotWakeUpRolledPayload,
   type IUnitGameState,
@@ -17,6 +21,7 @@ import {
   withCockpitSeatKilled,
   withCrewSeats,
 } from '@/utils/gameplay/crewSeats';
+import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 import { calculateSideInitiativeModifier } from '@/utils/gameplay/initiativeModifiers';
 import {
   createDamagePSR,
@@ -176,4 +181,83 @@ it("gives a superheavy's tech officer 2 on every heat roll", () => {
   expect(
     techOfficerHeatModifier(withCrewSeats(whole, [TechOfficer], 'unconscious')),
   ).toBe(0);
+});
+
+/** Seats whose skills cannot be mistaken for one another's. */
+const SEATS = [
+  { gunnery: 6, piloting: 2 },
+  { gunnery: 1, piloting: 7 },
+  { gunnery: 4, piloting: 5 },
+];
+const skills = ({ gunnery, piloting }: IUnitGameState) => [gunnery, piloting];
+
+it.each([
+  // All awake, without the pilot, without the second seat, without both.
+  [TRIPOD, 2, [1, 2], [1, 7], [6, 2], [1, 2]],
+  [SUPERHEAVY, 3, [1, 2], [1, 7], [6, 2], [4, 5]],
+  [QUADVEE, 2, [1, 2], [1, 7], [6, 2], [1, 2]],
+  [CONSOLE, 2, [6, 2], [1, 7], [6, 2], [6, 2]],
+] as const)(
+  '%s: fires and drives with the skills of who is awake',
+  (file, seats, whole, noPilot, noSecond, neither) => {
+    const crew = unit(
+      catalogBattle(file, 3, ATLAS, [], {
+        attackerPilot: { crewSkills: SEATS.slice(0, seats) },
+      }),
+      'attacker',
+    );
+    const second = file === CONSOLE ? Commander : Gunner;
+    const pilotOut = withCrewSeats(crew, [Pilot], 'unconscious');
+    const secondOut = withCrewSeats(crew, [second], 'dead');
+    expect(skills(crew)).toEqual(whole);
+    expect(skills(pilotOut)).toEqual(noPilot);
+    expect(skills(secondOut)).toEqual(noSecond);
+    expect(skills(withCrewSeats(crew, [Pilot, second], 'dead'))).toEqual(
+      neither,
+    );
+    // Who wakes up takes the duty back, but not the controls of a console.
+    expect(skills(withCrewSeats(pilotOut, [Pilot], 'active'))).toEqual(
+      file === CONSOLE ? [1, 7] : whole,
+    );
+  },
+);
+
+it.each([TRIPOD, QUADVEE, CONSOLE])(
+  '%s: a crew recorded without skills of its own keeps the one pair',
+  (file) => {
+    const battle = catalogBattle(ATLAS, 3, file);
+    const before = unit(battle);
+    headHit(battle, [...FAILS, ...PASSES]);
+    const after = unit(battle);
+    expect(after.crewSeats).toEqual(['unconscious', 'active']);
+    expect(skills(after)).toEqual(skills(before));
+    expect(after).not.toHaveProperty('crewSkills');
+    expect(after).not.toHaveProperty('seatAtControls');
+  },
+);
+
+it("replays a battle with its crew's own skills, and reports who was hit", () => {
+  const battle = catalogBattle(ATLAS, 3, TRIPOD, [], {
+    targetPilot: { crewSkills: SEATS.slice(0, 2) },
+  });
+  headHit(battle, [...PASSES, ...FAILS]);
+  const { events } = battle.session.getSession();
+  const { units, ...rest } = events[0].payload as IGameCreatedPayload;
+  const opening = { ...rest, units: units.map((u) => gameUnitSchema.parse(u)) };
+  const saved = [{ ...events[0], payload: opening }, ...events.slice(1)];
+  const replayed = deriveState('crew', saved as unknown as IGameEvent[]).units
+    .target;
+  expect(skills(unit(battle))).toEqual([6, 2]);
+  expect(replayed).toMatchObject({
+    gunnery: 6,
+    piloting: 2,
+    crewSeats: ['active', 'unconscious'],
+  });
+  const { unitDeltas } = deriveCombatOutcome(battle.session.getSession());
+  expect(
+    unitDeltas.map(({ unitId, pilotState }) => [unitId, pilotState.crewSeats]),
+  ).toEqual([
+    ['attacker', undefined],
+    ['target', ['active', 'unconscious']],
+  ]);
 });

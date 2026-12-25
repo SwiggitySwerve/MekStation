@@ -407,6 +407,7 @@ function unitToDelta(
       finalStatus: state
         ? computePilotFinalStatus(state)
         : PilotFinalStatus.Active,
+      ...(state?.crewSeats && { crewSeats: state.crewSeats }),
     },
   };
 }
