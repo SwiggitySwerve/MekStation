@@ -10,12 +10,14 @@ import {
   type IGameEvent,
   type IGameState,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { DEFAULT_BEHAVIOR } from '../../ai/types';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { runAttackPhase } from '../phases';
+import { runAttackPhase, runPhysicalAttackPhase } from '../phases';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 
 /** Every die is a 5. */
@@ -89,4 +91,65 @@ it.each([
   expect(standing(after.units.target)).toBe(
     standing(other.state) - (shock.effect === 'trooper-lost' ? 1 : 0),
   );
+});
+
+it.each([
+  [undefined, 1],
+  [90, 0],
+])('a frenzy at a tank, building factor %s', (cf, shocked) => {
+  const build = (id: string, side: GameSide, source: string) =>
+    runnerConstruction({
+      runnerUnitId: id,
+      side,
+      position: { q: 0, r: 0 },
+      fullUnit: readCatalogUnit(source),
+    });
+  const proto = build(
+    'proto',
+    GameSide.Player,
+    'protomechs/Basilisk ProtoMech (Quad)',
+  );
+  const tank = build(
+    'tank',
+    GameSide.Opponent,
+    'vehicles/Manticore Heavy Tank',
+  );
+  const open = createMinimalGrid(5);
+  const hexes = new Map(open.hexes);
+  if (cf)
+    hexes.set('0,0', {
+      ...hexes.get('0,0')!,
+      terrain: terrainStringFromFeatures([
+        { type: TerrainType.Building, level: 1, constructionFactor: cf },
+      ]),
+    });
+  const events: IGameEvent[] = [];
+  const random = new Fives(1);
+  runPhysicalAttackPhase({
+    botPlayer: new BotPlayer(random, DEFAULT_BEHAVIOR),
+    invariantRunner: new InvariantRunner(),
+    violations: [],
+    events,
+    gameId: 'frenzy',
+    random,
+    grid: { ...open, hexes },
+    weaponsByUnit: new Map([['proto', proto.weapons]]),
+    state: {
+      gameId: 'frenzy',
+      status: GameStatus.Active,
+      turn: 1,
+      phase: GamePhase.PhysicalAttack,
+      activationIndex: 0,
+      units: { proto: proto.state, tank: tank.state },
+      turnEvents: [],
+    },
+  });
+  expect(
+    events
+      .filter(({ type }) => type === GameEventType.PhysicalAttackResolved)
+      .map(({ payload }) => payload),
+  ).toEqual([expect.objectContaining({ attackType: 'frenzy', hit: true })]);
+  expect(
+    events.filter(({ type }) => type === GameEventType.UnitShocked),
+  ).toHaveLength(shocked);
 });

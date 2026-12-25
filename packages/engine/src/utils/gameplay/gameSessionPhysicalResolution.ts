@@ -231,7 +231,12 @@ export function resolvePhysicalAttackDeclaration(options: {
     grid,
   });
   if (result.hit && payload.attackType === 'frenzy')
-    currentSession = appendDischarge(currentSession, payload, d6Roller);
+    currentSession = appendDischarge(
+      currentSession,
+      { ...payload, damage: result.targetDamage },
+      grid,
+      d6Roller,
+    );
   currentSession = appendPhysicalCriticalChecks(currentSession, {
     unitId: payload.attackerId,
     sourceUnitId: payload.attackerId,

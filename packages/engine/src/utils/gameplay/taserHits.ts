@@ -9,6 +9,7 @@ import {
   GameEventType,
   type IAttackResolvedPayload,
   type IGameEvent,
+  type IHexGrid,
   type IUnitShockedPayload,
 } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
@@ -16,6 +17,7 @@ import { entryAt } from '@/utils/indexed';
 import type { D6Roller } from './diceTypes';
 
 import { hitTrooper } from './battlearmor/swarmDislodge';
+import { absorbsWholeBlow } from './buildingShelter';
 import { createEventBase } from './gameEvents/base';
 import { appendEvent } from './gameSessionEvents';
 import { rollTrooper } from './gameSessionSmallUnitResolution';
@@ -172,16 +174,23 @@ export function appendTaserShocks<Log extends ICombatLog>(
 /**
  * The shock of a frenzy that hit. MegaMek kills a trooper of the ProtoMech's
  * side here (`criticalEntity(ae, …)`, :13310) though its report names the
- * target; the target's trooper is the one lost in this game.
+ * target; the target's trooper is the one lost in this game. A blow of which a
+ * building lets nothing through shocks nobody (:13271).
  */
 export function appendDischarge<Log extends ICombatLog>(
   log: Log,
-  { attackerId, targetId }: IStrike,
+  { attackerId, targetId, damage }: IStrike & { readonly damage: number },
+  grid: IHexGrid | undefined,
   d6Roller: D6Roller,
 ): Log {
   const { units } = log.currentState;
   const target = units[targetId];
-  if (!strikesWithDischarge(entryAt(units, attackerId)) || !target) return log;
+  if (
+    !strikesWithDischarge(entryAt(units, attackerId)) ||
+    !target ||
+    absorbsWholeBlow(log, grid, { targetId, physicalAttack: 'frenzy', damage })
+  )
+    return log;
   const source = 'discharge-armor';
   const { total: roll } = roll2d6(d6Roller);
   return appendShock(

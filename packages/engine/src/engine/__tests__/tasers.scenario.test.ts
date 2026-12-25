@@ -174,8 +174,12 @@ describe('a battle armor taser', () => {
     replays(battle);
   });
 
-  it("lets a 'Mech start up early on a 7", () => {
-    const battle = catalogBattle(PHALANX, 1);
+  it.each([
+    [ATLAS, 7, [3, 4], true],
+    [TANK, 8, [3, 4], false],
+    [TANK, 8, [4, 4], true],
+  ] as const)('start-up of %s needs a %i', (target, needed, dice, success) => {
+    const battle = catalogBattle(PHALANX, 1, target);
     // Everything after the taser rolls is a 3: too little to start up.
     zap(battle, [6, 6, 3, 4]);
     expect(unit(battle, 'target').shutdown).toBe(true);
@@ -185,7 +189,7 @@ describe('a battle armor taser', () => {
     while (battle.session.getState().phase !== GamePhase.Heat)
       battle.session.advancePhase();
     const from = battle.session.getSession().events.length;
-    battle.load([3, 4, 3, 4]);
+    battle.load([...dice, ...dice]);
     battle.session.advancePhase();
     expect(
       battle.session
@@ -196,21 +200,40 @@ describe('a battle armor taser', () => {
     ).toContainEqual(
       expect.objectContaining({
         unitId: 'target',
-        targetNumber: 7,
-        roll: 7,
-        success: true,
+        targetNumber: needed,
+        roll: dice[0] + dice[1],
+        success,
       }),
     );
-    expect(unit(battle, 'target').shutdown).toBe(false);
-    expect(unit(battle, 'target').shock?.shutdownTurns ?? 0).toBe(0);
+    expect(unit(battle, 'target').shutdown).toBe(!success);
+    if (success)
+      expect(unit(battle, 'target').shock?.shutdownTurns ?? 0).toBe(0);
     replays(battle);
   });
 });
 
 describe('Electric Discharge armor in a frenzy', () => {
-  const frenzy = (target: string, dice: readonly number[]) => {
-    const battle = catalogBattle(BASILISK, 0, target);
+  /** The hex with the building, which neither walks to. */
+  const HOUSE = { q: 4, r: 0 };
+  const frenzy = (target: string, dice: readonly number[], cf?: number) => {
+    const battle = catalogBattle(BASILISK, 0, target, [], {
+      buildings: cf ? [{ ...HOUSE, cf }] : [],
+    });
     const { session } = battle;
+    if (cf) {
+      const held = session as unknown as { session: IGameSession };
+      const { currentState, events } = held.session;
+      const { attacker, target: struck } = currentState.units;
+      const inside = {
+        ...currentState,
+        units: {
+          attacker: { ...attacker, position: HOUSE },
+          target: { ...struck, position: HOUSE },
+        },
+      };
+      stampFoldRevision(inside, events);
+      held.session = { ...held.session, currentState: inside };
+    }
     session.advancePhase();
     if (session.getActiveUnitId() === 'target')
       session.passActivation('target');
@@ -218,7 +241,8 @@ describe('Electric Discharge armor in a frenzy', () => {
     battle.load(dice);
     const from = session.getSession().events.length;
     session.advancePhase();
-    replays(battle);
+    // The log does not tell how the two came into the building.
+    if (!cf) replays(battle);
     return { battle, events: session.getSession().events.slice(from) };
   };
 
@@ -242,6 +266,27 @@ describe('Electric Discharge armor in a frenzy', () => {
       expect.objectContaining({ unitId: 'target', effect: 'trooper-lost' }),
     ]);
     expect(unit(battle, 'attacker').destroyed).toBe(false);
+  });
+
+  it.each([
+    [90, 0],
+    [10, 1],
+  ])('through a building of factor %i', (cf, shocked) => {
+    const { events, battle } = frenzy(TANK, [6, 6, 3], cf);
+    expect(unit(battle, 'target').position).toEqual(HOUSE);
+    expect(
+      events.find(({ type }) => type === GameEventType.PhysicalAttackResolved)
+        ?.payload,
+    ).toMatchObject({ hit: true });
+    const damaged = events.filter(
+      ({ type, payload }) =>
+        type === GameEventType.DamageApplied &&
+        (payload as { unitId: string }).unitId === 'target',
+    );
+    expect([shocks(events).length, Math.min(1, damaged.length)]).toEqual([
+      shocked,
+      shocked,
+    ]);
   });
 
   it('does a point more to a platoon', () => {

@@ -5,7 +5,6 @@
  * 48fcb2f64a1b.
  */
 import type {
-  GamePhase,
   IGameEvent,
   IHexCoordinate,
   IHexGrid,
@@ -15,7 +14,7 @@ import type {
 } from '@/types/gameplay';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { GameEventType, TerrainType } from '@/types/gameplay';
+import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
 
 import { computeBuildingDamageTerrainChange } from './damageableCover';
 import { createTerrainChangedEvent } from './gameEvents';
@@ -168,8 +167,9 @@ export function firedThroughOneBuilding(
 }
 
 /**
- * Physical attacks a building takes part of: punch, kick, charge, jump jets
- * and hand weapons (TWGameManager.java:12514, :12807, :13060, :14547, :16116).
+ * Physical attacks a building takes part of: punch, kick, charge, jump jets,
+ * hand weapons (TWGameManager.java:12514, :12807, :13060, :14547, :16116) and
+ * the frenzy of a ProtoMech (:13259).
  * Death from above, thrashing and brushing off are not shielded.
  */
 const SHIELDED_PHYSICAL_ATTACKS: ReadonlySet<string> = new Set([
@@ -177,6 +177,7 @@ const SHIELDED_PHYSICAL_ATTACKS: ReadonlySet<string> = new Set([
   'kick',
   'charge',
   'jump-jet-attack',
+  'frenzy',
   ...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 ]);
 
@@ -287,4 +288,24 @@ export function shelterSessionBlows<Log extends ICombatLog>(
         )
       : log,
   };
+}
+
+/** Whether a building stops all of a physical attack that would do damage. */
+export function absorbsWholeBlow(
+  log: ICombatLog,
+  grid: IHexGrid | undefined,
+  blow: {
+    readonly targetId: string;
+    readonly physicalAttack: string;
+    readonly damage: number;
+  },
+): boolean {
+  const { targetId, physicalAttack, damage } = blow;
+  if (damage <= 0) return false;
+  const { damages } = shelterSessionBlows(log, grid, GamePhase.PhysicalAttack, {
+    targetId,
+    physicalAttack,
+    damages: [damage],
+  });
+  return damages[0] === 0;
 }

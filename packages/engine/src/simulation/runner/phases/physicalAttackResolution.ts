@@ -156,7 +156,12 @@ export function applyPhysicalAttackResolution(
       (log) =>
         appendDischarge(
           log,
-          { attackerId: options.unitId, targetId: options.target.id },
+          {
+            attackerId: options.unitId,
+            targetId: options.target.id,
+            damage: options.result.targetDamage,
+          },
+          nextGrid,
           options.d6Roller,
         ).events.slice(log.events.length),
     );

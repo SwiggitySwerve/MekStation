@@ -886,4 +886,39 @@ describe('a taser that hit', () => {
     expect(down).toMatchObject({ effect: 'shutdown' });
     expect(down).not.toHaveProperty('turns');
   });
+
+  it.each(['unseen', 'contact', 'identified', 'exact'] as const)(
+    'an enemy read as %s',
+    (level) => {
+      const sight = audience({
+        seen: level === 'unseen' ? {} : { 'foe-seen': level },
+      });
+      const [none, disrupted] = ['none', 'interference'].map((effect) =>
+        told('foe-seen', 'own-1', effect, sight),
+      );
+      if (level === 'exact') {
+        expect(disrupted).toEqual({
+          unitId: 'foe-seen',
+          sourceUnitId: 'own-1',
+          source: 'mech-taser',
+          roll: 7,
+          effect: 'interference',
+          turns: 3,
+        });
+        expect(none).toEqual({ ...disrupted, effect: 'none' });
+        return;
+      }
+      // Whether the taser did anything does not show, nor that it is unknown.
+      expect(none).toEqual(disrupted);
+      expect(disrupted).toEqual(
+        level === 'unseen'
+          ? { sourceUnitId: 'own-1' }
+          : {
+              unitId: 'foe-seen',
+              sourceUnitId: 'own-1',
+              source: 'mech-taser',
+            },
+      );
+    },
+  );
 });
