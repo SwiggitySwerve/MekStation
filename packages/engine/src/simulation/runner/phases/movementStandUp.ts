@@ -4,6 +4,7 @@ import {
   type Facing,
   GamePhase,
   type IGameState,
+  type IMovementDeclaredPayload,
   type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
@@ -15,6 +16,7 @@ import {
   createUnitStoodEvent,
 } from '@/utils/gameplay/gameEvents/statusChecks';
 import { canUnitGoProne } from '@/utils/gameplay/gameSessionProne';
+import { applyMovementDeclared } from '@/utils/gameplay/gameState/actionLocking';
 import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/calculations';
 import { isMekStyleHullDownExitCapability } from '@/utils/gameplay/movement/hullDownExit';
 import {
@@ -44,11 +46,7 @@ import {
   DEFAULT_COMPONENT_DAMAGE,
   DEFAULT_PILOTING,
 } from '../SimulationRunnerConstants';
-import {
-  applyRunnerCombatLog,
-  applyRunnerUnitFall,
-  type IRunnerFallContext,
-} from './runnerUnitFall';
+import { applyRunnerUnitFall, type IRunnerFallContext } from './runnerUnitFall';
 
 /**
  * Determine whether a prone runner unit can legally attempt an in-place
@@ -278,7 +276,14 @@ function recordRunnerStand(
     path: [before.position],
     options: { ...order.options, ...ofTheTurn },
   });
-  return applyRunnerCombatLog(state, options, unitId, () => [event]);
+  events.push(event);
+  // Read the order as the replay of this log does: its heat waits for the heat
+  // phase, and the runner keeps no lock state.
+  const { units } = applyMovementDeclared(
+    { ...state, directResolution: true },
+    event.payload as IMovementDeclaredPayload,
+  );
+  return { ...state, units };
 }
 
 /** A failed stand is a fall: try again while the unit may move on. */
