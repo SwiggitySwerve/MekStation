@@ -199,5 +199,8 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
+  "clanName": "Nova"
 }

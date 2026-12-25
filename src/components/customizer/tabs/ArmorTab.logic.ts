@@ -4,6 +4,7 @@ import type {
 } from '@/stores/useCustomizerSettingsStore';
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
+import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import {
@@ -37,11 +38,15 @@ export function buildArmorData(
   tonnage: number,
   configuration: MechConfiguration,
   armorAllocation: IArmorAllocation,
+  frankenStructure?: ISerializedStructure,
 ): LocationArmorData[] {
   const locations = getLocationsForConfig(configuration);
 
   return locations.map((location) => {
-    const maxArmor = getMaxArmorForLocation(tonnage, location);
+    const maxArmor = getMaxArmorForLocation(tonnage, location, {
+      configuration,
+      frankenStructure,
+    });
     const hasRear = hasRearArmor(location);
     const rear = getRearValue(armorAllocation, location);
 

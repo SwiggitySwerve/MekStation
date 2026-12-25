@@ -62,6 +62,12 @@
     {
       "id": "er-small-laser",
       "location": "HEAD"
+    },
+    {
+      "id": "retractable-blade",
+      "location": "LEFT_ARM",
+      "slots": [4, 5, 6, 7],
+      "isOmniPodMounted": true
     }
   ],
   "criticalSlots": {
@@ -184,5 +190,7 @@
   },
   "mulId": 2580,
   "role": "Scout",
-  "source": "TR:3085"
+  "source": "TR:3085",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

@@ -165,5 +165,7 @@
   },
   "mulId": 7878,
   "role": "Scout",
-  "source": "OTP:HC"
+  "source": "OTP:HC",
+  "isOmni": true,
+  "baseChassisHeatSinks": 6
 }

@@ -49,11 +49,12 @@ export function isAmmunitionCriticalSlot(slotText: string): boolean {
 }
 
 /**
- * What the bin's rounds are made to do: armor-piercing by their catalog record,
+ * What the bin's rounds are made to do: armor-piercing and anti-armor by their catalog record,
  * the guidance of missiles by the bin's name.
  */
 function binMunition(name: string, ammoId: string): AmmoMunition | undefined {
   if (/^ac-\d+-ap-ammo$/.test(ammoId)) return 'armor-piercing';
+  if (/^ammo-(?:srm|mml)-.+-ax$/.test(ammoId)) return 'anti-armor';
   if (/semi-?guided/i.test(name)) return 'semi-guided';
   const kind = /(artemis[ -]v|artemis|narc)-capable/i.exec(name)?.[1];
   return kind

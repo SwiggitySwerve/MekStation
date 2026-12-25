@@ -194,5 +194,8 @@
   },
   "mulId": 491,
   "role": "Sniper",
-  "source": "TR:CI"
+  "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
+  "clanName": "Ebon Jaguar"
 }
