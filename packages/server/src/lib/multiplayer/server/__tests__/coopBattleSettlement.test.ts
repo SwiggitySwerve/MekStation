@@ -413,8 +413,8 @@ describe('the game master corrects a counted battle', () => {
     const before = record().body;
     await finish();
     const wrong = record().body;
-    const pool = salvagePool();
-    expect(pool).toBeGreaterThan(0);
+    // The enemy held the field, so the players got no salvage.
+    expect(salvagePool()).toBe(0);
     const readiness = (unitId: string) =>
       record().body.rosterProjection?.units.find(
         (unit) => unit.unitId === unitId,
@@ -450,8 +450,8 @@ describe('the game master corrects a counted battle', () => {
     expect(after.battleCorrections).toMatchObject([
       { matchId: missionMatch, reason: 'The volley missed.' },
     ]);
-    // Only the wreck that is none leaves the shared pool.
-    expect(salvagePool()).toBe(pool - 50_000);
+    // The winner salvages the enemies on the field; the spared one got away.
+    expect(salvagePool()).toBe((enemies.length - 1) * 50_000);
     expect(fixture.entry.host.getState().balance).toBe(after.finances.balance);
     expect(fixture.entry.host.getState().rosterUnits['unit-guest'].status).toBe(
       'operational',
