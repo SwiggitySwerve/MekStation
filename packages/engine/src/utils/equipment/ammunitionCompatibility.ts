@@ -3,6 +3,8 @@ import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getNativeAmmoBVGroup } from '@/utils/construction/battleValueAmmo';
 
+import { isOfTechBase } from './equipmentTechSide';
+
 /** Catalog naming convention, shared with the browser's one-shot filter. */
 export function isOneShotEquipment(
   item: Pick<IEquipmentItem, 'name'>,
@@ -152,10 +154,10 @@ function hasNamedLauncher(
 
 /**
  * Whether one of the weapons fires a round. The round's own list of launchers
- * and its name decide first. A round that finds no launcher in the whole
- * catalog that way ("Extended-Range ATM/6 Ammo") goes to the launchers of its
- * ammunition type and rack size (AmmoType.java:17147-17156, 48fcb2f64). Only
- * such a round: the type is read from names, and "Sniper Rifle" is no
+ * and its name decide first. A round without a list whose name finds no
+ * launcher in the whole catalog ("Extended-Range ATM/6 Ammo") goes to the
+ * launchers of its tech base, ammunition type and rack size
+ * (AmmoType.java:17147-17156, 48fcb2f64). Only such a round: the type is read from names, and "Sniper Rifle" is no
  * artillery piece. One-shot launchers take no bin.
  */
 export function createAmmoWeaponMatcher(
@@ -164,22 +166,24 @@ export function createAmmoWeaponMatcher(
 ): (ammunition: IEquipmentItem) => boolean {
   const isNamed = createNamedAmmoMatcher(weaponIds, equipment);
   const mountedIds = new Set(weaponIds);
-  const racks = new Set(
-    equipment
-      .filter(
-        (item) =>
-          mountedIds.has(item.id) &&
-          isWeaponCategory(item.category) &&
-          !isOneShotEquipment(item),
-      )
-      .map(rackOf),
-  );
+  const launchers = equipment
+    .filter(
+      (item) =>
+        mountedIds.has(item.id) &&
+        isWeaponCategory(item.category) &&
+        !isOneShotEquipment(item),
+    )
+    .map((item) => ({ techBase: item.techBase, rack: rackOf(item) }));
   return (ammunition) => {
     if (isNamed(ammunition)) return true;
+    if (ammunition.compatibleWeaponIds?.length) return false;
     const rack = rackOf(ammunition);
     return (
       rack !== undefined &&
-      racks.has(rack) &&
+      launchers.some(
+        (launcher) =>
+          launcher.rack === rack && isOfTechBase(ammunition, launcher.techBase),
+      ) &&
       !hasNamedLauncher(ammunition, equipment)
     );
   };
