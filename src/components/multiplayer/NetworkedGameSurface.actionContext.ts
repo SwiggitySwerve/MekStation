@@ -56,6 +56,8 @@ export interface IActionControlContext {
   readonly refusalReason: string | null;
   /** `aria-describedby` while `refusalReason` is set; `undefined` otherwise. */
   readonly describedBy: string | undefined;
+  /** The teammate who commands a unit, where this player does not. */
+  readonly commandedBy?: (unitId: string) => string | undefined;
   /** Server recoveryAction, verbatim, or null when the frame named none. */
   readonly recoveryAction: string | null;
 }
@@ -77,6 +79,7 @@ export interface IActionControlContextInput {
   readonly targetUnitId: string | null;
   readonly onSendIntent: NetworkedIntentSender;
   readonly commandGate: CommandAvailability | undefined;
+  readonly commandedBy?: IActionControlContext['commandedBy'];
   readonly recoveryAction?: string | null;
 }
 
@@ -122,6 +125,7 @@ export function buildActionControlContext(
     onSendIntent: refused ? () => {} : input.onSendIntent,
     refused,
     refusalReason,
+    commandedBy: input.commandedBy,
     describedBy:
       refusalReason !== null ? NETWORKED_ACTION_REFUSAL_ID : undefined,
     recoveryAction:

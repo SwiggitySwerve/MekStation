@@ -70,6 +70,7 @@ describe('home door route table', () => {
       `GET /api/encounters/${ROOM}/validate`,
       'GET /api/encounters/other/validate',
       'GET /api/encounters',
+      `GET /api/multiplayer/matches/${ROOM}/battles`,
       `GET /api/multiplayer/matches/${ROOM}/participants`,
       'GET /api/units/custom/combat-catalog',
       'GET /api/units',

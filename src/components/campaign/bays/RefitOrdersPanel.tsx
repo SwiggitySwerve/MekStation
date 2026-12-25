@@ -6,6 +6,7 @@ import type { IRefitOrder } from '@/types/campaign/Refit';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { refitClassLabel } from '@/lib/campaign/refit/refitClass';
 import {
   getConflictingRefitUnitIds,
@@ -197,7 +198,7 @@ export function RefitOrdersPanel({
                   <p className="text-text-theme-primary mt-1 text-sm">
                     Waiting for {wait.parts.join(', ')}.{' '}
                     {wait.arrivesOn
-                      ? `Everything arrives by ${wait.arrivesOn.slice(0, 10)}.`
+                      ? `Everything arrives by ${formatCampaignDate(wait.arrivesOn)}.`
                       : 'Not all of it has been found yet.'}
                   </p>
                 )}

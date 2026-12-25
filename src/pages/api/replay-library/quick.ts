@@ -6,18 +6,16 @@
  * current manifest**, then delegates the actual write to the unit-tested
  * `persistQuickGame()` pipeline.
  *
- * This route is the missing wire that closes the deferred follow-on
- * (`add-replay-library` task 5.11): the browser cannot write to the
- * local filesystem, so the React `<QuickGameResults>` POSTs here on the
- * `endedAt` transition. The Council-approved plan calls this out
- * explicitly — see the council synthesis "Replay Loop Closure" run.
+ * The browser cannot write to the local filesystem, so the React
+ * `<QuickGameResults>` POSTs here on the `endedAt` transition.
  *
- * Idempotency (Momus blocking gap from Phase 2):
+ * Idempotency:
  *   - Hard refresh of an already-persisted game would re-fire the
  *     React effect (the `useRef` guard resets on remount).
- *   - `appendManifestEntry` does a blind append with no dedup, so we
- *     short-circuit on duplicates HERE — read the current manifest and
- *     return `200 { persisted: false, alreadyPersisted: true }` when the
+ *   - `persistQuickGame()` would rewrite the event log and stamp a new
+ *     `createdAt`, so we short-circuit on duplicates HERE — read the
+ *     current manifest and return
+ *     `200 { persisted: false, alreadyPersisted: true }` when the
  *     `gameId` already exists. Never invoke `persistQuickGame()` twice
  *     for the same game.
  *
@@ -150,9 +148,8 @@ export default async function handler(
     return;
   }
 
-  // Dedup guard (Momus blocking gap). Read the current manifest and
-  // short-circuit if `gameId` is already present — `appendManifestEntry`
-  // does a blind append, so we MUST stop the duplicate write here.
+  // Dedup guard. Read the current manifest and short-circuit if `gameId`
+  // is already present, so the persisted game is not written again.
   // Build the same manifest entry the persist call would have produced
   // so the client gets a consistent shape on both first-persist and
   // already-persisted paths (the React component flips the same UI bit

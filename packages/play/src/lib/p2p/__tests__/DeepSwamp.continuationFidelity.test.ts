@@ -256,6 +256,8 @@ const launchFacts: Record<string, Partial<IGameUnit>> = {
 // A fact the design lacks is left out now. The old writer stored `undefined`.
 const omittedFacts = [
   'isQuad',
+  // Nothing ever set it, and nothing writes it any more.
+  'isPassenger',
   'weaponQuirks',
   'initiativeEquipment',
   'c3Equipment',

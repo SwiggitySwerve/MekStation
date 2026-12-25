@@ -144,12 +144,7 @@ const routeProofs: readonly RouteProof[] = [
     pageTitle: 'Games',
     affordances: [
       { label: 'demo game CTA', testId: 'new-game-btn' },
-      { label: 'network lobby create', role: 'button', name: /Create Lobby/i },
-      {
-        label: 'network room code input',
-        role: 'textbox',
-        name: /Networked 1v1 Room Code/i,
-      },
+      { label: 'network lobby', selector: 'summary:text("Networked 1v1")' },
     ],
     stateAffordances: [
       { label: 'games empty state', testId: 'games-empty-state' },

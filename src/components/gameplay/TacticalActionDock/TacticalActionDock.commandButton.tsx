@@ -31,8 +31,8 @@ import {
   RISKY_BUTTON,
 } from './TacticalActionDock.theme';
 
-/** A refusal in view under its button, on the board's own ground. */
-const REFUSAL_LINE =
+/** A refusal or a note in view under its button, on the board's own ground. */
+const LINE_BELOW =
   'bg-tactical-surface/90 text-tactical-text mt-1 block w-max max-w-60 rounded-md px-2 py-0.5 text-xs';
 
 /**
@@ -126,7 +126,9 @@ export function CommandButton({
         data-command-tone={tone}
         aria-disabled={disabled}
         aria-describedby={
-          disabled ? `command-disabled-reason-${command.id}` : undefined
+          disabled
+            ? `command-disabled-reason-${command.id}`
+            : command.note && `command-note-${command.id}`
         }
         aria-label={
           danger ? `${command.label} (requires confirmation)` : command.label
@@ -170,10 +172,15 @@ export function CommandButton({
       {!availability.available && (
         <span
           id={`command-disabled-reason-${command.id}`}
-          className={showReason ? REFUSAL_LINE : 'sr-only'}
+          className={showReason ? LINE_BELOW : 'sr-only'}
           data-refusal={showReason || undefined}
         >
           {availability.reason}
+        </span>
+      )}
+      {!disabled && command.note && (
+        <span id={`command-note-${command.id}`} className={LINE_BELOW}>
+          {command.note}
         </span>
       )}
       {hover && !icon && !(disabled && showReason) && (

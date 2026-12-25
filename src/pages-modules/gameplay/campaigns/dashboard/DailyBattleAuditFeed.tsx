@@ -23,6 +23,7 @@ import {
   LogMoney,
   type LogKind,
 } from '@/components/ui/LogKind';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { formatCBills } from '@/types/campaign/Money';
 
 /** What a day added up to. Only what happened is shown. */
@@ -105,7 +106,7 @@ export function DailyBattleAuditFeed({
         >
           <LogHeading className="flex flex-wrap gap-x-3">
             <span>
-              <KindSign kind="date" /> {entry.date}
+              <KindSign kind="date" /> {formatCampaignDate(entry.date)}
             </span>
             {TOTALS.map(([kind, word, total]) => {
               const value = total(entry);
