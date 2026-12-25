@@ -157,39 +157,44 @@ export function ForceTree({
         aria-label={label}
         className="divide-border-theme-subtle border-border-theme-subtle divide-y border-y"
       >
-        {listed.map(({ unitId, unitName, pilotId }) => (
-          <li
-            key={unitId}
-            className="flex flex-wrap items-center gap-x-3 py-1.5"
-          >
-            <div className="min-w-0 flex-1 text-sm">
-              <p className="text-text-theme-primary">{unitName}</p>
-              <p className="text-text-theme-secondary">
-                {roster.pilots.find((pilot) => pilot.pilotId === pilotId)
-                  ?.pilotName ?? 'No Pilot'}
-              </p>
-            </div>
-            {!guest && (
-              <div className="w-40 shrink-0 sm:w-60">
-                <Select
-                  variant="compact"
-                  aria-label={`Force Of ${unitName}`}
-                  data-testid={`unit-force-${unitId}`}
-                  value={force?.id ?? ''}
-                  placeholder={force ? undefined : 'No Force'}
-                  options={options}
-                  disabled={busy}
-                  onChange={({ target: { value } }) => {
-                    if (value) void move(unitId, value);
-                  }}
-                />
+        {listed.map(({ unitId, unitName, pilotId }) => {
+          const pilot = roster.pilots.find(
+            (one) => one.pilotId === pilotId,
+          )?.pilotName;
+          return (
+            <li
+              key={unitId}
+              className="flex flex-wrap items-center gap-x-3 py-1.5"
+            >
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="text-text-theme-primary">{unitName}</p>
+                <p className="text-text-theme-secondary">
+                  {pilot ?? 'No Pilot'}
+                </p>
               </div>
-            )}
-            {refused?.unitId === unitId && (
-              <Notice className="w-full">{refused.reason}</Notice>
-            )}
-          </li>
-        ))}
+              {!guest && (
+                <div className="w-40 shrink-0 sm:w-60">
+                  <Select
+                    variant="compact"
+                    // Two units can have the same name.
+                    aria-label={`Move ${unitName}${pilot ? ` (${pilot})` : ''} To Force`}
+                    data-testid={`unit-force-${unitId}`}
+                    value={force?.id ?? ''}
+                    placeholder={force ? undefined : 'No Force'}
+                    options={options}
+                    disabled={busy}
+                    onChange={({ target: { value } }) => {
+                      if (value) void move(unitId, value);
+                    }}
+                  />
+                </div>
+              )}
+              {refused?.unitId === unitId && (
+                <Notice className="w-full">{refused.reason}</Notice>
+              )}
+            </li>
+          );
+        })}
       </ul>
     );
   const held = new Set(forces.flatMap(({ unitIds }) => unitIds));

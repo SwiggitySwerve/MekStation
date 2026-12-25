@@ -35,7 +35,7 @@ export function AddForce({
           void create();
         }}
       >
-        <div className="min-w-0 flex-1 basis-48">
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
           <Input
             label="New Force Name"
             value={name}
@@ -44,16 +44,18 @@ export function AddForce({
             onChange={(event) => setName(event.target.value)}
           />
         </div>
-        <Button type="submit" disabled={busy}>
-          Add Force
-        </Button>
-        <Button
-          type="button"
-          disabled={busy}
-          onClick={() => void create(FormationLevel.COMPANY)}
-        >
-          Add {companyTitle(campaign.campaignType)}
-        </Button>
+        <div className="flex gap-3 max-sm:w-full max-sm:*:flex-1">
+          <Button type="submit" disabled={busy}>
+            Add Force
+          </Button>
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() => void create(FormationLevel.COMPANY)}
+          >
+            Add {companyTitle(campaign.campaignType)}
+          </Button>
+        </div>
       </form>
       <Notice className="mt-3">{error}</Notice>
     </CampaignPanel>

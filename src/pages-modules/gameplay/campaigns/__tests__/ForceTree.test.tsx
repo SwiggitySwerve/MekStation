@@ -86,7 +86,9 @@ async function addForce(name: string): Promise<void> {
 }
 
 async function move(unit: string, force: string): Promise<void> {
-  const select = screen.getByLabelText(`Force Of ${unit}`);
+  const select = screen.getByLabelText(
+    new RegExp(`^Move ${unit}\\b.* To Force$`),
+  );
   const option = within(select).getByRole<HTMLOptionElement>('option', {
     name: force,
   });
@@ -228,7 +230,7 @@ it('makes a company, puts a lance in it and names its commander', async () => {
   expect(company.parentForceId).toBe(rootId);
   // A company takes no unit.
   expect(
-    within(screen.getByLabelText('Force Of Atlas')).queryByRole('option', {
+    within(screen.getByLabelText(/^Move Atlas\b/)).queryByRole('option', {
       name: 'First Company',
     }),
   ).toBeNull();
@@ -250,6 +252,29 @@ it('makes a company, puts a lance in it and names its commander', async () => {
   // The chosen commander leaves with their unit.
   await move('Marauder', 'Second Lance');
   expect(forceNamed('Two Forces').commanderId).toBeUndefined();
+});
+
+it('tells two units of one name apart by their pilots', () => {
+  open();
+  act(() =>
+    useCampaignRosterStore.setState({
+      units: UNITS.map((unit, i) => ({
+        ...unit,
+        unitName: 'Atlas',
+        pilotId: ['p-1', undefined][i],
+      })),
+      pilots: [
+        {
+          pilotId: 'p-1',
+          pilotName: 'Ada',
+          rankIndex: 0,
+          status: 'Active',
+        } as never,
+      ],
+    }),
+  );
+  expect(screen.getByLabelText('Move Atlas (Ada) To Force')).toBeEnabled();
+  expect(screen.getByLabelText('Move Atlas To Force')).toBeEnabled();
 });
 
 it('lets a guest read the commander but not pick one', () => {
