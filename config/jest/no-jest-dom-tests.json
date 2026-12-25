@@ -2809,6 +2809,7 @@
   "packages/server/src/lib/multiplayer/server/__tests__/hostStoredPublicationReadability.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostUnreadableIntent.refusal.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostedArrivalHex.test.ts",
+  "packages/server/src/lib/multiplayer/server/__tests__/hostedBloodStalker.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostedC3Choice.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostedPilotAbilities.test.ts",
   "packages/server/src/lib/multiplayer/server/__tests__/hostedSmallUnits.test.ts",
