@@ -15,21 +15,10 @@ import type { ArmorLocationIssues } from '@/utils/armor/armorLocationIssues';
 import { SeverityIcon } from '@/components/customizer/shared/BuildStatusLabel';
 import { MechLocation } from '@/types/construction';
 
+import { BIPED_ARMOR_LOCATIONS } from '../shared/ArmorVariantRenderHelpers';
 import { BLUEPRINT_FRONT_PLATES } from './BlueprintArmorDiagram.geometry';
 import styles from './BlueprintArmorDiagram.module.css';
 import { ARMOR_ISSUE_WORDS, plateValues } from './BlueprintArmorPlate';
-
-/** Record-sheet order: head, torsos (with their rear), arms, legs. */
-const LIST_ORDER: readonly MechLocation[] = [
-  MechLocation.HEAD,
-  MechLocation.CENTER_TORSO,
-  MechLocation.LEFT_TORSO,
-  MechLocation.RIGHT_TORSO,
-  MechLocation.LEFT_ARM,
-  MechLocation.RIGHT_ARM,
-  MechLocation.LEFT_LEG,
-  MechLocation.RIGHT_LEG,
-];
 
 const CODES = new Map(
   BLUEPRINT_FRONT_PLATES.map((plate) => [plate.location, plate.code]),
@@ -65,7 +54,8 @@ export function BlueprintArmorLocationList({
         <span>Rear</span>
         <span>Total</span>
       </div>
-      {LIST_ORDER.map((location) => {
+      {/* Record-sheet order: head, torsos (with their rear), arms, legs. */}
+      {BIPED_ARMOR_LOCATIONS.map((location) => {
         const values = plateValues(location, armorData);
         const rear = values.hasRear ? `, rear ${values.rear}` : '';
         const issue = locationIssues[location];
