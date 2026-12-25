@@ -32,16 +32,20 @@ const CRIT_LIMITS = [98, 97, 94, 89, 84, 79, 74, 69, 64, 59, 49];
 const percentile = (random: RandomFn) => Math.floor(random() * 100);
 
 /**
- * The percent of its time an injury takes this person: less for Pain
- * Resistance or else Iron Man (`Person.java:9078`). MekHQ also takes off for a
- * Toughness score, which people here do not have.
+ * The percent of its time an injury takes this person: a tenth less with a
+ * Toughness score of 1, and less again for Pain Resistance or else Iron Man
+ * (`Person.java:9067`).
  */
-export function abilityTimePercent(abilities: readonly string[]): number {
+export function abilityTimePercent(
+  abilities: readonly string[],
+  toughness = 0,
+): number {
+  const usual = toughness > 0 ? 90 : 100;
   return hasSPA(abilities, 'pain_resistance')
-    ? 85
+    ? usual - 15
     : hasSPA(abilities, 'iron_man')
-      ? 90
-      : 100;
+      ? usual - 10
+      : usual;
 }
 
 /**
@@ -52,11 +56,14 @@ export function healingDays(
   baseDays: number,
   abilities: readonly string[],
   random: RandomFn,
+  toughness = 0,
 ): number {
   const spread = 80 + Math.floor(random() * 41);
   return Math.max(
     1,
-    Math.round((baseDays * spread * abilityTimePercent(abilities)) / 10_000),
+    Math.round(
+      (baseDays * spread * abilityTimePercent(abilities, toughness)) / 10_000,
+    ),
   );
 }
 
@@ -88,7 +95,8 @@ export function advancedOdds(doctor: ICampaignRosterEntry): {
  *
  * With a doctor (`InjuryUtil.java:438`): under the fumble limit the time
  * grows by a fifth, at least 5 days; over the critical limit a tenth comes
- * off, rounded up; otherwise the injury is treated and keeps its time.
+ * off, rounded up; otherwise the injury is treated and keeps its time. A
+ * mistake is rolled again for a point of the doctor's Edge (`:465-477`).
  * Without one (`:658`): 30 in 100 the injury gains a day.
  */
 export function advancedMedicalCheck(
@@ -96,8 +104,12 @@ export function advancedMedicalCheck(
   injury: IInjury,
   doctor: ICampaignRosterEntry | null,
   random: RandomFn,
+  spendEdge?: () => boolean,
 ): IMedicalCheckResult {
-  const roll = percentile(random);
+  const level = doctor && surgeryLevel(doctor);
+  const fumble = level === null ? 0 : (FUMBLE_LIMITS[level] ?? 0);
+  let roll = percentile(random);
+  if (roll < fumble && spendEdge?.()) roll = percentile(random);
   const days = injury.daysToHeal;
   const result = (
     outcome: IMedicalCheckResult['outcome'],
@@ -116,11 +128,9 @@ export function advancedMedicalCheck(
     modifiers: [],
   });
 
-  if (!doctor)
+  if (level === null)
     return roll < 30 ? result('worsened', 30, -1) : result('no_change', 30, 0);
 
-  const level = surgeryLevel(doctor);
-  const fumble = FUMBLE_LIMITS[level] ?? 0;
   const critical = CRIT_LIMITS[level] ?? 99;
   if (roll < fumble) {
     const longer = Math.max(Math.ceil(days * 1.2), days + 5);

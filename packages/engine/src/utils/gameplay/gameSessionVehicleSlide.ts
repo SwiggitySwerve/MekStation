@@ -7,21 +7,20 @@
  */
 import {
   type Facing,
-  GamePhase,
   type IGameSession,
   type IHexCoordinate,
   type IHexGrid,
   type IMovementInterruptedPayload,
-  type IPendingPSR,
   type IPhysicalDisplacement,
 } from '@/types/gameplay';
 
 import type { D6Roller } from './diceTypes';
 import type { ISlideBattle } from './gameSessionSlideBattle';
 
-import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { appendEvent } from './gameSessionEvents';
+import { appendRoll } from './gameSessionMoveRoll';
+import { slideChargeDamage } from './gameSessionSlideCharge';
 import { applyConsequence } from './gameSessionSlideConsequences';
 import { appendMotiveRoll } from './gameSessionSlideDamage';
 import {
@@ -29,8 +28,8 @@ import {
   chargeTarget,
   obstaclesFor,
 } from './gameSessionSlideUnits';
+import { hexEquals } from './hexMath';
 import { pilotMovementFacts } from './movement/costContext';
-import { forecastPsrTargetNumber } from './movement/movementCheckForecast';
 import {
   gridForForcedMovement,
   unitsAfterDisplacements,
@@ -45,12 +44,11 @@ import {
   drivenVehicle,
   type IVehicleControlCheck,
 } from './movement/vehicleControlChecks';
-import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
 import {
   computeDisplacementWithDominoChain,
   computeValidDisplacement,
 } from './physicalAttacks/displacement';
-import { projectPsrTriggerTarget } from './pilotingSkillRolls/eventTargets';
+import { effectiveSessionGrid } from './sessionTerrain';
 import { unitMass } from './unitFall';
 
 /** One roll as the unit reaches it. */
@@ -126,83 +124,6 @@ function slideDistance(control: IVehicleControlCheck, margin: number): number {
   return Math.max(0, Math.min(margin, control.hexesBefore - 1));
 }
 
-/** The trigger and the result of one roll, neither of which drops a unit. */
-export function appendRoll(
-  session: IGameSession,
-  unitId: string,
-  psr: IPendingPSR,
-  d6Roller: D6Roller,
-): {
-  readonly session: IGameSession;
-  readonly passed: boolean;
-  readonly margin: number;
-} {
-  const state = session.currentState.units[unitId]!;
-  const unit = session.units?.find((entry) => entry.id === unitId);
-  const piloting = unit?.piloting ?? state.piloting;
-  const targetNumber = forecastPsrTargetNumber(psr, {
-    state,
-    unit,
-    optionalRules: session.config.optionalRules,
-    // Neither a driving roll nor one for a wall reads the ground here.
-    ground: null,
-  });
-  const { turn } = session.currentState;
-  const phase = GamePhase.Movement;
-  const triggered = appendEvent(
-    session,
-    createPSRTriggeredEvent({
-      gameId: session.id,
-      sequence: session.events.length,
-      turn,
-      phase,
-      unitId,
-      reason: psr.reason,
-      reasonCode: psr.reasonCode,
-      additionalModifier: psr.additionalModifier,
-      triggerSource: psr.triggerSource,
-      basePilotingSkill: piloting,
-      ...projectPsrTriggerTarget(psr),
-    }),
-  );
-  const roll =
-    targetNumber === undefined
-      ? 0
-      : rollSkillDice(d6Roller, hasPilotingAptitude(state.abilities)).total;
-  const passed = targetNumber !== undefined && roll >= targetNumber;
-  const common = {
-    gameId: session.id,
-    sequence: triggered.events.length,
-    turn,
-    phase,
-    unitId,
-    reason: psr.reason,
-    reasonCode: psr.reasonCode,
-    roll,
-  };
-  const resolved = appendEvent(
-    triggered,
-    createPSRResolvedEvent(
-      targetNumber === undefined
-        ? { ...common, automaticFailure: true, modifiers: 0, passed: false }
-        : {
-            ...common,
-            targetNumber,
-            modifiers: targetNumber - (piloting ?? 5),
-            passed,
-          },
-    ),
-  );
-  return {
-    session: resolved,
-    passed,
-    margin:
-      targetNumber === undefined
-        ? Number.MAX_SAFE_INTEGER
-        : targetNumber - roll,
-  };
-}
-
 /** Where a unit slides from, which way and how far. */
 export interface IUnitSlide {
   readonly cause: 'skid' | 'sideslip';
@@ -221,14 +142,16 @@ export interface IUnitSlide {
 /** Move the unit along the slide, then deal out what the slide ran into. */
 export function slideUnit(
   session: IGameSession,
-  battle: ISlideBattle,
+  { unitId, d6Roller, ...slid }: ISlideBattle,
   input: IUnitSlide,
 ): {
   readonly session: IGameSession;
   readonly ended: IMovementInterruptedPayload;
 } {
   const { walked, distance, start } = input;
-  const { unitId, grid, d6Roller } = battle;
+  // A wall it broke earlier in this move is rubble by now.
+  const grid = effectiveSessionGrid(session, slid.grid) ?? slid.grid;
+  const battle: ISlideBattle = { ...slid, unitId, d6Roller, grid };
   const unit = session.currentState.units[unitId]!;
   const forced = gridForForcedMovement(grid, session.currentState.units);
   const mustLeave = (hex: IHexCoordinate) =>
@@ -238,6 +161,8 @@ export function slideUnit(
     mode: input.mode,
     isMek: input.isMek,
     tonnage: unitMass(unit, session.units),
+    wallDamage: slideChargeDamage(session, unit, unit, input.hexesBefore)
+      .toTarget,
     amphibious: input.amphibious,
     driver: pilotMovementFacts(unit),
     altitude: input.altitude,
@@ -341,8 +266,12 @@ function withShoves(
         plan: {
           entered,
           end: entered[entered.length - 1] ?? options.start,
+          // Every wall but the last hex's gave way before it got there.
           consequences: plan.consequences.filter(
-            (entry) => entry.type === 'avoided',
+            (entry) =>
+              entry.type === 'avoided' ||
+              (entry.type === 'wall' &&
+                entered.some((hex) => hexEquals(hex, entry.hex))),
           ),
         },
         shoves: new Map(),

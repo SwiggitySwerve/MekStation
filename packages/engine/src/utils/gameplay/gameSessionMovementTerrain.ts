@@ -44,6 +44,7 @@ function isQueuedCheck({ effect, control }: IPlannedMovementCheck): boolean {
   return (
     !control &&
     effect.kind !== 'wall' &&
+    effect.kind !== 'roof' &&
     (effect.kind !== 'psr' ||
       effect.psr.reasonCode !== PSRTrigger.ExtremeGravity)
   );
@@ -78,7 +79,8 @@ function checkEvents(
 ): readonly IGameEvent[] {
   return planned.map(({ effect }, offset) => {
     const sequence = startSequence + offset;
-    if (effect.kind === 'wall') throw new Error('A wall is met on the way');
+    if (effect.kind === 'wall' || effect.kind === 'roof')
+      throw new Error('Walls and roofs give way as the unit moves');
     return effect.kind === 'stuck'
       ? createUnitStuckEvent(
           session.id,

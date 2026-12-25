@@ -37,7 +37,7 @@ import {
   groupCommandsByCategory,
 } from './useCommandRegistry';
 
-/** Ten game master orders in even columns, as the corner panel shows them. */
+/** The game master orders in even columns, as the corner panel shows them. */
 const GM_PANEL_ORDERS =
   'order-first grid w-full grid-cols-3 items-stretch gap-1.5 [&_button]:h-full [&_button]:w-full [&_button]:justify-center [&_button]:px-1 [&_button]:text-xs [&_button]:wrap-anywhere [&_button]:whitespace-normal';
 

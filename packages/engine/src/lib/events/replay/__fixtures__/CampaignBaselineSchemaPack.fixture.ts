@@ -66,6 +66,7 @@ export const VALID_CAMPAIGN_EVENT_PAYLOADS: Readonly<
   },
   BattleResultRecorded: {
     battleId: 'battle-1',
+    result: 'victory',
     contractPay: 250_000,
     pilots: [{ pilotId: 'pilot-1', xp: 4, campaignXpEarned: 9 }],
   },

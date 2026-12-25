@@ -102,8 +102,8 @@ const ORDER_ROWS: Readonly<
     sign: 'ammo-explosion',
     text: 'Half the implants detonate',
   },
-  'lay-charges': { text: 'Laying charges' },
-  'set-charges': { text: 'Charges set' },
+  'lay-charges': { sign: 'mine', text: 'Laying charges' },
+  'set-charges': { sign: 'mine', text: 'Charges set' },
   'detonate-charges': {
     sign: 'ammo-explosion',
     text: 'Charges',
@@ -179,7 +179,7 @@ function switchedRow(
 ): SystemRow | undefined {
   const row = (device: string, result?: string): SystemRow => ({
     icon: 'status',
-    sign: 'power',
+    sign: 'equipment',
     actor,
     text: `${device} ${on ? 'on' : 'off'}`,
     result,
@@ -354,7 +354,7 @@ function buildRow(
       if (typeof on !== 'boolean') return undefined;
       return {
         icon: 'status',
-        sign: 'power',
+        sign: 'equipment',
         actor,
         text: `Stealth armor ${on ? 'on' : 'off'}`,
         result: NEXT_TURN,

@@ -8,12 +8,24 @@ import {
 } from '@/components/audit/auditEventFormatters';
 import { eventChain } from '@/components/audit/timeline/eventChain';
 import { EventLinks } from '@/components/audit/timeline/EventLinks';
-import { payloadSummary } from '@/components/audit/timeline/payloadSummary';
-import { CATEGORY_LABELS } from '@/components/campaign/campaignLogLine';
+import {
+  payloadFacts,
+  payloadSummary,
+} from '@/components/audit/timeline/payloadSummary';
+import {
+  CATEGORY_KIND,
+  CATEGORY_LABELS,
+} from '@/components/campaign/campaignLogLine';
 import { CampaignLogRow } from '@/components/campaign/CampaignLogRow';
+import { type AppIconName } from '@/components/ui/AppIcon';
 import { Disclosure } from '@/components/ui/Disclosure';
-import { LogHeading, type LogRow, LogSign } from '@/components/ui/Log';
-import { KindLogRow, LOG_KINDS, type LogKind } from '@/components/ui/LogKind';
+import { LogHeading, LogRow, LogSign } from '@/components/ui/Log';
+import {
+  KindLogRow,
+  KindSign,
+  LOG_KINDS,
+  type LogKind,
+} from '@/components/ui/LogKind';
 import { campaignDateOf } from '@/hooks/audit/useEventTimeline';
 import {
   type ActivityLogCategory,
@@ -63,6 +75,116 @@ export function eventTypeLabel(type: string): string {
   return category ? CATEGORY_LABELS[category] : formatAuditEventType(type);
 }
 
+/** Words of an event type's name that an icon says. */
+const NAME_SIGNS: Readonly<
+  Record<string, { readonly icon: AppIconName; readonly className: string }>
+> = {
+  Turn: LOG_KINDS.turns,
+  Phase: { icon: 'step-forward', className: '' },
+  Damage: LOG_KINDS.damaged,
+  Damaged: LOG_KINDS.damaged,
+  damage: LOG_KINDS.damaged,
+  Heat: { icon: 'flame', className: 'text-orange-400' },
+  Destroyed: LOG_KINDS.destroyed,
+};
+
+/**
+ * An event type's name with icons for its standard words. The word the row's
+ * own icon says is only read out.
+ */
+function EventName({
+  name,
+  rowKind,
+}: {
+  readonly name: string;
+  readonly rowKind?: LogKind;
+}): React.ReactElement {
+  return (
+    <>
+      {name.split(' ').map((word, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && ' '}
+          {rowKind && word === LOG_KINDS[rowKind].word ? (
+            <span className="sr-only">{word}</span>
+          ) : Object.hasOwn(NAME_SIGNS, word) ? (
+            <LogSign {...NAME_SIGNS[word]} word={word} title={word} />
+          ) : (
+            word
+          )}
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+/** Recorded results that have an icon. */
+const RESULT_KINDS = [
+  'victory',
+  'defeat',
+  'draw',
+  'destroyed',
+  'passed',
+  'failed',
+] as const;
+
+/** What an event records. A sentence, a name or a reason stays as written. */
+function EventFacts({
+  payload,
+}: {
+  readonly payload: unknown;
+}): React.ReactElement {
+  return (
+    <>
+      {payloadFacts(payload).map(([key, words], index) => {
+        const result =
+          key === 'result' &&
+          RESULT_KINDS.find((kind) => kind === words.toLowerCase());
+        return (
+          <React.Fragment key={key}>
+            {index > 0 && ', '}
+            {key === 'damage' ? (
+              <>
+                {words.replace(/ damage$/, '')} <EventName name="damage" />
+              </>
+            ) : result ? (
+              <KindSign kind={result} word={words} />
+            ) : (
+              words
+            )}
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
+}
+
+/** How often one type of event happened. */
+export function EventCountRow({
+  type,
+  count,
+}: {
+  readonly type: string;
+  readonly count: number;
+}): React.ReactElement {
+  const category = campaignCategory(type);
+  if (category)
+    return (
+      <KindLogRow
+        kind={CATEGORY_KIND[category]}
+        word={CATEGORY_LABELS[category]}
+        result={String(count)}
+      />
+    );
+  const name = formatAuditEventType(type);
+  return (
+    <LogRow
+      text={<EventName name={name} />}
+      title={name}
+      result={String(count)}
+    />
+  );
+}
+
 function EventLine({
   event,
   cause,
@@ -90,7 +212,10 @@ function EventLine({
       word={name.includes(LOG_KINDS[kind].word) ? '' : undefined}
       text={
         <>
-          <span className="font-semibold">{name}</span> {summary}
+          <span className="font-semibold">
+            <EventName name={name} rowKind={kind} />
+          </span>{' '}
+          <EventFacts payload={event.payload} />
         </>
       }
       detail={

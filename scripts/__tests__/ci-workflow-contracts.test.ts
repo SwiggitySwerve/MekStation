@@ -2,6 +2,13 @@ import { spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
+import {
+  MessageChannel,
+  receiveMessageOnPort,
+  Worker,
+  type MessagePort,
+} from 'worker_threads';
 
 const repoRoot = process.cwd();
 const NODE = process.execPath;
@@ -105,6 +112,47 @@ function runValidator(
   });
 }
 
+/**
+ * The validator in one worker thread, asked once per mutated workflow. Jest
+ * cannot load an ES module, and a new process for each case took most of this
+ * file's time. The tests above the browser gates run the command itself.
+ */
+const SERVE = `
+  const { workerData } = require('node:worker_threads');
+  const { answers, busy, module, packageJson } = workerData;
+  import(module).then(({ checkCiWorkflow }) => {
+    answers.on('message', (workflow) => {
+      let reply;
+      try {
+        reply = { manifest: checkCiWorkflow(workflow, packageJson) };
+      } catch (error) {
+        reply = { failure: String(error?.stack ?? error) };
+      }
+      answers.postMessage(reply);
+      Atomics.store(busy, 0, 0);
+      Atomics.notify(busy, 0);
+    });
+  });
+`;
+
+function startValidator() {
+  const busy = new Int32Array(new SharedArrayBuffer(4));
+  const { port1, port2 } = new MessageChannel();
+  const worker = new Worker(SERVE, {
+    eval: true,
+    workerData: {
+      answers: port2,
+      busy,
+      module: pathToFileURL(validatorPath).href,
+      packageJson: JSON.parse(
+        fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf-8'),
+      ),
+    },
+    transferList: [port2],
+  });
+  return { busy, port: port1 as MessagePort, worker };
+}
+
 describe('required CI jobs and checks', () => {
   let tempDir: string;
 
@@ -181,14 +229,36 @@ describe('required CI jobs and checks', () => {
   });
 
   describe('per-PR browser regression gates', () => {
+    let validator: ReturnType<typeof startValidator>;
+
+    beforeAll(() => {
+      validator = startValidator();
+    });
+
+    afterAll(async () => {
+      validator.port.close();
+      await validator.worker.terminate();
+    });
+
     function runWithWorkflow(workflow: string): ValidatorManifest {
-      const mutatedPath = path.join(tempDir, 'pr-checks.yml');
-      writeText(mutatedPath, workflow);
-      const result = runValidator(['--json'], {
-        MEKSTATION_PR_WORKFLOW_PATH: mutatedPath,
-      });
-      return JSON.parse(result.stdout) as ValidatorManifest;
+      const { busy, port } = validator;
+      Atomics.store(busy, 0, 1);
+      port.postMessage(workflow);
+      Atomics.wait(busy, 0, 1, 20_000);
+      const reply = receiveMessageOnPort(port)?.message as
+        | { manifest?: ValidatorManifest; failure?: string }
+        | undefined;
+      if (!reply?.manifest)
+        throw new Error(reply?.failure ?? 'The validator gave no answer');
+      return reply.manifest;
     }
+
+    it('accepts the committed workflow', () => {
+      expect(runWithWorkflow(readWorkflow())).toMatchObject({
+        status: 'pass',
+        errors: [],
+      });
+    });
 
     function expectJobError(
       manifest: ValidatorManifest,

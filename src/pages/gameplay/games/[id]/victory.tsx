@@ -25,6 +25,7 @@ import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import {
+  battleEndKind,
   battleResultBanner,
   freeForAllWinner,
 } from '@/components/gameplay/post-battle/battleResultBanner';
@@ -37,12 +38,12 @@ import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport
 import {
   unitStatusKind,
   UNIT_STATUS_LABEL,
-  UNIT_STATUS_TONE,
 } from '@/components/gameplay/soloReview/unitStatusWording';
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
 import { buttonClasses } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { KindSign, UnitEndSign } from '@/components/ui/LogKind';
 import { PageError } from '@/components/ui/PageLayout';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay';
@@ -114,11 +115,7 @@ export function VictoryScreen({
       cell: (unit) => {
         const state = session.currentState.units[unit.unitId];
         const kind = state ? unitStatusKind(state) : 'operational';
-        return (
-          <span className={UNIT_STATUS_TONE[kind]}>
-            {UNIT_STATUS_LABEL[kind]}
-          </span>
-        );
+        return <UnitEndSign code={kind} word={UNIT_STATUS_LABEL[kind]} />;
       },
       className: '@min-[34rem]:text-right font-medium',
     },
@@ -144,8 +141,17 @@ export function VictoryScreen({
               className="text-text-theme-secondary mt-3 text-lg"
               data-testid="victory-reason"
             >
-              {reasonText}
-              {winnerName && <> &middot; {winnerName}</>}
+              <KindSign
+                kind={battleEndKind(reasonText, report.reason, outcome)}
+                word=""
+              />
+              <span className="ml-1.5">{reasonText}</span>
+              {winnerName && (
+                <>
+                  {' '}
+                  &middot; {winnerName} <KindSign kind="victory" word="Wins" />
+                </>
+              )}
             </p>
           </div>
 

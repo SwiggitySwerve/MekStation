@@ -66,6 +66,8 @@ export function naturalHealing(
  * - Roll 2d6
  * - Success (roll >= TN): heals injury (daysToHeal → 0)
  * - Failure (roll < TN): no change, wait for next check
+ * - A failure is rolled again for a point of the doctor's Edge, unless 12
+ *   would not do either (`ActionCheck.java:303-324`)
  *
  * Modifiers:
  * - Tougher Healing: +1 per injury beyond 2 (if enabled)
@@ -82,6 +84,7 @@ export function standardMedicalCheck(
   doctorPilot: IPilot | null,
   options: ICampaignOptions,
   random: RandomFn,
+  spendEdge?: () => boolean,
 ): IMedicalCheckResult {
   // No doctor: use natural healing
   if (!doctorEntry) {
@@ -107,7 +110,9 @@ export function standardMedicalCheck(
 
   const targetNumber = modifiers.reduce((sum, m) => sum + m.value, 0);
 
-  const roll = roll2d6(random);
+  let roll = roll2d6(random);
+  if (roll < targetNumber && targetNumber <= 12 && spendEdge?.())
+    roll = roll2d6(random);
 
   const margin = roll - targetNumber;
 
