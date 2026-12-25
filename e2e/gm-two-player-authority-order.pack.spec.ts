@@ -74,18 +74,6 @@ function readStore(matchId: string): IStoreSnapshot {
       'SELECT command_id, actor_id, first_revision, last_revision, event_count FROM mp_command_receipts WHERE match_id = ? ORDER BY first_revision',
       [matchId],
     );
-    reader.select(
-      `SELECT COUNT(*) AS total, SUM(CASE WHEN published_at IS NULL THEN 1 ELSE 0 END) AS pending FROM mp_match_outbox WHERE match_id = ?`,
-      [matchId],
-    );
-    reader.select(
-      'SELECT player_id AS playerId, MAX(delivery_sequence) AS cursor FROM mp_viewer_delivery WHERE match_id = ? GROUP BY player_id',
-      [matchId],
-    );
-    reader.select(
-      'SELECT player_id AS playerId, MAX(delivery_sequence) AS cursor FROM mp_viewer_delivery_ack WHERE match_id = ? GROUP BY player_id',
-      [matchId],
-    );
     const parsed = match
       ? (JSON.parse(match.metaJson) as { playerIds?: unknown })
       : {};

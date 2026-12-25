@@ -194,8 +194,3 @@ export function validateFlowManifest(
 
 // Validate at module load — importing a bad manifest fails any consumer now.
 validateFlowManifest();
-
-/** Look up a flow by id, or `undefined` when it is not registered. */
-export function getFlow(id: string): IFlowDefinition | undefined {
-  return FLOW_MANIFEST.find((flow) => flow.id === id);
-}

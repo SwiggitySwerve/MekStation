@@ -52,7 +52,6 @@ test('E2E-01 durable campaign cold recovery @authority-recovery @E2E-01', async 
     browser,
     request,
     baseURL: baseURL ?? '',
-    markReady: false,
   });
   try {
     await assertPlainE2E01(drive, request);
@@ -71,7 +70,6 @@ test('E2E-01 genesis branch recovers @authority-recovery @E2E-01', async ({
     browser,
     request,
     baseURL: baseURL ?? '',
-    markReady: false,
   });
   try {
     assertGenesisBranchRecovers(drive);
@@ -145,10 +143,8 @@ async function recoverAfterRestart(input: {
   readonly browser: import('@playwright/test').Browser;
   readonly request: import('@playwright/test').APIRequestContext;
   readonly baseURL: string;
-  readonly markReady: boolean;
 }): Promise<IRecoveryDrive> {
   const drive = await openRecoverableCampaign(input);
-  if (input.markReady) await markPlayersReadyIfVisible(drive);
   await prepareHostDeathTrigger(drive);
   await fireHostDeath(drive, input.request);
   await reloadAll(drive);

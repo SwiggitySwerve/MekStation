@@ -19,7 +19,7 @@ import {
 } from '@playwright/test';
 
 import { saveCampaignInContext } from './fixtures/campaign';
-import { withBrowserDiagnostics } from './helpers';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { clearLiveCampaignClientState } from './helpers/campaignClientState';
 
 const persistedCampaignIds = new Set<string>();

@@ -6,7 +6,7 @@ import {
 } from '@playwright/test';
 
 import { persistCampaignThroughDashboard } from './fixtures/campaign';
-import { withBrowserDiagnostics } from './helpers';
+import { withBrowserDiagnostics } from './helpers/browserDiagnostics';
 import { assertNoMekStationLoading } from './helpers/wait';
 
 interface SeededCampaign {

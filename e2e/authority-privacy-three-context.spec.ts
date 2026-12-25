@@ -170,13 +170,6 @@ function joinedFrameText(sockets: readonly ICapturedSocket[]): string {
   return sockets.flatMap((socket) => socket.received).join('\n');
 }
 
-async function readFixtureIssuedToken(
-  page: Page,
-  fixtureSessionId: string,
-): Promise<ICoopStoredToken> {
-  return readCoopToken(page, fixtureSessionId);
-}
-
 async function reuseFixtureIssuedToken(
   page: Page,
   issued: ICoopStoredToken,
@@ -400,15 +393,12 @@ test.describe('authority privacy three-context evidence', () => {
     let hostWireToken: string | null = null;
 
     try {
-      const gmIssued = await readFixtureIssuedToken(
-        gm.page,
-        fixture.session.id,
-      );
-      const player1Issued = await readFixtureIssuedToken(
+      const gmIssued = await readCoopToken(gm.page, fixture.session.id);
+      const player1Issued = await readCoopToken(
         player1.page,
         fixture.session.id,
       );
-      const player2Issued = await readFixtureIssuedToken(
+      const player2Issued = await readCoopToken(
         player2.page,
         fixture.session.id,
       );
