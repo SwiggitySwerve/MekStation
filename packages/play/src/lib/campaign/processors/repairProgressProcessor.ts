@@ -3,6 +3,7 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
 import { countParts, stockCovers } from '@/lib/campaign/partsInventory';
+import { plural } from '@/utils/formatting/plural';
 
 import {
   DayPhase,
@@ -14,6 +15,11 @@ import {
   DEFAULT_DAILY_REPAIR_HOURS,
   maintenanceShiftHours,
 } from '../maintenance/maintenanceHours';
+import {
+  jobInStock,
+  jobWithout,
+  withOneJobPerPlace,
+} from '../repair/oneJobPerPlace';
 import {
   completeRepairTicket,
   inWorkOrder,
@@ -39,10 +45,11 @@ export const repairProgressProcessor: IDayProcessor = {
 
   process(campaign: ICampaign, date: Date): IDayProcessorResult {
     const originalQueue = campaign.repairQueue ?? [];
-    const queue = pruneTerminalRepairTickets(campaign);
     if (originalQueue.length === 0) {
       return { events: [], campaign };
     }
+    const pruned = pruneTerminalRepairTickets(campaign);
+    const { queue, units: joined } = withOneJobPerPlace(pruned, campaign, date);
 
     let remainingHours: number =
       DEFAULT_DAILY_REPAIR_HOURS - maintenanceShiftHours(campaign, date);
@@ -52,22 +59,33 @@ export const repairProgressProcessor: IDayProcessor = {
     const unitCombatStates: Record<string, IUnitCombatState> = {
       ...campaign.unitCombatStates,
     };
-    const events: IDayEvent[] = [];
-    let changed = queue.length !== originalQueue.length;
+    const events = Array.from(
+      joined,
+      ([unitId, { before, after }]): IDayEvent => ({
+        type: 'repair_jobs_joined',
+        description: `Repairs of ${unitId}: ${before} jobs joined into ${after}`,
+        severity: 'info',
+        data: { unitId, before, after },
+      }),
+    );
+    // How many repairs of each unit wait for parts.
+    const waiting = new Map<string, number>();
+    const wait = ({ unitId }: IRepairTicket) =>
+      waiting.set(unitId, (waiting.get(unitId) ?? 0) + 1);
+    let changed = queue !== originalQueue;
 
     const nextQueue = inWorkOrder(queue).map((ticket) => {
       if (!isActiveRepairTicket(ticket)) {
         return ticket;
       }
 
-      if (!stockCovers(stock, ticket.partsRequired, compatibleAmmo)) {
+      // All of the ticket's work, or what stores have the parts for.
+      const job = stockCovers(stock, ticket.partsRequired, compatibleAmmo)
+        ? ticket
+        : jobInStock(ticket, stock, compatibleAmmo);
+      if (!job) {
         changed = changed || ticket.status !== 'parts-needed';
-        events.push({
-          type: 'repair_blocked',
-          description: `Repair blocked for ${ticket.unitId}: missing parts`,
-          severity: 'warning',
-          data: { ticketId: ticket.ticketId, unitId: ticket.unitId },
-        });
+        wait(ticket);
         return { ...ticket, status: 'parts-needed' as const };
       }
 
@@ -75,7 +93,7 @@ export const repairProgressProcessor: IDayProcessor = {
         return ticket;
       }
 
-      const ticketRemaining = ticket.remainingHours ?? ticket.expectedHours;
+      const ticketRemaining = job.remainingHours ?? job.expectedHours;
       const work = Math.min(ticketRemaining, remainingHours);
       remainingHours = hoursLeft(remainingHours, work, queue.length);
       const nextRemaining = hoursLeft(ticketRemaining, work, queue.length);
@@ -96,12 +114,13 @@ export const repairProgressProcessor: IDayProcessor = {
         return {
           ...ticket,
           status: 'in-progress' as const,
-          remainingHours: nextRemaining,
+          remainingHours:
+            (ticket.remainingHours ?? ticket.expectedHours) - work,
         };
       }
 
       const completion = completeRepairTicket(
-        ticket,
+        job,
         inventory,
         unitCombatStates[ticket.unitId],
         campaign.unitMaxStates?.[ticket.unitId],
@@ -113,6 +132,20 @@ export const repairProgressProcessor: IDayProcessor = {
       inventory = completion.inventory;
       stock = countParts(inventory);
       if (completion.state) unitCombatStates[ticket.unitId] = completion.state;
+      if (job !== ticket) {
+        events.push({
+          type: 'repair_progress',
+          description: `Repair progressed for ${ticket.unitId}`,
+          severity: 'info',
+          data: {
+            ticketId: ticket.ticketId,
+            unitId: ticket.unitId,
+            hoursApplied: work,
+          },
+        });
+        wait(ticket);
+        return jobWithout(ticket, job);
+      }
       events.push({
         type: 'repair_completed',
         description: `Repair completed for ${ticket.unitId}`,
@@ -121,6 +154,14 @@ export const repairProgressProcessor: IDayProcessor = {
       });
       return completion.ticket;
     });
+
+    for (const [unitId, count] of Array.from(waiting))
+      events.push({
+        type: 'repair_blocked',
+        description: `Repair blocked for ${unitId}: ${plural(count, 'repair')} ${count === 1 ? 'waits' : 'wait'} for parts`,
+        severity: 'warning',
+        data: { unitId, ticketCount: count },
+      });
 
     if (!changed) {
       return { events, campaign };

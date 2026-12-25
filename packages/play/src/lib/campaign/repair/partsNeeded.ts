@@ -21,6 +21,7 @@ import {
   hasRequiredParts,
   takeSpare,
 } from '../partsInventory';
+import { jobInStock } from './oneJobPerPlace';
 import { displayPartNames } from './partDisplayName';
 import { inWorkOrder, isActiveRepairTicket } from './repairTicketLifecycle';
 
@@ -177,7 +178,8 @@ export function partsNeeded(
 
 /**
  * Ids of the open tickets whose parts are all on hand. Each takes its parts in
- * work order, so one part is not promised twice. Stock itself is not changed.
+ * work order, so one part is not promised twice, and an armor or reload job
+ * takes what there is of them (`jobInStock`). Stock itself is not changed.
  */
 export function ticketsFilledFromStores(
   queue: readonly IRepairTicket[] | undefined,
@@ -189,10 +191,17 @@ export function ticketsFilledFromStores(
   for (const ticket of inWorkOrder(
     (queue ?? []).filter(isActiveRepairTicket),
   )) {
-    if (!hasRequiredParts(stock, ticket.partsRequired, compatibleAmmo))
-      continue;
-    stock = consumeRequiredParts(stock, ticket.partsRequired, compatibleAmmo);
-    filled.add(ticket.ticketId);
+    const isFilled = hasRequiredParts(
+      stock,
+      ticket.partsRequired,
+      compatibleAmmo,
+    );
+    const job = isFilled
+      ? ticket
+      : jobInStock(ticket, countParts(stock), compatibleAmmo);
+    if (!job) continue;
+    stock = consumeRequiredParts(stock, job.partsRequired, compatibleAmmo);
+    if (isFilled) filled.add(ticket.ticketId);
   }
   return filled;
 }

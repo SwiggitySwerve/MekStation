@@ -515,6 +515,16 @@ describe('campaignLogLine', () => {
       '<passed Nothing to report>',
     ],
     ['Rest for 11 days · 11 days', 'date', 'Rest · 11 days'],
+    [
+      'Repair blocked for Atlas AS7-D: 3 repairs wait for parts',
+      'repair',
+      '<repair>Atlas AS7-D: 3 repairs wait for parts',
+    ],
+    [
+      'Repairs of Atlas AS7-D: 11 jobs joined into 4',
+      'repair',
+      '<repair>Atlas AS7-D: 11 jobs joined into 4',
+    ],
   ] as const)('%s', (message, kind, shown) => {
     const line = campaignLogLine('technical', message);
     expect(line.kind).toBe(kind);

@@ -29,6 +29,15 @@ Rebuilding a location restores `combatReady` only when that location is the cent
 
 A vehicle's motive system and its wounded crew positions are component tickets without a part: they take the hours of a component and nothing from stores. MekHQ has no replacement for a motive system either (`MekHQ/src/mekhq/campaign/parts/MotiveSystem.java:163-166`).
 
+## One job for each place
+
+A unit has one open job for each location's armor, each location's structure and each ammunition bin ([`oneJobPerPlace.ts`](oneJobPerPlace.ts)). New damage there makes the job larger; it does not add another. Before December 2026 every failed maintenance check added one. The next day that is advanced joins them, on the campaign's one device that advances the day; loading a save changes nothing.
+
+- The job that stays is the one already begun, or else the first in work order. Hours worked on any of them count, and the points add up, but never to more than the damage. No parts were taken for an unfinished job, so none are lost.
+- Armor and ammunition are done as far as the parts in stores go, in the hours of those points or one load of the bin; the rest waits (`Armor.java:365`, `:510-515`, `:545`; `AmmoBin.java:435-461`, `:784-800`).
+- Structure is one job for the whole location, as in MekHQ (`MekLocation.java:482-560`), and waits for everything it needs. Our own rule is that it takes a part for each point.
+- The log has one line for each unit whose repairs wait, with their number.
+
 ## Lost locations
 
 A location destroyed in a battle takes everything mounted in it ([`withPartsLostIn`](damagedParts.ts)): each weapon, heat sink, jump jet, actuator and other item is on the repair list and needs a new part, and its ammunition bins are empty. A side torso takes its arm, so what the arm held goes too. Engine, gyro, sensor and life support slots there count as hits on that one system. Structure such as Endo Steel or Ferro-Fibrous is no part and is never asked for.

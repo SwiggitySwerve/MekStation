@@ -67,6 +67,17 @@ it('keeps one id for a condition that lasts several days', () => {
   expect(log(blocked, '2')[0].id).toBe(log(blocked, '1')[0].id);
 });
 
+it('keeps one line for the repairs of a unit that wait, whatever their number', () => {
+  const wait = (count: number, unitId = 'u1') => [
+    {
+      ...event('repair_blocked', `${count} wait`),
+      data: { unitId, ticketCount: count },
+    },
+  ];
+  expect(log(wait(3), '2')[0].id).toBe(log(wait(5), '1')[0].id);
+  expect(log(wait(3, 'u2'))[0].id).not.toBe(log(wait(3))[0].id);
+});
+
 it('calls a unit by its name', () => {
   const messages: string[] = [];
   appendDayEventActivityEntries(
