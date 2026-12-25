@@ -7,8 +7,7 @@ through these owners:
 - `getEngineCriticalHeat` (`constants/heat.ts`): engine-critical heat.
 - `getHeatShutdownCheck` (`shutdownStartup.ts`): automatic, inactive-crew or
   rolled shutdown.
-- `getAmmoExplosionTN` (`constants/heat.ts`): the ammunition avoid number;
-  `HeatManagement.getAmmoExplosionRisk` delegates to it.
+- `getAmmoExplosionTN` (`constants/heat.ts`): the ammunition avoid number.
 - `createShutdownPSR` plus `REACTOR_SHUTDOWN_PSR_MODIFIER`
   (`pilotingSkillRolls/`): the reactor-shutdown PSR.
 

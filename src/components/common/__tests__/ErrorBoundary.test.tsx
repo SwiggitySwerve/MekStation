@@ -13,7 +13,6 @@ import React from 'react';
 
 import {
   ErrorBoundary,
-  withErrorBoundary,
   useErrorBoundary,
 } from '@/components/common/ErrorBoundary';
 
@@ -482,51 +481,6 @@ describe('ErrorBoundary', () => {
         screen.getByRole('button', { name: /Try Again/i }),
       ).toBeInTheDocument();
     });
-  });
-});
-
-describe('withErrorBoundary HOC', () => {
-  const originalError = console.error;
-
-  beforeAll(() => {
-    console.error = jest.fn();
-  });
-
-  afterAll(() => {
-    console.error = originalError;
-  });
-
-  it('should wrap component with error boundary', () => {
-    const SimpleComponent = () => <div>Simple content</div>;
-    const WrappedComponent = withErrorBoundary(SimpleComponent);
-
-    render(<WrappedComponent />);
-
-    expect(screen.getByText('Simple content')).toBeInTheDocument();
-  });
-
-  it('should catch errors from wrapped component', () => {
-    const ErrorComponent = () => {
-      throw new Error('Wrapped component error');
-    };
-    const WrappedComponent = withErrorBoundary(ErrorComponent);
-
-    render(<WrappedComponent />);
-
-    expect(screen.getByText('Something went wrong')).toBeInTheDocument();
-  });
-
-  it('should pass error boundary props', () => {
-    const ErrorComponent = () => {
-      throw new Error('Wrapped component error');
-    };
-    const WrappedComponent = withErrorBoundary(ErrorComponent, {
-      fallback: <div>HOC Fallback</div>,
-    });
-
-    render(<WrappedComponent />);
-
-    expect(screen.getByText('HOC Fallback')).toBeInTheDocument();
   });
 });
 

@@ -5,7 +5,6 @@
  * - calculateMonthlyPayment: Standard amortization formula
  * - createLoan: Create new ILoan instance with initial state
  * - makePayment: Process payment and return updated loan + breakdown
- * - getRemainingBalance: Get current remaining principal
  * - isLoanPaidOff: Check if loan is fully paid
  * - getLoanDefaultPenalty: Calculate penalty for missed payment
  *
@@ -166,20 +165,6 @@ export function makePayment(loan: ILoan): PaymentResult {
     updatedLoan,
     paymentBreakdown,
   };
-}
-
-/**
- * Gets the current remaining balance on a loan.
- *
- * @param loan - The loan to check
- * @returns Remaining principal balance as Money
- *
- * @example
- * const balance = getRemainingBalance(loan);
- * // => Money(50000)
- */
-export function getRemainingBalance(loan: ILoan): Money {
-  return loan.remainingPrincipal;
 }
 
 /**

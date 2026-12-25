@@ -296,28 +296,6 @@ export interface IUnitPosition {
 }
 
 /**
- * Movement record for a unit this turn.
- */
-export interface IMovementRecord {
-  /** Unit ID */
-  readonly unitId: string;
-  /** Starting position */
-  readonly startCoord: IHexCoordinate;
-  /** Ending position */
-  readonly endCoord: IHexCoordinate;
-  /** Starting facing */
-  readonly startFacing: Facing;
-  /** Ending facing */
-  readonly endFacing: Facing;
-  /** Type of movement */
-  readonly movementType: MovementType;
-  /** Number of hexes moved */
-  readonly hexesMoved: number;
-  /** Path taken (for display) */
-  readonly path: readonly IHexCoordinate[];
-}
-
-/**
  * Result of movement validation.
  */
 export interface IMovementValidation {

@@ -4,6 +4,7 @@
  * Renders a stored IPostBattleReport fetched via GET /api/matches/[id].
  */
 
+import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
@@ -12,7 +13,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { DataColumn } from '@/components/ui/DataTable';
 
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
-import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
 import {
   PostBattleResultLinks,
@@ -33,6 +33,15 @@ import {
   battleEndLabel,
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
+
+// The losses replay the battle and bring the rules with them, so the result shows first.
+const BattleLosses = dynamic(
+  () =>
+    import('@/components/gameplay/post-battle/BattleLosses').then(
+      (module) => module.BattleLosses,
+    ),
+  { loading: () => <LoadingState message="Counting the losses..." /> },
+);
 
 interface FetchState {
   readonly status: 'loading' | 'ok' | 'error';

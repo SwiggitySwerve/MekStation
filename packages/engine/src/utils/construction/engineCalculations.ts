@@ -281,22 +281,6 @@ export function getEngineCTSlots(
 }
 
 /**
- * Get total slots required for engine (CT + both side torsos)
- *
- * @param rating - Engine rating
- * @param engineType - Type of engine
- * @returns Total slot count
- */
-export function getTotalEngineSlots(
-  rating: number,
-  engineType: EngineType,
-): number {
-  const ctSlots = getEngineCTSlots(rating, engineType);
-  const sideTorsoSlots = getEngineSideTorsoSlots(engineType);
-  return ctSlots + sideTorsoSlots * 2;
-}
-
-/**
  * Calculate number of integral (free) heat sinks
  *
  * count = floor(rating / 25)
@@ -373,13 +357,4 @@ export function validateEngineForTonnage(
 export function isFusionEngine(engineType: EngineType): boolean {
   const definition = getEngineDefinition(engineType);
   return definition?.isFusion ?? false;
-}
-
-/**
- * Get all valid engine ratings
- */
-export function getAllValidEngineRatings(): number[] {
-  return Object.keys(ENGINE_WEIGHT_TABLE)
-    .map(Number)
-    .sort((a, b) => a - b);
 }

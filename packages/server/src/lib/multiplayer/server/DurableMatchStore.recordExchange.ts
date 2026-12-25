@@ -21,7 +21,7 @@ import type {
   MatchRecordBook,
 } from './DurableMatchStore.record';
 
-import { noPerViewerRevealProjection } from './fogMatchAdmission';
+import { hidesInformation } from './fogMatchAdmission';
 import {
   digestRecordedState,
   findBrokenEntry,
@@ -162,9 +162,7 @@ export class MatchRecordExchange {
     const { meta_json } = this.db
       .prepare('SELECT meta_json FROM mp_matches WHERE match_id = ?')
       .get(matchId) as { meta_json: string };
-    if (
-      noPerViewerRevealProjection((JSON.parse(meta_json) as IMatchMeta).config)
-    )
+    if (hidesInformation((JSON.parse(meta_json) as IMatchMeta).config))
       return fogRefused();
     const { entries, lastSequence } = record;
     const headerDigest = matchRecordHeaderDigest(record.header);

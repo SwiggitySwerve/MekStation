@@ -7,7 +7,7 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
-import { computeVehicleMountedWeightBreakdown } from '../mountedWeight';
+import { computeVehicleMountedWeightFigures } from '../mountedWeight';
 import { resolveVehicleAccessoryMass } from '../variableEquipmentMass';
 
 // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
@@ -99,7 +99,7 @@ it.each([
         },
       ],
     };
-    const mounted = computeVehicleMountedWeightBreakdown(state, (id, ammo) =>
+    const mounted = computeVehicleMountedWeightFigures(state, (id, ammo) =>
       getEquipmentLookupService().getMountedById(id, ammo === true),
     );
     expect(mounted.equipment).toBe(mass);
