@@ -429,12 +429,9 @@ async function handleInbound({
       }),
     );
   }
-  // A page sends its opening pick or a proposal right behind its join, and
-  // only a settled join has seated the player.
-  if (
-    envelope.kind === 'CampaignParticipation' ||
-    envelope.kind === 'CampaignProposal'
-  )
+  // A page sends its opening pick right behind its join, and only a settled
+  // join has seated the player.
+  if (envelope.kind === 'CampaignParticipation')
     await joinsBySocket.get(socket);
 
   try {
@@ -583,22 +580,6 @@ async function dispatchCampaignEnvelope({
       return;
     }
     case 'CampaignProposal':
-      // Knowing the match id is not a seat: only an admitted member proposes.
-      if (
-        membership &&
-        !membership.isActive(entry.campaignId, matchId, verifiedPlayerId)
-      ) {
-        send(
-          socket,
-          errorFrame(
-            matchId,
-            'AUTH_REJECTED',
-            'campaign-not-a-member',
-            readStringField(envelope.proposal, 'proposalId') ?? undefined,
-          ),
-        );
-        return;
-      }
       // No correlation id: the proposal envelope carries an opaque
       // `proposal`, and inventing a field to correlate against would be
       // a protocol claim this refusal does not need to make.
