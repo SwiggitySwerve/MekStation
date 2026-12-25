@@ -38,6 +38,8 @@ export interface ICriticalContext {
   readonly componentDamage: IComponentDamageState;
   readonly criticalHitModifier?: number;
   readonly optionalRules?: readonly string[];
+  /** The unit's gyro; standard when left out. */
+  readonly gyroType?: string;
 }
 
 export interface IUnitDamageState {
