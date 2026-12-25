@@ -3,7 +3,6 @@
  * MegaMek 48fcb2f64a1b.
  */
 import type {
-  IAmmoSlotState,
   IHexCoordinate,
   IToHitModifier,
   IUnitGameState,
@@ -11,6 +10,7 @@ import type {
 
 import { isMarkedFor } from '../designatorMarkers';
 import { hexDistance } from '../hexMath';
+import { weaponTypeText } from '../weaponTypeText';
 
 /** How far from the aimed hex a round still finds its mark (Compute.java:147). */
 export const HOMING_RADIUS = 8;
@@ -26,25 +26,18 @@ export const HOMING_TO_HIT = {
   ] as readonly IToHitModifier[],
 } as const;
 
-type Bins = Record<string, IAmmoSlotState>;
+/** A tube's homing round, the Copperhead, has a smaller charge (ArtilleryWeaponDistantHomingHandler.java:242-246). */
+const COPPERHEAD_LOSS = 10;
 
-/** By the bin's name: `isarrowivhomingammo-registry`, `clarrowivhomingammo-registry`. */
-function isHomingBin({ binId }: Pick<IAmmoSlotState, 'binId'>): boolean {
-  return /arrow-?iv-?homing/i.test(binId);
-}
-
-/** Whether the unit has homing rounds left to choose. */
-export function hasHomingRounds(bins: Readonly<Bins> | undefined): boolean {
-  return Object.values(bins ?? {}).some(
-    (bin) => isHomingBin(bin) && bin.remainingRounds > 0,
-  );
-}
-
-/** The bins an artillery shot may draw from: homing rounds, or all others. */
-export function binsForShot(bins: Bins, homing: boolean | undefined): Bins {
-  return Object.fromEntries(
-    Object.entries(bins).filter(([, bin]) => isHomingBin(bin) === !!homing),
-  );
+/** What a homing round of this weapon does to the unit it follows. */
+export function homingDamage(
+  weaponId: string,
+  weaponName: string,
+  shellDamage: number,
+): number {
+  return /arrow iv/i.test(weaponTypeText(weaponId, weaponName))
+    ? shellDamage
+    : shellDamage - COPPERHEAD_LOSS;
 }
 
 /**

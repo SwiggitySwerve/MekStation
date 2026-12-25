@@ -119,6 +119,16 @@ export const UNIT_ORDER_TEXT: Readonly<
     detail:
       'All charges your side has set explode at the end of this turn. This unit can still attack.',
   },
+  'lay-mines': {
+    label: 'Lay Mines Here',
+    detail:
+      'Lays mines of strength 10 in this hex and spends one load. It can still move, but not fire this turn.',
+  },
+  'lay-mines-after-move': {
+    label: 'Lay Mines After Move',
+    detail:
+      'Lays mines of strength 10 where its move ends, unless it falls. Battle armor must jump or fly there. It cannot fire this turn. Order it again to take it back.',
+  },
 };
 
 /** What a crew's own implants do to its unit. */

@@ -18,6 +18,7 @@ export class UnsupportedUnitConfigurationError extends Error {
 const jumpTypes: Readonly<Record<string, JumpJetType>> = {
   STANDARD: JumpJetType.STANDARD,
   IMPROVED: JumpJetType.IMPROVED,
+  PROTOTYPE_IMPROVED: JumpJetType.PROTOTYPE_IMPROVED,
   MECHANICAL: JumpJetType.MECHANICAL,
   'MECHANICAL JUMP BOOSTERS': JumpJetType.MECHANICAL,
 };
