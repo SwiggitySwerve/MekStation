@@ -5,7 +5,10 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import type { IBattlePanelControls } from './useBattlePanels';
 
 import { viewerSideOf } from '../GameplayLayout.types';
-import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
+import {
+  shortUnitLabels,
+  splitPilot,
+} from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { useBattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
 import { battlePanelTrigger } from './useBattlePanels';
@@ -29,7 +32,8 @@ export function BattleUnitChip({
   const allies = session.units.filter(({ id }) => surface?.canFocus(id));
   const name = known ? view.eventActorLookup[known] : undefined;
   const label = known
-    ? wide && name
+    ? // With the pilot the full name is too long for the pill.
+      wide && name && !(session.config.contractId && splitPilot(name).pilot)
       ? name
       : shortUnitLabels(
           focusable

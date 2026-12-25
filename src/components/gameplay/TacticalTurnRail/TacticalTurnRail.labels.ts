@@ -5,6 +5,7 @@
 interface ILabelledUnit {
   readonly id: string;
   readonly name: string;
+  readonly side?: string;
 }
 
 /** The leading whole words that fit; empty when not even the first does. */
@@ -84,7 +85,18 @@ export function shortUnitLabels(
     }
   }
   const ordinals = new Map<string, number>();
-  for (const { id, chassis } of candidates) {
+  // Each side counts by unit id, as the map's labels do (`deriveLabelNames`),
+  // so "Atlas 2" is the same unit in both.
+  const sides = [...new Set(units.map(({ side }) => side))];
+  const sideOf = new Map(
+    units.map(({ id, side }) => [id, sides.indexOf(side)]),
+  );
+  const counted = candidates.toSorted(
+    (a, b) =>
+      (sideOf.get(a.id) ?? 0) - (sideOf.get(b.id) ?? 0) ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+  );
+  for (const { id, chassis } of counted) {
     if (labels.has(id)) continue;
     // Leave room for the ordinal even on checked cells with a long name.
     // A pill has room for longer whole words than a rail cell.

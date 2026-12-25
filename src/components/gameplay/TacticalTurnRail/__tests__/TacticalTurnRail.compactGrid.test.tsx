@@ -13,6 +13,7 @@ import { GamePhase, GameSide } from '@/types/gameplay';
 
 import type { TacticalTurnRailProps } from '../TacticalTurnRail.types';
 
+import { deriveLabelNames } from '../../tabletop/labelNames';
 import { TacticalTurnRail } from '../TacticalTurnRail';
 import { shortUnitLabels } from '../TacticalTurnRail.labels';
 
@@ -93,6 +94,23 @@ describe('shortUnitLabels', () => {
         'Vulture',
       ]);
     }
+  });
+  it('numbers equal designs like the map does', () => {
+    const own = ['unit-1', 'unit-2', 'unit-10'].map((id) => ({
+      id,
+      name: `Hunchback HBK-4G (Pilot ${id})`,
+      side: GameSide.Player,
+    }));
+    const map = deriveLabelNames(
+      own.map(({ id, ...unit }) => ({ ...unit, unitId: id, designation: id })),
+    );
+    const pill = shortUnitLabels(own, 'pill');
+    expect(own.map(({ id }) => pill.get(id))).toEqual([
+      'Hunchback 1',
+      'Hunchback 3',
+      'Hunchback 2',
+    ]);
+    for (const { id } of own) expect(pill.get(id)).toBe(map.get(id)?.full);
   });
   it('keeps the chassis in the wider unit pill and the compact code on the rail', () => {
     const units = [
