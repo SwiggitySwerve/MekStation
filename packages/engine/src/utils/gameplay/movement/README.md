@@ -65,6 +65,28 @@ check the complete prices and ordered AI candidates. Runner equivalence tests
 retain every event and result field, controlling only envelope UUID generation
 and explicitly normalizing diagnostic timestamps and elapsed duration.
 
+## Mines on the way
+
+`walkMovementChecks` (`../gameSessionMidMoveChecks.ts`) walks a declared move
+for the player, a hosted match, the computer and the simulator, and
+`../gameSessionMoveMines.ts` sets its mines off hex by hex (MegaMek 48fcb2f64
+`MovePathHandler.java:4053-4110`). In one step, skids, rubble and bog-down come
+before the mines; water, walls, a collapsing floor and backing over a level come
+after them.
+
+- A field or vibrabomb makes every 'Mech it struck roll at once. The roll for
+  20 damage in a phase still waits for the end of the phase.
+- A mover that falls stops in the mined hex and may move on, as after any fall.
+- One still up walks the rest of its route (`md.clear()` empties the path, but
+  the loop runs over a copy). If the blast came before its last step and it
+  used less than its run MP, it acts again: `MovementInterrupted` with the cause
+  `mine`. The computer and the simulator end the move there.
+- A jump meets only the mine it lands on, and its rolls wait.
+
+Every battle says `minesMetOnTheWay` in its opening. One recorded before that
+keeps the old order, all mines after the move. The field is on battles without
+mines too, so that it never tells a player of hidden ones.
+
 ## Terrain PSRs and stuck recovery
 
 `planMovementTerrainEffects` (`terrainPsrTriggers.ts`) is the only producer of

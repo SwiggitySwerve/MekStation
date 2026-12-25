@@ -297,7 +297,7 @@ describe('version-4 unit lock reveals the locked move only', () => {
     type: GameEventType.MovementLocked,
   });
 
-  it('lets a unit that may move on after a fall be ordered again', () => {
+  it('lets a unit whose move was cut short with MP left be ordered again', () => {
     const move = (sequence: number, type: GameEventType, payload: object) => ({
       ...declared('unit-a', sequence),
       type,
@@ -310,15 +310,21 @@ describe('version-4 unit lock reveals the locked move only', () => {
 
     // An order still on its way to its lock stays sealed.
     expect(sealed(walk)).toBe(true);
-    expect(
-      sealed(
-        walk,
-        move(2, GameEventType.MovementInterrupted, {
-          cause: 'fall',
-          mpSpent: 2,
-        }),
-      ),
-    ).toBe(false);
+    // A mine or a sideslip leaves it the rest of its MP too, a skid does not.
+    for (const [cause, waits] of [
+      ['fall', false],
+      ['mine', false],
+      ['sideslip', false],
+      ['skid', true],
+    ] as const) {
+      expect([
+        cause,
+        sealed(
+          walk,
+          move(2, GameEventType.MovementInterrupted, { cause, mpSpent: 2 }),
+        ),
+      ]).toEqual([cause, waits]);
+    }
     expect(
       sealed(
         move(1, GameEventType.MovementDeclared, {

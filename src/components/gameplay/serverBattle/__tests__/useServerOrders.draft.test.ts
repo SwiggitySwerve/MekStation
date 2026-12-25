@@ -2,9 +2,9 @@ import { renderHook } from '@testing-library/react';
 
 import type { IGameSession } from '@/types/gameplay';
 
-import { GamePhase } from '@/types/gameplay';
+import { GamePhase, GameSide } from '@/types/gameplay';
 
-import { useServerOrders } from '../useServerOrders';
+import { serverOrderKey, useServerOrders } from '../useServerOrders';
 
 const session = {
   currentState: { phase: GamePhase.Movement, units: {} },
@@ -44,5 +44,26 @@ describe('the draft store behind a server-owned activation', () => {
     ).toEqual([]);
     rerender({ orderKey: 'turn-2' });
     expect(result.current).toBe(second);
+  });
+
+  it('starts a new draft when the same unit is up again after a cut-short move', () => {
+    const upAgain = (movingOnAfterFall?: { mpSpent: number }) =>
+      serverOrderKey(
+        {
+          id: 'battle',
+          events: [],
+          currentState: {
+            turn: 1,
+            phase: GamePhase.Movement,
+            activationIndex: 0,
+            units: { 'unit-1': { movingOnAfterFall } },
+          },
+        } as unknown as IGameSession,
+        GameSide.Player,
+        'unit-1',
+      );
+    const keys = [upAgain(), upAgain({ mpSpent: 3 }), upAgain({ mpSpent: 5 })];
+    expect(new Set(keys).size).toBe(3);
+    expect(upAgain({ mpSpent: 3 })).toBe(keys[1]);
   });
 });
