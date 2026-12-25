@@ -215,6 +215,12 @@ describe('a slide into a building', () => {
     expectReplay(session);
   });
 
+  it('costs a vehicle no fall of a single level (TWGameManager.java:24980)', () => {
+    const { events } = slide({ cf: 59, level: 1, ledge: 1 });
+    expect(factors(events)).toEqual([0]);
+    expect(harm(events, 'attacker')).toEqual([5, 1]);
+  });
+
   it("gives way under a sliding 'Mech, which falls with it", () => {
     const { session, events, ahead } = slide({
       unit: ATLAS,

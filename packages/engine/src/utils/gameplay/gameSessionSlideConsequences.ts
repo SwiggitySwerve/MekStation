@@ -124,6 +124,8 @@ export function applyConsequence(
       if (slideKindOf(unit) === 'mek') {
         return appendUnitFall(broken.session, fallWithRoof(broken, under));
       }
+      // A vehicle takes no harm from one level (TWGameManager.java:24980-24985).
+      if (broken.floors < 2) return broken.session;
       const fall = { type: 'fall', hex, levels: broken.floors } as const;
       return applyConsequence(broken.session, battle, fall, context);
     }
