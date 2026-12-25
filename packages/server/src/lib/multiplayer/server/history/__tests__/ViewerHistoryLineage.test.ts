@@ -213,7 +213,11 @@ describe('ViewerHistoryLineage', () => {
       revision: journalHead.revision,
       generation: 2,
     });
-    expect(project('player').effectiveHead).toEqual(gm.effectiveHead);
+    // The revision counts recorded events, also those a player is not told of.
+    expect(project('player').effectiveHead).toStrictEqual({
+      branchId: journalHead.branchId,
+      generation: 2,
+    });
   });
 
   it('store answering null does not invent an effective head', () => {
@@ -280,7 +284,7 @@ describe('ViewerHistoryLineage', () => {
     const transition = player.transitions[0] as IViewerLineageTransition;
     expect(transition.fromBranchId).toBe('root');
     expect(transition.toBranchId).toBe('candidate-1');
-    expect(transition.baseRevision).toBe(BASE_REVISION);
+    expect('baseRevision' in transition).toBe(false);
     expect('reason' in transition).toBe(false);
     expect('createdBy' in transition).toBe(false);
     expect(transition.invalidatedArtifacts).toEqual([

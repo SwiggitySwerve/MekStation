@@ -6,7 +6,14 @@
 import type { IGameEvent, UnitOrder } from '@/types/gameplay';
 
 import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
+import {
+  createViewerHistoryService,
+  readMatchHistoryLineage,
+} from '@/api-routes/matchHistoryViewerChain';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
+import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   GameEventType,
@@ -19,7 +26,11 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import { CrewBattle, refusals } from './coopUnitControl.test-helpers';
+import {
+  CREW_MATCH,
+  CrewBattle,
+  refusals,
+} from './coopUnitControl.test-helpers';
 import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const SAPPERS = 'infantry:foot-platoon-fwlm-sappers-2315+';
@@ -32,13 +43,13 @@ let clock: number;
 
 /**
  * `guest` has the platoon in the depot, `host` an Atlas. `gm` plays no side: in
- * a match with seats from a watcher's seat, else as a member without a side.
+ * a match with seats from a watcher's seat, else as a member without a side. The journal holds the battle only with `authority`.
  */
-async function open(seated: boolean): Promise<void> {
+async function open(seated: boolean, authority = false): Promise<void> {
   resetCanonicalUnitService();
   global.fetch = publicCatalogFetch();
   battle = await CrewBattle.open({
-    authority: false,
+    authority,
     versus: true,
     separateGm: true,
     meta: (meta) => ({
@@ -230,4 +241,79 @@ it('still tells the other player of every other order', async () => {
     ),
   ).toEqual([]);
   expect(ordersOn('guest')).toEqual(['shut-down']);
+});
+
+/** The export of the battle for one member, as `GET .../export` answers it. */
+const exportFor = (playerId: string) =>
+  createViewerHistoryService().exportForViewer(playerId, CREW_MATCH, {
+    streamType: 'match',
+    streamId: CREW_MATCH,
+  });
+
+/**
+ * The export reads the journal's root branch, where no battle is recorded, so
+ * it is empty. This points it at the branch that holds the battle.
+ */
+function readRecordedBranch(): void {
+  const read = SQLiteEventJournal.prototype.readStream;
+  jest
+    .spyOn(SQLiteEventJournal.prototype, 'readStream')
+    .mockImplementation(function (this: SQLiteEventJournal, request) {
+      return read.call(this, {
+        ...request,
+        branchId: MATCH_BASELINE_BRANCH_ID,
+      });
+    });
+}
+
+const exportedEvents = async (playerId: string) =>
+  (await exportFor(playerId)).stream.facts.map(
+    ({ payload }) =>
+      (payload as unknown as { matchEvent: IGameEvent }).matchEvent,
+  );
+
+it('exports a running battle only as far as its screen was told', async () => {
+  await open(true, true);
+  await nextWeaponPhase();
+  await order('lay-charges');
+  expect((await exportFor('host')).stream.facts).toEqual([]);
+
+  readRecordedBranch();
+  const exportedOrders = async (playerId: string) =>
+    (await exportedEvents(playerId))
+      .filter(({ type }) => type === GameEventType.UnitOrderGiven)
+      .map(({ payload }) => (payload as { order: UnitOrder }).order);
+  expect(await exportedOrders('host')).toEqual([]);
+  expect(await exportedOrders('guest')).toEqual(['lay-charges']);
+  expect(await exportedOrders('gm')).toEqual(['lay-charges']);
+  for (const playerId of ['host', 'guest', 'gm'])
+    expect([
+      playerId,
+      (await exportedEvents(playerId)).map(({ id }) => id),
+    ]).toEqual([playerId, screen(playerId).events.map(({ id }) => id)]);
+  const exported = JSON.stringify(await exportFor('host'));
+  expect(exported).not.toContain('"sequence":');
+  expect(exported).not.toMatch(/"expectedPostStateDigest":"/);
+
+  // Once the battle is over nothing is kept back.
+  await battle.store.closeMatch(CREW_MATCH);
+  expect(await exportedOrders('host')).toEqual(['lay-charges']);
+});
+
+it('tells a player no count of recorded events, which would give an order away', async () => {
+  await open(true, true);
+  await nextWeaponPhase();
+  const lineageOf = (playerId: string) =>
+    readMatchHistoryLineage({ playerId, matchId: CREW_MATCH }, 'match');
+  const before = await lineageOf('host');
+  const recorded = () =>
+    getSQLiteService()
+      .getDatabase()
+      .prepare('SELECT COUNT(*) AS events FROM event_journal_events')
+      .get() as { events: number };
+  const count = recorded().events;
+  expect(before.effectiveHead?.branchId).toBe(MATCH_BASELINE_BRANCH_ID);
+  await order('lay-charges');
+  expect(recorded().events).toBeGreaterThan(count);
+  expect(await lineageOf('host')).toEqual(before);
 });
