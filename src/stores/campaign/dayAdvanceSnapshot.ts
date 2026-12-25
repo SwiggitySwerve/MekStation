@@ -35,6 +35,7 @@
  * another writer got there first - the persistence layer's roster, a roster
  * edit made while the save was out - that writer's state is kept.
  */
+import type { IDayPilotRecords } from '@/lib/campaign/personnel/dayPilotRecords';
 import type { IActivityLogEntry } from '@/types/campaign/ActivityLog';
 import type { ICampaign, IMission } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -317,7 +318,7 @@ function vaultWritesDiffer(pilot: IPilot, old: IPilot | undefined): boolean {
  * vault writes (one that threw before recording them, or one that wrote none)
  * is diffed on the live vault, which restoreVault treats as the attempt's too.
  */
-function grantedPilotIds(snapshot: IDayAdvanceSnapshot): string[] {
+function grantedPilots(snapshot: IDayAdvanceSnapshot): readonly IPilot[] {
   const before = new Map(
     snapshot.vaultPilots.map((pilot) => [pilot.id, pilot]),
   );
@@ -325,10 +326,21 @@ function grantedPilotIds(snapshot: IDayAdvanceSnapshot): string[] {
     snapshot.appliedVaultPilots === snapshot.vaultPilots
       ? usePilotStore.getState().pilots
       : snapshot.appliedVaultPilots
-  )
-    .filter((pilot) => vaultWritesDiffer(pilot, before.get(pilot.id)))
-    .map((pilot) => pilot.id);
+  ).filter((pilot) => vaultWritesDiffer(pilot, before.get(pilot.id)));
 }
+
+const grantedPilotIds = (snapshot: IDayAdvanceSnapshot): string[] =>
+  grantedPilots(snapshot).map((pilot) => pilot.id);
+
+/** The awards and battle records of those pilots, for the save of the day. */
+export const dayPilotRecords = (
+  snapshot: IDayAdvanceSnapshot,
+): IDayPilotRecords[] =>
+  grantedPilots(snapshot).map(({ id, awards, battleRecords }) => ({
+    pilotId: id,
+    awards,
+    battleRecords,
+  }));
 
 /**
  * The store saveCampaign rebuilds campaign.missions from. Only the missions

@@ -5,6 +5,7 @@ import {
   boosterOrdersFor,
   CLEAR_TURRET_JAM_ORDER,
   clearWeaponJamOrder,
+  detonationAmountFor,
   stealthArmorOrder,
   UNIT_ORDER_TEXT,
   weaponJamOrdersFor,
@@ -149,8 +150,15 @@ export function UnitSystemOrders({
             title={`${label}?`}
             body={detail}
             confirmLabel={label}
-            onConfirm={() =>
-              onSendIntent(unitOrderIntent(authorPeerId, { unitId: id, order }))
+            amount={
+              order === 'detonate'
+                ? detonationAmountFor(session, id)
+                : undefined
+            }
+            onConfirm={(troopers) =>
+              onSendIntent(
+                unitOrderIntent(authorPeerId, { unitId: id, order, troopers }),
+              )
             }
           />
         );

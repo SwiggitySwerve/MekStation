@@ -59,7 +59,13 @@ it.each([
     EncounterStatus.Completed,
     true,
   ],
-  ['local battle', 'session-1', EncounterStatus.Launched, true],
+  [
+    'battle still being fought here',
+    'session-1',
+    EncounterStatus.Launched,
+    false,
+  ],
+  ['finished battle', 'session-1', EncounterStatus.Completed, true],
 ])('the replay of a %s', (_name, gameSessionId, encounterStatus, offered) => {
   render(
     <EncounterDetailHeaderActions

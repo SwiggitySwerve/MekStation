@@ -2,7 +2,8 @@
  * One paid simulator practice between missions on a narrow screen. The first
  * confirmation commits on the server but its reply is dropped; the same
  * choice is retried unchanged and the campaign moves exactly once. The pilot
- * completes a course, then spends the earned XP in a separate order.
+ * completes a course, then spends the earned XP in a separate order. A second
+ * company buys a unit on its desk.
  */
 import {
   test,
@@ -298,5 +299,43 @@ test.describe('Solo recovery between missions @campaign', () => {
     expect(reviewed.recovery ?? []).toEqual([]);
     await expect(page.getByTestId('solo-recovery')).toHaveCount(0);
     await expect(page.getByTestId('recovery-choice')).toHaveCount(0);
+  });
+
+  test('a unit bought on the desk is paid for once and still there after a reload', async ({
+    page,
+  }) => {
+    const before = await createCompany(page);
+    const market = page.getByTestId('solo-unit-market');
+    await market.getByText(/^Units For Sale/).click();
+    // A black market seller may cheat, so buy from anyone else.
+    const buy = market
+      .locator('[data-testid^="unit-offer-"]')
+      .filter({ hasNotText: 'Black Market' })
+      .locator('[data-testid^="buy-unit-"]:enabled')
+      .first();
+    const offerId = (await buy.getAttribute('data-testid'))!.replace(
+      'buy-unit-',
+      '',
+    );
+    const offer = market.getByTestId('unit-offer-' + offerId);
+    const name = await offer.getByRole('heading').innerText();
+    const [, amount] = /([\d,]+) C-bills/.exec(await offer.innerText())!;
+    const price = Number(amount.replaceAll(',', ''));
+    const { desk: paid } = await after(page, 'Buy', () => buy.click());
+    expect(before.balance - paid.balance).toBe(price);
+    await expect(offer).toHaveCount(0);
+    await expect(market.getByRole('status')).toContainText('paid.');
+
+    const { desk: fresh } = await after(page, 'Desk', () =>
+      page.reload({ waitUntil: 'domcontentloaded' }),
+    );
+    expect(fresh).toEqual(paid);
+    expect(transactions(fresh)).toHaveLength(transactions(before).length + 1);
+    await expect(market.getByRole('status')).toContainText(name);
+    // Only its delivery counts: the company may own another unit of that name.
+    await expect(
+      market.getByTestId('unit-delivery-bought-' + offerId),
+    ).toBeVisible();
+    await expect(offer).toHaveCount(0);
   });
 });

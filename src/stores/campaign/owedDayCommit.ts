@@ -11,13 +11,7 @@ import type { DayReport } from '@/lib/campaign/dayReportTypes';
 
 import { toast } from '@/components/shared/Toast';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
-import { turnoverNeedsStarMap } from '@/lib/campaign/homeFaction';
 import { owesDayWork } from '@/lib/campaign/owedDayWork';
-import { moraleNeedsStarMap } from '@/lib/campaign/processors/contractMoraleProcessor';
-import {
-  refreshesContractMarket,
-  refreshesUnitMarket,
-} from '@/lib/campaign/processors/marketProcessors';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { isStorageFull } from '@/stores/utils/clientSafeStorage';
@@ -46,7 +40,7 @@ import { journeyAdvance } from './campaignJourney';
 import { MAKE_ROOM, whatIsKept } from './campaignStorageFull';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
 import { isPromiseLike } from './maybePromise';
-import { withStarMap } from './withStarMap';
+import { daysNeedStarMap, withStarMap } from './withStarMap';
 
 /**
  * The host has the day, but its work was not saved here: the campaign shows
@@ -116,13 +110,9 @@ export function finishOwedDays(
   if (!owed?.length) return undefined;
   const needsMap =
     campaign.owedJourney ||
-    turnoverNeedsStarMap(campaign) ||
-    campaign.options.usePlanetaryCostReductions ||
-    owed.some(
-      (day) =>
-        refreshesContractMarket(campaign, new Date(day)) ||
-        moraleNeedsStarMap(campaign, new Date(day)) ||
-        refreshesUnitMarket(campaign, new Date(day)),
+    daysNeedStarMap(
+      campaign,
+      owed.map((day) => new Date(day)),
     );
   if (needsMap && !isStarMapLoaded()) {
     return withStarMap(

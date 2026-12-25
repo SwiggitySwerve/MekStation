@@ -18,7 +18,7 @@ import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { RollText } from '../RollText';
-import { shotOutcome, type IShotOutcome } from './shotOutcome';
+import { shotOutcome, ShotOutcomeKind, type IShotOutcome } from './shotOutcome';
 import { attackSentence } from './shotSummary';
 import { initiativeRerolls, initiativeScores } from './turnPresentation';
 import styles from './VolleyEdge.module.css';
@@ -222,6 +222,14 @@ export function VolleyReview({
   const { shot, destroyed, outcome } = shots[index];
   const weapons = { ...revealedWeaponNames(events), ...weaponNames };
   const target = names[shot.targetId] || 'Target';
+  // The sentence already says "hit", so a hit gets a second line only for
+  // the cover it went through.
+  const hit = outcome.kind === ShotOutcomeKind.Hit;
+  const outcomeMark = {
+    'data-testid': 'shot-outcome',
+    'data-shot-outcome': outcome.kind,
+  };
+  const ownLine = !hit || !!outcome.detail;
   return (
     <section
       aria-label="Shooting Results"
@@ -246,7 +254,7 @@ export function VolleyReview({
               {index + 1} of {shots.length}
             </span>
           </div>
-          <p>
+          <p {...(!ownLine && outcomeMark)}>
             {shot.attackerId && (
               <strong>{names[shot.attackerId] ?? 'Attacker'} </strong>
             )}
@@ -258,16 +266,20 @@ export function VolleyReview({
               </strong>
             )}
           </p>
-          <p
-            className="text-xs"
-            data-testid="shot-outcome"
-            data-shot-outcome={outcome.kind}
-          >
-            <span className="text-text-theme-primary font-medium">
-              {outcome.label}
-            </span>
-            {outcome.detail && <> · {outcome.detail}</>}
-          </p>
+          {ownLine && (
+            <p className="text-xs" {...outcomeMark}>
+              {!hit && (
+                <span
+                  className="text-text-theme-primary font-medium"
+                  data-outcome-label
+                >
+                  {outcome.label}
+                </span>
+              )}
+              {!hit && outcome.detail && ' · '}
+              {outcome.detail}
+            </p>
+          )}
         </div>
       )}
       {(collapsible || shots.length > 1) && (

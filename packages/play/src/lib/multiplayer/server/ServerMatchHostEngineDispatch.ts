@@ -122,7 +122,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
     session.chooseArrivalHex(intent.unitId, intent.hex);
   },
   UnitOrder: (session, intent) => {
-    session.giveUnitOrder(intent.unitId, intent.order);
+    session.giveUnitOrder(intent.unitId, intent.order, intent.troopers);
   },
   Fly: (session, intent) => {
     session.fly(intent.unitId, intent.orders);

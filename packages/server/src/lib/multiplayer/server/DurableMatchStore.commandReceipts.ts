@@ -138,6 +138,18 @@ export function readLastCommandReceipt(
   return row ? receiptFrom(row) : null;
 }
 
+export function readCommandActors(
+  db: Database.Database,
+  matchId: string,
+): string[] {
+  const rows = db
+    .prepare(
+      'SELECT DISTINCT actor_id FROM mp_command_receipts WHERE match_id = ? AND command_id <> ?',
+    )
+    .all(matchId, `create:${matchId}`) as { actor_id: string }[];
+  return rows.map((row) => row.actor_id);
+}
+
 export function readCommandReceipts(
   db: Database.Database,
   matchId: string,

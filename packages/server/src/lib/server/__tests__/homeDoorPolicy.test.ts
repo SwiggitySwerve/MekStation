@@ -157,6 +157,9 @@ describe('home door routes', () => {
     // A guest of a battle reads no campaign design, alone or together.
     ['GET', '/api/campaigns/c1/assigned-design?unitId=u1'],
     ['POST', '/api/campaigns/c1/assigned-design'],
+    // Neither export of saved designs, single or in a group.
+    ['GET', '/api/units/custom/u1/export'],
+    ['POST', '/api/units/custom/export'],
     ['GET', '/offline.html'],
     ['GET', '/__playwright_e2e_ready__'],
     ['POST', '/api/multiplayer/auth/token'],
@@ -230,6 +233,9 @@ describe('home door routes of a co-op campaign', () => {
     ['GET', '/api/forces'],
     ['GET', '/api/pilots'],
     ['GET', '/api/units/custom'],
+    // Neither export of saved designs, single or in a group.
+    ['GET', '/api/units/custom/u1/export'],
+    ['POST', '/api/units/custom/export'],
     ['GET', '/api/multiplayer/matches/session-1'],
     ['GET', '/api/multiplayer/matches'],
     ['GET', '/api/multiplayer/invites/ABC234'],

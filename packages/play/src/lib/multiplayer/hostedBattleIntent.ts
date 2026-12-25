@@ -84,8 +84,8 @@ export function hostedBattleIntent(
       };
     }
     case 'UnitOrder': {
-      const { unitId, order: given } = order;
-      return unitOrderIntent(peer, { unitId, order: given });
+      const { unitId, order: given, troopers } = order;
+      return unitOrderIntent(peer, { unitId, order: given, troopers });
     }
     case 'ChangeAltitude': {
       const { unitId, direction } = order;

@@ -15,18 +15,19 @@
  * "can I act right now", and that has to be readable at any moment
  * without having caught a message that already faded.
  *
- * Six states, in strict precedence, because more than one can be true
- * and only the most severe is worth acting on:
+ * Strict precedence, because more than one can be true and only the most
+ * severe is worth acting on:
  *
- *   blocked > resyncing > retrying > paused > catching-up > behind > live
+ *   access-ended > blocked > resyncing > retrying > paused > catching-up > behind > live
  *
  * Commands are enabled in exactly ONE of them. Anything else is a claim
  * that the local view is authoritative when the code already knows it is
  * not.
  */
 
-/** The six degraded postures plus the converged one. */
+/** The degraded postures plus the converged one. */
 export type CampaignSyncUxState =
+  | 'access-ended'
   | 'blocked'
   | 'resyncing'
   | 'retrying'
@@ -36,6 +37,8 @@ export type CampaignSyncUxState =
   | 'live';
 
 export interface ICampaignSyncUxInput {
+  /** The host removed this player or withdrew their access. */
+  readonly accessEnded?: boolean;
   /** Transport posture reported by the replica dialler. */
   readonly connection: 'connecting' | 'connected' | 'disconnected';
   /** The game master is not connected, so the source takes no command. */
@@ -68,6 +71,8 @@ export interface ICampaignSyncUxPosture {
 }
 
 const MESSAGES: Readonly<Record<CampaignSyncUxState, string>> = {
+  'access-ended':
+    'The host ended your access to this campaign, so this page no longer follows it. To play on, ask the host to invite you again, then join from the campaign list with the new room code.',
   blocked:
     'This shared campaign is no longer syncing. Ask the campaign owner to re-share it.',
   resyncing:
@@ -98,7 +103,8 @@ export function deriveCampaignSyncUxPosture(
 }
 
 function deriveState(input: ICampaignSyncUxInput): CampaignSyncUxState {
-  // Refused first and unconditionally. A refusal outranks a live socket:
+  if (input.accessEnded) return 'access-ended';
+  // Any other refusal next, unconditionally. A refusal outranks a live socket:
   // being connected to a source that will not serve you is exactly the
   // situation where a hopeful "connected" reads as permission.
   if (input.refusedReason !== null) return 'blocked';
@@ -138,9 +144,16 @@ function deriveState(input: ICampaignSyncUxInput): CampaignSyncUxState {
  * status that makes people sit and wait for a thing that will not happen.
  */
 export function campaignSyncPostureFromMirrorStatus(
-  status: 'connecting' | 'synced' | 'missing-token' | 'reconnecting' | 'paused',
+  status:
+    | 'connecting'
+    | 'synced'
+    | 'missing-token'
+    | 'reconnecting'
+    | 'paused'
+    | 'access-ended',
 ): ICampaignSyncUxPosture {
   return deriveCampaignSyncUxPosture({
+    accessEnded: status === 'access-ended',
     connection:
       status === 'synced'
         ? 'connected'

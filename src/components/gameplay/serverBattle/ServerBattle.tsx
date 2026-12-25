@@ -413,7 +413,14 @@ function ProjectedBattle({
             hex: payload.hex,
           });
         if (id === 'unit-order' && actor && order)
-          send({ kind: 'UnitOrder', unitId: actor, order });
+          send({
+            kind: 'UnitOrder',
+            unitId: actor,
+            order,
+            ...(typeof payload?.troopers === 'number' && {
+              troopers: payload.troopers,
+            }),
+          });
         if (id === 'switch-stealth-armor' && actor)
           send({
             kind: 'SwitchStealthArmor',

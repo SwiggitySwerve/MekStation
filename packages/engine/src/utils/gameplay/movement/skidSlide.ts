@@ -24,6 +24,7 @@ import { getMovementStepCostBreakdown } from './calculations';
 import { footing } from './fallDrop';
 import {
   hasTerrainFeature,
+  hasOverloadedBuildingFeature,
   terrainFeaturesFromTag,
   terrainLevelFromFeatures,
 } from './terrainFeatureQueries';
@@ -53,6 +54,8 @@ export interface ISlideInput {
   readonly driver?: ReturnType<typeof pilotMovementFacts>;
   /** Flotation hull or fully amphibious: water does not wreck it. */
   readonly amphibious?: boolean;
+  /** Fully amphibious: MegaMek never counts its weight on a roof. */
+  readonly fullyAmphibious?: boolean;
   /** Height above the start hex of a flying VTOL or WiGE; 0 on the ground. */
   readonly altitude: number;
   readonly start: IHexCoordinate;
@@ -115,6 +118,8 @@ export type SlideConsequence =
       readonly spent: boolean;
       readonly flying: boolean;
     }
+  /** Its weight breaks the roof it is on, and it goes down with it. */
+  | { readonly type: 'roof'; readonly hex: IHexCoordinate }
   /** A flyer ran into terrain or woods: it crashes where it is. */
   | { readonly type: 'air_crash'; readonly hex: IHexCoordinate }
   /** A flyer met a unit at its height: stopped in front, no damage. */
@@ -237,6 +242,11 @@ export function planSlide(input: ISlideInput): ISlidePlan {
       if (!through && from - roof > 1) {
         entered.push(coord);
         consequences.push({ type: 'fall', hex: coord, levels: from - roof });
+        // MegaMek compares heights above each one's own ground, so a fall from
+        // open ground never loads the roof (TWGameManager.java:24852).
+        if (from - groundOf(current) >= roof - to && overloads(input, next)) {
+          consequences.push({ type: 'roof', hex: coord });
+        }
         current = next;
         break;
       }
@@ -265,6 +275,11 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     entered.push(coord);
     slid++;
     if (flying) continue;
+    // Its own weight on the roof (TWGameManager.java:5345-5350).
+    if (!through && overloads(input, next)) {
+      consequences.push({ type: 'roof', hex: coord });
+      break;
+    }
 
     const alongRoad = isPaved(previous) && isPaved(ground);
     const wet =
@@ -312,6 +327,14 @@ export function planSlide(input: ISlideInput): ISlidePlan {
     });
   }
   return { entered, end, consequences };
+}
+
+/** Whether the roof in this hex is too weak for the unit. */
+function overloads(input: ISlideInput, hex: IHex): boolean {
+  return (
+    input.fullyAmphibious !== true &&
+    hasOverloadedBuildingFeature(featuresOf(hex), input.tonnage)
+  );
 }
 
 /** A building hex once the slide has struck its wall. */
