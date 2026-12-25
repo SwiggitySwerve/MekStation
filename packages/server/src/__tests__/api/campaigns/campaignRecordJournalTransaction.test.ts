@@ -49,11 +49,9 @@ import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDig
 import {
   CAMPAIGN_STREAM_TYPE,
   JournalCampaignEventStore,
-  type ICampaignJournalEnvelope,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
 import idHandler from '@/pages/api/campaigns/[id]';
 import {
@@ -67,6 +65,12 @@ import {
 } from '@/services/persistence/SQLiteService';
 
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
+import {
+  disjointCampaign,
+  envelopeOf,
+  journal,
+  NOW,
+} from './campaignJournalEffectsFixture';
 
 const mockCreateSwitch = jest.fn(() => false);
 
@@ -79,7 +83,6 @@ jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
 
 type Mocks = ReturnType<typeof createMocks<NextApiRequest, NextApiResponse>>;
 
-const NOW = '3025-07-04T00:00:00.000Z';
 const INJECTED = 'u35b injected failure after the row write';
 
 /** Invokes the live item route and resolves once the handler returns. */
@@ -102,37 +105,7 @@ function callId(
  * roster projection names those units with a catalog ref.
  */
 function envelopeFor(campaignId: string, version: number): SerializedCampaign {
-  const campaign = buildPopulatedCampaign();
-  const forces = Array.from(campaign.forces.values());
-  return buildSerializedCampaign(
-    {
-      ...campaign,
-      id: campaignId,
-      forces: new Map(
-        forces.map((force, index) => [
-          force.id,
-          { ...force, unitIds: [`unit-${index}`] },
-        ]),
-      ),
-    },
-    'device-u35b',
-    version,
-    {
-      campaignId,
-      units: forces.map((_, index) => ({
-        unitId: `unit-${index}`,
-        unitRef: `catalog-ref-${index}`,
-        unitSource: 'canonical' as const,
-        unitName: `Unit ${index}`,
-        chassisVariant: `V-${index}`,
-        readiness: 'Ready' as const,
-      })),
-      pilots: [],
-      missions: [],
-      activeMissionId: null,
-      missionCount: 0,
-    },
-  );
+  return envelopeOf(disjointCampaign(campaignId), version);
 }
 
 /**
@@ -174,11 +147,6 @@ function editedEnvelope(record: SerializedCampaign): SerializedCampaign {
   };
 }
 
-/** A journal over the test database, stamping every batch with NOW. */
-function journal(): SQLiteEventJournal<ICampaignJournalEnvelope> {
-  return new SQLiteEventJournal(getSQLiteService().getDatabase(), () => NOW);
-}
-
 /** Counts the campaign stream's committed journal events, optionally by type. */
 function eventCount(campaignId: string, eventType?: string): number {
   const db = getSQLiteService().getDatabase();
@@ -197,18 +165,6 @@ function eventCount(campaignId: string, eventType?: string): number {
           )
           .get(CAMPAIGN_STREAM_TYPE, campaignId, eventType)
   ) as { readonly count: number };
-  return row.count;
-}
-
-/** Counts effective event_history_branches rows of the campaign stream. */
-function effectiveBranchRows(campaignId: string): number {
-  const row = getSQLiteService()
-    .getDatabase()
-    .prepare(
-      `SELECT COUNT(*) AS count FROM event_history_branches
-        WHERE stream_type = ? AND stream_id = ? AND status = 'effective'`,
-    )
-    .get(CAMPAIGN_STREAM_TYPE, campaignId) as { readonly count: number };
   return row.count;
 }
 
@@ -445,26 +401,6 @@ describe('U35b the journal owns the campaign record transaction', () => {
     expect(put.res._getStatusCode()).toBe(500);
     expect((put.res._getJSONData() as { error: string }).error).toMatch(
       /^campaign checkpoint failed: /,
-    );
-  });
-
-  it('(pin) a create under journal authority appends the genesis and writes the journal-native marker', async () => {
-    const id = 'u35b-create';
-    mockCreateSwitch.mockReturnValue(true);
-
-    const put = await callId('PUT', id, {
-      envelope: envelopeFor(id, 0),
-      baseVersion: 0,
-    });
-
-    expect(put.res._getStatusCode()).toBe(200);
-    expect(storedRecord(id).version).toBe(1);
-    expect(eventCount(id)).toBe(1);
-    expect(eventCount(id, 'CampaignSnapshotPublished')).toBe(1);
-    expect(effectiveBranchRows(id)).toBe(1);
-    const marker = readCampaignMigrationMarker(id);
-    expect(marker.kind === 'ok' ? marker.marker.state : marker.kind).toBe(
-      'journal',
     );
   });
 

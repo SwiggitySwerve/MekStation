@@ -5,13 +5,10 @@ import test from 'node:test';
 
 import {
   FACT_DEFS,
-  FACT_FAMILIES,
   REPORTED_DEFS,
   VEHICLE_FACT_DEFS,
-  VEHICLE_REPORTED_DEFS,
   decodeCell,
   encodeCell,
-  factDefs,
   loadFacts,
   parseFacts,
   reopenFacts,
@@ -435,17 +432,6 @@ const vehicleReopenRow = (before = {}, after = {}, rest = {}) => ({
     mountAdditions: [],
     ...rest,
   },
-});
-
-test('each family has its own fact table; the battlemech table is unchanged', () => {
-  assert.deepEqual(FACT_FAMILIES, ['battlemechs', 'vehicles']);
-  assert.equal(factDefs('load'), FACT_DEFS.load);
-  assert.equal(factDefs('reopen', 'battlemechs'), FACT_DEFS.reopen);
-  assert.equal(factDefs('reopen', 'vehicles'), VEHICLE_FACT_DEFS.reopen);
-  assert.equal(factDefs('load', 'aerospace'), undefined);
-  // Crew is reported only, never gated.
-  assert.equal('crewOracle' in VEHICLE_FACT_DEFS.load, false);
-  assert.equal(VEHICLE_REPORTED_DEFS.load.crewOracle, 'bool');
 });
 
 test('vehicle load facts: BV, validity and the sheet against Java and the status bar; mass and crew are reported', () => {

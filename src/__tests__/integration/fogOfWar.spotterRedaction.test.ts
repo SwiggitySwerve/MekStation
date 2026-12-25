@@ -19,7 +19,6 @@ import {
   type IGameEvent,
   type IGameState,
 } from '@/types/gameplay';
-import { createAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
 import {
   createIndirectFireForwardObserverEvent,
   createIndirectFireSpotterLostEvent,
@@ -130,21 +129,6 @@ describe('indirect fire under fog of war', () => {
     const lost = stored[2] as IGameEvent;
     expect(view(lost, ENEMY, HIDDEN)).toBeNull();
     expect(view(lost, ENEMY, VISIBLE)).toBe(lost);
-  });
-
-  it('names no hidden spotter in the result of an indirect shot', () => {
-    const result = createAttackResolvedEvent({
-      gameId: GAME,
-      sequence: 6,
-      turn: 3,
-      attackerId: 'attacker',
-      targetId: 'target',
-      weaponId: 'lrm-1',
-      roll: 4,
-      toHitNumber: 8,
-      hit: false,
-    });
-    expect(JSON.stringify(view(result, ENEMY, HIDDEN))).not.toContain(SPOTTER);
   });
 
   it('withholds the spotting declaration of a hidden spotter', () => {

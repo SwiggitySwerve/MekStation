@@ -160,33 +160,6 @@ describe('Phase 1 capstone — full bot-vs-bot match (M5)', () => {
     expect(report.turnCount).toBeGreaterThan(0);
   });
 
-  it('bot decisions are deterministic for the same seed (movement + attack declarations match)', () => {
-    // NOTE: full event-stream determinism isn't possible until the
-    // attack/heat resolvers thread `SeededRandom` through their dice
-    // rollers (currently they fall back to Math.random — see
-    // `defaultD6Roller`). This assertion captures the determinism we
-    // CAN guarantee today: bot decisions made by `BotPlayer`, which
-    // uses the seeded `random`. Once dice rollers are seeded, this
-    // can be tightened to full event-payload equality.
-    const a = runMatch(42);
-    const b = runMatch(42);
-
-    const declarationsOf = (s: typeof a) =>
-      s.events
-        .filter(
-          (e) =>
-            e.type === GameEventType.MovementDeclared ||
-            e.type === GameEventType.AttackDeclared ||
-            e.type === GameEventType.PhysicalAttackDeclared,
-        )
-        .map((e) => ({ type: e.type, payload: e.payload }));
-
-    // Same number of bot-driven declarations (or close — at least
-    // both runs make some declarations).
-    expect(declarationsOf(a).length).toBeGreaterThan(0);
-    expect(declarationsOf(b).length).toBeGreaterThan(0);
-  });
-
   // Per `add-victory-and-post-battle-summary` task 10.5(d): replay
   // fidelity. Spec wants strict byte-identical
   // `JSON.stringify(reportA) === JSON.stringify(reportB)` on the

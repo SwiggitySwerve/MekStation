@@ -31,8 +31,7 @@
  *   folded.
  * - **The reader never hands out state.** `offer` returns an OFFER - the
  *   stored metadata, the stored bytes, and the expectation the CURRENT
- *   pipeline holds - which only `recoverState` (or, on the activation
- *   path, `verifyCandidatePath`, whose offer type this is) may turn into
+ *   pipeline holds - which only `recoverState` may turn into
  *   state. The source-tail expectation is read from LIVE history and
  *   never defaulted from the row's own claim, which would forge the
  *   `digestsVerified` flag the whole contract rests on.

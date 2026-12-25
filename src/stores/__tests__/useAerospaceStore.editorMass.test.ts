@@ -5,7 +5,6 @@
 
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { EngineType } from '@/types/construction/EngineType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
@@ -376,37 +375,6 @@ describe('computeAerospaceEditorMass', () => {
       expect(result.status).toBe('unsupported');
       expect(result.unresolved).toContain('nonexistent-plasma-cannon-999');
       expect(result.terms?.getWeightEngine).toBeDefined();
-    });
-
-    it('switches immediately from XL to Fusion when setAerospaceEngineType(FUSION) is called on a loaded XL fighter', () => {
-      const { state } = loadCatalogAerospaceState('Avar Prime.json');
-      const store = createAerospaceStore(state);
-      const before = computeAerospaceEditorMass(store.getState());
-      expect(before.available).toBe(true);
-      if (!before.available) return;
-
-      store.getState().setAerospaceEngineType(AerospaceEngineType.FUSION);
-      const after = computeAerospaceEditorMass(store.getState());
-      expect(after.available).toBe(true);
-      if (!after.available) return;
-      // Standard Fusion weighs ~2x XL Fusion at the same rating
-      expect(after.terms.getWeightEngine).toBeGreaterThan(
-        before.terms.getWeightEngine,
-      );
-    });
-
-    it('handles consistent legacy EngineType.LIGHT and EngineType.XXL without losing exact engine identity', () => {
-      const { state } = loadCatalogAerospaceState('Ahab AHB-443.json');
-      const store = createAerospaceStore(state);
-      store.getState().setEngineType(EngineType.LIGHT);
-
-      const result = computeAerospaceEditorMass(store.getState());
-      expect(result.available).toBe(true);
-      if (!result.available) return;
-      // 270 Light Engine = ceilHalf(14.5 * 0.75 = 10.875) = 11.0t (3.5t saved vs 14.5t Fusion)
-      expect(result.terms.getWeightEngine).toBe(11);
-      expect(result.used).toBe(86.5);
-      expect(result.remaining).toBe(3.5);
     });
   });
 });

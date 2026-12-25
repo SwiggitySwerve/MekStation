@@ -754,7 +754,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
         fireEvent.click(review);
         expect(review).toHaveAttribute('aria-expanded', 'true');
         const results = screen.getByRole('region', {
-          name: 'Shooting results',
+          name: 'Shooting Results',
         });
         expect(controls).toContainElement(results);
         expect(within(results).getByTestId('shot-outcome')).toBeVisible();

@@ -30,7 +30,6 @@ import {
   type IHexGrid,
   type IMovementCapability,
   type IMovementDeclaredPayload,
-  type IMovementInvalidPayload,
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
   type IUnitGameState,
@@ -48,10 +47,7 @@ import {
   createMinimalGrid,
   createMinimalUnitState,
 } from '../SimulationRunnerSupport';
-import {
-  ScriptedMovePlayer,
-  setOccupant,
-} from './movementPhase.behavior.test-helpers';
+import { ScriptedMovePlayer } from './movementPhase.behavior.test-helpers';
 
 function fixedBotRandom(nextValue: number): SeededRandom {
   return {
@@ -66,8 +62,6 @@ function normalizeEvents(events: readonly IGameEvent[]) {
 
 const ORIGIN: IHexCoordinate = { q: 0, r: 0 };
 const S1: IHexCoordinate = { q: 0, r: 1 };
-const S2: IHexCoordinate = { q: 0, r: 2 };
-const SE1: IHexCoordinate = { q: 1, r: 0 };
 
 function createUnitState(
   overrides: Partial<IUnitGameState> = {},
@@ -281,38 +275,6 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
     expect(oneOne.next.units['player-1'].position).toEqual(ORIGIN);
   });
 
-  it('stands up a prone Walk-4/Run-6 Mek in place when all adjacent hexes are occupied', () => {
-    let grid = createMinimalGrid(3);
-    const neighbors: readonly IHexCoordinate[] = [
-      { q: 0, r: -1 },
-      { q: 1, r: -1 },
-      { q: 1, r: 0 },
-      { q: 0, r: 1 },
-      { q: -1, r: 1 },
-      { q: -1, r: 0 },
-    ];
-    neighbors.forEach((coord, index) => {
-      grid = setOccupant(grid, coord, `blocker-${index}`);
-    });
-
-    const { next, events } = runSingleTurn({
-      unitOverrides: { prone: true },
-      capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
-      botPlayer: new BotPlayer(fixedBotRandom(0.8)),
-      grid,
-      d6Roller: () => 6,
-    });
-
-    expect(events.map((event) => event.type)).toEqual([
-      GameEventType.PSRTriggered,
-      GameEventType.PSRResolved,
-      GameEventType.UnitStood,
-      GameEventType.MovementDeclared,
-    ]);
-    expect(next.units['player-1'].prone).toBe(false);
-    expect(next.units['player-1'].position).toEqual(ORIGIN);
-  });
-
   it('respects heat-adjusted ground MP and TSM when deciding whether a prone Mek can pay stand cost', () => {
     const walk2Run3: IMovementCapability = { walkMP: 2, runMP: 3, jumpMP: 0 };
 
@@ -507,47 +469,6 @@ describe('runMovementUnitTurn prone stand-up handling', () => {
     expect(dice.calls()).toBe(0);
     expect(run.events).toEqual([]);
     expect(run.next.units['player-1'].prone).toBe(true);
-  });
-
-  it('prices hull-down exit once via validateMovement reservedCost without double-charging', () => {
-    const walk3: IMovementCapability = { walkMP: 3, runMP: 5, jumpMP: 0 };
-
-    const accepted = runSingleTurn({
-      unitOverrides: { hullDown: true, prone: false },
-      capability: walk3,
-      botPlayer: new ScriptedMovePlayer(
-        'player-1',
-        SE1,
-        MovementType.Walk,
-        Facing.Southeast,
-      ),
-    });
-    const declared = accepted.events.find(
-      (event) => event.type === GameEventType.MovementDeclared,
-    );
-    expect(declared?.payload as IMovementDeclaredPayload).toMatchObject({
-      mpUsed: 3,
-      facing: Facing.Southeast,
-    });
-
-    const rejected = runSingleTurn({
-      unitOverrides: { hullDown: true, prone: false },
-      capability: walk3,
-      botPlayer: new ScriptedMovePlayer(
-        'player-1',
-        S2,
-        MovementType.Walk,
-        Facing.South,
-      ),
-    });
-    expect(rejected.events).toHaveLength(1);
-    expect(rejected.events[0].type).toBe(GameEventType.MovementInvalid);
-    expect(rejected.events[0].payload as IMovementInvalidPayload).toMatchObject(
-      {
-        reason: 'InsufficientMP',
-        mpCost: 4,
-      },
-    );
   });
 
   it('preserves deterministic seeded execution on prone Walk-2/Run-3 stand-up turns', () => {

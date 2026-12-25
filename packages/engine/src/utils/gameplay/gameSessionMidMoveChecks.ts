@@ -31,6 +31,7 @@ import { fallOnUnitEvents } from './fallOnUnit';
 import { createPSRTriggeredEvent } from './gameEvents';
 import { createMovementInterruptedEvent } from './gameEvents/movementInterrupted';
 import { stayingBack } from './gameSessionBackingCheck';
+import { breakThroughWall } from './gameSessionBuildingEntry';
 import { appendEvent } from './gameSessionEvents';
 import { slidingAfter } from './gameSessionMekSkid';
 import { resolvePSRNow } from './gameSessionPSRResolution';
@@ -249,6 +250,8 @@ const rollWhereMet: MidMoveCheckHandler = (session, { psr, step, move }) => {
   return { session: rolled, ended };
 };
 
+const enterBuilding = breakThroughWall(walkedTo);
+
 /**
  * The handler of each kind of check that is rolled on the way. A check with no
  * handler here is queued and rolled at the end of the phase.
@@ -262,6 +265,7 @@ export const MID_MOVE_CHECK_HANDLERS: Partial<
   [PSRTrigger.MovingOnIce]: rollWhereMet,
   [PSRTrigger.SwampBogDown]: rollWhereMet,
   [PSRTrigger.BuildingCollapse]: rollWhereMet,
+  [PSRTrigger.EnteringBuilding]: enterBuilding,
   [PSRTrigger.Skidding]: slidingAfter(rollWhereMet),
 };
 
@@ -289,6 +293,13 @@ export function walkMovementChecks(
       });
       current = slid.session;
       if (slid.ended) return { session: current, ended: slid.ended, queued };
+      continue;
+    }
+    if (effect.kind === 'wall') {
+      const entered = enterBuilding(current, { step, move });
+      current = entered.session;
+      if (entered.ended)
+        return { session: current, ended: entered.ended, queued };
       continue;
     }
     const handler =

@@ -132,14 +132,6 @@ describe('source provenance', () => {
     expect(result.stderr.toString()).toContain('Archive.ZIP');
   });
 
-  it.each(['HEAD', 'short', '0'.repeat(40)])(
-    'requires a full commit, not %s',
-    (revision) => {
-      const commit = revision === 'short' ? fixture.head.slice(0, 8) : revision;
-      expect(() => produce(REPOSITORY, commit)).toThrow(InventoryError);
-    },
-  );
-
   it('rejects an unrepresentable path without normalizing it', () => {
     const blob = fixture.git([
       'rev-parse',

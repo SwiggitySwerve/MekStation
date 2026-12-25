@@ -101,10 +101,11 @@ it('shows the server who hosts an open co-op session', async () => {
   );
 });
 
-// Kills earn experience only in a battle that was won.
+// 1 for the battle and 2 for the kills, whoever won; the dead get only the 2.
 it.each([
-  { correction: { winner: 'draw' as const }, xp: 1 },
+  { correction: { winner: 'draw' as const }, xp: 3 },
   { correction: { pilotHits: { 'unit-alpha': 1 } }, xp: 3 },
+  { correction: { pilotHits: { 'unit-alpha': 6 } }, xp: 2 },
 ])(
   'counts the result corrected by $correction once, for the campaign and the pilot',
   async ({ correction, xp }) => {

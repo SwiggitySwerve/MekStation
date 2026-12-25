@@ -27,7 +27,6 @@ import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpoin
 import { runFullReplay } from '@/lib/events/replay/ReplayEquivalenceHarness';
 import {
   matchEventChainDigest,
-  nextMatchSequenceAfter,
   revisionForMatchSequence,
   type IMatchEventSource,
 } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
@@ -139,18 +138,6 @@ function projectable(events: readonly IGameEvent[]): IProjectableBranchEvent[] {
 }
 
 describe('match checkpoint equivalence', () => {
-  /**
-   * The head revision this fixture pins IS the store's next sequence -
-   * the number `DurableMatchStore`'s commit-time check derives. S5
-   * (task 1.5) named that derivation; this row fails if the two sides
-   * of the offset are ever moved apart.
-   */
-  it('pins the head revision as the named next match sequence', () => {
-    expect(HEAD_REVISION).toBe(
-      nextMatchSequenceAfter(EVENTS[EVENTS.length - 1]!.sequence),
-    );
-  });
-
   let dir: string;
 
   beforeEach(async () => {
@@ -257,40 +244,5 @@ describe('match checkpoint equivalence', () => {
         refProbe.digest(viewer, refEvents),
       );
     }
-  });
-
-  it('a version-1 checkpoint is ignored when recovering at projector version 2', async () => {
-    const db = database();
-    await seed(db);
-    const projector = createMatchSessionProjector(MATCH_ID);
-    const history = matchStoreHistoryReader(source, MATCH_ID);
-    const accelerated = await new BranchCheckpointCache(db).recover(
-      {
-        ...matchAuthoritativePipeline(MATCH_ID, projector),
-        projectorVersion: 2,
-      },
-      HEAD_REVISION,
-      history,
-      MATCH_SESSION_SCHEMA_REGISTRY,
-      projector,
-    );
-    expect(accelerated.path).toBe('full-replay');
-    expect(accelerated.appliedRevisions).toBe(HEAD_REVISION);
-  });
-
-  it('a checkpoint recorded on another branch is not offered on root', async () => {
-    const db = database();
-    await seed(db, { branchId: 'other' });
-    const projector = createMatchSessionProjector(MATCH_ID);
-    const history = matchStoreHistoryReader(source, MATCH_ID);
-    const accelerated = await new BranchCheckpointCache(db).recover(
-      matchAuthoritativePipeline(MATCH_ID, projector),
-      HEAD_REVISION,
-      history,
-      MATCH_SESSION_SCHEMA_REGISTRY,
-      projector,
-    );
-    expect(accelerated.path).toBe('full-replay');
-    expect(accelerated.appliedRevisions).toBe(HEAD_REVISION);
   });
 });

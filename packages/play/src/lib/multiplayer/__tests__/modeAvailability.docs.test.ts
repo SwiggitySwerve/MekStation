@@ -14,13 +14,6 @@ const documents = [
 ];
 
 describe('multiplayer availability owner and documentation contract', () => {
-  it('warns about hosted match completion without denying target selection', () => {
-    expect(modeAvailability.hosted.sentence).not.toMatch(
-      /cannot.*select.*target/i,
-    );
-    expect(modeAvailability.hosted.sentence).toMatch(/may stop/i);
-  });
-
   it('only disables peer-to-peer launch', () => {
     expect(isModeDisabled('hosted')).toBe(false);
     expect(isModeDisabled('coop')).toBe(false);

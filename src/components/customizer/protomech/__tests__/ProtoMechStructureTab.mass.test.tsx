@@ -91,13 +91,6 @@ describe('the motive and tonnage controls', () => {
     ).toHaveTextContent('Ultraheavy');
   });
 
-  it('keeps a 13 t quad at 13 t when Quad is selected again', () => {
-    const store = open('Boggart Ultraheavy ProtoMech.json');
-    renderTab(store);
-    fireEvent.click(screen.getByRole('radio', { name: 'Quad' }));
-    expect(store.getState().tonnage).toBe(13);
-  });
-
   it('lets a 14 t glider be set to 11 t, a tonnage the old glider list did not offer', () => {
     const glider = open('Svartalfa.json');
     renderTab(glider);

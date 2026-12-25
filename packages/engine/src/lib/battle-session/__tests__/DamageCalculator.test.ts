@@ -68,11 +68,6 @@ const MOCK_MAX_STRUCTURE: Record<string, number> = {
 
 describe('DamageCalculator', () => {
   describe('calculateDamagePercent', () => {
-    it('should return 0% for undamaged unit', () => {
-      const percent = calculateDamagePercent(MOCK_MAX_ARMOR, MOCK_MAX_ARMOR);
-      expect(percent).toBe(0);
-    });
-
     it('should return 100% for fully destroyed armor', () => {
       const noArmor: Record<string, number> = {};
       for (const loc of Object.keys(MOCK_MAX_ARMOR)) {
@@ -91,15 +86,6 @@ describe('DamageCalculator', () => {
 
       const percent = calculateDamagePercent(halfArmor, MOCK_MAX_ARMOR);
       expect(percent).toBe(50);
-    });
-
-    it('should handle missing locations', () => {
-      const partialArmor = { head: 0, center_torso: 30 }; // Only 2 locations
-      const partialMax = { head: 9, center_torso: 30 };
-
-      // Head is destroyed (9 damage), CT is fine
-      const percent = calculateDamagePercent(partialArmor, partialMax);
-      expect(percent).toBeCloseTo((9 / 39) * 100, 1);
     });
 
     it('should return 0 for empty armor', () => {

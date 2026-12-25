@@ -10,12 +10,12 @@ import type {
   ICriticalEffectOptions,
 } from './types';
 
+import { PILOT_DEATH_WOUND_THRESHOLD } from '../damage/constants';
 import { gyroHitPsrModifier, isGyroDestroyedForType } from '../gyroRules';
 import {
   ENGINE_DESTRUCTION_THRESHOLD,
   ENGINE_HEAT_PER_HIT,
   CANNOT_STAND_PENALTY,
-  LETHAL_PILOT_WOUNDS,
 } from './constants';
 
 export function applyEngineHit(
@@ -121,8 +121,8 @@ export function applyCockpitHit(
     type: 'pilot_hit',
     payload: {
       unitId,
-      wounds: LETHAL_PILOT_WOUNDS,
-      totalWounds: LETHAL_PILOT_WOUNDS,
+      wounds: PILOT_DEATH_WOUND_THRESHOLD,
+      totalWounds: PILOT_DEATH_WOUND_THRESHOLD,
       source: 'head_hit',
       consciousnessCheckRequired: false,
     },

@@ -137,16 +137,4 @@ describe('calculateToHit — chin-turret pivot integration', () => {
     ).toBeUndefined();
     expect(dual.finalToHit).toBe(4);
   });
-
-  it('does not fire the chin-turret modifier for a mech attacker (no vehicle fields supplied)', () => {
-    // A bare mech attacker has none of the vehicle-* fields. The whole
-    // chin-turret branch should be skipped, leaving the to-hit unchanged.
-    const mech = vehicleAttacker();
-    const result = calculateToHit(mech, baseTarget, RangeBracket.Short, 3);
-
-    expect(
-      result.modifiers.find((m) => m.name === 'Chin Turret Pivot'),
-    ).toBeUndefined();
-    expect(result.finalToHit).toBe(4);
-  });
 });

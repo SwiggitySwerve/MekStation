@@ -8,29 +8,11 @@
  */
 
 import { Money } from '../Money';
-import {
-  type IPaymentTerms,
-  calculateTotalPayout,
-  createDefaultPaymentTerms,
-  createPaymentTerms,
-} from '../PaymentTerms';
+import { createDefaultPaymentTerms, createPaymentTerms } from '../PaymentTerms';
 
 // =============================================================================
 // Test Fixtures
 // =============================================================================
-
-function createTestTerms(overrides?: Partial<IPaymentTerms>): IPaymentTerms {
-  return {
-    basePayment: new Money(500000),
-    successPayment: new Money(250000),
-    partialPayment: new Money(100000),
-    failurePayment: new Money(0),
-    salvagePercent: 50,
-    transportPayment: new Money(75000),
-    supportPayment: new Money(25000),
-    ...overrides,
-  };
-}
 
 // =============================================================================
 // IPaymentTerms Interface Tests
@@ -110,40 +92,6 @@ describe('PaymentTerms System', () => {
       expect(terms.salvagePercent).toBe(75);
       expect(terms.transportPayment.amount).toBe(80000);
       expect(terms.supportPayment.amount).toBe(30000);
-    });
-  });
-
-  describe('Integration', () => {
-    it('should calculate payout difference between outcomes', () => {
-      const terms = createTestTerms();
-
-      const successPayout = calculateTotalPayout(terms, 'success');
-      const partialPayout = calculateTotalPayout(terms, 'partial');
-      const failurePayout = calculateTotalPayout(terms, 'failure');
-
-      expect(successPayout.amount).toBeGreaterThan(partialPayout.amount);
-      expect(partialPayout.amount).toBeGreaterThan(failurePayout.amount);
-    });
-
-    it('should handle realistic contract scenario', () => {
-      const terms = createPaymentTerms({
-        basePayment: new Money(2000000),
-        successPayment: new Money(1000000),
-        partialPayment: new Money(500000),
-        failurePayment: new Money(200000),
-        salvagePercent: 40,
-        transportPayment: new Money(300000),
-        supportPayment: new Money(100000),
-      });
-
-      // Success: 2000000 + 1000000 + 300000 + 100000 = 3400000
-      expect(calculateTotalPayout(terms, 'success').amount).toBe(3400000);
-
-      // Partial: 2000000 + 500000 + 300000 + 100000 = 2900000
-      expect(calculateTotalPayout(terms, 'partial').amount).toBe(2900000);
-
-      // Failure: 2000000 + 200000 + 300000 + 100000 = 2600000
-      expect(calculateTotalPayout(terms, 'failure').amount).toBe(2600000);
     });
   });
 });

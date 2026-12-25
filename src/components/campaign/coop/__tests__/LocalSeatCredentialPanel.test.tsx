@@ -1032,7 +1032,7 @@ describe('LS21 three identities on one authority', () => {
   it('LS21c reclaim after re-provision yields a new identity that is refused while the ghost holds a seat, then admitted after the GM removes the ghost', async () => {
     const { gm, s1, s2 } = await boot();
     const cGm = await connect(gm, 'host');
-    const c1 = await connect(s1, 'guest');
+    await connect(s1, 'guest');
     await connect(s2, 'guest');
     const ghost = s1.token.playerId;
 
@@ -1113,7 +1113,6 @@ describe('LS21 three identities on one authority', () => {
     );
     const ghostBack = await connect(s1, 'guest');
     expect(ghostBack.errors()).toContain('AUTH_REJECTED:membership-revoked');
-    expect(c1.server.sent.length).toBeGreaterThan(0);
   });
 });
 

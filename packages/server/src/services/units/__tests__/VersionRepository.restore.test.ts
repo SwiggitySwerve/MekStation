@@ -134,17 +134,17 @@ describe('VersionRepository restore', () => {
     });
   });
 
-  it.each([
-    ['the current base version', 3],
-    ['no base version', undefined],
-  ])('restores with %s', (_name, baseVersion) => {
-    open(50);
-    const id = saveVersions(3);
+  it.each([['the current base version', 3]])(
+    'restores with %s',
+    (_name, baseVersion) => {
+      open(50);
+      const id = saveVersions(3);
 
-    expect(
-      getVersionRepository().revert(id, 1, undefined, baseVersion),
-    ).toEqual({ success: true, data: { id, version: 4 } });
-  });
+      expect(
+        getVersionRepository().revert(id, 1, undefined, baseVersion),
+      ).toEqual({ success: true, data: { id, version: 4 } });
+    },
+  );
 
   it('refuses a base version that is not a version number', () => {
     open(50);

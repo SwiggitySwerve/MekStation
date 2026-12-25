@@ -235,6 +235,7 @@ export function struckInGroupsEvents(
     readonly from?: IHexCoordinate;
     readonly table: PhysicalHitTable;
     readonly areaEffect?: INativeAttackHit['areaEffect'];
+    readonly sparesMotive?: boolean;
   },
   options: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
 ): readonly IGameEvent[] {
@@ -260,6 +261,7 @@ export function struckInGroupsEvents(
         hitArc: arc,
         fromFront: blow.fromFront,
         areaEffect: blow.areaEffect,
+        sparesMotive: blow.sparesMotive,
         d6Roller,
         grid,
       });

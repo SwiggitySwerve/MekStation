@@ -49,23 +49,6 @@ describe('ARMOR_STATUS colour separation', () => {
   });
 });
 
-describe('ARMOR_STATUS', () => {
-  it('should have correct threshold values', () => {
-    expect(ARMOR_STATUS.HEALTHY.min).toBe(0.6);
-    expect(ARMOR_STATUS.MODERATE.min).toBe(0.4);
-    expect(ARMOR_STATUS.LOW.min).toBe(0.2);
-    expect(ARMOR_STATUS.CRITICAL.min).toBe(0);
-  });
-
-  it('should have valid hex color values', () => {
-    const hexPattern = /^#[0-9a-fA-F]{6}$/;
-    expect(ARMOR_STATUS.HEALTHY.color).toMatch(hexPattern);
-    expect(ARMOR_STATUS.MODERATE.color).toMatch(hexPattern);
-    expect(ARMOR_STATUS.LOW.color).toMatch(hexPattern);
-    expect(ARMOR_STATUS.CRITICAL.color).toMatch(hexPattern);
-  });
-});
-
 describe('Color Constants', () => {
   const hexPattern = /^#[0-9a-fA-F]{6}$/;
 

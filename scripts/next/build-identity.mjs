@@ -1,6 +1,35 @@
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+
+/**
+ * What a command prints, or undefined when it fails or prints nothing.
+ * @param {string} command
+ * @returns {string | undefined}
+ */
+export function runCommand(command) {
+  try {
+    const output = execSync(command, { stdio: ['ignore', 'pipe', 'ignore'] });
+    return output.toString().trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The number after the `+` in a build's version: the one the environment
+ * names, else the commits up to this one, else 0.
+ * @returns {string}
+ */
+export function buildNumberOf() {
+  return (
+    process.env.BUILD_NUMBER?.trim() ||
+    process.env.GITHUB_RUN_NUMBER?.trim() ||
+    runCommand('git rev-list --count HEAD') ||
+    '0'
+  );
+}
 
 /**
  * One digest over the names and contents of the files under `dir`, the same

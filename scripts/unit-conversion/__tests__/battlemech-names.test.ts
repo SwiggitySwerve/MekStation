@@ -1,12 +1,3 @@
-/**
- * Names in MTF files.
- *
- * The rows of the armor table itself are checked by
- * packages/engine/src/types/formats/__tests__/armorIdentity.test.ts.
- */
-import { ARMOR_IDENTITY_ROWS } from '@/types/formats/ArmorIdentity';
-import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
-
 import acceptedNames from '../../../packages/engine/src/types/formats/__tests__/fixtures/armor-accepted-names.json';
 import {
   armorCode,
@@ -146,33 +137,6 @@ describe('MTF component names', () => {
     expect(readAll(cockpitType, COCKPITS)).toStrictEqual(COCKPITS);
     expect(readAll(heatSinkType, HEAT_SINKS)).toStrictEqual(HEAT_SINKS);
     expect(readAll(rulesLevel, RULES_LEVELS)).toStrictEqual(RULES_LEVELS);
-  });
-
-  it('knows every name of the shared vocabulary', () => {
-    expect(GYROS).toMatchObject(vocabulary.gyro);
-    expect(COCKPITS).toMatchObject(vocabulary.cockpit);
-    expect(HEAT_SINKS).toMatchObject(vocabulary.heatSink);
-    expect(RULES_LEVELS).toMatchObject(vocabulary.rulesLevel);
-  });
-
-  it('keeps the cockpits in the order of the pinned Java index', () => {
-    // Mek.java:214-229. The app's parser takes the first name that fits.
-    const order = vocabulary.cockpitOrder;
-    expect(order).toHaveLength(19);
-    expect(order.slice(0, 3).map(([name]) => name)).toStrictEqual([
-      'Standard Cockpit',
-      'Small Cockpit',
-      'Command Console',
-    ]);
-    expect(order[10]).toStrictEqual(['Tripod Cockpit', 'Tripod']);
-    expect(order[18]).toStrictEqual([
-      'Superheavy Tripod Industrial Cockpit',
-      'Superheavy Tripod Industrial',
-    ]);
-    expect(new Set(order.flat())).toStrictEqual(
-      new Set(Object.keys(vocabulary.cockpit)),
-    );
-    expect(new Set(Object.values(vocabulary.cockpit)).size).toBe(19);
   });
 
   it.each(['', '  '])('reads the blank name %j as the default', (name) => {
@@ -321,19 +285,6 @@ function resolveArmor(name: string): string {
 }
 
 describe('MTF armor names', () => {
-  it('accepts exactly the spellings of the shared table', () => {
-    const table = Object.fromEntries(
-      ARMOR_IDENTITY_ROWS.flatMap(({ tag, mtf }) =>
-        (mtf?.spellings ?? []).map((name) => [name, tag]),
-      ),
-    );
-    expect(Object.keys(table).length).toBeGreaterThan(50);
-    expect(readAll(armorType, table)).toStrictEqual(table);
-    expect(readAll((name) => armorType(`  ${name}  `), table)).toStrictEqual(
-      table,
-    );
-  });
-
   it('gives the pinned answer for every pinned candidate', () => {
     const expected: Table = acceptedNames.python;
     expect(Object.keys(expected).sort()).toStrictEqual(

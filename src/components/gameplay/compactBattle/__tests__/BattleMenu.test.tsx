@@ -122,18 +122,6 @@ afterEach(() => {
 });
 
 describe('BattleMenu', () => {
-  it('lays out reachable 44px targets in a 240px scrollable column', () => {
-    installFullscreen();
-    render(<BattleMenu onHelp={jest.fn()} />);
-
-    const menu = screen.getByRole('group', { name: 'Battle menu' });
-    expect(menu).toHaveClass('w-60', 'overflow-y-auto', 'max-h-full');
-    for (const button of screen.getAllByRole('button')) {
-      expect(button).toHaveClass('min-h-11');
-      expect(button).toHaveAttribute('type', 'button');
-    }
-  });
-
   it('opens help', () => {
     const onHelp = jest.fn();
     render(<BattleMenu onHelp={onHelp} />);

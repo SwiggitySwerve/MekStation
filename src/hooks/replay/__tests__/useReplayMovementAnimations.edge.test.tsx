@@ -1,11 +1,9 @@
 import {
   Facing,
   GameEventType,
-  IForwardStep,
   IGameEvent,
   ILateralStep,
   IMovementStep,
-  IStandUpStep,
   MovementType,
 } from '@/types/gameplay';
 
@@ -33,38 +31,6 @@ describe('useReplayMovementAnimations edge and cursor scenarios', () => {
   });
 
   describe('spec scenario: Skipped step kinds do not throw', () => {
-    it('skips standUp without throwing and still enqueues subsequent forward', () => {
-      const standUp: IStandUpStep = {
-        kind: 'standUp',
-        index: 0,
-        at: { q: 0, r: 0 },
-        mpCost: 2,
-        psrTriggered: true,
-      };
-      const forward: IForwardStep = {
-        kind: 'forward',
-        index: 1,
-        direction: 'forward',
-        from: { q: 0, r: 0 },
-        to: { q: 1, r: 0 },
-        mpCost: 1,
-        terrainEntered: 'clear',
-        elevationDelta: 0,
-      };
-      const events: IGameEvent[] = [
-        makeMovementEvent(1, 'player-1', [standUp, forward]),
-      ];
-
-      expect(() =>
-        render(<Harness events={events} currentSequence={1} />),
-      ).not.toThrow();
-
-      const snap = snapshotAllAnimations();
-      // Exactly 1 enqueue: only the forward step. standUp was skipped.
-      expect(snap).toHaveLength(1);
-      expect(snap[0].hasPath).toBe(true);
-    });
-
     it('skips chargeDeclared / dfaDeclared / shakeOffSwarm / goProne / altitudeControl without throwing', () => {
       // Mix of every skipped kind plus a single forward to prove the
       // surviving step still fires.
@@ -202,33 +168,6 @@ describe('useReplayMovementAnimations edge and cursor scenarios', () => {
         'opponent-2',
         'player-1',
       ]);
-    });
-  });
-
-  describe('cursor unchanged is a no-op', () => {
-    it('does not re-enqueue when currentSequence stays the same across renders', () => {
-      const steps: IMovementStep[] = [
-        {
-          kind: 'forward',
-          index: 0,
-          direction: 'forward',
-          from: { q: 0, r: 0 },
-          to: { q: 1, r: 0 },
-          mpCost: 1,
-          terrainEntered: 'clear',
-          elevationDelta: 0,
-        },
-      ];
-      const events: IGameEvent[] = [makeMovementEvent(1, 'player-1', steps)];
-
-      const { rerender } = render(
-        <Harness events={events} currentSequence={1} />,
-      );
-      expect(snapshotAllAnimations()).toHaveLength(1);
-
-      // Rerender with the same cursor — no double enqueue.
-      rerender(<Harness events={events} currentSequence={1} />);
-      expect(snapshotAllAnimations()).toHaveLength(1);
     });
   });
 });

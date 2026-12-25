@@ -200,15 +200,6 @@ describe('F2: morale does not change the scenario-type mix (pin CampaignNewDayMa
     },
   );
 
-  it('selectScenarioType takes the role and a random source only', () => {
-    expect(selectScenarioType.length).toBe(2);
-    // A morale level is no longer an argument: this must stay a compile error.
-    const compileTimeOnly = () =>
-      // @ts-expect-error morale is not an argument of selectScenarioType
-      selectScenarioType(CombatRole.MANEUVER, AtBMoraleLevel.ROUTED, () => 0.5);
-    void compileTimeOnly;
-  });
-
   it('keeps the fixed +1 offset every run has used, with a result frozen like the tables', () => {
     const result = selectScenarioType(CombatRole.MANEUVER, () => 0); // base roll 1
     expect(result).toEqual(selectManeuverScenario(2));

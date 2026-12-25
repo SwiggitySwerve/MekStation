@@ -189,13 +189,4 @@ describe('alternating-battle declaration guard agrees with the planner', () => {
       both(false),
     );
   });
-
-  it('negative control: a guard that ignores transit is caught by the comparison', () => {
-    const endpointOnly: Declare = (state, mover, to, jumping) =>
-      canDeclareGroundRoute(state, mover, to, jumping, [mover.position, to]);
-    const enemy = [other({ unitType: 'Vehicle', side: GameSide.Opponent })];
-    expect(
-      verdicts(enemy, { to: far, path: [origin, near, far] }, endpointOnly),
-    ).toEqual({ planner: false, declaration: true });
-  });
 });

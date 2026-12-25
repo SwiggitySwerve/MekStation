@@ -365,10 +365,11 @@ describe('planMovementTerrainEffects (shared movement terrain PSR producer)', ()
     expect(plan({ ...jump, tonnage: 40 })).toEqual([]);
     expect(plan(jump)).toEqual([]);
     expect(plan({ ...jump, tonnage: 50, unitType: 'Tank' })).toEqual([]);
-    // The ground floor carries anything (BuildingCollapseHandler.java:205-215).
-    expect(plan({ terrain, steps: [forward(2, A, B)], tonnage: 50 })).toEqual(
-      [],
-    );
+    // The ground floor carries anything (BuildingCollapseHandler.java:205-215);
+    // walking in only breaks the wall.
+    expect(
+      codes(plan({ terrain, steps: [forward(2, A, B)], tonnage: 50 })),
+    ).toEqual([PSRTrigger.EnteringBuilding]);
   });
 
   it('T-X9 effects keep step order, and per step water then entered terrain', () => {

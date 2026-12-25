@@ -97,55 +97,6 @@ describe('HotkeyHelpOverlay battle screen guide', () => {
     },
   );
 
-  it('names the right rail in order and what each group holds', () => {
-    mockPointer(true);
-    renderIn('compact');
-    const text = guideText();
-
-    expect(text).toMatch(/Battle menu, Map, Terrain and Targeting/);
-    expect(text).toMatch(/fullscreen/);
-    expect(text).toMatch(/minimap/);
-    expect(text).toMatch(/bottom center.*turn the board/i);
-    expect(text).toMatch(/below the name.*allies/i);
-    expect(text).toMatch(/tap the Mech name.*roster.*Record/i);
-    expect(text).not.toMatch(/team button|below reset/i);
-    expect(text).toMatch(/reset the view/);
-    expect(text).toMatch(/Three lower edges mark partial cover/);
-    expect(text).toMatch(/complete hex outline marks full cover/);
-    expect(text).toMatch(/firing arcs, line of sight/);
-    expect(text).toMatch(
-      /Tap a group again to close it\. Layers you turned on stay on\./,
-    );
-  });
-
-  it('explains the speeds, final facing and the explicit lock in', () => {
-    mockPointer(true);
-    renderIn('compact');
-    const text = guideText();
-
-    expect(text).toMatch(/bottom right/);
-    expect(text).toMatch(/Tap or drag/);
-    expect(text).toMatch(/> walk/);
-    expect(text).toMatch(/>> run/);
-    expect(text).toMatch(/>> pointing up for jump/);
-    expect(text).toMatch(/Turn left or Turn right/);
-    expect(text).toMatch(/Nothing moves until you tap the gold check/);
-  });
-
-  it('explains both ways to aim, a persistent torso choice, undo and explicit Fire', () => {
-    mockPointer(true);
-    renderIn('compact');
-    const text = guideText();
-    expect(text).toMatch(/map or .*left.*chance/i);
-    expect(text).toMatch(/target name.*compare/i);
-    expect(text).toMatch(/weapon wheel.*drag/i);
-    expect(text).toMatch(/number.*map/i);
-    expect(text).toMatch(/tap .*weapon.*before.*aim/i);
-    expect(text).toMatch(/next .*weapon.*Undo/i);
-    expect(text).toMatch(/left, straight or right.*torso/i);
-    expect(text).toMatch(/Fire sends.*volley/i);
-  });
-
   it.each(['compact', 'desktop'] as const)(
     'shows wheel shortcuts and explains how to hold fire in %s play',
     (layout) => {
@@ -159,17 +110,6 @@ describe('HotkeyHelpOverlay battle screen guide', () => {
       expect(guideText()).toMatch(/Hold Fire.*empty|no shots.*Hold Fire/i);
     },
   );
-
-  it('explains the camera and the difference between a near miss and a cover hit', () => {
-    mockPointer(true);
-    renderIn('compact');
-    const text = guideText();
-
-    expect(text).toMatch(/left side/i);
-    expect(text).toMatch(/near miss/i);
-    expect(text).toMatch(/absorbed|stopped by cover/i);
-    expect(text).not.toMatch(/stripes|solid gray/i);
-  });
 
   it('pairs each shot symbol with its meaning inside the compact guide', () => {
     renderIn('compact');

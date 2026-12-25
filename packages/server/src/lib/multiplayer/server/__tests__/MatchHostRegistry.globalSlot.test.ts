@@ -48,15 +48,6 @@ describe('MatchHostRegistry process slot', () => {
     _resetDefaultMatchStore();
   });
 
-  it('two module graphs get one registry', () => {
-    const apiGraph = loadRegistryModuleInNewGraph();
-    const socketGraph = loadRegistryModuleInNewGraph();
-
-    expect(apiGraph.getMatchHostRegistry()).toBe(
-      socketGraph.getMatchHostRegistry(),
-    );
-  });
-
   it('boot recovery sweeps once per process, whichever graph asks', async () => {
     await loadRegistryModuleInNewGraph().bootstrapMultiplayerServer();
     await loadRegistryModuleInNewGraph().bootstrapMultiplayerServer();

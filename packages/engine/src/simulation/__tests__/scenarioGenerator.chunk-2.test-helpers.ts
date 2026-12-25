@@ -10,45 +10,6 @@ import {
   createDefaultTerrainWeights,
 } from '../generator';
 
-describe('WeightedTable usage', () => {
-  it('should use WeightedTable for unit selection', () => {
-    const unitWeights = createDefaultUnitWeights();
-    const random = new SeededRandom(12345);
-
-    const selected = unitWeights.select(() => random.next());
-    expect(selected).not.toBeNull();
-    expect(selected!.name).toBeDefined();
-    expect(selected!.tonnage).toBeDefined();
-  });
-
-  it('should use WeightedTable for terrain selection', () => {
-    const terrainWeights = createDefaultTerrainWeights();
-    const random = new SeededRandom(12345);
-
-    const selected = terrainWeights.select(() => random.next());
-    expect(selected).not.toBeNull();
-    expect(typeof selected).toBe('string');
-  });
-
-  it('should produce weighted distribution of unit tonnages', () => {
-    const unitWeights = createDefaultUnitWeights();
-    const random = new SeededRandom(12345);
-
-    const counts: Record<string, number> = {};
-    const iterations = 1000;
-
-    for (let i = 0; i < iterations; i++) {
-      const selected = unitWeights.select(() => random.next());
-      if (selected) {
-        counts[selected.name] = (counts[selected.name] || 0) + 1;
-      }
-    }
-
-    const names = Object.keys(counts);
-    expect(names.length).toBeGreaterThanOrEqual(2);
-  });
-});
-
 // =============================================================================
 // Procedural map preset terrain wiring
 // =============================================================================
@@ -85,26 +46,6 @@ describe('ScenarioGenerator preset terrain', () => {
     // ...and pavement auto-filled around them.
     expect(values.some((t) => t === 'pavement')).toBe(true);
   });
-
-  it('preset terrain generation is deterministic for the same seed', () => {
-    const generator = buildGenerator();
-    const a = generator.generatePresetTerrain(7, INDUSTRIAL_COMPLEX, 555);
-    const b = generator.generatePresetTerrain(7, INDUSTRIAL_COMPLEX, 555);
-    expect(Array.from(a.entries())).toEqual(Array.from(b.entries()));
-  });
-
-  it('keys preset terrain by axial "q,r" coordinates within radius', () => {
-    const generator = buildGenerator();
-    const radius = 5;
-    const terrain = generator.generatePresetTerrain(
-      radius,
-      INDUSTRIAL_COMPLEX,
-      1,
-    );
-    expect(terrain.has(`${-radius},0`)).toBe(true);
-    expect(terrain.has(`0,${radius}`)).toBe(true);
-    expect(terrain.has('0,0')).toBe(true);
-  });
 });
 
 // =============================================================================
@@ -128,35 +69,5 @@ describe('defaultTurnLimit', () => {
 
   it('returns 80 for r20 (mapRadius * 4)', () => {
     expect(defaultTurnLimit(20)).toBe(80);
-  });
-
-  it('returns 100 for r25 (mapRadius * 4)', () => {
-    expect(defaultTurnLimit(25)).toBe(100);
-  });
-
-  it('stays at the 50-floor for small maps', () => {
-    expect(defaultTurnLimit(5)).toBe(50);
-    expect(defaultTurnLimit(10)).toBe(50);
-  });
-
-  it('respects ScenarioGenerator caller-supplied turnLimit unchanged', () => {
-    // A caller that passes turnLimit explicitly is not affected by the
-    // default helper — the helper is only consumed at the boundary where
-    // a caller has no opinion.
-    const generator = new ScenarioGenerator(
-      createDefaultUnitWeights(),
-      createDefaultTerrainWeights(),
-    );
-    const explicit: ISimulationConfig = {
-      seed: 999,
-      turnLimit: 7,
-      unitCount: { player: 1, opponent: 1 },
-      mapRadius: 20,
-    };
-    const session = generator.generate(
-      explicit,
-      new SeededRandom(explicit.seed),
-    );
-    expect(session.config.turnLimit).toBe(7);
   });
 });

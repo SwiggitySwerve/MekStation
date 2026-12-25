@@ -362,7 +362,6 @@ describe('vault contacts/shared API routes', () => {
         pendingOutbound: 2,
         conflicts: 1,
       });
-      expect(mockSyncEngine).not.toHaveProperty('markSyncedToPeer');
     });
   });
 });

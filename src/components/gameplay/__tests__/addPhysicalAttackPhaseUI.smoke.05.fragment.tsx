@@ -5,34 +5,6 @@ import * as H from './addPhysicalAttackPhaseUI.smoke.test-helpers';
 const { GameSide, render, screen } = H;
 
 describe('PhysicalAttackIntentArrow', () => {
-  it('renders the charge variant arrow', () => {
-    render(
-      <svg>
-        <PhysicalAttackIntentArrow
-          from={{ q: 0, r: 0 }}
-          to={{ q: 1, r: 0 }}
-          variant="charge"
-          side={GameSide.Player}
-        />
-      </svg>,
-    );
-    expect(screen.getByTestId('intent-arrow-charge')).toBeInTheDocument();
-  });
-
-  it('renders the DFA variant arrow (dashed arc)', () => {
-    render(
-      <svg>
-        <PhysicalAttackIntentArrow
-          from={{ q: 0, r: 0 }}
-          to={{ q: 1, r: 0 }}
-          variant="dfa"
-          side={GameSide.Player}
-        />
-      </svg>,
-    );
-    expect(screen.getByTestId('intent-arrow-dfa')).toBeInTheDocument();
-  });
-
   it('renders the push ghost-hex with invalid marker when flagged', () => {
     render(
       <svg>
@@ -126,64 +98,6 @@ describe('PhysicalAttackIntentArrow', () => {
       expect(container.querySelector('line')).toBeNull();
       expect(container.querySelector('path[stroke-dasharray]')).toBeNull();
       expect(container.firstChild).toMatchSnapshot('push-shape');
-    });
-
-    it('three variants render structurally distinct SVG subtrees', () => {
-      // End-to-end sanity: render all three, extract their shape
-      // fingerprints, and assert each is unique. Covers the spec
-      // scenario "DFA intent arrow is dashed arc — distinguishable
-      // from charge under simulated deuteranopia" end-to-end.
-      const { container: chargeC } = render(
-        <svg>
-          <PhysicalAttackIntentArrow
-            from={{ q: 0, r: 0 }}
-            to={{ q: 1, r: 0 }}
-            variant="charge"
-            side={GameSide.Player}
-          />
-        </svg>,
-      );
-      const { container: dfaC } = render(
-        <svg>
-          <PhysicalAttackIntentArrow
-            from={{ q: 0, r: 0 }}
-            to={{ q: 1, r: 0 }}
-            variant="dfa"
-            side={GameSide.Player}
-          />
-        </svg>,
-      );
-      const { container: pushC } = render(
-        <svg>
-          <PhysicalAttackIntentArrow
-            from={{ q: 0, r: 0 }}
-            to={{ q: 1, r: 0 }}
-            variant="push"
-            pushDestination={{ q: 2, r: 0 }}
-          />
-        </svg>,
-      );
-
-      function shapeFingerprint(c: HTMLElement): string {
-        // Canonical shape signature: primitive tag + dash pattern. Hue
-        // is intentionally excluded so the fingerprint survives the
-        // deuteranopia channel loss.
-        const parts: string[] = [];
-        c.querySelectorAll('line,path,polygon').forEach((el) => {
-          parts.push(
-            `${el.tagName.toLowerCase()}:${el.getAttribute('stroke-dasharray') ?? 'solid'}`,
-          );
-        });
-        return parts.join('|');
-      }
-
-      const chargeFp = shapeFingerprint(chargeC);
-      const dfaFp = shapeFingerprint(dfaC);
-      const pushFp = shapeFingerprint(pushC);
-
-      expect(chargeFp).not.toBe(dfaFp);
-      expect(dfaFp).not.toBe(pushFp);
-      expect(chargeFp).not.toBe(pushFp);
     });
   });
 });

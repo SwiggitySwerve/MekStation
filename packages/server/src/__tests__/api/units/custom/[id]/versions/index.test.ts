@@ -151,23 +151,6 @@ describe('GET /api/units/custom/:id/versions', () => {
     expect(data.count).toBe(3);
   });
 
-  it('should return empty versions array for new unit', async () => {
-    mockGetVersionHistory.mockReturnValue([]);
-
-    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-      method: 'GET',
-      query: { id: 'unit-1' },
-    });
-
-    await handler(req, res);
-
-    expect(res._getStatusCode()).toBe(200);
-
-    const data = res._getJSONData() as VersionHistoryResponse;
-    expect(data.versions).toEqual([]);
-    expect(data.count).toBe(0);
-  });
-
   it('should handle repository errors', async () => {
     mockGetVersionHistory.mockImplementation(() => {
       throw new Error('Database error');

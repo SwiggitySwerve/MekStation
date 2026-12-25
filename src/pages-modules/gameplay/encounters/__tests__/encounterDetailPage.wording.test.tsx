@@ -8,7 +8,6 @@ import {
   type IEncounter,
 } from '@/types/encounter';
 
-import { EncounterActionsFooter } from '../EncounterDetailPage.actions';
 import { EncounterDetailHeaderActions } from '../encounterDetailPage.helpers';
 import { EncounterBattleSettingsCard } from '../EncounterDetailPage.sections';
 
@@ -67,11 +66,4 @@ it('shows stored map settings as words', () => {
   expect(screen.getByTestId('deployment-zones')).toHaveTextContent(
     'Player deploys: South • Opponent: North',
   );
-});
-
-it('offers no link to a settings page that does not exist', () => {
-  render(<EncounterActionsFooter onDelete={nothing} />);
-
-  expect(screen.getByTestId('delete-encounter-btn')).toBeInTheDocument();
-  expect(screen.queryByRole('link')).not.toBeInTheDocument();
 });

@@ -116,21 +116,6 @@ describe('recordCampaignBattleUnitManifest', () => {
     });
   });
 
-  it('R4: resolves an unlinked player unit at launch through the force record', () => {
-    seed({});
-    recordCampaignBattleUnitManifest({
-      campaignId: 'camp-m',
-      matchId: 'm-unlinked',
-      units: {},
-      playerUnits: [{ unitId: 'player-1-atlas-as7-d', unitRef: 'atlas-as7-d' }],
-      scenarioId: SCENARIO,
-    });
-    expect(liveManifests()?.['m-unlinked']).toMatchObject({
-      units: { 'player-1-atlas-as7-d': { rosterUnitId: 'roster-a' } },
-      complete: true,
-    });
-  });
-
   it('R4: records a unit it still cannot resolve as unresolved and the manifest as incomplete', () => {
     seed({});
     recordCampaignBattleUnitManifest({

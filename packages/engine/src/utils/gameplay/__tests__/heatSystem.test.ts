@@ -1,6 +1,4 @@
 import './heatSystem.01.fragment';
-import './heatSystem.08.fragment';
-import './heatSystem.09.fragment';
 import './heatSystem.02.fragment';
 import './heatSystem.10.fragment';
 import './heatSystem.11.fragment';

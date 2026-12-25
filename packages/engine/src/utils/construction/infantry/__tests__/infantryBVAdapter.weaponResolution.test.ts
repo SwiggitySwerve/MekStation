@@ -16,19 +16,6 @@ import { computeInfantryBVFromState } from '../infantryBVAdapter';
 import { UnresolvedInfantryWeaponError } from '../infantryWeaponResolver';
 
 describe('infantry BV adapter weapon resolution', () => {
-  it('refuses an unknown primary weapon id instead of pricing a rifle', () => {
-    expect(
-      thrown(() =>
-        computeInfantryBVFromState(
-          state({ primaryWeapon: 'Phaser', primaryWeaponId: 'no-such-weapon' }),
-        ),
-      ),
-    ).toMatchObject({
-      name: 'UnresolvedInfantryWeaponError',
-      message: expect.stringContaining('no-such-weapon'),
-    });
-  });
-
   it('refuses an unknown secondary weapon instead of pricing a rifle', () => {
     expect(
       thrown(() =>

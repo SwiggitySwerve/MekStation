@@ -8,7 +8,6 @@
  * constraints. Everything lives in one temporary directory.
  */
 import Database from 'better-sqlite3';
-import { copyFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
@@ -455,48 +454,4 @@ export async function buildLinkStores(dir: string): Promise<ILinkStorePaths> {
     resetSQLiteService();
   }
   return { campaignPath, matchPath };
-}
-
-/**
- * A fresh writable copy of both files, changed by `mutate`, then reopened
- * read-only for the inventory.
- */
-export function openCopies(
-  paths: ILinkStorePaths,
-  dir: string,
-  mutate: { campaign?: string; matches?: string } = {},
-): {
-  campaign: Database.Database;
-  matches: Database.Database;
-  close: () => void;
-} {
-  const campaignCopy = path.join(dir, 'campaign-copy.db');
-  const matchCopy = path.join(dir, 'matches-copy.db');
-  copyFileSync(paths.campaignPath, campaignCopy);
-  copyFileSync(paths.matchPath, matchCopy);
-  for (const [file, sql] of [
-    [campaignCopy, mutate.campaign],
-    [matchCopy, mutate.matches],
-  ] as const) {
-    if (!sql) continue;
-    const writable = new Database(file);
-    writable.exec(sql);
-    writable.close();
-  }
-  const campaign = new Database(campaignCopy, {
-    readonly: true,
-    fileMustExist: true,
-  });
-  const matches = new Database(matchCopy, {
-    readonly: true,
-    fileMustExist: true,
-  });
-  return {
-    campaign,
-    matches,
-    close: () => {
-      campaign.close();
-      matches.close();
-    },
-  };
 }

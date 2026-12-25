@@ -82,15 +82,6 @@ describe('InfantryUnitHandler', () => {
         // 28 Foot troopers * 0.085 = 2.38 -> 2.5 t; Flak armor kit adds 0 t.
         expect(weight).toBe(2.5);
       });
-
-      it('should return positive weight', () => {
-        const doc = createMockBlkDocument();
-        const result = handler.parse(doc);
-        expect(result.success).toBe(true);
-
-        const weight = handler.calculateWeight(result.data!.unit);
-        expect(weight).toBeGreaterThan(0);
-      });
     });
 
     describe('calculateBV', () => {
@@ -127,16 +118,9 @@ describe('InfantryUnitHandler', () => {
 
         const footBV = handler.calculateBV(footUnit);
         const jumpBV = handler.calculateBV(jumpUnit);
-        // The legacy motive modifier changes offense only. A positive defensive
-        // structure value does not establish that weapon BV resolved.
-        if (
-          calculateInfantryBVFromUnit(handler.parse(footDoc).data!.unit)
-            .platoonBV > 0
-        ) {
-          expect(jumpBV).toBeGreaterThan(footBV);
-        } else {
-          expect(jumpBV).toBeGreaterThanOrEqual(footBV);
-        }
+        // The legacy motive modifier changes offense only; the default Rifle
+        // resolves, so weapon BV is positive.
+        expect(jumpBV).toBeGreaterThan(footBV);
       });
 
       it('should apply motive multiplier (Mechanized 1.15 > Foot 1.0)', () => {

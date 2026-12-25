@@ -8,7 +8,7 @@
  * log that the server did not commit must be refused before the replay
  * JSONL or the manifest is written.
  */
-import type { NextApiRequest, NextApiResponse } from 'next';
+import type { NextApiRequest } from 'next';
 
 import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,6 +32,8 @@ import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';
 import { GameEventType } from '@/types/gameplay';
+
+import { createMockResponse, type IMockNextApiResponse } from '../nextApiMocks';
 
 // Route every replay read and write into a per-test directory. Without an
 // explicit cwd `persistEncounterGame` is a no-op under NODE_ENV=test, which
@@ -86,22 +88,12 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(mockReports, { recursive: true, force: true }));
 
-interface IMockResponse extends NextApiResponse {
-  status: jest.Mock;
-  json: jest.Mock;
-  setHeader: jest.Mock;
-}
-
 async function post(
   encounterId: string,
   gameId: string,
   events: readonly IGameEvent[],
-): Promise<IMockResponse> {
-  const res = {
-    status: jest.fn().mockReturnThis(),
-    json: jest.fn().mockReturnThis(),
-    setHeader: jest.fn().mockReturnThis(),
-  } as Partial<IMockResponse> as IMockResponse;
+): Promise<IMockNextApiResponse> {
+  const res = createMockResponse();
   const body = {
     gameId,
     events,
@@ -190,11 +182,7 @@ describe('POST /api/replay-library/encounter with a stored solo battle', () => {
       winner: 'opponent',
       aiVariant: 'test',
     };
-    const res = {
-      status: jest.fn().mockReturnThis(),
-      json: jest.fn().mockReturnThis(),
-      setHeader: jest.fn(),
-    };
+    const res = createMockResponse();
     await quickHandler(
       {
         method: 'POST',
@@ -202,7 +190,7 @@ describe('POST /api/replay-library/encounter with a stored solo battle', () => {
         headers: {},
         body,
       } as unknown as NextApiRequest,
-      res as unknown as NextApiResponse,
+      res,
     );
     expect(res.status).toHaveBeenCalledWith(409);
     expect(replayFiles()).toEqual([]);

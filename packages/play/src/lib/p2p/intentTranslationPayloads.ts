@@ -17,21 +17,7 @@ import {
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-export {
-  buildActivateMovementEnhancementIntent,
-  buildConcedeIntent,
-  buildDeclareAttackIntent,
-  buildDeclareMovementIntent,
-  buildDeclarePhysicalIntent,
-  buildEjectIntent,
-  buildEndPhaseIntent,
-  buildGoProneIntent,
-  buildChangeAltitudeIntent,
-  buildRequestSpotIntent,
-  buildStandIntent,
-  buildTorsoTwistIntent,
-  buildWithdrawIntent,
-} from './intentTranslationBuilders';
+import { isRecord } from './gameSessionEnvelope';
 
 /**
  * Payload the guest UI sends with a `declareMovement` intent. Mirrors
@@ -347,10 +333,6 @@ function isWeaponAttackData(value: unknown): value is IWeaponAttackData {
     isFiniteNumber(value.damage) &&
     isFiniteNumber(value.heat)
   );
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function isPhysicalAttackLimb(value: unknown): value is PhysicalAttackLimb {

@@ -8,6 +8,8 @@
  * Every other answer must stay byte-identical to the stored report.
  */
 
+import type { NextApiRequest } from 'next';
+
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
@@ -23,33 +25,7 @@ import {
   type IPostBattleReport,
 } from '@/utils/gameplay/postBattleReport';
 
-interface MockResponse {
-  statusCode: number;
-  body: unknown;
-}
-
-function mockReqRes(
-  method: string,
-  query: Record<string, unknown>,
-  body?: unknown,
-) {
-  const result: MockResponse = { statusCode: 0, body: undefined };
-  const req = { method, query, body };
-  const res = {
-    status(code: number) {
-      result.statusCode = code;
-      return this;
-    },
-    json(payload: unknown) {
-      result.body = payload;
-      return this;
-    },
-    setHeader() {
-      return this;
-    },
-  };
-  return { req: req as never, res: res as never, result };
-}
+import { mockReqRes, type IRecordedAnswer } from './nextApiMocks';
 
 function gameCreated(stamp: Record<string, unknown>) {
   return {
@@ -101,14 +77,14 @@ async function store(
     mvpUnitId: null,
     log: [gameCreated(stamp), turnStarted],
   } as unknown as IPostBattleReport;
-  const post = mockReqRes('POST', {}, report);
+  const post = mockReqRes({ method: 'POST', body: report });
   await postMatches(post.req, post.res);
   expect(post.result.statusCode).toBe(201);
   return JSON.stringify(report);
 }
 
-async function get(query: Record<string, unknown>): Promise<MockResponse> {
-  const call = mockReqRes('GET', query);
+async function get(query: NextApiRequest['query']): Promise<IRecordedAnswer> {
+  const call = mockReqRes({ query });
   await getMatchesById(call.req, call.res);
   return call.result;
 }

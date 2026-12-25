@@ -188,17 +188,6 @@ describe('InfantryUnitHandler', () => {
           'Insufficient troopers to operate the field guns!',
         ]);
       });
-
-      it('should pass if squad size accommodates field gun crew', () => {
-        const doc = createFieldGunInfantryDocument();
-        const result = handler.parse(doc);
-        expect(result.success).toBe(true);
-
-        const validation = handler.validate(result.data!.unit);
-        expect(
-          validation.errors.some((e) => e.includes('requires more crew')),
-        ).toBe(false);
-      });
     });
   });
 

@@ -266,6 +266,7 @@ export const STOPPED: Record<IMovementInterruptedPayload['cause'], string> = {
   sideslip: 'Sideslipped',
   'bog-down': 'Bogged down while moving',
   backing: 'Could not back over the level',
+  destroyed: 'Destroyed while moving',
 };
 
 /** The hexes of a move that ended early; a slide counts those driven too. */

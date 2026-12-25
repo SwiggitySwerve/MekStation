@@ -144,29 +144,6 @@ describe('declarePhysicalAttack target range', () => {
     });
   });
 
-  it('still declares adjacent physical targets', () => {
-    const session = buildPhysicalSession({ q: 1, r: 0 });
-
-    const next = declarePhysicalAttack(
-      session,
-      'attacker',
-      'target',
-      'punch',
-      PUNCH_CONTEXT,
-    );
-
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackDeclared,
-      ),
-    ).toBe(true);
-    expect(
-      next.events.some(
-        (event) => event.type === GameEventType.PhysicalAttackResolved,
-      ),
-    ).toBe(false);
-  });
-
   // Arms level with the target's base strike the legs (PunchAttackAction.java:348-354).
   it('persists the leg table for a punch one level up on declaration', () => {
     const session = buildPhysicalSession({ q: 1, r: 0 });

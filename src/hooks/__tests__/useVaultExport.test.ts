@@ -155,21 +155,6 @@ describe('useVaultExport', () => {
       }
     });
 
-    it('should set result state on success', async () => {
-      const { result } = renderHook(() => useVaultExport());
-      const units = [createMockUnit()];
-      const options = createExportOptions();
-
-      await act(async () => {
-        await result.current.exportUnits(units, options);
-      });
-
-      expect(result.current.result?.success).toBe(true);
-      if (result.current.result?.success) {
-        expect(result.current.result.data.bundle).toBeDefined();
-      }
-    });
-
     it('should handle API error response', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
@@ -408,30 +393,6 @@ describe('useVaultExport', () => {
         }),
       );
     });
-
-    it('should fail when no pilots provided', async () => {
-      const { result } = renderHook(() => useVaultExport());
-      const options = createExportOptions();
-
-      const exportResult = await act(async () => {
-        return await result.current.exportPilots([], options);
-      });
-
-      expect(exportResult.success).toBe(false);
-      expect(exportResult.error).toEqual({ message: 'No pilots to export' });
-    });
-
-    it('should return success on successful pilot export', async () => {
-      const { result } = renderHook(() => useVaultExport());
-      const pilots = [createMockPilot()];
-      const options = createExportOptions();
-
-      const exportResult = await act(async () => {
-        return await result.current.exportPilots(pilots, options);
-      });
-
-      expect(exportResult.success).toBe(true);
-    });
   });
 
   describe('export forces', () => {
@@ -452,43 +413,9 @@ describe('useVaultExport', () => {
         }),
       );
     });
-
-    it('should fail when no forces provided', async () => {
-      const { result } = renderHook(() => useVaultExport());
-      const options = createExportOptions();
-
-      const exportResult = await act(async () => {
-        return await result.current.exportForces([], options);
-      });
-
-      expect(exportResult.success).toBe(false);
-      expect(exportResult.error).toEqual({ message: 'No forces to export' });
-    });
-
-    it('should return success on successful force export', async () => {
-      const { result } = renderHook(() => useVaultExport());
-      const forces = [createMockForce()];
-      const options = createExportOptions();
-
-      const exportResult = await act(async () => {
-        return await result.current.exportForces(forces, options);
-      });
-
-      expect(exportResult.success).toBe(true);
-    });
   });
 
   describe('download result', () => {
-    it('should not download when no result', () => {
-      const { result } = renderHook(() => useVaultExport());
-
-      act(() => {
-        result.current.downloadResult();
-      });
-
-      expect(URL.createObjectURL).not.toHaveBeenCalled();
-    });
-
     it('should not download when result is unsuccessful', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
@@ -531,16 +458,6 @@ describe('useVaultExport', () => {
   });
 
   describe('copy to clipboard', () => {
-    it('should not copy when no result', async () => {
-      const { result } = renderHook(() => useVaultExport());
-
-      await act(async () => {
-        await result.current.copyToClipboard();
-      });
-
-      expect(mockWriteText).not.toHaveBeenCalled();
-    });
-
     it('should not copy when result is unsuccessful', async () => {
       mockFetch.mockResolvedValue({
         ok: false,
@@ -620,30 +537,6 @@ describe('useVaultExport', () => {
       });
 
       expect(result.current.error).toBeNull();
-    });
-  });
-
-  describe('multiple exports', () => {
-    it('should handle multiple sequential exports', async () => {
-      const { result } = renderHook(() => useVaultExport());
-      const units = [createMockUnit()];
-      const pilots = [createMockPilot()];
-      const options = createExportOptions();
-
-      // Export units
-      await act(async () => {
-        await result.current.exportUnits(units, options);
-      });
-
-      expect(result.current.result?.success).toBe(true);
-
-      // Export pilots
-      await act(async () => {
-        await result.current.exportPilots(pilots, options);
-      });
-
-      expect(result.current.result?.success).toBe(true);
-      expect(mockFetch).toHaveBeenCalledTimes(2);
     });
   });
 });

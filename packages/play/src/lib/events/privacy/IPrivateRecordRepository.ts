@@ -92,13 +92,6 @@ export class PrivateRecordError extends Error {
   }
 }
 
-/** True only for PrivateRecordError instances, not structural copies. */
-export function isPrivateRecordError(
-  candidate: unknown,
-): candidate is PrivateRecordError {
-  return candidate instanceof PrivateRecordError;
-}
-
 /** True when value is a closed private-record kind. */
 export const isPrivateRecordKind = isOneOf(PRIVATE_RECORD_KINDS);
 

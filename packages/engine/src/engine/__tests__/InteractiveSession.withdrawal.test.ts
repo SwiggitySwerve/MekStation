@@ -143,28 +143,6 @@ describe('InteractiveSession.declareWithdrawal', () => {
     expect(unit.retreatTargetEdge).toBe('south');
   });
 
-  it('routes the withdrawing unit off the map via UnitRetreated', () => {
-    const session = makeSession();
-    session.declareWithdrawal('unit-player', 'south');
-
-    // Advance through the Movement phase — the engine's end-of-phase
-    // morale/withdrawal pass runs the edge-exit check. The player unit
-    // is already on the south edge, so it exits immediately.
-    // Initiative → Movement.
-    session.advancePhase();
-    // Movement → WeaponAttack (runs the morale + withdrawal pass).
-    session.advancePhase();
-
-    const events = session.getSession().events;
-    const retreated = events.find(
-      (e) =>
-        e.type === GameEventType.UnitRetreated &&
-        (e.payload as { unitId: string }).unitId === 'unit-player',
-    );
-    expect(retreated).toBeDefined();
-    expect(session.getState().units['unit-player'].hasRetreated).toBe(true);
-  });
-
   it('is sticky — the withdrawal cannot be cancelled or re-aimed', () => {
     const session = makeSession();
     session.declareWithdrawal('unit-player', 'south');

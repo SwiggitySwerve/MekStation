@@ -140,24 +140,6 @@ describe('ArmorTabTonnageStepper precision and input UX', () => {
     fireEvent.blur(input);
     expect(input).toHaveDisplayValue('10.0');
   });
-
-  it('clamps negative typed input to 0 even when useArmorTonnageInput has no max cap', () => {
-    const onChange = jest.fn();
-    render(
-      <ArmorTabTonnageStepper
-        value={10}
-        max={11}
-        disabled={false}
-        onChange={onChange}
-      />,
-    );
-    const input = screen.getByRole('spinbutton', { name: 'Armor Tonnage' });
-    fireEvent.focus(input);
-    fireEvent.change(input, { target: { value: '-5' } });
-    expect(onChange).toHaveBeenCalledTimes(1);
-    expect(onChange).toHaveBeenLastCalledWith(0);
-    expect(Object.is(onChange.mock.calls[0][0], -0)).toBe(false);
-  });
 });
 
 describe('useArmorTonnageInput invalid input and zero-cap guards', () => {

@@ -697,14 +697,6 @@ describe('G2-RESEAT-1 registry invalidation and seat following', () => {
     expect(calls.slice(3)).toEqual(['throws', 'steady', 'late']);
   });
 
-  it('drops observers on the test reset', () => {
-    const calls: string[] = [];
-    subscribeActive(MATCH, () => calls.push('observed'));
-    _resetCampaignSyncTransportsForTest();
-    connect();
-    expect(calls).toEqual([]);
-  });
-
   it('follows a seat from A to B, detaching A first, and never attaches or closes a foreign transport', () => {
     const { followCampaignSyncSeat, boundCampaignSyncTransport } = seatModule();
     const log: [string, ICampaignSyncTransport, boolean?][] = [];

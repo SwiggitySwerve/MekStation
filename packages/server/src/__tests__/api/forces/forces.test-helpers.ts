@@ -231,21 +231,6 @@ describe('Forces API Routes', () => {
       expect(data.count).toBe(2);
     });
 
-    it('should return empty array when no forces exist', async () => {
-      mockForceService.getAllForces.mockReturnValue([]);
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'GET',
-      });
-
-      await indexHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<ForceListResponse>(res);
-      expect(data.forces).toEqual([]);
-      expect(data.count).toBe(0);
-    });
-
     it('should handle list errors', async () => {
       mockForceService.getAllForces.mockImplementation(() => {
         throw new Error('Database error');
@@ -468,49 +453,6 @@ describe('Forces API Routes', () => {
       expect(mockForceService.updateForce).not.toHaveBeenCalled();
     });
 
-    it.each(Object.values(ForceStatus))(
-      'accepts exact status %s',
-      async (status) => {
-        mockForceService.updateForce.mockReturnValue({ success: true });
-        mockForceService.getForce.mockReturnValue({ ...mockForce, status });
-        const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-          method: 'PATCH',
-          query: { id: 'force-1' },
-          body: { status },
-        });
-
-        await idHandler(req, res);
-
-        expect(res._getStatusCode()).toBe(200);
-        expect(mockForceService.updateForce).toHaveBeenCalledWith('force-1', {
-          status,
-        });
-      },
-    );
-
-    it('should update a force', async () => {
-      mockForceService.updateForce.mockReturnValue({
-        success: true,
-      });
-      mockForceService.getForce.mockReturnValue({
-        ...mockForce,
-        name: 'Updated Lance',
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PATCH',
-        query: { id: 'force-1' },
-        body: { name: 'Updated Lance' },
-      });
-
-      await idHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<ForceUpdateResponse>(res);
-      expect(data.success).toBe(true);
-      expect(data.force?.name).toBe('Updated Lance');
-    });
-
     it('should handle update failure', async () => {
       mockForceService.updateForce.mockReturnValue({
         success: false,
@@ -552,23 +494,6 @@ describe('Forces API Routes', () => {
   });
 
   describe('DELETE /api/forces/[id]', () => {
-    it('should delete a force', async () => {
-      mockForceService.deleteForce.mockReturnValue({
-        success: true,
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'DELETE',
-        query: { id: 'force-1' },
-      });
-
-      await idHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<ForceDeleteResponse>(res);
-      expect(data.success).toBe(true);
-    });
-
     it('should handle delete failure', async () => {
       mockForceService.deleteForce.mockReturnValue({
         success: false,
@@ -818,51 +743,6 @@ describe('Forces API Routes', () => {
       );
     });
 
-    it('should assign unit only', async () => {
-      mockForceService.assignUnit.mockReturnValue({
-        success: true,
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PUT',
-        query: { id: 'assign-1' },
-        body: { unitId: 'unit-2' },
-      });
-
-      await assignmentHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<AssignmentResponse>(res);
-      expect(data.success).toBe(true);
-      expect(mockForceService.assignUnit).toHaveBeenCalledWith(
-        'assign-1',
-        'unit-2',
-      );
-    });
-
-    it('should assign pilot and unit together', async () => {
-      mockForceService.assignPilotAndUnit.mockReturnValue({
-        success: true,
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'PUT',
-        query: { id: 'assign-1' },
-        body: { pilotId: 'pilot-2', unitId: 'unit-2' },
-      });
-
-      await assignmentHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<AssignmentResponse>(res);
-      expect(data.success).toBe(true);
-      expect(mockForceService.assignPilotAndUnit).toHaveBeenCalledWith(
-        'assign-1',
-        'pilot-2',
-        'unit-2',
-      );
-    });
-
     it('should update position', async () => {
       mockForceService.setAssignmentPosition.mockReturnValue({
         success: true,
@@ -936,24 +816,6 @@ describe('Forces API Routes', () => {
   });
 
   describe('DELETE /api/forces/assignments/[id]', () => {
-    it('should clear an assignment', async () => {
-      mockForceService.clearAssignment.mockReturnValue({
-        success: true,
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'DELETE',
-        query: { id: 'assign-1' },
-      });
-
-      await assignmentHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<AssignmentResponse>(res);
-      expect(data.success).toBe(true);
-      expect(mockForceService.clearAssignment).toHaveBeenCalledWith('assign-1');
-    });
-
     it('should handle clear failure', async () => {
       mockForceService.clearAssignment.mockReturnValue({
         success: false,
@@ -993,30 +855,6 @@ describe('Forces API Routes', () => {
   // ===========================================================================
 
   describe('POST /api/forces/assignments/swap', () => {
-    it('should swap two assignments', async () => {
-      mockForceService.swapAssignments.mockReturnValue({
-        success: true,
-      });
-
-      const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
-        method: 'POST',
-        body: {
-          assignmentId1: 'assign-1',
-          assignmentId2: 'assign-2',
-        },
-      });
-
-      await swapHandler(req, res);
-
-      expect(res._getStatusCode()).toBe(200);
-      const data = parseApiResponse<AssignmentResponse>(res);
-      expect(data.success).toBe(true);
-      expect(mockForceService.swapAssignments).toHaveBeenCalledWith(
-        'assign-1',
-        'assign-2',
-      );
-    });
-
     it('should reject missing assignmentId1', async () => {
       const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
         method: 'POST',

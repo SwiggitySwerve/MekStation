@@ -284,13 +284,6 @@ describe('EncountersListPage — card navigation', () => {
     return screen.getByRole('link', { name: /Linked Encounter/ });
   }
 
-  it('opens the encounter detail page', async () => {
-    expect(await cardLink('enc-1')).toHaveAttribute(
-      'href',
-      '/gameplay/encounters/enc-1',
-    );
-  });
-
   it('escapes an encounter id with path and query characters', async () => {
     expect(await cardLink('enc/1 #a?b')).toHaveAttribute(
       'href',

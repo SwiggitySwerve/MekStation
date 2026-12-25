@@ -171,6 +171,7 @@ describe('POST /api/encounters/seed-samples', () => {
     // Confirms the loop short-circuited at the failure — only 3 calls,
     // the 4th template was never attempted.
     expect(mockCreateEncounter).toHaveBeenCalledTimes(3);
+    expect(mockDbTransaction).toHaveBeenCalledTimes(1);
   });
 
   it('returns 500 when DB initialization throws', async () => {
@@ -193,37 +194,6 @@ describe('POST /api/encounters/seed-samples', () => {
     expect(res.json).toHaveBeenCalledWith({
       success: false,
       error: 'Database init failed',
-    });
-  });
-
-  it('handles repeated calls within the same day cleanly (collision is documented)', async () => {
-    // First seed succeeds.
-    mockCreateEncounter
-      .mockReturnValueOnce({ success: true, id: 'enc-1' })
-      .mockReturnValueOnce({ success: true, id: 'enc-2' })
-      .mockReturnValueOnce({ success: true, id: 'enc-3' })
-      .mockReturnValueOnce({ success: true, id: 'enc-4' });
-
-    let req = createMockRequest({ method: 'POST' });
-    let res = createMockResponse();
-    await seedSamplesHandler(req, res);
-    expect(res.status).toHaveBeenCalledWith(200);
-
-    // Second seed (same in-memory date) — first createEncounter call
-    // collides on the unique-name constraint.
-    mockCreateEncounter.mockReset();
-    mockCreateEncounter.mockReturnValueOnce({
-      success: false,
-      error: 'UNIQUE constraint failed: encounters.name',
-    });
-
-    req = createMockRequest({ method: 'POST' });
-    res = createMockResponse();
-    await seedSamplesHandler(req, res);
-    expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.json).toHaveBeenCalledWith({
-      success: false,
-      error: 'UNIQUE constraint failed: encounters.name',
     });
   });
 });

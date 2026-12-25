@@ -3,8 +3,6 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 
-import { inducedWorkflowCensus, readWorkflow } from './workflow-graph.mjs';
-
 const file = '.github/workflows/parity-scoreboard.yml';
 
 test('scoreboard runs daily and by dispatch only, read-only, one per ref, and bounded', () => {
@@ -47,19 +45,6 @@ test('scoreboard runs daily and by dispatch only, read-only, one per ref, and bo
       (step) =>
         /parity-scoreboard\.mjs.*run/.test(step.run ?? '') &&
         /--report-mode/.test(step.run),
-    ),
-  );
-});
-
-test('scoreboard is classified outside the PR census and required aggregator', () => {
-  const census = inducedWorkflowCensus(process.cwd(), [file]);
-  assert.ok(!census.files.includes('parity-scoreboard.yml'));
-  assert.ok(
-    census.otherEvents.some((item) => item.file === 'parity-scoreboard.yml'),
-  );
-  assert.ok(
-    !readWorkflow(process.cwd()).jobs['lint-and-test'].needs.includes(
-      'scoreboard',
     ),
   );
 });

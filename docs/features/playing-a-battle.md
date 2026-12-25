@@ -122,7 +122,7 @@ Charge and Death From Above are available only in this step. If you pass, the un
 4. Tap **+** to add the next available weapon. To aim several weapons together, tap the current weapon before aiming and pick another. To split fire, select a different weapon and tap a second target. **Undo** removes the most recent assignment.
 5. Check the projected heat and choose **Fire** to send the volley. With no shots assigned, choose the pause icon to **Hold Fire** for this unit. Sides alternate declarations. All declared shots resolve together when shooting locks.
 
-After shooting locks, choose the shot count to open **Shooting results**. It shows the roll and the details visible to you, including the weapon, target, damage, hit location and any unit destroyed. Use **Previous** and **Next** to step through the volley. If shooting ends a local battle, the results screen keeps the final volley. In a hosted match, the round button shows the outcome and the shot count stays on the board until the room closes.
+After shooting locks, choose the shot count to open **Shooting Results**. It shows the roll and the details visible to you, including the weapon, target, damage, hit location and any unit destroyed. Use **Previous** and **Next** to step through the volley. If shooting ends a local battle, the results screen keeps the final volley. In a hosted match, the round button shows the outcome and the shot count stays on the board until the room closes.
 
 ## Melee
 

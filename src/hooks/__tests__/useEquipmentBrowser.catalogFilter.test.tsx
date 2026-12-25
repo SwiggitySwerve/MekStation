@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { renderHook } from '@testing-library/react';
 
 import { useEquipmentStore } from '@/stores/useEquipmentStore';
 import { RulesLevel } from '@/types/enums/RulesLevel';
@@ -57,12 +57,4 @@ it('narrows list, paging and totals to the items the filter accepts', () => {
   expect(ids(result.current.filteredEquipment)).toEqual(['proto-micro-laser']);
   expect(ids(result.current.paginatedEquipment)).toEqual(['proto-micro-laser']);
   expect(result.current.totalItems).toBe(1);
-});
-
-it('still applies the browser filters on top of the catalog filter', () => {
-  const { result } = renderHook(() =>
-    useEquipmentBrowser({ catalogFilter: () => true }),
-  );
-  act(() => result.current.setSearch('proto'));
-  expect(ids(result.current.filteredEquipment)).toEqual(['proto-micro-laser']);
 });

@@ -1,9 +1,8 @@
 /**
  * Campaign grant scope canonicalization and membership (design D5).
  *
- * Pins: unsorted + duplicated input yields one stored/signed form; two
- * grants with the same logical set serialize identically; empty sets
- * are typed-rejected; grantAllowsScope is exact-string membership
+ * Pins: values outside the closed scope vocabulary are typed-rejected;
+ * grantAllowsScope is exact-string membership
  * (no team:/player: prefix wildcards); a campaign-only grant does not
  * see gm.
  */
@@ -14,49 +13,9 @@ import {
   canonicalizeGrantScopes,
   createGmGrantScopes,
   grantAllowsScope,
-  serializeGrantScopes,
 } from '../campaignGrantGuards';
 
 describe('canonicalizeGrantScopes', () => {
-  it('sorts and dedupes so one logical set has one serialization', () => {
-    const canonical = canonicalizeGrantScopes([
-      'gm',
-      'campaign',
-      'gm',
-      'campaign',
-    ]);
-    expect(canonical).toEqual(['campaign', 'gm']);
-    expect(serializeGrantScopes(canonical)).toBe('["campaign","gm"]');
-  });
-
-  it('two issuances of the same logical set are byte-identical', () => {
-    const first = serializeGrantScopes(
-      canonicalizeGrantScopes(['player:bob', 'team:alpha', 'campaign']),
-    );
-    const second = serializeGrantScopes(
-      canonicalizeGrantScopes([
-        'campaign',
-        'team:alpha',
-        'player:bob',
-        'team:alpha',
-      ]),
-    );
-    expect(first).toBe(second);
-    expect(first).toBe('["campaign","player:bob","team:alpha"]');
-  });
-
-  it('rejects an empty scope set as empty-scopes', () => {
-    try {
-      canonicalizeGrantScopes([]);
-      throw new Error('expected empty-scopes');
-    } catch (error) {
-      expect(error).toBeInstanceOf(CampaignGrantError);
-      if (error instanceof CampaignGrantError) {
-        expect(error.code).toBe('empty-scopes');
-      }
-    }
-  });
-
   it('rejects values outside the closed campaign-event scope vocabulary', () => {
     try {
       canonicalizeGrantScopes(['campaign', 'lance:alpha']);

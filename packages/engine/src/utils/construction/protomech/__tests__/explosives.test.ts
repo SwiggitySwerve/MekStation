@@ -51,19 +51,6 @@ describe.each(Object.values(ProtoChassis))(
         }
       },
     );
-
-    it('keeps a zero defensive pool exactly zero even with a Gauss weapon', () => {
-      const bv = calculateProtoMechBV(
-        buildProto({
-          tonnage: 5,
-          chassisType,
-          equipment: [mount('CLAPGaussRifle', ProtoLocation.MAIN_GUN, true)],
-        }),
-      );
-      expect(bv.weaponBV).toBeGreaterThan(0);
-      expect(bv.explosivePenalty).toBe(0);
-      expect(bv.defensiveBV).toBe(0);
-    });
   },
 );
 

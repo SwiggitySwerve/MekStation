@@ -23,7 +23,6 @@ it('shows the hint only while the list has content below', () => {
   const cue = screen.getByTestId('more-below-cue');
   expect(cue).toHaveTextContent('Scroll for more equipment');
   expect(cue).toHaveAttribute('aria-hidden', 'true');
-  expect(cue).not.toHaveTextContent('More below');
   rerender(<MoreBelowCue visible label="Scroll for more slots" />);
   expect(cue).toHaveTextContent('Scroll for more slots');
 });

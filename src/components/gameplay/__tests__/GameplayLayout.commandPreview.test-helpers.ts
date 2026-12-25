@@ -38,7 +38,18 @@ function buildLayoutPreviewInputs(
   params: Omit<
     IBuildCommandPreviewInputsParams,
     'tacticalProjectionFrame' | 'physicalAttackOptionsByTargetId'
-  >,
+  > &
+    Pick<
+      Parameters<typeof buildGameplayTacticalProjectionFrame>[0] &
+        Parameters<typeof buildPhysicalAttackOptionsByTargetId>[0],
+      | 'events'
+      | 'unitBindings'
+      | 'mapRadius'
+      | 'unitWeapons'
+      | 'selectedWeaponIds'
+      | 'optionalRules'
+      | 'environmentalConditions'
+    > & { readonly grid: IHexGrid | null },
 ) {
   const visible = visibleUnitIds(params.tokens);
   return buildCommandPreviewInputs({

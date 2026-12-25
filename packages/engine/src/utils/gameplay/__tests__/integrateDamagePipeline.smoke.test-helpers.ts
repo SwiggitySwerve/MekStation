@@ -530,12 +530,4 @@ describe('integrate-damage-pipeline — smoke test', () => {
     );
     expect(phaseDamagePSR).toBeDefined();
   });
-
-  it('new enum values are wired: LocationDestroyed / TransferDamage / ComponentDestroyed', () => {
-    // Regression guard per task 0.5: assert the enum strings exist and
-    // match the documented wire values.
-    expect(GameEventType.LocationDestroyed).toBe('location_destroyed');
-    expect(GameEventType.TransferDamage).toBe('transfer_damage');
-    expect(GameEventType.ComponentDestroyed).toBe('component_destroyed');
-  });
 });

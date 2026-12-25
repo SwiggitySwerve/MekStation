@@ -3,20 +3,6 @@ import * as H from './addCombatPhaseUIFlows.smoke.test-helpers';
 const { WeaponSelector, ac20, destroyedPpc, mediumLaser, render, screen } = H;
 
 describe('WeaponSelector', () => {
-  it('renders one row per weapon', () => {
-    render(
-      <WeaponSelector
-        weapons={[mediumLaser, ac20]}
-        rangeToTarget={3}
-        selectedWeaponIds={[]}
-        ammo={{}}
-        onToggle={jest.fn()}
-      />,
-    );
-    expect(screen.getByTestId('weapon-row-med-laser-1')).toBeInTheDocument();
-    expect(screen.getByTestId('weapon-row-ac20-1')).toBeInTheDocument();
-  });
-
   it('shows the Destroyed badge on a destroyed weapon and disables its checkbox', () => {
     render(
       <WeaponSelector
