@@ -35,12 +35,14 @@ const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
 export function SimpleHeatDisplay({
   heat,
   heatSinks,
+  lifeSupportHits,
 }: {
   heat: number;
   heatSinks: number;
+  lifeSupportHits: number;
 }): React.ReactElement {
   const heatPercent = Math.min((heat / MAX_HEAT) * 100, 100);
-  const effects = getActiveHeatEffects(heat);
+  const effects = getActiveHeatEffects(heat, lifeSupportHits);
 
   return (
     <div className="px-3 pt-1 pb-2.5" data-testid="heat-display">

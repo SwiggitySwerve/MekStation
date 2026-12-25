@@ -156,10 +156,12 @@ describe('combat-fidelity / Heat math (alpha-strike, dissipation, ladder, water)
     expect(getAmmoExplosionTN(30)).toBe(8);
     expect(AMMO_EXPLOSION_TN_TABLE.length).toBe(3);
 
-    // Active-effects union at heat 30 includes every threshold below.
-    const effects = getActiveHeatEffects(30);
-    expect(effects.length).toBeGreaterThanOrEqual(7);
-    expect(effects).toContain('Automatic shutdown');
+    // The effects in force at heat 30, one of each kind.
+    expect(getActiveHeatEffects(30)).toEqual([
+      'Automatic shutdown',
+      'Ammo explosion risk (TN 8)',
+      '+4 to-hit penalty',
+    ]);
 
     // SoT thresholds are in the expected order — guard against
     // accidental constant reordering.

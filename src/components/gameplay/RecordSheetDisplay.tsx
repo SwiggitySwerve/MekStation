@@ -285,6 +285,7 @@ export function RecordSheetDisplay({
                 <SimpleHeatDisplay
                   heat={state.heat}
                   heatSinks={heatDissipation}
+                  lifeSupportHits={state.componentDamage?.lifeSupport ?? 0}
                 />
               </div>
             )}
