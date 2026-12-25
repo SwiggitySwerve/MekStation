@@ -113,26 +113,16 @@ function SmokePuffVisual({
         <MotionClip
           {...PUFF_BOX}
           motion={reducedMotion ? undefined : motion.smokeLow}
+          style={{ opacity: 0.58 }}
         >
-          <circle
-            cx={-5}
-            cy={2}
-            r={6}
-            fill="#9ca3af"
-            opacity={reducedMotion ? 0.58 : undefined}
-          />
+          <circle cx={-5} cy={2} r={6} fill="#9ca3af" />
         </MotionClip>
         <MotionClip
           {...PUFF_BOX}
           motion={reducedMotion ? undefined : motion.smokeHigh}
+          style={{ opacity: 0.42 }}
         >
-          <circle
-            cx={5}
-            cy={-2}
-            r={8}
-            fill="#6b7280"
-            opacity={reducedMotion ? 0.42 : undefined}
-          />
+          <circle cx={5} cy={-2} r={8} fill="#6b7280" />
         </MotionClip>
       </g>
     </g>

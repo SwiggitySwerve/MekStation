@@ -156,6 +156,24 @@ describe('idle board motion', () => {
     });
   });
 
+  // Pictures and browser settings switch animations off from outside. What is
+  // left is the opacity of the element that carries the motion.
+  it.each([
+    ['moving', false],
+    ['held still', true],
+  ])('keeps the smoke thin without its animation, %s', (_name, still) => {
+    reducedMotion.mockReturnValue(still);
+    const { container } = render(<svg>{markers.smoke}</svg>);
+    const carriers = Array.from(container.querySelectorAll('circle')).map(
+      (circle) => circle.closest<HTMLElement>('[style*="opacity"]'),
+    );
+    expect(carriers.map((node) => node?.style.opacity)).toEqual([
+      '0.58',
+      '0.42',
+    ]);
+    expect(moving(container)).toEqual(still ? [] : carriers);
+  });
+
   it('fades the heat glow by its opacity alone', () => {
     const { container } = render(<svg>{markers['heat glow']}</svg>);
     const faded = Array.from(
