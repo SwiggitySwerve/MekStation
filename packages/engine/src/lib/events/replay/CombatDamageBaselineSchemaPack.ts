@@ -77,6 +77,7 @@ const heatPayloadSchema = z
       'engine_hit',
       'stealth_armor',
       'emp_interference',
+      'shock_interference',
       'flawed_cooling',
       'environment',
       'dissipation',

@@ -55,6 +55,11 @@ const MUTATIONS: Readonly<
     (p) => (p['unexpected'] = true),
     (p) => (p['effect'] = 'meltdown'),
   ],
+  unit_shocked: [
+    (p) => delete p['roll'],
+    (p) => (p['unexpected'] = true),
+    (p) => (p['effect'] = 'meltdown'),
+  ],
   retreat_triggered: [
     (p) => delete p['edge'],
     (p) => (p['panicked'] = true),

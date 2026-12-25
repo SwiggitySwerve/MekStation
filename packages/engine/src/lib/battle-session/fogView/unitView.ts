@@ -220,6 +220,7 @@ const STATE_FIELDS = {
   narcPods: 'exact',
   tagDesignated: 'exact',
   taggedBy: 'exact',
+  shock: 'exact',
   impHits: 'exact',
   impHitsLastTurn: 'exact',
   nonFusionEngine: 'exact',

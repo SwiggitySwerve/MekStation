@@ -13,6 +13,7 @@ import type {
 } from './types';
 
 import { hasSPA } from '../spaModifiers/canonicalize';
+import { strikesWithDischarge } from '../tasers';
 import { physicalElevationRestriction } from './elevation';
 import {
   blocked,
@@ -31,16 +32,23 @@ const FRENZY_BASE_TO_HIT = 4;
 export interface IFrenzyFacts {
   /** Its working melee weapon or quad melee system. */
   readonly meleeSystem?: 'standard' | 'quad';
+  /** It shocks a platoon with its Electric Discharge armor. */
+  readonly shocksPlatoon?: true;
 }
 
 /** The facts of a frenzy, or undefined when the attacker is no ProtoMech. */
 export function frenzyFacts(
   attacker: IUnitGameState,
+  target?: IUnitGameState,
 ): IFrenzyFacts | undefined {
   if (attacker.combatState?.kind !== 'proto') return undefined;
   const { meleeSystem } = attacker.combatState.state;
   const lost = attacker.destroyedEquipment?.some((name) => /melee/i.test(name));
-  return meleeSystem && !lost ? { meleeSystem } : {};
+  return {
+    ...(meleeSystem && !lost && { meleeSystem }),
+    ...(target?.combatState?.kind === 'platoon' &&
+      strikesWithDischarge(attacker) && { shocksPlatoon: true }),
+  };
 }
 
 export function canFrenzy(
@@ -103,7 +111,8 @@ export function calculateFrenzyToHit(
 }
 
 /**
- * 1 to 3 points by weight, more with a melee weapon, half under water and
+ * 1 to 3 points by weight, more with a melee weapon, 1 more from Electric
+ * Discharge armor against a platoon, half under water and
  * twice for a Melee Master (ProtoMekPhysicalAttackAction.java:79-117).
  */
 export function calculateFrenzyDamage(input: IPhysicalAttackInput): number {
@@ -114,6 +123,7 @@ export function calculateFrenzyDamage(input: IPhysicalAttackInput): number {
   if (meleeSystem) {
     damage += Math.ceil(tons / 5) * (meleeSystem === 'quad' ? 2 : 1);
   }
+  if (input.frenzy.shocksPlatoon) damage += 1;
   // Any water covers a ProtoMech's torso.
   if ((input.attackerWaterDepth ?? 0) > 0) damage = Math.ceil(damage / 2);
   return hasSPA(input.pilotAbilities ?? [], 'melee_master')

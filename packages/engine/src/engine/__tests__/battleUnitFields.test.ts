@@ -228,6 +228,7 @@ const SOURCE = {
   superchargerUsedThisTurn: 'battle',
   mascTurnsUsed: 'battle',
   superchargerTurnsUsed: 'battle',
+  shock: 'battle',
   impHits: 'battle',
   impHitsLastTurn: 'battle',
   mascFailureLevelIncreasedLastTurn: 'battle',

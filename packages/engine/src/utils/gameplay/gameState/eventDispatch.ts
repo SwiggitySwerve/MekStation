@@ -13,6 +13,7 @@ import {
   type IDamageAppliedPayload,
   type IDesignatorMarkerAppliedPayload,
   type IEmpMinefieldEffectAppliedPayload,
+  type IUnitShockedPayload,
   type IFacingChangedPayload,
   type IGameCreatedPayload,
   type IGameEndedPayload,
@@ -79,6 +80,7 @@ import { withTargetHeat } from '../damage/targetHeat';
 import { applyCoolingFlawChecked } from '../flawedCooling';
 import { applyGhostTargetRolled } from '../ghostTargetState';
 import { applySearchlightChecked } from '../searchlights';
+import { applyUnitShocked } from '../tasers';
 import {
   applyAttackDeclared,
   applyAttackLocked,
@@ -163,6 +165,7 @@ import {
 import { applyMinefieldChanged, applyTerrainChanged } from './terrainReducer';
 import { applyUnitControlChanged } from './unitControlState';
 import { applyUnitOrderGiven, applyWeaponJamChanged } from './unitOrderState';
+import { updateUnitState } from './unitStatePatch';
 import {
   applyVehicleMotiveDamaged,
   applyVTOLCrashCheck,
@@ -386,6 +389,12 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     withPayload<IEmpMinefieldEffectAppliedPayload>(
       applyEmpMinefieldEffectApplied,
     ),
+  [GameEventType.UnitShocked]: withPayload<IUnitShockedPayload>(
+    (state, payload) =>
+      updateUnitState(state, payload.unitId, (unit) =>
+        applyUnitShocked(unit, payload),
+      ),
+  ),
   [GameEventType.SwarmAttached]:
     withPayload<ISwarmAttachedPayload>(applySwarmAttached),
   [GameEventType.SwarmDismounted]:

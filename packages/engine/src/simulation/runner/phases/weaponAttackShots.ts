@@ -43,6 +43,11 @@ import {
   rollSkillDice,
 } from '@/utils/gameplay/naturalAptitude';
 import { smallUnitDamageGroups } from '@/utils/gameplay/smallUnitFire';
+import {
+  appendTaserShocks,
+  type ITaserHit,
+  rollTaserHit,
+} from '@/utils/gameplay/taserHits';
 import { isHyperVelocityAutocannon } from '@/utils/gameplay/weaponExplosion';
 import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
 import { entryAt } from '@/utils/indexed';
@@ -558,8 +563,17 @@ function resolveShotOnBoard(
           );
   const firstEvent = events.length;
   let resolvedHits = 0;
+  let taser: ITaserHit | undefined;
+  fault(currentState, (log) => {
+    taser = rollTaserHit(
+      log,
+      { attackerId: unitId, targetId, weaponId, weaponName: baseWeapon.name },
+      d6Roller,
+    );
+    return log;
+  });
   // Later hits stop once the target is gone.
-  for (const damage of hitDamages) {
+  for (const damage of taser?.takesTrooper ? [0] : hitDamages) {
     const isFirstHit = resolvedHits === 0;
     if (
       !isFirstHit &&
@@ -616,6 +630,16 @@ function resolveShotOnBoard(
           event.actorId,
         ),
       );
+  }
+
+  if (taser) {
+    const shock = taser;
+    const struck = events
+      .slice(firstEvent)
+      .find(({ type }) => type === GameEventType.AttackResolved);
+    currentState = fault(currentState, (log) =>
+      appendTaserShocks(log, shock, struck, d6Roller),
+    );
   }
 
   // Every hit of a burst spent its round; spend the shots that missed.

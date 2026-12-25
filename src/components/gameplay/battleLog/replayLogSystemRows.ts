@@ -21,11 +21,15 @@ import type {
   IGhostTargetRolledPayload,
   IStealthArmorSwitchedPayload,
   IUnitOrderGivenPayload,
+  IUnitShockedPayload,
   IWeaponJamChangedPayload,
   UnitOrder,
 } from '@/types/gameplay';
 
-import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
+import {
+  isCompleteSentence,
+  shockOutcome,
+} from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import {
   clearedInTheOpen,
@@ -317,6 +321,17 @@ function buildRow(
         text: 'Minefield: EMP',
         roll: rolled(p.modifiedRoll),
         result: EMP_RESULT[p.effect],
+      };
+    }
+    case GameEventType.UnitShocked: {
+      const p = event.payload as IUnitShockedPayload;
+      return {
+        icon: 'status',
+        sign: 'shock',
+        actor,
+        text: p.source === 'discharge-armor' ? 'Discharge' : 'Taser',
+        roll: rolled(p.roll + (p.modifier ?? 0)),
+        result: p.effect ? shockOutcome(p) : undefined,
       };
     }
     case GameEventType.WeaponJamChanged: {

@@ -130,6 +130,7 @@ export enum GameEventType {
   TerrainChanged = 'terrain_changed',
   MinefieldChanged = 'minefield_changed',
   EmpMinefieldEffectApplied = 'emp_minefield_effect_applied',
+  UnitShocked = 'unit_shocked',
   AmmoExplosion = 'ammo_explosion',
   CriticalHit = 'critical_hit',
 

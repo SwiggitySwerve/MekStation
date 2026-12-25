@@ -801,6 +801,33 @@ export interface IEmpMinefieldEffectAppliedPayload {
   readonly source: 'minefield';
 }
 
+/**
+ * What a taser or a ProtoMech's Electric Discharge armor did to a unit; for
+ * the taser of a squad also what came back on the squad itself.
+ */
+export interface IUnitShockedPayload {
+  readonly unitId: string;
+  readonly sourceUnitId: string;
+  readonly source: 'mech-taser' | 'battle-armor-taser' | 'discharge-armor';
+  /** 2D6, before `modifier`. */
+  readonly roll: number;
+  readonly modifier?: number;
+  readonly effect:
+    | 'none'
+    | 'interference'
+    | 'shutdown'
+    | 'trooper-lost'
+    | 'feedback';
+  /** Turns it lasts, this one included. */
+  readonly turns?: number;
+  /** What interference adds to the unit's shots and piloting rolls. */
+  readonly penalty?: number;
+  /** Interference also heats the unit. */
+  readonly heat?: true;
+  /** The trooper lost. */
+  readonly location?: string;
+}
+
 /** An order to charge the capacitor of `weaponId`, or to switch a vibroblade or the Blue Shield. */
 export interface IEquipmentSwitchedPayload {
   readonly unitId: string;
@@ -1003,6 +1030,7 @@ export type GameEventPayload =
   | ITerrainChangedPayload
   | IMinefieldChangedPayload
   | IEmpMinefieldEffectAppliedPayload
+  | IUnitShockedPayload
   | ICriticalHitResolvedPayload
   | IPSRTriggeredPayload
   | IPSRResolvedPayload

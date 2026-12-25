@@ -40,6 +40,7 @@ import {
   radicalHeatSinkDamageHeat,
 } from '@/utils/gameplay/radicalHeatSinks';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
+import { shockInterferenceHeat } from '@/utils/gameplay/tasers';
 import { unitWaterDepth } from '@/utils/gameplay/unitInWater';
 
 import type { IWeapon } from '../../ai/types';
@@ -78,6 +79,7 @@ interface IHeatAccounting {
     | 'engine_hit'
     | 'stealth_armor'
     | 'emp_interference'
+    | 'shock_interference'
     | 'flawed_cooling'
     | 'environment'
     | 'firing'
@@ -105,6 +107,7 @@ function selectGeneratedHeatSource(options: {
   readonly engineHeat: number;
   readonly stealthHeat: number;
   readonly empHeat: number;
+  readonly shockHeat: number;
   readonly coolingFlawHeat: number;
   readonly environmentHeat: number;
   readonly weaponHeat: number;
@@ -117,6 +120,7 @@ function selectGeneratedHeatSource(options: {
     environmentHeat,
     externalHeat,
     movementHeat,
+    shockHeat,
     stealthHeat,
     weaponHeat,
   } = options;
@@ -124,6 +128,7 @@ function selectGeneratedHeatSource(options: {
   if (engineHeat > 0) return 'engine_hit';
   if (stealthHeat > 0) return 'stealth_armor';
   if (empHeat > 0) return 'emp_interference';
+  if (shockHeat > 0) return 'shock_interference';
   if (coolingFlawHeat > 0) return 'flawed_cooling';
   if (environmentHeat > weaponHeat && environmentHeat > movementHeat) {
     return 'environment';
@@ -169,6 +174,7 @@ export function computeHeatAccounting(options: {
   const engineHeat = engineHitHeat(unit);
   const stealthHeat = stealthArmorHeat(unit);
   const empHeat = empInterferenceHeat(unit);
+  const shockHeat = shockInterferenceHeat(unit);
   // HeatResolver.java:488-495.
   const coolingFlawHeat = flawedCoolingHeat(unit);
   const radicalDamageHeat = radicalHeatSinkDamageHeat(unit, weaponHeat > 0);
@@ -221,6 +227,7 @@ export function computeHeatAccounting(options: {
     engineHeat +
     stealthHeat +
     empHeat +
+    shockHeat +
     coolingFlawHeat +
     environmentHeat +
     externalHeat;
@@ -261,6 +268,7 @@ export function computeHeatAccounting(options: {
       engineHeat,
       stealthHeat,
       empHeat,
+      shockHeat,
       coolingFlawHeat,
       environmentHeat,
       weaponHeat: weaponHeat + gearHeat,

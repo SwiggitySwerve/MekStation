@@ -34,6 +34,7 @@ import { protoArmCriticalsByWeapon } from '../protomech/weaponMounts';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
+import { shockToHitModifiers } from '../tasers';
 import {
   deriveVehicleToHitContext,
   type VehicleWeaponToHitContext,
@@ -137,6 +138,7 @@ export function buildWeaponAttackAttackerToHitState(
       ...rangedCrewHitModifiers(unit),
       ...impToHitModifiers(unit),
       ...empToHitModifiers(unit),
+      ...shockToHitModifiers(unit),
     ],
     // CAMPAIGN-HOUSE-RULES.md:21 is a BattleMech ranged-only default.
     // MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:423-451 treats crew roles separately.

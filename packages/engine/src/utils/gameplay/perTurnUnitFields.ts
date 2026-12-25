@@ -12,6 +12,7 @@ import {
   perTurnMovementFields,
 } from './movement/perTurnMovementState';
 import { advanceEmpShutdownTurns } from './shutdownStartup';
+import { nextTurnShock } from './tasers';
 
 /**
  * How a turn-boundary reset writes the fields it clears.
@@ -79,6 +80,7 @@ export function resetPerTurnUnitFields(
       : {}),
     ...nextTurnSwitchedGear(unit),
     ...nextTurnImpHits(unit),
+    ...nextTurnShock(unit),
     ...(unit.clearingJams ? { clearingJams: undefined } : {}),
     ...(unit.madeMovementAttackThisTurn
       ? { madeMovementAttackThisTurn: undefined }

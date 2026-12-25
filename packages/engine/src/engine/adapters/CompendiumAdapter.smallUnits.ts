@@ -635,6 +635,10 @@ export function adaptBattleArmorConstruction(
         }),
         fire: {
           carriedBy,
+          ...(carriedBy === 'trooper' &&
+            trooper !== undefined && {
+              trooper: trooperLocation(trooper - 1),
+            }),
           ...(missileFacts(data.name) ?? {
             isMissile: false,
             damagePerHit: data.damage,

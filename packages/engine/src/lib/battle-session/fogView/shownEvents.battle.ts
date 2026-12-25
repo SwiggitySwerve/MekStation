@@ -1,6 +1,7 @@
 /** Rows for the battle as a whole: turns, the map, objectives, the GM. */
 import type {
   IEmpMinefieldEffectAppliedPayload,
+  IUnitShockedPayload,
   IGameEndedPayload,
   IGameStartedPayload,
   IGroundObjectPickedUpPayload,
@@ -26,10 +27,12 @@ import type {
 import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { minefieldChangeFor, minefieldFor } from '../hiddenMinefields';
+import { BY } from './shownEvents.attack';
 import {
   COMMAND_DICE,
   isRecord,
   orderRule,
+  partyRule,
   publicRule,
   unitRule,
   unitsInSight,
@@ -125,6 +128,25 @@ const terrainRule: IRule = {
     windDirection: 'open',
   } satisfies Record<keyof ITerrainChangedPayload, Field>,
 };
+
+/** Anybody sees a unit stop or a trooper fall; the rest is on its sheet. */
+const SEEN_SHOCKS: readonly unknown[] = ['shutdown', 'trooper-lost'];
+
+const shockRule = partyRule({ target: 'unitId', attacker: 'sourceUnitId' }, {
+  unitId: 'contact',
+  sourceUnitId: BY,
+  source: 'contact',
+  roll: 'exact',
+  modifier: 'exact',
+  effect: (effect, cut) =>
+    cut.reads('target', SEEN_SHOCKS.includes(effect) ? 'contact' : 'exact')
+      ? effect
+      : undefined,
+  turns: 'exact',
+  penalty: 'exact',
+  heat: 'exact',
+  location: 'contact',
+} satisfies Record<keyof IUnitShockedPayload, Field>);
 
 type KeysOf<T> = T extends unknown ? keyof T : never;
 
@@ -264,6 +286,7 @@ export const BATTLE_RULES = {
     durationTurns: 'exact',
     source: 'contact',
   } satisfies Record<keyof IEmpMinefieldEffectAppliedPayload, Field>),
+  [GameEventType.UnitShocked]: shockRule,
   [GameEventType.ObjectiveCaptured]: publicRule({
     objectiveId: 'open',
     hexKey: 'open',

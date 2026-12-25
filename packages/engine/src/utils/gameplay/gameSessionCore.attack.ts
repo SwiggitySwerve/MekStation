@@ -7,6 +7,7 @@ import { spheroidGunBlockedReason } from './aerospace/spheroidGuns';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
 import { artilleryAsGunBlockedReason } from './artillery/artilleryWeapons';
 import {
+  declaredAttacksForTurn,
   evaluateAttackDeclaration,
   declaredWeaponIdsForTurn,
   getLiveWeaponLegality,
@@ -44,6 +45,7 @@ import {
   weaponRangeProfile,
 } from './range';
 import { recordedSessionGrid } from './sessionTerrain';
+import { taserSplitFireReason } from './tasers';
 import { isDropShipUnit } from './unitFootprint';
 import { sessionCombatState } from './unitRosterTypes';
 import { volleyFireBlockedReason } from './volleyFire';
@@ -155,6 +157,11 @@ function getAttackParticipants(
       );
     const prone =
       volleyFireBlockedReason(attackerUnit, weapon, proneFire) ??
+      taserSplitFireReason(
+        [...declaredAttacksForTurn(session, attackerId)],
+        targetId,
+        weapon,
+      ) ??
       spheroidGunBlockedReason(attackerUnit, targetUnit, weapon);
     if (prone)
       return appendAttackInvalid(

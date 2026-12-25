@@ -852,3 +852,38 @@ describe('facts of the whole battle', () => {
     ).toBeNull();
   });
 });
+
+describe('a taser that hit', () => {
+  const told = (
+    unitId: string,
+    sourceUnitId: string,
+    effect: string,
+    sight = SIGHT,
+  ) =>
+    shownEvent(
+      event(GameEventType.UnitShocked, {
+        unitId,
+        sourceUnitId,
+        source: 'mech-taser',
+        roll: 7,
+        effect,
+        turns: 3,
+      }),
+      sight,
+    )?.payload;
+
+  it('does not name a shooter nobody sees', () => {
+    const payload = told('own-1', 'foe-unseen', 'interference');
+    expect(payload).toMatchObject({ unitId: 'own-1', effect: 'interference' });
+    expect(payload).not.toHaveProperty('sourceUnitId');
+  });
+
+  it('tells of an enemy only what shows from outside', () => {
+    const unknown = told('foe-seen', 'own-1', 'interference');
+    for (const field of ['effect', 'roll', 'turns'])
+      expect(unknown).not.toHaveProperty(field);
+    const down = told('foe-seen', 'own-1', 'shutdown');
+    expect(down).toMatchObject({ effect: 'shutdown' });
+    expect(down).not.toHaveProperty('turns');
+  });
+});

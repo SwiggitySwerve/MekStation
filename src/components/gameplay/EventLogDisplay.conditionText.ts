@@ -77,6 +77,7 @@ import {
   type IArrivalHexChosenPayload,
   type IUnitArrivedPayload,
   type IUnitRetreatedPayload,
+  type IUnitShockedPayload,
   type IUnitStoodPayload,
   type IVehicleCrewStunnedPayload,
   type IVehicleImmobilizedPayload,
@@ -312,6 +313,27 @@ export function gmCorrectionText(
         : 'Critical hit taken back';
   }
 }
+
+/** What a taser or a discharge did, and for how many turns. */
+export const shockOutcome = ({
+  effect,
+  turns,
+  location,
+}: IUnitShockedPayload): string => {
+  const lasting = turns ? ` for ${plural(turns, 'turn')}` : '';
+  switch (effect) {
+    case 'none':
+      return 'no effect';
+    case 'interference':
+      return `systems disrupted${lasting}`;
+    case 'shutdown':
+      return `shut down${lasting}`;
+    case 'feedback':
+      return `feedback${lasting}`;
+    case 'trooper-lost':
+      return location ? `${humanLocation(location)} killed` : 'trooper killed';
+  }
+};
 
 function crashText({ damage, landing, lost }: IAircraftCrashedPayload): string {
   const roll = landing
@@ -633,6 +655,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p) =>
         `EMP mine: ${{ none: 'no effect', interference: 'systems disrupted', shutdown: 'shut down' }[p.effect]} (rolled ${p.modifiedRoll})`,
     ),
+  [GameEventType.UnitShocked]: condition<IUnitShockedPayload>(
+    'Shocked',
+    (p) =>
+      `${p.source === 'discharge-armor' ? 'Discharge' : 'Taser'}: ${p.effect ? shockOutcome(p) : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
+  ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
   [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(
     'Came down',

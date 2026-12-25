@@ -593,6 +593,7 @@ export interface IGameUnit {
     readonly hasMyomerBooster?: true;
     readonly hasPartialWing?: true;
     readonly meleeSystem?: 'standard' | 'quad';
+    readonly dischargeArmor?: true;
   };
   readonly battleArmorInit?: {
     readonly squadSize: number;

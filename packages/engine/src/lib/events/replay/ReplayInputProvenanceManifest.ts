@@ -241,6 +241,10 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
     randomness: ['roll', 'modifiedRoll'],
     catalogRules: ['modifier'],
   }),
+  [GameEventType.UnitShocked]: provenance({
+    // The rest is there only for some effects.
+    randomness: ['roll'],
+  }),
   [GameEventType.RetreatTriggered]: NONE,
   [GameEventType.ArrivalHexChosen]: NONE,
   [GameEventType.UnitArrived]: provenance({ time: ['turn'] }),
