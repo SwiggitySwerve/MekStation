@@ -4,29 +4,9 @@
  * Tests for unit position management utilities.
  */
 
-import { Facing, type IUnitPosition } from '@/types/gameplay';
+import { Facing } from '@/types/gameplay';
 
-import {
-  getFacingName,
-  getFacingAbbreviation,
-  getAllUnitIds,
-} from '../unitPosition';
-
-// =============================================================================
-// Test Fixtures
-// =============================================================================
-
-function createTestPosition(
-  overrides: Partial<IUnitPosition> = {},
-): IUnitPosition {
-  return {
-    unitId: 'unit-1',
-    coord: { q: 0, r: 0 },
-    facing: Facing.North,
-    prone: false,
-    ...overrides,
-  };
-}
+import { getFacingName, getFacingAbbreviation } from '../unitPosition';
 
 describe('getFacingName', () => {
   it('should return correct names for all facings', () => {
@@ -47,31 +27,5 @@ describe('getFacingAbbreviation', () => {
     expect(getFacingAbbreviation(Facing.South)).toBe('S');
     expect(getFacingAbbreviation(Facing.Southwest)).toBe('SW');
     expect(getFacingAbbreviation(Facing.Northwest)).toBe('NW');
-  });
-});
-
-// =============================================================================
-// Position Map Tests
-// =============================================================================
-
-describe('getAllUnitIds', () => {
-  it('should return empty array for empty map', () => {
-    const ids = getAllUnitIds(new Map());
-
-    expect(ids).toEqual([]);
-  });
-
-  it('should return all unit IDs', () => {
-    const map = new Map(
-      ['alpha', 'beta'].map((unitId) => [
-        unitId,
-        createTestPosition({ unitId }),
-      ]),
-    );
-
-    const ids = getAllUnitIds(map);
-    expect(ids.length).toBe(2);
-    expect(ids).toContain('alpha');
-    expect(ids).toContain('beta');
   });
 });

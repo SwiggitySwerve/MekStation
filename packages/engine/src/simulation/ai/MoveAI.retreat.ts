@@ -10,9 +10,11 @@ import { itemAt } from '@/utils/indexed';
 import type { SeededRandom } from '../core/SeededRandom';
 import type { IAIUnitState, IMove } from './types';
 
-import { scoreRetreatMove } from './RetreatAI';
-
-type LockedRetreatEdge = NonNullable<IAIUnitState['retreatTargetEdge']>;
+import {
+  distanceToEdge,
+  type LockedRetreatEdge,
+  scoreRetreatMove,
+} from './RetreatAI';
 
 export function edgeVector(edge: LockedRetreatEdge): IHexCoordinate {
   switch (edge) {
@@ -24,23 +26,6 @@ export function edgeVector(edge: LockedRetreatEdge): IHexCoordinate {
       return { q: 1, r: 0 };
     case 'west':
       return { q: -1, r: 0 };
-  }
-}
-
-export function distanceToEdge(
-  position: IHexCoordinate,
-  edge: LockedRetreatEdge,
-  mapRadius: number,
-): number {
-  switch (edge) {
-    case 'north':
-      return position.r - -mapRadius;
-    case 'south':
-      return mapRadius - position.r;
-    case 'east':
-      return mapRadius - position.q;
-    case 'west':
-      return position.q - -mapRadius;
   }
 }
 

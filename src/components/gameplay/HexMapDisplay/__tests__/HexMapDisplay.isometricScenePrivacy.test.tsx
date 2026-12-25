@@ -117,6 +117,7 @@ describe('isometric scene wrapper under fog', () => {
     expect(wrapper?.getAttribute('aria-label')).toContain(
       'visibility lastKnown',
     );
+    expect(wrapper?.getAttribute('aria-label')).toContain('map position -1,2');
   });
 
   it.each([

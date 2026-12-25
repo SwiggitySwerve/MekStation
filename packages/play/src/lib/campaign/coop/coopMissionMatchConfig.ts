@@ -4,8 +4,10 @@ import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSet
 
 import {
   CUSTOM_OBJECTIVE_MAX_LENGTH,
+  TerrainPreset,
   VictoryConditionType,
   type IEncounter,
+  type IImportedBoard,
 } from '@/types/encounter';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleCondition';
 
@@ -17,6 +19,9 @@ const COOP_MISSION_DEFAULT_TURN_LIMIT = 20;
 
 export interface ICoopMissionMatchConfig {
   readonly mapRadius: number;
+  /** The terrain preset; absent: open ground, or the `board`. */
+  readonly terrain?: TerrainPreset;
+  readonly board?: IImportedBoard;
   readonly turnLimit: number;
   readonly optionalRules: readonly string[];
   /** Set when the encounter uses the Cripple victory condition. */
@@ -51,8 +56,10 @@ export function coopMissionMatchConfig(
   const mission = encounter.victoryConditions.find(
     ({ type }) => type === VictoryConditionType.Mission,
   )?.mission;
+  const { terrain, board } = encounter.mapConfig;
   return {
     mapRadius: encounter.mapConfig.radius,
+    ...(board ? { board } : terrain !== TerrainPreset.Clear && { terrain }),
     turnLimit:
       encounter.victoryConditions.find(
         (condition) => condition.turnLimit !== undefined,
@@ -84,8 +91,8 @@ export function coopMissionMatchConfig(
 /**
  * The inverse of `coopMissionMatchConfig`: `encounter` with the settings a
  * stored match was created from, so `coopMissionMatchConfig` of the result
- * equals that config. Terrain and deployment zones are not part of a match and
- * stay as `encounter` has them.
+ * equals that config. Deployment zones are not part of a match and stay as
+ * `encounter` has them.
  */
 export function coopMissionEncounterSettings(
   config: Omit<ICoopMissionMatchConfig, 'optionalRules'> & {
@@ -99,6 +106,8 @@ export function coopMissionEncounterSettings(
     mapConfig: {
       ...encounter.mapConfig,
       radius: config.mapRadius,
+      terrain: config.terrain ?? TerrainPreset.Clear,
+      board: config.board ?? null,
       conditions: config.environmentalConditions,
       minefields: config.minefields,
     },

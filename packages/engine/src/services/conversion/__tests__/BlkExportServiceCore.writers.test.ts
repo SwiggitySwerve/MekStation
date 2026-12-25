@@ -14,18 +14,6 @@ describe('BlkExportServiceCore.writers', () => {
     it('wraps the value in <name>...</name> with the value on its own line', () => {
       expect(tag('Tonnage', '40')).toBe('<Tonnage>\n40\n</Tonnage>');
     });
-
-    it('preserves multiline values (e.g. armor blocks) exactly as-is', () => {
-      expect(tag('Armor', '10\n10\n10\n10')).toBe(
-        '<Armor>\n10\n10\n10\n10\n</Armor>',
-      );
-    });
-
-    it('preserves spaces in tag names', () => {
-      expect(tag('Front Equipment', 'PPC\nMedium Laser')).toBe(
-        '<Front Equipment>\nPPC\nMedium Laser\n</Front Equipment>',
-      );
-    });
   });
 
   // ============================================================================

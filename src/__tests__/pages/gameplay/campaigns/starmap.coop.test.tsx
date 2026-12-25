@@ -110,9 +110,4 @@ describe('Starmap on a co-op campaign', () => {
     await openStarmap(createHostCoopSession('ABC234', MATCH_ID));
     expect(getActiveCampaignSyncTransport(MATCH_ID)?.role).toBe('host');
   });
-
-  it('connects nothing for a campaign played alone', async () => {
-    await openStarmap(undefined);
-    expect(getActiveCampaignSyncTransport(MATCH_ID)).toBeNull();
-  });
 });

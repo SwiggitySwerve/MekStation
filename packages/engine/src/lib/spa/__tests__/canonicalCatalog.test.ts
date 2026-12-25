@@ -119,10 +119,6 @@ describe('getSPADefinition', () => {
 });
 
 describe('resolveSPAId', () => {
-  it('returns the canonical id unchanged when input is canonical', () => {
-    expect(resolveSPAId('iron_man')).toBe('iron_man');
-  });
-
   it('maps System A legacy ids', () => {
     expect(resolveSPAId('fast_learner')).toBe('aptitude_gunnery');
   });

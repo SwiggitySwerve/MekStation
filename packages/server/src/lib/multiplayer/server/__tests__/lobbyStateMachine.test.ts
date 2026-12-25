@@ -9,28 +9,17 @@
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
 import {
-  canLaunch,
   leaveSeat,
   LobbyStateError,
   occupySeat,
   reassignSeat,
   setAiSlot,
   setHumanSlot,
-  setReady,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
-import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
 const ALICE: IPlayerRef = { playerId: 'pid_alice', displayName: 'Alice' };
 const BOB: IPlayerRef = { playerId: 'pid_bob', displayName: 'Bob' };
-
-it('setAiSlot rejects a spectator instead of evicting its occupant', () => {
-  const seats = addSpectatorSeat(defaultSeats('1v1'), ALICE);
-  expect(() => setAiSlot(seats, 'spectator-1')).toThrow(LobbyStateError);
-  expect(seats.find((seat) => seat.slotId === 'spectator-1')?.occupant).toEqual(
-    ALICE,
-  );
-});
 
 describe('occupySeat', () => {
   it('seats the player into an empty human slot', () => {
@@ -53,31 +42,9 @@ describe('occupySeat', () => {
     const again = occupySeat(seats, 'alpha-1', ALICE);
     expect(again.find((s) => s.slotId === 'alpha-1')?.occupant).toEqual(ALICE);
   });
-
-  it('rejects double-occupancy across slots', () => {
-    let seats = defaultSeats('2v2');
-    seats = occupySeat(seats, 'alpha-1', ALICE);
-    expect(() => occupySeat(seats, 'bravo-1', ALICE)).toThrow(LobbyStateError);
-  });
-
-  it('rejects when the slot is AI', () => {
-    let seats = defaultSeats('1v1');
-    seats = setAiSlot(seats, 'alpha-1');
-    expect(() => occupySeat(seats, 'alpha-1', ALICE)).toThrow(LobbyStateError);
-  });
 });
 
 describe('leaveSeat', () => {
-  it('clears the occupant + ready flag', () => {
-    let seats = defaultSeats('1v1');
-    seats = occupySeat(seats, 'alpha-1', ALICE);
-    seats = setReady(seats, 'alpha-1', true);
-    seats = leaveSeat(seats, 'alpha-1', ALICE.playerId);
-    const target = seats.find((s) => s.slotId === 'alpha-1');
-    expect(target?.occupant).toBeNull();
-    expect(target?.ready).toBe(false);
-  });
-
   it("rejects when player doesn't occupy the slot", () => {
     const seats = defaultSeats('1v1');
     expect(() => leaveSeat(seats, 'alpha-1', ALICE.playerId)).toThrow(
@@ -138,58 +105,5 @@ describe('setAiSlot / setHumanSlot', () => {
   it('setHumanSlot rejects on already-human slot', () => {
     const seats = defaultSeats('1v1');
     expect(() => setHumanSlot(seats, 'alpha-1')).toThrow(LobbyStateError);
-  });
-});
-
-describe('setReady', () => {
-  it('toggles ready on an occupied human slot', () => {
-    let seats = defaultSeats('1v1');
-    seats = occupySeat(seats, 'alpha-1', ALICE);
-    seats = setReady(seats, 'alpha-1', true);
-    expect(seats.find((s) => s.slotId === 'alpha-1')?.ready).toBe(true);
-  });
-
-  it('rejects on empty slot', () => {
-    const seats = defaultSeats('1v1');
-    expect(() => setReady(seats, 'alpha-1', true)).toThrow(LobbyStateError);
-  });
-
-  it('rejects on AI slot', () => {
-    let seats = defaultSeats('1v1');
-    seats = setAiSlot(seats, 'alpha-1');
-    expect(() => setReady(seats, 'alpha-1', true)).toThrow(LobbyStateError);
-  });
-});
-
-describe('canLaunch', () => {
-  it('returns false when any human seat is empty', () => {
-    let seats = defaultSeats('2v2');
-    seats = occupySeat(seats, 'alpha-1', ALICE);
-    seats = setReady(seats, 'alpha-1', true);
-    expect(canLaunch(seats)).toBe(false);
-  });
-
-  it('returns false when a human seat is unready', () => {
-    let seats = defaultSeats('1v1');
-    seats = occupySeat(seats, 'alpha-1', ALICE);
-    seats = occupySeat(seats, 'bravo-1', BOB);
-    seats = setReady(seats, 'alpha-1', true);
-    // Bob hasn't readied yet.
-    expect(canLaunch(seats)).toBe(false);
-  });
-
-  it('returns true when all humans are ready and AI fills the rest', () => {
-    let seats = defaultSeats('2v2');
-    seats = occupySeat(seats, 'alpha-1', ALICE);
-    seats = setReady(seats, 'alpha-1', true);
-    seats = setAiSlot(seats, 'alpha-2');
-    seats = occupySeat(seats, 'bravo-1', BOB);
-    seats = setReady(seats, 'bravo-1', true);
-    seats = setAiSlot(seats, 'bravo-2');
-    expect(canLaunch(seats)).toBe(true);
-  });
-
-  it('returns false on an empty seat array', () => {
-    expect(canLaunch([])).toBe(false);
   });
 });

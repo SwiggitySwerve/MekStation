@@ -335,6 +335,22 @@ export function createAirMekLandingPSR(
   };
 }
 
+/** The roll to break through a building's wall; `movement/buildingWalls.ts`. */
+export function createEnteringBuildingPSR(
+  entityId: string,
+  stepIndex: number | undefined,
+  additionalModifier: number,
+): IPendingPSR {
+  return {
+    entityId,
+    reason: 'Breaking through a wall',
+    reasonCode: PSRTrigger.EnteringBuilding,
+    additionalModifier,
+    triggerSource:
+      movementStepTriggerSource(stepIndex) ?? PSRTrigger.EnteringBuilding,
+  };
+}
+
 /**
  * Create a pending PSR for building collapse.
  */

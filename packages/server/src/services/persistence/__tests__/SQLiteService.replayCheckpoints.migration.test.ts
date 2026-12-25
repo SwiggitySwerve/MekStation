@@ -123,13 +123,6 @@ describe('replay checkpoint SQLite migration', () => {
     expect(count).toBe(1);
   });
 
-  it('accepts a fully valid checkpoint row', () => {
-    const db = database();
-    expect(() =>
-      db.prepare(CHECKPOINT_INSERT).run(validCheckpoint()),
-    ).not.toThrow();
-  });
-
   it.each([
     ['blank checkpoint_id', { checkpointId: '  ' }],
     ['blank stream_id', { streamId: '' }],

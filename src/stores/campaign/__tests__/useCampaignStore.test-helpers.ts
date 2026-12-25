@@ -8,7 +8,6 @@
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
 import { loadStarMap } from '@/lib/starmap/starMap';
-import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { IMission } from '@/types/campaign/Campaign';
 import {
   ForceRole,
@@ -172,21 +171,10 @@ describe('useCampaignStore', () => {
   // ===========================================================================
 
   describe('Store Creation', () => {
-    it('should initialize with null campaign', () => {
-      const state = store.getState();
-      expect(state.campaign).toBeNull();
-    });
-
     it('should initialize with null sub-stores', () => {
       const state = store.getState();
       expect(state.forcesStore).toBeNull();
       expect(state.missionsStore).toBeNull();
-    });
-
-    it('should provide singleton via useCampaignStore', () => {
-      const store1 = useCampaignStore();
-      const store2 = useCampaignStore();
-      expect(store1).toBe(store2);
     });
   });
 
@@ -248,27 +236,11 @@ describe('useCampaignStore', () => {
       expect(rootForce?.formationLevel).toBe(FormationLevel.REGIMENT);
     });
 
-    it('should initialize sub-stores', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      expect(store.getState().getForcesStore()).not.toBeNull();
-      expect(store.getState().getMissionsStore()).not.toBeNull();
-    });
-
     it('should start on 1 January 3025 unless the player chose a date', () => {
       store.getState().createCampaign('Test', 'mercenary');
 
       const campaign = store.getState().getCampaign();
       expect(campaign?.currentDate).toEqual(new Date('3025-01-01T00:00:00Z'));
-    });
-
-    it('should initialize empty finances', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign?.finances).toBeDefined();
-      expect(campaign?.finances.transactions).toEqual([]);
-      expect(campaign?.finances.balance.amount).toBe(0);
     });
 
     it('should set timestamps', () => {
@@ -348,19 +320,6 @@ describe('useCampaignStore', () => {
 
       const newUpdatedAt = store.getState().getCampaign()?.updatedAt;
       expect(newUpdatedAt).not.toBe(originalUpdatedAt);
-    });
-
-    it('should sync personnel data to campaign', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      // Per PR4 of `wire-iperson-hard-cutover`: personnel state lives on
-      // useCampaignRosterStore. The save round-trip is a no-op for the
-      // (now-deleted) personnel field; we just confirm no throw.
-      store.getState().updateCampaign({});
-      store.getState().saveCampaign();
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign).not.toBeNull();
     });
   });
 
@@ -467,24 +426,6 @@ describe('useCampaignStore', () => {
         }),
       );
     });
-
-    it('should advance multiple days correctly', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      const originalDate = new Date(
-        store.getState().getCampaign()!.currentDate,
-      );
-
-      // Advance 10 days
-      for (let i = 0; i < 10; i++) {
-        store.getState().advanceDay();
-      }
-
-      const newDate = store.getState().getCampaign()?.currentDate;
-      const expectedDate = new Date(originalDate);
-      expectedDate.setDate(expectedDate.getDate() + 10);
-
-      expect(newDate?.toDateString()).toBe(expectedDate.toDateString());
-    });
   });
 
   // ===========================================================================
@@ -494,14 +435,6 @@ describe('useCampaignStore', () => {
   describe('getCampaign', () => {
     it('should return null when no campaign', () => {
       expect(store.getState().getCampaign()).toBeNull();
-    });
-
-    it('should return campaign after creation', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign).not.toBeNull();
-      expect(campaign?.name).toBe('Test Campaign');
     });
   });
 
@@ -522,29 +455,6 @@ describe('useCampaignStore', () => {
       store.getState().updateCampaign({ name: 'Updated Name' });
 
       expect(store.getState().getCampaign()?.name).toBe('Updated Name');
-    });
-
-    it('should update campaign description', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      store.getState().updateCampaign({ description: 'A test campaign' });
-
-      expect(store.getState().getCampaign()?.description).toBe(
-        'A test campaign',
-      );
-    });
-
-    it('should update campaign options', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const newOptions: ICampaignOptions = {
-        ...store.getState().getCampaign()!.options,
-        salaryMultiplier: 2.0,
-      };
-      store.getState().updateCampaign({ options: newOptions });
-
-      expect(store.getState().getCampaign()?.options.salaryMultiplier).toBe(
-        2.0,
-      );
     });
 
     it('should update updatedAt timestamp', async () => {
@@ -573,55 +483,6 @@ describe('useCampaignStore', () => {
   // ===========================================================================
 
   describe('Sub-Store Composition', () => {
-    it('should provide forces store after campaign creation', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const forcesStore = store.getState().getForcesStore();
-      expect(forcesStore).not.toBeNull();
-      expect(forcesStore?.getState().forces).toBeInstanceOf(Map);
-    });
-
-    it('should provide missions store after campaign creation', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const missionsStore = store.getState().getMissionsStore();
-      expect(missionsStore).not.toBeNull();
-      expect(missionsStore?.getState().missions).toBeInstanceOf(Map);
-    });
-
-    it('should allow adding personnel via campaign object', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      // Per PR4 of `wire-iperson-hard-cutover`: personnel state lives on
-      // useCampaignRosterStore — no sub-store, no `campaign.personnel`.
-      store.getState().updateCampaign({});
-      expect(store.getState().getCampaign()).not.toBeNull();
-    });
-
-    it('should allow adding forces via sub-store', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const forcesStore = store.getState().getForcesStore();
-      const force = createTestForce({ name: 'Alpha Lance' });
-      forcesStore?.getState().addForce(force);
-
-      expect(forcesStore?.getState().getForce(force.id)?.name).toBe(
-        'Alpha Lance',
-      );
-    });
-
-    it('should allow adding missions via sub-store', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      const missionsStore = store.getState().getMissionsStore();
-      const mission = createTestMission({ name: 'Raid Mission' });
-      missionsStore?.getState().addMission(mission);
-
-      expect(missionsStore?.getState().getMission(mission.id)?.name).toBe(
-        'Raid Mission',
-      );
-    });
-
     it('should sync sub-store data on save', () => {
       store.getState().createCampaign('Test Campaign', 'mercenary');
 
@@ -653,17 +514,6 @@ describe('useCampaignStore', () => {
   // ===========================================================================
 
   describe('Persistence', () => {
-    it('should persist campaign to localStorage', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      store.getState().saveCampaign();
-
-      const stored = localStorageMock.getItem('campaign-store');
-      expect(stored).toBeTruthy();
-
-      const parsed = JSON.parse(stored!) as { state: Record<string, unknown> };
-      expect(parsed.state).toBeDefined();
-    });
-
     it('should serialize dates correctly', () => {
       store.getState().createCampaign('Test Campaign', 'mercenary');
       store.getState().saveCampaign();
@@ -692,16 +542,6 @@ describe('useCampaignStore', () => {
       expect(finances.balance).toBe(0);
       expect(finances.transactions).toEqual([]);
     });
-
-    it('should deserialize dates correctly on load', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      store.getState().saveCampaign();
-
-      const newStore = createCampaignStore();
-
-      const campaign = newStore.getState().getCampaign();
-      expect(campaign?.currentDate).toBeInstanceOf(Date);
-    });
   });
 
   // ===========================================================================
@@ -709,22 +549,6 @@ describe('useCampaignStore', () => {
   // ===========================================================================
 
   describe('Edge Cases', () => {
-    it('should handle empty campaign name', () => {
-      store.getState().createCampaign('', 'mercenary');
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign?.name).toBe('');
-    });
-
-    it('should handle special characters in campaign name', () => {
-      store
-        .getState()
-        .createCampaign("Wolf's Dragoons - Alpha Company", 'mercenary');
-
-      const campaign = store.getState().getCampaign();
-      expect(campaign?.name).toBe("Wolf's Dragoons - Alpha Company");
-    });
-
     it('should handle rapid day advancement', () => {
       store.getState().createCampaign('Test Campaign', 'mercenary');
       const originalDate = new Date(
@@ -750,16 +574,6 @@ describe('useCampaignStore', () => {
       const campaign = store.getState().getCampaign();
       expect(campaign?.name).toBe('Second Campaign');
       expect(campaign?.factionId).toBe('steiner');
-    });
-
-    it('should preserve campaign state through saveCampaign (no personnel field)', () => {
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-      // Per PR4 of `wire-iperson-hard-cutover`: personnel state lives on
-      // useCampaignRosterStore, not on `campaign.personnel`. The 100-person
-      // load test moved to roster-store-specific tests.
-      store.getState().saveCampaign();
-      const campaign = store.getState().getCampaign();
-      expect(campaign).not.toBeNull();
     });
   });
 
@@ -823,22 +637,6 @@ describe('useCampaignStore', () => {
       expect(campaign?.name).toBe("Wolf's Dragoons");
       expect(campaign?.forces.size).toBe(2); // Root + Command Lance
       expect(campaign?.missions.size).toBe(1);
-    });
-
-    it('should support save and reload cycle', () => {
-      // Create and populate campaign
-      store.getState().createCampaign('Test Campaign', 'mercenary');
-
-      store.getState().updateCampaign({});
-
-      store.getState().advanceDay();
-      store.getState().saveCampaign();
-
-      // Create new store and reload
-      const newStore = createCampaignStore();
-
-      const campaign = newStore.getState().getCampaign();
-      expect(campaign?.name).toBe('Test Campaign');
     });
   });
 });

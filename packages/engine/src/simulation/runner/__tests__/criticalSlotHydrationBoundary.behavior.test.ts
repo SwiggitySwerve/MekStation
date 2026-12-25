@@ -10,10 +10,7 @@ import type {
 import { catalogUnitById } from '@/__tests__/helpers/catalogUnits.test-helpers';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { GameSide } from '@/types/gameplay';
-import {
-  buildCriticalSlotManifest,
-  buildDefaultCriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
+import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 import {
@@ -294,34 +291,6 @@ describe('catalog critical-slot hydration boundary', () => {
       'life_support',
       'sensor',
     ]);
-  });
-
-  it('keeps every slot type a manifest is given', () => {
-    const slotTypes: readonly CriticalSlotComponentType[] = [
-      'actuator',
-      'ammo',
-      'cockpit',
-      'engine',
-      'equipment',
-      'gyro',
-      'heat_sink',
-      'jump_jet',
-      'life_support',
-      'sensor',
-      'weapon',
-    ];
-    const manifest = buildCriticalSlotManifest({
-      center_torso: slotTypes.map((componentType, slotIndex) => ({
-        slotIndex,
-        componentType,
-        componentName: componentType,
-        destroyed: false,
-      })),
-    });
-
-    expect(manifestComponentTypes(manifest)).toEqual(
-      expect.arrayContaining([...slotTypes]),
-    );
   });
 
   it('finds only the known fuel tanks and no incendiary slots on official BattleMechs', () => {

@@ -244,6 +244,7 @@ describe('combat commands during a history rebuild', () => {
     seedStream(quiet);
     const host = await makeHost(quiet);
     acquireLease(rebuilding);
+    const before = (await store.getEvents(quiet)).length;
 
     const frames = await host.handleIntent(advance(quiet, 'other-1'));
 
@@ -256,7 +257,7 @@ describe('combat commands during a history rebuild', () => {
           frame.kind === 'Error' && frame.code === 'PROJECTION_REBUILDING',
       ),
     ).toBe(false);
-    expect((await store.getEvents(quiet)).length).toBeGreaterThan(0);
+    expect((await store.getEvents(quiet)).length).toBeGreaterThan(before);
   });
 
   it('admits commands on a store that cannot hold a lease at all', async () => {
@@ -278,6 +279,7 @@ describe('combat commands during a history rebuild', () => {
     });
     await Promise.resolve();
     await Promise.resolve();
+    const before = (await memory.getEvents(matchId)).length;
 
     const frames = await host.handleIntent(advance(matchId, 'memory-1'));
 
@@ -290,7 +292,7 @@ describe('combat commands during a history rebuild', () => {
           frame.kind === 'Error' && frame.code === 'PROJECTION_REBUILDING',
       ),
     ).toBe(false);
-    expect((await memory.getEvents(matchId)).length).toBeGreaterThan(0);
+    expect((await memory.getEvents(matchId)).length).toBeGreaterThan(before);
   });
 
   it('admits commands once the lease has lapsed', async () => {
@@ -303,6 +305,7 @@ describe('combat commands during a history rebuild', () => {
     // run - so a host whose GM walked away is not blocked forever. The
     // row is left exactly as the store wrote it (the schema refuses a
     // shortened expiry anyway); only the clock moves.
+    const before = (await store.getEvents(matchId)).length;
     const realNow = Date.now;
     const lapsed = realNow() + TTL_MS + 1_000;
     let frames;
@@ -319,6 +322,6 @@ describe('combat commands during a history rebuild', () => {
           frame.kind === 'Error' && frame.code === 'PROJECTION_REBUILDING',
       ),
     ).toBe(false);
-    expect((await store.getEvents(matchId)).length).toBeGreaterThan(0);
+    expect((await store.getEvents(matchId)).length).toBeGreaterThan(before);
   });
 });

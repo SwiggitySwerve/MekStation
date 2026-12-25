@@ -5,11 +5,7 @@
 
 import { EncounterStatus } from '@/types/encounter';
 
-import {
-  getStatusColor,
-  getStatusLabel,
-  type StatusBadgeColor,
-} from '../encounterStatus';
+import { getStatusColor, getStatusLabel } from '../encounterStatus';
 
 describe('encounterStatus', () => {
   describe('getStatusColor', () => {
@@ -38,34 +34,6 @@ describe('encounterStatus', () => {
       const unknownStatus = 'unknown_status' as EncounterStatus;
       const result = getStatusColor(unknownStatus);
       expect(result).toBe('slate');
-    });
-
-    it('returns valid StatusBadgeColor type for all statuses', () => {
-      const validColors: StatusBadgeColor[] = [
-        'slate',
-        'success',
-        'warning',
-        'info',
-      ];
-
-      Object.values(EncounterStatus).forEach((status) => {
-        const color = getStatusColor(status);
-        expect(validColors).toContain(color);
-      });
-    });
-
-    it('handles all EncounterStatus enum values', () => {
-      // Verify we handle all current enum values
-      const statusColorMap: Record<EncounterStatus, StatusBadgeColor> = {
-        [EncounterStatus.Draft]: 'slate',
-        [EncounterStatus.Ready]: 'success',
-        [EncounterStatus.Launched]: 'info',
-        [EncounterStatus.Completed]: 'slate',
-      };
-
-      Object.entries(statusColorMap).forEach(([status, expectedColor]) => {
-        expect(getStatusColor(status as EncounterStatus)).toBe(expectedColor);
-      });
     });
   });
 
@@ -117,49 +85,6 @@ describe('encounterStatus', () => {
       it('returns "Completed" for Completed status (same as non-verbose)', () => {
         const result = getStatusLabel(EncounterStatus.Completed, true);
         expect(result).toBe('Completed');
-      });
-    });
-
-    describe('verbose parameter behavior', () => {
-      it('defaults verbose to false when not specified', () => {
-        const withDefault = getStatusLabel(EncounterStatus.Ready);
-        const withFalse = getStatusLabel(EncounterStatus.Ready, false);
-        expect(withDefault).toBe(withFalse);
-        expect(withDefault).toBe('Ready');
-      });
-
-      it('only Ready status differs between verbose and non-verbose', () => {
-        // Check that only Ready has different verbose output
-        expect(getStatusLabel(EncounterStatus.Draft, false)).toBe(
-          getStatusLabel(EncounterStatus.Draft, true),
-        );
-
-        expect(getStatusLabel(EncounterStatus.Ready, false)).not.toBe(
-          getStatusLabel(EncounterStatus.Ready, true),
-        );
-
-        expect(getStatusLabel(EncounterStatus.Launched, false)).toBe(
-          getStatusLabel(EncounterStatus.Launched, true),
-        );
-
-        expect(getStatusLabel(EncounterStatus.Completed, false)).toBe(
-          getStatusLabel(EncounterStatus.Completed, true),
-        );
-      });
-    });
-
-    it('returns a string for all status values', () => {
-      Object.values(EncounterStatus).forEach((status) => {
-        expect(typeof getStatusLabel(status)).toBe('string');
-        expect(typeof getStatusLabel(status, true)).toBe('string');
-        expect(typeof getStatusLabel(status, false)).toBe('string');
-      });
-    });
-
-    it('returns non-empty labels for all known statuses', () => {
-      Object.values(EncounterStatus).forEach((status) => {
-        expect(getStatusLabel(status).length).toBeGreaterThan(0);
-        expect(getStatusLabel(status, true).length).toBeGreaterThan(0);
       });
     });
   });

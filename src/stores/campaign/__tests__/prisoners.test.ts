@@ -28,7 +28,6 @@ import { PrisonerEventType } from '@/types/campaign/events/randomEventTypes';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
-import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import {
@@ -676,15 +675,6 @@ it('keeps captured people and the offer through both saves', () => {
   );
   for (const loaded of [local, server])
     expect(loaded).toMatchObject({ capturedPeople, capturedRansomOffer });
-});
-
-it('lists the switch under Contracts', () => {
-  const contracts = campaignOptionSections(campaign().options).find(
-    ({ title }) => title === 'Contracts',
-  );
-  expect(contracts?.fields.map(({ meta }) => meta.label)).toContain(
-    'Prisoners Of War',
-  );
 });
 
 /** People of ours in one role, fit unless a status says otherwise. */

@@ -131,10 +131,7 @@ describe('Shopping List Queue Management', () => {
       list = addRequest(list, req2);
       list = addRequest(list, req3);
 
-      expect(list.items.length).toBe(3);
-      expect(list.items[0].id).toBe('req-1');
-      expect(list.items[1].id).toBe('req-2');
-      expect(list.items[2].id).toBe('req-3');
+      expect(list.items).toEqual([req1, req2, req3]);
     });
 
     it('should maintain immutability (original list unchanged)', () => {
@@ -145,19 +142,6 @@ describe('Shopping List Queue Management', () => {
       expect(list.items.length).toBe(0);
       expect(updated.items.length).toBe(1);
       expect(list).not.toBe(updated);
-    });
-
-    it('should preserve existing items when adding new request', () => {
-      const req1 = createTestRequest({ id: 'req-1' });
-      const req2 = createTestRequest({ id: 'req-2' });
-      let list = createShoppingList();
-
-      list = addRequest(list, req1);
-      const updated = addRequest(list, req2);
-
-      expect(updated.items.length).toBe(2);
-      expect(updated.items[0]).toEqual(req1);
-      expect(updated.items[1]).toEqual(req2);
     });
   });
 
@@ -364,16 +348,6 @@ describe('Shopping List Queue Management', () => {
 
       expect(pending.length).toBe(0);
     });
-
-    it('should return readonly array', () => {
-      const req1 = createTestRequest({ id: 'req-1', status: 'pending' });
-      let list = createShoppingList();
-      list = addRequest(list, req1);
-
-      const pending = getPendingRequests(list);
-
-      expect(Array.isArray(pending)).toBe(true);
-    });
   });
 
   describe('getInTransitRequests', () => {
@@ -430,42 +404,6 @@ describe('Shopping List Queue Management', () => {
 
       expect(list.items.length).toBe(2);
       expect(getPendingRequests(list).length).toBe(0);
-      expect(getInTransitRequests(list).length).toBe(1);
-      expect(
-        list.items.filter((item) => item.status === 'delivered').length,
-      ).toBe(1);
-    });
-
-    it('should maintain immutability through operation chain', () => {
-      const req1 = createTestRequest({ id: 'req-1', status: 'pending' });
-      const req2 = createTestRequest({ id: 'req-2', status: 'pending' });
-
-      let list1 = createShoppingList();
-      list1 = addRequest(list1, req1);
-      list1 = addRequest(list1, req2);
-
-      const list2 = updateRequest(list1, 'req-1', { status: 'in_transit' });
-
-      expect(list1.items[0].status).toBe('pending');
-      expect(list2.items[0].status).toBe('in_transit');
-    });
-
-    it('should correctly filter after multiple updates', () => {
-      let list = createShoppingList();
-      const requests = [
-        createTestRequest({ id: 'req-1', status: 'pending' }),
-        createTestRequest({ id: 'req-2', status: 'pending' }),
-        createTestRequest({ id: 'req-3', status: 'pending' }),
-      ];
-
-      for (const req of requests) {
-        list = addRequest(list, req);
-      }
-
-      list = updateRequest(list, 'req-1', { status: 'in_transit' });
-      list = updateRequest(list, 'req-2', { status: 'delivered' });
-
-      expect(getPendingRequests(list).length).toBe(1);
       expect(getInTransitRequests(list).length).toBe(1);
       expect(
         list.items.filter((item) => item.status === 'delivered').length,

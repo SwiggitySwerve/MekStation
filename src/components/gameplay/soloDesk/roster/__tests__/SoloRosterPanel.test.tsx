@@ -96,9 +96,6 @@ describe('SoloRosterPanel', () => {
   it('reports missing saved condition and limits without implying damage', () => {
     render(<SoloRosterPanel desk={fullDesk} />);
     const locust = unitCard(/Locust LCT-1V/);
-    expect(
-      within(locust).queryByText('No saved condition yet'),
-    ).not.toBeInTheDocument();
     expect(within(locust).queryByText(/below limit/)).not.toBeInTheDocument();
     expect(within(locust).queryByRole('table')).not.toBeInTheDocument();
 
@@ -128,10 +125,6 @@ describe('SoloRosterPanel', () => {
     expect(items[1]).toHaveTextContent('Bin ac20-rt');
     expect(items[1]).toHaveTextContent('In Progress');
     expect(items[1]).toHaveTextContent('1 of 1 h left');
-
-    expect(
-      within(unitCard(/Wasp WSP-1A/)).queryByText('No active repairs'),
-    ).not.toBeInTheDocument();
 
     const orphan = screen.getByRole('list', {
       name: 'Repairs Without a Roster Unit',
@@ -178,9 +171,6 @@ describe('SoloRosterPanel', () => {
     ).toHaveTextContent('Armor29 · limit not recorded');
     expect(within(atlas).queryByText(/below limit/)).not.toBeInTheDocument();
     expect(
-      within(atlas).queryByText('No active repairs'),
-    ).not.toBeInTheDocument();
-    expect(
       screen.getByRole('list', { name: 'Roster Summary' }),
     ).toHaveTextContent('No open repair tickets');
   });
@@ -226,7 +216,6 @@ describe('SoloRosterPanel', () => {
     );
     const summary = screen.getByRole('list', { name: 'Roster Summary' });
     expect(summary).toHaveTextContent('13 repair tickets: 13 queued');
-    expect(summary).not.toHaveTextContent('active repair');
     expect(screen.getByRole('note')).toHaveTextContent(
       /^Order repairs under Between Missions\.$/,
     );

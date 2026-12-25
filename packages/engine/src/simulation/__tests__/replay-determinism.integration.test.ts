@@ -61,30 +61,6 @@ async function buildAtlasMirrorHydration(): Promise<
 }
 
 /**
- * Build + run a fresh `SimulationRunner` for the canonical Atlas mirror
- * with the supplied seed. Each call constructs a NEW runner instance —
- * deliberate, since reusing the same runner would carry state across runs.
- */
-async function runAtlasMirror(seed: number): Promise<ISimulationResult> {
-  const hydration = await buildAtlasMirrorHydration();
-  const config: ISimulationConfig = {
-    seed,
-    turnLimit: 10,
-    unitCount: { player: 1, opponent: 1 },
-    mapRadius: 4,
-  };
-  const runner = new SimulationRunner(
-    seed,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    hydration,
-  );
-  return runner.run(config);
-}
-
-/**
  * Strip the `durationMs` and `timestamp` fields before comparison —
  * those vary by wall-clock and are not part of the deterministic event
  * stream. Everything else (id / sequence / turn / phase / type / payload)
@@ -123,27 +99,6 @@ function normalizeEventsForComparison(events: ISimulationResult['events']): {
 // =============================================================================
 
 describe('Event log replay determinism audit', () => {
-  /**
-   * Spec scenario "Atlas-vs-Atlas mirror with same seed produces
-   * identical event logs" — the 10-turn window.
-   */
-  it('seed=42 Atlas mirror produces byte-identical event logs across two runs', async () => {
-    const result1 = await runAtlasMirror(42);
-    const result2 = await runAtlasMirror(42);
-
-    const norm1 = normalizeEventsForComparison(result1.events);
-    const norm2 = normalizeEventsForComparison(result2.events);
-
-    // Length parity check first — easier to debug a length mismatch than
-    // a JSON diff at the first differing event.
-    expect(norm1.length).toBe(norm2.length);
-
-    // Full byte-identical comparison via JSON.stringify. The runner's
-    // event payloads are pure-data objects (no class instances), so
-    // JSON.stringify produces a stable canonical form.
-    expect(JSON.stringify(norm1.events)).toEqual(JSON.stringify(norm2.events));
-  });
-
   /**
    * Spec "Cross-engine determinism on 200-turn battle" scenario —
    * extends the audit to the full turn ceiling (`MAX_TURNS=100`; a

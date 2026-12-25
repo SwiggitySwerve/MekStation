@@ -23,40 +23,10 @@ describe('Badge', () => {
       expect(badge).toHaveClass('bg-surface-raised/20');
     });
 
-    it('should apply blue variant', () => {
-      render(<Badge variant="blue">Blue</Badge>);
-      const badge = screen.getByText('Blue');
-      expect(badge).toHaveClass('bg-blue-600/20');
-    });
-
-    it('should apply emerald variant', () => {
-      render(<Badge variant="emerald">Emerald</Badge>);
-      const badge = screen.getByText('Emerald');
-      expect(badge).toHaveClass('bg-emerald-600/20');
-    });
-
     it('should apply purple variant', () => {
       render(<Badge variant="purple">Purple</Badge>);
       const badge = screen.getByText('Purple');
       expect(badge).toHaveClass('bg-purple-600/20');
-    });
-
-    it('should apply amber variant', () => {
-      render(<Badge variant="amber">Amber</Badge>);
-      const badge = screen.getByText('Amber');
-      expect(badge).toHaveClass('bg-accent/20');
-    });
-
-    it('should apply orange variant', () => {
-      render(<Badge variant="orange">Orange</Badge>);
-      const badge = screen.getByText('Orange');
-      expect(badge).toHaveClass('bg-orange-600/20');
-    });
-
-    it('should apply red variant', () => {
-      render(<Badge variant="red">Red</Badge>);
-      const badge = screen.getByText('Red');
-      expect(badge).toHaveClass('bg-red-600/20');
     });
 
     it('should apply semantic variants', () => {

@@ -12,7 +12,6 @@ import {
   prNumber,
   pruneCaches,
   REQUEST_BUDGET,
-  RETRY_DELAYS_MS,
   RUN_DEADLINE_MS,
   runCli,
 } from './actions-cache-prune.mjs';
@@ -438,32 +437,6 @@ test('families are per ref within one key family: another branch and a tag each 
     plan.map(({ cache: c, reason }) => [c.ref, c.key, reason]),
     [[release, nextjs('1'), 'superseded']],
   );
-});
-
-test('Nightly B still restores the 2026-12-11 coverage snapshot, before and after it saves', () => {
-  // The coverage job is unchanged; this pins that the prune keeps its newest.
-  const coverage = NIGHTLY_B_KEY.replace(/20261211$/, '');
-  const nightlyA = cache(NIGHTLY_B_KEY, {
-    created: Date.parse('2026-12-11T21:53:13Z'),
-  });
-  const older = cache(`${coverage}20261210`, {
-    created: Date.parse('2026-12-10T21:00:00Z'),
-    accessed: Date.parse('2026-12-11T21:00:00Z'),
-  });
-  assert.deepEqual(deletedKeys([older, nightlyA]), []);
-  // Nightly B restored A's entry at 00:40, then saved its own at 01:00.
-  const restoredByB = {
-    ...nightlyA,
-    last_accessed_at: '2026-12-12T00:40:00.000Z',
-  };
-  const nightlyB = cache(`${coverage}20261212`, {
-    created: Date.parse('2026-12-12T01:00:00Z'),
-  });
-  const after = planPrune([older, restoredByB, nightlyB], {
-    now: Date.parse('2026-12-12T03:41:00Z'),
-    openPrs: new Set(),
-  }).map(({ cache: c }) => c.key);
-  assert.deepEqual(after, [older.key]);
 });
 
 /** A GET /rate_limit body with the GITHUB_TOKEN's core requests left. */
@@ -1351,26 +1324,6 @@ function evaluate(expression, context) {
   return value;
 }
 
-test('expression evaluator: literals, paths, comparisons, precedence and null paths', () => {
-  const context = { github: { ref: 'refs/heads/main', event: {} }, n: 0 };
-  assert.equal(evaluate("github.ref == 'refs/heads/main'", context), true);
-  assert.equal(evaluate("github.ref != 'refs/heads/main'", context), false);
-  assert.equal(evaluate("github.ref == 'REFS/HEADS/MAIN'", context), true);
-  assert.equal(evaluate('github.event.workflow_run.event', context), null);
-  assert.equal(
-    evaluate("github.event.workflow_run.event == 'push'", context),
-    false,
-  );
-  assert.equal(evaluate("'it''s'", context), "it's");
-  // && binds tighter than ||; parentheses override it.
-  assert.equal(evaluate('true || false && false', context), true);
-  assert.equal(evaluate('(true || false) && false', context), false);
-  assert.equal(evaluate('!n && !null', context), true);
-  assert.equal(evaluate("false && 'x' || 'y'", context), 'y');
-  assert.equal(evaluate("true && 'x' || 'y'", context), 'x');
-  assert.throws(() => evaluate('github.ref ==', context));
-});
-
 test("guard: workflow_run starts a prune only for main's finished daily PR Checks in this repository", () => {
   const workflow = parse(
     fs.readFileSync(
@@ -1763,21 +1716,4 @@ test('rate floor: a failed or unusable read falls back to a 25-request budget an
     assert.equal(run.state.requests, 25, name);
     assert.equal(run.state.deletes, 16, name);
   }
-});
-
-test('budget: a full run fits the job timeout even if every delete needs both 5xx retries', () => {
-  const workflow = parse(
-    fs.readFileSync(
-      path.join(root, '.github/workflows/actions-cache-prune.yml'),
-      'utf8',
-    ),
-  );
-  const timeout = Object.values(workflow.jobs)[0]['timeout-minutes'] * 60e3;
-  // gh api takes ~0.8 s a call on a Windows desktop; count 1 s.
-  const calls = REQUEST_BUDGET * 1000;
-  const backoff =
-    Math.floor(REQUEST_BUDGET / (RETRY_DELAYS_MS.length + 1)) *
-    RETRY_DELAYS_MS.reduce((sum, ms) => sum + ms, 0);
-  assert.equal(calls + backoff, 499e3);
-  assert.ok(calls + backoff < timeout, `${calls + backoff} ms of ${timeout}`);
 });

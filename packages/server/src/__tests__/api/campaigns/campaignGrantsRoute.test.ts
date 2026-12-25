@@ -25,6 +25,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { IPlayerTokenScope } from '@/types/multiplayer/Player';
 import type { IVaultIdentity } from '@/types/vault';
 
+import { SQLiteCampaignGrantStore } from '@/lib/campaign/grants/SQLiteCampaignGrantStore';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
@@ -221,13 +222,13 @@ describe('campaign grants route', () => {
     expect(replica.status).toBe(403);
     expect(absent.status).toBe(404);
     expect(malformed.status).toBe(400);
-    expect(
-      new Set([replica.status, absent.status, malformed.status]).size,
-    ).toBe(3);
 
     // The refused issue wrote nothing.
-    const listed = await call('GET', { id: CAMPAIGN_ID }, undefined, gm.wire);
-    expect(listed.status).toBe(403);
+    expect(
+      new SQLiteCampaignGrantStore(getSQLiteService().getDatabase()).listGrants(
+        CAMPAIGN_ID,
+      ),
+    ).toEqual([]);
   });
 
   it('refuses a revoke that names another campaign, without withdrawing it', async () => {

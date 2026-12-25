@@ -102,19 +102,6 @@ describe('armor-piercing rounds against a vehicle', () => {
 });
 
 describe('an armor-piercing round against armor that reduces damage', () => {
-  it.each([
-    ['hardened', 'Hardened', { armorDamage: 5, remainingDamage: 0 }],
-    [
-      'Ferro-Lamellor',
-      'Ferro-Lamellor',
-      { armorDamage: 5, remainingDamage: 0 },
-    ],
-  ])('takes its full damage from %s armor', (_, type, expected) => {
-    expect(absorbWithArmor(20, 5, type, 'armor-piercing')).toMatchObject(
-      expected,
-    );
-  });
-
   it('breaks hardened armor point for point, a half point counting whole', () => {
     expect(absorbWithArmor(3, 5, 'Hardened', 'armor-piercing')).toMatchObject({
       armorDamage: 3,

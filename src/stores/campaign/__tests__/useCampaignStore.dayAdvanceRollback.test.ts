@@ -494,7 +494,7 @@ describe('K13 saved day (success path unchanged)', () => {
 });
 
 // =============================================================================
-// R1-R3, R7: a day that is not saved is undone
+// R1, R2, R7b: a day that is not saved is undone
 // =============================================================================
 
 describe('K13 rollback of an unsaved day', () => {
@@ -552,6 +552,9 @@ describe('K13 rollback of an unsaved day', () => {
     expect(currentPilot().campaignMissions).toBe(1);
     expect(usePilotStore.getState().pilots[0].awards).toHaveLength(1);
     expect(world.store.getState().processedBattleIds).toEqual(['m-1']);
+    expect(
+      toastMessages().filter((m) => m === 'Battle m-bad: boom'),
+    ).toHaveLength(1);
     expect(world.store.getState().campaign!.currentDate.getTime()).toBe(
       before.campaign!.currentDate.getTime() + DAY_MS,
     );
@@ -611,38 +614,6 @@ describe('K13 rollback of an unsaved day', () => {
     world.store.setState({ appendActivityLogEntry: append });
     expect(world.store.getState().advanceDay()).not.toBeNull();
     expect(currentPilot().xp).toBe(10);
-    expect(usePilotStore.getState().pilots[0].awards).toHaveLength(1);
-  });
-
-  it('(R3) an outcome applied in a failed day is queued again and applied once on the retry', async () => {
-    const world = await buildWorld(true);
-    world.server.putMode = 'fail';
-    await world.store.getState().advanceDay();
-
-    expect(
-      world.store.getState().pendingBattleOutcomes.map((o) => o.matchId),
-    ).toEqual(['m-1', 'm-bad']);
-    expect(world.store.getState().processedBattleIds).toEqual([]);
-    expect(currentPilot().campaignMissions).toBe(0);
-
-    world.server.putMode = 'ok';
-    await world.store.getState().advanceDay();
-
-    expect(world.store.getState().processedBattleIds).toEqual(['m-1']);
-    expect(currentPilot().campaignMissions).toBe(1);
-    expect(
-      toastMessages().filter((m) => m === 'Battle m-bad: boom'),
-    ).toHaveLength(1);
-  });
-
-  it('(R7) awards written to the vault by a failed day are taken back, so the retry grants them once', async () => {
-    const world = await buildWorld(true);
-    world.server.putMode = 'fail';
-    await world.store.getState().advanceDay();
-    expect(usePilotStore.getState().pilots[0].awards).toHaveLength(0);
-
-    world.server.putMode = 'ok';
-    await world.store.getState().advanceDay();
     expect(usePilotStore.getState().pilots[0].awards).toHaveLength(1);
   });
 

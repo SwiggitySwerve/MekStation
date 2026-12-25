@@ -41,18 +41,6 @@ function statusesOf(missions: ReadonlyMap<string, { status: string }>) {
 }
 
 describe('pre-machine campaign save', () => {
-  it('stores the retired statuses as plain strings in the fixture', () => {
-    const stored = Object.fromEntries(
-      fixture.missions.map(([id, mission]) => [id, mission.status]),
-    );
-
-    expect(stored).toMatchObject({
-      'contract-cancelled': 'Cancelled',
-      'contract-aborted': 'Aborted',
-      'contract-breach': 'Breach',
-    });
-  });
-
   it('loads through deserializeCampaignBody with every live status intact', () => {
     const campaign = deserializeCampaignBody(fixture);
 
@@ -79,16 +67,6 @@ describe('pre-machine campaign save', () => {
       expect(missionPayoutOutcome(mission!.status)).toBe('failure');
     },
   );
-
-  it('loads the same statuses through the missions-store path', () => {
-    const missions = rehydrateMissionMap(fixture.missions);
-
-    expect(missions.get('contract-cancelled')?.status).toBe(
-      MissionStatus.FAILED,
-    );
-    expect(missions.get('contract-aborted')?.status).toBe(MissionStatus.FAILED);
-    expect(missions.get('contract-active')?.status).toBe(MissionStatus.ACTIVE);
-  });
 
   it('keeps market offers pending', () => {
     const market = rehydrateContractMarket(

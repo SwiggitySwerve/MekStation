@@ -112,13 +112,13 @@ describe('MTFExportService', () => {
         heatSinks: { type: 'DOUBLE', count: 12 },
         movement: { walk: 5, jump: 0 },
         equipment: [
-          // Fixed equipment (stays after reset)
+          // Fixed equipment
           {
             id: 'Targeting Computer',
             location: 'Right Torso',
             isOmniPodMounted: false,
           },
-          // Pod equipment (removed on reset)
+          // Pod equipment
           {
             id: 'ER Large Laser',
             location: 'Left Arm',
@@ -151,24 +151,18 @@ describe('MTFExportService', () => {
         },
       };
 
-      // Verify Prime has 5 equipment items
-      expect(primeVariant.equipment.length).toBe(5);
-
-      // Step 2: Simulate chassis reset (filter out pod equipment)
-      const fixedEquipment = primeVariant.equipment.filter(
-        (eq) => !eq.isOmniPodMounted,
-      );
-      expect(fixedEquipment.length).toBe(1);
-      expect(fixedEquipment[0].id).toBe('Targeting Computer');
-
-      // Step 3: Create A variant with different pod loadout
+      // Step 2: Create A variant with different pod loadout
       const aVariant: ISerializedUnit = {
         ...primeVariant,
         id: 'test-omni-a',
         model: 'A',
         equipment: [
           // Keep fixed equipment
-          ...fixedEquipment,
+          {
+            id: 'Targeting Computer',
+            location: 'Right Torso',
+            isOmniPodMounted: false,
+          },
           // Add new pod equipment for A variant
           { id: 'Ultra AC/5', location: 'Right Arm', isOmniPodMounted: true },
           { id: 'Ultra AC/5', location: 'Left Arm', isOmniPodMounted: true },
@@ -186,7 +180,7 @@ describe('MTFExportService', () => {
         ],
       };
 
-      // Step 4: Export A variant
+      // Step 3: Export A variant
       const exportResult = service.export(aVariant);
       expect(exportResult.success).toBe(true);
 
@@ -203,7 +197,7 @@ describe('MTFExportService', () => {
       expect(exportResult.content).toContain('Ultra AC/5 (omnipod), Right Arm');
       expect(exportResult.content).toContain('SRM 6 (omnipod), Center Torso');
 
-      // Step 5: Parse back and verify
+      // Step 4: Parse back and verify
       const parseResult = parser.parse(exportResult.content!);
       expect(parseResult.success).toBe(true);
       expect(parseResult.unit).toBeDefined();

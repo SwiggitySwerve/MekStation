@@ -5,14 +5,7 @@
  * thresholds themselves are tested in `constants/__tests__/heat.test.ts`.
  */
 
-import {
-  TSM_ACTIVATION_THRESHOLD,
-  isTSMActive,
-} from '@/types/validation/HeatManagement';
-
-describe('TSM_ACTIVATION_THRESHOLD', () => {
-  it('is 9', () => expect(TSM_ACTIVATION_THRESHOLD).toBe(9));
-});
+import { isTSMActive } from '@/types/validation/HeatManagement';
 
 describe('isTSMActive', () => {
   it('is false below 9 heat', () => {

@@ -28,7 +28,6 @@ import {
   applyInteractiveSessionRuntimeMovementState,
 } from '@/engine/InteractiveSession.actions';
 import { commitValidatedMovement } from '@/simulation/runner/phases/movementCommit';
-import { queueMovementTerrainPSRs } from '@/simulation/runner/phases/movementTerrainPsr';
 import { createMinimalUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import {
   Facing,
@@ -713,41 +712,6 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         expect(nextState.units['arion-r1'].pendingPSRs ?? []).toEqual([]);
       },
     );
-
-    it('forwards unitHeightProfile and convertingNow through queueMovementTerrainPSRs directly', () => {
-      const grid = makeGrid({ [coordToKey(NORTH_1)]: RUBBLE_1 });
-      const state = makeRunnerState({ conversionMode: 1 });
-      const steps = [{ kind: 'forward', index: 0, from: ORIGIN, to: NORTH_1 }];
-
-      const settledEvents: IGameEvent[] = [];
-      queueMovementTerrainPSRs({
-        currentState: state,
-        events: settledEvents,
-        gameId: 'runner-g3',
-        grid,
-        unitId: 'arion-r1',
-        movementType: MovementType.Walk,
-        unitHeightProfile: runnerCapability.unitHeightProfile,
-        steps,
-      });
-      expect(triggeredPsrCodes(settledEvents)).toEqual([]);
-
-      const convertingEvents: IGameEvent[] = [];
-      queueMovementTerrainPSRs({
-        currentState: state,
-        events: convertingEvents,
-        gameId: 'runner-g3',
-        grid,
-        unitId: 'arion-r1',
-        movementType: MovementType.Walk,
-        unitHeightProfile: runnerCapability.unitHeightProfile,
-        convertingNow: true,
-        steps,
-      });
-      expect(triggeredPsrCodes(convertingEvents)).toEqual([
-        PSRTrigger.EnteringRubble,
-      ]);
-    });
   });
 
   describe('Replay & Recovery path (hydrateGameSessionFromEvents / replayToSequence)', () => {

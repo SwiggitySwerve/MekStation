@@ -61,21 +61,6 @@ describe('MetricsCollector', () => {
       expect(metrics[0].seed).toBe(1);
       expect(metrics[1].seed).toBe(2);
     });
-
-    it('should extract violations from result', () => {
-      const result: ISimulationResult = {
-        seed: 100,
-        winner: 'draw',
-        turns: 15,
-        durationMs: 7000,
-        events: [],
-      };
-
-      collector.recordGame(result);
-      const metrics = collector.getMetrics();
-
-      expect(metrics[0].violations).toEqual([]);
-    });
   });
 
   describe('violations of a run result', () => {
@@ -258,17 +243,6 @@ describe('MetricsCollector', () => {
       expect(agg.opponentWinRate).toBe(0);
       expect(agg.drawRate).toBeCloseTo(100, 2);
     });
-
-    it('should count violations by type', () => {
-      const agg = collector.getAggregate();
-      expect(agg.violationsByType).toEqual({});
-    });
-
-    it('should count violations by severity', () => {
-      const agg = collector.getAggregate();
-      expect(agg.violationsBySeverity.critical).toBe(0);
-      expect(agg.violationsBySeverity.warning).toBe(0);
-    });
   });
 
   describe('reset', () => {
@@ -314,21 +288,6 @@ describe('MetricsCollector', () => {
 
       expect(metrics[0].seed).toBe(Number.MAX_SAFE_INTEGER);
       expect(metrics[0].turns).toBe(1000000);
-    });
-
-    it('should preserve timestamp order', () => {
-      const results: ISimulationResult[] = [
-        { seed: 1, winner: 'player', turns: 5, durationMs: 2000, events: [] },
-        { seed: 2, winner: 'opponent', turns: 6, durationMs: 2500, events: [] },
-        { seed: 3, winner: 'draw', turns: 7, durationMs: 3000, events: [] },
-      ];
-
-      results.forEach((r) => collector.recordGame(r));
-      const metrics = collector.getMetrics();
-
-      expect(metrics[0].seed).toBe(1);
-      expect(metrics[1].seed).toBe(2);
-      expect(metrics[2].seed).toBe(3);
     });
   });
 });

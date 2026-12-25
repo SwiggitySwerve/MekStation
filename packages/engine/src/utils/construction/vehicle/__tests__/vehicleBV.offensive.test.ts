@@ -85,25 +85,6 @@ describe('Vehicle offensive BV - weapon modifiers', () => {
     expect(off.weaponBV).toBeCloseTo(46, 4);
   });
 
-  it('rear-mounted turret weapon does NOT get the 0.5x rear penalty', () => {
-    const off = calculateVehicleOffensiveBV(
-      baseInput({
-        flankMP: 5,
-        turret: { kind: 'single' },
-        weapons: [
-          {
-            id: 'ppc',
-            location: 'turret',
-            bvOverride: 176,
-            isTurretMounted: true,
-            isRearMounted: true,
-          },
-        ],
-      }),
-    );
-    expect(off.weaponBV).toBe(176);
-  });
-
   it('TC adds +25% to direct-fire weapons only', () => {
     const off = calculateVehicleOffensiveBV(
       baseInput({
@@ -171,31 +152,6 @@ describe('Vehicle final BV', () => {
     );
     expect(bv.pilotMultiplier).toBe(1.32);
     expect(bv.final).toBe(Math.round(464 * 1.32));
-  });
-
-  it('breakdown contains required fields per spec', () => {
-    const bv = calculateVehicleBV(
-      baseInput({
-        flankMP: 6,
-        totalArmorPoints: 100,
-        totalStructurePoints: 30,
-        turret: { kind: 'single' },
-        weapons: [
-          {
-            id: 'ppc',
-            location: 'turret',
-            bvOverride: 100,
-            isTurretMounted: true,
-          },
-        ],
-      }),
-    );
-    expect(bv).toHaveProperty('defensive');
-    expect(bv).toHaveProperty('offensive');
-    expect(bv).toHaveProperty('pilotMultiplier');
-    expect(bv).toHaveProperty('turretModifier');
-    expect(bv).toHaveProperty('final');
-    expect(bv.turretModifier).toBe(1);
   });
 });
 

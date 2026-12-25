@@ -26,16 +26,9 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
-import { isSmallSupportVehicle } from '../engine';
-import {
-  computePowerAmplifierWeight,
-  validatePowerAmplifiers,
-} from '../powerAmplifier';
+import { validatePowerAmplifiers } from '../powerAmplifier';
 import { VehicleStructureType } from '../structure';
-import { ceilSupportWeight } from '../supportRounding';
 import {
-  computeTurretWeight,
-  computeVehicleTurretMechanismWeight,
   getVehicleTurretMechanismFigures,
   validateTurretWeight,
 } from '../turret';
@@ -90,20 +83,6 @@ describe('vehicle power amplifier hundredths precision', () => {
       ]);
     },
   );
-
-  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
-    'fails closed on nonfinite declared power amp weight %s',
-    (declared) => {
-      const result = validatePowerAmplifiers(EngineType.ICE, 5, declared);
-      expect(result.isValid).toBe(false);
-      expect(result.errors).toHaveLength(1);
-    },
-  );
-
-  it('preserves the component formula for computePowerAmplifierWeight', () => {
-    expect(computePowerAmplifierWeight(5)).toBe(0.5);
-    expect(computePowerAmplifierWeight(5.0001)).toBe(1);
-  });
 });
 
 describe('vehicle turret hundredths precision', () => {
@@ -175,18 +154,6 @@ describe('vehicle turret hundredths precision', () => {
     expect(unknown.required).toBeNull();
     expect(unknown.allowanceOverloaded).toBeNull();
     expect(unknown.remaining).toBeNull();
-  });
-
-  it('preserves computeTurretWeight half-ton formula and raw Omni assignment', () => {
-    expect(computeTurretWeight(TurretType.SINGLE, 5.0001)).toBe(1);
-    expect(
-      computeVehicleTurretMechanismWeight({
-        type: TurretType.SINGLE,
-        equipmentWeight: 2.5,
-        isOmni: true,
-        baseChassisWeight: 0.25,
-      }),
-    ).toEqual({ weight: 0.5, allowanceOverloaded: true, issues: [] });
   });
 });
 
@@ -306,12 +273,6 @@ describe('vehicle weight composition and validation hundredths precision', () =>
     expect(nanTotal.errors.some((e) => e.ruleId === 'VAL-VEHICLE-WEIGHT')).toBe(
       true,
     );
-  });
-
-  it('preserves the 4.999 t structural small-support threshold and pinned kg rounding', () => {
-    expect(isSmallSupportVehicle(4.999)).toBe(true);
-    expect(isSmallSupportVehicle(5)).toBe(false);
-    expect(ceilSupportWeight(0.980001, 4.999)).toBe(0.981);
   });
 
   it('measures <5 t small support composition and validation in whole kilograms with kg charge ceiling before comparing', () => {

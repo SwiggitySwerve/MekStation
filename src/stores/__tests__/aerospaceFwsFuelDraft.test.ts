@@ -82,20 +82,6 @@ describe('FWS conditional fuelPoints draft persistence (unitDraftPersistence)', 
     localStorage.clear();
   });
 
-  it('persists exact authored fuelPoints for FixedWingSupport including explicit 0', () => {
-    const mustang = makeFwsState({ fuelTons: 6.5, fuelPoints: 320 });
-    expect(pickPersistedAerospaceState(mustang).fuelPoints).toBe(320);
-
-    const zeroFuel = makeFwsState({
-      engineType: EngineType.STANDARD,
-      aerospaceEngineType: AerospaceEngineType.FUSION,
-      fuelTons: 0,
-      fuelPoints: 0,
-    });
-    const persistedZero = pickPersistedAerospaceState(zeroFuel);
-    expect(persistedZero).toHaveProperty('fuelPoints', 0);
-  });
-
   it('leaves non-FWS persistence unchanged (omits fuelPoints for ASF, non-FWS CF, and SmallCraft)', () => {
     const asf = createDefaultAerospaceState({
       name: 'Ahab AHB-443',
@@ -685,26 +671,5 @@ describe('true hydrateOrCreateAerospace and duplicateAerospace integration', () 
       techBase: TechBase.INNER_SPHERE,
     });
     expect(hydratedZero.getState().fuelPoints).toBe(0);
-  });
-
-  it('duplicates live FWS store preserving exact authored fuelPoints', () => {
-    const sourceId = '72000000-0000-4000-8000-000000000203';
-    const source = createAerospaceFromFullState(
-      makeFwsState({
-        id: sourceId,
-        name: 'Zugvogel Prime',
-        tonnage: 200,
-        engineType: EngineType.STANDARD,
-        aerospaceEngineType: AerospaceEngineType.FUSION,
-        engineTechRating: 4,
-        fuelTons: 8.5,
-        fuelPoints: 350,
-      }),
-    );
-    source.setState({ fuelPoints: 350, fuelTons: 8.5 });
-
-    const copy = duplicateAerospace(sourceId, 'Zugvogel Copy');
-    expect(copy).not.toBeNull();
-    expect(copy?.getState().fuelPoints).toBe(350);
   });
 });

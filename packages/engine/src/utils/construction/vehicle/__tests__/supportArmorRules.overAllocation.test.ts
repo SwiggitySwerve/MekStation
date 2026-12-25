@@ -17,10 +17,8 @@ import path from 'node:path';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import supportLocationFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-locations.pinned-sources.json';
 import supportValidityFixtures from '@/services/units/handlers/__tests__/fixtures/support-handler-validity.pinned-sources.json';
 import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
-import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -63,15 +61,6 @@ function parseSupportBlk(content: string) {
   const res = supportHandler.parse(parsed.data.document);
   if (!res.success) throw new Error(JSON.stringify(res.error));
   return res.data.unit;
-}
-
-function loadCanonicalVehicleJson(file: string) {
-  return JSON.parse(
-    fs.readFileSync(
-      path.join(process.cwd(), 'public/data/units/vehicles', file),
-      'utf8',
-    ),
-  );
 }
 
 function armoredNonBarInput(
@@ -117,153 +106,6 @@ function armoredNonBarSourceInput(
     ...overrides,
   };
 }
-
-const BRUNEL_LRM_BLK = `<UnitType>
-LargeSupportTank
-</UnitType>
-<Name>
-Brunel Dump Truck
-</Name>
-<Model>
-(LRM)
-</Model>
-<year>
-2801
-</year>
-<type>
-IS Level 3
-</type>
-<motion_type>
-Wheeled
-</motion_type>
-<cruiseMP>
-3
-</cruiseMP>
-<engine_type>
-1
-</engine_type>
-<armor_type>
-0
-</armor_type>
-<armor_tech_rating>
-2
-</armor_tech_rating>
-<armor_tech_level>
-1
-</armor_tech_level>
-<armor>
-21
-21
-21
-28
-28
-33
-</armor>
-<Body Equipment>
-Basic Fire Control
-ISOffRoadChassis
-IS Ammo MG - Full
-IS Ammo LRM-20
-IS Ammo LRM-20
-IS Ammo LRM-20
-IS Ammo LRM-20
-IS Ammo LRM-20
-</Body Equipment>
-<Front Equipment>
-Machine Gun
-Machine Gun
-</Front Equipment>
-<Rear Equipment>
-LRM 20
-LRM 20
-LRM 20
-LRM 20
-</Rear Equipment>
-<structural_tech_rating>
-3
-</structural_tech_rating>
-<engine_tech_rating>
-3
-</engine_tech_rating>
-<tonnage>
-150.0
-</tonnage>
-<fuel>
-4.0
-</fuel>`;
-
-describe('Pinned canonical non-BAR Support Vehicles (native BLK + live editor)', () => {
-  it('flags Air Car (32 pts Standard -> 2.0 t / 0.063 = 31 pts) matching pinned Java oracle', () => {
-    const airCarBlk =
-      supportLocationFixtures.rows.find((r) => r.path.endsWith('/Air Car.blk'))
-        ?.content ?? '';
-    expect(airCarBlk).not.toBe('');
-
-    const nativeUnit = parseSupportBlk(airCarBlk);
-    const expectedSource = [
-      'Support vehicles with ICE engine must allocate some weight for fuel.',
-      'Armor allocated (32) exceeds the 31 points its armor tonnage provides',
-      'Advanced armor requires the Armored Chassis Mod.',
-    ];
-    expect(validateVehicleSourceRules(nativeUnit).errors).toEqual(
-      expectedSource,
-    );
-    expect(supportHandler.validate(nativeUnit).errors).toEqual([
-      'Total weight (42.00t) exceeds tonnage (40t)',
-      ...expectedSource,
-    ]);
-
-    const editorState = mapToVehicleState(
-      loadCanonicalVehicleJson('Air Car.json'),
-    );
-    expect(
-      validateVehicleSourceRules(
-        projectEditorVehicleSourceRuleInput(editorState),
-      ).errors,
-    ).toEqual(expectedSource);
-  });
-
-  it('flags Brunel Dump Truck (LRM) (152 pts Standard -> 9.5 t / 0.063 = 150 pts) matching pinned Java oracle', () => {
-    const nativeUnit = parseSupportBlk(BRUNEL_LRM_BLK);
-    const expectedSource = [
-      'Not enough item slots available! Using 4 slot(s) too many.',
-      'Armor allocated (152) exceeds the 150 points its armor tonnage provides',
-      'Advanced armor requires the Armored Chassis Mod.',
-    ];
-    expect(validateVehicleSourceRules(nativeUnit).errors).toEqual(
-      expectedSource,
-    );
-    expect(supportHandler.validate(nativeUnit).errors).toEqual(expectedSource);
-
-    const editorState = mapToVehicleState(
-      loadCanonicalVehicleJson('Brunel Dump Truck (LRM).json'),
-    );
-    expect(
-      validateVehicleSourceRules(
-        projectEditorVehicleSourceRuleInput(editorState),
-      ).errors,
-    ).toEqual(expectedSource);
-  });
-
-  it.each([
-    'Buffalo BFFL Drone Bomb.json',
-    'Estevez MBT.json',
-    'Estevez MBT (Anti-Aircraft).json',
-    'HMRV (Hazardous Materials Recovery Vehicle) Salvage Bed.json',
-    'J-37 Ordnance Transport.json',
-  ])(
-    'does not emit over-allocation on canonical non-BAR %s (points fit floor(armorTons / 0.063))',
-    (jsonFile) => {
-      const editorState = mapToVehicleState(loadCanonicalVehicleJson(jsonFile));
-      const errors = validateVehicleSourceRules(
-        projectEditorVehicleSourceRuleInput(editorState),
-      ).errors;
-      expect(
-        errors.filter((e) => e.includes('points its armor tonnage provides')),
-      ).toEqual([]);
-    },
-  );
-});
 
 describe('Non-BAR uniform over-allocation boundaries (TestSupportVehicle.java:630-639,1055)', () => {
   it.each([

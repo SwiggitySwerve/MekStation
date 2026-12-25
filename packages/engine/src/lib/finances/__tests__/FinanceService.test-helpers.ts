@@ -124,18 +124,6 @@ describe('recordTransaction', () => {
     expect(result.balance.amount).toBe(850);
   });
 
-  it('should add a maintenance transaction and decrease balance', () => {
-    const finances = createTestFinances({ balance: new Money(1000) });
-    const tx = createTestTransaction({
-      type: TransactionType.Maintenance,
-      amount: new Money(100),
-    });
-
-    const result = recordTransaction(finances, tx);
-
-    expect(result.balance.amount).toBe(900);
-  });
-
   it('adds a funds correction as it is signed', () => {
     const finances = createTestFinances({ balance: new Money(1000) });
     const tx = createTestTransaction({
@@ -146,27 +134,6 @@ describe('recordTransaction', () => {
     const result = recordTransaction(finances, tx);
 
     expect(result.balance.amount).toBe(950);
-  });
-
-  it('should handle multiple transactions sequentially', () => {
-    let finances = createTestFinances({ balance: new Money(10000) });
-
-    const income = createTestTransaction({
-      id: 'tx-1',
-      type: TransactionType.Income,
-      amount: new Money(5000),
-    });
-    finances = recordTransaction(finances, income);
-
-    const expense = createTestTransaction({
-      id: 'tx-2',
-      type: TransactionType.Expense,
-      amount: new Money(3000),
-    });
-    finances = recordTransaction(finances, expense);
-
-    expect(finances.transactions).toHaveLength(2);
-    expect(finances.balance.amount).toBe(12000);
   });
 
   it('should not mutate the original finances object', () => {

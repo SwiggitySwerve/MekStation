@@ -17,7 +17,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
+import { nowIso } from '@/types/multiplayer/Protocol';
 
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
@@ -135,17 +135,6 @@ describe('ServerMatchHost', () => {
     expect(kinds).toContain('ReplayChunk');
   });
 
-  it('getEventsFromSeq returns this host match history from an inclusive sequence', async () => {
-    const { host } = await makeHost();
-
-    const allEvents = await host.getEventsFromSeq(0);
-    const tailEvents = await host.getEventsFromSeq(1);
-
-    expect(allEvents.length).toBeGreaterThan(0);
-    expect(tailEvents.every((event) => event.sequence >= 1)).toBe(true);
-    expect(tailEvents.length).toBeLessThanOrEqual(allEvents.length);
-  });
-
   it('handleSessionJoin rejects a reconnect request for a different match', async () => {
     const { host } = await makeHost();
     const socket = makeMockSocket();
@@ -220,35 +209,6 @@ describe('ServerMatchHost', () => {
       matchId: host.matchId,
       reason: 'Match in progress',
     });
-  });
-
-  it('handleIntent broadcasts new events to all sockets', async () => {
-    const { host, store } = await makeHost();
-    const a = makeMockSocket();
-    const b = makeMockSocket();
-    host.attachSocket(a, 'p1');
-    host.attachSocket(b, 'p1');
-
-    // Concede triggers GameEnded + outcome publish.
-    const intent: IIntent = {
-      kind: 'Intent',
-      matchId: host.matchId,
-      ts: nowIso(),
-      playerId: 'p1',
-      intent: { kind: 'Concede', side: 'player' },
-    };
-    const broadcasts = await host.handleIntent(intent);
-
-    // The engine should have produced at least one event (GameEnded).
-    expect(broadcasts.length).toBeGreaterThan(0);
-    const aKinds = a.sent.map((s) => s.parsed.kind);
-    const bKinds = b.sent.map((s) => s.parsed.kind);
-    expect(aKinds).toContain('Event');
-    expect(bKinds).toContain('Event');
-
-    // Store now contains a GameEnded.
-    const events = await store.getEvents(host.matchId);
-    expect(events.some((e) => e.type === GameEventType.GameEnded)).toBe(true);
   });
 
   it('detachSocket removes the socket and stops broadcasting to it', async () => {

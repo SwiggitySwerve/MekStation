@@ -28,7 +28,6 @@
     "campaign-organic-contract.spec.ts": 6883,
     "campaign-pending-write-adoption.spec.ts": 60424,
     "campaign-recovery-file.spec.ts": 8000,
-    "campaign-round-trip.spec.ts": 920,
     "campaign-solo-custom-journey.spec.ts": 12227,
     "campaign-solo-operations.spec.ts": 47407,
     "campaign-solo-recovery.spec.ts": 2669,

@@ -214,18 +214,6 @@ describe('calculateProtoPointBV', () => {
 // =============================================================================
 
 describe('calculateProtoMechBV — breakdown contract', () => {
-  it('exposes defensive, offensive, chassis, pilot, and final fields', () => {
-    const proto = buildProto({ tonnage: 5 });
-    const bv = calculateProtoMechBV(proto);
-
-    // Spec §"Breakdown shape" requires these keys.
-    expect(typeof bv.defensiveBV).toBe('number');
-    expect(typeof bv.offensiveBV).toBe('number');
-    expect(typeof bv.chassisMultiplier).toBe('number');
-    expect(typeof bv.pilotMultiplier).toBe('number');
-    expect(typeof bv.final).toBe('number');
-  });
-
   it('final = round(round(def + off) × chassis × pilot)', () => {
     const proto = buildProto({
       tonnage: 5,

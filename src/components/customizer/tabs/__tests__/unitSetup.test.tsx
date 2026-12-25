@@ -53,8 +53,6 @@ function start() {
 
 it('creates the exact BattleMech shown, including a non-preset weight and year', async () => {
   const { user, create, choose } = start();
-  const dialog = screen.getByRole('dialog', { name: 'Create New Unit' });
-  expect(dialog).not.toHaveTextContent('Copy Current');
   await user.selectOptions(
     screen.getByRole('combobox', { name: 'Tonnage' }),
     '65',

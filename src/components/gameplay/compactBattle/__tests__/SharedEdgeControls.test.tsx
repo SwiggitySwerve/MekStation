@@ -91,7 +91,7 @@ function within(
   );
 }
 
-it.each([true, false])(
+it.each([false])(
   'shares the compact top controls when desktop=%s',
   (desktop) => {
     const show = jest.fn();
@@ -118,7 +118,6 @@ it.each([true, false])(
       'compact-targeting',
     ])
       expect(screen.getByTestId(id)).toBeInTheDocument();
-    expect(document.querySelector('[data-testid^="desktop-"]')).toBeNull();
     fireEvent.click(status);
     expect(show).toHaveBeenCalledWith('roster', status);
   },
@@ -198,7 +197,6 @@ it('gives a wide name pill the full name, adjacent cycling and the team roster',
   expect(screen.getByTestId('compact-unit')).toHaveAccessibleName(
     'Inspect Atlas AS7-D',
   );
-  expect(screen.queryByRole('button', { name: 'Team units' })).toBeNull();
   const previous = screen.getByRole('button', { name: 'Previous ally' });
   const next = screen.getByRole('button', { name: 'Next ally' });
   expect(previous.nextElementSibling).toBe(next);

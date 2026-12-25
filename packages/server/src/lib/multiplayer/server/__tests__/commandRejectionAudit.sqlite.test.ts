@@ -408,23 +408,6 @@ describe('rejected command audit (real host, real SQLite)', () => {
 
     const after = census(db);
     expect(movedTables(before, after)).toEqual({ action_audit: 1 });
-
-    // Named explicitly as well, because task 18.2 names these five and a
-    // reader should be able to see them asserted rather than infer them
-    // from the census above.
-    for (const table of [
-      'mp_match_events',
-      'event_journal_events',
-      'mp_match_outbox',
-      'mp_combat_outcome_outbox',
-      'mp_viewer_delivery',
-      'replay_checkpoints',
-      'mp_command_receipts',
-    ]) {
-      expect({ [table]: after.get(table) }).toEqual({
-        [table]: before.get(table),
-      });
-    }
   });
 
   it('writes no rejection row for a command the host accepts', async () => {

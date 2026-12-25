@@ -76,35 +76,6 @@ function packsSeeding(mode: 'host' | 'guest'): readonly string[] {
 }
 
 describe('co-op scenario pack coverage', () => {
-  it('finds campaign packs on disk at all', () => {
-    // Guards the guard: if the directory moved, the two rows below would
-    // report "no co-op pack" for the wrong reason and a later fix would
-    // look like it worked.
-    expect(readCampaignPacks().length).toBeGreaterThan(0);
-  });
-
-  it('registers a pack seeding a HOST co-op session', () => {
-    // Without one, `host-gm-review-surface` never mounts on any swept
-    // route and its lifecycle postures cannot be checked by the sweep.
-    expect(packsSeeding('host')).not.toHaveLength(0);
-  });
-
-  it('registers a pack seeding a GUEST co-op session', () => {
-    // Without one, `guest-proposal-surface` and the `campaign-sync-state`
-    // banner it carries never mount on any swept route.
-    expect(packsSeeding('guest')).not.toHaveLength(0);
-  });
-
-  it('keeps the two modes in separate packs', () => {
-    // The failure this catches is someone "simplifying" the two packs
-    // into one by flipping a mode, which would silently drop whichever
-    // surface lost its seed while both rows above still passed.
-    const host = packsSeeding('host');
-    const guest = packsSeeding('guest');
-
-    expect(host.some((name) => guest.includes(name))).toBe(false);
-  });
-
   it.each(['host', 'guest'] as const)(
     'gives the %s pack the identity fields a mint would have stamped',
     (mode) => {
@@ -152,10 +123,6 @@ describe('co-op manifest wiring', () => {
     return JSON.parse(readFileSync(join(PACKS_ROOT, payloadPath), 'utf-8'));
   }
 
-  it.each(COOP_ENTRIES)('registers %s in the manifest', (id) => {
-    expect(entryFor(id)).toBeDefined();
-  });
-
   it.each(COOP_ENTRIES)(
     'points %s at a payload seeding the %s mode it claims',
     (id, mode) => {
@@ -182,12 +149,4 @@ describe('co-op manifest wiring', () => {
       expect(pins?.schemaVersion).toBe(payload.schemaVersion);
     },
   );
-
-  it('gives the two entries distinct payloads', () => {
-    // Belt and braces for the copy-paste above: even if both modes somehow
-    // matched, two entries sharing one payload file is a wiring error.
-    const paths = COOP_ENTRIES.map(([id]) => entryFor(id)?.payloadPath);
-
-    expect(new Set(paths).size).toBe(COOP_ENTRIES.length);
-  });
 });

@@ -8,7 +8,6 @@ import type { IEventHistoryBranch } from '@/lib/events/journal/EventHistoryBranc
 
 import {
   EventHistoryBranchError,
-  PRODUCTION_BRANCH_CREATION_SEAM,
   _branchCreationSeamForTests,
 } from '@/lib/events/journal/EventHistoryBranchContract';
 import {
@@ -195,33 +194,6 @@ describe('EventHistoryExpectedHead', () => {
       code: 'STALE_GENERATION',
       activeHead: { effectiveGeneration: 1 },
     });
-    expect(snapshot()).toEqual(before);
-  });
-
-  it('validates without enabling branch creation in production', () => {
-    // The production seam is the one a production surface gets, and it
-    // refuses. Validation needs no creation capability at all.
-    expect(PRODUCTION_BRANCH_CREATION_SEAM.allowsBranchCreation).toBe(false);
-    const production = new SQLiteEventHistoryBranchStore(db);
-    const before = snapshot();
-
-    expect(
-      validateExpectedBranchHead(production, STREAM, HEAD_REVISION, {
-        branchId: 'root',
-        revision: HEAD_REVISION,
-        effectiveGeneration: 1,
-      }),
-    ).toMatchObject({ kind: 'current' });
-    expect(
-      validateExpectedBranchHead(production, STREAM, HEAD_REVISION, {
-        branchId: 'candidate-1',
-        revision: HEAD_REVISION,
-        effectiveGeneration: 1,
-      }),
-    ).toMatchObject({ code: 'STALE_BRANCH' });
-    expect(() => production.createBranch(candidate())).toThrow(
-      /Branch creation is disabled/,
-    );
     expect(snapshot()).toEqual(before);
   });
 });

@@ -34,7 +34,7 @@ import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import {
   isMovementPlanReady,
   movementPlanMetrics,
-} from '@/lib/battle-session/planning/combatPlan';
+} from '@/lib/battle-session/planning/movementPlan';
 import {
   useGameplaySelector,
   useSelectedUnit,

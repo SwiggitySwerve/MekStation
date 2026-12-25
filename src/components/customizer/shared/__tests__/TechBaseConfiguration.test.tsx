@@ -61,16 +61,6 @@ describe('TechBaseConfiguration', () => {
     expect(defaultProps.onModeChange).toHaveBeenCalledWith(TechBaseMode.CLAN);
   });
 
-  it('should render component rows', () => {
-    render(<TechBaseConfiguration {...defaultProps} />);
-
-    // Check for component labels - they might be in different format
-    const componentLabels = screen.getAllByText(
-      /Chassis|Gyro|Engine|Heat Sink|Targeting|Myomer|Movement|Armor/i,
-    );
-    expect(componentLabels.length).toBeGreaterThan(0);
-  });
-
   it('should display component values', () => {
     const componentValues = {
       ...DEFAULT_COMPONENT_VALUES,

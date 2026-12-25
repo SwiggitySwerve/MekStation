@@ -145,7 +145,7 @@ function UnitSummaryTable({
       data-testid="match-report-units"
     >
       <DataTable
-        label="Unit results"
+        label="Unit Results"
         className={UNIT_RESULT_TABLE_CLASS}
         columns={columns}
         rows={report.units}

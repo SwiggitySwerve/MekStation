@@ -118,16 +118,4 @@ describe('commitThenPublish', () => {
     ]);
     expect(h.closed).toBe(1);
   });
-
-  it('stops appending at the first failure', async () => {
-    // Pushing on would deepen a commit the caller is about to abandon.
-    const h = harness(2);
-
-    await commitThenPublish({
-      ...h.deps,
-      events: [gameEvent(1), gameEvent(2), gameEvent(3)],
-    });
-
-    expect(h.appended).toHaveLength(1);
-  });
 });

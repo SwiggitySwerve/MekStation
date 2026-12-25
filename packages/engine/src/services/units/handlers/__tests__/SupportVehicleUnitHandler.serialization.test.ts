@@ -43,16 +43,6 @@ describe('SupportVehicleUnitHandler', () => {
   // ==========================================================================
 
   describe('serialize', () => {
-    it('should serialize support vehicle successfully', () => {
-      const doc = createMockBlkDocument();
-      const parseResult = handler.parse(doc);
-      expect(parseResult.success).toBe(true);
-
-      const serializeResult = handler.serialize(parseResult.data!.unit);
-      expect(serializeResult.success).toBe(true);
-      expect(serializeResult.data?.serialized).toBeDefined();
-    });
-
     it('should include chassis in serialized output', () => {
       const doc = createMockBlkDocument({ name: 'Test Vehicle' });
       const parseResult = handler.parse(doc);

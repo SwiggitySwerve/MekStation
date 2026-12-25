@@ -5,7 +5,6 @@ import type {
   IGmTimeCascadeInterventionDomainPayload,
   IGmTimeCascadeInterventionState,
   IGmTimeCascadePublicEffect,
-  IInterventionConflict,
   IInterventionLedgerCommand,
   IInterventionLedgerImplementer,
   IInterventionLedgerPreview,
@@ -14,6 +13,7 @@ import type {
 
 import type { InterventionLedger } from './InterventionLedger';
 
+import { blockedInterventionPreview, isRecord } from './gmInterventionHelpers';
 import { buildGmTimeCascadeProjectedEffect } from './GmTimeCascadePreview';
 import {
   applyGmTimeCascadeProjectedEffects,
@@ -48,7 +48,8 @@ export function createGmTimeCascadeInterventionImplementer(
     domain: 'time',
     preview(command, state): TimeCascadePreview {
       if (!isTimeCascadeCommandPayload(command.payload)) {
-        return blockedTimeCascadePreview(
+        return blockedInterventionPreview(
+          'time',
           command,
           'time-cascade-payload-invalid',
           'Time cascade command requires a time advancement correction and GM-private reason.',
@@ -61,7 +62,8 @@ export function createGmTimeCascadeInterventionImplementer(
         stores,
       );
       if (!projected.effect) {
-        return blockedTimeCascadePreview(
+        return blockedInterventionPreview(
+          'time',
           command,
           projected.code,
           projected.reason,
@@ -120,31 +122,6 @@ export function registerGmTimeCascadeInterventionImplementer(
   );
 }
 
-function blockedTimeCascadePreview(
-  command: IInterventionLedgerCommand,
-  code: string,
-  reason: string,
-  affectedRefs: readonly string[] = command.targetRefs,
-): TimeCascadePreview {
-  const conflict: IInterventionConflict = {
-    code,
-    message: reason,
-    affectedRefs,
-  };
-
-  return {
-    domain: 'time',
-    kind: command.kind,
-    status: 'blocked',
-    actorId: command.actorId,
-    targetRefs: command.targetRefs,
-    causedBy: command.causedBy,
-    supersedes: command.supersedes,
-    conflicts: [conflict],
-    reason,
-  };
-}
-
 function isTimeCascadeCommandPayload(
   payload: unknown,
 ): payload is IGmTimeCascadeInterventionCommandPayload {
@@ -153,8 +130,4 @@ function isTimeCascadeCommandPayload(
   if (typeof payload.privateMetadata.reason !== 'string') return false;
   if (!isRecord(payload.correction)) return false;
   return payload.correction.family === 'time-advance';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }

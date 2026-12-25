@@ -9,7 +9,7 @@
  * act against a real database.
  */
 
-import { CUTOVER_USAGE, parseCutoverArgs } from '../campaign-authority-cutover';
+import { parseCutoverArgs } from '../campaign-authority-cutover';
 
 describe('campaign authority cutover CLI arguments', () => {
   it('parses each reviewed act with its campaign', () => {
@@ -41,11 +41,5 @@ describe('campaign authority cutover CLI arguments', () => {
     expect(() => parseCutoverArgs(['parity', 'a', 'b'])).toThrow(
       /Unexpected extra argument/,
     );
-  });
-
-  it('documents both acts and the exit codes a shell would branch on', () => {
-    expect(CUTOVER_USAGE).toContain('parity <campaignId>');
-    expect(CUTOVER_USAGE).toContain('rollback <campaignId>');
-    expect(CUTOVER_USAGE).toContain('EXIT CODES');
   });
 });

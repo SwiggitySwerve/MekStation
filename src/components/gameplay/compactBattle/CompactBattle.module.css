@@ -103,6 +103,22 @@
   [data-testid='compact-targets'] {
   visibility: hidden;
 }
+/* In landscape the open dump orders reach over the map key as well, which
+   makes way in the same manner. */
+@container battle (orientation: landscape) {
+  .field
+    [data-testid='map-paint-key']:has(
+      ~ .controls .systems:not([hidden]) details[open]
+    ) {
+    visibility: hidden;
+  }
+}
+/* On a narrow phone the list ends above the heat of the volley. */
+@container battle (orientation: portrait) and (max-width: 429px) {
+  .controls .systems details[open] {
+    margin-bottom: 52px;
+  }
+}
 /* On a phone it needs the room of the orders it came from. They stay
    focusable, for the focus returns there. */
 @container battle (orientation: portrait) {

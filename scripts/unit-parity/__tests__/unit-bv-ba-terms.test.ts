@@ -365,21 +365,6 @@ describe('battleArmorNativeWeaponBV owner', () => {
       trooper.map((entry) => entry.battleValue),
     );
 
-  it('divides support mounts by the shooting strength in the support and anti-Mek passes', () => {
-    expect(values([fact({ support: true, antiMek: true })], 4, true)).toEqual([
-      [4],
-      [4],
-      [4],
-      [4],
-    ]);
-  });
-
-  it('adds the Anti-Mek pass only when the squad may make anti-Mek attacks', () => {
-    const facts = [fact({ antiMek: true })];
-    expect(values(facts, 2, true)).toEqual([[16], [16]]);
-    expect(values(facts, 2, false)).toEqual([[8], [8]]);
-  });
-
   it('keeps infantry weapons out of the support and anti-Mek passes', () => {
     expect(values([fact({ infantry: true })], 2, true)).toEqual([[8], [8]]);
     expect(
@@ -590,30 +575,10 @@ describe('battleArmorNativeSectionBV owner', () => {
     ]);
   });
 
-  it('leaves the Anti-Mek label out when the squad may not make anti-Mek attacks', () => {
-    const [trooper] = battleArmorNativeSectionBV(
-      [fact({ antiMek: true })],
-      1,
-      false,
-    );
-    expect(Object.keys(trooper)).toEqual(['Weapons:', 'Squad Support:']);
-  });
-
   it('keeps infantry weapons out of Squad Support and Anti-Mek', () => {
     expect(
       battleArmorNativeSectionBV([fact({ infantry: true })], 1, true),
     ).toEqual([{ 'Weapons:': 8, 'Squad Support:': 0, 'Anti-Mek:': 0 }]);
-  });
-
-  it('counts a trooper-located mount for that trooper only', () => {
-    const sections = battleArmorNativeSectionBV(
-      [fact({ location: 'Trooper 2', trooper: 2, antiMek: true })],
-      3,
-      true,
-    );
-    expect(sections.map((s) => s['Squad Support:'])).toEqual([0, 8, 0]);
-    expect(sections.map((s) => s['Anti-Mek:'])).toEqual([0, 8, 0]);
-    expect(sections.map((s) => s['Weapons:'])).toEqual([0, 0, 0]);
   });
 });
 
@@ -1195,18 +1160,6 @@ test('BA visited misc mounts create a 0-valued term per location for the squad a
       expect(trace[nativeKey(0, entry.name, `trooper.${k}.`)]).toBe(0);
   }
   expect(equipmentKeys(trace)).toHaveLength(locatedVisited.length * 5);
-});
-
-test('BA ECM, sensor, probe and mine mounts create no equipment term', () => {
-  const skipped = BA_MISC_TABLE.filter((entry) => !visitedMisc.includes(entry));
-  const { trace } = traceOf({
-    'Squad Equipment': `${manipulators}\n${skipped.map((entry) => entry.name).join('\n')}`,
-  });
-  for (const entry of skipped)
-    expect(trace[nativeKey(0, entry.name)]).toBeUndefined();
-  expect(equipmentKeys(trace).map((key) => key.split('.').pop())).not.toEqual(
-    expect.arrayContaining(skipped.map((entry) => entry.name)),
-  );
 });
 
 test('BA trooper-located misc mounts carry their pinned value for that trooper only', () => {

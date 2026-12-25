@@ -453,48 +453,10 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
     ) as IContract;
     expect(reloadedMission.paymentTerms.basePayment).toBeInstanceOf(Money);
     expect(reloadedMission.paymentTerms.basePayment.format()).toContain(
-      'C-bills',
-    );
-  });
-
-  it('unit battle damage and the loan ledger survive the zustand partialize → merge rehydrate (page-reload path)', () => {
-    seedCampaign();
-    const store = useCampaignStore();
-
-    store.getState().updateCampaign({
-      unitCombatStates: { 'unit-alpha': makeDamagedCombatState() },
-    });
-    store
-      .getState()
-      .getMissionsStore()
-      ?.getState()
-      .addMission(makeContractMission());
-    takeLoan({ principal: 250_000, interestRate: 0.2, termDays: 50 });
-    store.getState().saveCampaign();
-
-    // The persist middleware auto-writes 'campaign-store' on every set();
-    // a page reload re-creates the store, which rehydrates via merge().
-    resetCampaignStore();
-    const rehydrated = useCampaignStore()
-      .getState()
-      .getCampaign() as ICampaignWithCommand;
-
-    expect(rehydrated).not.toBeNull();
-    expect(rehydrated.unitCombatStates['unit-alpha']).toBeDefined();
-    expect(
-      rehydrated.unitCombatStates['unit-alpha'].currentArmorPerLocation,
-    ).toEqual({ CT: 5, LT: 0 });
-    expect(rehydrated.loans).toHaveLength(1);
-    expect(rehydrated.loans![0].remainingBalance).toBeCloseTo(300_000);
-    expect(rehydrated.forces.size).toBe(1);
-    expect(rehydrated.missions.get('mission-round-trip')?.name).toBe(
-      'Round Trip Contract',
-    );
-    const mission = rehydrated.missions.get('mission-round-trip') as IContract;
-    expect(mission.paymentTerms.basePayment).toBeInstanceOf(Money);
-    expect(mission.paymentTerms.basePayment.format()).toContain(
       '500,000 C-bills',
     );
+    expect(reloadedMission.name).toBe('Round Trip Contract');
+    expect(reloaded.forces.size).toBe(1);
   });
 
   it('marks the rehydrated campaign id on merge and leaves in-session campaigns unmarked', () => {

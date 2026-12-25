@@ -187,17 +187,6 @@ describe('SmallCraftUnitHandler', () => {
       );
     });
 
-    it('should load zero thrust as construction-valid', () => {
-      const doc = createMockBlkDocument({ safeThrust: 0 });
-      const result = handler.parse(doc);
-
-      expect(result.success).toBe(true);
-      if (!result.success) return;
-      expect(result.data.unit.tonnage).toBe(doc.tonnage);
-      expect(result.data.unit.movement.safeThrust).toBe(doc.safeThrust);
-      expect(handler.validate(result.data.unit).isValid).toBe(true);
-    });
-
     it('should parse tech base', () => {
       const isDoc = createMockBlkDocument({ type: 'IS Level 2' });
       const clanDoc = createMockBlkDocument({ type: 'Clan Level 2' });

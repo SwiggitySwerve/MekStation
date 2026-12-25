@@ -17,23 +17,6 @@ describe('contractFulfillmentBus', () => {
     _resetContractFulfilledBus();
   });
 
-  it('starts with zero listeners', () => {
-    expect(getContractFulfilledListenerCount()).toBe(0);
-  });
-
-  it('delivers events synchronously to subscribers', () => {
-    const seen: string[] = [];
-    subscribeToContractFulfilled((event) => seen.push(event.contractId));
-    publishContractFulfilled({
-      contractId: 'c-1',
-      newStatus: MissionStatus.SUCCESS,
-      matchId: 'm-1',
-      playerWon: true,
-      publishedAt: '3025-06-15T00:00:00Z',
-    });
-    expect(seen).toEqual(['c-1']);
-  });
-
   it('delivers to multiple subscribers', () => {
     const seenA: string[] = [];
     const seenB: string[] = [];

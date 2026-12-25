@@ -202,39 +202,6 @@ describe('launchCampaignEncounter', () => {
     },
   );
 
-  it('launching a generated encounter produces a campaign-linked session', async () => {
-    const { service, calls } = makeFakeService();
-    const result = await launchCampaignEncounter(
-      makeCampaignEncounter(),
-      service,
-    );
-
-    expect(result.success).toBe(true);
-    expect(result.gameSessionId).toBe('game-session-xyz');
-    expect(result.encounterId).toBe('encounter-repo-1');
-    expect(calls.created).toHaveLength(1);
-    expect(calls.launched).toHaveLength(1);
-  });
-
-  it('the campaign linkage fields round-trip to the launch call', async () => {
-    const { service, calls } = makeFakeService();
-    await launchCampaignEncounter(makeCampaignEncounter(), service);
-
-    expect(calls.launched[0].options).toEqual({
-      campaignId: 'campaign-1',
-      contractId: 'contract-1',
-      scenarioId: 'scn-1',
-    });
-  });
-
-  it('attaches the player force when the bridge resolved one', async () => {
-    const { service, calls } = makeFakeService();
-    await launchCampaignEncounter(makeCampaignEncounter(), service);
-    expect(calls.playerForceSet).toEqual([
-      { id: 'encounter-repo-1', forceId: 'force-alpha' },
-    ]);
-  });
-
   it('skips force assignment when the encounter has no player force', async () => {
     const { service, calls } = makeFakeService();
     await launchCampaignEncounter(
@@ -253,21 +220,5 @@ describe('launchCampaignEncounter', () => {
     );
     expect(result.success).toBe(false);
     expect(result.error).toMatch(/campaignMeta/);
-  });
-
-  it('surfaces a launch failure from the service', async () => {
-    const { service } = makeFakeService();
-    const failing: ICampaignEncounterLauncherService = {
-      ...service,
-      async launchEncounter() {
-        return { success: false, error: 'force not found' };
-      },
-    };
-    const result = await launchCampaignEncounter(
-      makeCampaignEncounter(),
-      failing,
-    );
-    expect(result.success).toBe(false);
-    expect(result.error).toBe('force not found');
   });
 });

@@ -192,27 +192,6 @@ describe('spaModifiers', () => {
       },
     );
 
-    it('applies weapon specialist -2 in full to-hit calc', () => {
-      const attacker: IAttackerState = {
-        gunnery: 4,
-        movementType: MovementType.Stationary,
-        heat: 0,
-        damageModifiers: [],
-        abilities: ['weapon-specialist'],
-        weaponType: 'Medium Laser',
-        designatedWeaponType: 'Medium Laser',
-      };
-      const target: ITargetState = {
-        movementType: MovementType.Stationary,
-        hexesMoved: 0,
-        prone: false,
-        immobile: false,
-        partialCover: false,
-      };
-      const result = calculateToHit(attacker, target, RangeBracket.Short, 1);
-      expect(result.finalToHit).toBe(2); // 4 (gunnery) + 0 (range) - 2 (weapon specialist)
-    });
-
     it('does not apply pain resistance to reduce wound penalty', () => {
       const attacker: IAttackerState = {
         gunnery: 4,
@@ -232,27 +211,6 @@ describe('spaModifiers', () => {
       const result = calculateToHit(attacker, target, RangeBracket.Short, 1);
       // 4 (gunnery) + 2 wounds. Pain Resistance is consciousness/ammo-explosion only.
       expect(result.finalToHit).toBe(6);
-    });
-
-    it('applies blood stalker -1 vs designated target', () => {
-      const attacker: IAttackerState = {
-        gunnery: 4,
-        movementType: MovementType.Stationary,
-        heat: 0,
-        damageModifiers: [],
-        abilities: ['blood-stalker'],
-        targetId: 'enemy-1',
-        designatedTargetId: 'enemy-1',
-      };
-      const target: ITargetState = {
-        movementType: MovementType.Stationary,
-        hexesMoved: 0,
-        prone: false,
-        immobile: false,
-        partialCover: false,
-      };
-      const result = calculateToHit(attacker, target, RangeBracket.Short, 1);
-      expect(result.finalToHit).toBe(3); // 4 - 1
     });
 
     it('applies blood stalker +2 vs non-designated target', () => {

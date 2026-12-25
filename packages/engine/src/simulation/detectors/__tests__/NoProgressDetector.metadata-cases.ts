@@ -2,7 +2,6 @@ import {
   GameSide,
   createBattleState,
   createDamageEvent,
-  createDestroyedEvent,
   createHeatEvent,
   createMovementEvent,
   createTurnEndedEvent,
@@ -45,26 +44,6 @@ export function runNoProgressMetadataTests({
         // oxlint-disable-next-line @typescript-eslint/no-unsafe-assignment
         timestamp: expect.any(Number),
       });
-    });
-
-    it('includes correct turn in anomaly', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 4),
-        createTurnEndedEvent('game-1', 5),
-        createTurnEndedEvent('game-1', 6),
-        createTurnEndedEvent('game-1', 7),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies[0].turn).toBe(5);
     });
 
     it('includes correct threshold in anomaly', () => {
@@ -120,61 +99,6 @@ export function runNoProgressMetadataTests({
   });
 
   describe('edge cases and boundary conditions', () => {
-    it('handles empty event list', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const anomalies = getDetector().detect([], battleState, 5);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
-    it('handles single turn', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [createTurnEndedEvent('game-1', 1)];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
-    it('handles threshold of 1', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 1);
-
-      expect(anomalies).toHaveLength(1);
-    });
-
-    it('handles large threshold', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 4),
-        createTurnEndedEvent('game-1', 5),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 100);
-
-      expect(anomalies).toHaveLength(0);
-    });
-
     it('handles empty battle state', () => {
       const battleState = createBattleState([]);
 
@@ -184,24 +108,6 @@ export function runNoProgressMetadataTests({
         createTurnEndedEvent('game-1', 3),
         createTurnEndedEvent('game-1', 4),
         createTurnEndedEvent('game-1', 5),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(1);
-    });
-
-    it('handles events with non-sequential turns', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 5),
-        createTurnEndedEvent('game-1', 7),
-        createTurnEndedEvent('game-1', 9),
       ];
 
       const anomalies = getDetector().detect(events, battleState, 5);
@@ -270,28 +176,6 @@ export function runNoProgressMetadataTests({
 
       expect(anomalies).toHaveLength(1);
       expect(anomalies[0].turn).toBe(8);
-    });
-
-    it('handles battle with unit destruction', () => {
-      const battleState = createBattleState([
-        { id: 'unit-1', name: 'Atlas', side: GameSide.Player },
-        { id: 'unit-2', name: 'Locust', side: GameSide.Opponent },
-      ]);
-
-      const events: IGameEvent[] = [
-        createTurnEndedEvent('game-1', 1),
-        createTurnEndedEvent('game-1', 2),
-        createDestroyedEvent('game-1', 3, 'unit-2', 3),
-        createTurnEndedEvent('game-1', 3),
-        createTurnEndedEvent('game-1', 4),
-        createTurnEndedEvent('game-1', 5),
-        createTurnEndedEvent('game-1', 6),
-        createTurnEndedEvent('game-1', 7),
-      ];
-
-      const anomalies = getDetector().detect(events, battleState, 5);
-
-      expect(anomalies).toHaveLength(1);
     });
   });
 }

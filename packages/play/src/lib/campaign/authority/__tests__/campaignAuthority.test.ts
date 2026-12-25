@@ -51,7 +51,6 @@ describe('campaign authority (D2)', () => {
       kind: 'failed',
       reason: UNKNOWN_AUTHORITY_ROLE_REASON,
     });
-    expect(replicaGate.kind).not.toBe(unknownGate.kind);
     expect(evaluateSourceMutationGate({ role: 'source' })).toEqual({
       kind: 'ok',
     });

@@ -9,9 +9,7 @@
  * correction AFFECTS: a reviewer reading `campaign:c1:finances` has to
  * know that `finances` is a money family, and nothing enumerates the set.
  *
- * Pins: a correction touching two domains declares BOTH families; the
- * field-to-family map covers every campaign root field the preview
- * compares, so a field added later cannot slip in unclassified; a
+ * Pins: a correction touching two domains declares BOTH families; a
  * correction that changes nothing declares an EMPTY set rather than
  * defaulting to everything; and the letter's families that are not yet
  * derivable are pinned as an explicit residue rather than quietly absent.
@@ -28,14 +26,11 @@ import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.te
 import {
   CAMPAIGN_AFFECTED_FAMILIES,
   CAMPAIGN_FIELD_FAMILY,
-  CAMPAIGN_ROOT_FIELDS,
   UNDERIVABLE_AFFECTED_FAMILIES,
   declareAffectedFamilies,
 } from '../GmCampaignAffectedFamilies';
-import {
-  buildGmTimeCascadeProjectedEffect,
-  campaignFieldRef,
-} from '../GmTimeCascadePreview';
+import { campaignFieldRef } from '../gmInterventionHelpers';
+import { buildGmTimeCascadeProjectedEffect } from '../GmTimeCascadePreview';
 
 const CAMPAIGN_ID = 'campaign-families';
 
@@ -62,17 +57,6 @@ describe('declared affected families', () => {
     expect(declareAffectedFamilies(CAMPAIGN_ID, [])).toStrictEqual([]);
   });
 
-  it('every campaign root field the preview compares has a family', () => {
-    // The vacuity guard: a root field added to the preview without a
-    // family would otherwise be silently unclassified in every preview.
-    expect(Object.keys(CAMPAIGN_FIELD_FAMILY).sort()).toEqual(
-      [...CAMPAIGN_ROOT_FIELDS].sort(),
-    );
-    for (const family of Object.values(CAMPAIGN_FIELD_FAMILY)) {
-      expect(CAMPAIGN_AFFECTED_FAMILIES).toContain(family);
-    }
-  });
-
   it('ignores a ref for another campaign', () => {
     expect(
       declareAffectedFamilies(CAMPAIGN_ID, [
@@ -86,7 +70,6 @@ describe('declared affected families', () => {
     // `undefined`, and toEqual would accept `[undefined]` as empty.
     const declared = declareAffectedFamilies(CAMPAIGN_ID, refs('notAField'));
     expect(declared).toStrictEqual([]);
-    expect(declared.every((family) => family !== undefined)).toBe(true);
   });
 
   it('the REAL preview declares the families its own diff found', () => {

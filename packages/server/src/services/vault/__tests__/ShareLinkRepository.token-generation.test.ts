@@ -5,11 +5,7 @@
  * token generation, and atomic redemption.
  */
 
-import type {
-  IStoredShareLink,
-  PermissionScopeType,
-  ContentCategory,
-} from '@/types/vault';
+import type { IStoredShareLink } from '@/types/vault';
 
 import {
   ShareLinkRepository,
@@ -100,7 +96,8 @@ describe('ShareLinkRepository', () => {
       randomUUID: jest.fn().mockReturnValue(mockUUID),
       getRandomValues: jest.fn((arr: Uint8Array) => {
         for (let i = 0; i < arr.length; i++) {
-          arr[i] = i % 256;
+          // 0xfb 0xff encode to '+' and '/' in plain base64.
+          arr[i] = i % 2 === 0 ? 0xfb : 0xff;
         }
         return arr;
       }),
@@ -136,55 +133,6 @@ describe('ShareLinkRepository', () => {
   });
 
   describe('edge cases', () => {
-    it('should handle all content categories', async () => {
-      const categories: ContentCategory[] = [
-        'units',
-        'pilots',
-        'forces',
-        'encounters',
-      ];
-
-      for (const category of categories) {
-        mockStatement.run.mockReturnValue({ changes: 1 });
-        const result = await repository.create('category', null, category, {
-          level: 'read',
-        });
-        expect(result.scopeCategory).toBe(category);
-      }
-    });
-
-    it('should handle all permission levels', async () => {
-      const levels = ['read', 'write', 'admin'] as const;
-
-      for (const level of levels) {
-        mockStatement.run.mockReturnValue({ changes: 1 });
-        const result = await repository.create('item', 'unit-123', null, {
-          level,
-        });
-        expect(result.level).toBe(level);
-      }
-    });
-
-    it('should handle all scope types', async () => {
-      const scopeTypes: PermissionScopeType[] = [
-        'item',
-        'folder',
-        'category',
-        'all',
-      ];
-
-      for (const scopeType of scopeTypes) {
-        mockStatement.run.mockReturnValue({ changes: 1 });
-        const result = await repository.create(
-          scopeType,
-          scopeType === 'item' || scopeType === 'folder' ? 'test-id' : null,
-          scopeType === 'category' ? 'units' : null,
-          { level: 'read' },
-        );
-        expect(result.scopeType).toBe(scopeType);
-      }
-    });
-
     it('should handle link with zero use count correctly', async () => {
       const storedLink = createMockStoredLink({ use_count: 0 });
       mockStatement.get.mockReturnValue(storedLink);

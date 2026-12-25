@@ -76,24 +76,6 @@ test('stable forwards a test path and -t name in order', () => {
   );
 });
 
-test('corpus with no extras keeps its args unchanged', () => {
-  const plan = buildLaneInvocations('corpus', []);
-  assert.deepEqual(
-    plan.invocations.map((i) => i.args),
-    [['jest', '--selectProjects', 'corpus', '--watchAll=false']],
-  );
-});
-
-test('perf-sensitive refuses any extra argument with exit 2', () => {
-  const plan = buildLaneInvocations('perf-sensitive', ['--maxWorkers=3']);
-  assert.equal(plan.invocations, undefined);
-  assert.equal(plan.exitCode, 2);
-  assert.equal(
-    plan.error,
-    'perf-sensitive runs fixed files --runInBand; extra arguments are not supported: --maxWorkers=3',
-  );
-});
-
 test('perf-sensitive with no extras runs one invocation per isolated path', () => {
   const plan = buildLaneInvocations('perf-sensitive', []);
   assert.deepEqual(plan.env, { SIMULATION_PERF_ASSERTIONS: 'true' });

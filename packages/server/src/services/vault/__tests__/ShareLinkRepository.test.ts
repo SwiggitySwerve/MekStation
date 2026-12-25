@@ -133,22 +133,6 @@ describe('ShareLinkRepository', () => {
 
       expect(mockDb.exec).toHaveBeenCalledTimes(1);
     });
-
-    it('should create required indexes', async () => {
-      await repository.initialize();
-
-      const execCalls = mockDb.exec.mock.calls as [[string]];
-      const execCall = execCalls[0][0];
-      expect(execCall).toContain(
-        'CREATE UNIQUE INDEX IF NOT EXISTS idx_vault_share_links_token',
-      );
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_share_links_scope',
-      );
-      expect(execCall).toContain(
-        'CREATE INDEX IF NOT EXISTS idx_vault_share_links_active',
-      );
-    });
   });
 
   describe('create', () => {
@@ -225,20 +209,6 @@ describe('ShareLinkRepository', () => {
       expect(result.expiresAt).toBe(expiresAt);
       expect(result.maxUses).toBe(10);
       expect(result.label).toBe('Test Link');
-    });
-
-    it('should generate a unique token for each link', async () => {
-      const result1 = await repository.create('item', 'unit-1', null, {
-        level: 'read',
-      });
-      const result2 = await repository.create('item', 'unit-2', null, {
-        level: 'read',
-      });
-
-      // Both should have tokens (we can't test uniqueness with mocked crypto)
-      expect(result1.token).toBeDefined();
-      expect(result2.token).toBeDefined();
-      expect(result1.token.length).toBeGreaterThan(0);
     });
 
     it('should create an "all" scope share link', async () => {

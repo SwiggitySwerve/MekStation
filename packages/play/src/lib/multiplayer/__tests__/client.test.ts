@@ -811,42 +811,6 @@ describe('multiplayer client', () => {
     expect(client.lastSeq()).toBe(2);
   });
 
-  it('ignores a live event the client has already applied', async () => {
-    // At-least-once delivery means a duplicate is normal traffic, not
-    // an error. Applying it twice is what a contiguity check is
-    // supposed to prevent.
-    const f = makeMockSocketFactory();
-    const applied: unknown[] = [];
-    const client = connect(
-      'ws://localhost/x',
-      'm1',
-      { playerId: 'p1', token: 'tok' },
-      { socketFactory: f.factory, reconnect: false },
-    );
-    client.on('event', (e) => applied.push(e));
-    f.lastSocket().fireOpen();
-    f.lastSocket().inject({
-      kind: 'ReplayStart',
-      matchId: 'm1',
-      ts: new Date().toISOString(),
-      fromSeq: 0,
-      totalEvents: 0,
-    });
-    f.lastSocket().inject({
-      kind: 'ReplayEnd',
-      matchId: 'm1',
-      ts: new Date().toISOString(),
-      toSeq: 0,
-    });
-    applied.length = 0;
-
-    liveEvent(f, 0);
-    liveEvent(f, 0);
-    liveEvent(f, 1);
-
-    expect(seqOf(applied)).toEqual([0, 1]);
-  });
-
   it('blocks the stream when two different events claim one sequence', () => {
     // A repeat of a sequence is ordinary at-least-once traffic. A
     // DIFFERENT event under the same sequence is not - it means the

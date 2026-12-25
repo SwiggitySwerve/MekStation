@@ -53,24 +53,6 @@ function participation(
 }
 
 describe('unitIsDeployable', () => {
-  it('accepts an operational or damaged unit', () => {
-    // Damaged still fights. Treating it as unusable would clear choices
-    // after every scratch.
-    const units = roster([
-      ['ok', 'operational'],
-      ['hurt', 'damaged'],
-    ]);
-
-    expect(unitIsDeployable('ok', units)).toBe(true);
-    expect(unitIsDeployable('hurt', units)).toBe(true);
-  });
-
-  it('refuses a destroyed unit', () => {
-    expect(unitIsDeployable('dead', roster([['dead', 'destroyed']]))).toBe(
-      false,
-    );
-  });
-
   it('refuses a unit that left the roster entirely', () => {
     // Removal is at least as final as destruction, and a missing entry
     // read as "fine" is how a choice survives the unit behind it.

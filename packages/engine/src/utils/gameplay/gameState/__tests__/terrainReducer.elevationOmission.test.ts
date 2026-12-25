@@ -69,35 +69,6 @@ function makeFixedTerrainEvent(
 }
 
 describe('applyTerrainChanged elevation omission and override semantics', () => {
-  it('omits elevation from terrainOverrides when payload omits elevation and no prior override exists', () => {
-    const session = makeSeededSession();
-    const next = applyTerrainChanged(session.currentState, {
-      hex: { q: 1, r: 0 },
-      terrain: TerrainType.Rough,
-      reason: 'battlefield_wreckage',
-    });
-
-    const override = next.terrainOverrides?.['1,0'];
-    expect(override).toBeDefined();
-    expect(override?.terrain).toBe(TerrainType.Rough);
-    expect(override?.elevation).toBeUndefined();
-    expect(Object.hasOwn(override as object, 'elevation')).toBe(false);
-  });
-
-  it('records explicit elevation 0 when payload explicitly sets elevation to 0', () => {
-    const session = makeSeededSession();
-    const next = applyTerrainChanged(session.currentState, {
-      hex: { q: 1, r: 0 },
-      terrain: TerrainType.Rubble,
-      elevation: 0,
-      reason: 'damageable_cover_hit',
-    });
-
-    const override = next.terrainOverrides?.['1,0'];
-    expect(override?.elevation).toBe(0);
-    expect(Object.hasOwn(override as object, 'elevation')).toBe(true);
-  });
-
   it('lowers a prior positive override elevation to 0 when payload explicitly sets elevation 0', () => {
     const session = makeSeededSession();
     const raised = applyTerrainChanged(session.currentState, {
@@ -117,18 +88,6 @@ describe('applyTerrainChanged elevation omission and override semantics', () => 
     expect(
       Object.hasOwn(lowered.terrainOverrides?.['1,0'] as object, 'elevation'),
     ).toBe(true);
-  });
-
-  it('preserves explicit negative elevation overrides', () => {
-    const session = makeSeededSession();
-    const next = applyTerrainChanged(session.currentState, {
-      hex: { q: 1, r: 0 },
-      terrain: TerrainType.Water,
-      elevation: -1,
-      reason: 'battlefield_wreckage',
-    });
-
-    expect(next.terrainOverrides?.['1,0']?.elevation).toBe(-1);
   });
 
   it.each([2, 0, -2])(

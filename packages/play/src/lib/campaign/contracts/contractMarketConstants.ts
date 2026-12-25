@@ -97,16 +97,6 @@ export const hasEnded = (faction: string, date: Date): boolean =>
   date.getUTCFullYear() > (EMPLOYER_YEARS[faction]?.to ?? Infinity);
 
 /**
- * Placeholder BV per unit (until real BV calculator is integrated).
- */
-export const PLACEHOLDER_BV_PER_UNIT = 1000;
-
-/**
- * Payment rate: C-bills per BV point.
- */
-export const CBILLS_PER_BV = 1000;
-
-/**
  * Placeholder AtB base-pay rates in C-bills per contract month.
  * These intentionally live in one table so later economy tuning does not
  * require changing generation logic.

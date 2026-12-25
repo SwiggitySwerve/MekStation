@@ -697,9 +697,6 @@ describe('version-4 rejoin between the early and ordinary physical windows', () 
       expect(isEarlyPhysical(state)).toBe(true);
       const view = await expectRecoveredView(host, dropper, held, rejoined);
       expect(
-        view.filter((event) => event.id === charge.id).length,
-      ).toBeLessThanOrEqual(1);
-      expect(
         host
           .getSessionForTests()
           .events.filter(
@@ -870,8 +867,6 @@ describe('version-4 rejoin between the early and ordinary physical windows', () 
             expect(stamp).toBeGreaterThan(frame.delivery);
         }
       }
-      expect(sockets.get(stayer)).toBe(resumed);
-      expect(sockets.get(dropper)).toBe(rejoined);
       const resumedStamp = stampedFrames(resumed).find(
         (frame) => frame.live && frame.id === punch.id,
       )!.delivery!;

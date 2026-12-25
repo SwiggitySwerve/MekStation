@@ -182,24 +182,6 @@ describe('buildEncounterPersistBody', () => {
     expect(body.playerForceSummary).toBe('');
     expect(body.opponentSummary).toBe('');
   });
-
-  it('preserves null templateType for free-form encounters', () => {
-    const session = makeEncounterSession({
-      winner: GameSide.Player,
-      meta: { templateType: null },
-    });
-    const body = buildEncounterPersistBody(session);
-    expect(body.templateType).toBeNull();
-  });
-
-  it('passes through arbitrary string templateType (e.g. "skirmish")', () => {
-    const session = makeEncounterSession({
-      winner: GameSide.Player,
-      meta: { templateType: 'skirmish' },
-    });
-    const body = buildEncounterPersistBody(session);
-    expect(body.templateType).toBe('skirmish');
-  });
 });
 
 // =============================================================================

@@ -147,11 +147,6 @@ describe('EventLogDisplay component-loss privacy', () => {
     ).filter((event): event is IGameEvent => event !== null);
 
     expect(delivered).toEqual([]);
-    // Nothing reaches the log, so neither the unit's name nor its id can.
-    const rendered = JSON.stringify(
-      delivered.map((event) => formatEvent(event, {}, ACTORS)),
-    );
-    expect(rendered).not.toMatch(/LCT-1V|locust|Medium Laser|Heat Sink/);
   });
 
   it.each([

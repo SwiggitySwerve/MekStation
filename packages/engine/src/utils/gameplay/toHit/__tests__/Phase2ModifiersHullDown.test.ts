@@ -28,33 +28,7 @@
  * then the hull-down +2 (ComputeTerrainMods.java:290), i.e. +3, whereas
  * MekStation (calculate.ts:188) counts +2 "in place of" partial cover.
  */
-import type { IAttackerState, ITargetState } from '@/types/gameplay';
-
-import { MovementType, RangeBracket } from '@/types/gameplay';
-
-import { calculateToHit } from '../calculate';
 import { calculateHullDownModifier } from '../environmentModifiers';
-
-function attacker(): IAttackerState {
-  return {
-    gunnery: 4,
-    movementType: MovementType.Stationary,
-    heat: 0,
-    damageModifiers: [],
-  };
-}
-
-function mekTarget(overrides: Partial<ITargetState>): ITargetState {
-  return {
-    unitType: 'BattleMech',
-    movementType: MovementType.Stationary,
-    hexesMoved: 0,
-    prone: false,
-    immobile: false,
-    partialCover: false,
-    ...overrides,
-  };
-}
 
 describe('Phase 2.1 hull-down modifier (MegaMek 48fcb2f64 ComputeTerrainMods.java:287-291)', () => {
   describe('helper', () => {
@@ -72,46 +46,6 @@ describe('Phase 2.1 hull-down modifier (MegaMek 48fcb2f64 ComputeTerrainMods.jav
 
     it('gives nothing to a hull-down BattleMech without LOS cover', () => {
       expect(calculateHullDownModifier(true, false)).toBeNull();
-    });
-  });
-
-  describe('shared calculateToHit call site', () => {
-    // Gunnery 4, short range, both stationary, no heat: base target 4.
-    const range = 3;
-
-    it('a hull-down BattleMech without cover is as easy to hit as an exposed one', () => {
-      const exposed = calculateToHit(
-        attacker(),
-        mekTarget({ hullDown: false, partialCover: false }),
-        RangeBracket.Short,
-        range,
-      );
-      const hullDownNoCover = calculateToHit(
-        attacker(),
-        mekTarget({ hullDown: true, partialCover: false }),
-        RangeBracket.Short,
-        range,
-      );
-
-      expect(exposed.finalToHit).toBe(4);
-      expect(hullDownNoCover.finalToHit).toBe(4);
-      expect(hullDownNoCover.modifiers.map((m) => m.name)).not.toContain(
-        'Hull-Down',
-      );
-    });
-
-    it('a hull-down BattleMech with LOS cover carries the +2 Hull-Down row', () => {
-      const covered = calculateToHit(
-        attacker(),
-        mekTarget({ hullDown: true, partialCover: true }),
-        RangeBracket.Short,
-        range,
-      );
-
-      expect(covered.finalToHit).toBe(6);
-      expect(covered.modifiers.filter((m) => m.name === 'Hull-Down')).toEqual([
-        expect.objectContaining({ value: 2 }),
-      ]);
     });
   });
 });

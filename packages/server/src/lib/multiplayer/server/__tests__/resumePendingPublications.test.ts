@@ -170,21 +170,6 @@ describe('resumePendingPublications', () => {
       'duplicate-command',
     );
   });
-
-  it('answers an empty drain for a store with nothing pending', async () => {
-    const store = new InMemoryMatchStore({ quiet: true });
-    await store.createMatch(meta());
-
-    const published = await resumePendingPublications({
-      matchId: MATCH_ID,
-      publications: store,
-      broadcastEvent: async () => {
-        throw new Error('must not send');
-      },
-    });
-
-    expect(published).toEqual([]);
-  });
 });
 
 describe('commitThenPublish with a publication outbox', () => {

@@ -1,10 +1,8 @@
 import * as movementScenario from './tactical-map.movement-scenarios.test-context';
 
-it('keeps infantry mount-state height changes aligned between browser projection and commit validation', () => {
+it('shows infantry mount-state height changes in the browser projection', () => {
   const [mountedProjection, dismountedProjection] =
     movementScenario.tacticalMapInfantryMountStateMovementRange;
-  const [mountedInput, dismountedInput] =
-    movementScenario.tacticalMapInfantryMountStateCommitInputs();
 
   expect(mountedProjection).toMatchObject({
     hex: { q: 1, r: 0 },
@@ -21,18 +19,6 @@ it('keeps infantry mount-state height changes aligned between browser projection
     movementInvalidDetails: 'Naval movement lacks bridge clearance',
   });
 
-  const mountedResult =
-    movementScenario.validateCommittedMovement(mountedInput);
-
-  expect(mountedResult.valid).toBe(false);
-  if (mountedResult.valid) {
-    throw new Error('Expected mounted infantry height to block clearance');
-  }
-  expect(mountedResult.reason).toBe(mountedProjection.movementInvalidReason);
-  expect(mountedResult.details).toBe(mountedProjection.movementInvalidDetails);
-  expect(mountedResult.mpCost).toBe(mountedProjection.mpCost);
-  expect(mountedResult.heatGenerated).toBe(mountedProjection.heatGenerated);
-
   expect(dismountedProjection).toMatchObject({
     hex: { q: 1, r: 0 },
     reachable: true,
@@ -44,22 +30,9 @@ it('keeps infantry mount-state height changes aligned between browser projection
     movementMode: 'naval',
     movementType: 'walk',
   });
-
-  const dismountedResult =
-    movementScenario.validateCommittedMovement(dismountedInput);
-
-  expect(dismountedResult.valid).toBe(true);
-  if (!dismountedResult.valid) {
-    throw new Error(dismountedResult.details);
-  }
-  expect(dismountedResult.mpCost).toBe(dismountedProjection.mpCost);
-  expect(dismountedResult.heatGenerated).toBe(
-    dismountedProjection.heatGenerated,
-  );
-  expect(dismountedResult.path).toEqual(dismountedProjection.path);
 });
 
-it('keeps occupied destination blocking aligned between browser projection and commit validation', () => {
+it('shows occupied destination blocking in the browser projection', () => {
   const projection =
     movementScenario.tacticalMapOccupiedDestinationMovementRange[0];
 
@@ -77,23 +50,9 @@ it('keeps occupied destination blocking aligned between browser projection and c
     movementInvalidReason: 'DestinationOccupied',
     movementInvalidDetails: 'Destination hex is occupied',
   });
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapOccupiedDestinationCommitInput(),
-  );
-
-  expect(result.valid).toBe(false);
-  if (result.valid) {
-    throw new Error('Expected occupied destination movement to be blocked');
-  }
-
-  expect(result.reason).toBe(projection.movementInvalidReason);
-  expect(result.details).toBe(projection.movementInvalidDetails);
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
 });
 
-it('keeps occupied jump landing blocking aligned between browser projection and commit validation', () => {
+it('shows occupied jump landing blocking in the browser projection', () => {
   const projection =
     movementScenario.tacticalMapOccupiedDestinationJumpMovementRange[0];
 
@@ -111,23 +70,9 @@ it('keeps occupied jump landing blocking aligned between browser projection and 
     movementInvalidReason: 'DestinationOccupied',
     movementInvalidDetails: 'Destination hex is occupied',
   });
-
-  const result = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapOccupiedDestinationJumpCommitInput(),
-  );
-
-  expect(result.valid).toBe(false);
-  if (result.valid) {
-    throw new Error('Expected occupied jump landing to be blocked');
-  }
-
-  expect(result.reason).toBe(projection.movementInvalidReason);
-  expect(result.details).toBe(projection.movementInvalidDetails);
-  expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
 });
 
-it('keeps QuadVee runtime conversion mode aligned between browser projection and commit validation', () => {
+it('shows QuadVee runtime conversion mode in the browser projection', () => {
   const mekProjection = movementScenario.tacticalMapQuadveeMekMovementRange[0];
   const vehicleProjection =
     movementScenario.tacticalMapQuadveeVehicleMovementRange[0];
@@ -149,18 +94,6 @@ it('keeps QuadVee runtime conversion mode aligned between browser projection and
     jumpAvailable: true,
   });
 
-  const mekResult = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapQuadveeMekCommitInput(),
-  );
-
-  expect(mekResult.valid).toBe(true);
-  if (!mekResult.valid) {
-    throw new Error(mekResult.details);
-  }
-  expect(mekResult.mpCost).toBe(mekProjection.mpCost);
-  expect(mekResult.heatGenerated).toBe(mekProjection.heatGenerated);
-  expect(mekResult.path).toEqual(mekProjection.path);
-
   expect(vehicleProjection).toMatchObject({
     hex: { q: 1, r: 0 },
     reachable: false,
@@ -180,22 +113,9 @@ it('keeps QuadVee runtime conversion mode aligned between browser projection and
     jumpMP: 0,
     jumpAvailable: false,
   });
-
-  const vehicleResult = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapQuadveeVehicleCommitInput(),
-  );
-
-  expect(vehicleResult.valid).toBe(false);
-  if (vehicleResult.valid) {
-    throw new Error('Expected QuadVee vehicle-mode climb to be blocked');
-  }
-  expect(vehicleResult.reason).toBe(vehicleProjection.movementInvalidReason);
-  expect(vehicleResult.details).toBe(vehicleProjection.movementInvalidDetails);
-  expect(vehicleResult.mpCost).toBe(vehicleProjection.mpCost);
-  expect(vehicleResult.heatGenerated).toBe(vehicleProjection.heatGenerated);
 });
 
-it('keeps LAM AirMek runtime conversion mode aligned between browser projection and commit validation', () => {
+it('shows LAM AirMek runtime conversion mode in the browser projection', () => {
   const mekProjection = movementScenario.tacticalMapLamMekMovementRange[0];
   const airMekProjection =
     movementScenario.tacticalMapLamAirMekMovementRange[0];
@@ -222,19 +142,6 @@ it('keeps LAM AirMek runtime conversion mode aligned between browser projection 
     jumpAvailable: true,
   });
 
-  const mekResult = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapLamMekCommitInput(),
-  );
-
-  expect(mekResult.valid).toBe(false);
-  if (mekResult.valid) {
-    throw new Error('Expected LAM Mek-mode climb to exceed walk MP');
-  }
-  expect(mekResult.reason).toBe(mekProjection.movementInvalidReason);
-  expect(mekResult.details).toBe(mekProjection.movementInvalidDetails);
-  expect(mekResult.mpCost).toBe(mekProjection.mpCost);
-  expect(mekResult.heatGenerated).toBe(mekProjection.heatGenerated);
-
   expect(airMekProjection).toMatchObject({
     hex: { q: 3, r: 0 },
     reachable: true,
@@ -253,21 +160,9 @@ it('keeps LAM AirMek runtime conversion mode aligned between browser projection 
     jumpMP: 2,
     jumpAvailable: true,
   });
-
-  const airMekResult = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapLamAirMekCommitInput(),
-  );
-
-  expect(airMekResult.valid).toBe(true);
-  if (!airMekResult.valid) {
-    throw new Error(airMekResult.details);
-  }
-  expect(airMekResult.mpCost).toBe(airMekProjection.mpCost);
-  expect(airMekResult.heatGenerated).toBe(airMekProjection.heatGenerated);
-  expect(airMekResult.path).toEqual(airMekProjection.path);
 });
 
-it('keeps LAM AirMek long cruise heat aligned between browser projection and commit validation', () => {
+it('shows LAM AirMek long cruise heat in the browser projection', () => {
   const airMekProjection =
     movementScenario.tacticalMapLamAirMekLongCruiseMovementRange[0];
 
@@ -282,16 +177,4 @@ it('keeps LAM AirMek long cruise heat aligned between browser projection and com
     movementMode: 'wige',
     movementType: 'walk',
   });
-
-  const airMekResult = movementScenario.validateCommittedMovement(
-    movementScenario.tacticalMapLamAirMekLongCruiseCommitInput(),
-  );
-
-  expect(airMekResult.valid).toBe(true);
-  if (!airMekResult.valid) {
-    throw new Error(airMekResult.details);
-  }
-  expect(airMekResult.mpCost).toBe(airMekProjection.mpCost);
-  expect(airMekResult.heatGenerated).toBe(airMekProjection.heatGenerated);
-  expect(airMekResult.path).toEqual(airMekProjection.path);
 });

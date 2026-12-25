@@ -60,9 +60,6 @@ export function MapBoardControl({
                 board.hexesOutside === 1 ? 'is' : 'are'
               } outside the map.`}
           </p>
-          <p className="text-text-theme-muted">
-            Hosted battles do not use it. They are fought on open ground.
-          </p>
           {board.leftOut.length > 0 && (
             <p className="text-amber-300">
               Left out, because MekStation has no rule for it:{' '}

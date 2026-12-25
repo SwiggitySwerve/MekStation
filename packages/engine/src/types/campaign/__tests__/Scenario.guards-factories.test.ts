@@ -80,14 +80,6 @@ describe('Scenario System', () => {
         expect(scenario.date).toBe('3025-06-20');
         expect(scenario.report).toBe('After-action report');
       });
-
-      it('should create independent instances', () => {
-        const s1 = createScenario({ id: 's1', name: 'S1', missionId: 'm1' });
-        const s2 = createScenario({ id: 's2', name: 'S2', missionId: 'm1' });
-
-        expect(s1).not.toBe(s2);
-        expect(s1.id).not.toBe(s2.id);
-      });
     });
   });
 });

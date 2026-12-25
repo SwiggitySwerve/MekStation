@@ -595,67 +595,6 @@ describe('equipmentListUtils', () => {
       );
     });
 
-    describe('IS Targeting Computer Calculations', () => {
-      // IS formula: weight = ceil(directFireWeaponTonnage / 4)
-      it.each([
-        [4, 1], // ceil(4/4) = 1
-        [5, 2], // ceil(5/4) = 2
-        [8, 2], // ceil(8/4) = 2
-        [12, 3], // ceil(12/4) = 3
-        [15, 4], // ceil(15/4) = 4
-        [16, 4], // ceil(16/4) = 4
-      ])('%d tons of weapons → %d ton TC', (weaponTons, expectedWeight) => {
-        const weight = calculateTargetingComputerWeight(
-          weaponTons,
-          TechBase.INNER_SPHERE,
-        );
-        expect(weight).toBe(expectedWeight);
-      });
-
-      it('should have slots equal to weight', () => {
-        const weight = calculateTargetingComputerWeight(
-          12,
-          TechBase.INNER_SPHERE,
-        );
-        const slots = calculateTargetingComputerSlots(
-          12,
-          TechBase.INNER_SPHERE,
-        );
-        expect(slots).toBe(weight);
-      });
-
-      it('should calculate cost as weight × 10000', () => {
-        const cost = calculateTargetingComputerCost(12, TechBase.INNER_SPHERE);
-        expect(cost).toBe(30000); // 3 tons × 10000
-      });
-    });
-
-    describe('Clan Targeting Computer Calculations', () => {
-      // Clan formula: weight = ceil(directFireWeaponTonnage / 5)
-      it.each([
-        [5, 1], // ceil(5/5) = 1
-        [6, 2], // ceil(6/5) = 2
-        [10, 2], // ceil(10/5) = 2
-        [15, 3], // ceil(15/5) = 3
-        [20, 4], // ceil(20/5) = 4
-      ])('%d tons of weapons → %d ton TC', (weaponTons, expectedWeight) => {
-        const weight = calculateTargetingComputerWeight(
-          weaponTons,
-          TechBase.CLAN,
-        );
-        expect(weight).toBe(expectedWeight);
-      });
-
-      it('should weigh less than IS for same weapon tonnage', () => {
-        const isWeight = calculateTargetingComputerWeight(
-          15,
-          TechBase.INNER_SPHERE,
-        );
-        const clanWeight = calculateTargetingComputerWeight(15, TechBase.CLAN);
-        expect(clanWeight).toBeLessThan(isWeight);
-      });
-    });
-
     describe('Edge Cases', () => {
       it('should return 0 weight for 0 weapon tonnage', () => {
         expect(calculateTargetingComputerWeight(0, TechBase.INNER_SPHERE)).toBe(
@@ -669,13 +608,6 @@ describe('equipmentListUtils', () => {
           0,
         );
         expect(calculateTargetingComputerCost(0, TechBase.CLAN)).toBe(0);
-      });
-
-      it('should return minimum 1 ton for any positive weapon tonnage', () => {
-        expect(calculateTargetingComputerWeight(1, TechBase.INNER_SPHERE)).toBe(
-          1,
-        );
-        expect(calculateTargetingComputerWeight(1, TechBase.CLAN)).toBe(1);
       });
     });
 

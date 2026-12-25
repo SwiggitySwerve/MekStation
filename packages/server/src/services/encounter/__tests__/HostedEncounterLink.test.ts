@@ -14,7 +14,12 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { EncounterStatus, VictoryConditionType } from '@/types/encounter';
+import {
+  EncounterStatus,
+  TerrainPreset,
+  VictoryConditionType,
+  type IImportedBoard,
+} from '@/types/encounter';
 
 import {
   getEncounterRepository,
@@ -76,6 +81,17 @@ const match = (encounterId: string, active = true) => ({
   active,
   config: coopMissionMatchConfig(row(encounterId)),
 });
+
+const BOARD: IImportedBoard = {
+  name: 'Hill',
+  radius: 8,
+  width: 17,
+  height: 17,
+  hexesOutside: 0,
+  hexes: [{ coordinate: { q: 0, r: 0 }, elevation: 2, features: [] }],
+  leftOut: [],
+  simplified: [],
+};
 
 describe('linkHostedEncounter', () => {
   it('writes one link and Launched, and an identical retry writes nothing', async () => {
@@ -204,6 +220,8 @@ describe('linkHostedEncounter', () => {
       { mapRadius: config.mapRadius + 1 },
       { turnLimit: config.turnLimit + 1 },
       { optionalRules: ['fog'] },
+      { terrain: TerrainPreset.Rough },
+      { board: BOARD },
     ]) {
       expect(
         linkHostedEncounter(db(), identity(id), {

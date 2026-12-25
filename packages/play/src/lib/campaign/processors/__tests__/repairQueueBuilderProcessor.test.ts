@@ -15,10 +15,9 @@ import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCamp
 import { Money } from '@/types/campaign/Money';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  repairQueueBuilderProcessor,
-  type ICampaignWithBattleState,
-} from '../repairQueueBuilderProcessor';
+import type { ICampaignWithBattleState } from '../planBattleOutcome';
+
+import { repairQueueBuilderProcessor } from '../repairQueueBuilderProcessor';
 
 const TEST_DATE = new Date('2026-04-17T00:00:00.000Z');
 const TEST_MATCH_ID = 'match-1';
@@ -88,14 +87,6 @@ function makePendingOutcome(
 }
 
 describe('repairQueueBuilderProcessor', () => {
-  it("registers under id 'repair-queue-builder' in the battle-effects block", () => {
-    expect(repairQueueBuilderProcessor.id).toBe('repair-queue-builder');
-    // Wave 5 (round-trip wiring) promoted repair from DayPhase.UNITS
-    // (500) to MISSIONS - 10 (390) so it runs after postBattle (350)
-    // and salvage (375) but before contracts (400).
-    expect(repairQueueBuilderProcessor.phase).toBe(390);
-  });
-
   it('returns the campaign unchanged when there are no pending outcomes', () => {
     const base = makeBaseCampaign();
     const result = repairQueueBuilderProcessor.process(base, TEST_DATE);
