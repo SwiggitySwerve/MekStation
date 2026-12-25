@@ -3,7 +3,7 @@ import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { calculateAerospaceAmmoBVPools } from '../aerospace/aerospaceBVCalculations';
 import {
   addBVToAmmoCapGroup,
-  calculateAmmoBVWithExcessiveCap,
+  calculateAmmoBVPools,
   sumCappedAmmoBV,
 } from '../battleValueAmmo';
 import { resolveEquipmentBV } from '../equipmentBVResolver';
@@ -49,9 +49,9 @@ describe('offensive ammo caller policies before native quantity correction', () 
   it('keeps Clan alias matching limited to the shared policy', () => {
     catalog({ CLLBXAC2: 47, 'lb-2-x-ammo': 6 });
     const bins = [{ id: 'lb-2-x-ammo', weaponType: 'lb-2-x', bv: 6 }];
-    expect(
-      calculateAmmoBVWithExcessiveCap([{ id: 'CLLBXAC2', bv: 47 }], bins),
-    ).toBe(6);
+    expect(calculateAmmoBVPools([{ id: 'CLLBXAC2', bv: 47 }], bins).total).toBe(
+      6,
+    );
     expect(proto(['CLLBXAC2', 'lb-2-x-ammo'])).toBe(0);
   });
 
@@ -65,7 +65,7 @@ describe('offensive ammo caller policies before native quantity correction', () 
       { id: 'a', weaponType: 'lrm-10', bv: 40 },
       { id: 'b', weaponType: 'lrm-10', bv: 40 },
     ];
-    expect(calculateAmmoBVWithExcessiveCap(weapons, bins)).toBe(60);
+    expect(calculateAmmoBVPools(weapons, bins).total).toBe(60);
     expect(
       aerospace(
         weapons.map((w) => w.id),
@@ -86,9 +86,9 @@ describe('offensive ammo caller policies before native quantity correction', () 
   ])('preserves represented ammunition BV %s', (ammoBV, expected) => {
     catalog({ 'lrm-10': 30, 'lrm-10-ammo': ammoBV });
     const bins = [{ id: 'a', weaponType: 'lrm-10', bv: ammoBV }];
-    expect(
-      calculateAmmoBVWithExcessiveCap([{ id: 'lrm-10', bv: 30 }], bins),
-    ).toBe(expected);
+    expect(calculateAmmoBVPools([{ id: 'lrm-10', bv: 30 }], bins).total).toBe(
+      expected,
+    );
     expect(aerospace(['lrm-10'], bins)).toBe(expected);
     expect(proto(['lrm-10', 'lrm-10-ammo'])).toBe(expected);
   });
@@ -96,17 +96,13 @@ describe('offensive ammo caller policies before native quantity correction', () 
   it('retains the zero-cap guards even for nonfinite ammo', () => {
     catalog({ 'lrm-10': 0, 'lrm-10-ammo': NaN });
     const bins = [{ id: 'a', weaponType: 'lrm-10', bv: NaN }];
-    expect(
-      calculateAmmoBVWithExcessiveCap([{ id: 'lrm-10', bv: 0 }], bins),
-    ).toBe(0);
+    expect(calculateAmmoBVPools([{ id: 'lrm-10', bv: 0 }], bins).total).toBe(0);
     expect(aerospace(['lrm-10'], bins)).toBe(0);
     expect(proto(['lrm-10', 'lrm-10-ammo'])).toBe(0);
   });
 
   it('retains empty-ammo guards without looking up weapons', () => {
-    expect(
-      calculateAmmoBVWithExcessiveCap([{ id: 'lrm-10', bv: 30 }], []),
-    ).toBe(0);
+    expect(calculateAmmoBVPools([{ id: 'lrm-10', bv: 30 }], []).total).toBe(0);
     expect(resolveEquipmentBV).not.toHaveBeenCalled();
   });
 });

@@ -84,14 +84,11 @@ interface IHeatAccounting {
 }
 
 export function createHeatEmissionContext(options: {
-  readonly events?: IGameEvent[];
-  readonly gameId?: string;
-  readonly random?: SeededRandom;
-}): IHeatEmissionContext | undefined {
+  readonly events: IGameEvent[];
+  readonly gameId: string;
+  readonly random: SeededRandom;
+}): IHeatEmissionContext {
   const { events, gameId, random } = options;
-  if (events === undefined || gameId === undefined || random === undefined) {
-    return undefined;
-  }
 
   return {
     events,
@@ -277,13 +274,12 @@ export function computeHeatAccounting(options: {
 }
 
 export function emitHeatAccountingEvents(options: {
-  readonly emission: IHeatEmissionContext | undefined;
+  readonly emission: IHeatEmissionContext;
   readonly state: IGameState;
   readonly unitId: string;
   readonly accounting: IHeatAccounting;
 }): void {
   const { accounting, emission, state, unitId } = options;
-  if (!emission) return;
   const unit = state.units[unitId];
   if (unit && !tracksHeat(unit) && accounting.previousHeat === 0) return;
 

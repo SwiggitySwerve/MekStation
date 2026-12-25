@@ -78,15 +78,17 @@ it('reads a shot with the weapon names revealed so far', () => {
     targetId: 'unit-opponent-1',
     toHitNumber: 7,
   };
-  const declared = createAttackDeclaredEvent({
-    ...attack,
-    sequence: 1,
-    weapons: ['mount'],
-    modifiers: [],
-    weaponAttacks: [
-      { weaponId: 'mount', weaponName: 'Medium Laser', damage: 5, heat: 3 },
-    ],
-  });
+  const declared = createAttackDeclaredEvent(
+    attack.gameId,
+    1,
+    attack.turn,
+    attack.attackerId,
+    attack.targetId,
+    ['mount'],
+    attack.toHitNumber,
+    [],
+    [{ weaponId: 'mount', weaponName: 'Medium Laser', damage: 5, heat: 3 }],
+  );
   const resolved = createAttackResolvedEvent({
     ...attack,
     sequence: 2,

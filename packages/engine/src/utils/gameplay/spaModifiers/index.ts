@@ -23,7 +23,6 @@ export {
   calculateVdniRangedToHitModifier,
   checkGroundObjectLiftCapacity,
   getAnimalMimicryPSRModifier,
-  getEffectiveWounds,
   getFrogmanWaterPSRModifier,
   getHeavyLifterGroundObjectLiftMultiplier,
   getHotDogHeatTargetNumberModifier,

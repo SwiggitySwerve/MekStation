@@ -16,13 +16,13 @@ import {
   type IGameEvent,
 } from '@/types/gameplay';
 
+import { roll2d6 } from '../diceTypes';
 import {
   createGameSession,
   startGame,
   appendEvent,
   advancePhase,
   canAdvancePhase,
-  roll2d6,
   rollInitiative,
   lockAttack,
 } from '../gameSession';
@@ -186,7 +186,7 @@ describe('lockAttack', () => {
 describe('roll2d6', () => {
   it('should return a number between 2 and 12', () => {
     for (let i = 0; i < 100; i++) {
-      const roll = roll2d6();
+      const roll = roll2d6().total;
       expect(roll).toBeGreaterThanOrEqual(2);
       expect(roll).toBeLessThanOrEqual(12);
     }
@@ -194,7 +194,7 @@ describe('roll2d6', () => {
 
   it('should return integer values', () => {
     for (let i = 0; i < 100; i++) {
-      const roll = roll2d6();
+      const roll = roll2d6().total;
       expect(Number.isInteger(roll)).toBe(true);
     }
   });
@@ -202,7 +202,7 @@ describe('roll2d6', () => {
   it('should produce varied results (not always the same)', () => {
     const rolls = new Set<number>();
     for (let i = 0; i < 100; i++) {
-      rolls.add(roll2d6());
+      rolls.add(roll2d6().total);
     }
     // With 100 rolls, we should see at least 3 different values
     expect(rolls.size).toBeGreaterThanOrEqual(3);
@@ -226,14 +226,14 @@ describe('roll2d6', () => {
         return 0; // Will produce 1 on each die
       };
 
-      expect(roll2d6()).toBe(2);
+      expect(roll2d6().total).toBe(2);
       expect(callCount).toBe(2); // Called twice for 2d6
     });
 
     it('should return 12 for maximum rolls (6 + 6)', () => {
       Math.random = () => 0.999999; // Will produce 6 on each die
 
-      expect(roll2d6()).toBe(12);
+      expect(roll2d6().total).toBe(12);
     });
 
     it('should return 7 for average rolls (3 + 4)', () => {
@@ -244,7 +244,7 @@ describe('roll2d6', () => {
         return callCount === 1 ? 0.4 : 0.6;
       };
 
-      const roll = roll2d6();
+      const roll = roll2d6().total;
       expect(roll).toBe(7);
     });
   });

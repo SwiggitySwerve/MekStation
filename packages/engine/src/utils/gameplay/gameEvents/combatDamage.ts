@@ -196,17 +196,13 @@ export function createTransferDamageEvent(
   };
 }
 
-interface ICreateComponentDestroyedEventInput extends ICombatEventContext {
-  readonly unitId: string;
-  readonly location: string;
-  readonly componentType: string;
-  readonly slotIndex: number;
-  readonly componentName?: string;
-  readonly phase?: GamePhase;
-  readonly ammoBinId?: string;
-}
-
-type ComponentDestroyedLegacyArgs = [
+/**
+ * Per `integrate-damage-pipeline`: a specific component has been destroyed by
+ * a critical-hit roll. Provides slot index for UI highlight and
+ * `componentType` for icon selection.
+ */
+export function createComponentDestroyedEvent(
+  gameId: string,
   sequence: number,
   turn: number,
   unitId: string,
@@ -214,62 +210,9 @@ type ComponentDestroyedLegacyArgs = [
   componentType: string,
   slotIndex: number,
   componentName?: string,
-  phase?: GamePhase,
+  phase: GamePhase = GamePhase.WeaponAttack,
   ammoBinId?: string,
-];
-
-function componentDestroyedInput(
-  input: ICreateComponentDestroyedEventInput | string,
-  legacy: [] | ComponentDestroyedLegacyArgs,
-): ICreateComponentDestroyedEventInput {
-  if (typeof input !== 'string') return input;
-  const args = legacy as ComponentDestroyedLegacyArgs;
-  const [
-    sequence,
-    turn,
-    unitId,
-    location,
-    componentType,
-    slotIndex,
-    componentName,
-    phase,
-    ammoBinId,
-  ] = args;
-  return {
-    gameId: input,
-    sequence,
-    turn,
-    unitId,
-    location,
-    componentType,
-    slotIndex,
-    componentName,
-    phase,
-    ammoBinId,
-  };
-}
-
-/**
- * Per `integrate-damage-pipeline`: a specific component has been destroyed by
- * a critical-hit roll. Provides slot index for UI highlight and
- * `componentType` for icon selection.
- */
-export function createComponentDestroyedEvent(
-  input: ICreateComponentDestroyedEventInput | string,
-  ...legacy: [] | ComponentDestroyedLegacyArgs
 ): IGameEvent {
-  const {
-    ammoBinId,
-    componentName,
-    componentType,
-    gameId,
-    location,
-    phase = GamePhase.WeaponAttack,
-    sequence,
-    slotIndex,
-    turn,
-    unitId,
-  } = componentDestroyedInput(input, legacy);
   const payload: IComponentDestroyedPayload = {
     unitId,
     location,

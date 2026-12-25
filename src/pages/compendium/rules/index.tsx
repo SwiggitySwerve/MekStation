@@ -351,7 +351,7 @@ export default function ConstructionRulesPage(): React.ReactElement {
               <button
                 key={section.id}
                 onClick={() => scrollToSection(section.id)}
-                className={`flex-shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-all duration-200 ${
+                className={`flex-shrink-0 rounded-lg border px-4 py-2 text-sm font-medium transition-all duration-200 pointer-coarse:min-h-11 ${
                   isActive
                     ? styles.navActive
                     : `border-border-theme-subtle text-text-theme-secondary ${styles.navBg}`

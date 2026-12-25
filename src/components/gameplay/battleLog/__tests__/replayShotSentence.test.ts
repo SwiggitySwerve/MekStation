@@ -21,13 +21,17 @@ const attack = {
   toHitNumber: 7,
 };
 const weaponId = 'mount-id';
-const declare = createAttackDeclaredEvent({
-  ...attack,
-  sequence: 20,
-  weapons: [weaponId],
-  modifiers: [],
-  weaponAttacks: [{ weaponId, weaponName: 'Medium Laser', damage: 5, heat: 3 }],
-});
+const declare = createAttackDeclaredEvent(
+  attack.gameId,
+  20,
+  attack.turn,
+  attack.attackerId,
+  attack.targetId,
+  [weaponId],
+  attack.toHitNumber,
+  [],
+  [{ weaponId, weaponName: 'Medium Laser', damage: 5, heat: 3 }],
+);
 const resolved = createAttackResolvedEvent({
   ...attack,
   sequence: 26,

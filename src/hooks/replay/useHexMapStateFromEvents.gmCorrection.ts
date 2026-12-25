@@ -22,7 +22,10 @@ function setCorrectedPip(
     location,
     armor,
     structure,
-  }: Extract<IGmCorrectionAppliedPayload, { family: 'damage' }>,
+  }: Pick<
+    Extract<IGmCorrectionAppliedPayload, { family: 'damage' }>,
+    'location' | 'armor' | 'structure'
+  >,
 ): void {
   // An otherwise empty pip state holding only this location names its pip.
   const marked = applyLocationDestroyedToPips(
@@ -81,10 +84,10 @@ export function applyGmCorrectionToToken(
   } else if (payload.family === 'position-facing') {
     acc.position = payload.position;
     acc.facing = payload.facing;
-  } else if (
-    payload.family === 'damage' &&
-    acc.unitType === TokenUnitType.Mech
-  ) {
-    setCorrectedPip(acc, payload);
+  } else if (acc.unitType === TokenUnitType.Mech) {
+    if (payload.family === 'damage') setCorrectedPip(acc, payload);
+    if (payload.family === 'attack')
+      // The list is absent where hidden information cut it.
+      for (const change of payload.changes ?? []) setCorrectedPip(acc, change);
   }
 }

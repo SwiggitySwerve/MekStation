@@ -397,13 +397,12 @@ export function applyRuntimeMovementStateForSelectedUnitLogic(
 
   interactiveSession.applyRuntimeMovementState(unitId, patch);
   const nextSession = interactiveSession.getSession();
-  const validMoves = interactiveSession.getAvailableActions(unitId).validMoves;
 
   set({
     session: nextSession,
     interactivePhase: InteractivePhase.SelectMovement,
     plannedMovement: null,
-    validMovementHexes: validMoves,
+    validMovementHexes: [],
     ui: { ...get().ui, selectedUnitId: unitId },
   });
 }

@@ -24,9 +24,9 @@ interface IApplyRunnerStartupAttemptOptions {
   readonly unitId: string;
   readonly heat: number;
   readonly turn: number;
-  readonly events?: IGameEvent[];
-  readonly gameId?: string;
-  readonly d6Roller?: D6Roller;
+  readonly events: IGameEvent[];
+  readonly gameId: string;
+  readonly d6Roller: D6Roller;
   readonly hotDogTargetNumberModifier?: number;
 }
 
@@ -52,37 +52,30 @@ export function applyRunnerStartupAttempt(
     hotDogTargetNumberModifier + techOfficerHeatModifier(unit),
   );
   const requiresRoll = canRollHeatStartup(unit, targetNumber);
-  if (requiresRoll && !d6Roller) {
-    return unit;
-  }
-
   const autoRestart = targetNumber === 0;
-  const rolls =
-    requiresRoll && d6Roller
-      ? rollSkillDice(d6Roller, hasPilotingAptitude(unit.abilities)).dice
-      : [];
+  const rolls = requiresRoll
+    ? rollSkillDice(d6Roller, hasPilotingAptitude(unit.abilities)).dice
+    : [];
   const roll = rolls.reduce((total, die) => total + die, 0);
   const success = autoRestart || roll >= targetNumber;
 
-  if (events && gameId) {
-    events.push(
-      createGameEvent(
-        gameId,
-        events.length,
-        GameEventType.StartupAttempt,
-        turn,
-        GamePhase.Heat,
-        {
-          unitId,
-          targetNumber,
-          roll,
-          success,
-          ...(rolls.length > 0 ? { rolls } : {}),
-        },
+  events.push(
+    createGameEvent(
+      gameId,
+      events.length,
+      GameEventType.StartupAttempt,
+      turn,
+      GamePhase.Heat,
+      {
         unitId,
-      ),
-    );
-  }
+        targetNumber,
+        roll,
+        success,
+        ...(rolls.length > 0 ? { rolls } : {}),
+      },
+      unitId,
+    ),
+  );
 
   return {
     ...unit,

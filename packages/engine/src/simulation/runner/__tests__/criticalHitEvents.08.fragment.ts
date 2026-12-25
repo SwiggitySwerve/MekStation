@@ -16,6 +16,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
+  FiringArc,
   GameEventType,
   type IAmmoExplosionPayload,
   type IDamageAppliedPayload,
@@ -102,7 +103,7 @@ it('CASE-contained ammo critical cookoffs do not transfer into the center torso'
     weapon: createCritProbeWeapon('ammo-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     // Hit location 3+3 = right_torso, crit trigger 4+4 = one crit.
     d6Roller: scriptedRoller([3, 3, 4, 4, 1]),
@@ -213,7 +214,7 @@ it('CASE-contained ammo critical cookoffs vent through remaining torso structure
     weapon: createCritProbeWeapon('ammo-crit-probe'),
     attackRoll: 12,
     toHitNumber: 2,
-    firingArc: 'front',
+    firingArc: FiringArc.Front,
     partialCover: false,
     d6Roller: scriptedRoller([3, 3, 4, 4, 1, 1]),
     getOrSeedManifest: () => manifest,
