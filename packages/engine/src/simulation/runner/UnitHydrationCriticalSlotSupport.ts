@@ -1,3 +1,7 @@
+import {
+  normalizeEquipmentSignalKey,
+  normalizedWithoutTechPrefix,
+} from '@/utils/equipment/equipmentNameKeys';
 import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
 
 import type { IWeapon } from '../ai/types';
@@ -6,9 +10,7 @@ import type { IUnitEquipmentEntry } from './UnitHydrationTypes';
 import { weaponCriticalSlotAliases } from './criticalSlotWeaponIdentity';
 import {
   normalizeCriticalSlotText,
-  normalizeEquipmentSignalKey,
   normalizeEquipmentLocation,
-  normalizedWithoutTechPrefix,
   stripCriticalSlotRearMarker,
 } from './UnitHydrationText';
 

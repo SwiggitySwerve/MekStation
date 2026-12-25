@@ -1,14 +1,8 @@
 import * as H from './TacticalCommandShell.test-helpers';
 
-const {
-  ShellSlot,
-  TacticalCommandShell,
-  act,
-  render,
-  renderHook,
-  useShellSlotRegistryContext,
-  useTacticalShell,
-} = H;
+const { ShellSlot, TacticalCommandShell, render, useShellSlotRegistryContext } =
+  H;
+
 describe('TacticalCommandShell — PR-C: mode filtering', () => {
   function ProbeRegistry({
     probe,

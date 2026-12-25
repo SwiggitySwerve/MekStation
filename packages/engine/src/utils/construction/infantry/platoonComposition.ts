@@ -1,8 +1,8 @@
 /**
  * Platoon Composition Utilities
  *
- * Derives default compositions, movement points, and effective trooper
- * counts from motive type per TechManual tables.
+ * Derives default compositions and movement points from motive type per
+ * TechManual tables.
  */
 
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
@@ -13,8 +13,6 @@ import {
   InfantryMotive,
   type IPlatoonComposition,
   type IInfantryMP,
-  type IInfantryMotiveProfile,
-  INFANTRY_MOTIVE_PROFILES,
   MOTIVE_MP,
 } from '@/types/unit/InfantryInterfaces';
 
@@ -47,15 +45,6 @@ function getMotiveMP(motive: InfantryMotive): IInfantryMP {
 }
 
 /**
- * Return the full construction profile for a motive.
- */
-export function getMotiveProfile(
-  motive: InfantryMotive,
-): IInfantryMotiveProfile {
-  return INFANTRY_MOTIVE_PROFILES[motive];
-}
-
-/**
  * Map construction-layer motive to the legacy squad motion enum.
  */
 export function squadMotionTypeForMotive(
@@ -77,24 +66,6 @@ export function squadMotionTypeForMotive(
     case InfantryMotive.MECHANIZED_VTOL:
       return SquadMotionType.VTOL;
   }
-}
-
-// ============================================================================
-// Effective trooper helpers
-// ============================================================================
-
-/**
- * Calculate how many troopers are available to fire personal weapons,
- * accounting for field gun crew.
- *
- * @param platoonStrength - total troopers in the platoon
- * @param fieldGunCrew - troopers assigned to field gun operation (0 if none)
- */
-export function effectiveFiringTroopers(
-  platoonStrength: number,
-  fieldGunCrew: number,
-): number {
-  return Math.max(0, platoonStrength - fieldGunCrew);
 }
 
 /**

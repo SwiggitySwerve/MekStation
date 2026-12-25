@@ -14,7 +14,6 @@ import {
   PSRTrigger,
   checkPhaseDamagePSR,
   createDamagePSR,
-  isGyroDestroyed,
   isLegLocation,
   makeDiceSequence,
   resolvePSR,
@@ -48,6 +47,13 @@ describe('Piloting Skill Rolls', () => {
       expect(result!.triggerSource).toBe(PSRTrigger.PhaseDamage20Plus);
     });
 
+    // TWGameManager.java:17885; the steps of one per 20 are an optional rule.
+    it.each([20, 40, 65])('adds 1 to the roll after %i damage', (damage) => {
+      expect(checkPhaseDamagePSR(makeUnitState(damage))).toMatchObject({
+        additionalModifier: 1,
+      });
+    });
+
     it('should return PSR when damageThisPhase > 20', () => {
       const result = checkPhaseDamagePSR(makeUnitState(35));
       expect(result).not.toBeNull();
@@ -75,27 +81,6 @@ describe('Piloting Skill Rolls', () => {
       expect(isLegLocation('left_arm')).toBe(false);
       expect(isLegLocation('center_torso')).toBe(false);
       expect(isLegLocation('head')).toBe(false);
-    });
-  });
-
-  describe('isGyroDestroyed', () => {
-    it('should return false for 0 gyro hits', () => {
-      expect(isGyroDestroyed(DEFAULT_COMP_DAMAGE)).toBe(false);
-    });
-    it('should return false for 1 gyro hit', () => {
-      expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 1 })).toBe(
-        false,
-      );
-    });
-    it('should return true for 2 gyro hits', () => {
-      expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 2 })).toBe(
-        true,
-      );
-    });
-    it('should return true for 3+ gyro hits', () => {
-      expect(isGyroDestroyed({ ...DEFAULT_COMP_DAMAGE, gyroHits: 3 })).toBe(
-        true,
-      );
     });
   });
 

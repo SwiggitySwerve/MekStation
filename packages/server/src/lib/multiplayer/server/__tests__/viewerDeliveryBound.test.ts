@@ -1,8 +1,5 @@
 /**
  * Per-viewer unacked bound (E2E-14), cursor-only — no sockets.
- *
- * Today these methods do not exist, so both rows throw
- * `TypeError: ... is not a function` (Expected true, Received false).
  */
 
 import {

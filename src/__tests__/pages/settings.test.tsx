@@ -73,25 +73,7 @@ jest.mock('@/components/vault/VaultIdentitySection', () => ({
   ),
 }));
 
-jest.mock('@/lib/p2p', () => ({
-  ConnectionState: {
-    Disconnected: 'disconnected',
-    Connecting: 'connecting',
-    Connected: 'connected',
-  },
-}));
-
 jest.mock('@/lib/p2p/useSyncRoomStore', () => ({
-  useSyncRoomStore: () => ({
-    localPeerName: 'TestPeer',
-    localPeerId: 'test-peer-id',
-    setLocalPeerName: jest.fn(),
-    createRoom: jest.fn(),
-    joinRoom: jest.fn(),
-    leaveRoom: jest.fn(),
-    error: null,
-    clearError: jest.fn(),
-  }),
   useSyncRoomSelector: (
     selector: (state: {
       localPeerName: string;

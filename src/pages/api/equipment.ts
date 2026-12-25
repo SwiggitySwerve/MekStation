@@ -19,6 +19,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import {
+  parseIntOrUndefined,
   rejectNonGetDataRequest as rejectEquipmentNonGet,
   sendLoggedSuccessApiError,
   type ApiDataResponse,
@@ -50,14 +51,6 @@ function isValidTechBase(value: string): value is TechBase {
  */
 function isValidRulesLevel(value: string): value is RulesLevel {
   return Object.values(RulesLevel).includes(value as RulesLevel);
-}
-
-/**
- * Parse string to integer, returning undefined if invalid
- */
-function parseIntOrUndefined(value: string): number | undefined {
-  const parsed = parseInt(value, 10);
-  return isNaN(parsed) ? undefined : parsed;
 }
 
 /**

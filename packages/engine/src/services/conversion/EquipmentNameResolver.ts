@@ -193,13 +193,6 @@ export class EquipmentNameResolver {
     return isMTFCriticalSlotSystemName(itemType);
   };
 
-  isHeatSink = (itemType: string): boolean => {
-    return (
-      itemType.toLowerCase().includes('heat sink') ||
-      itemType.toLowerCase().includes('heatsink')
-    );
-  };
-
   getMappings = (): Record<string, string> => {
     return { ...MEGAMEKLAB_TYPE_MAP };
   };

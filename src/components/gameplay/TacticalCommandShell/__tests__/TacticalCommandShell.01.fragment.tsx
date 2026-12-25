@@ -1,14 +1,13 @@
 import * as H from './TacticalCommandShell.test-helpers';
 
 const {
-  ShellSlot,
   TacticalCommandShell,
-  act,
   render,
   renderHook,
   useShellSlotRegistryContext,
   useTacticalShell,
 } = H;
+
 describe('TacticalCommandShell', () => {
   it('provides registry + viewerPlayerId + shellMode via context', () => {
     const wrapper = ({ children }: { children: React.ReactNode }) => (

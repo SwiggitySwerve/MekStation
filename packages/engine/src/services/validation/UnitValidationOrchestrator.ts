@@ -5,8 +5,6 @@
  * filtering by category, unit type, and options.
  */
 
-import type { ValidationCategory } from '../../types/validation/rules/ValidationRuleInterfaces';
-
 import {
   UnitCategory,
   type IValidatableUnit,
@@ -24,9 +22,6 @@ import {
 } from '../core/createSingleton';
 import { getUnitValidationRegistry } from './UnitValidationRegistry';
 
-/**
- * Default validation options
- */
 const DEFAULT_OPTIONS: IUnitValidationOptions = {
   maxErrors: 100,
 };
@@ -47,9 +42,6 @@ export class UnitValidationOrchestrator {
     this.registry = registry ?? getUnitValidationRegistry();
   }
 
-  /**
-   * Validate a unit with full rule set
-   */
   validate = (
     unit: IValidatableUnit,
     options?: IUnitValidationOptions,
@@ -57,86 +49,25 @@ export class UnitValidationOrchestrator {
     const startTime = performance.now();
     const mergedOptions = { ...DEFAULT_OPTIONS, ...options };
 
-    // Build validation context
     const context = this.buildContext(unit, mergedOptions);
 
-    // Get applicable rules
     let rules = this.registry.getRulesForUnitType(unit.unitType);
 
-    // Filter by skip rules
     if (mergedOptions.skipRules && mergedOptions.skipRules.length > 0) {
       const skipSet = new Set(mergedOptions.skipRules);
       rules = rules.filter((rule) => !skipSet.has(rule.id));
     }
 
-    // Filter by validation categories if specified
     if (mergedOptions.categories && mergedOptions.categories.length > 0) {
       const categorySet = new Set(mergedOptions.categories);
       rules = rules.filter((rule) => categorySet.has(rule.category));
     }
 
-    // Execute rules
     const results = this.executeRules(rules, context, mergedOptions);
 
-    // Build aggregated result
     return this.buildResult(results, context, startTime);
   };
 
-  /**
-   * Validate using only rules from a specific validation category
-   */
-  validateCategory = (
-    unit: IValidatableUnit,
-    category: ValidationCategory,
-  ): IUnitValidationResult => {
-    return this.validate(unit, { categories: [category] });
-  };
-
-  /**
-   * Validate using only rules from a specific unit category
-   */
-  validateUnitCategory = (
-    unit: IValidatableUnit,
-    unitCategory: UnitCategory,
-  ): IUnitValidationResult => {
-    return this.validate(unit, { unitCategories: [unitCategory] });
-  };
-
-  /**
-   * Run a specific rule
-   */
-  validateRule = (
-    unit: IValidatableUnit,
-    ruleId: string,
-    options?: IUnitValidationOptions,
-  ): IUnitValidationRuleResult | null => {
-    const rule = this.registry.getRule(ruleId);
-    if (!rule) {
-      return null;
-    }
-
-    const context = this.buildContext(
-      unit,
-      options ? { ...DEFAULT_OPTIONS, ...options } : DEFAULT_OPTIONS,
-    );
-
-    if (!rule.canValidate(context)) {
-      return null;
-    }
-
-    return this.executeRule(rule, context);
-  };
-
-  /**
-   * Get the registry
-   */
-  getRegistry = (): IUnitValidationRegistry => {
-    return this.registry;
-  };
-
-  /**
-   * Build validation context from unit and options
-   */
   private buildContext(
     unit: IValidatableUnit,
     options: IUnitValidationOptions,
@@ -157,9 +88,6 @@ export class UnitValidationOrchestrator {
     };
   }
 
-  /**
-   * Execute rules and collect results
-   */
   private executeRules(
     rules: readonly ReturnType<
       IUnitValidationRegistry['getRulesForUnitType']
@@ -172,21 +100,17 @@ export class UnitValidationOrchestrator {
     const maxErrors = options.maxErrors ?? 100;
 
     for (const rule of rules) {
-      // Check if we've hit max errors
       if (errorCount >= maxErrors) {
         break;
       }
 
-      // Check if rule can validate this context
       if (!rule.canValidate(context)) {
         continue;
       }
 
-      // Execute rule
       const result = this.executeRule(rule, context);
       results.push(result);
 
-      // Count errors (critical errors and regular errors)
       errorCount += result.errors.filter(
         (e) =>
           e.severity === UnitValidationSeverity.CRITICAL_ERROR ||
@@ -197,9 +121,6 @@ export class UnitValidationOrchestrator {
     return results;
   }
 
-  /**
-   * Execute a single rule with timing
-   */
   private executeRule(
     rule: ReturnType<IUnitValidationRegistry['getRule']> & object,
     context: IUnitValidationContext,
@@ -217,7 +138,6 @@ export class UnitValidationOrchestrator {
     } catch (error) {
       const executionTime = performance.now() - startTime;
 
-      // Return error result on rule failure
       return {
         ruleId: rule.id,
         ruleName: rule.name,
@@ -238,9 +158,6 @@ export class UnitValidationOrchestrator {
     }
   }
 
-  /**
-   * Build aggregated result from rule results
-   */
   private buildResult(
     results: IUnitValidationRuleResult[],
     context: IUnitValidationContext,
@@ -286,17 +203,11 @@ export class UnitValidationOrchestrator {
   }
 }
 
-/**
- * Singleton instance of the orchestrator
- */
 const unitValidationOrchestratorFactory: SingletonFactory<UnitValidationOrchestrator> =
   createSingleton(
     (): UnitValidationOrchestrator => new UnitValidationOrchestrator(),
   );
 
-/**
- * Get the singleton orchestrator instance
- */
 export function getUnitValidationOrchestrator(): UnitValidationOrchestrator {
   return unitValidationOrchestratorFactory.get();
 }
@@ -308,9 +219,6 @@ export function resetUnitValidationOrchestrator(): void {
   unitValidationOrchestratorFactory.reset();
 }
 
-/**
- * Convenience function to validate a unit
- */
 export function validateUnit(
   unit: IValidatableUnit,
   options?: IUnitValidationOptions,

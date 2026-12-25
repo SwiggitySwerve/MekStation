@@ -306,6 +306,14 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/components/x/Fine.tsx':
         '/* ✓ <svg> */\n// ✕\nexport const A = () => <AppIcon name="check" />;\n',
       'src/components/gameplay/minimap/Board.tsx': drawing,
+      // Comment marks inside a string open no comment.
+      'src/components/x/Upload.tsx': [
+        'export const A = () => <input accept="image/*" />;',
+        drawing.trim().replace('A', 'B'),
+        '/** A doc comment. */',
+        "export const c = 'https://x'; export const d = () => <svg />;",
+        '',
+      ].join('\n'),
     });
     const found = auditAgentInvariants({ root: dir })
       .violations.filter((v) => v.rule === 'one-icon-component')
@@ -315,6 +323,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/components/x/Frame.tsx:1',
       'src/components/x/Own.tsx:1',
       'src/components/x/Sign.tsx:1',
+      'src/components/x/Upload.tsx:2',
+      'src/components/x/Upload.tsx:4',
     ]);
   });
 

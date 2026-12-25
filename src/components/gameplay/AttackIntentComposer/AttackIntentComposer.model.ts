@@ -7,9 +7,7 @@
  * / resolver components stay dumb and the models are unit-testable
  * without React. Rules values are consumed verbatim:
  *   - toggle legality → `deriveWeaponLegalityForTarget` (phase 1, twist-aware);
- *   - forecast rows → `buildToHitForecast` with the composer's
- *     `ISecondaryTarget` context injected through
- *     `buildWeaponAttackAttackerToHitState`;
+ *   - forecast rows → `projectComposerAssignments`;
  *   - threshold chips → `getShutdownTN` / `getAmmoExplosionTN`
  *     (`packages/engine/src/constants/heat.ts`, the heat SSOT);
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).

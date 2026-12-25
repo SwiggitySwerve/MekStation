@@ -13,6 +13,13 @@ export function hasOptionalRule(
   );
 }
 
+/** MegaMek's `playtest_2` option (OptionsConstants.PLAYTEST_2). */
+export function hasPlaytest2Rule(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return hasOptionalRule(optionalRules, 'playtest2');
+}
+
 /** MegaMek's `playtest_3` option (OptionsConstants.PLAYTEST_3). */
 export function hasPlaytest3Rule(
   optionalRules: readonly string[] | undefined,

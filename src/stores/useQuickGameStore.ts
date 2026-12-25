@@ -367,22 +367,6 @@ export const useQuickGameStore = create<QuickGameStore>()(
 
         set({ game: newGame, isDirty: true, error: null });
       },
-
-      // =========================================================================
-      // Session Storage
-      // =========================================================================
-
-      restoreFromSession: () => {
-        // This is handled by zustand persist middleware
-        // Return true if there's a game to restore
-        const { game } = get();
-        return game !== null;
-      },
-
-      saveToSession: () => {
-        // This is handled by zustand persist middleware automatically
-        set({ isDirty: false });
-      },
     }),
     {
       name: QUICK_GAME_STORAGE_KEY,

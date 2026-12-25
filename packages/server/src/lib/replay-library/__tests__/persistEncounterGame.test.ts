@@ -8,9 +8,7 @@
  *
  * Mirror of the quick-game pipeline tests with the encounter-specific
  * fields added. Tests use a tmpdir cwd to avoid touching the real
- * `simulation-reports/` tree. The Node-vs-browser branch in
- * `persistEncounterGame` falls through to the Node path here because
- * `process.versions.node` is set under jest.
+ * `simulation-reports/` tree.
  */
 
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
@@ -297,12 +295,7 @@ describe('persistEncounterGame (Node env)', () => {
       'simulation-reports',
       'replay-index.json',
     );
-    const indexJson = JSON.parse(await readFile(indexPath, 'utf-8')) as
-      | { entries: unknown[] }
-      | unknown[];
-    const entries: unknown[] = Array.isArray(indexJson)
-      ? indexJson
-      : indexJson.entries;
+    const entries = JSON.parse(await readFile(indexPath, 'utf-8')) as unknown[];
     expect(entries).toHaveLength(1);
     const entry = entries[0] as {
       replaySource: ReplaySource;
@@ -312,44 +305,6 @@ describe('persistEncounterGame (Node env)', () => {
     expect(entry.replaySource).toBe(ReplaySource.Encounter);
     expect(entry.id).toBe(FIXTURE_GAME_ID);
     expect(entry.encounterId).toBe('enc-row-1');
-  });
-
-  it('browser env (no Node runtime): no-op, returns persisted=false, manifestEntry=null', async () => {
-    // Stub out `process.versions.node` to simulate a browser-like env.
-    // The shouldPersistToDisk check uses `typeof process.versions.node === 'string'`,
-    // so deleting / overriding that property flips the gate.
-    const originalNode = process.versions.node;
-    Object.defineProperty(process.versions, 'node', {
-      value: undefined,
-      configurable: true,
-    });
-
-    try {
-      const result = await persistEncounterGame({
-        ...makeBaseInput({
-          events: [gameCreatedEvent([])],
-        }),
-        // Even with cwd provided, the Node-runtime gate fails first.
-        cwd,
-      });
-      expect(result.persisted).toBe(false);
-      expect(result.path).toBeNull();
-      expect(result.manifestEntry).toBeNull();
-
-      // Confirm nothing was written to disk under the tmpdir.
-      let dirContents: string[] = [];
-      try {
-        dirContents = await readdir(path.resolve(cwd, 'simulation-reports'));
-      } catch {
-        // ENOENT — directory was never created. That's the expected no-op.
-      }
-      expect(dirContents).toHaveLength(0);
-    } finally {
-      Object.defineProperty(process.versions, 'node', {
-        value: originalNode,
-        configurable: true,
-      });
-    }
   });
 
   it('test env without cwd: no-op (jest-jsdom guard)', async () => {

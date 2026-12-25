@@ -50,8 +50,6 @@ import {
 } from './soloAuthority';
 import { soloJournalMarker } from './soloJournal';
 
-export { StaleHouseRulesError } from './campaignRulesCommand';
-
 /** A new local source only. An existing or previously shared campaign cannot be claimed here. */
 export function createSoloCampaign(
   envelope: SerializedCampaign,

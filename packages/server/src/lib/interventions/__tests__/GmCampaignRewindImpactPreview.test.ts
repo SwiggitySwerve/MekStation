@@ -1,7 +1,3 @@
-/**
- * Campaign rewind-impact preview module (seam 16.1-a), red-first.
- */
-
 import type Database from 'better-sqlite3';
 
 import { mkdtemp, rm } from 'node:fs/promises';

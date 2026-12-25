@@ -84,9 +84,8 @@ export function expectedDamage(
  * A target's remaining durability — the total armour plus internal structure
  * an attacker must chew through to destroy it.
  *
- * Read from the unit's `structureState` when present (the production wiring
- * populates it from the live armour / internal maps). When a unit carries no
- * structure state — legacy fixtures — we fall back to its
+ * Read from the unit's `structureState` when present. When a unit carries none — its
+ * battle did not record the armor it opened with — we fall back to its
  * `remainingHpFraction` scaled by a canonical reference durability, so the
  * coordinator still has a finite, monotone number to reason about.
  *

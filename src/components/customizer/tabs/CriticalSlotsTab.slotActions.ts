@@ -20,7 +20,6 @@ interface AssignableSlotArgs {
   readonly readOnly: boolean;
   readonly location: MechLocation;
   readonly getLocationData: GetLocationData;
-  readonly unitIsSuperheavy: boolean;
 }
 
 interface SlotClickActionArgs {
@@ -41,7 +40,6 @@ interface EquipmentDropActionArgs {
   readonly slotIndex: number;
   readonly equipmentId: string;
   readonly getLocationData: GetLocationData;
-  readonly unitIsSuperheavy: boolean;
   readonly updateEquipmentLocation: UpdateEquipmentLocation;
   readonly onSelectEquipment?: (id: string | null) => void;
 }

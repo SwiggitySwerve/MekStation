@@ -51,6 +51,7 @@ import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
 import { CryptoDiceRoller } from '../CryptoDiceRoller';
 import { DurableMatchStore } from '../DurableMatchStore';
+import { readActivatedRewindPath } from '../history/activatedRewindPath';
 import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
 import { matchStreamRef } from '../history/GmCombatRewindPreview';
 import { splitsAnOrder } from '../history/gmRewindPoints';
@@ -64,7 +65,6 @@ import {
   selectRecoveredMatchRollbackReader,
   ServerMatchHost,
 } from '../ServerMatchHost';
-import { readActivatedRewindPath } from '../ServerMatchHostRewindRebuild';
 import { createHostedTurnDriver } from './hostedRecoveryTurn.test-helpers';
 
 jest.mock('../history/gmRewindPoints', () => {
@@ -1045,7 +1045,6 @@ describe('a committed, applied hosted rewind after a cold restart', () => {
       expect(await selectionOf(restarted)).toEqual({
         kind: 'blocked',
         reason: 'unsupported-effective-generation',
-        preserved: expect.anything(),
       });
       expect(restarted.isJournalAuthorityEnabled()).toBe(false);
       await expectRefused(restarted);

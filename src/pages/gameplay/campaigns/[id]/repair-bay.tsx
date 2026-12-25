@@ -6,7 +6,7 @@
  * ordinal onto the campaign's `repairQueue` via the persistence store.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 
 import { RepairBay } from '@/components/campaign/bays/RepairBay';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
@@ -27,9 +27,6 @@ export default function RepairBayPage(): React.ReactElement {
   const { unit } = query;
   const loadStatus = CampaignShell.useCampaignLoadStatus();
   const units = useCampaignRosterStore((state) => state.units);
-  // Local re-render tick — bumped after a reorder so the page re-reads the
-  // freshly re-projected inventory off the campaign store.
-  const [, setReorderTick] = useState(0);
 
   const pendingPage = CampaignShell.renderPendingCampaignPage(
     shell,
@@ -53,12 +50,6 @@ export default function RepairBayPage(): React.ReactElement {
     loadStatus,
   );
 
-  /** Persist a priority reorder and re-render against the new projection. */
-  const handleReorder = (orderedTicketIds: readonly string[]): void => {
-    reorderRepairTicketPriority(orderedTicketIds);
-    setReorderTick((tick) => tick + 1);
-  };
-
   return (
     <CampaignShell.CampaignPageFrameFromShell shell={shell} frame={frame}>
       {saveError ?? (
@@ -78,7 +69,7 @@ export default function RepairBayPage(): React.ReactElement {
               ]),
             )
           }
-          onReorder={handleReorder}
+          onReorder={reorderRepairTicketPriority}
           campaignId={campaign.id}
           focusUnitId={focusUnitId}
         />

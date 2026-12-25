@@ -105,6 +105,7 @@ function resolvePhysicalDamageResult(
               buildDefaultComponentDamageState(),
             optionalRules: options.optionalRules,
             criticalHitModifier: options.criticalHitModifier,
+            gyroType: options.unitBefore.gyroType,
           },
         },
     options.hitLocation,

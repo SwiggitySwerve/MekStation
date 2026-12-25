@@ -2,13 +2,19 @@
  * Version History Service Tests
  *
  * Tests for version history management including
- * tracking, diffing, and rollback functionality.
+ * tracking and diffing.
  */
 
 import {
-  VersionHistoryService,
-  type ApplyContentFn,
-} from '../VersionHistoryService';
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
+
+import {
+  VersionHistoryRepository,
+  resetVersionHistoryRepository,
+} from '../VersionHistoryRepository';
+import { VersionHistoryService } from '../VersionHistoryService';
 import {
   MockVersionHistoryRepository,
   mockUnitContent,
@@ -261,17 +267,6 @@ describe('VersionHistoryService', () => {
       expect(diff).toBeNull();
     });
 
-    it('should diff with latest', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":3}', 'local');
-
-      const diff = await service.diffWithLatest('unit-1', 'unit', 1);
-
-      expect(diff?.fromVersion).toBe(1);
-      expect(diff?.toVersion).toBe(3);
-    });
-
     it('should handle non-JSON content gracefully', async () => {
       await service.saveVersion('unit', 'unit-1', 'not json', 'local');
       await service.saveVersion('unit', 'unit-1', 'also not json', 'local');
@@ -280,90 +275,6 @@ describe('VersionHistoryService', () => {
 
       expect(diff).toBeDefined();
       expect(diff?.modifications).toHaveProperty('_raw');
-    });
-  });
-
-  // ===========================================================================
-  // Rollback
-  // ===========================================================================
-
-  describe('Rollback', () => {
-    it('should rollback to a previous version', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":3}', 'local');
-
-      const result = await service.rollbackToVersion(
-        'unit-1',
-        'unit',
-        1,
-        'local',
-      );
-
-      expect(result.success).toBe(true);
-      expect(result.restoredVersion).toBeDefined();
-      expect(result.restoredVersion?.version).toBe(4); // New version created
-      expect(result.restoredVersion?.content).toBe('{"v":1}');
-      expect(result.restoredVersion?.message).toBe('Rollback to version 1');
-    });
-
-    it('should fail rollback for non-existent version', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-
-      const result = await service.rollbackToVersion(
-        'unit-1',
-        'unit',
-        99,
-        'local',
-      );
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('not found');
-    });
-
-    it('should call apply content function on rollback', async () => {
-      const applyFn: ApplyContentFn = jest.fn().mockResolvedValue(true);
-      service.setApplyContentFn(applyFn);
-
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-
-      await service.rollbackToVersion('unit-1', 'unit', 1, 'local');
-
-      expect(applyFn).toHaveBeenCalledWith('unit-1', 'unit', '{"v":1}');
-    });
-
-    it('should fail rollback if apply function fails', async () => {
-      const applyFn: ApplyContentFn = jest.fn().mockResolvedValue(false);
-      service.setApplyContentFn(applyFn);
-
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-
-      const result = await service.rollbackToVersion(
-        'unit-1',
-        'unit',
-        1,
-        'local',
-      );
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain('Failed to apply');
-    });
-
-    it('should rollback by version ID', async () => {
-      const v1 = await service.saveVersion(
-        'unit',
-        'unit-1',
-        '{"v":1}',
-        'local',
-      );
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-
-      const result = await service.rollbackToVersionById(v1!.id, 'local');
-
-      expect(result.success).toBe(true);
-      expect(result.restoredVersion?.content).toBe('{"v":1}');
     });
   });
 
@@ -398,52 +309,6 @@ describe('VersionHistoryService', () => {
   });
 
   // ===========================================================================
-  // Version Pruning
-  // ===========================================================================
-
-  describe('Version Pruning', () => {
-    it('should prune old versions keeping N most recent', async () => {
-      // Create 5 versions
-      for (let i = 1; i <= 5; i++) {
-        await service.saveVersion('unit', 'unit-1', `{"v":${i}}`, 'local');
-      }
-
-      const deleted = await service.pruneVersions('unit-1', 'unit', 3);
-
-      expect(deleted).toBe(2); // Deleted v1 and v2
-
-      const remaining = await service.getHistory('unit-1', 'unit');
-      expect(remaining).toHaveLength(3);
-      expect(remaining.map((v) => v.version)).toEqual([5, 4, 3]);
-    });
-
-    it('should not prune when fewer versions than keep count', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-
-      const deleted = await service.pruneVersions('unit-1', 'unit', 5);
-
-      expect(deleted).toBe(0);
-    });
-
-    it('should delete all versions for item', async () => {
-      await service.saveVersion('unit', 'unit-1', '{"v":1}', 'local');
-      await service.saveVersion('unit', 'unit-1', '{"v":2}', 'local');
-      await service.saveVersion('unit', 'unit-2', '{"v":1}', 'local'); // Different item
-
-      const deleted = await service.deleteAllVersions('unit-1', 'unit');
-
-      expect(deleted).toBe(2);
-
-      const unit1Versions = await service.getHistory('unit-1', 'unit');
-      const unit2Versions = await service.getHistory('unit-2', 'unit');
-
-      expect(unit1Versions).toHaveLength(0);
-      expect(unit2Versions).toHaveLength(1);
-    });
-  });
-
-  // ===========================================================================
   // Multi-Item Isolation
   // ===========================================================================
 
@@ -472,6 +337,45 @@ describe('VersionHistoryService', () => {
       expect(unitHistory[0].contentType).toBe('unit');
       expect(pilotHistory).toHaveLength(1);
       expect(pilotHistory[0].contentType).toBe('pilot');
+    });
+  });
+});
+
+describe('VersionHistoryService over SQLite', () => {
+  beforeEach(() => {
+    resetSQLiteService();
+    resetVersionHistoryRepository();
+    getSQLiteService({ path: ':memory:' }).initialize();
+  });
+
+  afterEach(() => {
+    resetVersionHistoryRepository();
+    resetSQLiteService();
+  });
+
+  it('counts every saved version of an item past a thousand', async () => {
+    const repository = new VersionHistoryRepository();
+    const first = await repository.saveVersion(
+      'unit',
+      'unit-1',
+      '{}',
+      'hash',
+      'local',
+    );
+    getSQLiteService()
+      .getDatabase()
+      .prepare('UPDATE version_history SET created_at = ? WHERE id = ?')
+      .run('2020-01-01T00:00:00.000Z', first.id);
+    for (let version = 2; version <= 1001; version += 1) {
+      await repository.saveVersion('unit', 'unit-1', '{}', 'hash', 'local');
+    }
+
+    await expect(
+      new VersionHistoryService(repository).getHistorySummary('unit-1', 'unit'),
+    ).resolves.toMatchObject({
+      currentVersion: 1001,
+      totalVersions: 1001,
+      oldestVersion: '2020-01-01T00:00:00.000Z',
     });
   });
 });

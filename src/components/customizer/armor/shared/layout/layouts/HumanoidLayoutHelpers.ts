@@ -98,23 +98,6 @@ export function connectAnchors(
   };
 }
 
-export function gapConstraint(
-  id: string,
-  sourcePart: MechLocation,
-  targetPart: MechLocation,
-  gap: number,
-  priority: number,
-): LayoutConstraint {
-  return {
-    id,
-    type: 'gap',
-    source: { part: sourcePart },
-    target: { part: targetPart },
-    gap,
-    priority,
-  };
-}
-
 export function layoutConfig({
   id,
   name,
@@ -131,7 +114,6 @@ export function layoutConfig({
     constraints,
     padding: 10,
     minGap,
-    visualConnectors: false,
     scale: 1,
   };
 }

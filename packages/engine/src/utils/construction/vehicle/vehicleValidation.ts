@@ -16,6 +16,7 @@ import type { VehicleEngineType } from '@/types/construction/EngineType';
 import type { IVehicleAllowanceSourceContext } from '@/types/unit/VehicleInterfaces';
 
 import { VehicleOnlyEngineType } from '@/types/construction/EngineType';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -54,26 +55,13 @@ import {
 import {
   computeTurretWeight,
   computeVehicleTurretMechanismWeight,
+  unusableTurretMassErrors,
   validateTurretEligibility,
   validateTurretWeight,
   type VehicleTurretMechanismContext,
+  turretRoundsToKilogram,
 } from './turret';
 import { resolveVehicleChargedWeight } from './weightComposition';
-
-// =============================================================================
-// Registered Rule IDs
-// =============================================================================
-
-/** All VAL-VEHICLE-* rule IDs registered in this pipeline */
-export const VEHICLE_VALIDATION_RULE_IDS = [
-  'VAL-VEHICLE-ENGINE',
-  'VAL-VEHICLE-TURRET',
-  'VAL-VEHICLE-ARMOR-LOC',
-  'VAL-VEHICLE-POWER-AMP',
-  'VAL-VEHICLE-FIRE-CONTROL',
-  'VAL-VEHICLE-SOURCE',
-  'VAL-VEHICLE-WEIGHT',
-] as const;
 
 // =============================================================================
 // Validation Input
@@ -219,19 +207,12 @@ function validateTurretMechanismWeight(
       currentTurretWeight,
       context,
     );
-  if (
-    result.issues.length ||
-    (type !== TurretType.NONE &&
-      currentTurretWeight !== null &&
-      !isValidWeight(currentTurretWeight))
-  ) {
-    return [
-      {
-        ruleId: 'VAL-VEHICLE-TURRET',
-        message: `Turret mass is incomplete or invalid${result.issues.length ? `: ${result.issues.join('; ')}` : ''}`,
-      },
-    ];
-  }
+  const unusable = unusableTurretMassErrors(
+    type,
+    currentTurretWeight,
+    result.issues,
+  );
+  if (unusable.length) return unusable;
   // TestTank.java:198-203,858-865, TestSupportVehicle.java:841-855, Ceil.java:42,
   // RoundWeight.java:58,62-68,92-96,118-121 (MegaMek 48fcb2f64a1b): small support
   // (< 5 t) turret components use the native kg rule with gram truncation before
@@ -340,9 +321,7 @@ export function validateVehicleConstruction(
   warnings.push(...engineResult.warnings);
 
   // ── VAL-VEHICLE-TURRET (eligibility & weight rule) ────────────────────
-  errors.push(
-    ...validateTurretEligibility(turretType, motionType, tonnage).errors,
-  );
+  errors.push(...validateTurretEligibility(turretType, motionType).errors);
   const primaryMechanism = resolveTurretMechanism(
     turretType,
     input.turretEquipmentWeight,
@@ -362,11 +341,15 @@ export function validateVehicleConstruction(
   const secondaryTurretType =
     input.secondaryTurretType ??
     (turretType === TurretType.DUAL ? TurretType.DUAL : TurretType.NONE);
+  const secondaryToKilogram = turretRoundsToKilogram(
+    VehicleLocation.TURRET_2,
+    isSmallSupport,
+  );
   const secondaryMechanism = resolveTurretMechanism(
     secondaryTurretType,
     input.secondaryTurretEquipmentWeight,
     secondaryContext,
-    isSmallSupport,
+    secondaryToKilogram,
   );
   errors.push(
     ...validateTurretMechanismWeight(
@@ -374,7 +357,7 @@ export function validateVehicleConstruction(
       input.secondaryTurretEquipmentWeight,
       input.secondaryTurretStructureWeight,
       secondaryContext,
-      isSmallSupport,
+      secondaryToKilogram,
       secondaryMechanism,
     ).map((error) => ({ ...error, message: `Secondary: ${error.message}` })),
   );

@@ -127,11 +127,6 @@ describe('GameplayLayout whole-map combat projection calls per selection (perf P
     });
     const target = callCounts(mapHexes);
 
-    // eslint-disable-next-line no-console
-    console.log(
-      `P5 call counts (map ${mapHexes} hexes): selection ${JSON.stringify(selection)}, ` +
-        `target ${JSON.stringify(target)}, store target ids ${JSON.stringify(storeTargetIds)}`,
-    );
     expect(storeTargetIds).toEqual(['unit-opponent-1']);
     expect(selection).toEqual({ wholeMap: 1, partial: 0 });
     expect(target.wholeMap).toBe(0);

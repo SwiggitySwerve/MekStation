@@ -1,7 +1,7 @@
 /**
  * Real-boundary multiplayer tests for optional `hullDownEntryAttempt` on Move intents.
  *
- * Verifies Finding 2 (`defaults-review-28-neon.md`):
+ * Verifies:
  *   - Client `declareMovementIntent` -> `toServerIntent` -> JSON wire frame ->
  *     `bindMultiplayerSocketConnection` (`ClientMessageSchema`) -> `ServerMatchHost.handleIntent`
  *     -> `dispatchToEngine` -> `InteractiveSession.applyMovement` -> authoritative events +

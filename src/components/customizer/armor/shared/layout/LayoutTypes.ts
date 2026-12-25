@@ -29,20 +29,6 @@ export interface EdgePosition {
 }
 
 /**
- * Definition of an edge with optional connection restrictions
- */
-export interface EdgeDefinition {
-  /** Which edge this defines */
-  edge: EdgeName;
-  /** Whether connections are allowed on this edge */
-  allowConnections?: boolean;
-  /** Valid connection zones as ranges [start, end] from 0-1 */
-  connectionZones?: Array<[number, number]>;
-  /** Visual offset from the bounding box edge (for non-rectangular shapes) */
-  offset?: number;
-}
-
-/**
  * Predefined anchor positions relative to a part's bounding box
  */
 export type AnchorPosition =
@@ -69,8 +55,6 @@ export interface AnchorPoint {
   edgePosition?: EdgePosition;
   /** Fine-tuning offset from the calculated position */
   offset?: { x: number; y: number };
-  /** Direction the anchor faces outward (for orientation) */
-  facing?: 'up' | 'down' | 'left' | 'right' | 'inward' | 'outward';
 }
 
 /**
@@ -79,8 +63,6 @@ export interface AnchorPoint {
 export interface ResolvedAnchor {
   x: number;
   y: number;
-  /** The facing direction after orientation is applied */
-  facing?: 'up' | 'down' | 'left' | 'right';
 }
 
 // ============================================================================
@@ -105,17 +87,6 @@ export interface PartOrientation {
 }
 
 /**
- * Resolved edge coordinates after layout calculation
- */
-export interface ResolvedEdge {
-  /** Start point of edge */
-  start: { x: number; y: number };
-  /** End point of edge */
-  end: { x: number; y: number };
-  /** Get a point at a specific position along the edge (0-1) */
-}
-
-/**
  * Definition of a single mech part/location
  */
 export interface PartDefinition {
@@ -127,8 +98,6 @@ export interface PartDefinition {
   baseHeight: number;
   /** Named anchor points for connections */
   anchors: AnchorPoint[];
-  /** Edge definitions with connection rules */
-  edges?: EdgeDefinition[];
   /** Shape type for rendering */
   shape: PartShape;
   /**
@@ -158,14 +127,7 @@ export interface PartDefinition {
 /**
  * Types of layout constraints
  */
-export type ConstraintType =
-  | 'anchor-to-anchor' // Connect specific anchors between parts
-  | 'align-horizontal' // Align part centers horizontally
-  | 'align-vertical' // Align part centers vertically
-  | 'gap' // Maintain gap between part edges
-  | 'contain' // One part contains another
-  | 'stack-vertical' // Stack parts vertically
-  | 'stack-horizontal'; // Stack parts horizontally
+export type ConstraintType = 'anchor-to-anchor'; // Connect specific anchors between parts
 
 /**
  * Reference to a part and optionally a specific anchor
@@ -173,33 +135,6 @@ export type ConstraintType =
 export interface PartReference {
   part: MechLocation;
   anchor?: string;
-  /** Edge-relative position (alternative to named anchor) */
-  edgePosition?: EdgePosition;
-}
-
-/**
- * Defines how two connection points relate to each other
- */
-export interface ConnectionAlignment {
-  /**
-   * How the source anchor aligns to target anchor:
-   * - 'match': source point moves to target point (default)
-   * - 'adjacent': source edge touches target edge with gap between anchors
-   * - 'offset': anchors are offset by specified amount
-   */
-  mode: 'match' | 'adjacent' | 'offset';
-  /**
-   * For 'offset' mode: x,y offset from target anchor to source anchor
-   * Positive x = source is to the right of target
-   * Positive y = source is below target
-   */
-  offset?: { x: number; y: number };
-  /**
-   * For 'adjacent' mode: which edges are adjacent
-   * e.g., source's 'left' edge is adjacent to target's 'right' edge
-   */
-  sourceEdge?: EdgeName;
-  targetEdge?: EdgeName;
 }
 
 /**
@@ -214,8 +149,6 @@ export interface LayoutConstraint {
   target: PartReference;
   /** Gap/spacing between anchors or edges (in pixels) */
   gap?: number;
-  /** How the connection points align (default: 'match' mode) */
-  alignment?: ConnectionAlignment;
   /** Priority for conflict resolution (higher = more important) */
   priority?: number;
   /** Optional constraint ID for debugging */
@@ -229,7 +162,7 @@ export interface LayoutConstraint {
 /**
  * Style preset for the layout (affects visual rendering)
  */
-export type LayoutStyle = 'geometric' | 'realistic' | 'schematic' | 'megamek';
+export type LayoutStyle = 'geometric' | 'realistic' | 'schematic';
 
 /**
  * Complete layout configuration for a mech type
@@ -249,8 +182,6 @@ export interface MechLayoutConfig {
   padding: number;
   /** Minimum gap between non-connected parts */
   minGap: number;
-  /** Whether to render visual connectors between anchors */
-  visualConnectors?: boolean;
   /** Default scale factor */
   scale?: number;
 }
@@ -275,26 +206,10 @@ export interface ResolvedPosition {
   path: string;
   /** Resolved anchor coordinates */
   anchors: Record<string, ResolvedAnchor>;
-  /** Resolved edge coordinates */
-  edges: Record<EdgeName, ResolvedEdge>;
   /** Center point */
   center: { x: number; y: number };
   /** Applied orientation */
   orientation?: PartOrientation;
-}
-
-/**
- * Visual connector path between two anchors
- */
-export interface ConnectorPath {
-  /** Source anchor reference */
-  from: PartReference;
-  /** Target anchor reference */
-  to: PartReference;
-  /** SVG path string connecting the anchors */
-  path: string;
-  /** Connector style */
-  style?: 'line' | 'bracket' | 'joint' | 'dashed';
 }
 
 /**
@@ -307,8 +222,6 @@ export interface ResolvedLayout {
   viewBox: string;
   /** Resolved positions for all parts */
   positions: Partial<Record<MechLocation, ResolvedPosition>>;
-  /** Visual connector paths (if enabled) */
-  connectors: ConnectorPath[];
   /** Layout bounds */
   bounds: {
     width: number;
@@ -339,15 +252,6 @@ export type ValidationErrorType =
   | 'unresolved_constraint';
 
 /**
- * Types of validation warnings
- */
-export type ValidationWarningType =
-  | 'tight_gap'
-  | 'asymmetric_layout'
-  | 'unused_anchor'
-  | 'large_gap';
-
-/**
  * A validation error
  */
 export interface ValidationError {
@@ -358,21 +262,11 @@ export interface ValidationError {
 }
 
 /**
- * A validation warning
- */
-export interface ValidationWarning {
-  type: ValidationWarningType;
-  parts: MechLocation[];
-  message: string;
-}
-
-/**
  * Complete validation result
  */
 export interface ValidationResult {
   valid: boolean;
   errors: ValidationError[];
-  warnings: ValidationWarning[];
 }
 
 // ============================================================================

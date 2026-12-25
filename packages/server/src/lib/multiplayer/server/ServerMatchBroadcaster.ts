@@ -68,11 +68,10 @@ export class ServerMatchBroadcaster {
    */
   unregister = (socket: IMatchSocket): void => {
     this.sockets.delete(socket);
-    // Clear the side-tables too. They are keyed by socket identity,
+    // Clear the side-table too. It is keyed by socket identity,
     // and a detached socket never comes back - keeping its row would
     // leak one entry per connection for the life of the match.
     this.behind.delete(socket);
-    this.deliveredSeq.delete(socket);
   };
 
   /**
@@ -140,11 +139,6 @@ export class ServerMatchBroadcaster {
       queued: socket.bufferedAmount ?? 0,
       catchingUp: false,
     });
-  };
-
-  /** Sockets currently in the behind state. */
-  behindSockets = (): readonly IMatchSocket[] => {
-    return Array.from(this.behind.keys());
   };
 
   /**

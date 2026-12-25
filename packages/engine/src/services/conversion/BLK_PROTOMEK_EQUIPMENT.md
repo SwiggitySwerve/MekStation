@@ -21,8 +21,8 @@ Existing visited-entry admission and errors remain unchanged. Shared handler
 and store projections retain metadata; the existing store serializer retains
 it inside equipment and hydration restores it. Legacy/editor mounts may omit
 it. Export still uses the current name and location, so edits do not rewrite
-original provenance. General handler serialization omits equipment and its
-deserialize path remains unimplemented; source-to-store production import,
+original provenance. General handler serialization omits equipment and has no
+deserialize path; source-to-store production import,
 registry equipment duplication and native mount topology are still open.
 
 `BlkProtoEquipment.ts` owns interpretation of native source entries for the

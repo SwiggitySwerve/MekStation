@@ -49,6 +49,7 @@ import {
   defaultArbiterTimers,
   type ICampaignGmArbiterTimers,
 } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
+import { loadStarMapForJourney } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import {
   CAMPAIGN_STALE_HEAD,
@@ -321,6 +322,10 @@ export class CampaignGmArbiter {
       };
     }
 
+    // The pre-check reads the same star map the commit doors do. Loaded before
+    // the checks below, so nothing yields between them and the queue.
+    await loadStarMapForJourney(proposal.intent);
+
     if (this.closed || this.submittedIds.has(proposal.proposalId)) {
       return {
         status: 'mechanically-rejected',
@@ -415,7 +420,7 @@ export class CampaignGmArbiter {
    * and listeners notified.
    *
    * Returns `null` when no proposal with that id is queued (already
-   * resolved by the host, mode flipped, or the timer fired twice).
+   * resolved by the host, or the timer fired twice).
    */
   autoVetoForTimeout = (proposalId: string): GuestProposalResult | null => {
     const entry = this.pending.get(proposalId);

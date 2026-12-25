@@ -55,9 +55,12 @@ export interface IGmCampaignRepairTicketCorrection {
 export interface IGmCampaignFundsTransactionCorrection {
   readonly family: 'funds-transaction';
   readonly transactionId: string;
+  /** Signed: added to the balance as it is, so only a type that adds may go with it. */
   readonly amountCents: number;
   readonly description: string;
-  readonly transactionType?: TransactionType;
+  readonly transactionType?:
+    | TransactionType.Income
+    | TransactionType.Miscellaneous;
   readonly date?: string;
 }
 

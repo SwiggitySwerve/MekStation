@@ -117,7 +117,6 @@ const EXTRA_INDEX_FIELD: ReadonlyMap<string, string> = new Map([
   ['Small Craft', 'subType'],
   ['Support Vehicle', 'motionType'],
   ['BattleArmor', 'weightClass'],
-  ['Battle Armor', 'weightClass'],
 ]);
 
 function indexEntry(

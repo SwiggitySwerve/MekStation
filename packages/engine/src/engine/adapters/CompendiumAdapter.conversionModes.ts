@@ -17,154 +17,87 @@ const CONVERSION_MODE_FIELDS = [
   'mode',
 ] as const;
 
+type LamConversionMode = 'mek' | 'airmek' | 'fighter';
+
+/**
+ * A LAM's mode, else the one its movement mode belongs to
+ * (LandAirMek.java:567-575).
+ */
 export function lamConversionModeFromUnitData(
   unitData: Record<string, unknown>,
-): 'mek' | 'airmek' | 'fighter' {
-  const explicitMode = explicitConversionModeFromUnitData(unitData, 'lam');
-  if (explicitMode === 'airmek' || explicitMode === 'fighter') {
-    return explicitMode;
-  }
-  if (explicitMode === 'mek') {
-    return 'mek';
-  }
+): LamConversionMode {
+  const explicit = explicitModeFromUnitData(unitData, lamModeFromKey);
+  if (explicit) return explicit;
 
-  const movementMode = movementModeKeyFromUnitData(unitData);
-  if (
-    movementMode === 'aerodyne' ||
-    movementMode === 'aerospace' ||
-    movementMode === 'fighter' ||
-    movementMode === 'wheeled'
-  ) {
-    return 'fighter';
+  switch (movementModeKeyFromUnitData(unitData)) {
+    case 'aerodyne':
+    case 'aerospace':
+    case 'fighter':
+    case 'wheeled':
+      return 'fighter';
+    case 'wige':
+    case 'airmek':
+      return 'airmek';
+    default:
+      return 'mek';
   }
-  if (movementMode === 'wige' || movementMode === 'airmek') {
-    return 'airmek';
-  }
-
-  return 'mek';
 }
 
+/**
+ * A QuadVee's mode, else the one its movement mode belongs to
+ * (QuadVee.java:367-374).
+ */
 export function quadVeeConversionModeFromUnitData(
   unitData: Record<string, unknown>,
-): 'mek' | 'vehicle' {
-  const explicitMode = explicitConversionModeFromUnitData(unitData, 'quadvee');
-  if (explicitMode === 'vehicle') {
-    return 'vehicle';
-  }
-  if (explicitMode === 'mek') {
-    return 'mek';
-  }
+): MovementConversionMode {
+  const explicit = explicitModeFromUnitData(unitData, quadVeeModeFromKey);
+  if (explicit) return explicit;
 
   const movementMode = movementModeKeyFromUnitData(unitData);
-  if (movementMode === 'tracked' || movementMode === 'wheeled') {
-    return 'vehicle';
-  }
-
-  return 'mek';
+  return movementMode === 'tracked' || movementMode === 'wheeled'
+    ? movementMode
+    : 'mek';
 }
 
-export function explicitQuadVeeConversionModeFromUnitData(
+/**
+ * The first recorded mode the unit has. A mode it lacks is skipped, as
+ * setConversionMode does (LandAirMek.java:601-615, QuadVee.java:378-391).
+ */
+function explicitModeFromUnitData<Mode>(
   unitData: Record<string, unknown>,
-): MovementConversionMode | undefined {
+  modeFromKey: (key: string) => Mode | undefined,
+): Mode | undefined {
   const movement = recordField(unitData.movement);
   const numericMode =
     numberField(unitData, ...CONVERSION_MODE_FIELDS) ??
     numberField(movement, ...CONVERSION_MODE_FIELDS);
-  if (numericMode !== undefined) {
-    if (numericMode === 0) return 'mek';
-    if (numericMode === 1) return 'vehicle';
-    return undefined;
-  }
+  if (numericMode !== undefined) return modeFromKey(String(numericMode));
 
-  const modeKeys = [
+  for (const key of [
     ...normalizedStringFields(unitData, ...CONVERSION_MODE_FIELDS),
     ...normalizedStringFields(movement, ...CONVERSION_MODE_FIELDS),
-  ];
-  for (const modeKey of modeKeys) {
-    if (modeKey === '0' || modeKey === 'mek' || modeKey === 'mech') {
-      return 'mek';
-    }
-    if (modeKey === 'tracked') return 'tracked';
-    if (modeKey === 'wheeled') return 'wheeled';
-    if (modeKey === '1' || modeKey.includes('vehicle')) {
-      return 'vehicle';
-    }
+  ]) {
+    const mode = modeFromKey(key);
+    if (mode !== undefined) return mode;
   }
   return undefined;
 }
 
-function explicitConversionModeFromUnitData(
-  unitData: Record<string, unknown>,
-  family: 'lam' | 'quadvee',
-): 'mek' | 'airmek' | 'fighter' | 'vehicle' | undefined {
-  const movement = recordField(unitData.movement);
-  const numericMode =
-    numberField(unitData, ...CONVERSION_MODE_FIELDS) ??
-    numberField(movement, ...CONVERSION_MODE_FIELDS);
-  if (numericMode !== undefined) {
-    return numericConversionMode(family, numericMode);
-  }
-
-  const modeKeys = [
-    ...normalizedStringFields(unitData, ...CONVERSION_MODE_FIELDS),
-    ...normalizedStringFields(movement, ...CONVERSION_MODE_FIELDS),
-  ];
-  for (const modeKey of modeKeys) {
-    const converted = stringConversionMode(family, modeKey);
-    if (converted !== undefined) {
-      return converted;
-    }
-  }
-
-  return undefined;
-}
-
-function numericConversionMode(
-  family: 'lam' | 'quadvee',
-  mode: number,
-): 'mek' | 'airmek' | 'fighter' | 'vehicle' | undefined {
-  if (mode === 0) {
-    return 'mek';
-  }
-  if (family === 'lam') {
-    if (mode === 1) return 'airmek';
-    if (mode === 2) return 'fighter';
-  }
-  if (family === 'quadvee' && mode === 1) {
-    return 'vehicle';
-  }
-  return undefined;
-}
-
-function stringConversionMode(
-  family: 'lam' | 'quadvee',
-  modeKey: string,
-): 'mek' | 'airmek' | 'fighter' | 'vehicle' | undefined {
-  if (modeKey === '0' || modeKey === 'mek' || modeKey === 'mech') {
-    return 'mek';
-  }
-  if (modeKey === '1') {
-    return family === 'quadvee' ? 'vehicle' : 'airmek';
-  }
-  if (modeKey.includes('airmek') || modeKey.includes('airmech')) {
+function lamModeFromKey(key: string): LamConversionMode | undefined {
+  if (key === '0' || key === 'mek' || key === 'mech') return 'mek';
+  if (key === '1' || key.includes('airmek') || key.includes('airmech')) {
     return 'airmek';
   }
-  if (
-    (family === 'lam' && modeKey === '2') ||
-    modeKey.includes('fighter') ||
-    modeKey.includes('aerodyne')
-  ) {
+  if (key === '2' || key.includes('fighter') || key.includes('aerodyne')) {
     return 'fighter';
   }
-  if (
-    family === 'quadvee' &&
-    (modeKey === 'tracked' || modeKey === 'wheeled')
-  ) {
-    return 'vehicle';
-  }
-  if (modeKey.includes('vehicle')) {
-    return 'vehicle';
-  }
+  return undefined;
+}
+
+function quadVeeModeFromKey(key: string): MovementConversionMode | undefined {
+  if (key === '0' || key === 'mek' || key === 'mech') return 'mek';
+  if (key === 'tracked' || key === 'wheeled') return key;
+  if (key === '1' || key.includes('vehicle')) return 'vehicle';
   return undefined;
 }
 

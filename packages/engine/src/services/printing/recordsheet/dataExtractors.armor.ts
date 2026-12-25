@@ -7,13 +7,12 @@ import { getMaxHeadArmor } from '@/utils/construction/armorCalculations/limits';
 import type { IUnitConfig } from './types';
 
 import { frankenLocationPoints } from './dataExtractors.structure';
-import { getMechType } from './mechTypeUtils';
+import { mechLimbs } from './mechLimbs';
 
 export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
   const { armor, tonnage, configuration } = unit;
   const structurePoints =
     STRUCTURE_POINTS_TABLE[tonnage] || STRUCTURE_POINTS_TABLE[50];
-  const mechType = getMechType(configuration);
 
   const baseLocations: ILocationArmor[] = [
     {
@@ -49,96 +48,31 @@ export function extractArmor(unit: IUnitConfig): IRecordSheetArmor {
     },
   ];
 
-  let limbLocations: ILocationArmor[];
-
-  if (mechType === 'quad' || mechType === 'quadvee') {
-    limbLocations = [
-      {
-        location: 'Front Left Leg',
-        abbreviation: 'FLL',
-        current: armor.allocation.frontLeftLeg ?? 0,
-        maximum: structurePoints.leg * 2,
-      },
-      {
-        location: 'Front Right Leg',
-        abbreviation: 'FRL',
-        current: armor.allocation.frontRightLeg ?? 0,
-        maximum: structurePoints.leg * 2,
-      },
-      {
-        location: 'Rear Left Leg',
-        abbreviation: 'RLL',
-        current: armor.allocation.rearLeftLeg ?? 0,
-        maximum: structurePoints.leg * 2,
-      },
-      {
-        location: 'Rear Right Leg',
-        abbreviation: 'RRL',
-        current: armor.allocation.rearRightLeg ?? 0,
-        maximum: structurePoints.leg * 2,
-      },
-    ];
-  } else if (mechType === 'tripod') {
-    limbLocations = [
-      {
-        location: MechLocation.LEFT_ARM,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_ARM],
-        current: armor.allocation.leftArm,
-        maximum: structurePoints.arm * 2,
-      },
-      {
-        location: MechLocation.RIGHT_ARM,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_ARM],
-        current: armor.allocation.rightArm,
-        maximum: structurePoints.arm * 2,
-      },
-      {
-        location: MechLocation.LEFT_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_LEG],
-        current: armor.allocation.leftLeg,
-        maximum: structurePoints.leg * 2,
-      },
-      {
-        location: MechLocation.RIGHT_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_LEG],
-        current: armor.allocation.rightLeg,
-        maximum: structurePoints.leg * 2,
-      },
-      {
-        location: MechLocation.CENTER_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.CENTER_LEG],
-        current: armor.allocation.centerLeg ?? 0,
-        maximum: structurePoints.leg * 2,
-      },
-    ];
-  } else {
-    limbLocations = [
-      {
-        location: MechLocation.LEFT_ARM,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_ARM],
-        current: armor.allocation.leftArm,
-        maximum: structurePoints.arm * 2,
-      },
-      {
-        location: MechLocation.RIGHT_ARM,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_ARM],
-        current: armor.allocation.rightArm,
-        maximum: structurePoints.arm * 2,
-      },
-      {
-        location: MechLocation.LEFT_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.LEFT_LEG],
-        current: armor.allocation.leftLeg,
-        maximum: structurePoints.leg * 2,
-      },
-      {
-        location: MechLocation.RIGHT_LEG,
-        abbreviation: LOCATION_ABBREVIATION_MAP[MechLocation.RIGHT_LEG],
-        current: armor.allocation.rightLeg,
-        maximum: structurePoints.leg * 2,
-      },
-    ];
-  }
+  // Only these may be absent. An absent arm or leg stays undefined, which
+  // armorValueGuard.ts refuses to print.
+  const {
+    frontLeftLeg = 0,
+    frontRightLeg = 0,
+    rearLeftLeg = 0,
+    rearRightLeg = 0,
+    centerLeg = 0,
+  } = armor.allocation;
+  const limbArmor = {
+    ...armor.allocation,
+    frontLeftLeg,
+    frontRightLeg,
+    rearLeftLeg,
+    rearRightLeg,
+    centerLeg,
+  };
+  const limbLocations = mechLimbs(configuration).map(
+    ({ location, abbreviation, armorKey, part }): ILocationArmor => ({
+      location,
+      abbreviation,
+      current: limbArmor[armorKey],
+      maximum: structurePoints[part] * 2,
+    }),
+  );
 
   const locations = [...baseLocations, ...limbLocations].map((entry) => {
     const points = frankenLocationPoints(unit, entry.abbreviation);

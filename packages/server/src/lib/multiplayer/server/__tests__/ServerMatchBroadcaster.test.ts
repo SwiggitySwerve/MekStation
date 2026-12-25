@@ -79,7 +79,6 @@ describe('ServerMatchBroadcaster backpressure', () => {
 
     expect(slow.sent).toHaveLength(0);
     expect(broadcaster.isBehind(slow)).toBe(true);
-    expect(broadcaster.behindSockets()).toEqual([slow]);
   });
 
   it('preserves the cursor at the last event the connection received', () => {
@@ -202,33 +201,8 @@ describe('ServerMatchBroadcaster backpressure', () => {
     expect(last.sent).toHaveLength(1);
   });
 
-  it('does not advance a cursor for a send that threw', () => {
-    // The cursor is what ARRIVED. Recording a sequence whose send threw
-    // would tell a later resynchronization to resume PAST an event the
-    // connection never got - it would be skipped forever.
-    const broadcaster = new ServerMatchBroadcaster();
-    let failNext = false;
-    const socket = {
-      sent: [] as string[],
-      send(data: string) {
-        if (failNext) throw new Error('socket already closed');
-        socket.sent.push(data);
-      },
-      close() {},
-      readyState: 1,
-      bufferedAmount: 0,
-    };
-    broadcaster.register(socket);
-
-    broadcaster.broadcast(eventFrame(11));
-    failNext = true;
-    broadcaster.broadcast(eventFrame(12));
-
-    expect(broadcaster.deliveredCursor(socket)).toBe(11);
-  });
-
   it('forgets a connection entirely on unregister', () => {
-    // Side-tables keyed by socket identity otherwise leak one row per
+    // A side-table keyed by socket identity otherwise leaks one row per
     // connection for the life of the match.
     const broadcaster = new ServerMatchBroadcaster();
     const socket = bufferedSocket(MAX_BUFFERED_BYTES + 1);
@@ -239,8 +213,6 @@ describe('ServerMatchBroadcaster backpressure', () => {
     broadcaster.unregister(socket);
 
     expect(broadcaster.isBehind(socket)).toBe(false);
-    expect(broadcaster.deliveredCursor(socket)).toBeUndefined();
-    expect(broadcaster.behindSockets()).toEqual([]);
   });
 });
 

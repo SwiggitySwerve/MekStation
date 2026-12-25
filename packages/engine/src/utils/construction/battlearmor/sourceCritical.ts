@@ -21,6 +21,8 @@ import {
 } from '@/types/unit/PersonnelInterfaces';
 import { plural } from '@/utils/formatting/plural';
 
+import type { BAMountContext } from './sourceEquipmentMass';
+
 import { stripBattleArmorMountQualifiers } from './libraryMapping';
 import {
   buildBattleArmorCarrierLinks,
@@ -28,7 +30,6 @@ import {
 } from './sourceCriticalCarriers';
 import {
   resolveBattleArmorCriticalMount,
-  type BACriticalMountContext,
   type ResolvedBACriticalMount,
 } from './sourceCriticalCatalog';
 import {
@@ -43,6 +44,7 @@ import {
   battleArmorLocationMountLoc,
   battleArmorMountLocToken,
   parseBattleArmorEquipmentLine,
+  parseSquadEquipmentLines,
   type ParsedBAMountLine,
 } from './sourceEquipment';
 import {
@@ -149,14 +151,7 @@ export function validateBattleArmorSourceCriticals(
 
   if (h.turretGap) headerGaps.push(h.turretGap);
 
-  const equipByLocLower = new Map<string, readonly string[]>();
-  for (const [key, lines] of Object.entries(
-    document.equipmentByLocation ?? {},
-  )) {
-    equipByLocLower.set(key.trim().toLowerCase(), lines);
-  }
-
-  const context: BACriticalMountContext = {
+  const context: BAMountContext = {
     weightClass: h.weightClass,
     isClanChassis: h.isClanChassis,
     isMixedTech: h.isMixedTech,
@@ -166,16 +161,14 @@ export function validateBattleArmorSourceCriticals(
   const resolvedMounts: ResolvedBACriticalMount[] = [];
   const unresolved: string[] = [];
 
-  const squadLocationName = h.isClanChassis ? 'point' : 'squad';
-  for (let loc = 0; loc <= h.squadSize; loc++) {
-    const blockKey = loc === 0 ? squadLocationName : `trooper ${loc}`;
-    for (const rawLine of equipByLocLower.get(blockKey) ?? []) {
-      const parsedLine = parseBattleArmorEquipmentLine(rawLine, loc);
-      if (!parsedLine.equipName && !parsedLine.parseError) continue;
-      const res = resolveBattleArmorCriticalMount(parsedLine, context);
-      if (res.ok) resolvedMounts.push(res.mount);
-      else unresolved.push(res.reason);
-    }
+  for (const parsedLine of parseSquadEquipmentLines(
+    document.equipmentByLocation,
+    h.isClanChassis,
+    h.squadSize,
+  )) {
+    const res = resolveBattleArmorCriticalMount(parsedLine, context);
+    if (res.ok) resolvedMounts.push(res.mount);
+    else unresolved.push(res.reason);
   }
 
   // BLKFile.java:404-478: slotless_equipment loads at LOC_NONE (-1), MOUNT_LOC_NONE.
@@ -230,7 +223,7 @@ function unitCriticalShape(unit: {
 function resolveUnitMounts(
   equipment: readonly IBattleArmorMountedEquipment[],
   squadSize: number,
-  context: BACriticalMountContext,
+  context: BAMountContext,
 ): {
   readonly resolvedMounts: ResolvedBACriticalMount[];
   readonly unresolved: string[];
@@ -402,7 +395,7 @@ export function validateBattleArmorUnitCriticals(
     );
   }
 
-  const context: BACriticalMountContext = {
+  const context: BAMountContext = {
     weightClass,
     isClanChassis,
     isMixedTech: native?.ok === true && native.header.isMixedTech,

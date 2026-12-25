@@ -12,9 +12,9 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
+import { StaleHouseRulesError } from '@/lib/campaign/authority/campaignRulesCommand';
 import { SoloSeatRefused } from '@/lib/campaign/authority/soloAssignment';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
-import { StaleHouseRulesError } from '@/lib/campaign/authority/soloCampaign';
 import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
 import { SoloHiringRefused } from '@/lib/campaign/authority/soloHiring';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';

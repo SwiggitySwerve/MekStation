@@ -158,10 +158,6 @@ export interface IMovementRangeHex {
   readonly movementType: MovementType;
 }
 
-// =============================================================================
-// Attack Preview Types
-// =============================================================================
-
 /**
  * Preview data for a potential attack.
  */
@@ -215,10 +211,6 @@ export interface IWeaponAttackPreview {
   /** Reason weapon unavailable (if any) */
   readonly unavailableReason?: string;
 }
-
-// =============================================================================
-// Record Sheet Display Types
-// =============================================================================
 
 /**
  * Weapon status for record sheet display.
@@ -317,10 +309,6 @@ export interface IPilotSpaSummary {
   readonly description: string;
 }
 
-// =============================================================================
-// Event Log Types
-// =============================================================================
-
 /**
  * Filter options for event log.
  */
@@ -365,10 +353,6 @@ export interface IFormattedEvent {
   /** Timestamp */
   readonly timestamp: string;
 }
-
-// =============================================================================
-// Phase Controls Types
-// =============================================================================
 
 /**
  * Action available in the current phase.
@@ -463,14 +447,6 @@ export function getPhaseActions(
     }
   }
 }
-
-// =============================================================================
-// Replay Types
-// =============================================================================
-
-// =============================================================================
-// Gameplay Store Types
-// =============================================================================
 
 /**
  * UI state for the gameplay view.

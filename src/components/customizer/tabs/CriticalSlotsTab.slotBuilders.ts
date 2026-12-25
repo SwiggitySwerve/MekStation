@@ -42,7 +42,6 @@ export function buildLocationSlots(
         isFirstSlot: offset === 0,
         isLastSlot: offset === item.slots!.length - 1,
         totalSlots: item.criticalSlots,
-        isRemovable: item.isRemovable,
         isOmniPodMounted: item.isOmniPodMounted,
       };
       // A superheavy slot can hold a second ammunition bin.

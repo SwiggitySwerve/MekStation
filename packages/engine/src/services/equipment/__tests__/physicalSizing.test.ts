@@ -5,10 +5,7 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { createCalculatedEquipment } from '@/unit-editor/unitEquipmentAddition';
 
 import { getEquipmentCalculatorService } from '../EquipmentCalculatorService';
-import {
-  getVariableEquipmentFormulas,
-  VARIABLE_EQUIPMENT_FORMULAS,
-} from '../variableEquipmentFormulas';
+import { VARIABLE_EQUIPMENT_FORMULAS } from '../variableEquipmentFormulas';
 
 it('preserves registry enumeration and the shared Claw alias definition', () => {
   expect(Object.keys(VARIABLE_EQUIPMENT_FORMULAS)).toEqual([
@@ -30,8 +27,8 @@ it('preserves registry enumeration and the shared Claw alias definition', () => 
     'flail',
     'wrecking-ball',
   ]);
-  expect(getVariableEquipmentFormulas('claw')).toBe(
-    getVariableEquipmentFormulas('claws'),
+  expect(VARIABLE_EQUIPMENT_FORMULAS['claw']).toBe(
+    VARIABLE_EQUIPMENT_FORMULAS['claws'],
   );
 });
 

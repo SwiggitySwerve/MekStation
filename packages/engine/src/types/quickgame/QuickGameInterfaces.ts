@@ -159,9 +159,8 @@ export interface IQuickGameScenarioConfig {
     | 'ConvoyEscort'
     | 'ConvoyRaid';
   /**
-   * AI difficulty tier. Per `polish-wave-6.2-gaps` (gap #4), the Quick
-   * Game UI exposes the four AI tiers (the same ones the campaign system
-   * uses for opfor generation). Default: `Regular`.
+   * AI difficulty tier, the same four the campaign system
+   * uses for opfor generation. Default: `Regular`.
    */
   readonly aiTier?: 'Green' | 'Regular' | 'Veteran' | 'Elite';
   /** Enemy faction */
@@ -303,10 +302,6 @@ export interface IQuickGameActions {
   clearGame: () => void;
   /** Clear error */
   clearError: () => void;
-  /** Restore from session storage */
-  restoreFromSession: () => boolean;
-  /** Save to session storage */
-  saveToSession: () => void;
 }
 
 // =============================================================================

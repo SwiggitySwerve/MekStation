@@ -1,16 +1,12 @@
-import type {
-  IPilot,
-  IPilotAbilityDesignation,
-  ISPADesignation,
-} from '@/types/pilot';
+import type { IPilot, IPilotAbilityDesignation } from '@/types/pilot';
 
 import {
   getSPADefinition,
   hasSPA,
-  resolveSPAId,
   spaCreationRefusal,
   spaOfferRefusal,
 } from '@/lib/spa';
+import { pilotNotFound } from '@/services/pilots/PilotRepository.types';
 import { SPA_DESIGNATION_SCHEMA } from '@/types/pilot';
 
 import type {
@@ -88,30 +84,17 @@ export function removePilotSPA(
 
   // Nothing is given back for an ability that has no recorded price.
   const recorded = ref.xpSpent ?? 0;
-  const removeResult = repo.removeAbility(pilotId, spaId);
-  if (!removeResult.success) return removeResult;
+  // The XP moves first: a flaw whose granted XP is spent stays on the pilot.
+  const xpResult = applySpaXp(repo, pilotId, pilot, -recorded);
+  if (xpResult) return xpResult;
 
-  if (recorded > 0) {
-    const refundResult = repo.refundXp(pilotId, recorded);
-    if (!refundResult.success) return refundResult;
-  } else if (recorded < 0) {
-    const debitResult = repo.spendXp(pilotId, Math.abs(recorded));
-    if (!debitResult.success) return debitResult;
+  const removeResult = repo.removeAbility(pilotId, spaId);
+  if (!removeResult.success) {
+    rollbackSpaXp(repo, pilotId, -recorded);
+    return removeResult;
   }
 
   return { success: true, id: pilotId };
-}
-
-export function getPilotSPADesignation(
-  pilot: IPilot,
-  spaId: string,
-): ISPADesignation | undefined {
-  const canonical = resolveSPAId(spaId);
-  if (!canonical) return undefined;
-  const ref = pilot.abilities.find(
-    (a) => resolveSPAId(a.abilityId) === canonical,
-  );
-  return ref?.designation;
 }
 
 function validateDesignation(
@@ -169,14 +152,6 @@ function rollbackSpaXp(
   } else if (xpCost < 0) {
     repo.spendXp(pilotId, Math.abs(xpCost));
   }
-}
-
-function pilotNotFound(pilotId: string): IPilotOperationResult {
-  return {
-    success: false,
-    error: `Pilot ${pilotId} not found`,
-    errorCode: PilotError.NotFound,
-  };
 }
 
 function validationError(error: string): IPilotOperationResult {

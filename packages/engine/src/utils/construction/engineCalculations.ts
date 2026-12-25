@@ -11,7 +11,7 @@ import {
   isFusionEngineType,
   type VehicleEngineType,
 } from '../../types/construction/EngineType';
-import { roundToHalfTon, ceilToHalfTon } from '../physical/weightUtils';
+import { ceilToHalfTon } from '../physical/weightUtils';
 
 export { getEngineSideTorsoSlots };
 
@@ -151,24 +151,10 @@ export function validateEngineRating(rating: number): {
  * Calculate base engine weight from rating (Standard Fusion)
  *
  * @param rating - Engine rating (10-500, multiple of 5)
- * @returns Base engine weight in tons
+ * @returns Base engine weight in tons, 0 for a rating the table does not have
  */
 export function getBaseEngineWeight(rating: number): number {
-  const validation = validateEngineRating(rating);
-  if (!validation.isValid) {
-    return 0;
-  }
-
-  // Use table lookup for accuracy
-  const tableWeight = ENGINE_WEIGHT_TABLE[rating];
-  if (tableWeight !== undefined) {
-    return tableWeight;
-  }
-
-  // Fallback formula for values not in table
-  // Weight = (rating / 100)² × 5, rounded to 0.5 tons
-  const calculatedWeight = Math.pow(rating / 100, 2) * 5;
-  return roundToHalfTon(calculatedWeight);
+  return ENGINE_WEIGHT_TABLE[rating] ?? 0;
 }
 
 /**
@@ -349,12 +335,4 @@ export function validateEngineForTonnage(
   }
 
   return { isValid: errors.length === 0, errors };
-}
-
-/**
- * Check if engine type is fusion-powered
- */
-export function isFusionEngine(engineType: EngineType): boolean {
-  const definition = getEngineDefinition(engineType);
-  return definition?.isFusion ?? false;
 }

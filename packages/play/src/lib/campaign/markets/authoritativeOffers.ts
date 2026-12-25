@@ -1,5 +1,5 @@
 /**
- * Market offers as an AUTHORITY holds them (K14b).
+ * Market offers as an AUTHORITY holds them.
  *
  * Every campaign authority judges a `HireOffer` or an `AcceptContract`
  * against the market it holds - the durable source row, the server co-op

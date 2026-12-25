@@ -37,8 +37,8 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
         Your Data
       </h3>
       <p className="text-text-theme-secondary text-sm">
-        Save your campaigns, matches, custom units and settings to one zip file
-        that you can keep somewhere safe, or bring to another computer.
+        Save your campaigns, matches, replays, custom units and settings to one
+        zip file that you can keep somewhere safe, or bring to another computer.
       </p>
       <Button
         variant="secondary"

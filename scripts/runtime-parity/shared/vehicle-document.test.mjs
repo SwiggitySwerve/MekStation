@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { documentLeaves } from './document-leaves.cjs';
 import {
   EDITOR_OWNED_KEYS,
   MOUNT_LIST_KEY,
   documentDiff,
-  documentLeaves,
   isEditorOwned,
   mountDiff,
 } from './vehicle-document.mjs';
@@ -26,7 +26,7 @@ const source = {
 };
 
 test('leaves walk objects, keep arrays whole, and leave the mount list to mountDiff', () => {
-  const leaves = documentLeaves(source);
+  const leaves = documentLeaves(source, [MOUNT_LIST_KEY]);
   assert.deepEqual([...leaves.keys()].sort(), [
     'armor.barRating',
     'armor.byLocation.FRONT',

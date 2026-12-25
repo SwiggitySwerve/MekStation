@@ -65,6 +65,8 @@ function resolveOptionalBV(
 }
 
 interface ForceDetailRefreshDeps {
+  /** A saved change is in the store already; after any other, load the list. */
+  readonly saved: boolean;
   readonly forceId: string | null;
   readonly loadForces: () => Promise<void>;
   readonly getForce: (id: string) => IForce | undefined;
@@ -168,6 +170,7 @@ export function buildAvailableUnits(
 }
 
 export async function refreshForceDetail({
+  saved,
   forceId,
   loadForces,
   getForce,
@@ -176,7 +179,7 @@ export async function refreshForceDetail({
   setValidation,
 }: ForceDetailRefreshDeps): Promise<void> {
   if (!forceId) return;
-  await loadForces();
+  if (!saved) await loadForces();
   setForce(getForce(forceId) ?? null);
   setValidation(await validateForce(forceId));
 }
@@ -226,7 +229,6 @@ export async function saveForceDetails(params: {
     id: string,
     updates: { name: string; description?: string; affiliation?: string },
   ) => Promise<boolean>;
-  readonly loadForces: () => Promise<void>;
   readonly getForce: (id: string) => IForce | undefined;
   readonly setForce: (force: IForce | null) => void;
   readonly setIsSaving: (isSaving: boolean) => void;
@@ -240,7 +242,6 @@ export async function saveForceDetails(params: {
     forceId,
     updates,
     updateForce,
-    loadForces,
     getForce,
     setForce,
     setIsSaving,
@@ -256,7 +257,6 @@ export async function saveForceDetails(params: {
   if (success) {
     showToast({ message: 'Force details updated', variant: 'success' });
     setIsEditModalOpen(false);
-    await loadForces();
     setForce(getForce(forceId) ?? null);
   } else {
     showToast({ message: 'Failed to update force', variant: 'error' });
@@ -265,12 +265,12 @@ export async function saveForceDetails(params: {
 
 export async function handleAssignmentResult(
   action: () => Promise<boolean>,
-  refresh: () => Promise<void>,
+  refresh: (saved: boolean) => Promise<void>,
   showToast: (toast: { message: string; variant: 'success' | 'error' }) => void,
   messages: { success: string; error: string },
 ): Promise<void> {
   const success = await action();
-  await refresh();
+  await refresh(success);
   showToast({
     message: success ? messages.success : messages.error,
     variant: success ? 'success' : 'error',

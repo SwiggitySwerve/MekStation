@@ -295,73 +295,6 @@ describe('PermissionService', () => {
     });
   });
 
-  describe('canPerformAction', () => {
-    beforeEach(async () => {
-      await service.grant({
-        granteeId: 'reader',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-      });
-
-      await service.grant({
-        granteeId: 'writer',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'write',
-      });
-
-      await service.grant({
-        granteeId: 'admin',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'admin',
-      });
-    });
-
-    it('should allow read with any permission level', async () => {
-      expect(
-        await service.canPerformAction('reader', 'read', 'item', 'unit-123'),
-      ).toBe(true);
-      expect(
-        await service.canPerformAction('writer', 'read', 'item', 'unit-123'),
-      ).toBe(true);
-      expect(
-        await service.canPerformAction('admin', 'read', 'item', 'unit-123'),
-      ).toBe(true);
-    });
-
-    it('should allow write with write or admin', async () => {
-      expect(
-        await service.canPerformAction('reader', 'write', 'item', 'unit-123'),
-      ).toBe(false);
-      expect(
-        await service.canPerformAction('writer', 'write', 'item', 'unit-123'),
-      ).toBe(true);
-      expect(
-        await service.canPerformAction('admin', 'write', 'item', 'unit-123'),
-      ).toBe(true);
-    });
-
-    it('should allow admin only with admin', async () => {
-      expect(
-        await service.canPerformAction('reader', 'admin', 'item', 'unit-123'),
-      ).toBe(false);
-      expect(
-        await service.canPerformAction('writer', 'admin', 'item', 'unit-123'),
-      ).toBe(false);
-      expect(
-        await service.canPerformAction('admin', 'admin', 'item', 'unit-123'),
-      ).toBe(true);
-    });
-
-    it('should deny with no permission', async () => {
-      expect(
-        await service.canPerformAction('nobody', 'read', 'item', 'unit-123'),
-      ).toBe(false);
-    });
-  });
-
   describe('updateLevel', () => {
     it('should update permission level', async () => {
       const grantResult = await service.grant({
@@ -385,44 +318,6 @@ describe('PermissionService', () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toContain('not found');
-    });
-  });
-
-  describe('updateExpiry', () => {
-    it('should update permission expiry', async () => {
-      const grantResult = await service.grant({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-      });
-
-      const newExpiry = new Date(Date.now() + 86400000).toISOString();
-      const updateResult = await service.updateExpiry(
-        grantResult.grant!.id,
-        newExpiry,
-      );
-
-      expect(updateResult.success).toBe(true);
-      expect(updateResult.grant?.expiresAt).toBe(newExpiry);
-    });
-
-    it('should clear expiry with null', async () => {
-      const grantResult = await service.grant({
-        granteeId: 'ABCD-EFGH-JKLM-NPQR',
-        scopeType: 'item',
-        scopeId: 'unit-123',
-        level: 'read',
-        expiresAt: new Date().toISOString(),
-      });
-
-      const updateResult = await service.updateExpiry(
-        grantResult.grant!.id,
-        null,
-      );
-
-      expect(updateResult.success).toBe(true);
-      expect(updateResult.grant?.expiresAt).toBeNull();
     });
   });
 });
