@@ -4340,6 +4340,7 @@
   "src/pages-modules/gameplay/encounters/__tests__/preBattleSessionBuilder.campaignRevision.test.ts",
   "src/pages-modules/gameplay/encounters/__tests__/skirmishLaunchOpening.test.ts",
   "src/pages-modules/gameplay/encounters/__tests__/usePreBattleLaunch.campaignRevision.test.ts",
+  "src/pages-modules/gameplay/encounters/__tests__/usePreBattleLaunch.resultPlace.test.ts",
   "src/pages-modules/gameplay/encounters/__tests__/usePreBattleLaunch.test.ts",
   "src/pages-modules/gameplay/encounters/__tests__/usePreBattleSkirmish.test.ts",
   "src/pages-modules/gameplay/forces/detail/__tests__/ForceDetailPage.customUnits.test.tsx",

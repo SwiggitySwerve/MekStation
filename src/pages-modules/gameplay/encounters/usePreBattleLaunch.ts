@@ -290,14 +290,24 @@ export function usePreBattleLaunch(
     async (mode: BattleMode) => {
       if (launchInFlightRef.current) return;
       launchInFlightRef.current = true;
+      const left = untilLeft();
       try {
         // A battle that already started is finished, never refused.
         let refusal: string | null = null;
-        if (latest.current.linkage?.campaignId && !pending.current) {
+        const { linkage } = latest.current;
+        const started =
+          pending.current !== null &&
+          pending.current.encounterId === linkage?.encounterId;
+        if (linkage?.campaignId && !started) {
           // It may have to save the campaign first.
           latest.current.setIsResolving(true);
-          refusal = await whyResultHasNoPlace();
-          latest.current.setIsResolving(false);
+          try {
+            refusal = await whyResultHasNoPlace();
+          } finally {
+            latest.current.setIsResolving(false);
+          }
+          // The page may be gone, or show another encounter by now.
+          if (left.aborted) return;
         }
         if (refusal) {
           latest.current.showToast({
@@ -307,7 +317,7 @@ export function usePreBattleLaunch(
           });
           return;
         }
-        await launchPreBattle(mode, latest.current, pending, untilLeft());
+        await launchPreBattle(mode, latest.current, pending, left);
       } finally {
         launchInFlightRef.current = false;
       }
