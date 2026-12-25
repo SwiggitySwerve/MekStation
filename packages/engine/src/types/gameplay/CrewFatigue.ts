@@ -15,6 +15,6 @@ export type ICrewFatigue = z.infer<typeof crewFatigueSchema>;
 
 /** The same on a unit in battle, with the rounds it has fought so far. */
 export interface ICrewFatigueState extends ICrewFatigue {
-  /** The current round; absent means the first. */
+  /** The rounds begun on the map; absent means the first. */
   readonly round?: number;
 }
