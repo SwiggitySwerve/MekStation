@@ -2,6 +2,8 @@
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+
 import { CampaignLogRow } from '../CampaignLogRow';
 
 it('starts with a capital when the icon says the first word', () => {
@@ -44,6 +46,22 @@ it.each([
   read.querySelectorAll('[aria-hidden]').forEach((word) => word.remove());
   const letters = (text: string) => text.replace(/[\s.,:;]/g, '');
   expect(letters(read.textContent ?? '')).toContain(letters(message));
+});
+
+it('writes a stored date as the campaign pages do', () => {
+  render(
+    <CampaignLogRow
+      entry={{
+        category: 'acquisitions',
+        message: 'Bought Atlas AS7-D, arrives 3025-03-02',
+      }}
+    />,
+  );
+  expect(
+    screen.getByTitle(
+      `Bought Atlas AS7-D, arrives ${formatCampaignDate('3025-03-02')}`,
+    ),
+  ).toBeVisible();
 });
 
 it('leaves the stored sentence whole around a word that is seen', () => {

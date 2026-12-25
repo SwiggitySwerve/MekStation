@@ -21,8 +21,7 @@ interface SourceFiltersProps {
 
 /**
  * Render the chip row plus a "Clear" affordance when at least one chip
- * is active. Wave 2a may add a "All" toggle; for Wave 1 the empty set
- * is the canonical "show everything" state.
+ * is active.
  */
 export function SourceFilters({
   sources,

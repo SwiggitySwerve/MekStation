@@ -7,7 +7,6 @@ import { describeBattleConditions } from '@/constants/scenario/battleConditions'
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   alliesLost,
-  battleAllies,
   refusalCounts,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
@@ -116,14 +115,15 @@ function battleGoalLabel(battle: IContractBattle): string {
 /** What the player knows about an open battle before fighting it. */
 export function battleFacts(
   battle: IContractBattle,
-  campaign: Pick<ICampaign, 'coopSession'> & {
+  campaign: {
     readonly forces: ReadonlyMap<string, Pick<IForce, 'name'>>;
+    readonly coopSession?: unknown;
   },
   /** The words for the ground, where it is not simply the battle's own. */
   groundText = (own: string) => own,
 ): readonly { readonly label: string; readonly value: string }[] {
   const { terrain, conditions } = battleSetup(battle).mapConfig;
-  const allies = battleAllies(campaign, battle);
+  const allies = battle.allies ?? [];
   const role = FORCE_ROLES.find(({ value }) => value === battle.role)?.label;
   return [
     { label: 'Battle', value: formatScenarioType(battle.scenarioType) },
@@ -158,7 +158,7 @@ export function battleFacts(
     },
     {
       label: 'Fight By',
-      value: formatCampaignDate(new Date(`${battle.dueOn}T00:00:00.000Z`)),
+      value: formatCampaignDate(battle.dueOn),
     },
   ];
 }
@@ -211,7 +211,7 @@ export function contractProgress(
           {
             label: 'Next Payment',
             value: next
-              ? `${Money.fromCents(next.amountCents).format()} on ${formatCampaignDate(new Date(next.dueOn))}`
+              ? `${Money.fromCents(next.amountCents).format()} on ${formatCampaignDate(next.dueOn)}`
               : 'The rest, when the contract ends',
           },
         ]),

@@ -10,6 +10,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { gainTone } from '@/components/campaign/gainTone';
 import { buttonClasses, EmptyState } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { factionName } from '@/lib/campaign/factionName';
 import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
 import { getBarracksCostMultiplier } from '@/lib/campaign/factionStanding/standingEffects';
@@ -138,8 +139,7 @@ function FactionCard({
                 key={index}
                 className="text-text-theme-secondary flex flex-wrap gap-x-2"
               >
-                {/* A saved date comes back as text. */}
-                <span>{new Date(change.date).toISOString().slice(0, 10)}</span>
+                <span>{formatCampaignDate(change.date)}</span>
                 <span className={gainTone(change.delta)}>
                   {signed(change.delta)}
                 </span>

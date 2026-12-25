@@ -134,7 +134,6 @@ export function isMovementOccupant(unit: IUnitGameState): boolean {
   return (
     getUnitOperability(unit).onField &&
     isCombatStateActive(unit) &&
-    unit.isPassenger !== true &&
     unit.isMakingDFA !== true &&
     !isAirborneAeroOrSpace(unit)
   );
@@ -335,6 +334,10 @@ export function unitSightLevel(
   const { heldLevel, height, hovers, naval } = resolveUnit({ unit }, 0);
   return { heldLevel, height, hovers, naval };
 }
+
+/** A support vehicle so large that units get on and off from beside it. */
+export const isLargeSupportTank = (unit: IUnitGameState): boolean =>
+  resolveUnit({ unit }, 0).isLargeSupportTank;
 
 /**
  * The unit that makes the hex one too many for `mover`, as

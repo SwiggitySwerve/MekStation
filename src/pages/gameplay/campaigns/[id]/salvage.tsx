@@ -2,9 +2,8 @@
  * Campaign Salvage Page
  *
  * The Salvage Acceptance panel - per-item accept / decline actions and a
- * running mercenary-share value total (CP2a, design D5). Accept/decline
- * flips the item `status` on the campaign's `salvageAllocations` via the
- * persistence store.
+ * running mercenary-share value total. Accept/decline flips the item `status`
+ * on the campaign's `salvageAllocations` via the persistence store.
  */
 
 import React, { useState } from 'react';

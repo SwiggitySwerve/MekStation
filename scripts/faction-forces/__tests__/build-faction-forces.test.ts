@@ -1,5 +1,5 @@
 /** The port of the force generator's table, on a source small enough to sum. */
-import { sharesOf } from '../build-faction-forces';
+import { buildFactionForces, sharesOf } from '../build-faction-forces';
 import {
   createRatGenerator,
   type IRatChassis,
@@ -129,4 +129,31 @@ it("folds a salvage entry in as that faction's table", () => {
   // 25 on top of 100 is drawn 20 times in 100.
   expect(shares.get('a')).toBeCloseTo(80);
   expect(shares.get('taken')).toBeCloseTo(20);
+});
+
+it('writes a rated table only where it differs from the ordinary one', () => {
+  const { ordinary, rated } = buildFactionForces({
+    commit: 'c',
+    notice: [],
+    source: source([
+      chassis('plus', 'IS:6+,FOE:0'),
+      chassis('flat', 'IS:6,FOE:6'),
+    ]),
+    factions: ['IS', 'KID', 'FOE'].map((code) => ({
+      code,
+      fallback: 'IS',
+      leastRating: code === 'KID' ? 3 : 0,
+    })),
+    firstYear: 3000,
+    design: (id) => [id, id, '', 50, 1000, 2900],
+  });
+  expect(Object.keys(ordinary.factions)).toEqual(['FOE', 'IS', 'KID']);
+  // FOE fields the same at every rating, and C is the ordinary one.
+  expect(rated.ratings.map((tables) => Object.keys(tables))).toEqual([
+    ['IS'],
+    ['IS'],
+    [],
+    ['IS', 'KID'],
+    ['IS', 'KID'],
+  ]);
 });

@@ -144,6 +144,8 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.RetreatTriggered]: PUBLIC,
   [GameEventType.ArrivalHexChosen]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.UnitArrived]: PUBLIC,
+  [GameEventType.UnitBoarded]: PUBLIC,
+  [GameEventType.UnitGotOff]: PUBLIC,
   [GameEventType.UnitRetreated]: PUBLIC,
   [GameEventType.UnitEjected]: PUBLIC,
   [GameEventType.NeuralInterfaceStateChanged]: PUBLIC,

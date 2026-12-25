@@ -9,6 +9,7 @@ import React from 'react';
 
 import type { IRefitOrder } from '@/types/campaign/Refit';
 
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { STANDARD_50_TON_CONFIGURATION } from '@/lib/campaign/refit/__tests__/standardConfiguration.test-helpers';
 import { RefitClass } from '@/types/campaign/Refit';
 
@@ -249,5 +250,5 @@ it('says which parts an order waits for and when they arrive', () => {
   const row = screen.getByTestId('refit-order-first');
   expect(row).toHaveTextContent('Waiting For Parts');
   expect(row).toHaveTextContent('2 × PPC');
-  expect(row).toHaveTextContent('3025-03-01');
+  expect(row).toHaveTextContent(formatCampaignDate('3025-03-01'));
 });

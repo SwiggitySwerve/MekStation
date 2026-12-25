@@ -13,7 +13,7 @@ import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import { wayToContract } from '@/lib/campaign/contracts/contractArrival';
 import {
-  refuseBattle,
+  declineBattle,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
 import {
@@ -39,6 +39,7 @@ import { scenarioGenerationProcessor } from '@/lib/campaign/processors/scenarioG
 import { salvagePool } from '@/lib/campaign/salvage/storedSalvage';
 import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -207,6 +208,7 @@ beforeAll(loadStarMap);
 beforeEach(() => {
   jest.useFakeTimers();
   registerBuiltinProcessors(campaignDayStores);
+  usePilotStore.setState({ vaultLoaded: true });
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -499,7 +501,7 @@ it.each([
         (campaign.missions.get(CONTRACT) as IContract).battles ?? [];
       if (!battle) continue;
       offered += 1;
-      const refused = refuseBattle(
+      const refused = declineBattle(
         campaign.missions.get(CONTRACT) as IContract,
         battle.id,
         date,

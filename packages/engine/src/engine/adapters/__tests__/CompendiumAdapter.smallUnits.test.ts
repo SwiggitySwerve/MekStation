@@ -7,6 +7,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 
 import { adaptUnitFromData } from '../CompendiumAdapter';
 import {
@@ -64,6 +65,28 @@ function sweep(
   }
   return { failed, unarmed, unresolved, lost };
 }
+
+/** What the tests below ask of every small unit, each adapted once. */
+let adaptedUnits:
+  | readonly {
+      readonly file: string;
+      readonly launchesEmpty: boolean;
+      readonly turnsAreFree: boolean | undefined;
+    }[]
+  | undefined;
+const everyAdapted = () =>
+  (adaptedUnits ??= ['battlearmor', 'infantry'].flatMap(files).map((file) => {
+    const unit = adaptUnitFromData(catalogUnit(file));
+    return {
+      file,
+      launchesEmpty: unit.weapons.some(
+        ({ id, smallUnit }) =>
+          (smallUnit?.isMissile || smallUnit?.carriedBy === 'fieldGun') &&
+          !unit.ammo?.[id],
+      ),
+      turnsAreFree: toMovementCapability(unit).turnsAreFree,
+    };
+  }));
 
 describe('small unit catalog adaptation', () => {
   it('adapts every catalog platoon', () => {
@@ -139,19 +162,11 @@ describe('small unit catalog adaptation', () => {
   });
 
   it('loads every launcher and field gun of the catalog', () => {
-    const empty = ['battlearmor', 'infantry'].flatMap((family) =>
-      files(family).flatMap((file) => {
-        const unit = adaptUnitFromData(catalogUnit(file));
-        return (unit?.weapons ?? []).flatMap(({ id, smallUnit }) =>
-          (smallUnit?.isMissile || smallUnit?.carriedBy === 'fieldGun') &&
-          !unit?.ammo?.[id]
-            ? [file]
-            : [],
-        );
-      }),
-    );
+    const empty = everyAdapted()
+      .filter(({ launchesEmpty }) => launchesEmpty)
+      .map(({ file }) => file);
     // The unit files of these guns list no ammunition.
-    expect([...new Set(empty)]).toEqual([
+    expect(empty).toEqual([
       'infantry/clan-field-gun-point-wheeled-clbx10-advanced.json',
       'infantry/clan-field-gun-point-wheeled-clbx2-advanced.json',
       'infantry/clan-field-gun-point-wheeled-clbx20-advanced.json',
@@ -160,5 +175,30 @@ describe('small unit catalog adaptation', () => {
       'infantry/clan-field-gun-point-wheeled-cuac2-advanced.json',
       'infantry/clan-field-gun-point-wheeled-cuac20-advanced.json',
     ]);
+  });
+
+  it('infantry with an artillery field gun pay for turns; every other infantry unit turns free', () => {
+    const infantry = everyAdapted().filter(({ file }) =>
+      file.startsWith('infantry/'),
+    );
+    const paying = infantry
+      .filter(({ turnsAreFree }) => turnsAreFree !== true)
+      .map(({ file }) => file);
+
+    // Arrow IV, Long Tom, Sniper and Thumper (piece or cannon) field guns.
+    expect(paying).toHaveLength(145);
+    expect(paying).toEqual(
+      expect.arrayContaining([
+        'infantry/clan-field-artillery-arrow-iv.json',
+        'infantry/field-artillery-thumper.json',
+      ]),
+    );
+    expect(paying).not.toContain(
+      'infantry/field-gun-platoon-affs-motorized-ac2-3067+.json',
+    );
+    expect(paying).not.toContain(
+      'infantry/clan-foot-point-anti-mech-rifle.json',
+    );
+    expect(infantry.length - paying.length).toBeGreaterThan(1500);
   });
 });

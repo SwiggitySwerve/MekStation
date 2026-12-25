@@ -3,7 +3,6 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
-import { isBattleEncounter } from '@/lib/campaign/contracts/contractBattles';
 import {
   isRosterPreflightFailure,
   logLaunchRosterPreflightDiagnostics,
@@ -35,8 +34,12 @@ import { logger } from '@/utils/logger';
 import type { OwnedForceMaterializationResult } from './campaignOwnedForceMaterialization';
 import type { MissionArrivals } from './missionArrivals';
 
-import { battleAllies } from '../contracts/contractBattles';
-import { enemyForceName, missionBattleTerms } from './battleOpponents';
+import { isBattleEncounter } from '../contracts/contractBattles';
+import {
+  enemyEquipmentOf,
+  enemyForceName,
+  missionBattleTerms,
+} from './battleOpponents';
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
@@ -327,10 +330,9 @@ export async function materializeCampaignMissionEncounter({
     const terms =
       battle ?? missionBattleTerms(missionId, mission, campaign.currentDate);
     const { units: enemies } = await opponentsFor({
-      // An encounter-id seed would be natural, but this materializer's
-      // REST flow must create forces before the encounter id exists. Campaign
-      // plus mission is stable before force creation, and true repeat launches
-      // short-circuit through the existing-scenario reuse branch above.
+      // Forces are created before the encounter has an id to seed with. Campaign
+      // plus mission is stable by then, and a true repeat launch has already
+      // returned through the reuse of the existing scenario above.
       battle: terms,
       ...(await forceToAnswer({
         campaignId: campaign.id,
@@ -339,6 +341,7 @@ export async function materializeCampaignMissionEncounter({
         ownLance: rosterUnitsToForceUnits(ownLance),
         fetchImpl,
       })),
+      equipment: enemyEquipmentOf(mission),
       // A contract's later engagements meet other units.
       seed: battle
         ? campaign.id
@@ -360,7 +363,7 @@ export async function materializeCampaignMissionEncounter({
       missionId,
       battle,
       // The employer's units need room on the map too.
-      playerUnits: playerUnits.length + battleAllies(campaign, battle).length,
+      playerUnits: playerUnits.length + (battle?.allies?.length ?? 0),
       arrivals: ownArrivals,
       fetchImpl,
     });
