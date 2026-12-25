@@ -47,7 +47,7 @@ it.each(['disabled', 'available'] as const)(
     render(<GamesListPage />);
     await screen.findByTestId('games-empty-state');
     fireEvent.change(
-      screen.getByRole('textbox', { name: 'Networked 1v1 room code' }),
+      screen.getByRole('textbox', { name: 'Networked 1v1 Room Code' }),
       { target: { value: 'ROOT01' } },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create Lobby' }));

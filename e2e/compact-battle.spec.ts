@@ -2093,7 +2093,7 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   expect
     .soft((await mark.locator('text').boundingBox())!.height)
     .toBeGreaterThanOrEqual(11);
-  const next = page.getByRole('button', { name: 'Next shot', exact: true });
+  const next = page.getByRole('button', { name: 'Next Shot', exact: true });
   await page.setViewportSize(viewport(720, 320));
   if (await next.isVisible()) {
     const avoid = await next.boundingBox();
