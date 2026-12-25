@@ -1799,6 +1799,7 @@
   "packages/engine/src/utils/gameplay/movement/__tests__/Phase2MovementRules.test.ts",
   "packages/engine/src/utils/gameplay/movement/__tests__/acceptedMoveForecast.standUp.test.ts",
   "packages/engine/src/utils/gameplay/movement/__tests__/airConditionsMovement.test.ts",
+  "packages/engine/src/utils/gameplay/movement/__tests__/aircraftTaxiHeat.test.ts",
   "packages/engine/src/utils/gameplay/movement/__tests__/automaticWigeLanding.test.ts",
   "packages/engine/src/utils/gameplay/movement/__tests__/battlemechMovementTerrain.behavior.test.ts",
   "packages/engine/src/utils/gameplay/movement/__tests__/chassisPsr.test.ts",
