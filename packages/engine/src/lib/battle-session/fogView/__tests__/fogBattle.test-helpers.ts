@@ -119,7 +119,7 @@ export function fogBattle(): readonly IGameEvent[] {
     fighter('red-2', GameSide.Opponent, { q: -3, r: -5 }),
   ];
   recorded = new GameEngine({
-    seed: 7,
+    seed: 22,
     grid: GRID,
     turnLimit: 12,
     sequencedTurns: true,
