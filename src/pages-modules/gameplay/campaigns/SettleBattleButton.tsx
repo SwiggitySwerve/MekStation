@@ -20,6 +20,8 @@ import {
   ConfirmDialog,
   LoadingState,
 } from '@/components/ui';
+import { useBattleWorkerEarly } from '@/hooks/useBattleWorkerEarly';
+import { useLeaveSignal } from '@/hooks/useLeaveSignal';
 import { waitingResult } from '@/lib/campaign/contracts/contractBattles';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
@@ -46,7 +48,9 @@ export function SettleBattleButton({
   const outcomes = useStore(store, (state) => state.pendingBattleOutcomes);
   const router = useRouter();
   const { showToast } = useToast();
+  const untilLeft = useLeaveSignal(battle.id);
   const [asking, setAsking] = useState(false);
+  useBattleWorkerEarly(asking);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const launch = useRef<SettlementLaunch | null>(null);
@@ -96,6 +100,7 @@ export function SettleBattleButton({
     setChosen(selectedRosterUnitIds);
     setBusy(true);
     setError(null);
+    const left = untilLeft();
     try {
       // Loaded on demand: both bring the battle engine.
       const [{ prepareContractBattleSettlement }, { launchPreBattle }] =
@@ -123,6 +128,7 @@ export function SettleBattleButton({
           },
         },
         pending,
+        left,
       );
       setError(failure);
       if (!failure) setAsking(false);
