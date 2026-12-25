@@ -7,6 +7,7 @@ import {
   type IGameSession,
   type ISelectedAMSWeaponMountData,
 } from '@/types/gameplay';
+import { usableBins } from '@/utils/gameplay/ammoTracking/usableBins';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import { consumeAmmo, isEnergyWeapon } from './ammoTracking';
@@ -19,7 +20,6 @@ import {
   hasAMSRemainingShotBudget,
   isAMSMount,
   resolveAMSAmmoWeaponType,
-  usableAMSAmmoState,
   type IReactiveAMSMountCandidate,
 } from './amsEligibility';
 import {
@@ -151,7 +151,7 @@ function canSelectedAMSIntercept(input: {
     return { eligible: false };
   }
 
-  const usableAmmo = usableAMSAmmoState(targetState.ammoState, targetState);
+  const usableAmmo = usableBins(targetState.ammoState, targetState);
   if (
     !hasAMSAmmoAvailable(
       mount.weaponId,
@@ -289,7 +289,7 @@ export function assignPhaseAMS(
             resolveAMSAmmoWeaponType(
               id,
               name,
-              usableAMSAmmoState(target.ammoState, target),
+              usableBins(target.ammoState, target),
             ),
           mountingArc: mount.mountingArc,
           mountingArcs: mount.mountingArcs,

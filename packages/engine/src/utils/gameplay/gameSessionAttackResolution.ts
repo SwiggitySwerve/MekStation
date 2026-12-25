@@ -6,6 +6,7 @@ import {
   type IGameSession,
   type IHexGrid,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { entryAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
@@ -230,7 +231,7 @@ function resolveDeclaration(
       currentSession.currentState.units,
       attackerId,
     );
-    const ammoState = attackerStateForAmmo.ammoState ?? {};
+    const ammoState = usableAmmo(attackerStateForAmmo) ?? {};
     const personal = platoonAmmunition(attackerStateForAmmo, {
       id: weaponId,
       name: weaponName,

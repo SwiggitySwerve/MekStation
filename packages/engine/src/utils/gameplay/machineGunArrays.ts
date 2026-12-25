@@ -14,6 +14,7 @@ import {
   linkMachineGunArrayBVWeapons,
   type IMachineGunArrayBVWeapon,
 } from '@/utils/construction/equipmentBV/weaponLinks';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import {
   getTotalAmmo,
@@ -121,9 +122,10 @@ export function workingMachineGunArray<T extends IArrayMount>(
     const live = getLiveWeaponLegality(gun, unit, { roster });
     return live.legal || live.cause === 'linked_to_array';
   }).length;
+  const ammoState = usableAmmo(unit);
   const rounds =
-    unit?.ammoState && hasBinFor(unit.ammoState, [weapon.name])
-      ? getTotalAmmo(unit.ammoState, weapon.name)
+    ammoState && hasBinFor(ammoState, [weapon.name])
+      ? getTotalAmmo(ammoState, weapon.name)
       : working;
   const guns = Math.min(working, rounds);
   return guns > 0 ? withGunCount(weapon, guns) : weapon;

@@ -1,9 +1,9 @@
-import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
-
 /**
  * The orders that charge a PPC capacitor, switch a Blue Shield or vibroblade,
  * or turn a directional torso mount.
  */
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import {
   GameEventType,
@@ -25,6 +25,7 @@ import {
   type ShieldMode,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import type { DiceRoller } from './diceTypes';
 import type { IOrderLog } from './orderLog';
@@ -212,7 +213,7 @@ function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
   const limit = vehicle
     ? 'no flanking or jumping, no fire from this bin, and a rear hit explodes it.'
     : 'no running or jumping, no fire from this bin, and a rear torso hit explodes it.';
-  return Object.values(unit.ammoState ?? {}).flatMap(
+  return Object.values(usableAmmo(unit) ?? {}).flatMap(
     (bin): IEquipmentOrder[] => {
       // A one-shot round is part of its launcher, and a coolant pod is no
       // ammunition bin (AmmoType.java:17210).

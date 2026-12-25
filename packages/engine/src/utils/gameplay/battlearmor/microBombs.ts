@@ -5,6 +5,8 @@
  */
 import type { IHexCoordinate, IUnitGameState } from '@/types/gameplay';
 
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
+
 import { getTotalAmmo } from '../ammoTracking/state';
 import {
   candidateWeaponId,
@@ -63,7 +65,7 @@ export function mayDropMicroBomb(
     weapons.some(
       ({ id, name }) =>
         isMicroBombRack(id, name) &&
-        getTotalAmmo(unit.ammoState ?? {}, AMMUNITION, id) > 0,
+        getTotalAmmo(usableAmmo(unit) ?? {}, AMMUNITION, id) > 0,
     )
   );
 }

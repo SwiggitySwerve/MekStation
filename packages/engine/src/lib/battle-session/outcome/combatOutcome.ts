@@ -51,6 +51,7 @@ import {
 } from '@/utils/gameplay/aerospace/bombs';
 import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { pilotHits } from '@/utils/gameplay/crewSeats';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
@@ -353,7 +354,7 @@ function unitToDelta(
   // sessions but keeps the function total).
   const armor = state?.armor ?? {};
   const structure = state?.structure ?? {};
-  const ammoState = state?.ammoState ?? {};
+  const ammoState = usableAmmo(state) ?? {};
   const exitReason = state ? getUnitExitReason(state) : null;
   const ammoRemaining: Record<string, number> = {};
   for (const [binId, slot] of Object.entries(ammoState)) {

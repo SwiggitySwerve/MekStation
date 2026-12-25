@@ -8,6 +8,7 @@ import type {
 } from '@/types/gameplay';
 
 import { RangeBracket } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 
 import { shotsOfMode } from './autocannonModes';
 import { roundsPerShot } from './clusterWeapons';
@@ -67,7 +68,7 @@ export function weaponImpactForStatus(
     weapon.capacitor === 'charged',
     target,
   );
-  const burned = target && infernoDamage(weapon, target, shooter?.ammoState);
+  const burned = target && infernoDamage(weapon, target, usableAmmo(shooter));
   const smallUnitDamage =
     target &&
     averageSmallUnitDamage(

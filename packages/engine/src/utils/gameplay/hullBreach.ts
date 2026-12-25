@@ -1,11 +1,3 @@
-/**
- * Air too thin to breathe (trace atmosphere and vacuum), as MegaMek 48fcb2f64
- * plays it under Total Warfare: a hit can breach a 'Mech's or vehicle's
- * location, a hit life support wounds the pilot and battle armor takes double
- * damage. Player, hosted and computer battles all resolve it here. ProtoMeks
- * only get a report (TWGameManager.java:23923) and battle armor is infantry, so
- * neither is breached.
- */
 import {
   GameEventType,
   GamePhase,
@@ -43,6 +35,15 @@ import {
   emitCriticalEvents,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+/**
+ * Air too thin to breathe (trace atmosphere and vacuum), as MegaMek 48fcb2f64
+ * plays it under Total Warfare: a hit can breach a 'Mech's or vehicle's
+ * location, a hit life support wounds the pilot and battle armor takes double
+ * damage. Player, hosted and computer battles all resolve it here. ProtoMeks
+ * only get a report (TWGameManager.java:23923) and battle armor is infantry, so
+ * neither is breached.
+ */
+import { isDumpingAmmo } from './gameState/ammoDump';
 import { rerollWithEdge } from './spaModifiers/edgeTriggers';
 import { airTooThin } from './thinAir';
 
@@ -140,9 +141,7 @@ function afterDamage(
     roll,
     ...(reroll ? { edgeSupersededRoll: first } : {}),
   };
-  const dumping =
-    (vehicle || torso) &&
-    Object.values(unit.ammoState ?? {}).some((bin) => bin.dump === 'dumping');
+  const dumping = (vehicle || torso) && isDumpingAmmo(unit);
   if (roll >= target || dumping)
     return breach(session, hit.unitId, base, rolled);
   return reroll

@@ -1,8 +1,3 @@
-/**
- * Pick the woods, the ice or the building of a clicked hex, or the hex itself for
- * artillery, as the selected unit's target. Every weapon, its target number and why it cannot fire come from
- * the engine's `previewHexAttack`, the same check the order goes through.
- */
 import React, { useCallback, useState } from 'react';
 
 import type {
@@ -19,6 +14,12 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+/**
+ * Pick the woods, the ice or the building of a clicked hex, or the hex itself for
+ * artillery, as the selected unit's target. Every weapon, its target number and why it cannot fire come from
+ * the engine's `previewHexAttack`, the same check the order goes through.
+ */
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { mayOrderArtillery } from '@/utils/gameplay/artillery/artillerySupport';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
@@ -173,7 +174,7 @@ export function HexAttackDialog({
   const [chosenStrike, setChosenStrike] = useState<string | null>(null);
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
-  const bins = session.currentState.units[attackerId]?.ammoState;
+  const bins = usableAmmo(session.currentState.units[attackerId]);
   const rounds: readonly RoundChoice[] =
     kind === 'artillery'
       ? [

@@ -144,6 +144,7 @@
   "packages/engine/src/engine/__tests__/catalogLanceVehicle.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogLegDamage.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogLegPiloting.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogLostAmmunition.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogMapTargets.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogMelee.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogMeleeModifiers.scenario.test.ts",

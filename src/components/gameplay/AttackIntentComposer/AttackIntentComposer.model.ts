@@ -52,6 +52,7 @@ import {
   type AimedLocation,
 } from '@/types/gameplay/CombatLocationTypes';
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
 import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
@@ -236,7 +237,7 @@ function buildWeaponPaletteRow(
     { ...weapon, mode },
     assignment && assignmentAim(intent, assignment),
   );
-  const { ammoState } = context.unit!;
+  const ammoState = usableAmmo(context.unit);
   return {
     weaponId: weapon.id,
     weaponName: weapon.name,
@@ -339,7 +340,7 @@ export function buildWeaponPaletteRows(
     focusedUnit && grid
       ? deriveWeaponLegalityForTarget({
           weapons: weapons.map((weapon) =>
-            loadedStatus(weapon, unit.ammoState),
+            loadedStatus(weapon, usableAmmo(unit)),
           ),
           ...geometry.forTarget(focusedUnit),
           composedTwist: intent.composedTwist,
@@ -353,7 +354,7 @@ export function buildWeaponPaletteRows(
     .filter(
       (weapon) =>
         isMultiMissileLauncher(weapon.id, weapon.name) &&
-        !mmlOutOfIndirectRounds(weapon.id, weapon.name, unit.ammoState),
+        !mmlOutOfIndirectRounds(weapon.id, weapon.name, usableAmmo(unit)),
     )
     .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
   const proneFire = {

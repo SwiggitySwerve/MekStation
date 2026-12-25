@@ -6,10 +6,10 @@ import type {
 } from '@/types/gameplay';
 
 import { isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
+import { usableBins } from '@/utils/gameplay/ammoTracking/usableBins';
 import {
   getEligibleReactiveAMSMounts,
   resolveAMSAmmoWeaponType,
-  usableAMSAmmoState,
 } from '@/utils/gameplay/amsEligibility';
 import {
   assignAMSToMissileHits,
@@ -170,7 +170,7 @@ function resolvedAMSAmmoWeaponType(
   if (isEnergyWeapon(amsWeapon.name)) {
     return weaponTypeFromMountId(amsWeapon.id);
   }
-  const usableAmmo = usableAMSAmmoState(
+  const usableAmmo = usableBins(
     options.targetAmmoState ?? options.targetState?.ammoState,
     options.targetState,
   );

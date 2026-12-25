@@ -9,6 +9,7 @@ import {
   type IGameEvent,
   type IGameSession,
 } from '@/types/gameplay';
+import { usableAmmo } from '@/utils/gameplay/ammoTracking/usableBins';
 import { entryAt, itemAt } from '@/utils/indexed';
 
 import type {
@@ -188,7 +189,7 @@ function appendHeatAmmoExplosionIfTriggered(
     return session;
   }
 
-  const unitAmmoState = unit.ammoState;
+  const unitAmmoState = usableAmmo(unit);
   if (!unitAmmoState) {
     return session;
   }
