@@ -159,6 +159,9 @@ describe('home door routes', () => {
     ['GET', '/_next/data/build/settings.json'],
     ['GET', '/settings'],
     ['GET', '/gameplay/campaigns'],
+    // A guest at the door reads no campaign design, alone or together.
+    ['GET', '/api/campaigns/c1/assigned-design?unitId=u1'],
+    ['POST', '/api/campaigns/c1/assigned-design'],
     ['GET', '/offline.html'],
     ['GET', '/__playwright_e2e_ready__'],
     ['POST', '/api/multiplayer/auth/token'],
