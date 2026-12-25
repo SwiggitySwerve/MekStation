@@ -494,6 +494,28 @@ const EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS = [
   'enhancedlrm15-semi-guided',
   'enhancedlrm20-semi-guided',
   'enhancedlrm5-semi-guided',
+  // The special artillery and mortar rounds.
+  'smoke-long-tom-ammo',
+  'smoke-sniper-ammo',
+  'smoke-thumper-ammo',
+  'cluster-long-tom-ammo',
+  'cluster-sniper-ammo',
+  'cluster-thumper-ammo',
+  'flechette-long-tom-ammo',
+  'flechette-sniper-ammo',
+  'flechette-thumper-ammo',
+  'copperhead-long-tom-ammo',
+  'copperhead-sniper-ammo',
+  'copperhead-thumper-ammo',
+  'fascam-long-tom-ammo',
+  'fascam-sniper-ammo',
+  'fascam-thumper-ammo',
+  'arrow-iv-smoke-ammo',
+  'clan-arrow-iv-smoke-ammo',
+  'is-ammo-sg-mortar-1',
+  'is-ammo-sg-mortar-2',
+  'is-ammo-sg-mortar-4',
+  'is-ammo-sg-mortar-8',
 ] satisfies readonly string[];
 
 const EXPECTED_STRING_DAMAGE_RESOLUTIONS = {
