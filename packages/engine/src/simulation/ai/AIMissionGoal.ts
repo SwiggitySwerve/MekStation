@@ -52,7 +52,7 @@ export function goalDistance(goal: MissionGoal, at: IHexCoordinate): number {
   const rows =
     goal.edge === 'north' ? at.r + goal.mapRadius : goal.mapRadius - at.r;
   if (!goal.way) return rows;
-  return goal.way.get(coordToKey(at)) ?? NO_WAY + rows;
+  return goal.way.get(coordToKey(at))?.cost ?? NO_WAY + rows;
 }
 
 export function missionGoalScore(
