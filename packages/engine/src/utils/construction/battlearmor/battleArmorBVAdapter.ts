@@ -60,18 +60,6 @@ function toBAManipulator(m: ManipulatorType): BAManipulator {
 }
 
 // -----------------------------------------------------------------------------
-// Equipment partitioning
-// -----------------------------------------------------------------------------
-
-/** Compatibility facade; native decoding and identity lookup have one owner. */
-export function partitionBAEquipment(
-  equipment: readonly IBattleArmorMountedEquipment[],
-  squadSize = 1,
-): ReturnType<typeof projectBAMounts> {
-  return projectBAMounts(equipment, squadSize);
-}
-
-// -----------------------------------------------------------------------------
 // Public adapter
 // -----------------------------------------------------------------------------
 
@@ -106,7 +94,6 @@ export function buildBattleArmorBVInput(
   const {
     weapons,
     ammo,
-    hasMagneticClamp,
     unresolvedEquipment,
     defensiveEquipmentBV,
     offensiveEquipmentBV,
@@ -115,7 +102,7 @@ export function buildBattleArmorBVInput(
     nativeWeapons,
     nativeWeaponsComplete,
     nativeEquipment,
-  } = partitionBAEquipment(equipment, squadSize);
+  } = projectBAMounts(equipment, squadSize);
 
   const weightClass = toBAWeightClass(state.weightClass) ?? BAWeightClass.LIGHT;
   return {
@@ -137,7 +124,6 @@ export function buildBattleArmorBVInput(
     },
     weapons,
     ammo,
-    hasMagneticClamp,
     unresolvedEquipment,
     defensiveEquipmentBV,
     offensiveEquipmentBV,

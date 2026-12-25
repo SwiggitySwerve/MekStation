@@ -37,21 +37,6 @@ const THRASH_NON_ENTITY_TARGET_OBJECT_TYPES = new Set([
   'hexClear',
   'hexIgnite',
 ]);
-export const TACOPS_TRIP_ATTACK_OPTIONS = new Set([
-  'tacops_trip_attack',
-  'advanced_combat_tac_ops_trip_attack',
-  'tacops_trip',
-]);
-export const TACOPS_JUMP_JET_ATTACK_OPTIONS = new Set([
-  'tacops_jump_jet_attack',
-  'advanced_combat_tac_ops_jump_jet_attack',
-  'jump_jet_attack',
-]);
-export const TACOPS_GRAPPLING_OPTIONS = new Set([
-  'tacops_grappling',
-  'advanced_combat_tac_ops_grappling',
-  'grappling',
-]);
 const CHARGE_CAPABLE_UNIT_TYPES = new Set([
   'battlemech',
   'mek',
@@ -60,10 +45,6 @@ const CHARGE_CAPABLE_UNIT_TYPES = new Set([
   'industrialmech',
   'vehicle',
   'supportvehicle',
-]);
-export const NO_HOVER_CHARGE_OPTION_KEYS = new Set([
-  'nohovercharge',
-  'advancedgroundmovementnohovercharge',
 ]);
 
 export function physicalTargetObjectInvalidReason(

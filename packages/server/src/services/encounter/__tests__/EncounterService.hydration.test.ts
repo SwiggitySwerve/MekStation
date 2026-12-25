@@ -25,10 +25,6 @@ import {
 import { type IForce, ForceType, ForceStatus } from '@/types/force';
 import { logger } from '@/utils/logger';
 
-// =============================================================================
-// Mocks — must be hoisted before importing the service
-// =============================================================================
-
 const mockEncounters = new Map<string, IEncounter>();
 const mockForces = new Map<string, IForce>();
 
@@ -60,10 +56,6 @@ import {
   getEncounterService,
   resetEncounterService,
 } from '@/services/encounter/EncounterService';
-
-// =============================================================================
-// Fixtures
-// =============================================================================
 
 function makeEncounter(overrides: Partial<IEncounter> = {}): IEncounter {
   return {
@@ -108,10 +100,6 @@ function makeForce(id: string, name: string): IForce {
     updatedAt: '2026-01-01T00:00:00.000Z',
   };
 }
-
-// =============================================================================
-// Suite
-// =============================================================================
 
 describe('EncounterService.hydrateEncounter — orphaned reference repair', () => {
   let warnSpy: jest.SpyInstance;

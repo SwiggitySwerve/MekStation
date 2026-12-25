@@ -1,26 +1,16 @@
 /**
  * Scenario-Event → Encounter Bridge Processor
  *
- * Per `add-campaign-combat-loop` D1: a day-pipeline consumer that reads
- * the day's `scenario_generated` events (emitted by the untouched
- * `scenarioGenerationProcessor`) and, for each, builds and persists a
- * launchable `IEncounter`.
+ * Builds a launchable `IEncounter` for each of the day's
+ * `scenario_generated` events (`getDayEventsSoFar`).
  *
- * Because the day pipeline is pure (no IO — it runs identically on
- * client and server), campaign-generated encounters are persisted onto
- * the campaign snapshot itself, which CP0 (`add-campaign-persistence`)
- * reads and writes through the persistence store. The encounter is a
- * full `IEncounter` carrying `campaignMeta`; the campaign-linked launch
- * path (`launchCampaignEncounter`) materialises it into the
- * `encounter-system` SQLite repository when the player chooses to play
- * it. This keeps the pipeline pure and idempotent while still giving
- * CP2a a single, persistence-store-backed structure to render.
+ * The day pipeline is pure (no IO: it runs the same on client and server),
+ * so the encounters are stored on the campaign itself, with `campaignMeta`.
+ * `launchCampaignEncounter` puts one into the encounter database when the
+ * player chooses to play it.
  *
- * Phase: `DayPhase.EVENTS + 10` — strictly after `scenarioGenerationProcessor`
- * (`DayPhase.EVENTS`), so the day's `scenario_generated` events already
- * exist by the time the bridge runs. The bridge reads them from the
- * accumulated pipeline event stream, threaded in via the processor's
- * `process` arguments (the day pipeline now passes the events-so-far).
+ * Phase: `DayPhase.EVENTS + 10`, after `scenarioGenerationProcessor`
+ * (`DayPhase.EVENTS`), so the day's events exist when the bridge runs.
  *
  * Idempotency: keyed on `scenarioId` via `campaign.bridgedScenarioIds`.
  * A scenario already bridged is skipped — re-running a day or replaying

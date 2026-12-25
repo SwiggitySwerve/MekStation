@@ -1,20 +1,8 @@
 /**
- * S7-a2 of `adopt-combat-journal-cutover-and-gm-rewind` (task 1.7
- * preparation): a match's journal stream is seeded on the CREATE path,
- * so a head exists before any command batch commits.
- *
- * THE GAP THIS CLOSES. `ServerMatchHost.create` persists the engine's
- * opening events (`GameCreated` + `GameStarted`) through
- * `store.appendEvent`, which is not the batch boundary the mirror hooks
- * — so the journal stayed empty until the first COMMAND batch, and that
- * batch then declared a revision derived from a match log that had
- * already run two events ahead of the head. S6's own receipt names the
- * consequence as an ordering constraint (`riskFlaggedForTheOwner`
- * S6-R1, `evidence/r4-s6-journal-head-revision-local-20260915.json`):
- * at mode 'enabled' the consult answers the head UNCONDITIONALLY, so
- * without seeding the first enabled process would build every match's
- * journal history from wherever the mirror happened to be, with no
- * record that a prefix is missing. Seeding must precede any flip.
+ * A match's journal stream is seeded when the match is created, so a head
+ * exists before any command batch commits. In `enabled` mode a commit reads
+ * the head, so without the seed the journal would miss its opening events
+ * and nothing would record that.
  *
  * The final row arranges a legacy log without journal rows or a seed
  * receipt. The derived-head reader reports its absence without inventing

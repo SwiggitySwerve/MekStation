@@ -278,9 +278,8 @@ describe.each(
 );
 
 // Nova CEWS adds 2 heat in Java (count 5 beside a medium laser; MiscType.java:1436-1439).
-// The editor and the support handler both resolve it: the handler's BV lookup
-// learned the display name `Nova CEWS` (a registered lookup name,
-// MiscType.java:6192-6193) when d4 added it to the native identity table.
+// The editor and the support handler both resolve it: `Nova CEWS` is a
+// registered lookup name (MiscType.java:6192-6193).
 it('Nova CEWS adds 2 heat in the editor and in the support handler', () => {
   const state = loadState('Jifty Transportable Field Repair Unit JI-50 (ML)');
   const template = state.equipment[0];

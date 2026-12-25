@@ -1,9 +1,5 @@
 /**
  * MatchSeatMembershipSource: campaign GM role vs tactical player role.
- *
- * Predicted red before the product edit: the GM row (role stayed
- * `player`). Controls (tactical owner, co-op with no gm row) already
- * read `player`.
  */
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';

@@ -2,10 +2,8 @@
  * Warm reconnect across a GM rewind: the same client, with its applied
  * history and pending orders intact, rejoins a hosted match.
  *
- * Fifteen cases found by model checking. The client, host, GM rewind commit
- * and both SQLite files are real; only the socket is in-process. Each
- * case asserts the desired outcome, so the five fault reproductions fail
- * until the protocol fix lands and the ten controls pass throughout:
+ * The client, host, GM rewind commit and both SQLite files are real; only
+ * the socket is in-process. Each case asserts the desired outcome:
  *
  * - an order never commits twice or on a superseded branch;
  * - every order the client sent settles, including a verified duplicate
@@ -89,7 +87,6 @@ interface IWarmReconnectCase {
 }
 
 const CASES: readonly IWarmReconnectCase[] = [
-  // Audit reproductions: red until the protocol fix lands.
   { command: 'Concede', mode: 'offline', appended: [], recovery: false },
   { command: 'AdvancePhase', mode: 'offline', appended: [], recovery: true },
   { command: 'Delivered', mode: 'offline', appended: [], recovery: true },
@@ -100,7 +97,6 @@ const CASES: readonly IWarmReconnectCase[] = [
     recovery: false,
   },
   { command: 'Delivered', mode: 'no-rewind', appended: [], recovery: true },
-  // Controls: green before and after the fix.
   { command: 'Concede', mode: 'attached', appended: [], recovery: false },
   { command: 'AdvancePhase', mode: 'attached', appended: [], recovery: true },
   {
