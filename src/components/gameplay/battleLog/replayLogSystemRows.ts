@@ -28,6 +28,7 @@ import type {
 
 import {
   isCompleteSentence,
+  shockName,
   shockOutcome,
 } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { rollComparison } from '@/components/gameplay/rollReadout';
@@ -329,7 +330,7 @@ function buildRow(
         icon: 'status',
         sign: 'shock',
         actor,
-        text: p.source === 'discharge-armor' ? 'Discharge' : 'Taser',
+        text: shockName(p),
         roll: rolled(p.roll + (p.modifier ?? 0)),
         result: p.effect ? shockOutcome(p, ', turns: ', '') : undefined,
       };

@@ -878,6 +878,35 @@ describe('a taser that hit', () => {
     expect(payload).not.toHaveProperty('sourceUnitId');
   });
 
+  it('names the weapon of an identified shooter only', () => {
+    const by = (level: 'contact' | 'identified') =>
+      audience({ seen: { 'foe-seen': level } });
+    const own = (from: string, sight = SIGHT) =>
+      told('own-1', from, 'interference', sight);
+    expect(own('foe-unseen')).not.toHaveProperty('source');
+    expect(own('foe-seen', by('contact'))).not.toHaveProperty('source');
+    expect(own('foe-seen', by('identified'))).toMatchObject({
+      source: 'mech-taser',
+    });
+    // A squad that feels its own taser.
+    const felt = (level: 'contact' | 'identified') =>
+      told('foe-seen', 'foe-seen', 'feedback', by(level));
+    expect(felt('contact')).not.toHaveProperty('source');
+    expect(felt('identified')).toHaveProperty('source');
+  });
+
+  it('tells of a lost trooper as its own event does', () => {
+    const lost = (level: 'contact' | 'identified') =>
+      told(
+        'foe-seen',
+        'own-1',
+        'trooper-lost',
+        audience({ seen: { 'foe-seen': level } }),
+      );
+    expect(lost('contact')).not.toHaveProperty('effect');
+    expect(lost('identified')).toMatchObject({ effect: 'trooper-lost' });
+  });
+
   it('tells of an enemy only what shows from outside', () => {
     const unknown = told('foe-seen', 'own-1', 'interference');
     for (const field of ['effect', 'roll', 'turns'])
@@ -912,7 +941,8 @@ describe('a taser that hit', () => {
       expect(none).toEqual(disrupted);
       expect(disrupted).toEqual(
         level === 'unseen'
-          ? { sourceUnitId: 'own-1' }
+          ? // Its own weapon, and no word of what it struck.
+            { sourceUnitId: 'own-1', source: 'mech-taser' }
           : {
               unitId: 'foe-seen',
               sourceUnitId: 'own-1',

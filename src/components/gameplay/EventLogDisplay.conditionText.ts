@@ -332,6 +332,14 @@ export function gmCorrectionText(
   }
 }
 
+/** What shocked the unit. Fog keeps it from who does not know the shooter. */
+export const shockName = ({ source }: Partial<IUnitShockedPayload>): string =>
+  source === undefined
+    ? 'Shock'
+    : source === 'discharge-armor'
+      ? 'Discharge'
+      : 'Taser';
+
 /**
  * What a taser or a discharge did, and for how many turns: `before` and `after`
  * stand around the number.
@@ -679,7 +687,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.UnitShocked]: condition<IUnitShockedPayload>(
     'Shocked',
     (p) =>
-      `${p.source === 'discharge-armor' ? 'Discharge' : 'Taser'}: ${p.effect ? shockOutcome(p, ' for ', p.turns === 1 ? ' turn' : ' turns') : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
+      `${shockName(p)}: ${p.effect ? shockOutcome(p, ' for ', p.turns === 1 ? ' turn' : ' turns') : 'effect not known'}${rollComparison(p.roll + (p.modifier ?? 0))}`,
   ),
   [GameEventType.UnitStuck]: condition('Stuck in the terrain'),
   [GameEventType.AircraftCrashed]: condition<IAircraftCrashedPayload>(

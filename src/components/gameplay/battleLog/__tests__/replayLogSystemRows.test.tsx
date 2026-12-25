@@ -152,6 +152,12 @@ it.each<[GameEventType, unknown, string]>([
     },
     '<shock> Atlas Taser <roll>7 <shock> 3',
   ],
+  // From a shooter the reader does not know.
+  [
+    T.UnitShocked,
+    { ...unit, roll: 7, effect: 'interference', turns: 3 },
+    '<shock> Atlas Shock <roll>7 <shock> 3',
+  ],
   [
     T.UnitShocked,
     {
