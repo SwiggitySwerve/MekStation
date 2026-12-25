@@ -36,6 +36,7 @@ import { fitArmorPatch } from './useUnitArmorStore';
 import {
   applyInternalStructureTypeChange,
   applyTonnageChange,
+  enhancementTechBase,
   fitHeatSinks,
 } from './useUnitStructureStore.helpers';
 
@@ -82,7 +83,7 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
           gyroType: state.gyroType,
           cockpitType: state.cockpitType,
           enhancement: state.enhancement,
-          techBase: state.techBase,
+          techBase: enhancementTechBase(state),
           jumpMP: state.jumpMP,
           jumpJetType: state.jumpJetType,
         });

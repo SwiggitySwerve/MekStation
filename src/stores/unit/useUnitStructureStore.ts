@@ -17,6 +17,7 @@ import type { InternalStructureType } from '@/types/construction/InternalStructu
 import type { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import type { JumpJetType } from '@/utils/construction/movementCalculations';
 
+import { TechBaseComponent } from '@/types/construction/TechBaseConfiguration';
 import {
   modificationPatch,
   modifiedPatch,
@@ -52,6 +53,7 @@ import {
   applyArmorTypeChange,
   applyEnhancementChange,
   applyJumpMPChange,
+  enhancementTechBase,
   lowerJumpToWalk,
   applyJumpJetTypeChange,
 } from './useUnitStructureStore.helpers';
@@ -156,7 +158,7 @@ export function createStructureSlice(
           heatSinkCount: state.heatSinkCount,
           enhancement: state.enhancement,
           tonnage: state.tonnage,
-          techBase: state.techBase,
+          techBase: enhancementTechBase(state),
         });
 
         return modifiedPatch({
@@ -177,7 +179,7 @@ export function createStructureSlice(
           heatSinkCount: state.heatSinkCount,
           enhancement: state.enhancement,
           tonnage: state.tonnage,
-          techBase: state.techBase,
+          techBase: enhancementTechBase(state),
         });
 
         return modifiedPatch({
@@ -317,7 +319,7 @@ export function createStructureSlice(
           state.equipment,
           enhancement,
           state.tonnage,
-          state.techBase,
+          state.componentTechBases[TechBaseComponent.MOVEMENT],
           state.engineRating,
           state.engineType,
         );

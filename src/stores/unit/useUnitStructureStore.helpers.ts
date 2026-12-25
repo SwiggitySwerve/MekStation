@@ -12,13 +12,15 @@ import type { GyroType } from '@/types/construction/GyroType';
 import type { HeatSinkType } from '@/types/construction/HeatSinkType';
 import type { InternalStructureType } from '@/types/construction/InternalStructureType';
 import type { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import type { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
-import type { TechBase } from '@/types/enums/TechBase';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
+import type { UnitState } from '@/unit-editor/unitState';
 import type { JumpJetType } from '@/utils/construction/movementCalculations';
 
 import { getArmorDefinition } from '@/types/construction/ArmorType';
+import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
+import { TechBaseComponent } from '@/types/construction/TechBaseConfiguration';
+import { TechBase } from '@/types/enums/TechBase';
 import { getMaxTotalArmor } from '@/utils/construction/armorCalculations';
 import {
   getEquipmentDisplacedByEngineChange,
@@ -38,6 +40,7 @@ import {
 } from '@/utils/construction/mechWalkRange';
 import { getMaxJumpMP } from '@/utils/construction/movementCalculations';
 import { sizeRoboticControl } from '@/utils/construction/roboticControl';
+import { getEnhancementEquipmentId } from '@/utils/equipment/enhancementEquipmentUtils';
 import {
   filterOutJumpJets,
   resizeJumpJetEquipment,
@@ -50,6 +53,21 @@ import {
   filterOutEnhancementEquipment,
 } from '@/utils/equipment/equipmentListUtils';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
+
+/**
+ * The side movement gear is rebuilt for. Mounted MASC keeps its own side, also in
+ * a mixed design; otherwise the design's Movement Enhancement choice decides.
+ */
+export function enhancementTechBase({
+  equipment,
+  componentTechBases,
+}: Pick<UnitState, 'equipment' | 'componentTechBases'>): TechBase {
+  for (const side of [TechBase.INNER_SPHERE, TechBase.CLAN]) {
+    const id = getEnhancementEquipmentId(MovementEnhancementType.MASC, side);
+    if (equipment.some(({ equipmentId }) => equipmentId === id)) return side;
+  }
+  return componentTechBases[TechBaseComponent.MOVEMENT];
+}
 
 // =============================================================================
 // Engine Logic

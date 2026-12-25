@@ -29,6 +29,7 @@ import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
 import {
   applyEngineTypeChange,
+  enhancementTechBase,
   fitHeatSinks,
 } from './useUnitStructureStore.helpers';
 
@@ -286,6 +287,7 @@ export function createTechBaseSlice(
               equipment: heatSyncedEquipment,
               oldEngineType: state.engineType,
               newEngineType: engineType,
+              techBase: enhancementTechBase(state),
             })
           : heatSyncedEquipment;
         const updatedEquipment = syncEnhancementEquipment(

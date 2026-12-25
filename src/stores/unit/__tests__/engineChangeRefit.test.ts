@@ -3,6 +3,7 @@ import { createUnitStore } from '@/stores/unit/useUnitStore';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
+import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import {
   TechBaseComponent,
   TechBaseMode,
@@ -102,4 +103,43 @@ it('lowers the jump MP when a primitive cockpit lowers the walk', () => {
 
   expect(store.getState().jumpMP).toBe(4);
   expect(mounted(store, /jump jet/i)).toBe(4);
+});
+
+describe('MASC of a mixed design', () => {
+  const clanMasc = () => {
+    const store = newStore();
+    store.getState().setTechBaseMode(TechBaseMode.MIXED);
+    store
+      .getState()
+      .setComponentTechBase(TechBaseComponent.MOVEMENT, TechBase.CLAN);
+    store.getState().setEnhancement(MovementEnhancementType.MASC);
+    return store;
+  };
+  const mascId = (store: Store) =>
+    store.getState().equipment.find(({ name }) => /masc/i.test(name))
+      ?.equipmentId;
+
+  it('is built for the side the movement gear is set to', () => {
+    expect(mascId(clanMasc())).toBe('clan-masc');
+  });
+
+  it.each([
+    ['engine type', (s: Store) => s.getState().setEngineType(EngineType.LIGHT)],
+    ['engine rating', (s: Store) => s.getState().setEngineRating(200)],
+    ['tonnage', (s: Store) => s.getState().setTonnage(60)],
+    [
+      'engine tech base',
+      (s: Store) => {
+        s.getState().setEngineType(EngineType.LIGHT);
+        s.getState().setComponentTechBase(
+          TechBaseComponent.ENGINE,
+          TechBase.CLAN,
+        );
+      },
+    ],
+  ])('keeps its side through a change of %s', (_change, change) => {
+    const store = clanMasc();
+    change(store);
+    expect(mascId(store)).toBe('clan-masc');
+  });
 });
