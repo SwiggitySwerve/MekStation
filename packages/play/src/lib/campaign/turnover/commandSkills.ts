@@ -1,8 +1,9 @@
 /**
- * Leadership and Strategy: who may raise them and what a level costs, the same
- * for both (MekHQ e7adc2c SkillType.java:2290-2325). Leadership counts in the
- * turnover management modifier (`modifiers/companyModifiers.ts`), Strategy in
- * when a force's reinforcements arrive (`encounter/missionArrivals.ts`).
+ * Leadership, Strategy and Tactics: who may raise them and what a level costs,
+ * the same for all three (MekHQ e7adc2c SkillType.java:2275-2341). Leadership
+ * counts in the turnover management modifier (`modifiers/companyModifiers.ts`),
+ * Strategy in when a force's reinforcements arrive
+ * (`encounter/missionArrivals.ts`). Nothing reads Tactics yet.
  */
 import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -16,7 +17,7 @@ import {
 
 import { professionOf } from './modifiers/companyModifiers';
 
-export const COMMAND_SKILLS = ['leadership', 'strategy'] as const;
+export const COMMAND_SKILLS = ['leadership', 'strategy', 'tactics'] as const;
 export type CommandSkill = (typeof COMMAND_SKILLS)[number];
 
 /** Why this person cannot raise a command skill at all, if they cannot. */
