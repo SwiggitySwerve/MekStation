@@ -25,7 +25,8 @@ does; `unitsInFire.ts` owns the harm to units that keep no heat. MegaMek
 - A fire heats a 'Mech in it by 5 from the turn after it was lit
   (`HeatResolver.java:253-270`).
 - Walking out of a burning hex heats a 'Mech by 2; a jump only leaves the hex it
-  started in (`fireCrossing.ts`, `MovePathHandler.java:3954-3990`).
+  started in (`fireCrossing.ts`, `MovePathHandler.java:3954-3990`). Intact
+  heat-dissipating armor halves both this and the heat of standing in a fire.
 - At the end of movement a vehicle, ProtoMech or infantry unit in a fire rolls 2d6; below 8
   the vehicle takes a critical on its front at -2 and the infantry is destroyed.
   A ProtoMech loses the location it rolls.
