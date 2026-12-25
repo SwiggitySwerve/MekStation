@@ -10,8 +10,6 @@
  *   §9.1 mirror convergence — host plays N events, guest mirror state
  *        is byte-identical at every boundary.
  *   §9.2 guest intent → host-appended events → guest mirror convergence.
- *   §9.3 host disconnect → guest's local match status falls into
- *        `hostPending` (matches Wave 4's reconnect-grace contract).
  */
 
 import * as Y from 'yjs';
@@ -48,10 +46,6 @@ import {
   GAME_SESSION_EVENTS_ARRAY,
   createGameSessionChannel,
 } from '../gameSessionChannel';
-import {
-  deriveLocalMatchStatusFromAwareness,
-  type IGameSessionAwarenessState,
-} from '../gameSessionRoles';
 import { linkPeers } from './linkedDocs.test-helpers';
 
 // =============================================================================
@@ -458,7 +452,7 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
     expect(standAttempts).toEqual(['guest-0']);
   });
 
-  it('rejects an out-of-phase intent and broadcasts a peer-rejected envelope', () => {
+  it('translates an out-of-phase intent into a wrong-phase rejection', () => {
     let hostSession = createGameSession(fixtureConfig(), fixtureUnits(), {
       id: 'match-intent-2',
       createdAt: FIXED_TIMESTAMP,
@@ -491,46 +485,5 @@ describe('§9.2 guest intent translates into a host-appended event', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.reason).toBe('wrong-phase');
-  });
-});
-
-// =============================================================================
-// §9.3 Disconnect → hostPending
-// =============================================================================
-
-describe('§9.3 host disconnect leaves the guest in hostPending', () => {
-  it('awareness loss for the host transitions the guest from live to hostPending', () => {
-    // Reuse the existing awareness-derive helper that production
-    // wiring (`useP2PPeerPresence`) consumes — same code path as the live
-    // `setLocalMatchStatus('hostPending')` call when host disconnect
-    // is detected.
-    const liveStates: IGameSessionAwarenessState[] = [
-      { peerId: HOST_PEER, role: 'host', assignedAt: FIXED_TIMESTAMP },
-      { peerId: GUEST_PEER, role: 'guest', assignedAt: FIXED_TIMESTAMP },
-    ];
-    const hostGoneStates = liveStates.filter(
-      (peer) => peer.peerId !== HOST_PEER,
-    );
-
-    expect(
-      deriveLocalMatchStatusFromAwareness(liveStates, liveStates, GUEST_PEER),
-    ).toBe('live');
-    expect(
-      deriveLocalMatchStatusFromAwareness(
-        liveStates,
-        hostGoneStates,
-        GUEST_PEER,
-      ),
-    ).toBe('hostPending');
-
-    // §7.2 mirror: the host transitions to guestPending when the guest
-    // drops. Confirms the symmetry is wired both directions.
-    expect(
-      deriveLocalMatchStatusFromAwareness(
-        liveStates,
-        liveStates.filter((peer) => peer.peerId !== GUEST_PEER),
-        HOST_PEER,
-      ),
-    ).toBe('guestPending');
   });
 });

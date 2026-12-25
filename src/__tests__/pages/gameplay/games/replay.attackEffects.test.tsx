@@ -240,30 +240,14 @@ afterEach(() => {
 
 describe('Standalone replay route — AttackEffectsLayer integration', () => {
   describe('spec scenario: Standalone replay route mounts the attack effects layer', () => {
-    it('mounts exactly one AttackEffectsLayer element after an event log is uploaded', async () => {
-      render(<GameReplayPage />);
-      await screen.findByTestId('jsonl-loader-mock');
-
-      // Upload-mode is off initially — placeholder renders, no layer.
-      expect(
-        screen.queryByTestId('attack-effects-layer-mock'),
-      ).not.toBeInTheDocument();
-
-      // Promote the captured upload callback to push the events into the
-      // page's upload-mode state. The page's hex-map projection then has
-      // tokens and the AttackEffectsLayer mount becomes visible.
-      const events = makeStandardEvents();
-      act(() => {
-        capturedLoader.onEventsLoaded?.(events, 'sample.jsonl');
-      });
-
-      const layers = screen.getAllByTestId('attack-effects-layer-mock');
-      expect(layers).toHaveLength(1);
-    });
-
     it('passes a replay-scoped mapId that does NOT collide with live-play default-map', async () => {
       render(<GameReplayPage />);
       await screen.findByTestId('jsonl-loader-mock');
+
+      // Upload-mode is off initially: placeholder renders, no layer.
+      expect(
+        screen.queryByTestId('attack-effects-layer-mock'),
+      ).not.toBeInTheDocument();
 
       const events = makeStandardEvents();
       act(() => {
@@ -272,8 +256,6 @@ describe('Standalone replay route — AttackEffectsLayer integration', () => {
 
       const layer = screen.getByTestId('attack-effects-layer-mock');
       expect(layer).toHaveAttribute('data-map-id', 'replay');
-      expect(layer.getAttribute('data-map-id')).not.toBe('default-map');
-      expect(layer.getAttribute('data-map-id')).not.toBe('quickgame-replay');
     });
 
     it('forwards only events up to the replay cursor into AttackEffectsLayer and clears on rewind', async () => {

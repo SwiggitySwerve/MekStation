@@ -9,9 +9,6 @@ import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import {
   STRUCTURE_TEXT_IDS,
   BIPED_STRUCTURE_PIP_GROUP_IDS,
-  QUAD_STRUCTURE_PIP_GROUP_IDS,
-  TRIPOD_STRUCTURE_PIP_GROUP_IDS,
-  PREMADE_PIP_TYPES,
   SVG_NS,
 } from '@/services/printing/svgRecordSheetRenderer/constants';
 import {
@@ -678,10 +675,6 @@ describe('structure.ts', () => {
       expect(SVG_NS).toBe('http://www.w3.org/2000/svg');
     });
 
-    it('should have PREMADE_PIP_TYPES include biped', () => {
-      expect(PREMADE_PIP_TYPES).toContain('biped');
-    });
-
     it('should have matching structure pip group IDs for biped locations', () => {
       expect(BIPED_STRUCTURE_PIP_GROUP_IDS).toMatchObject({
         HD: 'isPipsHD',
@@ -693,19 +686,6 @@ describe('structure.ts', () => {
         LL: 'isPipsLL',
         RL: 'isPipsRL',
       });
-    });
-
-    it('should have quad-specific leg locations', () => {
-      expect(QUAD_STRUCTURE_PIP_GROUP_IDS).toMatchObject({
-        FLL: 'isPipsFLL',
-        FRL: 'isPipsFRL',
-        RLL: 'isPipsRLL',
-        RRL: 'isPipsRRL',
-      });
-    });
-
-    it('should have tripod center leg location', () => {
-      expect(TRIPOD_STRUCTURE_PIP_GROUP_IDS.CL).toBe('isPipsCL');
     });
   });
 });

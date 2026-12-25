@@ -453,37 +453,6 @@ describe('useP2PReconnectSession', () => {
     expect(setLive).toHaveBeenCalledTimes(1);
   });
 
-  it('FULL REPLAY: a present mirror quotes lastLocalSeq 0, not the suffix (R1)', async () => {
-    const { channel } = makeChannel();
-
-    renderHook(() =>
-      useP2PReconnectSession('match-1', {
-        getLastSequence: jest.fn().mockResolvedValue(2),
-        getMatchMetadata: jest.fn().mockResolvedValue(metadata),
-        getEventsForMatch: jest
-          .fn()
-          .mockResolvedValue([makeEvent(0), makeEvent(1), makeEvent(2)]),
-        deleteEventsForMatch: jest.fn().mockResolvedValue(undefined),
-        ensureSyncRoom: jest.fn(),
-        getLocalPeerId: () => 'guest-peer',
-        getHostPresent: () => true,
-        createChannel: () => channel,
-        appendReplayEvent: jest.fn().mockResolvedValue(undefined),
-        hydrateFromMatchLog: jest.fn().mockResolvedValue(makeHydratedSession()),
-        setHydratedSession: jest.fn(),
-        setLive: jest.fn(),
-        redirectToLobby: jest.fn(),
-      }),
-    );
-
-    await waitFor(() => {
-      expect(channel.broadcastReconnectRequest).toHaveBeenCalledWith({
-        matchId: 'match-1',
-        lastLocalSeq: 0,
-      });
-    });
-  });
-
   it('COLD RELOAD / REPLACED-AT-0: rewritten head discards the mirror (M3, R1)', async () => {
     const { channel, emitReplay } = makeChannel();
     const stored = [

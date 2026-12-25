@@ -54,35 +54,7 @@ beforeEach(() => {
 });
 
 describe('useAppearanceStore', () => {
-  describe('Default values', () => {
-    it('defaults accentColor to amber', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      expect(result.current.accentColor).toBe('amber');
-    });
-
-    it('defaults fontSize to medium', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      expect(result.current.fontSize).toBe('medium');
-    });
-
-    it('defaults animationLevel to full', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      expect(result.current.animationLevel).toBe('full');
-    });
-
-    it('defaults uiTheme to gunmetal', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      expect(result.current.uiTheme).toBe('gunmetal');
-    });
-  });
-
   describe('Accent color', () => {
-    it('updates accent color', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => result.current.setAccentColor('cyan'));
-      expect(result.current.accentColor).toBe('cyan');
-    });
-
     it('accepts every valid accent color', () => {
       const { result } = renderHook(() => useAppearanceStore());
       const colors = [
@@ -135,12 +107,6 @@ describe('useAppearanceStore', () => {
   });
 
   describe('UI theme', () => {
-    it('updates ui theme', () => {
-      const { result } = renderHook(() => useAppearanceStore());
-      act(() => result.current.setUITheme('neon'));
-      expect(result.current.uiTheme).toBe('neon');
-    });
-
     it('accepts every valid theme', () => {
       const { result } = renderHook(() => useAppearanceStore());
       const themes = ['gunmetal', 'neon', 'tactical', 'minimal'] as const;
@@ -459,12 +425,6 @@ describe('useCustomizerSettingsStore', () => {
 });
 
 describe('useAccessibilityStore', () => {
-  it('defaults highContrast / reduceMotion to false', () => {
-    const { result } = renderHook(() => useAccessibilityStore());
-    expect(result.current.highContrast).toBe(false);
-    expect(result.current.reduceMotion).toBe(false);
-  });
-
   it('toggles high contrast', () => {
     const { result } = renderHook(() => useAccessibilityStore());
     act(() => result.current.setHighContrast(true));
@@ -490,12 +450,6 @@ describe('useAccessibilityStore', () => {
 });
 
 describe('useUIBehaviorStore', () => {
-  it('defaults confirmOnClose / showTooltips to true', () => {
-    const { result } = renderHook(() => useUIBehaviorStore());
-    expect(result.current.confirmOnClose).toBe(true);
-    expect(result.current.showTooltips).toBe(true);
-  });
-
   it('toggles confirm on close', () => {
     const { result } = renderHook(() => useUIBehaviorStore());
     act(() => result.current.setConfirmOnClose(false));

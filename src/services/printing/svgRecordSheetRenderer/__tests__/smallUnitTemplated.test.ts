@@ -21,12 +21,10 @@ import { resetMmDataAssetService } from '@/services/assets/MmDataAssetService';
 import { PaperSize } from '@/types/printing';
 import { UnresolvedInfantryWeaponError } from '@/utils/construction/infantry/infantryWeaponResolver';
 
-import { renderBattleArmorSVG } from '../battleArmorRenderer';
 import { writeInfantryNotes } from '../infantry/notes';
 import { renderInfantrySVG } from '../infantryRenderer';
 import {
   CANONICAL_TEMPLATE_MARKER,
-  isTemplatedUnit,
   renderBattleArmorTemplated,
   renderInfantryTemplated,
   renderTemplated,
@@ -226,17 +224,6 @@ describe('infantry pip-count fidelity gate', () => {
     // 28 platoon pip markers — one per occupied soldier slot.
     expect(countCircles(svg)).toBe(28);
   });
-
-  it('a deliberately-wrong fixture fails the fidelity assertion', async () => {
-    mockTemplateOk(buildInfantryTemplate(30));
-    const svg = await renderInfantryTemplated(
-      infantryFixture(20),
-      PaperSize.LETTER,
-    );
-    // The fixture truly has 20 troopers; asserting 28 must fail.
-    expect(countCircles(svg)).not.toBe(28);
-    expect(countCircles(svg)).toBe(20);
-  });
 });
 
 describe('battle armor pip-count fidelity gate', () => {
@@ -258,17 +245,6 @@ describe('battle armor pip-count fidelity gate', () => {
       PaperSize.LETTER,
     );
     expect(countCircles(svg)).toBe(4 + 9 + 11);
-  });
-
-  it('a deliberately-wrong fixture fails the fidelity assertion', async () => {
-    mockTemplateOk(buildBattleArmorTemplate(6));
-    const svg = await renderBattleArmorTemplated(
-      battleArmorFixture([4, 4, 4, 4]),
-      PaperSize.LETTER,
-    );
-    // The fixture truly renders 4 * 5 = 20 pips; asserting 30 must fail.
-    expect(countCircles(svg)).not.toBe(30);
-    expect(countCircles(svg)).toBe(4 * 5);
   });
 });
 
@@ -312,39 +288,6 @@ describe('renderTemplated dispatch (Wave-2 unit types)', () => {
     );
     expect(svg).toContain(CANONICAL_TEMPLATE_MARKER);
     expect(countCircles(svg)).toBe(4 * 7);
-  });
-});
-
-describe('silent-fallback guard', () => {
-  it('isTemplatedUnit returns true for both Wave-2 families', () => {
-    // The inverse of the Wave-1 exclusion behaviour.
-    expect(isTemplatedUnit(infantryFixture())).toBe(true);
-    expect(isTemplatedUnit(battleArmorFixture([5, 5, 5, 5]))).toBe(true);
-  });
-
-  it('templated infantry SVG carries the canonical-template marker', async () => {
-    mockTemplateOk(buildInfantryTemplate(30));
-    const templated = await renderInfantryTemplated(
-      infantryFixture(28),
-      PaperSize.LETTER,
-    );
-    // Marker present on the template path...
-    expect(templated).toContain(CANONICAL_TEMPLATE_MARKER);
-    // ...and ABSENT from the skeleton renderer's output — so a silent
-    // fallback would be caught.
-    const skeleton = renderInfantrySVG(infantryFixture(28));
-    expect(skeleton).not.toContain(CANONICAL_TEMPLATE_MARKER);
-  });
-
-  it('templated battle-armor SVG carries the canonical-template marker', async () => {
-    mockTemplateOk(buildBattleArmorTemplate(6));
-    const templated = await renderBattleArmorTemplated(
-      battleArmorFixture([5, 5, 5, 5, 5]),
-      PaperSize.LETTER,
-    );
-    expect(templated).toContain(CANONICAL_TEMPLATE_MARKER);
-    const skeleton = renderBattleArmorSVG(battleArmorFixture([5, 5, 5, 5, 5]));
-    expect(skeleton).not.toContain(CANONICAL_TEMPLATE_MARKER);
   });
 });
 

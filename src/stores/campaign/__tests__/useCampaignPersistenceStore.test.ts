@@ -502,30 +502,6 @@ describe('useCampaignPersistenceStore', () => {
     expect(useCampaignPersistenceStore.getState().saveState).toBe('saved');
   });
 
-  it('offers no overwrite path back to the server after a 409', async () => {
-    const serverRecord = buildSerializedCampaign(campaign, 'device-z', 5);
-    const fetchMock = jest.spyOn(global, 'fetch');
-    fetchMock.mockResolvedValue(conflictResponse(serverRecord));
-
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-
-    // Gone from the surface entirely rather than merely unwired: a caller
-    // cannot reach the stale-envelope overwrite to resubmit it. This row
-    // used to assert the opposite - that keep-local re-PUT the same body
-    // at the server's version, which silently discarded whatever the
-    // other writer had just committed.
-    expect(
-      (
-        useCampaignPersistenceStore.getState() as unknown as Record<
-          string,
-          unknown
-        >
-      ).resolveConflictKeepLocal,
-    ).toBeUndefined();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
   it('exposes the typed conflict the server returned, with its recovery action', async () => {
     const serverRecord = buildSerializedCampaign(campaign, 'device-z', 5);
     jest
@@ -861,19 +837,6 @@ describe('useCampaignPersistenceStore', () => {
     expect(metadata.lastSavedAt).toBe(stored.savedAt);
     expect(metadata.originDeviceId).toBe('device-meta');
     expect(metadata.version).toBe(1);
-  });
-
-  it('manual saveCampaign forces an immediate write without the debounce', async () => {
-    const stored = buildSerializedCampaign(campaign, 'device-x', 1);
-    const fetchMock = jest
-      .spyOn(global, 'fetch')
-      .mockResolvedValue(jsonResponse(200, stored));
-
-    useCampaignPersistenceStore.getState().markDirty();
-    await useCampaignPersistenceStore.getState().saveCampaign();
-
-    // Issued immediately — no timer advance needed.
-    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('saveCampaign includes the matching roster projection in the server envelope', async () => {

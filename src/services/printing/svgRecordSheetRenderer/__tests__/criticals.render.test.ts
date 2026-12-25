@@ -331,7 +331,17 @@ describe('renderLocationCriticals (via renderCriticalSlots)', () => {
       }),
     ];
 
-    // Should not throw
-    expect(() => renderCriticalSlots(mockDoc, criticals)).not.toThrow();
+    const reference = createMockSvgDoc({
+      critAreas: { crits_HD: { x: 0, y: 0, width: 94, height: 103 } },
+    });
+    renderCriticalSlots(mockDoc, criticals);
+    renderCriticalSlots(reference, criticals);
+
+    const textPositions = (doc: Document) =>
+      getCreatedElements(doc)
+        .filter((el) => el.tagName === 'text')
+        .map((el) => [el.textContent, el.attributes.x, el.attributes.y]);
+    expect(textPositions(reference).length).toBeGreaterThan(0);
+    expect(textPositions(mockDoc)).toEqual(textPositions(reference));
   });
 });

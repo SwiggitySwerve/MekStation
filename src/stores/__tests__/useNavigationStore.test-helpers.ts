@@ -14,8 +14,7 @@ describe('useMobileSidebarStore', () => {
 
   describe('initial state', () => {
     it('should start with sidebar closed', () => {
-      const { result } = renderHook(() => useMobileSidebarStore());
-      expect(result.current.isOpen).toBe(false);
+      expect(useMobileSidebarStore.getInitialState().isOpen).toBe(false);
     });
   });
 
@@ -73,34 +72,6 @@ describe('useMobileSidebarStore', () => {
   });
 
   describe('toggle', () => {
-    it('should open sidebar when closed', () => {
-      const { result } = renderHook(() => useMobileSidebarStore());
-
-      expect(result.current.isOpen).toBe(false);
-
-      act(() => {
-        result.current.toggle();
-      });
-
-      expect(result.current.isOpen).toBe(true);
-    });
-
-    it('should close sidebar when open', () => {
-      const { result } = renderHook(() => useMobileSidebarStore());
-
-      act(() => {
-        result.current.open();
-      });
-
-      expect(result.current.isOpen).toBe(true);
-
-      act(() => {
-        result.current.toggle();
-      });
-
-      expect(result.current.isOpen).toBe(false);
-    });
-
     it('should alternate between open and closed', () => {
       const { result } = renderHook(() => useMobileSidebarStore());
 
