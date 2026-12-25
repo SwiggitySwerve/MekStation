@@ -52,8 +52,8 @@ import {
   attachEncounterForce,
   createAssignedForceWithUnits,
   createConfiguredEncounter,
+  forceToAnswer,
   opponentsFor,
-  withLateEnemies,
 } from './materializeCampaignMissionEncounter.rest';
 
 type CampaignMissionSource = Pick<
@@ -70,6 +70,11 @@ export interface MaterializeCampaignMissionEncounterInput {
   readonly rosterUnits: readonly IRosterUnitProjection[];
   /** Units of a solo battle that arrive later; omit to start all on the map. */
   readonly arrivals?: MissionArrivals;
+  /**
+   * The units of the battle's own lance that are fit to fight, sent or not: the
+   * enemy is never weaker than they are. Omit to measure the units sent.
+   */
+  readonly ownLance?: readonly IRosterUnitProjection[];
   /** Current facts supplied by campaign launch adapters; omitted by legacy materialization seams. */
   readonly readinessContext?: Omit<ISelectUnitReadinessInput, 'unit'> & {
     readonly rosterUnits?: readonly IRosterUnitProjection[];
@@ -168,6 +173,7 @@ export async function materializeCampaignMissionEncounter({
   battle,
   rosterUnits,
   arrivals,
+  ownLance = [],
   readinessContext,
   catalog,
   assignedDesigns,
@@ -325,8 +331,13 @@ export async function materializeCampaignMissionEncounter({
       // short-circuit through the existing-scenario reuse branch above.
       battle:
         battle ?? missionBattleTerms(missionId, mission, campaign.currentDate),
-      playerForceId,
-      playerUnits: playerUnits.length,
+      ...(await forceToAnswer({
+        campaignId: campaign.id,
+        playerForceId,
+        sent: playerUnits,
+        ownLance: rosterUnitsToForceUnits(ownLance),
+        fetchImpl,
+      })),
       // A contract's later engagements meet other units.
       seed: battle
         ? campaign.id
@@ -336,17 +347,12 @@ export async function materializeCampaignMissionEncounter({
             ...(fought.length ? [fought.length] : []),
           ].join(':'),
       air,
+    });
+    const { forceId: opponentForceId } = await createAssignedForceWithUnits({
+      name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
+      units: [...enemies, ...convoyTrucksIn(battle)],
       fetchImpl,
     });
-    const { forceId: opponentForceId, arrivals: enemyArrivals } =
-      await createAssignedForceWithUnits({
-        name: `${mission?.name ?? 'Campaign Mission'} OpFor`,
-        units: [
-          ...withLateEnemies(enemies, playerUnits),
-          ...convoyTrucksIn(battle),
-        ],
-        fetchImpl,
-      });
     const encounterId = await createConfiguredEncounter({
       campaign,
       mission,
@@ -354,7 +360,7 @@ export async function materializeCampaignMissionEncounter({
       battle,
       // The employer's units need room on the map too.
       playerUnits: playerUnits.length + battleAllies(campaign, battle).length,
-      arrivals: { ...ownArrivals, ...enemyArrivals },
+      arrivals: ownArrivals,
       fetchImpl,
     });
 

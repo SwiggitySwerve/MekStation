@@ -1,5 +1,8 @@
 /** Launching a mission of a solo campaign. */
+import type { IMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import {
   ALREADY_FOUGHT,
@@ -27,6 +30,7 @@ import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentit
 import { commandRoster } from '@/stores/campaign/campaignForceActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { getAllUnits } from '@/types/campaign/Force';
 
 import type { ILaunchMissionInput } from './missionLaunchPage.launch';
 
@@ -157,6 +161,21 @@ async function rollReinforcements(
   return forces;
 }
 
+/** The units of the battle's own lance that could fight in it today. */
+function fitLanceOf(
+  { forces }: ICampaign,
+  { forceId }: IContractBattle,
+  { units }: IMissionReadinessProjection,
+): readonly IRosterUnitProjection[] {
+  const force = forces.get(forceId);
+  const lance = new Set(force && getAllUnits(force, forces));
+  return units
+    .filter(
+      ({ unit, status }) => lance.has(unit.unitId) && status !== 'blocked',
+    )
+    .map(({ unit }) => unit);
+}
+
 /**
  * Opens the encounter a single-player mission is fought in, with both forces,
  * and saves its link on the campaign. Throws when the launch is refused.
@@ -197,6 +216,7 @@ export async function prepareSoloMissionEncounter(
       rosterUnits.map(({ unitId }) => unitId),
       await readArrivalSpeeds(reinforcementsAmong(terms, rosterUnits)),
     ),
+    ownLance: battle && fitLanceOf(campaign, battle, readinessProjection),
     readinessContext: {
       campaign,
       pilots,

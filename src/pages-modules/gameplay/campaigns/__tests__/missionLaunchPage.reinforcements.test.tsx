@@ -144,7 +144,7 @@ function openCampaign(
   const router = { push: jest.fn(async () => true) };
   const onReinforcementsRolled = jest.fn();
   const setLaunchError = jest.fn();
-  const launch = (sent: readonly string[]) =>
+  const launch = (sent: readonly string[], blocked: readonly string[] = []) =>
     launchMissionFromPage({
       campaign,
       campaignKey: campaign.id,
@@ -156,6 +156,10 @@ function openCampaign(
         canLaunch: true,
         selectedRosterUnitIds: sent,
         selectedUnits: sent.map((unitId) => ({ unit: { unitId } })),
+        units: ['near-1', 'far-1'].map((unitId) => ({
+          unit: { unitId },
+          status: blocked.includes(unitId) ? 'blocked' : 'eligible',
+        })),
       } as unknown as IMissionReadinessProjection,
       router,
       store,
@@ -323,6 +327,24 @@ describe('a force the enemy caught', () => {
     expect(fatigueOf('near-pilot')).toBeUndefined();
   });
 });
+
+it.each([
+  ['fit', [], ['near-1']],
+  ['unfit', ['near-1'], []],
+])(
+  'measures the enemy against the battle’s own lance when it is %s, sent or not',
+  async (_, blocked, measured) => {
+    const mission = openCampaign(
+      battleWhere(({ result }) => result === 'onTime'),
+    );
+    // The first launch rolls for the other force, the second opens the battle.
+    await mission.launch(['far-1'], blocked);
+    await mission.launch(['far-1'], blocked);
+    const { rosterUnits, ownLance } = materialize.mock.calls[0][0];
+    expect(rosterUnits).toEqual([{ unitId: 'far-1' }]);
+    expect(ownLance).toEqual(measured.map((unitId) => ({ unitId })));
+  },
+);
 
 describe('a force that was turned back', () => {
   const turnedBackAt = () =>

@@ -59,8 +59,16 @@ CampaignNewDayManager.java:2230-2258).
   result that arrives later still replaces the refusal. A contract that ends
   without any battle fought is a partial success at best. MekHQ would call it a
   success; full pay for no fighting is what the option is there to end.
-- **The enemy** is sized at launch: the saved percentage of the units the player
-  sends (`selectBattleOpponents`), from the enemy faction's table where there is
+- **The enemy** is sized at launch: the saved percentage of the units that
+  start on the map, or of the battle's own lance when those of its units that are
+  fit to fight are worth more, sent or not (`forceToAnswer`). Units that arrive
+  later never make the enemy stronger, and none of the enemy comes late because
+  of them. That is MekHQ's rule: it builds the enemy for the force on the map
+  before any reinforcement rolls (`StratConDeploymentWizard.commit`), and there
+  the whole lance always counts. It also asks a support point for every force
+  sent, more for a better roll; there are none here, so reinforcements cost
+  nothing. In a co-op campaign everybody sent starts on the map and counts. The
+  enemy (`selectBattleOpponents`) comes from its faction's table where there is
   one. The percentage is the difficulty option times 85 to 120%, plus 5 points
   for each level of enemy morale (our own rule). The enemy may have half as many
   units again as the player, and at least two more (`largestEnemy`, our own
@@ -74,12 +82,8 @@ CampaignNewDayManager.java:2230-2258).
   again never rolls anew. Units that were sent stay with the battle, and a force
   turned back cannot be sent to it again. A battle launched before results were
   saved keeps the arrivals it had; nothing is written into it.
-  The enemy is sized to the units that come, on time or late; part of it comes
-  late with the late ones. A force turned back does not count. MekHQ sizes the
-  enemy before any reinforcement rolls, to the force on the map alone, so none
-  of them ever counts there (`StratConDeploymentWizard.commit`). When every
-  force sent is turned back the battle stays open for others until its last
-  day. Only declining it or letting that day pass refuses it.
+  When every force sent is turned back the battle stays open for others until
+  its last day. Only declining it or letting that day pass refuses it.
 - **An intercepted force** (`interception.ts`): a force that rolled late can be
   caught. The chance is 20% plus the enemy's morale: -10 critical, -5 weakened,
   +5 advancing, +20 dominating, +50 overwhelming, and never when routed. The
@@ -107,8 +111,8 @@ CampaignNewDayManager.java:2230-2258).
   open, and counts like any other. Nothing limits how many are fought in a day.
 - **A convoy to interdict** (`convoyInterdiction.ts`) is ordered by the player
   where an engagement of their own can be launched, on a contract with weekly
-  battles. It is then a battle like the others, against an enemy as strong as
-  the units sent and four Flatbed Trucks on top, and is won once three trucks
+  battles. It is then a battle like the others, against an enemy sized
+  like theirs and four Flatbed Trucks on top, and is won once three trucks
   are destroyed. Two that leave over the far edge lose it. Both sides start on
   opposite edges, as in MekHQ, and a road crosses the map. There is no turn
   limit, calling it off costs nothing, and ordering it again on the same day

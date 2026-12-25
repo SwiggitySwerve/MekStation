@@ -56,8 +56,8 @@ export function ArrivalNotes({
   return (
     <>
       <p className="text-text-theme-secondary mt-3 text-sm">
-        Units from outside the battle&apos;s force arrive later. The part of the
-        enemy that answers them comes with them.
+        Units from outside the battle&apos;s force arrive later. They do not
+        make the enemy stronger.
       </p>
       {arrivals.some(
         (arrival) => typeof arrival === 'object' && arrival.open,
