@@ -187,8 +187,23 @@ function textAfterActor(line: string, actor?: string): string {
     : line;
 }
 
+/** What an attack did: "20 RT", "4 LA, 2 RT", "3 troopers", "Hit" or "Miss". */
+function attackResult({
+  hit,
+  location,
+  damage,
+  groups,
+}: NonNullable<
+  Extract<IGmCorrectionAppliedPayload, { family: 'attack' }>['was']
+>): string {
+  if (!hit) return 'Miss';
+  if (location === PLATOON_LOCATION && damage !== undefined)
+    return plural(damage, 'trooper');
+  return groups ? groupsAt(groups) : (damageAt(damage, location) ?? 'Hit');
+}
+
 /**
- * An attack as the game master ruled it, or a critical hit taken back: the row
+ * An attack as the game master ruled it, before and after, or a critical hit taken back: the row
  * of the shot or of the hit, marked GM.
  */
 function gmRulingRow(
@@ -209,7 +224,7 @@ function gmRulingRow(
   // Hidden information can cut what the attack did.
   if (ruled.family !== 'attack' || typeof ruled.hit !== 'boolean')
     return undefined;
-  const { attackerId, weaponId, attackType, hit } = ruled;
+  const { attackerId, weaponId, attackType, hit, was } = ruled;
   const weapons = known ?? revealedWeaponNames(events.slice(0, index));
   const by = attackType
     ? physicalAttackTypeLabel(attackType).replace(/[-_]/g, ' ')
@@ -220,7 +235,10 @@ function gmRulingRow(
     actor: unit(attackerId),
     text: `${name.charAt(0).toUpperCase()}${name.slice(1)} (GM)`,
     target: unit(ruled.unitId),
-    result: hit ? (damageAt(ruled.damage, ruled.location) ?? 'Hit') : 'Miss',
+    // Older recordings do not hold what it did before.
+    result: [was && attackResult(was), attackResult({ ...ruled, hit })]
+      .filter(Boolean)
+      .join(' → '),
     muted: !hit,
   };
 }

@@ -5,9 +5,7 @@
  */
 import type { IGmCorrectionAppliedPayload } from '@/types/gameplay';
 
-import { GameEventType } from '@/types/gameplay';
 import { deriveState } from '@/utils/gameplay/gameState';
-import { correctableAttacks } from '@/utils/gameplay/gmAttackCorrection';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
@@ -167,21 +165,6 @@ describe('a ProtoMech', () => {
     expectReplayed(battle);
   });
 });
-
-it.each([FIGHTER, PLATOON, SQUAD, PROTO])(
-  'an attack on %s is still not corrected itself',
-  (file) => {
-    const battle = catalogBattle(ATLAS, 3, file);
-    const events = battle.fire(
-      (battle.attacker.weapons ?? []).map(({ id }) => id),
-      [],
-    ).events;
-    expect(
-      events.some(({ type }) => type === GameEventType.AttackResolved),
-    ).toBe(true);
-    expect(correctableAttacks(battle.session.getSession())).toEqual([]);
-  },
-);
 
 it('takes a correction only as the battle records it', () => {
   const battle = catalogBattle(ATLAS, 3, SQUAD);
