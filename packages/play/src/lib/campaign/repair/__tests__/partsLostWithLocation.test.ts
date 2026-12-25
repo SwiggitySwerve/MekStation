@@ -232,6 +232,68 @@ it('asks for one weapon when both locations it is split over are lost', () => {
   ).toHaveLength(1);
 });
 
+it.each(['right_torso', 'right_arm'])(
+  'takes a weapon split over two locations when only the %s is lost',
+  (place) => {
+    const { limits } = designOf(catapult);
+    // As a save gives the limits back; it names one location alone.
+    const saved = JSON.parse(JSON.stringify(limits)) as IUnitMaxState;
+    const launcher = saved.mountedParts!.filter(({ componentName }) =>
+      /Arrow/.test(componentName),
+    );
+    expect(launcher.map(({ location }) => location)).toEqual(['right_torso']);
+    expect(
+      partsAsked(battle(saved, [place]), saved).filter((part) =>
+        /Arrow/.test(part),
+      ),
+    ).toHaveLength(1);
+    expect(
+      partsAsked(battle(saved, ['left_arm']), saved).filter((part) =>
+        /Arrow/.test(part),
+      ),
+    ).toHaveLength(0);
+  },
+);
+
+it('keeps two versions of one design apart, whichever was read last', () => {
+  const { design } = designOf(hunchback);
+  const { right_torso: torso = [], right_arm: arm = [] } =
+    design.criticalSlotManifest!;
+  // The same autocannon with two of its slots in the arm.
+  const moved = torso
+    .filter(({ componentName }) => componentName === 'Autocannon/20')
+    .slice(-2);
+  const other = {
+    ...design,
+    criticalSlotManifest: {
+      ...design.criticalSlotManifest!,
+      right_torso: torso.filter((slot) => !moved.includes(slot)),
+      right_arm: [
+        ...arm,
+        ...moved.map((slot, index) => ({ ...slot, slotIndex: 10 + index })),
+      ],
+    },
+  };
+  const read = (version: 'a' | 'b') =>
+    unitMaxStateFromAdapted('unit-1', version === 'a' ? design : other, {
+      assignedCopy: {
+        unitRef: 'own-hunchback',
+        unitSource: 'custom',
+        digest: version.repeat(64),
+      },
+    });
+  const lostWithArm = (limits: IUnitMaxState) =>
+    partsAsked(battle(limits, ['right_arm']), limits).some((part) =>
+      /Autocannon/.test(part),
+    );
+  expect(moved).toHaveLength(2);
+  const [first, second] = [read('a'), read('b')];
+  expect(second.mountedParts).toEqual(first.mountedParts);
+  expect([lostWithArm(first), lostWithArm(second)]).toEqual([false, true]);
+  read('a');
+  expect([lostWithArm(first), lostWithArm(second)]).toEqual([false, true]);
+});
+
 it('takes the guns of a lost turret and no others', () => {
   const { design, limits } = designOf(manticore);
   const state = battle(limits, ['Turret']);
