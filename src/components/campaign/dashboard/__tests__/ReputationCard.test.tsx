@@ -83,6 +83,10 @@ it('shows the score, what it is made of and what it pays for', () => {
   expect(screen.getByTestId('reputation-score')).toHaveTextContent(/^1$/);
   expect(screen.getByTestId('reputation-successes')).toHaveTextContent('+3');
   expect(screen.getByTestId('reputation-breaches')).toHaveTextContent('-3');
+  expect(screen.getByTestId('reputation-successes')).toHaveClass(
+    'text-emerald-400',
+  );
+  expect(screen.getByTestId('reputation-breaches')).toHaveClass('text-red-400');
   expect(card()).toHaveTextContent('Contracts Won (3)');
   expect(card()).toHaveTextContent('Pays for 1 raise on every contract');
   // Nothing to say about what never happened.

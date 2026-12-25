@@ -8,6 +8,7 @@ import { plural } from '@/utils/formatting/plural';
 
 import { CampaignFactList } from '../CampaignFactList';
 import { CampaignPanel } from '../CampaignPanel';
+import { gainTone } from '../gainTone';
 
 const PARTS: readonly {
   readonly part: ReputationPart;
@@ -58,7 +59,10 @@ export function ReputationCard(): React.ReactElement | null {
           icon,
           label: happened[part] ? `${label} (${happened[part]})` : label,
           value: (
-            <span className="font-mono" data-testid={`reputation-${part}`}>
+            <span
+              className={`font-mono ${gainTone(parts[part])}`}
+              data-testid={`reputation-${part}`}
+            >
               {signed(parts[part])}
             </span>
           ),
@@ -74,7 +78,8 @@ export function ReputationCard(): React.ReactElement | null {
         )}
         {Object.values(happened).some((count) => count > 0) && (
           <p>
-            An average: each person counts only what happened since they joined.
+            New people change it: each counts only what happened since they
+            joined.
           </p>
         )}
         {unreadable > 0 && (
