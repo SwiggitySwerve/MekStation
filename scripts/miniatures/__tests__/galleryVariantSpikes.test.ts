@@ -83,7 +83,8 @@ itWithModels(
     const carrier = job.body.models.find((a) => a.id === carrierId)!;
     const donor = job.body.models.find((a) => a.id === donorId)!;
     const roster = await readGalleryRoster(donorId, record.configuration);
-    const { loadout } = roster;
+    // The roster also lists the heat sink, which is inside the 'Mech.
+    const loadout = roster.loadout.filter((m) => m.equipmentId === 'spikes');
     for (const altered of [
       { ...roster, loadout: loadout.slice(1) },
       { ...roster, loadout: loadout.map((m) => ({ ...m, slots: [4] })) },
