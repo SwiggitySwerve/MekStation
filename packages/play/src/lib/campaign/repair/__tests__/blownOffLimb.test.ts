@@ -1,8 +1,10 @@
 /** A limb a battle blew off whole goes back on; a destroyed one is rebuilt. */
+import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import {
   createInitialCombatState,
   type IUnitCombatState,
@@ -17,8 +19,11 @@ import hunchback from '../../../../../../../public/data/units/battlemechs/2-star
 import { battleCondition } from '../../battle/battleCondition';
 import { unitMaxStateFromAdapted } from '../../maxState/unitMaxStateResolver';
 import { applyUnitDelta } from '../../processors/postBattleProcessor.helpers';
+import { repairProgressProcessor } from '../../processors/repairProgressProcessor';
+import { soloWorkshopOrders } from '../../recovery/soloWorkshop';
 import { classifyDamageLevel } from '../../salvage/salvageEngine';
 import { withLimbsLeftBehind } from '../blownOffLimb';
+import { structurePartOf } from '../locationParts';
 import { buildTicketsFromUnitState } from '../repairQueueBuilder';
 import { subtractOutstandingRepairWork } from '../repairQueueBuilder.reconcile';
 import { applyCompletedRepair } from '../repairTicketLifecycle';
@@ -142,6 +147,113 @@ it('is not in the next battle, which leaves its repair as it was', () => {
   expect(
     ticketsFor(subtractOutstandingRepairWork(next, limits, ticketsFor(state))),
   ).toEqual([]);
+});
+
+it('is not on the list for an arm shot to nothing whose repair is still open', () => {
+  const state = after(armOff(0));
+  const open = ticketsFor(state).filter(({ kind }) => kind === 'structure');
+  const rest = ticketsFor(subtractOutstandingRepairWork(state, limits, open));
+  expect(named(rest, BLOWN_OFF_LIMB)).toBeUndefined();
+  expect(named(rest, 'Medium Laser')).toBeDefined();
+});
+
+/** The left torso is destroyed, and the arm that went with it is as given. */
+const torsoGone = (arm: number): IUnitCombatState => {
+  const delta = armOff(arm);
+  return after({
+    ...delta,
+    internalsRemaining: { ...delta.internalsRemaining, left_torso: 0 },
+    destroyedLocations: ['left_torso', 'left_arm'],
+  });
+};
+const structureParts = ['left_arm', 'left_torso'].map(
+  (place): IPartsInventoryItem => ({
+    inventoryId: place,
+    partId: structurePartOf(place),
+    partName: 'Structure',
+    quantity: 100,
+    source: 'acquisition',
+    acquiredAt: NOW,
+  }),
+);
+const shop = (state: IUnitCombatState, repairQueue: readonly IRepairTicket[]) =>
+  ({
+    id: 'campaign',
+    currentDate: new Date(NOW),
+    options: createDefaultCampaignOptions(),
+    unitCombatStates: { 'unit-1': state },
+    unitMaxStates: { 'unit-1': limits },
+    repairQueue,
+    partsInventory: structureParts,
+  }) as never;
+
+it.each([
+  ['blown-off arm goes back on', STRUCTURE, BLOWN_OFF_LIMB],
+  ['destroyed arm is rebuilt', 0, 'structure'],
+])('a %s only after its side torso', (_what, arm, work) => {
+  const state = torsoGone(arm);
+  const at = (place: string, name: string) =>
+    ticketsFor(state).find(
+      ({ componentName, kind, location }) =>
+        location === place && (componentName ?? kind) === name,
+    )!;
+  const armWork = { ...at('left_arm', work), expectedHours: 1 };
+  const torsoWork = { ...at('left_torso', 'structure'), expectedHours: 1 };
+  const day = (queue: readonly IRepairTicket[]) =>
+    repairProgressProcessor.process(shop(state, queue), new Date(NOW)).campaign;
+
+  const alone = day([armWork]);
+  expect(alone.repairQueue).toEqual([armWork]);
+  expect(alone.unitCombatStates['unit-1'].destroyedLocations).toEqual(
+    state.destroyedLocations,
+  );
+  expect(alone.partsInventory).toEqual(structureParts);
+
+  // One shift does both, whichever comes first on the list.
+  const both = day([armWork, torsoWork]);
+  expect(both.repairQueue?.map(({ status }) => status)).toEqual([
+    'completed',
+    'completed',
+  ]);
+  expect(both.unitCombatStates['unit-1'].destroyedLocations).toEqual([]);
+});
+
+const orders = (state: IUnitCombatState) =>
+  soloWorkshopOrders(
+    shop(state, ticketsFor(state)),
+    [
+      {
+        unitId: 'unit-1',
+        unitName: 'Hunchback',
+        chassisVariant: 'HBK-4G',
+        readiness: 'Damaged',
+      },
+    ],
+    new Map([['unit-1', { techBase: 'INNER_SPHERE' }]]),
+  );
+
+it('goes back on at the Solo desk, too', () => {
+  const [service, ...single] = orders(after(armOff(STRUCTURE)));
+  expect(service.blocked).toBeUndefined();
+  expect(
+    service.workshop?.unitCombatStates['unit-1'].destroyedLocations,
+  ).toEqual([]);
+  expect(
+    single.find(({ title }) => title.startsWith(BLOWN_OFF_LIMB))?.blocked,
+  ).toBeUndefined();
+});
+
+it('is not sold alone at the Solo desk while its side torso is gone', () => {
+  const [service, ...single] = orders(torsoGone(STRUCTURE));
+  expect(service.blocked).toBeUndefined();
+  expect(
+    service.workshop?.unitCombatStates['unit-1'].destroyedLocations,
+  ).toEqual([]);
+  const alone = single.find(({ title }) => title.startsWith(BLOWN_OFF_LIMB));
+  expect(alone).toMatchObject({
+    blocked: 'Left Torso has to be rebuilt first.',
+    cost: 0,
+  });
 });
 
 it('needs no work once the game master has given it back', () => {

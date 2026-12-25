@@ -14,6 +14,7 @@ import {
   DEFAULT_DAILY_REPAIR_HOURS,
   maintenanceShiftHours,
 } from '../maintenance/maintenanceHours';
+import { torsoToRebuildFirst } from '../repair/blownOffLimb';
 import {
   completeRepairTicket,
   inWorkOrder,
@@ -55,7 +56,15 @@ export const repairProgressProcessor: IDayProcessor = {
     const events: IDayEvent[] = [];
     let changed = queue.length !== originalQueue.length;
 
-    const nextQueue = inWorkOrder(queue).map((ticket) => {
+    const waitsForTorso = (ticket: IRepairTicket): boolean => {
+      const state = unitCombatStates[ticket.unitId];
+      return !!state && torsoToRebuildFirst(state, ticket) !== undefined;
+    };
+    // The torso comes first, so that one shift can do both.
+    const order = inWorkOrder(queue).toSorted(
+      (a, b) => Number(waitsForTorso(a)) - Number(waitsForTorso(b)),
+    );
+    const nextQueue = order.map((ticket) => {
       if (!isActiveRepairTicket(ticket)) {
         return ticket;
       }
@@ -71,7 +80,7 @@ export const repairProgressProcessor: IDayProcessor = {
         return { ...ticket, status: 'parts-needed' as const };
       }
 
-      if (remainingHours <= 0) {
+      if (remainingHours <= 0 || waitsForTorso(ticket)) {
         return ticket;
       }
 
