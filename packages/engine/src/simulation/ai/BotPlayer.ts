@@ -264,7 +264,6 @@ export class BotPlayer implements IAIPlayer {
       movementContext,
     );
     const moveInputs = [
-      grid,
       position,
       movementType,
       capability,
@@ -272,19 +271,22 @@ export class BotPlayer implements IAIPlayer {
       turnOptions,
       unit.heat,
     ] as const;
-    const moves = withBackwardWalks(
-      this.moveAI.getValidMoves(...moveInputs),
-      ...moveInputs,
-    );
+    const movesOn = (board: IHexGrid): readonly IMove[] =>
+      withBackwardWalks(
+        this.moveAI.getValidMoves(board, ...moveInputs),
+        board,
+        ...moveInputs,
+      );
 
     const nonStationaryMoves = priceWalls(
-      moves.filter(
+      movesOn(grid).filter(
         (m: IMove) =>
           m.destination.q !== unit.position.q ||
           m.destination.r !== unit.position.r,
       ),
       unit,
       grid,
+      movesOn,
     );
 
     if (nonStationaryMoves.length === 0) {
@@ -369,6 +371,7 @@ export class BotPlayer implements IAIPlayer {
         facing: selectedMove.facing,
         movementType: selectedMove.movementType,
         ...(selectedMove.backward ? { backward: true } : {}),
+        ...(selectedMove.avoidsBuildings ? { avoidsBuildings: true } : {}),
         mpUsed: selectedMove.mpCost,
         heatGenerated: selectedMove.heatGenerated,
       },

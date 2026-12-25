@@ -8,7 +8,10 @@ import { chooseAIBombing } from '@/engine/aiBombing';
 import { chooseAIFlight } from '@/engine/aiFlight';
 import { giveGearOrder } from '@/engine/aiGearOrders';
 import { holdsFireToLeave } from '@/engine/aiHoldFire';
-import { chooseAIMovement } from '@/engine/aiMovementPlanning';
+import {
+  chooseAIMovement,
+  planAuthoritativeAIMovement,
+} from '@/engine/aiMovementPlanning';
 import {
   chooseAIPhysicalAttack,
   shouldAIDodge,
@@ -134,7 +137,12 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       };
     }
     if (!proposal) return pass;
-    const { to, facing, movementType, backward } = proposal.payload;
+    const { to, facing, movementType, backward, avoidsBuildings } =
+      proposal.payload;
+    // The shortest way would lead through a wall.
+    const { path } = avoidsBuildings
+      ? planAuthoritativeAIMovement({ ...turn, moveEvent: proposal })
+      : {};
     return {
       kind: 'Move',
       unitId,
@@ -142,6 +150,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       facing,
       movementType,
       ...(backward ? { backward } : {}),
+      ...(path ? { path: [...path] } : {}),
     };
   }
   if (holdsFireToLeave({ ...session, ...maps, grid }, unitId)) return pass;

@@ -135,6 +135,9 @@ export interface IMove {
 
   /** What the walls on the way take off its score (`AIWalls.ts`) */
   readonly wallCost?: number;
+
+  /** The way found with every building closed, longer than the shortest */
+  readonly avoidsBuildings?: true;
 }
 
 // =============================================================================
