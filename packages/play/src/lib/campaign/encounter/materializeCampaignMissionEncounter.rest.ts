@@ -19,6 +19,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IMission } from '@/types/campaign/Mission';
 import type { IForce } from '@/types/force';
 
+import { soloFormationFor } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
   type BattleAir,
   designAirRefusal,
@@ -26,13 +27,17 @@ import {
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
-import { ForceType, getForceTypeName } from '@/types/force';
+import { type ForceType, getForceTypeName } from '@/types/force';
 import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
 import { selectBattleOpponents } from './battleOpponents';
-import { battleSetup, formatScenarioType } from './buildEncounterFromScenario';
+import {
+  battleSetup,
+  formatScenarioType,
+  missionMapRadius,
+} from './buildEncounterFromScenario';
 import {
   type ApiFailurePayload,
   apiJsonHeaders,
@@ -58,19 +63,21 @@ interface EncounterApiResponse extends ApiFailurePayload {
 export async function createAssignedForceWithUnits({
   campaignId,
   name,
-  forceType = ForceType.Lance,
   units,
+  forceType = soloFormationFor(units.length),
   fetchImpl,
   onCreated,
 }: {
   readonly campaignId?: string;
   readonly name: string;
+  /** The smallest usual formation with a place for every unit, unless named. */
   readonly forceType?: ForceType;
   readonly units: readonly AssignedForceUnit[];
   readonly fetchImpl: FetchImpl;
   /** Told the force's id before its units are assigned. */
   readonly onCreated?: (forceId: string) => void;
 }): Promise<string> {
+  if (!forceType) throw new Error('Too many units for one formation');
   const createResponse = await fetchImpl('/api/forces', {
     method: 'POST',
     headers: apiJsonHeaders(),
@@ -134,12 +141,15 @@ export async function createConfiguredEncounter({
   mission,
   missionId,
   battle,
+  playerUnits,
   fetchImpl,
 }: {
   readonly campaign: CampaignMissionSource;
   readonly mission: IMission | undefined;
   readonly missionId: string;
   readonly battle?: IContractBattle;
+  /** How many units the player sends; a large force gets a larger map. */
+  readonly playerUnits: number;
   readonly fetchImpl: FetchImpl;
 }): Promise<string> {
   const createResponse = await fetchImpl('/api/encounters', {
@@ -170,10 +180,10 @@ export async function createConfiguredEncounter({
     headers: apiJsonHeaders(),
     body: JSON.stringify({
       ...(battle
-        ? battleSetup(battle)
+        ? battleSetup(battle, playerUnits)
         : {
             mapConfig: {
-              radius: 8,
+              radius: missionMapRadius(playerUnits),
               terrain: TerrainPreset.Clear,
               playerDeploymentZone: 'south',
               opponentDeploymentZone: 'north',
@@ -207,7 +217,6 @@ export async function opponentsFor({
   readonly fetchImpl: FetchImpl;
 }): Promise<{
   readonly units: readonly AssignedForceUnit[];
-  readonly forceType: ForceType;
 }> {
   const { force } = await readApiJson<{
     readonly force?: Pick<IForce, 'stats'>;
@@ -241,7 +250,6 @@ export async function opponentsFor({
   } while (doomed.size > struck);
   return {
     units,
-    forceType: units.length > 4 ? ForceType.Company : ForceType.Lance,
   };
 }
 

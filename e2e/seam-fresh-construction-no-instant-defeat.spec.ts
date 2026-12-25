@@ -24,9 +24,8 @@
  * under this journey's own control — deliberately NOT via
  * `createCampaignViaWizard`'s generic round-robin roster step, whose
  * wraparound duplicate (once `rosterSize` exceeds the wizard's 4
- * templates) would exceed the mission-readiness launch cap
- * (`DEFAULT_MAX_UNITS = 4`, `missionReadinessProjection.ts`) and could
- * never be fully SELECTED for launch. The seeded OpFor mirrors the
+ * templates) would not be among the 4 units the launch page ticks
+ * (`PRESELECTED_UNITS`, `missionReadinessProjection.ts`). The seeded OpFor mirrors the
  * player roster's SIZE only, never its composition
  * (`selectOpponentUnits`, `materializeCampaignMissionEncounter.ts:339-342`).
  *
@@ -67,11 +66,9 @@ const SEED = 1337;
 // `createUniqueSeamCampaignWithMirroredRoster` clicks one wizard
 // `add-unit-*` template twice, guaranteeing exactly 2 roster units share
 // one canonical `unitRef` (design D3) — the minimum needed to exercise
-// the per-instance id path, and small enough to stay well inside the
-// mission-readiness launch cap (`DEFAULT_MAX_UNITS = 4`,
-// `missionReadinessProjection.ts`; a 5-unit roster could never be fully
-// SELECTED for launch, so a wraparound-duplicate roster can never reach
-// battle — see `addMirroredCanonicalRefRosterUnits`'s doc comment).
+// the per-instance id path, and small enough that the launch page ticks
+// the whole roster (`PRESELECTED_UNITS`,
+// `missionReadinessProjection.ts` — see `addMirroredCanonicalRefRosterUnits`'s doc comment).
 const MIRRORED_ROSTER_SIZE = 2;
 
 // Initiative, Movement, WeaponAttack, PhysicalAttack, Heat, End
