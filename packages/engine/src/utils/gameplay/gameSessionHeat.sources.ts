@@ -21,6 +21,7 @@ import type {
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import { tracksHeat } from './damage/plasmaCannon';
 import { externalHeatTaken } from './damage/targetHeat';
+import { empInterferenceHeat } from './empInterference';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
 import { fireCrossingHeat } from './fireCrossing';
 import { flawedCoolingHeat } from './flawedCooling';
@@ -60,6 +61,7 @@ interface HeatSourceTotals {
   readonly heatFromWeapons: number;
   readonly heatFromEngine: number;
   readonly heatFromStealthArmor: number;
+  readonly heatFromEmpInterference: number;
   readonly heatFromFlawedCooling: number;
   readonly heatFromEnvironment: number;
   readonly heatFromOutside: number;
@@ -242,6 +244,7 @@ function collectHeatSourceTotals(
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
+    heatFromEmpInterference: empInterferenceHeat(context.unitState),
     heatFromFlawedCooling: flawedCoolingHeat(context.unitState),
     heatFromEnvironment,
     heatFromOutside: externalHeatTaken(
@@ -276,6 +279,11 @@ function appendPositiveHeatGeneratedEvents(
     {
       amount: totals.heatFromStealthArmor,
       source: 'stealth_armor' as const,
+      addsToRunningHeat: true,
+    },
+    {
+      amount: totals.heatFromEmpInterference,
+      source: 'emp_interference' as const,
       addsToRunningHeat: true,
     },
     {

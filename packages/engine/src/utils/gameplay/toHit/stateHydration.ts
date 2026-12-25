@@ -22,6 +22,7 @@ import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { impToHitModifiers } from '../damage/improvedMagneticPulse';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
+import { empToHitModifiers } from '../empInterference';
 import { squadAltitude } from '../movement/squadFlight';
 import { proneFireModifier } from '../proneFire';
 import { unitSensorHits } from '../sensorDamage';
@@ -123,6 +124,7 @@ export function buildWeaponAttackAttackerToHitState(
     damageModifiers: [
       ...rangedCrewHitModifiers(unit),
       ...impToHitModifiers(unit),
+      ...empToHitModifiers(unit),
     ],
     // CAMPAIGN-HOUSE-RULES.md:21 is a BattleMech ranged-only default.
     // MegaMek 48fcb2f64 ComputeAttackerToHitMods.java:423-451 treats crew roles separately.

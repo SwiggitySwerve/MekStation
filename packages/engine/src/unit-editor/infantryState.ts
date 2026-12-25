@@ -7,6 +7,10 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import type {
+  ICarriedQuirks,
+  ISmallUnitQuirkActions,
+} from '@/types/unit/CarriedQuirks';
 import type { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import type { IInfantryBVBreakdown } from '@/utils/construction/infantry/infantryBV';
@@ -54,7 +58,7 @@ export type InfantryFieldGunAssignment = IInfantryFieldGun & {
  * Complete state for a single Infantry platoon
  */
 export interface InfantryState
-  extends IUnitSaveMetadata, IUnitTechBaseIdentity {
+  extends IUnitSaveMetadata, IUnitTechBaseIdentity, ICarriedQuirks {
   /** Original catalog facts not expressible by the legacy editor enums. */
   librarySource?: IUnitContract;
   /** Explicit mounted installations (`TROOPERS` and `FIELD_GUNS`) with per-row assignment identities. */
@@ -245,7 +249,8 @@ export interface InfantryState
 /**
  * Actions available on an Infantry store
  */
-export interface InfantryStoreActions extends UnitIdentityActions<InfantryState> {
+export interface InfantryStoreActions
+  extends ISmallUnitQuirkActions, UnitIdentityActions<InfantryState> {
   // Classification Actions
   setTechBase: (techBase: TechBase) => void;
 

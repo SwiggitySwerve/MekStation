@@ -6,7 +6,10 @@ import { useLayoutEffect, useState } from 'react';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession } from '@/types/gameplay';
 
-import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
+import {
+  INITIAL_ATTACK_INTENT_STATE,
+  selectVolleyGroups,
+} from '@/lib/battle-session/planning/attackIntent';
 import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movementIntent';
 import { createBattleDraft } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
@@ -110,6 +113,8 @@ export function useServerOrders(
           hex: { q: order.hex.q, r: order.hex.r },
           weaponIds: [...order.weaponIds],
         });
+        // The next target of a unit that keeps firing starts a new draft.
+        store.setState({ attackIntent: INITIAL_ATTACK_INTENT_STATE });
       },
     });
   }, [store, session, actor, send, weaponsOf, tonnageOf]);

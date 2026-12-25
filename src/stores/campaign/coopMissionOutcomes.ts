@@ -10,7 +10,7 @@ import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { withRosterUnits } from '@/lib/campaign/coop/coopBattleResult';
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
-import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+import { currentCoopMissionMatch } from '@/lib/campaign/coop/coopMissionMatchId';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { contractBattleIds } from '@/types/campaign/Mission';
@@ -27,14 +27,18 @@ export type CoopMissionRecordResult =
   /** This browser does not host the campaign, or the battle is on it already. */
   | 'nothing-to-record';
 
-async function readFinishedOutcome(
+interface IMissionReply {
+  /** Whether the match is over, with or without a result. */
+  readonly over: boolean;
+  readonly outcome?: IAppliedCombatOutcome;
+  readonly onCampaign: boolean;
+}
+
+async function readMission(
   matchId: string,
   wireToken: string,
   fetchImpl: typeof fetch,
-): Promise<{
-  readonly outcome: IAppliedCombatOutcome;
-  readonly onCampaign: boolean;
-} | null> {
+): Promise<IMissionReply | null> {
   const response = await fetchImpl(
     `/api/multiplayer/matches/${encodeURIComponent(matchId)}`,
     {
@@ -48,13 +52,17 @@ async function readFinishedOutcome(
     throw new Error(
       `The server did not return the battle's result (${response.status}).`,
     );
-  const { outcome, onCampaign = false } = (await response.json()) as {
+  const {
+    meta,
+    outcome,
+    onCampaign = false,
+  } = (await response.json()) as {
+    readonly meta?: { readonly status?: string };
     readonly outcome?: IAppliedCombatOutcome;
     readonly onCampaign?: boolean;
   };
-  if (!outcome) return null;
-  assertCombatOutcomeCurrent(outcome);
-  return { outcome, onCampaign };
+  if (outcome) assertCombatOutcomeCurrent(outcome);
+  return { over: meta?.status === 'completed', outcome, onCampaign };
 }
 
 /** Brings one finished hosted mission onto the live campaign. */
@@ -73,32 +81,38 @@ export async function recordCoopMissionOutcome(
   const campaign = hosted();
   const sessionId = getCoopMatchId(campaign?.coopSession);
   if (!campaign || !sessionId) return 'nothing-to-record';
-  const matchId = coopMissionMatchId(
-    campaignId,
-    sessionId,
-    missionId,
-    contractBattleIds(campaign.missions.get(missionId)).length,
+  const applied = Symbol('applied');
+  const { match } = await currentCoopMissionMatch<
+    IMissionReply | typeof applied
+  >(
+    {
+      campaignId,
+      sessionId,
+      missionId,
+      battlesFought: contractBattleIds(campaign.missions.get(missionId)).length,
+    },
+    async (matchId) => {
+      if (isOutcomeApplied(store.getState(), campaign, matchId)) return applied;
+      const token = readCoopCampaignToken(sessionId);
+      if (!token)
+        throw new Error('Your co-op sign-in is missing or has expired.');
+      return readMission(matchId, token.wireToken, fetchImpl);
+    },
+    (reply) => reply !== applied && reply.over && !reply.outcome,
   );
-  if (isOutcomeApplied(store.getState(), campaign, matchId))
-    return 'nothing-to-record';
-  const token = readCoopCampaignToken(sessionId);
-  if (!token) throw new Error('Your co-op sign-in is missing or has expired.');
-  const finished = await readFinishedOutcome(
-    matchId,
-    token.wireToken,
-    fetchImpl,
-  );
-  if (!finished) return 'not-finished';
+  if (match === applied) return 'nothing-to-record';
+  if (!match?.outcome) return 'not-finished';
+  const { outcome, onCampaign } = match;
   // The player may have opened another campaign while the server answered.
   if (!hosted()) return 'nothing-to-record';
-  if (finished.onCampaign) {
+  if (onCampaign) {
     if (
       !(await useCampaignPersistenceStore.getState().loadCampaign(campaignId))
     )
       throw new Error('The updated campaign could not be opened.');
     return 'recorded';
   }
-  store.getState().enqueueOutcome(withRosterUnits(finished.outcome));
+  store.getState().enqueueOutcome(withRosterUnits(outcome));
   await settleQueuedBattles();
   // The next launch reads the campaign the server holds, not this browser's.
   const saved = await store.getState().saveCampaign();

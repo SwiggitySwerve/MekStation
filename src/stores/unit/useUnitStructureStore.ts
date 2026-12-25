@@ -286,6 +286,7 @@ export function createStructureSlice(
           state.configuration,
           state.armorTonnage,
           type,
+          state.frankenStructure,
         );
 
         return modifiedPatch({

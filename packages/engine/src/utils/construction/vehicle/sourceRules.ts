@@ -19,12 +19,14 @@ import {
 
 import type { VehicleSlotUnit } from './itemSlots';
 
+import { mixedTechnologyErrors } from '../mixedTechnology';
 import { validateVehicleEngine } from './engine';
 import {
   validateCombatVehicleEquipment,
   validateSupportVehicleEquipment,
 } from './equipmentValidation';
 import {
+  resolveVehicleTechSide,
   vehicleIntroYearErrors,
   type VehicleSourceTechnologySlice,
 } from './introYear';
@@ -73,6 +75,7 @@ interface CommonVehicleRuleInput extends VehicleSlotUnit {
     readonly cruiseMP: number;
   };
   readonly techBase: string;
+  readonly rulesLevel?: string;
   readonly sourceTechnology?: VehicleSourceTechnologySlice;
   readonly metadata: { readonly year: number };
   readonly originalBuildYear?: number;
@@ -116,6 +119,21 @@ export function getVehicleSourceIssues(
     nonPositiveTonnageErrors(unit.tonnage),
   );
   if (errors.length > 0) return { errors, warnings: [] };
+  const result = familyRules(unit, validationYear);
+  result.errors.push(
+    ...issues(
+      VehicleSourceField.EQUIPMENT,
+      mixedTechnologyErrors({
+        rulesLevel: unit.rulesLevel,
+        ...resolveVehicleTechSide(unit),
+        equipment: unit.equipment.map((mount) => mount.equipmentId),
+      }),
+    ),
+  );
+  return result;
+}
+
+function familyRules(unit: VehicleSourceRuleInput, validationYear?: number) {
   switch (unit.unitType) {
     case UnitType.VEHICLE:
       return combatRules(unit, validationYear);

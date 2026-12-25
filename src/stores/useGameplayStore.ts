@@ -203,16 +203,6 @@ interface GameplayState {
    */
   attackPlan: IAttackPlan;
   /**
-   * Per `add-what-if-to-hit-preview`: session-scoped UI toggle the
-   * weapon-picker reads to decide whether to show the "Exp. Dmg /
-   * stddev / Crit %" preview columns. Pure UI flag — flipping it
-   * never appends a `AttackDeclared` event, mutates session state,
-   * or clears the attack plan. Resets to `false` on `reset()` and
-   * does NOT persist across page reloads (intentionally
-   * session-scoped per the change's non-goals).
-   */
-  previewEnabled: boolean;
-  /**
    * Per `tactical-movement-intent-composer` (design D5): the intent-first
    * movement composition the active player is building — Posture Actions plus
    * at most one waypointed Locomotion Path — plus the mode locked in at
@@ -318,13 +308,6 @@ interface GameplayActions {
    * target lock/weapon selection on a sibling panel.
    */
   getAttackPlan: (attackerId: string) => IAttackPlan | null;
-  /**
-   * Per `add-what-if-to-hit-preview` § 8: flip the "Preview Damage"
-   * toggle. The weapon-picker subscribes to `previewEnabled` and
-   * shows the expected-damage / stddev / crit% columns when ON.
-   * NEVER calls `applyAction` or appends an event — pure UI flag.
-   */
-  setPreviewEnabled: (enabled: boolean) => void;
   /**
    * Per `tactical-movement-intent-composer` (design D5): Movement Intent
    * Composer actions. Reducers mutate `movementIntent.items` (each edit clears
@@ -432,7 +415,6 @@ const initialState: GameplayState = {
     selectedWeapons: [],
     weaponModeError: null,
   },
-  previewEnabled: false,
   movementIntent: INITIAL_MOVEMENT_INTENT_STATE,
   attackIntent: INITIAL_ATTACK_INTENT_STATE,
 };
@@ -678,11 +660,6 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
       attackerId,
     );
   },
-  // Pure UI flag — flipping it intentionally never touches session
-  // state, the attack plan, or the interactive session. The
-  // weapon-picker subscribes via the `previewEnabled` selector.
-  setPreviewEnabled: (enabled) => set({ previewEnabled: enabled }),
-
   // -------------------------------------------------------------------------
   // Movement Intent Composer (tactical-movement-intent-composer, design D5)
   // -------------------------------------------------------------------------

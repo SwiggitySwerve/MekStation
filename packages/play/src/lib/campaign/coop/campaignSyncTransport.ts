@@ -5,7 +5,10 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
-import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  readCoopCampaignToken,
+  readHostedCoopMatch,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { reconnectDelayMs } from '@/lib/multiplayer/reconnectDelay';
 import { startSilenceDeadline } from '@/lib/multiplayer/silenceDeadline';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
@@ -161,7 +164,22 @@ export function connectCampaignSyncTransport(
     [...closeListeners].forEach((listener) => listener());
     closeListeners.clear();
   };
-  const wireToken = encodeCampaignSocketToken(options.wireToken);
+  let wireToken = encodeCampaignSocketToken(options.wireToken);
+  // A bearer stored since (renewed here or in another window) replaces this
+  // one on the next socket, if it is this player's and expires later.
+  const adoptRenewedBearer = (): void => {
+    const stored = readCoopCampaignToken(options.matchId);
+    if (
+      stored?.playerId === options.playerId &&
+      credentialExpiry(stored.wireToken) > credentialExpiry(wireToken)
+    )
+      wireToken = stored.wireToken;
+  };
+  // Another window can renew the host's sign-in, so an expired one is waited
+  // on; anyone else's ends the transport.
+  const outOfCredential = (): boolean =>
+    credentialExpired(wireToken) &&
+    options.playerId !== readHostedCoopMatch(options.matchId);
   const createSocket = (): ICampaignSyncWebSocket =>
     (options.socketFactory ?? defaultSocketFactory())(
       buildCampaignSyncSocketUrl(options),
@@ -191,9 +209,6 @@ export function connectCampaignSyncTransport(
     }, HEARTBEAT_INTERVAL_MS);
   };
 
-  // Set by the first server Heartbeat and kept across reconnects. Until then an
-  // open socket is not timed: a server that sends none would only look silent.
-  let serverBeats = false;
   // Cancels the silence deadline of the socket in use.
   let cancelSilence: (() => void) | null = null;
   const stopSilence = (): void => {
@@ -315,7 +330,8 @@ export function connectCampaignSyncTransport(
     const lost = (): void => {
       stopSilence();
       stopHeartbeat();
-      if (closed || refusedForGood || credentialExpired(wireToken)) {
+      adoptRenewedBearer();
+      if (closed || refusedForGood || outOfCredential()) {
         finish();
         return;
       }
@@ -340,8 +356,8 @@ export function connectCampaignSyncTransport(
     };
     current.onopen = () => {
       if (stale() || closed) return;
-      if (serverBeats) expectFrame();
-      else stopSilence();
+      // The server beats every socket, so silence from here on means it died.
+      expectFrame();
       setReconnecting(false);
       startHeartbeat();
       sendEnvelope({
@@ -362,9 +378,8 @@ export function connectCampaignSyncTransport(
     current.onmessage = (ev) => {
       if (stale() || closed) return;
       const message = parseServerMessage(ev.data);
-      serverBeats ||= message?.kind === 'Heartbeat';
       // Any frame counts, whether or not it parses.
-      if (serverBeats) expectFrame();
+      expectFrame();
       if (!message) return;
       let retryJoin = false;
       if (message.kind === 'Error' || message.kind === 'Close') {
@@ -433,6 +448,13 @@ export function connectCampaignSyncTransport(
     retryTimer = setTimeout(() => {
       retryTimer = null;
       if (closed) return;
+      adoptRenewedBearer();
+      // No socket while the bearer is expired: the server would refuse it.
+      if (credentialExpired(wireToken)) {
+        if (outOfCredential()) finish();
+        else scheduleRetry();
+        return;
+      }
       try {
         socket = createSocket();
       } catch (error) {
@@ -609,10 +631,14 @@ function snapshotAckRevision(event: {
     : null;
 }
 
+/** The expiry the credential names, in epoch ms; NaN when it names none. */
+function credentialExpiry(wireToken: string): number {
+  return Date.parse(decodeTokenFromWire(wireToken)?.expiresAt ?? '');
+}
+
 /** Whether the credential names an expiry that has passed. */
 function credentialExpired(wireToken: string): boolean {
-  const expiresAt = decodeTokenFromWire(wireToken)?.expiresAt;
-  return expiresAt !== undefined && Date.parse(expiresAt) <= Date.now();
+  return credentialExpiry(wireToken) <= Date.now();
 }
 
 /** The log revision a baseline frame includes, or -1 for any other frame. */

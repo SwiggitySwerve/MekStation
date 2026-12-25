@@ -318,6 +318,7 @@ const ammoConstructionInitSchema = z
     weaponId: z.string().optional(),
     munition: z
       .enum([
+        'anti-armor',
         'armor-piercing',
         'artemis-capable',
         'artemis-v-capable',

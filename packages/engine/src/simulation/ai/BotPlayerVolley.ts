@@ -42,6 +42,18 @@ export function expectedVolleyDamage(
   );
 }
 
+/** The unit's weapons with the damage each does to `target` as it is fired. */
+export function weaponsAgainst(
+  unit: IAIUnitState,
+  target: IAIUnitState,
+): readonly IWeapon[] {
+  const distance = weaponAttackDistance(unit, target);
+  return unit.weapons.map((weapon) => {
+    const shot = weaponAsFiredAt(unit, weapon, distance);
+    return { ...shot, damage: damageAgainst(shot, target, unit) };
+  });
+}
+
 /**
  * A prone unit that may fire one arm's weapons keeps the arm that is worth
  * the most against `target`, and every weapon outside its arms.
@@ -82,15 +94,8 @@ export function planVolley(
   readonly planned: readonly IFireListEntry[];
   readonly weapons: readonly IWeapon[];
 } {
-  const distance = weaponAttackDistance(unit, target);
   const attacker = withBestArm(
-    {
-      ...unit,
-      weapons: unit.weapons.map((weapon) => {
-        const shot = weaponAsFiredAt(unit, weapon, distance);
-        return { ...shot, damage: damageAgainst(shot, target, unit) };
-      }),
-    },
+    { ...unit, weapons: weaponsAgainst(unit, target) },
     target,
     grid,
   );
