@@ -3,11 +3,7 @@ import React, { useMemo, useState } from 'react';
 import type { IGameSession } from '@/types/gameplay';
 import type { GmCombatInterventionCorrection } from '@/types/interventions';
 
-import {
-  equipmentChoices,
-  NO_EQUIPMENT,
-  takenBack,
-} from './gmEquipmentChoices';
+import { equipmentChoices, takenBack } from './gmEquipmentChoices';
 import { ChoiceField } from './TacticalActionDock.gmFields';
 
 /** One critical hit to take back, out of those that can be. */
@@ -17,10 +13,10 @@ export function EquipmentEntry({
 }: {
   readonly session: IGameSession;
   readonly onChange: (correction: GmCombatInterventionCorrection) => void;
-}): React.ReactElement {
+}): React.ReactElement | null {
   const choices = useMemo(() => equipmentChoices(session), [session]);
   const [chosen, setChosen] = useState('');
-  if (choices.length === 0) return <p>{NO_EQUIPMENT}</p>;
+  if (choices.length === 0) return null;
   const held = choices.some(({ value }) => value === chosen) ? chosen : '';
 
   return (

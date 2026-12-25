@@ -18,11 +18,12 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IVaultIdentity } from '@/types/vault';
 
 import { callId } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
-import { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
+import { signCampaignGrantToken } from '@/lib/campaign/grants/campaignGrantToken';
 import { CampaignEventLog } from '@/lib/campaign/sync/campaignEventLog';
-import { createHostCampaignEventJournal } from '@/lib/campaign/sync/hostCampaignEventJournal';
+import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
+import { createCampaignGrantChannelDepsFromSqlite } from '@/lib/multiplayer/server/campaignGrantChannelDeps';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { createCampaignSessionMembershipPort } from '@/lib/multiplayer/server/campaignSessionMembershipPort';
 import { SQLiteDeliveryEpochStore } from '@/lib/multiplayer/server/delivery/SQLiteDeliveryEpochStore';
@@ -30,6 +31,8 @@ import { derivePlayerId } from '@/lib/multiplayer/server/playerIdFromPublicKey';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import { nowIso } from '@/types/multiplayer/Protocol';
+
+import { grantJoinEnvelope } from './campaignGrantChannel.test-helpers';
 
 /**
  * The host's real identity. A live co-op campaign takes its host's saves
@@ -54,6 +57,8 @@ const HOST_IDENTITY: IVaultIdentity = {
 export const MATCH_ID = 'match-u89';
 export const HOST = derivePlayerId(hostPublicKey);
 export const GUEST = 'pid_guest';
+/** The holder of a campaign-scope grant that joins by its token. */
+export const GRANTEE = 'pid_grantee';
 export const ROOM = 'ABC234';
 /** Discarded first, so JIT warm-up does not land on the short log. */
 export const WARM_UP: readonly ('SpendFunds' | 'AdvanceDay')[] = [
@@ -92,9 +97,7 @@ export type Steps = Record<string, number>;
 /** The command being measured; wrappers add into its steps. */
 let current: { steps: Steps; intentStarted: boolean; lastEnd: number } | null =
   null;
-/** `grant` is set only while the grant host-log adapter's readStream runs synchronously. */
-const markers = { intent: false, gate: false, adopt: false, grant: false };
-let ingests = 0;
+const markers = { intent: false, gate: false, adopt: false };
 
 /** Adds `ms` to `step` of the command being measured, if any. */
 function add(step: string, start: number): void {
@@ -204,6 +207,53 @@ export async function joined(
   return socket;
 }
 
+/** How many grant delivery pages `socket` received. */
+function grantDeliveries(socket: RowSocket): number {
+  return socket.sent.filter(
+    ({ frame }) => frame.kind === 'CampaignGrantDelivery',
+  ).length;
+}
+
+/** Issues GRANTEE a campaign-scope grant and joins its live grant session. */
+export async function joinedByGrant(
+  campaignId: string,
+): Promise<{ readonly socket: RowSocket; readonly grantId: string }> {
+  const { grantStore } = createCampaignGrantChannelDepsFromSqlite({
+    clock: nowIso,
+    nowMs: Date.now,
+    nowIso,
+  }).projectDeps;
+  const grant = grantStore.issueGrant({
+    campaignId,
+    participantId: GRANTEE,
+    issuerPublicKey: HOST_IDENTITY.publicKey,
+    scopes: ['campaign'],
+    issuedAt: nowIso(),
+    expiresAt: '9999-12-31T00:00:00.000Z',
+  });
+  const token = await signCampaignGrantToken(grant, HOST_IDENTITY);
+  const socket = new RowSocket();
+  await bindCampaignSyncConnection({
+    socket,
+    matchId: MATCH_ID,
+    verifiedPlayerId: GRANTEE,
+    logger: { error: jest.fn(), log: jest.fn(), warn: jest.fn() },
+    membership: createCampaignSessionMembershipPort(),
+  });
+  socket.inbound({
+    ...grantJoinEnvelope({
+      campaignId,
+      grantId: grant.grantId,
+      playerId: GRANTEE,
+      token,
+      cursor: null,
+      matchId: MATCH_ID,
+    }),
+  });
+  await until(() => grantDeliveries(socket) > 0);
+  return { socket, grantId: grant.grantId };
+}
+
 /** Grows the campaign log to `size` events through the host's commit path. */
 export async function seed(
   entry: ICampaignHostRegistryEntry,
@@ -231,20 +281,6 @@ export async function seed(
 
 /** Installs the step wrappers on the prototypes and on this entry's instances. */
 export function instrument(entry: ICampaignHostRegistryEntry): void {
-  const replica = SQLiteCampaignReplicaStore.prototype;
-  const origIngest = replica.ingest;
-  jest.spyOn(replica, 'ingest').mockImplementation(function (
-    this: SQLiteCampaignReplicaStore,
-    ...args
-  ) {
-    const ingest = () => origIngest.apply(this, args);
-    const pending = PERF_ASSERTIONS
-      ? timed(() => 'replicaIngest', ingest)
-      : ingest();
-    return pending.finally(() => {
-      ingests += 1;
-    });
-  });
   if (!PERF_ASSERTIONS) return;
 
   const log = CampaignEventLog.prototype;
@@ -254,17 +290,13 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
     this: CampaignEventLog,
     fromSeq = 0,
   ) {
-    // A read the grant wake's host-log adapter makes (from any sequence)
-    // is grantHostLogRead. Otherwise, before the command's intent: the heal
-    // read; inside an adoption: the adoption's own read.
+    // Before the command's intent: the heal read; inside an adoption: the adoption's own read.
     const label = (): string =>
-      markers.grant
-        ? 'grantHostLogRead'
-        : !current?.intentStarted && !markers.adopt
-          ? 'healRead'
-          : markers.adopt
-            ? 'adoptTail'
-            : 'otherRead';
+      !current?.intentStarted && !markers.adopt
+        ? 'healRead'
+        : markers.adopt
+          ? 'adoptTail'
+          : 'otherRead';
     return timed(label, () => origRead.call(this, fromSeq));
   });
   jest
@@ -292,26 +324,16 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
     origPublish.call(this, event);
     add('publish', start);
   });
-  // The grant wake's host-log adapter (its class is module-private, so its
-  // prototype is reached through an instance) and the delivery epoch's
-  // sequence assignment it runs per wake.
-  const adapter = Object.getPrototypeOf(
-    createHostCampaignEventJournal('', async () => []),
-  ) as ReturnType<typeof createHostCampaignEventJournal>;
-  const origReadStream = adapter.readStream;
+  // Every journal page read, the grant wake's included, and the delivery
+  // epoch's sequence assignment the wake runs.
+  const journal = SQLiteEventJournal.prototype;
+  const origReadStream = journal.readStream;
   jest
-    .spyOn(adapter, 'readStream')
-    .mockImplementation(function (this: unknown, query) {
+    .spyOn(journal, 'readStream')
+    .mockImplementation(function (this: SQLiteEventJournal<unknown>, query) {
       return timed(
-        () => 'grantReadStream',
-        () => {
-          markers.grant = true;
-          try {
-            return origReadStream.call(this, query);
-          } finally {
-            markers.grant = false;
-          }
-        },
+        () => 'journalReadStream',
+        () => origReadStream.call(this, query),
       );
     });
   const epochs = SQLiteDeliveryEpochStore.prototype;
@@ -360,17 +382,18 @@ export function instrument(entry: ICampaignHostRegistryEntry): void {
     marked('adopt', 'adoptSavedCheckpoint', () => origAdopt(save));
 }
 
-/** Sends one GM command, waits for the guest's frame and the grant wake, then acks. */
+/** Sends one GM command, waits for the guest's and the grantee's frames, then acks. */
 export async function command(
   entry: ICampaignHostRegistryEntry,
   gm: RowSocket,
   guest: RowSocket,
+  grantee: RowSocket,
   kind: 'SpendFunds' | 'AdvanceDay',
   index: number,
 ): Promise<Steps> {
   const g0 = guest.sent.length;
   const gm0 = gm.sent.length;
-  const ingested = ingests;
+  const granted0 = grantDeliveries(grantee);
   current = { steps: {}, intentStarted: false, lastEnd: 0 };
   const t0 = clock();
   gm.inbound({
@@ -386,7 +409,11 @@ export async function command(
         kind === 'SpendFunds' ? { amount: 1, reason: 'u89 measured' } : {},
     },
   });
-  await until(() => eventSequences(guest, g0).length > 0 && ingests > ingested);
+  await until(
+    () =>
+      eventSequences(guest, g0).length > 0 &&
+      grantDeliveries(grantee) > granted0,
+  );
   await new Promise((resolve) => setTimeout(resolve, 20));
   const delivered = eventSequences(guest, g0);
   const refused = gm.sent

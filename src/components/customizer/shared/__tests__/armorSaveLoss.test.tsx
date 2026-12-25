@@ -304,7 +304,7 @@ it('Striker STC-2L distinguishes the armor warning from its six preserved marker
     ).toBeNull();
   }
   const markers = screen.getByRole('note', {
-    name: 'Source placements kept read-only',
+    name: 'Slots kept from the original file',
   });
   expect(within(markers).getAllByRole('listitem')).toHaveLength(6);
   expect(screen.queryByRole('dialog')).toBeNull();

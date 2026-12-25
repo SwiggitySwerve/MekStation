@@ -17,7 +17,10 @@ import daedalus from '../../../../../public/data/units/battlemechs/4-clan-invasi
 import celerity from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Celerity CLR-03-O.json';
 import scarecrow from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Scarecrow UCU-F4.json';
 import uni from '../../../../../public/data/units/battlemechs/6-dark-age/standard/Uni ATAE-70 ArtilleryMech.json';
-import { EditorLoadDiagnostics } from '../UnrecoveredCriticalSlotsNotice';
+import {
+  EditorLoadDiagnostics,
+  keptSlotsLine,
+} from '../UnrecoveredCriticalSlotsNotice';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
   readJsonFile: async (file: string) =>
@@ -66,7 +69,7 @@ it.each([
     );
     const entryText = (index: number) => {
       const { text, location, slot } = pinned.entries[index];
-      return `${text} — ${location} [${slot}]`;
+      return `${text} — ${location}, slot ${slot + 1}`;
     };
     expect(
       within(region)
@@ -181,7 +184,10 @@ it.each([scarecrow, celerity, uni, crab])(
         .sort(),
     ).toEqual(
       entries
-        .map(({ text, location, slot }) => `${text} — ${location} [${slot}]`)
+        .map(
+          ({ text, location, slot }) =>
+            `${text} — ${location}, slot ${slot + 1}`,
+        )
         .sort(),
     );
     expect(notices[0]).toHaveTextContent(
@@ -192,7 +198,7 @@ it.each([scarecrow, celerity, uni, crab])(
 );
 
 const LOSS_NOTE = 'Critical-slot entries lost on save';
-const PLACEMENT_NOTE = 'Source placements kept read-only';
+const PLACEMENT_NOTE = 'Slots kept from the original file';
 const cellText = ({
   text,
   location,
@@ -201,7 +207,7 @@ const cellText = ({
   text: string;
   location: string;
   slot: number;
-}) => `${text} — ${location} [${slot}]`;
+}) => `${text} — ${location}, slot ${slot + 1}`;
 const SOURCE_ONLY = [
   {
     text: 'Triple Strength Myomer',
@@ -247,9 +253,13 @@ it('lists read-only source placements apart from actual losses and never calls t
       .getAllByRole('listitem')
       .map((item) => item.textContent),
   ).toEqual(SOURCE_ONLY.map(cellText));
-  expect(placementNote).toHaveTextContent(
-    'The editor cannot change these source critical-slot placements. Saving keeps each one in its original slot.',
-  );
+  expect(within(placementNote).getByRole('group')).not.toHaveAttribute('open');
+  expect(
+    within(placementNote).getByText(
+      '2 Triple Strength Myomer slots stay as in the original file',
+    ),
+  ).toBeVisible();
+  expect(document.body).not.toHaveTextContent('zero-based');
   expect(placementNote).not.toHaveTextContent(/lost|remove/i);
   // The loss notice still lists exactly the loader's loss list, nothing more.
   expect(
@@ -316,4 +326,26 @@ it('shows Daedalus DAD-4A Triple Strength Myomer as read-only placements, never 
   const lossNote = screen.queryByRole('note', { name: LOSS_NOTE });
   if (lossNote)
     expect(lossNote).not.toHaveTextContent('Triple Strength Myomer');
+});
+
+it.each([
+  [['IS Endo Steel'], '1 Endo Steel slot stays as in the original file'],
+  [
+    ['Clan Endo Steel', 'Clan Endo Steel', 'Clan Ferro-Lamellor'],
+    '2 Endo Steel and 1 Ferro-Lamellor slots stay as in the original file',
+  ],
+  [
+    ['IS Endo Steel', 'IS Ferro-Fibrous', 'Supercharger'],
+    '3 slots stay as in the original file',
+  ],
+])('names what stays in one short line: %j', (texts, line) => {
+  expect(
+    keptSlotsLine(
+      texts.map((text, slot) => ({
+        text,
+        location: MechLocation.LEFT_ARM,
+        slot,
+      })),
+    ),
+  ).toBe(line);
 });

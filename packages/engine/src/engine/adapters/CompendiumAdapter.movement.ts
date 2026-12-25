@@ -30,9 +30,9 @@ import {
   movementTerrainProfileFromUnitData,
   pavementRoadBonusProfileFromUnitData,
   standUpCapabilityFromUnitData,
-  waterCapabilityFromUnitData,
 } from './CompendiumAdapter.movementProfiles';
 import { turnsAreFreeFromUnitData } from './CompendiumAdapter.turnRules';
+import { waterCapabilityFromUnitData } from './CompendiumAdapter.waterGear';
 
 export interface AdaptedMovementState {
   walkMP: number;
