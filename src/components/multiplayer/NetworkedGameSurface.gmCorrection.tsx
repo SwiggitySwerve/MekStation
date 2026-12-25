@@ -13,6 +13,7 @@ import type {
 import {
   ChoiceField,
   GmValueEntry,
+  useFormInView,
 } from '@/components/gameplay/TacticalActionDock';
 import { Button, Disclosure } from '@/components/ui';
 import {
@@ -78,6 +79,7 @@ function CorrectionForm({
   const [chosenUnit, setChosenUnit] = useState<string | null>(null);
   const [entered, setEntered] = useState<IGmCorrectionAppliedPayload>();
   const [sent, setSent] = useState<IGmCorrectionAppliedPayload>();
+  const form = useFormInView<HTMLDivElement>('correct-a-value');
   const grid = useMemo(
     () => createRecoveredGridFromSession(session),
     [session],
@@ -106,7 +108,13 @@ function CorrectionForm({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div
+      ref={form}
+      role="group"
+      aria-label="Correct a Value"
+      tabIndex={-1}
+      className="flex scroll-mt-12 flex-col gap-2 outline-none"
+    >
       <div className="text-text-theme-secondary flex flex-wrap gap-2 text-xs">
         <ChoiceField
           name="correction"

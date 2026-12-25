@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 
 import type { GmTacticalCommandId } from '@/lib/interventions';
 import type {
@@ -15,6 +15,8 @@ import type {
 
 import { Button } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
+
+import { useFormInView } from './useFormInView';
 
 export interface IGmTacticalCommandPreviewRequest {
   readonly commandId: GmTacticalCommandId;
@@ -70,11 +72,7 @@ export function GmInterventionConfirmationPanel({
   children,
 }: GmInterventionConfirmationPanelProps): React.ReactElement {
   const { commandLabel, preview } = previewState;
-  const panel = useRef<HTMLElement>(null);
-  // The dock scrolls: a panel opened below its visible part comes into view.
-  useEffect(() => {
-    panel.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [commandLabel]);
+  const panel = useFormInView<HTMLElement>(commandLabel);
   const titleId = `gm-intervention-confirm-title-${preview.interventionId}`;
   const detailId = `gm-intervention-confirm-detail-${preview.interventionId}`;
   // The refusal above already says what a conflict with the same words would.
@@ -95,12 +93,13 @@ export function GmInterventionConfirmationPanel({
     <section
       ref={panel}
       role="dialog"
+      tabIndex={-1}
       aria-modal="false"
       aria-labelledby={titleId}
       aria-describedby={
         approvalIssueId ? `${detailId} ${approvalIssueId}` : detailId
       }
-      className="border-border-theme bg-surface-raised max-w-md rounded border p-3 text-sm shadow"
+      className="border-border-theme bg-surface-raised max-w-md rounded border p-3 text-sm shadow outline-none"
       data-testid="gm-intervention-confirmation"
       data-gm-preview-status={preview.status}
     >

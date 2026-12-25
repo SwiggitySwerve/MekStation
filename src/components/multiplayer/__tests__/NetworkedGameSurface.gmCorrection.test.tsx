@@ -94,6 +94,22 @@ function surface(
 
 beforeEach(() => onSendGameIntent.mockClear());
 
+it('brings the form into view and focuses it when the host opens it', async () => {
+  const scroll = jest.fn();
+  HTMLElement.prototype.scrollIntoView = scroll;
+  const user = userEvent.setup();
+  render(surface(battle().events));
+  await user.click(screen.getByText('Correct a Value'));
+  expect(screen.getByRole('group', { name: 'Correct a Value' })).toHaveFocus();
+  expect(scroll).toHaveBeenCalledWith({ block: 'start' });
+  // Choosing what to correct leaves the focus on that choice.
+  scroll.mockClear();
+  const what = screen.getByLabelText('Correction');
+  await user.selectOptions(what, 'Initiative');
+  expect(what).toHaveFocus();
+  expect(scroll).not.toHaveBeenCalled();
+});
+
 it('sends the value the host entered for a unit of the other side', async () => {
   const user = userEvent.setup();
   const session = battle();
